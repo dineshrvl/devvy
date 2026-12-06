@@ -188,6 +188,11 @@ export class AppHost implements vscode.Disposable {
         });
         return { id: this.grant(target), name: path.basename(target.path) };
       }
+      case 'openExternal': {
+        const url = String(params.url || '');
+        if (!/^https:\/\//i.test(url)) throw new Error('Only https links can be opened.');
+        return vscode.env.openExternal(vscode.Uri.parse(url));
+      }
       default:
         throw new Error(`Unknown request ${method}`);
     }

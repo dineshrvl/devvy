@@ -7,10 +7,20 @@ import { create } from 'zustand';
 import type { Mode, Tool } from '~/core/types';
 import { BACKEND_URL } from './api';
 
-export interface LicencePolicy { version: number; categories: string[]; tools: string[]; modes: string[]; all_backend_modes: boolean }
+export type Plan = 'community' | 'pro' | 'enterprise';
+export interface FeatureInfo { plan: Plan; name: string; detail: string }
+export interface LicencePolicy {
+  version: number; categories: string[]; tools: string[]; modes: string[]; all_backend_modes: boolean;
+  /** Paid features by name, and the lowest plan that includes each. */
+  features?: Record<string, FeatureInfo>;
+}
 export interface LicenceStatus {
-  plan: 'community' | 'pro' | string;
+  plan: Plan | string;
+  /** True for Pro and Enterprise: Enterprise includes everything in Pro. */
   pro: boolean;
+  enterprise?: boolean;
+  /** Paid features this licence unlocks. */
+  features?: string[];
   activated: boolean;
   /** Why Pro is not active, in plain words. Empty when there is nothing to say. */
   reason: string;
@@ -62,3 +72,59 @@ export function unlocked(status: LicenceStatus | null, tool: Tool, mode?: Mode):
 }
 
 export const supportEnded = (s: LicenceStatus | null) => !!s?.licence && new Date(s.licence.support_until) < new Date(new Date().toISOString().slice(0, 10));
+
+export const PLAN_NAMES: Record<Plan, string> = { community: 'Free', pro: 'Pro', enterprise: 'Enterprise' };
+const RANK: Record<string, number> = { community: 0, pro: 1, enterprise: 2 };
+
+/**
+ * Paid features and their plans when no backend has sent a policy yet (web, VS Code without the
+ * backend). Mirrors backend/licensing/policy.json, which stays the authority; a test keeps them equal.
+ */
+export const DEFAULT_FEATURES: Record<string, FeatureInfo> = {
+  'backend-tools': { plan: 'pro', name: 'Heavy tools on your machine', detail: 'Video and audio, OCR, Office to PDF, background removal and PDF compression, set up in one click.' },
+  batch: { plan: 'pro', name: 'Batch and automation', detail: 'Run a tool or workflow on a whole folder, watch folders and schedules.' },
+  'ai-authoring': { plan: 'pro', name: 'AI tool authoring', detail: 'Describe a tool and AI builds it into My tools, with your own AI key.' },
+  'device-sync': { plan: 'pro', name: 'Sync across your devices', detail: 'Collections, favourites, variables and My tools, through your own Drive, OneDrive or Dropbox.' },
+  'office-link': { plan: 'pro', name: 'Office and Sheets linked to local files', detail: 'Keep a Google Sheet or an Office file in step with a file on disk.' },
+  'split-view': { plan: 'pro', name: 'Split view', detail: 'Two tools side by side.' },
+  'pinned-tabs': { plan: 'pro', name: 'Pinned tabs and saved tab sets', detail: 'Keep your everyday tools open and switch between sets of tabs.' },
+  'early-builds': { plan: 'pro', name: 'Early builds', detail: 'Try new versions first and vote on the roadmap.' },
+  mcp: { plan: 'enterprise', name: 'MCP server', detail: 'Let Claude and other AI assistants run your tools, under company policies.' },
+  workspaces: { plan: 'enterprise', name: 'Team workspaces', detail: 'Shared collections, variables and workflows.' },
+  'org-tools': { plan: 'enterprise', name: 'Org tool library', detail: "Publish a tool once and it appears in everyone's sidebar, with versions and staged rollout." },
+  governance: { plan: 'enterprise', name: 'Governance', detail: 'Reviews and approvals, duplicate detection, approved libraries, owners and expiry.' },
+  sso: { plan: 'enterprise', name: 'SSO and SCIM', detail: 'Sign in with your company identity provider; users are added and removed automatically.' },
+  audit: { plan: 'enterprise', name: 'Roles, audit log and policies', detail: 'Who can do what, a record of what was done, and rules for every install.' },
+};
+
+export const featureInfo = (status: LicenceStatus | null, feature: string): FeatureInfo | undefined =>
+  status?.policy?.features?.[feature] ?? DEFAULT_FEATURES[feature];
+
+/** The plan this device is on. */
+export const planOf = (status: LicenceStatus | null): Plan =>
+  status?.enterprise ? 'enterprise' : status?.pro ? (status.plan === 'enterprise' ? 'enterprise' : 'pro') : 'community';
+
+/** Whether this device may use a paid feature. Unknown features are free. */
+export function can(status: LicenceStatus | null, feature: string): boolean {
+  const f = featureInfo(status, feature);
+  if (!f) return true;
+  if (status?.features?.includes(feature)) return true;
+  return (RANK[planOf(status)] ?? 0) >= (RANK[f.plan] ?? 0);
+}
+
+/** What the upgrade dialog is about: a feature, or a tool that needs Pro. */
+export interface UpgradeAsk { feature?: string; plan?: Plan; what?: string }
+interface UpgradeState { ask: UpgradeAsk | null; open(ask: UpgradeAsk): void; close(): void }
+export const useUpgrade = create<UpgradeState>((set) => ({
+  ask: null,
+  open: (ask) => set({ ask }),
+  close: () => set({ ask: null }),
+}));
+
+/** Use a paid feature, or show the upgrade dialog. Returns whether the caller may go ahead. */
+export function requireFeature(feature: string): boolean {
+  const status = useLicence.getState().status;
+  if (can(status, feature)) return true;
+  useUpgrade.getState().open({ feature });
+  return false;
+}

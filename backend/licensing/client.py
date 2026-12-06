@@ -71,7 +71,7 @@ def evaluate(token: Optional[str] = None) -> dict:
     token = _read_token() if token is None else token
     build = build_info()
     base = {
-        "plan": "community", "pro": False, "activated": False, "reason": "",
+        "plan": "community", "pro": False, "enterprise": False, "features": [], "activated": False, "reason": "",
         "device": {"id": device_id()[:8], "name": device_name()},
         "build": build, "policy": policy.public_view(),
     }
@@ -106,7 +106,11 @@ def evaluate(token: Optional[str] = None) -> dict:
         return {**info, "reason": (f"Your licence covers versions released up to {p.get('support_until')}. "
                                    f"This version ({build['version']}) is newer. Renew support to unlock it, "
                                    "or keep using the earlier version, which stays unlocked forever.")}
-    return {**info, "plan": p.get("plan", "pro"), "pro": p.get("plan") == "pro"}
+    plan = p.get("plan", "pro")
+    if plan not in policy.PLAN_RANK or plan == "community":
+        return {**info, "reason": f"This licence is for an unknown plan ({plan}). Update Devvy Studio."}
+    return {**info, "plan": plan, "pro": policy.rank(plan) >= 1, "enterprise": policy.rank(plan) >= 2,
+            "features": policy.features_for(plan)}
 
 
 def is_pro() -> bool:
@@ -215,9 +219,11 @@ async def enforce(request: Request, call_next):
     path = request.url.path
     if request.method != "OPTIONS" and path.startswith("/api/"):
         sub = path[len("/api"):]
-        if policy.route_needs_pro(sub) and not is_pro():
+        need = policy.route_plan(sub)
+        if need != "community" and policy.rank(evaluate().get("plan")) < policy.rank(need):
+            name = "Enterprise" if need == "enterprise" else "Pro"
             return JSONResponse(status_code=402, content={
-                "detail": "This tool is part of Devvy Studio Pro. Activate a licence in Settings to use it.",
-                "code": "pro_required",
+                "detail": f"This is part of Devvy Studio {name}. Activate a licence in Settings to use it.",
+                "code": f"{need}_required", "plan": need,
             })
     return await call_next(request)

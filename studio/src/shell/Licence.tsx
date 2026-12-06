@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { supportEnded, useLicence } from '~/platform/license';
+import { PLAN_NAMES, planOf, supportEnded, useLicence, useUpgrade } from '~/platform/license';
 import { useStore } from '~/state/store';
 import { Badge, Button, Icon, TextInput } from '~/components/ui';
 import type { Tool } from '~/core/types';
@@ -28,18 +28,21 @@ export function LicencePanel() {
   };
   const lic = status?.licence;
   const ended = supportEnded(status);
+  const plan = planOf(status);
+  const openUpgrade = useUpgrade((x) => x.open);
 
   return (
     <div className="rounded-xl border border-line">
       <div className="flex items-center gap-2.5 border-b border-line px-3 py-2.5">
         <Icon name={status?.pro ? 'BadgeCheck' : 'KeyRound'} size={16} className={status?.pro ? 'text-accent' : 'text-fg-subtle'} />
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-fg">{status?.pro ? 'Devvy Studio Pro' : 'Devvy Studio Community'}</div>
+          <div className="text-xs font-medium text-fg">Devvy Studio {PLAN_NAMES[plan]}</div>
           <div className="truncate text-2xs text-fg-subtle">
-            {status?.pro ? `Licensed to ${lic?.name} · ${lic?.email}` : 'Free and open source. Pro adds the backend-powered and advanced tools.'}
+            {status?.pro ? `Licensed to ${lic?.name} · ${lic?.email}` : 'Free and open source, every tool included. Pro adds heavy tools, automation and AI, all on your machine.'}
           </div>
         </div>
-        <Badge tone={status?.pro ? 'accent' : 'muted'}>{status?.pro ? 'Pro' : 'Community'}</Badge>
+        {plan === 'community' && <Button onClick={() => openUpgrade({ plan: 'pro' })}><Icon name="Sparkles" size={13} />Get Pro</Button>}
+        <Badge tone={status?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[plan]}</Badge>
       </div>
 
       {backendUp === false && <div className="px-3 py-2.5 text-xs text-warn">The Devvy backend is not running, so the licence cannot be checked or activated.</div>}
@@ -90,12 +93,16 @@ function Field({ label, value, mono, tone }: { label: string; value: string; mon
 export function ProLock({ tool, what }: { tool: Tool; what?: string }) {
   const set = useStore((s) => s.set);
   const reason = useLicence((s) => s.status?.reason);
+  const openUpgrade = useUpgrade((x) => x.open);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-warn/30 bg-warn/10 text-warn"><Icon name="Lock" size={20} strokeWidth={1.6} /></div>
       <div className="text-sm font-semibold text-fg">{what ?? tool.name} is part of Devvy Studio Pro</div>
-      <p className="max-w-sm text-xs leading-5 text-fg-muted">{reason || 'Pro is a one-time purchase. It includes the first year of support and updates, and it keeps working offline forever.'}</p>
-      <Button variant="primary" size="md" onClick={() => set({ settingsOpen: true })}><Icon name="KeyRound" size={14} />Enter a licence key</Button>
+      <p className="max-w-sm text-xs leading-5 text-fg-muted">{reason || 'Pro runs heavy tools on your own machine. $5 a month, or pay once and keep it forever.'}</p>
+      <div className="flex gap-2">
+        <Button variant="primary" size="md" onClick={() => openUpgrade({ feature: 'backend-tools', what: what ?? tool.name })}><Icon name="Sparkles" size={14} />Get Pro</Button>
+        <Button size="md" onClick={() => set({ settingsOpen: true })}><Icon name="KeyRound" size={14} />Enter a licence key</Button>
+      </div>
     </div>
   );
 }

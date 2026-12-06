@@ -41,6 +41,10 @@ def env(tmp_path, monkeypatch):
     async def pro_route():
         return {"ok": True}
 
+    @app.get("/api/workspaces/list")
+    async def enterprise_route():
+        return {"ok": True}
+
     @app.get("/api/favorites/list")
     async def free_route():
         return {"ok": True}
@@ -194,3 +198,44 @@ def test_one_licence_per_paid_order(env):
     from fastapi import HTTPException
     with pytest.raises(HTTPException):
         env["server"].issue_license("A", "a@example.com", order_id="order_1")
+
+
+def test_plans_free_pro_enterprise(env):
+    pol = env["policy"]
+    # Free: every screen; only heavy backend tools and company features are paid
+    assert pol.route_plan("/favorites/list") == "community"
+    assert pol.route_plan("/grpc/call") == "community" and pol.route_plan("/docker/containers") == "community"
+    assert pol.route_plan("/studio/media/trim") == "pro"
+    assert pol.route_plan("/workspaces/list") == "enterprise"
+    assert pol.bundled()["pro"]["tools"] == [] and pol.bundled()["pro"]["categories"] == []
+    view = pol.public_view()
+    assert view["features"]["batch"]["plan"] == "pro" and view["features"]["mcp"]["plan"] == "enterprise"
+    assert "mcp" not in pol.features_for("pro") and "batch" in pol.features_for("enterprise")
+    assert pol.features_for("community") == []
+
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "community" and s["features"] == [] and s["enterprise"] is False
+    assert env["cc"].get("/api/workspaces/list").json()["code"] == "enterprise_required"
+
+    # Pro unlocks heavy tools but not company features
+    pro = issue(env)
+    env["cc"].post("/api/license/activate", json={"key": pro["key"]})
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "pro" and s["pro"] is True and s["enterprise"] is False and "batch" in s["features"]
+    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    r = env["cc"].get("/api/workspaces/list")
+    assert r.status_code == 402 and r.json()["plan"] == "enterprise"
+    env["cc"].post("/api/license/deactivate")
+
+    # Enterprise includes everything in Pro
+    ent = issue(env, plan="enterprise")
+    env["cc"].post("/api/license/activate", json={"key": ent["key"]})
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "enterprise" and s["pro"] is True and s["enterprise"] is True and "mcp" in s["features"]
+    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].get("/api/workspaces/list").status_code == 200
+
+
+def test_unknown_plans_cannot_be_issued(env):
+    r = env["sc"].post("/api/licensing/admin/issue", json={"name": "X", "email": "x@example.com", "plan": "community"}, headers=env["admin"])
+    assert r.status_code == 422

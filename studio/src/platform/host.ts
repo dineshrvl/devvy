@@ -108,6 +108,12 @@ async function saveBlob(blob: Blob, filename: string) {
 }
 
 /** Save a download through the editor's save dialog. */
+/** Open a web page in the user's browser, wherever the app is running. */
+export async function openExternal(url: string): Promise<void> {
+  if (inHost()) { await request('openExternal', { url }); return; }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 export function hostDownload(blob: Blob, filename: string) {
   saveBlob(blob, filename).catch((e) => console.error('[devvy] save failed', e));
 }

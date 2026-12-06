@@ -17,9 +17,10 @@ export function SectionHead({ eyebrow, title, children, center }: { eyebrow: str
 }
 
 /** A frame for the mockups in the app's own style: an editor tab strip on top, like Devvy and VS Code. */
-export function Window({ title, children, className, bar }: { title: string; children: ReactNode; className?: string; bar?: ReactNode }) {
+export function Window({ title, children, className, bar, interactive }: { title: string; children: ReactNode; className?: string; bar?: ReactNode; interactive?: boolean }) {
+  const label = interactive ? { role: 'group', 'aria-label': `Example: ${title}` } : { role: 'img', 'aria-label': `Illustration: ${title}` };
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-line-strong bg-panel shadow-window', className)} role="img" aria-label={`Illustration: ${title}`}>
+    <div className={cn('overflow-hidden rounded-xl border border-line-strong bg-panel shadow-window', className)} {...label}>
       <div className="flex h-9 items-stretch border-b border-line bg-canvas">
         <div className="relative flex min-w-0 max-w-[70%] items-center gap-2 border-r border-line bg-panel pl-3 pr-3 text-xs text-fg">
           <span className="absolute inset-x-0 top-0 h-[2px] bg-accent" />

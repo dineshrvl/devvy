@@ -44,14 +44,41 @@ def accept_signed(token: str) -> bool:
     return True
 
 
+PLAN_RANK = {"community": 0, "pro": 1, "enterprise": 2}
+
+
+def rank(plan: Optional[str]) -> int:
+    return PLAN_RANK.get(plan or "community", 0)
+
+
+def _matches(path: str, routes) -> bool:
+    return any(path == r or path.startswith(r.rstrip("/") + "/") for r in routes or [])
+
+
+def route_plan(path: str, policy: Optional[dict] = None) -> str:
+    """The lowest plan that may use `path` (the request path after /api)."""
+    p = policy or current()
+    if _matches(path, p.get("enterprise", {}).get("routes")):
+        return "enterprise"
+    if _matches(path, p.get("pro", {}).get("routes")):
+        return "pro"
+    return "community"
+
+
 def route_needs_pro(path: str, policy: Optional[dict] = None) -> bool:
-    """`path` is the request path after /api."""
-    pro = (policy or current()).get("pro", {})
-    return any(path == r or path.startswith(r.rstrip("/") + "/") for r in pro.get("routes", []))
+    """`path` is the request path after /api. True for Pro and Enterprise routes."""
+    return route_plan(path, policy) != "community"
+
+
+def features_for(plan: Optional[str], policy: Optional[dict] = None) -> list:
+    """Names of the paid features `plan` unlocks."""
+    p = policy or current()
+    have = rank(plan)
+    return sorted(k for k, f in (p.get("features") or {}).items() if rank(f.get("plan")) <= have)
 
 
 def public_view(policy: Optional[dict] = None) -> dict:
-    """The part of the policy the app needs to show locks and badges."""
+    """The part of the policy the app needs to show locks, badges and the upgrade dialog."""
     p = policy or current()
     pro = p.get("pro", {})
     return {
@@ -60,4 +87,6 @@ def public_view(policy: Optional[dict] = None) -> dict:
         "tools": pro.get("tools", []),
         "modes": pro.get("modes", []),
         "all_backend_modes": bool(pro.get("all_backend_modes", False)),
+        "features": {k: {"plan": f.get("plan", "pro"), "name": f.get("name", k), "detail": f.get("detail", "")}
+                     for k, f in (p.get("features") or {}).items()},
     }

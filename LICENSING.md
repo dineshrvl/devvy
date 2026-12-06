@@ -11,6 +11,16 @@ Devvy Studio is offered in two editions under two different licences.
 | You must publish your changes | Yes, if you distribute it or let others use it over a network | No |
 | Support and warranty | None | As agreed in the order |
 
+## Plans: Free, Pro, Enterprise
+
+How the editions are sold is set out in `docs/plans.md`. In short: everything a
+person needs is free (Community Edition, AGPL). **Pro** ($5 a month or a
+one-time fee) adds heavy tools, automation and AI that run on the user's own
+machine. **Enterprise** adds the company platform: workspaces, the org tool
+library with governance, the MCP server, SSO and audit. Pro and Enterprise
+code lives in `ee/` folders under the Devvy Commercial Licence; which plan
+unlocks what is listed in `backend/licensing/policy.json`.
+
 ## Which licence applies to which files
 
 - Everything in this repository is licensed under the **AGPL v3**, except:
@@ -65,4 +75,4 @@ point, not as legal advice. Before the first public release:
    `LICENSE-COMMERCIAL.md` and `CLA.md`.
 2. Have a lawyer review `LICENSE-COMMERCIAL.md` and `CLA.md` for your
    jurisdiction.
-3. Decide which features are commercial-only and move them under `ee/`.
+3. Keep Pro and Enterprise code (see `docs/plans.md`) under `ee/` from its first commit.

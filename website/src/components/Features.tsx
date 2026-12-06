@@ -24,7 +24,7 @@ const FEATURES: Feature[] = [
     body: 'Connect your accounts once, then open, save and convert cloud files from any tool. Link an Excel file on your computer to a Google Sheet and keep the two in sync: only changed cells are sent, edits in different cells merge, and when the same cell changed in both places you choose what to keep. Nothing is ever overwritten silently.',
     steps: ['Settings → Connections: sign in to Google, Microsoft or Dropbox in your browser. Devvy never sees your password.', 'Open Google Sheets, choose a sheet, then “Save a linked copy…” to your computer.', 'Work on the file in Excel or SheetVue and press Sync, or let it sync every few minutes or whenever you save.'],
     mock: <Window title="Google Sheets"><div className="h-[330px]"><SheetsSyncView compact /></div></Window>,
-    hint: 'Edit on either side, then press Sync. Edit both to see the conflict dialog. Keeping a file on disk in sync needs the desktop app; on the web, cloud tools need a free account.',
+    hint: 'Edit on either side, then press Sync. Edit both to see the conflict dialog. Linking Office and Google Sheets to files on your computer is a Pro feature of the desktop app.',
   },
   {
     id: 'pdf', eyebrow: 'PDF Studio', title: 'Sign, redact and fill PDFs without uploading them',
@@ -46,7 +46,7 @@ const FEATURES: Feature[] = [
   },
   {
     id: 'vscode', eyebrow: 'In your editor', title: 'Run any text tool on your selection',
-    body: 'The extension brings every tool into VS Code, Cursor, Windsurf and VSCodium. Select text, press Ctrl+Alt+D, pick a tool, and the result replaces the selection, goes below it, opens in a tab or lands on the clipboard. Spreadsheets, PDFs and Office files open in Devvy’s viewers.',
+    body: 'The extension brings every browser tool into VS Code, Cursor, Windsurf and VSCodium, free; Pro adds the heavy tools in one click. Select text, press Ctrl+Alt+D, pick a tool, and the result replaces the selection, goes below it, opens in a tab or lands on the clipboard. Spreadsheets, PDFs and Office files open in Devvy’s viewers.',
     steps: ['Install the extension from the Marketplace or Open VSX.', 'Select some text and press Ctrl+Alt+D (Cmd+Alt+D on macOS).', 'Pick a tool. Ctrl+Alt+Shift+D runs the same tool again.'],
     mock: <VscodeMock />, hint: 'Press the blue button to step through.',
   },

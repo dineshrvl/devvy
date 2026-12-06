@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Toaster } from 'sonner';
+import { UpgradeDialog } from '~/shell/Upgrade';
 import { api } from '~/platform/api';
 import { useStore } from '~/state/store';
 import { ContentPane, IconPane, StatusBar, TabBar, TopBar } from '~/shell/Shell';
@@ -87,6 +88,7 @@ export default function App() {
       </div>
       <Palette />
       <Settings />
+      <UpgradeDialog />
       <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
     </Tooltip.Provider>
   );

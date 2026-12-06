@@ -5,6 +5,7 @@
  * are run in the Devvy panel instead, which opens beside the editor if it is not already open.
  */
 import * as vscode from 'vscode';
+import { backendUp, offerPro } from './backend';
 import * as path from 'node:path';
 import { loadCore, needsBrowser, type TextMode } from './core';
 import { StudioPanel } from './panel';
@@ -43,7 +44,7 @@ async function pickTool(context: vscode.ExtensionContext): Promise<TextMode | un
   const byId = new Map(modes.map((m) => [m.id, m]));
   const item = (m: TextMode): vscode.QuickPickItem & { mode: TextMode } => ({
     label: m.name, description: m.toolName === m.name ? m.category : `${m.toolName} · ${m.category}`,
-    detail: m.description + (m.needsBackend ? '  (needs the Devvy backend)' : ''), mode: m,
+    detail: m.description + (m.needsBackend ? '  (Pro: runs on your machine)' : ''), mode: m,
   });
   const recentItems = recent.map((id) => byId.get(id)).filter((m): m is TextMode => !!m).map(item);
   const rest = modes.filter((m) => !recent.includes(m.id)).sort((a, b) => a.name.localeCompare(b.name)).map(item);
@@ -110,6 +111,7 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   else mode = await pickTool(context);
   if (!mode) { if (slug) void vscode.window.showErrorMessage(`Devvy has no text tool called "${slug}".`); return undefined; }
   await remember(context, mode.id);
+  if (mode.needsBackend && !(await backendUp(settings().backendUrl))) { void offerPro(mode.name); return undefined; }
 
   const doc = editor.document;
   const ranges = targetRanges(doc, editor.selections);
@@ -120,6 +122,7 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   );
 
   const failed = results.find((r): r is { error: string } => 'error' in r);
+  if (failed && /part of Devvy Studio (Pro|Enterprise)/.test(failed.error)) { void offerPro(mode.name); return { slug: mode.id, results }; }
   if (failed) { void vscode.window.showErrorMessage(`${mode.name}: ${failed.error}`); return { slug: mode.id, results }; }
   const idle = results.find((r): r is { idle: string } => 'idle' in r);
   if (idle) { void vscode.window.showInformationMessage(`${mode.name}: ${idle.idle || 'nothing to do with this text.'}`); return { slug: mode.id, results }; }

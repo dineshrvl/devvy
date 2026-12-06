@@ -4,9 +4,9 @@ import { Logo, ThemeButton } from './Nav';
 import { Container } from './ui';
 
 const COLS = [
-  { title: 'Product', links: [['Open the app', SITE.appUrl], ['Download', '#download'], ['All tools', '#tools'], ['Pricing', '#pricing'], ['VS Code extension', DOWNLOADS.extension.marketplace]] },
+  { title: 'Product', links: [['Open the app', SITE.appUrl], ['Download', '#download'], ['All tools', '#tools'], ['Pricing', '#pricing'], ['Enterprise', '#enterprise'], ['VS Code extension', DOWNLOADS.extension.marketplace]] },
   { title: 'Open source', links: [['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['AGPL v3', LICENSING.agpl], ['Commercial licence', LICENSING.commercial], ['Third-party notices', LICENSING.notices]] },
-  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Open Collective', SPONSOR.openCollective], ['Privacy', '#privacy']] },
+  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['Buy me a coffee', SPONSOR.buyMeACoffee], ['Supporters wall', '#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '#privacy']] },
 ];
 
 export function Footer() {
@@ -20,9 +20,8 @@ export function Footer() {
             <div id="privacy" className="mt-6 max-w-sm rounded-xl border border-line bg-panel p-4">
               <div className="text-xs font-semibold text-fg">Privacy</div>
               <p className="mt-1.5 text-xs leading-5 text-fg-muted">
-                Tools run on your device. Files you open in an in-browser tool are not uploaded, stored or seen by us.
-                Server tools say so before they run, and process files only to return your result.
-                Accounts store your email address and what you choose to save or sync. No ads, no selling data.
+                Tools run on your device. Files you open are not uploaded, stored or seen by us, and Pro’s heavy tools run on your own machine too.
+                Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
               </p>
             </div>
           </div>

@@ -1,23 +1,39 @@
 {
-  "version": 1,
-  "_comment": "What is free and what is Pro. Edit this file (or publish a signed copy from the licence server) to change it; nothing else needs to change. 'tools' are screen ids, 'modes' are single tools inside a screen, 'categories' lock a whole category, 'routes' are backend path prefixes under /api.",
+  "version": 2,
+  "_comment": "What each plan unlocks (docs/plans.md). Free is everything not listed here. 'features' are names the app checks with can(feature); 'routes' are backend path prefixes under /api; 'all_backend_modes' marks every tool that runs on the backend. Enterprise includes everything in Pro. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
   "defaults": { "max_devices": 3, "support_months_included": 12 },
   "plans": {
-    "community": { "name": "Community" },
-    "pro": { "name": "Pro" }
+    "community": { "name": "Free", "rank": 0 },
+    "pro": { "name": "Pro", "rank": 1 },
+    "enterprise": { "name": "Enterprise", "rank": 2 }
+  },
+  "features": {
+    "backend-tools": { "plan": "pro", "name": "Heavy tools on your machine", "detail": "Video and audio, OCR, Office to PDF, background removal and PDF compression, set up in one click." },
+    "batch": { "plan": "pro", "name": "Batch and automation", "detail": "Run a tool or workflow on a whole folder, watch folders and schedules." },
+    "ai-authoring": { "plan": "pro", "name": "AI tool authoring", "detail": "Describe a tool and AI builds it into My tools, with your own AI key." },
+    "device-sync": { "plan": "pro", "name": "Sync across your devices", "detail": "Collections, favourites, variables and My tools, through your own Drive, OneDrive or Dropbox." },
+    "office-link": { "plan": "pro", "name": "Office and Sheets linked to local files", "detail": "Keep a Google Sheet or an Office file in step with a file on disk." },
+    "split-view": { "plan": "pro", "name": "Split view", "detail": "Two tools side by side." },
+    "pinned-tabs": { "plan": "pro", "name": "Pinned tabs and saved tab sets", "detail": "Keep your everyday tools open and switch between sets of tabs." },
+    "early-builds": { "plan": "pro", "name": "Early builds", "detail": "Try new versions first and vote on the roadmap." },
+    "mcp": { "plan": "enterprise", "name": "MCP server", "detail": "Let Claude and other AI assistants run your tools, under company policies." },
+    "workspaces": { "plan": "enterprise", "name": "Team workspaces", "detail": "Shared collections, variables and workflows." },
+    "org-tools": { "plan": "enterprise", "name": "Org tool library", "detail": "Publish a tool once and it appears in everyone's sidebar, with versions and staged rollout." },
+    "governance": { "plan": "enterprise", "name": "Governance", "detail": "Reviews and approvals, duplicate detection, approved libraries, owners and expiry." },
+    "sso": { "plan": "enterprise", "name": "SSO and SCIM", "detail": "Sign in with your company identity provider; users are added and removed automatically." },
+    "audit": { "plan": "enterprise", "name": "Roles, audit log and policies", "detail": "Who can do what, a record of what was done, and rules for every install." }
   },
   "pro": {
-    "categories": ["devops"],
-    "tools": [
-      "sheet-vue", "rest-api-tester", "grpc-tester", "ui-recorder", "openapi-to-tests",
-      "smart-json-diff", "data-compare", "ai-assistant"
-    ],
+    "categories": [],
+    "tools": [],
     "modes": [],
     "all_backend_modes": true,
     "routes": [
       "/studio/media", "/studio/ocr", "/studio/image", "/studio/office", "/studio/latex",
-      "/studio/pdf", "/docker", "/s3", "/grpc", "/recorder", "/cron", "/code", "/execute-script",
-      "/openapi", "/compare", "/datasources", "/ai"
+      "/studio/pdf", "/studio/html", "/studio/batch", "/studio/ai"
     ]
+  },
+  "enterprise": {
+    "routes": ["/workspaces", "/org-tools", "/mcp", "/admin"]
   }
 }

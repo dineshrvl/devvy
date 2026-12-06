@@ -243,7 +243,7 @@ function CollectionsPane({ s }: { s: Shell }) {
           )}
         </div>
       )}
-      <p className="mt-3 px-1.5 text-2xs leading-4 text-fg-subtle">Collections are stored by the Devvy backend: the desktop app, or your free account on the web.</p>
+      <p className="mt-3 px-1.5 text-2xs leading-4 text-fg-subtle">Collections and variables are saved on this device. Free, no account.</p>
     </div>
   );
 }
@@ -449,7 +449,7 @@ function GenericView({ t }: { t: ToolEntry }) {
       <a href={`${SITE.appUrl}/?tool=${encodeURIComponent(t.slug)}`} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-semibold text-accent-fg hover:bg-accent/90">
         Try {t.name} free
       </a>
-      <span className="text-2xs text-fg-subtle">{t.needsBackend ? 'Needs a free account on the web, or the desktop app.' : 'Free, no signup, runs in your browser.'}</span>
+      <span className="text-2xs text-fg-subtle">{t.needsBackend ? 'Pro: runs on your own machine, in the desktop app or VS Code.' : 'Free, no signup, runs in your browser.'}</span>
     </div>
   );
 }
@@ -517,7 +517,7 @@ export function AppShell({ s, className }: { s: Shell; className?: string }) {
   const drag = useRef<number | null>(null);
   const activeTab = s.tabs.find((t) => t.id === s.active);
   const t = activeTab ? tool(activeTab.slug) : undefined;
-  const runs = t ? (t.needsBackend ? 'Runs on Devvy servers (free account), or in the desktop app'
+  const runs = t ? (t.needsBackend ? 'Pro: runs on your own machine, in the desktop app or VS Code'
     : t.usesBackendWhenAvailable ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded') : '';
   const paneTitle = RAIL.find((r) => r.id === s.pane)?.label;
 

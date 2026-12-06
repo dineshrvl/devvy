@@ -5,7 +5,7 @@ import { CATEGORIES, type Tool } from '~/core/types';
 import { useStore, type Pane, type Tab } from '~/state/store';
 import { Badge, Empty, Icon, IconButton, Kbd, Select, TextInput, Tip } from '~/components/ui';
 import { cn } from '~/lib/util';
-import { needsPro, useLicence } from '~/platform/license';
+import { PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
 import { HOSTED } from '~/platform/hosted';
@@ -242,6 +242,15 @@ export function TabBar() {
   );
 }
 
+/** The plan this device is on; on Free it opens the upgrade dialog. */
+function PlanChip() {
+  const plan = planOf(useLicence((x) => x.status));
+  const open = useUpgrade((x) => x.open);
+  return plan === 'community'
+    ? <button type="button" onClick={() => open({ plan: 'pro' })} className="flex items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg"><Icon name="Sparkles" size={11} className="text-accent" />Free · Get Pro</button>
+    : <span className="flex items-center gap-1 text-accent"><Icon name="BadgeCheck" size={11} />{PLAN_NAMES[plan]}</span>;
+}
+
 export function StatusBar() {
   const s = useStore();
   const tab = s.tabs.find((t) => t.id === s.activeTabId);
@@ -258,6 +267,7 @@ export function StatusBar() {
       {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? (HOSTED ? 'Runs on Devvy servers (free account), or in the desktop app' : 'Runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
+      <PlanChip />
       <span className="font-mono">v2.0.0</span>
     </footer>
   );

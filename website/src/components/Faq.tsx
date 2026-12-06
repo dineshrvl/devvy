@@ -1,18 +1,19 @@
 import { ChevronDown } from 'lucide-react';
-import { PRICING } from '../config';
 import { TOOLS } from '../data/tools';
 import { Container, SectionHead } from './ui';
 
 const FAQ: { q: string; a: string }[] = [
-  { q: 'Why no signup?', a: `Because ${TOOLS.browser} of the ${TOOLS.total} tools run entirely in your browser. There is nothing for us to store and nothing to bill, so there is nothing to sign up for. You only need an account for the few tools that have to run on a server, and the desktop app doesn’t need one at all.` },
-  { q: 'Are my files uploaded?', a: 'Not by the in-browser tools: they read and write files on your device, and you can check in your browser’s network panel. Tools that run on a server say so on the tool itself, before you run them. In the desktop app, those run on your own computer too.' },
-  { q: 'Which tools need an account?', a: `${TOOLS.backend} of them: OCR, some audio and video operations that need FFmpeg, certificate signing, password-protected Office files, and the cloud connectors (Google Drive and Sheets, OneDrive, Dropbox). The list above marks each with “Needs account”.` },
-  { q: 'What does the free account include?', a: `Server tools with an allowance of ${PRICING.freeAccountMonthlyRuns} runs a month, saved workflows and cloud sync. If you need more, the desktop app runs those tools on your own machine with no allowance.` },
-  { q: 'What is the difference between the web app, the desktop app and the extension?', a: 'They are the same tools and the same workbench. The web app needs nothing installed. The desktop app also runs the heavy tools locally and works fully offline. The extension puts the tools inside your editor and can run them on the text you have selected.' },
-  { q: 'What does a one-time Pro licence mean?', a: 'You pay once and keep the version you bought for good. It includes a year of updates and support. After that you can renew for another year of updates if you want them; if you don’t, everything keeps working.' },
-  { q: 'Is it open source?', a: 'Yes. The Community Edition is under the GNU AGPL v3 on GitHub. A commercial licence is available for organisations that can’t accept the AGPL’s terms.' },
-  { q: 'Does it work offline?', a: 'The desktop app and the extension work with no connection at all. The web app keeps working for in-browser tools once it has loaded.' },
-  { q: 'Which editors does the extension support?', a: 'VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Install from the VS Code Marketplace or Open VSX, or from a .vsix file.' },
+  { q: 'Is it really free?', a: `Yes. Free is a complete toolkit for one person, with no account and no time limit: ${TOOLS.browser} browser tools, SheetVue, the API client, gRPC, DevOps, data compare, collections, variables, your own tools and Workflows. It stays free, because we only charge for what goes beyond one person’s everyday work.` },
+  { q: 'What does Pro add?', a: 'Power for individuals: heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression) with one-click setup, batch runs over whole folders, watch folders and schedules, AI tool authoring with your own AI key, sync across your devices through your own Drive, OneDrive or Dropbox, Office and Google Sheets linked to local files, split view and pinned tabs, and early builds.' },
+  { q: 'One-time or monthly: what is the difference?', a: 'Monthly is $5 a month and always includes the latest version. One-time is a single payment that includes a year of updates; the version you have when that year ends keeps working forever.' },
+  { q: 'Does Pro need your servers?', a: 'No. Everything in Pro runs on your machine: the heavy tools install into the app’s or extension’s own folder and start when you need them. Sync goes through your own cloud storage. Your files are never sent to us.' },
+  { q: 'Are my files uploaded?', a: 'No. The browser tools read and write files on your device, and you can check in your browser’s network panel. Pro’s heavy tools run on your own computer too. Cloud tools only talk to the service you connect, such as Google Drive.' },
+  { q: 'What do I get for a coffee?', a: 'A coffee is a thank-you, not a purchase, so it unlocks no features. Supporters get their name on the Supporters wall (here and in the app’s About page) and a mention in the release notes, and five coffees get you a free month of Pro.' },
+  { q: 'Is it open source?', a: 'Yes. Devvy is under the GNU AGPL v3 on GitHub. The Pro and Enterprise code lives in ee/ folders under a commercial licence.' },
+  { q: 'What about VS Code and Cursor?', a: 'The extension is free and includes every browser tool, run on your selection, plus Devvy’s editors for spreadsheets, PDFs and Office files. Upgrading to Pro unlocks the heavy tools in one click; they start and stop with VS Code. Enterprise adds your company workspace and org tools.' },
+  { q: 'What is Enterprise, and is it available?', a: 'Enterprise makes Devvy your company’s tool platform: shared workspaces, an org tool library with review and governance, an MCP server for Claude and other assistants, SSO, SCIM and audit log, self-hosted or hosted, priced yearly per user. It is on our roadmap and not available yet; talk to us to join early access.' },
+  { q: 'What is the difference between the web app, the desktop app and the extension?', a: 'They are the same tools and the same workbench. The web app needs nothing installed. The desktop app works fully offline and, with Pro, runs the heavy tools on your computer. The extension puts the tools inside your editor and can run them on the text you have selected.' },
+  { q: 'Does it work offline?', a: 'The desktop app and the extension work with no connection at all. The web app keeps working for browser tools once it has loaded.' },
 ];
 
 export function Faq() {

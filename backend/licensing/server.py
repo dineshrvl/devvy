@@ -272,7 +272,7 @@ def _admin(authorization: Optional[str]) -> None:
 class IssueReq(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    plan: str = Field(default="pro", pattern=r"^[a-z]+$")
+    plan: str = Field(default="pro", pattern=r"^(pro|enterprise)$")
     max_devices: Optional[int] = None
     support_months: Optional[int] = Field(default=None, ge=0, le=1200)
     notes: str = ""

@@ -1,62 +1,172 @@
-import { Check, Heart } from 'lucide-react';
-import { LICENSING, PRICING, SITE, SPONSOR, isPlaceholderPrice } from '../config';
+import { useState } from 'react';
+import { Check, Coffee, HardDrive, Heart, Minus } from 'lucide-react';
+import { COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
 import { Container, GithubMark, SectionHead, cn } from './ui';
+
+type Billing = 'monthly' | 'once';
+
+function Price({ price, cadence }: { price: string; cadence: string }) {
+  const tbd = isPlaceholderPrice(price);
+  return (
+    <>
+      <div className="mt-4 flex items-baseline gap-2">
+        <span className="text-4xl font-semibold tracking-tight text-fg">{price}</span>
+        {tbd && <span className="chip">set at launch</span>}
+      </div>
+      <div className="mt-1 text-xs text-fg-subtle">{cadence}</div>
+    </>
+  );
+}
+
+function PlanCard({ p }: { p: Plan }) {
+  const [billing, setBilling] = useState<Billing>('monthly');
+  const once = billing === 'once' && p.oneTime;
+  return (
+    <div className={cn('relative flex flex-col rounded-2xl border bg-panel p-6', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
+      {p.highlight && <span className="absolute -top-3 left-6 rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-fg">Most popular</span>}
+      <div className="flex items-center justify-between gap-3">
+        <div className="font-mono text-sm font-semibold text-fg">{p.name}</div>
+        {p.oneTime && (
+          <div className="flex rounded-md border border-line bg-canvas p-0.5 text-2xs font-medium" role="group" aria-label="Pro billing">
+            {([['monthly', 'Monthly'], ['once', 'One-time']] as [Billing, string][]).map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={billing === v} onClick={() => setBilling(v)}
+                className={cn('rounded px-2 py-0.5', billing === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {once ? <Price price={once.price} cadence={once.cadence} /> : <Price price={p.price} cadence={p.cadence} />}
+      <p className="mt-4 text-sm leading-6 text-fg-muted">{once ? once.detail : p.blurb}</p>
+      <ul className="mt-5 flex-1 space-y-2.5">
+        {p.features.map((f) => (
+          <li key={f} className="flex gap-2.5 text-sm text-fg-muted">
+            <Check size={15} className="mt-0.5 shrink-0 text-accent" />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or pay once: a year of updates included, and the version you have keeps working forever.</div>}
+      {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
+      <a href={p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{p.cta.label}</a>
+    </div>
+  );
+}
+
+function Mark({ v }: { v: boolean | string }) {
+  if (v === true) return <Check size={15} className="mx-auto text-accent" aria-label="Included" />;
+  if (v === false) return <Minus size={14} className="mx-auto text-fg-subtle/50" aria-label="Not included" />;
+  return <span className="text-2xs leading-4 text-fg-muted">{v}</span>;
+}
+
+function Comparison() {
+  const heads = PRICING.plans.map((p) => p.name);
+  return (
+    <div className="mt-6 overflow-hidden rounded-xl border border-line bg-panel">
+      <div className="scroll-thin overflow-x-auto">
+        <table className="w-full min-w-[620px] border-collapse text-left text-xs">
+          <caption className="sr-only">What each plan includes</caption>
+          <thead>
+            <tr className="border-b border-line bg-canvas">
+              <th scope="col" className="px-4 py-3 font-mono text-2xs font-medium text-fg-subtle">{'// compare plans'}</th>
+              {heads.map((h, i) => (
+                <th key={h} scope="col" className={cn('w-[17%] px-3 py-3 text-center font-mono text-xs font-semibold', i === 1 ? 'text-accent' : 'text-fg')}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          {COMPARISON.map((g) => (
+            <tbody key={g.group}>
+              <tr className="border-b border-line">
+                <th colSpan={4} scope="colgroup" className="bg-raised/60 px-4 py-1.5 font-mono text-2xs font-semibold uppercase tracking-wider text-fg-subtle">{g.group}</th>
+              </tr>
+              {g.rows.map((r) => (
+                <tr key={r.label} className="border-b border-line last:border-0 hover:bg-hover/40">
+                  <th scope="row" className="px-4 py-2.5 font-normal leading-5 text-fg-muted">{r.label}</th>
+                  {r.v.map((v, i) => <td key={i} className={cn('px-3 py-2.5 text-center', i === 1 && 'bg-accent/[0.04]')}><Mark v={v} /></td>)}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Supporters wall: names of people who bought a coffee. Empty until the first one. */
+export function SupportersWall() {
+  return (
+    <div id="supporters" className="flex flex-col rounded-xl border border-line bg-canvas p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="font-mono text-2xs font-semibold text-fg-subtle">{'// supporters wall'}</div>
+        <span className="chip">{SUPPORTERS.length} {SUPPORTERS.length === 1 ? 'supporter' : 'supporters'}</span>
+      </div>
+      {SUPPORTERS.length ? (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {SUPPORTERS.map((n) => <li key={n} className="chip text-fg"><Heart size={10} className="text-danger" />{n}</li>)}
+        </ul>
+      ) : (
+        <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong px-4 py-5 text-center">
+          <Coffee size={18} className="text-fg-subtle" />
+          <div className="text-sm font-semibold text-fg">Be the first</div>
+          <p className="text-xs leading-5 text-fg-muted">Buy a coffee and your name goes here and in the app’s About page.</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function Pricing() {
   return (
     <section id="pricing" className="border-t border-line py-24">
       <Container>
-        <SectionHead eyebrow="Pricing" title="Free to use. Pay once if you want it all offline." center>
-          Every in-browser tool is free with no account and no limit. Create a free account when you need the server tools.
-          Buy Pro once to run everything on your own machine.
+        <SectionHead eyebrow="Pricing" title="Free for you. Pro for power. Enterprise for your company." center>
+          The free toolkit is complete for one person and open source. Pro adds heavy files, automation and AI for $5 a month,
+          or once. Enterprise turns Devvy into your company’s tool platform.
         </SectionHead>
-        <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {PRICING.plans.map((p) => (
-            <div key={p.id} className={cn('relative flex flex-col rounded-2xl border bg-panel p-6', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
-              {p.highlight && <span className="absolute -top-3 left-6 rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-fg">Own it</span>}
-              <div className="text-sm font-semibold text-fg">{p.name}</div>
-              <div className="mt-4 flex items-baseline gap-2">
-                {isPlaceholderPrice(p.price)
-                  ? <span className="text-2xl font-semibold tracking-tight text-fg">Price at launch</span>
-                  : <span className="text-4xl font-semibold tracking-tight text-fg">{p.price}</span>}
-              </div>
-              <div className="mt-1 text-xs text-fg-subtle">{p.cadence}</div>
-              <p className="mt-4 text-sm leading-6 text-fg-muted">{p.blurb}</p>
-              <ul className="mt-5 flex-1 space-y-2.5">
-                {p.features.map((f) => (
-                  <li key={f} className="flex gap-2.5 text-sm text-fg-muted">
-                    <Check size={15} className="mt-0.5 shrink-0 text-accent" />
-                    <span>{f.replace('Monthly allowance of server runs', `${PRICING.freeAccountMonthlyRuns} server runs a month`)}</span>
-                  </li>
-                ))}
-              </ul>
-              {p.note && <div className="mt-4 text-2xs text-fg-subtle">{isPlaceholderPrice(p.note) ? 'Optional yearly renewal for updates and support; price at launch' : p.note}</div>}
-              <a href={p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{p.cta.label}</a>
-            </div>
-          ))}
+
+        <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {PRICING.plans.map((p) => <PlanCard key={p.id} p={p} />)}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
-          <div className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-raised text-fg"><GithubMark size={22} /></div>
+        <div className="mt-6 flex items-center justify-center gap-2 text-center text-sm text-fg-muted">
+          <HardDrive size={15} className="shrink-0 text-accent" />
+          <span><span className="font-semibold text-fg">Everything in Pro runs on your machine.</span> It needs no Devvy server.</span>
+        </div>
+
+        <Comparison />
+
+        {/* Buy me a coffee */}
+        <div className="card mt-6 grid grid-cols-1 gap-6 p-6 lg:grid-cols-[3fr_2fr]">
+          <div className="flex flex-col gap-4 sm:flex-row">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warn/10 text-warn"><Coffee size={20} /></div>
             <div className="flex-1">
-              <div className="text-sm font-semibold text-fg">Open source</div>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">
-                The Community Edition is free software under the <a className="text-accent hover:underline" href={LICENSING.agpl}>GNU AGPL v3</a>, on GitHub.
-                Organisations that can’t use AGPL software can buy a <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
-              </p>
-            </div>
-            <a href={SITE.github} className="btn-ghost shrink-0">View source</a>
-          </div>
-          <div className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger"><Heart size={20} /></div>
-            <div className="flex-1">
-              <div className="text-sm font-semibold text-fg">Sponsor the project</div>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">
-                Use it for free and want to help? Sponsor on <a className="text-accent hover:underline" href={SPONSOR.githubSponsors}>GitHub Sponsors</a> or <a className="text-accent hover:underline" href={SPONSOR.openCollective}>Open Collective</a>.
-              </p>
+              <div className="font-mono text-2xs text-fg-subtle">{'// buy me a coffee'}</div>
+              <div className="mt-1 text-base font-semibold text-fg">A thank-you, not a purchase</div>
+              <p className="mt-1 text-sm leading-6 text-fg-muted">Use Devvy for free and want to say thanks? A coffee unlocks no features; it keeps the project going. Supporters get:</p>
+              <ul className="mt-3 space-y-2">
+                {COFFEE_PERKS.map((f) => (
+                  <li key={f} className="flex gap-2.5 text-sm text-fg-muted"><Heart size={14} className="mt-1 shrink-0 text-danger" /><span>{f}</span></li>
+                ))}
+              </ul>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <a href={SPONSOR.buyMeACoffee} className="btn-primary"><Coffee size={16} />Buy me a coffee</a>
+                <a href={SPONSOR.githubSponsors} className="btn-ghost"><GithubMark size={15} />GitHub Sponsors</a>
+              </div>
             </div>
           </div>
+          <SupportersWall />
+        </div>
+
+        <div className="card mt-4 flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-raised text-fg"><GithubMark size={22} /></div>
+          <div className="flex-1">
+            <div className="text-sm font-semibold text-fg">Open source</div>
+            <p className="mt-1 text-sm leading-6 text-fg-muted">
+              Devvy is free software under the <a className="text-accent hover:underline" href={LICENSING.agpl}>GNU AGPL v3</a>, on GitHub.
+              The Pro and Enterprise code lives in <code className="font-mono text-xs text-fg">ee/</code> folders under a <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
+            </p>
+          </div>
+          <a href={SITE.github} className="btn-ghost shrink-0">View source</a>
         </div>
       </Container>
     </section>

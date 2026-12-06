@@ -1,0 +1,91 @@
+# Plans: Free, Pro, Enterprise
+
+The approved product, pricing and distribution model. Code, website and extension follow this file;
+change it first when the model changes.
+
+## In one line each
+
+- **Free**: a complete toolkit for one person. Open source (AGPL). Optional "Buy me a coffee".
+- **Pro**: power for individuals: heavy files, automation, AI. Everything runs on the user's own
+  machine, so a Pro user costs us nothing to serve. $5 a month, or a one-time fee that includes a
+  year of updates and keeps working forever.
+- **Enterprise**: Devvy as the company's tool platform: shared workspaces, an org tool library with
+  governance, MCP for AI assistants, SSO and audit. Yearly contract per user, self-hosted or hosted.
+
+## What each plan includes
+
+| | Free | Pro | Enterprise |
+|---|---|---|---|
+| All browser tools (text, JSON, data, code, most PDF and image tools) | ✓ | ✓ | ✓ |
+| SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ | ✓ |
+| Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
+| Collections and variables, saved on this device | ✓ | ✓ | ✓ |
+| My tools (your own sandboxed tools), Workflows | ✓ | ✓ | ✓ |
+| Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression), one-click setup | | ✓ | ✓ |
+| Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
+| AI tool authoring with your own AI key | | ✓ | ✓ with review |
+| Sync across your devices through your own Drive, OneDrive or Dropbox | | ✓ | ✓ via the company server |
+| Office and Google Sheets linked to local files (desktop) | | ✓ | ✓ |
+| Split view, pinned tabs, saved tab sets | | ✓ | ✓ |
+| Early builds, vote on the roadmap | | ✓ | ✓ |
+| MCP server for Claude and other assistants, with policies | | | ✓ |
+| Team workspaces: shared collections, variables, workflows | | | ✓ |
+| Org tool library: publish to everyone, versions, staged rollout | | | ✓ |
+| Governance: approvals, duplicate detection, approved libraries, owners, expiry | | | ✓ |
+| SSO, SCIM, roles, audit log, policies | | | ✓ |
+| Managed desktop installs, central processing, self-hosting | | | ✓ |
+| Support | Community (GitHub) | Email, best effort | Contracted, SLA |
+
+Rule of thumb: charge for what a company needs, never for what one person needs to do their work.
+
+## Buy me a coffee
+
+A thank-you, not a purchase. It unlocks no features (or it would undercut Pro). Supporters get:
+their name on the Supporters wall (website and the app's About page), a mention in release notes,
+and, for five coffees, a free month of Pro.
+
+## Distribution
+
+| Where | Free | Upgrade path inside it |
+|---|---|---|
+| Web (app.thedevvy.com) | Browser tools, local collections | Pro features prompt "Get Pro"; heavy tools point to desktop / VS Code with Pro |
+| Desktop (Windows, macOS, Linux) | Everything free | Pro: activate a key; the backend pack downloads in one click. Enterprise: sign in to the company workspace |
+| VS Code and Cursor | Every browser tool, run on selection, custom editors | Pro: heavy tools, set up in one click, started and stopped with VS Code. Enterprise: workspace, org tools |
+| MCP | Not available | Enterprise only |
+| Source | GitHub, AGPL; Enterprise and Pro code in `ee/` folders under the commercial licence | |
+
+The user never starts a server. The backend pack is self-contained (its own Python, ffmpeg, qpdf,
+Tesseract), installed into the app's or extension's own folder, started on demand on a random local
+port with a secret, restarted if it crashes, and updated in the background. LibreOffice and AI models
+download on first use. If the desktop app is installed, VS Code uses its backend.
+
+## How entitlements work in code
+
+- `backend/licensing/policy.json` is the single list of what is paid: `pro.features`,
+  `enterprise.features`, backend `routes` per plan. A newer signed policy from the licence server
+  overrides the bundled one, so the line can move without a release.
+- A licence key carries a `plan` (`pro` or `enterprise`). Enterprise includes everything in Pro.
+- Pro one-time keys are perpetual: a build released while the key's update period was active stays
+  unlocked forever (`support_until` compared with the build's release date, never the clock).
+- The app asks `can(feature)`; a locked feature shows the upgrade dialog, which names the plan that
+  unlocks it and links to pricing.
+
+## Roadmap
+
+1. Entitlements (Free, Pro, Enterprise) in licence, policy, app, extension; upgrade prompts. **Done in this change.**
+2. Website: pricing, Enterprise page, Supporters and Buy me a coffee. **Done in this change.**
+3. Local-first collections: browser storage without a backend, the backend when present. **Done in this change.**
+4. Backend pack: standalone build per platform, one-click install and lifecycle in desktop and VS Code.
+5. Windows installer (and signing), then macOS signing and notarisation.
+6. Pro features: batch and watch folders, AI tool authoring (BYO key), device sync through the user's cloud, split view and pinned tabs.
+7. Workspace server (Enterprise): accounts, workspaces, shared collections, sync.
+8. Org tool library and governance: publish, review, versions, rollout, duplicate detection, approved libraries.
+9. MCP server (Enterprise), with policies.
+10. SSO and SCIM, roles, audit log, admin console, managed installs.
+
+## Owner inputs still needed
+
+- One-time Pro price (suggested $49–79 with a year of updates).
+- Buy me a coffee page name.
+- Enterprise contact: email or booking link.
+- Payment provider that handles worldwide sales tax (Paddle or Lemon Squeezy suggested).

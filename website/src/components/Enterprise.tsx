@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { AlertTriangle, Bot, Building2, Check, CheckCircle2, FolderTree, KeyRound, Library, RotateCcw, Server, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
+import { ENTERPRISE, enterpriseMailto } from '../config';
+import { Container, SectionHead, Window, cn } from './ui';
+
+const PILLARS = [
+  { icon: Sparkles, title: 'AI tool authoring, with review', body: 'Anyone can describe a tool and let AI write it. Nothing reaches colleagues until a reviewer approves it.' },
+  { icon: ShieldCheck, title: 'Governance against tool sprawl', body: 'Approvals, duplicate detection, approved libraries with pinned versions and licence and vulnerability checks, and an owner and expiry date on every tool.' },
+  { icon: Library, title: 'Org tool library', body: 'Publish once and the tool appears in everyone’s sidebar, marked “from Acme”. Versions and staged rollout to a group first.' },
+  { icon: FolderTree, title: 'Shared workspaces', body: 'Collections, variables and workflows shared with your team instead of copied between machines.' },
+  { icon: Bot, title: 'MCP for Claude and other assistants', body: 'Your approved tools, available to AI assistants through an MCP server, with policies on who and what may call them.' },
+  { icon: KeyRound, title: 'SSO, SCIM, roles, audit log', body: 'Sign in with your identity provider, provision users automatically, and keep a record of who ran and published what.' },
+  { icon: Server, title: 'Self-hosted or hosted', body: 'Run the workspace server yourself or let us host it. Managed desktop installs, central processing, contracted support with an SLA.' },
+];
+
+type Review = 'pending' | 'approved' | 'changes';
+
+const CHECKS = [
+  { ok: false, label: 'Duplicates', detail: 'Similar to “Mask PII” (87%)' },
+  { ok: true, label: 'Permissions', detail: 'None: no network, no file access' },
+  { ok: true, label: 'Libraries', detail: 'Approved: re2 1.1.0 (pinned), MIT, no known vulnerabilities' },
+  { ok: true, label: 'Tests', detail: '4 / 4 passed' },
+];
+
+/** A tool review card from the (planned) org tool library. Approve / Request changes switch its state. */
+function ReviewMock() {
+  const [state, setState] = useState<Review>('pending');
+  return (
+    <Window title="Review — Mask customer IDs" interactive
+      bar={<span className={cn('rounded px-1.5 py-0.5 font-mono text-[10px]', state === 'approved' ? 'bg-ok/15 text-ok' : state === 'changes' ? 'bg-warn/15 text-warn' : 'bg-info/15 text-info')}>
+        {state === 'approved' ? 'approved' : state === 'changes' ? 'changes requested' : 'in review'}
+      </span>}>
+      <div className="p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent"><Sparkles size={17} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-fg">Mask customer IDs</div>
+            <div className="mt-0.5 text-2xs leading-4 text-fg-subtle">Submitted by Priya (Support) · written with AI · v1.0.0 · owner: Support · expires in 12 months</div>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-lg border border-line bg-canvas">
+          <div className="border-b border-line px-3 py-1.5 font-mono text-[10px] text-fg-subtle">{'// automatic checks'}</div>
+          <ul className="divide-y divide-line">
+            {CHECKS.map((c) => (
+              <li key={c.label} className="flex items-start gap-2.5 px-3 py-2 text-xs">
+                {c.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-ok" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />}
+                <span className="w-20 shrink-0 font-medium text-fg">{c.label}</span>
+                <span className="min-w-0 flex-1 text-fg-muted">{c.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-4 min-h-[76px]" aria-live="polite">
+          {state === 'pending' && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={() => setState('approved')} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-xs font-semibold text-accent-fg hover:bg-accent/90"><Check size={13} />Approve and publish</button>
+              <button type="button" onClick={() => setState('changes')} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-panel px-3 text-xs font-semibold text-fg hover:bg-hover"><Undo2 size={13} />Request changes</button>
+            </div>
+          )}
+          {state !== 'pending' && (
+            <div className={cn('flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs leading-5', state === 'approved' ? 'border-ok/30 bg-ok/10' : 'border-warn/30 bg-warn/10')}>
+              {state === 'approved' ? <Building2 size={14} className="mt-0.5 shrink-0 text-ok" /> : <Undo2 size={14} className="mt-0.5 shrink-0 text-warn" />}
+              <span className="flex-1 text-fg-muted">
+                {state === 'approved'
+                  ? <><span className="font-semibold text-fg">Published as v1.0.0.</span> Rolling out to Support first (10%), then everyone. It appears in their sidebar as “from Acme”.</>
+                  : <><span className="font-semibold text-fg">Sent back to Priya:</span> “Mask PII” already does most of this. Could you add customer IDs to it instead?</>}
+              </span>
+              <button type="button" onClick={() => setState('pending')} className="flex shrink-0 items-center gap-1 text-2xs text-fg-subtle hover:text-fg"><RotateCcw size={11} />Reset</button>
+            </div>
+          )}
+        </div>
+      </div>
+    </Window>
+  );
+}
+
+export function Enterprise() {
+  return (
+    <section id="enterprise" className="border-t border-line bg-panel/40 py-24">
+      <Container>
+        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_minmax(0,460px)]">
+          <div>
+            <span className="chip mb-5 border-accent/40 text-accent"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Enterprise · early access</span>
+            <SectionHead eyebrow="Enterprise" title="More than a toolkit: your company’s tool platform">
+              Your people already write little tools and scripts. Enterprise gives them one place to build, review, share and govern
+              them, and hands the approved ones to your AI assistants. It is on our roadmap and not available yet: we are building it
+              with early-access companies.
+            </SectionHead>
+            <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+              {PILLARS.map((p) => (
+                <div key={p.title} className="flex gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><p.icon size={16} /></span>
+                  <div>
+                    <div className="text-sm font-semibold text-fg">{p.title}</div>
+                    <p className="mt-1 text-sm leading-6 text-fg-muted">{p.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:sticky lg:top-20">
+            <ReviewMock />
+            <p className="mt-3 text-center text-2xs text-fg-subtle">A preview of the planned review flow. Try Approve or Request changes.</p>
+            <div className="card mt-6 p-5">
+              <div className="text-sm font-semibold text-fg">Yearly, per user. Self-hosted or hosted.</div>
+              <p className="mt-1 text-sm leading-6 text-fg-muted">Tell us how your teams use tools today, and we will shape early access around it.</p>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <a href={enterpriseMailto('Devvy Studio Enterprise')} className="btn-primary flex-1">Talk to us</a>
+                <a href={enterpriseMailto('Devvy Studio Enterprise early access')} className="btn-ghost flex-1">Join early access</a>
+              </div>
+              {ENTERPRISE.bookingUrl && <a href={ENTERPRISE.bookingUrl} className="mt-3 block text-center text-xs text-accent hover:underline">Or book a call</a>}
+            </div>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}

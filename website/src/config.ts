@@ -43,11 +43,21 @@ export const DOWNLOADS = {
   },
 };
 
-/** PLACEHOLDER: sponsorship pages. */
+/** PLACEHOLDER: support pages. Buy me a coffee is a thank-you and unlocks no features. */
 export const SPONSOR = {
+  /** PLACEHOLDER: the Buy me a coffee page name is not decided yet. */
+  buyMeACoffee: 'https://buymeacoffee.com/devvy',
   githubSponsors: 'https://github.com/sponsors/dineshrvl',
-  openCollective: 'https://opencollective.com/devvy',
 };
+
+/** PLACEHOLDER: Enterprise contact. Set bookingUrl to a calendar link to offer "Book a call". */
+export const ENTERPRISE = {
+  email: SITE.email,
+  bookingUrl: '',
+};
+
+export const enterpriseMailto = (subject = 'Devvy Studio Enterprise') =>
+  `mailto:${ENTERPRISE.email}?subject=${encodeURIComponent(subject)}`;
 
 export const LICENSING = {
   agpl: `${SITE.github}/blob/main/LICENSE`,
@@ -58,54 +68,98 @@ export const LICENSING = {
 };
 
 export interface Plan {
-  id: string;
+  id: 'free' | 'pro' | 'enterprise';
   name: string;
-  /** Shown large. PLACEHOLDER values are marked with a dash until the owner sets them. */
+  /** Shown large. PLACEHOLDER values contain a dash ('$—') and render as "set at launch". */
   price: string;
   cadence: string;
   blurb: string;
   features: string[];
   cta: { label: string; href: string };
   highlight?: boolean;
-  note?: string;
+  /** Pro only: the one-time option shown in the monthly / one-time toggle. */
+  oneTime?: { price: string; cadence: string; detail: string };
 }
 
 /**
- * Pricing. PLACEHOLDER: the Pro and Team prices, the renewal price, the free account allowance
- * and the checkout links are not decided yet. Prices shown as '$—' render as "set at launch".
+ * Pricing: Free, Pro and Enterprise, as approved in docs/plans.md. PLACEHOLDER: the one-time Pro
+ * price and the checkout links are not decided yet. Prices shown as '$—' render as "set at launch".
  */
 export const PRICING = {
   currency: 'USD',
-  /** PLACEHOLDER: backend tool runs included with a free account each month. */
-  freeAccountMonthlyRuns: 100,
   plans: [
     {
-      id: 'free', name: 'Free', price: '$0', cadence: 'forever, no signup',
-      blurb: 'Every tool that runs in your browser, as much as you like.',
-      features: ['825+ in-browser tools, unlimited', 'Nothing uploaded: files stay on your device', 'Tabs, search, variables, saved state', 'Works offline once loaded'],
+      id: 'free', name: 'Free', price: '$0', cadence: 'forever',
+      blurb: 'A complete toolkit for one person. Open source, no account.',
+      features: ['Every browser tool: text, JSON, data, code, most PDF and image tools', 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', 'Tabs, favourites, recent, command palette', 'Collections and variables, saved on this device', 'My tools and Workflows'],
       cta: { label: 'Open the app', href: SITE.appUrl },
     },
     {
-      id: 'account', name: 'Free account', price: '$0', cadence: 'sign in with email or Google',
-      blurb: 'Adds the tools that need a server, with a monthly allowance.',
-      features: ['Everything in Free', 'Server tools: OCR, video frames, PDF signing, cloud files', 'Monthly allowance of server runs', 'Saved workflows and cloud sync'],
-      cta: { label: 'Create a free account', href: `${SITE.appUrl}/?signup=1` },
-    },
-    {
-      id: 'pro', name: 'Pro licence', price: '$—', cadence: 'one-time payment',
-      blurb: 'Every tool, on your own machine, with no allowance and no account.',
-      features: ['Every Pro feature unlocked in the desktop app and editor extension', 'All tools offline, including the heavy ones', 'No account and no monthly allowance', '1 year of updates and support included', 'Keep the version you bought, forever'],
-      cta: { label: 'Buy Pro', href: '#download' }, // PLACEHOLDER: checkout link
+      id: 'pro', name: 'Pro', price: '$5', cadence: 'per month',
+      blurb: 'Power for individuals: heavy files, automation and AI, all on your own machine.',
+      features: ['Everything in Free', 'Heavy tools on your machine: media, OCR, Office to PDF, background removal, PDF compression (one-click setup coming soon)', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Office and Google Sheets linked to local files (desktop)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap'],
+      cta: { label: 'Get Pro', href: '#download' }, // PLACEHOLDER: checkout link
       highlight: true,
-      note: 'Renewal: $— / year, optional', // PLACEHOLDER: renewal price
+      // PLACEHOLDER: one-time Pro price
+      oneTime: { price: '$—', cadence: 'one-time', detail: 'Includes a year of updates and keeps working forever.' },
     },
     {
-      id: 'team', name: 'Team & Business', price: '$—', cadence: 'per seat, volume pricing',
-      blurb: 'Pro for a whole team, with a commercial licence.',
-      features: ['Everything in Pro, per seat', 'Commercial licence (no AGPL obligations)', 'Central licence management', 'Priority support and invoicing'],
-      cta: { label: 'Talk to us', href: `mailto:${SITE.email}?subject=Devvy%20Studio%20for%20teams` },
+      id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly, per user',
+      blurb: 'Devvy as your company’s tool platform. Self-hosted or hosted.',
+      features: ['Everything in Pro', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
+      cta: { label: 'Talk to us', href: enterpriseMailto() },
     },
   ] as Plan[],
 };
+
+type Cell = boolean | string;
+/** The full comparison, row for row from docs/plans.md. Values: [Free, Pro, Enterprise]. */
+export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell, Cell] }[] }[] = [
+  {
+    group: 'Toolkit', rows: [
+      { label: 'All browser tools (text, JSON, data, code, most PDF and image tools)', v: [true, true, true] },
+      { label: 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', v: [true, true, true] },
+      { label: 'Tabs, favourites, recent, command palette', v: [true, true, true] },
+      { label: 'Collections and variables, saved on this device', v: [true, true, true] },
+      { label: 'My tools (your own sandboxed tools), Workflows', v: [true, true, true] },
+    ],
+  },
+  {
+    group: 'Power', rows: [
+      { label: 'Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression); one-click setup coming soon', v: [false, true, true] },
+      { label: 'Batch and automation: whole folders, watch folders, schedules (coming soon)', v: [false, true, true] },
+      { label: 'AI tool authoring with your own AI key (coming soon)', v: [false, true, 'With review'] },
+      { label: 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', v: [false, true, 'Via the company server'] },
+      { label: 'Office and Google Sheets linked to local files (desktop)', v: [false, true, true] },
+      { label: 'Split view, pinned tabs, saved tab sets (coming soon)', v: [false, true, true] },
+      { label: 'Early builds, vote on the roadmap', v: [false, true, true] },
+    ],
+  },
+  {
+    group: 'Company', rows: [
+      { label: 'MCP server for Claude and other assistants, with policies', v: [false, false, true] },
+      { label: 'Team workspaces: shared collections, variables, workflows', v: [false, false, true] },
+      { label: 'Org tool library: publish to everyone, versions, staged rollout', v: [false, false, true] },
+      { label: 'Governance: approvals, duplicate detection, approved libraries, owners, expiry', v: [false, false, true] },
+      { label: 'SSO, SCIM, roles, audit log, policies', v: [false, false, true] },
+      { label: 'Managed desktop installs, central processing, self-hosting', v: [false, false, true] },
+    ],
+  },
+  {
+    group: 'Support', rows: [
+      { label: 'Support', v: ['Community (GitHub)', 'Email, best effort', 'Contracted, SLA'] },
+    ],
+  },
+];
+
+/** What a Buy me a coffee supporter gets. A thank-you: it unlocks no features. */
+export const COFFEE_PERKS = [
+  'Your name on the Supporters wall, here and in the app’s About page',
+  'A mention in the release notes',
+  'Five coffees = a free month of Pro',
+];
+
+/** PLACEHOLDER: supporter names for the Supporters wall. Empty shows "Be the first". */
+export const SUPPORTERS: string[] = [];
 
 export const isPlaceholderPrice = (p: string) => p.includes('—');

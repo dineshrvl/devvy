@@ -20,7 +20,7 @@ function CatChip({ id, size = 20 }: { id: string; size?: number }) {
 }
 
 function RunsWhere({ t, long }: { t: ToolEntry; long?: boolean }) {
-  if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Runs on a server: free account on the web, or on your own computer in the desktop app' : 'Free account'}</span>;
+  if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Heavy tool: runs on your own machine with Pro, in the desktop app or VS Code' : 'Pro, on your machine'}</span>;
   if (long && t.usesBackendWhenAvailable) return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />Runs in your browser; the desktop app can also use its built-in engine for big files</span>;
   return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />{long ? 'Runs in your browser: nothing is uploaded, no signup' : 'In browser'}</span>;
 }
@@ -127,8 +127,8 @@ export function ToolsList() {
     <section id="tools" className="border-t border-line py-24">
       <Container>
         <SectionHead eyebrow="Explorer" title={`All ${TOOLS.total} tools`}>
-          {TOOLS.browser} run entirely in your browser. {TOOLS.backend} need a server (OCR, video frames, certificate signing, cloud files):
-          on the web they come with a free account, and the desktop app runs them on your own computer. Click a tool for details.
+          {TOOLS.browser} run entirely in your browser. {TOOLS.backend} are heavy tools (OCR, media, Office to PDF, certificate signing, cloud files):
+          they are part of Pro and run on your own machine, in the desktop app or VS Code. Click a tool for details.
         </SectionHead>
 
         <div className="mt-10 overflow-hidden rounded-xl border border-line-strong bg-panel shadow-window">
@@ -141,7 +141,7 @@ export function ToolsList() {
               {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={13} /></button>}
             </label>
             <div className="flex rounded-md border border-line bg-panel p-0.5 text-2xs font-medium" role="group" aria-label="Where it runs">
-              {([['all', 'All'], ['browser', 'In browser'], ['backend', 'Free account']] as [Where, string][]).map(([v, l]) => (
+              {([['all', 'All'], ['browser', 'In browser'], ['backend', 'Pro']] as [Where, string][]).map(([v, l]) => (
                 <button key={v} type="button" aria-pressed={where === v} onClick={() => reset(() => setWhere(v))}
                   className={cn('rounded px-2.5 py-1', where === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
               ))}

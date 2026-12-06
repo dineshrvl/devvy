@@ -3,6 +3,7 @@ import { Hero } from './components/Hero';
 import { Features } from './components/Features';
 import { ToolsList } from './components/ToolsList';
 import { Pricing } from './components/Pricing';
+import { Enterprise } from './components/Enterprise';
 import { Download } from './components/Download';
 import { Faq } from './components/Faq';
 import { Footer } from './components/Footer';
@@ -35,6 +36,7 @@ export default function App() {
         <Features />
         <ToolsList />
         <Pricing />
+        <Enterprise />
         <Download />
         <Faq />
         <FinalCta />
