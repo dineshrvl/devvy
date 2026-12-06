@@ -1,0 +1,29 @@
+{
+  "id": "example",
+  "name": "Example pack",
+  "version": "1.0.0",
+  "released": "2026-12-06",
+  "channel": "public",
+  "minPlan": "pro",
+  "freeFrom": "2027-03-01",
+  "category": "text",
+  "summary": "A tiny example of a tool pack.",
+  "tools": [
+    {
+      "id": "slugify",
+      "name": "Slugify (pack example)",
+      "description": "Turn each line into a URL slug.",
+      "inputLanguage": "plaintext",
+      "outputLanguage": "plaintext",
+      "options": [
+        {
+          "id": "sep",
+          "label": "Separator",
+          "kind": "text",
+          "default": "-"
+        }
+      ],
+      "code": "const sep = options.sep ?? '-';\nreturn input\n  .split('\\n')\n  .map((l) => l.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').join(sep))\n  .join('\\n');"
+    }
+  ]
+}
