@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import type { Mode, Tool } from '~/core/types';
+import { desktopOnly, needsBackend } from '~/core/reach';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
@@ -98,13 +99,17 @@ export const accessToken = () => token;
 
 /** True when this tool, or this mode of it, runs on a server and so needs an account here. */
 export function runsOnServer(tool: Tool, mode?: Mode): boolean {
-  return !!tool.needsBackend || mode?.runsOn === 'backend';
+  return needsBackend(tool, mode);
 }
 
-/** Hook: show the account gate instead of the tool. Always false outside hosted mode. */
+/**
+ * Hook: show the gate instead of the tool. Always false outside hosted mode. Desktop-only tools
+ * are gated even for signed-in visitors: a shared server must never reach Docker, a shell or
+ * someone's cloud credentials.
+ */
 export function useNeedsAccount(tool: Tool, mode?: Mode): boolean {
   const user = useAccount((s) => s.user);
-  return HOSTED && !user && runsOnServer(tool, mode);
+  return HOSTED && runsOnServer(tool, mode) && (!user || desktopOnly(tool));
 }
 
 // ---------------------------------------------------------------------------------------------

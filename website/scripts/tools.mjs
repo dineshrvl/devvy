@@ -45,13 +45,14 @@ try {
     total: tools.length,
     screens: new Set(tools.map((t) => t.tool)).size,
     browser: tools.filter((t) => !t.needsBackend).length,
-    backend: tools.filter((t) => t.needsBackend).length,
+    backend: tools.filter((t) => t.needsBackend && !t.desktopOnly).length,
+    desktop: tools.filter((t) => t.needsBackend && t.desktopOnly).length,
     categories,
     tools,
   };
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(data, null, 0) + '\n');
-  console.log(`tools.json: ${data.total} tools in ${data.screens} screens (${data.browser} in the browser, ${data.backend} need the backend)`);
+  console.log(`tools.json: ${data.total} tools in ${data.screens} screens (${data.browser} in the browser, ${data.backend} Pro, ${data.desktop} desktop only)`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

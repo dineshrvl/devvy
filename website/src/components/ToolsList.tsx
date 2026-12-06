@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Link2, Lock, Search, Server, X } from 'lucide-react';
+import { ArrowRight, Check, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
 import { SITE } from '../config';
 import { TOOLS, categoryName, searchTools, type ToolEntry } from '../data/tools';
 import { CAT, catIcon } from './mockups/AppShell';
 import { Container, SectionHead, cn } from './ui';
 
-type Where = 'all' | 'browser' | 'backend';
+type Where = 'all' | 'browser' | 'desktop' | 'backend';
 const PAGE = 80;
 const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
 
@@ -20,6 +20,7 @@ function CatChip({ id, size = 20 }: { id: string; size?: number }) {
 }
 
 function RunsWhere({ t, long }: { t: ToolEntry; long?: boolean }) {
+  if (t.needsBackend && t.desktopOnly) return <span className="inline-flex items-center gap-1 text-info"><Monitor size={11} />{long ? 'Free in the desktop app and VS Code: it works with your own computer and accounts, which a web page cannot reach' : 'Desktop app & VS Code'}</span>;
   if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Heavy tool: runs on your own machine with Pro, in the desktop app or VS Code' : 'Pro, on your machine'}</span>;
   if (long && t.usesBackendWhenAvailable) return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />Runs in your browser; the desktop app can also use its built-in engine for big files</span>;
   return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />{long ? 'Runs in your browser: nothing is uploaded, no signup' : 'In browser'}</span>;
@@ -118,7 +119,7 @@ export function ToolsList() {
   const list = useMemo(() => {
     let l = TOOLS.tools;
     if (cat !== 'all') l = l.filter((t) => t.category === cat);
-    if (where !== 'all') l = l.filter((t) => (where === 'backend' ? t.needsBackend : !t.needsBackend));
+    if (where !== 'all') l = l.filter((t) => (where === 'browser' ? !t.needsBackend : where === 'desktop' ? t.needsBackend && t.desktopOnly : t.needsBackend && !t.desktopOnly));
     return searchTools(l, q);
   }, [q, cat, where]);
   const reset = (fn: () => void) => { fn(); setShown(PAGE); };
@@ -127,8 +128,9 @@ export function ToolsList() {
     <section id="tools" className="border-t border-line py-24">
       <Container>
         <SectionHead eyebrow="Explorer" title={`All ${TOOLS.total} tools`}>
-          {TOOLS.browser} run entirely in your browser. {TOOLS.backend} are heavy tools (OCR, media, Office to PDF, certificate signing, cloud files):
-          they are part of Pro and run on your own machine, in the desktop app or VS Code. Click a tool for details.
+          {TOOLS.browser} run entirely in your browser. {TOOLS.backend} are heavy tools (OCR, media, Office to PDF, certificate signing):
+          they are part of Pro and run on your own machine, in the desktop app or VS Code. {TOOLS.desktop} work with your own computer and accounts
+          (Docker, a shell, cloud files): they are free in the desktop app and VS Code. Click a tool for details.
         </SectionHead>
 
         <div className="mt-10 overflow-hidden rounded-xl border border-line-strong bg-panel shadow-window">
@@ -141,7 +143,7 @@ export function ToolsList() {
               {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={13} /></button>}
             </label>
             <div className="flex rounded-md border border-line bg-panel p-0.5 text-2xs font-medium" role="group" aria-label="Where it runs">
-              {([['all', 'All'], ['browser', 'In browser'], ['backend', 'Pro']] as [Where, string][]).map(([v, l]) => (
+              {([['all', 'All'], ['browser', 'In browser'], ['desktop', 'Desktop app'], ['backend', 'Pro']] as [Where, string][]).map(([v, l]) => (
                 <button key={v} type="button" aria-pressed={where === v} onClick={() => reset(() => setWhere(v))}
                   className={cn('rounded px-2.5 py-1', where === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
               ))}

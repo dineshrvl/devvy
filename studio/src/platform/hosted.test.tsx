@@ -70,6 +70,29 @@ describe('hosted mode', () => {
     delete (globalThis as any).__DEVVY_BACKEND_URL__;
   });
 
+  it('says desktop-only tools are free in the desktop app, even when signed in', async () => {
+    vi.stubEnv('VITE_HOSTED', '1');
+    vi.resetModules();
+    const { HostedGate } = await import('~/shell/HostedGate');
+    const hosted = await import('./hosted');
+    const docker: Tool = { ...tool, id: 'docker-ui', name: 'Docker', needsBackend: true };
+    host = document.createElement('div'); document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<HostedGate tool={docker} />); });
+    const gate = host.querySelector('[data-testid="hosted-gate"]')!;
+    expect(gate.getAttribute('data-reach')).toBe('desktop');
+    expect(gate.textContent).toContain('Docker runs in the desktop app');
+    expect(gate.textContent).toContain('no Pro needed');
+    expect(gate.textContent).not.toContain('Get Pro');
+    // A shared server must never run these, signed in or not.
+    act(() => hosted.useAccount.getState().set({ user: { id: 'u', email: 'a@b.c' } }));
+    let gated: boolean[] = [];
+    function Probe() { gated = [hosted.useNeedsAccount(docker), hosted.useNeedsAccount({ ...tool, needsBackend: true })]; return null; }
+    await act(async () => { root!.render(<Probe />); });
+    expect(gated).toEqual([true, false]);
+    delete (globalThis as any).__DEVVY_BACKEND_URL__;
+  });
+
   it('nudges after heavy use, at most once a week', async () => {
     const hosted = await import('./hosted');
     const t0 = Date.UTC(2026, 0, 1);

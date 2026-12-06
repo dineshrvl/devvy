@@ -8,6 +8,7 @@ import { cn } from '~/lib/util';
 import { PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
+import { desktopOnly } from '~/core/reach';
 import { HOSTED } from '~/platform/hosted';
 import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
@@ -277,6 +278,7 @@ export function StatusBar() {
   const e = tab ? findEntry(tab.modeId ?? tab.toolId) ?? findEntry(tab.toolId) : undefined;
   const env = s.envs.find((x) => x.id === s.activeEnvId);
   const runsOnBackend = e?.mode?.runsOn === 'backend' || e?.tool.needsBackend;
+  const desktop = !!e && runsOnBackend && desktopOnly(e.tool);
   const optionalBackend = !runsOnBackend && (e?.mode?.usesBackendWhenAvailable || e?.tool.usesBackendWhenAvailable);
   return (
     <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-line bg-canvas px-3 text-2xs text-fg-subtle">
@@ -284,7 +286,7 @@ export function StatusBar() {
         <span className={cn('h-1.5 w-1.5 rounded-full', s.backendUp ? 'bg-ok' : s.backendUp === false ? 'bg-fg-subtle' : 'bg-warn')} />
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
-      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? (HOSTED ? 'Pro: runs on your machine in the desktop app or VS Code' : 'Pro: runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Pro: runs on your machine in the desktop app or VS Code' : 'Pro: runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />

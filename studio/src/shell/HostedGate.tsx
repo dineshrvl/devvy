@@ -8,6 +8,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import type { Mode, Tool } from '~/core/types';
 import { Button, Icon, IconButton, TextInput } from '~/components/ui';
+import { desktopOnly } from '~/core/reach';
 import {
   DOWNLOAD_URL, HOSTED, PRICING_URL, accountsAvailable, dismissNudge, signInWithEmail, signInWithGoogle, signOut, useAccount,
 } from '~/platform/hosted';
@@ -85,6 +86,7 @@ export function AccountForm({ kind, onKind }: { kind: Kind; onKind?: (k: Kind) =
 export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
   const [kind, setKind] = useState<Kind>('signup');
   const what = mode && tool.modes && tool.modes.length > 1 ? mode.name : tool.name;
+  if (desktopOnly(tool)) return <DesktopOnlyGate what={what} />;
   return (
     <div className="flex h-full min-h-0 items-start justify-center overflow-auto p-6 scroll-thin sm:items-center">
       <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate">
@@ -104,6 +106,27 @@ export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
             <AccountForm kind={kind} onKind={setKind} />
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+const btnPrimary = 'inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-fg hover:brightness-110';
+
+/** For tools that work with the visitor's own computer or accounts: free, but not on a web page. */
+function DesktopOnlyGate({ what }: { what: string }) {
+  return (
+    <div className="flex h-full min-h-0 items-start justify-center overflow-auto p-6 scroll-thin sm:items-center">
+      <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate" data-reach="desktop">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><Icon name="Monitor" size={18} /></div>
+        <h2 className="mt-3 text-[15px] font-semibold text-fg">{what} runs in the desktop app</h2>
+        <p className="mt-1.5 text-xs leading-5 text-fg-muted">
+          It works with things on your computer and with your own accounts, which a web page cannot reach.
+          {' '}It is free in the desktop app and in VS Code: no Pro needed.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className={btnPrimary}><Icon name="Download" size={13} />Get the desktop app or VS Code extension</a>
+        </div>
       </div>
     </div>
   );

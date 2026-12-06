@@ -9,6 +9,8 @@ export interface ToolEntry {
   description: string;
   kind: 'screen' | 'mode' | 'alias';
   needsBackend: boolean;
+  /** Needs the user's own computer or accounts: free in the desktop app and VS Code, never online. */
+  desktopOnly?: boolean;
   usesBackendWhenAvailable: boolean;
   keywords: string[];
 }
@@ -19,6 +21,7 @@ export interface ToolData {
   screens: number;
   browser: number;
   backend: number;
+  desktop: number;
   categories: { id: string; name: string; count: number }[];
   tools: ToolEntry[];
 }

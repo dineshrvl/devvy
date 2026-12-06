@@ -4,6 +4,7 @@
  */
 import { allEntries } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
+import { desktopOnly } from '~/core/reach';
 
 export function websiteTools() {
   return allEntries().map((e) => ({
@@ -15,6 +16,7 @@ export function websiteTools() {
     description: e.mode?.description ?? e.tool.description,
     kind: e.mode ? 'mode' : e.slug === e.tool.id ? 'screen' : 'alias',
     needsBackend: e.mode ? e.mode.runsOn === 'backend' || !!e.tool.needsBackend : !!e.tool.needsBackend,
+    desktopOnly: desktopOnly(e.tool),
     usesBackendWhenAvailable: !!(e.mode?.usesBackendWhenAvailable || e.tool.usesBackendWhenAvailable),
     keywords: (e.mode?.keywords ?? (e.mode ? [] : e.tool.keywords) ?? []).slice(0, 8),
   }));
