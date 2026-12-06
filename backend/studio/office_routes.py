@@ -25,8 +25,9 @@ _TIMEOUT = 180  # seconds
 _MAC_PATHS = ["/Applications/LibreOffice.app/Contents/MacOS/soffice"]
 _WIN_PATHS = [r"C:\Program Files\LibreOffice\program\soffice.exe", r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"]
 
-MISSING = ("LibreOffice is not installed on the machine running the Devvy backend. "
-           "Install LibreOffice (libreoffice.org) and restart the backend to convert Office files to PDF.")
+MISSING = ("Office to PDF uses LibreOffice, which is not installed on this computer. Install it, then try again: "
+           "Windows: winget install TheDocumentFoundation.LibreOffice · macOS: brew install --cask libreoffice · "
+           "Linux: sudo apt install libreoffice (or libreoffice.org)")
 
 
 def find_soffice() -> Optional[str]:

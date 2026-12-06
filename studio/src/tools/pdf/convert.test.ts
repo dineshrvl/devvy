@@ -242,7 +242,7 @@ describe('telling the three backend situations apart', () => {
     await expect(run(tool, 'pptx-to-pdf', await deck(), { engine: 'libreoffice' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed on that machine\. Nothing was converted\. Install LibreOffice/);
     await expect(run(tool, 'docx-to-pdf', await doc(), { engine: 'libreoffice' }, down)).rejects.toThrow(/backend is not running/);
     await expect(run(tool, 'docx-to-pdf', await doc(), { engine: 'browser' }, backend({ libreoffice: true, browser: false }))).rejects.toThrow(/backend is running, but it has no browser engine .* Nothing was converted\. Install Chrome or Chromium/);
-    await expect(run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed.*Install LibreOffice there/);
+    await expect(run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed.*Install LibreOffice \(Windows: winget/);
   });
   it('says in the Notes why Best available ended up on this device', async () => {
     const rows = async (api: unknown) => ((await run(tool, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'auto', render: 'text', size: 'A4', margin: 20 }, api as never)) as any).parts[1].output.rows;

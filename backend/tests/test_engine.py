@@ -64,3 +64,15 @@ def test_engine_json_is_private_and_only_names_a_live_engine(tmp_path, monkeypat
 def test_a_leftover_engine_json_whose_engine_does_not_answer_is_not_trusted():
     assert engine.answers("http://127.0.0.1:1") is False
     assert engine.answers("https://example.com") is False
+
+
+def test_programs_are_found_where_installers_put_them(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin")
+    engine.extend_path(tmp_path)
+    path = os.environ["PATH"].split(os.pathsep)
+    assert path[0] == "/usr/bin"  # PATH keeps priority
+    assert str(tmp_path / "tools" / "bin") in path
+    if os.name != "nt" and __import__("sys").platform != "darwin":
+        assert "/usr/local/bin" in path
+    engine.extend_path(tmp_path)  # idempotent
+    assert os.environ["PATH"].split(os.pathsep).count(str(tmp_path / "tools" / "bin")) == 1

@@ -70,7 +70,7 @@ export default function OcrLanguagesView(_: ToolViewProps) {
         <span className="text-2xs text-fg-subtle">{installed.length} installed of {list.length}: {installed.map((l) => l.name).join(', ')}</span>
         <Button variant="ghost" className="ml-auto" onClick={() => void refresh()}><Icon name="RefreshCw" size={13} />Refresh</Button>
       </div>
-      {!available && <div className="shrink-0 border-b border-line bg-warn/10 px-3 py-1 text-2xs text-warn">Tesseract is not installed where the Devvy backend runs, so OCR cannot work yet. Install it (on macOS: brew install tesseract) and restart the backend. Languages can still be downloaded.</div>}
+      {!available && <div className="shrink-0 border-b border-line bg-warn/10 px-3 py-1 text-2xs text-warn">Tesseract is not installed on this computer (it is the OCR engine), so OCR cannot work yet. Install it, then try again: Windows: winget install UB-Mannheim.TesseractOCR · macOS: brew install tesseract · Linux: sudo apt install tesseract-ocr. Languages can still be downloaded.</div>}
       <div className="shrink-0 border-b border-line px-3 py-1 text-2xs text-fg-subtle">Downloaded from github.com/tesseract-ocr/tessdata_fast (Apache-2.0) by the backend, into {folder || 'its data folder'}. Each language is used by every OCR tool once installed.</div>
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-2">
         <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>

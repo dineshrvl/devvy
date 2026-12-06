@@ -66,7 +66,7 @@ export async function readyLanguage(ctx: RunContext, installed: string[]): Promi
 
 async function engine(ctx: RunContext): Promise<string[]> {
   const e = await ctx.api.json<{ available: boolean; languages: string[] }>('GET', '/studio/ocr/engine', undefined, ctx.signal);
-  if (!e.available) throw new Error('Tesseract is not installed where the Devvy backend runs. Install it (on macOS: brew install tesseract) and restart the backend.');
+  if (!e.available) throw new Error('Tesseract is not installed on this computer (it is the OCR engine). Install it, then try again: Windows: winget install UB-Mannheim.TesseractOCR · macOS: brew install tesseract · Linux: sudo apt install tesseract-ocr');
   return e.languages ?? [];
 }
 

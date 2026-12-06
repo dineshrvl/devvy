@@ -298,7 +298,7 @@ async function viaLibreOffice(ctx: RunContext, f: File, st: BackendState | null)
   const want = ctx.opt.engine === 'libreoffice';
   if (!st || (!want && ctx.opt.engine !== 'auto')) return null;
   if (!st.libreoffice) {
-    if (want) throw new Error(`${libreOfficeGap(st)} ${NOTHING} ${st.up ? 'Install LibreOffice there and restart the backend, or choose' : 'Start the backend, or choose'} "Best available" to convert without it.`);
+    if (want) throw new Error(`${libreOfficeGap(st)} ${NOTHING} ${st.up ? 'Install LibreOffice (Windows: winget install TheDocumentFoundation.LibreOffice · macOS: brew install --cask libreoffice · Linux: sudo apt install libreoffice), or choose' : 'Start the backend, or choose'} "Best available" to convert without it.`);
     return null;
   }
   try { return officeResult(await libreOffice(ctx, f), f, null, ENGINES.libreoffice); }
@@ -587,7 +587,7 @@ export default defineTool({
         if (!/\.pptx$/i.test(f.name)) {
           const why = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? `"${ctx.opt.engine === 'device' ? 'This device only' : 'Browser engine'}" was chosen, which cannot read them.`
             : st?.libreofficeError ? `LibreOffice could not convert this file (${st.libreofficeError}).` : libreOfficeGap(st ?? { up: false, libreoffice: false, browser: false });
-          const fix = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? 'Choose "Best available" with LibreOffice installed on the backend' : st?.up ? (st.libreoffice ? 'Check the file' : 'Install LibreOffice there and restart the backend') : 'Start the backend';
+          const fix = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? 'Choose "Best available" with LibreOffice installed on the backend' : st?.up ? (st.libreoffice ? 'Check the file' : 'Install LibreOffice (Windows: winget install TheDocumentFoundation.LibreOffice · macOS: brew install --cask libreoffice · Linux: sudo apt install libreoffice)') : 'Start the backend';
           throw new Error(`Older .ppt and OpenDocument .odp files need LibreOffice on the Devvy backend. ${why} ${NOTHING} ${fix}, or save the presentation as .pptx and try again.`);
         }
         const rendered = await (await import('./_office')).renderPptx(f);

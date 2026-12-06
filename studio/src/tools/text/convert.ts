@@ -150,7 +150,7 @@ export default defineTool({
             if (engine) return engine;
             try {
               const info = await ctx.api.json<{ available: boolean; languages: string[] }>('GET', '/studio/ocr/engine', undefined, ctx.signal);
-              if (!info.available) engine = { ok: false, why: 'Tesseract is not installed on the Devvy backend' };
+              if (!info.available) engine = { ok: false, why: 'Tesseract is not installed on this computer (it is the OCR engine)' };
               else {
                 const missing = lang.split('+').filter((l) => !info.languages.includes(l));
                 if (missing.length) throw new Error(`The OCR language ${missing.map((l) => `"${l}"`).join(', ')} is not installed on the backend. Installed: ${info.languages.filter((l) => l !== 'osd' && l !== 'snum').join(', ') || 'none'}.`);

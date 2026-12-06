@@ -133,6 +133,32 @@ def watch_parent(parent: int, stop) -> None:
             return
 
 
+def extra_paths(data: Path) -> list[str]:
+    """Where programs the tools use (ffmpeg, Tesseract, Docker, LibreOffice, Ghostscript) live when
+    PATH does not say: an app opened from Finder or the Start menu does not get the shell's PATH.
+    Folders that do not exist yet are kept, so a program installed later is found without a restart."""
+    home = Path.home()
+    dirs = [data / "tools" / "bin"]
+    if sys.platform == "darwin":
+        dirs += [Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/opt/local/bin"),
+                 Path("/Applications/Docker.app/Contents/Resources/bin"), home / ".local/bin"]
+    elif os.name == "nt":
+        pf = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+        local = Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local"))
+        dirs += [local / "Microsoft/WinGet/Links", pf / "Tesseract-OCR", pf / "LibreOffice/program",
+                 pf / "Docker/Docker/resources/bin", Path(r"C:\ProgramData\chocolatey\bin"), home / "scoop/shims"]
+        dirs += sorted(pf.glob("gs/*/bin"), reverse=True)
+    else:
+        dirs += [Path("/usr/local/bin"), home / ".local/bin", Path("/snap/bin")]
+    return [str(d) for d in dirs]
+
+
+def extend_path(data: Path) -> None:
+    have = os.environ.get("PATH", "").split(os.pathsep)
+    add = [d for d in extra_paths(data) if d not in have]
+    os.environ["PATH"] = os.pathsep.join(have + add)
+
+
 def configure(key: str, data: Path) -> None:
     """Environment for server.py, set before it is imported."""
     os.environ["APP_MODE"] = "desktop"
@@ -141,6 +167,7 @@ def configure(key: str, data: Path) -> None:
     os.environ.setdefault("CORS_ORIGINS", "*")
     os.environ.pop("DEVVY_PUBLIC", None)
     os.environ.pop("DEVVY_LICENSE_SERVER", None)
+    extend_path(data)
 
 
 def main(argv: list[str] | None = None) -> int:

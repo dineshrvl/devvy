@@ -343,7 +343,7 @@ async def ocr_image(file: UploadFile = File(...), lang: str = Form("eng"), psm: 
     `lang` is one Tesseract language code or several joined with + (eng+deu)."""
     exe = _find_tesseract()
     if not exe:
-        raise HTTPException(501, "Tesseract is not installed on the backend. Install it to read text from scans and images.")
+        raise HTTPException(501, "Tesseract is not installed on this computer (it is the OCR engine). Install it, then try again: Windows: winget install UB-Mannheim.TesseractOCR · macOS: brew install tesseract · Linux: sudo apt install tesseract-ocr")
     lang = _check_lang(lang, exe)
     if not 0 <= psm <= 13:
         raise HTTPException(400, "Page segmentation mode must be between 0 and 13.")
@@ -383,7 +383,7 @@ _jobs = asyncio.Semaphore(max(1, min(4, (os.cpu_count() or 2) - 1)))
 def _tesseract() -> str:
     exe = _find_tesseract()
     if not exe:
-        raise HTTPException(501, "Tesseract is not installed on the backend. Install it to read text from scans and images.")
+        raise HTTPException(501, "Tesseract is not installed on this computer (it is the OCR engine). Install it, then try again: Windows: winget install UB-Mannheim.TesseractOCR · macOS: brew install tesseract · Linux: sudo apt install tesseract-ocr")
     return exe
 
 

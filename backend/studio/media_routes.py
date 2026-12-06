@@ -113,7 +113,7 @@ def _tool(name: str) -> str:
                 path = cand
                 break
     if not path:
-        raise HTTPException(501, f"{name} is not installed on this machine. Install ffmpeg (for example: brew install ffmpeg) and restart the backend.")
+        raise HTTPException(501, f"{name} is not installed on this computer. Install ffmpeg, then try again: Windows: winget install Gyan.FFmpeg · macOS: brew install ffmpeg · Linux: sudo apt install ffmpeg")
     return path
 
 
