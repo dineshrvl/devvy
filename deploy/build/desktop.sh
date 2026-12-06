@@ -34,6 +34,22 @@ engine_linux() {
     chown -R '"$uid:$gid"' dist-linux'
 }
 
+# A built engine is kept per backend version (its git tree), so a rebuild that changes only the
+# app or the installer skips the slow Wine step.
+engine_cached() { # dist-dir platform builder
+  local key; key=$(git rev-parse HEAD:backend 2>/dev/null || echo none)
+  local keep="$CACHE/engine/$2-$key"
+  if [ "$key" != none ] && [ -d "$keep/devvy-engine" ]; then
+    echo "==> Engine for $2: reusing the build of backend $key"
+    rm -rf "backend/$1"; mkdir -p "backend/$1"; cp -a "$keep/devvy-engine" "backend/$1/"
+    return
+  fi
+  "$3"
+  if [ "$key" != none ]; then
+    rm -rf "$CACHE/engine/$2-"*; mkdir -p "$keep"; cp -a "backend/$1/devvy-engine" "$keep/"
+  fi
+}
+
 engine_windows() {
   echo "==> Engine for Windows (Windows Python under Wine)"
   rm -rf backend/dist-win
@@ -123,8 +139,8 @@ PY
 }
 
 # Windows first: it is what most people download.
-if want windows; then engine_windows; zip_engine dist-win windows-x64; app windows-x64 dist-win; fi
-if want linux; then engine_linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
+if want windows; then engine_cached dist-win windows-x64 engine_windows; zip_engine dist-win windows-x64; app windows-x64 dist-win; fi
+if want linux; then engine_cached dist-linux linux-x64 engine_linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
 if want vsix || [ "$ONLY" = all ]; then vsix; fi
 manifest
 echo "==> Done in $((SECONDS - t0)) s"; ls -la "$OUT"
