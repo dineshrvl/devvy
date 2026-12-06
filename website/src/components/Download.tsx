@@ -12,7 +12,7 @@ function detectOs(): string | null {
   if (/android|iphone|ipad/i.test(ua)) return null;
   if (plat.includes('win') || /windows/i.test(ua)) return 'windows';
   if (plat.includes('mac') || /mac os/i.test(ua)) return 'mac-arm'; // browsers report Intel on Apple Silicon too; most new Macs are Apple Silicon
-  if (plat.includes('linux') || /linux/i.test(ua)) return 'linux-appimage';
+  if (plat.includes('linux') || /linux/i.test(ua)) return 'linux-deb';
   return null;
 }
 

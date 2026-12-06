@@ -33,7 +33,6 @@ export const DOWNLOADS = {
     { os: 'windows', label: 'Windows', detail: '64-bit installer (.exe), Windows 10 and 11', href: `${LATEST}/Devvy-Studio_x64-setup.exe`, size: '' },
     { os: 'mac-arm', label: 'macOS (Apple Silicon)', detail: 'M1 and later (.dmg)', href: RELEASES, size: '' },
     { os: 'mac-intel', label: 'macOS (Intel)', detail: 'Intel Macs (.dmg)', href: RELEASES, size: '' },
-    { os: 'linux-appimage', label: 'Linux (AppImage)', detail: 'Any distribution (.AppImage)', href: `${LATEST}/Devvy-Studio_amd64.AppImage`, size: '' },
     { os: 'linux-deb', label: 'Linux (Debian/Ubuntu)', detail: '64-bit package (.deb)', href: `${LATEST}/Devvy-Studio_amd64.deb`, size: '' },
   ],
   extension: {

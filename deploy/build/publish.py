@@ -28,7 +28,7 @@ def call(method, url, data=None, ctype="application/json"):
 
 notes = (f"Devvy Studio {version}, build {run}.\n\n"
          "- Windows: Devvy-Studio_x64-setup.exe (not signed yet: Windows SmartScreen asks once; More info, then Run anyway)\n"
-         "- Linux: .deb or .AppImage\n"
+         "- Linux: .deb (Debian, Ubuntu and derivatives)\n"
          "- macOS: built on a Mac with scripts/build-mac.sh until the Mac builds run in CI\n"
          "- The engine zips are what the VS Code extension downloads; engine.json lists them.\n\n"
          "SHA256SUMS.txt has every file's checksum.")

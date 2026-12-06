@@ -2,7 +2,7 @@
 # Build the desktop app and the engine on a Linux machine with Docker (the self-hosted runner):
 #   - engine for Linux (python:3.13 on Debian bullseye, so it runs on older glibc too)
 #   - engine for Windows (Windows Python under Wine, tobix/pywine)
-#   - the Windows installer (.exe, cross-compiled) and Linux packages (.deb, .AppImage), each with
+#   - the Windows installer (.exe, cross-compiled) and the Linux package (.deb), each with
 #     its engine inside
 # Results go to out/ with stable names, plus engine.json (the manifest the VS Code extension reads).
 # macOS needs a Mac: scripts/build-mac.sh.
@@ -70,7 +70,7 @@ app() { # platform engine-dir
   if [ "$1" = windows-x64 ]; then
     args="--runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis"
   else
-    args="--bundles deb,appimage"
+    args="--bundles deb"  # AppImage: linuxdeploy fails in Docker; later
   fi
   docker run --rm -v "$ROOT":/src -v "$CACHE/cargo-registry":/usr/local/cargo/registry -v "$CACHE/xwin":/cache/xwin \
     -v "$CACHE/npm":/root/.npm -v "$CACHE/target":/src/studio/src-tauri/target -w /src/studio \
@@ -85,7 +85,6 @@ app() { # platform engine-dir
     cp "$(ls -t $b/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe | head -1)" "$OUT/Devvy-Studio_x64-setup.exe"
   else
     cp "$(ls -t $b/release/bundle/deb/*.deb | head -1)" "$OUT/Devvy-Studio_amd64.deb"
-    cp "$(ls -t $b/release/bundle/appimage/*.AppImage | head -1)" "$OUT/Devvy-Studio_amd64.AppImage"
   fi
 }
 
@@ -121,8 +120,9 @@ print("\n".join(sums))
 PY
 }
 
-if want linux; then engine_linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
+# Windows first: it is what most people download.
 if want windows; then engine_windows; zip_engine dist-win windows-x64; app windows-x64 dist-win; fi
+if want linux; then engine_linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
 if want vsix || [ "$ONLY" = all ]; then vsix; fi
 manifest
 echo "==> Done in $((SECONDS - t0)) s"; ls -la "$OUT"
