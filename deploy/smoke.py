@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Check a deployed backend from the outside, the way the app uses it.
+
+    python3 deploy/smoke.py https://169-58-149-42.sslip.io [--origin https://app.thedevvy.com]
+
+Standard library only, so it runs on the VM and on any CI machine. Exits non-zero on the first
+failed check. It sends two small files through real tools (PDF protect, Word to PDF), so it
+counts towards the address's hourly upload limit.
+"""
+import argparse
+import io
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+import zipfile
+
+failures = []
+
+
+def call(base, method, path, body=None, headers=None, timeout=120):
+    req = urllib.request.Request(base + path, data=body, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + ("" if ok else f"  ({detail})"))
+    if not ok:
+        failures.append(name)
+
+
+def multipart(fields, files):
+    b = uuid.uuid4().hex
+    out = io.BytesIO()
+    for k, v in fields.items():
+        out.write(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    for k, (name, data, ctype) in files.items():
+        out.write(f'--{b}\r\nContent-Disposition: form-data; name="{k}"; filename="{name}"\r\nContent-Type: {ctype}\r\n\r\n'.encode())
+        out.write(data + b"\r\n")
+    out.write(f"--{b}--\r\n".encode())
+    return out.getvalue(), {"Content-Type": f"multipart/form-data; boundary={b}"}
+
+
+def tiny_pdf():
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"]
+    out, offsets = io.BytesIO(), []
+    out.write(b"%PDF-1.4\n")
+    for i, o in enumerate(objs, 1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % i + o + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+    for off in offsets:
+        out.write(b"%010d 00000 n \n" % off)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref))
+    return out.getvalue()
+
+
+def tiny_docx():
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   '<Default Extension="xml" ContentType="application/xml"/>'
+                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                   '<w:body><w:p><w:r><w:t>Devvy smoke test</w:t></w:r></w:p></w:body></w:document>')
+    return out.getvalue()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("base")
+    ap.add_argument("--origin", default="https://app.thedevvy.com", help="an origin the backend should allow (CORS_ORIGINS)")
+    ap.add_argument("--wait", type=int, default=0, help="seconds to wait for the backend to come up")
+    a = ap.parse_args()
+    base = a.base.rstrip("/")
+
+    deadline = time.time() + a.wait
+    while True:
+        try:
+            status, _, _ = call(base, "GET", "/api/", timeout=10)
+        except Exception as e:  # not up yet, or TLS certificate still being issued
+            status = str(e)
+        if status == 200 or time.time() >= deadline:
+            break
+        time.sleep(3)
+    check("health: GET /api/", status == 200, status)
+
+    status, _, body = call(base, "GET", "/api/studio/capabilities")
+    caps = json.loads(body) if status == 200 else {}
+    check("capabilities", status == 200, status)
+    for mod in ["media_routes", "pdf_routes", "office_routes", "ocr_routes", "image_routes"]:
+        check(f"module loaded: {mod}", mod in caps.get("modules", []), caps.get("modules"))
+    for tool in ["ffmpeg", "qpdf", "gs", "soffice"]:
+        check(f"engine installed: {tool}", caps.get("tools", {}).get(tool) is True, caps.get("tools"))
+
+    body, h = multipart({"user_password": "smoke"}, {"file": ("t.pdf", tiny_pdf(), "application/pdf")})
+    status, _, out = call(base, "POST", "/api/studio/pdf/protect", body, h)
+    check("tool: PDF protect", status == 200 and out.startswith(b"%PDF") and b"/Encrypt" in out, f"{status} {out[:200]!r}")
+
+    body, h = multipart({}, {"file": ("t.docx", tiny_docx(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")})
+    status, _, out = call(base, "POST", "/api/studio/office/to-pdf", body, h, timeout=180)
+    check("tool: Word to PDF (LibreOffice)", status == 200 and out.startswith(b"%PDF"), f"{status} {out[:200]!r}")
+
+    for method, path in [("GET", "/docs"), ("GET", "/openapi.json"), ("POST", "/api/execute-script"), ("POST", "/api/code/execute"),
+                         ("GET", "/api/env"), ("POST", "/api/studio/http/proxy"), ("POST", "/api/studio/html/render"),
+                         ("POST", "/api/studio/latex/compile"), ("POST", "/api/auth/login"), ("GET", "/api/docker/containers")]:
+        status, _, _ = call(base, method, path, b"{}" if method == "POST" else None, {"Content-Type": "application/json"})
+        check(f"blocked: {method} {path}", status == 404, status)
+
+    pre = {"Origin": a.origin, "Access-Control-Request-Method": "POST"}
+    status, h, _ = call(base, "OPTIONS", "/api/studio/pdf/protect", headers=pre)
+    allowed = {k.lower(): v for k, v in h.items()}.get("access-control-allow-origin")
+    check(f"CORS allows {a.origin}", allowed == a.origin, f"{status} {allowed}")
+    status, h, _ = call(base, "OPTIONS", "/api/studio/pdf/protect", headers={**pre, "Origin": "https://evil.example"})
+    allowed = {k.lower(): v for k, v in h.items()}.get("access-control-allow-origin")
+    check("CORS refuses other sites", allowed in (None, ""), allowed)
+
+    print(f"\n{'All checks passed' if not failures else f'{len(failures)} check(s) failed'} against {base}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

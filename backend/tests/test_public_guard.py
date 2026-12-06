@@ -1,0 +1,122 @@
+"""Public mode (DEVVY_PUBLIC=1): only the file tools are reachable, with size and rate limits."""
+import asyncio
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from public_guard import PublicGuard
+
+
+def make(**kw):
+    app = FastAPI()
+
+    @app.get("/api/")
+    async def health():
+        return {"ok": True}
+
+    @app.get("/api/studio/capabilities")
+    async def caps():
+        return {"modules": []}
+
+    @app.post("/api/studio/pdf/merge")
+    async def merge():
+        return {"merged": True}
+
+    @app.post("/api/studio/html/render")
+    async def html():
+        return {"rendered": True}
+
+    @app.post("/api/execute-script")
+    async def danger():
+        return {"ran": True}
+
+    @app.post("/api/studio/pdfx")
+    async def lookalike():
+        return {"x": True}
+
+    clock = kw.pop("clock", None)
+    guard_kw = dict(allow=["pdf", "media"], max_upload_mb=1, uploads_per_hour=3, trust_proxy=False, **kw)
+    if clock:
+        guard_kw["clock"] = clock
+    app.add_middleware(PublicGuard, **guard_kw)
+    return app
+
+
+def test_allowlist():
+    c = TestClient(make())
+    assert c.get("/api/").status_code == 200
+    assert c.get("/api/studio/capabilities").status_code == 200
+    assert c.post("/api/studio/pdf/merge", content=b"x").status_code == 200
+    for path in ["/api/execute-script", "/api/studio/html/render", "/api/studio/pdfx", "/docs", "/openapi.json", "/api/docker/containers"]:
+        r = c.post(path, content=b"x") if "studio" in path or "execute" in path else c.get(path)
+        assert r.status_code == 404, path
+
+
+def test_websocket_refused():
+    c = TestClient(make())
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with c.websocket_connect("/api/ws/terminal") as ws:
+            ws.receive_text()
+
+
+def test_size_limit():
+    c = TestClient(make())
+    r = c.post("/api/studio/pdf/merge", content=b"x" * (1024 * 1024 + 1))
+    assert r.status_code == 413
+    assert "desktop app" in r.json()["detail"]
+
+
+def test_length_required():
+    async def run():
+        sent = []
+        app = make()
+        scope = {"type": "http", "method": "POST", "path": "/api/studio/pdf/merge", "headers": [], "client": ("1.2.3.4", 1)}
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(m):
+            sent.append(m)
+        await PublicGuard(app, allow=["pdf"], trust_proxy=False)(scope, receive, send)
+        return sent[0]["status"]
+    assert asyncio.run(run()) == 411
+
+
+def test_rate_limit_per_client_and_window():
+    now = [0.0]
+    c = TestClient(make(clock=lambda: now[0]))
+    for _ in range(3):
+        assert c.post("/api/studio/pdf/merge", content=b"x").status_code == 200
+    r = c.post("/api/studio/pdf/merge", content=b"x")
+    assert r.status_code == 429 and int(r.headers["retry-after"]) > 0
+    assert c.get("/api/").status_code == 200  # reads are not counted
+    now[0] = 3601
+    assert c.post("/api/studio/pdf/merge", content=b"x").status_code == 200
+
+
+def test_forwarded_for_uses_last_entry():
+    g = PublicGuard(None, allow=[], trust_proxy=True)
+    scope = {"headers": [(b"x-forwarded-for", b"6.6.6.6, 9.9.9.9")], "client": ("172.18.0.2", 5)}
+    assert g.client(scope) == "9.9.9.9"  # a client cannot pick its own address by sending the header
+    assert PublicGuard(None, allow=[], trust_proxy=False).client(scope) == "172.18.0.2"
+
+
+def test_server_wires_guard(monkeypatch, tmp_path):
+    monkeypatch.setenv("DEVVY_PUBLIC", "1")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-secret")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path}/t.db")
+    import importlib, sys
+    sys.modules.pop("server", None)
+    try:
+        server = importlib.import_module("server")
+    except Exception as e:  # server.py needs optional packages; the unit tests above still cover the guard
+        import pytest
+        pytest.skip(f"server.py not importable here: {e}")
+    c = TestClient(server.app)
+    assert c.get("/docs").status_code == 404
+    assert c.post("/api/execute-script", json={}).status_code == 404
+    assert c.get("/api/").status_code == 200
+    assert c.get("/api/studio/capabilities").status_code == 200
+    sys.modules.pop("server", None)

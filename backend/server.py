@@ -1090,6 +1090,12 @@ async def verify_jwt(request: JWTVerifyRequest):
 # NOTE: app.include_router(api_router) is called at the end of the file,
 # after all routes are defined (including SaaS subscription routes).
 
+# Public mode (DEVVY_PUBLIC=1): only the file tools are served; see public_guard.py.
+# Added before CORS so CORS stays outermost and the guard's refusals still carry CORS headers.
+import public_guard
+if public_guard.enabled():
+    app.add_middleware(public_guard.PublicGuard)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

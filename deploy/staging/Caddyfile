@@ -1,0 +1,26 @@
+# HTTPS for the backend. PUBLIC_HOST is a name that points at this VM: by default
+# 169-58-149-42.sslip.io, which resolves to 169.58.149.42 with no DNS set-up.
+{$PUBLIC_HOST} {
+	encode zstd gzip
+	request_body {
+		max_size {$MAX_BODY}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy backend:8000 {
+		# Long conversions stream progress; do not cut them off.
+		flush_interval -1
+		transport http {
+			read_timeout 15m
+			write_timeout 15m
+		}
+	}
+	log {
+		output stdout
+		format console
+	}
+}

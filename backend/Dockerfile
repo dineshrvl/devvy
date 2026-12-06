@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Devvy backend for a public server: the file tools only (see public_guard.py).
+# Build from the backend folder:  docker build -t devvy-backend backend
+FROM python:3.11-slim-bookworm
+
+# The engines the tool routes drive. Each one missing only switches its tools off.
+# html (Chrome) and latex (Tectonic) are left out: public mode does not serve them.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ffmpeg \
+        tesseract-ocr tesseract-ocr-eng \
+        qpdf ghostscript libheif-examples \
+        libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
+        fonts-dejavu-core fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea \
+        tini curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+# extra_ca: only for building behind a TLS-inspecting proxy (docker build --secret id=extra_ca,src=ca.crt).
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi; \
+    pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# Never root. Everything the server writes goes to /data (a volume).
+RUN useradd --create-home --uid 10001 devvy && mkdir -p /data && chown devvy:devvy /data
+USER devvy
+
+ENV APP_MODE=web \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    DEVVY_PUBLIC=1 \
+    DEVVY_TRUST_PROXY=1 \
+    DEVVY_DATA_DIR=/data \
+    U2NET_HOME=/data/models \
+    HOME=/data/home \
+    DATABASE_URL=sqlite+aiosqlite:////data/devvy.db \
+    TMPDIR=/data/tmp
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 CMD curl -fsS http://127.0.0.1:8000/api/ || exit 1
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/app/scripts/docker_start.sh"]

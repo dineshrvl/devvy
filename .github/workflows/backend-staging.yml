@@ -1,0 +1,81 @@
+# Backend staging: test, deploy to the staging VM through its self-hosted runner, then check the
+# public URL from outside.
+#
+# Safety: this repository is public, and a self-hosted runner runs whatever a workflow tells it.
+# This workflow therefore only runs on pushes to main and on manual runs, never on pull requests.
+# Also set Settings > Actions > General > "Fork pull request workflows from outside collaborators"
+# to "Require approval for all outside collaborators" (deploy/staging/README.md).
+name: Backend staging
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/**
+      - deploy/**
+      - .github/workflows/backend-staging.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits for the running one instead of cutting it off.
+concurrency:
+  group: backend-staging
+  cancel-in-progress: false
+
+env:
+  # Repository variable STAGING_URL overrides this (Settings > Secrets and variables > Actions > Variables).
+  STAGING_URL: ${{ vars.STAGING_URL || 'https://169-58-149-42.sslip.io' }}
+  STAGING_ORIGIN: ${{ vars.STAGING_ORIGIN || 'https://app.thedevvy.com' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Backend tests
+        working-directory: backend
+        run: python -m pytest -q tests
+
+  deploy:
+    needs: test
+    runs-on: [self-hosted, devvy-staging]
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ env.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start
+        run: |
+          # Settings for this VM live outside the checkout, which is wiped on every run.
+          ENV_FILE=/etc/devvy/staging.env
+          ARGS="-f deploy/staging/compose.yml"
+          [ -f "$ENV_FILE" ] && ARGS="$ARGS --env-file $ENV_FILE"
+          docker compose $ARGS build --pull
+          docker compose $ARGS up -d --remove-orphans
+      - name: Check from the VM
+        run: python3 deploy/smoke.py "$STAGING_URL" --origin "$STAGING_ORIGIN" --wait 240
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f deploy/staging/compose.yml logs --tail 200
+      - name: Remove old images
+        if: always()
+        run: docker image prune -f
+
+  public-check:
+    # The same checks from GitHub's network: what a user on the internet sees.
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 deploy/smoke.py "$STAGING_URL" --origin "$STAGING_ORIGIN" --wait 60

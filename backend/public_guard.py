@@ -1,0 +1,159 @@
+"""
+Public mode: what the backend may do when it is reachable from the internet (DEVVY_PUBLIC=1).
+
+The backend was written for one person on their own computer. It can run shell commands, drive
+Docker, read local files, proxy any HTTP request and hold cloud accounts. On a public server none
+of that may be reachable, so public mode is an allowlist: only the file-processing tool routes
+the hosted app needs are served, and every other path answers 404, whatever is added later.
+
+Also in public mode:
+- a request body limit (Content-Length is required for uploads),
+- a per-client limit on uploads (POST, PUT, PATCH) per hour,
+- no API docs (/docs, /openapi.json).
+
+Settings (environment variables):
+    DEVVY_PUBLIC=1                       turn public mode on
+    DEVVY_PUBLIC_ALLOW=media,pdf,...     tool areas under /api/studio to serve
+                                         (default: media,pdf,office,ocr,image)
+    DEVVY_PUBLIC_MAX_UPLOAD_MB=100       largest request body
+    DEVVY_PUBLIC_UPLOADS_PER_HOUR=60     uploads per client per hour (0 = no limit)
+    DEVVY_TRUST_PROXY=1                  take the client address from X-Forwarded-For
+                                         (set when a reverse proxy such as Caddy is in front)
+
+HTML to PDF (html) and LaTeX (latex) are not allowed by default: both let a document read
+files on the server (Chrome loads local file:// pages; TeX can \\input any readable file).
+Enable them only once they run in a sandbox with nothing secret readable.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections import defaultdict, deque
+from typing import Callable, Deque, Dict, Iterable, Optional
+
+DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
+WRITE_METHODS = {"POST", "PUT", "PATCH"}
+
+
+def enabled() -> bool:
+    return os.environ.get("DEVVY_PUBLIC") == "1"
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+class PublicGuard:
+    """ASGI middleware enforcing public mode. Handles HTTP and WebSocket scopes."""
+
+    def __init__(self, app, allow: Optional[Iterable[str]] = None, max_upload_mb: Optional[int] = None,
+                 uploads_per_hour: Optional[int] = None, trust_proxy: Optional[bool] = None,
+                 clock: Callable[[], float] = time.monotonic):
+        self.app = app
+        areas = allow if allow is not None else [a.strip() for a in os.environ.get("DEVVY_PUBLIC_ALLOW", ",".join(DEFAULT_ALLOW)).split(",")]
+        self.areas = tuple(sorted({a for a in areas if a and a.isidentifier()}))
+        self.max_bytes = (max_upload_mb if max_upload_mb is not None else _int_env("DEVVY_PUBLIC_MAX_UPLOAD_MB", 100)) * 1024 * 1024
+        self.per_hour = uploads_per_hour if uploads_per_hour is not None else _int_env("DEVVY_PUBLIC_UPLOADS_PER_HOUR", 60)
+        self.trust_proxy = trust_proxy if trust_proxy is not None else os.environ.get("DEVVY_TRUST_PROXY") == "1"
+        self.clock = clock
+        self.hits: Dict[str, Deque[float]] = defaultdict(deque)
+
+    # ---- policy ----
+
+    def allowed(self, path: str) -> bool:
+        if path in ("/api", "/api/", "/api/studio/capabilities"):
+            return True
+        for area in self.areas:
+            prefix = f"/api/studio/{area}"
+            if path == prefix or path.startswith(prefix + "/"):
+                return True
+        return False
+
+    def client(self, scope) -> str:
+        if self.trust_proxy:
+            for name, value in scope.get("headers") or []:
+                if name == b"x-forwarded-for":
+                    # The proxy appends the address it saw; the last entry is the one it vouches for.
+                    parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
+                    if parts:
+                        return parts[-1]
+        peer = scope.get("client")
+        return peer[0] if peer else "unknown"
+
+    def over_limit(self, who: str) -> Optional[int]:
+        """Seconds to wait if `who` has used up the hour's uploads, else None (and the upload is counted)."""
+        if self.per_hour <= 0:
+            return None
+        now = self.clock()
+        q = self.hits[who]
+        while q and now - q[0] >= 3600:
+            q.popleft()
+        if len(q) >= self.per_hour:
+            return int(3600 - (now - q[0])) + 1
+        q.append(now)
+        if len(self.hits) > 50_000:  # forget idle clients so memory stays bounded
+            for k in [k for k, v in self.hits.items() if not v or now - v[-1] >= 3600]:
+                del self.hits[k]
+        return None
+
+    # ---- ASGI ----
+
+    async def __call__(self, scope, receive, send):
+        kind = scope.get("type")
+        if kind not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        path = scope.get("path", "")
+        if not self.allowed(path):
+            if kind == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+                return
+            return await _reply(send, 404, {"detail": "Not found"})
+        if kind == "websocket":
+            return await self.app(scope, receive, send)
+
+        method = scope.get("method", "GET")
+        if method in WRITE_METHODS:
+            length = None
+            for name, value in scope.get("headers") or []:
+                if name == b"content-length":
+                    try:
+                        length = int(value)
+                    except ValueError:
+                        return await _reply(send, 400, {"detail": "Bad Content-Length."})
+            if length is None:
+                return await _reply(send, 411, {"detail": "Uploads must say how large they are (Content-Length)."})
+            if length > self.max_bytes:
+                mb = self.max_bytes // (1024 * 1024)
+                return await _reply(send, 413, {"detail": f"This file is too large for the online tools (limit {mb} MB). The desktop app has no limit."})
+            wait = self.over_limit(self.client(scope))
+            if wait is not None:
+                return await _reply(send, 429, {"detail": "Too many files processed from this address in the last hour. Try again later, or use the desktop app."},
+                                    extra=[(b"retry-after", str(wait).encode())])
+            receive = _capped(receive, self.max_bytes)
+        return await self.app(scope, receive, send)
+
+
+def _capped(receive, limit: int):
+    """Stop reading a body that turns out larger than its Content-Length said."""
+    seen = 0
+
+    async def wrapped():
+        nonlocal seen
+        message = await receive()
+        if message.get("type") == "http.request":
+            seen += len(message.get("body", b""))
+            if seen > limit:
+                raise ValueError("Request body larger than the public upload limit.")
+        return message
+    return wrapped
+
+
+async def _reply(send, status: int, body: dict, extra=None):
+    data = json.dumps(body).encode()
+    headers = [(b"content-type", b"application/json"), (b"content-length", str(len(data)).encode())] + (extra or [])
+    await send({"type": "http.response.start", "status": status, "headers": headers})
+    await send({"type": "http.response.body", "body": data})
