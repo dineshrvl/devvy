@@ -35,6 +35,9 @@ export function Settings() {
             <Row title="Environments and variables" hint="Used as {{name}} in any tool.">
               <Button onClick={() => s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true })}><Icon name="Variable" size={13} />Open</Button>
             </Row>
+            <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
+              <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
+            </Row>
             <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
               <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
             </Row>

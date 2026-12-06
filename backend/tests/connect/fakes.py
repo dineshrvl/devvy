@@ -593,7 +593,7 @@ class FakeCloud:
             top, skip = int(q.get("$top", 200)), int(q.get("$skiptoken", 0))
             body = {"value": [self._m_json(i) for i in kids[skip:skip + top]]}
             if skip + top < len(kids):
-                body["@odata.nextLink"] = f"https://graph.microsoft.com/v1.0{url.path}?$top={top}&$skiptoken={skip + top}"
+                body["@odata.nextLink"] = f"https://graph.microsoft.com{url.path}?$top={top}&$skiptoken={skip + top}"
             return J(200, body)
         if action == "/children" and m == "POST":
             b = json.loads(request.content)

@@ -53,6 +53,7 @@ TIMEOUT = _env_int("DEVVY_MEDIA_TIMEOUT", 3600)          # seconds for one ffmpe
 MAX_UPLOAD_MB = _env_int("DEVVY_MEDIA_MAX_UPLOAD_MB", 4096)
 JOB_TTL = _env_int("DEVVY_MEDIA_JOB_TTL", 1800)          # seconds a finished job or idle upload is kept
 MAX_RUNNING = _env_int("DEVVY_MEDIA_MAX_JOBS", 4)        # jobs encoding at the same time
+TARGET_TOLERANCE = 0.05                                 # a size-targeted encode further off than this is encoded again
 _EXTRA_PATHS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]
 
 
@@ -469,7 +470,7 @@ def _bpp_kbps(width: int, height: int, fps: float, crf: int) -> int:
 
 
 def _vcodec(codec: str, crf: int = 23, preset: str = "medium", hw: bool = False, kbps: int = 0,
-            two_pass: int = 0, passlog: str = "", size=(1280, 720, 30.0)) -> List[str]:
+            two_pass: int = 0, passlog: str = "", size=(1280, 720, 30.0), av1: str = "") -> List[str]:
     """Video encoder arguments. `crf` is on the x264 scale and is translated for the other codecs.
     `kbps` > 0 switches to a bitrate target; `two_pass` is 1 or 2 for the passes of a two-pass encode."""
     _choice(preset, X264_PRESETS, "Preset")
@@ -509,6 +510,9 @@ def _vcodec(codec: str, crf: int = 23, preset: str = "medium", hw: bool = False,
             enc += ["-crf", str(min(63, int(round(crf * 1.35)))), "-b:v", "0"]
         return enc
     if codec == "av1":
+        if av1 == "libaom-av1":  # asked for by name when a true two-pass AV1 encode is needed
+            enc = ["-c:v", "libaom-av1", "-cpu-used", str([8, 8, 6, 5, 4][e]), "-row-mt", "1", "-pix_fmt", "yuv420p", "-b:v", f"{kbps}k"]
+            return enc + (["-pass", str(two_pass), "-passlogfile", passlog] if two_pass else [])
         if _has_encoder("libsvtav1"):
             enc = ["-c:v", "libsvtav1", "-preset", str([11, 9, 7, 5, 3][e]), "-pix_fmt", "yuv420p", "-svtav1-params", "tune=0"]
             return enc + (["-b:v", f"{kbps}k"] if kbps else ["-crf", str(min(63, crf + 9))])
@@ -888,22 +892,83 @@ def op_video_compress(r, tmp, srcs, infos, p):
     audio_bytes = audio_kbps * 1000 / 8 * total if has_audio else 0
     extra = {"codec": codec, "hardware": hw, "source_bytes": source_bytes, "duration": round(total, 3)}
     if target_mb > 0:
+        if total <= 0:
+            raise HTTPException(400, "The length of this video could not be read, so a target size cannot be worked out.")
+        target_bytes = int(target_mb * 1024 * 1024)
         total_kbps = target_mb * 8 * 1024 / total
         video_kbps = int(total_kbps * 0.97 - (audio_kbps if has_audio else 0))
         if video_kbps < 40:
             raise HTTPException(400, "That target size is too small for a video of this length. Choose a larger size, a lower audio bitrate, or trim the video first.")
-        extra.update(estimated_bytes=int(target_mb * 1024 * 1024), video_kbps=video_kbps)
+        extra.update(estimated_bytes=target_bytes, target_bytes=target_bytes, video_kbps=video_kbps)
         r.note(**extra)
-        can_two = two_pass and not hw and not (codec == "av1")
-        extra["passes"] = 2 if can_two else 1
+        log = str(tmp / "pass")
+        notes: List[str] = []
+
+        def single(kbps: int, use_hw: bool, span, stage: str) -> int:
+            r.run([*common, "-map", "0:a:0?", *_vcodec(codec, crf, preset, hw=use_hw, kbps=kbps, size=size), *audio, *tail, str(out)], duration=total, span=span, stage=stage)
+            return out.stat().st_size
+
+        def first_pass(kbps: int, span, soft: str = "") -> None:
+            r.run([*common, *_vcodec(codec, crf, preset, kbps=kbps, two_pass=1, passlog=log, size=size, av1=soft), "-an", "-f", "null", os.devnull],
+                  duration=total, span=span, stage="Analysing (pass 1 of 2)")
+
+        def second_pass(kbps: int, span, soft: str = "", stage: str = "Encoding (pass 2 of 2)") -> int:
+            r.run([*common, "-map", "0:a:0?", *_vcodec(codec, crf, preset, kbps=kbps, two_pass=2, passlog=log, size=size, av1=soft), *audio, *tail, str(out)],
+                  duration=total, span=span, stage=stage)
+            return out.stat().st_size
+
+        def miss(size_now: int) -> float:
+            return (size_now - target_bytes) / target_bytes
+
+        # AV1 two-pass needs libaom; SVT-AV1 through ffmpeg encodes in one pass whatever it is asked.
+        av1_two = "libaom-av1" if codec == "av1" and _has_encoder("libaom-av1") else ""
+        can_two = two_pass and not hw and codec != "av1"
+        two_log = False
         if can_two:
-            log = str(tmp / "pass")
-            r.run([*common, *_vcodec(codec, crf, preset, kbps=video_kbps, two_pass=1, passlog=log, size=size), "-an", "-f", "null", os.devnull],
-                  duration=total, span=(0.0, 0.45), stage="Analysing (pass 1 of 2)")
-            r.run([*common, "-map", "0:a:0?", *_vcodec(codec, crf, preset, kbps=video_kbps, two_pass=2, passlog=log, size=size), *audio, *tail, str(out)],
-                  duration=total, span=(0.45, 1.0), stage="Encoding (pass 2 of 2)")
+            first_pass(video_kbps, (0.0, 0.40))
+            final = second_pass(video_kbps, (0.40, 0.88))
+            passes, two_log = 2, True
         else:
-            r.run([*common, "-map", "0:a:0?", *_vcodec(codec, crf, preset, hw=hw, kbps=video_kbps, size=size), *audio, *tail, str(out)], duration=total, stage="Encoding")
+            final = single(video_kbps, hw, (0.0, 0.55), "Encoding")
+            passes = 1
+            first_miss = miss(final)
+            software_two = codec in ("h264", "h265", "vp9") or bool(av1_two)
+            if abs(first_miss) > TARGET_TOLERANCE and software_two:
+                # A one-pass encode (hardware, AV1, or two-pass switched off) missed: use the software two-pass encoder instead.
+                what = "hardware encoder" if hw else "one-pass AV1 encode" if codec == "av1" else "one-pass encode"
+                notes.append(f"The {what} came out {abs(first_miss) * 100:.1f}% {'over' if first_miss > 0 else 'under'} the target, so the video was encoded again with the software two-pass encoder.")
+                extra["fallback"] = "Software two-pass, after a one-pass result missed the target"
+                hw = False
+                extra["hardware"] = False
+                first_pass(video_kbps, (0.55, 0.70), av1_two)
+                final = second_pass(video_kbps, (0.70, 0.90), av1_two)
+                passes, two_log = 2, True
+        # Even two-pass overshoots at very low bitrates, where every frame has a minimum cost, and a one-pass corrected
+        # encode can land short. Correct the bitrate by how far off the result is and encode again (pass 2 only, reusing
+        # the analysis) until the file is within the tolerance. Twice at most: each correction is a whole encode.
+        kbps = video_kbps
+        for attempt in range(2):
+            off = miss(final)
+            if abs(off) <= TARGET_TOLERANCE:
+                break
+            video_bytes = max(1.0, final - audio_bytes)
+            wanted = max(1.0, target_bytes * 0.98 - audio_bytes)
+            corrected = max(40, min(int(kbps * 1.6), int(kbps * wanted / video_bytes)))
+            if corrected == kbps:
+                break
+            notes.append(f"The result was {abs(off) * 100:.1f}% {'over' if off > 0 else 'under'} the target, so it was encoded again at {corrected} kbps instead of {kbps} kbps.")
+            before, kbps = final, corrected
+            span = (0.90 + 0.05 * attempt, 0.95 + 0.05 * attempt)
+            final = second_pass(kbps, span, av1_two, "Encoding again to fit the size") if two_log else single(kbps, hw, span, "Encoding again to fit the size")
+            if off < 0 and final <= before:
+                break  # more bits did not make it bigger: the picture is already as good as this encoder makes it
+        final_miss = miss(final)
+        if final_miss > TARGET_TOLERANCE:
+            notes.append("The file is still over the target: at this resolution and length the encoder cannot go lower. Reduce the resolution or frame rate, shorten the video, or raise the target.")
+        elif final_miss < -TARGET_TOLERANCE:
+            notes.append("The file is smaller than the target because the picture needs no more data than this at these settings.")
+        extra.update(passes=passes, video_kbps=kbps, miss_percent=round(final_miss * 100, 1), notes=notes,
+                     pass_note=("Two-pass" if passes == 2 else "Single pass") + (", bitrate corrected after a first result" if kbps != video_kbps else ""))
     else:
         venc = _vcodec(codec, crf, preset, hw=hw, size=size)
         start = 0.0
@@ -1209,11 +1274,153 @@ def op_video_thumbnails(r, tmp, srcs, infos, p):
     return _result(out, "application/zip", count=len(made))
 
 
+# ---------------------------------------------------------------- subtitles
+
+SUB_CODEC = {"mp4": "mov_text", "mov": "mov_text", "mkv": "srt", "webm": "webvtt"}
+MAX_SUBTITLE_CHARS = 5_000_000
+
+
+def _filter_path(path: Path) -> str:
+    """A file path written inside a filter argument: backslashes, colons and quotes have meaning there."""
+    return str(path).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+
+
+def _ass_colour(text, fallback: str) -> str:
+    """#RRGGBB to the &HBBGGRR form libass styles use."""
+    m = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", str(text or ""))
+    return f"&H00{m.group(3)}{m.group(2)}{m.group(1)}".upper() if m else fallback
+
+
+def _subtitle_file(tmp: Path, srcs: List[Path], p: dict) -> Path:
+    """The subtitles to use: SRT text sent with the settings, or the second uploaded file."""
+    text = p.get("srt")
+    if isinstance(text, str) and text.strip():
+        if len(text) > MAX_SUBTITLE_CHARS:
+            raise HTTPException(413, "The subtitle text is too long.")
+        dest = tmp / "subtitles.srt"
+        dest.write_text(text.replace("\r\n", "\n"), encoding="utf-8")
+        return dest
+    if len(srcs) > 1:
+        ext = srcs[1].suffix.lower()
+        if ext not in (".srt", ".vtt", ".ass", ".ssa"):
+            raise HTTPException(400, "Subtitles must be an SRT, WebVTT or ASS file.")
+        return srcs[1]
+    raise HTTPException(400, "Send the subtitles to add.")
+
+
+def op_video_subtitles(r, tmp, srcs, infos, p):
+    """Burn subtitles into the picture, or add them as a track the viewer can switch on and off."""
+    info = infos[0]
+    _video(info)
+    mode = _pc(p, "mode", "burn", ["burn", "soft"], "Mode")
+    subs = _subtitle_file(tmp, srcs, p)
+    ext = _container(srcs[0])
+    seek, length = _trim_in(p, _length(info))
+    if mode == "soft":
+        fmt = _pc(p, "format", ext, list(VIDEO_MIME), "Container")
+        language = re.sub(r"[^a-z]", "", str(p.get("language") or "und").lower())[:3] or "und"
+        title = re.sub(r"[\x00-\x1f]", " ", str(p.get("title") or ""))[:80]
+        out = tmp / f"subtitled.{fmt}"
+        keep = len(_streams(info, "subtitle")) if fmt != "webm" else 0
+        v, a = _video(info), _stream(info, "audio")
+        vok, aok = COPY_OK[fmt]
+        if (vok is not None and v.get("codec_name") not in vok) or (a and aok is not None and a.get("codec_name") not in aok):
+            raise HTTPException(400, f"The video or sound in this file does not fit in {fmt.upper()} without re-encoding. Choose MKV, which holds anything, or convert the video first.")
+        # Subtitle times must follow the trim, so the subtitle input is cut the same way as the video.
+        args = [*seek, "-i", str(srcs[0]), *seek, "-i", str(subs), "-map", "0:v:0", "-map", "0:a?"]
+        if keep:
+            args += ["-map", "0:s?"]
+        args += ["-map", "1:0", "-c:v", "copy", "-c:a", "copy", "-c:s", SUB_CODEC[fmt], f"-metadata:s:s:{keep}", f"language={language}"]
+        if title:
+            args += [f"-metadata:s:s:{keep}", f"title={title}"]
+        if _pb(p, "default", True):
+            args += [f"-disposition:s:{keep}", "default"]
+        if fmt in ("mp4", "mov"):
+            args += ["-movflags", "+faststart"]
+        r.run([*args, str(out)], duration=length, stage="Adding the subtitle track")
+        return _result(out, VIDEO_MIME[fmt], mode=mode, tracks=keep + 1, codec=SUB_CODEC[fmt])
+    if not _has_filter("subtitles"):
+        raise HTTPException(501, "The ffmpeg on this machine was built without libass, so it cannot draw subtitles onto video. Install a full ffmpeg build, or burn the subtitles in on this device.")
+    size = _pf(p, "size", 0.05, 0.01, 0.3, "Text size")
+    margin = _pf(p, "margin", 0.05, 0, 0.45, "Margin")
+    box = _pb(p, "box", False)
+    # libass lays text out on a 288-line script unless told otherwise, whatever the real height of the video.
+    style = ",".join([
+        f"FontSize={max(6, round(288 * size * 1.2))}", f"PrimaryColour={_ass_colour(p.get('color'), '&H00FFFFFF')}",
+        f"OutlineColour={_ass_colour(p.get('outline'), '&H00000000')}", f"BackColour={_ass_colour(p.get('outline'), '&H00000000')}",
+        f"BorderStyle={3 if box else 1}", f"Outline={1 if box else 1.2}", "Shadow=0",
+        # force_style reads Alignment in the old SSA numbering: 2 is bottom centre, 6 (4 for "top" plus 2) is top centre.
+        f"Alignment={6 if _pc(p, 'position', 'bottom', ['bottom', 'top'], 'Position') == 'top' else 2}",
+        f"MarginV={max(0, round(288 * margin))}", f"Bold={1 if _pb(p, 'bold', False) else 0}",
+    ])
+    vf = f"subtitles=filename='{_filter_path(subs)}':force_style='{style}'"
+    if seek:
+        # With the seek before the input, frame times restart at zero; put the original times back so cues line up.
+        start = _pf(p, "start", 0, 0, 1e6, "Start")
+        vf = f"setpts=PTS+{start:.3f}/TB,{vf},setpts=PTS-STARTPTS"
+    out = tmp / f"subtitled.{ext}"
+    enc = _venc(ext, _pi(p, "crf", 20, 0, 51, "CRF"))
+    r.run([*seek, "-i", str(srcs[0]), "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, *enc, str(out)], duration=length, stage="Drawing the subtitles")
+    return _result(out, VIDEO_MIME[ext], mode=mode)
+
+
+# ---------------------------------------------------------------- tags
+
+TAG_KEYS = ["title", "artist", "album", "album_artist", "date", "track", "disc", "genre", "composer", "comment"]
+TAG_EXT = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "mp4": "audio/mp4", "aac": "audio/aac", "flac": "audio/flac", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg",
+           "wav": "audio/wav", "aiff": "audio/aiff", "aif": "audio/aiff", "wma": "audio/x-ms-wma", "mka": "audio/x-matroska"}
+COVER_OK = {"mp3", "m4a", "mp4", "flac"}
+
+
+def op_audio_tags(r, tmp, srcs, infos, p):
+    """Rewrite the descriptive tags of an audio file without touching the audio. Optionally replace or remove the cover picture."""
+    info = infos[0]
+    _audio(info)
+    ext = srcs[0].suffix.lstrip(".").lower()
+    if ext not in TAG_EXT:
+        raise HTTPException(400, f"Tags cannot be written into .{ext or 'this kind of'} files. Supported: {', '.join(sorted(TAG_EXT))}.")
+    tags = p.get("tags") or {}
+    if not isinstance(tags, dict):
+        raise HTTPException(400, "The tags could not be read.")
+    cover = _pc(p, "cover", "keep", ["keep", "remove", "replace"], "Cover")
+    notes: List[str] = []
+    has_pic = any(s.get("codec_type") == "video" and s.get("disposition", {}).get("attached_pic") for s in info.get("streams", []))
+    args = ["-i", str(srcs[0])]
+    maps = ["-map", "0:a"]
+    if cover == "replace":
+        if len(srcs) < 2:
+            raise HTTPException(400, "Send the new cover picture.")
+        if ext not in COVER_OK:
+            notes.append(f"Cover art cannot be written into .{ext} files by ffmpeg; the tags were written without it.")
+        else:
+            args += ["-i", str(srcs[1])]
+            maps += ["-map", "1:v:0"]
+    elif cover == "keep" and has_pic and ext in COVER_OK:
+        maps += ["-map", "0:v?"]
+    out = tmp / f"tagged.{ext}"
+    meta: List[str] = []
+    # ffmpeg stores text tags on the first stream of an Ogg file, on the container everywhere else.
+    scope = "-metadata:s:a:0" if ext in ("ogg", "oga", "opus") else "-metadata"
+    for key in TAG_KEYS:
+        if key in tags:
+            value = re.sub(r"[\x00-\x08\x0b-\x1f]", " ", str(tags[key] if tags[key] is not None else ""))[:4000]
+            meta += [scope, f"{key}={value}"]  # an empty value removes the tag
+    if _pb(p, "clear_others", False):
+        args_meta = ["-map_metadata", "-1"]
+    else:
+        args_meta = ["-map_metadata", "0"]
+    pic = ["-c:v", "mjpeg" if cover == "replace" and srcs[-1].suffix.lower() not in (".jpg", ".jpeg", ".png") else "copy", "-disposition:v:0", "attached_pic"] if "-map" in maps[2:] else []
+    fmt = ["-id3v2_version", "3", "-write_id3v1", "1"] if ext == "mp3" else ["-movflags", "+faststart"] if ext in ("m4a", "mp4") else []
+    r.run([*args, *maps, "-c:a", "copy", *pic, *args_meta, *meta, *fmt, str(out)], duration=_length(info), stage="Writing the tags", timeout=600)
+    return _result(out, TAG_EXT[ext], notes=notes, cover=cover)
+
+
 OPS: Dict[str, Callable] = {
     "audio-convert": op_audio_convert, "extract-audio": op_extract_audio, "audio-stretch": op_audio_stretch, "audio-normalize": op_audio_normalize,
     "mute-video": op_mute_video, "video-convert": op_video_convert, "video-compress": op_video_compress, "video-trim": op_video_trim,
     "video-crop": op_video_crop, "video-resize": op_video_resize, "video-rotate": op_video_rotate, "video-speed": op_video_speed,
     "video-to-gif": op_video_to_gif, "images-to-gif": op_images_to_gif, "video-frames": op_video_frames, "video-thumbnails": op_video_thumbnails,
+    "video-subtitles": op_video_subtitles, "audio-tags": op_audio_tags,
 }
 
 
@@ -1467,7 +1674,7 @@ def capabilities():
     return {**found, "version": version, "max_upload_mb": MAX_UPLOAD_MB, "job_ttl_seconds": JOB_TTL,
             "video_encoders": video_encoders(), "aac_encoder": _aac(),
             "audio_formats": [k for k, ok in audio.items() if ok], "animation_formats": [k for k, ok in anim.items() if ok],
-            "filters": {n: _has_filter(n) for n in ("rubberband", "loudnorm", "ebur128")}, "operations": sorted(OPS)}
+            "filters": {n: _has_filter(n) for n in ("rubberband", "loudnorm", "ebur128", "subtitles")}, "operations": sorted(OPS)}
 
 
 def _cover(src: Path, info: dict, tmp: Path) -> Optional[str]:

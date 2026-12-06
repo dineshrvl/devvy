@@ -147,3 +147,77 @@ export function saveNote(kind: RecKind, choice: string, trimmed: boolean): strin
 
 /** 3 -> [3, 2, 1] */
 export const countdownSteps = (seconds: number) => Array.from({ length: Math.max(0, Math.floor(seconds)) }, (_, i) => Math.floor(seconds) - i);
+
+// ---------------------------------------------------------------- what a screen recording captures, per browser and system
+
+export type Os = 'mac' | 'windows' | 'linux' | 'chromeos' | 'ios' | 'android' | 'other';
+export type Browser = 'chrome' | 'edge' | 'firefox' | 'safari' | 'app' | 'other';
+export const OS_NAME: Record<Os, string> = { mac: 'macOS', windows: 'Windows', linux: 'Linux', chromeos: 'ChromeOS', ios: 'iPhone or iPad', android: 'Android', other: 'this system' };
+export const BROWSER_NAME: Record<Browser, string> = { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari', app: 'the Devvy desktop app', other: 'this browser' };
+
+/** Work out the browser and system from the user-agent string. `tauri` is true inside the desktop app. */
+export function detectPlatform(ua: string, tauri = false, touchPoints = 0): { os: Os; browser: Browser } {
+  const u = ua || '';
+  const os: Os = /CrOS/.test(u) ? 'chromeos' : /Android/.test(u) ? 'android' : /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && touchPoints > 1) ? 'ios'
+    : /Windows/.test(u) ? 'windows' : /Macintosh|Mac OS X/.test(u) ? 'mac' : /Linux|X11/.test(u) ? 'linux' : 'other';
+  const browser: Browser = tauri ? 'app' : /Edg\//.test(u) ? 'edge' : /Firefox\/|FxiOS/.test(u) ? 'firefox' : /Chrome\/|Chromium\/|CriOS/.test(u) ? 'chrome' : /Safari\//.test(u) ? 'safari' : 'other';
+  return { os, browser };
+}
+
+export type Captured = 'yes' | 'no' | 'option';
+export interface CaptureRow { what: string; picture: Captured; sound: Captured; note: string }
+export interface CaptureGuide { title: string; available: boolean; rows: CaptureRow[]; tips: string[] }
+
+/**
+ * What a screen recording made in this browser on this system contains. This is a limit of the browser, not of the
+ * app: a web page gets only the picture and sound the browser's sharing dialog hands over.
+ */
+export function captureGuide(os: Os, browser: Browser): CaptureGuide {
+  const title = `${BROWSER_NAME[browser]} on ${OS_NAME[os]}`;
+  const mic: CaptureRow = { what: 'Your microphone', picture: 'no', sound: 'option', note: 'Turn on Microphone on the left. It is mixed into the recording alongside any system sound.' };
+  if (os === 'ios' || os === 'android') return { title, available: false, rows: [], tips: ['Phone and tablet browsers do not let web pages record the screen. Use the screen recorder built into the system (Control Centre on iPhone and iPad, Quick Settings on Android). The Webcam and Voice recorders work here.'] };
+  if (browser === 'app') return { title, available: false, rows: [], tips: ['The desktop app\'s built-in web view does not offer screen capture. Open Devvy in Chrome or Edge on this computer to record the screen. The Webcam and Voice recorders work in the app.'] };
+  if (browser === 'firefox') return { title, available: true, rows: [
+    { what: 'A browser tab', picture: 'yes', sound: 'no', note: 'Firefox shares tabs as windows, without sound.' },
+    { what: 'A window', picture: 'yes', sound: 'no', note: 'Picture only.' },
+    { what: 'The whole screen', picture: 'yes', sound: 'no', note: 'Picture only.' }, mic,
+  ], tips: ['Firefox never gives a web page the computer\'s sound. To record sound from a video or a call, use Chrome or Edge and share the browser tab it is playing in.', os === 'linux' ? 'On Linux you can also pick a "Monitor of ..." device as the microphone to record what the speakers play.' : os === 'mac' ? 'On macOS a loopback audio driver (for example BlackHole) can be chosen as the microphone to record system sound.' : 'On Windows, "Stereo Mix" (if your sound card offers it) can be chosen as the microphone to record system sound.'] };
+  if (browser === 'safari') return { title, available: true, rows: [
+    { what: 'A window', picture: 'yes', sound: 'no', note: 'Picture only.' },
+    { what: 'The whole screen', picture: 'yes', sound: 'no', note: 'Picture only.' }, mic,
+  ], tips: ['Safari never gives a web page the computer\'s sound, and cannot share a single tab. To record sound from a video or a call, use Chrome or Edge and share the browser tab it is playing in.', 'A loopback audio driver (for example BlackHole) can be chosen as the microphone to record system sound.'] };
+  if (browser === 'chrome' || browser === 'edge') {
+    const screenSound: CaptureRow = os === 'windows' || os === 'chromeos'
+      ? { what: 'The whole screen', picture: 'yes', sound: 'option', note: 'Tick "Also share system audio" in the sharing dialog to record everything the computer plays.' }
+      : os === 'mac' ? { what: 'The whole screen', picture: 'yes', sound: 'no', note: 'macOS does not hand system sound to browsers. Recent versions of Chrome and Edge on macOS 14.2 or later may show an "Also share system audio" box; if you see it, tick it.' }
+      : { what: 'The whole screen', picture: 'yes', sound: 'no', note: 'Picture only on Linux.' };
+    return { title, available: true, rows: [
+      { what: 'A browser tab', picture: 'yes', sound: 'option', note: 'Tick "Also share tab audio" in the sharing dialog. This is the reliable way to record the sound of a video, a call or music playing in the browser.' },
+      { what: 'A window', picture: 'yes', sound: 'no', note: 'Picture only: the sound of another app is not captured.' },
+      screenSound, mic,
+    ], tips: [
+      os === 'windows' || os === 'chromeos' ? 'Leave "System sound" on at the left and tick the audio box in the sharing dialog; without that tick the recording is silent.' : 'Leave "System sound" on at the left, choose a tab in the sharing dialog and tick "Also share tab audio". Sound from other apps is not recorded.',
+      ...(os === 'mac' ? ['To record sound from an app outside the browser, install a loopback audio driver (for example BlackHole) and choose it as the microphone.'] : os === 'linux' ? ['To record sound from an app outside the browser, choose a "Monitor of ..." device as the microphone.'] : []),
+      'After you press Start, a notice here tells you if no system sound is arriving.',
+    ] };
+  }
+  return { title, available: true, rows: [
+    { what: 'A browser tab, a window or the whole screen', picture: 'yes', sound: 'no', note: 'Whether sound is included depends on this browser; most offer the picture only.' }, mic,
+  ], tips: ['For sound from a video or a call, Chrome and Edge can record a browser tab with its audio.'] };
+}
+
+/** One sentence for the System sound switch, for this browser and system. */
+export function systemSoundHint(os: Os, browser: Browser): string {
+  if (browser === 'firefox' || browser === 'safari') return `${BROWSER_NAME[browser]} does not give web pages system sound, so this has no effect here. Use the microphone, or record in Chrome or Edge.`;
+  if (browser === 'chrome' || browser === 'edge') return os === 'windows' || os === 'chromeos' ? 'Tab sound, or everything the computer plays when you share the whole screen. Tick the audio box in the sharing dialog.' : `Tab sound only on ${OS_NAME[os]}: share a browser tab and tick "Also share tab audio".`;
+  return 'Recorded only where the browser offers it. Chrome and Edge record tab sound.';
+}
+
+/** The notice shown when a recording started with System sound on but no audio track arrived. */
+export function noSystemSound(os: Os, browser: Browser): string {
+  if (browser === 'firefox' || browser === 'safari') return `No system sound is being captured: ${BROWSER_NAME[browser]} shares the picture only. Record in Chrome or Edge and share a browser tab to include its sound.`;
+  if (browser === 'chrome' || browser === 'edge') return os === 'windows' || os === 'chromeos'
+    ? 'No system sound is being captured. Stop, press Start again, and tick "Also share tab audio" or "Also share system audio" in the sharing dialog. Sharing a single window never includes sound.'
+    : `No system sound is being captured. On ${OS_NAME[os]} only a browser tab can be recorded with sound: stop, press Start again, choose the tab and tick "Also share tab audio". A window or the whole screen is recorded without sound.`;
+  return 'No system sound is being captured. Chrome and Edge share sound for a browser tab (tick "Also share tab audio"), and for the whole screen on Windows and ChromeOS. macOS, Firefox and Safari do not offer system sound to web pages.';
+}

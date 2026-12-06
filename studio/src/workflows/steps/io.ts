@@ -1,9 +1,10 @@
 /** Workflow inputs and outputs, fixed values and ZIP. */
 import type { DataType } from '../model';
+import { resolveDeep } from '../expr';
 import { coerce, isFile, makeFile, tableToCsv, isTable, toText, type WfFile } from '../values';
 import { choice, type StepKind } from './types';
 
-export const INPUT_TYPES = choice(['text', 'Text'], ['number', 'Number'], ['json', 'JSON'], ['boolean', 'Yes / no'], ['choice', 'Choice'], ['file', 'File'], ['files', 'Files'], ['table', 'Table (CSV)']);
+export const INPUT_TYPES = choice(['any', 'Anything'], ['text', 'Text'], ['number', 'Number'], ['json', 'JSON'], ['boolean', 'Yes / no'], ['choice', 'Choice'], ['file', 'File'], ['files', 'Files'], ['table', 'Table (CSV)']);
 export const inputPortType = (t: string): DataType => (t === 'file' || t === 'files' ? 'files' : t === 'choice' ? 'text' : (t as DataType) || 'text');
 
 export const inputStep: StepKind = {
@@ -40,7 +41,7 @@ export const outputStep: StepKind = {
   kind: 'output', label: 'Workflow output', group: 'input-output', icon: 'LogOut',
   description: 'A result of the workflow, shown after a run and returned by sub-workflow calls. It can also download or save the value as a file.',
   settings: [
-    { id: 'save', label: 'When the run ends', kind: 'select', choices: SAVE_CHOICES, default: 'none', help: 'Save to cloud works only when a cloud connection is set up; otherwise the file is downloaded.' },
+    { id: 'save', label: 'When the run ends', kind: 'select', choices: SAVE_CHOICES, default: 'none', help: 'Save As and Save to cloud ask where to save when the run reaches this step. Save to cloud uses a cloud account connected in the app.' },
     { id: 'filename', label: 'File name', kind: 'text', placeholder: 'result.txt', showIf: (s) => s.save && s.save !== 'none', help: 'Templates allowed, for example report-{{inputs.city}}.json. For several files each keeps its own name.' },
   ],
   create: () => ({ settings: { save: 'none' } }),
@@ -75,11 +76,21 @@ export const valueStep: StepKind = {
   description: 'A fixed value or a text built from a template, such as "Hello {{inputs.name}}". JSON values are parsed.',
   settings: [
     { id: 'type', label: 'Type', kind: 'select', choices: choice(['text', 'Text'], ['json', 'JSON'], ['number', 'Number'], ['boolean', 'Yes / no'], ['table', 'Table (CSV)']), default: 'text' },
-    { id: 'value', label: 'Value', kind: 'textarea', help: 'Templates allowed. A value that is exactly one {{expression}} keeps its type.' },
+    { id: 'value', label: 'Value', kind: 'textarea', raw: true, help: 'Templates allowed. A value that is exactly one {{expression}} keeps its type. For JSON, templates inside strings are filled in field by field, so {"n": "{{inputs.n}}"} keeps n a number.' },
   ],
   create: () => ({ settings: { type: 'text', value: '' } }),
   ports: (step) => ({ inputs: [], outputs: [{ id: 'value', label: 'Value', type: (step.settings.type as DataType) ?? 'text', primary: true }] }),
-  async run(ctx) { return { value: await coerce(ctx.settings.value ?? '', (ctx.settings.type as DataType) ?? 'text', 'value') }; },
+  async run(ctx) {
+    const raw = ctx.settings.value ?? '';
+    const type = (ctx.settings.type as DataType) ?? 'text';
+    const info = { missing: new Set<string>() };
+    if (type === 'json' && typeof raw === 'string' && /^\s*[[{]/.test(raw)) {
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw); } catch { parsed = undefined; }
+      if (parsed !== undefined) return { value: resolveDeep(parsed, ctx.scope, info) };
+    }
+    return { value: await coerce(resolveDeep(raw, ctx.scope, info), type, 'value') };
+  },
 };
 
 export const zipStep: StepKind = {

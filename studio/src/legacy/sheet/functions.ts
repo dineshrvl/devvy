@@ -100,6 +100,36 @@ export function patchFunctions(target: any): boolean {
   return true;
 }
 
+/* ------------------------------------ copying the grid ------------------------------------ */
+
+function cloneValue(v: any): any {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) { const n = v.length; const out = new Array(n); for (let i = 0; i < n; i++) out[i] = cloneValue(v[i]); return out; }
+  const out: Record<string, unknown> = {};
+  for (const k in v) { const x = v[k]; if (x !== undefined) out[k] = x !== null && typeof x === 'object' ? cloneValue(x) : x; }
+  return out;
+}
+/** A deep copy of a sheet's rows of cells (what the engine takes before it changes anything, for undo). */
+export function cloneGrid<T>(data: T): T {
+  if (!Array.isArray(data)) return cloneValue(data);
+  const rows = data.length;
+  const out = new Array(rows);
+  for (let r = 0; r < rows; r++) {
+    const row = data[r];
+    if (!Array.isArray(row)) { out[r] = cloneValue(row); continue; }
+    const n = row.length; const copy = new Array(n);
+    for (let c = 0; c < n; c++) {
+      const cell = row[c];
+      if (cell === null || typeof cell !== 'object') { copy[c] = cell; continue; }
+      const o: Record<string, unknown> = {};
+      for (const k in cell) { const x = cell[k]; if (x !== undefined) o[k] = x !== null && typeof x === 'object' ? cloneValue(x) : x; }
+      copy[c] = o;
+    }
+    out[r] = copy;
+  }
+  return out as unknown as T;
+}
+
 /* ------------------------------------ the compiler ------------------------------------ */
 
 function currentCell(target: any): any {
@@ -152,6 +182,7 @@ function installRuntime(target: any) {
       if (!fixTimer) fixTimer = setTimeout(() => flushFixes(target), 0);
     },
   });
+  target.luckysheet_dv_clone = cloneGrid;
   target.luckysheet_dv_name = (token: unknown) => { const hit = typeof token === 'string' ? definedNames[token.trim().toUpperCase()] : undefined; return hit ? cleanRef(hit) : null; };
   target.luckysheet_dv_compile = (text: unknown, onRef?: unknown) => {
     if (text === null || text === undefined) return '';
@@ -168,6 +199,11 @@ const PATCHES: [string, string][] = [
   ['functionParser:function(e,t){if(null==this.operatorjson)', 'functionParser:function(e,t){if(window.luckysheet_dv_compile)return window.luckysheet_dv_compile(e,t);if(null==this.operatorjson)'],
   // Which cells a formula depends on is worked out from its text: let a defined name stand for its range there too.
   ['getcellrange:function(e,t){if(null!=e&&0!=e.length){', 'getcellrange:function(e,t){if(window.luckysheet_dv_name&&null!=e){var __n=window.luckysheet_dv_name(e);if(__n)e=__n}if(null!=e&&0!=e.length){'],
+  // Before every edit the engine deep-copies the whole sheet with a generic copier (and, in a browser, sends a second copy
+  // through a worker after every edit). On a large sheet that is most of the time an edit takes: use a copier made for cells.
+  ['deepCopyFlowData:function(e){return this.deepCopyFlowDataState?', 'deepCopyFlowData:function(e){if(window.luckysheet_dv_clone)return window.luckysheet_dv_clone(null==e?ga.flowdata:e);return this.deepCopyFlowDataState?'],
+  ['webWorkerFlowDataCache:function(e){var t=this;try{', 'webWorkerFlowDataCache:function(e){if(window.luckysheet_dv_clone)return;var t=this;try{'],
+  ['var m=h.data;u&&(m=$.extend(!0,[],h.data)),0==m.length', 'var m=h.data;u&&(m=window.luckysheet_dv_clone?window.luckysheet_dv_clone(h.data):$.extend(!0,[],h.data)),0==m.length'],
 ];
 /** The engine's script with its formula compiler routed through ours. Null when this is not the script the edits were written for. */
 export function patchEngineSource(source: string): string | null {

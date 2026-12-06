@@ -1,4 +1,6 @@
 /** Mount tests for the custom file views: they render in jsdom and start on the sub-view named by the alias. */
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, createElement, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

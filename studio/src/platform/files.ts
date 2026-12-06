@@ -6,8 +6,14 @@
  * - Other browsers: Open uses a file picker and Save downloads a copy (the browser decides where).
  *
  * Tools keep the returned `FileRef` and pass it back to `saveFile` for Cmd/Ctrl+S.
+ *
+ * Cloud files (Google Drive, OneDrive, SharePoint, Dropbox) are a kind of `FileRef` too:
+ * `openFromCloud` and `saveToCloud` show the cloud file browser, and `saveFile` on a ref that has
+ * `cloud` set writes back to that cloud file. If the file changed in the cloud since it was opened,
+ * `saveFile` does not overwrite it: the user is asked, and null is returned if they cancel.
  */
 import { download } from '~/lib/util';
+import type { CloudLocation } from '~/connect/types';
 
 export interface FileType { description: string; extensions: string[]; mime?: string }
 export interface FileRef {
@@ -18,6 +24,8 @@ export interface FileRef {
   handle?: unknown;
   /** True when `saveFile` will overwrite this file in place. */
   writable: boolean;
+  /** Set for a file that lives in a connected cloud account. */
+  cloud?: CloudLocation;
 }
 export interface OpenedFile { ref: FileRef; bytes: Uint8Array; file: File }
 
@@ -81,6 +89,7 @@ export function refForDropped(file: File): FileRef { return { name: file.name, w
  * if the user cancelled.
  */
 export async function saveFile(ref: FileRef | null | undefined, data: Uint8Array | Blob | string, types: FileType[] = [], suggestedName = 'untitled'): Promise<FileRef | null> {
+  if (ref?.cloud && ref.writable) return (await import('~/connect/cloudFiles')).saveCloudFile(ref, data);
   if (!ref?.writable || !ref.handle) return saveFileAs(ref?.name ?? suggestedName, data, types);
   const bytes = await toBytes(data);
   if (isDesktop()) {
@@ -120,6 +129,26 @@ export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob 
   }
   download(new Blob([bytes as BlobPart], { type: mimeFor(suggestedName, types) }), suggestedName);
   return { name: suggestedName, writable: false };
+}
+
+/** True when the ref points at a file in a connected cloud account. */
+export const isCloudRef = (ref: FileRef | null | undefined): boolean => !!ref?.cloud;
+
+/**
+ * Ask the user for a file in a connected cloud account and read it. Google Docs, Sheets and Slides
+ * are converted to the first of `types` they can become (a Sheet to .xlsx, and so on).
+ * Resolves to null when they cancel.
+ */
+export async function openFromCloud(types: FileType[] = []): Promise<OpenedFile | null> {
+  return (await import('~/connect/cloudFiles')).openFromCloud(types);
+}
+
+/**
+ * Ask where in the cloud to save (account, folder, name), then upload `data` as a new file.
+ * Returns the ref of the cloud file, which `saveFile` then keeps writing to, or null if cancelled.
+ */
+export async function saveToCloud(ref: FileRef | null | undefined, data: Uint8Array | Blob | string, types: FileType[] = [], suggestedName = 'untitled'): Promise<FileRef | null> {
+  return (await import('~/connect/cloudFiles')).saveToCloud(ref, data, types, suggestedName);
 }
 
 async function toBytes(data: Uint8Array | Blob | string): Promise<Uint8Array> {

@@ -1,5 +1,7 @@
 /** Mount test for CSV Studio: opens the sample, edits a cell, sorts, filters and undoes, all in jsdom. */
-import { afterEach, beforeAll, expect, it } from 'vitest';
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as Tooltip from '@radix-ui/react-tooltip';

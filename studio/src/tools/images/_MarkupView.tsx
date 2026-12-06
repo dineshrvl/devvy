@@ -109,8 +109,8 @@ export default function MarkupView({ entry }: ToolViewProps) {
     if (!base) return [];
     if (tab === 'crop') return s.crop ? [{ id: 'crop', ...s.crop, aspect, label: `${Math.round(s.crop.w)} x ${Math.round(s.crop.h)}` }] : [];
     if (tab === 'redact') return s.regions.map((r, i) => ({ ...r, label: String(i + 1) }));
-    // Thin shapes get a margin that still counts as a click, and lines may be as flat as one pixel.
-    if (tab === 'draw') return s.shapes.map((sh) => { const thin = sh.kind === 'line' || sh.kind === 'arrow'; return { id: sh.id, x: sh.x, y: sh.y, w: sh.w, h: sh.h, grips: thin ? 'corners' as const : 'all' as const, dashed: true, pad: Math.max(6, sh.width), min: thin ? 1 : 4 }; });
+    // Thin shapes get a margin that still counts as a click, and a line's box may have no height or no width at all.
+    if (tab === 'draw') return s.shapes.map((sh) => { const thin = sh.kind === 'line' || sh.kind === 'arrow'; return { id: sh.id, x: sh.x, y: sh.y, w: sh.w, h: sh.h, grips: thin ? 'corners' as const : 'all' as const, dashed: true, pad: Math.max(6, sh.width), min: thin ? 0 : 4 }; });
     if (tab === 'text') return s.texts.map((t) => ({ id: t.id, ...textBox(t), grips: 'sides' as const, rotate: t.rotate, dashed: true, rotatable: true }));
     return s.mark.on && !s.mark.tiled && s.mark.w > 0 ? [{ id: 'mark', ...markBox(s.mark, logo), grips: 'corners' as const, aspect: markAspect(s.mark, logo), rotate: s.mark.rotate, dashed: true, rotatable: true }] : [];
   }, [base, tab, s, aspect, logo, fonts]);

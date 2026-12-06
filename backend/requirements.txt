@@ -33,3 +33,5 @@ greenlet
 razorpay>=1.4.1
 psycopg2-binary>=2.9.9
 asyncpg>=0.29.0
+httpx[http2]>=0.27
+socksio>=1.0

@@ -5,6 +5,7 @@ import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, Text
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { FLAGS, LIBRARY, escapeRegex, extract, groupLabels, regexJob, segments, type LibraryEntry, type RegexJobInput, type RegexJobResult } from './_regex';
+import { findingsFor, type Engine } from './_regexFlavour';
 import { FLAVOURS, FLAVOUR_NOTES, QUICK_REFERENCE, explain, exportCode, flavourIssues, summarizePattern, translatePattern, type Flavour, type TestCase } from './_regexTools';
 
 type Tab = 'matches' | 'explain' | 'tests' | 'extract' | 'replace' | 'split' | 'escape' | 'code' | 'reference' | 'library';
@@ -24,7 +25,10 @@ const DEFAULT_CASES: TestCase[] = [
   { text: 'ada@example.com', expect: 'match' }, { text: 'support+billing@mail.example.co.uk', expect: 'match' },
   { text: 'ada@localhost', expect: 'none' }, { text: 'not an address', expect: 'none' },
 ];
-const EXT: Record<Flavour, string> = { javascript: 'js', python: 'py', go: 'go', java: 'java', pcre: 'php' };
+const EXT: Record<Flavour, string> = { javascript: 'js', python: 'py', go: 'go', java: 'java', pcre: 'php', dotnet: 'cs' };
+const LEVEL: Record<string, { label: string; tone: string; icon: string }> = {
+  error: { label: 'Will not work', tone: 'text-danger', icon: 'OctagonX' }, differs: { label: 'Behaves differently', tone: 'text-warn', icon: 'TriangleAlert' }, info: { label: 'Small difference', tone: 'text-fg-subtle', icon: 'Info' },
+};
 const KIND_TONE: Record<string, string> = { literal: 'text-fg', class: 'text-info', escape: 'text-info', anchor: 'text-warn', group: 'text-accent', quantified: 'text-info', alt: 'text-warn', other: 'text-accent', error: 'text-danger' };
 function load(): Saved {
   const first = LIBRARY[0];
@@ -157,6 +161,7 @@ export default function RegexView({ entry }: ToolViewProps) {
   const explained = useMemo(() => explain(pattern, flags), [pattern, flags]);
   const sentence = useMemo(() => summarizePattern(pattern, flags), [pattern, flags]);
   const issues = useMemo(() => flavourIssues(pattern, flags, lang), [pattern, flags, lang]);
+  const findings = useMemo(() => (lang === 'javascript' ? [] : findingsFor(pattern, flags, lang as Engine)), [pattern, flags, lang]);
   const code = useMemo(() => exportCode(lang, pattern, flags, replacement), [lang, pattern, flags, replacement]);
   const hits = result.caseHits && result.caseHits.length === cases.length ? result.caseHits : null;
   const passed = hits ? cases.filter((c, i) => hits[i] === (c.expect === 'match')).length : 0;
@@ -334,9 +339,26 @@ export default function RegexView({ entry }: ToolViewProps) {
                         {lang !== 'javascript' && (
                           <div className="flex items-center gap-2"><span className="shrink-0 text-fg-subtle">Pattern in this flavour</span><code className="min-w-0 flex-1 truncate rounded bg-canvas/60 px-1.5 py-px font-mono text-fg">{translatePattern(pattern, lang)}</code><IconButton label="Copy translated pattern" icon="Copy" onClick={() => copyText(translatePattern(pattern, lang))} /></div>
                         )}
-                        {issues.length ? issues.map((x) => <div key={x} className="flex items-start gap-1.5 text-warn"><Icon name="TriangleAlert" size={13} className="mt-px shrink-0" /><span>{x}</span></div>)
-                          : <div className="flex items-center gap-1.5 text-ok"><Icon name="Check" size={13} />Nothing in this pattern is known to behave differently in this flavour.</div>}
-                        {lang !== 'javascript' && <div className="text-2xs text-fg-subtle">The matches on this screen come from the JavaScript engine. Run the exported code to confirm the result in {FLAVOURS.find((f) => f.id === lang)!.name}.</div>}
+                        {lang === 'javascript'
+                          ? (issues.length ? issues.map((x) => <div key={x} className="flex items-start gap-1.5 text-warn"><Icon name="TriangleAlert" size={13} className="mt-px shrink-0" /><span>{x}</span></div>)
+                            : <div className="flex items-center gap-1.5 text-ok"><Icon name="Check" size={13} />Nothing in this pattern is known to behave differently in this flavour.</div>)
+                          : findings.length ? (
+                            <div data-testid="flavour-findings" className="space-y-1">
+                              <div className="text-2xs text-fg-subtle">Construct by construct: {findings.filter((x) => x.level === 'error').length} will not work, {findings.filter((x) => x.level === 'differs').length} behave differently, {findings.filter((x) => x.level === 'info').length} small differences.</div>
+                              {findings.map((x) => (
+                                <div key={`${x.src}:${x.note}`} data-level={x.level} className="flex items-start gap-2 rounded border border-line bg-canvas/40 px-2 py-1">
+                                  <Icon name={LEVEL[x.level].icon} size={13} className={cn('mt-0.5 shrink-0', LEVEL[x.level].tone)} />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-baseline gap-x-2"><code className="font-mono text-fg">{x.src}</code><span className="text-fg-muted">{x.construct}</span>
+                                      <span className={cn('text-2xs', LEVEL[x.level].tone)}>{LEVEL[x.level].label}</span>
+                                      {x.positions[0] >= 0 && <span className="text-2xs text-fg-subtle">at {x.positions.length > 4 ? `${x.positions.slice(0, 4).map((n) => n + 1).join(', ')} and ${x.positions.length - 4} more` : x.positions.map((n) => n + 1).join(', ')}</span>}</div>
+                                    <div className="text-fg-muted">{x.note}</div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : <div className="flex items-center gap-1.5 text-ok"><Icon name="Check" size={13} />No construct in this pattern is known to be missing or to behave differently in this flavour.</div>}
+                        {lang !== 'javascript' && <div className="text-2xs text-fg-subtle">The matches on this screen come from the JavaScript engine; the pattern is not run in {FLAVOURS.find((f) => f.id === lang)!.name}. The list above comes from the documented differences between the engines, construct by construct. Run the exported code to confirm the result.</div>}
                       </div>
                       <pre className={cn(typo, 'm-0 text-fg')} data-testid="regex-code">{code}</pre>
                     </div>

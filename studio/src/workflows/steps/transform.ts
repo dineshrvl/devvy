@@ -306,3 +306,13 @@ export const stringifyStep: StepKind = {
     }
   },
 };
+
+export const toTableStep: StepKind = {
+  kind: 'to-table', label: 'Make table', group: 'transform', icon: 'Table2',
+  description: 'Turns a list of objects, JSON text or CSV text into a table, with one column per field.',
+  ports: () => ({ inputs: [{ id: 'data', label: 'Data', type: 'any', required: true }], outputs: [{ id: 'output', label: 'Table', type: 'table', primary: true }, { id: 'rows', label: 'Row count', type: 'number' }] }),
+  async run(ctx) {
+    const t = (await coerce(ctx.inputs.data, 'table', 'data')) as WfTable;
+    return { output: t, rows: t.rows.length };
+  },
+};

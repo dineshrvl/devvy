@@ -34,6 +34,14 @@ export default function App() {
     return () => { stop = true; clearInterval(t); };
   }, []);
 
+  // A shared playground link (…#play=<code>) opens that screen, which reads the code itself.
+  useEffect(() => {
+    const openShared = () => { if (/[#&]play=/.test(window.location.hash)) useStore.getState().openEntry('code-playground'); };
+    openShared();
+    window.addEventListener('hashchange', openShared);
+    return () => window.removeEventListener('hashchange', openShared);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const st = useStore.getState();

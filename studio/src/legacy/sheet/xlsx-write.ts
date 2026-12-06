@@ -6,10 +6,16 @@
  * formats, fonts, fills, borders, alignment, column widths, row heights, hidden rows and
  * columns, merged cells, frozen panes, grid-line and zoom settings, tab colours, hidden
  * sheets, auto-filter ranges, hyperlinks, data validation and conditional formatting (value
- * rules, top/bottom, above/below average, duplicates, colour scales, data bars).
+ * rules, top/bottom, above/below average, duplicates, colour scales, data bars, icon sets,
+ * formula rules), cell comments, pictures, charts as real Excel charts, defined names and the
+ * print set-up. A pivot table is written as the values it shows, with a note: pivot caches are
+ * not written.
  */
 import { zipSync, strToU8 } from 'fflate';
 import { cellRef, cellRaw, colName, fontName, forEachCell, pxToExcelWidth, pxToPt, toHex6, type LCell, type LSheet } from './model';
+import { chartData, chartsOf } from './charts';
+import { chartXml, commentsOf, commentsVml, commentsXml, dataUrlBytes, drawingXml, imagesOf, type SheetComment } from './xlsx-parts';
+import { PAPER, printSettings, type PrintSettings } from './print';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Element text: quotes need no escaping there. */
@@ -103,7 +109,8 @@ class Styles {
   }
   /** Style index for a cell (0 when it has no formatting). */
   xf(cell: LCell | null, border: CellBorder | undefined): number {
-    const fmt = cell?.ct?.fa;
+    // A formula whose text result the grid marked as text must not become a Text-format cell: Excel would show the formula itself.
+    const fmt = cell?.ct?.fa === '@' && typeof cell.f === 'string' ? undefined : cell?.ct?.fa;
     const key = cell || border ? JSON.stringify([fmt, cell?.bl, cell?.it, cell?.cl, cell?.un, cell?.fs, cell?.fc, cell?.ff, cell?.bg, cell?.ht, cell?.vt, cell?.tb, cell?.tr, cell?.rt, border]) : '';
     if (!key) return 0;
     const memo = this.memo.get(key);
@@ -234,6 +241,24 @@ function validationXml(dv: Record<string, any> | undefined): string {
   return out.length ? `<dataValidations count="${out.length}">${out.join('')}</dataValidations>` : '';
 }
 
+/**
+ * The grid draws icon sets from one sprite sheet: `format` gives the row (`top`) and column
+ * (`leftMin`) of the set in it and how many icons it has. The rows, top to bottom, with the
+ * Excel set each column pair stands for.
+ */
+export const ICON_SETS: Record<string, string> = {
+  '3_0_0': '3Arrows', '3_0_5': '3ArrowsGray', '4_1_5': '4ArrowsGray', '4_2_0': '4Arrows', '5_2_5': '5ArrowsGray', '5_3_0': '5Arrows',
+  '3_4_0': '3TrafficLights1', '3_4_5': '3TrafficLights2', '3_5_0': '3Signs', '4_5_5': '4TrafficLights', '4_6_0': '4RedToBlack',
+  '3_7_0': '3Symbols', '3_7_5': '3Symbols2', '3_8_0': '3Flags', '4_9_5': '4Rating', '5_10_0': '5Quarters', '5_10_5': '5Rating',
+  // Triangles, stars and boxes exist only in a newer extension of the file format: the nearest classic set is written.
+  '3_1_0': '3Arrows', '3_9_0': '3Flags', '5_11_0': '5Quarters',
+};
+function iconSetName(format: any): { name: string; count: number } | null {
+  const count = Number(format.len);
+  const name = ICON_SETS[`${count}_${Number(format.top)}_${Number(format.leftMin)}`] ?? (count === 3 ? '3TrafficLights1' : count === 4 ? '4Arrows' : count === 5 ? '5Arrows' : null);
+  return name ? { name, count } : null;
+}
+
 const cfOperand = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) ? String(v) : `"${String(v ?? '').replace(/"/g, '""')}"`);
 
 /** The grid's conditional-format rules as Excel rules. Icon sets and date-occurrence rules have no counterpart written here. */
@@ -253,6 +278,9 @@ function conditionalXml(rules: any[] | undefined, styles: Styles): string {
       body = `<cfRule type="colorScale" priority="${++priority}"><colorScale>${cfvo}${colors.slice(0, 3).map((c) => `<color rgb="FF${c}"/>`).join('')}</colorScale></cfRule>`;
     } else if (rule.type === 'dataBar' && Array.isArray(rule.format)) {
       body = `<cfRule type="dataBar" priority="${++priority}"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF${toHex6(rule.format[0]) ?? '638EC6'}"/></dataBar></cfRule>`;
+    } else if (rule.type === 'icons' && rule.format) {
+      const set = iconSetName(rule.format);
+      if (set) body = `<cfRule type="iconSet" priority="${++priority}"><iconSet iconSet="${set.name}">${Array.from({ length: set.count }, (_, i) => `<cfvo type="percent" val="${Math.round((100 / set.count) * i)}"/>`).join('')}</iconSet></cfRule>`;
     } else if (rule.type === 'default') {
       const dxf = styles.dxf(rule.format?.textColor, rule.format?.cellColor);
       const v = Array.isArray(rule.conditionValue) ? rule.conditionValue : [];
@@ -264,6 +292,7 @@ function conditionalXml(rules: any[] | undefined, styles: Styles): string {
         case 'duplicateValue': body = `${head(`type="${String(v[0]) === '1' ? 'uniqueValues' : 'duplicateValues'}"`)}/>`; break;
         case 'top10': case 'top10%': case 'last10': case 'last10%':
           body = `${head(`type="top10" rank="${Number(v[0]) || 10}"${rule.conditionName.endsWith('%') ? ' percent="1"' : ''}${rule.conditionName.startsWith('last') ? ' bottom="1"' : ''}`)}/>`; break;
+        case 'formula': { const f = String(v[0] ?? '').replace(/^=/, ''); if (f) body = `${head('type="expression"')}><formula>${escT(f)}</formula></cfRule>`; break; }
         case 'AboveAverage': body = `${head('type="aboveAverage"')}/>`; break;
         case 'SubAverage': body = `${head('type="aboveAverage" aboveAverage="0"')}/>`; break;
         default: break;
@@ -274,7 +303,10 @@ function conditionalXml(rules: any[] | undefined, styles: Styles): string {
   return out.join('');
 }
 
-function sheetXml(sheet: LSheet, styles: Styles, strings: Strings, tabSelected: boolean): { xml: string; rels: string } {
+interface SheetParts { xml: string; rels: string; files: Record<string, Uint8Array>; overrides: string[]; extensions: string[] }
+interface Counters { drawing: number; chart: number; image: number; comments: number }
+
+function sheetXml(sheet: LSheet, styles: Styles, strings: Strings, tabSelected: boolean, n: Counters): SheetParts {
   const borders = bordersOf(sheet);
   const rows = new Map<number, Map<number, LCell | null>>();
   const rowOf = (r: number) => { let m = rows.get(r); if (!m) { m = new Map(); rows.set(r, m); } return m; };
@@ -346,8 +378,62 @@ function sheetXml(sheet: LSheet, styles: Styles, strings: Strings, tabSelected: 
     } else links.push(`<hyperlink ref="${cellRef(r, c)}" location="${esc(link.linkAddress)}"${tip}/>`);
   }
 
+  // Comments, pictures and charts are parts of their own, tied to the sheet by relationships.
+  const files: Record<string, Uint8Array> = {};
+  const overrides: string[] = [];
+  const extensions: string[] = [];
+  const rel = (type: string, target: string) => { const id = `rId${linkRels.length + 1}`; linkRels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`); return id; };
+  const comments: SheetComment[] = commentsOf(sheet, (fn) => forEachCell(sheet, fn));
+  if ((sheet as any).isPivotTable) {
+    const at = comments.find((c) => c.r === 0 && c.c === 0);
+    if (at) at.text = `${PIVOT_NOTE}\n${at.text}`; else comments.unshift({ r: 0, c: 0, text: PIVOT_NOTE });
+  }
+  const images = imagesOf(sheet).map((im) => ({ im, data: dataUrlBytes(im.src) })).filter((x) => x.data);
+  const charts = chartsOf(sheet).filter((c) => c && c.range);
+  let drawingTag = ''; let legacyTag = '';
+  if (images.length || charts.length) {
+    const no = ++n.drawing;
+    const dRels: string[] = [];
+    const imageRids = images.map(({ data }) => {
+      const k = ++n.image; const name = `image${k}.${data!.ext}`;
+      files[`xl/media/${name}`] = data!.bytes; extensions.push(data!.ext);
+      dRels.push(`<Relationship Id="rId${dRels.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${name}"/>`);
+      return `rId${dRels.length}`;
+    });
+    const chartRids = charts.map((ch) => {
+      const k = ++n.chart;
+      files[`xl/charts/chart${k}.xml`] = strToU8(chartXml(ch, chartData(sheet, ch)));
+      overrides.push(`<Override PartName="/xl/charts/chart${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`);
+      dRels.push(`<Relationship Id="rId${dRels.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${k}.xml"/>`);
+      return `rId${dRels.length}`;
+    });
+    files[`xl/drawings/drawing${no}.xml`] = strToU8(drawingXml(sheet, images.map((x) => x.im), imageRids, charts, chartRids));
+    files[`xl/drawings/_rels/drawing${no}.xml.rels`] = strToU8(`${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${dRels.join('')}</Relationships>`);
+    overrides.push(`<Override PartName="/xl/drawings/drawing${no}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+    drawingTag = `<drawing r:id="${rel('drawing', `../drawings/drawing${no}.xml`)}"/>`;
+  }
+  if (comments.length) {
+    const no = ++n.comments;
+    files[`xl/comments${no}.xml`] = strToU8(commentsXml(comments));
+    files[`xl/drawings/vmlDrawing${no}.vml`] = strToU8(commentsVml(comments));
+    overrides.push(`<Override PartName="/xl/comments${no}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`);
+    extensions.push('vml');
+    legacyTag = `<legacyDrawing r:id="${rel('vmlDrawing', `../drawings/vmlDrawing${no}.vml`)}"/>`;
+    rel('comments', `../comments${no}.xml`);
+  }
+
+  const print = printSettings(sheet);
+  const custom = !!(sheet as any).dvPrint;
+  const fit = print.scale === 'fit-width' || print.scale === 'fit-page';
+  const inch = (v: number) => Math.round((v / 25.4) * 1000) / 1000;
+  const printXml = (custom && (print.gridlines || print.headings) ? `<printOptions${print.headings ? ' headings="1"' : ''}${print.gridlines ? ' gridLines="1"' : ''}/>` : '')
+    + (custom ? `<pageMargins left="${inch(print.margins.left)}" right="${inch(print.margins.right)}" top="${inch(print.margins.top)}" bottom="${inch(print.margins.bottom)}" header="0.3" footer="0.3"/>` : '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>')
+    + (custom ? `<pageSetup paperSize="${PAPER[print.pageSize].excel}" orientation="${print.landscape ? 'landscape' : 'portrait'}"${fit ? ` fitToWidth="1" fitToHeight="${print.scale === 'fit-page' ? 1 : 0}"` : typeof print.scale === 'number' ? ` scale="${Math.max(10, Math.min(400, Math.round(print.scale)))}"` : ''}/>` : '')
+    + (custom && print.breaks.length ? `<rowBreaks count="${print.breaks.length}" manualBreakCount="${print.breaks.length}">${print.breaks.map((r) => `<brk id="${r}" max="16383" man="1"/>`).join('')}</rowBreaks>` : '');
+  const sheetPr = tab || (custom && fit) ? `<sheetPr>${tab ? `<tabColor rgb="FF${tab}"/>` : ''}${custom && fit ? '<pageSetUpPr fitToPage="1"/>' : ''}</sheetPr>` : '';
+
   const xmlText = `${HEAD}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
-    + (tab ? `<sheetPr><tabColor rgb="FF${tab}"/></sheetPr>` : '')
+    + sheetPr
     + `<dimension ref="A1${maxR || maxC ? `:${colName(maxC)}${maxR + 1}` : ''}"/>`
     + `<sheetViews><sheetView workbookViewId="0"${tabSelected ? ' tabSelected="1"' : ''}${grid}${zoom}>${paneXml(sheet.frozen)}</sheetView></sheetViews>`
     + `<sheetFormatPr defaultRowHeight="${sheet.defaultRowHeight ? pxToPt(Number(sheet.defaultRowHeight)) : 15}"/>`
@@ -358,13 +444,21 @@ function sheetXml(sheet: LSheet, styles: Styles, strings: Strings, tabSelected: 
     + conditionalXml(sheet.luckysheet_conditionformat_save, styles)
     + validationXml(sheet.dataVerification)
     + (links.length ? `<hyperlinks>${links.join('')}</hyperlinks>` : '')
-    + '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+    + printXml + drawingTag + legacyTag + '</worksheet>';
   const rels = linkRels.length ? `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${linkRels.join('')}</Relationships>` : '';
-  return { xml: xmlText, rels };
+  return { xml: xmlText, rels, files, overrides, extensions };
 }
 
+export const PIVOT_NOTE = 'Pivot table: written as the values it showed when the file was saved. SheetVue does not write pivot caches, so Excel sees ordinary cells here.';
+export interface BookExtras {
+  /** Defined names, e.g. { TaxRate: "Sheet1!$B$1" }. */
+  names?: Record<string, string>;
+}
+const quoteName = (name: string) => `'${name.replace(/'/g, "''")}'`;
+const absCell = (ref: string) => ref.replace(/^([A-Za-z]+)(\d+)$/, (_, c, r) => `$${String(c).toUpperCase()}$${r}`);
+
 /** Build the bytes of an .xlsx file from the workbook's sheets. */
-export function writeXlsx(input: LSheet[]): Uint8Array {
+export function writeXlsx(input: LSheet[], book: BookExtras = {}): Uint8Array {
   const sheets = [...input].sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
   if (!sheets.length) throw new Error('The workbook has no sheets.');
   const names = safeSheetNames(sheets.map((s) => s.name));
@@ -377,8 +471,20 @@ export function writeXlsx(input: LSheet[]): Uint8Array {
   const wbRels: string[] = [];
   const sheetTags: string[] = [];
   const names2: string[] = [];
+  const counters: Counters = { drawing: 0, chart: 0, image: 0, comments: 0 };
+  const extensions = new Set<string>();
+  for (const [name, ref] of Object.entries(book.names ?? {})) if (name && ref) names2.push(`<definedName name="${esc(name)}">${escT(String(ref).replace(/^=/, ''))}</definedName>`);
   sheets.forEach((sheet, i) => {
-    const { xml: body, rels } = sheetXml(sheet, styles, strings, i === active);
+    const parts = sheetXml(sheet, styles, strings, i === active, counters);
+    const { xml: body, rels } = parts;
+    Object.assign(files, parts.files);
+    overrides.push(...parts.overrides);
+    parts.extensions.forEach((x) => extensions.add(x));
+    if ((sheet as any).dvPrint) {
+      const print: PrintSettings = printSettings(sheet);
+      if (print.area) { const [from, to] = print.area.replace(/[$]/g, '').split(':'); names2.push(`<definedName name="_xlnm.Print_Area" localSheetId="${i}">${esc(quoteName(names[i]))}!${absCell(from)}${to ? `:${absCell(to)}` : ''}</definedName>`); }
+      if (print.repeatRows > 0) names2.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${esc(quoteName(names[i]))}!$1:$${print.repeatRows}</definedName>`);
+    }
     files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(body);
     if (rels) files[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = strToU8(rels);
     overrides.push(`<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
@@ -389,6 +495,7 @@ export function writeXlsx(input: LSheet[]): Uint8Array {
   });
   const n = sheets.length;
   files['[Content_Types].xml'] = strToU8(`${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+    + [...extensions].map((x) => `<Default Extension="${x}" ContentType="${x === 'vml' ? 'application/vnd.openxmlformats-officedocument.vmlDrawing' : x === 'svg' ? 'image/svg+xml' : `image/${x}`}"/>`).join('')
     + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
     + overrides.join('')
     + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'

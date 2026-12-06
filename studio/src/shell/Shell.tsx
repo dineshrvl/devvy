@@ -6,6 +6,7 @@ import { useStore, type Pane, type Tab } from '~/state/store';
 import { Badge, Empty, Icon, IconButton, Kbd, Select, TextInput, Tip } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { needsPro, useLicence } from '~/platform/license';
+import { WorkflowsPane } from '~/workflows/ui/Pane';
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -51,6 +52,7 @@ const RAIL: { id: Pane; icon: string; label: string }[] = [
   { id: 'collections', icon: 'Bookmark', label: 'Collections' },
   { id: 'variables', icon: 'Variable', label: 'Variables' },
   { id: 'my-tools', icon: 'Wrench', label: 'My tools' },
+  { id: 'workflows', icon: 'Workflow', label: 'Workflows' },
 ];
 
 export function IconPane() {
@@ -178,6 +180,7 @@ export function ContentPane({ variables, myTools, collections }: { variables: Re
       {s.pane === 'collections' && collections}
       {s.pane === 'variables' && variables}
       {s.pane === 'my-tools' && myTools}
+      {s.pane === 'workflows' && <WorkflowsPane />}
     </aside>
   );
 }

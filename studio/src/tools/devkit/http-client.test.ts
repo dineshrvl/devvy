@@ -197,3 +197,17 @@ describe('curl import, collections and code', () => {
     expect(toJava(bin)).toContain('BodyPublishers.ofFile(Path.of("dump.zip"))');
   });
 });
+
+describe('credentials and storage', () => {
+  it('leaves typed credentials out of what is stored, and keeps {{references}}', async () => {
+    const { forStorage, hasTypedSecrets, DEFAULT_STATE } = await import('./_httpClient');
+    const typed = { ...DEFAULT_STATE, token: 'tok-123', pass: 'pw', keyValue: '{{api_key}}', clientSecret: 'cs', headers: [{ on: true, key: 'Authorization', value: 'Bearer abc' }, { on: true, key: 'Cookie', value: '{{cookie}}' }, { on: true, key: 'Accept', value: 'a/b' }], params: [{ on: true, key: 'api_key', value: 'k1' }] };
+    expect(hasTypedSecrets(typed)).toBe(true);
+    const stored = forStorage(typed);
+    expect(JSON.stringify(stored)).not.toMatch(/tok-123|"pw"|"cs"|Bearer abc|k1/);
+    expect(stored.keyValue).toBe('{{api_key}}');
+    expect(stored.headers.map((h) => h.value)).toEqual(['', '{{cookie}}', 'a/b']);
+    expect(forStorage(typed, true).token).toBe('tok-123');
+    expect(hasTypedSecrets(stored)).toBe(false);
+  });
+});

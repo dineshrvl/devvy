@@ -1,9 +1,10 @@
 /** REST API Tester: sending. Through the Devvy backend (no CORS limits) or straight from the browser. */
 import { BACKEND_URL } from '@/lib/http';
 import { getHeader, type Built, type ResponseData } from './rest-model';
+import { digestAuthorization, parseDigestChallenge } from './rest-auth';
 
 export class ProxyUnavailable extends Error {}
-export interface SendOptions { timeout: number; follow: boolean; verifyTls: boolean; signal?: AbortSignal }
+export interface SendOptions { timeout: number; follow: boolean; verifyTls: boolean; signal?: AbortSignal; /** Cookie jar id (one per environment); backend only. */ cookieJar?: string; sendCookies?: boolean; http2?: boolean }
 
 export function toBase64(bytes: Uint8Array): string {
   let bin = '';
@@ -24,6 +25,8 @@ export async function proxyPayload(b: Built, o: SendOptions): Promise<Record<str
     method: b.method, url: b.url, headers: Object.fromEntries(b.headers), body: b.body ?? null,
     timeout: o.timeout, follow_redirects: o.follow, verify_tls: o.verifyTls,
   };
+  if (o.cookieJar) { payload.cookie_jar = o.cookieJar; payload.send_cookies = o.sendCookies !== false; payload.store_cookies = o.sendCookies !== false; }
+  if (o.http2) payload.http2 = true;
   if (b.bytes) { payload.body = toBase64(await blobBytes(b.bytes)); payload.body_base64 = true; }
   if (b.multipart) {
     payload.body = null;
@@ -53,6 +56,8 @@ export async function sendViaProxy(b: Built, o: SendOptions): Promise<ResponseDa
     status: j.status, statusText: j.status_text ?? '', headers: j.headers ?? [], body: fromBase64(j.body ?? ''), elapsed: j.elapsed_ms, size: j.size,
     via: 'proxy', url: j.url ?? b.url, truncated: j.truncated, redirects: j.redirects, httpVersion: j.http_version, remote: j.remote_address,
     timing: j.timing, chain: j.chain, tls: j.tls, sent: j.request ? { method: j.request.method, url: j.request.url, headers: j.request.headers } : undefined,
+    cookies: j.cookie_jar !== undefined || j.cookies_sent ? { jar: j.cookie_jar ?? null, sent: j.cookies_sent ?? [], stored: j.cookies_stored ?? [], rejected: j.cookies_rejected ?? [] } : undefined,
+    notes: Array.isArray(j.notes) ? j.notes : undefined,
   };
 }
 
@@ -85,6 +90,7 @@ export async function sendViaBrowser(b: Built, o: SendOptions): Promise<Response
 
 /** Send with the chosen engine. 'auto' uses the backend and falls back to the browser when it is not running. */
 export async function send(b: Built, engine: 'auto' | 'proxy' | 'browser', o: SendOptions): Promise<ResponseData> {
+  if (b.digest) return sendDigest(b, engine, o);
   const signed = b.sign ? await signAwsV4(b) : b;
   if (engine === 'browser') return sendViaBrowser(signed, o);
   try { return await sendViaProxy(signed, o); }
@@ -93,6 +99,26 @@ export async function send(b: Built, engine: 'auto' | 'proxy' | 'browser', o: Se
     if (engine === 'proxy') throw new Error(`The Devvy backend is not running at ${BACKEND_URL}. Start it, or set the engine to Browser in the Settings tab.`);
     return sendViaBrowser(signed, o);
   }
+}
+
+/**
+ * Digest auth (RFC 7616): send once without credentials, read the server's challenge from the
+ * 401 answer, then send again with the Authorization header worked out from it.
+ */
+async function sendDigest(b: Built, engine: 'auto' | 'proxy' | 'browser', o: SendOptions): Promise<ResponseData> {
+  const { digest, ...plain } = b;
+  const first = await send(plain, engine, o);
+  if (first.status !== 401) return first;
+  const challenge = first.headers.filter(([k]) => k.toLowerCase() === 'www-authenticate').map(([, v]) => parseDigestChallenge(v)).find(Boolean);
+  if (!challenge) {
+    const note = first.via === 'browser' ? 'Browsers hide the WWW-Authenticate header unless the server exposes it, so Digest auth needs the Devvy backend.' : 'The server answered 401 without a Digest challenge, so no Digest credentials were sent.';
+    return { ...first, notes: [...(first.notes ?? []), note] };
+  }
+  const u = new URL(b.url);
+  const body = b.bytes ? new Uint8Array(await b.bytes.arrayBuffer()) : b.body ?? '';
+  const header = await digestAuthorization(challenge, { username: digest!.username, password: digest!.password, method: b.method, uri: `${u.pathname}${u.search}`, body });
+  const second = await send({ ...plain, headers: [...plain.headers, ['Authorization', header]] }, engine, o);
+  return { ...second, notes: [...(second.notes ?? []), `Digest auth: answered the server's ${challenge.algorithm || 'MD5'} challenge with a second request.`] };
 }
 
 /* ---------------------------------------- AWS Signature Version 4 ---------------------------------------- */

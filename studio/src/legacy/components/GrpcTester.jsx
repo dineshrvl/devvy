@@ -9,6 +9,8 @@ import KeyValueTable from '@/api/KeyValueTable';
 import { GrpcPairs, GrpcTimeline } from '@/api/GrpcResponse';
 import { emptyRow, fmtMs, isReference, isSensitiveName, rid } from '@/api/rest-model';
 import { send } from '@/api/rest-send';
+import { loadCollection, saveCollection } from '@/api/rest-io';
+import { defaultState } from '@/api/rest-model';
 import { GRPC_CODES, WEB_NO_REQUEST_STREAM, buildCall, missingTypes, nativeTarget, parseProto, readConnect, readGrpcWeb, skeleton, unresolvedImports } from '@/api/proto';
 import {
   BackendDown, KIND_LABEL, NeedsRestart, RESTART_HINT, applyEvent, cancelLive, emptyLive, engineState, kindOf, metadataProblem, nativeCall, nativeEnd, nativeSend,
@@ -117,6 +119,8 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
   const [clientCert, setClientCert] = useState(d.clientCert || '');
   const [serverName, setServerName] = useState(d.serverName || '');
   const [keepOpen, setKeepOpen] = useState(d.keepOpen === true);
+  const [postScript, setPostScript] = useState(d.postScript || '');
+  const [savedItem, setSavedItem] = useState(d.collectionItemId || null);
   const [delayMs, setDelayMs] = useState(Number(d.messageDelay) > 0 ? Number(d.messageDelay) : 0);
   const [section, setSection] = useState(d.protoContent || d.source === 'reflection' ? 'message' : 'proto');
   const [resTab, setResTab] = useState('messages');
@@ -155,6 +159,44 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
       return { ...t, data: next };
     }));
   }, [setTabs, tabId]);
+  /* ---- collection item: a gRPC call can be saved to the REST API Tester's collection and run by its runner ---- */
+  const saveToCollection = () => {
+    if (!mth || !svc) { toast.error('Choose a service and a method first.'); return; }
+    if (!native) { toast.error('Only calls with the "gRPC (through the backend)" transport can be saved as collection steps.'); return; }
+    const c = loadCollection();
+    const existing = savedItem && c.requests.find((r) => r.id === savedItem);
+    const id = existing ? existing.id : rid();
+    const name = existing?.name ?? `${svc.name}/${mth.name}`;
+    const payload = {
+      serverUrl: server, tls, timeout, source, protoContent: source === 'proto' ? proto : '', protoName, protoImports: source === 'proto' ? imports : [], descriptorSet: source === 'reflection' ? schema?.descriptor_set : undefined,
+      service: svc.fullName, method: mth.name, clientStreaming: !!mth.clientStreaming, requestData: message, caCert, serverName, postScript,
+      // Metadata values with sensitive names are not stored; use {{variables}} for them.
+      metadata: metadata.filter((r) => r.key).map((r) => ({ key: r.key, value: hides(r) ? '' : r.value, enabled: r.enabled })),
+    };
+    const entry = { id, folderId: existing?.folderId ?? null, name, kind: 'grpc', payload, request: { ...defaultState(), name, method: 'GRPC', url: `${server}/${svc.fullName}/${mth.name}`, bodyType: 'none' } };
+    if (!saveCollection({ ...c, requests: existing ? c.requests.map((r) => (r.id === id ? entry : r)) : [...c.requests, entry] })) { toast.error('The collection could not be stored: browser storage is full.'); return; }
+    setSavedItem(id); persist({ collectionItemId: id });
+    toast.success(existing ? 'Collection step updated' : 'Saved to the REST API Tester collection, where the Runner can run it with other steps.', { duration: 5000 });
+  };
+  // A gRPC step opened from the REST API Tester's collection arrives through session storage.
+  useEffect(() => {
+    const take = () => {
+      let h = null;
+      try { h = JSON.parse(sessionStorage.getItem('devvy:grpc:open') || 'null'); sessionStorage.removeItem('devvy:grpc:open'); } catch { /* ignore */ }
+      const p = h?.payload;
+      if (!p) return;
+      setTransport('native'); setServer(p.serverUrl || ''); setTls(!!p.tls); setTimeoutSec(Number(p.timeout) > 0 ? Number(p.timeout) : 30);
+      setSource(p.source === 'reflection' ? 'reflection' : 'proto'); setProto(p.protoContent || ''); setProtoName(p.protoName || 'service.proto'); setImports(filesOf(p.protoImports));
+      setService(p.service || ''); setMethod(p.method || ''); setMessage(p.requestData || '{}'); setCaCert(p.caCert || ''); setServerName(p.serverName || ''); setPostScript(p.postScript || '');
+      const rows = rowsOf(p.metadata); setMetadata(rows); setSavedItem(h.id); setSection('message');
+      persist({ transport: 'native', serverUrl: p.serverUrl || '', tls: !!p.tls, timeout: p.timeout, source: p.source, protoContent: p.protoContent || '', protoName: p.protoName, protoImports: p.protoImports, service: p.service, method: p.method, requestData: p.requestData, caCert: p.caCert, serverName: p.serverName, postScript: p.postScript || '', metadata: rows, collectionItemId: h.id });
+      if (p.source === 'reflection') toast('This step was saved from server reflection: choose "Server reflection" in the Definition tab to load the services again before editing.', { duration: 6000 });
+    };
+    take();
+    window.addEventListener('devvy:grpc:open', take);
+    return () => window.removeEventListener('devvy:grpc:open', take);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // v1 stored the last response and metadata values (tokens included) on disk: rewrite once without them.
   useEffect(() => { persist({ metadata }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
@@ -388,6 +430,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
           {loading
             ? <Button variant="outline" size="md" onClick={() => abortRef.current?.abort()}><Icon name="X" size={14} />Cancel</Button>
             : <Button variant="primary" size="md" onClick={invoke} disabled={!mth} data-testid="grpc-send-button"><Icon name="Play" size={14} />Invoke</Button>}
+          <Button size="md" onClick={saveToCollection} disabled={!mth} data-testid="grpc-save-step"><Icon name="Save" size={14} />{savedItem ? 'Update step' : 'Save as collection step'}</Button>
         </div>
         <div className="flex items-center gap-1.5">
           <Select value={svc?.fullName ?? ''} onChange={(v) => { setService(v); setMethod(''); autoMessage.current = true; persist({ service: v, method: '' }); }}
@@ -428,7 +471,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
                 {section === 'proto' && source === 'proto' && <IconButton label="Copy .proto" icon="Copy" onClick={() => copyText(proto)} disabled={!proto} />}
               </>
             }>
-              <Segmented value={section} onChange={setSection} items={[{ value: 'message', label: mth?.clientStreaming ? 'Messages' : 'Message' }, { value: 'metadata', label: `Metadata${resolved.metadata.length ? ` ${resolved.metadata.length}` : ''}` }, { value: 'proto', label: parsed.error ? 'Definition (error)' : 'Definition' }, { value: 'settings', label: 'Settings' }]} />
+              <Segmented value={section} onChange={setSection} items={[{ value: 'message', label: mth?.clientStreaming ? 'Messages' : 'Message' }, { value: 'metadata', label: `Metadata${resolved.metadata.length ? ` ${resolved.metadata.length}` : ''}` }, { value: 'proto', label: parsed.error ? 'Definition (error)' : 'Definition' }, { value: 'tests', label: postScript.trim() ? 'Tests on' : 'Tests' }, { value: 'settings', label: 'Settings' }]} />
             </PaneHead>
             <input ref={fileInput} type="file" accept=".proto,text/plain" multiple className="hidden" onChange={(e) => { const list = e.target.files; if (list?.length) loadFiles(list); e.target.value = ''; }} />
             <div className="min-h-0 flex-1">
@@ -527,6 +570,14 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
                       {!schema && !reflectError && <div className="text-fg-muted">Enter the server address above, then choose "Load services from the server".</div>}
                     </div>
                   )}
+                </div>
+              )}
+              {section === 'tests' && (
+                <div className="flex h-full min-h-0 flex-col" data-testid="grpc-tests">
+                  <div className="shrink-0 border-b border-line px-3 py-1.5 text-2xs text-fg-muted">A script that runs after the reply when this call is run as a collection step (Save as collection step, then use the Runner in the REST API Tester). It uses the same API as REST scripts: <code className="font-mono">pm.response.code</code> is the gRPC status code (0 is OK), <code className="font-mono">pm.response.status</code> its name, <code className="font-mono">pm.response.json()</code> the reply (an array for a stream), and trailers are read with <code className="font-mono">pm.response.headers.get(name)</code>. Every step also checks that the status is OK. Scripts do not run when you choose Invoke here.</div>
+                  <div className="min-h-0 flex-1">
+                    <Editor language="javascript" theme={theme} value={postScript} onChange={(v) => { setPostScript(v ?? ''); persist({ postScript: v ?? '' }); }} loading={<div className="h-full w-full bg-panel" />} options={editorOptions} />
+                  </div>
                 </div>
               )}
               {section === 'settings' && (

@@ -3,9 +3,11 @@ import { toast } from 'sonner';
 import { Empty, Icon, IconButton, Segmented, TextInput, cn, downloadText } from '@/kit';
 import { ConfirmDialog } from '@/lib/docfile';
 import { rid, statusTone } from './rest-model';
-import { fromPostman, toPostman } from './rest-io';
+import { useStore } from '~/state/store';
+import { exportOpenApi, exportPostman, importAny, toYaml } from './rest-import';
 
-const METHOD_TONE = { GET: 'text-ok', POST: 'text-warn', PUT: 'text-info', PATCH: 'text-info', DELETE: 'text-danger' };
+const METHOD_TONE = { GET: 'text-ok', POST: 'text-warn', PUT: 'text-info', PATCH: 'text-info', DELETE: 'text-danger', GRPC: 'text-accent', WS: 'text-accent', SSE: 'text-accent' };
+const FORMAT_NAME = { openapi3: 'OpenAPI 3', swagger2: 'Swagger 2', 'postman-collection': 'Postman collection', 'postman-environment': 'Postman environment', insomnia: 'Insomnia export', har: 'HAR file', curl: 'cURL' };
 const STATUS_TONE = { ok: 'text-ok', info: 'text-info', warn: 'text-warn', danger: 'text-danger' };
 const ago = (at) => {
   const s = Math.max(0, (Date.now() - at) / 1000);
@@ -27,13 +29,16 @@ function Rename({ value, onDone }) {
  * The request list of the REST API Tester: a local collection with folders, and the history.
  * Both live in this browser's storage without secret values.
  */
-export default function RestSidebar({ collection, onCollection, history, onClearHistory, onOpen, activeId }) {
+export default function RestSidebar({ collection, onCollection, history, onClearHistory, onOpen, activeId, onRun }) {
   const [tab, setTab] = useState('collection');
   const [closed, setClosed] = useState({});
   const [renaming, setRenaming] = useState(null);
   const [filter, setFilter] = useState('');
   const [asking, setAsking] = useState(null);
   const importInput = useRef(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   const q = filter.trim().toLowerCase();
   const match = (r) => !q || r.name.toLowerCase().includes(q) || r.request.url.toLowerCase().includes(q);
@@ -53,17 +58,48 @@ export default function RestSidebar({ collection, onCollection, history, onClear
   const duplicate = (r) => onCollection({ ...collection, requests: [...collection.requests, { ...r, id: rid(), name: `${r.name} copy` }] });
   const move = (r, folderId) => onCollection({ ...collection, requests: collection.requests.map((x) => (x.id === r.id ? { ...x, folderId: folderId || null } : x)) });
 
-  const exportPostman = () => downloadText(JSON.stringify(toPostman(collection), null, 2), 'devvy-rest.postman_collection.json', 'application/json');
-  const importPostman = async (file) => {
+  const stamp = 'devvy-rest';
+  const environments = () => useStore.getState().envs;
+  const doExport = (what) => {
+    setExportOpen(false);
+    if (what === 'postman') {
+      const out = exportPostman(collection, 'Devvy REST collection', environments());
+      downloadText(JSON.stringify(out.collection, null, 2), `${stamp}.postman_collection.json`, 'application/json');
+      toast.success('Exported without secret values');
+    } else if (what === 'postman-env') {
+      const out = exportPostman(collection, 'Devvy REST collection', environments());
+      out.environments.forEach((e) => downloadText(JSON.stringify(e, null, 2), `${String(e.name || 'environment').replace(/[^\w.-]+/g, '-')}.postman_environment.json`, 'application/json'));
+      toast.success(`${out.environments.length} environment file${out.environments.length === 1 ? '' : 's'} exported; secret variables have empty values`);
+    } else {
+      const doc = exportOpenApi(collection, 'Devvy REST collection', environments());
+      if (what === 'openapi-yaml') downloadText(toYaml(doc), `${stamp}.openapi.yaml`, 'application/yaml'); else downloadText(JSON.stringify(doc, null, 2), `${stamp}.openapi.json`, 'application/json');
+      toast.success('OpenAPI outline exported: responses are placeholders to fill in');
+    }
+  };
+  /** Import any supported file or pasted text. The format is detected from the content. */
+  const importText = (text, filename) => {
     try {
-      const { collection: got, name, skippedSecrets } = fromPostman(JSON.parse(await file.text()));
-      // Keep the imported collection together under its own name.
-      const root = { id: rid(), name };
-      const folders = [root, ...got.folders.map((f) => ({ ...f, name: `${name} / ${f.name}` }))];
-      const requests = got.requests.map((r) => ({ ...r, folderId: r.folderId ?? root.id }));
-      onCollection({ folders: [...collection.folders, ...folders], requests: [...collection.requests, ...requests] });
-      toast.success(`Imported ${requests.length} request${requests.length === 1 ? '' : 's'} from "${name}"${skippedSecrets ? `. ${skippedSecrets} secret value${skippedSecrets === 1 ? ' was' : 's were'} left out: enter them again or use variables.` : ''}`, { duration: 5000 });
-    } catch (e) { toast.error(e instanceof SyntaxError ? 'The file is not valid JSON.' : e.message); }
+      const got = importAny(text, filename);
+      const made = [];
+      if (got.collection.requests.length || got.collection.folders.length) {
+        // Keep what was imported together under its own name.
+        const root = { id: rid(), name: got.name };
+        const folders = [root, ...got.collection.folders.map((f) => ({ ...f, name: `${got.name} / ${f.name}` }))];
+        const requests = got.collection.requests.map((r) => ({ ...r, folderId: r.folderId ?? root.id, ...(got.authRefs?.[r.id] && Object.keys(got.authRefs[r.id]).length ? { authRefs: got.authRefs[r.id] } : {}) }));
+        onCollection({ folders: [...collection.folders, ...folders], requests: [...collection.requests, ...requests] });
+        made.push(`${requests.length} request${requests.length === 1 ? '' : 's'}`);
+      }
+      if (got.environments.length) {
+        const st = useStore.getState();
+        const names = new Set(st.envs.map((e) => e.name));
+        const added = got.environments.map((e) => { let name = e.name || 'Imported'; let n = 2; while (names.has(name)) name = `${e.name} ${n++}`; names.add(name); return { id: rid(), name, vars: e.vars.map((v) => ({ key: v.key, value: v.value, ...(v.secret ? { secret: true } : {}) })) }; });
+        st.saveEnvs([...st.envs, ...added], st.activeEnvId);
+        made.push(`${added.length} environment${added.length === 1 ? '' : 's'} (${added.map((e) => e.name).join(', ')}; choose one in the Variables pane)`);
+      }
+      if (!made.length) throw new Error('Nothing to import was found in this file.');
+      toast.success(`${FORMAT_NAME[got.format] ?? 'File'}: imported ${made.join(' and ')}.${got.secrets ? ` ${got.secrets} secret value${got.secrets === 1 ? ' was' : 's were'} left out: enter them again or use variables.` : ''}${got.notes.length ? ` ${got.notes.slice(0, 3).join(' ')}` : ''}`, { duration: 8000 });
+      return true;
+    } catch (e) { toast.error(e.message, { duration: 7000 }); return false; }
   };
 
   const requestRow = (r) => (
@@ -71,7 +107,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
       {renaming === r.id ? <Rename value={r.name} onDone={(n) => rename(r.id, n)} /> : (
         <>
           <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => onOpen(r.request, r)} title={r.request.url}>
-            <Method m={r.request.method} />
+            <Method m={r.kind === 'grpc' ? 'GRPC' : r.request.method} />
             <span className={cn('truncate', activeId === r.id ? 'text-accent' : 'text-fg')}>{r.name}</span>
           </button>
           <span className="hidden shrink-0 items-center group-hover:flex">
@@ -102,21 +138,41 @@ export default function RestSidebar({ collection, onCollection, history, onClear
           {tab === 'collection' ? (
             <>
               <IconButton label="New folder" icon="FolderPlus" onClick={addFolder} />
-              <IconButton label="Import a Postman collection (v2.1 JSON)" icon="Upload" onClick={() => importInput.current?.click()} />
-              <IconButton label="Export as a Postman collection (v2.1 JSON, no secrets)" icon="Download" onClick={exportPostman} disabled={!collection.requests.length} />
+              <IconButton label="Import a file: OpenAPI, Swagger, Postman, Insomnia, HAR or cURL" icon="Upload" onClick={() => importInput.current?.click()} />
+              <IconButton label="Import pasted text (cURL commands, OpenAPI, JSON)" icon="ClipboardPaste" onClick={() => setPasteOpen((o) => !o)} />
+              <IconButton label="Export (Postman v2.1, environments, OpenAPI outline)" icon="Download" active={exportOpen} onClick={() => setExportOpen((o) => !o)} disabled={!collection.requests.length} />
+              <IconButton label="Run the whole collection" icon="Play" onClick={() => onRun?.(null)} disabled={!collection.requests.length} />
             </>
           ) : <IconButton label="Clear history" icon="Trash2" onClick={onClearHistory} disabled={!history.length} />}
         </div>
-        <input ref={importInput} type="file" accept=".json,application/json" className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) importPostman(f); e.target.value = ''; }} />
+        <input ref={importInput} type="file" accept=".json,.yaml,.yml,.har,.txt,.sh,application/json" className="hidden"
+          onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importText(await f.text(), f.name); }} />
       </div>
+      {tab === 'collection' && exportOpen && (
+        <div className="shrink-0 border-b border-line bg-raised p-1.5 text-xs" data-testid="export-menu">
+          {[['postman', 'Postman collection v2.1 (JSON)'], ['postman-env', 'Postman environment files'], ['openapi-yaml', 'OpenAPI 3 outline (YAML)'], ['openapi-json', 'OpenAPI 3 outline (JSON)']].map(([k, label]) => (
+            <button key={k} type="button" onClick={() => doExport(k)} className="flex h-6 w-full items-center gap-1.5 rounded px-1.5 text-left text-fg hover:bg-hover"><Icon name="FileDown" size={12} className="text-fg-subtle" />{label}</button>
+          ))}
+          <div className="px-1.5 pt-1 text-2xs text-fg-subtle">Exports never contain secret values.</div>
+        </div>
+      )}
+      {tab === 'collection' && pasteOpen && (
+        <div className="shrink-0 border-b border-line bg-raised p-1.5">
+          <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} autoFocus spellCheck={false} placeholder="Paste curl commands, an OpenAPI or Swagger document, a Postman or Insomnia export, or a HAR file" aria-label="Text to import"
+            className="scroll-thin h-24 w-full resize-none rounded-md border border-line bg-panel p-1.5 font-mono text-2xs text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none" />
+          <div className="mt-1 flex gap-1.5">
+            <button type="button" disabled={!pasteText.trim()} onClick={() => { if (importText(pasteText)) { setPasteText(''); setPasteOpen(false); } }} className="h-6 rounded-md bg-accent px-2 text-xs text-white disabled:opacity-50">Import</button>
+            <button type="button" onClick={() => setPasteOpen(false)} className="h-6 rounded-md border border-line px-2 text-xs text-fg">Cancel</button>
+          </div>
+        </div>
+      )}
       {tab === 'collection' && (collection.requests.length > 6 || q) && (
         <div className="shrink-0 border-b border-line p-1.5"><TextInput value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter requests" /></div>
       )}
       <div className="scroll-thin min-h-0 flex-1 overflow-auto p-1.5">
         {tab === 'collection' && (
           collection.requests.length === 0 && collection.folders.length === 0 ? (
-            <Empty icon="FolderOpen" title="No saved requests" hint="Name a request and choose Save to keep it here, or import a Postman collection. Saved requests hold no secret values." />
+            <Empty icon="FolderOpen" title="No saved requests" hint="Name a request and choose Save to keep it here, or import an OpenAPI, Postman, Insomnia, HAR or cURL file. Saved requests hold no secret values." />
           ) : (
             <>
               {collection.folders.map((f) => {
@@ -135,6 +191,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
                             <span className="text-2xs text-fg-subtle">{inside.length}</span>
                           </button>
                           <span className="hidden shrink-0 items-center group-hover:flex">
+                            <IconButton label="Run this folder" icon="Play" size={12} className="h-6 w-6" onClick={() => onRun?.(f.id)} />
                             <IconButton label="Rename folder" icon="Pencil" size={12} className="h-6 w-6" onClick={() => setRenaming(f.id)} />
                             <IconButton label="Delete folder" icon="Trash2" size={12} className="h-6 w-6" onClick={() => removeFolder(f)} />
                           </span>

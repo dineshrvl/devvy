@@ -18,6 +18,7 @@ import iconCss from 'luckysheet/dist/assets/iconfont/iconfont.css?inline';
 import themeCss from './theme.css?inline';
 import type { LSheet } from './model';
 import { patchEngineSource, patchFunctions, watchFunctionTable } from './functions';
+import { parseDateText } from './formula-fns';
 
 /** Take out font files the plugin style sheet would fetch from a public CDN; the embedded copies remain. */
 export function stripRemoteFonts(css: string): string {
@@ -149,8 +150,18 @@ export function createGrid(o: GridOptions) {
   destroyGrid();
   formulaConstants();
   watchFunctionTable(w());
+  // Dates and times the engine would leave as text (3/31/2024, 14:30) are put in as dates.
+  const before = o.hook.cellUpdateBefore;
+  const hook = {
+    ...o.hook,
+    cellUpdateBefore(r: number, c: number, value: unknown, refresh: unknown) {
+      const typed = typedEntry(value);
+      if (typed) { setTimeout(() => { try { engine.setCellValue(r, c, typed); } catch { /* the grid went away */ } }, 0); return false; }
+      return before ? before(r, c, value, refresh) : true;
+    },
+  };
   engine.create({
-    lang: 'en', container: o.container, title: o.title, data: o.sheets.map(gridReady), hook: o.hook,
+    lang: 'en', container: o.container, title: o.title, data: o.sheets.map(gridReady), hook,
     showinfobar: false, showsheetbar: true, showstatisticBar: true, sheetFormulaBar: true, showtoolbar: true,
     showtoolbarConfig: TOOLBAR,
     plugins: [],
@@ -170,10 +181,68 @@ export function gridReady(sheet: LSheet): LSheet {
   return { ...sheet, config: { ...config, merge: config.merge ?? {}, rowlen: config.rowlen ?? {}, columnlen: config.columnlen ?? {} } };
 }
 
-/** The workbook as the grid holds it now (live objects: snapshot before keeping). */
+/**
+ * The workbook as the grid holds it now. These are the grid's own live objects, not copies
+ * (the engine's getAllSheets() deep-copies every cell on each call, which freezes a large
+ * workbook): snapshot before keeping, and do not edit cells through them.
+ */
 export function readGrid(): LSheet[] | null {
-  try { const s = w().luckysheet?.getAllSheets?.(); return Array.isArray(s) && s.length ? s : null; } catch { return null; }
+  try {
+    const L = w().luckysheet;
+    const s = typeof L?.getluckysheetfile === 'function' ? L.getluckysheetfile() : L?.getAllSheets?.();
+    return Array.isArray(s) && s.length ? s : null;
+  } catch { return null; }
 }
+/** The sheet on screen (live). */
+export function activeGridSheet(): LSheet | null {
+  const all = readGrid();
+  return all ? all.find((x) => Number(x.status) === 1) ?? all[0] : null;
+}
+/** The selected ranges, first one first. Empty when there is no grid. */
+export function selection(): { row: [number, number]; column: [number, number] }[] {
+  try { const r = w().luckysheet?.getRange?.(); return Array.isArray(r) ? r.filter((x: any) => x && x.row && x.column) : []; } catch { return []; }
+}
+/** Where the cell area is scrolled to, and its zoom. */
+export function viewport(): { scrollLeft: number; scrollTop: number; zoom: number; cells: HTMLElement | null } {
+  const cells = typeof document === 'undefined' ? null : document.getElementById('luckysheet-cell-main');
+  const sheet = activeGridSheet();
+  return { scrollLeft: cells?.scrollLeft ?? 0, scrollTop: cells?.scrollTop ?? 0, zoom: Number(sheet?.zoomRatio) || 1, cells };
+}
+export function scrollGrid(scrollLeft: number, scrollTop: number) { try { w().luckysheet?.scroll?.({ scrollLeft: Math.max(0, scrollLeft), scrollTop: Math.max(0, scrollTop) }); } catch { /* no grid */ } }
+/** Calculate every formula again (after defined names change). */
+export function recalculate() { try { w().luckysheet_getcelldata_cache = null; w().luckysheet?.refreshFormula?.(); } catch { /* no grid */ } }
+/** Run one of the engine's API calls; false when it is not there or fails. */
+export function gridCall(name: string, ...args: unknown[]): unknown {
+  try { const f = w().luckysheet?.[name]; return typeof f === 'function' ? f(...args) : false; } catch { return false; }
+}
+
+/* ------------------------------------ typed dates and times ------------------------------------ */
+
+/**
+ * The engine reads 2024-03-31 as a date but leaves 3/31/2024, 31-Mar-2024 and 14:30 as text.
+ * What a typed entry should become instead, or null to leave it to the engine.
+ */
+export function typedEntry(text: unknown): { v: number; m: string; ct: { fa: string; t: string } } | null {
+  if (typeof text !== 'string') return null;
+  const t = text.trim();
+  if (!t || t.length > 30 || t[0] === '=' || t[0] === "'") return null;
+  const time = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?$/i.exec(t);
+  if (time) {
+    let h = Number(time[1]); const mi = Number(time[2]); const sec = Number(time[3] ?? 0);
+    if (mi > 59 || sec > 59 || (time[4] ? h < 1 || h > 12 : h > 23)) return null;
+    if (time[4]) h = (h % 12) + (/p/i.test(time[4]) ? 12 : 0);
+    const fa = time[4] ? (time[3] ? 'h:mm:ss AM/PM' : 'h:mm AM/PM') : time[3] ? 'h:mm:ss' : 'h:mm';
+    return { v: (h * 3600 + mi * 60 + sec) / 86400, m: t, ct: { fa, t: 'd' } };
+  }
+  if (/^\d{4}-\d{1,2}-\d{1,2}/.test(t)) return null; // the engine's own
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(t);
+  const named = /^(\d{1,2})[- ]([A-Za-z]{3,9})[- ,]+(\d{4}|\d{2})$/.exec(t);
+  if (!us && !named) return null;
+  const serial = parseDateText(t);
+  if (serial === null) return null;
+  return { v: serial, m: t, ct: { fa: us ? (us[3].length === 2 ? 'm/d/yy' : 'm/d/yyyy') : 'd-mmm-yyyy', t: 'd' } };
+}
+
 export function resizeGrid() { try { w().luckysheet?.resize?.(); } catch { /* not created yet */ } }
 /** Commit a cell that is being edited, so its text is part of what gets saved. */
 export function commitEdit() { try { w().luckysheet?.exitEditMode?.(); } catch { /* not editing */ } }

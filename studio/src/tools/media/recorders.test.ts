@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdownSteps, coverSource, deviceChoices, explainError, extFor, KIND_BY_SLUG, missingApi, pickMime, pipRect, recordingName, saveChoices, saveNote, savePlan, timer } from './_recorder';
+import { countdownSteps, coverSource, deviceChoices, explainError, extFor, KIND_BY_SLUG, missingApi, pickMime, pipRect, recordingName, saveChoices, saveNote, savePlan, timer, captureGuide, detectPlatform, noSystemSound, systemSoundHint } from './_recorder';
 import tool from './recorders';
 
 describe('Recorders', () => {
@@ -97,5 +97,62 @@ describe('Recorders', () => {
   });
   it('counts down', () => {
     expect(countdownSteps(3)).toEqual([3, 2, 1]); expect(countdownSteps(0)).toEqual([]); expect(countdownSteps(-2)).toEqual([]);
+  });
+});
+
+describe('what a screen recording captures, per browser and system', () => {
+  const UA = {
+    chromeMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    edgeWin: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0',
+    firefoxLinux: 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0',
+    safariMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    chromeOs: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    android: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+  };
+  it('recognises the browser and the system', () => {
+    expect(detectPlatform(UA.chromeMac)).toEqual({ os: 'mac', browser: 'chrome' }); expect(detectPlatform(UA.edgeWin)).toEqual({ os: 'windows', browser: 'edge' });
+    expect(detectPlatform(UA.firefoxLinux)).toEqual({ os: 'linux', browser: 'firefox' }); expect(detectPlatform(UA.safariMac)).toEqual({ os: 'mac', browser: 'safari' });
+    expect(detectPlatform(UA.chromeOs)).toEqual({ os: 'chromeos', browser: 'chrome' }); expect(detectPlatform(UA.iphone)).toEqual({ os: 'ios', browser: 'safari' });
+    expect(detectPlatform(UA.android)).toEqual({ os: 'android', browser: 'chrome' });
+    expect(detectPlatform(UA.safariMac, false, 5)).toEqual({ os: 'ios', browser: 'safari' });        // an iPad that says it is a Mac
+    expect(detectPlatform(UA.safariMac, true)).toEqual({ os: 'mac', browser: 'app' });               // the desktop app's web view
+    expect(detectPlatform('')).toEqual({ os: 'other', browser: 'other' });
+  });
+  const sound = (g: ReturnType<typeof captureGuide>) => Object.fromEntries(g.rows.map((r) => [r.what, r.sound]));
+  it('Chrome and Edge: tab sound everywhere, whole-screen sound on Windows and ChromeOS only, never a window', () => {
+    const win = captureGuide('windows', 'edge');
+    expect(win.title).toBe('Edge on Windows'); expect(win.available).toBe(true);
+    expect(sound(win)).toEqual({ 'A browser tab': 'option', 'A window': 'no', 'The whole screen': 'option', 'Your microphone': 'option' });
+    expect(win.rows.find((r) => r.what === 'The whole screen')!.note).toMatch(/Also share system audio/);
+    expect(sound(captureGuide('chromeos', 'chrome'))['The whole screen']).toBe('option');
+    const mac = captureGuide('mac', 'chrome');
+    expect(sound(mac)).toEqual({ 'A browser tab': 'option', 'A window': 'no', 'The whole screen': 'no', 'Your microphone': 'option' });
+    expect(mac.rows.find((r) => r.what === 'The whole screen')!.note).toMatch(/macOS does not hand system sound to browsers/);
+    expect(mac.tips.join(' ')).toMatch(/Also share tab audio.*BlackHole/s);
+    expect(sound(captureGuide('linux', 'chrome'))['The whole screen']).toBe('no'); expect(captureGuide('linux', 'chrome').tips.join(' ')).toMatch(/Monitor of/);
+    expect(win.rows.every((r) => r.picture === (r.what === 'Your microphone' ? 'no' : 'yes'))).toBe(true);
+  });
+  it('Firefox and Safari: picture only, and how to get sound anyway', () => {
+    const ff = captureGuide('windows', 'firefox');
+    expect(Object.values(sound(ff)).filter((v) => v !== 'no')).toEqual(['option']);                  // only the microphone
+    expect(ff.tips.join(' ')).toMatch(/Firefox never gives a web page the computer's sound.*Chrome or Edge.*Stereo Mix/s);
+    const safari = captureGuide('mac', 'safari');
+    expect(safari.rows.map((r) => r.what)).toEqual(['A window', 'The whole screen', 'Your microphone']);   // Safari cannot share one tab
+    expect(safari.tips.join(' ')).toMatch(/cannot share a single tab/);
+  });
+  it('phones, tablets and the desktop app: no screen capture, with what to use instead', () => {
+    for (const g of [captureGuide('ios', 'safari'), captureGuide('android', 'chrome'), captureGuide('mac', 'app')]) { expect(g.available).toBe(false); expect(g.rows).toEqual([]); expect(g.tips[0]).toMatch(/Webcam and Voice recorders work/); }
+    expect(captureGuide('android', 'chrome').tips[0]).toMatch(/Quick Settings on Android/); expect(captureGuide('windows', 'app').tips[0]).toMatch(/Open Devvy in Chrome or Edge/);
+    expect(captureGuide('other', 'other').rows[0].note).toMatch(/depends on this browser/);
+  });
+  it('words the switch and the "nothing is arriving" notice for where the user is', () => {
+    expect(systemSoundHint('mac', 'chrome')).toBe('Tab sound only on macOS: share a browser tab and tick "Also share tab audio".');
+    expect(systemSoundHint('windows', 'chrome')).toMatch(/everything the computer plays when you share the whole screen/);
+    expect(systemSoundHint('linux', 'firefox')).toMatch(/Firefox does not give web pages system sound, so this has no effect here/);
+    expect(noSystemSound('mac', 'edge')).toMatch(/On macOS only a browser tab can be recorded with sound.*A window or the whole screen is recorded without sound/);
+    expect(noSystemSound('windows', 'chrome')).toMatch(/tick "Also share tab audio" or "Also share system audio".*single window never includes sound/);
+    expect(noSystemSound('mac', 'safari')).toMatch(/Safari shares the picture only/);
+    expect(noSystemSound('other', 'other')).toMatch(/Chrome and Edge share sound for a browser tab/);
   });
 });

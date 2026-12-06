@@ -120,13 +120,14 @@ export async function findText(bytes: Uint8Array, queries: Query[], engine: Engi
 }
 
 export type Rasterise = (pageIndex: number, rects: Rect[]) => Promise<Raster>;
-/** Pictures of pages with the given areas painted black, drawn by pdf.js at `dpi`. */
-export async function pdfjsRasteriser(bytes: Uint8Array, dpi = 200): Promise<{ rasterise: Rasterise; close: () => Promise<void> }> {
-  const J = await import('./_pdfjs');
-  const pdf = await J.openPdf(bytes);
+/** Pictures of pages with the given areas painted black, drawn by pdf.js at `dpi`. The file is opened on first use. */
+export function pdfjsRasteriser(bytes: Uint8Array, dpi = 200): { rasterise: Rasterise; close: () => Promise<void> } {
+  let opened: Promise<{ J: typeof import('./_pdfjs'); pdf: import('./_pdfjs').PDFDocumentProxy }> | null = null;
+  const open = () => (opened ??= import('./_pdfjs').then(async (J) => ({ J, pdf: await J.openPdf(bytes) })));
   return {
-    close: () => J.closePdf(pdf),
+    close: async () => { if (opened) { const { J, pdf } = await opened; await J.closePdf(pdf); } },
     rasterise: async (index, rects) => {
+      const { J, pdf } = await open();
       const page = await pdf.getPage(index + 1);
       const one = page.getViewport({ scale: 1 });
       const k = Math.min(dpi / 72, Math.sqrt(60_000_000 / (one.width * one.height)));

@@ -1,9 +1,11 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 
+export type PlayLang = 'js' | 'ts' | 'jsx' | 'tsx';
+export const isReactLang = (l: PlayLang | undefined): boolean => l === 'jsx' || l === 'tsx';
 export interface PlayCode {
   html: string; css: string; js: string;
-  /** Language of the script editor. TypeScript is compiled to JavaScript before the preview runs. */
-  lang?: 'js' | 'ts';
+  /** Language of the script editor. TypeScript, JSX and TSX are compiled to JavaScript before the preview runs. */
+  lang?: PlayLang;
   /** External script URLs, loaded in order before the script editor's code. */
   scripts?: string[];
   /** External stylesheet URLs, loaded before the CSS editor's rules. */
@@ -169,6 +171,8 @@ export function cleanUrls(src: string | string[] | undefined): string[] {
 
 export interface BuildOptions {
   title?: string; captureToken?: string;
+  /** Source of scripts placed inline before the page's own script: the React runtime for JSX and TSX. */
+  runtime?: string[];
   /** JavaScript to run instead of `code.js` (the compiled output when the editor holds TypeScript). */
   compiledJs?: string;
 }
@@ -179,6 +183,8 @@ export function buildDocument(code: PlayCode, o: BuildOptions = {}): string {
   const js = o.compiledJs ?? code.js;
   const links = cleanUrls(code.styles).map((u) => `<link rel="stylesheet" href="${attr(u)}">\n`).join('');
   const scripts = cleanUrls(code.scripts).map((u) => `<script src="${attr(u)}"></script>\n`).join('');
+  // The React runtime is inlined from the app bundle (no CDN). The import map lets module scripts write `import ... from 'react'`.
+  const runtime = (o.runtime ?? []).map((src) => `<script>\n${safeScript(src)}\n</script>\n`).join('') + (o.runtime?.length ? `${REACT_IMPORT_MAP}\n` : '');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -191,7 +197,7 @@ ${safeStyle(code.css)}
 </head>
 <body>
 ${code.html}
-${scripts}${js.trim() ? `<script${code.module ? ' type="module"' : ''}>\n${safeScript(js)}\n</script>\n` : ''}</body>
+${runtime}${scripts}${js.trim() ? `<script${code.module ? ' type="module"' : ''}>\n${safeScript(js)}\n</script>\n` : ''}</body>
 </html>
 `;
 }
@@ -209,7 +215,7 @@ export function pushLog(list: LogLine[], level: LogLine['level'], textValue: str
 export function normalizeCode(j: any): PlayCode | null {
   if (!j || typeof j !== 'object' || typeof j.html !== 'string') return null;
   return {
-    html: j.html, css: String(j.css ?? ''), js: String(j.js ?? ''), lang: j.lang === 'ts' ? 'ts' : 'js',
+    html: j.html, css: String(j.css ?? ''), js: String(j.js ?? ''), lang: j.lang === 'ts' || j.lang === 'jsx' || j.lang === 'tsx' ? j.lang : 'js',
     scripts: cleanUrls(Array.isArray(j.scripts) ? j.scripts.map(String) : []), styles: cleanUrls(Array.isArray(j.styles) ? j.styles.map(String) : []),
     module: !!j.module,
   };
@@ -222,7 +228,7 @@ const unb64url = (s: string) => { const bin = atob(s.replace(/-/g, '+').replace(
 export function encodeShare(code: PlayCode): string {
   const c = normalizeCode(code)!;
   const slim: Record<string, unknown> = { html: c.html, css: c.css, js: c.js };
-  if (c.lang === 'ts') slim.lang = 'ts';
+  if (c.lang && c.lang !== 'js') slim.lang = c.lang;
   if (c.scripts?.length) slim.scripts = c.scripts;
   if (c.styles?.length) slim.styles = c.styles;
   if (c.module) slim.module = true;
@@ -250,22 +256,96 @@ export function readExported(html: string): PlayCode | null {
 
 /** The standalone file for download: the runnable page plus (optionally) its editable source so it can be imported again. */
 export function exportDocument(code: PlayCode, o: BuildOptions & { embedSource?: boolean } = {}): string {
-  const doc = buildDocument(code, { title: o.title, compiledJs: o.compiledJs });
+  const doc = buildDocument(code, { title: o.title, compiledJs: o.compiledJs, runtime: o.runtime });
   if (o.embedSource === false) return doc;
   const src = JSON.stringify(normalizeCode(code)).replace(/<\//g, '<\\/');
   return doc.replace('</body>', `<script type="application/json" id="devvy-playground">${src}</script>\n</body>`);
 }
 
-export type TsCompile = (source: string) => Promise<{ js: string; errors: string[] }>;
-let tsSeq = 0;
+// ---------- React for JSX and TSX ----------
+
+const REACT_EXPORTS = ['Children', 'Component', 'Fragment', 'Profiler', 'PureComponent', 'StrictMode', 'Suspense', 'cloneElement', 'createContext', 'createElement', 'createRef', 'forwardRef', 'isValidElement', 'lazy', 'memo',
+  'startTransition', 'useCallback', 'useContext', 'useDebugValue', 'useDeferredValue', 'useEffect', 'useId', 'useImperativeHandle', 'useInsertionEffect', 'useLayoutEffect', 'useMemo', 'useReducer', 'useRef', 'useState',
+  'useSyncExternalStore', 'useTransition', 'version'];
+const shim = (global: string, names: string[]) => `data:text/javascript,${encodeURIComponent(`const m=window.${global};export default m;export const {${names.join(',')}}=m;`)}`;
+/** Maps the bare module names to the inlined globals, so `import { useState } from 'react'` works in a module script. */
+export const REACT_IMPORT_MAP = `<script type="importmap">${JSON.stringify({ imports: {
+  react: shim('React', REACT_EXPORTS),
+  'react-dom': shim('ReactDOM', ['createPortal', 'flushSync', 'createRoot', 'hydrateRoot', 'version']),
+  'react-dom/client': shim('ReactDOM', ['createRoot', 'hydrateRoot']),
+} })}</script>`;
+
 /**
- * Compile TypeScript with the TypeScript compiler that ships inside the code editor (Monaco's language service worker).
+ * React and ReactDOM as script text, taken from the installed `react` and `react-dom` packages and bundled with
+ * the app. The development builds give readable warnings and error messages in the live preview; the minified
+ * production builds are used for a downloaded or copied page.
+ */
+export async function reactRuntime(kind: 'development' | 'production'): Promise<string[]> {
+  const [react, dom] = kind === 'development'
+    ? await Promise.all([import('../../../node_modules/react/umd/react.development.js?raw'), import('../../../node_modules/react-dom/umd/react-dom.development.js?raw')])
+    : await Promise.all([import('../../../node_modules/react/umd/react.production.min.js?raw'), import('../../../node_modules/react-dom/umd/react-dom.production.min.js?raw')]);
+  return [react.default, dom.default];
+}
+
+export const REACT_SAMPLE: PlayCode = {
+  html: '<div id="root"></div>',
+  css: `body {
+  font-family: system-ui, sans-serif;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  background: #f8fafc;
+  color: #0f172a;
+}
+button {
+  font: inherit;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}`,
+  js: `// React and ReactDOM are ready as globals. With "Run script as an ES module" on,
+// you can also write: import { useState } from 'react';
+const { useState } = React;
+
+function Counter({ start = 0 }) {
+  const [count, setCount] = useState(start);
+  return (
+    <main style={{ textAlign: 'center' }}>
+      <h1>Hello, React</h1>
+      <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>
+    </main>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Counter />);`,
+  lang: 'jsx',
+};
+/** Ambient types so the editor does not underline React, ReactDOM and JSX tags (the full React typings are not bundled). */
+export const REACT_AMBIENT = 'declare const React: any;\ndeclare const ReactDOM: any;\ndeclare namespace JSX { type Element = any; interface ElementClass { render?: any } interface IntrinsicElements { [name: string]: any } }\ndeclare module "react" { const React: any; export = React; }\ndeclare module "react-dom" { const ReactDOM: any; export = ReactDOM; }\ndeclare module "react-dom/client" { export const createRoot: any; export const hydrateRoot: any; }\n';
+/** The file name the compiler sees. TSX is used for JSX too: it accepts JavaScript with JSX, and types when present. */
+export const scriptFile = (lang: PlayLang | undefined, n: number | string): string => `file:///devvy-playground/run-${n}.${isReactLang(lang) ? 'tsx' : 'ts'}`;
+
+export type TsCompile = (source: string, lang?: PlayLang) => Promise<{ js: string; errors: string[] }>;
+let tsSeq = 0;
+let reactTypes = false;
+/**
+ * Compile TypeScript, JSX or TSX with the TypeScript compiler that ships inside the code editor (Monaco's language
+ * service worker). JSX becomes React.createElement calls (the "react" JSX mode).
  * Types are checked in the editor; here syntax errors are returned and the emitted JavaScript is what runs.
  */
-export const compileTypeScript: TsCompile = async (source) => {
+export const compileTypeScript: TsCompile = async (source, lang = 'ts') => {
   const { monaco } = await import('~/workbench/monaco');
   const ts = (monaco as any).typescript ?? (monaco as any).languages.typescript;
-  const uri = monaco.Uri.parse(`file:///devvy-playground/run-${++tsSeq}.ts`);
+  if (isReactLang(lang)) {
+    const opts = ts.typescriptDefaults.getCompilerOptions();
+    if (opts.jsx !== ts.JsxEmit.React) ts.typescriptDefaults.setCompilerOptions({ ...opts, jsx: ts.JsxEmit.React });
+    if (!reactTypes) { reactTypes = true; ts.typescriptDefaults.addExtraLib(REACT_AMBIENT, 'file:///devvy-playground/react-globals.d.ts'); }
+  }
+  const uri = monaco.Uri.parse(scriptFile(lang, ++tsSeq));
   const model = monaco.editor.createModel(source, 'typescript', uri);
   try {
     const worker = await (await ts.getTypeScriptWorker())(uri);
@@ -276,7 +356,7 @@ export const compileTypeScript: TsCompile = async (source) => {
       return `TS${d.code}: ${msg}${pos ? ` (line ${pos.lineNumber}, column ${pos.column})` : ''}`;
     });
     const file = (emit.outputFiles as { name: string; text: string }[]).find((f) => /\.js$/.test(f.name));
-    if (!file) throw new Error('The TypeScript compiler produced no output.');
+    if (!file) throw new Error('The compiler produced no output.');
     return { js: file.text, errors };
   } finally { model.dispose(); }
 };

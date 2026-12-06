@@ -230,7 +230,7 @@ export async function removeMetadata(pkg: Pkg, o: { authors?: boolean; comments?
 // Sections, headers, footers, page setup
 
 const SECT_ORDER = ['headerReference', 'footerReference', 'endnotePr', 'footnotePr', 'type', 'pgSz', 'pgMar', 'paperSrc', 'pgBorders', 'lnNumType', 'pgNumType', 'cols', 'formProt', 'vAlign', 'noEndnote', 'titlePg', 'textDirection', 'bidi', 'rtlGutter', 'docGrid', 'printerSettings', 'sectPrChange'];
-function putOrdered(sect: Element, el: Element): void {
+export function putOrdered(sect: Element, el: Element): void {
   const rank = SECT_ORDER.indexOf(el.localName);
   const before = kids(sect).find((c) => SECT_ORDER.indexOf(c.localName) > rank);
   sect.insertBefore(el, before ?? null);
@@ -622,6 +622,19 @@ export async function mergeDocx(files: (Blob | Uint8Array)[], o: MergeOptions): 
         report.lists++;
       }
       const renum = (root: Element) => { for (const e of els(root, W, 'numId')) { const v = Number(wAttr(e, 'val')); if (v > 0) e.setAttributeNS(W, 'w:val', String(v + offN)); } };
+      // A list that gets its numbering from a style shared with the first document would carry on that
+      // document's count, so such paragraphs are given this document's own list directly.
+      const byStyle = new Map<string, Element>();
+      if (bStyles) for (const st of els(bStyles, W, 'style')) { const npr = kid(kid(st, 'pPr'), 'numPr'); if (npr && Number(wAttr(kid(npr, 'numId'), 'val')) > 0) byStyle.set(wAttr(st, 'styleId') ?? '', npr); }
+      for (const p of els(bBody, W, 'p')) {
+        const pPr = kid(p, 'pPr'), sid = wAttr(kid(pPr, 'pStyle'), 'val');
+        const npr = sid ? byStyle.get(sid) : undefined;
+        if (!pPr || !npr || kid(pPr, 'numPr')) continue;
+        const c = bDoc.importNode(npr, true) as Element;
+        if (!kid(c, 'ilvl')) c.insertBefore(wEl(bDoc, 'ilvl', { val: 0 }), c.firstChild);
+        const lead = kids(pPr).filter((e) => ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl'].includes(e.localName));
+        pPr.insertBefore(c, lead[lead.length - 1].nextSibling);
+      }
       renum(bBody);
       added.forEach(renum);
     }

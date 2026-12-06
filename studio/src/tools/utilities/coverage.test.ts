@@ -4,7 +4,7 @@ import { allTools, findEntry } from '~/core/registry';
 
 const slugs = (partition as Record<string, string[]>)['utilities'];
 /** Modes and aliases added after the catalogue was partitioned. They are extra search entries, not catalogue slugs. */
-const EXTRAS = ['barcode-2d', 'gs1-barcode', 'postal-barcode', 'barcode-scanner'];
+const EXTRAS = ['barcode-2d', 'gs1-barcode', 'postal-barcode', 'barcode-scanner', 'currency-converter'];
 
 it('covers every slug in the pack', () => {
   const missing = slugs.filter((s) => !findEntry(s));

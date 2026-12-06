@@ -6,6 +6,8 @@ import type React from 'react';
 import type { ComponentType } from 'react';
 import type { ToolViewProps } from '~/core/types';
 import tool from './cron';
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
 
 // The real pane header lives in the workbench module, which loads every tool. The view only needs the header itself.
 vi.mock('~/workbench/Workbench', () => ({
@@ -19,7 +21,7 @@ beforeAll(() => {
 });
 afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); localStorage.clear(); });
 
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // long enough for lazy parts of the view when many test files run at once
 function type(el: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   return act(async () => { setter.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); });

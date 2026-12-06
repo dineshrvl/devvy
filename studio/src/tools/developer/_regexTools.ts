@@ -189,13 +189,14 @@ export function summarizePattern(pattern: string, flags = ''): string {
   return `Matches ${s}.`;
 }
 
-export type Flavour = 'javascript' | 'pcre' | 'python' | 'go' | 'java';
+export type Flavour = 'javascript' | 'pcre' | 'python' | 'go' | 'java' | 'dotnet';
 export const FLAVOURS: { id: Flavour; name: string; engine: string }[] = [
   { id: 'javascript', name: 'JavaScript', engine: 'ECMAScript RegExp. This screen runs your pattern with this engine.' },
   { id: 'python', name: 'Python', engine: 'The standard re module.' },
   { id: 'go', name: 'Go', engine: 'The regexp package (RE2 syntax, guaranteed linear time).' },
   { id: 'java', name: 'Java', engine: 'java.util.regex.' },
   { id: 'pcre', name: 'PCRE (PHP)', engine: 'PCRE2, as used by PHP preg_*, nginx, grep -P and many editors.' },
+  { id: 'dotnet', name: '.NET (C#)', engine: 'System.Text.RegularExpressions, as used by C#, F#, VB.NET and PowerShell.' },
 ];
 
 /** General differences worth knowing, shown in the reference. */
@@ -241,6 +242,15 @@ export const FLAVOUR_NOTES: Record<Flavour, string[]> = {
     'Code points are written \\x{1F600}; \\uXXXX is not accepted.',
     'In PHP replacements use $1 or ${1}; named groups cannot be used in a replacement string.',
     'There is a backtracking limit (pcre.backtrack_limit in PHP); when it is hit the function returns false or null.',
+  ],
+  dotnet: [
+    'Write the pattern in a verbatim string, @"\\d+", so backslashes are not doubled; a double quote inside it is written "".',
+    'Named groups are (?<name>...) or (?\'name\'...) and \\k<name>. In a replacement use $1, ${name} and $& or $0 for the whole match.',
+    '\\d, \\w and \\b cover all Unicode digits and letters unless RegexOptions.ECMAScript is set. \\d matches Arabic-Indic and other digits, which matters when validating numbers.',
+    'Lookbehind may be of any length, including * and +. Atomic groups (?>...) are supported; possessive quantifiers are not.',
+    '$ also matches before a final \\n, and with RegexOptions.Multiline only \\n ends a line: a \\r from a Windows line ending stays in the match. Use \\r?$.',
+    '\\p{L} categories and \\p{IsGreek} named blocks are supported; Unicode scripts and binary properties are not. There is no escape for a code point above U+FFFF.',
+    'Backtracking can take exponential time. Pass a match timeout, or RegexOptions.NonBacktracking (.NET 7 and later, without lookarounds and backreferences).',
   ],
 };
 
@@ -290,6 +300,16 @@ export function flavourIssues(pattern: string, flags: string, flavour: Flavour):
       add(f.has('lookbehind'), 'Each lookbehind alternative must have a fixed length (bounded from PCRE2 10.43).');
       add(flags.includes('y'), 'Sticky matching is the A modifier (anchored) together with an offset.');
       add(f.has('classSetOps'), 'Class set operations (-- and &&) are not supported.');
+      break;
+    case 'dotnet':
+      add(f.has('pythonNamed'), 'Write named groups as (?<name>...) and \\k<name>, not (?P<name>...).');
+      add(f.has('possessive'), 'Possessive quantifiers are not supported. Wrap the repeat in an atomic group: (?>a+).');
+      add(f.has('digitClass') || f.has('wordClass'), '\\d, \\w and \\b also match non-ASCII digits and letters. Pass RegexOptions.ECMAScript for the JavaScript behaviour.');
+      add(f.has('dollar') && !flags.includes('m'), '$ also matches before a final line break. Use \\z to match only at the very end.');
+      add(f.has('braceUnicode'), 'Code points are written \\uXXXX; above U+FFFF write the surrogate pair. The export converts them.');
+      add(/\\[pP]\{(?:Script|sc|Script_Extensions|scx)=/.test(pattern), 'Unicode script properties are not supported. \\p{IsGreek} is a block, not the script.');
+      add(flags.includes('y'), 'There is no sticky flag. Start the pattern with \\G and call Match(text, position).');
+      add(f.has('classSetOps'), 'Class subtraction is written [a-z-[aeiou]]; there is no intersection.');
       break;
     default: break;
   }
@@ -343,6 +363,11 @@ export function translatePattern(pattern: string, flavour: Flavour): string {
     ]);
     case 'java': return convert(p, [[/^\\u\{([0-9a-fA-F]+)\}/, (m) => `\\x{${hex(m[1])}}`]]);
     case 'pcre': return convert(p, [[/^\\u\{([0-9a-fA-F]+)\}/, (m) => `\\x{${hex(m[1])}}`], [/^\\u([0-9a-fA-F]{4})/, (m) => `\\x{${hex(m[1])}}`]]);
+    case 'dotnet': return convert(p, [[/^\\u\{([0-9a-fA-F]+)\}/, (m) => {
+      const cp = parseInt(m[1], 16), u4 = (n: number) => `\\u${n.toString(16).toUpperCase().padStart(4, '0')}`;
+      // .NET strings are UTF-16: a code point above U+FFFF is its two surrogate halves, grouped so a quantifier applies to both.
+      return cp <= 0xffff ? u4(cp) : `(?:${u4(0xd800 + ((cp - 0x10000) >> 10))}${u4(0xdc00 + ((cp - 0x10000) & 0x3ff))})`;
+    }]]);
     default: return p;
   }
 }
@@ -465,6 +490,38 @@ foreach ($matches as $match) {
 
 $isMatch = preg_match($re, $text) === 1;${has ? `${named ? '\n// PHP cannot use group names in a replacement string: replace ${name} with the group number, or use preg_replace_callback.' : ''}
 $result = preg_replace($re, '${rep.replace(/\\(?!\$)/g, '\\\\').replace(/'/g, "\\'")}', $text${g ? '' : ', 1'});` : ''}
+`;
+    }
+    case 'dotnet': {
+      const fl = [i && 'RegexOptions.IgnoreCase', m && 'RegexOptions.Multiline', s && 'RegexOptions.Singleline'].filter(Boolean).join(' | ') || 'RegexOptions.None';
+      const verbatim = `@"${p.replace(/"/g, '""')}"`;
+      const rep = has ? convertReplacement(replacement!, { group: (n) => `\${${n}}`, named: (n) => `\${${n}}`, whole: '$0', dollar: '$$' }) : '';
+      return `${note('//')}using System;
+using System.Text.RegularExpressions;
+
+class RegexExample
+{
+    static void Main()
+    {
+        // The timeout stops a pattern that backtracks without end.
+        var regex = new Regex(${verbatim}, ${fl}, TimeSpan.FromSeconds(2));
+        var text = "your text here";
+
+${g ? `        foreach (Match match in regex.Matches(text))
+        {
+            Console.WriteLine($"{match.Value} at {match.Index}");
+            foreach (Group group in match.Groups) Console.WriteLine($"  {group.Name}: {group.Value}");
+        }` : `        var match = regex.Match(text);
+        if (match.Success)
+        {
+            Console.WriteLine($"{match.Value} at {match.Index}");
+            foreach (Group group in match.Groups) Console.WriteLine($"  {group.Name}: {group.Value}");
+        }`}
+
+        bool isMatch = regex.IsMatch(text);${has ? `
+        string result = regex.Replace(text, ${dq(rep)}${g ? '' : ', 1'});` : ''}
+    }
+}
 `;
     }
     default: return '';

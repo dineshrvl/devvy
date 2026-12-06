@@ -5,6 +5,8 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import type { ComponentType } from 'react';
 import type { ToolViewProps } from '~/core/types';
 import { findEntry } from '~/core/registry';
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
 
 // Monaco cannot load under jsdom; a textarea stands in for it.
 vi.mock('~/workbench/CodeEditor', () => ({

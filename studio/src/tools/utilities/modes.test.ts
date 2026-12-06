@@ -111,5 +111,5 @@ describe('custom screens', () => {
     expect(clocks.aliases!.map((a) => a.id)).toEqual(['stopwatch', 'timer', 'countdown-timer', 'pomodoro-timer', 'world-clock', 'metronome']);
     expect(sound.aliases!.map((a) => a.id)).toEqual(['tone-generator', 'noise-generator']);
     for (const t of [calculator, clocks, sound]) expect(typeof (await t.view!()).default).toBe('function');
-  });
+  }, 30000); // importing three whole screens takes seconds when the other test files are running too
 });

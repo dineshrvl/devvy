@@ -7,7 +7,8 @@ import { activeSheet, emptySheet, type LSheet, type SheetFormat } from './model'
 import { readSpreadsheet } from './xlsx-read';
 import { writeXlsx } from './xlsx-write';
 import { decodeText, delimiterName, readDelimited, writeDelimited, type DelimitedOptions } from './delimited';
-import { jsonToSheets, workbookToJson, type JsonOptions } from './export';
+import { jsonToWorkbook, workbookToFullJson, workbookToJson, type JsonOptions } from './export';
+import { chartsOf } from './charts';
 
 export const UNTITLED = 'Untitled.xlsx';
 export const extOf = (name: string) => (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase();
@@ -26,6 +27,10 @@ export interface Opened {
   text?: TextInfo;
   /** Decoded text of a delimited file, kept so it can be read again with another delimiter. */
   sourceText?: string;
+  /** Defined names of the workbook. */
+  names?: Record<string, string>;
+  /** True for SheetVue's own workbook JSON, which Save writes back whole. */
+  fullJson?: boolean;
   warnings: string[];
 }
 
@@ -37,8 +42,8 @@ export function openWorkbook(bytes: Uint8Array, name: string, o: DelimitedOption
   const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;
   const ole = bytes[0] === 0xd0 && bytes[1] === 0xcf;
   if (ext === 'json' && !zip) {
-    const sheets = jsonToSheets(decodeText(bytes), baseOf(name));
-    return { sheets, format: 'json', source: 'json', warnings: [] };
+    const book = jsonToWorkbook(decodeText(bytes), baseOf(name));
+    return { sheets: book.sheets, names: book.names, fullJson: !!book.full, format: 'json', source: 'json', warnings: [] };
   }
   if (DELIMITED.has(ext) && !zip && !ole) return openDelimitedText(decodeText(bytes), name, { delimiter: ext === 'tsv' || ext === 'tab' ? '\t' : ext === 'psv' ? '|' : undefined, ...o }, bytes);
   if (!zip && !ole && looksLikeText(bytes) && !/^\s*</.test(decodeText(bytes.subarray(0, 200)))) return openDelimitedText(decodeText(bytes), name, o, bytes);
@@ -51,7 +56,7 @@ export function openWorkbook(bytes: Uint8Array, name: string, o: DelimitedOption
   const warnings = [...wb.warnings];
   if (ext === 'xlsm') warnings.push('Macros in an .xlsm file are not kept. Save writes a new .xlsx so the original stays as it is.');
   else if (!format) warnings.push(`.${ext || 'this format'} cannot be written back. Save writes a new .xlsx so the original stays as it is.`);
-  return { sheets: wb.sheets, format, source: ext || 'xlsx', warnings };
+  return { sheets: wb.sheets, names: wb.names, format, source: ext || 'xlsx', warnings };
 }
 
 function looksLikeText(bytes: Uint8Array): boolean {
@@ -88,24 +93,25 @@ export const OPEN_TYPES: FileType[] = [
   FILE_TYPES.excel, FILE_TYPES.csv, FILE_TYPES.tsv, FILE_TYPES.json,
 ];
 
-export interface SerializeOptions { text?: TextInfo; json?: JsonOptions }
+export interface SerializeOptions { text?: TextInfo; json?: JsonOptions & { full?: boolean }; names?: Record<string, string> }
 
 /** The workbook in a format. Text formats hold the active sheet (JSON: every sheet when there are several). */
 export function serializeWorkbook(sheets: LSheet[], format: SheetFormat, o: SerializeOptions = {}): Uint8Array | string {
   const list = sheets.length ? sheets : [emptySheet()];
   const active = activeSheet(list);
   switch (format) {
-    case 'xlsx': return writeXlsx(list);
+    case 'xlsx': return writeXlsx(list, { names: o.names });
     case 'csv': return writeDelimited(active, { delimiter: o.text && o.text.delimiter !== '\t' ? o.text.delimiter : ',', bom: o.text ? o.text.bom : true, newline: o.text?.newline ?? '\r\n' });
     case 'tsv': return writeDelimited(active, { delimiter: '\t', bom: o.text?.bom ?? false, newline: o.text?.newline ?? '\r\n' });
-    case 'json': return workbookToJson(list, active, { allSheets: list.filter((s) => !s.hide).length > 1, ...o.json });
+    case 'json': if (o.json?.full) return workbookToFullJson(list, o.names ?? {}, o.json.indent ?? 0);
+      return workbookToJson(list, active, { allSheets: list.filter((s) => !s.hide).length > 1, ...o.json });
     default: throw new Error(`Unknown format ${String(format)}`);
   }
 }
 
 /** What saving in a text format leaves behind, so the user is told before it happens. */
 export function lossNote(sheets: LSheet[], format: SheetFormat): string | null {
-  if (format === 'xlsx') return null;
+  if (format === 'xlsx') return sheets.some((s) => (s as any).isPivotTable) ? 'Pivot tables are written as the values they show, with a note on the sheet: Excel will see ordinary cells, not a pivot table.' : null;
   const many = sheets.filter((s) => !s.hide).length > 1;
   if (format === 'json') return 'JSON keeps values only: formulas, formatting and layout are not saved.';
   return `${format.toUpperCase()} keeps the text of ${many ? 'the active sheet only' : 'the cells'}: formulas, formatting${many ? ', the other sheets' : ''} and layout are not saved.`;
@@ -118,7 +124,7 @@ export function structureKey(sheets: LSheet[] | null): string {
     Object.keys(s.config?.columnlen ?? {}).length, Object.keys(s.config?.rowlen ?? {}).length, Object.keys(s.config?.merge ?? {}).length,
     (s.config?.borderInfo ?? []).length, JSON.stringify(s.filter_select ?? null), (s.luckysheet_conditionformat_save ?? []).length,
     Object.keys(s.dataVerification ?? {}).length, Array.isArray((s as any).images) ? (s as any).images.length : Object.keys(((s as any).images ?? {})).length,
-    Array.isArray((s as any).chart) ? (s as any).chart.length : 0, Array.isArray(s.data) ? s.data.length : 0, Array.isArray(s.data) && s.data[0] ? s.data[0].length : 0].join('~')).join('|');
+    JSON.stringify(chartsOf(s)), JSON.stringify((s as any).dvPrint ?? null), Array.isArray(s.data) ? s.data.length : 0, Array.isArray(s.data) && s.data[0] ? s.data[0].length : 0].join('~')).join('|');
 }
 
 /** Whether the workbook is small enough to also keep in the tab state (which is what "save to a collection" stores). */

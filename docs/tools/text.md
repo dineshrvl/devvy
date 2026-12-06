@@ -1,6 +1,6 @@
 # Text
 
-14 screens, 56 tools. [Back to the index](README.md)
+15 screens, 60 tools. [Back to the index](README.md)
 
 - [Case Converter](#case-converter)
 - [Clean and Replace](#clean-and-replace)
@@ -13,6 +13,7 @@
 - [Markdown Editor](#markdown-editor)
 - [Markdown Tools](#markdown-tools)
 - [Markdown Visualizer](#markdown-visualizer)
+- [Mermaid Diagram](#mermaid-diagram)
 - [Text Diff](#text-diff)
 - [Text from Files](#text-from-files)
 - [Text Statistics](#text-statistics)
@@ -242,8 +243,11 @@ Turns text into a scrambled block that can only be read again with the passphras
 - There is no recovery. If the passphrase is lost, the text cannot be read by anyone.
 - The protection is only as strong as the passphrase. The Details tab estimates how long guessing it would take.
 - The block changes every time the tool runs, even for the same text and passphrase. Every version decrypts correctly.
-- The block is about a third longer than the text plus 52 bytes of overhead. It reveals the length of the text but nothing else about it.
-- The method is AES-256-GCM, a standard cipher that also detects any change to the block. The key is made from the passphrase with PBKDF2, which makes each guess slow. The Format tab documents the layout so other software can decrypt it.
+- The block is about a third longer than the text plus 60 bytes of overhead. It reveals the length of the text but nothing else about it.
+- The method is AES-256-GCM, a standard cipher that also detects any change to the block. The Format tab documents the layout so other software can decrypt it.
+- Key derivation is how the passphrase becomes the key. The default is Argon2id with the parameters OWASP recommends (19 MiB of memory, 2 passes, 1 lane). It makes every guess need that much memory, which takes away most of the advantage of graphics cards. PBKDF2-HMAC-SHA-256 at 600,000 rounds is offered for readers who only have PBKDF2.
+- The block records which key derivation was used and its parameters: after the 4-byte mark "DVY2" come 1 byte for the function (2 = Argon2id, 1 = PBKDF2), 1 byte lanes, 2 reserved bytes, 4 bytes passes or rounds, 4 bytes memory in KiB, the 16-byte salt, the 12-byte nonce, then the ciphertext and tag. Those first 32 bytes are authenticated, so the settings cannot be weakened in transit. Decrypt reads them; there is nothing to choose.
+- Blocks made before this format ("DVY1", starting "RFZZMQ", PBKDF2 only) still decrypt.
 
 Input:
 
@@ -252,7 +256,7 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Passphrase | Not stored with the result. Without it the text cannot be recovered. Text. Accepts {{variables}}. |  |
-| Key strengthening | Each guess at the passphrase costs this many SHA-256 rounds. The count is stored in the block, so older blocks made with 310,000 rounds still decrypt. One of: 600,000 rounds (OWASP minimum, recommended), 1,200,000 rounds, 2,000,000 rounds (slowest to guess) | 600,000 rounds (OWASP minimum, recommended) |
+| Key derivation | How the passphrase becomes the key. More memory and passes make each guess slower for an attacker and decryption a little slower for the reader. The choice is stored in the block. One of: Argon2id, 19 MiB, 2 passes (OWASP recommendation), Argon2id, 64 MiB, 3 passes (stronger, slower), Argon2id, 256 MiB, 3 passes (strongest; needs a device with spare memory), PBKDF2-SHA-256, 600,000 rounds (for older versions and other tools) | Argon2id, 19 MiB, 2 passes (OWASP recommendation) |
 | Wrap lines at 64 characters | Breaks the block into short lines so it fits in an email or a printed page. Decrypt ignores the line breaks. On or off | Off |
 
 ### Decrypt
@@ -261,13 +265,14 @@ Search name: `decrypt-text` · runs on the device · updates as you type
 
 Turns a block made by Encrypt back into the original text. You need the exact passphrase that was used to encrypt it.
 
-1. Paste the whole encrypted block. It starts with "RFZZMQ".
+1. Paste the whole encrypted block. It starts with "RFZZMg" (or "RFZZMQ" for blocks made by older versions).
 2. Enter the passphrase. Capital letters and spaces matter.
 
 - Only blocks made by this tool are read. Text encrypted by other programs is not supported.
 - A wrong passphrase and a damaged or shortened block give the same error. The tool cannot tell which it is.
 - Spaces and line breaks added to the block by an email program do not matter. Missing or changed characters do.
 - There is no limit on attempts and no way to recover a forgotten passphrase.
+- The key derivation (Argon2id or PBKDF2) and its settings are read from the block. A block made with a large Argon2id memory setting needs that much free memory here; a phone may not manage 256 MiB.
 
 Input:
 
@@ -1006,6 +1011,7 @@ A writing screen for Markdown, a plain-text way of writing formatted documents (
 - The text is saved on this device as you type and is there when you come back. That is separate from saving to a file: a dot beside the file name marks changes not yet written to the file.
 - In browsers that cannot write to files directly, Save becomes Download and gives you a copy.
 - The preview supports GitHub-style tables, task lists, strikethrough, footnotes and coloured code. Scripts and unsafe HTML in the document are not run.
+- Mermaid diagrams: a fenced code block that starts with ```mermaid is drawn as a diagram in the preview and in Copy HTML, Export HTML and Export PDF (as inline SVG, so it stays a vector drawing). If the diagram text has a mistake, a box with the error message and the source appears in its place and the rest of the page is unaffected. The Mermaid library is loaded the first time a document needs it. The Mermaid diagram screen has templates for each diagram type.
 - "Line breaks" makes every line break start a new line, as chat apps do. Standard Markdown joins lines inside a paragraph.
 - Dropping a picture on the editor puts it inside the document at the cursor, as a long block of encoded text. A picture of 1.5 MB or more is first scaled down on this device so it stays a reasonable size, and a line above the editor says so. To keep a large picture at full quality, link to it by address instead.
 - A dropped file that is neither text nor a picture, such as a PDF or a zip file, is refused and the document is left as it was.
@@ -1040,6 +1046,7 @@ out: <h1 id="hello">Hello</h1>
 - The Preview tab always shows the styled page, whichever form the HTML tab holds.
 - Code colours need the stylesheet from the whole-page option, or highlight.js styles on your own page. Only code blocks that name a known language are coloured.
 - The page title is taken from the first heading.
+- Mermaid diagrams: a fenced code block whose language is mermaid (flowchart, sequence, class, state, ER, Gantt, pie and the other Mermaid types) is drawn and placed in the HTML as an inline SVG, so the page needs no script to show it. If the diagram text has a mistake, a box with Mermaid's error message and the source appears in its place. The Mermaid library is loaded the first time a document contains such a block.
 
 Input:
 
@@ -1053,6 +1060,7 @@ Input:
 | Heading anchors | GitHub-style id on each heading, so #links work. On or off | On |
 | Single line breaks become <br> | Normally a single line break inside a paragraph is ignored. Turn this on to keep each one as a new line, as chat apps do. On or off | Off |
 | Remove scripts and unsafe HTML | Markdown may contain raw HTML. Leave this on unless you wrote the document yourself and need that HTML kept. On or off | On |
+| Draw Mermaid diagrams | A code block marked ```mermaid is replaced by its diagram as inline SVG. Turn it off to keep the block as code, for a site that draws Mermaid itself. On or off | On |
 
 ### HTML to Markdown
 
@@ -1177,6 +1185,7 @@ Makes a PDF from a Markdown document, with headings, lists, tables, pictures and
 - Press Run after changing the text or an option. This tool does not update as you type.
 - On this device, pictures that cannot be loaded are left out and counted in the Details tab.
 - Raw HTML in the document is cleaned of scripts before printing.
+- Mermaid diagrams (code blocks marked ```mermaid) are drawn on this device and sent to the backend as inline SVG, so they stay sharp vector drawings in the PDF. A diagram with a mistake prints as a box with the error message. In the on-device fallback the diagram source is printed as a code block instead.
 
 Input:
 
@@ -1238,6 +1247,38 @@ Write Markdown (a plain-text way of marking headings, lists, links and tables) o
 - The preview removes scripts and other unsafe HTML written in the Markdown.
 - Unsaved changes are kept as a draft and offered back after a reload. The tab itself remembers documents up to about 400,000 characters and pasted images up to about 1 MB; beyond that, save to a file to keep the work.
 - In browsers that cannot write to files the Save button reads Download and gives a copy instead.
+
+## Mermaid Diagram
+
+Write a diagram as text in the Mermaid language and see it drawn as you type: flowcharts, sequence, class, state and ER diagrams, Gantt charts, pie charts, mind maps, timelines and more. Export SVG or PNG.
+
+Mermaid is a small text language for diagrams: you describe the boxes and arrows in words and the picture is drawn for you. This screen is an editor with a live preview. Use it for a flowchart in a README, a sequence diagram for an API, a Gantt chart for a plan or an entity-relationship diagram for a database.
+
+1. Pick a template for the kind of diagram you want, or type your own text on the left.
+2. The preview on the right redraws about a third of a second after you stop typing. Zoom with the buttons above it.
+3. If the text has a mistake, the message under the editor says what Mermaid expected and on which line; the last good drawing stays in view.
+4. Export SVG for documents, slides and the web (sharp at any size), or PNG for places that only take pictures. Copy SVG puts the markup on the clipboard. Save keeps the text as a .mmd file.
+
+Example:
+
+```
+in:  flowchart LR
+  A[Start] --> B{OK?}
+  B -- Yes --> C[Done]
+  B -- No --> A
+out: A left-to-right flowchart: Start, a decision diamond, and Done, with a loop back on No
+```
+
+- Templates: flowchart, sequence, class, state, entity relationship, Gantt, pie, mind map, timeline, Git graph, user journey, quadrant chart and XY chart. Mermaid has more types (C4, Sankey, block, packet, architecture, kanban, requirement); type their text directly.
+- Choosing a template replaces the text, after asking if there are unsaved changes.
+- Theme changes the colours of the drawing: Default, Neutral (greys, good for print), Dark, Forest and Base.
+- Labels are drawn as SVG text, not HTML, so the exported SVG opens in any viewer and editor (Inkscape, Illustrator, Figma, Word, PowerPoint). The price is that Markdown formatting and HTML tags inside labels are not applied; use <br/> for a line break.
+- PNG is drawn at the scale you choose (2x by default) on a white background, or on a dark one with the Dark theme. Very large diagrams are capped at 16,000 pixels on the longer side.
+- The same diagrams work in the Markdown Editor: put the text in a code block marked ```mermaid.
+- Everything runs on this device. The Mermaid library (version 11) is part of the app and is loaded when this screen opens. Links and scripts inside diagram text are disabled.
+- The text is saved on this device as you type. In browsers that cannot write to files directly, Save becomes Download.
+
+Also found by searching for: Mermaid live editor (`mermaid-editor`), Flowchart from text (`flowchart-maker`), Sequence diagram from text (`sequence-diagram`), Gantt chart from text (`gantt-chart`).
 
 ## Text Diff
 

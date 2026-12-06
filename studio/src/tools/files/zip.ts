@@ -23,15 +23,15 @@ export async function extractZip(bytes: Uint8Array, want: (e: ZipEntry) => boole
 }
 
 export default defineTool({
-  id: 'zip-tools', name: 'ZIP Archives', category: 'files', icon: 'FileArchive',
-  description: 'Create ZIP archives from files and whole folders, with optional AES-256 password protection, and browse or extract any ZIP, including protected ones. Everything is streamed on this device, so large files work.',
-  keywords: ['zip', 'unzip', 'compress', 'archive', 'extract', 'password', 'aes', 'encrypted zip'],
+  id: 'zip-tools', name: 'Archives (ZIP, 7z, RAR, TAR)', category: 'files', icon: 'FileArchive',
+  description: 'Create ZIP, TAR and TAR.GZ archives from files and whole folders (ZIP with optional AES-256 password protection), and browse or extract ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ and ISO archives. Everything happens on this device.',
+  keywords: ['zip', 'unzip', 'compress', 'archive', 'extract', 'password', 'aes', 'encrypted zip', '7z', '7-zip', 'rar', 'unrar', 'tar', 'tar.gz', 'tgz', 'untar', 'gzip', 'gunzip', 'bz2', 'xz', 'iso', 'cab', 'libarchive'],
   view: () => import('./_ZipView'),
   help: {
-    summary: 'Makes and opens ZIP archives. A ZIP archive is one file that holds many files and folders, usually compressed so they take less space. The screen has two tabs. Create packs files and folders into a ZIP, with an optional password ("Create ZIP"). Browse and extract lists what is inside an existing ZIP without unpacking it ("Browse ZIP") and saves all or some of its files ("Extract from ZIP").',
+    summary: 'Makes and opens archives. An archive is one file that holds many files and folders, usually compressed so they take less space. The screen has two tabs. Create packs files and folders into a ZIP (with an optional password), a TAR or a TAR.GZ ("Create ZIP", "Create TAR"). Browse and extract lists what is inside a ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ or ISO file without unpacking it ("Browse ZIP", "Open 7z", "Open RAR") and saves all or some of its files ("Extract from ZIP", "Extract TAR").',
     steps: [
-      'To create: on the Create tab, drop files and folders or use Add files and Add folder. Set the archive name and compression, turn on "Protect with a password" if wanted, and press Create ZIP.',
-      'To browse: on the Browse and extract tab, drop or choose a ZIP. The list shows each file with its size, compressed size and date. Use the filter box to narrow it, for example *.png or docs/.',
+      'To create: on the Create tab, drop files and folders or use Add files and Add folder. Choose the format (ZIP, TAR or TAR.GZ), set the archive name and compression, turn on "Protect with a password" if wanted (ZIP only), and press Create.',
+      'To browse: on the Browse and extract tab, drop or choose an archive. The format is recognised from the file itself, not its name, and shown beside the name. The list shows each file with its size and, where the format records them, its compressed size, date and checksum. Use the filter box to narrow it, for example *.png or docs/.',
       'To extract: tick the files you want, or none for all of them, then use "Extract to a folder" or "Save as files". Enter the password first if the archive is protected.',
     ],
     notes: [
@@ -43,11 +43,20 @@ export default defineTool({
       '"Drop folder paths" saves every extracted file directly into one place, without its folders.',
       'ZIP-based formats such as DOCX, XLSX, EPUB, JAR and APK can be opened too, to look at the files inside them.',
       'Only the index of an archive is read until you extract, and files are streamed, so archives larger than memory work.',
-      'The file list can be copied or downloaded as CSV. Other archive formats, such as RAR, 7z and tar.gz, are not supported.',
+      'The file list can be copied or downloaded as CSV.',
+      'Formats that open: ZIP (and ZIP-based files); TAR; TAR.GZ and .tgz; a single .gz file; 7z; RAR 4 and RAR 5; TAR.BZ2; TAR.XZ; ISO 9660 disc images; and also CAB, CPIO, AR (.deb, .a), XAR and LHA.',
+      'ZIP and TAR are read straight from the file, so size is limited only by disk space. TAR.GZ is decompressed on this device first, then read the same way. 7z, RAR, TAR.BZ2, TAR.XZ, ISO and the others are read by libarchive (the library behind bsdtar, compiled to WebAssembly and built into the app). libarchive loads the whole archive into memory, so those formats are limited to 1 GB, show no packed size, date or checksum, and unpack one file at a time.',
+      'Passwords: protected ZIP archives (AES and ZipCrypto) open with their password. Encrypted 7z and RAR archives cannot be decrypted, because libarchive has no 7z or RAR decryption; the screen says so when it meets one. If only the contents are encrypted the file names are still listed, and if the names are encrypted too nothing can be read. Use 7-Zip or WinRAR for those.',
+      'Not supported: Zstandard archives (.tar.zst, .zst), because this build of libarchive has no Zstandard decoder; and single files compressed with bzip2 or xz that are not TAR archives (.bz2, .xz on their own). Multi-volume RAR sets (.part1.rar) and solid archives larger than memory are also out of reach.',
+      'Symbolic links, hard links and device entries inside TAR and other Unix archives are left out, with a note saying how many: a browser cannot create them.',
+      'Creating TAR and TAR.GZ: the standard POSIX (ustar) format with extended headers for long or non-English file names, readable by tar, bsdtar, 7-Zip and WinRAR. File dates are kept; all files are stored with mode 644 and folders 755, and owner names are left empty. TAR has no encryption: to protect one, encrypt the finished archive with File Encryption, or make a password-protected ZIP instead. Creating 7z and RAR is not offered.',
     ] },
   aliases: [
     { id: 'zip-create', name: 'Create ZIP', keywords: ['compress files', 'make zip', 'zip folder', 'password protect zip', 'encrypted zip'] },
     { id: 'zip-browser', name: 'Browse ZIP', keywords: ['zip viewer', 'list zip', 'inspect zip'] },
     { id: 'zip-tool', name: 'Extract from ZIP', keywords: ['unzip', 'extract zip', 'unpack', 'open password zip'] },
+    { id: 'archive-extractor', name: 'Open 7z, RAR and other archives', keywords: ['7z', '7-zip', 'un7z', 'rar', 'unrar', 'open rar', 'extract 7z', 'iso', 'cab', 'archive viewer'] },
+    { id: 'tar-extract', name: 'Extract TAR, TAR.GZ, TAR.BZ2, TAR.XZ', keywords: ['untar', 'tgz', 'tar.gz', 'tar.bz2', 'tar.xz', 'gunzip', 'open tar'] },
+    { id: 'tar-create', name: 'Create TAR or TAR.GZ', keywords: ['make tar', 'tarball', 'tgz', 'gzip folder', 'tar.gz'] },
   ],
 });

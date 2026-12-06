@@ -78,7 +78,7 @@ export async function runJob(api: ApiClient, op: string, input: JobInput, params
   try { st = await api.form<JobStatus>(`${MEDIA}/jobs`, form, o.signal); }
   catch (e) {
     // A backend started before this version was installed has no job routes.
-    if (/^(404\b|Not Found$)/.test((e as Error)?.message ?? '')) throw new Error('The Devvy backend that is running is older than this app and cannot run this job. Restart the backend, then try again.');
+    if (/^(404\b|Not Found$|Unknown operation\b)/.test((e as Error)?.message ?? '')) throw new Error('The Devvy backend that is running is older than this app and cannot run this job. Restart the backend, then try again.');
     throw e;
   }
   const path = `${MEDIA}/jobs/${st.id}`;

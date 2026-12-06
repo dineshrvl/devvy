@@ -81,9 +81,10 @@ export const pdfBackend = {
     const res = await send(api, '/pdf/sign', { method: 'POST', body: form, signal });
     return { bytes: new Uint8Array(await res.arrayBuffer()), info: header<SignInfo | null>(res, 'X-Signature-Info', null) };
   },
-  async verify(file: Blob, roots: Blob[] = [], useSystemTrust = true, signal?: AbortSignal, api: ApiClient = defaultApi): Promise<VerifyResult> {
+  async verify(file: Blob, roots: Blob[] = [], useSystemTrust = true, signal?: AbortSignal, api: ApiClient = defaultApi, password = ''): Promise<VerifyResult> {
     const form = new FormData();
     form.append('file', file, 'document.pdf');
+    if (password) form.append('password', password);
     roots.forEach((r, i) => form.append('trust_roots', r, `root-${i}.pem`));
     form.append('use_system_trust', String(useSystemTrust));
     return (await send(api, '/pdf/verify-signatures', { method: 'POST', body: form, signal })).json();

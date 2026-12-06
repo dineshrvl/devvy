@@ -94,10 +94,9 @@ export const defaultStroke = (W: number, H: number) => Math.max(2, Math.round(Ma
 /** Rectangle or ellipse from a dragged box. */
 export const shapeFromBox = (kind: 'rect' | 'ellipse', b: Box, st: ShapeStyle): Shape => ({ id: newId('s'), kind, x: b.x, y: b.y, w: b.w, h: b.h, ...st });
 
-/** Line or arrow from where a drag began to where it ended. The arrow head is at the end. */
+/** Line or arrow from where a drag began to where it ended. The arrow head is at the end. A level line has a box of no height. */
 export function shapeFromLine(kind: 'line' | 'arrow', a: Pt, b: Pt, st: ShapeStyle): Shape {
-  // A box at least one pixel each way, so the line can still be reshaped after a perfectly level or upright stroke.
-  return { id: newId('s'), kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(1, Math.abs(b.x - a.x)), h: Math.max(1, Math.abs(b.y - a.y)), flipX: b.x < a.x, flipY: b.y < a.y, ...st };
+  return { id: newId('s'), kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y), flipX: b.x < a.x, flipY: b.y < a.y, ...st };
 }
 /** Start and end of a line or arrow. */
 export function lineEnds(s: Shape): [Pt, Pt] {
@@ -133,12 +132,18 @@ export function shapeFromPath(pts: Pt[], st: ShapeStyle): Shape {
 export function resizeLine(s: Shape, b: Box): Shape {
   const corners = (q: Box): Pt[] => [{ x: q.x, y: q.y }, { x: q.x + q.w, y: q.y }, { x: q.x, y: q.y + q.h }, { x: q.x + q.w, y: q.y + q.h }];
   const near = (p: Pt, q: Pt) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01;
-  const old = corners(s), now = corners(b), w = Math.max(1, b.w), h = Math.max(1, b.h), out = { ...s, x: b.x, y: b.y, w, h };
+  const old = corners(s), now = corners(b), out = { ...s, x: b.x, y: b.y, w: b.w, h: b.h };
   const fixed = old.findIndex((c) => now.some((n) => near(c, n)));
   if (fixed < 0 || (Math.abs(b.w - s.w) < 0.01 && Math.abs(b.h - s.h) < 0.01)) return out; // a move, or nothing to go by
   const anchor = old[fixed], moved = now.reduce((far, n) => (Math.hypot(n.x - anchor.x, n.y - anchor.y) > Math.hypot(far.x - anchor.x, far.y - anchor.y) ? n : far), now[0]);
-  const map = (p: Pt): Pt => ({ x: Math.abs(p.x - anchor.x) < 0.01 ? anchor.x : moved.x, y: Math.abs(p.y - anchor.y) < 0.01 ? anchor.y : moved.y });
-  const [a, z] = lineEnds(s).map(map);
+  let [a, z] = lineEnds(s);
+  if (near(a, anchor)) z = moved;
+  else if (near(z, anchor)) a = moved;
+  else {
+    // An empty corner of the box was dragged: each end keeps whichever of its coordinates lay on the fixed corner.
+    const map = (p: Pt): Pt => ({ x: Math.abs(p.x - anchor.x) < 0.01 ? anchor.x : moved.x, y: Math.abs(p.y - anchor.y) < 0.01 ? anchor.y : moved.y });
+    a = map(a); z = map(z);
+  }
   return { ...out, flipX: z.x < a.x, flipY: z.y < a.y };
 }
 

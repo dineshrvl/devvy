@@ -24,7 +24,12 @@ function read<T>(key: string, fallback: T): T {
   return fallback;
 }
 function write(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked */ } }
-const load = (): ClientState => ({ ...DEFAULT_STATE, ...read<Partial<ClientState>>(KEY, {}) });
+/** The request as typed, credentials included, for as long as the app is open. Only the copy without credentials goes to disk. */
+let inMemory: ClientState | null = null;
+let lastWritten = '';
+const stored = () => { try { return localStorage.getItem(KEY) === lastWritten; } catch { return false; } };
+// The in-memory copy is used only while the stored copy it belongs to is still the one on disk.
+const load = (): ClientState => (inMemory && stored() ? inMemory : null) ?? { ...DEFAULT_STATE, ...read<Partial<ClientState>>(KEY, {}) };
 const Field = ({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) => (
   <label className={cn('block', className)}><div className="mb-1 text-xs text-fg-muted">{label}</div>{children}</label>
 );
@@ -186,7 +191,7 @@ const ago = (at: number) => { const s = Math.max(0, (Date.now() - at) / 1000); r
 type ReqTab = 'params' | 'headers' | 'body' | 'auth' | 'extract' | 'settings' | 'code';
 type ResTab = 'body' | 'headers' | 'cookies' | 'timing' | 'request';
 type BodyMode = 'pretty' | 'raw' | 'preview' | 'hex';
-interface Ui { side: boolean; sideTab: 'collections' | 'history'; code: string }
+interface Ui { side: boolean; sideTab: 'collections' | 'history'; code: string; /** Store typed credentials on this device in plain text (off by default). */ keepSecrets?: boolean }
 
 export default function HttpClientView(_: ToolViewProps) {
   const [s, setS] = useState<ClientState>(load);
@@ -219,7 +224,15 @@ export default function HttpClientView(_: ToolViewProps) {
   const activeEnvId = useStore((st) => st.activeEnvId);
   const backendUp = useStore((st) => st.backendUp);
 
-  useEffect(() => { const t = setTimeout(() => write(KEY, forStorage(s)), 300); return () => clearTimeout(t); }, [s]);
+  useEffect(() => { const t = setTimeout(() => { const v = forStorage(s, !!ui.keepSecrets); write(KEY, v); inMemory = s; lastWritten = JSON.stringify(v); }, 300); return () => clearTimeout(t); }, [s, ui.keepSecrets]);
+  // Earlier versions stored typed credentials with saved requests and history: rewrite those once without them.
+  useEffect(() => {
+    if (ui.keepSecrets) return;
+    const clean = (st: ClientState) => forStorage({ ...DEFAULT_STATE, ...st });
+    setHistory((h) => h.map((x) => ({ ...x, state: clean(x.state) })));
+    setCollections((cs) => cs.map((c) => ({ ...c, requests: c.requests.map((q) => ({ ...q, state: clean(q.state) })) })));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => write(KEY_HISTORY, history), [history]);
   useEffect(() => write(KEY_COLLECTIONS, collections), [collections]);
   useEffect(() => write(KEY_UI, ui), [ui]);
@@ -340,15 +353,15 @@ export default function HttpClientView(_: ToolViewProps) {
   const currentSaved = cur ? collections.find((c) => c.id === cur.cid)?.requests.find((q) => q.id === cur.rid) : undefined;
   const dirty = !!currentSaved && JSON.stringify(forStorage({ ...DEFAULT_STATE, ...currentSaved.state })) !== JSON.stringify(forStorage(s));
   const startSave = () => {
-    if (cur && currentSaved) { setCollections((cs) => cs.map((c) => (c.id === cur.cid ? { ...c, requests: c.requests.map((q) => (q.id === cur.rid ? { ...q, state: forStorage(s) } : q)) } : c))); setNote(`Saved "${currentSaved.name}".`); return; }
+    if (cur && currentSaved) { setCollections((cs) => cs.map((c) => (c.id === cur.cid ? { ...c, requests: c.requests.map((q) => (q.id === cur.rid ? { ...q, state: forStorage(s, !!ui.keepSecrets) } : q)) } : c))); setNote(`Saved "${currentSaved.name}".`); return; }
     setSaving({ name: requestName(s), cid: collections[0]?.id ?? '__new', newName: 'My collection' });
   };
   const commitSave = () => {
     if (!saving) return;
     const rid = uid(), name = saving.name.trim() || requestName(s);
     let cid = saving.cid;
-    if (cid === '__new') { cid = uid(); setCollections((cs) => [...cs, { id: cid, name: saving.newName.trim() || 'My collection', requests: [{ id: rid, name, state: forStorage(s) }] }]); }
-    else setCollections((cs) => cs.map((c) => (c.id === cid ? { ...c, requests: [...c.requests, { id: rid, name, state: forStorage(s) }] } : c)));
+    if (cid === '__new') { cid = uid(); setCollections((cs) => [...cs, { id: cid, name: saving.newName.trim() || 'My collection', requests: [{ id: rid, name, state: forStorage(s, !!ui.keepSecrets) }] }]); }
+    else setCollections((cs) => cs.map((c) => (c.id === cid ? { ...c, requests: [...c.requests, { id: rid, name, state: forStorage(s, !!ui.keepSecrets) }] } : c)));
     setCur({ cid, rid }); setOpen((o) => ({ ...o, [cid]: true })); setSaving(null); setUi((u) => ({ ...u, side: true, sideTab: 'collections' })); setNote(`Saved "${name}".`);
   };
   const rename = () => {
@@ -513,6 +526,12 @@ export default function HttpClientView(_: ToolViewProps) {
                 )}
                 {reqTab === 'auth' && (
                   <div className="space-y-3 p-3">
+                    <div className="flex items-center gap-2 rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs text-fg-muted" data-testid="secret-notice">
+                      <span className="min-w-0 flex-1">{ui.keepSecrets
+                        ? 'Tokens, passwords and keys typed here are stored on this device in plain text, with saved requests too.'
+                        : 'Tokens, passwords and keys typed here, and values of headers such as Authorization or Cookie, stay in memory only: they are not written to disk, to saved requests or to history, and are gone when the app closes. A {{variable}} reference is kept.'}</span>
+                      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">Remember on this device<Switch checked={!!ui.keepSecrets} onChange={(v) => setUi((u) => ({ ...u, keepSecrets: v }))} /></span>
+                    </div>
                     <Segmented value={s.auth} onChange={(v) => set({ auth: v })} items={[{ value: 'none', label: 'None' }, { value: 'bearer', label: 'Bearer token' }, { value: 'basic', label: 'Basic' }, { value: 'apikey', label: 'API key' }, { value: 'oauth2', label: 'OAuth 2' }]} />
                     {s.auth === 'bearer' && <Field label="Token"><TextInput value={s.token} onChange={(e) => set({ token: e.target.value })} placeholder="{{token}}" className="font-mono" /></Field>}
                     {s.auth === 'basic' && <div className="grid grid-cols-2 gap-3">

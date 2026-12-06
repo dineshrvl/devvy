@@ -1,12 +1,14 @@
 # Audio & Video
 
-7 screens, 35 tools. [Back to the index](README.md)
+9 screens, 42 tools. [Back to the index](README.md)
 
 - [Audio Analyser](#audio-analyser)
 - [Audio Cutter](#audio-cutter)
 - [Audio Editor](#audio-editor)
+- [Audio Tag Editor](#audio-tag-editor)
 - [Recorders](#recorders)
 - [Sound Generators](#sound-generators)
+- [Subtitles](#subtitles)
 - [Video Tools](#video-tools)
 - [Video Trim & Crop](#video-trim-crop)
 
@@ -99,7 +101,7 @@ Input:
 
 ## Audio Cutter
 
-Trim, fade, strip silence and join audio on a waveform: drag the handles, play the selection, zoom in for exact cuts. Editing happens on this device; save as WAV, MP3, M4A, Opus, OGG or FLAC.
+Trim, fade, strip silence and join audio on a waveform: drag the handles, play the selection, zoom in for exact cuts. Editing happens on this device; save as WAV, M4A, Opus or FLAC here where the browser can encode them, or as MP3 and OGG through the backend.
 
 An audio editor built around a picture of the sound (the waveform). It has four tabs: Trim keeps or removes a part of a file, Fade adds a gradual start and end, Silence removes pauses, and Join puts several files together. Editing happens on this device; you choose the file format when you export.
 
@@ -114,7 +116,7 @@ An audio editor built around a picture of the sound (the waveform). It has four 
 - Remove silence: "Quieter than" is a level in dB below full scale; -40 dB suits most speech, and a noisy recording needs a higher value such as -30. "Leave around cuts" keeps a little of each pause so speech does not sound clipped. If everything is quieter than the level, there is nothing left and a message says so.
 - Join: files with different sample rates or channel counts are converted to match the first file. Silence between and Crossfade cannot be used together; setting one clears the other. A crossfade is never longer than half of either file it joins. The joined file is named "joined".
 - Switching between Trim, Fade and Silence keeps the same file but does not carry the edit over. To trim and then fade, export the trim and open that file again.
-- Saving: WAV is written on this device. MP3, M4A, Opus, OGG and FLAC are encoded by the Devvy backend (ffmpeg), so the edited audio is uploaded to it; the quality is the same edit, only the file format differs. If the backend is offline you still get the result, as a 16-bit WAV with a note, and can convert it later.
+- Saving: WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has that encoder (most current browsers have AAC and Opus, few have FLAC); the line under Save as says which applies. MP3 and OGG Vorbis are always encoded by the Devvy backend (ffmpeg), because there is no freely licensed MP3 encoder for browsers and browsers have no Vorbis encoder; for those the edited audio is uploaded to the backend. If a format cannot be made here and the backend is offline you still get the result, as a 16-bit WAV with a note, and can convert it later.
 - Files are decoded by this device, so the format must be one it can play, and the whole file is held in memory uncompressed. Very long recordings (over an hour or so) can be slow or fail.
 - There is no undo. Your original file is never changed; every export is a new file.
 
@@ -146,7 +148,7 @@ The boost is cut back so the loudest peak ends at 99.9% of full scale.
 - Clipping is what happens when a sound is pushed past the loudest level a file can hold: the tops of the wave are cut flat and it sounds distorted. With "Stop before it clips" off, the Levels tab tells you if this happened.
 - The same change is applied to every moment of the file. To match a loudness standard, use Normalise instead.
 - The file is decoded by this device, so it must be a format this device can play. The whole file is held in memory uncompressed, so recordings of an hour or more need a lot of memory.
-- Save as: WAV is written on this device at the chosen bit depth. MP3, M4A, Opus, OGG and FLAC are encoded by the Devvy backend (ffmpeg) from a full-precision copy, which takes a little longer because the audio is uploaded to it. If the backend is offline you get a 16-bit WAV instead, with a note saying so; start the backend and run again for the format you chose.
+- Save as: WAV is written on this device at the chosen bit depth. M4A (AAC), Opus and FLAC are encoded on this device when the browser has that encoder (most current browsers have AAC and Opus; few have FLAC), and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg): there is no freely licensed MP3 encoder for browsers, and browsers have no Vorbis encoder. Anything the backend encodes is uploaded to it as a full-precision copy. If the format cannot be made here and the backend is offline you get a 16-bit WAV instead, with a note saying why.
 
 Input:
 
@@ -156,7 +158,7 @@ Input:
 |---|---|---|
 | Change | +6 dB doubles the level, -6 dB halves it. Slider from -30 to 30 dB | 6 dB |
 | Stop before it clips | Reduces the boost so the loudest peak stays just under full scale. On or off | On |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -174,10 +176,12 @@ Brings a file to a standard loudness so it plays at the same level as other mate
 
 - LUFS is the unit for how loud something sounds over time (closer to 0 is louder). EBU R128 is the broadcast standard that defines how it is measured. True peak (dBTP) is the highest point of the wave, including between samples. Loudness range (LU) is the difference between the quiet and loud parts.
 - Loudness method with the backend running: the file is uploaded to the Devvy backend and processed by ffmpeg loudnorm in two passes. If a single volume change would push peaks past the limit, it adjusts the level over time so the target is still reached. Any file ffmpeg can read works.
-- Loudness method with the backend offline: this device measures to the same standard (ITU-R BS.1770) and applies one volume change to the whole file. If that would push the peak past the limit the change is held back, so the result is quieter than the target; a note tells you by how much. The file must be one this device can play. Measuring a long file takes longer here than on the backend.
+- Loudness method on this device (chosen with Engine, or used automatically when the backend is offline): two stages. First the loudness of the whole file is measured to ITU-R BS.1770 (K-weighting, 400 ms blocks, absolute and relative gating) and one steady gain moves it to the target. Second, a look-ahead true-peak limiter (4x oversampled peak detection, 5 ms look-ahead) turns down only the moments that would pass the true peak limit, and the gain is corrected until the measured result is on target. The Loudness tab shows the measurements before and after, and how hard the limiter worked.
+- A file that is one steady tone, or is already squashed flat, cannot be made louder than its peaks allow by any method: the result is then as loud as the limit permits and a note says how far short of the target it is. A limiter working by more than about 6 dB is audible as pumping; choose a lower target if the Loudness tab shows that.
+- On this device the file must be one this device can play and is held in memory uncompressed, so recordings over an hour or so are better sent to the backend.
 - Loudest peak and Average level always run on this device and never push the peak past full scale.
-- With "Keep the original dynamics" off, the backend always adjusts the level over time, which can change the balance between quiet and loud passages. This switch has no effect when the backend is offline.
-- Save as: WAV is written on this device at the chosen bit depth. MP3, M4A, Opus, OGG and FLAC are encoded by the Devvy backend (ffmpeg) from a full-precision copy, which takes a little longer because the audio is uploaded to it. If the backend is offline you get a 16-bit WAV instead, with a note saying so; start the backend and run again for the format you chose.
+- With "Keep the original dynamics" off, the backend always adjusts the level over time, which can change the balance between quiet and loud passages. This switch has no effect on this device.
+- Save as: WAV is written on this device at the chosen bit depth. M4A (AAC), Opus and FLAC are encoded on this device when the browser has that encoder (most current browsers have AAC and Opus; few have FLAC), and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg): there is no freely licensed MP3 encoder for browsers, and browsers have no Vorbis encoder. Anything the backend encodes is uploaded to it as a full-precision copy. If the format cannot be made here and the backend is offline you get a 16-bit WAV instead, with a note saying why.
 
 Input:
 
@@ -185,13 +189,14 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | This device: nothing is uploaded; the file must be one this device can play and is held in memory. Backend: the file is uploaded; any format ffmpeg reads, and long files use little memory. Both reach the target without clipping. One of: Automatic (backend when it is running), This device (gain and true-peak limiter), Backend (ffmpeg loudnorm) | Automatic (backend when it is running) |
 | Method | Loudness matches how loud the file sounds to a listener and is what streaming services use. Loudest peak raises the file until its highest point reaches the target. Average level uses the plain mathematical average (RMS) of the signal. One of: Loudness (EBU R128, LUFS), Loudest peak, Average level (RMS) | Loudness (EBU R128, LUFS) |
 | Target | One of: Spotify (-14 LUFS, -1 dBTP), YouTube (-14 LUFS, -1 dBTP), Apple Music (-16 LUFS, -1 dBTP), Podcasts, Apple / Spotify (-16 LUFS, -1 dBTP), Amazon Music (-14 LUFS, -2 dBTP), TIDAL (-14 LUFS, -1 dBTP), Deezer (-15 LUFS, -1 dBTP), Broadcast, EBU R128 (-23 LUFS, -1 dBTP), Broadcast, ATSC A/85 (-24 LKFS, -2 dBTP), Audiobook, ACX (-20 LUFS, -3 dBTP), Custom | Spotify (-14 LUFS, -1 dBTP) |
 | Integrated loudness | The loudness of the whole file. Closer to 0 is louder: -14 suits music streaming, -16 podcasts, -23 European broadcast. Slider from -40 to -6  LUFS | -16  LUFS |
 | True peak limit | The highest level the wave may reach between samples. -1 dBTP leaves room for MP3 and AAC encoding, which can raise peaks slightly. Slider from -9 to 0  dBTP | -1  dBTP |
-| Keep the original dynamics | Applies one steady gain when the peaks allow it. If the target cannot be reached without clipping, loudnorm adjusts the level over time instead. On or off | On |
+| Keep the original dynamics | Backend: applies one steady gain when the peaks allow it; if the target cannot be reached without clipping, loudnorm adjusts the level over time instead. This device always keeps the dynamics: it applies one gain and limits only the peaks that pass the ceiling. On or off | On |
 | Target level | For average level, around -18 to -14 dBFS suits speech and music. The peak is never pushed past full scale. Slider from -30 to 0  dBFS | -1  dBFS |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -203,7 +208,7 @@ Search name: `reverse-audio` · runs on the device · updates as you type
 Plays an audio file backwards, from the last sample to the first. Used for sound effects and for checking recordings for reversed speech.
 
 - The file is decoded by this device, so it must be a format this device can play. The whole file is held in memory uncompressed, so recordings of an hour or more need a lot of memory.
-- Save as: WAV is written on this device at the chosen bit depth. MP3, M4A, Opus, OGG and FLAC are encoded by the Devvy backend (ffmpeg) from a full-precision copy, which takes a little longer because the audio is uploaded to it. If the backend is offline you get a 16-bit WAV instead, with a note saying so; start the backend and run again for the format you chose.
+- Save as: WAV is written on this device at the chosen bit depth. M4A (AAC), Opus and FLAC are encoded on this device when the browser has that encoder (most current browsers have AAC and Opus; few have FLAC), and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg): there is no freely licensed MP3 encoder for browsers, and browsers have no Vorbis encoder. Anything the backend encodes is uploaded to it as a full-precision copy. If the format cannot be made here and the backend is offline you get a 16-bit WAV instead, with a note saying why.
 
 Input:
 
@@ -211,7 +216,7 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -225,7 +230,7 @@ Turns a stereo file (separate left and right channels) into mono (one channel). 
 - "Both channels, mixed" averages left and right. Sounds that are opposite in the two channels cancel out and can become quieter or vanish; if that happens, choose one channel instead.
 - Files with more than two channels: the mix uses every channel, "Left" takes the first and "Right" the second.
 - The file is decoded by this device, so it must be a format this device can play. The whole file is held in memory uncompressed, so recordings of an hour or more need a lot of memory.
-- Save as: WAV is written on this device at the chosen bit depth. MP3, M4A, Opus, OGG and FLAC are encoded by the Devvy backend (ffmpeg) from a full-precision copy, which takes a little longer because the audio is uploaded to it. If the backend is offline you get a 16-bit WAV instead, with a note saying so; start the backend and run again for the format you chose.
+- Save as: WAV is written on this device at the chosen bit depth. M4A (AAC), Opus and FLAC are encoded on this device when the browser has that encoder (most current browsers have AAC and Opus; few have FLAC), and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg): there is no freely licensed MP3 encoder for browsers, and browsers have no Vorbis encoder. Anything the backend encodes is uploaded to it as a full-precision copy. If the format cannot be made here and the backend is offline you get a 16-bit WAV instead, with a note saying why.
 
 Input:
 
@@ -234,7 +239,7 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Use | One of: Both channels, mixed, Left channel only, Right channel only | Both channels, mixed |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -256,7 +261,7 @@ A semitone is one step on a piano keyboard; 12 semitones is one octave.
 
 - To change speed without changing pitch use Tempo (keep pitch). To change pitch without changing length use Pitch (keep length).
 - The file is decoded by this device, so it must be a format this device can play. The whole file is held in memory uncompressed, so recordings of an hour or more need a lot of memory.
-- Save as: WAV is written on this device at the chosen bit depth. MP3, M4A, Opus, OGG and FLAC are encoded by the Devvy backend (ffmpeg) from a full-precision copy, which takes a little longer because the audio is uploaded to it. If the backend is offline you get a 16-bit WAV instead, with a note saying so; start the backend and run again for the format you chose.
+- Save as: WAV is written on this device at the chosen bit depth. M4A (AAC), Opus and FLAC are encoded on this device when the browser has that encoder (most current browsers have AAC and Opus; few have FLAC), and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg): there is no freely licensed MP3 encoder for browsers, and browsers have no Vorbis encoder. Anything the backend encodes is uploaded to it as a full-precision copy. If the format cannot be made here and the backend is offline you get a 16-bit WAV instead, with a note saying why.
 
 Input:
 
@@ -265,14 +270,14 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Speed | To change speed without changing pitch, use the Tempo mode. Slider from 0.25 to 4 x | 1.25 x |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
 
 ### Convert format
 
-Search name: `audio-converter` · runs on the backend · press Run
+Search name: `audio-converter` · runs on the device · press Run
 
 Converts an audio file to MP3, M4A (AAC), Opus, OGG Vorbis, FLAC or WAV, and can pull the sound out of a video file. Use it when a device or app will not play the format you have, or to make a smaller file.
 
@@ -282,8 +287,10 @@ Converts an audio file to MP3, M4A (AAC), Opus, OGG Vorbis, FLAC or WAV, and can
 
 - Bitrate is how much data is used for each second of sound, in kbps: higher sounds better and makes a larger file. 192 kbps MP3 is fine for most listening. VBR (variable bitrate) lets the encoder use more data on complex passages and less on simple ones.
 - MP3, M4A, Opus and OGG are lossy: they discard detail to save space. Converting from one lossy format to another loses a little more each time, and converting a lossy file to FLAC or WAV does not bring the detail back.
-- With the backend running: the file is uploaded to the Devvy backend and converted by ffmpeg. All six formats are available, any audio or video file ffmpeg can read is accepted, tags (title, artist and so on) are kept unless you remove them, and long files finish quickly.
-- With the backend offline: the result is always a WAV, with a note saying so. It works only for files this device can play, tags are not carried over, and a video file may not open at all. The sample rate and channel choices still apply. If you chose WAV the chosen bit depth is used; otherwise the WAV is 16-bit.
+- On this device (Engine: This device, or Automatic when it can): the file is read and written by the mediabunny library using the browser's own decoders and encoders. Nothing is uploaded. It makes WAV in any browser, and M4A (AAC), Opus and FLAC where the browser has that encoder. Tags and cover art are kept unless you remove them. It reads MP3, WAV, FLAC, Ogg, M4A, AAC, and the sound of MP4, MOV, MKV and WebM video. Surround sound is only encoded here as WAV or FLAC.
+- MP3 is always made by the backend: the MP3 encoders that exist for browsers are LGPL-licensed, and there is no permissively licensed one. OGG Vorbis is also backend-only, because browsers have no Vorbis encoder. With Automatic these two go to the backend and the Details tab says why.
+- On the backend: the file is uploaded to the Devvy backend and converted by ffmpeg. All six formats are available, any audio or video file ffmpeg can read is accepted, VBR quality scales are used for MP3 and Vorbis, and long files finish quickly.
+- If the backend is needed but offline: files this device can play are converted to a 16-bit WAV instead, with a note saying so. Tags are not carried over in that case. The sample rate and channel choices still apply.
 - For a video with several soundtracks, use Extract audio on the Video Tools screen, which lets you pick the track.
 
 Input:
@@ -292,7 +299,8 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | MP3 |
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | MP3 (backend) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -328,7 +336,7 @@ Input:
 | Attacks | How the start of each note or drum hit is treated. Crisp keeps hits sharp; Smooth avoids a stuttering sound on sustained material. Used by the backend only. One of: Crisp (drums, most music), Mixed, Smooth (pads, solo voice) | Crisp (drums, most music) |
 | Process | Listen to a preview first, then switch to the whole file to export. One of: A 15 second preview, The whole file | A 15 second preview |
 | Preview starts at | Number, from 0 (s) | 0 s |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | MP3 |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | MP3 (backend) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -368,10 +376,33 @@ Input:
 | Attacks | How the start of each note or drum hit is treated. Crisp keeps hits sharp; Smooth avoids a stuttering sound on sustained material. Used by the backend only. One of: Crisp (drums, most music), Mixed, Smooth (pads, solo voice) | Crisp (drums, most music) |
 | Process | Listen to a preview first, then switch to the whole file to export. One of: A 15 second preview, The whole file | A 15 second preview |
 | Preview starts at | Number, from 0 (s) | 0 s |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | MP3 |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | MP3 (backend) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
+
+## Audio Tag Editor
+
+Edit the title, artist, album, year, track, genre and cover art stored inside MP3, M4A, FLAC, Ogg and Opus files. Tags are rewritten on this device without re-encoding the audio; other formats go through the backend.
+
+Edits the information stored inside an audio file that players show next to it: title, artist, album, album artist, year, track and disc number, genre, composer, comment and the cover picture. Use it to fix files that show as "Unknown artist", to add missing cover art, or to tidy a music or podcast library.
+
+1. Press "Open an audio file" (or drop a file on the screen). The tags it has now fill the form and its cover art is shown.
+2. Change the fields. A field you empty is removed from the file. "Fill empty fields from the file name" reads names such as "03 - Artist - Title.mp3".
+3. To change the picture, press Replace under Cover art and choose a JPEG or PNG; Remove takes the picture out.
+4. Press Save (Ctrl or Cmd + S) to write the tags back, or Save As for a new file. The file is read back afterwards, so the form shows what is really in it.
+
+- Tags are text and pictures stored beside the sound inside the file: ID3 tags in MP3, atoms in M4A, Vorbis comments in FLAC, Ogg and Opus.
+- The audio is never re-encoded. On this device the sound is copied packet for packet into a new file with the new tags, so the quality is untouched and a long file takes about a second.
+- Save writes back to the same file in the desktop app and in Chrome or Edge when the file was opened with the Open button. A file that was dropped on the screen, and any file in Firefox or Safari, cannot be written in place: Save then asks where to put the tagged copy or downloads it.
+- Tags this editor does not show (lyrics, replay gain, sort names, encoder notes and so on) are kept as they are and listed under "Other tags in this file".
+- Year takes a year (1999) or a full date (1999-05-20). A bare year is stored as a bare year.
+- Cover art must be JPEG or PNG and under 10 MB. It is stored inside the file, so a very large picture makes every copy of the file larger; about 1000 pixels a side is plenty.
+- Engine: "This device" handles MP3, M4A, FLAC, Ogg and Opus and uploads nothing. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine; it is used for WAV, AIFF, WMA and MKA, and for any file this device cannot read. Through the backend, cover art can be written into MP3, M4A and FLAC only, and other tags are kept only as far as ffmpeg carries them over.
+- MP3 tags are written as ID3v2. Very old players that read only ID3v1 see nothing unless the file is saved through the backend, which writes both.
+- One file at a time. There is no undo after Save; keep a copy of files you care about, or use Save As.
+
+Also found by searching for: ID3 tag editor (`id3-tag-editor`), Add or change cover art (`cover-art-editor`).
 
 ## Recorders
 
@@ -385,12 +416,18 @@ Three recorders on one screen. Screen records a display, a window or a browser t
 4. Play the recording back. To drop the beginning or end, pause where it should start or stop and press "Start here" or "End here".
 5. Choose a format under Save as and press Save.
 
-- Screen recorder: system sound depends on the browser. Chrome and Edge can record the sound of a browser tab (tick the share-audio box in their dialog) and of the whole screen on Windows and ChromeOS. macOS, Firefox and Safari do not offer system sound to web pages; a notice appears when none is being captured. Screen capture is not available in mobile browsers or in the desktop app's built-in view; open Devvy in Chrome, Edge or Firefox on a computer.
+- Screen recorder, what is captured: this is decided by the browser, which hands a web page only what its sharing dialog offers. The "What gets recorded" panel under the settings shows the answer for the browser and system you are using.
+- Chrome and Edge on Windows and ChromeOS: a browser tab with its sound (tick "Also share tab audio"), a window without sound, or the whole screen with everything the computer plays (tick "Also share system audio").
+- Chrome and Edge on macOS and Linux: a browser tab with its sound; a window or the whole screen without sound. On macOS 14.2 or later, recent versions may offer "Also share system audio" for the whole screen; tick it if it is there.
+- Firefox and Safari, on any system: picture only. Neither gives web pages any system sound, and Safari cannot share a single tab.
+- Phones, tablets and the desktop app's built-in view: no screen capture at all; use Chrome or Edge on a computer. The Webcam and Voice recorders work everywhere.
+- Your microphone can always be mixed in. To record the sound of an app outside the browser where system sound is not offered, route it to a loopback device (BlackHole on macOS, a "Monitor of" device on Linux, Stereo Mix on Windows) and choose that as the microphone. A notice appears after Start when no system sound is arriving.
 - Screen recorder: "Webcam in the corner" draws your camera over the screen picture and is part of the saved video; it cannot be removed afterwards. Its position, size and shape can be changed while recording. The corner picture is shown mirrored.
 - Webcam recorder: the preview is mirrored like a mirror by default, but the saved video is not. The camera uses the closest resolution it supports to the one you choose.
 - Voice recorder: a live wave shows the level and its bar turns red when the sound is too loud. "Clean up speech" applies echo cancellation, noise suppression and automatic level; turn it off for music.
 - Recording itself happens on this device and works without the backend. The file is in the format your browser records, usually WebM (MP4 or M4A in Safari). "As recorded" at full length saves that file untouched and is always available.
-- Saving through the backend (MP4, smaller MP4, re-encoded WebM, GIF, MP3, M4A, Opus, FLAC, and any trimmed save except voice WAV) uploads the recording to the Devvy backend, where ffmpeg converts it. This takes extra time and, except for FLAC, re-compresses the recording, but MP4 and MP3 play on devices and apps that reject WebM. GIF has no sound and is 720 pixels wide at 12 frames per second.
+- A voice recording saved as M4A, Opus or FLAC is decoded, trimmed and encoded on this device when the browser has that encoder; the line under Save says so, and nothing is uploaded. MP3 always uses the backend, because there is no freely licensed MP3 encoder for browsers.
+- Saving through the backend (MP4, smaller MP4, re-encoded WebM, GIF, MP3, the voice formats this browser cannot encode, and any trimmed video save) uploads the recording to the Devvy backend, where ffmpeg converts it. This takes extra time and, except for FLAC, re-compresses the recording, but MP4 and MP3 play on devices and apps that reject WebM. GIF has no sound and is 720 pixels wide at 12 frames per second.
 - Trimming also needs the backend, except for a voice recording saved as WAV, which is decoded, trimmed and written on this device. There are two ways to trim. "As recorded, not re-encoded" has the backend copy the recorded video and sound as they are, so no quality is lost, but a video can only start on a keyframe: the kept part begins at the keyframe at or before your start point and can be up to a few seconds longer than you marked. For a voice recording the copy is accurate to a few hundredths of a second, and WebM audio is saved as an .opus file. The other formats (MP4, WebM, MP3 and so on) are re-encoded, which costs a little quality and gives a cut that is exact to the frame.
 - With the backend offline, converting and trimming fail with a message. Save "As recorded" at full length, or WAV for a voice recording, and convert later.
 - A recording is held in memory until you save it. Recording again, pressing Discard or closing the tab loses it. Long screen recordings are large: roughly 60 MB per minute.
@@ -433,7 +470,7 @@ out: Left ear 200 Hz, right ear 210 Hz, beat heard 10 Hz; file binaural-200hz-10
 | Length | Number, from 1 to 900 (s) | 60 s |
 | Volume | 100% is the loudest a file can hold. Start low: pure tones sound louder than music at the same setting. Slider from 1 to 100 % | 50 % |
 | Sample rate | How many measurements of the sound are stored per second. A file can only hold tones up to half this number, so 44,100 Hz reaches 22,050 Hz, past the limit of human hearing. One of: 44,100 Hz, 48,000 Hz, 96,000 Hz | 44,100 Hz |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -465,7 +502,7 @@ File name dtmf-15hash.wav
 | Pause between keys | Number, from 0 to 2000 (ms) | 80 ms |
 | Volume | 100% is the loudest a file can hold. Start low: pure tones sound louder than music at the same setting. Slider from 1 to 100 % | 50 % |
 | Sample rate | How many measurements of the sound are stored per second. A file can only hold tones up to half this number, so 44,100 Hz reaches 22,050 Hz, past the limit of human hearing. One of: 44,100 Hz, 48,000 Hz, 96,000 Hz | 44,100 Hz |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
@@ -491,20 +528,168 @@ Makes a pure tone that glides smoothly from one pitch to another. Use it to test
 | Glide | One of: Logarithmic (equal time per octave), Linear (equal time per Hz) | Logarithmic (equal time per octave) |
 | Volume | 100% is the loudest a file can hold. Start low: pure tones sound louder than music at the same setting. Slider from 1 to 100 % | 50 % |
 | Sample rate | How many measurements of the sound are stored per second. A file can only hold tones up to half this number, so 44,100 Hz reaches 22,050 Hz, past the limit of human hearing. One of: 44,100 Hz, 48,000 Hz, 96,000 Hz | 44,100 Hz |
-| Save as | WAV is written on this device. The other formats are encoded by the Devvy backend (ffmpeg); when it is offline you get a WAV with a note. One of: WAV (lossless, made on this device), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless, smaller) | WAV (lossless, made on this device) |
+| Save as | WAV is written on this device. M4A (AAC), Opus and FLAC are encoded on this device when the browser has the encoder, and by the Devvy backend otherwise. MP3 and OGG Vorbis are always encoded by the backend (ffmpeg), because there is no freely licensed MP3 or Vorbis encoder for browsers. When a format cannot be made you get a WAV with a note. One of: WAV (lossless, made on this device), MP3 (backend), M4A (AAC), Opus, OGG Vorbis (backend), FLAC (lossless, smaller) | WAV (lossless, made on this device) |
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
 
+## Subtitles
+
+Convert subtitles between SRT and WebVTT, shift or stretch their timing, burn them into a video, or add them as a track the viewer can switch on and off.
+
+### SRT / VTT converter
+
+Search name: `subtitle-converter` · runs on the device · updates as you type
+
+Converts a subtitle file between the two common text formats: SRT (SubRip), used by most media players and upload sites, and WebVTT, used by web browsers. Use it when a player or website asks for the format you do not have.
+
+1. Paste the subtitle text, or add the .srt or .vtt file.
+2. Leave "Convert to" on "The other format", or pick one. Choosing the format the file already has rewrites it cleanly.
+3. Copy or download the result. The Details tab counts the cues and points out anything unusual.
+
+Example:
+
+```
+in:  1
+00:00:01,000 --> 00:00:03,500
+Welcome to the <i>show</i>.
+out: WEBVTT
+
+00:00:01.000 --> 00:00:03.500
+Welcome to the <i>show</i>.
+```
+
+SRT times use a comma before the milliseconds and WebVTT a full stop; WebVTT starts with a WEBVTT line and needs no cue numbers.
+
+- A cue is one subtitle: a start time, an end time and the text shown between them.
+- Italic, bold and underline tags are kept. Font and colour tags, karaoke timing and positioning codes such as {\an8} are removed, because the other format has no equivalent. A WebVTT speaker tag becomes a "Name: " prefix.
+- WebVTT cue settings (position, alignment) are kept when writing WebVTT and dropped when writing SRT, which has no place for them. STYLE, REGION and NOTE blocks are not carried over.
+- Cues are numbered again from 1 and sorted by start time. Blocks that cannot be read as a cue are left out and counted on the Details tab.
+- ASS and SSA subtitle files are not read here.
+
+Input:
+
+- Subtitles (SRT or WebVTT): text. Type, paste, drop a file or open one.
+- Or a subtitle file: one file (.srt, .vtt, text/vtt, application/x-subrip, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Convert to | WebVTT is what web pages and HTML video players use. SRT is what most desktop players, televisions and video sites accept. One of: The other format, WebVTT (.vtt), SubRip (.srt) | The other format |
+
+### Shift / resync
+
+Search name: `subtitle-shift` · runs on the device · updates as you type
+
+Fixes subtitles that are out of step with the video. Shift moves every subtitle by the same amount; Speed correction stretches or squeezes the timing when the subtitles drift further out as the video plays.
+
+1. Paste the subtitle text, or add the file.
+2. If the subtitles are late or early by a constant amount, set Shift: note how many seconds late a line appears and enter that as a negative number.
+3. If they start right and drift, choose the frame rates under Speed correction instead (or as well).
+4. Download the result and try it with the video.
+
+Example:
+
+```
+in:  A cue at 00:00:04,000 --> 00:00:06,200 with Shift 1.5 s
+out: 00:00:05,500 --> 00:00:07,700
+```
+
+- The speed factor is applied first, then the shift.
+- A cue moved wholly before the start of the video is dropped, and one that straddles the start begins at zero. The Details tab counts both.
+- "Only cues from" and "Only cues before" limit which cues move; the rest keep their times. Cues are sorted again afterwards, so a large partial shift can change their order.
+- Frame rates: films are shot at 24 (or 23.976) frames per second and sped up to 25 for European television, which makes them 4% shorter. Subtitles made for one version drift on the other by about 2.5 seconds per minute.
+
+Input:
+
+- Subtitles (SRT or WebVTT): text. Type, paste, drop a file or open one.
+- Or a subtitle file: one file (.srt, .vtt, text/vtt, application/x-subrip, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Shift | Positive makes the subtitles appear later, negative earlier. Use it when the subtitles are early or late by the same amount all the way through. Number, from -36000 to 36000 (s) | 1.5 s |
+| Speed correction | Use it when the subtitles start in sync and drift further out as the video goes on. That happens when they were timed for a version of the film at a different frame rate. One of: No change, Timed for 23.976 fps, video is 25 fps (PAL speed-up), Timed for 25 fps, video is 23.976 fps, Timed for 24 fps, video is 25 fps, Timed for 25 fps, video is 24 fps, Timed for 23.976 fps, video is 24 fps, Timed for 24 fps, video is 23.976 fps, Custom factor | No change |
+| Factor | Every time is multiplied by this before the shift is added. Above 1 stretches the subtitles out. Number, from 0.5 to 2 | 1 |
+| Only cues from | Cues that start before this time are left alone. Use it when the subtitles go out of sync part-way through, for example after an advert break was cut out. Number, from 0 (s) | 0 s |
+| Only cues before | 0 means to the end. Number, from 0 (s) | 0 s |
+| Save as | One of: The same format, SubRip (.srt), WebVTT (.vtt) | The same format |
+
+### Burn subtitles into video
+
+Search name: `burn-subtitles` · runs on the device · press Run
+
+Draws the subtitles onto the picture itself, so they are always visible and work everywhere, including social media and players with no subtitle support. The video is re-encoded.
+
+1. Add the video and the .srt or .vtt file.
+2. Set the text size, colours and position.
+3. Press Run. Play the result to check the timing; if the text is early or late, set Shift and run again.
+
+- Burned-in subtitles cannot be switched off or removed afterwards. To keep them optional, use "Add a subtitle track" instead.
+- The video is re-encoded at high quality, which takes about as long as playing it on a fast machine and loses a little quality. The sound is copied untouched.
+- Italic, bold and underline in the subtitle file are drawn. Long lines are wrapped to fit 90% of the width.
+- On this device the text is drawn by the browser with the system sans-serif font; on the backend it is drawn by libass. Sizes and positions match, the exact letter shapes do not. Scripts that need complex shaping (Arabic, Indic scripts) and right-to-left text are handled more reliably by the backend.
+- To see the subtitles over the video before exporting, open Video Trim & Crop and use its Subtitles tab.
+- Shift and Speed correction are applied to the subtitle times before they are added, so a file that is a little out of sync can be fixed in the same step.
+- "This device" uses the browser (WebCodecs, through the mediabunny library) and uploads nothing. "Backend (ffmpeg)" uploads the video and the subtitle text to the Devvy backend on this machine. Automatic uses this device when it can do the job and the video is under 1 GB, and the Details tab says which engine ran and why.
+
+Input:
+
+- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts). Drop, browse or paste.
+- Subtitle file: one file (.srt, .vtt, text/vtt, application/x-subrip, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
+| Text size | 5% is the size most players use. Slider from 2 to 12 % of height | 5 % of height |
+| Text colour | Colour | #ffffff |
+| Outline colour | Colour | #000000 |
+| Position | One of: Bottom, Top | Bottom |
+| Distance from the edge | Slider from 0 to 30 % of height | 5 % of height |
+| Dark box behind the text | Easier to read over a busy picture than an outline alone. On or off | Off |
+| Bold | On or off | Off |
+| Shift | Positive makes the subtitles appear later, negative earlier. Use it when the subtitles are early or late by the same amount all the way through. Number, from -36000 to 36000 (s) | 0 s |
+| Speed correction | Use it when the subtitles start in sync and drift further out as the video goes on. That happens when they were timed for a version of the film at a different frame rate. One of: No change, Timed for 23.976 fps, video is 25 fps (PAL speed-up), Timed for 25 fps, video is 23.976 fps, Timed for 24 fps, video is 25 fps, Timed for 25 fps, video is 24 fps, Timed for 23.976 fps, video is 24 fps, Timed for 24 fps, video is 23.976 fps, Custom factor | No change |
+| Factor | Every time is multiplied by this before the shift is added. Above 1 stretches the subtitles out. Number, from 0.5 to 2 | 1 |
+
+### Add a subtitle track
+
+Search name: `mux-subtitles` · runs on the device · press Run
+
+Adds subtitles to a video file as their own track. The picture and sound are not touched, so there is no quality loss and it finishes in seconds. The viewer turns the subtitles on in the player's subtitle menu.
+
+1. Add the video and the .srt or .vtt file.
+2. Set the language code so players label the track correctly.
+3. Press Run.
+
+- Not every player shows subtitle tracks inside MP4 files: VLC, mpv, QuickTime and most televisions do; web browsers do not show them unless the page turns them on; most social media sites ignore them. For those, burn the subtitles in instead.
+- MKV can hold any video with any subtitles. MP4 stores them as timed text. WebM stores WebVTT and only takes VP8, VP9 or AV1 video with Opus or Vorbis sound.
+- Nothing is re-encoded. If the video or sound does not fit the chosen file type, the job stops and says so rather than re-encoding; choose MKV.
+- On this device the track is written as WebVTT, which MP4, MKV and WebM can carry; a MOV file becomes an MP4 with the same video and sound. The backend writes the usual format for each container (mov_text for MP4 and MOV, SRT for MKV, WebVTT for WebM) and keeps subtitle tracks the file already has.
+- Shift and Speed correction are applied to the subtitle times before they are added, so a file that is a little out of sync can be fixed in the same step.
+- "This device" uses the browser (WebCodecs, through the mediabunny library) and uploads nothing. "Backend (ffmpeg)" uploads the video and the subtitle text to the Devvy backend on this machine. Automatic uses this device when it can do the job and the video is under 1 GB, and the Details tab says which engine ran and why.
+
+Input:
+
+- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts). Drop, browse or paste.
+- Subtitle file: one file (.srt, .vtt, text/vtt, application/x-subrip, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
+| Save as | One of: The same kind of file, MP4, MKV (holds anything), WebM | The same kind of file |
+| Language code | A three-letter ISO 639-2 code, such as eng, spa, fra, deu, hin. Players show it in their subtitle menu. Use und if unknown. Text. Accepts {{variables}}. | eng |
+| Track name | Optional. Shown by players that list tracks by name (mostly for MKV). Text. Accepts {{variables}}. |  |
+| Show by default | Marks the track as the default so players that honour the flag switch it on. Backend only; on this device the flag is left for the player to decide. On or off | On |
+| Shift | Positive makes the subtitles appear later, negative earlier. Use it when the subtitles are early or late by the same amount all the way through. Number, from -36000 to 36000 (s) | 0 s |
+| Speed correction | Use it when the subtitles start in sync and drift further out as the video goes on. That happens when they were timed for a version of the film at a different frame rate. One of: No change, Timed for 23.976 fps, video is 25 fps (PAL speed-up), Timed for 25 fps, video is 23.976 fps, Timed for 24 fps, video is 25 fps, Timed for 25 fps, video is 24 fps, Timed for 23.976 fps, video is 24 fps, Timed for 24 fps, video is 23.976 fps, Custom factor | No change |
+| Factor | Every time is multiplied by this before the shift is added. Above 1 stretches the subtitles out. Number, from 0.5 to 2 | 1 |
+
 ## Video Tools
 
-Convert, compress, resize, rotate and speed up video; make GIFs, animated WebP, frames and contact sheets; inspect any media file. Runs ffmpeg on the Devvy backend with live progress.
-
-_needs the backend_
+Convert, compress, resize, rotate and speed up video, remove or extract its sound, and make GIFs and animated WebP, on this device with the browser's own encoders or with ffmpeg on the Devvy backend: you choose the engine. Frames, contact sheets and the inspector use the backend.
 
 ### Convert format
 
-Search name: `video-converter` · runs on the backend · press Run
+Search name: `video-converter` · runs on the device · press Run
 
 Changes a video into a different file type so it plays where you need it, for example a phone recording in MOV into MP4 for a website, or an MKV into something a television accepts. Presets cover the common targets.
 
@@ -518,7 +703,8 @@ Changes a video into a different file type so it plays where you need it, for ex
 - The Editing preset (ProRes) makes very large files, well over 1 GB per minute at 1080p. It is meant for video editors, not for sharing.
 - Quality is given as CRF, a number where lower means better picture and a larger file.
 - The codec list shows only what the ffmpeg on the backend machine can encode. The hardware encoder is Apple VideoToolbox, so it is only available when the backend runs on a Mac.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- On this device: changing the container only, and any preset whose codecs this browser can encode (H.264 with AAC almost everywhere; VP9, AV1, H.265 and Opus depend on the browser and machine). ProRes, MP3 sound and keeping subtitle tracks from the file always use the backend. Quality on this device is a constant quantiser rather than ffmpeg's CRF, and the Encoder effort option has no effect.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -526,6 +712,7 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Preset | One of: Change the container only (instant, lossless when the streams fit), Web (MP4, H.264 + AAC, up to 1080p, starts playing at once), Mobile and messaging (MP4, H.264 + AAC, 720p, small), Editing (MOV, ProRes 422 HQ + uncompressed audio, very large), Archive (MKV, H.265 high quality, all tracks and subtitles), WebM (VP9 + Opus), Custom | Web (MP4, H.264 + AAC, up to 1080p, starts playing at once) |
 | Container | One of: MP4, MKV (Matroska), MOV (QuickTime), WebM | MP4 |
 | Video codec | Automatic copies the video when it already fits the container and nothing else needs changing. One of: Automatic (copy when possible), Copy, never re-encode, H.264 (plays everywhere), H.265 / HEVC (about 40% smaller, slower), AV1 (smallest, slowest to encode), VP9 (WebM), ProRes 422 HQ (editing) | Automatic (copy when possible) |
@@ -542,7 +729,7 @@ Input:
 
 ### Compress
 
-Search name: `video-compress` · runs on the backend · press Run
+Search name: `video-compress` · runs on the device · press Run
 
 Makes a video file smaller, either by choosing how good it should look or by naming the size it must fit under. Use it to get a video under an email, chat or upload limit, or to save disk space.
 
@@ -553,10 +740,11 @@ Makes a video file smaller, either by choosing how good it should look or by nam
 
 - CRF is the quality setting used by video encoders: lower numbers look better and make larger files. 18 is hard to tell from the original, 28 is a good balance, 35 is visibly rough.
 - H.264 plays on every device. H.265 and AV1 give smaller files at the same quality but take longer to encode and do not play on some older devices and browsers.
-- When aiming for a file size, the result lands close to the target with two-pass on. With two-pass off, the hardware encoder or AV1 it can miss by more. A very small target for a long video gives a blocky picture; lower the resolution as well.
+- When aiming for a file size, the Sizes tab reports the final size and how far it is from the target. On the backend, two-pass lands within a few percent. A single-pass result (two-pass off, the hardware encoder, or AV1) that misses by more than 5% is encoded again automatically with the software two-pass encoder (H.264 for a hardware H.264 miss, H.265 for H.265, and VP9-style two-pass AV1 where the encoder supports it), and the Sizes tab says so. On this device there is no two-pass: the size is checked after encoding and the video is encoded once more at a corrected bitrate if it missed by more than 5%. A very small target for a long video gives a blocky picture; lower the resolution as well.
 - If the source was already heavily compressed the result can come out larger. The Sizes tab says so; choose a lower quality or a smaller resolution.
 - The result is MP4, or WebM when the codec is VP9. To choose audio tracks or keep subtitles, use Convert format.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- On this device the Quality number is a constant quantiser, which looks about the same as the CRF of that number but usually gives a somewhat larger file; there is no size estimate before encoding and Encoder effort has no effect. For the smallest file at a given quality, choose the backend.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -564,12 +752,13 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Aim for | One of: A quality level, A file size | A quality level |
 | Quality | CRF on the H.264 scale; it is translated for the other codecs so the same label looks about the same. One of: Visually lossless (CRF 18), Very high (CRF 21), High (CRF 23), Good (CRF 26), Balanced, small file (CRF 28), Low (CRF 31), Very low (CRF 35), Custom CRF | Balanced, small file (CRF 28) |
 | CRF | Lower looks better and is larger. 18 is visually lossless, 23 high, 28 balanced, 35 rough. Slider from 14 to 45 | 28 |
 | Target size | 10 MB suits Discord, 16 MB WhatsApp, 25 MB most email. Number, from 0.1 (MB) | 25 MB |
-| Two-pass encode | Analyses the whole video first so the bits go where they are needed and the size lands close to the target. Not used with the hardware encoder or AV1. On or off | On |
-| Codec | Only codecs the ffmpeg on this machine can encode are listed. One of: H.264 (plays everywhere), H.265 / HEVC (about 40% smaller, slower), AV1 (smallest, slowest to encode), VP9 (WebM) | H.264 (plays everywhere) |
+| Two-pass encode | Backend only. Analyses the whole video first so the bits go where they are needed and the size lands close to the target. The hardware encoder and AV1 encode in one pass; if that result misses the target by more than 5% the video is encoded again with the software two-pass encoder. On or off | On |
+| Codec | Only codecs that this device or the ffmpeg on the backend can encode are listed. One marked "backend only" has no encoder in this browser, so choosing it sends the job to the backend. One of: H.264 (plays everywhere), H.265 / HEVC (about 40% smaller, slower), AV1 (smallest, slowest to encode), VP9 (WebM) | H.264 (plays everywhere) |
 | Use the hardware encoder | Apple VideoToolbox on a Mac: several times faster, but larger files than the software encoder at the same quality. On or off | Off |
 | Resolution | Videos smaller than this are left as they are. One of: Keep original, 2160p (4K), 1440p, 1080p, 720p, 480p, 360p | Keep original |
 | Frame rate | Pictures per second. Halving 60 fps to 30 saves a lot of space and is fine for most footage except fast action and games. One of: Keep original, 60 fps, 30 fps, 24 fps, 15 fps | Keep original |
@@ -578,7 +767,7 @@ Input:
 
 ### Resize
 
-Search name: `video-resize` · runs on the backend · press Run
+Search name: `video-resize` · runs on the device · press Run
 
 Changes the pixel dimensions of a video, for example 4K down to 1080p. Use it to make a smaller file or to match the resolution a platform or screen asks for.
 
@@ -586,7 +775,8 @@ Changes the pixel dimensions of a video, for example 4K down to 1080p. Use it to
 - With Custom, set one of width or height to 0 to keep the shape. If you enter both and they do not match the original shape, the picture is stretched.
 - Choosing a size larger than the original enlarges the video. It does not add detail and makes the file bigger.
 - The video is re-encoded, so there is a small quality loss. The file keeps its type if it is MP4, MOV, MKV or WebM; anything else becomes MP4.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- On this device the picture is scaled by the browser and the sound is copied untouched. The backend uses Lanczos resampling, which is a little sharper when shrinking a great deal.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -594,19 +784,20 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Size | One of: 2160p (4K), 1440p, 1080p, 720p, 480p, 360p, Custom | 720p |
 | Width | Set width or height to 0 to keep the shape. Number, from 0 (px) | 1280 px |
 | Height | Number, from 0 (px) | 0 px |
 
 ### Rotate / flip
 
-Search name: `video-rotate` · runs on the backend · press Run
+Search name: `video-rotate` · runs on the device · press Run
 
 Turns a video that plays sideways or upside down, or mirrors it. Typical use: a phone video that was recorded in the wrong orientation.
 
 - Normally the video is re-encoded with the pixels turned, which works in every player but takes time and loses a little quality.
-- "Instant, without re-encoding" changes only a note in the file that tells players which way up to show it. It is immediate and lossless, works for MP4 and MOV only, and is not offered for mirroring.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- "Instant, without re-encoding" changes only a note in the file that tells players which way up to show it. It is immediate and lossless, works for MP4 and MOV only, and is not offered for mirroring. On this device it needs no encoder at all, so it works in any browser.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -614,19 +805,22 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Change | One of: Rotate 90 degrees clockwise, Rotate 90 degrees anticlockwise, Rotate 180 degrees, Mirror left to right, Flip top to bottom | Rotate 90 degrees clockwise |
 | Instant, without re-encoding | MP4 and MOV only. Sets the rotation flag that players follow. A few older players and some websites ignore it; leave this off for those. On or off | Off |
 
 ### Speed
 
-Search name: `video-speed` · runs on the backend · press Run
+Search name: `video-speed` · runs on the device · press Run
 
 Plays a video faster or slower: a time-lapse from a long recording, or slow motion from a short one. Voices and music keep their normal pitch.
 
 - Slowing down repeats existing frames, so it looks less smooth than true slow motion shot at a high frame rate.
 - Sound stretched by a large amount (below 0.5x or above 2x) starts to sound artificial. Turn "Keep the sound" off to drop it.
 - The video is re-encoded.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- On this device the sound is stretched with WSOLA, which keeps the pitch but can sound grainy on music and at large changes; the backend uses Rubber Band, which is cleaner. For music, choose the backend or turn the sound off. On this device a video over 45 minutes with sound is sent to the backend, because the whole soundtrack has to be held in memory.
+- When speeding up on this device, frames are dropped so the result plays at the original frame rate.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -634,31 +828,19 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Speed | 2x plays twice as fast and halves the length. 0.5x is half-speed slow motion. Slider from 0.25 to 4 x | 2 x |
 | Keep the sound | On or off | On |
 
 ### Remove sound
 
-Search name: `mute-video` · runs on the backend · press Run
+Search name: `mute-video` · runs on the device · press Run
 
 Removes all sound from a video and leaves the picture exactly as it was. Use it before sharing a clip with unwanted background noise or conversation.
 
 - The picture is copied, not re-encoded, so it is fast and loses no quality. Every audio track is removed.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
-
-Input:
-
-- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
-
-### Extract audio
-
-Search name: `extract-audio` · runs on the backend · press Run
-
-Saves the sound of a video as an audio file, for example the music from a concert clip or the speech from a recorded meeting.
-
-- "Original track, no re-encode" copies the sound exactly as it is stored, with no quality loss. The file type follows what the video contains, usually M4A for MP4 and MOV files.
-- The other choices re-encode the sound. Bitrate is the amount of data per second of sound: 192 kbps MP3 is fine for most uses. FLAC and WAV keep everything but are much larger, and cannot restore quality the video never had.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- On this device this needs no encoder, so it works in every browser and with the backend offline, for MP4, MOV, MKV and WebM files.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -666,13 +848,33 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
+
+### Extract audio
+
+Search name: `extract-audio` · runs on the device · press Run
+
+Saves the sound of a video as an audio file, for example the music from a concert clip or the speech from a recorded meeting.
+
+- "Original track, no re-encode" copies the sound exactly as it is stored, with no quality loss. The file type follows what the video contains, usually M4A for MP4 and MOV files.
+- The other choices re-encode the sound. Bitrate is the amount of data per second of sound: 192 kbps MP3 is fine for most uses. FLAC and WAV keep everything but are much larger, and cannot restore quality the video never had.
+- On this device: "Original track" works in every browser. M4A (AAC), Opus and FLAC need the browser to have that encoder; WAV always works. MP3 has no freely licensed encoder for browsers and OGG Vorbis has no browser encoder, so those two are always made by the backend (ffmpeg). Automatic sends them there and says so.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
+
+Input:
+
+- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Save as | One of: Original track, no re-encode (lossless), MP3, M4A (AAC), Opus, OGG Vorbis, FLAC (lossless), WAV (lossless) | MP3 |
 | Bitrate / quality | One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Audio track | Most videos have one soundtrack. Films and screen recordings may have more, for example other languages or a separate microphone track. The Inspector lists them. One of: Track 1, Track 2, Track 3, Track 4, Track 5, Track 6 | Track 1 |
 
 ### Video to GIF
 
-Search name: `video-to-gif` · runs on the backend · press Run
+Search name: `video-to-gif` · runs on the device · press Run
 
 Turns part of a video into an animated image that plays by itself with no sound, for chat messages, documentation and bug reports. GIF works everywhere; animated WebP is much smaller and sharper where it is supported.
 
@@ -685,7 +887,8 @@ Turns part of a video into an animated image that plays by itself with no sound,
 - Dithering mixes dots of the available colours to imitate the missing ones. It hides banding in gradients but makes the file larger.
 - APNG is an animated PNG with full colour and no loss. It is saved with a .png extension and is the largest of the three.
 - Sound is never included. The clip is limited to 10 minutes.
-- The video is uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running, nothing is produced and you are asked to start it; there is no on-device version of this tool.
+- On this device: the frames are decoded by the browser (WebCodecs) and the GIF is built in script, with the same colour count, dithering and looping choices. "Tuned to what moves" and "whole picture" both give one palette for the whole clip here. Animated WebP is built from WebP stills the browser encodes, so it needs a browser that can encode WebP, and each frame is a whole picture, which makes the file larger than ffmpeg's. APNG, and animations of more than 2,000 frames, always use the backend.
+- Engine: "This device" uses the browser's own encoders and decoders (WebCodecs) through the mediabunny library. Nothing is uploaded and it works with the backend offline, but it reads only MP4, MOV, MKV, WebM and MPEG-TS, holds the result in memory, and can encode only the codecs this browser has. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which reads almost anything and has every encoder. Automatic uses this device when it can do the job and the file is under 1 GB; the Details tab of the result names the engine and gives the reason when the backend was used.
 
 Input:
 
@@ -693,6 +896,7 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Engine | Where the work is done. "This device" uses the browser's own video and audio encoders (WebCodecs): nothing is uploaded and it works offline. "Backend (ffmpeg)" uploads the file to the Devvy backend on this machine, which has more codecs and finer control. Automatic picks this device when it can do the job and the file is under 1 GB, and says why when it uses the backend instead. One of: Automatic (this device when it can), This device, Backend (ffmpeg) | Automatic (this device when it can) |
 | Save as | One of: GIF (works everywhere), Animated WebP (much smaller, full colour), APNG (lossless, large) | GIF (works everywhere) |
 | Start | Number, from 0 (s) | 0 s |
 | End | 0 runs to the end of the video. Animations get large quickly. Number, from 0 (s) | 5 s |
@@ -802,25 +1006,29 @@ Input:
 
 ## Video Trim & Crop
 
-Trim a video on a timeline with a thumbnail strip and frame-by-frame stepping, or crop it by dragging a box on the picture. The video plays on this device for editing; the Devvy backend (ffmpeg) does the export with progress and cancel.
+Trim a video on a zoomable timeline with a thumbnail strip and frame-by-frame stepping, crop it by dragging a box on the picture, or preview subtitles over it and add them. The video plays on this device for editing; the export runs on this device (WebCodecs) or on the Devvy backend (ffmpeg), with progress and cancel.
 
-_needs the backend_
+Cuts a video shorter, crops its picture, or adds subtitles to it, with a preview of every edit. Trim keeps the part between an In point and an Out point on a timeline you can zoom into. Crop keeps a rectangle of the picture, for example to remove black bars or to turn a wide video into a square or vertical one. Subtitles shows an SRT or WebVTT file over the video so you can check and fix its timing, then burns it in or adds it as a track. The export runs on this device or on the Devvy backend (ffmpeg): you choose.
 
-Cuts a video shorter or crops its picture. Trim keeps the part between an In point and an Out point on a timeline. Crop keeps a rectangle of the picture, for example to remove black bars or to turn a wide video into a square or vertical one. You edit on this device; the Devvy backend (ffmpeg) produces the exported file.
-
-1. Drop a video on the screen. It is uploaded to the backend while you start editing.
+1. Drop a video on the screen. It plays here straight away.
 2. Trim video: drag the two handles on the timeline, or move the playhead and press I for the In point and O for the Out point. Left and right arrows step one frame, Shift with an arrow steps one second, Space plays the selection. Exact times can be typed in the In and Out fields.
-3. Choose how to cut: "On the exact frame" or "Fast, no quality loss".
-4. Crop video: switch to the Crop tab and drag the box on the picture, or its corners and edges. Pick a Shape such as 9:16 or 1:1 to lock the proportions, or type the size and position in pixels.
-5. Press Export, then Download.
+3. Zoom the timeline for fine cuts: turn the mouse wheel over it (or press + and -), hold Shift and turn the wheel to scroll, drag the bar under the timeline, press 0 to see the whole video again. The thumbnails are redrawn for the part in view.
+4. Choose how to cut: "On the exact frame" or "Fast, no quality loss".
+5. Crop video: switch to the Crop tab and drag the box on the picture, or its corners and edges. Pick a Shape such as 9:16 or 1:1 to lock the proportions, or type the size and position in pixels.
+6. Preview subtitles on a video: switch to the Subtitles tab, load an .srt or .vtt file (or drop it on the screen) and play the video. If the text is early or late, change Shift until it matches the speech; choose a Speed correction if it drifts. Then choose "Burned in" or "As a track".
+7. Check the Engine line, press Export, then Download.
 
-- "On the exact frame" re-encodes the video at high quality so the cut lands exactly where you put it. It takes longer and the file size can change.
-- "Fast, no quality loss" copies the video untouched and finishes in seconds, but a video can only be cut cleanly at certain frames (keyframes), so the start moves back to the nearest one before your In point. The result can begin up to a few seconds earlier than chosen.
+- Engine: "This device" exports with the browser's own decoders and encoders (WebCodecs, through the mediabunny library). Nothing is uploaded and it works with the backend offline. "Backend (ffmpeg)" uploads the video to the Devvy backend on this machine. Automatic uses this device when it can do the job and the file is under 1 GB; the line under Engine always says which one will run and, when it is the backend, why.
+- What this device can do depends on the browser. Copying needs nothing: a fast cut, an exact cut whose In and Out both fall on keyframes, and adding a subtitle track work everywhere, for MP4, MOV, MKV and WebM. Re-encoding (an exact cut between keyframes, crop, burned-in subtitles) needs WebCodecs with a decoder for the video and an encoder that fits the file type, which current Chrome, Edge and Safari have for H.264. AVI, FLV and WMV files, and videos the browser cannot decode, go to the backend.
+- "On the exact frame" lands the cut exactly where you put it. On this device, when both points fall on keyframes the video is copied untouched; otherwise it is re-encoded at high quality. The backend always re-encodes for an exact cut. The result line says what was done.
+- "Fast, no quality loss" copies the video untouched and finishes in seconds, but a video can only be cut cleanly at certain frames (keyframes), so the start moves back to the nearest one before your In point. The result can begin up to a few seconds earlier than chosen, and the result line says by how much.
 - Cropping always re-encodes the video. Crop sizes are rounded to even numbers of pixels because video encoders require it.
-- To trim and crop in one export, set the range on the Trim tab, then turn on "Also trim to the In and Out points" on the Crop tab. Exporting from the Trim tab ignores the crop box.
-- With the backend running you get the thumbnail strip on the timeline, the true frame rate for frame stepping, and Export. Formats this device cannot play (for example some MKV, AVI or HEVC files) are shown as still frames fetched from the backend, without playback.
-- With the backend offline you can still open and play a video this device supports and set the points and crop box, but there is no thumbnail strip and Export does not work. Frame stepping assumes 30 frames per second. Press "Try again" once the backend is running.
-- The backend keeps an uploaded video for a limited time. If it has expired when you export, the file is sent again and you press Export once more.
+- To trim and crop (or trim and subtitle) in one export, set the range on the Trim tab, then turn on "Also trim to the In and Out points" on the other tab. Exporting from the Trim tab ignores the crop box and the subtitles.
+- Subtitles: "Burned in" draws the text into the picture, so it shows in every player and cannot be switched off; the video is re-encoded. "As a track" adds the subtitles beside the video, nothing is re-encoded, and the viewer turns them on in the player; not every player shows tracks inside MP4 files. The preview uses the same size, position and box as a burned-in export. "Save as .srt" and "Save as .vtt" download the subtitles with your shift applied.
+- On this device burned-in text is drawn by the browser with the system sans-serif font; on the backend it is drawn by libass. Sizes and positions match, letter shapes differ slightly. A MOV file cannot carry a subtitle track on this device and becomes an MP4.
+- The thumbnail strip is decoded on this device when it can be, and drawn by the backend otherwise. With neither (the backend offline and no WebCodecs) the timeline still works, without pictures. Frame stepping uses the real frame rate when the device or the backend could read it, and assumes 30 frames per second otherwise.
+- Formats this device cannot play (for example some MKV, AVI or HEVC files) are shown as still frames fetched from the backend, without playback.
+- The device engine builds the result in memory, so files over 1 GB go to the backend unless you choose "This device", and files over 2 GB are more than a browser can hold and need the backend. The backend keeps an uploaded video for a limited time; if it has expired when you export, the file is sent again and you press Export once more.
 - The result keeps the file type if it is MP4, MOV, MKV or WebM; anything else becomes MP4.
 
-Also found by searching for: Trim video (`video-trim`), Crop video (`video-crop`).
+Also found by searching for: Trim video (`video-trim`), Crop video (`video-crop`), Preview subtitles on a video (`video-subtitle-preview`).

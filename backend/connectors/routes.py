@@ -55,7 +55,8 @@ class Services:
         if self._client_factory:
             return self._client_factory()
         if self._client is None or self._client.is_closed:
-            self._client = httpx.AsyncClient(follow_redirects=False, timeout=httpx.Timeout(60.0, connect=15.0))
+            # httpx drops the Authorization header when a redirect leaves the provider's host.
+            self._client = httpx.AsyncClient(follow_redirects=True, timeout=httpx.Timeout(60.0, connect=15.0))
         return self._client
 
 
@@ -438,10 +439,11 @@ async def picker_page(sid: str, s: Services = Depends(svc)):
     data = json.dumps({"token": token, "apiKey": cfg.api_key, "appId": cfg.app_id, "view": p["view"],
                        "result": f"/api/connect/google/picker/{sid}/result"}).replace("<", "\\u003c")
     page = PICKER_HTML.replace("__CFG__", data).replace("__NONCE__", nonce)
-    csp = (f"default-src 'none'; script-src 'nonce-{nonce}' https://apis.google.com; style-src 'unsafe-inline' https://www.gstatic.com; "
-           "frame-src https://docs.google.com https://drive.google.com https://accounts.google.com; connect-src 'self'; "
-           "img-src https://*.googleusercontent.com https://ssl.gstatic.com data:")
-    return HTMLResponse(page, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": csp,
+    csp = (f"default-src 'none'; script-src 'nonce-{nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com; "
+           "style-src 'unsafe-inline' https://www.gstatic.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+           "frame-src https://docs.google.com https://drive.google.com https://accounts.google.com https://content.googleapis.com; "
+           "connect-src 'self' https://*.googleapis.com; img-src https: data:; base-uri 'none'; form-action 'none'")
+    return HTMLResponse(page, headers={"Cache-Control": "no-store", "Referrer-Policy": "strict-origin", "Content-Security-Policy": csp,
                                        "X-Content-Type-Options": "nosniff"})
 
 

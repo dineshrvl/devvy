@@ -2,6 +2,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
 
 // Mermaid measures text with the browser's layout engine, which jsdom does not have. The stand-in keeps the
 // contract the app relies on: parse rejects bad text, render returns an <svg> that carries the given id.

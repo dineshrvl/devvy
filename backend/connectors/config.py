@@ -60,7 +60,7 @@ PROVIDERS: Dict[str, ProviderSpec] = {
         secret="none",
         setup=[
             "In the Microsoft Entra admin centre (App registrations) register an app for 'Accounts in any organizational directory and personal Microsoft accounts'.",
-            "Under Authentication add the platform 'Mobile and desktop applications' with the redirect URI shown below, and allow public client flows.",
+            "Under Authentication add the platform 'Mobile and desktop applications' with the redirect URI shown below (a 127.0.0.1 address is added through the app manifest; see docs/cloud-connections.md).",
             "Under API permissions add the delegated Microsoft Graph permissions Files.ReadWrite, offline_access and User.Read.",
             "Set DEVVY_MICROSOFT_CLIENT_ID to the Application (client) ID, or enter it under 'Use my own client ID'. No client secret is used.",
         ],

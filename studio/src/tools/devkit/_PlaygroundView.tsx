@@ -5,11 +5,15 @@ import { Badge, Button, Empty, Icon, IconButton, Segmented, Switch, TextInput, i
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText } from '~/lib/util';
 import {
-  buildDocument, cleanUrls, compileTypeScript, decodeShare, encodeShare, exportDocument, isExpandable, nodeText, normalizeCode, pushLog, readExported,
-  SAMPLE_CODE, type ConsoleNode, type LogLine, type PlayCode,
+  buildDocument, cleanUrls, compileTypeScript, decodeShare, encodeShare, exportDocument, isExpandable, isReactLang, nodeText, normalizeCode, pushLog, reactRuntime, readExported,
+  REACT_AMBIENT, REACT_SAMPLE, SAMPLE_CODE, type ConsoleNode, type LogLine, type PlayCode, type PlayLang,
 } from './_playground';
 
 const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
+const ScriptEditor = lazy(() => import('./_PlaygroundScriptEditor'));
+const LANGS: { value: PlayLang; label: string }[] = [{ value: 'js', label: 'JS' }, { value: 'ts', label: 'TS' }, { value: 'jsx', label: 'JSX' }, { value: 'tsx', label: 'TSX' }];
+const LANG_TITLE: Record<PlayLang, string> = { js: 'JavaScript', ts: 'TypeScript', jsx: 'JSX (React)', tsx: 'TSX (React)' };
+const sameCode = (a: PlayCode, b: PlayCode) => a.html === b.html && a.css === b.css && a.js === b.js;
 const KEY = 'devvy:playground:code';
 const UI_KEY = 'devvy:playground:ui';
 const LEVEL: Record<LogLine['level'], { cls: string; icon: string }> = {
@@ -23,11 +27,16 @@ type EditorKey = 'html' | 'css' | 'js';
 type Filter = 'all' | 'error' | 'warn' | 'log';
 const LEVELS = ['log', 'info', 'warn', 'error', 'debug', 'result'];
 
-function load(): PlayCode {
+function load(entry?: string): PlayCode {
   try {
     const m = /[#&]play=([^&\s]+)/.exec(window.location.hash);
     if (m) return decodeShare(m[1]);
   } catch { /* fall through to the saved code */ }
+  if (entry === 'react-playground') {
+    // Opened as the React playground: keep the user's own React code, otherwise start from the React sample.
+    try { const raw = localStorage.getItem(KEY); const c = raw ? normalizeCode(JSON.parse(raw)) : null; if (c && isReactLang(c.lang)) return c; } catch { /* use the sample */ }
+    return REACT_SAMPLE;
+  }
   try { const raw = localStorage.getItem(KEY); if (raw) { const c = normalizeCode(JSON.parse(raw)); if (c) return c; } } catch { /* use the sample */ }
   return SAMPLE_CODE;
 }
@@ -75,7 +84,7 @@ function LogBody({ line }: { line: LogLine }) {
 }
 
 export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
-  const [code, setCode] = useState<PlayCode>(load);
+  const [code, setCode] = useState<PlayCode>(() => load(entry));
   const ui0 = useMemo(loadUi, []);
   const [auto, setAuto] = useState(ui0.auto);
   const [layout, setLayout] = useState<Layout>(ui0.layout);
@@ -89,7 +98,7 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
   const [importError, setImportError] = useState('');
   const [compiling, setCompiling] = useState(false);
   const [repl, setRepl] = useState('');
-  const focus: EditorKey = entry === 'css-playground' ? 'css' : entry === 'javascript-playground' ? 'js' : 'html';
+  const focus: EditorKey = entry === 'css-playground' ? 'css' : entry === 'javascript-playground' || entry === 'react-playground' ? 'js' : 'html';
   const [tab, setTab] = useState<EditorKey>(focus);
   const frame = useRef<HTMLIFrameElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -98,28 +107,42 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
   const token = useMemo(() => `${tabId}-${Math.random().toString(36).slice(2)}`, [tabId]);
   const codeRef = useRef(code); codeRef.current = code;
   const seq = useRef(0);
-  const isTs = code.lang === 'ts';
+  const lang: PlayLang = code.lang ?? 'js';
+  const needsCompile = (c: PlayCode) => !!c.lang && c.lang !== 'js';
 
-  /** The JavaScript that runs: the editor's text, or the compiler's output for TypeScript. */
+  /** The JavaScript that runs: the editor's text, or the compiler's output for TypeScript, JSX and TSX. */
   const compiled = useCallback(async (c: PlayCode): Promise<{ js: string; errors: string[] }> => {
-    if (c.lang !== 'ts' || !c.js.trim()) return { js: c.js, errors: [] };
-    return compileTypeScript(c.js);
+    if (!needsCompile(c) || !c.js.trim()) return { js: c.js, errors: [] };
+    return compileTypeScript(c.js, c.lang);
   }, []);
+  // The ambient React types stop the TSX editor underlining React and JSX before the first run registers them.
+  useEffect(() => {
+    if (!isReactLang(lang)) return;
+    import('~/workbench/monaco').then(({ monaco }) => {
+      const ts = (monaco as any).typescript ?? (monaco as any).languages.typescript;
+      const opts = ts.typescriptDefaults.getCompilerOptions();
+      if (opts.jsx !== ts.JsxEmit.React) ts.typescriptDefaults.setCompilerOptions({ ...opts, jsx: ts.JsxEmit.React });
+      ts.typescriptDefaults.addExtraLib(REACT_AMBIENT, 'file:///devvy-playground/react-globals.d.ts');
+    }).catch(() => { /* the editor is not available here */ });
+  }, [lang]);
 
   const run = useCallback(async () => {
     const c = codeRef.current, mine = ++seq.current;
     let js = c.js, errors: string[] = [];
-    if (c.lang === 'ts') {
+    let runtime: string[] | undefined;
+    if (needsCompile(c)) {
       setCompiling(true);
-      try { ({ js, errors } = await compiled(c)); }
-      catch (e) { js = ''; errors = [`TypeScript could not be compiled: ${(e as Error).message}`]; }
+      try {
+        ({ js, errors } = await compiled(c));
+        if (isReactLang(c.lang)) runtime = await reactRuntime('development');
+      } catch (e) { js = ''; errors = [`${LANG_TITLE[c.lang ?? 'ts']} could not be compiled: ${(e as Error).message}`]; }
       if (mine !== seq.current) return;
       setCompiling(false);
     }
     let list: LogLine[] = [];
     for (const e of errors) list = pushLog(list, 'error', e);
     setLogs(list);
-    setSrcDoc(buildDocument(c, { captureToken: token, compiledJs: js }));
+    setSrcDoc(buildDocument(c, { captureToken: token, compiledJs: js, runtime }));
     setRuns((n) => n + 1);
   }, [token, compiled]);
 
@@ -157,8 +180,10 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
   const set = (k: EditorKey) => (v: string) => setCode((c) => ({ ...c, [k]: v }));
   const standalone = async (embedSource: boolean) => {
     let js = code.js;
-    try { ({ js } = await compiled(code)); } catch (e) { throw new Error(`TypeScript could not be compiled: ${(e as Error).message}`); }
-    return embedSource ? exportDocument(code, { compiledJs: js }) : buildDocument(code, { compiledJs: js });
+    try { ({ js } = await compiled(code)); } catch (e) { throw new Error(`${LANG_TITLE[lang]} could not be compiled: ${(e as Error).message}`); }
+    // A saved page carries the minified React runtime inside it, so it runs on its own without a network.
+    const runtime = isReactLang(lang) ? await reactRuntime('production') : undefined;
+    return embedSource ? exportDocument(code, { compiledJs: js, runtime }) : buildDocument(code, { compiledJs: js, runtime });
   };
   const copyHtml = () => standalone(false).then((d) => copyText(d, 'Copied as one HTML file'), (e) => setLogs((l) => pushLog(l, 'error', (e as Error).message)));
   const downloadHtml = () => standalone(true).then((d) => downloadText(d, 'playground.html', 'text/html'), (e) => setLogs((l) => pushLog(l, 'error', (e as Error).message)));
@@ -198,7 +223,7 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
   const sz = (k: string) => (k === focus ? 46 : 27);
   const editors: { k: EditorKey; title: string; lang: string }[] = [
     { k: 'html', title: 'HTML', lang: 'html' }, { k: 'css', title: 'CSS', lang: 'css' },
-    { k: 'js', title: isTs ? 'TypeScript' : 'JavaScript', lang: isTs ? 'typescript' : 'javascript' },
+    { k: 'js', title: LANG_TITLE[lang], lang: lang === 'js' ? 'javascript' : 'typescript' },
   ];
   const nScripts = cleanUrls(code.scripts).length, nStyles = cleanUrls(code.styles).length;
 
@@ -206,11 +231,18 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
     <div className="flex h-full min-h-0 flex-col">
       <PaneHead title={tabs ? '' : ed.title} right={<IconButton label={`Copy ${ed.title}`} icon="Copy" disabled={!code[ed.k]} onClick={() => copyText(code[ed.k])} />}>
         {tabs && <Segmented value={tab} onChange={(v) => setTab(v as EditorKey)} items={editors.map((e) => ({ value: e.k, label: e.title }))} />}
-        {ed.k === 'js' && <Segmented value={isTs ? 'ts' : 'js'} onChange={(v) => setCode((c) => ({ ...c, lang: v as 'js' | 'ts' }))} items={[{ value: 'js', label: 'JS' }, { value: 'ts', label: 'TS' }]} />}
+        {ed.k === 'js' && <Segmented value={lang} onChange={(v) => setCode((c) => {
+          // An untouched sample follows the language: the React sample for JSX and TSX, the plain one otherwise.
+          if (isReactLang(v) && sameCode(c, SAMPLE_CODE)) return { ...c, ...REACT_SAMPLE, lang: v };
+          if (!isReactLang(v) && sameCode(c, REACT_SAMPLE)) return { ...c, ...SAMPLE_CODE, lang: v };
+          return { ...c, lang: v };
+        })} items={LANGS} />}
         {ed.k === 'js' && compiling && <span className="text-2xs text-fg-subtle">Compiling</span>}
         <span className="font-mono text-2xs text-fg-subtle">{code[ed.k].split('\n').length} lines</span>
       </PaneHead>
-      <div className="min-h-0 flex-1"><Suspense fallback={null}><CodeEditor value={code[ed.k]} onChange={set(ed.k)} language={ed.lang} placeholder={`Write ${ed.title} here`} /></Suspense></div>
+      <div className="min-h-0 flex-1"><Suspense fallback={null}>{ed.k === 'js' && isReactLang(lang)
+        ? <ScriptEditor value={code.js} onChange={set('js')} placeholder={`Write ${ed.title} here`} />
+        : <CodeEditor value={code[ed.k]} onChange={set(ed.k)} language={ed.lang} placeholder={`Write ${ed.title} here`} />}</Suspense></div>
     </div>
   );
 

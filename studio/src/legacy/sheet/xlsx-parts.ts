@@ -93,7 +93,7 @@ export function chartXml(chart: SheetChart, data: ChartData): string {
       + `<c:valAx><c:axId val="500000002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/>${axTitle(chart.yTitle)}${tail}<c:crossAx val="500000001"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>`
     : `<c:catAx><c:axId val="500000001"/><c:scaling><c:orientation val="${horizontal ? 'maxMin' : 'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${horizontal ? 'l' : 'b'}"/>${axTitle(catTitle)}${tail}<c:crossAx val="500000002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`
       + `<c:valAx><c:axId val="500000002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="${horizontal ? 'b' : 'l'}"/><c:majorGridlines/>${axTitle(valTitle)}${tail}<c:crossAx val="500000001"/><c:crosses val="${horizontal ? 'max' : 'autoZero'}"/><c:crossBetween val="between"/></c:valAx>`;
-  const legendPos = { top: 't', bottom: 'b', left: 'l', right: 'r' }[chart.legend ?? 'bottom' as 'bottom'];
+  const legendPos = ({ top: 't', bottom: 'b', left: 'l', right: 'r' } as Record<string, string>)[chart.legend ?? 'bottom'];
   return `${HEAD}<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
     + '<c:roundedCorners val="0"/><c:chart>'
     + (chart.title ? richTitle(chart.title) : '') + `<c:autoTitleDeleted val="${chart.title ? 0 : 1}"/>`
@@ -193,7 +193,7 @@ const splitRef = (ref: string): { sheet: string; s: { r: number; c: number }; e:
   return { sheet, ...parseRange(area) };
 };
 
-export interface ReadChart { chart: SheetChart; sheetName: string; exact: boolean }
+export interface ReadChart { chart: SheetChart; sheetName: string; valueRefs: string[] }
 /** A chart part as a SheetVue chart, for the kinds SheetVue draws. Null for the others (radar, stock, surface, bubble). */
 export function readChartXml(text: string): ReadChart | null {
   let root: any;
@@ -225,7 +225,9 @@ export function readChartXml(text: string): ReadChart | null {
   const s = { r: Math.min(...boxes.map((b) => b!.s.r)), c: Math.min(...boxes.map((b) => b!.s.c)) };
   const e = { r: Math.max(...boxes.map((b) => b!.e.r)), c: Math.max(...boxes.map((b) => b!.e.c)) };
   const firstVal = splitRef(vals[0]!)!;
-  const seriesIn = firstVal.s.c === firstVal.e.c && (firstVal.s.r !== firstVal.e.r || sers.length === 1 || splitRef(vals[1] ?? vals[0]!)!.s.c !== firstVal.s.c) ? 'columns' : 'rows';
+  const single = firstVal.s.c === firstVal.e.c && firstVal.s.r === firstVal.e.r;
+  const second = vals[1] ? splitRef(vals[1]) : null;
+  const seriesIn = single ? (second && second.s.r !== firstVal.s.r ? 'rows' : 'columns') : firstVal.s.c === firstVal.e.c ? 'columns' : 'rows';
   const hasNames = names.some(Boolean); const hasCats = !!cats;
   const axes = [...arr<any>(plot.catAx), ...arr<any>(plot.valAx), ...arr<any>(plot.dateAx)];
   const axisTitle = (pos: string[]) => { const a = axes.find((x) => pos.includes(x?.axPos?.val) && x.title); return a ? richText(a.title) : ''; };
@@ -238,7 +240,7 @@ export function readChartXml(text: string): ReadChart | null {
     legend: root.legend === undefined ? 'none' : legendPos === 't' ? 'top' : legendPos === 'l' ? 'left' : legendPos === 'r' || legendPos === 'tr' ? 'right' : 'bottom',
     dataLabels: showVal(main) || sers.some(showVal), comboLines, left: 0, top: 0, width: 480, height: 300,
   };
-  return { chart, sheetName, exact: true };
+  return { chart, sheetName, valueRefs: vals as string[] };
 }
 
 export interface DrawingItem { kind: 'image' | 'chart'; rid: string; from: { col: number; colOff: number; row: number; rowOff: number }; to?: { col: number; colOff: number; row: number; rowOff: number }; ext?: { cx: number; cy: number } }

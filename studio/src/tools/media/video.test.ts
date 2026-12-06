@@ -4,8 +4,10 @@ import { Idle, type Mode, type RunContext } from '~/core/types';
 import { withDefaults } from '~/core/runner';
 import { duration, kbps, probeOutput, rate, streamTable, summaryRows, tagRows, type ProbeInfo } from './_probe';
 import { etaText, forgetCapabilities, isAbort, isOffline, pollDelay, progressLine, runJob, type JobStatus } from './_jobs';
+import { probeMedia } from './_device';
+import { CLIP_MP4 } from './_fixtures';
 import { fakeBackend } from './_testkit';
-import tool, { applyCapabilities, CONVERT_PRESETS, convertParams, crfOf, outExt, QUALITY_LEVELS, qualityLabel, sizeRows, unzipImages } from './video';
+import tool, { applyCapabilities, applyDeviceCaps, CONVERT_PRESETS, convertParams, crfOf, outExt, QUALITY_LEVELS, qualityLabel, sizeRows, unzipImages } from './video';
 
 const INFO: ProbeInfo = {
   format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', format_long_name: 'QuickTime / MOV', duration: '3725.5', size: '10485760', bit_rate: '2500000', tags: { title: 'Demo' } },
@@ -66,13 +68,20 @@ describe('Video Tools screen', () => {
   it('keeps known containers and falls back to mp4', () => {
     expect(outExt('a.mov')).toBe('mov'); expect(outExt('a.WEBM')).toBe('webm'); expect(outExt('a.avi')).toBe('mp4'); expect(outExt('noext')).toBe('mp4'); expect(outExt('mkv')).toBe('mp4');
   });
-  it('every mode runs on the backend and waits for a file', async () => {
+  it('every mode waits for a file; eight can run on this device and four are backend only', async () => {
     const b = backend();
-    for (const m of tool.modes!) {
-      expect(m.runsOn).toBe('backend');
-      await expect(run(m, b.api, {})).rejects.toBeInstanceOf(Idle);
-    }
+    for (const m of tool.modes!) await expect(run(m, b.api, {})).rejects.toBeInstanceOf(Idle);
     expect(b.jobs).toHaveLength(0);
+    const either = tool.modes!.filter((m) => m.options?.some((o) => o.id === 'engine')).map((m) => m.id);
+    expect(either).toEqual(['video-converter', 'video-compress', 'video-resize', 'video-rotate', 'video-speed', 'mute-video', 'extract-audio', 'video-to-gif']);
+    for (const m of tool.modes!) {
+      if (either.includes(m.id)) { expect(m.runsOn, m.id).toBeUndefined(); expect(m.usesBackendWhenAvailable, m.id).toBe(true); expect(m.live, m.id).toBe(false); expect(m.options![0].id, m.id).toBe('engine'); }
+      else expect(m.runsOn, m.id).toBe('backend');
+    }
+    const engine = mode('mute-video').options![0];
+    expect(engine.kind === 'select' && [engine.default, ...engine.choices.map((c) => c.value)]).toEqual(['auto', 'auto', 'device', 'backend']);
+    expect(engine.kind === 'select' && engine.choices.map((c) => c.label)).toEqual(['Automatic (this device when it can)', 'This device', 'Backend (ffmpeg)']);
+    expect(tool.needsBackend).toBeUndefined();
     expect(tool.modes!.map((m) => m.id)).not.toContain('video-trim');            // trim and crop live in the visual editor
   });
   it('starts a job for each single-file mode with its default options', async () => {
@@ -106,6 +115,22 @@ describe('Video Tools screen', () => {
     expect(b.jobs[2].params).toMatchObject({ crf: 33, codec: 'av1', hardware: false });   // hardware applies to H.264 and H.265 only
     expect(sizeRows({ source_bytes: 100 }, 150)[0]).toMatchObject({ value: '50.0% larger' });
   });
+  it('reports the final size against the target, and what was done after a miss', async () => {
+    const hit = sizeRows({ source_bytes: 5e6, target_bytes: 1_000_000, estimated_bytes: 1_000_000, video_kbps: 248, passes: 2, codec: 'h264',
+      fallback: 'Software two-pass, after a one-pass result missed the target', pass_note: 'Two-pass, bitrate corrected after a first result' }, 963_000);
+    expect(hit.find((r) => r.label === 'Target size')).toEqual({ label: 'Target size', value: '977 KB: the result is 3.7% under', hint: 'Software two-pass, after a one-pass result missed the target' });
+    expect(hit.find((r) => r.label === 'Video bitrate')).toEqual({ label: 'Video bitrate', value: '248 kbps', hint: 'Two-pass, bitrate corrected after a first result' });
+    expect(hit.find((r) => r.label === 'Final size')!.value).toBe('940 KB');
+    expect(hit.some((r) => r.label === 'Estimated before encoding')).toBe(false);          // with a target, the estimate is the target itself
+    const over = sizeRows({ source_bytes: 5e6, target_bytes: 1_000_000 }, 1_200_000).find((r) => r.label === 'Target size')!;
+    expect(over.value).toMatch(/20\.0% over/); expect(over.hint).toMatch(/Still over the target/);
+    // The backend's notes about the fallback are shown with the result.
+    const b = backend({ source_bytes: 1000, target_bytes: 500, final_bytes: 4, codec: 'h264', passes: 2, video_kbps: 233, notes: ['The hardware encoder came out 20.3% over the target, so the video was encoded again with the software two-pass encoder.'] });
+    const out = await run(mode('video-compress'), b.api, { file: [clip] }, { by: 'size', target: 8, hardware: true });
+    const rows = out.kind === 'multi' && out.parts[1].output.kind === 'kv' ? out.parts[1].output.rows : [];
+    expect(rows.at(-1)).toMatchObject({ label: 'Note', value: expect.stringMatching(/hardware encoder came out 20\.3% over.*software two-pass/) });
+    expect(rows.at(-2)).toMatchObject({ label: 'Engine', value: 'Backend (ffmpeg)' });
+  });
   it('labels CRF values', () => {
     expect([18, 23, 28, 35, 45].map(qualityLabel)).toEqual(['Visually lossless', 'High', 'Balanced', 'Very low', 'Rough']);
     expect(crfOf({ level: '26' })).toBe(26); expect(crfOf({ level: 'custom', crf: 30.4 })).toBe(30);
@@ -129,6 +154,22 @@ describe('Video Tools screen', () => {
     applyCapabilities({ video_encoders: { h264: true, h265: true, vp9: true, av1: true, h264_hw: true, h265_hw: true, prores: true } });
     forgetCapabilities();
   });
+  it('labels each codec with the engine that has it, and drops one that neither has', () => {
+    try {
+      applyCapabilities({ video_encoders: { h264: true, h265: true, vp9: false, av1: false, prores: true } });
+      const list = applyDeviceCaps({ video: ['avc', 'vp9'] });                       // as found by the browser's WebCodecs checks
+      expect(list.map((c) => c.value)).toEqual(['h264', 'h265', 'vp9']);               // AV1: neither engine has it
+      expect(list.map((c) => c.label)).toEqual(['H.264 (plays everywhere)', 'H.265 / HEVC (about 40% smaller, slower) · backend only', 'VP9 (WebM) · this device only']);
+      const conv = mode('video-converter').options!.find((o) => o.id === 'codec')!;
+      expect(conv.kind === 'select' && conv.choices.at(-1)).toEqual({ value: 'prores', label: 'ProRes 422 HQ (editing) · backend only' });
+      // A device with no encoders at all (no WebCodecs): everything the backend has is marked as needing it.
+      expect(applyDeviceCaps({ video: [] }).map((c) => c.label)).toEqual(['H.264 (plays everywhere) · backend only', 'H.265 / HEVC (about 40% smaller, slower) · backend only']);
+    } finally {
+      applyDeviceCaps(null);
+      applyCapabilities({ video_encoders: { h264: true, h265: true, vp9: true, av1: true, h264_hw: true, h265_hw: true, prores: true } });
+    }
+    expect((mode('video-compress').options!.find((o) => o.id === 'codec') as { choices: { label: string }[] }).choices.map((c) => c.label).join()).not.toMatch(/only/);
+  });
   it('builds conversion settings from presets', async () => {
     const base = { audio: 'first', subs: 'none', metadata: 'keep', effort: 'medium', hardware: false, format: 'mkv' };
     expect(convertParams({ ...base, preset: 'web' })).toMatchObject({ format: 'mp4', codec: 'h264', audio_codec: 'aac', max_height: 1080, audio_track: 'first', metadata: 'keep' });
@@ -142,13 +183,14 @@ describe('Video Tools screen', () => {
     const out = await run(mode('video-converter'), b.api, { file: [clip] }, { preset: 'remux', format: 'mkv' });
     const rows = out.kind === 'multi' && out.parts[1].output.kind === 'kv' ? out.parts[1].output.rows : [];
     expect(out.kind === 'multi' && out.parts[0].output).toMatchObject({ filename: 'holiday.mkv' });
-    expect(rows[0].value).toMatch(/no quality lost/); expect(rows.at(-1)).toEqual({ label: 'Note 1', value: 'Subtitle track 1 was left out.' });
+    expect(rows[0].value).toMatch(/no quality lost/); expect(rows.at(-1)).toEqual({ label: 'Note', value: 'Subtitle track 1 was left out.' });
+    expect(rows.at(-2)).toMatchObject({ label: 'Engine', value: 'Backend (ffmpeg)' });
   });
   it('sends the animation options and reports the estimate', async () => {
     const b = backend({ estimated_bytes: 2048, frames: 60, length: 5 });
     const out = await run(mode('video-to-gif'), b.api, { file: [clip] }, { start: 2, end: 7, dither: 'bayer', bayer: 2, colors: '64', loops: '3', palette: 'single' });
     expect(b.jobs[0].params).toMatchObject({ format: 'gif', start: 2, duration: 5, fps: 12, width: 480, loop_count: 3, colors: 64, dither: 'bayer', bayer_scale: 2, palette: 'single', speed: 1, reverse: false });
-    expect(out.kind === 'multi' && out.parts[1].output.kind === 'kv' && out.parts[1].output.rows.map((r) => r.label)).toEqual(['Size', 'Estimated before encoding', 'Frames', 'Length']);
+    expect(out.kind === 'multi' && out.parts[1].output.kind === 'kv' && out.parts[1].output.rows.map((r) => r.label)).toEqual(['Size', 'Estimated before encoding', 'Frames', 'Length', 'Engine']);
     const webp = await run(mode('video-to-gif'), b.api, { file: [clip] }, { format: 'webp', end: 0 });
     expect(b.jobs[1].params).toMatchObject({ format: 'webp', duration: 0 }); expect(webp.kind === 'multi' && webp.parts[0].output).toMatchObject({ kind: 'image', filename: 'holiday.webp' });
     const apng = await run(mode('video-to-gif'), b.api, { file: [clip] }, { format: 'apng' });
@@ -163,7 +205,7 @@ describe('Video Tools screen', () => {
     await run(mode('video-rotate'), b.api, { file: [clip] }, { lossless: true });
     expect(b.jobs[2].params).toEqual({ rotation: '90', lossless: true });
     const copy = await run(mode('extract-audio'), b.api, { file: [clip] }, { format: 'copy', track: '2' });
-    expect(b.jobs[3].params).toEqual({ format: 'copy', track: 2 }); expect(copy).toMatchObject({ filename: 'holiday.m4a' });
+    expect(b.jobs[3].params).toEqual({ format: 'copy', track: 2 }); expect(copy.kind === 'multi' && copy.parts[0].output).toMatchObject({ kind: 'media', type: 'audio', filename: 'holiday.m4a' });
     await run(mode('extract-audio'), b.api, { file: [clip] }, { format: 'opus', quality: '96' });
     expect(b.jobs[4].params).toMatchObject({ format: 'opus', bitrate: 96, track: 1 });
   });
@@ -198,6 +240,68 @@ describe('Video Tools screen', () => {
     expect(out.kind === 'multi' && out.parts.map((p) => p.title)).toEqual(['Summary', 'Loudness', 'Streams', 'Tags', 'Raw ffprobe']);
     expect(out.kind === 'multi' && out.parts[0].output.kind === 'kv' && out.parts[0].output.rows[1]).toEqual({ label: 'File', value: 'holiday.MOV' });
     expect(out.kind === 'multi' && out.parts[1].output.kind === 'kv' && out.parts[1].output.rows[0].value).toBe('-19.2 LUFS');
+  });
+});
+
+describe('Video Tools on this device (a real 3 second MP4; jsdom has no WebCodecs, so only jobs that copy can run here)', () => {
+  const mode = (id: string) => tool.modes!.find((m) => m.id === id)!;
+  const real = () => new File([CLIP_MP4() as BlobPart], 'clip.mp4', { type: 'video/mp4' });
+  const run = (id: string, api: RunContext['api'], opt: Record<string, unknown> = {}) =>
+    Promise.resolve().then(() => mode(id).run({ input: {}, files: { file: [real()] }, opt: { ...withDefaults(mode(id)), ...opt }, api, signal: new AbortController().signal }));
+  const media = (o: Awaited<ReturnType<typeof run>>) => { const m = o.kind === 'multi' ? o.parts[0].output : o; if (m.kind !== 'media') throw new Error('not media'); return m; };
+  const rows = (o: Awaited<ReturnType<typeof run>>) => { const p = o.kind === 'multi' ? o.parts[1].output : null; return p?.kind === 'kv' ? Object.fromEntries(p.rows.map((r) => [r.label, r])) : {}; };
+
+  it('removes the sound here by default: no upload, picture copied', async () => {
+    const b = fakeBackend();
+    const out = await run('mute-video', b.api);
+    expect(b.jobs).toHaveLength(0); expect(b.forms).toHaveLength(0);
+    expect(media(out).filename).toBe('clip-muted.mp4');
+    expect((await probeMedia(media(out).blob))!).toMatchObject({ audio: null, video: { codec: 'avc', width: 64, height: 48 } });
+    expect(rows(out).Engine).toEqual({ label: 'Engine', value: 'This device (WebCodecs)', hint: 'This device can do this job, so nothing is uploaded.' });
+  });
+  it('uses the backend when asked to, even for a job this device could do', async () => {
+    const b = fakeBackend({ result: () => ({ blob: new Blob(['x'], { type: 'video/mp4' }) }) });
+    const out = await run('mute-video', b.api, { engine: 'backend' });
+    expect(b.jobs[0]).toMatchObject({ op: 'mute-video', files: ['file:clip.mp4'] });
+    expect(rows(out).Engine).toMatchObject({ value: 'Backend (ffmpeg)', hint: 'You chose the backend (ffmpeg).' });
+  });
+  it('copies the soundtrack out, turns by the rotation flag and changes the container here', async () => {
+    const b = fakeBackend();
+    const audio = await run('extract-audio', b.api, { format: 'copy' });
+    expect(media(audio)).toMatchObject({ type: 'audio', filename: 'clip.m4a' }); expect(rows(audio).Result.value).toBe('Copied without re-encoding (AAC)');
+    expect((await probeMedia(media(audio).blob))!).toMatchObject({ video: null, audio: { codec: 'aac' } });
+    const turned = await run('video-rotate', b.api, { rotation: '180', lossless: true });
+    expect((await probeMedia(media(turned).blob))!.video).toMatchObject({ rotation: 180, codec: 'avc' }); expect(rows(turned).Note.value).toMatch(/Only the rotation flag was changed/);
+    const mkv = await run('video-converter', b.api, { preset: 'remux', format: 'mkv' });
+    expect(media(mkv).filename).toBe('clip.mkv'); expect((await probeMedia(media(mkv).blob))!.container).toBe('mkv');
+    expect(rows(mkv)).toMatchObject({ Result: { value: 'Streams copied into the new container: no quality lost' }, Video: { value: 'copied (H.264)' }, Audio: { value: 'copied (AAC)' }, Engine: { value: 'This device (WebCodecs)' } });
+    expect(b.jobs).toHaveLength(0);
+  });
+  it('falls back to the backend for a job that needs an encoder this device lacks, and says why', async () => {
+    const b = fakeBackend({ result: () => ({ blob: new Blob(['x'], { type: 'video/mp4' }) }) });
+    const out = await run('video-resize', b.api);
+    expect(b.jobs[0]).toMatchObject({ op: 'video-resize', params: { width: 0, height: 720 } });
+    expect(rows(out).Engine).toMatchObject({ value: 'Backend (ffmpeg)', hint: expect.stringMatching(/no WebCodecs video encoder/) });
+    for (const [id, opt, why] of [['video-compress', {}, /WebCodecs video encoder/], ['video-speed', {}, /WebCodecs video encoder/], ['extract-audio', { format: 'mp3' }, /no freely licensed MP3 encoder/],
+      ['video-converter', { preset: 'editing' }, /ProRes can only be encoded by ffmpeg/], ['video-to-gif', { format: 'apng' }, /APNG is only written by ffmpeg/], ['video-to-gif', {}, /cannot decode the video/]] as const) {
+      const fresh = fakeBackend({ result: () => ({ blob: new Blob(['x'], { type: 'video/mp4' }) }) });
+      const o = await run(id, fresh.api, opt);
+      expect(fresh.jobs, id).toHaveLength(1);
+      const all = o.kind === 'multi' ? o.parts.flatMap((p) => (p.output.kind === 'kv' ? p.output.rows : [])) : [];
+      expect(all.find((r) => r.label === 'Engine'), id).toMatchObject({ value: 'Backend (ffmpeg)', hint: expect.stringMatching(why) });
+    }
+  });
+  it('never uploads when "This device" is chosen: it stops with the reason instead', async () => {
+    const b = fakeBackend();
+    await expect(run('video-resize', b.api, { engine: 'device' })).rejects.toThrow(/cannot run on this device\. This browser has no WebCodecs video encoder.*Set Engine to Automatic or Backend/);
+    await expect(run('video-to-gif', b.api, { engine: 'device' })).rejects.toThrow(/cannot run on this device\. This device cannot decode the video/);
+    await expect(run('extract-audio', b.api, { engine: 'device', format: 'mp3' })).rejects.toThrow(/MP3 cannot be encoded on this device/);
+    expect(b.jobs).toHaveLength(0); expect(b.forms).toHaveLength(0);
+  });
+  it('explains an offline backend after an automatic fallback, instead of only saying it is offline', async () => {
+    await expect(run('video-resize', fakeBackend({ offline: true }).api)).rejects.toThrow(/needs the Devvy backend, which is not running\. This browser has no WebCodecs video encoder/);
+    await expect(run('mute-video', fakeBackend({ offline: true }).api, { engine: 'backend' })).rejects.toThrow(/Backend not connected/);
+    expect(media(await run('mute-video', fakeBackend({ offline: true }).api)).filename).toBe('clip-muted.mp4');     // offline does not matter for what the device can do
   });
 });
 

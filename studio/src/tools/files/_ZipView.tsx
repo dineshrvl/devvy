@@ -14,6 +14,7 @@ interface Item { path: string; file: File }
 interface Progress { done: number; total: number; current: string }
 
 const LEVELS = [{ value: '0', label: 'Store (no compression, fastest)' }, { value: '1', label: 'Fast' }, { value: '6', label: 'Normal' }, { value: '9', label: 'Maximum (smallest, slowest)' }];
+const FORMATS = [{ value: 'zip', label: 'ZIP (opens everywhere)' }, { value: 'tar', label: 'TAR (no compression)' }, { value: 'tar.gz', label: 'TAR.GZ (gzip compressed)' }];
 const CIPHERS = [{ value: 'aes', label: 'AES-256 (strong; 7-Zip, WinZip, Keka, macOS)' }, { value: 'zipcrypto', label: 'ZipCrypto (weak; opens in Windows Explorer)' }];
 const ZIP_TYPES = '.7z,.rar,.tar,.tgz,.gz,.tbz,.tbz2,.bz2,.txz,.xz,.iso,.cab,.cpio,.ar,.deb,.a,.xar,.pkg,.lzh,.lha,.zip,.jar,.war,.docx,.xlsx,.pptx,.epub,.apk,.ipa,.odt,.ods,.odp,.cbz,.kmz,application/zip,application/x-zip-compressed';
 const ratio = (size: number, packed: number) => (size > 0 ? `${Math.max(0, (1 - packed / size) * 100).toFixed(0)}%` : '');
@@ -67,8 +68,10 @@ function CreatePane() {
   const [emptyFolders, setEmptyFolders] = useState<string[]>([]);
   const [name, setName] = useState('archive');
   const [level, setLevel] = useState('6');
+  const [kind, setKind] = useState<'zip' | 'tar' | 'tar.gz'>('zip');
   const [folder, setFolder] = useState('');
-  const [protect, setProtect] = useState(false);
+  const [protect, setProtectRaw] = useState(false);
+  const setProtect = setProtectRaw;
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [cipher, setCipher] = useState('aes');
@@ -86,15 +89,25 @@ function CreatePane() {
   const paths = useMemo(() => archivePaths(items.map((i) => i.path), folder), [items, folder]);
   const folders = useMemo(() => new Set(paths.flatMap((p) => { const parts = p.split('/').slice(0, -1); return parts.map((_, i) => parts.slice(0, i + 1).join('/')); })).size, [paths]);
   const est = estimatePassphrase(password);
-  const base = name.trim().replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]/g, '-') || 'archive';
+  const base = name.trim().replace(/\.(zip|tar|tar\.gz|tgz)$/i, '').replace(/[\\/:*?"<>|]/g, '-') || 'archive';
 
   async function go() {
     if (!items.length || progress) return;
-    if (protect && !password) { setError('Enter a password, or turn password protection off.'); return; }
+    if (kind === 'zip' && protect && !password) { setError('Enter a password, or turn password protection off.'); return; }
     const c = new AbortController(); ctl.current = c;
     setError(''); setDone(null); setProgress({ done: 0, total, current: '' });
     const t0 = performance.now();
     try {
+      if (kind !== 'zip') {
+        // TAR has no encryption of its own; the same path rules as the ZIP (cleaned, inside the optional folder) apply.
+        const names = archivePaths(items.map((i) => i.path), folder);
+        const blob = await packTar(items.map((i, n) => ({ path: names[n], data: i.file, modified: i.file.lastModified })), {
+          gzip: kind === 'tar.gz', level: Math.max(1, Number(level)), folders: archivePaths(emptyFolders, folder), signal: c.signal,
+          onProgress: (d, t) => setProgress({ done: d, total: t, current: kind === 'tar.gz' ? 'Compressing' : '' }),
+        });
+        setDone({ blob, filename: `${base}.${kind}`, ms: performance.now() - t0, files: items.length, size: total, cipher: '' });
+        return;
+      }
       const blob = await packZip(items.map((i) => ({ path: i.path, data: i.file, modified: i.file.lastModified })), {
         level: Number(level), folder, emptyFolders, password: protect ? password : undefined, encryption: cipher as 'aes' | 'zipcrypto', signal: c.signal,
         onProgress: (d, t, current) => setProgress({ done: d, total: t, current }),
@@ -139,10 +152,12 @@ function CreatePane() {
       <div className="space-y-3">
         <div className="space-y-3 rounded-lg border border-line bg-raised/40 p-3">
           <Field label="Archive name"><TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="archive" /></Field>
-          <Field label="Compression"><Select value={level} onChange={setLevel} choices={LEVELS} /></Field>
+          <Field label="Format" help={kind === 'zip' ? undefined : kind === 'tar' ? 'TAR joins the files without compressing them. It is the usual container on Linux and macOS.' : 'TAR.GZ is a TAR compressed as a whole with gzip: the standard archive on Linux and for source code. It has no password protection; encrypt the finished file with File Encryption if needed.'}>
+            <Select value={kind} onChange={(v) => setKind(v as 'zip' | 'tar' | 'tar.gz')} choices={FORMATS} /></Field>
+          {kind !== 'tar' && <Field label="Compression"><Select value={kind === 'tar.gz' && level === '0' ? '1' : level} onChange={setLevel} choices={kind === 'tar.gz' ? LEVELS.slice(1) : LEVELS} /></Field>}
           <Field label="Put everything inside a folder" help="Optional. Leave empty to keep paths as they are."><TextInput value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="Folder name" /></Field>
-          <div className="flex items-center justify-between"><label htmlFor="zip-protect" className="text-xs text-fg">Protect with a password</label><Switch id="zip-protect" checked={protect} onChange={setProtect} /></div>
-          {protect && <>
+          {kind === 'zip' && <div className="flex items-center justify-between"><label htmlFor="zip-protect" className="text-xs text-fg">Protect with a password</label><Switch id="zip-protect" checked={protect} onChange={setProtect} /></div>}
+          {kind === 'zip' && protect && <>
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1"><Field label="Password"><TextInput type={show ? 'text' : 'password'} autoComplete="new-password" className="font-mono" value={password} onChange={(e) => setPassword(e.target.value)} /></Field></div>
               <IconButton label={show ? 'Hide password' : 'Show password'} icon={show ? 'EyeOff' : 'Eye'} className="h-8 w-8" onClick={() => setShow(!show)} />
@@ -150,7 +165,7 @@ function CreatePane() {
             {password && <div className="text-2xs text-fg-subtle">{est.label}: about {est.bits} bits.{est.warnings[0] ? ` ${est.warnings[0]}` : ''}</div>}
             <Field label="Encryption" help={cipher === 'aes' ? 'File contents are encrypted. File names stay readable, as in every standard ZIP. Windows Explorer cannot open AES archives; use 7-Zip there.' : 'ZipCrypto can be broken with modest effort. Use it only when the recipient cannot open AES archives.'}><Select value={cipher} onChange={setCipher} choices={CIPHERS} /></Field>
           </>}
-          <Button variant="primary" size="md" className="w-full" disabled={!items.length || !!progress} onClick={go}><Icon name="FileArchive" size={14} />Create ZIP</Button>
+          <Button variant="primary" size="md" className="w-full" disabled={!items.length || !!progress} onClick={go}><Icon name="FileArchive" size={14} />Create {kind === 'zip' ? 'ZIP' : kind === 'tar' ? 'TAR' : 'TAR.GZ'}</Button>
         </div>
         {progress && <Bar p={progress} onStop={() => ctl.current?.abort()} />}
         {error && <ErrorCard title="Could not create the archive" text={error} />}
@@ -332,8 +347,9 @@ function OpenPane() {
 }
 
 export default function ZipView({ entry }: ToolViewProps) {
-  const [tab, setTab] = useState<Tab>(entry === 'zip-browser' || entry === 'zip-tool' ? 'open' : 'create');
-  useEffect(() => { setTab(entry === 'zip-browser' || entry === 'zip-tool' ? 'open' : 'create'); }, [entry]);
+  const opens = (e?: string) => e === 'zip-browser' || e === 'zip-tool' || e === 'archive-extractor' || e === 'tar-extract';
+  const [tab, setTab] = useState<Tab>(opens(entry) ? 'open' : 'create');
+  useEffect(() => { setTab(opens(entry) ? 'open' : 'create'); }, [entry]);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b border-line bg-panel px-3 py-1.5">

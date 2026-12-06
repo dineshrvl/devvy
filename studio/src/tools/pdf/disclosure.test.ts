@@ -9,9 +9,11 @@ const sources = import.meta.glob<string>(['./*.ts', '!./*.test.ts', '!./_*'], { 
 it('says so on every device mode that sends the file to the backend when it is running', () => {
   const flagged = tools.flatMap((t) => (t.modes ?? []).filter((m) => m.usesBackendWhenAvailable).map((m) => m.id)).sort();
   // Word and PowerPoint to PDF try LibreOffice and the browser engine first; Compress tries the backend's engines first.
-  expect(flagged).toEqual(['docx-to-pdf', 'pdf-compress', 'pptx-to-pdf']);
+  // Search and redact removes text on the backend when it runs, and replaces pages with pictures on this device otherwise.
+  expect(flagged).toEqual(['docx-to-pdf', 'pdf-compress', 'pdf-search-redact', 'pptx-to-pdf']);
   for (const t of tools) for (const m of t.modes ?? []) if (m.usesBackendWhenAvailable) expect(m.runsOn, m.id).not.toBe('backend');
-  expect(tools.filter((t) => t.usesBackendWhenAvailable).map((t) => t.id)).toEqual([]);
+  // PDF Studio is a custom screen: its true redaction and certificate signing send the PDF to the backend.
+  expect(tools.filter((t) => t.usesBackendWhenAvailable).map((t) => t.id)).toEqual(['pdf-workspace']);
 });
 
 it('has no backend call in a screen file without a backend or optional-backend mode', () => {

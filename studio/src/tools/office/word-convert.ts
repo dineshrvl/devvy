@@ -1,6 +1,6 @@
 import { defineTool, Idle, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { oneFile, rename } from '~/tools/_shared/files';
-import { ACCEPT, MIME, blobOf, bytesOf, fileOut, safeName, zipFiles } from './_ooxml';
+import { ACCEPT, blobOf, fileOut, safeName, zipFiles } from './_ooxml';
 
 const DOCX_IN = { id: 'file', kind: 'file' as const, accept: ACCEPT.docx, label: 'Word document (.docx)' };
 const FONTS = ['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Cambria', 'Verdana', 'Courier New'].map((f) => ({ value: f, label: f }));
@@ -347,5 +347,3 @@ export default defineTool({
       } },
   ],
 });
-
-export const _internal = { toMarkdown, mammothHtml, MIME, bytesOf };

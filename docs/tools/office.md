@@ -1,33 +1,2046 @@
 # Sheets & Office
 
-1 screens, 1 tools. [Back to the index](README.md)
+17 screens, 97 tools. [Back to the index](README.md)
 
+- [Cloud Files](#cloud-files)
+- [Excel Convert](#excel-convert)
+- [Excel Tools](#excel-tools)
+- [Excel Viewer](#excel-viewer)
+- [Google Sheets](#google-sheets)
+- [Mail Merge](#mail-merge)
+- [Office File Inspector](#office-file-inspector)
+- [Office to PDF (batch)](#office-to-pdf-batch)
+- [PDF to Excel](#pdf-to-excel)
+- [PowerPoint Convert](#powerpoint-convert)
+- [PowerPoint Tools](#powerpoint-tools)
+- [PowerPoint Viewer](#powerpoint-viewer)
 - [SheetVue](#sheetvue)
+- [Slide Organiser](#slide-organiser)
+- [Word Convert](#word-convert)
+- [Word Tools](#word-tools)
+- [Word Viewer](#word-viewer)
+
+## Cloud Files
+
+Browse Google Drive, OneDrive, SharePoint and Dropbox accounts you have connected: upload, download (Google Docs, Sheets and Slides as Office or PDF files), rename, delete to the bin, make folders and copy share links.
+
+_needs the backend_
+
+A file manager for the cloud accounts you connect to Devvy Studio. Use it to move files between this computer and Google Drive, OneDrive, SharePoint or Dropbox, and to rename, delete and share them. Other document tools use the same connections for "Open from cloud" and "Save to cloud".
+
+1. Press Connections and connect an account. Your browser opens the provider's own sign-in page; approve the request there and return to the app.
+2. Pick the account on the left and open folders by double-clicking. Search looks through the whole account. Paste a link to a file to jump straight to it.
+3. For a Google account, press "Pick from Google Drive" to choose which existing files the app may open. It can only see files you picked this way or that it created.
+4. Select a file and use the buttons above the list: Download, Rename, Copy link, Public link, Delete. Upload and New folder act on the folder you are in.
+5. For a Google Doc, Sheet or Slides file, choose the format next to Download (for example .docx, .xlsx, .pptx or .pdf).
+
+- This screen needs the Devvy backend, which talks to the providers. The app never sees your password: you sign in on the provider's page and the sign-in is kept in this device's keychain.
+- If a provider shows "Not set up", it has no OAuth client ID yet. Connections shows exactly which setting is missing and how to register your own app with the provider.
+- Google uses per-file access by default (the drive.file permission), so the list for a Google account shows only files picked with the app or created by it. Wider access can be turned on with your own client ID.
+- Delete moves the file to the provider's bin (Dropbox: deleted files), where it can be restored. Nothing is removed permanently from here.
+- "Copy link" copies the file's normal web address and does not change who can see it. "Public link" makes a link that anyone who has it can view, and asks first. On Dropbox, public links need the wider access option.
+- Uploading a file whose name is already taken never replaces the existing file: the provider stores it under a numbered name.
+- Google limits converted downloads (Docs, Sheets, Slides as Office or PDF files) to 10 MB.
+- SharePoint sites appear for a Microsoft account only when the SharePoint option is turned on in Connections, which usually needs an administrator's approval.
+
+Also found by searching for: Google Drive files (`google-drive-files`), OneDrive and SharePoint files (`onedrive-files`), Dropbox files (`dropbox-files`), Cloud connections (`cloud-connections`).
+
+## Excel Convert
+
+Convert Excel workbooks to CSV, TSV, JSON, HTML, Markdown, SQL, XML and PDF, and build .xlsx files from CSV, TSV, JSON, HTML tables and Markdown tables.
+
+### Excel to CSV
+
+Search name: `xlsx-to-csv` · runs on the device · updates as you type
+
+Turns each sheet of a workbook into a CSV file (comma-separated text), the format almost every database, script and import screen accepts.
+
+1. Choose the workbook.
+2. Pick First sheet, All sheets, or one sheet by its name or number.
+3. With one sheet the CSV is shown and can be copied or downloaded. With All sheets you get one file per sheet, named after the sheet, and a button that zips them.
+
+Example:
+
+```
+in:  A sheet with Name | Joined | Score and Ada | 31-Mar-24 | 91.50
+out: Name,Joined,Score
+Ada,2024-03-31,91.5
+```
+
+With Cell values set to As displayed the same row is Ada,31-Mar-24,91.50.
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- Values are quoted only when they contain the separator, a quote or a line break. Empty rows at the bottom and empty columns at the right are left out.
+- CSV holds values only: formulas, formatting, merged cells and column widths are not carried over.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Cell values | Stored values gives numbers at full precision and dates as 2024-03-31. As displayed gives the text Excel shows, for example 1,234.50 or 31-Mar-24. One of: Stored values (full precision, ISO dates), As displayed in the sheet | Stored values (full precision, ISO dates) |
+| Separator | Excel in many European locales expects semicolons. One of: Comma, Semicolon, Pipe | Comma |
+| Add a UTF-8 mark so Excel shows accents correctly | Adds the byte order mark at the start of each downloaded file. Excel on Windows needs it to read non-English characters in a CSV; most other programs do not. On or off | Off |
+| Quote every value | On or off | Off |
+| Neutralise text that starts with = + - @ | Puts an apostrophe before such text so a spreadsheet program does not run it as a formula when the CSV is opened. Turn on for files that contain text typed by other people. On or off | Off |
+
+### Excel to TSV
+
+Search name: `xlsx-to-tsv` · runs on the device · updates as you type
+
+Turns each sheet into tab-separated text (TSV). Paste it straight into another spreadsheet or use it where values contain many commas.
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- A value that itself contains a tab or a line break is quoted, as in CSV.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Cell values | Stored values gives numbers at full precision and dates as 2024-03-31. As displayed gives the text Excel shows, for example 1,234.50 or 31-Mar-24. One of: Stored values (full precision, ISO dates), As displayed in the sheet | Stored values (full precision, ISO dates) |
+
+### Excel to JSON
+
+Search name: `xlsx-to-json` · runs on the device · updates as you type
+
+Turns a sheet into JSON. With objects, the first row gives the key names and every later row becomes one object.
+
+Example:
+
+```
+in:  Name | Score | Passed
+Ada | 91.5 | TRUE
+out: [
+  {
+    "Name": "Ada",
+    "Score": 91.5,
+    "Passed": true
+  }
+]
+```
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- With All sheets the result is one object with a key per sheet name.
+- Repeated column names get a number (Name, Name 2) and unnamed columns become Column 3 and so on. Completely empty rows are skipped in object form.
+- Dates are written as text in ISO form (2024-03-31, or 2024-03-31T14:30:00 when the cell has a time).
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Each row as | One of: An object keyed by column name, An array of values | An object keyed by column name |
+| First row holds column names | On or off | On |
+| Value types | One of: Numbers, booleans and ISO dates, Everything as the text shown in the sheet | Numbers, booleans and ISO dates |
+| Empty cells | One of: null, Leave the key out, Empty text "" | null |
+| Indent | One of: 2 spaces, 4 spaces, Compact, one line | 2 spaces |
+
+### Excel to HTML table
+
+Search name: `xlsx-to-html` · runs on the device · updates as you type
+
+Turns sheets into HTML tables you can paste into a web page, an email or a CMS. The preview shows how it looks; Copy gives the markup.
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- The table carries cell text only. Number cells get class="n" so they can be right-aligned. Cell colours, fonts and merged cells are not reproduced; for a faithful look use Excel to PDF.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Cell values | Stored values gives numbers at full precision and dates as 2024-03-31. As displayed gives the text Excel shows, for example 1,234.50 or 31-Mar-24. One of: Stored values (full precision, ISO dates), As displayed in the sheet | Stored values (full precision, ISO dates) |
+| First row holds column names | On or off | On |
+| Output | One of: A complete page with simple styling, Only the <table> markup | A complete page with simple styling |
+
+### Excel to Markdown table
+
+Search name: `xlsx-to-markdown` · runs on the device · updates as you type
+
+Turns a sheet into a Markdown table. Columns are padded so the source is readable, and columns that hold only numbers are right-aligned.
+
+Example:
+
+```
+in:  Item | Qty
+Pen | 12
+out: | Item | Qty |
+| ---- | --: |
+| Pen  |  12 |
+```
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- A | inside a cell is escaped and a line break becomes <br>. With All sheets each table gets a heading with the sheet name.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Cell values | Stored values gives numbers at full precision and dates as 2024-03-31. As displayed gives the text Excel shows, for example 1,234.50 or 31-Mar-24. One of: Stored values (full precision, ISO dates), As displayed in the sheet | As displayed in the sheet |
+| First row holds column names | On or off | On |
+
+### Excel to SQL
+
+Search name: `xlsx-to-sql` · runs on the device · updates as you type
+
+Writes the SQL that recreates a sheet as a database table: a CREATE TABLE statement with a type worked out for each column, then INSERT statements for the rows. The first row must hold the column names.
+
+Example:
+
+```
+in:  Name | Joined | Score
+Ada | 2024-03-31 | 91.5
+out: CREATE TABLE "sheet1" (
+  "name" TEXT NOT NULL,
+  "joined" DATE NOT NULL,
+  "score" NUMERIC NOT NULL
+);
+
+INSERT INTO "sheet1" ("name", "joined", "score") VALUES ('Ada', '2024-03-31', 91.5);
+```
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- Types: a column of whole numbers is INTEGER (BIGINT past 2,147,483,647), other numbers are NUMERIC or DECIMAL, TRUE/FALSE is BOOLEAN (BIT or 0/1 where the database has no boolean), date cells are DATE or TIMESTAMP, anything mixed is text. A column with no empty cells is NOT NULL.
+- Quotes in text are doubled, and backslashes too for MySQL. Identifiers are quoted in the style of the chosen database. Review the script before running it against real data.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Database | One of: PostgreSQL, MySQL / MariaDB, SQLite, SQL Server, Oracle | PostgreSQL |
+| Table name | Left empty, each table is named after its sheet. Names are lower-cased and spaces become underscores. Text. Accepts {{variables}}. |  |
+| Include CREATE TABLE | On or off | On |
+| Include DROP TABLE first | On or off | Off |
+| Rows per INSERT | Several rows per statement load much faster. Oracle always gets one row per statement. Number, from 1 to 1000 | 500 |
+
+### Excel to XML
+
+Search name: `xlsx-to-xml` · runs on the device · updates as you type
+
+Turns a sheet into a simple XML document: a root element holding one element per row.
+
+Example:
+
+```
+in:  Name | Score
+Ada | 91.5
+out: <?xml version="1.0" encoding="UTF-8"?>
+<rows>
+  <row>
+    <Name>Ada</Name>
+    <Score>91.5</Score>
+  </row>
+</rows>
+```
+
+- Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. Formulas are exported as their last calculated result. Hidden sheets are included when All sheets is chosen.
+- Column names are made into valid element names: characters XML does not allow become underscores and a name that starts with a digit gets a leading underscore. With All sheets, each sheet becomes its own file.
+- This is plain data XML, not the Excel 2003 "XML Spreadsheet" format.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Cell values | Stored values gives numbers at full precision and dates as 2024-03-31. As displayed gives the text Excel shows, for example 1,234.50 or 31-Mar-24. One of: Stored values (full precision, ISO dates), As displayed in the sheet | Stored values (full precision, ISO dates) |
+| First row holds column names | On or off | On |
+| Root element | Text. Accepts {{variables}}. | rows |
+| Row element | Text. Accepts {{variables}}. | row |
+| Values as attributes instead of child elements | On or off | Off |
+
+### Excel to PDF
+
+Search name: `xlsx-to-pdf` · runs on the device · press Run
+
+Makes a PDF of the chosen sheets. Each sheet starts on a new page as a table of the values as they are displayed, and the Summary tab says which method was used.
+
+- With the Devvy backend running, its browser engine prints the tables: merged cells are joined, long text wraps, every script is drawn and the text can be selected. Without it the PDF is drawn on this device as a plain grid: long values are cut to the column width and characters outside Latin, Greek and Cyrillic may show as "?".
+- This is a table print, not a copy of Excel's own print layout: cell colours, fonts, borders, charts, pictures, print areas and page breaks set in Excel are not reproduced. For that, print to PDF from Excel or from SheetVue.
+- Hidden rows and columns are left out. Very wide sheets are printed in a smaller type size; past about 20 columns consider landscape A3.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | All sheets |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Paper | One of: A4, A3, A5, Letter, Legal, Tabloid | A4 |
+| Orientation | One of: Automatic (landscape for wide sheets), Portrait, Landscape | Automatic (landscape for wide sheets) |
+| Repeat the first row on every page | On or off | On |
+| Convert with | Best available sends the sheet content to the Devvy backend on this computer when it is running, for a better result. This device only never sends anything. One of: Best available, This device only | Best available |
+
+### CSV or TSV to Excel
+
+Search name: `csv-to-xlsx` · runs on the device · updates as you type
+
+Turns CSV or TSV text into a real Excel workbook. Unlike opening a CSV in Excel directly, nothing is guessed silently: codes with leading zeros stay intact and you choose how ambiguous dates are read.
+
+1. Choose one or more files, or paste the text.
+2. Check the Summary tab: it shows how many cells became numbers, dates or booleans.
+3. Download the workbook from the Workbook tab.
+
+Example:
+
+```
+in:  id,joined,score
+007,2024-03-31,91.5
+out: A workbook where 007 is text, 2024-03-31 is a date cell and 91.5 is a number.
+```
+
+- Files are read as UTF-8. The separator is detected from the first lines unless you set it. Quoted values may contain separators and line breaks.
+- Each file becomes a sheet named after the file. Sheet names are cut to Excel's limit of 31 characters.
+- An .xlsx sheet holds at most 1,048,576 rows and 16,384 columns.
+
+Input:
+
+- CSV or TSV files: one or more files (.csv, .tsv, .tab, .txt, text/csv, text/plain). Drop, browse or paste.
+- or paste the text: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Separator | One of: Detect, Comma, Semicolon, Tab, Pipe | Detect |
+| First row holds column names | On or off | On |
+| Detect numbers, dates and TRUE/FALSE | On: 1234.5, 1,234.50, 12%, 2024-03-31 and TRUE become real numbers, dates and booleans. Values with leading zeros (007) and numbers longer than 15 digits always stay text so they are not damaged. Off: every cell is text. On or off | On |
+| Dates written as 31/03/2024 | ISO dates (2024-03-31) are always recognised. Slash and dot dates are ambiguous, so say which order the file uses or leave them as text. One of: Leave as text, Read as day/month/year, Read as month/day/year | Leave as text |
+| Bold, shaded header row | On or off | On |
+| Freeze the header row | On or off | On |
+| Add filter buttons to the header | On or off | On |
+| Fit column widths to the content | On or off | On |
+
+### JSON to Excel
+
+Search name: `json-to-xlsx` · runs on the device · updates as you type
+
+Turns JSON into a workbook. An array of objects becomes one sheet with a column per key; an object holding several arrays becomes one sheet per key.
+
+Example:
+
+```
+in:  [{"name":"Ada","address":{"city":"London"},"tags":["a","b"]}]
+out: Columns: name | address.city | tags, with the row Ada | London | a, b
+```
+
+- Columns appear in the order their keys are first seen. Nested objects are flattened to dotted column names; arrays of plain values are joined with commas and arrays of objects are kept as JSON text in the cell.
+- An array of arrays is written as it is, row by row.
+
+Input:
+
+- JSON file: one file (.json, application/json). Drop, browse or paste.
+- or paste JSON: text (json). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Bold, shaded header row | On or off | On |
+| Freeze the header row | On or off | On |
+| Add filter buttons to the header | On or off | On |
+| Fit column widths to the content | On or off | On |
+| Turn ISO date text into date cells | JSON has no date type. On: text such as "2024-03-31" or "2024-03-31T14:30:00" becomes a date cell. JSON numbers and booleans always keep their type; other text stays text. On or off | On |
+
+### HTML table to Excel
+
+Search name: `html-table-to-xlsx` · runs on the device · updates as you type
+
+Pulls the tables out of HTML and writes them to a workbook, one sheet per table. Use it for a saved web page or for table markup copied from a page's source.
+
+- A cell that spans several columns or rows keeps its text in the first cell and leaves the others empty. Tags inside a cell are dropped and <br> becomes a line break. Nested tables are each read as their own sheet.
+- A sheet is named after the table's caption or id when it has one, otherwise Table 1, Table 2 and so on.
+- The HTML is parsed, never run: scripts in it do nothing and nothing is fetched from the web.
+
+Input:
+
+- HTML file: one file (.html, .htm, text/html). Drop, browse or paste.
+- or paste HTML: text (html). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| First row holds column names | On or off | On |
+| Detect numbers, dates and TRUE/FALSE | On: 1234.5, 1,234.50, 12%, 2024-03-31 and TRUE become real numbers, dates and booleans. Values with leading zeros (007) and numbers longer than 15 digits always stay text so they are not damaged. Off: every cell is text. On or off | On |
+| Dates written as 31/03/2024 | ISO dates (2024-03-31) are always recognised. Slash and dot dates are ambiguous, so say which order the file uses or leave them as text. One of: Leave as text, Read as day/month/year, Read as month/day/year | Leave as text |
+| Bold, shaded header row | On or off | On |
+| Freeze the header row | On or off | On |
+| Add filter buttons to the header | On or off | On |
+| Fit column widths to the content | On or off | On |
+
+### Markdown table to Excel
+
+Search name: `markdown-table-to-xlsx` · runs on the device · updates as you type
+
+Finds the pipe tables in Markdown text and writes each one to its own sheet.
+
+- A table needs a header line followed by a line of dashes, as in GitHub Markdown. Bold, italic, code and link marks are removed from the cell text; \| is read as a literal |.
+- A sheet is named after the nearest heading above its table, otherwise Table 1, Table 2 and so on.
+
+Input:
+
+- Markdown file: one file (.md, .markdown, .txt, text/markdown, text/plain). Drop, browse or paste.
+- or paste Markdown: text (markdown). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Detect numbers, dates and TRUE/FALSE | On: 1234.5, 1,234.50, 12%, 2024-03-31 and TRUE become real numbers, dates and booleans. Values with leading zeros (007) and numbers longer than 15 digits always stay text so they are not damaged. Off: every cell is text. On or off | On |
+| Dates written as 31/03/2024 | ISO dates (2024-03-31) are always recognised. Slash and dot dates are ambiguous, so say which order the file uses or leave them as text. One of: Leave as text, Read as day/month/year, Read as month/day/year | Leave as text |
+| Bold, shaded header row | On or off | On |
+| Freeze the header row | On or off | On |
+| Add filter buttons to the header | On or off | On |
+| Fit column widths to the content | On or off | On |
+
+## Excel Tools
+
+Merge, split, combine and compare workbooks, remove duplicates, clean data, pivot and unpivot, find and replace, audit formulas and links, turn formulas into values, remove protection and metadata.
+
+### Merge workbooks
+
+Search name: `xlsx-merge` · runs on the device · updates as you type
+
+Joins several spreadsheets. Sheets side by side copies every sheet into one workbook. Rows appended stacks the rows of all files into a single table, which is what you want for monthly exports that share the same columns.
+
+1. Add the files (.xlsx, .xls, .ods, .csv or .tsv, mixed freely).
+2. Choose how to merge. For Rows appended, leave the header option on when the files have a header row.
+3. Download the merged workbook. The Summary tab lists what came from each file.
+
+Example:
+
+```
+in:  jan.csv with Name,Total and feb.csv with Total,Name,Region
+out: One sheet with Source file | Name | Total | Region; January rows have an empty Region.
+```
+
+- Header matching ignores upper and lower case and spaces around the name. Empty rows are skipped.
+- With sheets side by side, a sheet name already in use gets the file name in front, cut to Excel's 31 characters.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheets to merge: one or more files (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Merge as | One of: Sheets side by side in one workbook, Rows appended into one sheet | Sheets side by side in one workbook |
+| Take from each file | One of: Every sheet, Only the first sheet | Every sheet |
+| First row holds column names | On: columns are matched by their header text, so files with columns in a different order, or with extra columns, line up correctly. Off: columns are matched by position. On or off | On |
+| Add a column naming the source file | On or off | On |
+
+### Split a sheet
+
+Search name: `xlsx-split` · runs on the device · updates as you type
+
+Breaks a large sheet into parts: one part for each distinct value of a column (one file per region, per customer, per month), or parts of a fixed number of rows. It can also save every sheet of a workbook as its own file.
+
+1. Choose the file and, if it is not the first sheet, name the sheet.
+2. For a split by column, type the column's header text or letter.
+3. Run. Each part repeats the header row. Use the zip button to download all parts at once.
+
+- Parts are named after the column value; characters that are not allowed in file names are replaced. Rows with an empty value go to a part called (blank).
+- A split by column into sheets is limited by Excel's 31-character sheet names; values that are longer are cut and numbered.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheet | The name on the sheet tab, or its position counting from 1. Leave empty for the first sheet. Text. Accepts {{variables}}. |  |
+| First row holds column names | On or off | On |
+| Split by | One of: Each distinct value in a column, A fixed number of rows, Each sheet of the workbook into its own file | Each distinct value in a column |
+| Column | Give a column by its header text, its letter (A, B, AA) or its number counting from 1. Text. Accepts {{variables}}. |  |
+| Rows per part | Number, from 1 | 1000 |
+| Write parts as | One of: Separate .xlsx files, Sheets of one workbook, Separate .csv files | Separate .xlsx files |
+
+### Combine sheets into one
+
+Search name: `xlsx-combine-sheets` · runs on the device · updates as you type
+
+Turns a workbook with one sheet per month, region or person into a single table, with a column that says which sheet each row came from.
+
+- Columns are matched by header text, ignoring case. A column that exists in only some sheets is left empty for the others.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| First row holds column names | On: columns are matched by header text across sheets. Off: by position. On or off | On |
+| Add a column with the sheet name | On or off | On |
+| Include hidden sheets | On or off | Off |
+
+### Compare two workbooks
+
+Search name: `xlsx-compare` · runs on the device · updates as you type
+
+Shows what differs between two versions of a workbook. Sheets are paired by name. You get a count per sheet, a table of every differing cell with its old and new value, and a copy of the newer workbook with the differences coloured.
+
+1. Choose the original file and the changed file.
+2. If rows may have been inserted, deleted or sorted, enter the column that identifies a row (for example ID) in Match rows by column.
+3. Read the Differences tab, or download the highlighted workbook: yellow is changed, green is added, red is removed (the old value is written back into the cell so you can see it).
+
+- Numbers are equal when they match to nine significant digits, so tiny floating-point noise is not reported. Text is compared exactly, including case and spaces.
+- Formatting changes (colours, fonts, widths) are not compared, only cell content.
+- With a key column, rows that exist only in the original are listed at the bottom of the highlighted sheet in red. Rows with a repeated key are matched once, in order.
+- A sheet that exists in only one file is reported in the summary and not compared cell by cell.
+- The highlighted workbook carries values only, not the original formatting.
+
+Input:
+
+- Original (before): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+- Changed (after): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Match rows by column | Leave empty to compare cell by cell in place (A1 with A1). Enter a column that identifies each row, such as an ID, and rows are matched by that value instead, so inserted, deleted or re-sorted rows are reported as such rather than as hundreds of changed cells. Give a column by its header text, its letter (A, B, AA) or its number counting from 1. Text. Accepts {{variables}}. |  |
+| Compare | One of: Values, Formulas where a cell has one, values elsewhere | Values |
+
+### Remove duplicate rows
+
+Search name: `xlsx-remove-duplicates` · runs on the device · updates as you type
+
+Removes repeated rows from a sheet, like Excel's Remove Duplicates, and also lists which rows were removed so you can check them.
+
+Example:
+
+```
+in:  Email column with a@x.com, A@x.com, b@x.com and Ignore case on
+out: Rows 2 and 4 kept; row 3 removed.
+```
+
+- Row numbers in the Removed rows tab are the row numbers of the original sheet.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheet | The name on the sheet tab, or its position counting from 1. Leave empty for the first sheet. Text. Accepts {{variables}}. |  |
+| First row holds column names | On or off | On |
+| Compare only these columns | A comma-separated list, for example Email, Phone. Two rows are duplicates when they match in every listed column. Give a column by its header text, its letter (A, B, AA) or its number counting from 1. Text. Accepts {{variables}}. |  |
+| Ignore upper and lower case | On or off | Off |
+| Ignore spaces around values | On or off | On |
+| Keep | One of: The first of each set, The last of each set | The first of each set |
+
+### Clean data
+
+Search name: `xlsx-clean` · runs on the device · updates as you type
+
+Fixes the usual problems in exported or hand-typed data in one pass, and reports how many cells each fix touched.
+
+Example:
+
+```
+in:  "  Ada  Lovelace " | "1,234.50" | "2024-03-31" (all text)
+out: "Ada Lovelace" | 1234.5 (number) | 31 March 2024 (date)
+```
+
+- The header row is never converted to numbers or dates.
+- Cells that already hold real numbers or dates are not touched. Formulas are kept.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheets | One of: All sheets, One sheet | All sheets |
+| Sheet | The name on the sheet tab, or its position counting from 1. Leave empty for the first sheet. Text. Accepts {{variables}}. |  |
+| First row holds column names | On or off | On |
+| Trim spaces and collapse repeated spaces | On or off | On |
+| Remove invisible characters | Zero-width spaces, soft hyphens and control characters are removed, and non-breaking spaces become ordinary spaces. These often arrive with data copied from web pages and stop lookups from matching. On or off | On |
+| Turn numbers stored as text into numbers | Text such as 1234.5, 1,234.50 or 12% becomes a number. Text with leading zeros (007) or more than 15 digits is left alone so codes and card numbers are not damaged. On or off | On |
+| Turn date text into dates | Converted dates are shown as yyyy-mm-dd so every date in the column looks the same. One of: No, Only 2024-03-31 style, Also 31/03/2024 (day first), Also 03/31/2024 (month first) | Only 2024-03-31 style |
+| Remove empty rows | On or off | On |
+| Remove empty columns | On or off | On |
+
+### Unpivot (wide to long)
+
+Search name: `xlsx-unpivot` · runs on the device · updates as you type
+
+Reshapes a cross-tab into a list: each value cell becomes its own row with the column heading beside it. Databases, pivot tables and charts want data in this long form.
+
+Example:
+
+```
+in:  Product | Jan | Feb
+Pen | 10 | 12
+out: Product | Attribute | Value
+Pen | Jan | 10
+Pen | Feb | 12
+```
+
+- The first row must hold the column names.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheet | The name on the sheet tab, or its position counting from 1. Leave empty for the first sheet. Text. Accepts {{variables}}. |  |
+| Columns to keep as they are | The columns that identify a row. Every other column is turned into rows. Comma-separated. Give a column by its header text, its letter (A, B, AA) or its number counting from 1. Text. Accepts {{variables}}. | 1 |
+| Name for the new name column | Text. Accepts {{variables}}. | Attribute |
+| Name for the new value column | Text. Accepts {{variables}}. | Value |
+| Skip empty cells | On or off | On |
+
+### Pivot (summarise)
+
+Search name: `xlsx-pivot` · runs on the device · updates as you type
+
+Builds a summary table from a list: group the rows by one or more fields, optionally spread a second field across the columns, and total a value field. The result is plain values, so it can be sent on or loaded anywhere.
+
+1. Choose the file. The first row must hold the column names.
+2. Enter the row fields and the value field. Add a column field for a cross-tab.
+3. Pick how to summarise and run.
+
+Example:
+
+```
+in:  Region | Month | Amount
+North | Jan | 10
+North | Feb | 5
+South | Jan | 7
+out: Region | Jan | Feb | Total
+North | 10 | 5 | 15
+South | 7 |  | 7
+Total | 17 | 5 | 22
+```
+
+- Sum, average, smallest and largest use number cells only; text in the value field is ignored by them.
+- Rows and columns appear in the order their values are first seen. Sort the source first for a different order.
+- This writes static values. For a pivot table that updates when the data changes, use the pivot table in SheetVue or Excel.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheet | The name on the sheet tab, or its position counting from 1. Leave empty for the first sheet. Text. Accepts {{variables}}. |  |
+| Row fields | One row is made for each distinct combination of these columns. Comma-separated. Give a column by its header text, its letter (A, B, AA) or its number counting from 1. Text. Accepts {{variables}}. |  |
+| Column field (optional) | Each distinct value of this column becomes a column of the result. Text. Accepts {{variables}}. |  |
+| Value field | Text. Accepts {{variables}}. |  |
+| Summarise by | One of: Sum, Count of non-empty cells, Average, Smallest, Largest, Count of distinct values, First value (reshape without summarising) | Sum |
+| Add totals | On or off | On |
+
+### Transpose
+
+Search name: `xlsx-transpose` · runs on the device · updates as you type
+
+Turns rows into columns and columns into rows, so the first row becomes the first column.
+
+- Formulas are replaced by their values, because their cell references would point to the wrong cells after the swap. Merged cells are unmerged.
+- A sheet may have at most 16,384 columns, so a sheet with more rows than that cannot be transposed.
+- The result is a new workbook built from the cell values: numbers, dates, text, number formats and column widths are kept, and formulas in sheets that are not changed are kept. Cell colours, fonts, borders, charts, pictures and conditional formatting are not carried over. To change a workbook and keep all of that, edit it in SheetVue.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv, .tab, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sheet | The name on the sheet tab, or its position counting from 1. Leave empty for the first sheet. Text. Accepts {{variables}}. |  |
+
+### Find and replace across sheets
+
+Search name: `xlsx-find-replace` · runs on the device · updates as you type
+
+Replaces text in all sheets of a workbook in one go and tells you how many cells changed. Formatting, charts and everything else in the file are left untouched.
+
+1. Choose the workbook and type what to find and what to put in its place.
+2. Run, then check the Changes tab, which shows the first 50 values before and after.
+3. Download the workbook.
+
+Example:
+
+```
+in:  Find: Ltd\.?$   Replace: Limited   (Regular expression on)
+out: "Acme Ltd." becomes "Acme Limited"
+```
+
+- Text cells are searched in every sheet, including hidden ones. Numbers and dates are not text and are not changed; nor are sheet names, comments, headers and footers or text in charts and shapes.
+- Cells that share the same text are stored once in an .xlsx, so the count is of distinct texts changed, which can be lower than the number of cells you see change.
+- Inside a cell with mixed formatting (part bold, say), a match within one formatted part keeps the formatting. A match that spans parts takes the formatting of the part where it starts.
+- The change is made inside the original file, so everything else (styles, charts, pictures, formulas, macros) stays exactly as it was. Only .xlsx and .xlsm files are accepted; save an .xls or .ods file as .xlsx first.
+
+Input:
+
+- Excel workbook (.xlsx, .xlsm): one file (.xlsx, .xlsm, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Find | Text. Accepts {{variables}}. |  |
+| Replace with | Text. Accepts {{variables}}. |  |
+| Regular expression | Treat Find as a JavaScript regular expression. In Replace with, $1 and $2 insert captured groups. On or off | Off |
+| Match case | On or off | Off |
+| Match the whole cell only | On or off | Off |
+| Also inside formulas | Replaces within formula text too, for example to point formulas at a renamed sheet. Stored results are not recalculated here; Excel recalculates when the file is opened. On or off | Off |
+
+### List formulas, names, links and hidden parts
+
+Search name: `xlsx-audit` · runs on the device · updates as you type
+
+Lays out what is inside a workbook besides the visible values: all formulas, the defined names, links to other files or the web, sheets that are hidden, and the data-validation rules. Use it before sharing a file or when taking over someone else's workbook.
+
+- Hidden sheets come in two kinds. "hidden" can be shown again from the sheet tab menu in Excel. "veryHidden" does not appear in that menu at all and can only be shown from the VBA editor or a tool such as this one.
+- External links are relationships to things outside the file: other workbooks used in formulas, hyperlinks, linked pictures and data connections. They can reveal file paths and server names.
+- The formula list shows at most 10,000 formulas; the Summary tab gives the full count. Nothing in the file is changed.
+
+Input:
+
+- Excel workbook (.xlsx, .xlsm): one file (.xlsx, .xlsm, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). Drop, browse or paste.
+
+### Convert formulas to values
+
+Search name: `xlsx-formulas-to-values` · runs on the device · updates as you type
+
+Makes a copy of the workbook in which each formula cell holds the number or text it last showed. Use it to send results without the workings, to break links to other workbooks, or to stop values changing.
+
+- The values are the results stored in the file when it was last saved in Excel. This tool does not recalculate. A file written by a program that does not store results has formula cells with no value; those become empty and are counted in the summary.
+- Defined names, data validation and conditional-formatting rules that contain formulas are left in place.
+- The change is made inside the original file, so everything else (styles, charts, pictures, formulas, macros) stays exactly as it was. Only .xlsx and .xlsm files are accepted; save an .xls or .ods file as .xlsx first.
+
+Input:
+
+- Excel workbook (.xlsx, .xlsm): one file (.xlsx, .xlsm, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Only this sheet | The exact name on the sheet tab. Leave empty to convert every sheet. Text. Accepts {{variables}}. |  |
+
+### Remove sheet protection
+
+Search name: `xlsx-unprotect` · runs on the device · updates as you type
+
+Removes editing restrictions from a workbook: "Protect Sheet" (locked cells), "Protect Workbook" (locked structure, so sheets cannot be added, renamed or unhidden), ranges that need a password to edit, and the "read-only recommended" prompt. Use it on your own files when the protection password is lost.
+
+- This removes editing restrictions, not a file-open password. Sheet protection does not encrypt anything: the file can already be opened and read by anyone, and the restriction is only a flag inside it, which is why it can be removed without the password. A workbook that asks for a password before it opens is encrypted and is a different matter: use Remove file-open password, which needs the password.
+- Only use this on workbooks you own or are allowed to change.
+- The change is made inside the original file, so everything else (styles, charts, pictures, formulas, macros) stays exactly as it was. Only .xlsx and .xlsm files are accepted; save an .xls or .ods file as .xlsx first.
+
+Input:
+
+- Excel workbook (.xlsx, .xlsm): one file (.xlsx, .xlsm, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). Drop, browse or paste.
+
+### Remove file-open password
+
+Search name: `office-remove-open-password` · runs on the backend · press Run
+
+Takes a workbook, document or presentation that asks for a password when opened and saves a copy that opens without one. You must know the password: the file is truly encrypted and cannot be opened without it.
+
+1. Choose the file and type its password.
+2. Run. The decrypted copy is checked to be a valid Office file before it is returned.
+
+- This runs on the Devvy backend, which must be running. The file and the password are sent to it; nothing is kept after the response.
+- Supported: the standard encryption of Office 2010 and later ("agile" encryption, AES) and of Office 2007 ("standard" encryption, AES-128). The older binary formats (.xls, .doc, .ppt) are not supported.
+- Setting a file-open password is not available. openpyxl, python-docx and python-pptx cannot write encrypted files, and Devvy does not ship an encryptor it cannot verify against Office itself. To add a password, use File > Info > Protect > Encrypt with Password in Excel, Word or PowerPoint, or File > Save As with "Save with password" in LibreOffice.
+- A password that only restricts editing (sheet protection) is a different thing: use Remove sheet protection.
+
+Input:
+
+- Password-protected file (.xlsx, .docx, .pptx): one file (.docx, .docm, .xlsx, .xlsm, .pptx, .pptm). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Password | The password that opens the file. It is sent with the file to the Devvy backend on this computer and is not stored. Text. Accepts {{variables}}. |  |
+
+### Workbook properties and metadata removal
+
+Search name: `xlsx-properties` · runs on the device · updates as you type
+
+Shows who created and last saved a workbook, with which program and when. Remove personal metadata saves a copy without those details, like Excel's Document Inspector.
+
+- Removed: author, last modified by, title, subject, keywords, comments, category, company, manager, custom properties, the saved file path, and the author names on cell comments (replaced by "Author"). Created and modified dates are kept.
+- Not removed: the content itself. Names typed into cells, hidden sheets, defined names and links to other files stay; check them with "List formulas, names, links and hidden parts".
+- The change is made inside the original file, so everything else (styles, charts, pictures, formulas, macros) stays exactly as it was. Only .xlsx and .xlsm files are accepted; save an .xls or .ods file as .xlsx first.
+
+Input:
+
+- Excel workbook (.xlsx, .xlsm): one file (.xlsx, .xlsm, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Action | One of: Show properties, Remove personal metadata | Show properties |
+
+## Excel Viewer
+
+Open .xlsx, .xls, .ods and .csv files quickly and read-only: sheet tabs, formatted values, frozen header, column filters and sort, search, and a cell inspector for value, formula and format.
+
+Opens a spreadsheet for reading on a computer without Excel, and faster than a full editor for large files. It shows every sheet as a tab with values formatted as the file specifies, lets you filter, sort and search, and shows what is really stored in any cell. Nothing in the file is changed and it never leaves this device. To edit the file, use SheetVue.
+
+1. Choose Open, or drop a file on the screen. It reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv and .txt (XLSX viewer, XLS and ODS viewer).
+2. Switch sheets with the tabs at the bottom. Hidden sheets are listed too, marked "(hidden)".
+3. Header row keeps the first row fixed at the top as column names. Turn it off for sheets that have no header.
+4. To sort, click a column letter: once for ascending, again for descending, a third time to return to file order. To filter, press the filter button and type in the box under a column; rows are kept when that cell contains the text. Several filters combine.
+5. Search finds text in the cells of the current sheet, including inside formulas. Enter goes to the next match and Shift+Enter to the previous one.
+6. Inspect a cell: click it. The strip above the grid shows what the cell displays, the value actually stored, its type, its formula if it has one, and its number format. Arrow keys move the selection and Ctrl/Cmd+C copies the cell.
+7. Open in SheetVue to edit switches to the spreadsheet editor, where you open the same file to change and save it.
+
+- Dates are stored in spreadsheets as numbers (days since 1900). The inspector shows that number beside the date so you can tell a real date from text that looks like one.
+- Formulas show their last saved result, in italics; the viewer does not recalculate. A workbook saved by a program that does not store results shows those cells empty.
+- Sorting and filtering change only what you see. Numbers sort before text, and empty cells always go last.
+- Cell colours, fonts, borders, merged-cell layout, charts and pictures are not drawn: this is a fast data view. The status bar says how many merged ranges the sheet has. For the full look, open the file in SheetVue.
+- Rows are drawn as you scroll, so sheets with hundreds of thousands of rows stay responsive. At most the first 200 columns of a sheet are shown; the status bar says when a sheet has more.
+- A workbook protected with a file-open password cannot be read. Remove the password first with Excel Tools, Remove file-open password.
+- CSV files are read as UTF-8 with the separator detected. Values with leading zeros and numbers longer than 15 digits are kept as text.
+
+Also found by searching for: XLSX viewer (`xlsx-viewer`), XLS and ODS viewer (`xls-viewer`), Inspect a cell (value, formula, format) (`excel-cell-inspector`).
+
+## Google Sheets
+
+Read a Google Sheet through the Sheets API, preview it, download it as XLSX or CSV, send a local XLSX or CSV into it or into a new sheet, and keep a local file in sync with it, with a cell-by-cell merge when both sides changed.
+
+_needs the backend_
+
+Works with Google Sheets directly, not only as exported files. Open a sheet to see its cells, formulas and basic formatting; download it; send a spreadsheet file into it; or link a file on this computer to it and sync the two. Use it to pull data out of Google Sheets, to publish a local workbook as a Google Sheet, or to work on a sheet in a desktop spreadsheet app and send the changes back.
+
+1. Connect a Google account in Connections (once).
+2. Press "Choose a sheet" and use "Pick from Google Drive" to select the sheet, or paste its link if you already picked or created it with this app.
+3. Google Sheets to Excel or CSV: press XLSX to download the whole spreadsheet as Google converts it, or "CSV of this sheet" for the tab you are looking at.
+4. Excel or CSV to Google Sheets: press "Send a file into this sheet". An .xlsx file makes the whole spreadsheet match the file; a .csv or .tsv file replaces the contents of the tab you are looking at. "New Google Sheet from a file" creates a new spreadsheet instead.
+5. Sync: in the desktop app choose a format and press "Save a linked copy". Edit the file in any spreadsheet app, then press Sync to send your changes and fetch other people's. Set an interval to sync automatically.
+
+- Sync is not live co-editing. Changes other people make in Google Sheets appear in your file at the next sync, and yours appear for them then.
+- When only one side changed, Sync sends or fetches. When both changed, edits to different cells are merged automatically. Cells changed on both sides are listed so you can choose "mine" or "cloud" for each, or keep one version whole, or take the cloud version and keep yours as a separate copy. Nothing is overwritten before you choose.
+- Only the cells that differ are written to Google, so charts, data validation, conditional formatting, comments and protected ranges in the Google Sheet are left alone.
+- What is carried between a file and a Google Sheet: values, formulas, number formats, bold, italic, underline, strikethrough, text and fill colours, alignment, wrapping, merged cells, frozen rows and columns, and column widths. Charts, images, pivot tables, filters and macros in an .xlsx file are not sent, and a linked .xlsx file is rewritten from the Google Sheet when cloud changes are fetched.
+- A .csv file holds text only. When it is sent, each changed cell is entered as if typed, so Google decides whether "12.5" is a number or "2026-03-01" a date; the sheet's existing formats are kept. A linked .csv follows one tab of the spreadsheet.
+- Formulas are sent as written. A function that exists in Excel but not in Google Sheets shows an error there.
+- By default the app can open only sheets you picked with the Google file picker or that it created (Google's per-file permission). The picker needs a Google API key in the app's setup; without it, create sheets from files here and they stay available.
+- A send or sync checks that the sheet has not changed since it was read. Google offers no way to make that check and the write in one step, so an edit made by someone else in the same second can be overtaken; the next sync detects it and merges.
+- Very large sheets are read in one request and may be slow. Google limits converted XLSX downloads to 10 MB.
+- Keeping a file on disk in sync needs the desktop app. In a web browser use the download and send buttons.
+
+Also found by searching for: Google Sheets to Excel or CSV (`google-sheets-to-excel`), Excel or CSV to Google Sheets (`excel-to-google-sheets`), Sync a file with a Google Sheet (`google-sheets-sync`).
+
+## Mail Merge
+
+Fill a Word template with rows from a CSV, Excel or JSON file: one letter, certificate, invoice or label sheet per record, as DOCX or PDF.
+
+Makes many personalised Word documents from one template and a list. The template is an ordinary .docx with placeholders in curly braces, such as {first_name}; the list is a CSV, Excel or JSON file with one row per document. Formatting in the template is kept exactly: a placeholder takes the formatting of the text it replaces.
+
+1. Write the template in Word. Type a placeholder wherever a value should go: Dear {first_name} {last_name}. Save it as .docx.
+2. Open the template and the data file (or drop both on the screen). Press Sample to see a working pair first.
+3. Check Fields: each placeholder is matched to the column with the same name, ignoring capitals, spaces and punctuation. Pick another column where the names differ.
+4. Step through the records in the preview with the arrows.
+5. Choose the output: one DOCX per record in a zip, one DOCX with every record starting on a new page, one PDF per record in a zip, or one PDF.
+
+Example:
+
+```
+in:  Template: Dear {first_name}, your balance is {balance | number:2}.   Data row: first_name=Ada, balance=1250.5
+out: Dear Ada, your balance is 1,250.50.
+```
+
+- Conditions: {#vip}shown when vip has a value{/vip} and {^vip}shown when it does not{/vip}. In a text column, an empty cell, no, n, false, 0 and off count as "no". Comparisons work too: {#balance > 500}...{/}, {#country == "UK"}...{/}, with ==, !=, >, <, >= and <=. {/} closes the section opened last.
+- Loops: set "One document per" to a column such as the order number. Rows that share a value then make one document, and {#rows}{item} x {qty}{/rows} repeats for each row; {$index} is the position in the loop and {count} the number of rows. Put {#rows} and {/rows} in their own paragraphs, or in the first and last cell of a table row, to repeat whole paragraphs or table rows. With JSON data any array in a record can be looped the same way, and {user.city} reads nested values.
+- Filters change a value: {name | upper}, {name | lower}, {name | title}, {note | trim}, {nick | default:"customer"}, {amount | number:2} (thousands separators and fixed decimals).
+- Line breaks inside a value become line breaks in the document. Values are inserted as plain text; pictures cannot be inserted from data.
+- Excel values are used as they are displayed in the sheet (dates and currency as formatted). CSV and JSON values are used as written; format numbers with the number filter.
+- Placeholders work in the body, tables, headers, footers, footnotes and text boxes. Word may split a placeholder into several formatting runs when it is edited; that is handled. If the template has a mistake, such as a brace that is never closed, the message names it.
+- This is not Word's own mail merge format: MERGEFIELD codes inserted from Word's Mailings tab are not filled. Replace them with {placeholders}.
+- One DOCX joins the filled documents as sections, so each record keeps its page layout and can restart page numbering at 1. Footnotes in the template are not supported in this mode: use one file per record.
+- PDF output converts each filled document the same way as Word to PDF in Word Convert: with the Devvy backend running the text is selectable; without it pages are images. Filling the template always happens on this device; the documents are sent to the backend only for PDF output.
+- Also found as "Fill a Word template" and "Bulk document generator": both are this screen. For a single document, use a data file with one row.
+
+Also found by searching for: Fill a Word template (`docx-template-fill`), Bulk document generator (`bulk-document-generator`).
+
+## Office File Inspector
+
+Look inside any .docx, .xlsx or .pptx: its parts and what takes the space, document properties, fonts used, embedded files, macros and links to outside the file.
+
+Search name: `office-file-inspector` · runs on the device · updates as you type
+
+A modern Office file is a zip package of many small parts. This shows what the package holds, without opening it in Office: useful to check a file from someone else before opening it, to find out why a file is large, or to see what a file reveals about its author.
+
+1. Choose a .docx, .xlsx or .pptx file (macro-enabled .docm, .xlsm and .pptm and templates work too).
+2. Read the Summary tab first. The Macros row says clearly whether the file contains code that can run.
+3. Use Size by content to see what takes the space, and Parts for every file inside the package, largest first.
+
+- Macros: a file with a VBA project, Excel 4.0 macro sheets, ActiveX controls or a DDE field can run code on the computer that opens it. Only enable macros in files from people you trust. A file with no macros can still contain links that load content from the internet; see the External links tab.
+- Fonts are the font names the content asks for. A font that is not marked embedded must be installed on the computer that opens the file, otherwise a substitute is used and the layout can shift.
+- External links are things the file points to outside itself: hyperlinks, linked pictures, other workbooks, templates and data connections. They can reveal file paths, user names and server names.
+- Sizes are before compression; the Summary gives the compressed total, which is close to the file size on disk.
+- Nothing is changed and nothing is run: the file is only read, on this device. Password-protected (encrypted) files and the older .doc, .xls and .ppt formats cannot be inspected.
+- To remove what you find, use Word Tools, Excel Tools or PowerPoint Tools (remove metadata, remove comments, compress images).
+
+Input:
+
+- Word, Excel or PowerPoint file: one file (.docx, .docm, .xlsx, .xlsm, .pptx, .pptm, .dotx, .dotm, .xltx, .xltm, .potx, .potm, .ppsx, .ppsm). Drop, browse or paste.
+
+## Office to PDF (batch)
+
+Convert many Word, Excel and PowerPoint files to PDF in one go, with progress per file and one zip to download.
+
+Converts a whole set of Office files to PDF without doing them one by one. Mix Word (.docx), Excel (.xlsx, .xls, .ods, .csv) and PowerPoint (.pptx) files freely: each becomes its own PDF with the same name (Batch Word to PDF, Batch Excel to PDF, Batch PowerPoint to PDF).
+
+1. Press Add files, or drop files on the screen. Add more at any time.
+2. Press Convert. Files are converted one after another; the bar and the counter show progress and each row shows its own state. Stop ends the run after the current file.
+3. Download a single PDF from its row, or all of them as one zip. Files that failed show the reason; press Convert again to retry only those.
+
+- Each row says how its PDF was made, because the method decides the quality. With the Devvy backend running: LibreOffice is used when it is installed there (closest to the original layout); otherwise the file is rendered on this device and printed by the backend's browser engine (text can be selected). Without the backend: Word and PowerPoint files become PDFs of page images (the look is kept, the text cannot be selected) and spreadsheets become a plain grid.
+- Word and PowerPoint layout is reproduced by a renderer, not by Office itself, so page breaks can fall in different places than in Word and unusual effects may be missing. Check important documents. Excel files are printed as tables of their values, one sheet after another, not with Excel's own print layout.
+- When the backend is running, file content is sent to it on this computer for conversion. Without it everything stays in the app.
+- Older .doc, .ppt and .rtf files are skipped: save them as .docx or .pptx first. Password-protected files fail with a message; remove the password first (Excel Tools, Remove file-open password).
+- Two files with the same name but different types (report.docx and report.xlsx) are saved as report-docx.pdf and report-xlsx.pdf. For single files with more options, use Word Convert, Excel Convert or PowerPoint Convert.
+
+Also found by searching for: Batch Word to PDF (`batch-docx-to-pdf`), Batch Excel to PDF (`batch-xlsx-to-pdf`), Batch PowerPoint to PDF (`batch-pptx-to-pdf`).
+
+## PDF to Excel
+
+Pull tables out of a PDF into .xlsx or CSV. Columns are detected from the text positions and can be adjusted with draggable guides on the page.
+
+Turns the tables in a PDF into a spreadsheet. A PDF does not store tables, only pieces of text at positions on the page, so this tool rebuilds rows from text on the same line and columns from the bands of white space between them. You can see and correct the column boundaries on a picture of the page before exporting to XLSX or CSV (PDF to XLSX, PDF to CSV, Extract tables from a PDF).
+
+1. Choose Open, or drop a PDF on the screen. The left side shows the page with a line (a guide) at each detected column boundary; the right side shows the resulting table.
+2. If a column is split wrongly, fix the guides: click the page to add one, drag one to move it, double-click it (or select it and press Delete) to remove it. The arrow keys nudge a selected guide by one point, or ten with Shift. Reset to detected goes back to the automatic guides.
+3. When every page has the same layout, set the guides on one page and turn on "Use on every page".
+4. Choose the pages to export (for example 2-5, 8; empty means all), whether each page gets its own sheet or all pages go on one sheet, then press Export XLSX or Export CSV.
+
+- This is an approximation by nature. It works well on statements, price lists and reports with clear columns. Tables with merged cells, cells that wrap over several lines, or columns separated only by ruled lines with tight text may need the guides adjusted. "Join wrapped lines" adds a line whose first column is empty to the row above it.
+- "Table rows only" leaves out lines that fill a single column, such as titles, page headers and paragraphs. Turn it off to keep every line of the page.
+- With "Detect numbers and dates" on, text such as 1,234.50, 12% and 2024-03-31 becomes real numbers and dates in the workbook. Codes with leading zeros stay text. Amounts written with a currency sign, in brackets for negatives, or with a comma as the decimal mark stay text; convert them with Excel Tools, Clean data, or in the sheet.
+- A scanned PDF is a picture and has no text to read. Run it through OCR first (PDF tools, OCR), then open the result here. Rotated text is ignored.
+- CSV export writes one file per page in a zip, or a single file when all pages are combined. With all pages on one sheet, the first column holds the page number.
+- Everything happens on this device. For other conversions from PDF, see Word Convert (PDF to Word) and PowerPoint Convert (PDF to PowerPoint) in this category.
+
+Also found by searching for: PDF to XLSX (`pdf-to-xlsx`), Extract tables from a PDF (`pdf-table-extractor`), PDF to CSV (`pdf-to-csv`).
+
+## PowerPoint Convert
+
+Convert PowerPoint decks to images, PDF, text, Markdown and speaker notes, and build decks from Markdown, outlines, pictures and PDFs.
+
+### PowerPoint to images
+
+Search name: `pptx-to-images` · runs on the device · press Run
+
+Draws each slide of a .pptx file and saves it as a picture, for use in documents, web pages or messages. The result list has a button to download all pictures as one zip file.
+
+1. Add the .pptx file.
+2. Choose PNG or JPG and the width in pixels.
+3. Press Run. Download single pictures or all of them as a zip.
+
+- Slides are drawn on this device by a renderer that follows the PowerPoint file format closely but is not PowerPoint. Text, pictures, shapes, tables and most charts are drawn; animations, transitions, 3D effects, some gradients and SmartArt effects are not, and a font that is not installed on this device is replaced with a similar one.
+- For a result that matches PowerPoint exactly, export from PowerPoint itself, or use PowerPoint to PDF here with LibreOffice installed on the backend and then PDF to images in the PDF category.
+- Only .pptx files are read. Save older .ppt files as .pptx first.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Format | One of: PNG (sharp text, larger files), JPG (smaller files) | PNG (sharp text, larger files) |
+| Width | The height follows from the slide shape: 1920 gives 1920 x 1080 for a 16:9 deck. Number, from 320 to 7680 (px) | 1920 px |
+| JPG quality | Slider from 40 to 100 % | 90 % |
+| Slides | Leave empty for every slide, or list them: 1-3, 7, 10- (10 to the end), odd, even, last. Text. Accepts {{variables}}. |  |
+
+### PowerPoint to PDF (best available)
+
+Search name: `pptx-to-pdf-office` · runs on the device · press Run
+
+Converts a .pptx deck to a PDF with one slide per page at the deck's own slide size. The best engine that can be reached is used, and the Summary tab says which one.
+
+1. Add the .pptx file and press Run.
+2. Read the Summary tab to see which engine made the PDF.
+
+- Three engines, tried in this order. LibreOffice on the Devvy backend, when installed there: closest to PowerPoint, selectable text. Otherwise the slides are drawn on this device and printed by the backend's browser engine: selectable text, some effects and fonts differ. With the backend not running, the slides are drawn on this device and stored as page images: the text cannot be selected or searched.
+- With the backend running, the file (or the drawn slides) is sent to it; the backend is normally on this same computer.
+- The PDF category has "PowerPoint to PDF" with a choice of engine and support for .ppt and .odp through LibreOffice. This mode is the same conversion without the choices.
+- Animations and transitions do not exist in a PDF; each slide appears in its final state. Hidden slides are included.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+### PowerPoint to text outline
+
+Search name: `pptx-to-text` · runs on the device · updates as you type
+
+Reads the text of a .pptx deck and writes it as a plain outline: one line per slide title, with the slide's text indented below it. Use it to review, translate or reuse the wording of a deck.
+
+Example:
+
+```
+in:  A deck with the slide "Plan" holding the bullets "Build" and, one level in, "Test"
+out: 1. Plan
+  - Build
+    - Test
+```
+
+- Text is read from the file itself, so the result is exact; nothing is recognised from pictures. Text inside pictures, charts and SmartArt diagrams is not included.
+- A slide without a title placeholder is listed by its first short line, or as "Slide N".
+- The outline can be turned back into a deck with "Outline to PowerPoint"; lines that begin with "Notes:" become speaker notes there.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Number the slides | On or off | On |
+| Include speaker notes | On or off | Off |
+| Include table text | On or off | On |
+| Include hidden slides | On or off | On |
+
+### PowerPoint to Markdown
+
+Search name: `pptx-to-markdown` · runs on the device · updates as you type
+
+Turns the content of a .pptx deck into Markdown, a plain-text format with simple marks for headings and lists. Each slide becomes a heading followed by its text, bullets as nested lists and tables as Markdown tables.
+
+1. Add the .pptx file.
+2. Copy or download the Markdown.
+3. If the deck has pictures, download them from the Pictures tab into a folder named "media" next to the .md file so the picture links work.
+
+- Layout, colours, fonts and the position of things on a slide are not part of Markdown and are left out. Charts and SmartArt are skipped.
+- Bold and italic inside a paragraph are not carried over; the text itself is exact.
+- The result can be turned back into a deck with "Markdown to PowerPoint" when slide titles use heading level 1 or 2.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Heading level for slide titles | One of: # (level 1), ## (level 2), ### (level 3) | ## (level 2) |
+| Include speaker notes | Notes are written as a paragraph starting with "Notes:", which "Markdown to PowerPoint" reads back as speaker notes. On or off | On |
+| Include pictures | Adds a picture reference under each slide and offers the picture files in a second tab. Keep them in a folder named "media" beside the Markdown file. On or off | On |
+| Include hidden slides | On or off | On |
+
+### Speaker notes to document
+
+Search name: `pptx-to-notes` · runs on the device · updates as you type
+
+Collects the speaker notes (the text a presenter sees below each slide) into one document, slide by slide, to print as a script or hand to a reviewer.
+
+- Each entry is headed "Slide N: title". The notes text is exact; bold, italic and other formatting inside the notes are not carried over.
+- A deck without any notes gives a message instead of an empty document, unless "List slides without notes" is on.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Format | One of: Word document (.docx), Markdown, Plain text | Word document (.docx) |
+| List slides without notes | On or off | Off |
+
+### Images to PowerPoint
+
+Search name: `images-to-pptx` · runs on the device · updates as you type
+
+Builds a new .pptx deck from pictures, one per slide: a photo album, scanned pages or screenshots ready to present.
+
+1. Add the pictures. Reorder them in the list, or turn on "Sort by file name".
+2. Choose the slide size and whether a picture is fitted inside the slide or fills it.
+3. Download the .pptx file.
+
+- PNG, JPEG and GIF pictures are stored unchanged, at full quality. WebP and BMP pictures are converted to PNG first, because PowerPoint does not read them in every version.
+- An animated GIF stays animated in PowerPoint's slide show.
+
+Input:
+
+- Pictures: one or more files (image/png, image/jpeg, image/webp, image/gif, .png, .jpg, .jpeg, .webp, .gif, image/bmp, .bmp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Slide size | One of: Widescreen 16:9, Standard 4:3, Same shape as the first picture | Widescreen 16:9 |
+| Placement | Fill crops evenly from both sides of the longer direction. The full picture stays in the file, so the crop can be adjusted in PowerPoint. One of: Fit: whole picture visible, Fill: cover the slide, crop the overflow | Fit: whole picture visible |
+| Background | Colour | #000000 |
+| Sort by file name | Orders the pictures by name with numbers compared as numbers (2 before 10). On or off | Off |
+
+### PDF to PowerPoint
+
+Search name: `pdf-to-pptx` · runs on the device · press Run
+
+Turns a PDF into a .pptx deck for presenting. Every page is drawn as a picture that fills one slide, so the slide looks exactly like the page. The text of the page is added as speaker notes so it stays searchable and can be copied.
+
+1. Add the PDF.
+2. Choose the resolution: 150 DPI suits a projector, 220 or more a large screen.
+3. Press Run and download the .pptx file.
+
+- The slides are pictures. Text and shapes on them cannot be edited in PowerPoint; only the speaker notes are editable text. No tool can rebuild editable PowerPoint shapes from a PDF reliably, and this one does not try.
+- A scanned PDF has no text, so its notes are empty. Run OCR on it first in the PDF category.
+- With "Same as the first PDF page", pages of another shape are fitted inside the slide on a white background.
+- Everything happens on this device.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Picture resolution | DPI is dots per inch: how many pixels are drawn for each inch of the page. One of: 96 DPI (small file), 150 DPI (screen), 220 DPI (sharp on large screens), 300 DPI (print) | 150 DPI (screen) |
+| Picture format | One of: JPG (smaller file), PNG (sharpest text) | JPG (smaller file) |
+| Slide size | One of: Same as the first PDF page, Widescreen 16:9, Standard 4:3 | Same as the first PDF page |
+| Page text as speaker notes | On or off | On |
+| Pages | Leave empty for every page, or list them: 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
+| PDF password | Only needed for a PDF that asks for a password when opened. Text. Accepts {{variables}}. |  |
+
+### Markdown to PowerPoint
+
+Search name: `markdown-to-pptx` · runs on the device · updates as you type
+
+Builds a .pptx deck from Markdown text. Each heading starts a slide and becomes its title; the content below it is laid out on the slide: paragraphs, nested bullet and numbered lists, tables, code blocks and pictures.
+
+1. Write or paste the Markdown. Start every slide with a heading ("## Title"), or separate slides with a line of three dashes.
+2. For speaker notes, begin a paragraph with "Notes:". Everything from there to the next slide goes to the notes.
+3. For pictures, write ![description](photo.png) and add photo.png to the pictures box. A data: address in the text also works.
+4. Choose a theme and slide size and download the .pptx file.
+
+Example:
+
+```
+in:  ## Plan
+
+- Build
+- Test
+
+Notes: keep it short
+out: One slide titled "Plan" with two bullets and the speaker note "keep it short"
+```
+
+- The first slide becomes a centred title slide when it only has a heading and a short line of text.
+- Content is stacked from top to bottom. When a slide holds more than fits, the text is made smaller and the Summary tab lists that slide as crowded: split it into two slides for a better result. Content is never moved to an extra slide automatically.
+- Bold, italic, strikethrough, inline code and links are kept. Code blocks use a fixed-width font without syntax colours. Table cells hold plain text.
+- Slide titles are real title placeholders, so PowerPoint's outline view and screen readers find them. The themes are built in: background, colours and fonts, not a PowerPoint template file.
+- PNG, JPEG and GIF pictures are supported. A picture that cannot be found is replaced by a note on the slide and listed in the Summary tab.
+
+Input:
+
+- Markdown: text (markdown). Type, paste, drop a file or open one.
+- Pictures used in the text (optional): one or more files (image/png, image/jpeg, image/webp, image/gif, .png, .jpg, .jpeg, .webp, .gif, .md, .markdown, .txt). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Theme | One of: Clean (white, blue accent), Dark (charcoal, cyan accent), Slate (light grey, teal accent), Warm (cream, orange accent, serif titles), Ocean (deep blue, amber accent), Mono (black on white) | Clean (white, blue accent) |
+| Slide size | One of: Widescreen 16:9, Standard 4:3 | Widescreen 16:9 |
+| New slide at | Deeper headings stay on the slide as bold lines. A horizontal rule (---) always starts a new slide. One of: Level 1 headings (#), Level 1 and 2 headings (# and ##), Level 1 to 3 headings | Level 1 and 2 headings (# and ##) |
+| Slide numbers | On or off | On |
+| Speaker notes marker | A line that starts with this text becomes speaker notes instead of slide content. Text. Accepts {{variables}}. | Notes: |
+| Download pictures from web addresses | When on, pictures written as http(s) links are downloaded from those sites. Off by default so nothing is requested from the internet. On or off | Off |
+
+### Outline to PowerPoint
+
+Search name: `outline-to-pptx` · runs on the device · updates as you type
+
+Builds a .pptx deck from a plain outline. A line that is not indented is a slide title. Indented lines below it are that slide's bullets, one level deeper for each tab or each two spaces.
+
+Example:
+
+```
+in:  Plan
+  Build
+    Test
+out: One slide titled "Plan" with the bullet "Build" and, one level in, "Test"
+```
+
+- A leading "-", "*" or "1." on a line is dropped, so an outline pasted from a document works as it is.
+- An indented line that starts with "Notes:" is added to that slide's speaker notes.
+- For tables, code or pictures use "Markdown to PowerPoint".
+
+Input:
+
+- Outline: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Theme | One of: Clean (white, blue accent), Dark (charcoal, cyan accent), Slate (light grey, teal accent), Warm (cream, orange accent, serif titles), Ocean (deep blue, amber accent), Mono (black on white) | Clean (white, blue accent) |
+| Slide size | One of: Widescreen 16:9, Standard 4:3 | Widescreen 16:9 |
+| Slide numbers | On or off | On |
+| Speaker notes marker | A line that starts with this text becomes speaker notes instead of slide content. Text. Accepts {{variables}}. | Notes: |
+
+## PowerPoint Tools
+
+Merge and split decks, find and replace text, add slide numbers, footers, watermarks and logos, change slide size, extract media, remove notes and metadata, compress pictures.
+
+### Merge presentations
+
+Search name: `pptx-merge` · runs on the device · updates as you type
+
+Joins two or more .pptx decks into one file, in the order they are listed. Slides from every deck keep their own design (layouts, masters, theme, fonts and pictures), the same as "Keep source formatting" when pasting slides in PowerPoint.
+
+1. Add the decks and put them in order.
+2. Download the merged .pptx file.
+
+- The merged deck uses the slide size of the first file. Slides from a deck of another size are not rescaled and may sit off-centre: bring the decks to one size first with "Change slide size". The Summary tab warns when sizes differ.
+- Speaker notes, pictures, charts, video and audio are carried over. Review comments from the added decks, sections and custom shows are not.
+- Each added deck brings its own slide master, so a merge of decks made from one template lists that template several times under View > Slide Master. This does not change how slides look.
+- Done on this device; nothing is uploaded.
+
+Input:
+
+- Presentations (.pptx): one or more files (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+### Split a presentation
+
+Search name: `pptx-split` · runs on the device · updates as you type
+
+Cuts a .pptx deck into several smaller decks. Each part is a complete presentation with the original design; pictures, notes and slide masters that no slide in that part uses are left out to keep it small.
+
+- To pull out one group of slides, choose "By ranges" and enter a single line such as 4-9.
+- Sections and custom shows are not kept in the parts. Speaker notes are.
+- Done on this device.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Split | One of: One file per slide, Every N slides, By ranges | One file per slide |
+| Slides per file | Number, from 1 | 5 |
+| Ranges | One file per line (or separated by semicolons). A line can list several slides: 1-3, 7. "9-" means slide 9 to the end. Text. Accepts {{variables}}. |  |
+
+### Extract images and media
+
+Search name: `pptx-extract-media` · runs on the device · updates as you type
+
+Takes the pictures, videos and sound files out of a .pptx deck at their original quality. They are the files stored in the deck, not screenshots of slides.
+
+- A picture used on several slides is stored once and listed once.
+- Cropping done in PowerPoint is not applied: the file holds the whole picture. Vector pictures come out as .emf, .wmf or .svg.
+- To save whole slides as pictures use "PowerPoint to images".
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Include embedded files | Also saves embedded documents, such as the Excel workbook behind a chart. On or off | Off |
+
+### Extract text
+
+Search name: `pptx-extract-text` · runs on the device · updates as you type
+
+Lists all the text of a .pptx deck in a table with one row per title, paragraph, table row and speaker note, for proofreading, translation or word counts. The table can be copied or exported as CSV.
+
+- Text is read from the file, so it is exact. Text inside pictures, charts and SmartArt is not included.
+- For a readable outline instead of a table, use "PowerPoint to text outline" in PowerPoint Convert.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Include speaker notes | On or off | On |
+
+### Find and replace
+
+Search name: `pptx-find-replace` · runs on the device · updates as you type
+
+Replaces a word or phrase everywhere in a .pptx deck: titles, text boxes, shapes, tables and, if wanted, speaker notes. Use it to update a product name, a date or a client name in one pass.
+
+1. Add the deck.
+2. Type the text to find and what to put in its place. Leave the replacement empty to delete the text.
+3. Check the Changes tab for the number of replacements per slide, then download the file.
+
+Example:
+
+```
+in:  Find "Acme Ltd", replace with "Acme Group"
+out: Every "Acme Ltd" on slides and in notes becomes "Acme Group" in the same font, size and colour
+```
+
+- Formatting is kept. PowerPoint stores a paragraph as runs of text with one format each; a match that spans runs (half bold, half plain) is found too, and the new text takes the format of the place where the match began.
+- A match cannot span two paragraphs.
+- Text inside pictures, charts and SmartArt, and text on the slide master and layouts (such as a fixed footer), is not changed.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Find | Text. Accepts {{variables}}. |  |
+| Replace with | Text. Accepts {{variables}}. |  |
+| Regular expression | Treat Find as a pattern, for example 20\d\d for any year from 2000 to 2099. In the replacement, $1 stands for the first bracketed group. On or off | Off |
+| Match case | On or off | Off |
+| Whole words only | On or off | Off |
+| Also in speaker notes | On or off | On |
+
+### Slide numbers, footer and date
+
+Search name: `pptx-slide-numbers` · runs on the device · updates as you type
+
+Puts a slide number, a footer line and a date along the bottom of every slide of a .pptx deck. To take them off again, run the mode with all three set to "Do not add" or left empty.
+
+1. Add the deck.
+2. Choose where the number goes, type a footer if wanted, and choose a date.
+3. Download the file.
+
+- The number is a live PowerPoint field: it stays correct when slides are later moved or deleted. {total} is written as a fixed number.
+- These are text boxes added to each slide, named "Devvy Slide Number", "Devvy Footer" and "Devvy Date". They do not depend on the deck's template having footer placeholders, and they do not switch on PowerPoint's own Header & Footer setting. Running the mode again replaces the earlier boxes rather than adding a second set.
+- A number, footer or date the deck already shows through its template is not removed and could overlap; turn that off in PowerPoint under Insert > Header & Footer.
+- Two items set to the same position overlap. Give each its own position.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Slide number | One of: Left, Centre, Right, Do not add | Right |
+| Number format | {n} is the slide number and {total} the number of slides. Examples: "{n} / {total}", "Slide {n}". Text. Accepts {{variables}}. | {n} |
+| Footer text | Text. Accepts {{variables}}. |  |
+| Footer position | One of: Left, Centre, Right | Centre |
+| Date | One of: Do not add, Fixed text, Today, updated whenever the deck is opened | Do not add |
+| Date text | Leave empty for today's date, written like 6 December 2026. Text. Accepts {{variables}}. |  |
+| Date position | One of: Left, Centre, Right | Left |
+| Not on the first slide | On or off | On |
+| Text size | Number, from 6 to 48 (pt) | 12 pt |
+| Colour | Colour | #808080 |
+
+### Watermark or logo
+
+Search name: `pptx-watermark` · runs on the device · updates as you type
+
+Adds the same mark to every slide of a .pptx deck: a text watermark such as DRAFT or CONFIDENTIAL across the slide, or a logo picture in a corner.
+
+1. Add the deck.
+2. For text: type it and set size, colour, rotation and opacity. For a logo: choose "Logo picture" and add a PNG, JPEG or GIF file.
+3. Choose the position and download the file.
+
+- The mark is an ordinary shape on each slide named "Devvy Watermark" or "Devvy Logo". Anyone with the file can select and delete it in PowerPoint, so it marks a deck but does not protect it. For a mark that cannot be removed, convert the deck to PDF and watermark the PDF.
+- Running the mode again replaces the earlier mark. A deck can carry one text watermark and one logo at the same time.
+- The logo picture is stored once and shared by all slides, so the file grows by the size of that one picture.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+- Logo picture (for a logo): one file (image/png, image/jpeg, image/gif, .png, .jpg, .jpeg, .gif). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Add | One of: Text watermark, Logo picture, Nothing: remove the ones added here before | Text watermark |
+| Text | Text. Accepts {{variables}}. | DRAFT |
+| Text size | Number, from 8 to 400 (pt) | 96 pt |
+| Colour | Colour | #808080 |
+| Rotation | Negative values tilt the text upwards to the right; 0 is level. Slider from -90 to 90 ° | -30 ° |
+| Position | One of: Centre, Bottom right, Bottom centre, Bottom left, Top right, Top centre, Top left | Centre |
+| Logo width | Slider from 2 to 100 % of slide | 12 % of slide |
+| Opacity | How solid the watermark is. 100% hides what is under it; for a logo in a corner use 100%. Slider from 5 to 100 % | 25 % |
+| Behind the slide content | Places it under the text and pictures of the slide. A picture that fills the slide will then cover it. On or off | Off |
+| Not on the first slide | On or off | Off |
+
+### Change slide size
+
+Search name: `pptx-resize` · runs on the device · updates as you type
+
+Changes the slide size of a .pptx deck, for example from the old 4:3 shape to widescreen 16:9, or to A4 for printing. Shapes, pictures, tables and text sizes on every slide, layout and master are scaled to suit.
+
+- With "Scale to fit" and "Stretch", text sizes are scaled by the smaller of the two scale factors and rounded to half a point. Text that inherits its size from the theme defaults rather than the master may keep its size.
+- Pictures used as a slide background stretch to the new shape in every mode, as they do in PowerPoint.
+- Line widths, text box margins and effects such as shadows keep their sizes. Check dense slides after a large change.
+- The summary shows the old and new size. Nothing is uploaded.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Size | One of: Widescreen 16:9 (13.33 x 7.5 in), Standard 4:3 (10 x 7.5 in), Widescreen 16:10 (10 x 6.25 in), A4 (297 x 210 mm), US Letter (11 x 8.5 in), Custom | Widescreen 16:9 (13.33 x 7.5 in) |
+| Width | Number, from 2.54 to 142 (cm) | 33.87 cm |
+| Height | Number, from 2.54 to 142 (cm) | 19.05 cm |
+| Portrait (taller than wide) | On or off | Off |
+| Content | "Scale to fit" is PowerPoint's "Ensure Fit": nothing is cut off or distorted, and bands of background appear on two sides when the shape changes. "Stretch" fills the slide but distorts pictures and circles. One of: Scale to fit, keep proportions (centred), Stretch to fill the new shape, Leave shapes where they are | Scale to fit, keep proportions (centred) |
+
+### Remove speaker notes
+
+Search name: `pptx-remove-notes` · runs on the device · updates as you type
+
+Deletes the speaker notes of every slide in a .pptx deck, so a copy can be shared without the presenter's script or private remarks.
+
+- The notes pages are removed from the file, not just emptied, so the text cannot be recovered from the result. Keep the original if the notes are still needed.
+- Slides are not changed in any other way. To export the notes first, use "Speaker notes to document" in PowerPoint Convert.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+### Remove metadata
+
+Search name: `pptx-remove-metadata` · runs on the device · updates as you type
+
+Clears the personal details stored inside a .pptx file before it is shared: author, last editor, company, manager, title, subject, keywords, description, category, editing time, the template name and custom properties, and optionally review comments and the preview thumbnail.
+
+- What the slides show is not changed. Names typed on a slide or in speaker notes stay; use "Remove speaker notes" for the notes.
+- The created and modified dates are kept, as PowerPoint's own Document Inspector keeps them.
+- The Summary tab lists the fields that held a value.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Remove review comments | Deletes comments left by reviewers together with their names. On or off | On |
+| Remove the preview thumbnail | A small picture of the first slide that file managers show. It can reveal a first slide that was later changed. On or off | On |
+
+### Compress pictures
+
+Search name: `pptx-compress-images` · runs on the device · press Run
+
+Makes a .pptx file smaller by reducing its pictures, which are usually most of the file: pictures with more pixels than the slide can show are scaled down and photos are saved again at the chosen JPEG quality. Layout and text are not touched.
+
+1. Add the deck and choose a target resolution: 150 DPI is right for screens and projectors.
+2. Press Run. The Summary tab shows the size before and after.
+
+- With the Devvy backend running, the file is sent to it and processed with python-pptx and Pillow: each picture is sized for the largest place it is shown at (allowing for cropping), opaque PNG photos can become JPEG, and a picture is only replaced when the new one is smaller. The backend is normally on this same computer.
+- Without the backend, pictures are recompressed in the app: each is limited to the pixel size of a full slide at the chosen resolution, PNG pictures stay PNG and JPEG pictures keep their format. This saves less.
+- This is lossy: detail removed from a picture cannot be brought back, so keep the original file. GIF, vector (EMF, WMF, SVG) and TIFF pictures, video and audio are left as they are.
+- A deck whose size comes from video or embedded fonts will not shrink much.
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Target resolution | DPI is dots per inch at the size the picture is shown on the slide. A picture with more pixels than this needs is scaled down. One of: 96 DPI (email), 150 DPI (screen and projector), 220 DPI (print and large screens), 330 DPI (high fidelity) | 150 DPI (screen and projector) |
+| JPEG quality | Slider from 40 to 95 % | 80 % |
+| Store photos saved as PNG as JPEG | Only for PNG pictures without transparency, and only when the JPEG is clearly smaller. Needs the backend. On or off | On |
+
+## PowerPoint Viewer
+
+Open a .pptx deck without PowerPoint: slide thumbnails, speaker notes, a full-screen slide show with presenter notes, and export to images or PDF.
+
+Opens a PowerPoint deck (.pptx) for reading and presenting on a computer without PowerPoint. It shows every slide as a thumbnail, the selected slide large, and that slide's speaker notes; it can run a full-screen slide show and save the slides as pictures or a PDF. The file is not changed.
+
+1. Choose Open, or drop a .pptx file on the screen.
+2. Click a thumbnail, or use the arrow keys, Page Up, Page Down, Home and End, to move between slides. The notes button shows or hides the speaker notes under the slide; the copy button copies them.
+3. To present (PPTX presenter): press Present, F5, or double-click the slide. In the slide show, the right arrow, space, Enter or a click go forward and the left arrow goes back. Press N for the presenter panel with the notes, the next slide, a timer and the time of day. B blanks the screen. Esc ends the show.
+4. To export: PNG or JPG saves every slide as a 1920-pixel-wide picture in one zip file; the picture button in the notes pane saves only the current slide. PDF makes a one-slide-per-page PDF.
+
+- Slides are drawn on this device by a renderer that follows the PowerPoint file format but is not PowerPoint itself. Text, pictures, shapes, tables and most charts appear; animations, transitions, video and audio playback, 3D effects and some gradient and SmartArt effects do not. A font that is not installed on this device is replaced by a similar one, which can move line breaks.
+- Speaker notes, slide titles and the hidden-slide mark are read from the file itself and are exact. If a deck cannot be drawn, its titles and notes are still shown.
+- The slide show shows each slide in its final state: build steps are not played one by one. Hidden slides are included. The presenter panel appears on the same screen as the slide; there is no separate audience window for a second display.
+- PDF export uses the best engine reachable: LibreOffice on the Devvy backend if it is installed there, otherwise the drawn slides printed by the backend's browser engine (selectable text), otherwise page images made on this device. A message says which was used. Only this export sends the deck to the backend, which is normally on this same computer.
+- Only .pptx and .pptm files open here. Save older .ppt files as .pptx first. Macros in a .pptm file are never run.
+- To change slides use the Slide Organiser (reorder, duplicate, delete) and PowerPoint Tools (merge, split, find and replace, watermark and more).
+
+Also found by searching for: PPTX viewer (`pptx-viewer`), Present a PowerPoint (slide show) (`pptx-presenter`), Read speaker notes (`pptx-notes-viewer`).
 
 ## SheetVue
 
-Spreadsheet with formulas, pivot tables, filters, conditional formatting and data validation. Opens and saves real .xlsx files (values, formulas, number formats, styles, borders, column widths, merged cells, frozen panes, several sheets), reads .xls, .ods, CSV and TSV with delimiter detection and JSON, and exports XLSX, CSV, TSV, JSON and PDF. Works offline; several tabs can be open.
+Spreadsheet with Excel-compatible formulas, charts, pivot tables, filters, conditional formatting, data validation, named ranges and print. Opens and saves real .xlsx files (values, formulas, styles, merged cells, frozen panes, charts, pictures, comments, names, page set-up), reads .xls, .ods, CSV and TSV with delimiter detection and JSON, and exports XLSX, CSV, TSV, JSON and PDF. Works offline; several tabs can be open.
 
-A spreadsheet that works on real files. Open an Excel workbook, a CSV or TSV file or a JSON file, edit it in a grid with formulas, formatting, filters and pivot tables, and save it back to the same file or export it in another format. Use it to view or fix a spreadsheet, to clean up a CSV, or to convert between Excel, CSV, JSON and PDF.
+A spreadsheet that works on real files. Open an Excel workbook, a CSV or TSV file or a JSON file, edit it in a grid with formulas, formatting, charts, filters and pivot tables, print it or make a PDF, and save it back to the same file or export it in another format. Use it to view or fix a spreadsheet, to chart a table, to clean up a CSV, or to convert between Excel, CSV, JSON and PDF.
 
 1. Open a file: choose Open, or drop a file on the grid. It reads .xlsx, .xlsm, .xls, .xlsb, .ods, .csv, .tsv, .tab, .txt and .json. New starts an empty workbook. If the current workbook has unsaved changes you are asked first, with a "Save first" choice.
-2. Edit as in Excel. Type a value or a formula that starts with =, for example =SUM(A1:A10) or =VLOOKUP(D2, A1:B20, 2, FALSE). Formatting, borders, merged cells, freeze panes, sort and filter, conditional formatting, data validation, find and replace and pivot tables are in the toolbar above the grid; sheets are added and renamed in the bar below it.
-3. Save with the Save button or Ctrl/Cmd+S. A file opened as .xlsx, CSV, TSV or JSON is written back in that format, to the same file where the app can write to it. Save As (Ctrl/Cmd+Shift+S) writes a new file as Excel workbook, CSV, TSV or JSON.
-4. Export writes a copy without changing which file the tab is working on: Excel workbook, PDF, CSV as displayed (formatted numbers and dates) or CSV with raw values, TSV, and JSON as records (the first row becomes the keys), as rows (arrays) or with all sheets (one key per sheet).
-5. For a CSV or text file, check the note under the toolbar: it shows the rows, columns and the delimiter that was detected. If the columns are split wrongly, pick another delimiter (comma, semicolon, tab, pipe, space) at the top right. "Detect types" off keeps every field as text exactly as written.
+2. Edit as in Excel. Type a value or a formula that starts with =, for example =SUM(A1:A10), =VLOOKUP(D2, A1:B20, 2, FALSE) or =A2*10%. Formatting, borders, merged cells, freeze panes, sort and filter, conditional formatting, data validation, text to columns, the format painter, sheet protection, comments, pictures and pivot tables are in the toolbar above the grid; sheets are added and renamed in the bar below it. Drag the small square at the corner of the selection to fill a series.
+3. Chart: select the table (or one cell inside it) and choose Chart. Pick the type (column, bar, line, area, pie, doughnut, scatter, or columns with a line), stacking, titles, legend position and data labels; the preview shows the result. The chart sits over the grid: drag it to move it, drag its corner to resize it, double-click it to edit it. The buttons at its top right edit, duplicate, save it as PNG or SVG, or delete it. It redraws when its cells change.
+4. Print: choose Print (Ctrl/Cmd+P) for paper size, orientation, margins, scaling (actual size, fit all columns on one page, fit the sheet on one page, or a percentage), a print area, rows to repeat at the top of each page, gridlines, row and column headings and manual page breaks. The right side previews every page. Export PDF writes the file; Print opens the system print dialog.
+5. Data menu: Named ranges (give a range a name and use it in formulas, as in =SUM(Sales)), Remove duplicates, Find and replace in all sheets (Ctrl/Cmd+Shift+F), Custom number format, and Recalculate.
+6. Save with the Save button or Ctrl/Cmd+S. A file opened as .xlsx, CSV, TSV or JSON is written back in that format, to the same file where the app can write to it. Save As (Ctrl/Cmd+Shift+S) writes a new file as Excel workbook, CSV, TSV or JSON. Export writes a copy without changing which file the tab is working on.
+7. For a CSV or text file, check the note under the toolbar: it shows the rows, columns and the delimiter that was detected. If the columns are split wrongly, pick another delimiter (comma, semicolon, tab, pipe, space) at the top right. "Detect types" off keeps every field as text exactly as written.
 
-- Functions: the grid has about 370 built-in functions with Excel names, covering maths (SUM, ROUND, SUMPRODUCT), statistics (AVERAGE, COUNT, COUNTA, MAX, MIN), conditions (IF, IFERROR, AND, OR, SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIF), lookup (VLOOKUP, HLOOKUP, INDEX, MATCH, OFFSET, INDIRECT), text (CONCATENATE, LEFT, RIGHT, MID, LEN, TRIM, TEXT), dates (TODAY, NOW, DATE, EDATE, DATEDIF, NETWORKDAYS) and finance (PMT). The function button in the toolbar lists them all with their arguments.
-- Also available here: XLOOKUP, XMATCH, IFS, SWITCH, IFNA, TEXTJOIN, MAXIFS, MINIFS and XOR. LET, LAMBDA and Google-only functions such as QUERY, SPLIT and ARRAYFORMULA are not available; a formula that uses an unknown function shows #NAME?.
-- Formulas in an opened workbook are recalculated when it loads. Defined names (named ranges) are not carried in: formulas that use them keep their last calculated value until edited.
-- What an .xlsx save keeps: values, formulas, number formats, fonts, fills, borders, alignment, column widths, row heights, hidden rows and columns, merged cells, frozen panes, sheet order, tab colours, hidden sheets, filter ranges, hyperlinks, data validation and conditional formatting. Pictures, charts, comments, pivot table definitions, macros and sheet protection are not written to the file.
-- On opening an .xlsx, conditional-format rules that the grid does not have (formula rules, icon sets) are left out and a note says how many. A password-protected workbook cannot be opened: remove the password in Excel first.
-- .xls, .xlsb, .ods and .xlsm files can be opened but not written back in their own format. Save writes a new .xlsx and leaves the original untouched. From .xls and .ods, fonts, fills, borders and frozen panes are not read. Macros in .xlsm are dropped.
-- CSV, TSV and JSON hold cell text or values only. Saving in those formats drops formulas, formatting and layout, and CSV and TSV hold the active sheet only. A message says so when you save.
+- Formulas follow Excel's rules for operators, text, dates and errors: =A1*-1, =A1*10%, =DATE(2024,3,1)-DATE(2024,2,1), an empty argument as in =IF(A1>0,,5), names with a dot such as STDEV.S, and text compared without regard to case all work. Dates are serial numbers as in Excel, so they can be added and subtracted; a formula whose outermost function is DATE, TODAY, NOW, EDATE, EOMONTH or WORKDAY is shown as a date.
+- Checked against Excel: 144 functions are tested against the results Microsoft documents, 298 cases in all, and every one matches. They are SUM, SUMIF(S), SUMPRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, TRUNC, MOD, ABS, SQRT, POWER, CEILING, FLOOR, MROUND, PRODUCT, QUOTIENT, SIGN, EXP, LN, LOG, LOG10, PI, RAND, RANDBETWEEN, SUBTOTAL; AVERAGE, AVERAGEIF(S), COUNT, COUNTA, COUNTBLANK, COUNTIF(S), MAX, MIN, MAXIFS, MINIFS, MEDIAN, MODE, STDEV, STDEVP, STDEV.S, STDEV.P, VAR, LARGE, SMALL, RANK, PERCENTILE, QUARTILE, CORREL; IF, AND, OR, NOT, XOR, IFERROR, IFNA, IFS, SWITCH; VLOOKUP, HLOOKUP, INDEX, MATCH, XLOOKUP, XMATCH, LOOKUP, CHOOSE, OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS, ADDRESS; CONCATENATE, CONCAT, TEXTJOIN, LEFT, RIGHT, MID, LEN, TRIM, UPPER, LOWER, PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, TEXT, VALUE, REPT, EXACT, CHAR, CODE, FIXED, DOLLAR, T, N; DATE, TODAY, NOW, YEAR, MONTH, DAY, HOUR, MINUTE, SECOND, TIME, TIMEVALUE, DATEVALUE, WEEKDAY, WEEKNUM, ISOWEEKNUM, EDATE, EOMONTH, DATEDIF, DAYS, DAYS360, NETWORKDAYS, NETWORKDAYS.INTL, WORKDAY, YEARFRAC; ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISERR, ISEVEN, ISODD, ISLOGICAL, NA; PMT, FV, PV, NPV, IRR, NPER, RATE, IPMT, PPMT.
+- About 230 further functions (engineering, statistical distributions, database functions, matrix functions and others) come from the grid's own library and are not part of that check. LET, LAMBDA, dynamic-array functions such as FILTER and SORT as Excel 365 spills them, and Google-only functions such as QUERY and ARRAYFORMULA are not available; an unknown function shows #NAME?. Dates before 1 March 1900 are one day off from Excel, which counts a 29 February 1900 that never existed.
+- Named ranges are workbook-wide and stand for one cell or one rectangular range. They are saved in .xlsx and read back. Names that stand for a constant or a formula are not supported and are left out when a file is opened.
+- Charts: series are read from the columns of the range when it has more rows than columns, otherwise from its rows; a first row or column of text is taken as names and labels. All of this can be set by hand in the dialog. A scatter chart takes its X values from the first column. Colours follow the app theme on screen and are written in the light palette to files and prints. A chart belongs to its sheet and reads cells of that sheet only.
+- What an .xlsx save keeps: values, formulas, number formats, fonts, fills, borders, alignment, column widths, row heights, hidden rows and columns, merged cells, frozen panes, sheet order, tab colours, hidden sheets, filter ranges, hyperlinks, data validation, conditional formatting (value rules, top and bottom, averages, duplicates, colour scales, data bars, icon sets, formula rules), cell comments, pictures, charts as real Excel charts of all eight types, named ranges and the page set-up. Macros, sheet protection, sparklines and the filter choices inside a filter are not written.
+- Pivot tables are written to .xlsx as the values they show, with a note on cell A1 of the pivot sheet. A real pivot table that Excel can refresh needs a pivot cache, which SheetVue does not write.
+- Opening an .xlsx reads all of the above back, including charts (column, bar, line, area, pie, doughnut, scatter and column-with-line; 3-D versions open as their flat kind), pictures, comments, names and page set-up. Radar, stock, surface and bubble charts and charts that read another sheet are left out, and a note says how many. Icon sets with triangles, stars or boxes are written as the nearest classic set (arrows, flags, quarters). A password-protected workbook cannot be opened: remove the password in Excel first.
+- .xls, .xlsb, .ods and .xlsm files can be opened but not written back in their own format: Save writes a new .xlsx and leaves the original untouched. From .ods, fonts, fills, alignment and borders are read. From .xls, cell fill colours and comments are read; fonts, borders, alignment and frozen panes are not (the library that reads .xls does not provide them). Macros in .xlsm are dropped.
+- CSV, TSV and JSON hold cell text or values only. Saving in those formats drops formulas, formatting, charts and layout, and CSV and TSV hold the active sheet only. A message says so when you save. Export > "JSON, whole workbook" is the exception: it is SheetVue's own format and keeps everything (formulas, formats, layout, charts, names); SheetVue opens it again as the same workbook, other programs see a JSON document.
 - Opening a CSV: numbers, ISO dates (2024-03-31), percentages and TRUE/FALSE become typed cells. Values with leading zeros (007) and numbers longer than 15 digits stay text so they are not damaged. Text that starts with = is kept as text, not run as a formula. Saving writes the file back with the delimiter, line endings and byte order mark it came with; a UTF-16 file is written back as UTF-8.
-- A JSON file is read as a table when it is an array of objects or an array of arrays, and as several sheets when it is an object with one such array per key. Any other object becomes one row under its keys. A single value cannot be opened.
+- Typing dates and times: 2024-03-31, 3/31/2024 (month first), 31-Mar-2024, 14:30 and 2:30 PM become date or time cells. Other spellings stay text.
+- Print and PDF: with the Devvy backend running, the PDF is made by its browser engine and matches the preview: styles, merged cells, scaling, repeated rows, page breaks and charts, with selectable text. Without the backend, Export PDF draws a plain grid of the cell text on the device (no styles, scaling or repeated rows), and Print uses the browser's own print dialog, where "Save as PDF" gives the full layout. Charts print on their own pages after the cells of their sheet, not at their place over the cells. With "All visible sheets", every sheet uses its own scaling, print area and breaks, on the paper chosen in the dialog.
+- Sorting by several columns, filters by value or by condition, colour scales, data bars, icon sets and formula rules, dropdown lists, text to columns, the fill handle, the format painter and sheet protection are the grid's own tools in its toolbar. The bar under the grid shows the sum, average, minimum, maximum and count of the selection.
+- Shortcuts as in Excel: Ctrl/Cmd+C, X, V, Z, Y, B, I, U, F and A, F2 to edit, Delete to clear, arrows with Ctrl or Shift to jump or extend, Tab and Enter to move. Added here: Ctrl/Cmd+P print, Ctrl/Cmd+; today's date, Ctrl/Cmd+Shift+; the time, Ctrl/Cmd+Shift+L filter on or off, Alt+= sum the numbers above, Ctrl/Cmd+Shift+F find in all sheets. Ctrl+D, Ctrl+R and F4 are not available.
+- Large sheets: measured with a sheet of 100,000 rows by 6 columns, the file is read in about 2 seconds and written in about 1, the grid is built in 6 to 8 seconds, and typing into a cell takes about a third of a second, or about half a second when formulas over a whole column depend on it. The grid draws only the rows on screen. Each undo step of a sheet that size keeps a copy of it in memory. For a workbook over about 400,000 grid cells the draft is written after an 8 second pause instead of 1.
 - Saving in place needs the desktop app or a browser with file access (Chrome, Edge). In other browsers the button reads Download and each save downloads a copy.
-- PDF: with the Devvy backend running, the PDF keeps styles and merged cells and its text can be selected, on A4, landscape when a sheet is wide. Without the backend it is a plain grid of the cell text. Hidden sheets are left out. The grid has no Print button; use the PDF export.
-- Charts are off by default. The chart button at the top right downloads the chart add-on (Vue, Vuex, Element UI, ECharts) from public CDNs, so it needs an internet connection the first time in a session. Everything else works offline.
 - Unsaved changes are kept as a draft on this device about a second after each edit and restored when the tab or the app is reopened; a banner offers to restore drafts left by closed tabs. A draft is a safety net, not a file: save to keep the work.
 - Several SheetVue tabs can be open, each with its own workbook. Only workbooks up to 20,000 filled cells are stored with the tab when you save it to a collection; larger ones keep their file name only.
-- In the dark theme the grid is shown through a dark filter. Turn "Dark grid" off to see cell colours as they print.
+- In the dark theme the grid is shown through a dark filter. Turn "Dark grid" off to see cell colours as they print. Everything, charts included, works without an internet connection.
+
+## Slide Organiser
+
+Reorder, duplicate and delete the slides of a .pptx deck by dragging thumbnails, then save the result.
+
+A slide sorter for PowerPoint decks (.pptx). It shows every slide as a thumbnail; drag them into a new order, duplicate or delete slides, and save the deck. Everything on the slides, including notes, animations, charts and media, is carried over unchanged.
+
+1. Choose Open, or drop a .pptx file on the screen.
+2. Select slides by clicking. Ctrl or Cmd adds single slides to the selection, Shift selects a run, Ctrl/Cmd+A selects all.
+3. Reorder slides: drag the selection to its new place, or use the arrow buttons (Alt+Left and Alt+Right). The two-arrows button reverses the whole deck.
+4. Duplicate slides: select them and press the duplicate button (Ctrl/Cmd+D). The copy appears right after the original and is marked "copy".
+5. Delete slides: select them and press the bin button or the Delete key. The circular arrow undoes all changes since the file was opened or last saved.
+6. Save writes back to the opened file in the desktop app and in Chrome or Edge when the file was opened with the Open button; elsewhere it reads Download and saves a copy. Save As always writes a new file.
+
+- The deck is edited directly in the file format, so the result is exact; only the thumbnails are approximate (they are drawn on this device, not by PowerPoint). If thumbnails cannot be drawn, slide titles are shown and everything still works.
+- A duplicated slide gets its own copy of the speaker notes. Pictures and media are shared with the original, so duplicates add very little to the file size.
+- Deleting slides also removes pictures, media and notes that no remaining slide uses, so the file gets smaller. Links from other slides to a deleted slide are removed.
+- Sections and custom slide shows are removed from the saved deck when slides are moved, added or deleted, because they would no longer match.
+- A presentation must keep at least one slide. Nothing is uploaded.
+- To split a deck into several files or join decks together, use PowerPoint Tools.
+
+Also found by searching for: Reorder slides (`pptx-reorder-slides`), Delete slides (`pptx-delete-slides`), Duplicate slides (`pptx-duplicate-slides`).
+
+## Word Convert
+
+Convert Word documents to PDF, HTML, Markdown, text and page images, and make Word documents from Markdown, HTML, text and PDF.
+
+### Word to PDF
+
+Search name: `word-to-pdf-office` · runs on the device · press Run
+
+Converts a Word document (.docx) to PDF. The Summary tab says which method was used, because the method decides how close the PDF is to what Word would print.
+
+1. Add the .docx file.
+2. Press Run. Leave Convert with on Best available unless the document must not leave this device.
+3. Download the PDF and check the Summary tab for the method used.
+
+- Three methods, best first. LibreOffice on the backend, when it is installed there: closest to Word, selectable text. Otherwise the document is rendered on this device and printed by the backend's browser engine: fonts, tables, pictures, headers and footers are kept and text is selectable, but page breaks can fall in slightly different places than in Word. With no backend the rendered pages become images: the look is kept, text cannot be selected.
+- Fonts that are not installed on this computer and not embedded in the document are replaced, which can move line and page breaks.
+- Tracked changes are shown as accepted. Comments are not printed. Fields such as a table of contents show the values saved in the file; they are not recalculated.
+- The PDF category has the same conversion with more engine choices (Word to PDF), and tools to merge, compress and protect the result.
+- Only .docx is accepted. Open an older .doc in Word or another editor and save it as .docx first.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Convert with | Best available sends the document to the Devvy backend on this machine when it is running, which gives a PDF with selectable text. This device only never sends the file anywhere; the result is page images. One of: Best available, This device only (nothing is uploaded) | Best available |
+
+### Word to HTML
+
+Search name: `docx-to-html` · runs on the device · updates as you type
+
+Converts a Word document to HTML. Clean output maps Word styles to real HTML elements (Heading 1 to h1, lists to ul and ol, tables to table) and leaves presentation out.
+
+- Clean HTML keeps: headings, paragraphs, bold, italic, underline, strikethrough, superscript and subscript, links, bullet and numbered lists with nesting, tables with merged cells, pictures, footnotes and endnotes. It drops: fonts, sizes, colours, alignment, columns, headers, footers, page breaks and text boxes.
+- Paragraphs that use custom style names come out as plain paragraphs. The Notes tab lists every style that was not recognised.
+- Looks like the page needs a browser and produces much larger HTML with generated class names.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Output | Clean HTML keeps the structure and drops fonts, colours and page layout: best for pasting into a website or CMS. Looks like the page keeps the appearance with generated CSS classes: best for viewing, not for editing. One of: Clean HTML (headings, lists, tables), Looks like the page (inline styles) | Clean HTML (headings, lists, tables) |
+| Pictures | Embedded pictures are stored inside the HTML file as data URLs, so the file works on its own but is larger. One of: Embed in the HTML, Leave out | Embed in the HTML |
+| Complete page | On: a full HTML document with a small stylesheet. Off: only the content, ready to paste into an existing page. On or off | On |
+
+### Word to Markdown
+
+Search name: `docx-to-markdown` · runs on the device · updates as you type
+
+Converts a Word document to GitHub-flavoured Markdown: # headings, - lists, numbered lists, pipe tables, links, bold, italic, strikethrough and pictures.
+
+- Markdown has no fonts, colours, alignment, columns, headers or footers, so those are dropped. Merged table cells are written as separate cells. Line breaks inside a table cell become <br>.
+- Footnotes are kept as numbered links to a list at the end.
+- With Save as files, download the zip from the Files tab: it holds the .md file and the pictures at the paths the Markdown uses.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Pictures | Save as files gives a zip with the Markdown file and an images folder it links to. Embedded data URLs keep everything in one file, but many Markdown viewers do not show them. One of: Save as files in an images folder, Embed as data URLs, Leave out | Save as files in an images folder |
+
+### Word to plain text
+
+Search name: `docx-to-text` · runs on the device · updates as you type
+
+Extracts the text of a Word document as plain UTF-8 text. Each paragraph becomes one line; table rows become lines with a tab between cells, which paste straight into a spreadsheet.
+
+- Text that was deleted with tracked changes is left out; inserted text is kept.
+- Text inside text boxes and shapes is included where the paragraph that anchors the shape sits. Pictures, charts and equations have no text and are skipped.
+- The Summary tab gives word and character counts.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Include headers and footers | On or off | Off |
+| Include footnotes and endnotes | On or off | On |
+| Mark list items with a dash | List numbers and bullets are generated by Word and are not stored as text, so list items are marked with "- " and indented by level instead. On or off | On |
+| Tables | One of: One line per row, cells separated by tabs, One line per cell | One line per row, cells separated by tabs |
+
+### Word to images
+
+Search name: `docx-to-images` · runs on the device · press Run
+
+Turns each page of a Word document into a picture. The document is first converted to PDF (see Word to PDF for how) and each PDF page is then drawn at the resolution you choose.
+
+- Page breaks are the ones the PDF step produced, which can differ slightly from Word when a font is missing on this computer.
+- A page at 300 DPI is about 2480 by 3508 pixels for A4.
+- Needs a browser to draw the pages; with the backend running the pages are sharper because text is drawn from the PDF rather than from a screenshot.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Format | One of: PNG (sharp text), JPG (smaller) | PNG (sharp text) |
+| Resolution | Dots per inch. 96 suits screens, 150 is a good default, 300 is print quality and makes large files. Number, from 50 to 400 (DPI) | 150 DPI |
+| One zip file | On or off | Off |
+
+### Markdown to Word
+
+Search name: `markdown-to-docx` · runs on the device · updates as you type
+
+Builds a Word document from Markdown. Headings use Word's Heading 1 to 6 styles (so the navigation pane and an automatic table of contents work), lists are real Word lists, tables are Word tables and code blocks are set in a monospaced, shaded style.
+
+1. Type or paste Markdown, or choose a .md file (the file is used when both are given).
+2. Set page size, margins and font.
+3. Download the .docx from the File tab.
+
+- Supported: headings, bold, italic, strikethrough, inline code, fenced and indented code blocks, block quotes, nested bullet and numbered lists, task lists (as box characters), tables with alignment ignored, links, horizontal rules, pictures and inline HTML.
+- Pictures are embedded when they are data URLs or web addresses that this app is allowed to fetch. Pictures given as relative file paths cannot be read from here and are left out; the Summary tab lists them. WebP and SVG pictures are converted to PNG.
+- YAML front matter at the top is not printed; its title becomes the document title property.
+- Code is not syntax-coloured. Footnote syntax and maths are written as plain text.
+
+Input:
+
+- Markdown: text (markdown). Type, paste, drop a file or open one.
+- Or a Markdown file: one file (.md, .markdown, .txt, text/markdown, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Page size | One of: A4, Letter, Legal, A3, A5 | A4 |
+| Landscape | On or off | Off |
+| Margins | Number, from 5 to 60 (mm) | 25 mm |
+| Font | The body and heading font. Word substitutes another font on a computer that does not have this one. One of: Calibri, Arial, Times New Roman, Georgia, Cambria, Verdana, Courier New | Calibri |
+| Text size | Body text size. Headings scale with it. Number, from 7 to 24 (pt) | 11 pt |
+
+### HTML to Word
+
+Search name: `html-to-docx` · runs on the device · updates as you type
+
+Builds a Word document from HTML. Structure is converted to real Word structures; page design is not copied.
+
+- Converted: h1 to h6, p, br, strong/b, em/i, u, s/del, sup, sub, mark, code, pre, blockquote, ul and ol with nesting, li, table with th, colspan and rowspan and cell background colours, a (web, mailto and tel links), img, hr, dl, figure and figcaption. Inline styles for bold, italic, underline, text colour and text alignment are read.
+- Not converted: stylesheets and classes, fonts and sizes from CSS, floats, flex and grid layouts, forms, scripts, video and iframes. A page that depends on CSS for its layout comes out as a simple top-to-bottom document.
+- An element styled with page-break-before or page-break-after: always starts a new page.
+- Pictures must be data URLs or addresses this app can fetch. Others are left out and listed in the Summary tab.
+
+Input:
+
+- HTML: text (html). Type, paste, drop a file or open one.
+- Or an HTML file: one file (.html, .htm, text/html). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Page size | One of: A4, Letter, Legal, A3, A5 | A4 |
+| Landscape | On or off | Off |
+| Margins | Number, from 5 to 60 (mm) | 25 mm |
+| Font | The body and heading font. Word substitutes another font on a computer that does not have this one. One of: Calibri, Arial, Times New Roman, Georgia, Cambria, Verdana, Courier New | Calibri |
+| Text size | Body text size. Headings scale with it. Number, from 7 to 24 (pt) | 11 pt |
+
+### Text to Word
+
+Search name: `text-to-docx` · runs on the device · updates as you type
+
+Puts plain text into a Word document. Use it to turn notes, logs or exported text into a file that can be formatted and printed.
+
+- The text is read as UTF-8. A file in another encoding may show wrong characters; convert it first with the Text tools.
+- Headings are not guessed. Use Markdown to Word when the text has # headings.
+
+Input:
+
+- Text: text. Type, paste, drop a file or open one.
+- Or a text file: one file (.txt, .text, .log, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| A new paragraph starts | After a blank line: lines that follow each other stay in one paragraph with line breaks. On every line: each line is its own paragraph. One of: After a blank line, On every line | After a blank line |
+| Detect lists and links | Lines starting with -, * or a bullet become a bullet list; lines starting with 1. or a) become a numbered list; indentation gives nesting; web addresses become links. On or off | On |
+| Keep exact spacing (monospaced) | For logs, code and text aligned with spaces: every space and line break is kept and the text is set in a monospaced font. On or off | Off |
+| Page size | One of: A4, Letter, Legal, A3, A5 | A4 |
+| Landscape | On or off | Off |
+| Margins | Number, from 5 to 60 (mm) | 25 mm |
+| Font | The body and heading font. Word substitutes another font on a computer that does not have this one. One of: Calibri, Arial, Times New Roman, Georgia, Cambria, Verdana, Courier New | Calibri |
+| Text size | Body text size. Headings scale with it. Number, from 7 to 24 (pt) | 11 pt |
+
+### PDF to Word
+
+Search name: `pdf-to-docx` · runs on the device · press Run
+
+Rebuilds a Word document from a PDF so the text can be edited. A PDF stores positioned characters, not paragraphs, so the structure is worked out from where the text sits: lines are joined into paragraphs, larger text becomes headings, bullet and number markers become lists, and text separated by aligned columns of white space becomes tables.
+
+1. Add the PDF and press Run.
+2. Open the Content preview tab to check what was recognised.
+3. If normal text ended up in tables, turn Detect tables off and run again.
+4. Download the .docx and tidy it in Word.
+
+- This is an approximation. It works well on reports, letters, articles and simple tables. Complex layouts are simplified: text boxes, sidebars, forms, text wrapped around pictures, rotated text and multi-level table headers do not come back as they looked. Two-column pages are read left column first.
+- Fonts and exact sizes are not copied: the result uses one font with Word heading styles, and keeps bold and italic. Colours, line spacing and exact positions are dropped.
+- Heading levels come from font size relative to the body text: about 1.6 times or more is Heading 1, 1.3 times Heading 2, 1.12 times Heading 3. A short all-bold line is Heading 4.
+- A scanned PDF has no text to rebuild. Run it through PDF OCR in the PDF category first; this tool tells you when it finds no text.
+- Pictures are placed in reading order as separate paragraphs, not at their exact position. Vector drawings and charts drawn with lines are not pictures in the PDF and are left out.
+- Everything runs on this device; the PDF is not uploaded.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Detect tables | Rows of text separated by columns of white space become Word tables. Turn this off if ordinary text is being put into tables. On or off | On |
+| Include pictures | On or off | On |
+| Remove repeated headers, footers and page numbers | Lines that repeat at the top or bottom of at least half the pages are left out so they do not interrupt the text. Needs three pages or more. On or off | On |
+| Start a new page for each PDF page | Off lets the text flow, which is easier to edit. On keeps each PDF page's content on its own page. On or off | Off |
+| PDF password | Only needed for a PDF that asks for a password to open. Text. Accepts {{variables}}. |  |
+
+## Word Tools
+
+Merge, split, compare and clean Word documents; find and replace; tracked changes and comments; watermarks, headers, footers and page setup.
+
+### Merge documents
+
+Search name: `docx-merge` · runs on the device · press Run
+
+Joins Word documents end to end into one file. Text, styles, numbered and bulleted lists, tables, pictures, charts, footnotes, endnotes, headers and footers are carried across.
+
+1. Add the documents in the order they should appear (drag to reorder).
+2. Choose what goes between them and how to treat clashing styles.
+3. Press Run and download the merged file.
+
+- List numbering restarts in each document rather than continuing from the one before.
+- Comments in the second and later documents are not carried over; the Summary tab says how many were dropped. Tracked changes are kept.
+- The theme (theme colours and theme fonts), document settings and compatibility options come from the first document. Text in later documents that uses theme fonts or theme colours takes the first document's theme.
+- A table of contents is not updated: open the result in Word, right-click the table and choose Update field.
+- With the backend running the merge is done there with python-docx; the device path does the same job in the browser. Both produce the same structure.
+
+Input:
+
+- Word documents, in order: one or more files (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Between documents | The first choice puts a section break between documents, so a landscape document stays landscape and each keeps its own header and footer. The other two use the first document's page size, margins, header and footer for everything. One of: New page, each keeps its own page setup, headers and footers, Page break, first document's page setup throughout, Nothing: continue on the same page | New page, each keeps its own page setup, headers and footers |
+| When two documents define the same style differently | Keep each document's look copies the differing style under a new name, for example "Heading 1 (2)", so every part looks as it did. Use the first document's style gives a uniform look and a shorter style list. One of: Keep each document's look, Use the first document's style | Keep each document's look |
+| Merge on | One of: Backend when running, else this device, This device only | Backend when running, else this device |
+
+### Split document
+
+Search name: `docx-split` · runs on the device · press Run
+
+Cuts one Word document into several. Each piece is a complete document with the original styles, numbering, headers and footers, and only the pictures it uses.
+
+- Split at headings: a new file starts at every heading of the chosen level. Anything before the first heading becomes its own file. Files are named after the heading text.
+- Word documents do not store where pages end; pages are worked out each time the document is opened. "Every page" relies on positions Word saved, which go stale if the text was edited by other software afterwards.
+- Numbered lists restart in each piece if the numbering began in an earlier piece. Cross-references and a table of contents that point into other pieces stop working.
+- Only the parts being changed are rewritten. Styles, fonts, pictures and layout stay exactly as they were.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Split at | Page breaks the author inserted: manual page breaks, "page break before" paragraphs and next-page section breaks. Every page uses the page positions Word saved in the file the last time it was edited; a document made by other software may not have them. One of: Headings, Page breaks the author inserted, Section breaks, Every page, as last laid out by Word | Headings |
+| Heading level | One of: Heading 1, Heading 1 and 2, Heading 1, 2 and 3 | Heading 1 |
+| One zip file | On or off | Off |
+
+### Find and replace
+
+Search name: `docx-find-replace` · runs on the device · press Run
+
+Finds text anywhere in a Word document and replaces it, without disturbing formatting. Use it to update a name, date or reference in the body, text boxes, tables, headers, footers and notes in one go.
+
+1. Add the document and type what to find and what to put in its place.
+2. Turn on "Only list matches" and press Run to check what will change.
+3. Turn it off and run again, then download the document.
+
+Example:
+
+```
+in:  Find: Acme Ltd   Replace with: Acme Group plc
+out: Every "Acme Ltd" becomes "Acme Group plc", including one where "Acme" is bold and "Ltd" is not.
+```
+
+The replacement takes the formatting of the first character of the text it replaces.
+
+- Word often splits a visible word across several formatting runs (after spell-checking or editing). This tool matches across runs, which simple replace scripts miss.
+- A match cannot span two paragraphs, a tab or a manual line break.
+- Text deleted with tracked changes is not searched. Replacements are made directly and are not recorded as tracked changes.
+- Field results (page numbers, dates, table of contents entries) are regenerated by Word, so replacing them has no lasting effect.
+- Only the parts being changed are rewritten. Styles, fonts, pictures and layout stay exactly as they were.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Find | Text. Accepts {{variables}}. |  |
+| Replace with | Leave empty to delete what is found. With Regular expression on, $1, $2 insert captured groups and $& the whole match. Text. Accepts {{variables}}. |  |
+| Regular expression | Treat Find as a JavaScript regular expression, for example (\d{2})/(\d{2})/(\d{4}) with Replace with $3-$2-$1. On or off | Off |
+| Match case | On or off | Off |
+| Whole words only | On or off | Off |
+| Also in headers and footers | On or off | On |
+| Also in footnotes and endnotes | On or off | On |
+| Only list matches, change nothing | On or off | Off |
+| More replacements | Optional. One replacement per line, written as find => replace. They run after the one above, with the same settings. Text. Accepts {{variables}}. |  |
+
+### Extract images
+
+Search name: `docx-extract-images` · runs on the device · updates as you type
+
+Pulls out the pictures stored inside a Word document as separate files. They are the original embedded files, not screenshots, so nothing is recompressed.
+
+- A picture used several times is stored once and extracted once.
+- Word may have cropped or resized a picture on the page; the extracted file is the full stored image.
+- EMF and WMF files are Windows vector formats that most viewers cannot open. Charts and SmartArt are drawings, not pictures, and are not extracted.
+- Pictures that are linked rather than embedded are not in the file and are listed in the table only.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| One zip file | On or off | Off |
+
+### List comments and tracked changes
+
+Search name: `docx-comments-changes` · runs on the device · updates as you type
+
+Lists the review marks in a Word document: each comment with the text it is attached to, and each tracked insertion, deletion, move and formatting change. Use it to review feedback in a spreadsheet or to check a document for leftover changes before sending it.
+
+- Each table has a CSV download. Dates are as stored in the file, usually in UTC.
+- Replies show the number of the comment they answer. Resolved comments are marked when the file records that (Word 2013 and later).
+- A replaced word appears as two rows: a deletion and an insertion.
+- The document is not changed.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+### Accept or reject all changes
+
+Search name: `docx-accept-changes` · runs on the device · press Run
+
+Resolves every tracked change at once, as Review > Accept All or Reject All does in Word. Accepting keeps insertions and removes deleted text for good; rejecting does the opposite and restores the earlier formatting.
+
+- Covers insertions, deletions, moves, inserted and deleted paragraph breaks and table rows, and formatting changes to text, paragraphs, tables and sections, in the body, headers, footers, footnotes and endnotes.
+- Change tracking is switched off in the result so further edits are not marked. Comments are left in place; use Remove comments for those.
+- Inserted or deleted table cells (not whole rows) only have their mark removed; the cell stays. This is rare.
+- This cannot be undone on the result. Keep the original file if you may need the change history.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Action | One of: Accept all changes (keep the edited version), Reject all changes (go back to the original) | Accept all changes (keep the edited version) |
+
+### Remove comments
+
+Search name: `docx-remove-comments` · runs on the device · updates as you type
+
+Deletes all comments, replies and their highlighted ranges from a Word document, leaving the text itself untouched.
+
+- Tracked changes are not affected; use Accept or reject all changes for those.
+- Comment authors' names go with the comments. To also clear the document's author and other properties use Remove personal metadata.
+- Only the parts being changed are rewritten. Styles, fonts, pictures and layout stay exactly as they were.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+### Remove personal metadata
+
+Search name: `docx-remove-metadata` · runs on the device · updates as you type
+
+Removes hidden details that identify who wrote and edited a Word document, similar to Word's Document Inspector. Use it before publishing or sending a file.
+
+- Cleared: author, last modified by, title, subject, keywords, comments field, category, revision number, company, manager, total editing time, last printed date, custom properties, the path of the attached template, the list of people, and the revision save ids (rsid) that tie edits to editing sessions.
+- Not removed: the created and modified dates (Word expects them), hidden text, text in headers and footers, embedded files and pictures. Photos can carry their own metadata such as camera and location; that is not touched here.
+- The Summary tab lists what was found.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Replace reviewer names with "Author" | Names and dates on tracked changes and comments are replaced, the same as Word's "Remove personal information from file properties on save". On or off | On |
+| Also delete comments | On or off | Off |
+| Also accept all tracked changes | Deleted text stays in the file until changes are accepted, where anyone can read it. Turn this on before sending a document outside your organisation. On or off | Off |
+
+### Compare two documents
+
+Search name: `docx-compare` · runs on the device · press Run
+
+Compares the text of two versions of a Word document and marks every insertion and deletion, word by word. Use it when a document came back edited without tracked changes.
+
+1. Add the original and the revised file.
+2. Read the Comparison tab: removed text is struck through in red, added text is green.
+3. Download the redline as HTML, the list of changes as CSV, or the Word file whose differences are real tracked changes you can accept or reject in Word.
+
+- This compares text, paragraph by paragraph. Changes to formatting, pictures, tables' structure and layout are not detected. Table cells are compared as paragraphs in reading order.
+- The Word file with tracked changes contains the text only, in plain formatting. It is a review document, not a replacement for the revised file.
+- Tracked changes already in either file are read as accepted.
+
+Input:
+
+- Original (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+- Revised (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Ignore capital letters | On or off | Off |
+| Ignore spacing differences | On or off | On |
+| Show only changed paragraphs | On or off | Off |
+| Include headers, footers and notes | On or off | Off |
+
+### Add watermark
+
+Search name: `docx-watermark` · runs on the device · press Run
+
+Adds a watermark such as DRAFT or CONFIDENTIAL, or a faint logo, behind the text of every page. It is stored the way Word stores its own watermarks (Design > Watermark), so it can be changed or removed in Word afterwards.
+
+1. Add the document.
+2. Type the text, or add a picture to use that instead.
+3. Adjust colour and opacity, press Run and download.
+
+- A Word watermark lives in the page header. A header is created if the document has none. A section with its own headers gets the mark in each.
+- The mark appears in Word, LibreOffice and in PDFs made from the file. Some simple viewers and previewers do not draw header shapes and will not show it.
+- A watermark does not protect a document: anyone can remove it in Word. To make it hard to remove, convert to PDF and use the PDF watermark and protection tools in the PDF category.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+- Picture (only for a picture watermark): one file (image/png, image/jpeg, image/gif, .png, .jpg, .jpeg, .gif). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Text | Ignored when a picture is chosen. Text. Accepts {{variables}}. | DRAFT |
+| Diagonal | On or off | On |
+| Colour | Colour | #c0c0c0 |
+| Opacity | Lower values are fainter. Word's own "semitransparent" setting is 50%. Slider from 5 to 100 % | 50 % |
+| Font | Text. Accepts {{variables}}. | Calibri |
+| Text height | 0 sizes the text to fill the page width. Number, from 0 to 400 (pt) | 0 pt |
+| Picture width | Only for a picture watermark. Slider from 10 to 100 % of text area | 60 % of text area |
+| Replace an existing watermark | On or off | On |
+
+### Page numbers, header and footer
+
+Search name: `docx-header-footer` · runs on the device · press Run
+
+Adds page numbers and running text to the top or bottom of every page. Each of the header and footer has a left, centre and right position.
+
+Example:
+
+```
+in:  Footer centre: Page {page} of {pages}
+out: Page 1 of 12, Page 2 of 12, ...
+```
+
+The numbers are live Word fields: they stay correct when pages are added or removed.
+
+- {page} and {pages} are stored as Word fields. Word and LibreOffice calculate them when the file is opened; the placeholder value in the file is 1 until then.
+- {date}, {title} and {filename} are written as fixed text when you run the tool.
+- The same header and footer is applied to every section, and to odd, even and first pages, so it shows whatever layout options the document uses.
+- In "Keep and add a line below" mode a watermark and existing content stay. In Replace mode a watermark that lived in a replaced header is lost; add the watermark afterwards.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Footer centre | Use {page} for the page number, {pages} for the total, {date} for today's date, {title} for the document title and {filename} for the file name. Text. Accepts {{variables}}. | Page {page} of {pages} |
+| Footer left | Text. Accepts {{variables}}. |  |
+| Footer right | Text. Accepts {{variables}}. |  |
+| Header left | Text. Accepts {{variables}}. |  |
+| Header centre | Text. Accepts {{variables}}. |  |
+| Header right | Text. Accepts {{variables}}. |  |
+| Existing header and footer | Replace applies to the header only if you gave header text, and to the footer only if you gave footer text. One of: Replace, Keep and add a line below | Replace |
+| Leave the first page blank | For a cover page. The first page still counts as page 1. On or off | Off |
+| Text size | Number, from 6 to 24 (pt) | 9 pt |
+| Colour | Colour | #595959 |
+
+### Page size, margins and orientation
+
+Search name: `docx-page-setup` · runs on the device · press Run
+
+Changes the paper size, orientation and margins for the whole document, for example to move a document between A4 and US Letter or to make it landscape.
+
+- Applies to every section. Text re-flows when the file is next opened, so page breaks will move.
+- Tables and pictures with a fixed width wider than the new text area will stick out past the margin; adjust those in Word. Tab stops and header or footer alignment set for the old width also stay as they were.
+- A section that was landscape stays landscape when you change only the page size.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Page size | One of: Keep, A4 (210 x 297 mm), US Letter (8.5 x 11 in), US Legal (8.5 x 14 in), A3 (297 x 420 mm), A5 (148 x 210 mm), B5 (176 x 250 mm), Custom | Keep |
+| Width | Number, from 20 to 558 (mm) | 210 mm |
+| Height | Number, from 20 to 558 (mm) | 297 mm |
+| Orientation | One of: Keep, Portrait, Landscape | Keep |
+| Margins | One of: Keep, Normal (25.4 mm), Narrow (12.7 mm), Moderate (25.4 mm top and bottom, 19 mm sides), Wide (25.4 mm top and bottom, 50.8 mm sides), Custom | Keep |
+| Top | Number, from 0 to 100 (mm) | 25 mm |
+| Bottom | Number, from 0 to 100 (mm) | 25 mm |
+| Left | Number, from 0 to 100 (mm) | 25 mm |
+| Right | Number, from 0 to 100 (mm) | 25 mm |
+
+## Word Viewer
+
+Open a DOCX and read it as pages: zoom, search, heading outline, properties, word and page counts, print and export to PDF.
+
+A read-only viewer for Word documents (.docx). The document is drawn on this device with its fonts, colours, tables, pictures, headers, footers and footnotes, laid out as pages. Nothing is uploaded and the file is never changed.
+
+1. Press Open or drop a .docx file on the screen.
+2. Zoom with the buttons or pick Fit width. Find text with the search box (Ctrl/Cmd+F): Enter goes to the next match, Shift+Enter to the previous one.
+3. Use the Outline tab to jump to a heading. The Properties tab has the word, character and page counts and the document properties; hover a value to copy it.
+4. Print sends the pages to your printer. Export PDF saves a PDF (see the note on quality).
+
+- Page breaks are approximate. A Word file does not store where pages end: Word works that out from the fonts on each computer. The viewer breaks pages where the author put page or section breaks and where Word last recorded a page end, so a long section with neither is shown as one tall page. "Pages recorded by Word" in Properties is the count Word saved; "Pages shown" is what the viewer drew.
+- Fonts that are not embedded in the document and not installed on this computer are replaced, which changes line breaks slightly.
+- Not drawn: comments, tracked-change marks (text is shown with insertions in place), SmartArt, some text boxes and shapes, embedded charts from Excel, and fields are shown with the values saved in the file.
+- Search matches text inside one paragraph, even when Word has split it into differently formatted pieces. It does not match across paragraphs.
+- The outline lists paragraphs that use Word's Heading styles (or have an outline level). Text that is only made large and bold is not a heading.
+- Word count follows Word's method (runs of letters and digits; each Chinese, Japanese or Korean character counts as one) for the body, tables and text boxes. Headers, footers and footnotes are not counted, as in Word's default.
+- Export PDF: with the Devvy backend running, the PDF has selectable text and proper page breaks (the rendered document is sent to the backend on this machine for printing). Without it, the PDF is made of page images.
+- Only .docx and .docm are supported. Save an older .doc as .docx first. Password-protected files cannot be opened.
+- To change a document use Word Tools (find and replace, watermark, page numbers, merge, split) or Word Convert.
+
+Also found by searching for: DOCX viewer (`docx-viewer`), Word document word count (`docx-word-count`), Word document properties (`docx-properties`).

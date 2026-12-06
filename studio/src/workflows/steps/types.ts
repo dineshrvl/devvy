@@ -18,6 +18,8 @@ export interface SettingSpec {
   language?: string;
   /** Holds a secret (token, password). Blanked on export unless it is a {{template}}. */
   secret?: boolean;
+  /** Not filled in before the step runs (the step evaluates it itself, per item for example). */
+  raw?: boolean;
   showIf?: (s: Record<string, any>) => boolean;
 }
 
@@ -25,6 +27,18 @@ export interface SettingSpec {
 export interface Catalog {
   mode(id: string): { mode: Mode; tool: Tool } | undefined;
   workflow(id: string): Workflow | undefined;
+  /** Requests saved in the API client, for the Saved API request step. */
+  savedRequests?(): { id: string; name: string; method: string; url: string; collectionName: string }[];
+}
+
+/** The API client's answer for a saved request (see src/legacy/apitools/engine.ts, sendSavedRequest). */
+export interface SavedRequestResult {
+  ok: boolean; status: number;
+  response: { status: number; statusText: string; headers: [string, string][]; text: string; json?: unknown; elapsedMs: number; size: number; url: string } | null;
+  tests: { name: string; pass: boolean; detail: string }[];
+  logs: string[];
+  variables: Record<string, string | null>;
+  error: string;
 }
 
 export interface HttpRequest {
@@ -44,6 +58,8 @@ export interface EngineHost {
   runCode?: (code: string, data: { input: string; options: Record<string, unknown>; vars: Record<string, string> }, opts: { timeoutMs?: number; signal?: AbortSignal }) => Promise<SandboxRun>;
   /** Sends API request steps. Defaults to the backend proxy at /studio/http/send. */
   http?: (req: HttpRequest, signal: AbortSignal) => Promise<HttpResponse>;
+  /** Sends a request saved in the API client, with its scripts, auth and checks. */
+  sendSavedRequest?: (input: { requestId: string; variables?: Record<string, string>; commit?: boolean; signal?: AbortSignal }) => Promise<SavedRequestResult>;
   /** Saves an Output step's file: download, Save As dialog or cloud. */
   saveFile?: (name: string, blob: Blob, how: string) => Promise<string | void>;
 }

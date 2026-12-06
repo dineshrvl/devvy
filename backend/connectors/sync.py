@@ -323,10 +323,20 @@ class SyncEngine:
         self._save(link)
 
     # -- create -------------------------------------------------------------------------
-    async def create(self, *, account_id: str, local: dict, initial: str, remote_id: Optional[str] = None,
-                     parent_id: Optional[str] = None, name: Optional[str] = None, as_gsheet: bool = False,
-                     sheet: Optional[str] = None, content: Optional[bytes] = None, revision: Optional[str] = None,
-                     overwrite_local: bool = False, fmt: Optional[str] = None) -> dict:
+    async def create(self, **spec) -> dict:
+        """Make a link. See `_create` for the arguments. A link that could not be set up leaves nothing behind."""
+        made: Dict[str, str] = {}
+        try:
+            return await self._create(made, **spec)
+        except Exception:
+            if made.get("id"):
+                shutil.rmtree(self._ldir(made["id"]), ignore_errors=True)
+            raise
+
+    async def _create(self, made: dict, *, account_id: str, local: dict, initial: str, remote_id: Optional[str] = None,
+                      parent_id: Optional[str] = None, name: Optional[str] = None, as_gsheet: bool = False,
+                      sheet: Optional[str] = None, content: Optional[bytes] = None, revision: Optional[str] = None,
+                      overwrite_local: bool = False, fmt: Optional[str] = None) -> dict:
         acct = self.oauth.account(account_id)
         conn = self.oauth.connector(account_id)
         if local.get("kind") == "file":
@@ -345,6 +355,7 @@ class SyncEngine:
             "last_synced": None, "last_checked": None, "last_error": None, "state": "new", "paused": False,
             "auto": {"interval": 0, "on_save": False}, "created": int(self._now()), "history": [],
         }
+        made["id"] = link["id"]
 
         def source() -> bytes:
             if content is not None:

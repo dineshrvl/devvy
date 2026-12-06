@@ -25,6 +25,20 @@ export function sheetToRecords(sheet: LSheet, values: 'raw' | 'text' = 'raw'): R
   return grid.slice(1).filter((row) => row.some((v) => v !== null && v !== '')).map((row) => Object.fromEntries(header.map((h, i) => [h, row[i] ?? null])));
 }
 
+/** The marker of SheetVue's own JSON workbook format, which keeps everything: formulas, formats, layout, charts, names. */
+export const FULL_JSON = 'sheetvue-workbook';
+/** The whole workbook as JSON that SheetVue opens again without loss. */
+export function workbookToFullJson(sheets: LSheet[], names: Record<string, string> = {}, indent = 0): string {
+  const compact = sheets.map((s) => {
+    const celldata: NonNullable<LSheet['celldata']> = [];
+    forEachCell(s, (r, c, v) => { celldata.push({ r, c, v }); });
+    const { data: _data, ...rest } = s;
+    for (const k of ['visibledatarow', 'visibledatacolumn', 'ch_width', 'rh_height', 'load', 'luckysheet_select_save', 'luckysheet_selection_range', 'jfgird_select_save', 'scrollLeft', 'scrollTop']) delete (rest as any)[k];
+    return { ...rest, celldata, row: Array.isArray(s.data) && s.data.length ? s.data.length : s.row, column: Array.isArray(s.data) && s.data[0] ? s.data[0].length : s.column };
+  });
+  return JSON.stringify({ format: FULL_JSON, version: 1, names, sheets: compact }, null, indent || undefined);
+}
+
 export function workbookToJson(sheets: LSheet[], active: LSheet, o: JsonOptions = {}): string {
   const one = (s: LSheet) => (o.shape === 'rows' ? toGrid(s, o.values ?? 'raw') : sheetToRecords(s, o.values ?? 'raw'));
   const value = o.allSheets ? Object.fromEntries(sheets.map((s) => [s.name, one(s)])) : one(active);
@@ -67,8 +81,19 @@ function rowsFrom(value: unknown): unknown[][] | null {
 }
 
 /** A JSON document as sheets: an array of objects or of arrays is one sheet; an object of such arrays is one sheet per key. */
-export function jsonToSheets(text: string, name = 'Sheet1'): LSheet[] {
+export function jsonToSheets(text: string, name = 'Sheet1'): LSheet[] { return jsonToWorkbook(text, name).sheets; }
+
+/** As `jsonToSheets`, and SheetVue's own workbook JSON comes back whole, with its defined names. */
+export function jsonToWorkbook(text: string, name = 'Sheet1'): { sheets: LSheet[]; names?: Record<string, string>; full?: boolean } {
   const value = JSON.parse(text);
+  if (value && typeof value === 'object' && value.format === FULL_JSON && Array.isArray(value.sheets) && value.sheets.length && value.sheets.every((s: any) => s && typeof s.name === 'string' && Array.isArray(s.celldata))) {
+    const sheets = (value.sheets as LSheet[]).map((s, i) => ({ ...s, config: s.config ?? {}, index: s.index ?? String(i), order: s.order ?? i, status: s.status ?? (i === 0 ? 1 : 0) }));
+    return { sheets, names: value.names && typeof value.names === 'object' ? value.names : undefined, full: true };
+  }
+  return { sheets: plainJsonToSheets(value, name) };
+}
+
+function plainJsonToSheets(value: unknown, name: string): LSheet[] {
   const direct = rowsFrom(value);
   if (direct) return [sheetFromRows(name, direct)];
   if (value && typeof value === 'object') {

@@ -68,6 +68,8 @@ export interface VideoStep {
   hardware?: 'no-preference' | 'prefer-hardware' | 'prefer-software';
   /** Playback speed: 2 halves the length. */
   speed?: number;
+  /** When speeding up, frames are dropped so the result has at most this many per second (the source's own rate). */
+  speedFps?: number;
   keyFrameInterval?: number;
 }
 export interface AudioStep {
@@ -378,8 +380,8 @@ export function planSpeed(p: { speed: number; keepAudio: boolean }, name: string
   if (p.keepAudio && probe.audio && probe.duration > MAX_STRETCH_SECONDS) return no('Changing the speed of sound on this device holds the whole soundtrack in memory, so videos over 45 minutes with sound are sent to the backend.');
   const container = keepContainer(name);
   const v: VideoStep = { force: true, speed: p.speed, ...reencode(probe, container, caps, 20, probe.video.width, probe.video.height, probe.video.fps) };
-  // Speeding up would otherwise multiply the frame rate; drop frames first so the result plays at the source rate.
-  if (p.speed > 1 && probe.video.fps > 0) v.frameRate = probe.video.fps / p.speed;
+  // Speeding up would otherwise multiply the frame rate; frames are dropped so the result plays at the source rate.
+  if (p.speed > 1 && probe.video.fps > 0) v.speedFps = probe.video.fps;
   const audio: DeviceJob['audio'] = p.keepAudio && probe.audio ? { force: true, speed: p.speed, codec: pickAudioCodec(undefined, null, container, caps) ?? (container === 'webm' ? 'opus' : 'aac'), bitrate: 160_000 } : 'drop';
   const notes = audio !== 'drop' ? ['The sound was time-stretched on this device (WSOLA), which keeps the pitch but is less clean than the backend\'s Rubber Band on music and at large speed changes.'] : [];
   return { ok: true, job: { container, video: v, audio, tags: 'keep', notes } };
@@ -461,6 +463,35 @@ export function planCrop(p: { x: number; y: number; width: number; height: numbe
   const container = keepContainer(name);
   const trim = p.start || p.end ? { trim: { start: p.start ?? 0, ...(p.end && p.end > 0 ? { end: p.end } : {}) } } : {};
   return { ok: true, job: { container, ...trim, video: { force: true, crop: { left: p.x, top: p.y, width: p.width, height: p.height }, ...reencode(probe, container, caps, 20, p.width, p.height, probe.video.fps) }, audio: probe.audio ? {} : 'drop', tags: 'keep', notes: [] } };
+}
+
+/** Burn subtitles into the picture: the video is re-encoded with the text drawn on every frame; the sound is copied. */
+export function planBurn(p: { start?: number; end?: number }, name: string, probe: MediaProbe | null, caps: DeviceCaps, canDraw: boolean): Plan {
+  if (!probe) return no(UNREADABLE);
+  if (!probe.video) return no('This file has no video track.');
+  if (!canDraw) return no('This browser cannot draw on video frames (no canvas outside the page), which burning subtitles in on this device needs.');
+  const container = keepContainer(name);
+  const trim = p.start || p.end ? { trim: { start: p.start ?? 0, ...(p.end && p.end > 0 ? { end: p.end } : {}) } } : {};
+  return { ok: true, job: { container, ...trim, video: { force: true, ...reencode(probe, container, caps, 20, probe.video.width, probe.video.height, probe.video.fps) }, audio: probe.audio ? {} : 'drop', tags: 'keep',
+    notes: ['The text is drawn by the browser, so its font is this device\'s sans-serif. The backend draws with libass and its own font, so the two exports look slightly different.'] } };
+}
+
+/** The container a soft subtitle track goes into on this device: MP4, MKV and WebM can carry one, MOV becomes MP4. */
+export function softContainer(want: string, name: string): VideoContainer {
+  const c = want === 'same' ? keepContainer(name) : (want as VideoContainer);
+  return c === 'mov' ? 'mp4' : c;
+}
+/** Add subtitles as a track: every stream is copied, so this needs no encoder. */
+export function planSoftSubs(p: { format: string; start?: number; end?: number }, name: string, probe: MediaProbe | null): Plan {
+  if (!probe) return no(UNREADABLE);
+  if (!probe.video) return no('This file has no video track.');
+  const container = softContainer(p.format, name);
+  if (!probe.video.codec || !HOLDS[container].video.includes(probe.video.codec)) return no(`${VCODEC_NAME[probe.video.codec ?? ''] ?? 'This video codec'} does not fit in ${container.toUpperCase()} without re-encoding. Choose MKV.`);
+  const have = audioFamily(probe.audio?.codec);
+  if (probe.audio && (!have || !HOLDS[container].audio.includes(have))) return no(`The sound in this file (${probe.audio.codec ?? 'unknown codec'}) does not fit in ${container.toUpperCase()} without re-encoding. Choose MKV.`);
+  const trim = p.start || p.end ? { trim: { start: p.start ?? 0, ...(p.end && p.end > 0 ? { end: p.end } : {}) }, cut: 'keyframe' as const } : {};
+  const notes = keepContainer(name) === 'mov' && container === 'mp4' ? ['MOV files cannot carry a subtitle track on this device, so the result is an MP4 with the same video and sound.'] : [];
+  return { ok: true, job: { container, ...trim, video: {}, audio: probe.audio ? {} : 'drop', tags: 'keep', notes } };
 }
 
 /** Can this device turn a clip into an animation? GIF is encoded in script; animated WebP needs the browser to encode WebP stills. */

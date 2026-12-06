@@ -1,12 +1,12 @@
 /** Tool step: any workbench mode from the registry, run through the same runner as the workbench. */
-import type { OptionSpec } from '~/core/types';
-import { runMode } from '~/core/runner';
+import type { Mode, OptionSpec } from '~/core/types';
+import { runMode, withDefaults } from '~/core/runner';
 import type { PortSpec } from '../model';
 import { coerce, outputPorts, type WfFile } from '../values';
 import type { SettingSpec, StepKind } from './types';
 
-function optionSetting(o: OptionSpec): SettingSpec {
-  const base = { id: o.id, label: o.label, help: o.help, default: o.default };
+function optionSetting(o: OptionSpec, mode: Mode): SettingSpec {
+  const base = { id: o.id, label: o.label, help: o.help, default: o.default, showIf: o.showIf ? (opt: Record<string, any>) => o.showIf!(withDefaults(mode, opt)) : undefined };
   switch (o.kind) {
     case 'select': return { ...base, kind: 'select', choices: o.choices };
     case 'toggle': return { ...base, kind: 'toggle', default: o.default ?? false };
@@ -30,7 +30,7 @@ export const toolStep: StepKind = {
   description: 'Runs one of the app\'s tools. Its inputs become input ports and its options become settings.',
   settings: (step, cat) => {
     const m = cat.mode(step.settings.tool)?.mode;
-    return (m?.options ?? []).map(optionSetting).map((s) => ({ ...s, id: `opt.${s.id}` }));
+    return m ? (m.options ?? []).map((o) => optionSetting(o, m)).map((s) => ({ ...s, id: `opt.${s.id}` })) : [];
   },
   ports(step, cat) {
     const m = cat.mode(step.settings.tool)?.mode;

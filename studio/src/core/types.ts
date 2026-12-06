@@ -3,7 +3,7 @@ import type { ApiClient } from '~/platform/api';
 
 export type Category =
   | 'developer' | 'data' | 'text' | 'security' | 'images' | 'pdf' | 'media' | 'files'
-  | 'design' | 'utilities' | 'business' | 'social' | 'api' | 'devops' | 'office' | 'my-tools';
+  | 'design' | 'utilities' | 'business' | 'social' | 'api' | 'devops' | 'office' | 'workflows' | 'my-tools';
 
 export type InputSpec =
   | { id: string; kind: 'code'; label?: string; language?: string; placeholder?: string; sample?: string }
@@ -124,5 +124,6 @@ export const CATEGORIES: { id: Category; name: string; icon: string; hue: number
   { id: 'utilities', name: 'Utilities', icon: 'Calculator', hue: 180 },
   { id: 'business', name: 'Business', icon: 'Briefcase', hue: 240 },
   { id: 'social', name: 'Social', icon: 'Share2', hue: 280 },
+  { id: 'workflows', name: 'Workflows', icon: 'Workflow', hue: 110 },
   { id: 'my-tools', name: 'My Tools', icon: 'Wrench', hue: 90 },
 ];

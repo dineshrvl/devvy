@@ -65,7 +65,7 @@ async function pipeBlob(blob: Blob, to: WritableStream<Uint8Array>, onProgress?:
 
 function tarArchive(tar: Blob, list: TarEntry[], format: string, notes: string[]): OpenArchive {
   const skipped = list.filter((e) => !e.directory && e.type !== '0' && e.type !== '7');
-  if (skipped.length) notes.push(`${skipped.length.toLocaleString()} link${skipped.length === 1 ? '' : 's'} or special entr${skipped.length === 1 ? 'y' : 'ies'} (symbolic links, hard links, devices) ${skipped.length === 1 ? 'is' : 'are'} not listed: a browser cannot create them.`);
+  if (skipped.length) notes.push(`${skipped.length.toLocaleString()} link${skipped.length === 1 ? '' : 's'} or special entr${skipped.length === 1 ? 'y is' : 'ies are'} not listed: a browser cannot create them.`);
   const kept = list.filter((e) => e.directory || e.type === '0' || e.type === '7');
   const byName = new Map(kept.map((e) => [e.name, e]));
   const entries = kept.map((e) => base({ name: e.name, size: e.size, modified: e.modified, directory: e.directory, methodLabel: format === 'TAR' ? 'Stored' : format.replace('TAR.', '') } as Partial<OpenEntry> & { name: string; size: number }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPyramid, clampView, frameView, normaliseSelection, parseStamp, peakRange, stamp, tickStep, timeToX, xToTime, zoomView } from './_wave';
-import { ASPECTS, aspectRatio, centredRect, dragRect, fitRect, joinMarkers, moveItem, snapToFrame, STUDIO_BY_SLUG, timecode } from './_studio';
+import { ASPECTS, aspectRatio, centredRect, dragRect, fitRect, joinMarkers, moveItem, snapToFrame, STUDIO_BY_SLUG, timecode, stripCount } from './_studio';
 import { join, seconds } from './_dsp';
 import audioStudio from './audio-studio';
 import videoStudio from './video-studio';
@@ -65,8 +65,11 @@ describe('audio editor helpers', () => {
 });
 
 describe('video editor helpers', () => {
-  it('opens trim or crop and needs the backend', () => {
-    expect(videoStudio.aliases!.map((a) => a.id)).toEqual(['video-trim', 'video-crop']); expect(videoStudio.needsBackend).toBe(true); expect(typeof videoStudio.view).toBe('function');
+  it('opens trim, crop or the subtitle preview, and no longer needs the backend', () => {
+    expect(videoStudio.aliases!.map((a) => a.id)).toEqual(['video-trim', 'video-crop', 'video-subtitle-preview']); expect(videoStudio.needsBackend).toBeUndefined(); expect(videoStudio.usesBackendWhenAvailable).toBe(true);
+    expect(typeof videoStudio.view).toBe('function');
+    const help = JSON.stringify(videoStudio.help);
+    for (const word of ['Engine', 'This device', 'Backend (ffmpeg)', 'keyframes', 'Zoom the timeline', 'Burned in', 'As a track', '1 GB']) expect(help, word).toContain(word);
   });
   it('keeps crop areas inside the frame on even pixels', () => {
     expect(fitRect({ x: -10, y: 5.4, w: 101, h: 3000 }, 1920, 1080)).toEqual({ x: 0, y: 0, w: 102, h: 1080 });
@@ -102,5 +105,11 @@ describe('video editor helpers', () => {
     expect(snapToFrame(1.02, 25, 10)).toBeCloseTo(1.04, 9); expect(snapToFrame(99, 25, 10)).toBe(10); expect(snapToFrame(-1, 25, 10)).toBe(0); expect(snapToFrame(0.123, 0, 10)).toBe(0.123);
     expect(snapToFrame(1 / 29.97 * 3.4, 29.97, 10)).toBeCloseTo(3 / 29.97, 9);
     expect(timecode(0, 25)).toBe('00:00:00:00'); expect(timecode(3725.48, 25)).toBe('01:02:05:12'); expect(timecode(1.5, 30)).toBe('00:00:01:15'); expect(timecode(2, 0)).toBe('00:00:02:00');
+  });
+  it('fits thumbnails to the width of the timeline', () => {
+    expect(stripCount(800, 56, 16 / 9)).toBe(8);                       // 100 px each
+    expect(stripCount(800, 56, 9 / 16)).toBe(25);                      // a vertical video's thumbnails are narrow
+    expect(stripCount(200, 56, 16 / 9)).toBe(6); expect(stripCount(6000, 56, 1)).toBe(40);   // never fewer than 6 or more than 40
+    expect(stripCount(800, 56, NaN)).toBe(8);
   });
 });

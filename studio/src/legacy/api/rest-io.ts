@@ -291,7 +291,16 @@ export function runTests(tests: TestRow[], res: ResponseData, resolve: (s: strin
 /* ---------------------------------------- Postman v2.1 ---------------------------------------- */
 
 export interface Folder { id: string; name: string }
-export interface SavedRequest { id: string; folderId: string | null; name: string; request: RequestState }
+export type ItemKind = 'http' | 'grpc' | 'ws' | 'sse';
+export interface SavedRequest {
+  id: string; folderId: string | null; name: string; request: RequestState;
+  /** What kind of step this is. Absent means an HTTP request (REST or GraphQL). */
+  kind?: ItemKind;
+  /** For gRPC, WebSocket and SSE items: that screen's own settings, without secret values. `request` then only carries the name, a method label and the address for the list. */
+  payload?: Record<string, any>;
+  /** Auth-tab fields that hold a {{variable}} reference (never a literal secret), so a saved request can authenticate in a run. */
+  authRefs?: Partial<Secrets>;
+}
 export interface LocalCollection { folders: Folder[]; requests: SavedRequest[] }
 const SCHEMA = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json';
 const kv = (list: Row[]) => list.filter((r) => r.key).map((r) => ({ key: r.key, value: r.value, ...(r.enabled ? {} : { disabled: true }) }));
@@ -402,8 +411,39 @@ export function loadCollection(): LocalCollection {
   return { folders: Array.isArray(c?.folders) ? c.folders : [], requests: Array.isArray(c?.requests) ? c.requests : [] };
 }
 /** Stores the collection with every secret value removed. */
+/** Fired on `window` after the collection was stored, so an open REST API Tester shows steps saved from another screen. */
+export const COLLECTION_EVENT = 'devvy:rest:collection';
 export function saveCollection(c: LocalCollection): boolean {
-  return write(COLLECTION_KEY, { folders: c.folders, requests: c.requests.map((r) => ({ ...r, request: splitSecrets(r.request).stored })) });
+  const ok = saveCollectionQuietly(c);
+  try { window.dispatchEvent(new Event(COLLECTION_EVENT)); } catch { /* no window */ }
+  return ok;
+}
+function saveCollectionQuietly(c: LocalCollection): boolean {
+  return write(COLLECTION_KEY, { folders: c.folders, requests: c.requests.map((r) => ({ ...r, request: splitSecrets(r.request).stored, ...(r.authRefs ? { authRefs: authRefsOf(r.authRefs) } : {}) })) });
+}
+const PURE_REF = /^\s*(\{\{\s*[A-Za-z_][\w.-]*\s*\}\}\s*)+$/;
+/** The auth fields that are nothing but {{variable}} references. Literal secrets are never returned. */
+export function authRefsOf(secrets: Partial<Secrets>): Partial<Secrets> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(secrets)) if (k !== 'rows' && typeof v === 'string' && PURE_REF.test(v)) out[k] = v.trim();
+  return out as Partial<Secrets>;
+}
+
+/* Collection variables: shared by every request of the collection, below the environment in precedence. */
+const COLLECTION_VARS_KEY = 'devvy:rest:collection-vars';
+const memoryVars: Record<string, string> = {};
+const SECRET_VAR_NAME = /(token|secret|password|passwd|api[-_]?key|apikey|authorization|credential|cookie|session|signature|private)/i;
+/** Variables with names that look like credentials are kept in memory only, like other secrets. */
+export const isSecretVarName = (name: string) => SECRET_VAR_NAME.test(name ?? '');
+export function loadCollectionVars(): Record<string, string> {
+  const stored = read<any>(COLLECTION_VARS_KEY, {});
+  return { ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}), ...memoryVars };
+}
+export function saveCollectionVars(vars: Record<string, string>): void {
+  for (const k of Object.keys(memoryVars)) delete memoryVars[k];
+  const disk: Record<string, string> = {};
+  for (const [k, v] of Object.entries(vars)) { if (isSecretVarName(k)) memoryVars[k] = String(v); else disk[k] = String(v); }
+  write(COLLECTION_VARS_KEY, disk);
 }
 export const loadHistory = (): HistoryEntry[] => { const h = read<any>(HISTORY_KEY, []); return Array.isArray(h) ? h : []; };
 /** The entry as it is stored: no secret values, and no large bodies. */

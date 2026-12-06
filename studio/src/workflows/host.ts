@@ -1,0 +1,81 @@
+/**
+ * The app's EngineHost: everything the engine needs from the running app. This file is the
+ * DOM-bound part: the tool registry (Vite import.meta.glob), the user-tool sandbox (an iframe and
+ * a Worker), file saving (download, File System Access, Tauri) and the active environment.
+ * A headless runner (command line, MCP server) would provide its own host with the same shape.
+ */
+import { findEntry } from '~/core/registry';
+import type { Mode, Tool } from '~/core/types';
+import { api, BackendDown } from '~/platform/api';
+import * as files from '~/platform/files';
+import { activeVars, useStore } from '~/state/store';
+import { download } from '~/lib/util';
+import { sendViaBackend } from './steps/http';
+import type { Catalog, EngineHost, HttpRequest, HttpResponse } from './steps';
+import { useWorkflows } from './store';
+import type { Workflow } from './model';
+
+/** Look up a mode by id the way the workbench does (a single-mode screen shares its id). */
+export function findMode(id: string): { mode: Mode; tool: Tool } | undefined {
+  if (!id) return undefined;
+  const e = findEntry(id);
+  if (!e) return undefined;
+  const mode = e.mode ?? e.tool.modes?.find((m) => m.id === id) ?? (e.tool.modes?.length === 1 ? e.tool.modes[0] : undefined);
+  return mode ? { mode, tool: e.tool } : undefined;
+}
+
+// The API client's engine is loaded on first use; the list of saved requests is cached for pickers.
+type ApiEngine = typeof import('@/apitools/engine');
+let apiEngine: Promise<ApiEngine> | null = null;
+const loadApiEngine = () => (apiEngine ??= import('@/apitools/engine'));
+let savedCache: ReturnType<ApiEngine['listSavedRequests']> = [];
+function savedRequests() {
+  loadApiEngine().then((m) => { savedCache = m.listSavedRequests(); }).catch(() => undefined);
+  return savedCache.filter((r) => r.kind === 'http' || r.kind === 'grpc');
+}
+
+export const appCatalog: Catalog = {
+  mode: findMode,
+  workflow: (id: string): Workflow | undefined => useWorkflows.getState().list.find((w) => w.id === id),
+  savedRequests,
+};
+
+/** Send through the backend; when it is not running, try the browser directly (works where the server allows CORS). */
+async function http(req: HttpRequest, signal: AbortSignal): Promise<HttpResponse> {
+  try {
+    return await sendViaBackend(appHost(), req, signal);
+  } catch (e) {
+    if (!(e instanceof BackendDown)) throw e;
+    const t0 = performance.now();
+    let res: Response;
+    try {
+      res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body, redirect: req.followRedirects ? 'follow' : 'manual', signal });
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') throw err;
+      throw new Error('The backend is not running and the browser could not reach the server directly (it may not allow requests from web pages). Start the backend to send this request.');
+    }
+    const body = await res.text();
+    const headers: Record<string, string> = {};
+    res.headers.forEach((v, k) => { headers[k] = v; });
+    return { status: res.status, statusText: res.statusText, headers, body, ms: performance.now() - t0, size: body.length };
+  }
+}
+
+async function saveFile(name: string, blob: Blob, how: string): Promise<string | void> {
+  if (how === 'cloud') { const ref = await files.saveToCloud(null, blob, [], name); return ref ? `saved to cloud as ${ref.name}` : 'cancelled'; }
+  if (how === 'save-as') { const ref = await files.saveFileAs(name, blob); return ref ? ref.path ?? ref.name : 'cancelled'; }
+  download(blob, name);
+  return 'downloaded';
+}
+
+export function appHost(): EngineHost {
+  return {
+    catalog: appCatalog,
+    api,
+    env: activeVars(useStore.getState()),
+    runCode: async (code, data, opts) => (await import('~/usertools/sandbox')).runUserCode(code, data, { ...opts, allowNetwork: false }),
+    http,
+    sendSavedRequest: async (input) => (await loadApiEngine()).sendSavedRequest(input),
+    saveFile,
+  };
+}

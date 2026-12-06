@@ -1,9 +1,10 @@
 # Utilities
 
-14 screens, 82 tools. [Back to the index](README.md)
+15 screens, 87 tools. [Back to the index](README.md)
 
 - [Body and Fitness](#body-and-fitness)
 - [Clocks and Timers](#clocks-and-timers)
+- [Currency Converter](#currency-converter)
 - [Dates and Time](#dates-and-time)
 - [Everyday Money](#everyday-money)
 - [Loans and Interest](#loans-and-interest)
@@ -138,6 +139,50 @@ Six time tools on one screen, chosen with the tabs at the top: a stopwatch with 
 - World clock times use the time zone data on this device, including daylight saving. All settings are saved on this device.
 
 Also found by searching for: Stopwatch (`stopwatch`), Timer (`timer`), Countdown to a date (`countdown-timer`), Pomodoro timer (`pomodoro-timer`), World clock (`world-clock`), Metronome (`metronome`).
+
+## Currency Converter
+
+Convert an amount between 31 currencies with the European Central Bank reference rates of the day, or of any past date since 1999, or with a rate you type in. The date of the rates is always shown, and the last rates are kept for use offline.
+
+Search name: `currency-converter` · runs on the device · updates as you type
+
+Converts an amount of money from one currency to another. By default it uses the reference rates the European Central Bank (ECB) publishes each working day; you can also ask for the rates of a past date, or type a rate yourself, for example the one your bank or card actually charged.
+
+1. Enter the amount and choose the two currencies.
+2. Read the result and, under it, the rate and the date the rates are from.
+3. For a past date, fill in "Rates of date". For your own rate, set "Rate" to "A rate I type in" and enter how much of the second currency one unit of the first buys.
+4. Open "All currencies" to see the same amount in every currency at once.
+
+Example:
+
+```
+in:  Amount 100, from USD, to EUR, on a day when 1 EUR = 1.0850 USD
+out: 100.00 USD = 92.17 EUR
+Rate: 1 USD = 0.92166 EUR
+```
+
+The figures depend on the day; this shows the form of the answer.
+
+- Where the rates come from: the euro foreign exchange reference rates of the European Central Bank, fetched from Frankfurter (api.frankfurter.dev), a free public service that needs no key or account. The ECB sets them once each working day at about 16:00 Central European Time, so "latest" can be up to a day old, and up to three days after a weekend or holiday. The "Rates date" row says which day you are looking at.
+- These are reference rates for information: a mid-market figure, not a price anyone will trade at. A bank, card or exchange office adds a margin, typically 0.5 to 4 %. To see what you will really pay or get, type their rate in.
+- Rates between two non-euro currencies are worked out through the euro (for example USD to INR is the EUR/INR rate divided by the EUR/USD rate), which is how the ECB figures are meant to be used.
+- How the request travels: when the Devvy backend is running, the app asks the backend to fetch the rates and the "Fetched" row says so; otherwise the browser asks the service directly. Either way only the date is sent. Your amount and the currencies you chose stay on this device.
+- The last rates are saved on this device and reused for six hours before a new copy is asked for; rates of past dates are saved permanently, since they never change. Turn on "Fetch again now" to bypass the saved copy once.
+- Offline: if the service cannot be reached, the saved copy is used and a row says how old it is. If there is no saved copy yet, choose "A rate I type in".
+- Covered: EUR, USD, GBP, JPY, CHF, AUD, CAD, CNY, INR, HKD, SGD, NZD, SEK, NOK, DKK, PLN, CZK, HUF, RON, BGN, ISK, TRY, ILS, ZAR, BRL, MXN, KRW, IDR, MYR, PHP and THB. The ECB publishes no rate for others (for example AED, SAR, RUB, VND or cryptocurrencies); use a typed rate for those. A currency has no rate on dates before the ECB started or after it stopped listing it (the Bulgarian lev ends with 2025, when Bulgaria adopted the euro).
+- Past dates go back to 4 January 1999. For a weekend or holiday the service gives the rates of the last working day before it, and the "Rates date" row shows that day.
+
+| Option | What it does | Default |
+|---|---|---|
+| Amount | Number, from 0 | 100 |
+| From | One of: EUR  Euro, USD  US dollar, GBP  British pound, JPY  Japanese yen, CHF  Swiss franc, AUD  Australian dollar, CAD  Canadian dollar, CNY  Chinese yuan, INR  Indian rupee, HKD  Hong Kong dollar, SGD  Singapore dollar, NZD  New Zealand dollar, SEK  Swedish krona, NOK  Norwegian krone, DKK  Danish krone, PLN  Polish zloty, CZK  Czech koruna, HUF  Hungarian forint, RON  Romanian leu, BGN  Bulgarian lev, ISK  Icelandic krona, TRY  Turkish lira, ILS  Israeli shekel, ZAR  South African rand, BRL  Brazilian real, MXN  Mexican peso, KRW  South Korean won, IDR  Indonesian rupiah, MYR  Malaysian ringgit, PHP  Philippine peso, THB  Thai baht | USD  US dollar |
+| To | One of: EUR  Euro, USD  US dollar, GBP  British pound, JPY  Japanese yen, CHF  Swiss franc, AUD  Australian dollar, CAD  Canadian dollar, CNY  Chinese yuan, INR  Indian rupee, HKD  Hong Kong dollar, SGD  Singapore dollar, NZD  New Zealand dollar, SEK  Swedish krona, NOK  Norwegian krone, DKK  Danish krone, PLN  Polish zloty, CZK  Czech koruna, HUF  Hungarian forint, RON  Romanian leu, BGN  Bulgarian lev, ISK  Icelandic krona, TRY  Turkish lira, ILS  Israeli shekel, ZAR  South African rand, BRL  Brazilian real, MXN  Mexican peso, KRW  South Korean won, IDR  Indonesian rupiah, MYR  Malaysian ringgit, PHP  Philippine peso, THB  Thai baht | EUR  Euro |
+| Rate | The fetched rate is a published reference figure. Type in your own to use the rate a bank or card gave you, or when there is no connection. One of: ECB reference rate (fetched), A rate I type in | ECB reference rate (fetched) |
+| Rate: 1 unit of "From" buys | How many units of the "To" currency one unit of the "From" currency buys. Number, from 0 | 0.92 |
+| Rates of date (optional) | Leave empty for the latest rates. Any date from 4 January 1999. Date |  |
+| Fee or margin taken (optional) | A percentage that the bank, card or exchange office keeps. The result shows what is left after it. Number, from 0 to 100 (%) | 0 % |
+| Fetch again now | Ignores the copy saved on this device for this run and asks the service again. On or off | Off |
+| Number format | One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
 
 ## Dates and Time
 
@@ -404,7 +449,7 @@ Converts a date and time from one time zone to another and lists the same moment
 
 | Option | What it does | Default |
 |---|---|---|
-| Date and time | Date and time | 2026-12-06T12:16 |
+| Date and time | Date and time | 2026-12-06T13:38 |
 | In this zone | One of: Asia/Calcutta, UTC, Africa/Abidjan, Africa/Accra, Africa/Addis Ababa, Africa/Algiers, Africa/Asmera, Africa/Bamako, Africa/Bangui, Africa/Banjul, Africa/Bissau, Africa/Blantyre, Africa/Brazzaville, Africa/Bujumbura, Africa/Cairo, Africa/Casablanca, Africa/Ceuta, Africa/Conakry, Africa/Dakar, Africa/Dar es Salaam, Africa/Djibouti, Africa/Douala, Africa/El Aaiun, Africa/Freetown, Africa/Gaborone, Africa/Harare, Africa/Johannesburg, Africa/Juba, Africa/Kampala, Africa/Khartoum, Africa/Kigali, Africa/Kinshasa, Africa/Lagos, Africa/Libreville, Africa/Lome, Africa/Luanda, Africa/Lubumbashi, Africa/Lusaka, Africa/Malabo, Africa/Maputo, Africa/Maseru, Africa/Mbabane, Africa/Mogadishu, Africa/Monrovia, Africa/Nairobi, Africa/Ndjamena, Africa/Niamey, Africa/Nouakchott, Africa/Ouagadougou, Africa/Porto-Novo, Africa/Sao Tome, Africa/Tripoli, Africa/Tunis, Africa/Windhoek, America/Adak, America/Anchorage, America/Anguilla, America/Antigua, America/Araguaina, America/Argentina/La Rioja, America/Argentina/Rio Gallegos, America/Argentina/Salta, America/Argentina/San Juan, America/Argentina/San Luis, America/Argentina/Tucuman, America/Argentina/Ushuaia, America/Aruba, America/Asuncion, America/Bahia, America/Bahia Banderas, America/Barbados, America/Belem, America/Belize, America/Blanc-Sablon, America/Boa Vista, America/Bogota, America/Boise, America/Buenos Aires, America/Cambridge Bay, America/Campo Grande, America/Cancun, America/Caracas, America/Catamarca, America/Cayenne, America/Cayman, America/Chicago, America/Chihuahua, America/Ciudad Juarez, America/Coral Harbour, America/Cordoba, America/Costa Rica, America/Creston, America/Cuiaba, America/Curacao, America/Danmarkshavn, America/Dawson, America/Dawson Creek, America/Denver, America/Detroit, America/Dominica, America/Edmonton, America/Eirunepe, America/El Salvador, America/Fort Nelson, America/Fortaleza, America/Glace Bay, America/Godthab, America/Goose Bay, America/Grand Turk, America/Grenada, America/Guadeloupe, America/Guatemala, America/Guayaquil, America/Guyana, America/Halifax, America/Havana, America/Hermosillo, America/Indiana/Knox, America/Indiana/Marengo, America/Indiana/Petersburg, America/Indiana/Tell City, America/Indiana/Vevay, America/Indiana/Vincennes, America/Indiana/Winamac, America/Indianapolis, America/Inuvik, America/Iqaluit, America/Jamaica, America/Jujuy, America/Juneau, America/Kentucky/Monticello, America/Kralendijk, America/La Paz, America/Lima, America/Los Angeles, America/Louisville, America/Lower Princes, America/Maceio, America/Managua, America/Manaus, America/Marigot, America/Martinique, America/Matamoros, America/Mazatlan, America/Mendoza, America/Menominee, America/Merida, America/Metlakatla, America/Mexico City, America/Miquelon, America/Moncton, America/Monterrey, America/Montevideo, America/Montserrat, America/Nassau, America/New York, America/Nome, America/Noronha, America/North Dakota/Beulah, America/North Dakota/Center, America/North Dakota/New Salem, America/Ojinaga, America/Panama, America/Paramaribo, America/Phoenix, America/Port-au-Prince, America/Port of Spain, America/Porto Velho, America/Puerto Rico, America/Punta Arenas, America/Rankin Inlet, America/Recife, America/Regina, America/Resolute, America/Rio Branco, America/Santarem, America/Santiago, America/Santo Domingo, America/Sao Paulo, America/Scoresbysund, America/Sitka, America/St Barthelemy, America/St Johns, America/St Kitts, America/St Lucia, America/St Thomas, America/St Vincent, America/Swift Current, America/Tegucigalpa, America/Thule, America/Tijuana, America/Toronto, America/Tortola, America/Vancouver, America/Whitehorse, America/Winnipeg, America/Yakutat, Antarctica/Casey, Antarctica/Davis, Antarctica/DumontDUrville, Antarctica/Macquarie, Antarctica/Mawson, Antarctica/McMurdo, Antarctica/Palmer, Antarctica/Rothera, Antarctica/Syowa, Antarctica/Troll, Antarctica/Vostok, Arctic/Longyearbyen, Asia/Aden, Asia/Almaty, Asia/Amman, Asia/Anadyr, Asia/Aqtau, Asia/Aqtobe, Asia/Ashgabat, Asia/Atyrau, Asia/Baghdad, Asia/Bahrain, Asia/Baku, Asia/Bangkok, Asia/Barnaul, Asia/Beirut, Asia/Bishkek, Asia/Brunei, Asia/Chita, Asia/Colombo, Asia/Damascus, Asia/Dhaka, Asia/Dili, Asia/Dubai, Asia/Dushanbe, Asia/Famagusta, Asia/Gaza, Asia/Hebron, Asia/Hong Kong, Asia/Hovd, Asia/Irkutsk, Asia/Jakarta, Asia/Jayapura, Asia/Jerusalem, Asia/Kabul, Asia/Kamchatka, Asia/Karachi, Asia/Katmandu, Asia/Khandyga, Asia/Krasnoyarsk, Asia/Kuala Lumpur, Asia/Kuching, Asia/Kuwait, Asia/Macau, Asia/Magadan, Asia/Makassar, Asia/Manila, Asia/Muscat, Asia/Nicosia, Asia/Novokuznetsk, Asia/Novosibirsk, Asia/Omsk, Asia/Oral, Asia/Phnom Penh, Asia/Pontianak, Asia/Pyongyang, Asia/Qatar, Asia/Qostanay, Asia/Qyzylorda, Asia/Rangoon, Asia/Riyadh, Asia/Saigon, Asia/Sakhalin, Asia/Samarkand, Asia/Seoul, Asia/Shanghai, Asia/Singapore, Asia/Srednekolymsk, Asia/Taipei, Asia/Tashkent, Asia/Tbilisi, Asia/Tehran, Asia/Thimphu, Asia/Tokyo, Asia/Tomsk, Asia/Ulaanbaatar, Asia/Urumqi, Asia/Ust-Nera, Asia/Vientiane, Asia/Vladivostok, Asia/Yakutsk, Asia/Yekaterinburg, Asia/Yerevan, Atlantic/Azores, Atlantic/Bermuda, Atlantic/Canary, Atlantic/Cape Verde, Atlantic/Faeroe, Atlantic/Madeira, Atlantic/Reykjavik, Atlantic/South Georgia, Atlantic/St Helena, Atlantic/Stanley, Australia/Adelaide, Australia/Brisbane, Australia/Broken Hill, Australia/Darwin, Australia/Eucla, Australia/Hobart, Australia/Lindeman, Australia/Lord Howe, Australia/Melbourne, Australia/Perth, Australia/Sydney, Europe/Amsterdam, Europe/Andorra, Europe/Astrakhan, Europe/Athens, Europe/Belgrade, Europe/Berlin, Europe/Bratislava, Europe/Brussels, Europe/Bucharest, Europe/Budapest, Europe/Busingen, Europe/Chisinau, Europe/Copenhagen, Europe/Dublin, Europe/Gibraltar, Europe/Guernsey, Europe/Helsinki, Europe/Isle of Man, Europe/Istanbul, Europe/Jersey, Europe/Kaliningrad, Europe/Kiev, Europe/Kirov, Europe/Lisbon, Europe/Ljubljana, Europe/London, Europe/Luxembourg, Europe/Madrid, Europe/Malta, Europe/Mariehamn, Europe/Minsk, Europe/Monaco, Europe/Moscow, Europe/Oslo, Europe/Paris, Europe/Podgorica, Europe/Prague, Europe/Riga, Europe/Rome, Europe/Samara, Europe/San Marino, Europe/Sarajevo, Europe/Saratov, Europe/Simferopol, Europe/Skopje, Europe/Sofia, Europe/Stockholm, Europe/Tallinn, Europe/Tirane, Europe/Ulyanovsk, Europe/Vaduz, Europe/Vatican, Europe/Vienna, Europe/Vilnius, Europe/Volgograd, Europe/Warsaw, Europe/Zagreb, Europe/Zurich, Indian/Antananarivo, Indian/Chagos, Indian/Christmas, Indian/Cocos, Indian/Comoro, Indian/Kerguelen, Indian/Mahe, Indian/Maldives, Indian/Mauritius, Indian/Mayotte, Indian/Reunion, Pacific/Apia, Pacific/Auckland, Pacific/Bougainville, Pacific/Chatham, Pacific/Easter, Pacific/Efate, Pacific/Enderbury, Pacific/Fakaofo, Pacific/Fiji, Pacific/Funafuti, Pacific/Galapagos, Pacific/Gambier, Pacific/Guadalcanal, Pacific/Guam, Pacific/Honolulu, Pacific/Kiritimati, Pacific/Kosrae, Pacific/Kwajalein, Pacific/Majuro, Pacific/Marquesas, Pacific/Midway, Pacific/Nauru, Pacific/Niue, Pacific/Norfolk, Pacific/Noumea, Pacific/Pago Pago, Pacific/Palau, Pacific/Pitcairn, Pacific/Ponape, Pacific/Port Moresby, Pacific/Rarotonga, Pacific/Saipan, Pacific/Tahiti, Pacific/Tarawa, Pacific/Tongatapu, Pacific/Truk, Pacific/Wake, Pacific/Wallis | Asia/Calcutta |
 | Convert to | Zones are listed by their IANA name, a region and a city such as Europe/Paris. Pick the city nearest to the place you mean. One of: Asia/Calcutta, UTC, Africa/Abidjan, Africa/Accra, Africa/Addis Ababa, Africa/Algiers, Africa/Asmera, Africa/Bamako, Africa/Bangui, Africa/Banjul, Africa/Bissau, Africa/Blantyre, Africa/Brazzaville, Africa/Bujumbura, Africa/Cairo, Africa/Casablanca, Africa/Ceuta, Africa/Conakry, Africa/Dakar, Africa/Dar es Salaam, Africa/Djibouti, Africa/Douala, Africa/El Aaiun, Africa/Freetown, Africa/Gaborone, Africa/Harare, Africa/Johannesburg, Africa/Juba, Africa/Kampala, Africa/Khartoum, Africa/Kigali, Africa/Kinshasa, Africa/Lagos, Africa/Libreville, Africa/Lome, Africa/Luanda, Africa/Lubumbashi, Africa/Lusaka, Africa/Malabo, Africa/Maputo, Africa/Maseru, Africa/Mbabane, Africa/Mogadishu, Africa/Monrovia, Africa/Nairobi, Africa/Ndjamena, Africa/Niamey, Africa/Nouakchott, Africa/Ouagadougou, Africa/Porto-Novo, Africa/Sao Tome, Africa/Tripoli, Africa/Tunis, Africa/Windhoek, America/Adak, America/Anchorage, America/Anguilla, America/Antigua, America/Araguaina, America/Argentina/La Rioja, America/Argentina/Rio Gallegos, America/Argentina/Salta, America/Argentina/San Juan, America/Argentina/San Luis, America/Argentina/Tucuman, America/Argentina/Ushuaia, America/Aruba, America/Asuncion, America/Bahia, America/Bahia Banderas, America/Barbados, America/Belem, America/Belize, America/Blanc-Sablon, America/Boa Vista, America/Bogota, America/Boise, America/Buenos Aires, America/Cambridge Bay, America/Campo Grande, America/Cancun, America/Caracas, America/Catamarca, America/Cayenne, America/Cayman, America/Chicago, America/Chihuahua, America/Ciudad Juarez, America/Coral Harbour, America/Cordoba, America/Costa Rica, America/Creston, America/Cuiaba, America/Curacao, America/Danmarkshavn, America/Dawson, America/Dawson Creek, America/Denver, America/Detroit, America/Dominica, America/Edmonton, America/Eirunepe, America/El Salvador, America/Fort Nelson, America/Fortaleza, America/Glace Bay, America/Godthab, America/Goose Bay, America/Grand Turk, America/Grenada, America/Guadeloupe, America/Guatemala, America/Guayaquil, America/Guyana, America/Halifax, America/Havana, America/Hermosillo, America/Indiana/Knox, America/Indiana/Marengo, America/Indiana/Petersburg, America/Indiana/Tell City, America/Indiana/Vevay, America/Indiana/Vincennes, America/Indiana/Winamac, America/Indianapolis, America/Inuvik, America/Iqaluit, America/Jamaica, America/Jujuy, America/Juneau, America/Kentucky/Monticello, America/Kralendijk, America/La Paz, America/Lima, America/Los Angeles, America/Louisville, America/Lower Princes, America/Maceio, America/Managua, America/Manaus, America/Marigot, America/Martinique, America/Matamoros, America/Mazatlan, America/Mendoza, America/Menominee, America/Merida, America/Metlakatla, America/Mexico City, America/Miquelon, America/Moncton, America/Monterrey, America/Montevideo, America/Montserrat, America/Nassau, America/New York, America/Nome, America/Noronha, America/North Dakota/Beulah, America/North Dakota/Center, America/North Dakota/New Salem, America/Ojinaga, America/Panama, America/Paramaribo, America/Phoenix, America/Port-au-Prince, America/Port of Spain, America/Porto Velho, America/Puerto Rico, America/Punta Arenas, America/Rankin Inlet, America/Recife, America/Regina, America/Resolute, America/Rio Branco, America/Santarem, America/Santiago, America/Santo Domingo, America/Sao Paulo, America/Scoresbysund, America/Sitka, America/St Barthelemy, America/St Johns, America/St Kitts, America/St Lucia, America/St Thomas, America/St Vincent, America/Swift Current, America/Tegucigalpa, America/Thule, America/Tijuana, America/Toronto, America/Tortola, America/Vancouver, America/Whitehorse, America/Winnipeg, America/Yakutat, Antarctica/Casey, Antarctica/Davis, Antarctica/DumontDUrville, Antarctica/Macquarie, Antarctica/Mawson, Antarctica/McMurdo, Antarctica/Palmer, Antarctica/Rothera, Antarctica/Syowa, Antarctica/Troll, Antarctica/Vostok, Arctic/Longyearbyen, Asia/Aden, Asia/Almaty, Asia/Amman, Asia/Anadyr, Asia/Aqtau, Asia/Aqtobe, Asia/Ashgabat, Asia/Atyrau, Asia/Baghdad, Asia/Bahrain, Asia/Baku, Asia/Bangkok, Asia/Barnaul, Asia/Beirut, Asia/Bishkek, Asia/Brunei, Asia/Chita, Asia/Colombo, Asia/Damascus, Asia/Dhaka, Asia/Dili, Asia/Dubai, Asia/Dushanbe, Asia/Famagusta, Asia/Gaza, Asia/Hebron, Asia/Hong Kong, Asia/Hovd, Asia/Irkutsk, Asia/Jakarta, Asia/Jayapura, Asia/Jerusalem, Asia/Kabul, Asia/Kamchatka, Asia/Karachi, Asia/Katmandu, Asia/Khandyga, Asia/Krasnoyarsk, Asia/Kuala Lumpur, Asia/Kuching, Asia/Kuwait, Asia/Macau, Asia/Magadan, Asia/Makassar, Asia/Manila, Asia/Muscat, Asia/Nicosia, Asia/Novokuznetsk, Asia/Novosibirsk, Asia/Omsk, Asia/Oral, Asia/Phnom Penh, Asia/Pontianak, Asia/Pyongyang, Asia/Qatar, Asia/Qostanay, Asia/Qyzylorda, Asia/Rangoon, Asia/Riyadh, Asia/Saigon, Asia/Sakhalin, Asia/Samarkand, Asia/Seoul, Asia/Shanghai, Asia/Singapore, Asia/Srednekolymsk, Asia/Taipei, Asia/Tashkent, Asia/Tbilisi, Asia/Tehran, Asia/Thimphu, Asia/Tokyo, Asia/Tomsk, Asia/Ulaanbaatar, Asia/Urumqi, Asia/Ust-Nera, Asia/Vientiane, Asia/Vladivostok, Asia/Yakutsk, Asia/Yekaterinburg, Asia/Yerevan, Atlantic/Azores, Atlantic/Bermuda, Atlantic/Canary, Atlantic/Cape Verde, Atlantic/Faeroe, Atlantic/Madeira, Atlantic/Reykjavik, Atlantic/South Georgia, Atlantic/St Helena, Atlantic/Stanley, Australia/Adelaide, Australia/Brisbane, Australia/Broken Hill, Australia/Darwin, Australia/Eucla, Australia/Hobart, Australia/Lindeman, Australia/Lord Howe, Australia/Melbourne, Australia/Perth, Australia/Sydney, Europe/Amsterdam, Europe/Andorra, Europe/Astrakhan, Europe/Athens, Europe/Belgrade, Europe/Berlin, Europe/Bratislava, Europe/Brussels, Europe/Bucharest, Europe/Budapest, Europe/Busingen, Europe/Chisinau, Europe/Copenhagen, Europe/Dublin, Europe/Gibraltar, Europe/Guernsey, Europe/Helsinki, Europe/Isle of Man, Europe/Istanbul, Europe/Jersey, Europe/Kaliningrad, Europe/Kiev, Europe/Kirov, Europe/Lisbon, Europe/Ljubljana, Europe/London, Europe/Luxembourg, Europe/Madrid, Europe/Malta, Europe/Mariehamn, Europe/Minsk, Europe/Monaco, Europe/Moscow, Europe/Oslo, Europe/Paris, Europe/Podgorica, Europe/Prague, Europe/Riga, Europe/Rome, Europe/Samara, Europe/San Marino, Europe/Sarajevo, Europe/Saratov, Europe/Simferopol, Europe/Skopje, Europe/Sofia, Europe/Stockholm, Europe/Tallinn, Europe/Tirane, Europe/Ulyanovsk, Europe/Vaduz, Europe/Vatican, Europe/Vienna, Europe/Vilnius, Europe/Volgograd, Europe/Warsaw, Europe/Zagreb, Europe/Zurich, Indian/Antananarivo, Indian/Chagos, Indian/Christmas, Indian/Cocos, Indian/Comoro, Indian/Kerguelen, Indian/Mahe, Indian/Maldives, Indian/Mauritius, Indian/Mayotte, Indian/Reunion, Pacific/Apia, Pacific/Auckland, Pacific/Bougainville, Pacific/Chatham, Pacific/Easter, Pacific/Efate, Pacific/Enderbury, Pacific/Fakaofo, Pacific/Fiji, Pacific/Funafuti, Pacific/Galapagos, Pacific/Gambier, Pacific/Guadalcanal, Pacific/Guam, Pacific/Honolulu, Pacific/Kiritimati, Pacific/Kosrae, Pacific/Kwajalein, Pacific/Majuro, Pacific/Marquesas, Pacific/Midway, Pacific/Nauru, Pacific/Niue, Pacific/Norfolk, Pacific/Noumea, Pacific/Pago Pago, Pacific/Palau, Pacific/Pitcairn, Pacific/Ponape, Pacific/Port Moresby, Pacific/Rarotonga, Pacific/Saipan, Pacific/Tahiti, Pacific/Tarawa, Pacific/Tongatapu, Pacific/Truk, Pacific/Wake, Pacific/Wallis | UTC |
 | More zones for the planner (optional) | Cities, abbreviations or IANA names, separated by commas. Text. Accepts {{variables}}. |  |
@@ -736,6 +781,7 @@ Total interest 5,056.92
 - Extra payments go straight to the balance. The yearly extra is paid with every twelfth instalment. The headline payment includes the monthly extra.
 - Due dates are shown by month (YYYY-MM). The first instalment falls in the month after the start date.
 - This is an estimate. Lenders round and count days in their own ways, so their figures can differ slightly.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -775,6 +821,7 @@ Total interest 76,593.10
 - Assumes a fixed rate, monthly instalments and a fee deducted from the amount paid out. Taxes on the fee, insurance and late charges are not included.
 - Floating-rate loans change when the lender changes the rate. Run the calculation again with the new rate and the remaining balance.
 - The tenure cannot be longer than 1200 months.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -817,6 +864,7 @@ Loan amount 320,000.00
 - If you do not ask, United States lenders must end PMI automatically when the balance is scheduled to reach 78 % of the original value. That later date is shown too; it follows the original schedule and ignores prepayments. Lenders can refuse the 80 % request after late payments or a fall in the home's value, and FHA loans and other countries follow different rules.
 - Total interest and Total repaid cover the loan only, not tax, insurance or fees.
 - Assumes a fixed rate and that tax and insurance stay the same every year. Closing costs are not included.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -886,6 +934,7 @@ Interest earned 20,713.58
 - Effective yearly rate (APY) = (1 + r ÷ n)^n − 1. Continuous compounding uses e^r − 1.
 - Balance in today's money = final balance ÷ (1 + inflation)^years.
 - Assumes the rate never changes and ignores tax on the interest. Time is rounded to whole months and cannot be longer than 100 years.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -920,6 +969,7 @@ Amount invested 1,800,000.00
 - With a step-up, the instalment rises by that percentage after every 12 instalments.
 - Value in today's money = value ÷ (1 + inflation)^years.
 - Fund charges, exit loads and tax are not included. The period is in whole years, up to 60.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1025,6 +1075,7 @@ Buying power of the amount 675.56
 - A negative rate (falling prices) is accepted, down to just above −100 %.
 - The By year table has a row for each whole year and stops at exactly the time you entered. When the time is not a whole number, the last row covers the part year left over and says so in its Period column, so the last row always matches the Summary.
 - Time can be a part of a year, such as 2.5, and cannot be longer than 200 years.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1052,6 +1103,7 @@ out: Deposit each month 662.08
 - Deposit each week is the monthly figure × 12 ÷ 52.
 - If your savings will already reach the target on interest alone, the deposit is 0.
 - Assumes a fixed rate and no tax on interest. The time must be between one month and 100 years.
+- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1731,6 +1783,137 @@ Check digit 7 (worked out and added for you)
 | Bar colour | Colour | #000000 |
 | Background | Colour | #ffffff |
 
+### 2D barcode
+
+Search name: `barcode-2d` · runs on the device · updates as you type
+
+Draws a two-dimensional barcode: Data Matrix, PDF417, Aztec, MaxiCode, Micro QR, rMQR, Han Xin, DotCode and the stacked codes Code 16K and Codablock F. These hold far more than a row of bars and are what part marking, boarding passes, ID cards, tickets and parcel labels use.
+
+1. Choose the type your scanner or the receiving system asks for, and enter the value.
+2. Set the options that appear for that type, such as the Data Matrix shape, PDF417 columns and error correction, or the MaxiCode mode.
+3. Download the SVG or PDF for print, or the PNG for screens.
+
+Example:
+
+```
+in:  Type Data Matrix, value DEVVY-2026-0042
+out: A 16 x 16 module square Data Matrix symbol as PNG, SVG and PDF
+```
+
+- Data Matrix: small square or rectangular symbols for parts and electronics. "Rectangle, extended sizes" uses the newer DMRE sizes, which older scanners may not read.
+- PDF417: a wide stacked symbol used on boarding passes, driving licences and shipping labels. More columns make it wider and shorter. Error correction 0 to 8: each level doubles the repair data. Compact PDF417 drops the right-hand columns to save width; use it only where the label is clean.
+- Aztec: needs no blank border, so it suits tickets and phone screens. Compact holds up to about 90 characters. A rune is a tiny symbol holding a number from 0 to 255.
+- MaxiCode: the hexagon code on UPS parcels. Modes 2 (numeric postcode, up to 9 digits) and 3 (letters and digits, up to 6) carry the postcode, 3-digit ISO country number and 3-digit service class in a protected part; mode 4 is free text; mode 5 is free text with stronger error correction; mode 6 programs a scanner. MaxiCode has one fixed size, about 28 x 27 mm, and must be printed at that size.
+- Micro QR holds very little (35 digits at most) and has one corner marker. rMQR is a strip-shaped QR code for narrow spaces; pick a size large enough for the value.
+- The QR code mode on this screen is the place for ordinary QR codes: it adds content types, colours and a logo.
+- A value that does not fit or uses characters the type cannot hold is refused with the reason.
+- Check a printed sample with the scanner you will use. The Barcode scanner screen in this app reads Data Matrix, PDF417, Aztec, MaxiCode, Micro QR and rMQR, but not DotCode, Han Xin, Code 16K or Codablock F.
+
+| Option | What it does | Default |
+|---|---|---|
+| Type | One of: Data Matrix, PDF417, MicroPDF417, Aztec, MaxiCode, QR code (plain), Micro QR code, rMQR (rectangular Micro QR), Han Xin, DotCode, Code 16K (stacked), Codablock F (stacked) | Data Matrix |
+| Value | Text. Accepts {{variables}}. | DEVVY-2026-0042 |
+| Shape | One of: Square, Rectangle, Rectangle, extended sizes (DMRE) | Square |
+| Columns | Data columns across. 0 chooses automatically. PDF417 takes 1 to 30, MicroPDF417 1 to 4. Number, from 0 to 30 | 0 |
+| Error correction | One of: Automatic (by amount of data), Level 0 (2 repair codewords), Level 1 (4 repair codewords), Level 2 (8 repair codewords), Level 3 (16 repair codewords), Level 4 (32 repair codewords), Level 5 (64 repair codewords), Level 6 (128 repair codewords), Level 7 (256 repair codewords), Level 8 (512 repair codewords) | Automatic (by amount of data) |
+| Row height | Height of each row as a multiple of the module width. 3 is the usual minimum for reliable reading. Number, from 2 to 10 (modules) | 3 modules |
+| Compact PDF417 (truncated) | On or off | Off |
+| Format | One of: Automatic (compact when it fits), Compact only, Rune (a number 0 to 255) | Automatic (compact when it fits) |
+| Error correction | Share of the symbol given to repair data. 23 % is the standard recommendation. Slider from 5 to 95 % | 23 % |
+| Mode | One of: 4: free text, 5: free text, stronger error correction, 2: carrier label, numeric postcode, 3: carrier label, letters-and-digits postcode, 6: scanner programming | 4: free text |
+| Postcode | Mode 2: up to 9 digits. Mode 3: up to 6 letters and digits. Text. Accepts {{variables}}. | 152382802 |
+| Country (ISO 3166 number) | Three digits: 840 is the United States, 826 the United Kingdom, 276 Germany, 356 India. Text. Accepts {{variables}}. | 840 |
+| Service class | Three digits set by the carrier. Text. Accepts {{variables}}. | 001 |
+| Error correction | Micro QR offers fewer levels at its smallest sizes; a level that does not fit is refused. One of: Low (7 %), Medium (15 %), Quartile (25 %), High (30 %) | Medium (15 %) |
+| Size (rows x columns) | One of: 7 x 43, 7 x 59, 7 x 77, 7 x 99, 7 x 139, 9 x 43, 9 x 59, 9 x 77, 9 x 99, 9 x 139, 11 x 27, 11 x 43, 11 x 59, 11 x 77, 11 x 99, 11 x 139, 13 x 27, 13 x 43, 13 x 59, 13 x 77, 13 x 99, 13 x 139, 15 x 43, 15 x 59, 15 x 77, 15 x 99, 15 x 139, 17 x 43, 17 x 59, 17 x 77, 17 x 99, 17 x 139 | 13 x 77 |
+| Module size | Width of the narrowest bar or of one dot in the PNG. The SVG and PDF scale to any size. Number, from 1 to 20 (px) | 3 px |
+| Margin | Blank space around the symbol, multiplied by the module size. Scanners need a clear border. Number, from 0 to 60 (px) | 4 px |
+| Rotation | One of: None, 90° clockwise, 180°, 90° anticlockwise | None |
+| Code colour | Colour | #000000 |
+| Background | Colour | #ffffff |
+| Transparent background | On or off | Off |
+
+### GS1 barcode
+
+Search name: `gs1-barcode` · runs on the device · updates as you type
+
+Draws the barcodes of the GS1 system, which carry labelled data rather than one number: GS1-128 for cartons and pallets, GS1 DataBar for fresh food and coupons, GS1 Data Matrix for medicines and medical devices, and GS1 QR. Each piece of data is introduced by an application identifier (AI), a 2 to 4 digit code that says what follows, such as (01) product number, (10) batch, (17) expiry date.
+
+1. Choose the symbol your trading partner or regulation asks for.
+2. Type the data as application identifiers in brackets, each followed by its value: (01)09521234543213(17)271231(10)ABC123.
+3. Read Details: each identifier is named and its value shown readably (dates as year-month-day, weights with their decimal point).
+4. Download the SVG or PDF for print.
+
+Example:
+
+```
+in:  (01)09521234543213(17)271231(10)ABC123
+out: (01) GTIN (product number): 09521234543213
+(17) Expiry date: 2027-12-31
+(10) Batch or lot: ABC123
+```
+
+- The data is checked against the GS1 rules before drawing: unknown identifiers, wrong lengths, a wrong GTIN or SSCC check digit, an impossible date and identifiers that may not appear together are refused with the reason.
+- Dates are YYMMDD. A day of 00 means the end of the month. Identifiers such as (3103) carry the number of decimal places in their last digit: (3103)000123 is 0.123 kg.
+- The brackets are not encoded. Variable-length values are closed with the FNC1 separator automatically where the next identifier needs it.
+- GS1 DataBar Omnidirectional, Truncated, Stacked and Limited hold a GTIN only, written as (01) and 14 digits. Limited needs a GTIN that starts with 0 or 1. Expanded and Expanded Stacked take other identifiers too; "Segments per row" sets how wide the stacked form is.
+- SSCC-18 takes (00) and 17 digits and adds the check digit, or 18 digits and verifies it.
+- Details names about 100 common identifiers. One that is valid but not in that list is still drawn and marked as not in the built-in list.
+- Product and company numbers must be issued by GS1. This tool draws the symbol; it does not allocate numbers.
+
+| Option | What it does | Default |
+|---|---|---|
+| Symbol | One of: GS1-128, SSCC-18 (logistics unit), GS1 DataBar Omnidirectional, GS1 DataBar Stacked, GS1 DataBar Stacked Omnidirectional, GS1 DataBar Truncated, GS1 DataBar Limited, GS1 DataBar Expanded, GS1 DataBar Expanded Stacked, GS1 Data Matrix, GS1 QR code, GS1 DotCode | GS1-128 |
+| GS1 data | Application identifiers in brackets, each followed by its value. Text. Accepts {{variables}}. | (01)09521234543213(17)271231(10)ABC123 |
+| Bar height | Height of the bars in the PNG. On a printed GS1-128 carton label the bars are normally 32 mm tall. Number, from 20 to 1200 (px) | 100 px |
+| Show the data below the bars | On or off | On |
+| Segments per row | An even number. Fewer segments make a narrower, taller symbol. Number, from 2 to 22 | 4 |
+| Error correction | One of: Low (7 %), Medium (15 %), Quartile (25 %), High (30 %) | Medium (15 %) |
+| Module size | Width of the narrowest bar or of one dot in the PNG. The SVG and PDF scale to any size. Number, from 1 to 20 (px) | 3 px |
+| Margin | Blank space around the symbol, multiplied by the module size. Scanners need a clear border. Number, from 0 to 60 (px) | 4 px |
+| Rotation | One of: None, 90° clockwise, 180°, 90° anticlockwise | None |
+| Code colour | Colour | #000000 |
+| Background | Colour | #ffffff |
+| Transparent background | On or off | Off |
+
+### Postal barcode
+
+Search name: `postal-barcode` · runs on the device · updates as you type
+
+Draws the barcodes that postal services print on envelopes and parcels to sort mail by machine: USPS Intelligent Mail, POSTNET and PLANET, Royal Mail 4-State and Mailmark, PostNL KIX, Australia Post, Japan Post, and Deutsche Post Identcode and Leitcode.
+
+1. Choose the postal code type and enter the value in the form shown under the Value box for that type.
+2. Download the SVG or PDF and place it on the mail piece at the size the postal service specifies.
+
+Example:
+
+```
+in:  Type USPS POSTNET, value 012345678
+out: A POSTNET symbol for ZIP+4 01234-5678 with its check digit added
+```
+
+- USPS Intelligent Mail: 20 digits (2-digit barcode identifier whose second digit is 0 to 4, 3-digit service type, 6 or 9-digit mailer ID, then the serial number), followed by the ZIP code as 0, 5, 9 or 11 digits.
+- POSTNET takes a 5, 9 or 11-digit ZIP code; PLANET takes 11 or 13 digits. Both get their check digit added. USPS replaced them with Intelligent Mail in 2013; use them only for systems that still ask for them.
+- Royal Mail 4-State (RM4SCC): the postcode without its space followed by the two-character delivery point, in capitals. KIX is the Dutch form of the same code without a check character.
+- Australia Post: a 2-digit format code (11 standard, 59 customer barcode 2, 62 customer barcode 3, 45 reply paid), the 8-digit delivery point identifier, then customer text for formats 59 and 62.
+- Identcode takes 11 digits and Leitcode 13; the check digit is added. With 12 or 14 digits it is used as given.
+- These symbols have exact printed sizes and positions set by each postal service. The drawing is to the standard proportions; check the service’s specification before a mailing.
+- The Barcode scanner screen in this app does not read 4-state postal codes.
+
+| Option | What it does | Default |
+|---|---|---|
+| Type | One of: USPS Intelligent Mail (IMb), USPS POSTNET, USPS PLANET, Royal Mail 4-State (RM4SCC), Royal Mail Mailmark (2D), PostNL KIX, Australia Post 4-State, Japan Post 4-State, Deutsche Post Identcode, Deutsche Post Leitcode | USPS Intelligent Mail (IMb) |
+| Value | Intelligent Mail: 20 digits then the ZIP code. POSTNET: 5, 9 or 11 digits. Royal Mail and KIX: capitals and digits without spaces. Identcode: 11 digits. Leitcode: 13 digits. Text. Accepts {{variables}}. | 0123456709498765432101234567891 |
+| Mailmark size | One of: Type 7 (24 x 24 modules), Type 9 (32 x 32 modules), Type 29 (16 x 48 modules) | Type 9 (32 x 32 modules) |
+| Show the value below | On or off | Off |
+| Bar height | Number, from 20 to 1200 (px) | 100 px |
+| Module size | Width of the narrowest bar or of one dot in the PNG. The SVG and PDF scale to any size. Number, from 1 to 20 (px) | 3 px |
+| Margin | Blank space around the symbol, multiplied by the module size. Scanners need a clear border. Number, from 0 to 60 (px) | 4 px |
+| Rotation | One of: None, 90° clockwise, 180°, 90° anticlockwise | None |
+| Code colour | Colour | #000000 |
+| Background | Colour | #ffffff |
+| Transparent background | On or off | Off |
+
 ### EAN barcode
 
 Search name: `ean-barcode` · runs on the device · updates as you type
@@ -1799,9 +1982,9 @@ Check digit 2 (worked out and added for you)
 
 ## QR Scanner
 
-Read QR codes live with the camera, from a picture or screenshot, or from an image on the clipboard. Where the browser has its own barcode reader, retail barcodes are read too. Nothing leaves this device.
+Read QR codes, Data Matrix, PDF417, Aztec and retail and industrial barcodes live with the camera, from a picture or screenshot, or from an image on the clipboard. Several codes in one picture are all read, each with its type. Nothing leaves this device.
 
-Reads a QR code and shows what it contains, using the camera, a picture file or screenshot, or an image on the clipboard. Use it to check where a code leads before opening it, or to read a code that is on your own screen.
+Reads QR codes and other barcodes and shows what each contains and which type it is, using the camera, a picture file or screenshot, or an image on the clipboard. Use it to check where a code leads before opening it, or to read a code that is on your own screen.
 
 1. Camera: press Start camera, allow access when asked, and hold the code in view. It stops at the first code unless "Keep scanning after a code is found" is on.
 2. Picture: switch to Picture and choose a file, or drop one onto the screen.
@@ -1810,12 +1993,14 @@ Reads a QR code and shows what it contains, using the camera, a picture file or 
 
 - The video and pictures are read on this device. Nothing is recorded or uploaded.
 - Scanning does not open anything. Read the address before you open a link from a code you do not trust.
-- QR codes are always supported. Retail barcodes and other formats are read only where the browser has its own barcode reader; "Reads:" at the top right lists what works on this device.
-- One code is read per picture. If nothing is found, try a sharper, straighter picture that shows the whole code with its white border.
+- Reads QR, Micro QR, rMQR, Data Matrix, PDF417 (and Compact and Micro PDF417), Aztec, MaxiCode, EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, Code 93, Codabar, ITF and GS1 DataBar. The reader is ZXing, built into the app, so it works the same in every browser and offline.
+- Every code in a picture is read (up to 64), and the camera reads several codes in view at once. Each result shows its type; for QR, Aztec and PDF417 also the version and error correction level. A code holding GS1 data is marked as GS1 content and shown with its application identifiers in brackets, such as (01)09521234543213(10)ABC123.
+- If nothing is found, try a sharper, straighter picture that shows the whole code with its blank border. Postal codes made of tall and short bars (Intelligent Mail, Royal Mail, PostNet) and DotCode, Han Xin and Code 16K are not read.
+- If the full reader cannot start (WebAssembly blocked), "Reads:" says so and only QR codes are read.
 - The camera needs permission and a secure (https) page or the desktop app. If several cameras are found you can choose between them, and a light button appears on phones that support it.
 - The last 50 results are listed until you leave the screen.
 
-Also found by searching for: Read a QR code (`qr-scanner`).
+Also found by searching for: Read a QR code (`qr-scanner`), Barcode scanner (`barcode-scanner`).
 
 ## Random
 

@@ -37,6 +37,7 @@ function Timeline({ res }) {
         {res.httpVersion && <><span className="text-fg-muted">Protocol</span><span className="text-fg">{res.httpVersion}</span></>}
         {res.remote && <><span className="text-fg-muted">Remote address</span><span className="font-mono text-fg">{res.remote}</span></>}
         <span className="text-fg-muted">Total time</span><span className="text-fg">{fmtMs(res.elapsed)}</span>
+        {t?.first_byte_ms != null && <><span className="text-fg-muted">First byte after</span><span className="text-fg">{fmtMs(t.first_byte_ms)}</span></>}
       </div>
       {phases.length > 0 && (
         <div>
@@ -78,7 +79,7 @@ function Timeline({ res }) {
 }
 
 /** The response pane: status line, body (pretty, raw, preview), headers, cookies, test results and timeline. */
-export default function RestResponse({ response: res, error, tests, loading, onCancel, editorTheme }) {
+export default function RestResponse({ response: res, error, tests, loading, onCancel, editorTheme, logs }) {
   const [tab, setTab] = useState('body');
   const [view, setView] = useState('pretty');
   const [wrap, setWrap] = useState(true);
@@ -117,7 +118,10 @@ export default function RestResponse({ response: res, error, tests, loading, onC
     return (
       <div className="flex h-full min-h-0 flex-col bg-panel">
         <PaneHead title="Response" />
-        <div className="p-3"><Note tone="danger"><div className="font-medium">The request was not completed</div><div className="mt-0.5 whitespace-pre-wrap break-words">{error}</div></Note></div>
+        <div className="scroll-thin overflow-auto p-3"><Note tone="danger"><div className="font-medium">The request was not completed</div><div className="mt-0.5 whitespace-pre-wrap break-words">{error}</div></Note>
+          {tests?.filter((t) => !t.pass).map((t) => <div key={t.id} className="mt-1.5 text-xs text-danger">{t.label}: {t.actual}</div>)}
+          {logs?.length > 0 && <pre className="mt-2 whitespace-pre-wrap break-words rounded-md bg-raised p-2 font-mono text-2xs text-fg-muted" data-testid="script-console">{logs.join('\n')}</pre>}
+        </div>
       </div>
     );
   }
@@ -134,8 +138,10 @@ export default function RestResponse({ response: res, error, tests, loading, onC
     { value: 'body', label: 'Body' }, { value: 'headers', label: `Headers ${res.headers.length}` },
     { value: 'cookies', label: `Cookies ${cookies.length}` },
     ...(tests?.length ? [{ value: 'tests', label: `Tests ${passed}/${tests.length}` }] : []),
+    ...(logs?.length ? [{ value: 'console', label: `Console ${logs.length}` }] : []),
     { value: 'timeline', label: 'Timeline' },
   ];
+  const jar = res.cookies;
   const canPreview = kind === 'html';
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel">
@@ -162,6 +168,7 @@ export default function RestResponse({ response: res, error, tests, loading, onC
         )}
       </div>
       {error && <div className="px-3 pt-2"><Note tone="warn">{error}</Note></div>}
+      {res.notes?.length > 0 && <div className="px-3 pt-2"><Note>{res.notes.join(' ')}</Note></div>}
       <div className="min-h-0 flex-1">
         {tab === 'body' && (
           res.truncated || (view === 'pretty' && raw.length > PRETTY_LIMIT) ? (
@@ -172,6 +179,13 @@ export default function RestResponse({ response: res, error, tests, loading, onC
           ) : <BodyView {...{ kind, tooBig, isText, res, imageUrl, view, shownText, wrap, editorTheme, editorRef, save, contentType }} />
         )}
         {tab === 'headers' && <Rows rows={res.headers} empty={res.via === 'browser' ? 'The browser shows only the headers the server allows pages to read.' : 'The response has no headers.'} />}
+        {tab === 'console' && <pre className="scroll-thin h-full overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs text-fg" data-testid="script-console">{(logs ?? []).join('\n')}</pre>}
+        {tab === 'cookies' && jar && (jar.sent.length > 0 || jar.stored.length > 0 || jar.rejected.length > 0) && (
+          <div className="border-b border-line px-3 py-1.5 text-2xs text-fg-muted" data-testid="jar-report">
+            Cookie jar: sent {jar.sent.length ? jar.sent.map((c) => c.name).join(', ') : 'none'}; stored {jar.stored.length ? jar.stored.map((c) => `${c.name} (${c.action})`).join(', ') : 'none'}
+            {jar.rejected.length > 0 && <span className="text-warn">; refused {jar.rejected.map((c) => `${c.name}: ${c.reason}`).join(', ')}</span>}.
+          </div>
+        )}
         {tab === 'cookies' && (cookies.length ? (
           <div className="scroll-thin h-full overflow-auto">
             <table className="w-full border-collapse text-xs">
@@ -192,8 +206,8 @@ export default function RestResponse({ response: res, error, tests, loading, onC
               <div key={t.id} className="mb-1.5 flex items-start gap-2 rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs">
                 <Icon name={t.pass ? 'CircleCheck' : 'CircleX'} size={14} className={cn('mt-0.5 shrink-0', t.pass ? 'text-ok' : 'text-danger')} />
                 <div className="min-w-0 flex-1">
-                  <div className="break-words text-fg">{t.label}</div>
-                  <div className="break-all font-mono text-2xs text-fg-muted">Actual: {t.actual}</div>
+                  <div className="break-words text-fg">{t.label}{t.source === 'script' && <span className="ml-1.5 text-2xs text-fg-subtle">script</span>}</div>
+                  <div className="break-all font-mono text-2xs text-fg-muted">{t.source === 'script' ? t.actual : `Actual: ${t.actual}`}</div>
                 </div>
                 <span className={cn('shrink-0 text-2xs font-medium uppercase', t.pass ? 'text-ok' : 'text-danger')}>{t.pass ? 'Pass' : 'Fail'}</span>
               </div>

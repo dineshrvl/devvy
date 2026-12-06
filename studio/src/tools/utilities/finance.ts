@@ -1,7 +1,7 @@
 import { defineTool, type KvRow, type Mode, type OptionSpec, type Output } from '~/core/types';
 import { kv, need, nonNeg, positive } from './_util';
 import { addMonths, dayText, parseDay } from './_dates';
-import { CHART_COLORS, chartOutput, formatNumber, formatOptions, scaleWords, styleOf, type NumberStyle } from './_format';
+import { CHART_COLORS, chartOutput, hasChart, interactiveCharts, formatNumber, formatOptions, scaleWords, styleOf, type NumberStyle } from './_format';
 
 /** Fixed monthly payment for a loan. Rate is the yearly percentage. */
 export function monthlyPayment(principal: number, annualPct: number, months: number): number {
@@ -577,9 +577,19 @@ const MODES: Mode[] = [
     } },
 ];
 
+/**
+ * Calculators that draw a chart (loan, EMI, mortgage, compound interest, SIP, savings goal) return it interactive:
+ * the result is ready at once, then the chart is upgraded and a PNG is added. The others stay synchronous.
+ */
+const CHART_MODES = new Set(['loan-calculator', 'emi-calculator', 'mortgage-calculator', 'compound-interest', 'sip-calculator', 'inflation-calculator', 'savings-goal']);
+const CHART_NOTE = 'The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.';
+function withInteractiveCharts(m: Mode): Mode {
+  return { ...m, help: CHART_MODES.has(m.id) && m.help ? { ...m.help, notes: [...(m.help.notes ?? []), CHART_NOTE] } : m.help, run: (ctx) => { const o = m.run(ctx); if (o instanceof Promise) return o.then((x) => (hasChart(x) ? interactiveCharts(x) : x)); return hasChart(o) ? interactiveCharts(o) : o; } };
+}
+
 export default defineTool({
   id: 'loans-interest', name: 'Loans and Interest', category: 'utilities', icon: 'Landmark',
   description: 'Loan repayments with dated schedules, prepayment comparisons and balance charts; interest, investment growth and savings plans. Amounts can be shown in international or Indian (lakh, crore) grouping.',
   keywords: ['finance', 'amortisation', 'amortization', 'repayment', 'investment', 'prepayment', 'lakh', 'crore'],
-  modes: MODES.map(formatted),
+  modes: MODES.map(formatted).map(withInteractiveCharts),
 });

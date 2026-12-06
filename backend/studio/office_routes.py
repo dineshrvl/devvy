@@ -360,6 +360,29 @@ def _merge_docx(datas: list, separator: str, styles_mode: str) -> bytes:
                     tail.addprevious(c)
                 else:
                     a_num.append(c)
+            # A list that gets its numbering from a style shared with the first document would carry on that
+            # document's count, so such paragraphs are given this document's own list directly.
+            by_style = {}
+            for st in b_styles.findall(_w("style")):
+                npr = st.find(_w("pPr") + "/" + _w("numPr"))
+                nid = npr.find(_w("numId")) if npr is not None else None
+                if nid is not None and int(nid.get(_w("val")) or 0) > 0:
+                    by_style[st.get(_w("styleId"))] = npr
+            inv = {v: k for k, v in style_map.items()}
+            for p in b_body.iter(_w("p")):
+                ppr = p.find(_w("pPr"))
+                st = ppr.find(_w("pStyle")) if ppr is not None else None
+                sid = st.get(_w("val")) if st is not None else None
+                npr = by_style.get(inv.get(sid, sid))
+                if npr is None or sid in style_map or ppr.find(_w("numPr")) is not None:
+                    continue
+                c = deepcopy(npr)
+                if c.find(_w("ilvl")) is None:
+                    lvl = OxmlElement("w:ilvl")
+                    lvl.set(_w("val"), "0")
+                    c.insert(0, lvl)
+                after = [e for e in ppr if e.tag in (_w("pStyle"), _w("keepNext"), _w("keepLines"), _w("pageBreakBefore"), _w("framePr"), _w("widowControl"))]
+                after[-1].addnext(c)
             for root in [b_body] + added:
                 for e in root.iter(_w("numId")):
                     v = int(e.get(_w("val")) or 0)
@@ -527,6 +550,211 @@ async def word_merge(files: List[UploadFile] = File(...), separator: str = Form(
 # ---------------------------------------------------------------------------------------------
 # Excel (openpyxl)
 # ---------------------------------------------------------------------------------------------
+
+# File-open passwords. openpyxl cannot read or write encrypted workbooks, so decryption is done here
+# from the published format (MS-OFFCRYPTO): a compound file holding "EncryptionInfo" and
+# "EncryptedPackage". Writing encrypted files is deliberately not offered.
+
+_CFB_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_END = 0xFFFFFFFE
+
+
+def cfb_streams(data: bytes) -> dict:
+    """The streams of a compound file by name (storages are flattened; that is enough for encrypted Office files)."""
+    import struct
+    if data[:8] != _CFB_MAGIC or len(data) < 512:
+        raise ValueError("not a compound file")
+    sector_shift, mini_shift = struct.unpack_from("<HH", data, 30)
+    ss, mss = 1 << sector_shift, 1 << mini_shift
+    n_fat, first_dir, _, cutoff, first_mini, n_mini, first_difat, n_difat = struct.unpack_from("<IIIIIIII", data, 44)
+    limit = len(data) // ss + 2
+
+    def sector(n: int) -> bytes:
+        return data[(n + 1) * ss:(n + 2) * ss]
+
+    difat = [x for x in struct.unpack_from("<109I", data, 76) if x < 0xFFFFFFFA]
+    nxt, guard = first_difat, 0
+    while nxt < 0xFFFFFFFA and guard < limit:
+        sec = sector(nxt)
+        entries = struct.unpack(f"<{ss // 4}I", sec.ljust(ss, b"\xff"))
+        difat += [x for x in entries[:-1] if x < 0xFFFFFFFA]
+        nxt, guard = entries[-1], guard + 1
+    fat: list = []
+    for n in difat[:n_fat]:
+        fat += struct.unpack(f"<{ss // 4}I", sector(n).ljust(ss, b"\xff"))
+
+    def chain(start: int, table: list, read) -> bytes:
+        out, n, steps = [], start, 0
+        while n < 0xFFFFFFFA and n < len(table) and steps < limit * 64:
+            out.append(read(n))
+            n, steps = table[n], steps + 1
+        return b"".join(out)
+
+    directory = chain(first_dir, fat, sector)
+    minifat_raw = chain(first_mini, fat, sector) if n_mini else b""
+    minifat = list(struct.unpack(f"<{len(minifat_raw) // 4}I", minifat_raw)) if minifat_raw else []
+    entries = []
+    for off in range(0, len(directory) - 127, 128):
+        e = directory[off:off + 128]
+        name_len, kind = struct.unpack_from("<HB", e, 64)
+        if kind not in (1, 2, 5) or name_len < 2:
+            continue
+        name = e[:name_len - 2].decode("utf-16-le", "replace")
+        start, size = struct.unpack_from("<IQ", e, 116)
+        if sector_shift == 9:
+            size &= 0xFFFFFFFF
+        entries.append((name, kind, start, size))
+    root = next((e for e in entries if e[1] == 5), None)
+    mini_stream = chain(root[2], fat, sector) if root else b""
+    out = {}
+    for name, kind, start, size in entries:
+        if kind != 2:
+            continue
+        if size < cutoff:
+            raw = chain(start, minifat, lambda n: mini_stream[n * mss:(n + 1) * mss])
+        else:
+            raw = chain(start, fat, sector)
+        out[name] = raw[:size]
+    return out
+
+
+_HASHES = {"SHA1": "sha1", "SHA-1": "sha1", "SHA256": "sha256", "SHA384": "sha384", "SHA512": "sha512", "MD5": "md5"}
+BLOCK_VERIFIER_INPUT = bytes.fromhex("fea7d2763b4b9e79")
+BLOCK_VERIFIER_VALUE = bytes.fromhex("d7aa0f6d3061344e")
+BLOCK_KEY_VALUE = bytes.fromhex("146e0be7abacd0d6")
+
+
+def _aes(key: bytes, data: bytes, iv: Optional[bytes] = None, encrypt: bool = False) -> bytes:
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    cipher = Cipher(algorithms.AES(key), modes.CBC(iv) if iv is not None else modes.ECB())
+    op = cipher.encryptor() if encrypt else cipher.decryptor()
+    data = data + b"\0" * (-len(data) % 16)
+    return op.update(data) + op.finalize()
+
+
+def _fit(b: bytes, n: int) -> bytes:
+    return b[:n] if len(b) >= n else b + b"\x36" * (n - len(b))
+
+
+def agile_key(password: str, salt: bytes, spin: int, alg: str, block_key: bytes, key_bits: int) -> bytes:
+    import hashlib
+    import struct
+    h = hashlib.new(alg, salt + password.encode("utf-16-le")).digest()
+    for i in range(spin):
+        h = hashlib.new(alg, struct.pack("<I", i) + h).digest()
+    return _fit(hashlib.new(alg, h + block_key).digest(), key_bits // 8)
+
+
+def _decrypt_agile(info: bytes, package: bytes, password: str) -> bytes:
+    import base64
+    import hashlib
+    import struct
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(info[8:])
+    except ET.ParseError:
+        raise HTTPException(status_code=422, detail="The encryption details in this file could not be read.")
+    ns = {"e": "http://schemas.microsoft.com/office/2006/encryption", "p": "http://schemas.microsoft.com/office/2006/keyEncryptor/password"}
+    kd, ek = root.find("e:keyData", ns), root.find(".//p:encryptedKey", ns)
+    if kd is None or ek is None:
+        raise HTTPException(status_code=422, detail="This file is encrypted in a way that is not password based (for example with a certificate) and cannot be opened here.")
+    b64 = lambda el, k: base64.b64decode(el.get(k, ""))
+    try:
+        alg, kd_alg = _HASHES[ek.get("hashAlgorithm", "")], _HASHES[kd.get("hashAlgorithm", "")]
+    except KeyError:
+        raise HTTPException(status_code=422, detail="This file uses a hash algorithm that is not supported here.")
+    if ek.get("cipherAlgorithm") != "AES" or kd.get("cipherAlgorithm") != "AES" or ek.get("cipherChaining") != "ChainingModeCBC" or kd.get("cipherChaining") != "ChainingModeCBC":
+        raise HTTPException(status_code=422, detail="This file uses a cipher that is not supported here (only AES in CBC mode is).")
+    spin = int(ek.get("spinCount", "100000"))
+    if spin > 10_000_000:
+        raise HTTPException(status_code=422, detail="This file asks for an unreasonable amount of password hashing and was refused.")
+    salt, bits, block = b64(ek, "saltValue"), int(ek.get("keyBits", "256")), int(ek.get("blockSize", "16"))
+    iv = _fit(salt, block)
+    key = lambda bk: agile_key(password, salt, spin, alg, bk, bits)
+    v_in = _aes(key(BLOCK_VERIFIER_INPUT), b64(ek, "encryptedVerifierHashInput"), iv)[:int(ek.get("saltSize", "16"))]
+    v_hash = _aes(key(BLOCK_VERIFIER_VALUE), b64(ek, "encryptedVerifierHashValue"), iv)
+    digest = hashlib.new(alg, v_in).digest()
+    if v_hash[:len(digest)] != digest:
+        raise HTTPException(status_code=403, detail="That password is not correct.")
+    secret = _aes(key(BLOCK_KEY_VALUE), b64(ek, "encryptedKeyValue"), iv)[:int(kd.get("keyBits", "256")) // 8]
+    kd_salt, kd_block = b64(kd, "saltValue"), int(kd.get("blockSize", "16"))
+    size = struct.unpack_from("<Q", package, 0)[0]
+    out = bytearray()
+    for i, off in enumerate(range(8, len(package), 4096)):
+        seg_iv = _fit(hashlib.new(kd_alg, kd_salt + struct.pack("<I", i)).digest(), kd_block)
+        out += _aes(secret, package[off:off + 4096], seg_iv)
+    return bytes(out[:size])
+
+
+def _decrypt_standard(info: bytes, package: bytes, password: str) -> bytes:
+    import hashlib
+    import struct
+    header_size = struct.unpack_from("<I", info, 8)[0]
+    _flags, _extra, alg_id, _alg_hash, key_bits = struct.unpack_from("<IIIII", info, 12)
+    if alg_id not in (0x660E, 0x660F, 0x6610):
+        raise HTTPException(status_code=422, detail="This file uses an old cipher (RC4) that is not supported here.")
+    v = 12 + header_size
+    salt_size = struct.unpack_from("<I", info, v)[0]
+    salt = info[v + 4:v + 4 + 16][:salt_size]
+    enc_verifier = info[v + 20:v + 36]
+    hash_size = struct.unpack_from("<I", info, v + 36)[0]
+    enc_hash = info[v + 40:v + 72]
+    h = hashlib.sha1(salt + password.encode("utf-16-le")).digest()
+    for i in range(50000):
+        h = hashlib.sha1(struct.pack("<I", i) + h).digest()
+    h = hashlib.sha1(h + struct.pack("<I", 0)).digest()
+    x1 = hashlib.sha1(bytes(b ^ 0x36 for b in h.ljust(64, b"\0"))).digest()
+    x2 = hashlib.sha1(bytes(b ^ 0x5C for b in h.ljust(64, b"\0"))).digest()
+    key = (x1 + x2)[:key_bits // 8]
+    verifier = _aes(key, enc_verifier)
+    if _aes(key, enc_hash)[:hash_size] != hashlib.sha1(verifier).digest()[:hash_size]:
+        raise HTTPException(status_code=403, detail="That password is not correct.")
+    size = struct.unpack_from("<Q", package, 0)[0]
+    return _aes(key, package[8:])[:size]
+
+
+def decrypt_office(data: bytes, password: str) -> bytes:
+    import struct
+    import zipfile
+    if data[:2] == b"PK":
+        raise HTTPException(status_code=422, detail="This file is not password protected: it opens without a password already.")
+    try:
+        streams = cfb_streams(data)
+    except Exception:
+        raise HTTPException(status_code=422, detail="This file could not be read as a password-protected Office file.")
+    info, package = streams.get("EncryptionInfo"), streams.get("EncryptedPackage")
+    if info is None or package is None or len(info) < 12 or len(package) < 8:
+        raise HTTPException(status_code=422, detail="This is an older binary Office file (.xls, .doc, .ppt), not an encrypted .xlsx, .docx or .pptx. Removing a password from that format is not supported.")
+    major, minor = struct.unpack_from("<HH", info, 0)
+    if (major, minor) == (4, 4):
+        out = _decrypt_agile(info, package, password)
+    elif minor == 2 and major in (2, 3, 4):
+        out = _decrypt_standard(info, package, password)
+    else:
+        raise HTTPException(status_code=422, detail=f"This file uses an encryption version ({major}.{minor}) that is not supported here.")
+    try:
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            if "[Content_Types].xml" not in z.namelist():
+                raise ValueError("no content types")
+    except Exception:
+        raise HTTPException(status_code=422, detail="The file was decrypted but the result is not a valid Office file; the original may be damaged.")
+    return out
+
+
+@router.post("/decrypt")
+async def decrypt(file: UploadFile = File(...), password: str = Form(...)):
+    """Remove the file-open password from an encrypted .xlsx, .docx or .pptx. The password is needed."""
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    mimes = {".xlsx": XLSX_MIME, ".xlsm": XLSX_MIME, ".docx": DOCX_MIME, ".docm": DOCX_MIME, ".pptx": PPTX_MIME, ".pptm": PPTX_MIME}
+    if ext not in mimes:
+        raise HTTPException(status_code=400, detail="Choose an .xlsx, .docx or .pptx file.")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > _MAX_BYTES:
+        raise HTTPException(status_code=413, detail="This file is larger than 200 MB.")
+    out = await asyncio.to_thread(decrypt_office, data, password)
+    return file_response(out, mimes[ext])
 
 
 # ---------------------------------------------------------------------------------------------

@@ -393,9 +393,27 @@ export interface Saved { id: string; name: string; state: ClientState }
 export interface Collection { id: string; name: string; requests: Saved[] }
 export interface HistoryItem { id: string; at: number; state: ClientState; status: number; elapsed: number; size: number }
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-/** What is kept on disk: no fetched tokens, and no handles to files that only live in memory. */
-export function forStorage(s: ClientState): ClientState {
-  return { ...s, oaToken: '', oaExpires: 0, binId: '', multipart: (s.multipart ?? []).map((p) => (p.fileId ? { ...p, fileId: undefined } : p)) };
+const SENSITIVE_NAME = /^(authorization|proxy-authorization|cookie|x-api-key|x-auth-token|x-amz-security-token|api[-_]?key|apikey|access[-_]?token|token|password|passwd|secret|client[-_]?secret|signature|sig|key)$/i;
+const IS_REF = /\{\{\s*[A-Za-z_][\w.-]*\s*\}\}/;
+/** A typed-in credential: not empty and not a {{variable}} reference. */
+const literal = (v: string | undefined) => !!v && !IS_REF.test(v);
+/** True when the request holds credentials that `forStorage` leaves out. */
+export function hasTypedSecrets(s: ClientState): boolean {
+  const rows = (list: Pair[] | undefined) => (list ?? []).some((p) => SENSITIVE_NAME.test(p.key.trim()) && literal(p.value));
+  return literal(s.token) || literal(s.pass) || literal(s.keyValue) || literal(s.clientSecret) || rows(s.headers) || rows(s.params) || rows(s.form);
+}
+/**
+ * What is kept on disk: no fetched tokens, no handles to files that only live in memory, and no
+ * credentials typed in directly (tokens, passwords, API keys, client secrets, and the values of
+ * headers and parameters with names such as Authorization or Cookie). {{variable}} references
+ * stay. `keepSecrets` is the user's explicit choice to store typed credentials in plain text.
+ */
+export function forStorage(s: ClientState, keepSecrets = false): ClientState {
+  const base = { ...s, oaToken: '', oaExpires: 0, binId: '', multipart: (s.multipart ?? []).map((p) => (p.fileId ? { ...p, fileId: undefined } : p)) };
+  if (keepSecrets) return base;
+  const blank = (v: string | undefined) => (literal(v) ? '' : v ?? '');
+  const rows = (list: Pair[]) => list.map((p) => (SENSITIVE_NAME.test(p.key.trim()) && literal(p.value) ? { ...p, value: '' } : p));
+  return { ...base, token: blank(s.token), pass: blank(s.pass), keyValue: blank(s.keyValue), clientSecret: blank(s.clientSecret), headers: rows(s.headers), params: rows(s.params), form: rows(s.form) };
 }
 export const requestName = (s: ClientState) => { try { const u = new URL(/^[a-z]+:\/\//i.test(s.url) ? s.url : `https://${s.url}`); return `${u.host}${u.pathname === '/' ? '' : u.pathname}`; } catch { return s.url || 'Untitled request'; } };
 export function pushHistory(list: HistoryItem[], s: ClientState, res: Pick<ClientResponse, 'status' | 'elapsed' | 'size'>, max = 100): HistoryItem[] {

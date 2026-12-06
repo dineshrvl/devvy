@@ -2,14 +2,20 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Kbd, Segmented, Select, TextInput } from '~/components/ui';
 import { cn, copyBlob, download } from '~/lib/util';
+import { FILE_TYPES, saveFileAs } from '~/platform/files';
 import * as J from './_pdfjs';
 import { MM } from './_pages';
-import { clampRect, History, layoutColumn, moveItem, normRect, toPagePoint, visibleRect, type Annot, type PageState, type Rect } from './_studioSave';
+import { isBackendDown, pdfBackend, type PageRect } from './_backend';
+import { changedValues, type FieldInfo, type FieldValue, type FormValues } from './_forms';
+import { FieldBoxes, FieldList } from './_formUi';
+import { buildQueries, DEVICE_REASON, describeOutcome, findText, PATTERNS, type Engine, type RedactOutcome } from './_redact';
+import { clampRect, History, layoutColumn, moveItem, normRect, toOutputRect, toPagePoint, visibleRect, type Annot, type PageState, type Rect } from './_studioSave';
 
-type ToolId = 'select' | 'text' | 'draw' | 'highlight' | 'sign' | 'redact' | 'crop' | 'capture';
+type ToolId = 'select' | 'text' | 'draw' | 'highlight' | 'sign' | 'redact' | 'crop' | 'capture' | 'form' | 'certify';
 type Zoom = number | 'width' | 'page';
 interface Size { w: number; h: number }
-interface Loaded { name: string; bytes: Uint8Array; pdf: J.PDFDocumentProxy; sizes: Size[] }
+interface Loaded { name: string; bytes: Uint8Array; pdf: J.PDFDocumentProxy; sizes: Size[]; fields: FieldInfo[] }
+interface CertForm { file: File | null; password: string; name: string; reason: string; location: string; tsa: string; picture: boolean }
 interface Signature { src: string; w: number; h: number }
 interface Hit { page: string; src: number; rect: Rect }
 interface Snapshot { pages: PageState[]; annots: Annot[] }
@@ -22,21 +28,26 @@ type Drag =
 const TOOLS: { value: ToolId; label: string; key: string }[] = [
   { value: 'select', label: 'Select', key: 'V' }, { value: 'text', label: 'Text', key: 'T' }, { value: 'draw', label: 'Draw', key: 'D' },
   { value: 'highlight', label: 'Highlight', key: 'H' }, { value: 'sign', label: 'Sign', key: 'S' }, { value: 'redact', label: 'Redact', key: 'X' },
-  { value: 'crop', label: 'Crop', key: 'C' }, { value: 'capture', label: 'Capture', key: 'A' },
+  { value: 'crop', label: 'Crop', key: 'C' }, { value: 'capture', label: 'Capture', key: 'A' }, { value: 'form', label: 'Form', key: 'F' }, { value: 'certify', label: 'Certificate', key: 'K' },
 ];
-const START: Record<string, ToolId> = { 'pdf-editor': 'text', 'pdf-annotate': 'draw', 'pdf-sign': 'sign', 'pdf-redact': 'redact', 'pdf-crop': 'crop', 'pdf-screenshot': 'capture' };
+const START: Record<string, ToolId> = { 'pdf-editor': 'text', 'pdf-annotate': 'draw', 'pdf-sign': 'sign', 'pdf-redact': 'redact', 'pdf-crop': 'crop', 'pdf-screenshot': 'capture',
+  'pdf-studio-form': 'form', 'pdf-search-redact-studio': 'redact', 'pdf-sign-certificate-place': 'certify' };
+const FIND_KINDS = [{ value: 'text', label: 'Word or phrase' }, ...Object.entries(PATTERNS).map(([value, p]) => ({ value, label: p.label })), { value: 'regex', label: 'Pattern (regex)' }];
+const METHODS: { value: Engine; label: string }[] = [{ value: 'auto', label: 'Remove text (backend), else picture' }, { value: 'backend', label: 'Remove text: Devvy backend only' }, { value: 'device', label: 'Page becomes a picture: this device' }];
 const HINTS: Record<ToolId, string> = {
   select: 'Click an item to select it. Drag to move, use the corner to resize, arrow keys to nudge, Delete to remove.',
   text: 'Click on the page where the text should start.',
   draw: 'Drag on the page to draw.',
   highlight: 'Drag across the area to highlight.',
   sign: 'Click on the page to place your signature, then drag it or its corner.',
-  redact: 'Drag over what must be hidden. On save the page becomes an image, so the covered content is removed from the file.',
+  redact: 'Drag over what must be hidden, or search below to mark every match. Nothing is removed until you save.',
   crop: 'Drag on the page to mark the area to keep, adjust it with the corners or the numbers, then apply.',
   capture: 'Drag on the page to mark an area, or leave it empty for the whole page, then save or copy the picture.',
+  form: 'Fill in the fields in the panel on the right, or click a field on the page.',
+  certify: 'Choose a certificate, then drag on a page where the visible signature should go, or leave it out for an invisible one.',
 };
 const SHORTCUTS: [string, string][] = [
-  ['V T D H S X C A', 'Select, Text, Draw, Highlight, Sign, Redact, Crop, Capture'],
+  ['V T D H S X C A', 'Select, Text, Draw, Highlight, Sign, Redact, Crop, Capture'], ['F K', 'Fill form fields, Sign with a certificate'],
   ['← →  PgUp PgDn', 'Previous and next page'], ['Home  End', 'First and last page'], ['↑ ↓  Space', 'Scroll'],
   ['+  −', 'Zoom in and out (also Ctrl or ⌘ with the wheel)'], ['⌘0  ⌘1  ⌘2', 'Fit page, actual size, fit width'],
   ['⌘Z  ⇧⌘Z', 'Undo and redo'], ['⌘S', 'Save the PDF'], ['⌘F', 'Find in the document'], ['Enter  ⇧Enter', 'Next and previous match'],
@@ -379,12 +390,20 @@ export default function StudioView({ entry }: ToolViewProps) {
   const [dirty, setDirty] = useState(false);
   const [capDpi, setCapDpi] = useState('200');
   const [capFormat, setCapFormat] = useState('png');
+  const [formValues, setFormValues] = useState<FormValues>({});
+  const [activeField, setActiveField] = useState<string | null>(null);
+  const [method, setMethod] = useState<Engine>('auto');
+  const [scrub, setScrub] = useState({ metadata: false, layers: false });
+  const [findWhat, setFindWhat] = useState('');
+  const [findKind, setFindKind] = useState('text');
+  const [cert, setCert] = useState<CertForm>({ file: null, password: '', name: '', reason: '', location: '', tsa: '', picture: false });
   const [, bump] = useState(0);
 
   const history = useRef(new History<Snapshot>());
   const state = useRef<Snapshot>({ pages, annots });
   state.current = { pages, annots };
   const fileRef = useRef<HTMLInputElement>(null);
+  const certRef = useRef<HTMLInputElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -428,10 +447,13 @@ export default function StudioView({ entry }: ToolViewProps) {
       const pdf = await J.openPdf(bytes);
       const pageSizes: Size[] = [];
       for (let i = 1; i <= pdf.numPages; i++) { const vp = (await pdf.getPage(i)).getViewport({ scale: 1 }); pageSizes.push({ w: vp.width, h: vp.height }); }
+      let fields: FieldInfo[] = [];
+      try { const [P, F] = await Promise.all([import('./_pdf'), import('./_forms')]); fields = F.listFields(await P.loadDoc(bytes)); } catch { /* a PDF whose form cannot be read is still viewable */ }
       if (docRef.current) void J.closePdf(docRef.current.pdf);
       history.current.clear(); textCache.current.clear(); boxes.current.clear(); thumbEls.current.clear();
       anchor.current = { page: 0, frac: 0 };
-      setDoc({ name: file.name, bytes, pdf, sizes: pageSizes });
+      setDoc({ name: file.name, bytes, pdf, sizes: pageSizes, fields });
+      setFormValues({}); setActiveField(null);
       setPages(pageSizes.map((_, i) => ({ id: uid(), src: i, rot: 0 })));
       setAnnots([]); setCur(0); setSel(null); setThumbs({}); setHits(null); setQuery(''); setDirty(false); setZoom('width'); setEditor(null); setRegion(null); setScrollTop(0);
       if (wantPresent.current) { wantPresent.current = false; setPresenting(true); }
@@ -591,7 +613,7 @@ export default function StudioView({ entry }: ToolViewProps) {
     if (editor) { commitEditor(); return; }
     if (i !== cur) setCur(i);
     const p = point(e, i);
-    if (tool === 'select') { setSel(null); return; }
+    if (tool === 'select' || tool === 'form') { setSel(null); return; }
     if (tool === 'text') { setEditor({ page: pg.id, id: null, x: p.x, y: p.y - sizes.text * 0.6, value: '' }); return; }
     if (tool === 'sign') {
       if (!signature) { setPad(true); return; }
@@ -602,7 +624,7 @@ export default function StudioView({ entry }: ToolViewProps) {
       return;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (tool === 'crop' || tool === 'capture') { drag.current = { kind: 'new-region', start: p }; setRegion({ page: pg.id, rect: { x: p.x, y: p.y, w: 0, h: 0 } }); return; }
+    if (tool === 'crop' || tool === 'capture' || tool === 'certify') { drag.current = { kind: 'new-region', start: p }; setRegion({ page: pg.id, rect: { x: p.x, y: p.y, w: 0, h: 0 } }); return; }
     if (tool === 'draw') setDraft({ id: uid(), page: pg.id, type: 'draw', points: [p], color: colors.draw, width: sizes.draw });
     else if (tool === 'highlight') setDraft({ id: uid(), page: pg.id, type: 'highlight', x: p.x, y: p.y, w: 0, h: 0, color: colors.highlight });
     else setDraft({ id: uid(), page: pg.id, type: 'redact', x: p.x, y: p.y, w: 0, h: 0 });
@@ -749,22 +771,62 @@ export default function StudioView({ entry }: ToolViewProps) {
     if (found.length) show(found[0]);
   };
 
-  const save = async () => {
-    if (!doc) return;
+  /**
+   * The edited PDF. Order matters: form values are drawn in first, then redactions are carried out on that file
+   * (on the backend when it is used), and last the pages are put in order with everything else drawn on.
+   */
+  const produce = async (): Promise<{ bytes: Uint8Array; notes: string[] }> => {
+    const d = docRef.current!;
     if (editorRef.current) commitEditor();
-    setError(''); setBusy('Saving');
+    const st = state.current;
+    const notes: string[] = [];
+    let base = d.bytes;
+    const changed = changedValues(d.fields, formValues);
+    if (Object.keys(changed).length) {
+      const [P, F] = await Promise.all([import('./_pdf'), import('./_forms')]);
+      const filled = await F.fillAndSave(await P.loadDoc(base), changed, { flatten: true });
+      base = filled.bytes;
+      notes.push(`${filled.result.filled.length} form field${filled.result.filled.length === 1 ? '' : 's'} filled and made part of the page.`);
+      if (filled.result.skipped.length) notes.push(`Not filled: ${filled.result.skipped.map((x) => `${x.name} (${x.reason})`).join('; ')}`);
+    }
+    const live = new Map(st.pages.map((p) => [p.id, p]));
+    const rects: PageRect[] = [];
+    for (const a of st.annots) { const pg = live.get(a.page); if (a.type === 'redact' && pg) rects.push({ page: pg.src + 1, ...normRect(a) }); }
+    const textRedacted = new Set<number>(), forceRaster = new Set<number>();
+    if (method !== 'device' && (rects.length || scrub.layers)) {
+      try {
+        const r = await pdfBackend.redact(base, rects, { stripMetadata: scrub.metadata, removeHiddenLayers: scrub.layers });
+        base = r.bytes;
+        const outcome: RedactOutcome = { bytes: base, engine: 'backend', rebuilt: false, notes: [], report: r.report,
+          textPages: r.report.pages.filter((p) => p.method === 'content' && p.areas > 0).map((p) => p.page),
+          picturePages: r.report.pages.filter((p) => p.method === 'raster').map((p) => ({ page: p.page, reason: p.reason ?? 'its content could not be edited safely' })) };
+        outcome.textPages.forEach((n) => textRedacted.add(n - 1));
+        outcome.picturePages.forEach((p) => { if (st.pages.some((q) => q.src === p.page - 1)) forceRaster.add(p.page - 1); });
+        const said = describeOutcome(outcome);
+        if (said) notes.push(`${said} (Page numbers are those of the file as opened.)`);
+        if (r.report.layers_removed) notes.push(`${r.report.layers_removed} hidden layer${r.report.layers_removed === 1 ? '' : 's'} removed.`);
+      } catch (e) {
+        if (method === 'backend' || !isBackendDown(e)) throw e;
+        if (rects.length) notes.push(describeOutcome({ bytes: base, engine: 'device', rebuilt: false, notes: [], textPages: [], picturePages: [...new Set(rects.map((r) => r.page))].sort((a, b) => a - b).map((page) => ({ page, reason: DEVICE_REASON })) }) + ' The Devvy backend is not running; with it, only the covered text is removed.');
+        if (scrub.layers) notes.push('Hidden layers were not removed: that needs the Devvy backend.');
+      }
+    } else if (rects.length) {
+      notes.push(describeOutcome({ bytes: base, engine: 'device', rebuilt: false, notes: [], textPages: [], picturePages: [...new Set(rects.map((r) => r.page))].sort((a, b) => a - b).map((page) => ({ page, reason: DEVICE_REASON })) }));
+    }
+    const { buildPdf } = await import('./_studioSave');
+    const toBytes = async (c: HTMLCanvasElement, type: string, q?: number) => new Uint8Array(await (await J.canvasToBlob(c, type, q)).arrayBuffer());
+    // Pictures of pages are drawn from the file as it is now, so that filled fields show in them.
+    const shots = base === d.bytes ? d.pdf : await J.openPdf(base);
     try {
-      const { buildPdf } = await import('./_studioSave');
-      const toBytes = async (c: HTMLCanvasElement, type: string, q?: number) => new Uint8Array(await (await J.canvasToBlob(c, type, q)).arrayBuffer());
-      const out = await buildPdf(doc.bytes, state.current.pages, state.current.annots, {
-        rasterise: async (src, rects) => {
-          const pg = await doc.pdf.getPage(src + 1);
+      const out = await buildPdf(base, st.pages, st.annots, {
+        rasterise: async (src, areas) => {
+          const pg = await shots.getPage(src + 1);
           const k = 200 / 72;
           const canvas = await J.renderPage(pg, k);
           const ctx = canvas.getContext('2d')!;
           ctx.fillStyle = '#000';
-          rects.forEach((r) => ctx.fillRect(Math.floor(r.x * k) - 1, Math.floor(r.y * k) - 1, Math.ceil(r.w * k) + 2, Math.ceil(r.h * k) + 2));
-          return { data: await toBytes(canvas, 'image/jpeg', 0.92), width: doc.sizes[src].w, height: doc.sizes[src].h };
+          areas.forEach((r) => ctx.fillRect(Math.floor(r.x * k) - 1, Math.floor(r.y * k) - 1, Math.ceil(r.w * k) + 2, Math.ceil(r.h * k) + 2));
+          return { data: await toBytes(canvas, 'image/jpeg', 0.92), width: d.sizes[src].w, height: d.sizes[src].h };
         },
         textImage: async (text, size, color) => {
           const k = 4, lines = text.split('\n');
@@ -777,10 +839,84 @@ export default function StudioView({ entry }: ToolViewProps) {
           lines.forEach((l, i) => ctx.fillText(l, 0, (size * 0.8 + i * size * 1.2) * k));
           return { data: await toBytes(c, 'image/png'), width: c.width / k, height: c.height / k };
         },
-      });
-      download(new Blob([out as unknown as BlobPart], { type: 'application/pdf' }), doc.name.replace(/\.pdf$/i, '') + '-edited.pdf');
-      setDirty(false);
+      }, { textRedacted, forceRaster, dropInfo: scrub.metadata });
+      if (scrub.metadata) notes.push('Title, author and other document information were left out.');
+      return { bytes: out, notes };
+    } finally { if (shots !== d.pdf) void J.closePdf(shots); }
+  };
+
+  const save = async () => {
+    if (!doc) return;
+    setError(''); setNotice(''); setBusy('Saving');
+    try {
+      const { bytes, notes } = await produce();
+      const ref = await saveFileAs(doc.name.replace(/\.pdf$/i, '') + '-edited.pdf', bytes, [FILE_TYPES.pdf]);
+      if (ref) { setDirty(false); setNotice([`Saved ${ref.name}.`, ...notes].join(' ')); }
     } catch (e) { setError((e as Error).message || 'The PDF could not be saved.'); }
+    setBusy('');
+  };
+
+  /** Mark every match of the search as a pending redaction, for review before saving. */
+  const markMatches = async () => {
+    if (!doc) return;
+    const queries = buildQueries(findKind === 'text' ? { terms: [findWhat] } : findKind === 'regex' ? { regex: findWhat } : { kinds: [findKind] });
+    if (!queries.length) { setError('Type the word or phrase to look for.'); return; }
+    setError(''); setNotice(''); setBusy('Searching');
+    try {
+      const found = await findText(doc.bytes, queries, method === 'device' ? 'device' : method);
+      const added: Annot[] = [];
+      const touched = new Set<number>();
+      for (const m of found.matches) {
+        const pg = pages.find((p) => p.src === m.page - 1);
+        if (!pg) continue;
+        touched.add(m.page);
+        const size = doc.sizes[pg.src];
+        for (const r of m.rects) added.push({ id: uid(), page: pg.id, type: 'redact', ...clampRect(r, size.w, size.h, 1) });
+      }
+      const unread = found.unread_pages.length ? ` The text of page${found.unread_pages.length === 1 ? '' : 's'} ${found.unread_pages.map((u) => u.page).join(', ')} could not be searched; check ${found.unread_pages.length === 1 ? 'it' : 'them'} by eye.` : '';
+      if (!added.length) { setNotice(`No matches found.${unread} Scanned pages have no text to search: draw the boxes by hand.`); }
+      else {
+        remember();
+        setAnnots((as) => [...as, ...added]);
+        const first = pages.findIndex((p) => p.id === added[0].page);
+        if (first >= 0) goTo(first, Math.max(0, normRect(added[0] as Rect).y - 80));
+        setNotice(`${added.length} area${added.length === 1 ? '' : 's'} marked on ${touched.size} page${touched.size === 1 ? '' : 's'}${found.truncated ? ' (the first 5000 matches)' : ''}, found ${found.engine === 'backend' ? 'by the Devvy backend from the exact position of each letter' : 'on this device, with positions estimated from the width of each line'}. `
+          + `Review them: with Select, click a box and press Delete to keep that text. Undo removes them all. Nothing is removed until you save.${unread}`);
+      }
+    } catch (e) { setError((e as Error).message || 'The search failed.'); }
+    setBusy('');
+  };
+  const clearRedactions = () => { remember(); setAnnots((as) => as.filter((a) => a.type !== 'redact')); setSel(null); };
+
+  /** Save the edited PDF with a certificate signature. The signature is the last change made to the file. */
+  const signWithCertificate = async () => {
+    if (!doc) return;
+    if (!cert.file) { setError('Choose a certificate file (.p12 or .pfx) first.'); return; }
+    setError(''); setNotice(''); setBusy('Signing');
+    try {
+      // A PDF that was not edited here is signed as it is, so that its bookmarks, form and earlier signatures stay intact.
+      const st = state.current;
+      const untouched = st.annots.length === 0 && st.pages.length === doc.sizes.length && st.pages.every((p, i) => p.src === i && p.rot === 0 && !p.crop)
+        && Object.keys(changedValues(doc.fields, formValues)).length === 0 && !scrub.metadata && !scrub.layers;
+      const { bytes, notes } = untouched ? { bytes: doc.bytes, notes: [] as string[] } : await produce();
+      if (!untouched) notes.unshift('Your edits were saved into the file before signing, which rebuilds it: bookmarks and fillable fields are not kept, and any earlier signature no longer applies.');
+      let box: PageRect | undefined;
+      if (region) {
+        const i = pages.findIndex((p) => p.id === region.page);
+        if (i >= 0) box = { page: i + 1, ...toOutputRect(clampRect(region.rect, dims[i].size.w, dims[i].size.h), dims[i].view, pages[i].rot) };
+      }
+      const image = box && cert.picture && signature ? await (await fetch(signature.src)).blob() : null;
+      const signed = await pdfBackend.sign(bytes, { certificate: cert.file, certPassword: cert.password, name: cert.name.trim(), reason: cert.reason.trim(), location: cert.location.trim(), timestampUrl: cert.tsa.trim(), box, image });
+      const ref = await saveFileAs(doc.name.replace(/\.pdf$/i, '') + '-signed.pdf', signed.bytes, [FILE_TYPES.pdf]);
+      setCert((c) => ({ ...c, password: '' }));
+      if (ref) {
+        const info = signed.info;
+        setDirty(false); setRegion(null);
+        setNotice([`Signed and saved ${ref.name}${info ? ` as ${info.subject} (${info.level}, ${box ? `visible on page ${box.page}` : 'invisible'})` : ''}.`,
+          info?.self_signed ? 'This certificate is self-signed, so other people\'s PDF readers will say the signer is not verified.' : '',
+          info?.expired ? 'The certificate has expired.' : '', 'Any later change to the file other than adding signatures or filling fields makes the signature show as invalid.', ...notes].filter(Boolean).join(' '));
+      }
+    } catch (e) { setError((e as Error).message || 'The PDF could not be signed.'); }
     setBusy('');
   };
 
@@ -839,8 +975,8 @@ export default function StudioView({ entry }: ToolViewProps) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-canvas" {...dropProps}>
         {fileInput}
-        <Empty icon="FileText" title={busy ? 'Opening the PDF' : 'Open a PDF to view, edit, sign, crop or redact it'}
-          hint={error ? <span className="text-danger">{error}</span> : wantPresent.current ? 'The presentation starts as soon as the file is open. Use the arrow keys to move between slides.' : 'Drop a file here or choose one. Everything happens on this device.'}>
+        <Empty icon="FileText" title={busy ? 'Opening the PDF' : 'Open a PDF to view, edit, fill in, sign, crop or redact it'}
+          hint={error ? <span className="text-danger">{error}</span> : wantPresent.current ? 'The presentation starts as soon as the file is open. Use the arrow keys to move between slides.' : 'Drop a file here or choose one. Work is done on this device; only redaction that removes text and certificate signing use the Devvy backend.'}>
           <Button variant="primary" size="md" className="mt-2" disabled={!!busy} onClick={() => fileRef.current?.click()}><Icon name="FolderOpen" size={14} />Choose PDF</Button>
         </Empty>
       </div>
@@ -895,6 +1031,8 @@ export default function StudioView({ entry }: ToolViewProps) {
         <PageCanvas pdf={doc.pdf} src={p.src} scale={scale} />
         <svg viewBox={`0 0 ${d.size.w} ${d.size.h}`} className="absolute inset-0 h-full w-full touch-none" style={{ cursor: tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair' }}
           onPointerDown={(e) => onDown(e, i)} onPointerMove={(e) => onMove(e, i)} onPointerUp={() => onUp(i)} onPointerCancel={() => onUp(i)}>
+          {doc.fields.length > 0 && <FieldBoxes fields={doc.fields} page={p.src} values={formValues} active={tool === 'form' ? activeField : null} outlines={tool === 'form'} scale={scale}
+            onPick={tool === 'form' ? (name) => { setActiveField(name); if (i !== cur) setCur(i); } : undefined} />}
           {pageHits.map((h, n) => <rect key={n} x={h.rect.x} y={h.rect.y} width={h.rect.w} height={h.rect.h} fill={hits && hits[hit] === h ? '#f97316' : '#facc15'} opacity={0.45} style={{ mixBlendMode: 'multiply', pointerEvents: 'none' }} />)}
           {mine.map((a) => live(a))}
           {draft && draft.page === p.id && live(draft, true)}
@@ -995,7 +1133,7 @@ export default function StudioView({ entry }: ToolViewProps) {
         </div>
       )}
 
-      {!grid && (tool === 'crop' || tool === 'capture' || (selected && selected.type !== 'draw')) && (
+      {!grid && (tool === 'crop' || tool === 'capture' || tool === 'redact' || tool === 'certify' || (selected && selected.type !== 'draw')) && (
         <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-raised/40 px-2 py-1">
           {tool === 'crop' && (
             <>
@@ -1019,7 +1157,41 @@ export default function StudioView({ entry }: ToolViewProps) {
               {region && <Button variant="ghost" onClick={() => setRegion(null)}>Whole page</Button>}
             </>
           )}
-          {tool !== 'crop' && tool !== 'capture' && selected && selected.type !== 'draw' && (
+          {tool === 'redact' && (
+            <>
+              <span className="eyebrow">Search and redact</span>
+              <Select value={findKind} onChange={setFindKind} className="w-[168px]" choices={FIND_KINDS} />
+              {(findKind === 'text' || findKind === 'regex') && (
+                <TextInput value={findWhat} placeholder={findKind === 'text' ? 'Word or phrase to hide everywhere' : 'Regular expression'} className="w-56" onChange={(e) => setFindWhat(e.target.value)}
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void markMatches(); }} />
+              )}
+              <Button variant="primary" disabled={!!busy || ((findKind === 'text' || findKind === 'regex') && !findWhat.trim())} onClick={() => void markMatches()}><Icon name="ScanSearch" size={13} />Mark matches</Button>
+              <label className="flex items-center gap-1 text-2xs text-fg-muted">Method
+                <Select value={method} onChange={(v) => setMethod(v as Engine)} className="w-[232px]" choices={METHODS} />
+              </label>
+              <label className="flex items-center gap-1 text-2xs text-fg-muted" title="Leave the title, author and other document information out of the saved file."><input type="checkbox" checked={scrub.metadata} onChange={(e) => setScrub({ ...scrub, metadata: e.target.checked })} />Remove metadata</label>
+              <label className="flex items-center gap-1 text-2xs text-fg-muted" title="Delete the content of layers that are switched off, which a reader could switch back on. Needs the Devvy backend."><input type="checkbox" checked={scrub.layers} disabled={method === 'device'} onChange={(e) => setScrub({ ...scrub, layers: e.target.checked })} />Remove hidden layers</label>
+              {redactions > 0 && <Button variant="ghost" onClick={clearRedactions}>Clear all {redactions}</Button>}
+            </>
+          )}
+          {tool === 'certify' && (
+            <>
+              <span className="eyebrow">{region && regionIndex >= 0 ? `Visible signature · page ${regionIndex + 1}` : 'Invisible signature'}</span>
+              <input ref={certRef} type="file" hidden accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCert((c) => ({ ...c, file: f })); e.target.value = ''; }} />
+              <Button onClick={() => certRef.current?.click()} title="A PKCS#12 file (.p12 or .pfx) holding your certificate and its private key"><Icon name="FileKey2" size={13} />{cert.file ? cert.file.name : 'Choose certificate'}</Button>
+              <TextInput type="password" autoComplete="off" value={cert.password} placeholder="Certificate password" className="w-40" onChange={(e) => setCert({ ...cert, password: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+              <TextInput value={cert.name} placeholder="Name shown (optional)" className="w-36" onChange={(e) => setCert({ ...cert, name: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+              <TextInput value={cert.reason} placeholder="Reason (optional)" className="w-36" onChange={(e) => setCert({ ...cert, reason: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+              <TextInput value={cert.location} placeholder="Location (optional)" className="w-32" onChange={(e) => setCert({ ...cert, location: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+              <TextInput value={cert.tsa} placeholder="Timestamp server URL (optional)" className="w-52" title="An RFC 3161 timestamp server. With one, the signature also proves when it was made. The server receives a fingerprint of the signature, not the document." onChange={(e) => setCert({ ...cert, tsa: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+              {region && <RectFields rect={normRect(region.rect)} onChange={(r) => setRegion({ page: region.page, rect: clampRect(r, dims[regionIndex].size.w, dims[regionIndex].size.h) })} />}
+              {region && signature && <label className="flex items-center gap-1 text-2xs text-fg-muted"><input type="checkbox" checked={cert.picture} onChange={(e) => setCert({ ...cert, picture: e.target.checked })} />Show my drawn signature in the box</label>}
+              {region && <Button variant="ghost" onClick={() => setRegion(null)}>Make it invisible</Button>}
+              <Button variant="primary" disabled={!!busy || !cert.file} onClick={() => void signWithCertificate()}><Icon name="ShieldCheck" size={13} />Sign and save</Button>
+              <span className="text-2xs text-fg-subtle">The PDF, certificate and password go to your Devvy backend for signing and are not kept. No certificate yet? Use Create a test certificate in PDF Security and Size.</span>
+            </>
+          )}
+          {tool !== 'crop' && tool !== 'capture' && tool !== 'certify' && selected && selected.type !== 'draw' && (
             <>
               <span className="eyebrow">{selected.type === 'image' ? 'Signature' : selected.type === 'redact' ? 'Redaction' : selected.type === 'highlight' ? 'Highlight' : 'Text'}</span>
               <RectFields rect={isRect(selected) ? normRect(selected) : { x: selected.x, y: selected.y, w: 0, h: 0 }} size={isRect(selected)} onStart={remember} onChange={setSelectedRect} />
@@ -1032,7 +1204,9 @@ export default function StudioView({ entry }: ToolViewProps) {
       {(error || notice || redactions > 0) && (
         <div className={cn('flex shrink-0 items-center gap-2 border-b border-line px-3 py-1 text-2xs', error ? 'bg-danger/10 text-danger' : redactions > 0 && !notice ? 'bg-warn/10 text-warn' : 'bg-accent/10 text-fg')}>
           <Icon name={error ? 'CircleAlert' : notice ? 'Info' : 'ShieldAlert'} size={12} />
-          <span className="min-w-0 flex-1">{error || notice || `${redactions} redaction${redactions === 1 ? '' : 's'} pending. They are applied when you save: each affected page is rebuilt as an image so the covered content is gone, and its text is no longer selectable.`}</span>
+          <span className="min-w-0 flex-1">{error || notice || `${redactions} redaction${redactions === 1 ? '' : 's'} pending, applied when you save. ${method === 'device'
+              ? 'Method: this device. Each affected page is rebuilt as a picture, so the covered content is gone and the text on that page can no longer be selected.'
+              : `Method: Devvy backend. The PDF is sent to the backend, which removes the covered text and pictures from the file and keeps the rest of the page as real text. ${method === 'auto' ? 'If the backend is not running, or a page cannot be edited safely, that page is rebuilt as a picture on this device instead.' : 'A page that cannot be edited safely is rebuilt as a picture on this device.'}`}`}</span>
           {(error || notice) && <button type="button" onClick={() => { setError(''); setNotice(''); }} aria-label="Dismiss"><Icon name="X" size={12} /></button>}
         </div>
       )}
@@ -1062,6 +1236,18 @@ export default function StudioView({ entry }: ToolViewProps) {
             </div>
           )}
         </div>
+        {!grid && tool === 'form' && (
+          <div className="flex w-[300px] shrink-0 flex-col border-l border-line">
+            {doc.fields.length ? (
+              <>
+                <div className="border-b border-line px-3 py-1.5 text-2xs text-fg-subtle">{doc.fields.length} field{doc.fields.length === 1 ? '' : 's'}. When you save here, filled fields become a fixed part of the page. To keep them editable, use Fill PDF Form instead.</div>
+                <FieldList fields={doc.fields} values={formValues} active={activeField} className="min-h-0 flex-1"
+                  onActive={(name) => { setActiveField(name); const b = doc.fields.find((f) => f.name === name)?.boxes[0]; const at = b ? pages.findIndex((p) => p.src === b.page) : -1; if (b && at >= 0 && at !== cur) goTo(at, Math.max(0, b.y - 80)); }}
+                  onChange={(name: string, v: FieldValue) => { setFormValues((old) => ({ ...old, [name]: v })); setDirty(true); }} />
+              </>
+            ) : <Empty icon="FormInput" title="No form fields in this PDF" hint="This file has no fillable fields. Use the Text tool to type onto the page instead." />}
+          </div>
+        )}
       </div>
 
       {help && (

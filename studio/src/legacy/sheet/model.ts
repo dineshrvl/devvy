@@ -13,6 +13,8 @@ export interface LCell {
   bl?: number; it?: number; cl?: number; un?: number;
   ht?: number | string; vt?: number | string; tb?: number | string; tr?: number | string; rt?: number;
   mc?: { r: number; c: number; rs?: number; cs?: number };
+  /** A comment on the cell. */
+  ps?: { left: number | null; top: number | null; width: number | null; height: number | null; value: string; isshow: boolean };
   [k: string]: unknown;
 }
 export interface LBorderSide { style: number; color: string }
@@ -39,7 +41,7 @@ export interface LSheet {
   luckysheet_conditionformat_save?: any[];
   [k: string]: unknown;
 }
-export interface Workbook { sheets: LSheet[]; warnings: string[] }
+export interface Workbook { sheets: LSheet[]; warnings: string[]; /** Defined names, e.g. { TaxRate: "Sheet1!$B$1" }. */ names?: Record<string, string> }
 
 /** Formats SheetVue can write a workbook in. */
 export type SheetFormat = 'xlsx' | 'csv' | 'tsv' | 'json';
@@ -103,7 +105,9 @@ const RUNTIME_KEYS = ['visibledatarow', 'visibledatacolumn', 'ch_width', 'rh_hei
   'luckysheet_select_save', 'luckysheet_selection_range', 'jfgird_select_save', 'luckysheet_shiftpositon', 'scrollLeft', 'scrollTop'];
 export function snapshotSheet(sheet: LSheet): LSheet {
   const copy: LSheet = { ...sheet };
-  for (const k of RUNTIME_KEYS) delete copy[k];
+  // A sheet the grid has not built yet holds its cells in `celldata` only: keep them.
+  const built = Array.isArray(sheet.data) && sheet.data.length > 0;
+  for (const k of RUNTIME_KEYS) if (k !== 'celldata' || built) delete copy[k];
   return copy;
 }
 

@@ -1,13 +1,41 @@
 # Files
 
-6 screens, 14 tools. [Back to the index](README.md)
+6 screens, 17 tools. [Back to the index](README.md)
 
+- [Archives (ZIP, 7z, RAR, TAR)](#archives-zip-7z-rar-tar)
 - [Batch Tools](#batch-tools)
 - [File Compare](#file-compare)
 - [File Encryption](#file-encryption)
 - [File Inspector](#file-inspector)
 - [Folder Analyzer](#folder-analyzer)
-- [ZIP Archives](#zip-archives)
+
+## Archives (ZIP, 7z, RAR, TAR)
+
+Create ZIP, TAR and TAR.GZ archives from files and whole folders (ZIP with optional AES-256 password protection), and browse or extract ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ and ISO archives. Everything happens on this device.
+
+Makes and opens archives. An archive is one file that holds many files and folders, usually compressed so they take less space. The screen has two tabs. Create packs files and folders into a ZIP (with an optional password), a TAR or a TAR.GZ ("Create ZIP", "Create TAR"). Browse and extract lists what is inside a ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ or ISO file without unpacking it ("Browse ZIP", "Open 7z", "Open RAR") and saves all or some of its files ("Extract from ZIP", "Extract TAR").
+
+1. To create: on the Create tab, drop files and folders or use Add files and Add folder. Choose the format (ZIP, TAR or TAR.GZ), set the archive name and compression, turn on "Protect with a password" if wanted (ZIP only), and press Create.
+2. To browse: on the Browse and extract tab, drop or choose an archive. The format is recognised from the file itself, not its name, and shown beside the name. The list shows each file with its size and, where the format records them, its compressed size, date and checksum. Use the filter box to narrow it, for example *.png or docs/.
+3. To extract: tick the files you want, or none for all of them, then use "Extract to a folder" or "Save as files". Enter the password first if the archive is protected.
+
+- A password hides the contents of the files but not their names. Anyone can still list the file names in a protected ZIP.
+- AES-256 is the strong choice, but Windows Explorer cannot open AES archives; the recipient needs 7-Zip, WinZip or similar. ZipCrypto opens everywhere and can be broken with modest effort, so use it only when the recipient cannot open AES.
+- Photos, videos, PDFs and other already-compressed files barely shrink. "Store" skips compression and is fastest for those.
+- Folders keep their structure inside the archive. "Put everything inside a folder" adds one top-level folder around the contents.
+- "Extract to a folder" writes the files straight into a folder you pick and keeps the folder structure. It is offered only in browsers that allow writing to folders. "Save as files" downloads each file separately.
+- "Drop folder paths" saves every extracted file directly into one place, without its folders.
+- ZIP-based formats such as DOCX, XLSX, EPUB, JAR and APK can be opened too, to look at the files inside them.
+- Only the index of an archive is read until you extract, and files are streamed, so archives larger than memory work.
+- The file list can be copied or downloaded as CSV.
+- Formats that open: ZIP (and ZIP-based files); TAR; TAR.GZ and .tgz; a single .gz file; 7z; RAR 4 and RAR 5; TAR.BZ2; TAR.XZ; ISO 9660 disc images; and also CAB, CPIO, AR (.deb, .a), XAR and LHA.
+- ZIP and TAR are read straight from the file, so size is limited only by disk space. TAR.GZ is decompressed on this device first, then read the same way. 7z, RAR, TAR.BZ2, TAR.XZ, ISO and the others are read by libarchive (the library behind bsdtar, compiled to WebAssembly and built into the app). libarchive loads the whole archive into memory, so those formats are limited to 1 GB, show no packed size, date or checksum, and unpack one file at a time.
+- Passwords: protected ZIP archives (AES and ZipCrypto) open with their password. Encrypted 7z and RAR archives cannot be decrypted, because libarchive has no 7z or RAR decryption; the screen says so when it meets one. If only the contents are encrypted the file names are still listed, and if the names are encrypted too nothing can be read. Use 7-Zip or WinRAR for those.
+- Not supported: Zstandard archives (.tar.zst, .zst), because this build of libarchive has no Zstandard decoder; and single files compressed with bzip2 or xz that are not TAR archives (.bz2, .xz on their own). Multi-volume RAR sets (.part1.rar) and solid archives larger than memory are also out of reach.
+- Symbolic links, hard links and device entries inside TAR and other Unix archives are left out, with a note saying how many: a browser cannot create them.
+- Creating TAR and TAR.GZ: the standard POSIX (ustar) format with extended headers for long or non-English file names, readable by tar, bsdtar, 7-Zip and WinRAR. File dates are kept; all files are stored with mode 644 and folders 755, and owner names are left empty. TAR has no encryption: to protect one, encrypt the finished archive with File Encryption, or make a password-protected ZIP instead. Creating 7z and RAR is not offered.
+
+Also found by searching for: Create ZIP (`zip-create`), Browse ZIP (`zip-browser`), Extract from ZIP (`zip-tool`), Open 7z, RAR and other archives (`archive-extractor`), Extract TAR, TAR.GZ, TAR.BZ2, TAR.XZ (`tar-extract`), Create TAR or TAR.GZ (`tar-create`).
 
 ## Batch Tools
 
@@ -149,7 +177,7 @@ Also found by searching for: Compare two files (`file-compare`).
 
 ## File Encryption
 
-Encrypt a file of any size with a passphrase and decrypt it again. Chunked AES-256-GCM with a PBKDF2-HMAC-SHA-256 key (600,000 rounds). The format is documented on the screen. The passphrase is never stored.
+Encrypt a file of any size with a passphrase and decrypt it again. Chunked AES-256-GCM with a key made by Argon2id (OWASP parameters; PBKDF2 optional). The format is documented on the screen. The passphrase is never stored.
 
 Locks a file with a passphrase so that only someone who knows the passphrase can open it, and unlocks it again. Use "Encrypt a file" before putting a private file on a USB stick, in cloud storage or in an email. Use "Decrypt a file" to turn an encrypted .enc file back into the original.
 
@@ -163,7 +191,11 @@ Locks a file with a passphrase so that only someone who knows the passphrase can
 - The file name and type are hidden inside the encrypted file. Its size is not hidden: the .enc file is slightly larger than the original.
 - Decrypting also checks the file. A wrong passphrase, a single changed byte or a cut-off file is detected and reported, and no damaged output is produced.
 - The .enc format is specific to Devvy. The recipient needs Devvy, or a program written to the format documented on the screen. Other tools such as 7-Zip cannot open it. To share with someone who has no Devvy, use a password-protected ZIP from ZIP Archives.
-- The method is AES-256-GCM, a standard cipher, in 1 MiB chunks, so files larger than memory work. The key is made from the passphrase with PBKDF2 at 600,000 rounds or more. More rounds slow down guessing and make unlocking a little slower.
+- The method is AES-256-GCM, a standard cipher, in 1 MiB chunks, so files larger than memory work.
+- Key derivation is how the passphrase becomes the 256-bit key. New files use Argon2id, the winner of the Password Hashing Competition, which forces every guess to use a set amount of memory and so takes away most of the advantage of graphics cards. The default is the OWASP recommendation: 19 MiB of memory, 2 passes, 1 lane. Two stronger settings (64 MiB and 256 MiB, 3 passes) are offered; they take longer to unlock and the 256 MiB one can fail on a phone.
+- PBKDF2-HMAC-SHA-256 at 600,000 rounds is still offered for a file that must open in an older version of Devvy or in software without Argon2. Files encrypted before this change (PBKDF2) decrypt as before.
+- The file format, "DVYENC03": 8-byte magic; 1 byte naming the key derivation function (2 = Argon2id v1.3); 1 byte lanes; 2 reserved bytes; 4 bytes passes; 4 bytes memory in KiB; 16-byte salt; 4-byte chunk size; 7-byte nonce prefix; 1 reserved byte; then the chunks, each AES-256-GCM ciphertext plus a 16-byte tag. Integers are big-endian. The 48-byte header is authenticated with every chunk, so the recorded parameters cannot be altered. The screen shows the same table, and the PBKDF2 layout ("DVYENC02"), under "File format".
+- Decrypting reads the key derivation and its parameters from the header; there is nothing to choose. A file that asks for more than 2 GiB of memory is refused.
 - The passphrase is not stored and the file never leaves this device.
 
 Also found by searching for: Encrypt a file (`encrypt-file`), Decrypt a file (`decrypt-file`).
@@ -259,25 +291,3 @@ Shows what is inside a folder and what takes up the space. Pick a folder to get 
 - The list is a snapshot. Choose the folder again to pick up changes.
 
 Also found by searching for: File size analyzer (`file-size-analyzer`), Folder inspector (`folder-inspector`).
-
-## ZIP Archives
-
-Create ZIP archives from files and whole folders, with optional AES-256 password protection, and browse or extract any ZIP, including protected ones. Everything is streamed on this device, so large files work.
-
-Makes and opens ZIP archives. A ZIP archive is one file that holds many files and folders, usually compressed so they take less space. The screen has two tabs. Create packs files and folders into a ZIP, with an optional password ("Create ZIP"). Browse and extract lists what is inside an existing ZIP without unpacking it ("Browse ZIP") and saves all or some of its files ("Extract from ZIP").
-
-1. To create: on the Create tab, drop files and folders or use Add files and Add folder. Set the archive name and compression, turn on "Protect with a password" if wanted, and press Create ZIP.
-2. To browse: on the Browse and extract tab, drop or choose a ZIP. The list shows each file with its size, compressed size and date. Use the filter box to narrow it, for example *.png or docs/.
-3. To extract: tick the files you want, or none for all of them, then use "Extract to a folder" or "Save as files". Enter the password first if the archive is protected.
-
-- A password hides the contents of the files but not their names. Anyone can still list the file names in a protected ZIP.
-- AES-256 is the strong choice, but Windows Explorer cannot open AES archives; the recipient needs 7-Zip, WinZip or similar. ZipCrypto opens everywhere and can be broken with modest effort, so use it only when the recipient cannot open AES.
-- Photos, videos, PDFs and other already-compressed files barely shrink. "Store" skips compression and is fastest for those.
-- Folders keep their structure inside the archive. "Put everything inside a folder" adds one top-level folder around the contents.
-- "Extract to a folder" writes the files straight into a folder you pick and keeps the folder structure. It is offered only in browsers that allow writing to folders. "Save as files" downloads each file separately.
-- "Drop folder paths" saves every extracted file directly into one place, without its folders.
-- ZIP-based formats such as DOCX, XLSX, EPUB, JAR and APK can be opened too, to look at the files inside them.
-- Only the index of an archive is read until you extract, and files are streamed, so archives larger than memory work.
-- The file list can be copied or downloaded as CSV. Other archive formats, such as RAR, 7z and tar.gz, are not supported.
-
-Also found by searching for: Create ZIP (`zip-create`), Browse ZIP (`zip-browser`), Extract from ZIP (`zip-tool`).

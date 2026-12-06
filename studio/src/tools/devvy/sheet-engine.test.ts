@@ -4,61 +4,19 @@
  * starts from the app's own files, takes the workbooks SheetVue's readers produce, calculates
  * formulas, and hands back what the writers need. Rendering and mouse work need a browser.
  */
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { snapshotSheet, toGrid, type LSheet } from '@/sheet/model';
+import { toGrid } from '@/sheet/model';
 import { readSpreadsheet } from '@/sheet/xlsx-read';
 import { writeXlsx } from '@/sheet/xlsx-write';
 import { readDelimited } from '@/sheet/delimited';
-import { formulaConstants, gridReady } from '@/sheet/engine';
-import { dateText, meets, watchFunctionTable } from '@/sheet/functions';
+import { dateText, meets } from '@/sheet/functions';
+import { createGridForTests as create, loadEngineForTests, sheetsNow, wait } from './_sheet-harness';
 
-const require = createRequire(import.meta.url);
-const dist = require.resolve('luckysheet/package.json').replace(/package\.json$/, 'dist/');
 const w = window as any;
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function fakeCanvas() {
-  const ctx: any = new Proxy({}, {
-    get(t: any, k: string) {
-      if (k in t) return t[k];
-      if (k === 'measureText') return (s: string) => ({ width: String(s).length * 7, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
-      if (k === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
-      if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
-      if (k === 'canvas') return { width: 800, height: 600 };
-      return () => undefined;
-    },
-    set(t: any, k: string, v: unknown) { t[k] = v; return true; },
-  });
-  HTMLCanvasElement.prototype.getContext = (() => ctx) as any;
-}
-
 let ok = true;
-async function create(sheets: LSheet[]) {
-  try { w.luckysheet.destroy(); } catch { /* first */ }
-  formulaConstants();
-  watchFunctionTable(w);
-  w.luckysheet.create({ container: 'grid', lang: 'en', data: sheets.map(gridReady), showinfobar: false, forceCalculation: true, plugins: [] });
-  await wait(400);
-}
-const sheetsNow = (): LSheet[] => w.luckysheet.getAllSheets().map(snapshotSheet);
-
-beforeAll(async () => {
-  fakeCanvas();
-  for (const k of ['offsetWidth', 'clientWidth']) Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get() { return 1200; } });
-  for (const k of ['offsetHeight', 'clientHeight']) Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get() { return 800; } });
-  w.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-  w.matchMedia ??= (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
-  Element.prototype.scrollIntoView ??= () => {};
-  const host = document.createElement('div');
-  host.id = 'grid'; host.style.cssText = 'width:1200px;height:800px;position:absolute';
-  document.body.appendChild(host);
-  try {
-    (0, eval)(readFileSync(`${dist}plugins/js/plugin.js`, 'utf8'));
-    (0, eval)(readFileSync(`${dist}luckysheet.umd.js`, 'utf8'));
-  } catch (e) { ok = false; console.warn('engine did not load in jsdom:', (e as Error).message); }
+beforeAll(() => {
+  try { loadEngineForTests(); } catch (e) { ok = false; console.warn('engine did not load in jsdom:', (e as Error).message); }
 }, 60_000);
 
 describe('bundled spreadsheet engine', () => {
@@ -190,6 +148,29 @@ describe('bundled spreadsheet engine', () => {
     expect(pivot).toBeTruthy();
     expect(pivot.pivotTable.pivot_select_save).toMatchObject({ row: [0, 4], column: [0, 2] });
     expect(pivot.pivotTable).toHaveProperty('pivotDatas');
+  }, 30_000);
+
+  it('sorts by several columns, freezes panes, and keeps charts, comments and print set-up on its sheets through to the file', async () => {
+    const { sheet } = readDelimited('region,product,qty\nS,pen,3\nN,pen,2\nS,ink,1\nN,ink,5\n', 'S');
+    (sheet as any).dvCharts = [{ id: 'c1', type: 'column', range: 'B1:C5', left: 300, top: 20, width: 400, height: 260, title: 'Qty' }];
+    (sheet as any).dvPrint = { landscape: true, repeatRows: 1 };
+    await create([sheet]);
+    const L = w.luckysheet;
+    // region ascending, then quantity descending (the engine's API takes the keys least important first)
+    L.setRangeSortMulti(true, [{ i: 2, sort: 'des' }, { i: 0, sort: 'asc' }], { range: 'A1:C5' });
+    L.setBothFrozen(false);
+    await wait(100);
+    const live = L.getluckysheetfile()[0];
+    expect(toGrid(live).map((r) => r.join(' '))).toEqual(['region product qty', 'N ink 5', 'N pen 2', 'S pen 3', 'S ink 1']);
+    expect(live.frozen).toMatchObject({ type: 'both' });
+    // what SheetVue adds to a sheet stays on the grid's own sheet object
+    expect(live.dvCharts).toHaveLength(1);
+    live.data[1][0].ps = { left: null, top: null, width: null, height: null, value: 'north first', isshow: false };
+    const again = readSpreadsheet(writeXlsx(sheetsNow()), 's.xlsx').sheets[0] as any;
+    expect(again.dvCharts).toMatchObject([{ type: 'column', range: 'B1:C5', title: 'Qty', left: 300, top: 20, width: 400, height: 260 }]);
+    expect(again.dvPrint).toMatchObject({ landscape: true, repeatRows: 1 });
+    expect(again.frozen).toEqual({ type: 'both' });
+    expect(again.celldata.find((x: any) => x.r === 1 && x.c === 0).v.ps.value).toBe('north first');
   }, 30_000);
 
   it('can be destroyed and created again in another container (how tabs share it)', async () => {

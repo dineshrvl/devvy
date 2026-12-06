@@ -1,0 +1,33 @@
+import { defineTool } from '~/core/types';
+
+export default defineTool({
+  id: 'word-viewer', name: 'Word Viewer', category: 'office', icon: 'FileText', usesBackendWhenAvailable: true,
+  description: 'Open a DOCX and read it as pages: zoom, search, heading outline, properties, word and page counts, print and export to PDF.',
+  keywords: ['word', 'docx', 'viewer', 'open docx', 'read word file', 'preview', 'word count', 'print docx', 'outline', 'document properties'],
+  view: () => import('./_WordViewerView'),
+  aliases: [
+    { id: 'docx-viewer', name: 'DOCX viewer', keywords: ['open word document', 'preview docx'] },
+    { id: 'docx-word-count', name: 'Word document word count', keywords: ['count words docx', 'page count', 'character count'] },
+    { id: 'docx-properties', name: 'Word document properties', keywords: ['author', 'metadata', 'created', 'modified'] },
+  ],
+  help: {
+    summary: 'A read-only viewer for Word documents (.docx). The document is drawn on this device with its fonts, colours, tables, pictures, headers, footers and footnotes, laid out as pages. Nothing is uploaded and the file is never changed.',
+    steps: [
+      'Press Open or drop a .docx file on the screen.',
+      'Zoom with the buttons or pick Fit width. Find text with the search box (Ctrl/Cmd+F): Enter goes to the next match, Shift+Enter to the previous one.',
+      'Use the Outline tab to jump to a heading. The Properties tab has the word, character and page counts and the document properties; hover a value to copy it.',
+      'Print sends the pages to your printer. Export PDF saves a PDF (see the note on quality).',
+    ],
+    notes: [
+      'Page breaks are approximate. A Word file does not store where pages end: Word works that out from the fonts on each computer. The viewer breaks pages where the author put page or section breaks and where Word last recorded a page end, so a long section with neither is shown as one tall page. "Pages recorded by Word" in Properties is the count Word saved; "Pages shown" is what the viewer drew.',
+      'Fonts that are not embedded in the document and not installed on this computer are replaced, which changes line breaks slightly.',
+      'Not drawn: comments, tracked-change marks (text is shown with insertions in place), SmartArt, some text boxes and shapes, embedded charts from Excel, and fields are shown with the values saved in the file.',
+      'Search matches text inside one paragraph, even when Word has split it into differently formatted pieces. It does not match across paragraphs.',
+      'The outline lists paragraphs that use Word\'s Heading styles (or have an outline level). Text that is only made large and bold is not a heading.',
+      'Word count follows Word\'s method (runs of letters and digits; each Chinese, Japanese or Korean character counts as one) for the body, tables and text boxes. Headers, footers and footnotes are not counted, as in Word\'s default.',
+      'Export PDF: with the Devvy backend running, the PDF has selectable text and proper page breaks (the rendered document is sent to the backend on this machine for printing). Without it, the PDF is made of page images.',
+      'Only .docx and .docm are supported. Save an older .doc as .docx first. Password-protected files cannot be opened.',
+      'To change a document use Word Tools (find and replace, watermark, page numbers, merge, split) or Word Convert.',
+    ],
+  },
+});

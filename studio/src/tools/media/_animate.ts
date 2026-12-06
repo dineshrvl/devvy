@@ -30,7 +30,7 @@ export async function animateOnDevice(file: Blob, o: AnimOpts, run: DeviceRun = 
   const span = { start: o.start, end: o.end, fps: o.fps, width: o.width, speed: o.speed, signal: run.signal };
   if (o.format === 'webp') {
     const stills: Uint8Array[] = [];
-    const info = await sampleFrames(file, { ...span, onProgress: (f) => tick(f * 0.95, 'Encoding frames on this device') }, async (frame) => {
+    const info = await sampleFrames(file, { ...span, fresh: true, onProgress: (f) => tick(f * 0.95, 'Encoding frames on this device') }, async (frame) => {
       const c = frame.canvas, type = 'image/webp', q = o.lossless ? 1 : Math.min(0.99, Math.max(0.05, o.quality / 100));
       const blob = 'convertToBlob' in c ? await c.convertToBlob({ type, quality: q }) : await new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('A frame could not be encoded.'))), type, q));
       stills.push(new Uint8Array(await blob.arrayBuffer()));

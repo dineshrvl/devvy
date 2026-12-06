@@ -4,19 +4,37 @@ import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch } from '~/components/ui';
 import { cn, copyText, downloadText } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
+import { colourLines, paintLine, type Seg } from './_diffColour';
+import { findMoves, type Moves } from './_diffCore';
 import { applyHunk, computeDiff, inlineSpans, patchFromDiff, prepare, splitLines, summarize, unifiedPatch, type DiffOptions, type Granularity, type Hunk, type LineDiff, type Row, type Span, type Whitespace } from './_diff';
 
 // One shared load: the editors and the diff come from the same module.
 let editorModule: Promise<typeof import('~/workbench/CodeEditor')> | null = null;
 const loadEditor = () => (editorModule ??= import('~/workbench/CodeEditor'));
 const CodeEditor = lazy(loadEditor);
+const Merge3Pane = lazy(() => import('./_Merge3View'));
 
 const LANGUAGES = [
   { value: 'plaintext', label: 'Plain text' }, { value: 'json', label: 'JSON' }, { value: 'yaml', label: 'YAML' }, { value: 'xml', label: 'XML' },
   { value: 'html', label: 'HTML' }, { value: 'css', label: 'CSS' }, { value: 'javascript', label: 'JavaScript' }, { value: 'typescript', label: 'TypeScript' },
   { value: 'sql', label: 'SQL' }, { value: 'markdown', label: 'Markdown' }, { value: 'python', label: 'Python' }, { value: 'shell', label: 'Shell' },
+  { value: 'java', label: 'Java' }, { value: 'csharp', label: 'C#' }, { value: 'cpp', label: 'C / C++' }, { value: 'go', label: 'Go' }, { value: 'rust', label: 'Rust' },
+  { value: 'php', label: 'PHP' }, { value: 'ruby', label: 'Ruby' }, { value: 'swift', label: 'Swift' }, { value: 'kotlin', label: 'Kotlin' }, { value: 'scss', label: 'SCSS' },
+  { value: 'dockerfile', label: 'Dockerfile' }, { value: 'ini', label: 'INI / TOML' }, { value: 'graphql', label: 'GraphQL' }, { value: 'powershell', label: 'PowerShell' },
 ];
-const EXT: Record<string, string> = { plaintext: 'txt', json: 'json', yaml: 'yaml', xml: 'xml', html: 'html', css: 'css', javascript: 'js', typescript: 'ts', sql: 'sql', markdown: 'md', python: 'py', shell: 'sh' };
+const NO_MOVES: Moves = { list: [], left: new Map(), right: new Map() };
+/** Colours for one side of the comparison, tokenised a moment after the text settles. */
+function useColours(text: string, language: string, on: boolean): Seg[][] | null {
+  const [segs, setSegs] = useState<{ text: string; language: string; lines: Seg[][] | null }>({ text: '', language: '', lines: null });
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const t = setTimeout(() => { colourLines(text, language).then((lines) => { if (live) setSegs({ text, language, lines }); }); }, 150);
+    return () => { live = false; clearTimeout(t); };
+  }, [text, language, on]);
+  return on && segs.text === text && segs.language === language ? segs.lines : null;
+}
+const EXT: Record<string, string> = { plaintext: 'txt', json: 'json', yaml: 'yaml', xml: 'xml', html: 'html', css: 'css', javascript: 'js', typescript: 'ts', sql: 'sql', markdown: 'md', python: 'py', shell: 'sh', java: 'java', csharp: 'cs', cpp: 'cpp', go: 'go', rust: 'rs', php: 'php', ruby: 'rb', swift: 'swift', kotlin: 'kt', scss: 'scss', dockerfile: 'dockerfile', ini: 'ini', graphql: 'graphql', powershell: 'ps1' };
 
 const TEXT_SAMPLE: [string, string] = [
   'Shopping list\n\n- 2 apples\n- 1 loaf of bread\n- milk\n- coffee beans\n\nPick up before 6 pm.\n',
@@ -48,8 +66,8 @@ function Side({ title, value, onChange, language }: { title: string; value: stri
   );
 }
 
-type Layout = 'side' | 'inline' | 'summary';
-interface Saved { left: string; right: string; language: string; layout: Layout; json: boolean; trim?: boolean; whitespace: Whitespace; ignoreCase: boolean; ignoreBlank: boolean; granularity: Granularity }
+type Layout = 'side' | 'inline' | 'summary' | 'merge';
+interface Saved { left: string; right: string; language: string; moves?: boolean; layout: Layout; json: boolean; trim?: boolean; whitespace: Whitespace; ignoreCase: boolean; ignoreBlank: boolean; granularity: Granularity }
 function load(key: string, jsonFlavour: boolean): Saved {
   const [left, right] = jsonFlavour ? JSON_SAMPLE : TEXT_SAMPLE;
   const base: Saved = { left, right, language: jsonFlavour ? 'json' : 'plaintext', layout: 'side', json: jsonFlavour, whitespace: 'exact', ignoreCase: false, ignoreBlank: false, granularity: 'word' };
@@ -166,22 +184,23 @@ export default function DiffView({ entry }: ToolViewProps) {
   const [left, setLeft] = useState(initial.left);
   const [right, setRight] = useState(initial.right);
   const [language, setLanguage] = useState(initial.language);
-  const [layout, setLayout] = useState<Layout>(initial.layout);
+  const [layout, setLayout] = useState<Layout>(entry === 'three-way-merge' ? 'merge' : initial.layout);
   const [json, setJson] = useState(initial.json);
   const [whitespace, setWhitespace] = useState<Whitespace>(initial.whitespace);
   const [ignoreCase, setIgnoreCase] = useState(initial.ignoreCase);
   const [ignoreBlank, setIgnoreBlank] = useState(initial.ignoreBlank);
   const [granularity, setGranularity] = useState<Granularity>(initial.granularity);
+  const [moved, setMoved] = useState(!!initial.moves);
   const [jump, setJump] = useState<{ index: number; n: number } | null>(null);
   const [current, setCurrent] = useState(-1);
 
   useEffect(() => {
     const t = setTimeout(() => {
       const big = left.length + right.length > 400_000;
-      try { localStorage.setItem(key, JSON.stringify({ left: big ? '' : left, right: big ? '' : right, language, layout, json, whitespace, ignoreCase, ignoreBlank, granularity })); } catch { /* storage blocked */ }
+      try { localStorage.setItem(key, JSON.stringify({ left: big ? '' : left, right: big ? '' : right, language, layout: layout === 'merge' ? 'side' : layout, json, whitespace, ignoreCase, ignoreBlank, granularity, moves: moved })); } catch { /* storage blocked */ }
     }, 400);
     return () => clearTimeout(t);
-  }, [key, left, right, language, layout, json, whitespace, ignoreCase, ignoreBlank, granularity]);
+  }, [key, left, right, language, layout, json, whitespace, ignoreCase, ignoreBlank, granularity, moved]);
 
   const prepared = useMemo(() => prepare(left, right, { json }), [left, right, json]);
   const empty = !left && !right;
@@ -229,6 +248,24 @@ export default function DiffView({ entry }: ToolViewProps) {
   }, [leftLines, rightLines]);
 
   const shownLanguage = json ? 'json' : language;
+  const showRows = layout === 'side' || layout === 'inline';
+  const leftColours = useColours(prepared.left, shownLanguage, showRows && fresh);
+  const rightColours = useColours(prepared.right, shownLanguage, showRows && fresh);
+  const moves = useMemo(() => (moved && fresh ? findMoves(diff!, leftLines, rightLines, { whitespace, ignoreCase }) : NO_MOVES), [moved, fresh, diff, leftLines, rightLines, whitespace, ignoreCase]);
+  /** The text of one line with syntax colours and, for a changed line, the changed words marked. */
+  const cell = (side: 'l' | 'r', i: number, spans?: Span[] | null) => {
+    if (i < 0) return '';
+    const line = (side === 'l' ? leftLines[i] : rightLines[i]) ?? '';
+    const segs = (side === 'l' ? leftColours : rightColours)?.[i];
+    if (!segs && !spans) return line;
+    return paintLine(line, segs, spans).map((p, n) => <span key={n} className={cn(p.cls, p.changed && 'rounded-[2px]', p.changed && (side === 'l' ? 'bg-danger/30' : 'bg-ok/30'))}>{p.text}</span>);
+  };
+  const movedTitle = (side: 'l' | 'r', i: number) => {
+    const id = (side === 'l' ? moves.left : moves.right).get(i);
+    if (id === undefined) return undefined;
+    const m = moves.list[id];
+    return side === 'l' ? `Moved to line ${m.rightStart + 1 + (i - m.leftStart)} of the changed text` : `Moved from line ${m.leftStart + 1 + (i - m.rightStart)} of the original`;
+  };
   const patchText = useCallback(async () => {
     const name = `file.${EXT[shownLanguage] ?? 'txt'}`;
     return plain || !diff ? unifiedPatch(prepared.left, prepared.right, `a/${name}`, `b/${name}`) : patchFromDiff(diff, leftLines, rightLines, `a/${name}`, `b/${name}`);
@@ -252,38 +289,39 @@ export default function DiffView({ entry }: ToolViewProps) {
   useEffect(() => { setCurrent(-1); }, [diff]);
   const sample = () => { const [l, r] = json ? JSON_SAMPLE : TEXT_SAMPLE; setLeft(l); setRight(r); };
   const canPatch = !prepared.error && !!stats && !stats.identical;
-  const text = (side: 'l' | 'r', i: number) => (i < 0 ? '' : (side === 'l' ? leftLines[i] : rightLines[i]) ?? '');
 
   const sideRow = (i: number) => {
     const r = diff!.rows[i];
     const h = r.hunk >= 0 ? diff!.hunks[r.hunk] : null;
     const firstOfHunk = !!h && h.row === i;
     const sp = r.kind === 'mod' ? spansOf(r) : null;
-    const lTone = r.kind === 'del' || r.kind === 'mod' ? 'bg-danger/10' : r.left < 0 ? 'bg-raised/50' : '';
-    const rTone = r.kind === 'add' || r.kind === 'mod' ? 'bg-ok/10' : r.right < 0 ? 'bg-raised/50' : '';
+    const lMoved = movedTitle('l', r.left), rMoved = movedTitle('r', r.right);
+    const lTone = lMoved ? 'bg-info/15' : r.kind === 'del' || r.kind === 'mod' ? 'bg-danger/10' : r.left < 0 ? 'bg-raised/50' : '';
+    const rTone = rMoved ? 'bg-info/15' : r.kind === 'add' || r.kind === 'mod' ? 'bg-ok/10' : r.right < 0 ? 'bg-raised/50' : '';
     return (
       <div key={i} className={cn('grid', h && r.hunk === current && 'shadow-[inset_2px_0_0_rgb(var(--accent))]')} style={{ gridTemplateColumns: '48px 1fr 40px 48px 1fr', height: ROW }}>
         <span className={cn(num, lTone)}>{r.left >= 0 ? r.left + 1 : ''}</span>
-        <span className={cn('overflow-hidden whitespace-pre px-2 text-fg', lTone)}>{sp ? <Spans spans={sp.left} tone="del" /> : text('l', r.left)}</span>
+        <span title={lMoved} data-moved={lMoved ? 'out' : undefined} className={cn('overflow-hidden whitespace-pre px-2 text-fg', lTone)}>{cell('l', r.left, lMoved ? null : sp?.left)}</span>
         <span className="flex items-center justify-center border-x border-line bg-panel">{firstOfHunk && <MergeButtons hunk={h!} onMerge={merge} />}</span>
         <span className={cn(num, rTone)}>{r.right >= 0 ? r.right + 1 : ''}</span>
-        <span className={cn('overflow-hidden whitespace-pre px-2 text-fg', rTone)}>{sp ? <Spans spans={sp.right} tone="add" /> : text('r', r.right)}</span>
+        <span title={rMoved} data-moved={rMoved ? 'in' : undefined} className={cn('overflow-hidden whitespace-pre px-2 text-fg', rTone)}>{cell('r', r.right, rMoved ? null : sp?.right)}</span>
       </div>
     );
   };
   const inlineRow = (i: number) => {
     const r = inline.rows[i];
     if (!r) return null;
-    const tone = r.kind === 'del' ? 'bg-danger/10' : r.kind === 'add' ? 'bg-ok/10' : '';
-    const sp = r.src.kind === 'mod' ? spansOf(r.src) : null;
+    const mv = r.kind === 'del' ? movedTitle('l', r.left) : r.kind === 'add' ? movedTitle('r', r.right) : undefined;
+    const tone = mv ? 'bg-info/15' : r.kind === 'del' ? 'bg-danger/10' : r.kind === 'add' ? 'bg-ok/10' : '';
+    const sp = r.src.kind === 'mod' && !mv ? spansOf(r.src) : null;
     return (
       <div key={i} className={cn('grid', r.src.hunk >= 0 && r.src.hunk === current && 'shadow-[inset_2px_0_0_rgb(var(--accent))]')} style={{ gridTemplateColumns: '48px 48px 40px 20px 1fr', height: ROW }}>
         <span className={cn(num, tone)}>{r.left >= 0 ? r.left + 1 : ''}</span>
         <span className={cn(num, tone)}>{r.right >= 0 ? r.right + 1 : ''}</span>
         <span className="flex items-center justify-center border-r border-line bg-panel">{r.first && <MergeButtons hunk={diff!.hunks[r.src.hunk]} onMerge={merge} />}</span>
-        <span className={cn('select-none text-center', tone, r.kind === 'del' ? 'text-danger' : 'text-ok')}>{r.kind === 'del' ? '-' : r.kind === 'add' ? '+' : ''}</span>
-        <span className={cn('overflow-hidden whitespace-pre pr-2 text-fg', tone)}>
-          {r.kind === 'del' ? (sp ? <Spans spans={sp.left} tone="del" /> : text('l', r.left)) : r.kind === 'add' ? (sp ? <Spans spans={sp.right} tone="add" /> : text('r', r.right)) : text(r.left >= 0 ? 'l' : 'r', r.left >= 0 ? r.left : r.right)}
+        <span className={cn('select-none text-center', tone, mv ? 'text-info' : r.kind === 'del' ? 'text-danger' : 'text-ok')}>{mv ? (r.kind === 'del' ? '↓' : '↑') : r.kind === 'del' ? '-' : r.kind === 'add' ? '+' : ''}</span>
+        <span title={mv} data-moved={mv ? (r.kind === 'del' ? 'out' : 'in') : undefined} className={cn('overflow-hidden whitespace-pre pr-2 text-fg', tone)}>
+          {r.kind === 'del' ? cell('l', r.left, sp?.left) : r.kind === 'add' ? cell('r', r.right, sp?.right) : cell(r.left >= 0 ? 'l' : 'r', r.left >= 0 ? r.left : r.right)}
         </span>
       </div>
     );
@@ -292,8 +330,9 @@ export default function DiffView({ entry }: ToolViewProps) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-panel px-3 py-1.5">
-        <Segmented value={layout} onChange={setLayout} items={[{ value: 'side', label: 'Side by side' }, { value: 'inline', label: 'Inline' }, { value: 'summary', label: 'Summary' }]} />
-        <Select value={shownLanguage} onChange={setLanguage} choices={LANGUAGES} className="w-28" />
+        <Segmented value={layout} onChange={setLayout} items={[{ value: 'side', label: 'Side by side' }, { value: 'inline', label: 'Inline' }, { value: 'summary', label: 'Summary' }, { value: 'merge', label: '3-way merge' }]} />
+        <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted" title="Colours the code in the editors, the comparison and the merge result for this language">Language<Select value={shownLanguage} onChange={setLanguage} choices={LANGUAGES} className="w-28" /></label>
+        {layout !== 'merge' && <>
         <Select value={granularity} onChange={(v) => setGranularity(v as Granularity)} className="w-36" choices={[{ value: 'word', label: 'Highlight words' }, { value: 'char', label: 'Highlight characters' }, { value: 'line', label: 'Whole lines only' }]} />
         <Select value={whitespace} onChange={(v) => setWhitespace(v as Whitespace)} className="w-48" choices={WHITESPACE} />
         <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted"><Switch checked={ignoreCase} onChange={setIgnoreCase} />Ignore case</label>
@@ -301,8 +340,13 @@ export default function DiffView({ entry }: ToolViewProps) {
         <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted" title="Parses both sides, sorts keys and re-indents them, so key order and formatting are not reported as changes.">
           <Switch checked={json} onChange={setJson} />JSON-aware
         </label>
-        <div className="ml-auto flex items-center gap-1">
+        <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted" title="Marks in blue a block that was removed in one place and added unchanged in another, instead of showing it as a deletion and an addition.">
+          <Switch checked={moved} onChange={setMoved} />Moved lines
+        </label>
+        </>}
+        {layout !== 'merge' && <div className="ml-auto flex items-center gap-1">
           {busy && <Badge>Comparing</Badge>}
+          {moved && moves.list.length > 0 && <Badge tone="info">{moves.list.length} moved {moves.list.length === 1 ? 'block' : 'blocks'}</Badge>}
           {stats && !prepared.error && (stats.identical
             ? <Badge tone="accent">{prepared.left === prepared.right ? 'Identical' : 'No differences with these options'}</Badge>
             : <span className="flex items-center gap-2 whitespace-nowrap font-mono text-xs"><span className="text-ok">+{stats.added.toLocaleString('en-US')}</span><span className="text-danger">-{stats.removed.toLocaleString('en-US')}</span><span className="font-sans text-2xs text-fg-subtle">lines, {Math.round(stats.similarity * 100)}% alike</span></span>)}
@@ -313,10 +357,10 @@ export default function DiffView({ entry }: ToolViewProps) {
           <Button variant="ghost" onClick={() => { setLeft(''); setRight(''); }} disabled={empty}><Icon name="Eraser" size={13} />Clear</Button>
           <IconButton label="Copy as a unified patch" icon="Copy" disabled={!canPatch} onClick={() => patch('copy')} />
           <IconButton label="Download .patch" icon="Download" disabled={!canPatch} onClick={() => patch('save')} />
-        </div>
+        </div>}
       </div>
 
-      <div className="min-h-0 flex-1">
+      {layout === 'merge' ? <div className="min-h-0 flex-1"><Suspense fallback={null}><Merge3Pane language={shownLanguage} /></Suspense></div> : <div className="min-h-0 flex-1">
         <PanelGroup direction="vertical" autoSaveId="devvy-diff-v">
           <Panel defaultSize={38} minSize={12}>
             <PanelGroup direction="horizontal" autoSaveId="devvy-diff-h">
@@ -395,7 +439,7 @@ export default function DiffView({ entry }: ToolViewProps) {
             </div>
           </Panel>
         </PanelGroup>
-      </div>
+      </div>}
     </div>
   );
 }

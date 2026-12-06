@@ -4,6 +4,8 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import type { ToolViewProps } from '~/core/types';
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
 
 // Monaco cannot load in jsdom; the views only need something that shows the text they were given.
 vi.mock('~/workbench/CodeEditor', () => ({

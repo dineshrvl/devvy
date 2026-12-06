@@ -10,7 +10,9 @@ const round = (p: { x: number; y: number }) => ({ x: Math.round(p.x * 1000) / 10
 
 describe('pdf studio', () => {
   it('opens on the right tool for each alias', () => {
-    expect(tool.aliases!.map((a) => a.id).sort()).toEqual(['pdf-annotate', 'pdf-crop', 'pdf-editor', 'pdf-organizer', 'pdf-presentation', 'pdf-redact', 'pdf-screenshot', 'pdf-sign', 'pdf-studio', 'pdf-viewer']);
+    expect(tool.aliases!.map((a) => a.id).sort()).toEqual(['pdf-annotate', 'pdf-crop', 'pdf-editor', 'pdf-organizer', 'pdf-presentation', 'pdf-redact', 'pdf-screenshot', 'pdf-search-redact-studio', 'pdf-sign', 'pdf-sign-certificate-place', 'pdf-studio', 'pdf-studio-form', 'pdf-viewer']);
+    // Redaction that removes text and certificate signing upload the PDF, so the screen says it uses the backend.
+    expect(tool.usesBackendWhenAvailable).toBe(true);
     expect(tool.view).toBeTypeOf('function');
   });
   it('moves items and maps pointer positions through rotation and zoom', () => {

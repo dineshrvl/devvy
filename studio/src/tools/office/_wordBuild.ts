@@ -255,11 +255,7 @@ export async function htmlToDocx(html: string, opts: BuildOptions = {}, signal?:
   /** Lay out the children of a container that may mix loose text and block elements. */
   function flow(el: Element, env: Env, sink: Sink, s: Style = {}): void {
     let loose: Child[] = [];
-    const flush = () => {
-      const has = loose.some((k) => !(k instanceof D.TextRun) || true) && loose.length;
-      if (has) sink.push(para(loose, env));
-      loose = [];
-    };
+    const flush = () => { if (loose.length) sink.push(para(loose, env)); loose = []; };
     let looseText = '';
     el.childNodes.forEach((c) => {
       if (c.nodeType === 1 && (BLOCKS.has((c as Element).tagName))) {
@@ -278,7 +274,7 @@ export async function htmlToDocx(html: string, opts: BuildOptions = {}, signal?:
 
   function block(el: Element, env: Env, sink: Sink, s: Style = {}): void {
     const tag = el.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'NAV' && false) return;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE') return;
     if (breaksBefore(el)) sink.push(new D.Paragraph({ children: [new D.PageBreak()] }));
     const local: Env = { ...env, align: alignOf(el, env) };
     const h = /^H([1-6])$/.exec(tag);
@@ -337,7 +333,7 @@ export async function htmlToDocx(html: string, opts: BuildOptions = {}, signal?:
       flow(el, { ...local, align: 'center' }, sink, s);
     } else if (tag === 'P' || !hasBlockChild(el)) {
       const kids = inlineOf(el, s);
-      if (!isBlank(kids, el)) sink.push(para(kids, { ...local, list: undefined }, env.head ? {} : {}));
+      if (!isBlank(kids, el)) sink.push(para(kids, { ...local, list: undefined }));
     } else flow(el, local, sink, s);
     if (breaksAfter(el)) sink.push(new D.Paragraph({ children: [new D.PageBreak()] }));
   }

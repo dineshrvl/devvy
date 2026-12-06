@@ -1,6 +1,6 @@
 # Developer
 
-24 screens, 106 tools. [Back to the index](README.md)
+24 screens, 108 tools. [Back to the index](README.md)
 
 - [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
@@ -13,7 +13,7 @@
 - [Encode & Decode](#encode-decode)
 - [Git Helpers](#git-helpers)
 - [HTML, CSS & JavaScript](#html-css-javascript)
-- [HTML, CSS, JS and TypeScript Playground](#html-css-js-and-typescript-playground)
+- [HTML, CSS, JS, TypeScript and React Playground](#html-css-js-typescript-and-react-playground)
 - [HTTP Client](#http-client)
 - [HTTP Request Code](#http-request-code)
 - [ID and String Generators](#id-and-string-generators)
@@ -711,7 +711,7 @@ A searchable cheat sheet of Git commands grouped by task: starting a repository,
 
 ## Diff
 
-Compare two texts side by side or inline with word or character highlighting. Ignore case, whitespace or blank lines, copy single changes across to merge, export a unified patch, and see added, changed and removed lines in a summary. The JSON-aware option ignores key order and formatting. Large texts are compared in the background.
+Compare two texts side by side or inline with syntax colours and word or character highlighting, detect moved blocks, and merge three versions with conflict resolution. Ignore case, whitespace or blank lines, copy single changes across to merge, export a unified patch, and see added, changed and removed lines in a summary. The JSON-aware option ignores key order and formatting. Large texts are compared in the background.
 
 Shows exactly what differs between two versions of a text: which lines were added, removed or changed, with the changed words highlighted. Use it to compare two drafts, two config files, two API responses or two versions of code.
 
@@ -720,16 +720,19 @@ Shows exactly what differs between two versions of a text: which lines were adde
 3. Use the up and down arrows in the toolbar to step from one change to the next.
 4. To merge, use the two small arrows on a change: the right arrow copies the original block into the changed text, the left arrow copies the changed block into the original.
 5. Copy or download the result as a unified patch, the format used by git and the patch command.
+6. To merge two edits of the same text, choose "3-way merge". Put the common starting version in Base, your edit in Mine and the other edit in Theirs. Changes made on one side only are merged for you; for each conflict choose Accept mine, Accept theirs, both in either order, or Keep base. Copy or download the Result.
 
 - To compare JSON (the "JSON diff" tool), turn on JSON-aware. Both sides are parsed, their keys sorted and the text re-indented before comparing, so key order and formatting are not reported as changes. Both sides must be valid JSON. Array order still counts.
 - With JSON-aware on, merging a change replaces both sides with the sorted, re-indented JSON.
 - Whitespace, Ignore case and Ignore blank lines decide what counts as a difference. "No differences with these options" means the texts differ only in ways you chose to ignore.
-- The comparison is by line. A paragraph moved to another place shows as removed in one place and added in another.
+- Language sets the syntax colours of the two editors, of the comparison rows (side by side and inline) and of the merge result. It does not change what counts as a difference. Colours in the comparison are left out for a side longer than 400,000 characters and on lines that contain tab characters.
+- The comparison is by line. With "Moved lines" off, a block moved to another place shows as removed in one place and added in another. With it on, such a block is shown in blue on both sides, and hovering a line says where it went or came from. A block counts as moved when at least two lines with some content, or one long line, were removed and added unchanged; short single lines such as a closing bracket are not paired. The count of moved blocks appears in the toolbar. The patch export is unaffected: a patch has no notion of a move.
+- 3-way merge works by lines, like git: a region that only one side changed, or that both changed identically, is merged automatically, and the header says how many of each. A region both sides changed differently is a conflict. Until you choose, the result holds it between conflict markers (<<<<<<< mine, ||||||| base, =======, >>>>>>> theirs), the same form git writes with its diff3 style, so the text can be finished in any editor. Editing any of the three inputs clears the choices. The Whitespace, Ignore case and JSON-aware options do not apply to the merge.
 - Large texts are compared in the background and stopped after 30 seconds if the two sides have very little in common. Compare smaller sections in that case.
 - The Summary lists show at most the first 2,000 lines of each kind.
 - Both texts and your settings are remembered in this browser for next time, unless together they are longer than about 400,000 characters. Use Clear to remove them.
 
-Also found by searching for: Diff checker (`diff-checker`), JSON diff (`json-diff`).
+Also found by searching for: Diff checker (`diff-checker`), JSON diff (`json-diff`), Three-way merge (`three-way-merge`).
 
 ## Encode & Decode
 
@@ -1404,29 +1407,33 @@ Input:
 | Keep function and class names | For code that reads fn.name or prints stack traces. On or off | Off |
 | Source map | Also produce a map from the minified code back to the original, for debugging. On or off | Off |
 
-## HTML, CSS, JS and TypeScript Playground
+## HTML, CSS, JS, TypeScript and React Playground
 
-Write HTML, CSS and JavaScript or TypeScript with a live sandboxed preview, an inspecting console, external scripts and stylesheets, three layouts, and sharing as a code, link or single HTML file. TypeScript is compiled on this device by the editor's own compiler.
+Write HTML, CSS and JavaScript or TypeScript with a live sandboxed preview, an inspecting console, external scripts and stylesheets, three layouts, and sharing as a code, link or single HTML file. TypeScript, JSX and TSX are compiled on this device by the editor's own compiler, and React comes from the app itself, not a CDN.
 
 A scratchpad for web code. Write HTML, CSS and JavaScript (or TypeScript) in three editors and see the page they make, live, beside them. Use it to try an idea, reproduce a bug or build a small demo without setting up a project.
 
 1. Type in the HTML, CSS and JS editors. With "Run as I type" on, the Preview updates as you go; otherwise press Run.
 2. Open the Console under the preview to see console.log output and errors, and to evaluate JavaScript in the page.
-3. Switch the script editor between JS and TS to write TypeScript.
+3. Switch the script editor between JS, TS, JSX and TSX. JSX and TSX are for React components: write tags such as <App /> in the script and render into an element of the HTML, for example <div id="root"></div>.
 4. Add libraries or stylesheets by URL in the settings panel, for example a file from a CDN.
 5. Share it: copy a share code or link, or download the result as a single HTML file.
 
 - To use it as an HTML playground, CSS playground or JavaScript playground, write only in that editor. The other two can stay empty, and for JavaScript alone the Console shows the output.
 - The preview runs in a sandbox. Your code cannot read this app's data, cookies or storage, and localStorage and cookies are not available inside it. Scripts, forms, pop-ups and alert() do work.
 - TypeScript is compiled on this device. Syntax errors stop the run; type errors are underlined in the editor but do not stop it.
+- JSX and TSX: the script is compiled by the same TypeScript compiler with JSX turned into React.createElement calls (the classic "react" mode). React 18 and ReactDOM are placed in the preview as the globals React and ReactDOM, taken from the copy of React that ships inside this app, so it works offline and nothing is fetched from a CDN. Start with ReactDOM.createRoot(document.getElementById("root")).render(<App />). Hooks are React.useState and so on, or const { useState } = React.
+- With "Run script as an ES module" on you can also write import { useState } from "react" and import { createRoot } from "react-dom/client": those two names (and "react-dom") are mapped to the built-in copy. Any other package name is not available; import it from a full URL instead.
+- The live preview uses React's development build, which prints warnings and readable errors to the Console. A downloaded or copied HTML file contains the minified production build (about 140 KB), so it runs on its own.
+- The editor knows React, ReactDOM and JSX tags only loosely (as "any"): the full React type definitions are not bundled, so props and hooks are not type-checked in TSX. Only React itself is built in; other JSX libraries (Preact, Solid) and the newer automatic JSX runtime are not.
 - Turn on "Run script as an ES module" to use import from a URL and top-level await.
 - External scripts and stylesheets are loaded from the internet by the preview and need a connection. Only http and https URLs are used.
-- A share code or link contains the whole playground packed into text. Nothing is uploaded, so it works only for someone who opens it in this app. A long playground makes a long link.
+- A share code or link contains the whole playground (HTML, CSS, script, language and resource URLs) compressed into text; in a link it sits after #play= in the address, the part of a URL that browsers never send to a server. Nothing is uploaded, so it works only for someone who opens it in this app. A long playground makes a long link. To open one, paste the code or the whole link into Share, Open.
 - A downloaded HTML file runs on its own in any browser and can be opened here again for editing.
 - Your code is saved in this browser as you type and restored next time. The Console keeps the last 500 lines.
 - Layouts: Columns, Rows or Tabs. Preview width can be set to phone or tablet size to check a responsive design.
 
-Also found by searching for: HTML playground (`html-playground`), CSS playground (`css-playground`), JavaScript playground (`javascript-playground`).
+Also found by searching for: HTML playground (`html-playground`), CSS playground (`css-playground`), JavaScript playground (`javascript-playground`), React (JSX and TSX) playground (`react-playground`).
 
 ## HTTP Client
 
@@ -1443,7 +1450,7 @@ Sends web requests to an API and shows what comes back: status, body, headers, c
 - Requests are sent through the Devvy backend on your machine when it is running. Then there are no browser (CORS) limits, any header can be set, and cookies, redirects, certificate details and a timing breakdown are shown. A badge on the response says "via backend" or "via browser".
 - Without the backend the browser sends the request itself. Servers that do not allow calls from web pages are blocked, some headers cannot be set or read, Set-Cookie is hidden, and certificate checks cannot be turned off.
 - The request, including its URL, headers and body, goes to the server you name. Do not point it at systems you are not allowed to test.
-- Write {{name}} anywhere to insert a variable from the active environment. Keep tokens and passwords in variables: saved requests and the last 100 history entries are stored in this browser as typed.
+- Write {{name}} anywhere to insert a variable from the active environment. Tokens, passwords, API keys and client secrets typed into the Auth tab, and the values of headers or parameters named like Authorization, Cookie or X-API-Key, stay in memory only: they are not written to this browser's storage, to saved requests, to exports or to the last 100 history entries, and are gone when the app closes. Keep a credential in a variable (write {{token}} in the field), or turn on "Remember on this device" in the Auth tab, which stores typed credentials in plain text.
 - The Extract tab copies a value from each response (a JSON path, header, cookie, regex match or the status) into a variable, so one request can log in and the next can reuse the token.
 - A pasted curl command is imported with its method, URL, headers, body, auth, cookies, redirect and certificate settings and time limit (--max-time). Options this client has no equivalent for, such as a proxy, client certificates or retries, are named in a warning above the response; the rest of the request is still imported.
 - Collections can be imported from and exported to Postman (v2.1) JSON. Files chosen for a body are not saved with the request and must be chosen again after a reload.
@@ -2450,7 +2457,7 @@ Input:
 
 ## Regex
 
-Test a JavaScript regular expression with live highlighting, get it explained in plain language, keep should-match and should-not-match tests, then extract, replace or split with it. Exports code for JavaScript, Python, Go, Java and PCRE with notes on where those flavours differ. Includes a quick reference and a library of common patterns.
+Test a JavaScript regular expression with live highlighting, get it explained in plain language, keep should-match and should-not-match tests, then extract, replace or split with it. Exports code for JavaScript, Python, Go, Java, PCRE and .NET, and lists construct by construct what will not work or will match differently in each of those engines. Includes a quick reference and a library of common patterns.
 
 A regular expression (regex) is a pattern that describes text to find, such as "three digits, a dash, four digits". This screen lets you write a pattern, see what it matches in your own text as you type, have it explained in plain words, and then use it to extract, replace or split text.
 
@@ -2458,7 +2465,7 @@ A regular expression (regex) is a pattern that describes text to find, such as "
 2. Paste the text to test on the left. Matches are highlighted, and the Matches tab lists each one with its position and captured groups.
 3. Open Explain to read what each part of the pattern means, in order.
 4. Use the pattern from the Extract, Replace or Split tab.
-5. Open Code to get the pattern as working code for JavaScript, Python, Go, Java or PCRE (PHP and others).
+5. Open Code to get the pattern as working code for JavaScript, Python, Go, Java, PCRE (PHP and others) or .NET (C#). Above the code, each construct in your pattern that is a problem in that language is listed with its position and what to write instead.
 
 - Extract (the "Regex match extractor") lists every match, or one captured group from each, one per line or separated as you choose. Turn on the g flag to get all of them.
 - Replace swaps each match for the text you give. Use $1 for group 1, $<name> for a named group and $& for the whole match.
@@ -2466,7 +2473,9 @@ A regular expression (regex) is a pattern that describes text to find, such as "
 - Escape (the "Regex escape" tool) turns literal text containing characters such as . * ? ( ) into a pattern that matches exactly that text.
 - Library has ready-made patterns for emails, URLs, dates, UUIDs and more, and Reference is a cheat sheet of the syntax.
 - Tests keeps a list of texts that should and should not match. They are re-checked every time the pattern changes.
-- Patterns run on this browser's JavaScript engine. Other languages differ in places, for example in lookbehind, named groups and Unicode classes. The Code tab points out the differences it knows of, but test the pattern in the target language too.
+- Patterns run on this browser's JavaScript engine only. No PCRE, RE2, Java or .NET engine is included, so matches for those are not computed here.
+- What the Code tab does instead is read your pattern and report, for the chosen language, every construct that is known to differ. Each is marked "Will not work" (it does not compile or cannot be expressed, such as lookbehind or a backreference in Go, \p{...} in Python, or a possessive quantifier in .NET), "Behaves differently" (it compiles but can match other text or needs a recent version, such as \d and \w matching non-ASCII characters in Python and .NET, $ matching before a final line break, or a variable-length lookbehind in PCRE) or "Small difference" (such as the dot matching a carriage return). The position of each occurrence in the pattern is given.
+- Covered: lookahead and lookbehind (with fixed, bounded or unbounded length), backreferences, named groups and their name rules, atomic groups and possessive quantifiers, \p{...} by kind (general category, script, script extensions, binary property), \u and \u{...} escapes, \cX, \v, \d \w \s \b, the dot, ^ and $ with and without the m flag, the y flag, [] and [^], brackets and && inside a class, v-flag class subtraction and intersection, literal braces and large repeat counts. The list is drawn from each engine's documentation; it cannot foresee everything, so test in the target language before relying on a pattern.
 - Without the g flag only the first match is found, and Replace changes only the first match.
 - At most 5,000 matches are listed and Split returns at most 10,000 pieces.
 - A pattern that takes more than 2 seconds on the test text is stopped. This usually means nested repeats such as (a+)+, which can also freeze a real program.

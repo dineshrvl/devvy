@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Devvy sign-in</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:3rem auto;max-width:34rem;padding:0 1rem;color:#222;background:#fafafa}code{display:block;word-break:break-all;background:#eee;padding:.6rem;border-radius:6px;margin-top:.6rem;font-size:12px}</style>
+</head>
+<body>
+<h1 style="font-size:18px">Sign-in finished</h1>
+<p id="msg">Returning to Devvy.</p>
+<script>
+// The OAuth provider redirects here. The address (with the one-time code) is handed to the
+// Devvy window that started the sign-in, on this same origin only, and nothing is stored.
+(function () {
+  var href = location.href, data = { type: 'devvy-oauth-callback', href: href }, sent = false;
+  try { if (window.opener) { window.opener.postMessage(data, location.origin); sent = true; } } catch (e) {}
+  try { var c = new BroadcastChannel('devvy-oauth-callback'); c.postMessage(data); c.close(); sent = true; } catch (e) {}
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  var msg = document.getElementById('msg');
+  if (sent) { msg.textContent = 'You can close this window and return to Devvy.'; setTimeout(function () { window.close(); }, 600); }
+  else { msg.textContent = 'Copy this address and paste it into Devvy (Auth tab, "Paste the redirect address"):'; var code = document.createElement('code'); code.textContent = href; msg.parentNode.appendChild(code); }
+})();
+</script>
+</body>
+</html>

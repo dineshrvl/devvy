@@ -1,79 +1,125 @@
-# Devvy Studio v2: progress and handoff
+# Devvy Studio: progress and handoff
 
-Last updated: 2026-12-06. Branch: `studio-v2`. Read this first when resuming.
+Last updated: 2026-12-06. Branch: `main` on https://github.com/dineshrvl/devvy.
+Read this first when resuming, in any editor.
 
-## Done and verified
+## State at this commit
 
-- **App** (`studio/`): Vite + React + TypeScript, Tauri config. Postman-style shell,
-  698 searchable tools in 143 screens, covering all 548 Jellykit catalogue slugs
-  (`studio/catalogue/checklist.json`, enforced by `src/core/coverage.test.ts`) plus
-  29 carried-over devvy v1 tools (SheetVue, REST/gRPC testers, DevOps, JSON tools).
-- **Quality upgrade**: every area brought to current best-tool standards (see
-  `studio/UPGRADE_BRIEF.md`); 37 defects found by code review fixed with tests.
-- **Backend additions** (`backend/studio/`): media (ffmpeg, job API), PDF (pypdf),
-  office, LaTeX (bundled Tectonic in `backend/bin`, fetched by
-  `backend/scripts/fetch_tectonic.py`), HTML to PDF (headless Chrome), OCR
-  (Tesseract), image (rembg background removal, Pillow), HTTP proxy.
-- **Licensing**: AGPL community + commercial licence + CLA (`LICENSING.md`).
-  Pro licence system rebuilt: signed, device-bound, offline after activation
-  (`backend/licensing/`, `docs/licensing-mechanism.md`, 14 tests).
-- **Docs**: help panel on every tool (info icon / F1); generated reference in
-  `docs/tools/` (`npm run docs`); attribution in `THIRD_PARTY_NOTICES.md` and
-  in-app (Settings > Open-source licences).
-- **Security**: `npm audit --omit=dev` reports 0 vulnerabilities; licence scan
-  passes (no GPL/AGPL bundled).
-- **Last full check** (before the current passes): 2,113 frontend tests pass in
-  three time zones; all 143 screens and 376 tool modes ran in a real browser.
+| | |
+|---|---|
+| Type check | `npx tsc --noEmit` — 0 errors |
+| Frontend tests | 2,922 of 2,923 pass (201 files) |
+| Backend tests | 208 pass |
+| Security audit | `npm audit --omit=dev` — 0 vulnerabilities |
+| Licence scan | passes; nothing GPL/AGPL bundled |
+| Docs | `docs/tools/` regenerated and current |
 
-## In progress when this was written (not yet integrated or verified)
+The one failing test (`src/tools/devkit/http-client.view.test.tsx`, OAuth token
+case) **passes when run alone**. It is flaky under parallel load, not a real
+defect. Some view tests had their timeouts raised during development to make
+combined runs pass; worth revisiting rather than trusting.
 
-Eight parallel build passes were editing the tree. Their work may be partial.
+## What exists
 
-| Pass | Area | Brief |
-|---|---|---|
-| Image codecs | `studio/src/tools/images/` | `studio/GAPS_BRIEF.md` |
-| PDF forms, cert signing, true redaction, OCR languages | `studio/src/tools/pdf/`, `backend/studio/pdf_routes.py`, `ocr_routes.py` | same |
-| SheetVue charts, Excel fidelity, print | SheetVue files in `studio/src/legacy/` | same |
-| API tools (OAuth PKCE, scripts, runner, WebSocket) | REST/gRPC in `studio/src/legacy/`, HTTP client in `studio/src/tools/devkit/` | same |
-| On-device audio/video (mediabunny) | `studio/src/tools/media/` | same |
-| Extras (jq, 2D barcodes, Mermaid, archives, Argon2) | developer, devkit, text, data, files, security, utilities | same |
-| New Office pack | `studio/src/tools/office/`, `backend/studio/office_routes.py` | same |
-| Cloud connections and sync | `backend/connectors/`, `studio/src/connect/`, `studio/src/tools/connect/` | in-session brief |
-| Workflows (visual pipelines chaining tools, API calls, transforms, conditions, loops) | `studio/src/workflows/`, `studio/src/tools/workflow/`, rail entry in `src/shell/Shell.tsx` | in-session brief |
-
-The API-tools pass was also extended to a Postman-class client: REST, gRPC, GraphQL (introspection, autocomplete, explorer, subscriptions), WebSocket and SSE in one collection, with tests, scripts and a collection runner, plus an engine function Workflows can call.
+- **`studio/`** — Vite + React + TypeScript app, Tauri desktop shell.
+  ~700 tools in 150+ screens: every one of the 548 Jellykit catalogue slugs
+  (`studio/catalogue/checklist.json`, enforced by `src/core/coverage.test.ts`)
+  plus devvy v1's own tools and the new packs below.
+- **`backend/`** — FastAPI. `studio/` routes (media via ffmpeg with a job API,
+  PDF via pypdf and pikepdf, office, OCR via Tesseract with 124 downloadable
+  languages, image via rembg and Pillow, LaTeX via bundled Tectonic, HTML to
+  PDF via headless Chrome, HTTP proxy), `connectors/` (cloud), `licensing/`.
+- **Features built this session**: Office pack (Word, Excel, PowerPoint,
+  PDF-to-Office), Workflows (visual pipelines chaining tools), cloud
+  connections and sync (Google Sheets/Drive, OneDrive, Dropbox), a
+  Postman-class API client (REST, GraphQL, gRPC, WebSocket, scripts, runner),
+  on-device audio/video via WebCodecs, Squoosh image codecs, PDF forms,
+  certificate signing and true redaction, SheetVue charts and a rewritten
+  formula engine.
+- **Licensing** — AGPL community + commercial + CLA (`LICENSING.md`). Pro
+  licence system: signed, device-bound, offline after activation
+  (`docs/licensing-mechanism.md`).
+- **Docs** — help on every tool (info icon / F1), generated to `docs/tools/`
+  by `npm run docs`; attribution in `THIRD_PARTY_NOTICES.md` and in-app.
 
 ## Next steps, in order
 
-1. Integrate the passes: `cd studio && npx tsc --noEmit && npx vitest run`;
-   fix failures; `npm audit --omit=dev`; `node scripts/notices.mjs`;
-   `npm run docs`; `npm run build`; browser walkthrough.
-2. Wire SheetVue to cloud sync (API from the cloud-connections pass).
-3. Headless core package. Feasibility checked: all 119 tool files load in plain
-   Node; 268 of 287 text/option modes run unchanged. The 17 failures use
-   `document`, `DOMParser` or DOMPurify (SVG, barcodes, image generators,
-   HTML text cleaning): give them a DOM-free path or route to the backend.
-4. Command-line tool on the core.
-5. MCP server, **focused scope**: file, document, media, office, data, cloud
-   sync and exact-computation tools, via search / describe / run, risky
-   capabilities off by default. SDK: `@modelcontextprotocol/sdk` (MIT).
-6. Lightweight Tauri desktop app (signed, auto-update); web version with a page
-   per tool; VS Code / Cursor extension (also on Open VSX).
+### 1. Integration (not yet done)
 
-## Decisions that are the owner's to make
+- **Restart the backend** — several passes added routes it has not loaded:
+  media (subtitles, audio tags), PDF (sign, verify, redact, find-text),
+  office, image (`/image/optimise`), connectors (`/api/connect/*`).
+  `backend/scripts/dev_backend.sh`
+- **Browser walkthrough.** None of this session's work has been opened in a
+  browser. Highest risk first:
+  - SheetVue patches the Luckysheet script as it loads (five text
+    replacements in `src/legacy/sheet/engine.ts`). If they fail, formulas
+    silently fall back to the old, buggy compiler. Verify first.
+  - Workflows canvas: dragging and connecting nodes.
+  - Google file picker page (`studio/public/`): never loaded.
+  - Image codec workers, WebCodecs video, PDF Studio tools.
+- **Wire SheetVue to cloud sync.** API in the cloud pass's report:
+  `DocumentLink.fromCloud(...)`, `<SyncChip link={link} />`, `link.saved()`,
+  from `~/connect/link`, `~/connect/SyncChip`, `~/connect/dialogs`.
+- **Office pack** was stopped just before its last tests (inspector, batch);
+  code is complete and compiles. Finish those tests.
+- **Multithreaded AVIF/JPEG XL** needs COOP/COEP headers in `vite.config.ts`
+  and the Tauri config.
+- Move backend route tests from scratch files into `backend/tests/`.
 
-- What becomes Pro-only and moves into `ee/` folders (must happen before the
-  public repo receives that code).
-- Legal entity name in the licence files; lawyer review of the commercial
-  licence and CLA.
-- Real licence signing key (`backend/scripts/license_keygen.py`); remove the
-  `dev` key from `backend/licensing/public_keys.json`.
-- Cloud OAuth apps (Google, Microsoft, Dropbox) and Razorpay credentials.
-- Confirm India FY 2026-27 tax slabs and the Instagram hashtag limit.
+### 2. Headless core
+
+Feasibility confirmed: all tool files load in plain Node; 268 of 287
+text/option modes run unchanged. The 17 failures use `document`, `DOMParser`
+or DOMPurify (SVG, barcodes, image generators, HTML text cleaning) and need a
+DOM-free path or a backend route. The Workflows engine is already free of
+React and DOM.
+
+### 3. Command-line tool, then MCP server
+
+MCP scope is deliberately **focused**: file, document, media, office, data,
+cloud-sync and exact-computation tools, exposed through search / describe /
+run rather than hundreds of tools. Risky capabilities (shell, Docker, S3,
+file writes) off unless the user enables them. SDK:
+`@modelcontextprotocol/sdk` (MIT).
+
+### 4. Lightweight Tauri desktop app
+
+Then: web version with a page per tool, and a VS Code / Cursor extension
+(publish to Open VSX as well as the Microsoft marketplace).
+
+## Decisions and inputs needed from the owner
+
+- **Pro scope**: what becomes Pro-only and moves into `ee/` folders. Must
+  happen before that code is pushed publicly, since AGPL is irrevocable.
+- **Legal**: entity name in the licence files; lawyer review of
+  `LICENSE-COMMERCIAL.md` and `CLA.md`.
+- **Licence signing key**: run `backend/scripts/license_keygen.py` and remove
+  the `dev` key from `backend/licensing/public_keys.json` before release.
+- **Cloud OAuth apps**: Google (desktop client, API key and app ID for the
+  picker, published consent screen), Microsoft client ID, Dropbox client ID
+  with production status. Steps in `docs/cloud-connections.md`. Nothing has
+  been tested against a real provider.
+- **Razorpay** credentials for the one-time Pro purchase; untested.
+- **Verify**: India FY 2026-27 tax slabs (salary calculator) and the Instagram
+  hashtag limit — both came from secondary sources.
+- **Code signing** for desktop release: Apple Developer account, Windows
+  certificate.
+
+## Known risks
+
+- **Luckysheet is unmaintained** and patched at load time. Replacing it
+  (Univer is the successor) is the durable fix for SheetVue.
+- **Any local process can call the backend's loopback routes**, including the
+  cloud ones. Worth hardening before release.
+- **Not verified in a browser**: everything built in this session.
 
 ## Running locally
 
 ```bash
-backend/scripts/dev_backend.sh      # backend + local licence server, port 8001
-cd studio && npm run dev            # app, http://localhost:5175
+backend/scripts/dev_backend.sh      # backend + local licence server, :8001
+cd studio && npm install --legacy-peer-deps && npm run dev   # :5175
 ```
+
+Optional engines the backend uses if present: FFmpeg, Tesseract, a
+Chromium-based browser. For LaTeX: `python backend/scripts/fetch_tectonic.py`.

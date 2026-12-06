@@ -187,3 +187,47 @@ export function summarize(d: LineDiff, leftLines: string[], rightLines: string[]
   }
   return { removed, changed, added };
 }
+
+// ---------- moved lines ----------
+
+export interface Move { id: number; leftStart: number; rightStart: number; count: number }
+export interface Moves { list: Move[]; /** Move id for each left line that was moved away, by line index. */ left: Map<number, number>; /** Move id for each right line that was moved in. */ right: Map<number, number> }
+
+/**
+ * Finds blocks of lines that were removed in one place and added, unchanged, in another. Only lines the
+ * comparison reports as removed or added take part. A block counts as moved when it is at least two lines with
+ * some substance, or one long line: single short lines such as "}" or "return;" recur everywhere and would give
+ * false matches.
+ */
+export function findMoves(d: LineDiff, leftLines: string[], rightLines: string[], o: DiffOptions = {}): Moves {
+  const removed = new Set<number>(), added: number[] = [];
+  for (const r of d.rows) {
+    if (r.kind === 'del' || r.kind === 'mod') removed.add(r.left);
+    if (r.kind === 'add' || r.kind === 'mod') added.push(r.right);
+  }
+  const keyL = (i: number) => lineKey(leftLines[i] ?? '', o).trim(), keyR = (i: number) => lineKey(rightLines[i] ?? '', o).trim();
+  const where = new Map<string, number[]>();
+  for (const i of removed) { const k = keyL(i); if (!k) continue; const at = where.get(k); if (at) at.push(i); else where.set(k, [i]); }
+  const addedSet = new Set(added), usedL = new Set<number>(), usedR = new Set<number>();
+  const out: Moves = { list: [], left: new Map(), right: new Map() };
+  for (const start of added) {
+    if (usedR.has(start)) continue;
+    const k = keyR(start);
+    const candidates = k ? where.get(k) : undefined;
+    if (!candidates) continue;
+    let best = 0, bestAt = -1, bestWeight = 0;
+    for (const c of candidates) {
+      if (usedL.has(c)) continue;
+      let n = 0, weight = 0;
+      while (removed.has(c + n) && addedSet.has(start + n) && !usedL.has(c + n) && !usedR.has(start + n) && keyL(c + n) === keyR(start + n)) { weight += keyL(c + n).replace(/\s+/g, '').length; n++; }
+      // Trailing blank lines do not belong to the block.
+      while (n > 0 && !keyL(c + n - 1)) n--;
+      if (n > best || (n === best && weight > bestWeight)) { best = n; bestAt = c; bestWeight = weight; }
+    }
+    if (bestAt < 0 || !((best >= 2 && bestWeight >= 8) || bestWeight >= 24)) continue;
+    const id = out.list.length;
+    out.list.push({ id, leftStart: bestAt, rightStart: start, count: best });
+    for (let n = 0; n < best; n++) { usedL.add(bestAt + n); usedR.add(start + n); out.left.set(bestAt + n, id); out.right.set(start + n, id); }
+  }
+  return out;
+}

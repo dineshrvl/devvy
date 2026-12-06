@@ -248,15 +248,8 @@ export function drawCues(ctx: Ctx2D, cues: Cue[], t: number, width: number, heig
   return true;
 }
 
-/** ffmpeg's `force_style` text for the same look, so the backend and device exports match. */
-export function assStyle(style: SubStyle, videoHeight: number): string {
-  const bgr = (hex: string) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex); return m ? `&H00${m[3]}${m[2]}${m[1]}`.toUpperCase() : '&H00FFFFFF'; };
-  // libass sizes text against a 288-line script unless told otherwise, whatever the real video height is.
-  const size = Math.max(6, Math.round(288 * style.size * 1.2)), margin = Math.max(0, Math.round(288 * style.margin));
-  void videoHeight;
-  return [`FontSize=${size}`, `PrimaryColour=${bgr(style.color)}`, `OutlineColour=${bgr(style.outline)}`, `BorderStyle=${style.box ? 3 : 1}`, `Outline=${style.box ? 1 : 1.2}`, 'Shadow=0',
-    `Alignment=${style.position === 'top' ? 8 : 2}`, `MarginV=${margin}`, `Bold=${style.bold ? 1 : 0}`].join(',');
-}
+/** The style as the backend's subtitle job takes it, so the ffmpeg export matches the preview and the device export. */
+export const styleParams = (style: SubStyle): Record<string, unknown> => ({ size: style.size, color: style.color, outline: style.outline, margin: style.margin, position: style.position, box: style.box, bold: style.bold });
 
 /** Counts and problems worth telling the user about before they export. */
 export function subtitleStats(cues: Cue[]): { count: number; first: number; last: number; overlaps: number; longest: number; cps: number } {

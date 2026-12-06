@@ -15,7 +15,7 @@ export interface Tab {
   /** values per mode id */
   values: Record<string, ModeValues>;
 }
-export type Pane = 'tools' | 'favorites' | 'recent' | 'collections' | 'variables' | 'my-tools';
+export type Pane = 'tools' | 'favorites' | 'recent' | 'collections' | 'variables' | 'my-tools' | 'workflows';
 export type Theme = 'dark' | 'light';
 
 export interface UserToolDef {

@@ -5,7 +5,8 @@
 import { resolveTemplate, type Variable } from '~/core/variables';
 
 export interface Row { id: string; key: string; value: string; enabled: boolean; /** multipart only */ kind?: 'text' | 'file'; fileName?: string; contentType?: string }
-export type AuthType = 'none' | 'bearer' | 'basic' | 'apikey' | 'oauth2' | 'awsv4';
+export type AuthType = 'none' | 'bearer' | 'basic' | 'digest' | 'apikey' | 'oauth2' | 'awsv4' | /** Selectable so the screen can say it is not supported; adds nothing to a request. */ 'ntlm';
+export type OAuthGrant = 'client_credentials' | 'authorization_code' | 'device_code' | 'password' | 'refresh_token';
 export type BodyType = 'none' | 'json' | 'text' | 'xml' | 'form' | 'multipart' | 'binary' | 'graphql';
 export type TestType = 'status' | 'time' | 'header' | 'body' | 'jsonpath' | 'jsonpath-exists';
 export interface TestRow { id: string; type: TestType; target: string; expected: string; enabled: boolean }
@@ -15,36 +16,42 @@ export interface AuthMeta {
   username: string; keyName: string; keyIn: 'header' | 'query';
   tokenUrl: string; clientId: string; scope: string; clientAuth: 'body' | 'basic';
   awsRegion: string; awsService: string;
+  /** OAuth 2.0: the grant, and the endpoints the other grants need. */
+  grant: OAuthGrant; authUrl: string; deviceUrl: string; issuer: string; audience: string; redirectUri: string; usePkce: boolean;
 }
 /** Kept in memory only (tab.data.__secret), unless the user opts in. */
 export interface Secrets {
   token: string; password: string; apiKey: string; clientSecret: string; accessToken: string;
   awsAccessKey: string; awsSecretKey: string; awsSessionToken: string;
+  /** OAuth 2.0 token store: refresh token, resource-owner password, and when the access token expires (ms since epoch, 0 = unknown). */
+  refreshToken: string; oauthPassword: string; tokenExpiresAt: number;
   /** Values of sensitive header / param rows, by row id. */
   rows: Record<string, string>;
 }
-export interface Options { timeout: number; follow: boolean; verifyTls: boolean; engine: 'auto' | 'proxy' | 'browser' }
+export interface Options { timeout: number; follow: boolean; verifyTls: boolean; engine: 'auto' | 'proxy' | 'browser'; /** Use the environment's cookie jar (backend only). */ sendCookies: boolean; /** Ask for HTTP/2 (backend only, needs the h2 package there). */ http2: boolean }
 export interface RequestState {
   name: string; method: string; url: string; params: Row[]; headers: Row[];
   authType: AuthType; authMeta: AuthMeta;
   bodyType: BodyType; bodyContent: string; form: Row[]; multipart: Row[]; binaryName: string;
-  graphqlQuery: string; graphqlVariables: string;
+  graphqlQuery: string; graphqlVariables: string; graphqlOperation: string;
   tests: TestRow[]; options: Options;
+  /** JavaScript run in the sandbox before the request is built and after the response arrives. */
+  preScript: string; postScript: string;
 }
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 let seq = 0;
 export const rid = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export const emptyRow = (): Row => ({ id: rid(), key: '', value: '', enabled: true });
-export const emptySecrets = (): Secrets => ({ token: '', password: '', apiKey: '', clientSecret: '', accessToken: '', awsAccessKey: '', awsSecretKey: '', awsSessionToken: '', rows: {} });
-export const defaultAuthMeta = (): AuthMeta => ({ username: '', keyName: 'X-API-Key', keyIn: 'header', tokenUrl: '', clientId: '', scope: '', clientAuth: 'body', awsRegion: 'us-east-1', awsService: 'execute-api' });
-export const defaultOptions = (): Options => ({ timeout: 30, follow: true, verifyTls: true, engine: 'auto' });
+export const emptySecrets = (): Secrets => ({ token: '', password: '', apiKey: '', clientSecret: '', accessToken: '', awsAccessKey: '', awsSecretKey: '', awsSessionToken: '', refreshToken: '', oauthPassword: '', tokenExpiresAt: 0, rows: {} });
+export const defaultAuthMeta = (): AuthMeta => ({ username: '', keyName: 'X-API-Key', keyIn: 'header', tokenUrl: '', clientId: '', scope: '', clientAuth: 'body', awsRegion: 'us-east-1', awsService: 'execute-api', grant: 'client_credentials', authUrl: '', deviceUrl: '', issuer: '', audience: '', redirectUri: '', usePkce: true });
+export const defaultOptions = (): Options => ({ timeout: 30, follow: true, verifyTls: true, engine: 'auto', sendCookies: true, http2: false });
 export const defaultState = (): RequestState => ({
   name: '', method: 'GET', url: '', params: [emptyRow()], headers: [emptyRow()],
   authType: 'none', authMeta: defaultAuthMeta(),
   bodyType: 'json', bodyContent: '', form: [emptyRow()], multipart: [emptyRow()], binaryName: '',
-  graphqlQuery: 'query {\n  \n}', graphqlVariables: '{}',
-  tests: [], options: defaultOptions(),
+  graphqlQuery: 'query {\n  \n}', graphqlVariables: '{}', graphqlOperation: '',
+  tests: [], options: defaultOptions(), preScript: '', postScript: '',
 });
 
 const rows = (v: any): Row[] => {
@@ -74,14 +81,16 @@ export function fromTabData(data: Record<string, any> | undefined): { state: Req
     method: typeof d.method === 'string' && d.method ? d.method.toUpperCase() : 'GET',
     url: typeof d.url === 'string' ? d.url : '',
     params: rows(d.params), headers: rows(d.headers),
-    authType: ['none', 'bearer', 'basic', 'apikey', 'oauth2', 'awsv4'].includes(d.authType) ? d.authType : 'none',
+    authType: ['none', 'bearer', 'basic', 'digest', 'apikey', 'oauth2', 'awsv4', 'ntlm'].includes(d.authType) ? d.authType : 'none',
     authMeta: meta, bodyType,
     bodyContent: typeof d.bodyContent === 'string' ? d.bodyContent : typeof d.body === 'string' ? d.body : '',
     form: rows(d.form), multipart: rows(d.multipart), binaryName: d.binaryName ?? '',
     graphqlQuery: typeof d.graphqlQuery === 'string' ? d.graphqlQuery : base.graphqlQuery,
     graphqlVariables: typeof d.graphqlVariables === 'string' ? d.graphqlVariables : '{}',
+    graphqlOperation: typeof d.graphqlOperation === 'string' ? d.graphqlOperation : '',
+    preScript: typeof d.preScript === 'string' ? d.preScript : '', postScript: typeof d.postScript === 'string' ? d.postScript : '',
     tests: Array.isArray(d.tests) ? d.tests.filter((t: any) => t && t.type).map((t: any) => ({ id: t.id ?? rid(), type: t.type, target: String(t.target ?? ''), expected: String(t.expected ?? ''), enabled: t.enabled !== false })) : [],
-    options: { ...base.options, ...(d.options ?? {}) },
+    options: { ...base.options, ...(d.options ?? {}), ...(typeof d.sendCookies === 'boolean' ? { sendCookies: d.sendCookies } : {}) },
   };
   return { state, legacySecrets };
 }
@@ -207,6 +216,8 @@ export interface Built {
   missing: string[];
   /** Set when AWS Signature V4 still has to be added (it needs the final body, and is async). */
   sign?: { accessKey: string; secretKey: string; sessionToken: string; region: string; service: string };
+  /** Set for Digest auth: the header is worked out from the server's 401 challenge when sending. */
+  digest?: { username: string; password: string };
 }
 export const getHeader = (headers: [string, string][], name: string) => headers.find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
 const b64utf8 = (s: string) => { const b = new TextEncoder().encode(s); let bin = ''; b.forEach((x) => { bin += String.fromCharCode(x); }); return btoa(bin); };
@@ -237,10 +248,11 @@ export function buildRequest(s: RequestState, secrets: Secrets, vars: Variable[]
   }
   const has = (n: string) => getHeader(headers, n) !== undefined;
 
-  let sign: Built['sign'];
+  let sign: Built['sign']; let digest: Built['digest'];
   const m = s.authMeta;
   if (s.authType === 'bearer' && secrets.token.trim() && !has('Authorization')) headers.push(['Authorization', `Bearer ${r(secrets.token).trim()}`]);
   else if (s.authType === 'basic' && (m.username || secrets.password) && !has('Authorization')) headers.push(['Authorization', `Basic ${b64utf8(`${r(m.username)}:${r(secrets.password)}`)}`]);
+  else if (s.authType === 'digest' && m.username && !has('Authorization')) digest = { username: r(m.username), password: r(secrets.password) };
   else if (s.authType === 'apikey' && m.keyName.trim() && secrets.apiKey) {
     if (m.keyIn === 'query') parsed.searchParams.append(r(m.keyName).trim(), r(secrets.apiKey));
     else headers.push([r(m.keyName).trim(), r(secrets.apiKey)]);
@@ -253,7 +265,7 @@ export function buildRequest(s: RequestState, secrets: Secrets, vars: Variable[]
     sign = { accessKey, secretKey, sessionToken: r(secrets.awsSessionToken).trim(), region: r(m.awsRegion).trim() || 'us-east-1', service: r(m.awsService).trim() || 'execute-api' };
   }
 
-  const built: Built = { method, url: parsed.toString(), headers, missing: [], sign };
+  const built: Built = { method, url: parsed.toString(), headers, missing: [], sign, digest };
   if (!['GET', 'HEAD'].includes(method) && s.bodyType !== 'none') {
     const type = CONTENT_TYPES[s.bodyType];
     if (s.bodyType === 'form') {
@@ -277,7 +289,8 @@ export function buildRequest(s: RequestState, secrets: Secrets, vars: Variable[]
       let variables: unknown = {};
       const raw = r(s.graphqlVariables).trim();
       if (raw) { try { variables = JSON.parse(raw); } catch (e) { throw new Error(`GraphQL variables are not valid JSON: ${(e as Error).message}`); } }
-      built.body = JSON.stringify({ query: r(s.graphqlQuery), variables });
+      const op = (s.graphqlOperation ?? '').trim();
+      built.body = JSON.stringify({ query: r(s.graphqlQuery), variables, ...(op ? { operationName: op } : {}) });
     } else {
       built.body = r(s.bodyContent);
       if (s.bodyType === 'json' && built.body.trim()) { try { JSON.parse(built.body); } catch (e) { throw new Error(`The body is not valid JSON: ${(e as Error).message}`); } }
@@ -296,6 +309,8 @@ export interface ResponseData {
   truncated?: boolean; redirects?: number; httpVersion?: string; remote?: string;
   timing?: Record<string, number | null>; chain?: { status: number; url: string; location: string }[]; tls?: Record<string, any> | null;
   sent?: { method: string; url: string; headers: [string, string][] };
+  /** What the cookie jar did (backend only) and other notes from the proxy. */
+  cookies?: { jar: string | null; sent: any[]; stored: any[]; rejected: any[] }; notes?: string[];
 }
 export type BodyKind = 'json' | 'xml' | 'html' | 'text' | 'image' | 'binary' | 'empty';
 export function bodyKind(contentType: string, body: Uint8Array): BodyKind {

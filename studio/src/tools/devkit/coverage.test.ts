@@ -22,8 +22,10 @@ it('uses each slug once, and screen ids do not collide with catalogue slugs', ()
     seen.push(...modes.map((m) => m.id), ...(t.aliases ?? []).map((a) => a.id));
   }
   expect(seen.filter((s, i) => seen.indexOf(s) !== i)).toEqual([]);
-  expect(seen.filter((s) => !PACK.includes(s))).toEqual([]);
-  expect(seen.length).toBe(PACK.length);
+  // Search entries added after the catalogue was partitioned; they are extra ways in, not catalogue slugs.
+  const EXTRAS = ['react-playground'];
+  expect(seen.filter((s) => !PACK.includes(s))).toEqual(EXTRAS);
+  expect(seen.length).toBe(PACK.length + EXTRAS.length);
 });
 
 // Modes that need a file, a canvas or a real layout engine cannot run under jsdom.

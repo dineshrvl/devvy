@@ -8,8 +8,10 @@ import { trim as trimPcm } from './_dsp';
 import { decodeFile } from './_audio';
 import { TimeField } from './_fields';
 import { isAbort, isOffline, runJob, type JobStatus } from './_jobs';
-import { JobBar } from './_progress';
-import { countdownSteps, coverSource, deviceChoices, explainError, KIND_BY_SLUG, missingApi, pickMime, pipRect, recordingName, saveChoices, saveNote, savePlan, timer, type Corner, type RecKind } from './_recorder';
+import { deviceCaps } from './_device';
+import { audioFormatBlocker, NO_CAPS, type DeviceCaps } from './_engine';
+import { JobBar, saveAudio } from './_progress';
+import { captureGuide, countdownSteps, coverSource, detectPlatform, deviceChoices, explainError, KIND_BY_SLUG, missingApi, noSystemSound, pickMime, pipRect, recordingName, saveChoices, saveNote, savePlan, systemSoundHint, timer, type Captured, type Corner, type RecKind } from './_recorder';
 import { wavBlob } from './_wav';
 import { stamp } from './_wave';
 
@@ -57,6 +59,10 @@ export default function RecorderView({ entry }: ToolViewProps) {
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const platform = useMemo(() => detectPlatform(typeof navigator !== 'undefined' ? navigator.userAgent : '', typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window, typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0), []);
+  const guide = useMemo(() => captureGuide(platform.os, platform.browser), [platform]);
+  const [caps, setCaps] = useState<DeviceCaps>(NO_CAPS);
+  useEffect(() => { let live = true; void deviceCaps().then((c) => { if (live) setCaps(c); }); return () => { live = false; }; }, []);
   const [elapsed, setElapsed] = useState(0);
   const [count, setCount] = useState(0);
   const [take, setTake] = useState<Take | null>(null);
@@ -184,12 +190,12 @@ export default function RecorderView({ entry }: ToolViewProps) {
           systemAudio: prefs.systemAudio ? 'include' : 'exclude', surfaceSwitching: 'include', selfBrowserSurface: 'exclude' } as DisplayMediaStreamOptions);
         l.streams.push(display);
         if (display.getAudioTracks().length) audioSources.push(display);
-        else if (prefs.systemAudio) notes.push('No system sound is being captured. Chrome and Edge share sound for a browser tab (tick "Also share tab audio"), and for the whole screen on Windows and ChromeOS. macOS, Firefox and Safari do not offer system sound to web pages.');
+        else if (prefs.systemAudio) notes.push(noSystemSound(platform.os, platform.browser));
         if (prefs.mic) {
           try { const mic = await md.getUserMedia({ audio: micAudio }); l.streams.push(mic); audioSources.push(mic); }
           catch (e) { notes.push(`Recording without the microphone. ${explainError(e, 'voice')}`); }
         }
-        let videoTrack = display.getVideoTracks()[0];
+        let videoTrack: MediaStreamTrack = display.getVideoTracks()[0];
         if (prefs.pip) {
           try {
             const cam = await md.getUserMedia({ video: { ...exact(prefs.camId), height: { ideal: 480 }, frameRate: { ideal: 30 } } });
@@ -295,6 +301,9 @@ export default function RecorderView({ entry }: ToolViewProps) {
   const choiceKey = take?.kind === 'voice' ? 'saveVoice' : 'saveVideo';
   const choice = choices.find((c) => c.value === prefs[choiceKey]) ?? choices[0];
 
+  // A voice recording can be encoded as M4A, Opus or FLAC here when this browser has that encoder: nothing is uploaded.
+  const deviceVoice = !!take && take.kind === 'voice' && !!choice && ['m4a', 'opus', 'flac'].includes(choice.value) && !audioFormatBlocker(choice.value, caps);
+
   const previewRange = () => {
     const el = takeRef.current;
     if (!el) return;
@@ -317,6 +326,13 @@ export default function RecorderView({ entry }: ToolViewProps) {
         let pcm = await decodeFile(new File([take.blob], take.name, { type: take.mime }));
         if (trimmed) pcm = trimPcm(pcm, range[0], range[1]);
         download(wavBlob(pcm, 16), `${base}.wav`);
+      } else if (deviceVoice) {
+        // Decoded, trimmed and encoded on this device; saveAudio hands over to the backend only if the encoder fails.
+        let pcm = await decodeFile(new File([take.blob], take.name, { type: take.mime }));
+        if (trimmed) pcm = trimPcm(pcm, range[0], range[1]);
+        const saved = await saveAudio({ api, signal: ac.signal, opt: { format: choice.value, quality: choice.value === 'opus' ? '96' : '192', depth: '16' }, onProgress: setJob }, pcm, `${base}.wav`, trimmed ? '-trim' : '');
+        download(saved.blob, saved.filename);
+        if (saved.note) setNotice(saved.note);
       } else if (!plan) {
         download(take.blob, take.name);
       } else {
@@ -341,6 +357,7 @@ export default function RecorderView({ entry }: ToolViewProps) {
     <div className="py-2"><div className="mb-1 text-xs text-fg">{label}</div><Select value={list.some((c) => c.value === value) ? value : list[0]?.value ?? ''} onChange={onChange} choices={list} />
       {hint && <div className="mt-1 text-2xs text-fg-subtle">{hint}</div>}</div>
   );
+  const mark = (c: Captured) => (c === 'yes' ? <span className="text-accent" title="Recorded">Yes</span> : c === 'option' ? <span className="text-warn" title="Recorded when you turn it on">If ticked</span> : <span className="text-fg-subtle" title="Not recorded">No</span>);
   const micPick = pick('Microphone', prefs.micId, (v) => setPrefs({ micId: v }), mics, unnamed ? 'Names appear after the first recording, once permission is granted.' : undefined);
   const camPick = pick('Camera', prefs.camId, (v) => setPrefs({ camId: v }), cams);
 
@@ -353,7 +370,7 @@ export default function RecorderView({ entry }: ToolViewProps) {
           {busy && <div className="mt-1.5 text-2xs text-fg-subtle">Stop the recording to change the source.</div>}
           <div className={cn('mt-3 divide-y divide-line', busy && 'pointer-events-none opacity-50')}>
             {kind === 'screen' && <>
-              {row('System sound', 'Tab sound in Chrome and Edge; whole-screen sound on Windows. Not offered by macOS, Firefox or Safari.', <Switch checked={prefs.systemAudio} onChange={(v) => setPrefs({ systemAudio: v })} />)}
+              {row('System sound', systemSoundHint(platform.os, platform.browser), <Switch checked={prefs.systemAudio} onChange={(v) => setPrefs({ systemAudio: v })} />)}
               {row('Microphone', 'Mix your voice into the recording.', <Switch checked={prefs.mic} onChange={(v) => setPrefs({ mic: v })} />)}
               {prefs.mic && micPick}
               {row('Webcam in the corner', 'Picture-in-picture: your camera is drawn over the screen.', <Switch checked={prefs.pip} onChange={(v) => setPrefs({ pip: v })} />)}
@@ -377,6 +394,24 @@ export default function RecorderView({ entry }: ToolViewProps) {
               row('Clean up speech', 'Echo cancellation, noise suppression and automatic gain. Turn off for music or instruments.', <Switch checked={prefs.clean} onChange={(v) => setPrefs({ clean: v })} />)}
             {pick('Countdown', prefs.countdown, (v) => setPrefs({ countdown: v }), [{ value: '0', label: 'None' }, { value: '3', label: '3 seconds' }, { value: '5', label: '5 seconds' }, { value: '10', label: '10 seconds' }])}
           </div>
+          {kind === 'screen' && (
+            <div className="mt-3 rounded-lg border border-line bg-raised/60 p-2.5" role="region" aria-label="What a screen recording captures here">
+              <div className="text-xs font-medium text-fg">What gets recorded</div>
+              <div className="text-2xs text-fg-subtle">{guide.title}. This is decided by the browser, not by Devvy.</div>
+              {guide.rows.length > 0 && (
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex gap-2 text-[10px] uppercase tracking-wide text-fg-subtle"><span className="min-w-0 flex-1">You share</span><span className="w-12 text-center">Picture</span><span className="w-12 text-center">Sound</span></div>
+                  {guide.rows.map((r) => (
+                    <div key={r.what}>
+                      <div className="flex items-center gap-2 text-2xs text-fg"><span className="min-w-0 flex-1">{r.what}</span><span className="w-12 text-center">{mark(r.picture)}</span><span className="w-12 text-center">{mark(r.sound)}</span></div>
+                      <div className="text-2xs text-fg-subtle">{r.note}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <ul className="mt-2 list-disc space-y-1 pl-3.5 text-2xs text-fg-subtle">{guide.tips.map((t) => <li key={t}>{t}</li>)}</ul>
+            </div>
+          )}
           <div className="mt-3 rounded-lg border border-line bg-raised/60 p-2.5 text-2xs text-fg-subtle">Recordings are made and kept on this device. Converting or trimming a video sends it to the Devvy backend on this machine only.</div>
         </div>
       </div>
@@ -437,7 +472,7 @@ export default function RecorderView({ entry }: ToolViewProps) {
             </div>
             <div className="mt-1.5 text-2xs text-fg-subtle">
               {trimmed ? `Keeping ${stamp(range[1] - range[0], 1)} of ${stamp(total, 1)}. ` : 'Pause the player where the recording should start or end, then press Start here or End here. '}
-              {take && choice ? saveNote(take.kind, choice.value, trimmed) : ''}
+              {take && choice ? (deviceVoice ? `Decoded${trimmed ? ', trimmed' : ''} and encoded on this device with the browser's own encoder. Nothing is uploaded.${trimmed ? ' The trim is exact.' : ''}` : saveNote(take.kind, choice.value, trimmed)) : ''}
             </div>
             {saving && job && <JobBar status={job} title={`Saving as ${choice?.ext.toUpperCase()}`} onCancel={() => saveAbort.current?.abort()} className="mt-2 shadow-none" />}
           </div>

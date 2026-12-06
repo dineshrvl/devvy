@@ -109,6 +109,7 @@ async function filesText(v: WfFile | WfFile[]): Promise<string> {
 /** Convert a value for a port of type `to`. Throws ConvertError with a plain message. */
 export async function coerce(v: unknown, to: DataType, what = 'value'): Promise<unknown> {
   if (to === 'any' || v === undefined) return v;
+  if (to === 'files' && isFile(v)) return [v];
   const from = typeOf(v);
   if (from === to) return v;
   switch (to) {

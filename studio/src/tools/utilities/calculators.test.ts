@@ -35,39 +35,39 @@ describe('every calculator gives a result with its default values', () => {
 });
 
 describe('loans and interest', () => {
-  it('computes the standard loan payment', () => {
+  it('computes the standard loan payment', async () => {
     expect(monthlyPayment(200000, 6, 360)).toBeCloseTo(1199.10, 2);
     expect(monthlyPayment(12000, 0, 12)).toBe(1000);
   });
-  it('amortises to zero and totals the interest', () => {
+  it('amortises to zero and totals the interest', async () => {
     const s = amortise(200000, 6, 360);
     expect(s).toHaveLength(360);
     expect(s[359].balance).toBe(0);
     expect(s.reduce((a, x) => a + x.interest, 0)).toBeCloseTo(1199.10 * 360 - 200000, -1);
     expect(s.reduce((a, x) => a + x.principal, 0)).toBeCloseTo(200000, 4);
   });
-  it('shortens the loan with extra payments', () => {
+  it('shortens the loan with extra payments', async () => {
     expect(amortise(200000, 6, 360, 200).length).toBeLessThan(300);
   });
-  it('shows a schedule table for the loan and mortgage', () => {
-    const o = run(finance, 'mortgage-calculator');
+  it('shows a schedule table for the loan and mortgage', async () => {
+    const o = await run(finance, 'mortgage-calculator');
     expect(o.kind).toBe('multi');
     if (o.kind === 'multi') { expect(o.parts.slice(0, 3).map((p) => p.output.kind)).toEqual(['kv', 'table', 'table']); expect((o.parts[2].output as any).rows).toHaveLength(360); }
     // 320,000 at 6.5 % over 30 years is 2,022.62; plus 400 tax and 125 insurance.
     expect(first(o)).toBe('2,547.62');
   });
-  it('grows money with compound interest', () => {
+  it('grows money with compound interest', async () => {
     expect(growth(1000, 10, 1, 1).balance).toBeCloseTo(1100, 6);
     expect(growth(1000, 12, 1, 12).balance).toBeCloseTo(1126.825, 2);
     expect(growth(0, 0, 2, 12, 100).balance).toBeCloseTo(2400, 6);
   });
-  it('values a SIP paid at the start of each month', () => {
+  it('values a SIP paid at the start of each month', async () => {
     const s = sip(10000, 12, 10);
     expect(s.invested).toBe(1200000);
     expect(s.value).toBeCloseTo(2323390.76, 0);
     expect(sip(1000, 12, 2, 10).rows[1].instalment).toBeCloseTo(1100, 6);
   });
-  it('computes CAGR and the savings needed', () => {
+  it('computes CAGR and the savings needed', async () => {
     expect(cagr(100, 200, 10)).toBeCloseTo(7.1773, 3);
     expect(requiredMonthly(12000, 0, 0, 12)).toBe(1000);
     expect(requiredMonthly(1000, 2000, 5, 12)).toBe(0);
@@ -75,31 +75,31 @@ describe('loans and interest', () => {
     let bal = 5000; for (let i = 0; i < 60; i++) bal = bal * (1 + 0.04 / 12) + m;
     expect(bal).toBeCloseTo(50000, 4);
   });
-  it('gives the rule of 72', () => { expect(first(run(finance, 'rule-of-72', { rate: 8 }))).toBe('9.00'); });
-  it('rejects a zero loan with a plain message', () => { expect(() => run(finance, 'loan-calculator', { amount: 0 })).toThrow(/greater than zero/); });
+  it('gives the rule of 72', async () => { expect(first(run(finance, 'rule-of-72', { rate: 8 }))).toBe('9.00'); });
+  it('rejects a zero loan with a plain message', async () => { expect(() => run(finance, 'loan-calculator', { amount: 0 })).toThrow(/greater than zero/); });
 });
 
 describe('everyday money', () => {
-  it('splits so the shares add up exactly', () => {
+  it('splits so the shares add up exactly', async () => {
     const parts = splitByWeights(100, [1, 1, 1]);
     expect(parts).toEqual([33.34, 33.33, 33.33]);
     expect(splitByWeights(90, [2, 1])).toEqual([60, 30]);
   });
-  it('reads names and shares', () => {
+  it('reads names and shares', async () => {
     expect(parseShares('Asha: 2\nBen, Chloe=1.5')).toEqual([{ name: 'Asha', weight: 2 }, { name: 'Ben', weight: 1 }, { name: 'Chloe', weight: 1.5 }]);
   });
-  it('converts fuel efficiency and pay periods', () => {
+  it('converts fuel efficiency and pay periods', async () => {
     expect(litresPer100(20, 'kml')).toBe(5);
     expect(litresPer100(30, 'mpg-us')).toBeCloseTo(7.84, 2);
     expect(toYearly(25, 'hour', 40, 5, 52)).toBe(52000);
     expect(toYearly(5000, 'month', 40, 5, 52)).toBe(60000);
   });
-  it('computes tip, discount and VAT', () => {
+  it('computes tip, discount and VAT', async () => {
     expect(first(run(money, 'tip-calculator', { bill: 80, pct: 15, people: 2 }))).toBe('92.00');
     expect(first(run(money, 'discount-calculator', { price: 200, pct: 20, pct2: 10 }))).toBe('144.00');
     expect(first(run(money, 'vat-calculator', { amount: 120, rate: 20, dir: 'gross' }))).toBe('100.00');
   });
-  it('treats the freelance profit margin as a share of the price, not a mark-up', () => {
+  it('treats the freelance profit margin as a share of the price, not a mark-up', async () => {
     // Cost 70,000 / 0.75 + 8,000 = 101,333.33. A 10 % margin: 101,333.33 / 0.9 = 112,592.59 (a mark-up would give 111,466.67).
     expect(freelanceRevenue(900, 10)).toBeCloseTo(1000, 9);
     expect(freelanceRevenue(100, 50)).toBeCloseTo(200, 9);
@@ -117,15 +117,15 @@ describe('everyday money', () => {
     expect(() => run(money, 'freelance-rate-calculator', { margin: 150 })).toThrow(/profit margin must be below 100 %/);
     expect(rows(run(money, 'freelance-rate-calculator', { margin: 99 }))[0].value).toMatch(/^[\d,]+\.\d\d$/);
   });
-  it('picks the better value pack', () => { expect(first(run(money, 'unit-price'))).toBe('Pack B'); });
+  it('picks the better value pack', async () => { expect(first(run(money, 'unit-price'))).toBe('Pack B'); });
 });
 
 describe('percentages and ratios', () => {
-  it('simplifies ratios, including decimals', () => {
+  it('simplifies ratios, including decimals', async () => {
     expect(simplifyRatio([1920, 1080])).toEqual([16, 9]);
     expect(simplifyRatio([1.5, 4.5])).toEqual([1, 3]);
   });
-  it('computes statistics', () => {
+  it('computes statistics', async () => {
     const s = stats([2, 4, 4, 4, 5, 5, 7, 9]);
     expect(s.mean).toBe(5); expect(s.median).toBe(4.5); expect(s.modes).toEqual([4]); expect(s.sd).toBe(2); expect(s.range).toBe(7);
     expect(stats([1, 2, 3]).modes).toEqual([]);
@@ -134,11 +134,11 @@ describe('percentages and ratios', () => {
     expect(stats([1, 1, 2, 2, 3]).modes).toEqual([1, 2]);
     expect(stats([7]).modes).toEqual([]);
   });
-  it('computes a weighted mean', () => {
+  it('computes a weighted mean', async () => {
     expect(weightedMean(parseWeighted('90, 1\n80, 3'))).toBe(82.5);
     expect(() => parseWeighted('90')).toThrow(/value and a weight/);
   });
-  it('answers the percentage forms', () => {
+  it('answers the percentage forms', async () => {
     expect(first(run(percent, 'percentage-calculator', { form: 'of', p: 15, x: 240 }))).toBe('36');
     expect(first(run(percent, 'percentage-calculator', { form: 'is', x: 30, y: 120 }))).toBe('25 %');
     expect(first(run(percent, 'percentage-change', { from: 80, to: 100 }))).toBe('25 %');
@@ -148,7 +148,7 @@ describe('percentages and ratios', () => {
 });
 
 describe('maths', () => {
-  it('solves quadratics with real and complex roots', () => {
+  it('solves quadratics with real and complex roots', async () => {
     expect(solveQuadratic(1, -3, -10).roots).toEqual(['-2', '5']);
     expect(solveQuadratic(1, 2, 1).roots).toEqual(['-1']);
     expect(solveQuadratic(1, 2, 5)).toMatchObject({ kind: 'complex', roots: ['-1 + 2i', '-1 - 2i'] });
@@ -156,7 +156,7 @@ describe('maths', () => {
     expect(solveQuadratic(0, 2, -8)).toMatchObject({ kind: 'linear', roots: ['4'] });
     expect(() => solveQuadratic(0, 0, 1)).toThrow(/no solution/);
   });
-  it('separates the three kinds of remainder', () => {
+  it('separates the three kinds of remainder', async () => {
     const d = divisions(-17, 5);
     expect(d.truncated).toEqual({ q: -3, r: -2 });
     expect(d.floored).toEqual({ q: -4, r: 3 });
@@ -164,8 +164,8 @@ describe('maths', () => {
     expect(divisions(17, -5).floored.r).toBe(-3);
     expect(() => divisions(1, 0)).toThrow(/zero/);
   });
-  it('groups digits the Indian way', () => { expect(groupIndian('12345678')).toBe('1,23,45,678'); expect(groupIndian('999')).toBe('999'); });
-  it('runs the screens', () => {
+  it('groups digits the Indian way', async () => { expect(groupIndian('12345678')).toBe('1,23,45,678'); expect(groupIndian('999')).toBe('999'); });
+  it('runs the screens', async () => {
     expect(first(run(maths, 'gcd-lcm', { values: '84, 126, 210' }))).toBe('42');
     expect(rows(run(maths, 'gcd-lcm', { values: '4 6' }))[1].value).toBe('12');
     expect(first(run(maths, 'prime-checker', { n: '97' }))).toBe('Prime');
@@ -197,7 +197,7 @@ describe('maths', () => {
 });
 
 describe('units', () => {
-  it('converts within each group', () => {
+  it('converts within each group', async () => {
     expect(convert(1, 'length', 'mi', 'km')).toBeCloseTo(1.609344, 9);
     expect(convert(12, 'length', 'in', 'ft')).toBeCloseTo(1, 12);
     expect(convert(1, 'weight', 'kg', 'lb')).toBeCloseTo(2.2046226, 6);
@@ -207,13 +207,13 @@ describe('units', () => {
     expect(convert(1, 'data', 'gib', 'mb')).toBeCloseTo(1073.741824, 9);
     expect(convert(8, 'data', 'bit', 'byte')).toBe(1);
   });
-  it('converts temperatures with offsets', () => {
+  it('converts temperatures with offsets', async () => {
     expect(convert(100, 'temperature', 'c', 'f')).toBeCloseTo(212, 9);
     expect(convert(-40, 'temperature', 'f', 'c')).toBeCloseTo(-40, 9);
     expect(convert(0, 'temperature', 'c', 'k')).toBeCloseTo(273.15, 9);
     expect(convert(491.67, 'temperature', 'r', 'c')).toBeCloseTo(0, 9);
   });
-  it('shows every unit and refuses values below absolute zero', () => {
+  it('shows every unit and refuses values below absolute zero', async () => {
     const r = rows(run(units, 'length-converter', { value: 1, from: 'm', to: 'cm' }));
     expect(r[0].value).toBe('100 cm');
     expect(r.length).toBeGreaterThan(10);
@@ -223,8 +223,8 @@ describe('units', () => {
 });
 
 describe('body and fitness', () => {
-  it('computes BMI and its band', () => { expect(bmi(70, 175)).toBeCloseTo(22.857, 3); expect(bmiBand(22.9)).toBe('Healthy weight'); expect(bmiBand(31)).toMatch(/Obese/); });
-  it('keeps the BMI band and the advice in step', () => {
+  it('computes BMI and its band', async () => { expect(bmi(70, 175)).toBeCloseTo(22.857, 3); expect(bmiBand(22.9)).toBe('Healthy weight'); expect(bmiBand(31)).toMatch(/Obese/); });
+  it('keeps the BMI band and the advice in step', async () => {
     // 76.4 kg at 175 cm is BMI 24.95: still "Healthy weight", so no loss is asked for. 81 kg at 180 cm is BMI 25.0: overweight.
     const r = (opt: Record<string, unknown>) => rows(run(health, 'bmi-calculator', opt));
     const edge = r({ cm: 175, kg: 76.4 });
@@ -234,13 +234,13 @@ describe('body and fitness', () => {
     expect(r({ cm: 175, kg: 50 }).find((x) => x.label === 'To reach the healthy range')!.value).toMatch(/^Gain 6\.6/);
     expect(r({ cm: 170, kg: 68, scale: 'asian' }).find((x) => x.label === 'To reach the healthy range')!.value).toMatch(/^Lose 1\.8/);
   });
-  it('computes BMR', () => { expect(bmr('male', 70, 175, 30)).toBeCloseTo(1648.75, 2); expect(bmr('female', 60, 165, 30)).toBeCloseTo(1320.25, 2); });
-  it('computes pace', () => {
+  it('computes BMR', async () => { expect(bmr('male', 70, 175, 30)).toBeCloseTo(1648.75, 2); expect(bmr('female', 60, 165, 30)).toBeCloseTo(1320.25, 2); });
+  it('computes pace', async () => {
     const o = run(health, 'pace-calculator', { dist: 10, unit: 'km', h: 0, m: 50, s: 0 });
     expect(first(o)).toBe('5:00 /km');
     if (o.kind === 'multi') expect((o.parts[1].output as any).rows.find((r: any[]) => r[0] === 'Marathon')[1]).toBe('3:30:59');
   });
-  it('shows constant-pace times and Riegel predictions side by side, each named', () => {
+  it('shows constant-pace times and Riegel predictions side by side, each named', async () => {
     // T2 = T1 x (D2 / D1)^1.06. A 50:00 10 km: half marathon 3000 x 2.10975^1.06 = 6,619 s; marathon 3000 x 4.2195^1.06 = 13,801 s.
     expect(riegel(3000, 10, 10)).toBeCloseTo(3000, 9);
     expect(riegel(3000, 10, 21.0975)).toBeCloseTo(6619.3, -1);
@@ -260,5 +260,5 @@ describe('body and fitness', () => {
     expect(m.description).not.toMatch(/predicted times/);
     expect(m.description).toMatch(/same pace/);
   });
-  it('accepts imperial units', () => { expect(first(run(health, 'bmi-calculator', { units: 'imperial', ft: 5, in: 9, lb: 154 }))).toMatch(/^22\.[78]/); });
+  it('accepts imperial units', async () => { expect(first(run(health, 'bmi-calculator', { units: 'imperial', ft: 5, in: 9, lb: 154 }))).toMatch(/^22\.[78]/); });
 });

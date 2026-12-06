@@ -5,7 +5,11 @@ import { openFile, saveFile, saveFileAs, saveSupport, refForDropped, FILE_TYPES 
 import { Button, Icon, IconButton, Note, Select, Switch, Tip, Toolbar, useAppTheme, cn } from '@/kit';
 import { ConfirmDialog, DraftBanner, FileName, useSaveShortcut, useTabActive, useUnloadWarning } from '@/lib/docfile';
 import { deleteDraft, draftId, getDraft, orphanDrafts, putDraft } from '@/lib/drafts';
-import { activeSheet, emptySheet, snapshotSheet } from '@/sheet/model';
+import { activeSheet, colName, emptySheet, snapshotSheet } from '@/sheet/model';
+import { setDefinedNames } from '@/sheet/functions';
+import { bordersOf } from '@/sheet/xlsx-write';
+import { selectionStats } from '@/sheet/data-tools';
+import { ChartDialog, ChartLayer, DedupeDialog, FindAllDialog, FormatDialog, NamesDialog, PrintDialog, chartFromSelection } from '@/sheet/SheetPanels';
 import { DELIMITERS } from '@/sheet/delimited';
 import {
   FORMATS, OPEN_TYPES, UNTITLED, baseOf, compactSheets, fitsTabState, formatInfo, lossNote, openDelimitedText, openWorkbook,
@@ -23,7 +27,13 @@ const GRID_PREF = 'devvy:sheet:dark-grid';
 const sessions = new Map();
 export const _sessions = sessions;
 
-const newSession = (sheets = [emptySheet()], name = UNTITLED) => ({ sheets, name, ref: null, format: 'xlsx', text: null, sourceText: null, dirty: false, warnings: [] });
+const newSession = (sheets = [emptySheet()], name = UNTITLED) => ({ sheets, name, ref: null, format: 'xlsx', text: null, sourceText: null, dirty: false, warnings: [], names: {}, fullJson: false });
+
+/** Filled cells of a workbook, counted cheaply (rows times columns of each sheet's grid). */
+const roughSize = (sheets) => sheets.reduce((n, s) => n + (Array.isArray(s.data) && s.data.length ? s.data.length * (s.data[0]?.length ?? 0) : (s.celldata?.length ?? 0)), 0);
+/** Above this many grid cells a draft is written less often: copying a very large workbook to the draft store takes a noticeable moment. */
+const LARGE = 400_000;
+const fmtNum = (n) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 4 }));
 
 function Menu({ label, icon, items, disabled, testId }) {
   const [open, setOpen] = useState(false);
@@ -61,6 +71,8 @@ function Menu({ label, icon, items, disabled, testId }) {
 /**
  * SheetVue: a spreadsheet that opens and saves real files.
  * The grid is Luckysheet (MIT), bundled with the app and loaded when the first sheet is opened.
+ * Charts, printing, named ranges, the formula rules and the data tools are SheetVue's own
+ * (src/legacy/sheet).
  */
 function SheetVue({ tab, setTabs }) {
   const tabId = tab.tabId;
@@ -82,7 +94,9 @@ function SheetVue({ tab, setTabs }) {
   const [restored, setRestored] = useState(null);
   const [orphans, setOrphans] = useState([]);
   const [busy, setBusy] = useState(null);
-  const [chartsOn, setChartsOn] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const [tick, setTick] = useState(0);
+  const [stats, setStats] = useState(null);
   const [darkGrid, setDarkGrid] = useState(() => { try { return localStorage.getItem(GRID_PREF) !== '0'; } catch { return true; } });
 
   const session = sessions.get(tabId);
@@ -102,10 +116,10 @@ function SheetVue({ tab, setTabs }) {
       const stored = Array.isArray(tab.data?.sheetData) && tab.data.sheetData.length ? tab.data.sheetData : null;
       const s = newSession();
       if (fromDraft) {
-        Object.assign(s, { sheets: draft.payload.sheets, name: draft.name || UNTITLED, ref: draft.ref ?? null, format: draft.format ?? 'xlsx', text: draft.payload.text ?? null, dirty: !!draft.dirty });
+        Object.assign(s, { sheets: draft.payload.sheets, name: draft.name || UNTITLED, ref: draft.ref ?? null, format: draft.format ?? 'xlsx', text: draft.payload.text ?? null, dirty: !!draft.dirty, names: draft.payload.names ?? {}, fullJson: !!draft.payload.fullJson });
         if (draft.dirty) setRestored({ name: s.name, savedAt: draft.savedAt });
       } else if (stored) {
-        Object.assign(s, { sheets: stored, name: tab.data?.fileName && tab.data.fileName !== 'Untitled Spreadsheet' ? tab.data.fileName : UNTITLED });
+        Object.assign(s, { sheets: stored, name: tab.data?.fileName && tab.data.fileName !== 'Untitled Spreadsheet' ? tab.data.fileName : UNTITLED, names: tab.data?.sheetNames ?? {} });
       }
       sessions.set(tabId, s);
       setReady(true);
@@ -138,6 +152,7 @@ function SheetVue({ tab, setTabs }) {
   /* ------------------------------ persistence ------------------------------ */
   const draftTimer = useRef(0);
   const snapTimer = useRef(0);
+  const lastDraft = useRef(0);
 
   const snapshotNow = useCallback(() => {
     const s = sessions.get(tabId);
@@ -151,19 +166,22 @@ function SheetVue({ tab, setTabs }) {
     const s = sessions.get(tabId);
     if (!s) return;
     const sheets = compactSheets(s.sheets);
-    void putDraft({ id: draftId(KIND, tabId), kind: KIND, tabId, name: s.name, savedAt: Date.now(), dirty: s.dirty, ref: s.ref, format: s.format ?? undefined, payload: { sheets, text: s.text } })
+    void putDraft({ id: draftId(KIND, tabId), kind: KIND, tabId, name: s.name, savedAt: Date.now(), dirty: s.dirty, ref: s.ref, format: s.format ?? undefined, payload: { sheets, text: s.text, names: s.names ?? {}, fullJson: !!s.fullJson } })
       .catch(() => { /* drafts are a safety net: never interrupt editing over them */ });
     // Small workbooks also go into the tab state, which is what "save to a collection" stores.
     const small = fitsTabState(sheets);
-    setTabs((prev) => prev.map((t) => (t.tabId === tabId ? { ...t, data: { ...t.data, fileName: s.name, sheetData: small ? sheets : undefined } } : t)));
+    setTabs((prev) => prev.map((t) => (t.tabId === tabId ? { ...t, data: { ...t.data, fileName: s.name, sheetData: small ? sheets : undefined, sheetNames: small ? (s.names ?? {}) : undefined } } : t)));
   }, [tabId, setTabs]);
 
   const schedule = useCallback(() => {
     clearTimeout(snapTimer.current);
     snapTimer.current = setTimeout(() => { snapshotNow(); }, 400);
+    // A very large workbook is copied to the draft store after a longer pause, so typing is not interrupted.
+    const big = roughSize(sessions.get(tabId)?.sheets ?? []) > LARGE;
+    if (big && draftTimer.current && Date.now() - lastDraft.current < 20_000) return;
     clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => { snapshotNow(); writeDraft(); }, 1200);
-  }, [snapshotNow, writeDraft]);
+    draftTimer.current = setTimeout(() => { draftTimer.current = 0; lastDraft.current = Date.now(); snapshotNow(); writeDraft(); }, big ? 8000 : 1200);
+  }, [snapshotNow, writeDraft, tabId]);
   useEffect(() => () => { clearTimeout(snapTimer.current); clearTimeout(draftTimer.current); }, []);
 
   const markDirty = useCallback(() => {
@@ -183,9 +201,17 @@ function SheetVue({ tab, setTabs }) {
     mod.claimGrid(tabId, () => { snapshotNow(); live.current = false; });
     try {
       quietUntil.current = Date.now() + 900;
-      mod.createGrid({ container: containerId, title: s.name, sheets: s.sheets, charts: chartsOn, hook: { updated: markDirty, cellUpdated: markDirty, sheetActivate: schedule } });
+      setDefinedNames(s.names);
+      const changed = () => { markDirty(); setTick((n) => n + 1); };
+      const selected = () => {
+        clearTimeout(statTimer.current);
+        statTimer.current = setTimeout(() => { if (live.current && mod.gridOwner() === tabId) setStats(selectionStats(mod.activeGridSheet(), mod.selection())); }, 120);
+      };
+      mod.createGrid({ container: containerId, title: s.name, sheets: s.sheets, hook: { updated: changed, cellUpdated: changed, sheetActivate: () => { schedule(); setTick((n) => n + 1); }, rangeSelect: selected, cellMousedown: selected } });
       live.current = true;
       lastKey.current = '';
+      setTick((n) => n + 1); // draw what sits over the new grid (charts)
+      setStats(null);
     } catch (e) {
       toast.error(`The sheet could not be shown: ${e?.message ?? e}`);
     }
@@ -193,7 +219,7 @@ function SheetVue({ tab, setTabs }) {
     const poll = setInterval(() => {
       if (!live.current || mod.gridOwner() !== tabId || Date.now() < quietUntil.current) return;
       const key = structureKey(mod.readGrid());
-      if (lastKey.current && key !== lastKey.current) markDirty();
+      if (lastKey.current && key !== lastKey.current) { markDirty(); setTick((n) => n + 1); }
       lastKey.current = key;
     }, 1500);
     return () => {
@@ -206,7 +232,9 @@ function SheetVue({ tab, setTabs }) {
       live.current = false;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, engine, active, gen, chartsOn, containerId, tabId]);
+  }, [ready, engine, active, gen, containerId, tabId]);
+  const statTimer = useRef(0);
+  useEffect(() => () => clearTimeout(statTimer.current), []);
 
   // The grid measures its container when created: measure again when the pane changes size.
   useEffect(() => {
@@ -257,7 +285,7 @@ function SheetVue({ tab, setTabs }) {
     try { opened = openWorkbook(bytes, name); }
     catch (e) { toast.error(e.message); return; }
     guard(`Replace ${sessions.get(tabId)?.name ?? 'the workbook'} with ${name}?`, () => {
-      replace({ sheets: opened.sheets, name, ref, format: opened.format, text: opened.text ?? null, sourceText: opened.sourceText ?? null, warnings: opened.warnings, dirty: false });
+      replace({ sheets: opened.sheets, name, ref, format: opened.format, text: opened.text ?? null, sourceText: opened.sourceText ?? null, warnings: opened.warnings, names: opened.names ?? {}, fullJson: !!opened.fullJson, dirty: false });
       toast.success(`Opened ${name}`);
     });
   }, [guard, replace, tabId]);
@@ -299,8 +327,9 @@ function SheetVue({ tab, setTabs }) {
     const info = formatInfo(fmt);
     setBusy('Saving');
     try {
-      const data = serializeWorkbook(s.sheets, fmt, {});
+      const data = serializeWorkbook(s.sheets, fmt, { names: s.names });
       const ref = await saveFileAs(withExt(s.name, info.ext), data, [info.type]);
+      if (ref) s.fullJson = false;
       const loss = lossNote(s.sheets, fmt);
       if (ref && loss) toast.message(loss);
       return finishSave(ref, fmt, false);
@@ -315,7 +344,7 @@ function SheetVue({ tab, setTabs }) {
     setBusy('Saving');
     try {
       const info = formatInfo(s.format);
-      const data = serializeWorkbook(s.sheets, s.format, { text: s.text ?? undefined });
+      const data = serializeWorkbook(s.sheets, s.format, { text: s.text ?? undefined, names: s.names, json: s.fullJson ? { full: true } : undefined });
       const ref = await saveFile(s.ref, data, [info.type], withExt(s.name, info.ext));
       return finishSave(ref, s.format, true);
     } catch (e) { toast.error(`Could not save: ${e.message}`); return false; } finally { setBusy(null); }
@@ -327,25 +356,11 @@ function SheetVue({ tab, setTabs }) {
     const name = baseOf(s.name);
     setBusy('Exporting');
     try {
-      if (kind === 'pdf') {
-        const { workbookToPrintHtml, sheetsToPdfOnDevice } = await import('@/sheet/export');
-        const { htmlToPdf } = await import('~/tools/_shared/pdf-export');
-        const { api } = await import('~/platform/api');
-        const visible = s.sheets.filter((x) => !x.hide);
-        const { usedSize } = await import('@/sheet/model');
-        // Landscape when a sheet is wider than a portrait page holds (about 700 px of columns).
-        const wide = visible.some((x) => { const { cols } = usedSize(x); let w = 0; for (let c = 0; c < cols; c++) w += Number(x.config?.columnlen?.[c] ?? 73); return w > 700; });
-        const opts = { title: name, landscape: wide, pageSize: 'A4' };
-        let blob = null; let engineUsed = 'backend browser engine (styles, merged cells, selectable text)';
-        try { blob = await htmlToPdf(api, workbookToPrintHtml(visible, opts), { landscape: opts.landscape, pageSize: 'A4', marginMm: 10 }); } catch { blob = null; }
-        if (!blob) { blob = await sheetsToPdfOnDevice(visible, opts); engineUsed = 'on-device (plain grid of the cell text; start the backend for styled output)'; }
-        const ref = await saveFileAs(`${name}.pdf`, blob, [FILE_TYPES.pdf]);
-        if (ref) toast.success(`PDF written with the ${engineUsed}`);
-        return;
-      }
+      if (kind === 'pdf') { await makePdf(s.sheets.filter((x) => !x.hide), name); return; }
       const act = activeSheet(s.sheets);
       const table = {
-        xlsx: () => [serializeWorkbook(s.sheets, 'xlsx'), 'xlsx', FILE_TYPES.excel],
+        xlsx: () => [serializeWorkbook(s.sheets, 'xlsx', { names: s.names }), 'xlsx', FILE_TYPES.excel],
+        'json-full': () => [serializeWorkbook(s.sheets, 'json', { names: s.names, json: { full: true } }), 'json', FILE_TYPES.json],
         csv: () => [serializeWorkbook(s.sheets, 'csv'), 'csv', FILE_TYPES.csv],
         'csv-raw': async () => { const { writeDelimited } = await import('@/sheet/delimited'); return [writeDelimited(act, { values: 'raw', bom: true }), 'csv', FILE_TYPES.csv]; },
         tsv: () => [serializeWorkbook(s.sheets, 'tsv'), 'tsv', FILE_TYPES.tsv],
@@ -372,18 +387,116 @@ function SheetVue({ tab, setTabs }) {
 
   const restoreOrphan = useCallback((d) => {
     guard(`Replace the workbook with the draft of ${d.name}?`, () => {
-      replace({ sheets: d.payload.sheets, name: d.name, ref: d.ref ?? null, format: d.format ?? 'xlsx', text: d.payload.text ?? null, dirty: true });
+      replace({ sheets: d.payload.sheets, name: d.name, ref: d.ref ?? null, format: d.format ?? 'xlsx', text: d.payload.text ?? null, names: d.payload.names ?? {}, fullJson: !!d.payload.fullJson, dirty: true });
       void deleteDraft(d.id);
       setOrphans((list) => list.filter((x) => x.id !== d.id));
     });
   }, [guard, replace]);
 
-  const toggleCharts = useCallback(async () => {
-    if (chartsOn) { current(); setChartsOn(false); return; }
-    setBusy('Downloading the chart add-on');
-    try { await engineRef.current.enableCharts(); current(); setChartsOn(true); toast.success('Charts are on: use the chart button in the sheet toolbar.'); }
-    catch (e) { toast.error(e.message); } finally { setBusy(null); }
-  }, [chartsOn, current]);
+  /* ------------------------------ print and PDF ------------------------------ */
+  const printDoc = useCallback(async (sheets, title, mode) => {
+    const { printHtml } = await import('@/sheet/print');
+    const { chartPictures } = await import('@/sheet/chart-render');
+    const pictures = await chartPictures(sheets);
+    return printHtml(sheets, { title, mode, borders: bordersOf, charts: (sh) => pictures.get(String(sh.index)) ?? [] });
+  }, []);
+
+  /** PDF of the sheets with their page set-up: the backend's browser engine, or a plain grid drawn on the device. */
+  const makePdf = useCallback(async (sheets, title) => {
+    const { htmlToPdf } = await import('~/tools/_shared/pdf-export');
+    const { api } = await import('~/platform/api');
+    const doc = await printDoc(sheets, title, 'print');
+    let blob = null; let engineUsed = 'backend browser engine (styles, merged cells, charts, selectable text)';
+    try { blob = await htmlToPdf(api, doc.html, { useCssPage: true, pageSize: doc.settings.pageSize, landscape: doc.settings.landscape, marginMm: doc.settings.margins.top }); } catch { blob = null; }
+    if (!blob) {
+      const { sheetsToPdfOnDevice } = await import('@/sheet/export');
+      blob = await sheetsToPdfOnDevice(sheets, { title, landscape: doc.settings.landscape, pageSize: ['A4', 'A3', 'Letter', 'Legal'].includes(doc.settings.pageSize) ? doc.settings.pageSize : 'A4', gridlines: true });
+      engineUsed = 'on-device engine (a plain grid of the cell text: start the backend for styles, scaling and repeated rows, or use Print)';
+    }
+    const ref = await saveFileAs(`${title}.pdf`, blob, [FILE_TYPES.pdf]);
+    if (ref) toast.success(`PDF written with the ${engineUsed}`);
+  }, [printDoc]);
+
+  const runPrint = useCallback(async (sheets, how) => {
+    const s = current();
+    if (!s) return;
+    setBusy(how === 'pdf' ? 'Exporting' : 'Printing');
+    try {
+      if (how === 'pdf') await makePdf(sheets, baseOf(s.name));
+      else { const { browserPrint } = await import('@/sheet/print'); await browserPrint((await printDoc(sheets, baseOf(s.name), 'print')).html); }
+    } catch (e) { toast.error(`${how === 'pdf' ? 'The PDF could not be written' : 'Printing failed'}: ${e.message}`); } finally { setBusy(null); }
+  }, [current, makePdf, printDoc]);
+
+  /* ------------------------------ charts, names, data tools ------------------------------ */
+  const sheetChanged = useCallback(() => { markDirty(); setTick((n) => n + 1); }, [markDirty]);
+
+  const insertChart = useCallback(() => {
+    const mod = engineRef.current;
+    if (!mod || !live.current) return;
+    mod.commitEdit();
+    const chart = chartFromSelection(mod);
+    if (!chart) { toast.message('Select the cells to chart first: the sheet is empty.'); return; }
+    setPanel({ kind: 'chart', chart, isNew: true });
+  }, []);
+
+  const saveChart = useCallback((chart, isNew) => {
+    const sheet = engineRef.current?.activeGridSheet();
+    if (!sheet) return;
+    const list = Array.isArray(sheet.dvCharts) ? sheet.dvCharts : [];
+    sheet.dvCharts = isNew ? [...list, chart] : list.map((c) => (c.id === chart.id ? chart : c));
+    setPanel(null);
+    sheetChanged();
+  }, [sheetChanged]);
+
+  const setNames = useCallback((names) => {
+    const s = sessions.get(tabId);
+    if (!s) return;
+    s.names = names;
+    setDefinedNames(names);
+    engineRef.current?.recalculate();
+    sheetChanged();
+    refresh();
+  }, [tabId, sheetChanged, refresh]);
+
+  const applyPrint = useCallback((settings) => {
+    const sheet = engineRef.current?.activeGridSheet();
+    if (!sheet) return;
+    sheet.dvPrint = settings;
+    markDirty();
+  }, [markDirty]);
+
+  // Excel's shortcuts that the grid does not have itself.
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (e) => {
+      const mod = engineRef.current;
+      if (!mod || !live.current || panel) return;
+      const meta = e.ctrlKey || e.metaKey;
+      const t = e.target;
+      const editing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      const inGrid = !!wrapRef.current?.contains(t) || t === document.body;
+      if (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); if (inGrid) { mod.commitEdit(); setPanel({ kind: 'print' }); } return; }
+      if (!inGrid || editing) return;
+      const sel = mod.selection()[0];
+      if (meta && e.key === ';' && sel) {
+        e.preventDefault(); e.stopPropagation();
+        const now = new Date(); const pad = (n) => String(n).padStart(2, '0');
+        mod.gridCall('setCellValue', sel.row[0], sel.column[0], e.shiftKey ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
+      } else if (meta && e.shiftKey && e.key.toLowerCase() === 'l' && sel) {
+        e.preventDefault(); e.stopPropagation();
+        const sheet = mod.activeGridSheet();
+        mod.gridCall('setRangeFilter', sheet?.filter_select ? 'close' : 'open');
+      } else if (e.altKey && e.key === '=' && sel) {
+        // AutoSum: total the numbers above the cell.
+        e.preventDefault(); e.stopPropagation();
+        const sheet = mod.activeGridSheet(); const r = sel.row[0]; const c = sel.column[0];
+        let top = r; while (top > 0 && typeof sheet?.data?.[top - 1]?.[c]?.v === 'number') top--;
+        if (top < r) mod.gridCall('setCellValue', r, c, `=SUM(${colName(c)}${top + 1}:${colName(c)}${r})`);
+      } else if (meta && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); e.stopPropagation(); setPanel({ kind: 'find' }); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [active, panel]);
 
   useSaveShortcut(active, () => { void doSave(); }, () => { void doSaveAs(); });
   useUnloadWarning(!!session?.dirty);
@@ -403,9 +516,20 @@ function SheetVue({ tab, setTabs }) {
     { key: 'json', label: 'JSON records', hint: 'first row is the header', testId: 'export-json', run: () => { void doExport('json'); } },
     { key: 'json-rows', label: 'JSON rows', hint: 'arrays', testId: 'export-json-rows', run: () => { void doExport('json-rows'); } },
     { key: 'json-all', label: 'JSON, all sheets', hint: 'one key per sheet', testId: 'export-json-all', run: () => { void doExport('json-all'); } },
+    { key: 'json-full', label: 'JSON, whole workbook', hint: 'formulas, formats, charts', testId: 'export-json-full', run: () => { void doExport('json-full'); } },
   ], [doExport]);
 
+  const dataItems = useMemo(() => [
+    { key: 'names', label: 'Named ranges', hint: `${Object.keys(session?.names ?? {}).length} defined`, testId: 'data-names', run: () => { engineRef.current?.commitEdit(); setPanel({ kind: 'names' }); } },
+    { key: 'dedupe', label: 'Remove duplicates', hint: 'selection or table', testId: 'data-dedupe', run: () => { engineRef.current?.commitEdit(); setPanel({ kind: 'dedupe' }); } },
+    { key: 'find', label: 'Find and replace in all sheets', hint: 'Ctrl/Cmd+Shift+F', testId: 'data-find', run: () => { current(); setPanel({ kind: 'find' }); } },
+    { key: 'format', label: 'Custom number format', hint: 'selection', testId: 'data-format', run: () => { engineRef.current?.commitEdit(); setPanel({ kind: 'format' }); } },
+    { key: 's', separator: true },
+    { key: 'recalc', label: 'Recalculate all formulas', testId: 'data-recalc', run: () => { engineRef.current?.recalculate(); toast.success('Formulas recalculated'); } },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [current, session?.names, tick]);
   const isText = !!session?.sourceText;
+  const liveGrid = !!engine && ready && active && live.current;
 
   return (
     <div ref={wrapRef} className="devvy-sheet flex h-full min-h-0 flex-col bg-panel" data-grid={gridTheme}
@@ -429,8 +553,6 @@ function SheetVue({ tab, setTabs }) {
               </label>
             </Tip>
           )}
-          <IconButton icon="ChartColumn" active={chartsOn} disabled={!engine || !!busy} onClick={() => { void toggleCharts(); }}
-            label={chartsOn ? 'Charts are on (click to turn off)' : 'Turn charts on: downloads the chart add-on (Vue, Vuex, Element UI, ECharts) from the internet'} />
         </>
       )}>
         <FileName name={session?.name ?? UNTITLED} dirty={!!session?.dirty} path={session?.ref?.path} />
@@ -441,6 +563,13 @@ function SheetVue({ tab, setTabs }) {
         </Tip>
         <Menu label={canWrite ? 'Save As' : 'Download as'} icon="SaveAll" items={saveAsItems} disabled={disabled} testId="sheet-saveas" />
         <Menu label="Export" icon="Share" items={exportItems} disabled={disabled} testId="sheet-export" />
+        <Tip label="Chart the selected cells. With one cell selected, the whole table is charted.">
+          <Button onClick={insertChart} disabled={disabled || !engine} data-testid="sheet-chart-insert"><Icon name="ChartColumn" size={13} />Chart</Button>
+        </Tip>
+        <Tip keys="Ctrl/Cmd+P" label="Page set-up, page-break preview, print and PDF">
+          <Button onClick={() => { current(); setPanel({ kind: 'print' }); }} disabled={disabled || !engine} data-testid="sheet-print"><Icon name="Printer" size={13} />Print</Button>
+        </Tip>
+        <Menu label="Data" icon="Database" items={dataItems} disabled={disabled || !engine} testId="sheet-data" />
         {busy && <span className="flex items-center gap-1.5 text-2xs text-fg-muted"><Icon name="LoaderCircle" size={12} className="animate-spin" />{busy}…</span>}
       </Toolbar>
 
@@ -466,6 +595,7 @@ function SheetVue({ tab, setTabs }) {
       {/* `isolate`: the engine uses very large z-indexes; keep them below this screen's own menus. */}
       <div className="relative isolate z-0 min-h-0 flex-1 overflow-hidden">
         <div id={containerId} ref={containerRef} className="absolute inset-0 m-0 p-0" />
+        {engine && <ChartLayer engine={engineRef.current} dark={dark && darkGrid} tick={tick} live={liveGrid} containerRef={containerRef} onChange={markDirty} onEdit={(chart) => setPanel({ kind: 'chart', chart, isNew: false })} />}
         {loadError && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
             <Note tone="warn" className="max-w-md text-left">{loadError}</Note>
@@ -478,6 +608,35 @@ function SheetVue({ tab, setTabs }) {
           </div>
         )}
       </div>
+
+      {stats && stats.count > 1 && (
+        <div className="flex h-6 shrink-0 items-center justify-end gap-4 border-t border-line bg-panel px-3 text-2xs text-fg-muted" data-testid="sheet-stats">
+          {stats.numbers > 0 && <span>Sum <b className="font-medium text-fg">{fmtNum(stats.sum)}</b></span>}
+          {stats.numbers > 0 && <span>Average <b className="font-medium text-fg">{fmtNum(stats.average)}</b></span>}
+          {stats.numbers > 1 && <span>Min <b className="font-medium text-fg">{fmtNum(stats.min)}</b></span>}
+          {stats.numbers > 1 && <span>Max <b className="font-medium text-fg">{fmtNum(stats.max)}</b></span>}
+          <span>Count <b className="font-medium text-fg">{stats.count.toLocaleString()}</b></span>
+          {stats.numbers !== stats.count && <span>Numbers <b className="font-medium text-fg">{stats.numbers.toLocaleString()}</b></span>}
+        </div>
+      )}
+
+      {panel?.kind === 'chart' && engineRef.current?.activeGridSheet() && (
+        <ChartDialog sheet={engineRef.current.activeGridSheet()} chart={panel.chart} isNew={panel.isNew} dark={dark} onClose={() => setPanel(null)} onSave={(c) => saveChart(c, panel.isNew)} />
+      )}
+      {panel?.kind === 'print' && session && (
+        <PrintDialog engine={engineRef.current} sheets={engineRef.current?.readGrid() ?? session.sheets} title={baseOf(session.name)} bordersOf={bordersOf} busy={busy}
+          onApply={applyPrint} onClose={() => setPanel(null)} onPdf={(list) => { void runPrint(list, 'pdf'); }} onPrint={(list) => { void runPrint(list, 'print'); }} />
+      )}
+      {panel?.kind === 'names' && session && <NamesDialog engine={engineRef.current} names={session.names ?? {}} onChange={setNames} onClose={() => setPanel(null)} />}
+      {panel?.kind === 'dedupe' && (
+        <DedupeDialog engine={engineRef.current} onClose={() => setPanel(null)}
+          onDone={(ok, n) => { setPanel(null); if (ok) { sheetChanged(); toast.success(`${n} duplicate row${n === 1 ? '' : 's'} removed`); } else toast.error('The rows could not be removed.'); }} />
+      )}
+      {panel?.kind === 'format' && <FormatDialog engine={engineRef.current} onClose={() => setPanel(null)} onDone={(ok) => { setPanel(null); if (ok) sheetChanged(); else toast.error('The format could not be applied.'); }} />}
+      {panel?.kind === 'find' && session && (
+        <FindAllDialog engine={engineRef.current} sheets={session.sheets} onClose={() => setPanel(null)}
+          onReplaced={(n) => { if (n) sheetChanged(); toast.success(`${n} cell${n === 1 ? '' : 's'} changed`); }} />
+      )}
 
       <ConfirmDialog open={!!confirm} title={confirm?.title ?? ''}
         body={`${session?.name ?? 'The workbook'} has changes that are not saved to a file.`}

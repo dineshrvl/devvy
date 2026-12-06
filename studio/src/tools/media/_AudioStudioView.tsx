@@ -9,6 +9,8 @@ import { decodeFile } from './_audio';
 import { AUDIO_ACCEPT, depthFor, FLAC_DEPTHS, FORMATS, QUALITIES, WAV_DEPTHS } from './_formats';
 import { isAbort, type JobStatus } from './_jobs';
 import { offload } from './_offload';
+import { deviceCaps } from './_device';
+import { audioFormatBlocker, NO_CAPS, type DeviceCaps } from './_engine';
 import { JobBar, saveAudio } from './_progress';
 import { Num, TimeField } from './_fields';
 import { stamp } from './_wave';
@@ -61,6 +63,8 @@ export default function AudioStudioView({ entry }: ToolViewProps) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const [caps, setCaps] = useState<DeviceCaps>(NO_CAPS);
+  useEffect(() => { let live = true; void deviceCaps().then((c) => { if (live) setCaps(c); }); return () => { live = false; }; }, []);
 
   const multi = tool === 'join';
   const main = clips[0] ?? null;
@@ -256,7 +260,7 @@ export default function AudioStudioView({ entry }: ToolViewProps) {
               <Select value={fmt.format} onChange={(v) => setFmt({ format: v, depth: depthFor(v, fmt.depth) })} choices={FORMATS.map(({ value, label }) => ({ value, label }))} /></div>
             {lossy ? <div><div className="mb-1 text-xs text-fg-muted">Bitrate / quality</div><Select value={fmt.quality} onChange={(v) => setFmt({ quality: v })} choices={QUALITIES} /></div>
               : <div><div className="mb-1 text-xs text-fg-muted">Bit depth</div><Select value={fmt.depth} onChange={(v) => setFmt({ depth: v })} choices={fmt.format === 'flac' ? FLAC_DEPTHS : WAV_DEPTHS} /></div>}
-            <div className="text-2xs text-fg-subtle">{fmt.format === 'wav' ? 'WAV is written on this device.' : 'Encoded by the Devvy backend (ffmpeg). If it is offline you get a WAV instead.'}</div>
+            <div className="text-2xs text-fg-subtle">{fmt.format === 'wav' ? 'WAV is written on this device.' : !audioFormatBlocker(fmt.format, caps) ? 'Encoded on this device with the browser\'s own encoder. Nothing is uploaded.' : `${audioFormatBlocker(fmt.format, caps)} The Devvy backend (ffmpeg) encodes it; if the backend is offline you get a WAV instead.`}</div>
           </div>}
         </div>
         <div className="shrink-0 space-y-2 border-t border-line bg-panel p-2">

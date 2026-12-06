@@ -13,10 +13,16 @@ import * as files from '~/platform/files';
 import { _resetDraftsForTests, draftId, getDraft, putDraft } from '@/lib/drafts';
 import { seedLegacyTab } from '@/tabState';
 import { toGrid, emptySheet } from '@/sheet/model';
+import { unzipSync, strFromU8 } from 'fflate';
 import sheetTools from './office';
 
 vi.mock('~/core/registry', () => ({ findEntry: () => undefined, getTool: () => undefined, allTools: () => [], allEntries: () => [], searchEntries: () => [], registerTools: () => {} }));
 vi.mock('~/workbench/monaco', () => ({ monaco: {} }));
+// jsdom has no canvas: the chart library is replaced by a stand-in that records what it is asked to draw.
+const drawn: any[] = [];
+vi.mock('echarts', () => ({ init: () => ({ setOption: (o: any) => { drawn.push(o); }, resize() {}, dispose() {}, getDataURL: () => 'data:image/png;base64,AAAA' }) }));
+const htmlToPdf = vi.fn();
+vi.mock('~/tools/_shared/pdf-export', () => ({ htmlToPdf: (...a: unknown[]) => htmlToPdf(...a) }));
 vi.mock('~/platform/files', async (original) => ({
   ...(await original<typeof import('~/platform/files')>()),
   openFile: vi.fn(), saveFile: vi.fn(), saveFileAs: vi.fn(), saveSupport: vi.fn(() => 'in-place'),
@@ -37,8 +43,19 @@ function asGrid(sheet: any) {
   return { ...copy, load: '1', visibledatarow: [20, 40] };
 }
 const grid = {
-  create: vi.fn((o: any) => { held = { hook: o.hook, sheets: o.data.map(asGrid) }; }), destroy: vi.fn(() => { held = null; }), resize: vi.fn(), exitEditMode: vi.fn(),
+  create: vi.fn((o: any) => {
+    held = { hook: o.hook, sheets: o.data.map(asGrid) };
+    // the engine's cell area, which the chart layer follows
+    const host = document.getElementById(o.container);
+    if (host && !host.querySelector('#luckysheet-cell-main')) { const cells = document.createElement('div'); cells.id = 'luckysheet-cell-main'; host.appendChild(cells); }
+  }),
+  destroy: vi.fn(() => { held = null; document.getElementById('luckysheet-cell-main')?.remove(); }), resize: vi.fn(), exitEditMode: vi.fn(),
   getAllSheets: vi.fn((): any[] => (held ? held.sheets : [])),
+  // what the screen's own tools use: the selection, and writing cells back
+  getRange: vi.fn((): any[] => (held?.selection ? [held.selection] : [])),
+  setRangeValue: vi.fn((rows: any[][], o: { range: string }) => { const m = /^([A-Z]+)(\d+)/.exec(o.range)!; const r0 = Number(m[2]) - 1; const c0 = m[1].charCodeAt(0) - 65; rows.forEach((row, r) => row.forEach((v, c) => { (held.sheets[0].data[r0 + r] ??= [])[c0 + c] = v; })); }),
+  setCellValue: vi.fn((r: number, c: number, v: any, o?: { order?: number }) => { const sheet = held.sheets[o?.order ?? 0]; (sheet.data[r] ??= [])[c] = typeof v === 'string' && v.startsWith('=') ? { f: v, v: null } : { v, m: String(v) }; }),
+  refreshFormula: vi.fn(), scroll: vi.fn(), setSheetActive: vi.fn(), setRangeShow: vi.fn(), setRangeFilter: vi.fn(), setRangeFormat: vi.fn(),
 };
 const lastCreate = () => grid.create.mock.calls[grid.create.mock.calls.length - 1][0];
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
@@ -316,6 +333,222 @@ describe('SheetVue', () => {
     expect(XLSX.read(saveFile.mock.calls[0][1] as Uint8Array, { type: 'array' }).Sheets.Sheet1.B2.v).toBe('from B');
     expect(b.host.querySelector('[data-testid=doc-dirty]')).toBeNull();
     expect(a.host.querySelector('[data-testid=doc-dirty]')).not.toBeNull();
+  });
+
+  describe('charts, print, names and data tools', () => {
+    const tableBytes = () => {
+      const ws = XLSX.utils.aoa_to_sheet([['Month', 'North', 'South'], ['Jan', 10, 20], ['Feb', 15, 18], ['Feb', 15, 18], ['Mar', 12, 25]]);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sales');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Note'], ['March total']]), 'Notes');
+      return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+    };
+    const dialog = (id: string) => document.querySelector(`[data-testid=${id}]`) as HTMLElement | null;
+    const type = async (el: Element | null, value: string) => {
+      expect(el, 'field').toBeTruthy();
+      const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      await act(async () => { Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value); el!.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); });
+    };
+    async function openTable() {
+      const m = await mount('A');
+      openFile.mockResolvedValueOnce(opened('sales.xlsx', tableBytes()));
+      await click(button(m.host, 'Open'));
+      await wait(950);
+      return m;
+    }
+    const menu = async (host: HTMLElement, id: string, item: string) => { await click(host.querySelector(`[data-testid=${id}]`)); await click(host.querySelector(`[data-testid=${item}]`)); };
+
+    it('has no chart add-on to download: the chart tool is its own', async () => {
+      const { host } = await mount('A');
+      expect(host.textContent).not.toMatch(/add-on|Element UI|Vuex/);
+      expect(host.querySelector('[data-testid=sheet-chart-insert]')).not.toBeNull();
+      expect(lastCreate().plugins).toEqual([]);
+      const engine = await import('@/sheet/engine');
+      expect(Object.keys(engine)).not.toContain('enableCharts');
+      expect(Object.keys(engine)).not.toContain('CHART_DEPENDENCIES');
+    });
+
+    it('inserts a chart from the selection, keeps it with the workbook, and writes it to .xlsx as a real chart', async () => {
+      const { host } = await openTable();
+      held.selection = { row: [0, 4], column: [0, 2] };
+      await click(host.querySelector('[data-testid=sheet-chart-insert]'));
+      expect(dialog('chart-dialog')).not.toBeNull();
+      expect((dialog('chart-range') as HTMLInputElement).value).toBe('A1:C5');
+      expect(dialog('chart-dialog')!.textContent).toContain('2 series, 4 points, series in columns.');
+      await type(dialog('chart-type'), 'line');
+      await type(dialog('chart-title'), 'Sales by month');
+      await click(dialog('chart-save'));
+      expect(dialog('chart-dialog')).toBeNull();
+      expect(held.sheets[0].dvCharts).toMatchObject([{ type: 'line', range: 'A1:C5', title: 'Sales by month', width: 480, height: 300 }]);
+      // the chart is drawn over the grid from the cells, and drawn again when they change
+      await wait(800);
+      expect(host.querySelectorAll('[data-testid=sheet-chart]')).toHaveLength(1);
+      const last = () => drawn[drawn.length - 1];
+      expect(last().series.map((x: any) => [x.type, x.name, x.data])).toEqual([['line', 'North', [10, 15, 15, 12]], ['line', 'South', [20, 18, 18, 25]]]);
+      expect(last().xAxis.data).toEqual(['Jan', 'Feb', 'Feb', 'Mar']);
+      const before = drawn.length;
+      held.sheets[0].data[1][1] = { v: 99, m: '99' };
+      await act(async () => { held.hook.cellUpdated(); });
+      await wait(50);
+      expect(drawn.length).toBeGreaterThan(before);
+      expect(last().series[0].data).toEqual([99, 15, 15, 12]);
+      expect(host.querySelector('[data-testid=doc-dirty]')).not.toBeNull();
+      // the draft holds it
+      await wait(1400);
+      expect(((await getDraft(draftId('sheet', 'A')))!.payload as any).sheets[0].dvCharts[0].title).toBe('Sales by month');
+      // and so does the saved file
+      await click(host.querySelector('[data-testid=sheet-save]'));
+      const files2 = unzipSync(saveFile.mock.calls[0][1] as Uint8Array);
+      const chartPart = strFromU8(files2['xl/charts/chart1.xml']);
+      expect(chartPart).toContain('<c:lineChart>');
+      expect(chartPart).toContain('<a:t>Sales by month</a:t>');
+      expect(chartPart).toContain('<c:f>Sales!$B$2:$B$5</c:f>');
+      expect(strFromU8(files2['xl/worksheets/sheet1.xml'])).toContain('<drawing r:id="rId1"/>');
+    });
+
+    it('with one cell selected, charts the whole table; an empty sheet has nothing to chart', async () => {
+      const { host } = await mount('A');
+      await click(host.querySelector('[data-testid=sheet-chart-insert]'));
+      expect(dialog('chart-dialog')).toBeNull();
+      await unmount(mounted[0]);
+      const b = await openTable();
+      held.selection = { row: [2, 2], column: [1, 1] };
+      await click(b.host.querySelector('[data-testid=sheet-chart-insert]'));
+      expect((dialog('chart-range') as HTMLInputElement).value).toBe('A1:C5');
+      await type(dialog('chart-range'), 'nonsense');
+      expect((dialog('chart-save') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('sets up the page, previews the page breaks, and exports the PDF through the backend engine with that set-up', async () => {
+      const { host } = await openTable();
+      held.selection = { row: [3, 3], column: [0, 0] };
+      await click(host.querySelector('[data-testid=sheet-print]'));
+      expect(dialog('print-dialog')).not.toBeNull();
+      expect(dialog('print-summary')!.textContent).toBe('1 page at 100%. Rows per page: 1-5.');
+      await type(dialog('print-orientation'), 'l');
+      await type(dialog('print-paper'), 'Letter');
+      await type(dialog('print-repeat'), '1');
+      await click(dialog('print-break'));
+      expect(dialog('print-summary')!.textContent).toBe('2 pages at 100%. Rows per page: 2-3, 4-5.');
+      expect(held.sheets[0].dvPrint).toMatchObject({ pageSize: 'Letter', landscape: true, repeatRows: 1, breaks: [3] });
+      const preview = (dialog('print-preview') as HTMLIFrameElement).getAttribute('srcdoc')!;
+      expect(preview.match(/<section class="pg"/g)).toHaveLength(2);
+      expect(preview.match(/>Month</g)).toHaveLength(2); // the header row is on both pages
+      htmlToPdf.mockResolvedValueOnce(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+      await click(dialog('print-pdf'));
+      await wait(50);
+      expect(htmlToPdf).toHaveBeenCalledTimes(1);
+      const [, html, opts] = htmlToPdf.mock.calls[0];
+      expect(opts).toMatchObject({ useCssPage: true, pageSize: 'Letter', landscape: true });
+      expect(html).toContain('@page{size:279.4mm 215.9mm;margin:19mm 18mm 19mm 18mm}');
+      expect(saveFileAs.mock.calls[0][0]).toBe('sales.pdf');
+      // the set-up is saved in the workbook
+      await click(button(dialog('print-dialog')!, 'Close'));
+      await click(host.querySelector('[data-testid=sheet-save]'));
+      const sheetXml = strFromU8(unzipSync(saveFile.mock.calls[0][1] as Uint8Array)['xl/worksheets/sheet1.xml']);
+      expect(sheetXml).toContain('<pageSetup paperSize="1" orientation="landscape"/>');
+      expect(sheetXml).toContain('<rowBreaks count="1" manualBreakCount="1"><brk id="3" max="16383" man="1"/></rowBreaks>');
+    });
+
+    it('falls back to a PDF drawn on the device when the backend engine is not running', async () => {
+      const { host } = await openTable();
+      htmlToPdf.mockResolvedValueOnce(null);
+      await menu(host, 'sheet-export', 'export-pdf');
+      await wait(300);
+      expect(saveFileAs).toHaveBeenCalledTimes(1);
+      const blob = saveFileAs.mock.calls[0][1] as Blob;
+      expect(blob.type).toBe('application/pdf');
+      expect(blob.size).toBeGreaterThan(500);
+    });
+
+    it('defines a named range, hands it to the formula engine and writes it to the file', async () => {
+      const { host } = await openTable();
+      held.selection = { row: [1, 4], column: [1, 1] };
+      await menu(host, 'sheet-data', 'data-names');
+      expect((dialog('name-ref') as HTMLInputElement).value).toBe('Sales!$B$2:$B$5');
+      await type(dialog('name-name'), 'A1');
+      expect((dialog('name-add') as HTMLButtonElement).disabled).toBe(true);
+      expect(dialog('names-dialog')!.textContent).toContain('is not a cell address');
+      await type(dialog('name-name'), 'North');
+      await click(dialog('name-add'));
+      expect(dialog('names-dialog')!.querySelectorAll('[data-testid=name-row]')).toHaveLength(1);
+      const { definedNamesNow } = await import('@/sheet/functions');
+      expect(definedNamesNow()).toEqual({ NORTH: 'Sales!$B$2:$B$5' });
+      expect(grid.refreshFormula).toHaveBeenCalled();
+      await click(button(dialog('names-dialog')!, 'Close'));
+      await click(host.querySelector('[data-testid=sheet-save]'));
+      expect(strFromU8(unzipSync(saveFile.mock.calls[0][1] as Uint8Array)['xl/workbook.xml'])).toContain('<definedName name="North">Sales!$B$2:$B$5</definedName>');
+      // opening the file again brings the name back
+      openFile.mockResolvedValueOnce(opened('again.xlsx', saveFile.mock.calls[0][1] as Uint8Array));
+      await click(button(host, 'Open'));
+      const { _sessions } = await import('@/tools/SheetVue');
+      expect(_sessions.get('A').names).toEqual({ North: 'Sales!$B$2:$B$5' });
+    });
+
+    it('removes duplicate rows of the table', async () => {
+      const { host } = await openTable();
+      held.selection = { row: [0, 0], column: [0, 0] };
+      await menu(host, 'sheet-data', 'data-dedupe');
+      expect(dialog('dedupe-summary')!.textContent).toBe('1 duplicate row in A1:C5; 3 stay.');
+      await click(dialog('dedupe-apply'));
+      expect(grid.setRangeValue.mock.calls[0][1]).toEqual({ range: 'A1:C5' });
+      expect(held.sheets[0].data.slice(0, 5).map((r: any[]) => r[0]?.v ?? null)).toEqual(['Month', 'Jan', 'Feb', 'Mar', null]);
+      expect(dialog('dedupe-dialog')).toBeNull();
+    });
+
+    it('finds text in every sheet and replaces it everywhere', async () => {
+      const { host } = await openTable();
+      await menu(host, 'sheet-data', 'data-find');
+      await type(dialog('findall-query'), 'mar');
+      expect(dialog('findall-summary')!.textContent).toBe('2 cells in 2 sheets');
+      expect([...dialog('findall-dialog')!.querySelectorAll('[data-testid=findall-hit]')].map((n) => n.textContent)).toEqual(['SalesA5Mar', 'NotesA2March total']);
+      await type(dialog('findall-swap'), 'Apr');
+      await click(dialog('findall-replace'));
+      expect(grid.setCellValue.mock.calls.map((c) => [c[0], c[1], c[2], c[3]])).toEqual([[4, 0, 'Apr', { order: 0 }], [1, 0, 'Aprch total', { order: 1 }]]);
+      expect(dialog('findall-summary')!.textContent).toBe('0 cells in 0 sheets');
+    });
+
+    it('applies a custom number format to the selection, with a preview of what it shows', async () => {
+      const { host } = await openTable();
+      held.selection = { row: [1, 4], column: [1, 1] };
+      await menu(host, 'sheet-data', 'data-format');
+      expect(dialog('format-sample')!.textContent).toBe('This cell shows: 10');
+      await type(dialog('format-code'), '#,##0.00 "units"');
+      expect(dialog('format-sample')!.textContent).toBe('This cell shows: 10.00 units');
+      await click(dialog('format-apply'));
+      expect(grid.setRangeFormat).toHaveBeenCalledWith('ct', { fa: '#,##0.00 "units"', t: 'n' }, { range: 'B2:B5' });
+      const { formatSample } = await import('@/sheet/SheetPanels');
+      expect([formatSample('yyyy-mm-dd', 45351), formatSample('0.0%', 0.285), formatSample('00000', 42), formatSample('[h]:mm', 1.5), formatSample('General', 7)]).toEqual(['2024-02-29', '28.5%', '00042', '36:00', '7']);
+    });
+
+    it('shows sum, average and count of the selection', async () => {
+      const { host } = await openTable();
+      held.selection = { row: [1, 4], column: [1, 2] };
+      await act(async () => { held.hook.rangeSelect(); });
+      await wait(200);
+      expect(host.querySelector('[data-testid=sheet-stats]')!.textContent).toBe('Sum 133Average 16.625Min 10Max 25Count 8');
+      held.selection = { row: [1, 1], column: [1, 1] };
+      await act(async () => { held.hook.rangeSelect(); });
+      await wait(200);
+      expect(host.querySelector('[data-testid=sheet-stats]')).toBeNull();
+    });
+
+    it('exports the whole workbook as JSON that opens again with its charts and names', async () => {
+      const { host } = await openTable();
+      held.sheets[0].dvCharts = [{ id: 'c1', type: 'column', range: 'A1:C5', left: 10, top: 10, width: 400, height: 250, title: 'Kept' }];
+      await menu(host, 'sheet-export', 'export-json-full');
+      const text = saveFileAs.mock.calls[0][1] as string;
+      expect(JSON.parse(text)).toMatchObject({ format: 'sheetvue-workbook', sheets: [{ name: 'Sales', dvCharts: [{ title: 'Kept' }] }, { name: 'Notes' }] });
+      openFile.mockResolvedValueOnce(opened('whole.json', new TextEncoder().encode(text)));
+      await click(button(host, 'Open'));
+      expect(lastCreate().data.map((x: any) => x.name)).toEqual(['Sales', 'Notes']);
+      expect(lastCreate().data[0].dvCharts[0].title).toBe('Kept');
+      await wait(800);
+      expect(host.querySelectorAll('[data-testid=sheet-chart]')).toHaveLength(1); // drawn without any further action
+      // Save writes the same lossless format back
+      await edit((sheets) => { sheets[0].data[1][1] = { v: 11, m: '11' }; });
+      await click(host.querySelector('[data-testid=sheet-save]'));
+      expect(JSON.parse(saveFile.mock.calls[0][1] as string).format).toBe('sheetvue-workbook');
+    });
   });
 
   it('opens what a v1 collection item stored in the tab state', async () => {

@@ -1,14 +1,62 @@
 # PDF
 
-7 screens, 60 tools. [Back to the index](README.md)
+10 screens, 73 tools. [Back to the index](README.md)
 
+- [Fill PDF Form](#fill-pdf-form)
+- [OCR Languages](#ocr-languages)
 - [PDF Convert](#pdf-convert)
+- [PDF Form Data](#pdf-form-data)
 - [PDF Inspect](#pdf-inspect)
 - [PDF OCR](#pdf-ocr)
 - [PDF Organise](#pdf-organise)
 - [PDF Page Layout](#pdf-page-layout)
 - [PDF Security and Size](#pdf-security-and-size)
 - [PDF Studio](#pdf-studio)
+
+## Fill PDF Form
+
+Fill in the fields of a PDF form beside a view of the pages, then save it. Text, checkboxes, radio buttons, dropdowns, lists and dates. Nothing leaves this device.
+
+Fills in a PDF that has real form fields (an AcroForm, the kind you can click into in a PDF reader). The fields are listed beside the pages, each one is outlined on its page, and the result is saved as a PDF that other readers open with your answers in place.
+
+1. Open the PDF with Open, or drop it on the screen.
+2. Fill in the fields in the panel on the right. Click an outlined field on the page to jump to it in the panel; click in the panel to see where the field is on the page.
+3. Optionally turn on Flatten to make the answers a fixed part of the page.
+4. Press Save (Ctrl or Cmd+S), or Save as to choose a new file.
+
+- Field types: text (one or several lines, with a character limit when the form sets one), checkbox, radio buttons, dropdown (with typing when the form allows it), list, and date. A field is shown with a date picker only when the form itself marks it as a date; the date is written in the pattern the form asks for.
+- Fill form from JSON: Import values reads a JSON file such as {"Name": "Ada Lovelace", "Subscribe": true, "Country": "India"} and puts each value into the field with that name. Export values saves the names and current values of every field in the same shape, which is also the way to find out what the fields are called.
+- Flatten turns the fields into ordinary page content so the answers can no longer be changed in a PDF reader. It cannot be undone, so a flattened file is always saved as a new file ending in -flattened.
+- Without Flatten, Save writes back to the file you opened where the browser or desktop app allows it; otherwise a copy ending in -filled is saved.
+- Required fields that are still empty are listed above the pages. They do not stop you saving.
+- Read-only fields, buttons and signature fields are listed but cannot be changed here. To sign a signature field, use Sign with certificate in PDF Security and Size.
+- Calculations and checks written in JavaScript inside the form are not run, so a total that the form would normally work out is not updated.
+- Text is drawn into the fields with Helvetica, or Noto Sans for Greek, Cyrillic and accented Latin letters. Text in other scripts is stored in the field and drawn by whichever PDF reader opens the file; it cannot be flattened here.
+- A scanned or flat form has no fields. Use the Text tool in PDF Studio to type onto it.
+- Password-protected PDFs must be unlocked first (Unlock in PDF Security and Size).
+
+Also found by searching for: Fill PDF form (`pdf-fill-form`), Flatten PDF form (`pdf-flatten-form`).
+
+## OCR Languages
+
+See which languages text recognition can read, and download more to the Devvy backend: over 120 languages, each a few megabytes.
+
+_needs the backend_
+
+Manages the languages that OCR (reading text from scans and pictures) can recognise. English comes with Tesseract, the recognition engine on the Devvy backend; every other language is a data file that is downloaded once and then works in all OCR tools: Make searchable, Extract text with OCR, and the image text tools.
+
+1. Find the language by typing its name or code in the search box.
+2. Press Download. The size is fetched and shown first; press Download again to start, and watch the progress bar.
+3. When it says Installed, choose that language in any OCR tool.
+
+- The files come from the Tesseract project's own repository on GitHub (tesseract-ocr/tessdata_fast, Apache-2.0 licence). The backend downloads them directly; nothing about your documents is sent anywhere. An internet connection is needed for the download only.
+- Sizes range from under 1 MB to about 15 MB. These are the "fast" models, which are the usual choice: quick, and close to the larger "best" models in accuracy on clean print.
+- Downloaded languages are kept in a tessdata folder inside the app's data folder on the machine where the backend runs, shown at the top of the screen. A file is put in place only after it has arrived completely and passed a size check.
+- Languages marked "With Tesseract" were installed with the engine itself and cannot be removed here. Downloaded ones can be removed to free space.
+- Several languages can be used together on one document. Variants marked "vertical" are for Chinese, Japanese and Korean text written top to bottom.
+- If the backend is not running, or Tesseract is not installed there, the screen says so and nothing can be downloaded.
+
+Also found by searching for: OCR language packs (`ocr-language-packs`).
 
 ## PDF Convert
 
@@ -207,6 +255,85 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Convert with | Best available tries LibreOffice when it is installed, then the browser engine (real text, all scripts), then page images made on this device. Slides are drawn from the file's shapes, text, pictures, tables and charts; animations, SmartArt effects and fonts missing on this machine may look different. One of: Best available, Browser engine (needs the Devvy backend), This device only, LibreOffice on the Devvy backend, if installed | Best available |
+
+## PDF Form Data
+
+List the fields of a PDF form, export their values as JSON, and fill a form from JSON. For filling in by hand, use Fill PDF Form.
+
+### List form fields
+
+Search name: `pdf-form-fields` · runs on the device · updates as you type
+
+Lists every form field in a PDF with its exact name, type, current value, allowed options, and where it sits. Use it to see what a form contains, or to learn the field names before filling it from JSON.
+
+- Position is the page number and the field rectangle in points (1/72 inch) from the top left corner of the page as displayed: x, y, width, height.
+- A radio group or a field shown in several places has one row, with the position of its first appearance and the count of the others.
+- The date pattern is shown only when the form marks the field as a date.
+- A PDF without form fields gives the result "No form fields". Scanned forms and forms flattened earlier have none.
+
+Input:
+
+- PDF form: one file (.pdf, application/pdf). Drop, browse or paste.
+
+### Export form values
+
+Search name: `pdf-form-export` · runs on the device · updates as you type
+
+Reads what has been filled into a PDF form and gives it as JSON, one entry per field. Use it to collect answers from returned forms, or as a template for Fill form from JSON.
+
+Example:
+
+```
+out: {
+  "Name": "Ada Lovelace",
+  "Subscribe": true,
+  "Country": "India",
+  "Interests": ["Maths", "Music"]
+}
+```
+
+Text fields give text, checkboxes true or false, radio groups and dropdowns the chosen option (empty text when nothing is chosen), and lists a list.
+
+- Buttons and signature fields are left out.
+- A text field that is empty gives an empty text, so every fillable field appears.
+
+Input:
+
+- PDF form: one file (.pdf, application/pdf). Drop, browse or paste.
+
+### Fill form from JSON
+
+Search name: `pdf-form-import` · runs on the device · updates as you type
+
+Puts values from JSON into the fields of a PDF form and gives back the filled PDF. Use it when the answers already exist as data, or to fill the same form many times.
+
+1. Add the PDF form.
+2. Paste JSON with one entry per field: the exact field name, then the value. List form fields shows the names, and Export form values gives a ready template.
+3. Download the file ending in -filled, and check the Result tab for anything that was not filled.
+
+Example:
+
+```
+in:  {"Name": "Ada Lovelace", "Subscribe": true, "Country": "India"}
+out: form-filled.pdf with the three fields set
+```
+
+Use text for text fields, true or false for checkboxes, the option text for radio groups and dropdowns, and a list for lists that allow several choices.
+
+- Fields that are not named in the JSON keep what they hold.
+- An entry is skipped, and listed in the Result tab with the reason, when no field has that name, the option does not exist, the text is longer than the field allows, or the field is read-only.
+- A list of {"name": ..., "value": ...} objects is accepted as well.
+- Text beyond Latin, Greek and Cyrillic is stored in the field and drawn by the PDF reader that opens the file; such text cannot be flattened here.
+
+Input:
+
+- PDF form: one file (.pdf, application/pdf). Drop, browse or paste.
+- Values (JSON): text (json). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Flatten: make the answers a fixed part of the page | The fields are removed and their contents drawn onto the page, so the answers can no longer be edited. This cannot be undone. On or off | Off |
+| Also fill read-only fields | Forms mark some fields as not for the person filling in, such as totals. Turn this on to set them anyway. On or off | Off |
 
 ## PDF Inspect
 
@@ -451,7 +578,8 @@ Adds an invisible layer of recognised text to scanned pages, so the PDF can be s
 3. Download the file ending in -searchable. The Notes tab says how many pages were recognised.
 
 - Each page to be read is rendered to a picture on this device, then the PDF and those pictures are sent to your Devvy backend, where Tesseract (an open-source OCR engine) reads them. There is no on-device OCR: if the backend is not running, or Tesseract is not installed there, the tool stops with a message saying so.
-- Only languages installed with Tesseract on the backend can be used; the Notes tab lists them. Choosing the wrong language gives poor text.
+- Languages: English is installed with Tesseract. More than 120 others (including Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, the European languages, Chinese, Japanese, Korean, Arabic, Hebrew and Russian) are downloaded on request: turn on Download missing languages, or use the OCR Languages screen, which shows sizes and progress. The data comes from the Tesseract project on GitHub (tessdata_fast, Apache-2.0), goes to the backend's data folder and is then available to every OCR tool. Downloading needs an internet connection once per language.
+- For a document that mixes languages, add the others under More languages on the same pages. Choosing the wrong language gives poor text; adding languages that are not in the document lowers accuracy.
 - Accuracy depends on the scan. Clean print at 300 DPI reads well; handwriting, low resolution, skewed pages and unusual fonts read poorly. Check important text by eye.
 - A page counts as already having text when it holds 12 or more characters of real text.
 - The page pictures in the PDF are not re-encoded, so their quality is unchanged and the file grows only by the added text.
@@ -463,8 +591,10 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
-| Language of the text | Only languages installed with Tesseract on the Devvy backend can be used. The result lists which ones are installed. One of: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Arabic, Hindi, Tamil, Telugu, Bengali, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Other or several (type the codes) | English |
+| Language of the text | English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed. One of: English, Hindi, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, Afrikaans, Albanian, Amharic, Armenian, Assamese, Azerbaijani, Azerbaijani (Cyrillic), Basque, Belarusian, Bosnian, Breton, Bulgarian, Burmese, Catalan, Cebuano, Cherokee, Chinese (Simplified, vertical), Chinese (Traditional, vertical), Corsican, Croatian, Czech, Danish, Dhivehi, Dutch, Dzongkha, English (Middle), Esperanto, Estonian, Faroese, Filipino, Finnish, French (Middle), Galician, Georgian, Georgian (Old), German (Fraktur), Greek, Greek (Ancient), Haitian Creole, Hebrew, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian (Old), Japanese (vertical), Javanese, Kazakh, Khmer, Korean (vertical), Kurdish (Kurmanji), Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Maltese, Maori, Mongolian, Nepali, Norwegian, Occitan, Odia, Pashto, Persian, Polish, Quechua, Romanian, Sanskrit, Scottish Gaelic, Serbian, Serbian (Latin), Sindhi, Sinhala, Slovak, Slovenian, Spanish (Old), Sundanese, Swahili, Swedish, Syriac, Tajik, Tatar, Thai, Tibetan, Tigrinya, Tongan, Turkish, Ukrainian, Uyghur, Uzbek, Uzbek (Cyrillic), Vietnamese, Welsh, Western Frisian, Yiddish, Yoruba, Other or several (type the codes) | English |
 | Tesseract language codes | Join several with +, for example eng+deu for a document in English and German. Text. Accepts {{variables}}. | eng |
+| More languages on the same pages | For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy. Text. Accepts {{variables}}. |  |
+| Download missing languages | When a chosen language is not installed, fetch its data (about 1 to 15 MB each) from the Tesseract project on GitHub to your Devvy backend before recognising. It stays installed for next time. On or off | Off |
 | Scan resolution | The resolution at which pages are rendered before the text is recognised. Higher reads small print better and takes longer. One of: 200 DPI (faster), 300 DPI (recommended), 400 DPI (small print) | 300 DPI (recommended) |
 | Leave pages that already have text as they are | Turn off to recognise every chosen page again, for example when an earlier text layer is poor. On or off | On |
 | Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
@@ -480,7 +610,8 @@ Gives you the text of each page as plain text. Pages with real text are read dir
 3. The Pages tab shows which pages were read with OCR and which from the text already in the PDF.
 
 - Each page to be read is rendered to a picture on this device, then the PDF and those pictures are sent to your Devvy backend, where Tesseract (an open-source OCR engine) reads them. There is no on-device OCR: if the backend is not running, or Tesseract is not installed there, the tool stops with a message saying so.
-- Only languages installed with Tesseract on the backend can be used; the Notes tab lists them. Choosing the wrong language gives poor text.
+- Languages: English is installed with Tesseract. More than 120 others (including Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, the European languages, Chinese, Japanese, Korean, Arabic, Hebrew and Russian) are downloaded on request: turn on Download missing languages, or use the OCR Languages screen, which shows sizes and progress. The data comes from the Tesseract project on GitHub (tessdata_fast, Apache-2.0), goes to the backend's data folder and is then available to every OCR tool. Downloading needs an internet connection once per language.
+- For a document that mixes languages, add the others under More languages on the same pages. Choosing the wrong language gives poor text; adding languages that are not in the document lowers accuracy.
 - Accuracy depends on the scan. Clean print at 300 DPI reads well; handwriting, low resolution, skewed pages and unusual fonts read poorly. Check important text by eye.
 - On pages with several columns or tables, the order of the text may not match how you would read the page. Try another Page layout setting if the text comes out jumbled.
 - If every chosen page already has text and OCR is not forced, the text is read on this device, but the backend with Tesseract must still be running for the tool to start.
@@ -491,8 +622,10 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
-| Language of the text | Only languages installed with Tesseract on the Devvy backend can be used. The result lists which ones are installed. One of: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Arabic, Hindi, Tamil, Telugu, Bengali, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Other or several (type the codes) | English |
+| Language of the text | English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed. One of: English, Hindi, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, Afrikaans, Albanian, Amharic, Armenian, Assamese, Azerbaijani, Azerbaijani (Cyrillic), Basque, Belarusian, Bosnian, Breton, Bulgarian, Burmese, Catalan, Cebuano, Cherokee, Chinese (Simplified, vertical), Chinese (Traditional, vertical), Corsican, Croatian, Czech, Danish, Dhivehi, Dutch, Dzongkha, English (Middle), Esperanto, Estonian, Faroese, Filipino, Finnish, French (Middle), Galician, Georgian, Georgian (Old), German (Fraktur), Greek, Greek (Ancient), Haitian Creole, Hebrew, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian (Old), Japanese (vertical), Javanese, Kazakh, Khmer, Korean (vertical), Kurdish (Kurmanji), Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Maltese, Maori, Mongolian, Nepali, Norwegian, Occitan, Odia, Pashto, Persian, Polish, Quechua, Romanian, Sanskrit, Scottish Gaelic, Serbian, Serbian (Latin), Sindhi, Sinhala, Slovak, Slovenian, Spanish (Old), Sundanese, Swahili, Swedish, Syriac, Tajik, Tatar, Thai, Tibetan, Tigrinya, Tongan, Turkish, Ukrainian, Uyghur, Uzbek, Uzbek (Cyrillic), Vietnamese, Welsh, Western Frisian, Yiddish, Yoruba, Other or several (type the codes) | English |
 | Tesseract language codes | Join several with +, for example eng+deu for a document in English and German. Text. Accepts {{variables}}. | eng |
+| More languages on the same pages | For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy. Text. Accepts {{variables}}. |  |
+| Download missing languages | When a chosen language is not installed, fetch its data (about 1 to 15 MB each) from the Tesseract project on GitHub to your Devvy backend before recognising. It stays installed for next time. On or off | Off |
 | Scan resolution | The resolution at which pages are rendered before the text is recognised. Higher reads small print better and takes longer. One of: 200 DPI (faster), 300 DPI (recommended), 400 DPI (small print) | 300 DPI (recommended) |
 | Use OCR on every page, even pages that have text | Useful when the stored text is garbled or was made by a poor earlier OCR. On or off | Off |
 | Page layout | Tells the recogniser how the text is arranged on the page. Automatic suits most pages. One of: Automatic, One column of text, One block of text, Scattered text (forms, receipts) | Automatic |
@@ -1119,7 +1252,7 @@ Input:
 
 ## PDF Security and Size
 
-Password protect, unlock and restrict PDFs, strip metadata and make files smaller.
+Password protect, unlock and restrict PDFs, sign them with a certificate and check signatures, search and redact text, strip metadata and make files smaller.
 
 ### Protect
 
@@ -1221,6 +1354,134 @@ Input:
 | New password | Text. Accepts {{variables}}. |  |
 | New owner password | Defaults to the new password. Text. Accepts {{variables}}. |  |
 
+### Sign with certificate
+
+Search name: `pdf-sign-certificate` · runs on the backend · press Run
+
+Signs a PDF with a digital certificate. Unlike a drawn signature, this is a cryptographic seal: any PDF reader can check that the file has not been changed since signing and see which certificate signed it. The signature follows the PAdES standard used for electronic signatures in the EU and elsewhere.
+
+1. Add the PDF and your certificate file (.p12 or .pfx, also called PKCS#12), and type the certificate's password.
+2. Optionally add a name, reason and location, and the address of a timestamp server.
+3. For a signature that shows on a page, turn on the signature box and give its page, position and size. To place it by dragging, open the PDF in PDF Studio and choose Certificate.
+4. Press Run and download the file ending in -signed. Check it with Verify signatures.
+
+- The PDF, the certificate file and its password are sent to your Devvy backend, which signs the file with pyHanko. They are held in memory for that one request, are not written to disk, kept or logged. There is no on-device version: without the backend the tool stops with "Backend not connected".
+- Whether other people's readers show the signer as trusted depends on the certificate. One issued by a recognised certificate authority is trusted; a self-signed or test certificate shows as "validity unknown" or "not verified", because anyone can make one. The Result tab says which kind yours is.
+- No certificate? Create a test certificate makes a self-signed one for trying this out. It is not trusted by others.
+- The signature is added to the end of the file without rewriting it, so signatures already on the PDF stay valid. Sign last: editing the file afterwards, other than adding more signatures or filling form fields, makes the signature show as invalid.
+- Without a timestamp server the level is PAdES B-B and the time comes from the backend's own clock. With one it is PAdES B-T. Long-term validation data (B-LT, B-LTA) is not added.
+- On a page that is stored rotated, the signature box is placed where you ask but its text follows the page's own direction.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+- Certificate (.p12 or .pfx): one file (.p12, .pfx, application/x-pkcs12). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Certificate password | Sent to your Devvy backend with the certificate for this one signing. Neither is stored or written to any log. Text. Accepts {{variables}}. |  |
+| Name to show | Text. Accepts {{variables}}. |  |
+| Reason | Text. Accepts {{variables}}. |  |
+| Location | Text. Accepts {{variables}}. |  |
+| Timestamp server | The address of an RFC 3161 timestamp server, often given by whoever issued your certificate. With one, the signature also proves when it was made, from the server's clock instead of this computer's. The server receives a fingerprint of the signature, not the document. Text. Accepts {{variables}}. |  |
+| Show a signature box on a page | Without it the signature is invisible on the pages and shows only in the reader's signature panel. To place the box by dragging, use Certificate in PDF Studio. On or off | Off |
+| Page | Number, from 1 | 1 |
+| From the left edge | Number, from 0 (mm) | 20 mm |
+| From the top edge | Number, from 0 (mm) | 20 mm |
+| Width | Number, from 8 (mm) | 70 mm |
+| Height | Number, from 4 (mm) | 25 mm |
+| PDF password | Text. Accepts {{variables}}. |  |
+
+### Verify signatures
+
+Search name: `pdf-verify-signatures` · runs on the backend · press Run
+
+Reads every certificate signature in a PDF and reports, for each one, who signed it, when, whether the document was changed after signing, and whether the signer's identity can be trusted.
+
+1. Add the signed PDF and press Run.
+2. Read the Summary tab first, then the tab for each signature.
+3. To check a signer that your computer does not already trust, add the root certificate of their certificate authority and run again.
+
+- Integrity and trust are separate. Integrity: the signed content has not been altered. Trust: the certificate chains to a root you trust, so the name in it means something. A signature can be intact and still untrusted.
+- Trust is not established without a trusted root. A self-signed or test certificate always shows "Trust is not established": it proves the file is unchanged since signing, but not who signed it, because anyone can make such a certificate.
+- Changes after signing are reported in three grades: none; changes that signing allows (filling form fields, adding further signatures or timestamps); and changes that it does not allow, which are shown as a problem. If the signed bytes themselves were altered the signature is reported as broken.
+- The signing time is proof only when it comes from a timestamp server. Otherwise it is whatever the signer's computer clock said.
+- Revocation is not checked: the check works offline and does not ask the issuer whether a certificate has been withdrawn since.
+- A drawn or typed signature placed as a picture is not a certificate signature and is not listed here.
+- The PDF is sent to your Devvy backend, which checks it with pyHanko. There is no on-device version.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+- Trusted root certificates (optional): one or more files (.pem, .crt, .cer, .der). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Also trust this computer's certificate store | The certificate authorities trusted by the operating system where the Devvy backend runs. Turn off to trust only the root certificates you add here. On or off | On |
+| PDF password | Text. Accepts {{variables}}. |  |
+
+### Create a test certificate
+
+Search name: `pdf-test-certificate` · runs on the backend · press Run
+
+Makes a self-signed certificate and private key in one password-protected .p12 file, so you can try Sign with certificate without buying a certificate.
+
+1. Type a name and a password.
+2. Press Run and download test-certificate.p12.
+3. Use the file and the password in Sign with certificate, or with Certificate in PDF Studio.
+
+- Not trusted by others. Anyone can make a certificate like this with any name in it, so a PDF reader will show signatures made with it as "validity unknown" or "signer not verified". It still proves that the file has not changed since it was signed.
+- For signatures that other people's software accepts, get a certificate from a recognised certificate authority or your organisation.
+- The certificate is made on your Devvy backend (RSA 2048-bit, SHA-256) and returned as a file. Nothing is kept there: if you lose the file or its password, make a new one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Name in the certificate | Text. Accepts {{variables}}. | Test Signer |
+| Password for the certificate file | You will need it each time you sign with this certificate. Text. Accepts {{variables}}. |  |
+| Valid for | Number, from 1 to 3650 (days) | 365 days |
+
+### Search and redact
+
+Search name: `pdf-search-redact` · runs on the device · updates as you type
+
+Finds text throughout a PDF and removes it for good. First it lists every match so that you can review them; when you turn on Apply, each match is covered with a black box and the text underneath is removed from the file itself, not just hidden.
+
+1. Add the PDF. Type the words or phrases to remove, one per line, and turn on any ready-made patterns.
+2. Read the Matches tab: page, what was found and where. Adjust the search until the list is what you want removed.
+3. Turn on Apply the redactions and download the file ending in -redacted.
+4. Open the result and search it for the words, to see for yourself that they are gone.
+
+- With the Devvy backend (pikepdf and qpdf): the PDF is uploaded to it. Under each box the letters are deleted from the page content, pictures are cropped so the covered part is painted over, vector shapes wholly inside are deleted, and links, comments and form fields are removed. The rest of the page stays real text that can be selected and searched. After editing, the page is read back as a text extractor would read it; if any covered letter is still found, the page is not trusted and is turned into a picture instead.
+- A page the backend cannot edit safely is replaced with a 200 DPI picture of itself with the boxes painted in, and the Result tab names the page and the reason. This happens for text in legacy Asian or vertical encodings, fonts without size information, pictures stored as stencils or in formats that cannot be rewritten (such as JBIG2 or JPEG 2000 with unusual colour), and damaged page content.
+- Without the backend: Best available falls back to this device, which cannot edit page content. Every page with a match is replaced with a picture, so its covered content is gone but so is its selectable text. The search on this device estimates where a match sits from the width of its line, so the boxes are made slightly larger.
+- When any page is replaced with a picture the file is rebuilt, and bookmarks, fillable form fields and attachments are not kept. When the backend edits every page, they are kept.
+- What the search can miss: text inside pictures and scans (run OCR first, or draw boxes by hand in PDF Studio), text that the PDF stores in an order different from how it reads, and words broken by a hyphen at a line end. Phrases are matched across a line break. Always review the list.
+- Card numbers are listed only when their check digit is valid, which filters out most other long numbers. Phone numbers are 7 to 15 digits with common separators and will also match other numbers of that shape.
+- Not searched: bookmarks, attachments, form field names and the file name. Remove metadata clears the title, author and XMP block. A certificate signature on the file stops being valid once the file is changed.
+- To choose areas by eye, or to drop individual matches before applying, use Redact in PDF Studio: Mark matches there makes each match a box you can delete.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Words or phrases, one per line | Text. Accepts {{variables}}. |  |
+| Email addresses | On or off | Off |
+| Phone numbers | 7 to 15 digits, with or without a country code. Other long numbers written with spaces or dashes can match too, so review the list. On or off | Off |
+| Card numbers | 13 to 19 digits that pass the card check sum. On or off | Off |
+| US social security numbers | On or off | Off |
+| IBAN account numbers | On or off | Off |
+| Dates written in digits | 03/04/2021 or 2021-04-03. On or off | Off |
+| Pattern (regular expression) | For anything with a fixed shape, such as invoice or case numbers. Text. Accepts {{variables}}. |  |
+| Match capitals exactly | On or off | Off |
+| Whole words only | So that "art" does not match inside "party". On or off | Off |
+| Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
+| Apply the redactions | Off: only list what was found, so that you can review it. On: make the redacted PDF. On or off | Off |
+| Method | Remove text takes the covered letters out of the file and leaves the rest of the page selectable. Page becomes a picture replaces each affected page with an image of itself, which also removes the content but loses the selectable text of that page. One of: Remove text (backend), else picture, Remove text: Devvy backend only, Page becomes a picture: this device | Remove text (backend), else picture |
+| Also remove metadata (title, author, XMP) | On or off | Off |
+| Also remove hidden layers | Deletes the content of layers that are switched off, which a reader could switch back on. Needs the Devvy backend. On or off | Off |
+
 ### Remove metadata
 
 Search name: `pdf-remove-metadata` · runs on the device · updates as you type
@@ -1228,7 +1489,7 @@ Search name: `pdf-remove-metadata` · runs on the device · updates as you type
 Removes the information a PDF carries about itself: title, author, the software that made it, creation and change dates, and XMP metadata (a hidden block of descriptive data). Use it before sharing a file publicly.
 
 - The Removed tab lists what was found and taken out.
-- This does not touch what is on the pages. Names in the text, comments, attachments and data inside embedded photos all stay. To remove visible content, use Redact in PDF Studio.
+- This does not touch what is on the pages. Names in the text, comments, attachments and data inside embedded photos all stay. To remove visible content, use Search and redact, or Redact in PDF Studio.
 - Password-protected PDFs must be unlocked first (Unlock in PDF Security and Size).
 
 Input:
@@ -1251,7 +1512,10 @@ Makes a PDF smaller, mostly by reducing its pictures: each one is scaled down to
 
 - DPI (dots per inch) here is how many picture pixels are kept per inch of page. Pictures already below the target are left alone.
 - This is lossy: picture detail that is removed cannot be brought back, so keep the original. Text and line drawings stay sharp at every setting.
-- On the backend: every image type is handled, including pictures with transparency; page content is repacked; duplicate and unused data is removed. If Ghostscript is installed there and you use a plain preset (no custom values, grayscale or metadata removal), it is tried as well and the smaller result is returned. This usually gives the smallest file. The PDF is uploaded to the backend. The Result tab names the engine that produced the file you got: "Devvy backend (pypdf and Pillow)" or "Devvy backend (Ghostscript)".
+- On the backend: every image type is handled, including pictures with transparency; page content is repacked; duplicate and unused data is removed. Then qpdf packs the file: objects go into compressed object streams, Flate data is squeezed at the highest level, and fonts and pictures that no page uses are dropped. The PDF is uploaded to the backend. The Result tab names the engines that produced the file you got, for example "Devvy backend (pypdf, Pillow and qpdf)".
+- Fast web view (linearise) reorders the file so that the first page can be shown while the rest is still downloading. It needs the backend and makes the file slightly larger; turn it on for PDFs that are opened from a website.
+- Ghostscript is not part of Devvy (its licence, AGPL, does not allow it to be shipped with this app). If you have installed it yourself where the backend runs, a plain preset also tries it and the smaller result is returned.
+- PDF/A conversion is not offered. PDF/A is the archival form of PDF: fonts embedded, colours tied to a colour profile, no encryption or scripts. Converting an existing file to it reliably means re-rendering fonts and colours, which needs Ghostscript or a commercial engine, and Devvy includes neither. A file that is already PDF/A keeps its PDF/A marker through compression only when its pictures are left untouched.
 - On this device: only ordinary JPEG pictures and plainly stored lossless pictures are re-encoded. One-bit scans, CMYK JPEGs, colour-keyed and very small pictures are left as they are, and duplicates are not merged, so the saving is usually smaller. Each picture is decoded and re-encoded in the browser, which can be slow on large scans. Bookmarks and form fields are kept unless you turn on Drop unused data.
 - When the backend is offline: Best available switches to this device without asking, and the Result tab shows "Compressed with: This device". Choosing Devvy backend stops with "Backend not connected". The two device-only options can be changed only while This device only is selected; in the automatic fallback their current values apply (by default lossless pictures are converted and unused data is kept).
 - If the result would not be smaller, no file is made and the result says the PDF is already compact.
@@ -1268,32 +1532,37 @@ Input:
 | JPEG quality | Lower gives a smaller file with more visible blur and blockiness in pictures. Slider from 10 to 95 % | 65 % |
 | Convert pictures to grayscale | Removes colour from the pictures for a further saving. Coloured text and drawings are not changed. On or off | Off |
 | Remove metadata (title, author, XMP, thumbnails) | On or off | Off |
+| Fast web view (linearise) | Arranges the file so a browser can show the first page before the whole file has downloaded. Useful for PDFs served from a website. Done on the Devvy backend only; it adds a little to the size. On or off | Off |
 | Compress with | Best available uses the backend when it is running and this device otherwise. The file never leaves your machine unless your backend is hosted elsewhere. One of: Best available, Devvy backend, This device only | Best available |
 | Also convert lossless pictures to JPEG | Big savings for scans and photos. Turn off to keep screenshots and line art pixel-exact. On or off | On |
 | Drop unused data (also drops bookmarks and form fields) | On or off | Off |
 
 ## PDF Studio
 
-View, search, organise, annotate, sign, crop, capture and redact a PDF in one place, by working directly on the pages. Nothing leaves this device.
+View, search, organise, annotate, sign, crop, capture, redact and fill in a PDF in one place, by working directly on the pages. Everything is done on this device except true redaction and certificate signing, which use the Devvy backend.
 
-One screen for working directly on the pages of a PDF: read and search it, reorder, rotate and delete pages, type text, draw, highlight, sign, crop, black out content, save a picture of a page, and present it full screen. Everything happens on this device and is saved as a new PDF.
+One screen for working directly on the pages of a PDF: read and search it, reorder, rotate and delete pages, type text, draw, highlight, sign, crop, black out content, fill in form fields, sign with a certificate, save a picture of a page, and present it full screen. The result is saved as a new PDF. Two jobs send the PDF to your Devvy backend: redaction that removes the text itself, and certificate signing. Everything else happens on this device.
 
 1. Open a PDF by dropping it on the screen or with Choose PDF.
 2. Pick a tool from the bar, or press its letter key, then click or drag on the page. Select (V) moves, resizes and deletes the things you added.
 3. Use the thumbnails on the left to jump between pages, or the grid (G) to see all pages at once.
-4. Press Save PDF (Ctrl or Cmd+S). The result downloads as a new file ending in -edited; the original is not changed.
+4. Press Save PDF (Ctrl or Cmd+S) and choose where to put the new file, suggested with a name ending in -edited. The original is not changed. In browsers without a save dialog the file is downloaded.
 
 - PDF Viewer: scroll or use the arrow keys to read, zoom with + and -, or fit the width or the whole page. Find in document (Ctrl or Cmd+F) ignores capitals and Enter goes to the next match. A phrase that breaks across two lines may not be found, and scanned pages have no text to search.
 - PDF Editor: the Text tool (T) adds new text where you click. Enter finishes, Shift+Enter starts a new line, and a double-click with Select reopens it. Text that is already in the PDF cannot be changed.
 - PDF Organizer: open the grid (G), drag pages to reorder them, and hover a page to rotate or delete it. The thumbnails at the side work the same way, and R rotates the current page.
 - Annotate PDF: Draw (D) is a freehand pen and Highlight (H) marks a rectangle you drag, each in a colour you choose. A highlight is an area on the page, not attached to the words under it.
-- Sign PDF: Sign (S) asks you once to draw your signature or type your name, then each click places it; drag it or its corner to move and resize it. The signature is remembered in this browser for next time. It is a picture of a signature, not a certificate-based digital signature.
-- Redact PDF: Redact (X) covers areas with black boxes. On saving, each page with a redaction is rebuilt as a picture (200 DPI), so the covered text and images are gone from the file. The rest of that page can then no longer be selected or searched.
+- Sign PDF: Sign (S) asks you once to draw your signature or type your name, then each click places it; drag it or its corner to move and resize it. The signature is remembered in this browser for next time. It is a picture of a signature. For a signature that proves the file has not changed, use Certificate (K).
+- Redact PDF: Redact (X) covers areas with black boxes that are applied when you save. With the method "Remove text", the PDF is sent to your Devvy backend, which takes the covered letters, pictures, vector shapes, links, comments and form fields out of the file and leaves the rest of the page as real text you can still select and search. With "Page becomes a picture", or when the backend is not running, each affected page is rebuilt on this device as a 200 DPI picture: the covered content is gone, and so is the selectable text of that page. A page the backend cannot edit safely (for example text in a legacy Asian encoding or a picture format it cannot rewrite) is also rebuilt as a picture, and the message after saving says which pages and why.
+- Search and redact: with Redact chosen, pick Word or phrase, a ready pattern (email addresses, phone numbers, card numbers, US social security numbers, IBANs, dates) or your own regular expression, and press Mark matches. Every match becomes a pending black box. Review them: with Select, click a box and press Delete to keep that text, or Undo to remove them all. Nothing is removed until you save. The backend finds matches from the exact position of each letter; without it, positions are estimated on this device and the boxes are slightly larger. Card numbers are marked only when their check digit is valid. Scanned pages have no text to search, and a phrase is found only where the PDF stores its letters in reading order.
+- Remove metadata leaves the title, author and other document information out of the saved file. Remove hidden layers (backend only) deletes the content of layers that are switched off. Redaction does not look inside bookmarks, attachments or the names of form fields; check those separately. A certificate signature already on the file stops being valid once the file is changed.
+- Fill form fields: Form (F) lists the fields of a PDF form in a panel on the right and outlines them on the pages; click one on the page to jump to it. When you save in PDF Studio, the fields you filled become a fixed part of the page (flattened) and the other fields are no longer fillable. To keep a form fillable, or to import and export values as JSON, use Fill PDF Form. Changes to fields are not part of Undo.
+- Sign with a certificate: Certificate (K) signs the edited PDF with your certificate file (.p12 or .pfx) and its password. Drag on a page to place a visible signature box, or leave it out for an invisible signature; you can show your drawn signature inside the box. Optionally give a name, reason, location and the address of an RFC 3161 timestamp server. Press Sign and save. A PDF you have not edited here is signed exactly as it is, so earlier signatures on it stay valid; if you have made edits, they are saved into a rebuilt file first and that file is signed. The PDF, the certificate and the password are sent to your Devvy backend for signing; they are held in memory for that one request and are not stored or written to logs, and the password is cleared from the screen afterwards. The signature (PAdES) is the last change to the file: editing it later makes the signature show as invalid. A self-signed or test certificate proves the file is unchanged but not who signed it. Check signatures with Verify signatures in PDF Security and Size.
 - Crop PDF: with Crop (C), drag the area to keep, adjust it with the corners or the millimetre boxes, then press Crop this page or Crop all pages. Cropping hides the outside area but it is still stored in the file, so use Redact for anything sensitive.
 - Page screenshot: Capture (A) saves or copies a picture of the whole current page, or of an area you drag, at 96 to 600 DPI as PNG or JPEG, including the things you added. Copy always puts a PNG on the clipboard.
 - Present PDF: Present (P) shows one page at a time full screen. The arrow keys, Space or a click move forward, a click on the left third goes back, and Esc leaves. When the screen is opened through Present PDF, the show starts as soon as a file is chosen.
-- After saving, the text, drawings, highlights and signatures you added are part of the page and cannot be edited again. Bookmarks are not kept in the saved file, and form fields may stop being fillable.
+- After saving, the text, drawings, highlights and signatures you added are part of the page and cannot be edited again. Bookmarks are not kept in the saved file, form fields stop being fillable, and layers that were switched off may become visible unless you remove them.
 - Nothing is saved automatically. Undo (Ctrl or Cmd+Z) goes back up to 100 steps, and opening another file discards unsaved changes.
 - Press ? for the full list of keyboard shortcuts.
 
-Also found by searching for: PDF Studio (`pdf-studio`), PDF Viewer (`pdf-viewer`), PDF Editor (`pdf-editor`), PDF Organizer (`pdf-organizer`), Annotate PDF (`pdf-annotate`), Sign PDF (`pdf-sign`), Redact PDF (`pdf-redact`), Crop PDF (`pdf-crop`), Page screenshot (`pdf-screenshot`), Present PDF (`pdf-presentation`).
+Also found by searching for: PDF Studio (`pdf-studio`), PDF Viewer (`pdf-viewer`), PDF Editor (`pdf-editor`), PDF Organizer (`pdf-organizer`), Annotate PDF (`pdf-annotate`), Sign PDF (`pdf-sign`), Redact PDF (`pdf-redact`), Crop PDF (`pdf-crop`), Page screenshot (`pdf-screenshot`), Present PDF (`pdf-presentation`), Fill form fields in PDF Studio (`pdf-studio-form`), Search and redact on the page (`pdf-search-redact-studio`), Sign with certificate: place on the page (`pdf-sign-certificate-place`).

@@ -100,3 +100,9 @@ export function timecode(t: number, fps: number): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(frame)}`;
 }
+
+/** How many thumbnails fit across a timeline: one per thumbnail width, between 6 and 40. */
+export function stripCount(laneWidth: number, height: number, aspect: number): number {
+  const each = Math.max(8, height * (aspect > 0 && isFinite(aspect) ? aspect : 16 / 9));
+  return Math.min(40, Math.max(6, Math.round(laneWidth / each)));
+}

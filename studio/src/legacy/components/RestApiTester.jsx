@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolveTemplate } from '~/core/variables';
+import { useStore } from '~/state/store';
 import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
-  Badge, Button, Field, Handle, Icon, IconButton, MissingVars, Note, Panel, PanelGroup, SecretInput, SecretNotice, Segmented, Select, Switch, TextInput,
-  cn, copyText, downloadText, editorOptions, formatBytes, readOnlyEditorOptions, useAppTheme, useBackend, useVars, BACKEND_URL,
+  Badge, Button, Field, Handle, Icon, IconButton, MissingVars, Note, Panel, PanelGroup, Segmented, Select, Switch, TextInput,
+  cn, copyText, downloadText, editorOptions, formatBytes, openScreen, readOnlyEditorOptions, useAppTheme, useBackend, useVars, BACKEND_URL,
 } from '@/kit';
 import KeyValueTable from '@/api/KeyValueTable';
 import RestSidebar from '@/api/RestSidebar';
@@ -12,17 +14,26 @@ import {
   METHODS, buildRequest, defaultState, emptyRow, emptySecrets, fromTabData, isReference, isSensitiveName, mergeSecrets, paramsFromUrl, rid,
   splitSecrets, syncUrl, toTabData, urlWithParams,
 } from '@/api/rest-model';
-import { CODE_TARGETS, TEST_TYPES, historyEntry, loadCollection, loadHistory, parseCurl, runTests, saveCollection, saveHistory, toCode } from '@/api/rest-io';
-import { readTokenResponse, send, tokenRequest } from '@/api/rest-send';
+import { CODE_TARGETS, COLLECTION_EVENT, TEST_TYPES, authRefsOf, historyEntry, loadCollection, loadHistory, parseCurl, saveCollection, saveHistory, toCode } from '@/api/rest-io';
+import { send } from '@/api/rest-send';
+import RestAuthPanel from '@/api/RestAuthPanel';
+import RestScripts from '@/api/RestScripts';
+import RestRunner from '@/api/RestRunner';
+import RestGraphql from '@/api/RestGraphql';
+import RestRealtime from '@/api/RestRealtime';
+import RestCookies from '@/api/RestCookies';
+import { introspectionRequestBody, listOperations } from '@/api/rest-graphql';
+import { fromStored as realtimeFromStored } from '@/api/rest-realtime';
+import { jarIdFor } from '@/api/rest-cookies';
+import { commitVars, currentVars, executeRequest, mergeVars, onVarsChange, persistScriptVars, setPersistScriptVars } from '@/apitools/engine';
+
+/** Where a gRPC collection item is handed to the gRPC Tester screen. */
+export const GRPC_HANDOFF = 'devvy:grpc:open';
 
 /** What a tab holds only while the app runs: the last response and chosen files. */
 const session = new Map();
-const sessionOf = (tabId) => { if (!session.has(tabId)) session.set(tabId, { response: null, error: '', tests: [], files: {} }); return session.get(tabId); };
+const sessionOf = (tabId) => { if (!session.has(tabId)) session.set(tabId, { response: null, error: '', tests: [], logs: [], files: {} }); return session.get(tabId); };
 
-const AUTH_TYPES = [
-  { value: 'none', label: 'No auth' }, { value: 'bearer', label: 'Bearer token' }, { value: 'basic', label: 'Basic auth' },
-  { value: 'apikey', label: 'API key' }, { value: 'oauth2', label: 'OAuth 2.0 (client credentials)' }, { value: 'awsv4', label: 'AWS Signature v4' },
-];
 const BODY_TYPES = [
   { value: 'none', label: 'None' }, { value: 'json', label: 'JSON' }, { value: 'text', label: 'Text' }, { value: 'xml', label: 'XML' },
   { value: 'form', label: 'Form (URL-encoded)' }, { value: 'multipart', label: 'Multipart form' }, { value: 'binary', label: 'File' }, { value: 'graphql', label: 'GraphQL' },
@@ -33,7 +44,15 @@ const filled = (rows) => rows.filter((r) => r.enabled && r.key).length;
 export default function RestApiTester({ tab, setTabs, editorTheme }) {
   const { monacoTheme } = useAppTheme();
   const theme = editorTheme || monacoTheme;
-  const { vars, envName, resolve } = useVars();
+  const { vars: envVars, envName } = useVars();
+  const activeEnvId = useStore((st) => st.activeEnvId);
+  const jar = jarIdFor(activeEnvId);
+  // Variables a request sees: collection variables, the environment, and what scripts set this session.
+  const [varTick, setVarTick] = useState(0);
+  useEffect(() => onVarsChange(() => setVarTick((n) => n + 1)), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const vars = useMemo(() => mergeVars(currentVars()), [envVars, varTick]);
+  const resolve = useCallback((text) => resolveTemplate(text ?? '', mergeVars(currentVars())), []);
   const backend = useBackend();
   const tabId = tab.tabId;
   const mem = sessionOf(tabId);
@@ -56,11 +75,17 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
   const [collection, setCollection] = useState(loadCollection);
   const [history, setHistory] = useState(loadHistory);
   const [savedId, setSavedId] = useState(tab.data?.localRequestId ?? null);
+  // Steps saved from another screen (the gRPC Tester) appear without reopening this one.
+  useEffect(() => { const on = () => setCollection((c) => { const next = loadCollection(); return JSON.stringify(next) === JSON.stringify(c) ? c : next; }); window.addEventListener(COLLECTION_EVENT, on); return () => window.removeEventListener(COLLECTION_EVENT, on); }, []);
   const [curlOpen, setCurlOpen] = useState(false);
   const [curlText, setCurlText] = useState('');
   const [codeTarget, setCodeTarget] = useState('curl');
   const [codeSecrets, setCodeSecrets] = useState(false);
-  const [tokenBusy, setTokenBusy] = useState(false);
+  const [kind, setKind] = useState(tab.data?.kind === 'realtime' ? 'realtime' : 'http');
+  const [realtime, setRealtime] = useState(() => realtimeFromStored(tab.data?.realtime));
+  const [overlay, setOverlay] = useState(null);
+  const [runFolder, setRunFolder] = useState('');
+  const [persistVars, setPersistVars] = useState(persistScriptVars);
   const abortRef = useRef(null);
   const binaryInput = useRef(null);
 
@@ -80,6 +105,13 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
     writeTab(next);
   }, [writeTab]);
   const setSecret = (patch) => writeTab(stateRef.current, patch);
+  // WebSocket and SSE settings live beside the HTTP request in the tab. Sensitive header values are not stored.
+  const storeRealtime = (nextKind, next) => {
+    const headers = (next.headers ?? []).map((h) => (h.value && isSensitiveName(h.key) && !isReference(h.value) ? { ...h, value: '' } : h));
+    setTabs((prev) => prev.map((t) => (t.tabId === tabId ? { ...t, data: { ...t.data, kind: nextKind, realtime: { ...next, headers } } } : t)));
+  };
+  const changeRealtime = (next) => { setRealtime(next); storeRealtime(kind, next); };
+  const changeKind = (k) => { setKind(k); storeRealtime(k, realtime); };
   const setKeep = (on) => setTabs((prev) => prev.map((t) => (t.tabId === tabId ? { ...t, data: { ...t.data, __keepSecrets: on } } : t)));
 
   // v1 kept auth fields in tab.data, which is written to disk. Move them to memory once.
@@ -102,71 +134,94 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
 
   /* ---- sending ---- */
   const engineFor = () => (state.options.engine === 'auto' && backend.up === false ? 'browser' : state.options.engine);
+  const sendOptions = () => ({ timeout: 30, follow: true, verifyTls: stateRef.current.options.verifyTls });
+  const operations = useMemo(() => (state.bodyType === 'graphql' ? listOperations(state.graphqlQuery) : []), [state.bodyType, state.graphqlQuery]);
   const sendRequest = async () => {
     if (loading) return;
-    let built;
-    try { built = buildRequest(stateRef.current, secrets, vars, mem.files); }
-    catch (e) { mem.response = null; mem.tests = []; mem.error = e.message; bump((n) => n + 1); return; }
+    const fail = (message) => { mem.response = null; mem.tests = []; mem.logs = []; mem.error = message; bump((n) => n + 1); };
+    const cur = stateRef.current;
+    if (cur.authType === 'ntlm') return fail('NTLM is not supported. Choose another auth type in the Auth tab.');
+    if (cur.bodyType === 'graphql' && !['GET', 'HEAD'].includes(cur.method) && operations.length > 1 && !operations.some((o) => o.name && o.name === cur.graphqlOperation)) return fail('The GraphQL document has several operations. Choose the one to send in the Body tab.');
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setLoading(true);
-    const o = stateRef.current.options;
     try {
-      const res = await send(built, engineFor(), { timeout: o.timeout, follow: o.follow, verifyTls: o.verifyTls, signal: ctrl.signal });
-      mem.response = res; mem.error = '';
-      mem.tests = runTests(stateRef.current.tests, res, (s) => resolve(s).text);
-      if (res.via === 'browser' && o.engine === 'auto') mem.error = 'Sent from the browser because the Devvy backend is not running. CORS rules apply, and cookies and some headers are hidden.';
-      setHistory((h) => saveHistory([historyEntry(stateRef.current, res), ...h]));
-    } catch (e) {
-      if (e?.name === 'AbortError') { mem.error = 'Cancelled.'; mem.response = null; mem.tests = []; }
-      else {
-        mem.response = null; mem.tests = []; mem.error = e.message;
-        setHistory((h) => saveHistory([historyEntry(stateRef.current, { status: 0, elapsed: 0, size: 0 }), ...h]));
-      }
-    } finally { setLoading(false); abortRef.current = null; bump((n) => n + 1); backend.check(); }
+      const step = await executeRequest(cur, secrets, currentVars(), { files: mem.files, engine: engineFor(), cookieJar: jar, signal: ctrl.signal, name: cur.name });
+      commitVars(step.changes);
+      if (step.tokens) setSecret(step.tokens);
+      mem.response = step.response; mem.tests = step.tests; mem.logs = step.logs; mem.error = step.response ? '' : step.error || (step.skipped ? 'The pre-request script skipped this request.' : '');
+      if (step.response) {
+        if (step.response.via === 'browser' && cur.options.engine === 'auto') mem.error = 'Sent from the browser because the Devvy backend is not running. CORS rules apply, and cookies and some headers are hidden.';
+        setHistory((h) => saveHistory([historyEntry(cur, step.response), ...h]));
+      } else if (step.error && step.error !== 'Cancelled.' && !step.skipped) setHistory((h) => saveHistory([historyEntry(cur, { status: 0, elapsed: 0, size: 0 }), ...h]));
+    } catch (e) { fail(e.message); }
+    finally { setLoading(false); abortRef.current = null; bump((n) => n + 1); backend.check(); }
   };
   const cancel = () => abortRef.current?.abort();
   useEffect(() => () => abortRef.current?.abort(), []);
   const onKeyDown = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); sendRequest(); } };
 
-  /* ---- OAuth 2.0 client credentials ---- */
-  const getToken = async () => {
-    setTokenBusy(true);
-    try {
-      const m = state.authMeta; const r = (s) => resolve(s).text;
-      const req = tokenRequest({ tokenUrl: r(m.tokenUrl), clientId: r(m.clientId), clientSecret: r(secrets.clientSecret), scope: r(m.scope), clientAuth: m.clientAuth });
-      const res = await send(req, engineFor(), { timeout: 30, follow: true, verifyTls: state.options.verifyTls });
-      const token = readTokenResponse(res);
-      setSecret({ accessToken: token.accessToken });
-      toast.success(`Token received${token.expiresIn ? `, valid for ${Math.round(token.expiresIn / 60)} min` : ''}`);
-    } catch (e) { toast.error(e.message, { duration: 6000 }); }
-    finally { setTokenBusy(false); }
+  /* ---- token requests and GraphQL introspection use the same engine as the request ---- */
+  const sendToken = (built) => send(built, engineFor(), sendOptions());
+  const fetchSchema = async () => {
+    const cur = { ...stateRef.current, method: 'POST', bodyType: 'json', bodyContent: introspectionRequestBody(), preScript: '', postScript: '', tests: [] };
+    const res = await send(buildRequest(cur, secrets, mergeVars(currentVars()), {}), engineFor(), { ...sendOptions(), timeout: cur.options.timeout, cookieJar: jar, sendCookies: cur.options.sendCookies !== false });
+    const text = new TextDecoder().decode(res.body);
+    let json;
+    try { json = JSON.parse(text); } catch { throw new Error(`The server answered ${res.status} with a body that is not JSON. Check the URL and the auth settings.`); }
+    if (res.status >= 400 && !json?.data) throw new Error(`The server answered ${res.status} to the introspection query${json?.errors?.[0]?.message ? `: ${json.errors[0].message}` : '.'}`);
+    return json;
+  };
+  // A browser WebSocket cannot carry headers, so a subscription sends the Authorization value as a connection parameter.
+  const subscriptionParams = () => {
+    try { const b = buildRequest(stateRef.current, secrets, mergeVars(currentVars()), {}); const a = b.headers.find(([k]) => k.toLowerCase() === 'authorization'); return a ? { Authorization: a[1], authorization: a[1] } : {}; }
+    catch { return {}; }
   };
 
   /* ---- collection, history, cURL ---- */
   const changeCollection = (next) => { setCollection(next); if (!saveCollection(next)) toast.error('The collection could not be stored: browser storage is full.'); };
   const open = (request, saved) => {
+    if (saved?.kind === 'grpc') {
+      // gRPC items are edited in the gRPC Tester; hand the saved settings over and open it.
+      try { sessionStorage.setItem(GRPC_HANDOFF, JSON.stringify({ id: saved.id, name: saved.name, payload: saved.payload })); } catch { /* ignore */ }
+      window.dispatchEvent(new CustomEvent(GRPC_HANDOFF));
+      openScreen('grpc-tester');
+      return;
+    }
+    if (saved?.kind === 'ws' || saved?.kind === 'sse') {
+      const next = realtimeFromStored({ ...saved.payload, mode: saved.kind });
+      setRealtime(next); setKind('realtime'); setSavedId(saved.id); storeRealtime('realtime', next);
+      update({ name: saved.name });
+      setTabs((prev) => prev.map((t) => (t.tabId === tabId ? { ...t, data: { ...t.data, localRequestId: saved.id } } : t)));
+      return;
+    }
+    if (kind !== 'http') changeKind('http');
     const { state: next } = fromTabData(toTabData({ ...defaultState(), ...request }));
     const merged = syncUrl({ ...next, name: saved?.name ?? request.name ?? '' });
     stateRef.current = merged; setState(merged);
     setCustomMethod(!METHODS.includes(merged.method));
     setSavedId(saved?.id ?? null);
-    writeTab(merged, { ...emptySecrets() }, { localRequestId: saved?.id ?? null });
-    mem.response = null; mem.error = ''; mem.tests = []; mem.files = {};
-    if (request.authType && request.authType !== 'none') toast('Secret values are not stored with requests. Enter them again in the Auth tab, or use {{variables}}.', { duration: 5000 });
+    const refs = saved?.authRefs ?? {};
+    writeTab(merged, { ...emptySecrets(), ...refs }, { localRequestId: saved?.id ?? null });
+    mem.response = null; mem.error = ''; mem.tests = []; mem.logs = []; mem.files = {};
+    if (request.authType && request.authType !== 'none' && !Object.keys(refs).length) toast('Secret values are not stored with requests. Enter them again in the Auth tab, or use {{variables}}.', { duration: 5000 });
   };
   const save = (asNew) => {
-    const name = state.name.trim() || `${state.method} ${state.url.replace(/^https?:\/\//, '').split('?')[0] || 'request'}`;
+    const rt = kind === 'realtime';
+    const name = state.name.trim() || (rt ? `${realtime.mode === 'ws' ? 'WebSocket' : 'SSE'} ${realtime.url.replace(/^[a-z]+:\/\//, '').split('?')[0] || 'connection'}` : `${state.method} ${state.url.replace(/^https?:\/\//, '').split('?')[0] || 'request'}`);
     const existing = !asNew && savedId && collection.requests.find((r) => r.id === savedId);
     const id = existing ? existing.id : rid();
-    const entry = { id, folderId: existing?.folderId ?? null, name, request: { ...state, name } };
+    const refs = authRefsOf(secrets);
+    const entry = rt
+      ? { id, folderId: existing?.folderId ?? null, name, kind: realtime.mode, payload: { ...realtime, headers: realtime.headers.map((h) => (h.value && isSensitiveName(h.key) && !isReference(h.value) ? { ...h, value: '' } : h)) }, request: { ...defaultState(), name, method: realtime.mode === 'ws' ? 'WS' : 'SSE', url: realtime.url, bodyType: 'none' } }
+      : { id, folderId: existing?.folderId ?? null, name, request: { ...state, name }, ...(Object.keys(refs).length ? { authRefs: refs } : {}) };
     changeCollection({ ...collection, requests: existing ? collection.requests.map((r) => (r.id === id ? entry : r)) : [...collection.requests, entry] });
     setSavedId(id);
     if (!state.name.trim()) update({ name });
     setTabs((prev) => prev.map((t) => (t.tabId === tabId ? { ...t, data: { ...t.data, localRequestId: id } } : t)));
     toast.success(existing ? 'Request updated' : 'Saved to the collection');
   };
-  const newRequest = () => { const fresh = defaultState(); stateRef.current = fresh; setState(fresh); setSavedId(null); setCustomMethod(false); writeTab(fresh, { ...emptySecrets() }, { localRequestId: null }); mem.response = null; mem.error = ''; mem.tests = []; mem.files = {}; };
+  const newRequest = () => { const fresh = defaultState(); stateRef.current = fresh; setState(fresh); setSavedId(null); setCustomMethod(false); writeTab(fresh, { ...emptySecrets() }, { localRequestId: null }); mem.response = null; mem.error = ''; mem.tests = []; mem.logs = []; mem.files = {}; if (kind !== 'http') changeKind('http'); };
   const importCurl = () => {
     try {
       const { state: next, secrets: got, notes } = parseCurl(curlText);
@@ -191,11 +246,11 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
         const hide = (rows) => rows.map((r) => (r.value && isSensitiveName(r.key) && !isReference(r.value) ? { ...r, value: `<${r.key}>` } : r));
         s = { ...state, headers: hide(state.headers), params: hide(state.params), form: hide(state.form) };
         s = { ...s, url: urlWithParams(s.url, s.params) };
-        sec = { ...secrets, token: secrets.token && '<token>', password: secrets.password && '<password>', apiKey: secrets.apiKey && '<api-key>', accessToken: secrets.accessToken && '<access-token>' };
+        sec = { ...secrets, token: secrets.token && '<token>', password: secrets.password && '<password>', apiKey: secrets.apiKey && '<api-key>', accessToken: secrets.accessToken && '<access-token>', awsAccessKey: secrets.awsAccessKey && '<aws-access-key>', awsSecretKey: secrets.awsSecretKey && '<aws-secret-key>', awsSessionToken: secrets.awsSessionToken && '<aws-session-token>' };
         v = vars.map((x) => (x.secret ? { ...x, value: `<${x.key}>` } : x));
       }
       const built = buildRequest(s, sec, v, mem.files);
-      const note = built.sign ? '# AWS Signature v4 headers are added when the request is sent; they are valid for a few minutes only.\n' : '';
+      const note = built.digest ? '# Digest auth: the Authorization header is worked out from the server\'s challenge when the request is sent.\n' : built.sign ? '# AWS Signature v4 headers are added when the request is sent; they are valid for a few minutes only.\n' : '';
       return note + toCode(built, codeTarget, { follow: state.options.follow, verifyTls: state.options.verifyTls, timeout: state.options.timeout });
     } catch (e) { return `# ${e.message}`; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,6 +267,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
     { value: 'auth', label: state.authType === 'none' ? 'Auth' : 'Auth on' },
     { value: 'body', label: state.bodyType === 'none' || noBody ? 'Body' : 'Body on' },
     { value: 'tests', label: `Tests${state.tests.length ? ` ${state.tests.filter((t) => t.enabled).length}` : ''}` },
+    { value: 'scripts', label: state.preScript?.trim() || state.postScript?.trim() ? 'Scripts on' : 'Scripts' },
     { value: 'settings', label: 'Settings' },
     { value: 'code', label: 'Code' },
   ];
@@ -219,11 +275,13 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
   const bodyLanguage = state.bodyType === 'json' ? 'json' : state.bodyType === 'xml' ? 'xml' : 'plaintext';
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-canvas" data-testid="rest-api-tester" onKeyDown={onKeyDown}>
+    <div className="relative flex h-full min-h-0 flex-col bg-canvas" data-testid="rest-api-tester" onKeyDown={onKeyDown}>
+      {overlay === 'runner' && <RestRunner collection={collection} initialFolder={runFolder} envName={envName} cookieJar={jar} onClose={() => setOverlay(null)} />}
+      {overlay === 'cookies' && <div className="absolute inset-0 z-30 bg-panel"><RestCookies jar={jar} envName={envName} url={preview.built?.url} onClose={() => setOverlay(null)} /></div>}
       <PanelGroup direction="horizontal" autoSaveId="devvy:rest:layout">
         <Panel defaultSize={20} minSize={12} maxSize={40} collapsible>
           <RestSidebar collection={collection} onCollection={changeCollection} history={history} activeId={savedId}
-            onClearHistory={() => setHistory(saveHistory([]))} onOpen={open} />
+            onClearHistory={() => setHistory(saveHistory([]))} onOpen={open} onRun={(folderId) => { setRunFolder(folderId ?? ''); setOverlay('runner'); }} />
         </Panel>
         <Handle />
         <Panel minSize={40}>
@@ -234,14 +292,17 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                 <TextInput value={state.name} onChange={(e) => update({ name: e.target.value })} placeholder="Untitled request" aria-label="Request name"
                   className="h-6 max-w-xs border-transparent bg-transparent px-1 text-[13px] font-medium hover:border-line" />
                 {savedId && <Badge tone="accent">Saved</Badge>}
+                <Segmented value={kind} onChange={changeKind} items={[{ value: 'http', label: 'HTTP' }, { value: 'realtime', label: 'WebSocket / SSE' }]} />
                 <div className="ml-auto flex items-center gap-1">
                   <Button onClick={() => save(false)}><Icon name="Save" size={13} />{savedId ? 'Update' : 'Save'}</Button>
                   {savedId && <Button variant="ghost" onClick={() => save(true)}>Save as new</Button>}
-                  <Button variant="ghost" onClick={() => setCurlOpen((o) => !o)}><Icon name="Terminal" size={13} />Import cURL</Button>
+                  {kind === 'http' && <Button variant="ghost" onClick={() => setCurlOpen((o) => !o)}><Icon name="Terminal" size={13} />Import cURL</Button>}
+                  <Button variant="ghost" onClick={() => setOverlay('cookies')}><Icon name="Cookie" size={13} />Cookies</Button>
+                  <Button variant="ghost" onClick={() => { setRunFolder(''); setOverlay('runner'); }} data-testid="open-runner"><Icon name="ListChecks" size={13} />Runner</Button>
                   <IconButton label="New request" icon="FilePlus" onClick={newRequest} />
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              {kind === 'http' && <div className="flex items-center gap-1.5">
                 {customMethod ? (
                   <TextInput value={state.method} aria-label="HTTP method" placeholder="METHOD" className="w-28 font-mono font-semibold uppercase text-accent" data-testid="method-input"
                     onChange={(e) => update({ method: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })}
@@ -255,15 +316,15 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                 {loading
                   ? <Button variant="outline" size="md" onClick={cancel} data-testid="cancel-button"><Icon name="X" size={14} />Cancel</Button>
                   : <Button variant="primary" size="md" onClick={sendRequest} data-testid="send-button"><Icon name="Send" size={14} />Send</Button>}
-              </div>
-              {(hasTemplate || preview.error) && state.url && (
+              </div>}
+              {kind === 'http' && (hasTemplate || preview.error) && state.url && (
                 <div className="mt-1.5 flex items-center gap-1.5 text-2xs">
                   <span className="shrink-0 text-fg-subtle">{preview.error ? 'Cannot send:' : `Resolves to${envName ? ` (${envName})` : ''}:`}</span>
                   <span className={cn('truncate font-mono', preview.error ? 'text-danger' : 'text-fg-muted')} title={preview.built?.url}>{preview.error || preview.built.url}</span>
                 </div>
               )}
-              {missing.length > 0 && <div className="mt-1.5"><MissingVars names={missing} /></div>}
-              {curlOpen && (
+              {kind === 'http' && missing.length > 0 && <div className="mt-1.5"><MissingVars names={missing} /></div>}
+              {kind === 'http' && curlOpen && (
                 <div className="mt-2 rounded-lg border border-line bg-raised p-2">
                   <textarea value={curlText} onChange={(e) => setCurlText(e.target.value)} autoFocus spellCheck={false} placeholder={"curl -X POST 'https://api.example.com/items' -H 'Content-Type: application/json' -d '{\"name\":\"x\"}'"}
                     className="scroll-thin h-24 w-full resize-none rounded-md border border-line bg-panel p-2 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none" />
@@ -276,7 +337,8 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
               )}
             </div>
 
-            <PanelGroup direction="vertical" autoSaveId="devvy:rest:layout-v">
+            {kind === 'realtime' && <div className="min-h-0 flex-1"><RestRealtime state={realtime} onChange={changeRealtime} resolve={(t) => resolve(t).text} theme={theme} tabId={tabId} /></div>}
+            {kind === 'http' && <PanelGroup direction="vertical" autoSaveId="devvy:rest:layout-v">
               <Panel defaultSize={45} minSize={15}>
                 <div className="flex h-full min-h-0 flex-col bg-panel">
                   <div className="scroll-thin flex h-8 shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3">
@@ -288,54 +350,8 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                       emptyHint="Content-Type is added from the body type unless you set it here." />}
 
                     {section === 'auth' && (
-                      <div className="scroll-thin h-full space-y-3 overflow-auto p-3">
-                        <div className="grid max-w-2xl grid-cols-2 gap-3">
-                          <Field label="Type"><Select value={state.authType} onChange={(v) => update({ authType: v })} choices={AUTH_TYPES} /></Field>
-                        </div>
-                        {state.authType === 'none' && <div className="text-xs text-fg-subtle">No credentials are added. You can still set an Authorization header yourself in Headers.</div>}
-                        {state.authType === 'bearer' && (
-                          <div className="max-w-2xl"><Field label="Token" hint="Sent as Authorization: Bearer <token>."><SecretInput value={secrets.token} onChange={(v) => setSecret({ token: v })} placeholder="Token or {{token}}" /></Field></div>
-                        )}
-                        {state.authType === 'basic' && (
-                          <div className="grid max-w-2xl grid-cols-2 gap-3">
-                            <Field label="Username"><TextInput value={m.username} onChange={(e) => setMeta({ username: e.target.value })} autoComplete="off" /></Field>
-                            <Field label="Password"><SecretInput value={secrets.password} onChange={(v) => setSecret({ password: v })} placeholder="Password or {{password}}" /></Field>
-                          </div>
-                        )}
-                        {state.authType === 'apikey' && (
-                          <div className="grid max-w-2xl grid-cols-[1fr_1fr_140px] gap-3">
-                            <Field label="Name"><TextInput value={m.keyName} onChange={(e) => setMeta({ keyName: e.target.value })} className="font-mono" /></Field>
-                            <Field label="Value"><SecretInput value={secrets.apiKey} onChange={(v) => setSecret({ apiKey: v })} placeholder="Key or {{api_key}}" /></Field>
-                            <Field label="Add to"><Select value={m.keyIn} onChange={(v) => setMeta({ keyIn: v })} choices={[{ value: 'header', label: 'Header' }, { value: 'query', label: 'Query' }]} /></Field>
-                          </div>
-                        )}
-                        {state.authType === 'oauth2' && (
-                          <div className="max-w-2xl space-y-3">
-                            <div className="grid grid-cols-2 gap-3">
-                              <Field label="Token URL" className="col-span-2"><TextInput value={m.tokenUrl} onChange={(e) => setMeta({ tokenUrl: e.target.value })} placeholder="https://id.example.com/oauth/token" className="font-mono" /></Field>
-                              <Field label="Client ID"><TextInput value={m.clientId} onChange={(e) => setMeta({ clientId: e.target.value })} className="font-mono" autoComplete="off" /></Field>
-                              <Field label="Client secret"><SecretInput value={secrets.clientSecret} onChange={(v) => setSecret({ clientSecret: v })} placeholder="Secret or {{client_secret}}" /></Field>
-                              <Field label="Scope" hint="Optional, separated by spaces."><TextInput value={m.scope} onChange={(e) => setMeta({ scope: e.target.value })} className="font-mono" /></Field>
-                              <Field label="Send client credentials"><Select value={m.clientAuth} onChange={(v) => setMeta({ clientAuth: v })} choices={[{ value: 'body', label: 'In the request body' }, { value: 'basic', label: 'As a Basic auth header' }]} /></Field>
-                            </div>
-                            <div className="flex items-end gap-2">
-                              <Field label="Access token" className="flex-1" hint="Filled in by Get token, or paste one. Sent as Authorization: Bearer."><SecretInput value={secrets.accessToken} onChange={(v) => setSecret({ accessToken: v })} placeholder="No token yet" /></Field>
-                              <Button variant="primary" onClick={getToken} disabled={tokenBusy} className="mb-5"><Icon name="KeyRound" size={13} />{tokenBusy ? 'Requesting' : 'Get token'}</Button>
-                            </div>
-                            <div className="text-2xs text-fg-subtle">Only the client-credentials grant is offered. Grants that need a browser sign-in (authorization code, PKCE) are not: get the token elsewhere and paste it above.</div>
-                          </div>
-                        )}
-                        {state.authType === 'awsv4' && (
-                          <div className="grid max-w-2xl grid-cols-2 gap-3">
-                            <Field label="Access key ID"><SecretInput value={secrets.awsAccessKey} onChange={(v) => setSecret({ awsAccessKey: v })} placeholder="AKIA... or {{aws_access_key}}" /></Field>
-                            <Field label="Secret access key"><SecretInput value={secrets.awsSecretKey} onChange={(v) => setSecret({ awsSecretKey: v })} placeholder="Secret or {{aws_secret_key}}" /></Field>
-                            <Field label="Region"><TextInput value={m.awsRegion} onChange={(e) => setMeta({ awsRegion: e.target.value })} className="font-mono" /></Field>
-                            <Field label="Service" hint="For example execute-api, s3, lambda, iam."><TextInput value={m.awsService} onChange={(e) => setMeta({ awsService: e.target.value })} className="font-mono" /></Field>
-                            <Field label="Session token" className="col-span-2" hint="Only for temporary credentials."><SecretInput value={secrets.awsSessionToken} onChange={(v) => setSecret({ awsSessionToken: v })} placeholder="Optional" /></Field>
-                          </div>
-                        )}
-                        {state.authType !== 'none' && <SecretNotice keep={keep} onKeep={setKeep} what="Tokens, passwords and keys on this tab" className="max-w-2xl" />}
-                      </div>
+                      <RestAuthPanel authType={state.authType} meta={m} secrets={secrets} onType={(v) => update({ authType: v })} setMeta={setMeta} setSecret={setSecret}
+                        resolve={(t) => resolve(t).text} sendToken={sendToken} keep={keep} onKeep={setKeep} />
                     )}
 
                     {section === 'body' && (
@@ -374,19 +390,8 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                             </div>
                           )}
                           {state.bodyType === 'graphql' && (
-                            <PanelGroup direction="horizontal">
-                              <Panel defaultSize={60} minSize={20}>
-                                <div className="flex h-full flex-col"><div className="eyebrow px-3 py-1.5">Query</div><div className="min-h-0 flex-1">
-                                  <Editor language="graphql" theme={theme} value={state.graphqlQuery} onChange={(v) => update({ graphqlQuery: v ?? '' })} loading={<div className="h-full w-full bg-panel" />} options={editorOptions} />
-                                </div></div>
-                              </Panel>
-                              <Handle />
-                              <Panel minSize={20}>
-                                <div className="flex h-full flex-col"><div className="eyebrow px-3 py-1.5">Variables (JSON)</div><div className="min-h-0 flex-1">
-                                  <Editor language="json" theme={theme} value={state.graphqlVariables} onChange={(v) => update({ graphqlVariables: v ?? '' })} loading={<div className="h-full w-full bg-panel" />} options={editorOptions} />
-                                </div></div>
-                              </Panel>
-                            </PanelGroup>
+                            <RestGraphql query={state.graphqlQuery} variables={state.graphqlVariables} operationName={state.graphqlOperation} onChange={(patch) => update(patch)}
+                              endpoint={preview.built?.url ?? ''} fetchSchema={fetchSchema} subscriptionParams={subscriptionParams} theme={theme} />
                           )}
                         </div>
                       </div>
@@ -418,6 +423,8 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                       </div>
                     )}
 
+                    {section === 'scripts' && <RestScripts pre={state.preScript} post={state.postScript} onChange={(patch) => update(patch)} theme={theme} />}
+
                     {section === 'settings' && (
                       <div className="scroll-thin h-full space-y-3 overflow-auto p-3">
                         <div className="grid max-w-2xl grid-cols-2 gap-x-6 gap-y-3">
@@ -431,7 +438,12 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                           <span />
                           <label className="flex items-center justify-between gap-3 text-xs text-fg"><span>Follow redirects</span><Switch checked={state.options.follow} onChange={(v) => setOption({ follow: v })} /></label>
                           <label className="flex items-center justify-between gap-3 text-xs text-fg"><span>Verify TLS certificates <span className="text-fg-subtle">(backend only)</span></span><Switch checked={state.options.verifyTls} onChange={(v) => setOption({ verifyTls: v })} /></label>
+                          <label className="flex items-center justify-between gap-3 text-xs text-fg"><span>Use the cookie jar <span className="text-fg-subtle">(backend only)</span></span><Switch checked={state.options.sendCookies !== false} onChange={(v) => setOption({ sendCookies: v })} /></label>
+                          <label className="flex items-center justify-between gap-3 text-xs text-fg"><span>Ask for HTTP/2 <span className="text-fg-subtle">(backend only)</span></span><Switch checked={!!state.options.http2} onChange={(v) => setOption({ http2: v })} /></label>
+                          <label className="col-span-2 flex items-center justify-between gap-3 text-xs text-fg"><span>Write variables set by scripts into the environment <span className="text-fg-subtle">(otherwise they last until the app closes)</span></span><Switch checked={persistVars} onChange={(v) => { setPersistVars(v); setPersistScriptVars(v); }} /></label>
                         </div>
+                        <div className="max-w-2xl text-2xs text-fg-subtle">The cookie jar belongs to the environment "{envName || 'Default'}": cookies a response sets are sent with later matching requests. Turn it off to send this request without stored cookies and without storing new ones. <button type="button" className="underline" onClick={() => setOverlay('cookies')}>Open the Cookies manager</button>. HTTP/2 is used only when the backend has the h2 package; the Timeline shows the protocol that was used.</div>
+                        {persistVars && <Note tone="warn" className="max-w-2xl">Values that scripts set are written to the environment on this device in plain text, like other variables. Names that look like credentials are marked secret, which hides them on screen but does not encrypt them.</Note>}
                         {!state.options.verifyTls && <Note tone="warn" className="max-w-2xl">Certificates are not checked: self-signed, expired and wrong-host certificates are accepted. Use this for test servers only.</Note>}
                         <div className="max-w-2xl text-2xs text-fg-subtle">Backend: {backend.up === null ? 'checking' : backend.up ? 'running' : 'not running'} at <span className="font-mono">{BACKEND_URL}</span>. Requests to private addresses work through the backend because it runs on this computer.</div>
                       </div>
@@ -457,9 +469,9 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
               </Panel>
               <Handle vertical />
               <Panel minSize={15}>
-                <RestResponse response={mem.response} error={mem.error} tests={mem.tests} loading={loading} onCancel={cancel} editorTheme={theme} />
+                <RestResponse response={mem.response} error={mem.error} tests={mem.tests} loading={loading} onCancel={cancel} editorTheme={theme} logs={mem.logs} />
               </Panel>
-            </PanelGroup>
+            </PanelGroup>}
           </div>
         </Panel>
       </PanelGroup>

@@ -5,21 +5,22 @@ The same text appears in the app behind each tool's info icon (or press F1).
 
 | Category | Screens | Tools |
 |---|---|---|
-| [Developer](developer.md) | 24 | 106 |
-| [Data](data.md) | 19 | 53 |
-| [Text](text.md) | 14 | 56 |
+| [Developer](developer.md) | 24 | 108 |
+| [Data](data.md) | 19 | 56 |
+| [Text](text.md) | 15 | 60 |
 | [API](api.md) | 5 | 5 |
 | [DevOps](devops.md) | 9 | 9 |
-| [Sheets & Office](office.md) | 1 | 1 |
+| [Sheets & Office](office.md) | 17 | 97 |
 | [Security](security.md) | 8 | 18 |
 | [Images](images.md) | 17 | 78 |
-| [PDF](pdf.md) | 7 | 60 |
-| [Audio & Video](media.md) | 7 | 35 |
-| [Files](files.md) | 6 | 14 |
+| [PDF](pdf.md) | 10 | 73 |
+| [Audio & Video](media.md) | 9 | 42 |
+| [Files](files.md) | 6 | 17 |
 | [Design](design.md) | 6 | 34 |
-| [Utilities](utilities.md) | 14 | 82 |
+| [Utilities](utilities.md) | 15 | 87 |
 | [Business](business.md) | 3 | 20 |
 | [Social](social.md) | 2 | 16 |
+| [Workflows](workflows.md) | 1 | 1 |
 | [My Tools](my-tools.md) | 1 | 1 |
 
-143 screens, 588 tools in total.
+167 screens, 722 tools in total.

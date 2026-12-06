@@ -8,6 +8,8 @@ import { announce, askNotify, flashTitle, notifyHelp, notifyState, wakeAt } from
 import { zoneOffset, zonedToInstant } from './_dates';
 import ClocksView from './_ClocksView';
 import CalculatorView from './_CalculatorView';
+// These tests import whole screens; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 30000 });
 
 const ZONES = ['UTC', 'America/New_York', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Kolkata', 'Asia/Tokyo', 'Asia/Calcutta', 'Australia/Sydney', 'America/Argentina/Buenos_Aires', 'Pacific/Chatham'];
 

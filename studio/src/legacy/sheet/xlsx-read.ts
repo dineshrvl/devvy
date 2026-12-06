@@ -4,12 +4,19 @@
  * .xlsx / .xlsm: SheetJS reads values, formulas, number formats, merges, column widths and row
  * heights. SheetJS (community build) does not read fonts, fills, borders, alignment or frozen
  * panes, so those are read here from the workbook's own XML (styles.xml, the sheet views).
- * .xls / .ods and the other formats SheetJS knows: values, formulas, formats, merges, widths.
+ * Charts, pictures, defined names and the print set-up of an .xlsx are read from its XML too;
+ * cell comments come from SheetJS.
+ * .xls: values, formulas, formats, merges, widths, comments, and the cell fills SheetJS exposes.
+ * .ods: the same, plus fonts, fills, alignment and borders read from the file's own styles.
  */
 import { unzipSync, strFromU8 } from 'fflate';
 import { XMLParser } from 'fast-xml-parser';
 import * as XLSX from 'xlsx';
 import { DEFAULT_COLS, DEFAULT_ROWS, excelWidthToPx, isDateFormat, parseRange, parseRef, ptToPx, type LCell, type LSheet, type Workbook } from './model';
+import { chartsOf } from './charts';
+import { bytesDataUrl, gridComment, gridImage, itemBox, readChartXml, readDrawingXml, sameSeries } from './xlsx-parts';
+import { ICON_SETS } from './xlsx-write';
+import { MARGIN_PRESETS, PAPER, type PageSize, type PrintSettings } from './print';
 
 /* ---------------------------------- styles.xml ---------------------------------- */
 
@@ -145,6 +152,7 @@ interface SheetExtras {
   hyperlinks: { ref: string; target?: string; location?: string; tooltip?: string }[];
   validations: { sqref: string; type: string; operator?: string; f1?: string; f2?: string; prompt?: string; allowBlank?: boolean }[];
   conditional: { sqref: string; rule: string; inner: string }[];
+  print?: Partial<PrintSettings>;
 }
 
 const attr = (tag: string, name: string): string | undefined => { const m = new RegExp(`\\s${name}="([^"]*)"`).exec(tag); return m ? decodeXml(m[1]) : undefined; };
@@ -185,6 +193,29 @@ export function parseSheetXml(text: string, rels: Map<string, string>, theme: st
     if (r) out.styleOf.set(r[1], Number(s[1]));
   }
 
+  // Page set-up.
+  const setup = /<pageSetup\b[^>]*>/.exec(tail)?.[0];
+  const options = /<printOptions\b[^>]*>/.exec(tail)?.[0];
+  if (setup || options) {
+    const print: Partial<PrintSettings> = {};
+    if (setup) {
+      const paper = Number(attr(setup, 'paperSize'));
+      const size = (Object.keys(PAPER) as PageSize[]).find((k) => PAPER[k].excel === paper);
+      if (size) print.pageSize = size;
+      print.landscape = attr(setup, 'orientation') === 'landscape';
+      const fitPage = /<pageSetUpPr\b[^>]*fitToPage="(1|true)"/.test(head);
+      const sc = Number(attr(setup, 'scale'));
+      if (fitPage) print.scale = attr(setup, 'fitToHeight') === '0' ? 'fit-width' : 'fit-page';
+      else if (sc && sc !== 100) print.scale = sc;
+    }
+    if (options) { print.gridlines = attr(options, 'gridLines') === '1'; print.headings = attr(options, 'headings') === '1'; }
+    const margins = /<pageMargins\b[^>]*>/.exec(tail)?.[0];
+    if (margins) { const mm = (k: string, d: number) => { const v = Number(attr(margins, k)); return isFinite(v) && attr(margins, k) !== undefined ? Math.round(v * 25.4 * 10) / 10 : d; }; print.margins = { top: mm('top', MARGIN_PRESETS.normal.top), right: mm('right', MARGIN_PRESETS.normal.right), bottom: mm('bottom', MARGIN_PRESETS.normal.bottom), left: mm('left', MARGIN_PRESETS.normal.left) }; }
+    const breaks = /<rowBreaks\b[^>]*>([\s\S]*?)<\/rowBreaks>/.exec(tail)?.[1];
+    if (breaks) print.breaks = [...breaks.matchAll(/<brk\b[^>]*>/g)].map((b) => Number(attr(b[0], 'id'))).filter((n) => n > 0);
+    out.print = print;
+  }
+
   for (const m of tail.matchAll(/<hyperlink\b[^>]*>/g)) {
     const ref = attr(m[0], 'ref'); if (!ref) continue;
     const id = attr(m[0], 'r:id') ?? attr(m[0], 'id');
@@ -216,6 +247,15 @@ function conditionalFor(c: SheetExtras['conditional'][number], styles: StyleShee
   const formulas = [...c.inner.matchAll(/<formula>([\s\S]*?)<\/formula>/g)].map((m) => { const t = decodeXml(m[1]); const q = /^"([\s\S]*)"$/.exec(t); return q ? q[1].replace(/""/g, '"') : isFinite(Number(t)) && t.trim() !== '' ? Number(t) : t; });
   const rule = (conditionName: string, conditionValue: unknown[]) => ({ type: 'default', cellrange, format, conditionName, conditionRange: [], conditionValue });
   const op = attr(c.rule, 'operator');
+  if (type === 'iconSet') {
+    const name = /<iconSet\b[^>]*>/.exec(c.inner)?.[0];
+    const set = (name && attr(name, 'iconSet')) || '3TrafficLights1';
+    const key = Object.keys(ICON_SETS).find((k) => ICON_SETS[k] === set);
+    if (!key) return null;
+    const [len, top, leftMin] = key.split('_');
+    return { type: 'icons', cellrange, format: { len, leftMin, top } };
+  }
+  if (type === 'expression' && formulas.length) return rule('formula', [`=${String(formulas[0]).replace(/^=/, '')}`]);
   if (type === 'cellIs') {
     if (op === 'greaterThan' || op === 'lessThan' || op === 'equal') return rule(op, [formulas[0]]);
     if (op === 'between') return rule('betweenness', [formulas[0], formulas[1]]);
@@ -258,7 +298,7 @@ function serialToIso(v: string | undefined): string {
 
 function unzipParts(bytes: Uint8Array): Record<string, string> | null {
   try {
-    const files = unzipSync(bytes, { filter: (f) => /^xl\/(styles\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|theme\/theme\d*\.xml|worksheets\/[^/]+\.xml|worksheets\/_rels\/[^/]+\.rels)$/.test(f.name) });
+    const files = unzipSync(bytes, { filter: (f) => /^xl\/(styles\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|theme\/theme\d*\.xml|worksheets\/[^/]+\.xml|worksheets\/_rels\/[^/]+\.rels|drawings\/[^/]+\.xml|drawings\/_rels\/[^/]+\.rels|charts\/[^/]+\.xml)$/.test(f.name) });
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(files)) out[k] = strFromU8(v);
     return out;
@@ -284,9 +324,121 @@ function sheetPaths(parts: Record<string, string>): Map<string, string> {
   return out;
 }
 
+/** A relationship target as a path inside the package. */
+export function resolveTarget(basePart: string, target: string): string {
+  if (target.startsWith('/')) return target.slice(1);
+  const parts = basePart.split('/').slice(0, -1);
+  for (const seg of target.split('/')) { if (seg === '..') parts.pop(); else if (seg !== '.' && seg !== '') parts.push(seg); }
+  return parts.join('/');
+}
+
+/** Pictures and charts of a sheet, from its drawing part. */
+function readDrawings(sheet: LSheet, sheetPath: string, parts: Record<string, string>, bytes: Uint8Array, warnings: string[]) {
+  const relPath = sheetPath.replace(/([^/]+)$/, '_rels/$1.rels');
+  const relText = parts[relPath];
+  if (!relText) return;
+  for (const m of relText.matchAll(/<Relationship\b[^>]*>/g)) {
+    if (!/\/relationships\/drawing$/.test(attr(m[0], 'Type') ?? '')) continue;
+    const drawingPath = resolveTarget(sheetPath, attr(m[0], 'Target') ?? '');
+    const text = parts[drawingPath];
+    if (!text) continue;
+    const rels = relsOf(parts[drawingPath.replace(/([^/]+)$/, '_rels/$1.rels')]);
+    const items = readDrawingXml(text);
+    const media = new Map<string, string>();
+    for (const it of items) if (it.kind === 'image') { const t = rels.get(it.rid); if (t) media.set(it.rid, resolveTarget(drawingPath, t)); }
+    let blobs: Record<string, Uint8Array> = {};
+    if (media.size) { const wanted = new Set(media.values()); try { blobs = unzipSync(bytes, { filter: (f) => wanted.has(f.name) }); } catch { blobs = {}; } }
+    let skipped = 0;
+    for (const it of items) {
+      const box = itemBox(sheet, it);
+      if (it.kind === 'image') {
+        const path = media.get(it.rid); const data = path ? blobs[path] : undefined;
+        if (!data || !path) continue;
+        const images = ((sheet as any).images ??= {}) as Record<string, unknown>;
+        images[`img_${Object.keys(images).length + 1}_${sheet.index}`] = gridImage({ src: bytesDataUrl(data, path.split('.').pop() ?? 'png'), ...box });
+      } else {
+        const target = rels.get(it.rid);
+        const read = target ? readChartXml(parts[resolveTarget(drawingPath, target)] ?? '') : null;
+        if (!read || (read.sheetName && read.sheetName !== sheet.name)) { skipped++; continue; }
+        const chart = { ...read.chart, ...box };
+        if (!sameSeries(sheet, chart, read.valueRefs)) warnings.push(`${sheet.name}: a chart's series are not one block of cells; it was rebuilt from ${chart.range} and may show more or fewer series than in Excel.`);
+        (sheet as any).dvCharts = [...chartsOf(sheet), chart];
+      }
+    }
+    if (skipped) warnings.push(`${sheet.name}: ${skipped} chart${skipped === 1 ? ' is' : 's are'} of a kind SheetVue does not draw (radar, stock, surface, bubble, or data on another sheet) and ${skipped === 1 ? 'was' : 'were'} left out.`);
+  }
+}
+
+/* ---------------------------------- .ods styles ---------------------------------- */
+
+const odsAttr = (tag: string, name: string): string | undefined => { const m = new RegExp(`\\s${name}="([^"]*)"`).exec(tag); return m ? decodeXml(m[1]) : undefined; };
+const ODS_BORDER = (v: string | undefined) => { if (!v || v === 'none') return undefined; const m = /([\d.]+)(pt|mm|cm|in)?\s+(\w+)\s+(#[0-9a-fA-F]{6})/.exec(v); if (!m) return undefined; const pt = Number(m[1]) * (m[2] === 'mm' ? 2.835 : m[2] === 'cm' ? 28.35 : m[2] === 'in' ? 72 : 1); return { style: m[3] === 'double' ? 7 : m[3] === 'dashed' ? 4 : m[3] === 'dotted' ? 3 : pt >= 2 ? 13 : pt >= 1.2 ? 8 : 1, color: m[4].toUpperCase() }; };
+
+/** Cell styles of an .ods file by sheet name: "r_c" -> the grid's style properties and borders. SheetJS does not read these. */
+export function readOdsStyles(bytes: Uint8Array, limit: (sheet: string) => { rows: number; cols: number }): Map<string, Map<string, { cell: Partial<LCell>; border?: any }>> {
+  const out = new Map<string, Map<string, { cell: Partial<LCell>; border?: any }>>();
+  let content: string;
+  try { const f = unzipSync(bytes, { filter: (x) => x.name === 'content.xml' })['content.xml']; if (!f) return out; content = strFromU8(f); } catch { return out; }
+  const styles = new Map<string, { cell: Partial<LCell>; border?: any }>();
+  for (const m of content.matchAll(/<style:style\b([^>]*)>([\s\S]*?)<\/style:style>/g)) {
+    const head = `<x ${m[1]}>`;
+    if (odsAttr(head, 'style:family') !== 'table-cell') continue;
+    const name = odsAttr(head, 'style:name'); if (!name) continue;
+    const cellP = /<style:table-cell-properties\b[^>]*>/.exec(m[2])?.[0] ?? ''; const textP = /<style:text-properties\b[^>]*>/.exec(m[2])?.[0] ?? ''; const paraP = /<style:paragraph-properties\b[^>]*>/.exec(m[2])?.[0] ?? '';
+    const cell: Partial<LCell> = {};
+    const bg = odsAttr(cellP, 'fo:background-color'); if (bg && /^#[0-9a-fA-F]{6}$/.test(bg)) cell.bg = bg.toUpperCase();
+    if (odsAttr(textP, 'fo:font-weight') === 'bold') cell.bl = 1;
+    if (odsAttr(textP, 'fo:font-style') === 'italic') cell.it = 1;
+    const ul = odsAttr(textP, 'style:text-underline-style'); if (ul && ul !== 'none') cell.un = 1;
+    const st = odsAttr(textP, 'style:text-line-through-style'); if (st && st !== 'none') cell.cl = 1;
+    const fc = odsAttr(textP, 'fo:color'); if (fc && /^#[0-9a-fA-F]{6}$/.test(fc) && fc !== '#000000') cell.fc = fc.toUpperCase();
+    const fs = /^([\d.]+)pt$/.exec(odsAttr(textP, 'fo:font-size') ?? ''); if (fs && Number(fs[1]) !== 10) cell.fs = Number(fs[1]);
+    const ff = odsAttr(textP, 'style:font-name') ?? odsAttr(textP, 'fo:font-family'); if (ff) cell.ff = ff.replace(/^'|'$/g, '');
+    const ta = odsAttr(paraP, 'fo:text-align'); if (ta === 'center') cell.ht = 0; else if (ta === 'start' || ta === 'left') cell.ht = 1; else if (ta === 'end' || ta === 'right') cell.ht = 2;
+    const va = odsAttr(cellP, 'style:vertical-align'); if (va === 'middle') cell.vt = 0; else if (va === 'top') cell.vt = 1; else if (va === 'bottom') cell.vt = 2;
+    if (odsAttr(cellP, 'fo:wrap-option') === 'wrap') cell.tb = 2;
+    const all = ODS_BORDER(odsAttr(cellP, 'fo:border'));
+    const border = { l: ODS_BORDER(odsAttr(cellP, 'fo:border-left')) ?? all, r: ODS_BORDER(odsAttr(cellP, 'fo:border-right')) ?? all, t: ODS_BORDER(odsAttr(cellP, 'fo:border-top')) ?? all, b: ODS_BORDER(odsAttr(cellP, 'fo:border-bottom')) ?? all };
+    const hasBorder = border.l || border.r || border.t || border.b;
+    if (Object.keys(cell).length || hasBorder) styles.set(name, { cell, border: hasBorder ? border : undefined });
+  }
+  if (!styles.size) return out;
+  for (const t of content.matchAll(/<table:table\b([^>]*)>([\s\S]*?)<\/table:table>/g)) {
+    const sheetName = odsAttr(`<x ${t[1]}>`, 'table:name'); if (!sheetName) continue;
+    const max = limit(sheetName);
+    const map = new Map<string, { cell: Partial<LCell>; border?: any }>();
+    let r = 0; let c = 0; let rowRepeat = 1; let rowCells: [number, number, { cell: Partial<LCell>; border?: any }][] = [];
+    for (const m of t[2].matchAll(/<table:table-row\b([^>]*?)(\/?)>|<\/table:table-row>|<table:(?:covered-)?table-cell\b([^>]*?)\/?>/g)) {
+      if (m[0].startsWith('<table:table-row')) {
+        rowRepeat = Number(odsAttr(`<x ${m[1]}>`, 'table:number-rows-repeated') ?? 1) || 1; c = 0; rowCells = [];
+        if (m[2] === '/') r += rowRepeat;
+      } else if (m[0] === '</table:table-row>') {
+        for (let k = 0; k < rowRepeat && r + k <= max.rows; k++) for (const [c1, c2, st] of rowCells) for (let cc = c1; cc <= Math.min(c2, max.cols); cc++) map.set(`${r + k}_${cc}`, st);
+        r += rowRepeat;
+      } else {
+        const tag = `<x ${m[3]}>`;
+        const rep = Number(odsAttr(tag, 'table:number-columns-repeated') ?? 1) || 1;
+        const st = styles.get(odsAttr(tag, 'table:style-name') ?? '');
+        if (st && c <= max.cols) rowCells.push([c, c + rep - 1, st]);
+        c += rep;
+      }
+      if (r > max.rows) break;
+    }
+    if (map.size) out.set(sheetName, map);
+  }
+  return out;
+}
+
+/** The fill colour in the cell-style object SheetJS gives for a format it reads no other styles from (.xls). */
+export function sheetJsFill(style: any): string | undefined {
+  const rgb = style && style.patternType && style.patternType !== 'none' ? style.fgColor?.rgb : undefined;
+  return typeof rgb === 'string' && /^[0-9a-fA-F]{6}$/.test(rgb) && rgb.toUpperCase() !== 'FFFFFF' ? `#${rgb.toUpperCase()}` : undefined;
+}
+
 const typeOf = (cell: XLSX.CellObject, fmt: string): string => (cell.t === 'n' ? (isDateFormat(fmt) ? 'd' : 'n') : cell.t === 'b' ? 'b' : cell.t === 'e' ? 'e' : fmt === '@' ? 's' : 'g');
 
-function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: SheetExtras | null, styles: StyleSheet | null, theme: string[], warnings: string[]): LSheet {
+function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: SheetExtras | null, styles: StyleSheet | null, theme: string[], warnings: string[], ods?: Map<string, { cell: Partial<LCell>; border?: any }>): LSheet {
+  const noStyles = !styles && !ods;
   const index = String(order);
   const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
   const celldata: NonNullable<LSheet['celldata']> = [];
@@ -299,11 +451,16 @@ function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: S
   for (const key of Object.keys(ws)) {
     if (key[0] === '!') continue;
     const cell = ws[key] as XLSX.CellObject;
-    if (!cell || (cell.v === undefined && !cell.f) || cell.t === 'z') continue;
+    const note = Array.isArray(cell?.c) && cell.c.length ? cell.c.map((x: any) => String(x?.t ?? '')).join('\n').trim() : '';
+    if (!cell || (((cell.v === undefined && !cell.f) || cell.t === 'z') && !note && !(noStyles && sheetJsFill((cell as any).s)))) continue;
     const { r, c } = XLSX.utils.decode_cell(key);
     const fmt = typeof cell.z === 'string' ? cell.z : cell.z !== undefined ? XLSX.SSF.get_table()[cell.z as number] ?? 'General' : 'General';
     const value = cell.v instanceof Date ? (cell.w ?? cell.v.toISOString()) : cell.t === 'e' ? (cell.w ?? '#ERROR!') : cell.v;
-    const entry: LCell = { v: value as LCell['v'], m: cell.w ?? (value === undefined ? '' : String(value)), ct: { fa: fmt, t: typeOf(cell, fmt) } };
+    const blank = (cell.v === undefined && !cell.f) || cell.t === 'z';
+    const entry: LCell = blank ? {} : { v: value as LCell['v'], m: cell.w ?? (value === undefined ? '' : String(value)), ct: { fa: fmt, t: typeOf(cell, fmt) } };
+    if (note) entry.ps = gridComment(note);
+    // Formats SheetJS reads no fonts or borders from (.xls): the cell fill is what it exposes.
+    if (noStyles) { const bg = sheetJsFill((cell as any).s); if (bg) entry.bg = bg; }
     if (cell.f) {
       entry.f = `=${cell.f}`;
       calcChain.push({ r, c, index, func: [true, value, entry.f], color: 'w', parent: null, chidren: {}, times: 0 });
@@ -330,6 +487,14 @@ function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: S
         if (st.border.bottom) value.b = st.border.bottom;
         borderInfo.push({ rangeType: 'cell', value });
       }
+    }
+  }
+
+  if (ods) {
+    for (const [key, st] of ods) {
+      const [r, c] = key.split('_').map(Number);
+      if (Object.keys(st.cell).length) { let cell = at.get(key); if (!cell) { cell = {}; put(r, c, cell); } Object.assign(cell, st.cell); }
+      if (st.border) { const value: any = { row_index: r, col_index: c }; for (const k of ['l', 'r', 't', 'b']) if (st.border[k]) value[k] = st.border[k]; borderInfo.push({ rangeType: 'cell', value }); }
     }
   }
 
@@ -374,6 +539,7 @@ function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: S
   if (extras?.frozen) sheet.frozen = extras.frozen;
   if (extras?.showGridLines === false) sheet.showGridLines = 0;
   if (extras?.zoom) sheet.zoomRatio = extras.zoom;
+  if (extras?.print) (sheet as any).dvPrint = extras.print;
   const af = ws['!autofilter']?.ref;
   if (af) { const a = parseRange(af); sheet.filter_select = { row: [a.s.r, a.e.r], column: [a.s.c, a.e.c] }; }
   if (extras?.hyperlinks.length) {
@@ -393,7 +559,7 @@ function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: S
     const rules = extras.conditional.map((c) => conditionalFor(c, styles, theme));
     const kept = rules.filter(Boolean);
     if (kept.length) sheet.luckysheet_conditionformat_save = kept;
-    if (kept.length < rules.length) warnings.push(`${name}: ${rules.length - kept.length} conditional-format rule${rules.length - kept.length === 1 ? ' is' : 's are'} of a kind the grid does not have (formula rules, icon sets) and ${rules.length - kept.length === 1 ? 'was' : 'were'} left out.`);
+    if (kept.length < rules.length) warnings.push(`${name}: ${rules.length - kept.length} conditional-format rule${rules.length - kept.length === 1 ? ' is' : 's are'} of a kind the grid does not have (for example "not between" or date rules) and ${rules.length - kept.length === 1 ? 'was' : 'were'} left out.`);
   }
   if (extras?.validations.length) {
     const dv: Record<string, unknown> = {};
@@ -424,8 +590,11 @@ export function readSpreadsheet(bytes: Uint8Array, fileName = ''): Workbook {
   const theme = parseTheme(parts ? Object.entries(parts).find(([k]) => k.startsWith('xl/theme/'))?.[1] : undefined);
   const styles = parts ? parseStyles(parts['xl/styles.xml'], theme) : null;
   const paths = parts ? sheetPaths(parts) : new Map<string, string>();
-  if (!parts || !styles) warnings.push(/\.xls$/i.test(fileName)
-    ? 'Old .xls format: values, formulas, number formats, merged cells and column widths were read; fonts, fills and borders are not available from this format here.'
+  const isOds = isZip && /\.(ods|fods)$/i.test(fileName);
+  const odsStyles = isOds ? readOdsStyles(bytes, (n) => { const ref = wb.Sheets[n]?.['!ref']; const e = ref ? XLSX.utils.decode_range(ref).e : { r: 0, c: 0 }; return { rows: e.r, cols: e.c }; }) : null;
+  if (isOds) warnings.push('OpenDocument file: values, formulas, number formats, merged cells, fonts, fills, alignment and borders were read. Frozen panes, conditional formatting, charts and pictures are not read from .ods.');
+  else if (!parts || !styles) warnings.push(/\.xls$/i.test(fileName)
+    ? 'Old .xls format: values, formulas, number formats, merged cells, column widths, comments and cell fill colours were read. Fonts, borders, alignment and frozen panes are not available from .xls here (SheetJS does not expose them).'
     : 'Cell styles and frozen panes could not be read from this file format; values, formulas and number formats were.');
 
   const sheets = wb.SheetNames.map((name, i) => {
@@ -435,13 +604,25 @@ export function readSpreadsheet(bytes: Uint8Array, fileName = ''): Workbook {
       const relPath = path.replace(/([^/]+)$/, '_rels/$1.rels');
       try { extras = parseSheetXml(parts[path], relsOf(parts[relPath]), theme); } catch { extras = null; }
     }
-    const sheet = convertSheet(wb.Sheets[name], name, i, extras, styles, theme, warnings);
+    const sheet = convertSheet(wb.Sheets[name], name, i, extras, styles, theme, warnings, odsStyles?.get(name));
     if (hiddenState(wb, i)) sheet.hide = 1;
+    if (parts && path && parts[path]) { try { readDrawings(sheet, path, parts, bytes, warnings); } catch { warnings.push(`${name}: its pictures and charts could not be read.`); } }
     return sheet;
   });
   // The first visible sheet is the active one.
   const first = sheets.find((s) => !s.hide) ?? sheets[0];
   sheets.forEach((s) => { s.status = s === first ? 1 : 0; });
-  if (wb.Workbook?.Names?.some((n) => !/^_xlnm\./i.test(n.Name))) warnings.push('Defined names are not carried into the grid; formulas that use them keep their last calculated value until edited.');
-  return { sheets: sheets.length ? sheets : [], warnings };
+  // Defined names, and the print area and repeated rows Excel keeps as names.
+  const names: Record<string, string> = {};
+  for (const n of wb.Workbook?.Names ?? []) {
+    if (!n?.Name || typeof n.Ref !== 'string') continue;
+    const target = n.Sheet !== undefined && n.Sheet !== null ? sheets[Number(n.Sheet)] : undefined;
+    if (/^_xlnm\.Print_Area$/i.test(n.Name)) { const area = n.Ref.replace(/^.*!/, '').replace(/[$]/g, ''); if (target && /^[A-Za-z]+\d+(:[A-Za-z]+\d+)?$/.test(area)) (target as any).dvPrint = { ...((target as any).dvPrint ?? {}), area }; continue; }
+    if (/^_xlnm\.Print_Titles$/i.test(n.Name)) { const m = /\$?(\d+):\$?(\d+)/.exec(n.Ref.replace(/^.*!/, '')); if (target && m && m[1] === '1') (target as any).dvPrint = { ...((target as any).dvPrint ?? {}), repeatRows: Number(m[2]) }; continue; }
+    if (/^_xlnm\./i.test(n.Name) || /^#REF!/.test(n.Ref)) continue;
+    if (/^(?:(?:'(?:[^']|'')+'|[^!']+)!)?\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?$/.test(n.Ref)) names[n.Name] = n.Ref;
+  }
+  const result: Workbook = { sheets: sheets.length ? sheets : [], warnings };
+  if (Object.keys(names).length) result.names = names;
+  return result;
 }

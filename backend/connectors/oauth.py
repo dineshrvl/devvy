@@ -284,8 +284,10 @@ class OAuthManager:
                 revoked = await conn.revoke(refresh)
         except Exception as e:
             logger.info("Revoking %s at the provider failed: %s", acct["provider"], type(e).__name__)
-            note = note or "The provider could not be reached to revoke the connection. The tokens were deleted from this device; " \
-                           "you can also remove the app in your account's security settings."
+            pass
+        if not revoked and not note:
+            note = ("The provider could not be reached to revoke the connection. The tokens were deleted from this device; "
+                    "you can also remove the app in your account's security settings.")
         self.secrets.delete(f"refresh:{account_id}")
         self._access.pop(account_id, None)
         self._save_accounts([a for a in self.accounts() if a["id"] != account_id])

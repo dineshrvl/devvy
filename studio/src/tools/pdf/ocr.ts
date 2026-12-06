@@ -1,39 +1,67 @@
-import { defineTool, type OptionSpec, type Output, type RunContext } from '~/core/types';
+import { defineTool, type KvRow, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { oneFile, rename } from '~/tools/_shared/files';
 import { formatBytes } from '~/lib/util';
 import { countWords, pagesOrAll } from './_pages';
+import { languageName, NOT_LANGUAGES, OCR_LANGUAGE_NAMES, parseLanguageList } from './_ocrLangs';
 
 const pdf = { id: 'file', kind: 'file' as const, accept: '.pdf,application/pdf', label: 'Scanned PDF' };
 
-/** Tesseract language codes offered in the list. Any other installed code can be typed. */
+const COMMON = ['eng', 'hin', 'spa', 'fra', 'deu', 'por', 'ita', 'rus', 'ara', 'chi_sim', 'chi_tra', 'jpn', 'kor', 'ben', 'tam', 'tel', 'mar', 'guj', 'kan', 'mal', 'pan', 'urd'];
+/** Languages offered in the list: the most used first, then the rest by name. Any other installed code can be typed. */
 export const OCR_LANGUAGES: { value: string; label: string }[] = [
-  { value: 'eng', label: 'English' }, { value: 'deu', label: 'German' }, { value: 'fra', label: 'French' }, { value: 'spa', label: 'Spanish' },
-  { value: 'ita', label: 'Italian' }, { value: 'por', label: 'Portuguese' }, { value: 'nld', label: 'Dutch' }, { value: 'pol', label: 'Polish' },
-  { value: 'rus', label: 'Russian' }, { value: 'ukr', label: 'Ukrainian' }, { value: 'tur', label: 'Turkish' }, { value: 'ara', label: 'Arabic' },
-  { value: 'hin', label: 'Hindi' }, { value: 'tam', label: 'Tamil' }, { value: 'tel', label: 'Telugu' }, { value: 'ben', label: 'Bengali' },
-  { value: 'chi_sim', label: 'Chinese (Simplified)' }, { value: 'chi_tra', label: 'Chinese (Traditional)' }, { value: 'jpn', label: 'Japanese' }, { value: 'kor', label: 'Korean' },
+  ...COMMON.map((value) => ({ value, label: OCR_LANGUAGE_NAMES[value] })),
+  ...Object.entries(OCR_LANGUAGE_NAMES).filter(([code]) => !COMMON.includes(code)).sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label })),
   { value: 'other', label: 'Other or several (type the codes)' },
 ];
 
 const langOpts: OptionSpec[] = [
-  { id: 'lang', label: 'Language of the text', kind: 'select', default: 'eng', choices: OCR_LANGUAGES, help: 'Only languages installed with Tesseract on the Devvy backend can be used. The result lists which ones are installed.' },
+  { id: 'lang', label: 'Language of the text', kind: 'select', default: 'eng', choices: OCR_LANGUAGES, help: 'English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed.' },
   { id: 'codes', label: 'Tesseract language codes', kind: 'text', default: 'eng', placeholder: 'eng+deu', help: 'Join several with +, for example eng+deu for a document in English and German.', showIf: (o) => o.lang === 'other' },
+  { id: 'more', label: 'More languages on the same pages', kind: 'text', placeholder: 'For example: Hindi, deu', help: 'For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy.', showIf: (o) => o.lang !== 'other' },
+  { id: 'download', label: 'Download missing languages', kind: 'toggle', default: false, help: 'When a chosen language is not installed, fetch its data (about 1 to 15 MB each) from the Tesseract project on GitHub to your Devvy backend before recognising. It stays installed for next time.' },
 ];
 const dpiOpt: OptionSpec = { id: 'dpi', label: 'Scan resolution', kind: 'select', default: '300', choices: [{ value: '200', label: '200 DPI (faster)' }, { value: '300', label: '300 DPI (recommended)' }, { value: '400', label: '400 DPI (small print)' }], help: 'The resolution at which pages are rendered before the text is recognised. Higher reads small print better and takes longer.' };
 const pagesOpt: OptionSpec = { id: 'pages', label: 'Pages', kind: 'text', placeholder: 'All pages', help: 'Leave empty for every page, or list pages such as 1-3, 7, 10-.' };
 
-/** The language string to send, checked against what the backend has installed. */
-export function pickLanguage(opt: Record<string, unknown>, installed: string[]): string {
+/** The languages asked for, in order: the chosen one first, then any extra ones. */
+export function wantedLanguages(opt: Record<string, unknown>): string[] {
   const raw = String(opt.lang === 'other' ? opt.codes ?? '' : opt.lang ?? 'eng').trim().replace(/[\s,]+/g, '+');
   if (!raw) throw new Error('Enter a language code, for example eng.');
   if (!/^[A-Za-z0-9_]+(\+[A-Za-z0-9_]+)*$/.test(raw)) throw new Error('Language codes use letters only, joined with +, for example eng+deu.');
-  const usable = installed.filter((l) => l !== 'osd' && l !== 'snum' && l !== 'equ');
-  const missing = raw.split('+').filter((l) => !installed.includes(l));
+  const out = raw.split('+');
+  if (opt.lang !== 'other') for (const extra of parseLanguageList(String(opt.more ?? ''))) if (!out.includes(extra)) out.push(extra);
+  if (out.length > 8) throw new Error('Choose at most 8 languages for one document.');
+  return out;
+}
+
+/** The language string to send, checked against what the backend has installed. */
+export function pickLanguage(opt: Record<string, unknown>, installed: string[]): string {
+  const wanted = wantedLanguages(opt);
+  const usable = installed.filter((l) => !NOT_LANGUAGES.has(l));
+  const missing = wanted.filter((l) => !installed.includes(l));
   if (missing.length) {
+    const known = missing.every((m) => OCR_LANGUAGE_NAMES[m]);
     throw new Error(`Tesseract on the Devvy backend has no data for "${missing.join(', ')}". Installed: ${usable.join(', ') || 'none'}. `
-      + 'Install more languages on that machine (on macOS: brew install tesseract-lang) and run again.');
+      + (known ? `Turn on "Download missing languages" and run again to fetch ${missing.map(languageName).join(', ')} (about 1 to 15 MB each), or download ${missing.length === 1 ? 'it' : 'them'} in OCR Languages.`
+        : 'This is not a language Devvy can download. Check the code, or install the data with Tesseract on that machine.'));
   }
-  return raw;
+  return wanted.join('+');
+}
+
+/** Check the chosen languages and, when asked, download the missing ones to the backend first. Returns the string to send and the installed list. */
+export async function readyLanguage(ctx: RunContext, installed: string[]): Promise<{ lang: string; installed: string[]; fetched: string[] }> {
+  const wanted = wantedLanguages(ctx.opt);
+  const missing = wanted.filter((l) => !installed.includes(l));
+  if (!missing.length || !ctx.opt.download || !missing.every((m) => OCR_LANGUAGE_NAMES[m])) return { lang: pickLanguage(ctx.opt, installed), installed, fetched: [] };
+  for (const code of missing) {
+    ctx.signal.throwIfAborted();
+    try { await ctx.api.json('POST', `/studio/ocr/languages/${code}/download`, undefined, ctx.signal); }
+    catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw e;
+      throw new Error(`${languageName(code)} could not be downloaded to the Devvy backend: ${(e as Error).message}`);
+    }
+  }
+  return { lang: wanted.join('+'), installed: [...installed, ...missing].sort(), fetched: missing };
 }
 
 async function engine(ctx: RunContext): Promise<string[]> {
@@ -41,6 +69,11 @@ async function engine(ctx: RunContext): Promise<string[]> {
   if (!e.available) throw new Error('Tesseract is not installed where the Devvy backend runs. Install it (on macOS: brew install tesseract) and restart the backend.');
   return e.languages ?? [];
 }
+
+const langRows = (_lang: string, installed: string[], fetched: string[]): KvRow[] => [
+  ...(fetched.length ? [{ label: 'Downloaded for this run', value: fetched.map(languageName).join(', '), hint: 'From the Tesseract project on GitHub (tessdata_fast). Now installed on the backend for every OCR tool.' }] : []),
+  { label: 'Languages installed', value: installed.filter((l) => !NOT_LANGUAGES.has(l)).map((l) => `${languageName(l)} (${l})`).join(', '), hint: 'Add or remove languages in OCR Languages.' },
+];
 
 const notFound = (e: unknown) => /^404\b|Not Found/i.test(String((e as Error)?.message ?? ''));
 const OLD_BACKEND = 'The running Devvy backend does not have this OCR route yet. Restart the backend and run again.';
@@ -90,7 +123,8 @@ export default defineTool({
         ],
         notes: [
           'Each page to be read is rendered to a picture on this device, then the PDF and those pictures are sent to your Devvy backend, where Tesseract (an open-source OCR engine) reads them. There is no on-device OCR: if the backend is not running, or Tesseract is not installed there, the tool stops with a message saying so.',
-          'Only languages installed with Tesseract on the backend can be used; the Notes tab lists them. Choosing the wrong language gives poor text.',
+          'Languages: English is installed with Tesseract. More than 120 others (including Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, the European languages, Chinese, Japanese, Korean, Arabic, Hebrew and Russian) are downloaded on request: turn on Download missing languages, or use the OCR Languages screen, which shows sizes and progress. The data comes from the Tesseract project on GitHub (tessdata_fast, Apache-2.0), goes to the backend\'s data folder and is then available to every OCR tool. Downloading needs an internet connection once per language.',
+          'For a document that mixes languages, add the others under More languages on the same pages. Choosing the wrong language gives poor text; adding languages that are not in the document lowers accuracy.',
           'Accuracy depends on the scan. Clean print at 300 DPI reads well; handwriting, low resolution, skewed pages and unusual fonts read poorly. Check important text by eye.',
           'A page counts as already having text when it holds 12 or more characters of real text.',
           'The page pictures in the PDF are not re-encoded, so their quality is unchanged and the file grows only by the added text.',
@@ -99,8 +133,7 @@ export default defineTool({
       },
       run: async (ctx) => {
         const f = oneFile(ctx);
-        const installed = await engine(ctx);
-        const lang = pickLanguage(ctx.opt, installed);
+        const { lang, installed, fetched } = await readyLanguage(ctx, await engine(ctx));
         const { shots, chosen, total, dpi } = await shoot(ctx, f, ctx.opt.skip !== false);
         if (!shots.length) {
           return { kind: 'kv', hero: true, rows: [{ label: 'Result', value: 'Already searchable', hint: 'Every chosen page already has text. Turn off the option to leave such pages alone if you want them recognised again.' }, { label: 'Pages checked', value: String(chosen.length) }] };
@@ -118,9 +151,9 @@ export default defineTool({
           { title: 'PDF', output: { kind: 'files', files: [{ blob, filename: rename(f.name, '-searchable', 'pdf') }] } },
           { title: 'Notes', output: { kind: 'kv', rows: [
             { label: 'Pages recognised', value: `${shots.length} of ${total}` }, { label: 'Pages left as they were', value: String(total - shots.length) },
-            { label: 'Language', value: lang }, { label: 'Resolution', value: `${dpi} DPI` },
+            { label: lang.includes('+') ? 'Languages' : 'Language', value: lang.split('+').map(languageName).join(', '), hint: `Sent to Tesseract as ${lang}.` }, { label: 'Resolution', value: `${dpi} DPI` },
             { label: 'Size', value: `${formatBytes(f.size)} to ${formatBytes(blob.size)}`, hint: 'Only text is added. Page pictures are not re-encoded.' },
-            { label: 'Languages installed', value: installed.filter((l) => l !== 'osd' && l !== 'snum').join(', ') },
+            ...langRows(lang, installed, fetched),
           ] } },
         ] };
       } },
@@ -141,7 +174,8 @@ export default defineTool({
         ],
         notes: [
           'Each page to be read is rendered to a picture on this device, then the PDF and those pictures are sent to your Devvy backend, where Tesseract (an open-source OCR engine) reads them. There is no on-device OCR: if the backend is not running, or Tesseract is not installed there, the tool stops with a message saying so.',
-          'Only languages installed with Tesseract on the backend can be used; the Notes tab lists them. Choosing the wrong language gives poor text.',
+          'Languages: English is installed with Tesseract. More than 120 others (including Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, the European languages, Chinese, Japanese, Korean, Arabic, Hebrew and Russian) are downloaded on request: turn on Download missing languages, or use the OCR Languages screen, which shows sizes and progress. The data comes from the Tesseract project on GitHub (tessdata_fast, Apache-2.0), goes to the backend\'s data folder and is then available to every OCR tool. Downloading needs an internet connection once per language.',
+          'For a document that mixes languages, add the others under More languages on the same pages. Choosing the wrong language gives poor text; adding languages that are not in the document lowers accuracy.',
           'Accuracy depends on the scan. Clean print at 300 DPI reads well; handwriting, low resolution, skewed pages and unusual fonts read poorly. Check important text by eye.',
           'On pages with several columns or tables, the order of the text may not match how you would read the page. Try another Page layout setting if the text comes out jumbled.',
           'If every chosen page already has text and OCR is not forced, the text is read on this device, but the backend with Tesseract must still be running for the tool to start.',
@@ -149,8 +183,7 @@ export default defineTool({
       },
       run: async (ctx) => {
         const f = oneFile(ctx);
-        const installed = await engine(ctx);
-        const lang = pickLanguage(ctx.opt, installed);
+        const { lang, installed, fetched } = await readyLanguage(ctx, await engine(ctx));
         const { shots, texts, chosen, dpi } = await shoot(ctx, f, !ctx.opt.force);
         const psm = String(ctx.opt.psm ?? '3');
         const read = new Map<number, string>();
@@ -197,8 +230,8 @@ export default defineTool({
           { title: 'Pages', output: { kind: 'table', columns: ['Page', 'Read with', 'Words', 'Characters'], rows, filename: 'ocr-pages.csv' } },
           { title: 'Notes', output: { kind: 'kv', rows: [
             { label: 'Words', value: words.toLocaleString('en-US') }, { label: 'Pages read with OCR', value: `${read.size} of ${chosen.length}` },
-            { label: 'Language', value: lang }, { label: 'Resolution', value: `${dpi} DPI` },
-            { label: 'Languages installed', value: installed.filter((l) => l !== 'osd' && l !== 'snum').join(', ') },
+            { label: lang.includes('+') ? 'Languages' : 'Language', value: lang.split('+').map(languageName).join(', '), hint: `Sent to Tesseract as ${lang}.` }, { label: 'Resolution', value: `${dpi} DPI` },
+            ...langRows(lang, installed, fetched),
           ] } },
         ] };
         return out;

@@ -3,7 +3,7 @@ import { manyFiles, num, oneFile, rename } from '~/tools/_shared/files';
 import { formatBytes } from '~/lib/util';
 import { api as sharedApi } from '~/platform/api';
 import { animateOnDevice, canEncodeWebpStills } from './_animate';
-import { probeMedia, runDeviceJob, type DeviceExtras, type DeviceResult } from './_device';
+import { deviceCaps, probeMedia, runDeviceJob, type DeviceExtras, type DeviceResult } from './_device';
 import { ACODEC_NAME, animationFrames, animationVerdict, chooseEngine, correctedBitrate, engineRows, missedTarget, planCompress, planConvert, planExtractAudio, planMute, planResize, planRotate, planSpeed,
   sizeMiss, VCODEC_NAME, type Choice, type DeviceCaps, type DeviceJob, type MediaProbe, type Plan } from './_engine';
 import { encodeParams, extOf, QUALITIES } from './_formats';
@@ -70,16 +70,34 @@ const CONVERT_FIXED = [{ value: 'auto', label: 'Automatic (copy when possible)' 
 const convertCodecChoices = [...CONVERT_FIXED, ...ALL_CODECS.map((c) => ({ ...c })), { value: 'prores', label: 'ProRes 422 HQ (editing)' }];
 const hw = { h264: true, h265: true };
 
-/** Keep only the codecs ffmpeg reported encoders for. Changes the option lists in place so open screens pick it up. */
+/** What is known about each engine's encoders. Until an engine has answered, it is assumed to have everything. */
+const known: { backend: Record<string, boolean> | null; device: Set<string> | null } = { backend: null, device: null };
+const DEVICE_NAME: Record<string, string> = { avc: 'h264', hevc: 'h265', vp9: 'vp9', av1: 'av1' };
+/**
+ * Rebuild the codec lists from what the two engines can encode. A codec neither can encode is not offered; one that
+ * only one engine has says so in its label, so the choice is never a surprise. Changes the lists in place so open screens pick it up.
+ */
+function rebuildCodecs(): void {
+  const be = known.backend, dev = known.device;
+  const onBackend = (v: string) => !be || !!be[v], onDevice = (v: string) => !dev || dev.has(v);
+  const keep = ALL_CODECS.filter((x) => onBackend(x.value) || (!!dev && dev.has(x.value)));
+  const label = (x: { value: string; label: string }) => ({ value: x.value, label: `${x.label}${!onDevice(x.value) ? ' · backend only' : !onBackend(x.value) ? ' · this device only' : ''}` });
+  if (!keep.length) return;
+  codecChoices.splice(0, codecChoices.length, ...keep.map(label));
+  convertCodecChoices.splice(0, convertCodecChoices.length, ...CONVERT_FIXED, ...keep.map(label), ...(!be || be.prores ? [{ value: 'prores', label: `ProRes 422 HQ (editing)${dev ? ' · backend only' : ''}` }] : []));
+}
+/** Keep only the codecs ffmpeg reported encoders for (plus any this device has). */
 export function applyCapabilities(c: Pick<Capabilities, 'video_encoders'>): string[] {
   const have = c.video_encoders ?? {};
-  const keep = ALL_CODECS.filter((x) => have[x.value]);
-  if (keep.length) {
-    codecChoices.splice(0, codecChoices.length, ...keep.map((x) => ({ ...x })));
-    convertCodecChoices.splice(0, convertCodecChoices.length, ...CONVERT_FIXED, ...keep.map((x) => ({ ...x })), ...(have.prores ? [{ value: 'prores', label: 'ProRes 422 HQ (editing)' }] : []));
-  }
+  if (ALL_CODECS.some((x) => have[x.value])) { known.backend = have; rebuildCodecs(); }
   hw.h264 = !!have.h264_hw; hw.h265 = !!have.h265_hw;
   return codecChoices.map((x) => x.value);
+}
+/** Mark which codecs this device's browser can encode, as found by the WebCodecs capability checks. Pass null to forget. */
+export function applyDeviceCaps(c: Pick<DeviceCaps, 'video'> | null): { value: string; label: string }[] {
+  known.device = c ? new Set(c.video.map((v) => DEVICE_NAME[v]).filter(Boolean)) : null;
+  rebuildCodecs();
+  return codecChoices.map((x) => ({ ...x }));
 }
 async function checkCodec(ctx: RunContext, codec: string, hardware: boolean): Promise<void> {
   let caps: Capabilities;
@@ -93,6 +111,7 @@ async function checkCodec(ctx: RunContext, codec: string, hardware: boolean): Pr
 // Ask once at start-up (not under test) so the lists are right before the first run.
 if (import.meta.env?.MODE !== 'test' && typeof window !== 'undefined') {
   setTimeout(() => { void capabilities(sharedApi).then(applyCapabilities).catch(() => { /* backend offline; asked again on run */ }); }, 1500);
+  setTimeout(() => { void deviceCaps().then(applyDeviceCaps); }, 800);
 }
 
 // ---------------------------------------------------------------- compress
@@ -232,7 +251,7 @@ export default defineTool({
         { id: 'crf', label: 'CRF', kind: 'range', default: 28, min: 14, max: 45, step: 1, showIf: (o) => o.by !== 'size' && o.level === 'custom', help: 'Lower looks better and is larger. 18 is visually lossless, 23 high, 28 balanced, 35 rough.' },
         { id: 'target', label: 'Target size', kind: 'number', default: 25, min: 0.1, step: 1, unit: 'MB', showIf: (o) => o.by === 'size', help: '10 MB suits Discord, 16 MB WhatsApp, 25 MB most email.' },
         { id: 'twopass', label: 'Two-pass encode', kind: 'toggle', default: true, showIf: (o) => o.by === 'size', help: 'Backend only. Analyses the whole video first so the bits go where they are needed and the size lands close to the target. The hardware encoder and AV1 encode in one pass; if that result misses the target by more than 5% the video is encoded again with the software two-pass encoder.' },
-        { id: 'codec', label: 'Codec', kind: 'select', default: 'h264', choices: codecChoices, help: 'Only codecs the ffmpeg on this machine can encode are listed.' },
+        { id: 'codec', label: 'Codec', kind: 'select', default: 'h264', choices: codecChoices, help: 'Only codecs that this device or the ffmpeg on the backend can encode are listed. One marked "backend only" has no encoder in this browser, so choosing it sends the job to the backend.' },
         { id: 'hardware', label: 'Use the hardware encoder', kind: 'toggle', default: false, showIf: (o) => (o.codec === 'h264' && hw.h264) || (o.codec === 'h265' && hw.h265),
           help: 'Apple VideoToolbox on a Mac: several times faster, but larger files than the software encoder at the same quality.' },
         { id: 'height', label: 'Resolution', kind: 'select', default: '0', choices: heights, help: 'Videos smaller than this are left as they are.' },

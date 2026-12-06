@@ -75,6 +75,16 @@ export async function keyframesBefore(file: Blob, times: number[]): Promise<(num
   } finally { input.dispose(); }
 }
 
+let drawOnce: boolean | null = null;
+/** Whether frames can be drawn on here (needed to burn subtitles in): an OffscreenCanvas, or a page canvas with a 2D context. */
+export function canDrawOnFrames(): boolean {
+  if (drawOnce === null) {
+    try { drawOnce = typeof OffscreenCanvas !== 'undefined' || (typeof document !== 'undefined' && !!document.createElement('canvas').getContext?.('2d')); }
+    catch { drawOnce = false; }
+  }
+  return drawOnce;
+}
+
 // ---------------------------------------------------------------- running a job
 
 export interface DeviceRun { signal?: AbortSignal; onProgress?: (s: JobStatus) => void; stage?: string }
@@ -120,16 +130,23 @@ function quality(m: Lib, s: { quantizer?: number; bitrate?: number }): MB.Qualit
   return undefined;
 }
 
-/** Decode one audio track to samples in memory. Used where the sound has to be processed as a whole (time-stretch). */
+/**
+ * Decode one audio track to samples in memory, keeping exactly the stretch from `start` to `end` (seconds). Decoders
+ * hand out whole packets, including the encoder's run-in before zero, so each one is cut to the range by its timestamp.
+ * Used where the sound has to be processed as a whole (time-stretch).
+ */
 async function decodeTrack(m: Lib, track: MB.InputAudioTrack, start: number, end: number): Promise<Pcm> {
   const sink = new m.AudioSampleSink(track);
   const parts: Float32Array[][] = [];
   let rate = 0, count = 0, total = 0;
   for await (const s of sink.samples(start, end)) {
     rate ||= s.sampleRate; count ||= s.numberOfChannels;
-    const chunk: Float32Array[] = [];
-    for (let ch = 0; ch < count; ch++) { const a = new Float32Array(s.numberOfFrames); s.copyTo(a, { planeIndex: ch, format: 'f32-planar' }); chunk.push(a); }
-    parts.push(chunk); total += s.numberOfFrames;
+    const from = Math.max(0, Math.round((start - s.timestamp) * s.sampleRate)), to = Math.min(s.numberOfFrames, Math.round((end - s.timestamp) * s.sampleRate));
+    if (to > from) {
+      const chunk: Float32Array[] = [];
+      for (let ch = 0; ch < count; ch++) { const a = new Float32Array(to - from); s.copyTo(a, { planeIndex: ch, format: 'f32-planar', frameOffset: from, frameCount: to - from }); chunk.push(a); }
+      parts.push(chunk); total += to - from;
+    }
     s.close();
   }
   const channels = Array.from({ length: count }, () => new Float32Array(total));
@@ -186,7 +203,6 @@ export async function runDeviceJob(file: Blob, job: DeviceJob, probe: MediaProbe
         trimPlan = planTrim({ start: job.trim.start, end, duration: probe.duration, fps, mode: job.cut === 'keyframe' ? 'fast' : 'precise', keyBeforeStart: await key(job.trim.start), keyBeforeEnd: end > 0 ? await key(end) : null });
       }
       if (job.cut === 'keyframe') { copy = { ...copy, mode: 'forced', boundaryPolicy: 'expand' }; trimStart = trimPlan?.startsAt ?? trimStart; }
-      // On a whole-GOP cut the video is already known to start on the keyframe; the tolerance lets the sound keep the one packet that straddles the cut.
       else if (job.cut === 'exact' && trimPlan?.wholeGops && !forceVideo) {
         // The video is known to start on its keyframe. Copied sound has to begin a packet or two early (decoders need the run-up).
         // MP4 and MOV hide that lead-in with an edit list, so the cut stays exact; elsewhere the sound is re-encoded when this device can.
@@ -209,8 +225,18 @@ export async function runDeviceJob(file: Blob, job: DeviceJob, probe: MediaProbe
     let canvas: OffscreenCanvas | HTMLCanvasElement | null = null, ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null = null;
     const speed = v?.speed && v.speed !== 1 ? v.speed : 0;
     const burn = extras.burn;
+    // When speeding up, only one frame is kept per frame slot of the result, so the frame rate does not multiply.
+    // (The conversion's own frame-rate option cannot be used for this: it snaps output times to its grid, before the speed-up.)
+    const slotRate = speed > 1 && v?.speedFps ? v.speedFps : 0;
+    let lastSlot = -1;
     const process = v && (speed || burn) ? (sample: MB.VideoSample) => {
       const at = sample.timestamp, len = sample.duration;
+      let slotLength = 0;
+      if (slotRate) {
+        const slot = Math.floor(at / speed * slotRate + 1e-6);
+        if (slot <= lastSlot) return null;
+        lastSlot = slot; slotLength = 1 / slotRate;
+      }
       let out: MB.VideoSample | OffscreenCanvas | HTMLCanvasElement = sample;
       if (burn) {
         const w = sample.displayWidth, h = sample.displayHeight;
@@ -224,8 +250,9 @@ export async function runDeviceJob(file: Blob, job: DeviceJob, probe: MediaProbe
         out = canvas;
       }
       if (speed) {
-        if (out === sample) { sample.setTimestamp(at / speed); sample.setDuration(len / speed); }
-        else out = new m.VideoSample(out as OffscreenCanvas, { timestamp: at / speed, duration: len / speed });
+        const length = Math.max(len / speed, slotLength);
+        if (out === sample) { sample.setTimestamp(at / speed); sample.setDuration(length); }
+        else out = new m.VideoSample(out as OffscreenCanvas, { timestamp: at / speed, duration: length });
       }
       return out;
     } : undefined;
@@ -285,7 +312,8 @@ export async function runDeviceJob(file: Blob, job: DeviceJob, probe: MediaProbe
         }
         if (stretch && a && primaryAudio) {
           report(null, 0, 'Reading the sound');
-          const pcm = await decodeTrack(m, primaryAudio, offset, job.trim?.end ?? Infinity);
+          const pcm = await decodeTrack(m, primaryAudio, offset, job.trim?.end ?? probe.duration);
+          if (!pcm.channels.length || !pcm.channels[0].length) throw new Error('The sound in this part of the video could not be decoded on this device.');
           if (run.signal?.aborted) throw abortError();
           report(null, 0, 'Changing the speed of the sound');
           stretched = await offload('timeStretch', pcm, stretch);
@@ -451,7 +479,7 @@ export async function deviceStrip(file: Blob, o: { count: number; height: number
 
 export interface AnimFrame { rgba: Uint8ClampedArray; width: number; height: number; /** Seconds this frame stays on screen. */ delay: number; canvas: AnyCanvas }
 /** Decode evenly spaced frames of a clip at a given width and rate, handing each to `each`. Needs WebCodecs. */
-export async function sampleFrames(file: Blob, o: { start: number; end: number; fps: number; width: number; speed?: number; signal?: AbortSignal; onProgress?: (fraction: number) => void },
+export async function sampleFrames(file: Blob, o: { start: number; end: number; fps: number; width: number; speed?: number; /** Give every frame its own canvas, for callers that keep using it after an await. */ fresh?: boolean; signal?: AbortSignal; onProgress?: (fraction: number) => void },
   each: (f: AnimFrame, index: number, total: number) => void | Promise<void>): Promise<{ frames: number; width: number; height: number; length: number }> {
   const m = await lib();
   const input = await openInput(m, file);
@@ -465,7 +493,7 @@ export async function sampleFrames(file: Blob, o: { start: number; end: number; 
     const end = o.end > o.start ? o.end : await input.computeDuration();
     const total = Math.max(1, Math.round((end - o.start) / speed * o.fps));
     const times = Array.from({ length: total }, (_, i) => o.start + i * speed / o.fps);
-    const sink = new m.CanvasSink(track, { width, height, fit: 'fill', poolSize: 1 });
+    const sink = new m.CanvasSink(track, { width, height, fit: 'fill', ...(o.fresh ? {} : { poolSize: 1 }) });
     let i = 0;
     for await (const frame of sink.canvasesAtTimestamps(times)) {
       if (o.signal?.aborted) throw abortError();

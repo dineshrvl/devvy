@@ -108,7 +108,7 @@ describe('xlsx writer', () => {
     expect(s1).toContain('<cfRule type="cellIs" operator="greaterThan" dxfId="0" priority="1"><formula>100</formula></cfRule>');
     expect(s1).toContain('<cfRule type="top10" rank="20" percent="1" bottom="1" dxfId="2" priority="3"/>');
     expect(s1).toContain('<colorScale><cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/><color rgb="FFF8696B"/><color rgb="FFFFEB84"/><color rgb="FF63BE7B"/></colorScale>');
-    expect(s1).not.toContain('icons');
+    expect(s1).toContain('<cfRule type="iconSet" priority="6"><iconSet iconSet="3TrafficLights1"><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet></cfRule>');
     const order = ['<sheetPr', '<dimension', '<sheetViews', '<sheetFormatPr', '<cols', '<sheetData', '<autoFilter', '<mergeCells', '<conditionalFormatting', '<dataValidations', '<hyperlinks', '<pageMargins'].map((t) => s1.indexOf(t));
     expect(order.every((v) => v >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
@@ -150,6 +150,7 @@ describe('xlsx writer', () => {
       { type: 'default', cellrange: [{ row: [1, 4], column: [1, 1] }], format: { textColor: '#000000', cellColor: '#CCCCCC' }, conditionName: 'last10%', conditionRange: [], conditionValue: [20] },
       { type: 'colorGradation', cellrange: [{ row: [1, 4], column: [1, 1] }], format: ['#63BE7B', '#FFEB84', '#F8696B'] },
       { type: 'dataBar', cellrange: [{ row: [1, 4], column: [1, 1] }], format: ['#638EC6', '#ffffff'] },
+      { type: 'icons', cellrange: [{ row: [1, 4], column: [1, 1] }], format: { len: '3', leftMin: '0', top: '4' } },
     ]);
     const borders = bordersOf(a);
     expect(borders.get('0_0')).toEqual({ l: { style: 1, color: '#FF0000' }, r: { style: 1, color: '#FF0000' }, t: { style: 1, color: '#FF0000' }, b: { style: 1, color: '#FF0000' } });
