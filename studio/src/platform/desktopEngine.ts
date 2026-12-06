@@ -54,6 +54,11 @@ export async function restartEngine(): Promise<EngineStatus> {
 /** Follow the engine for the life of the page: a new address and key, or "it is ready now". */
 export function followEngine(): void {
   if (!isDesktop()) return;
+  // After a reload the initialization script may hold an engine that has since moved.
+  void invoke<{ url: string; key: string } | null>('engine_connection').then((c) => {
+    const now = (globalThis as { __DEVVY_ENGINE__?: { url?: string; key?: string } }).__DEVVY_ENGINE__;
+    if (c?.url && (c.url !== now?.url || c.key !== now?.key)) { setEngine(c.url, c.key); void recheck(); }
+  }).catch(() => undefined);
   void import('@tauri-apps/api/event')
     .then(({ listen }) => listen<{ url: string; key: string }>(ENGINE_EVENT, (e) => {
       if (e.payload?.url) setEngine(e.payload.url, e.payload.key);

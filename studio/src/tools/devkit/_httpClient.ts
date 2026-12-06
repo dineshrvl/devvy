@@ -1,5 +1,5 @@
 import { resolveTemplate, type Variable } from '~/core/variables';
-import { BACKEND_URL } from '~/platform/api';
+import { backendUrl } from '~/platform/api';
 import { fromBase64, toBase64 } from './_random';
 import { getHeader, type HttpRequest } from './_http';
 
@@ -160,7 +160,7 @@ export async function sendViaProxy(b: Built, o: SendOptions): Promise<ClientResp
   let res: Response;
   const payload = JSON.stringify(await proxyPayload(b, o));
   try {
-    res = await fetch(`${BACKEND_URL}/api/studio/http/send`, { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json' }, body: payload });
+    res = await fetch(`${backendUrl()}/api/studio/http/send`, { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json' }, body: payload });
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     throw new ProxyUnavailable();

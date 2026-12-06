@@ -47,6 +47,7 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
   - Linux: `$XDG_DATA_HOME/devvy-studio` (default `~/.local/share/devvy-studio`)
   - `DEVVY_DATA_DIR` overrides all of these.
 - **One engine per user:**
+  - A leftover engine.json counts only if its engine answers `GET <url>/api/` (a pid can be reused after a crash).
   - If engine.json names a live process, a second start prints
     `{"already_running": true, …engine.json}` and exits with code 3.
   - Callers should read engine.json first, check `GET <url>/api/`, and use that engine if it
@@ -75,9 +76,10 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
 
 | App | Finds it | Gets it | Starts it | Stops it |
 |---|---|---|---|---|
-| Desktop | engine.json, then the copy bundled with the app (`resources/engine/`) | Bundled in the installer. Later, an "engine only" update downloads it again | At app start, in the background | When the app quits (`--parent-pid`) |
+| Desktop | engine.json, then the copy bundled with the app (`<resources>/engine/devvy-engine/devvy-engine[.exe]`, the zip's layout), then `<data dir>/engine/devvy-engine/…` | Bundled in the installer. Later, an "engine only" update downloads it again | At app start, in the background | When the app quits (`--parent-pid`) |
 | VS Code | engine.json; the desktop app's engine if it is running | First use of a tool that needs it: one click, "Set up the Devvy engine (about 100 MB)". Downloads the zip for the platform, checks sha256, unpacks into the extension's global storage | On demand, when a tool needs it | When VS Code closes |
 
+- **After a reload:** the desktop page asks `engine_connection` for the current address and key, since the initialization script keeps the ones from when the window opened.
 - **Crashes:** both apps restart the engine up to 3 times in 5 minutes, then show "The engine
   stopped" with a Restart button.
 - **Updates:** checked against `releases/engine.json`. A newer engine is downloaded in the

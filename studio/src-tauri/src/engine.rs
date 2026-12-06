@@ -352,7 +352,7 @@ pub struct Status {
 }
 
 #[derive(Debug, Clone, Serialize)]
-struct Connection {
+pub struct Connection {
   url: String,
   key: String,
 }
@@ -684,6 +684,13 @@ pub fn spawn_watcher(engine: Arc<Engine>, app: AppHandle) {
       }
     })
     .expect("cannot start the engine watcher thread");
+}
+
+/// The engine in use now, for a page that reloaded after the engine moved (its initialization
+/// script still holds the address it was created with).
+#[tauri::command]
+pub fn engine_connection(engine: tauri::State<'_, Arc<Engine>>) -> Option<Connection> {
+  engine.connection().map(|(url, key)| Connection { url, key })
 }
 
 #[tauri::command]

@@ -2,7 +2,7 @@
  * The backend's image routes (Pillow and rembg). Every call returns null when the backend is not reachable,
  * so callers can fall back to the on-device path instead of failing.
  */
-import { BACKEND_URL } from '~/platform/api';
+import { backendUrl } from '~/platform/api';
 
 export interface ImageInfo {
   format?: string; source_format?: string; width?: number; height?: number; source_width?: number; source_height?: number;
@@ -33,7 +33,7 @@ export function toForm(file: Blob | null, values: FormValues, name = 'image'): F
 async function call(path: string, init: RequestInit): Promise<Response | null> {
   if (!backendMayBeUp()) return null;
   let res: Response;
-  try { res = await fetch(`${BACKEND_URL}/api/studio/image${path}`, init); }
+  try { res = await fetch(`${backendUrl()}/api/studio/image${path}`, init); }
   catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     downUntil = Date.now() + 8000;

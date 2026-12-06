@@ -59,3 +59,8 @@ def test_engine_json_is_private_and_only_names_a_live_engine(tmp_path, monkeypat
     assert path.exists()
     engine.remove_info(2 ** 22 + 12345)
     assert not path.exists()
+
+
+def test_a_leftover_engine_json_whose_engine_does_not_answer_is_not_trusted():
+    assert engine.answers("http://127.0.0.1:1") is False
+    assert engine.answers("https://example.com") is False

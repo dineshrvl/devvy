@@ -88,6 +88,19 @@ def read_info() -> dict | None:
     return info if pid_alive(int(info.get("pid", 0))) else None
 
 
+def answers(url: str, timeout: float = 1.5) -> bool:
+    """True when an engine answers its health check at url. A live pid alone is not enough: after
+    a crash the pid in a leftover engine.json may belong to some other program."""
+    import urllib.request
+    if not url.startswith(("http://127.0.0.1:", "http://localhost:")):
+        return False
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/api/", timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -148,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if info else 1
 
     running = read_info()
-    if running and running.get("pid") != os.getpid():
+    if running and running.get("pid") != os.getpid() and answers(running.get("url", "")):
         # One engine per user: the caller should use this one.
         print(json.dumps({"already_running": True, **running}), flush=True)
         return 3

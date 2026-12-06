@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import os
 from typing import Optional
 
@@ -41,6 +42,8 @@ class EngineGuard:
     def __init__(self, app, key: Optional[str] = None):
         self.app = app
         self.key = (key if key is not None else os.environ.get("DEVVY_ENGINE_KEY", "")).encode()
+        # DEVVY_ENGINE_TRACE=1: log each accepted request too (paths only), for support.
+        self.trace = os.environ.get("DEVVY_ENGINE_TRACE") == "1"
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
@@ -60,9 +63,13 @@ class EngineGuard:
             given = (parse_qs(scope.get("query_string", b"").decode()).get("key") or [""])[0].encode()
         if not self.key or not hmac.compare_digest(given, self.key):
             return await self._refuse(scope, send, 401, "This request did not come from a Devvy app.")
+        if self.trace:
+            logging.getLogger("devvy.engine").warning("ok %s %s", scope.get("method", "WS"), scope.get("path", ""))
         return await self.app(scope, receive, send)
 
     async def _refuse(self, scope, send, status: int, detail: str):
+        # In the engine's log, so "the app gets 401" can be told apart from "nothing arrived".
+        logging.getLogger("devvy.engine").warning("refused %s %s: %s", scope.get("method", "WS"), scope.get("path", ""), detail)
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return

@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import type { Mode, Tool } from '~/core/types';
-import { BACKEND_URL } from './api';
+import { backendUrl } from './api';
 
 export type Plan = 'community' | 'pro' | 'enterprise';
 export interface FeatureInfo { plan: Plan; name: string; detail: string }
@@ -41,7 +41,7 @@ interface LicenceState {
 
 async function call(path: string, init?: RequestInit): Promise<LicenceStatus> {
   let res: Response;
-  try { res = await fetch(`${BACKEND_URL}/api/license${path}`, init); }
+  try { res = await fetch(`${backendUrl()}/api/license${path}`, init); }
   catch { throw new Error('The Devvy backend is not running, so the licence cannot be checked.'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'The licence request failed.');

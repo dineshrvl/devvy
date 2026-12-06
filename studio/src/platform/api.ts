@@ -39,7 +39,9 @@ async function call(path: string, init: RequestInit): Promise<Response> {
 }
 
 export const api: ApiClient = {
-  base: BACKEND_URL,
+  /** Read per request: the desktop app can move the engine to a new port while the page is open. */
+  get base() { return backendUrl(); },
+  set base(url: string) { (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = url; },
   async json(method, path, body, signal) {
     const res = await call(path, {
       method, signal,

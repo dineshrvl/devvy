@@ -4,7 +4,7 @@
  * Tokens never reach this code: the backend signs in, keeps refresh tokens in the OS keychain and
  * makes every provider call itself. This module only asks it to.
  */
-import { BACKEND_URL, BackendDown } from '~/platform/api';
+import { backendUrl, BackendDown } from '~/platform/api';
 import type {
   CloudAccount, CloudFile, FilePage, LinkSpec, ProviderConfigInput, ProviderId, ProviderInfo, Resolution, SyncLink, SyncResult,
 } from './types';
@@ -27,7 +27,7 @@ const qs = (params: Record<string, string | number | boolean | null | undefined>
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api/connect${path}`, init);
+    res = await fetch(`${backendUrl()}/api/connect${path}`, init);
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     throw new BackendDown();

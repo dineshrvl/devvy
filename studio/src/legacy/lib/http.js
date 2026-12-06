@@ -3,7 +3,7 @@
 // those requests at the backend explicitly. Absolute URLs are left alone.
 import axios from 'axios';
 
-export const BACKEND_URL = globalThis.__DEVVY_HOST__?.backendUrl ?? process.env.REACT_APP_BACKEND_URL;
+export const BACKEND_URL = globalThis.__DEVVY_ENGINE__?.url ?? globalThis.__DEVVY_HOST__?.backendUrl ?? process.env.REACT_APP_BACKEND_URL;
 
 let installed = false;
 export function installBackendBase() {
@@ -11,7 +11,7 @@ export function installBackendBase() {
   installed = true;
   axios.interceptors.request.use((config) => {
     if (typeof config.url === 'string' && config.url.startsWith('/api/') && !config.baseURL) {
-      config.url = `${BACKEND_URL}${config.url}`;
+      config.url = `${globalThis.__DEVVY_BACKEND_URL__ ?? BACKEND_URL}${config.url}`;
     }
     return config;
   });
