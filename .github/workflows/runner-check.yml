@@ -1,0 +1,20 @@
+# Checks that the staging VM's self-hosted runner picks up jobs. Prints a few facts, changes nothing.
+name: Runner check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/runner-check.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: [self-hosted, devvy-staging]
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "runner: $(hostname) as $(whoami)"
+          docker version --format 'docker {{.Server.Version}}'
+          python3 --version
+          free -h | head -2
+          df -h / | tail -1
