@@ -10,7 +10,7 @@
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Other", "Formatters", "Data Science", "Visualization"],
-  "keywords": ["json", "base64", "jwt", "csv", "xlsx", "pdf", "docx", "pptx", "spreadsheet", "converter", "formatter", "developer tools"],
+  "keywords": ["json", "json formatter", "yaml", "base64", "jwt", "sql formatter", "regex", "uuid", "hash", "timestamp", "case converter", "encoder", "csv", "xlsx", "excel", "spreadsheet", "pdf", "pdf viewer", "docx", "pptx", "converter", "formatter", "developer tools", "toolkit", "offline"],
   "main": "./dist/extension.js",
   "activationEvents": ["onStartupFinished"],
   "capabilities": {

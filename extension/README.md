@@ -1,6 +1,28 @@
 # Devvy Studio for VS Code
 
-856 developer and document tools inside your editor. Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
+**856 developer and document tools inside your editor.** Format JSON, decode a JWT, convert YAML or change case on the text you have selected, without leaving the editor. Open Excel, CSV, PDF, Word and PowerPoint files in Devvy's own editors. Open the full Devvy Studio app in a tab when you need more.
+
+Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Free and open source (AGPL-3.0). The text tools run on your computer, and nothing is sent anywhere.
+
+<!-- SCREENSHOT: run-on-selection.gif (select JSON, Ctrl+Alt+D, pick "JSON formatter", result replaces the selection) -->
+
+## Features
+
+| | Plan |
+|---|---|
+| Run 136 text tools on your selection (JSON, Base64, JWT, SQL, YAML, case conversion and more) | Free |
+| SheetVue spreadsheet editor for `.xlsx`, `.xlsm`, `.xls`, `.ods`, saving back to the file; `.csv` and `.tsv` on request | Free |
+| PDF Studio: view, annotate, fill forms, reorder pages, sign | Free |
+| Word and PowerPoint viewers (read only) | Free |
+| The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
+| Request a tool: goes to the public roadmap, where people vote | Free |
+| Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Pro |
+| One-click setup of the heavy tools, started and stopped with VS Code | Pro, coming soon |
+| New tools as soon as they ship, and prioritised tool requests | Pro |
+| Batch and automation, AI tool authoring with your own key, sync across your devices, split view | Pro, coming soon |
+| Company workspace and your organisation's own tools | Enterprise, early access |
+
+Pro is $5 a month, or a one-time payment that includes a year of updates and keeps working forever. Everything in Pro runs on your own machine. See [pricing](https://thedevvy.com/#pricing).
 
 ## Run a tool on your selection
 
@@ -33,13 +55,54 @@ Double-click a file in the Explorer, or right-click it and choose **Open with De
 
 Devvy follows your editor's light or dark theme (`devvy.theme` to fix one).
 
-## The backend (optional)
+## Commands
 
-Most tools run entirely on your computer. Media conversion (FFmpeg), OCR, LaTeX, Office to PDF and a few network tools need the Devvy backend. The status bar shows whether it is running (`devvy.backendUrl`, default `http://127.0.0.1:8001`). See the repository for how to start it.
+Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
+
+| Command | What it does |
+|---|---|
+| **Devvy: Open Devvy Studio** | Opens the full app in an editor tab. |
+| **Devvy: Open Tool…** | Searches every tool and opens the one you pick. |
+| **Devvy: Run Tool on Selection…** | Runs a text tool on the selection (or the whole file). **Ctrl+Alt+D** / **Cmd+Alt+D**. |
+| **Devvy: Run Last Tool Again** | Repeats the last tool. **Ctrl+Alt+Shift+D** / **Cmd+Alt+Shift+D**. |
+| **Devvy: Open Selection in a Tool…** | Opens a tool in the Devvy panel with the selection (or the whole file) as its input, so you can change options and see the result there. |
+| **Devvy: Open with Devvy** | Opens a spreadsheet, CSV, PDF, Word or PowerPoint file in Devvy's editor. |
+| **Devvy: Backend Status** | Shows your plan and whether the heavy tools are available. |
+| **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
+| **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |
+| **Devvy: Diagnostics** | Runs a self-test and shows the results, for bug reports. |
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `devvy.selectionResult` | `ask` | What Run Tool on Selection does with the result: `ask`, `replace`, `insertBelow`, `newTab` or `copy`. |
+| `devvy.backendUrl` | `http://127.0.0.1:8001` | Address of the Devvy backend. Media, OCR, LaTeX and Office to PDF tools need it; everything else runs without it. Reopen Devvy views after changing it. |
+| `devvy.checkBackend` | `true` | Show your Devvy plan and whether the backend is running in the status bar. |
+| `devvy.theme` | `auto` | Devvy's colours: follow the editor theme, or always `light` or `dark`. |
+
+## Heavy tools and the backend
+
+Most tools run entirely on your computer. Media conversion (FFmpeg), OCR, LaTeX, Office to PDF, background removal, PDF compression and a few network tools need the Devvy backend, which also runs on your computer. These heavy tools are part of [Devvy Pro](https://thedevvy.com/#pricing).
+
+The status bar shows your plan and whether the backend is running; click it (or run **Devvy: Backend Status**) for details. One-click setup, where the extension installs the backend and starts and stops it with VS Code, is coming soon. Until then, start the backend yourself (see the [repository](https://github.com/dineshrvl/devvy)) and point `devvy.backendUrl` at it.
 
 ## Privacy
 
-Tools run on your computer. Nothing is sent anywhere unless a tool says it uses the backend, which also runs on your computer.
+Tools run on your computer. Nothing is sent anywhere unless a tool says it uses the backend, which also runs on your computer. The extension has no account and no ads.
+
+**Request a Tool…** and **Get Devvy Pro** open thedevvy.com in your browser; the request page receives only the tool name you typed and your plan.
+
+## Tools are never finished
+
+Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools reach Pro as soon as they ship, and Free with the next release.
+
+## Links
+
+- Website: [thedevvy.com](https://thedevvy.com)
+- Pricing: [thedevvy.com/#pricing](https://thedevvy.com/#pricing)
+- Web app, no install: [app.thedevvy.com](https://app.thedevvy.com)
+- Source and issues: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy)
 
 ## Licence
 
