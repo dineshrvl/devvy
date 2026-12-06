@@ -4,6 +4,7 @@ import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { api } from '~/platform/api';
 import { openFile, saveFileAs, type FileType } from '~/platform/files';
+import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import { cn, copyText, formatBytes } from '~/lib/util';
 import { MIME } from './_ooxml';
 import { clearHighlights, docFacts, highlight, outlineTargets, type DocFacts } from './_wordView';
@@ -25,7 +26,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 const date = (s: string) => { const d = new Date(s); return s && !isNaN(d.getTime()) ? d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : s; };
 
-export default function WordViewerView({ entry }: ToolViewProps) {
+export default function WordViewerView({ entry, tabId }: ToolViewProps) {
   const [file, setFile] = useState<File | null>(null);
   const [facts, setFacts] = useState<DocFacts | null>(null);
   const [pages, setPages] = useState(0);
@@ -64,6 +65,9 @@ export default function WordViewerView({ entry }: ToolViewProps) {
     } catch (e) { setError((e as Error).message || 'This file could not be read as a Word document.'); }
     finally { setLoading(false); }
   }, []);
+
+  // A document the editor opened (VS Code extension).
+  useLaunchFile(tabId, (f) => { void open(hostFileToFile(f)); });
 
   // Fit to width follows the size of the pane.
   useEffect(() => {

@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { Download as DownloadIcon, Monitor, Laptop, Terminal, Package, Puzzle, ArrowRight } from 'lucide-react';
+import { DOWNLOADS, SITE } from '../config';
+import { Container, SectionHead, cn } from './ui';
+
+const ICONS: Record<string, typeof Monitor> = { windows: Monitor, 'mac-arm': Laptop, 'mac-intel': Laptop, 'linux-appimage': Terminal, 'linux-deb': Package };
+
+/** Best guess at the visitor's platform, after hydration only (the prerendered page has none). */
+function detectOs(): string | null {
+  const ua = navigator.userAgent;
+  const plat = ((navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? '').toLowerCase();
+  if (/android|iphone|ipad/i.test(ua)) return null;
+  if (plat.includes('win') || /windows/i.test(ua)) return 'windows';
+  if (plat.includes('mac') || /mac os/i.test(ua)) return 'mac-arm'; // browsers report Intel on Apple Silicon too; most new Macs are Apple Silicon
+  if (plat.includes('linux') || /linux/i.test(ua)) return 'linux-appimage';
+  return null;
+}
+
+export function Download() {
+  const [os, setOs] = useState<string | null>(null);
+  useEffect(() => setOs(detectOs()), []);
+  const ext = DOWNLOADS.extension;
+  return (
+    <section id="download" className="border-t border-line bg-panel/40 py-24">
+      <Container>
+        <SectionHead eyebrow="Download" title="On your desktop and in your editor" center>
+          The desktop app runs every tool on your computer, including the heavy ones, and works offline.
+          The extension brings the tools into VS Code and the editors built on it.
+        </SectionHead>
+
+        <div className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="card p-6">
+            <div className="flex items-center gap-3">
+              <Monitor size={20} className="text-accent" />
+              <h3 className="text-lg font-semibold text-fg">Desktop app</h3>
+              <span className="ml-auto font-mono text-2xs text-fg-subtle">{DOWNLOADS.version}</span>
+            </div>
+            <ul className="mt-5 space-y-2">
+              {DOWNLOADS.desktop.map((d) => {
+                const I = ICONS[d.os] ?? Monitor;
+                const mine = os === d.os;
+                return (
+                  <li key={d.os}>
+                    <a href={d.href} className={cn('flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors', mine ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong hover:bg-hover/50')}>
+                      <I size={18} className={mine ? 'text-accent' : 'text-fg-muted'} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-fg">{d.label}{mine && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-2xs font-semibold text-accent">Your system</span>}</span>
+                        <span className="block text-xs text-fg-subtle">{d.detail}{d.size && ` · ${d.size}`}</span>
+                      </span>
+                      <DownloadIcon size={16} className="shrink-0 text-fg-subtle" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-4 text-xs leading-5 text-fg-subtle">
+              Free to install; a Pro licence unlocks the Pro features. Heavy tools (OCR, video, LaTeX, Office to PDF) use FFmpeg, Tesseract and a Chromium browser when they are on your computer.
+              <a href={DOWNLOADS.releasesPage} className="ml-1 text-accent hover:underline">All releases and checksums</a>
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-6">
+            <div className="card p-6">
+              <div className="flex items-center gap-3">
+                <Puzzle size={20} className="text-accent" />
+                <h3 className="text-lg font-semibold text-fg">Editor extension</h3>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-fg-muted">For VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Run tools on your selection and open spreadsheets, PDFs, Word and PowerPoint files in Devvy’s viewers.</p>
+              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                <a href={ext.marketplace} className="btn-primary">VS Code Marketplace</a>
+                <a href={ext.openVsx} className="btn-ghost">Open VSX</a>
+              </div>
+              <p className="mt-3 text-xs text-fg-subtle">Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</p>
+            </div>
+            <a href={SITE.appUrl} className="card group flex items-center gap-4 p-6 transition-colors hover:border-accent/50">
+              <div className="flex-1">
+                <div className="text-lg font-semibold text-fg">Or don’t install anything</div>
+                <p className="mt-1 text-sm leading-6 text-fg-muted">Open the web app. No account, no download, and your files stay in your browser.</p>
+              </div>
+              <ArrowRight size={20} className="shrink-0 text-accent transition-transform group-hover:translate-x-1" />
+            </a>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}

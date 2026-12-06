@@ -1,0 +1,198 @@
+// Runs inside VS Code (extension host). Exercises the extension end to end: the headless core,
+// Run Tool on Selection, the browser fallback in the Studio panel, and every custom editor.
+const vscode = require('vscode');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, fn, ms = 60000) {
+  const end = Date.now() + ms; let last;
+  while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) { last = e; } await sleep(250); }
+  throw new Error(`Timed out waiting for ${what}${last ? `: ${last.message}` : ''}`);
+}
+
+async function selectAllIn(content, language) {
+  const doc = await vscode.workspace.openTextDocument({ content, language });
+  const ed = await vscode.window.showTextDocument(doc);
+  ed.selection = new vscode.Selection(0, 0, doc.lineCount - 1, doc.lineAt(doc.lineCount - 1).text.length);
+  return ed;
+}
+
+exports.run = async function run() {
+  const results = [];
+  const only = process.env.DEVVY_ONLY ? new RegExp(process.env.DEVVY_ONLY) : null;
+  const test = async (name, fn) => {
+    if (only && !only.test(name)) return;
+    const t0 = Date.now();
+    try { const note = await fn(); results.push({ name, ok: true, ms: Date.now() - t0, note }); console.log(`  ✓ ${name}${note ? ` (${note})` : ''}`); }
+    catch (e) { results.push({ name, ok: false, ms: Date.now() - t0, error: String((e && e.stack) || e) }); console.log(`  ✗ ${name}\n    ${e && e.message}`); }
+  };
+  const fixtures = process.env.DEVVY_FIXTURES;
+  const ext = vscode.extensions.getExtension('devvy.devvy');
+  assert.ok(ext, 'extension installed');
+  const api = await ext.activate();
+
+  await test('commands are registered', async () => {
+    const all = await vscode.commands.getCommands(true);
+    for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus']) assert.ok(all.includes(c), c);
+  });
+
+  await test('headless core lists tools', async () => {
+    const core = api.core();
+    assert.ok(core.textModes().length > 100, `text modes: ${core.textModes().length}`);
+    assert.ok(core.entries().length > 800, `entries: ${core.entries().length}`);
+    return `${core.textModes().length} text modes, ${core.entries().length} entries`;
+  });
+
+  await test('run on selection: JSON format replaces the selection', async () => {
+    const ed = await selectAllIn('{"b":[1,2],"a":{"c":true}}', 'json');
+    await vscode.commands.executeCommand('devvy.runOnSelection', 'json-formatter');
+    const text = ed.document.getText();
+    assert.ok(text.includes('\n') && JSON.parse(text).a.c === true, text);
+    return `${text.split('\n').length} lines`;
+  });
+
+  await test('run on selection: each of several selections', async () => {
+    const doc = await vscode.workspace.openTextDocument({ content: 'aGVsbG8=\nd29ybGQ=' });
+    const ed = await vscode.window.showTextDocument(doc);
+    ed.selections = [new vscode.Selection(0, 0, 0, 8), new vscode.Selection(1, 0, 1, 8)];
+    await vscode.commands.executeCommand('devvy.runOnSelection', 'base64-decode');
+    assert.strictEqual(ed.document.getText(), 'hello\nworld');
+  });
+
+  await test('run on selection: whole file when nothing is selected, then Run Last', async () => {
+    const doc = await vscode.workspace.openTextDocument({ content: 'select  *  from users where id=1', language: 'sql' });
+    const ed = await vscode.window.showTextDocument(doc);
+    ed.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand('devvy.runOnSelection', 'sql-formatter');
+    assert.match(ed.document.getText(), /SELECT\s+\*\s+FROM\s+users/i);
+    ed.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand('devvy.runLast');
+    assert.match(ed.document.getText(), /SELECT/);
+  });
+
+  await test('result in a new tab leaves the source alone', async () => {
+    await vscode.workspace.getConfiguration('devvy').update('selectionResult', 'newTab', vscode.ConfigurationTarget.Global);
+    try {
+      const ed = await selectAllIn('a: 1\nb: [x, y]', 'yaml');
+      const before = ed.document.getText();
+      await vscode.commands.executeCommand('devvy.runOnSelection', 'yaml-json');
+      const active = vscode.window.activeTextEditor;
+      assert.notStrictEqual(active.document, ed.document, 'a new document is active');
+      assert.strictEqual(ed.document.getText(), before, 'the source is unchanged');
+      assert.ok(active.document.getText().includes('"b"'), active.document.getText());
+    } finally {
+      await vscode.workspace.getConfiguration('devvy').update('selectionResult', 'replace', vscode.ConfigurationTarget.Global);
+    }
+  });
+
+  await test('browser-only tool runs in the Studio panel (strip HTML tags)', async () => {
+    const ed = await selectAllIn('<p>Hello <b>world</b></p>', 'html');
+    await vscode.commands.executeCommand('devvy.runOnSelection', 'strip-html-tags');
+    assert.strictEqual(ed.document.getText().trim(), 'Hello world');
+    assert.ok(api.panel(), 'the panel was opened');
+  });
+
+  await test('browser-only tool: Markdown to HTML (DOMPurify)', async () => {
+    const ed = await selectAllIn('# Title\n\nSome **bold** text', 'markdown');
+    await vscode.commands.executeCommand('devvy.runOnSelection', 'markdown-to-html');
+    assert.match(ed.document.getText(), /<h1[^>]*>Title<\/h1>/);
+    assert.match(ed.document.getText(), /<strong>bold<\/strong>/);
+  });
+
+  await test('Studio panel shows the app and opens a tool', async () => {
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    const host = api.panel();
+    await host.whenReady();
+    const text = await until('the tool on screen', async () => { const t = await host.probe(); return /Format/.test(t) && /JSON/i.test(t) ? t : false; }, 30000);
+    return text.slice(0, 100).replace(/\s+/g, ' ');
+  });
+
+  const editors = [
+    { file: 'people.xlsx', view: 'devvy.spreadsheet', expect: /people\.xlsx/ },
+    { file: 'cities.csv', view: 'devvy.csv', expect: /cities\.csv/ },
+    { file: 'report.pdf', view: 'devvy.pdf', expect: /report\.pdf/i },
+    { file: 'charter.docx', view: 'devvy.word', expect: /Project charter fixture/ },
+    { file: 'launch.pptx', view: 'devvy.slides', expect: /Launch plan fixture/ },
+  ];
+  for (const e of editors) {
+    await test(`custom editor ${e.view} opens ${e.file}`, async () => {
+      const uri = vscode.Uri.file(path.join(fixtures, e.file));
+      await vscode.commands.executeCommand('vscode.openWith', uri, e.view);
+      const host = await until('the editor host', () => api.editor(uri), 20000);
+      await host.whenReady();
+      let seen = '';
+      const text = await until(`${e.expect} on screen`, async () => { const t = await host.probe(); seen = t; return e.expect.test(t) ? t : false; }, 45000)
+        .catch((err) => { throw new Error(`${err.message}. On screen: ${seen.slice(0, 600).replace(/\s+/g, ' ')}`); });
+      return text.slice(0, 140).replace(/\s+/g, ' ');
+    });
+  }
+
+  await test('spreadsheet shows the workbook\'s sheet tab', async () => {
+    const host = api.editor(vscode.Uri.file(path.join(fixtures, 'people.xlsx')));
+    assert.ok(host);
+    await until('sheet tab "People"', async () => /People/.test(await host.probe()), 30000);
+  });
+
+  await test('PDF Studio shows both pages', async () => {
+    const host = api.editor(vscode.Uri.file(path.join(fixtures, 'report.pdf')));
+    assert.ok(host);
+    const t = await until('a page count', async () => { const x = await host.probe(); return /\b2\b/.test(x) ? x : false; }, 30000);
+    return t.slice(0, 140).replace(/\s+/g, ' ');
+  });
+
+  await test('spreadsheet: Ctrl+S writes back to the CSV file', async () => {
+    const file = path.join(fixtures, 'cities.csv');
+    const uri = vscode.Uri.file(file);
+    await vscode.commands.executeCommand('vscode.openWith', uri, 'devvy.csv');
+    const host = api.editor(uri);
+    assert.ok(host, 'csv editor open');
+    const before = fs.statSync(file).mtimeMs;
+    await sleep(1500);
+    await host.probe({ key: 's', ctrl: true });
+    await until('a write to cities.csv', () => host.writes.includes(uri.toString()), 15000);
+    assert.ok(fs.statSync(file).mtimeMs > before, 'file modified');
+    const text = fs.readFileSync(file, 'utf8');
+    assert.match(text, /Lisbon/);
+    assert.match(text, /Kyoto/);
+    return text.trim().replace(/\r?\n/g, ' | ');
+  });
+
+  await test('self-test: workers, file loading and WebAssembly in the webview', async () => {
+    const r = await api.panel().selfTest();
+    const failed = Object.entries(r).filter(([, v]) => !String(v).startsWith('ok'));
+    assert.deepStrictEqual(failed, [], JSON.stringify(r));
+    return JSON.stringify(r);
+  });
+
+  await test('Monaco editor workers start in the webview', async () => {
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    const host = api.panel();
+    // The JSON language worker reports a syntax error as a marker, which only happens if the worker runs.
+    await host.probe();
+    await sleep(4000);
+    await host.probe();
+    const bad = host.lastErrors.filter((e) => /worker|csp|Worker/i.test(e));
+    assert.deepStrictEqual(bad, [], 'worker or policy errors');
+  });
+
+  await test('no page errors in any Devvy view', async () => {
+    const hosts = [api.panel(), ...['people.xlsx', 'cities.csv', 'report.pdf', 'charter.docx', 'launch.pptx'].map((f) => api.editor(vscode.Uri.file(path.join(fixtures, f))))].filter(Boolean);
+    const all = [];
+    for (const h of hosts) { await h.probe(); all.push(...h.lastErrors); }
+    assert.deepStrictEqual(all, []);
+    return `${hosts.length} views checked`;
+  });
+
+  await test('Open with Devvy picks the right editor', async () => {
+    const uri = vscode.Uri.file(path.join(fixtures, 'charter.docx'));
+    await vscode.commands.executeCommand('devvy.openWithDevvy', uri);
+    assert.ok(api.editor(uri));
+  });
+
+  fs.writeFileSync(process.env.DEVVY_REPORT, JSON.stringify(results, null, 2));
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);
+  if (failed.length) throw new Error(`${failed.length} failed: ${failed.map((f) => f.name).join('; ')}`);
+};

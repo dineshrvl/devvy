@@ -7,6 +7,8 @@ import { Badge, Empty, Icon, IconButton, Kbd, Select, TextInput, Tip } from '~/c
 import { cn } from '~/lib/util';
 import { needsPro, useLicence } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
+import { AccountButton } from './HostedGate';
+import { HOSTED } from '~/platform/hosted';
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -40,6 +42,7 @@ export function TopBar() {
         <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
         <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={() => s.set({ theme: s.theme === 'dark' ? 'light' : 'dark' })} />
         <IconButton label="Settings" icon="Settings" onClick={() => s.set({ settingsOpen: true })} />
+        <AccountButton />
       </div>
     </div>
   );
@@ -252,7 +255,7 @@ export function StatusBar() {
         <span className={cn('h-1.5 w-1.5 rounded-full', s.backendUp ? 'bg-ok' : s.backendUp === false ? 'bg-fg-subtle' : 'bg-warn')} />
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
-      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? 'Runs on your Devvy backend' : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? (HOSTED ? 'Runs on Devvy servers (free account), or in the desktop app' : 'Runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <span className="font-mono">v2.0.0</span>

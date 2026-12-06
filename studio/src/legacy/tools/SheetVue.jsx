@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useStore } from '~/state/store';
-import { openFile, saveFile, saveFileAs, saveSupport, refForDropped, FILE_TYPES } from '~/platform/files';
+import { openFile, saveFile, saveFileAs, saveSupport, refForDropped, fromHostFile, FILE_TYPES } from '~/platform/files';
+import { useLaunchFile } from '~/platform/host';
 import { Button, Icon, IconButton, Note, Select, Switch, Tip, Toolbar, useAppTheme, cn } from '@/kit';
 import { ConfirmDialog, DraftBanner, FileName, useSaveShortcut, useTabActive, useUnloadWarning } from '@/lib/docfile';
 import { deleteDraft, draftId, getDraft, orphanDrafts, putDraft } from '@/lib/drafts';
@@ -289,6 +290,16 @@ function SheetVue({ tab, setTabs }) {
       toast.success(`Opened ${name}`);
     });
   }, [guard, replace, tabId]);
+
+  // A workbook the editor opened (VS Code extension): load it once the sheet is ready. Save writes back to it.
+  const [launched, setLaunched] = useState(null);
+  useLaunchFile(tabId, setLaunched);
+  useEffect(() => {
+    if (!ready || !launched) return;
+    const f = fromHostFile(launched, OPEN_TYPES);
+    setLaunched(null);
+    load(f.bytes, f.ref.name, f.ref);
+  }, [ready, launched, load]);
 
   const doOpen = useCallback(async () => {
     try {

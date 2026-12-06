@@ -26,6 +26,9 @@ async function toPng(blob: Blob): Promise<Blob> {
 }
 
 export function download(blob: Blob, filename: string) {
+  // Inside an editor, webviews cannot download: the editor shows a save dialog instead.
+  const host = (globalThis as { __DEVVY_HOST__?: unknown }).__DEVVY_HOST__;
+  if (host) { void import('~/platform/host').then((h) => h.hostDownload(blob, filename)); return; }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename;

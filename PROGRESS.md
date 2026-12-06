@@ -42,6 +42,32 @@ combined runs pass; worth revisiting rather than trusting.
 - **Docs** — help on every tool (info icon / F1), generated to `docs/tools/`
   by `npm run docs`; attribution in `THIRD_PARTY_NOTICES.md` and in-app.
 
+## Added 2026-12-06 (later session)
+
+- **VS Code extension** (`extension/`, see its README and TESTING.md).
+  - **What it does:**
+    - Runs tools on the selection: 136 text tools run in the extension host through the headless core, and the few that need a DOM run in the panel.
+    - Custom editors for xlsx/xls/ods (SheetVue, saves back to the file), csv/tsv (opt-in), pdf, docx and pptx.
+    - The full app in a panel, a tools tree in the sidebar, and backend status.
+  - **Tests:** 21 end-to-end tests pass in a real VS Code 1.149 (`npm run test:vscode`), plus 15 unit tests.
+  - **Package:** the .vsix is 36 MB.
+  - **Fixed in the app for webviews:**
+    - Workers could not load the extension's files. A worker loader proxies their fetches and imports (`extension/src/webviewWorkers.ts`).
+    - PDF.js now gets its worker as a port inside the editor (`studio/src/lib/pdfWorker.ts`).
+    - File bytes are copied before posting to a webview.
+- **Headless core** (`studio/src/headless`, `npm`-free build with `vite.headless.config.ts`): step 2 below is largely done for text tools. 125 of 136 text modes run in plain Node, and the other 9 need a DOM (DOMParser, DOMPurify).
+- **App inside a host editor** (`studio/src/platform/host.ts`, `hostApp.ts`):
+  - Open, save and save-as go through the editor.
+  - Downloads become save dialogs.
+  - It follows the editor theme.
+  - Viewers pick up a file the editor opened (`useLaunchFile`).
+  - The backend URL can be set at run time.
+- **Website and hosted app** (`website/`, `studio/src/platform/hosted.ts`, `docs/hosting.md`).
+  - Marketing site with mockups, the full tools list, pricing placeholders and downloads.
+  - `VITE_HOSTED=1` build of the app for app.<domain>: in-browser tools have no gate, and backend tools ask for a free account (Supabase).
+  - Placeholders are listed in `website/src/config.ts`. Nothing is deployed.
+- **Test status:** 15 studio tests fail in this container on both this commit and the previous one. They cover zip, html2canvas CSS parsing and archive tests, and look like environment or package-version differences. Recheck on a dev machine.
+
 ## Next steps, in order
 
 ### 1. Integration (not yet done)

@@ -127,8 +127,9 @@ export default defineTool({
       run: async (ctx) => {
         const file = oneFile(ctx);
         const pdfjs = await import('pdfjs-dist');
-        pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-        const assets = `${import.meta.env.BASE_URL}pdfjs/`;
+        const { configurePdfWorker, pdfAssetsUrl } = await import('~/lib/pdfWorker');
+        configurePdfWorker(pdfjs, (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default);
+        const assets = pdfAssetsUrl();
         let doc: any;
         const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), password: ctx.opt.password || undefined,
           cMapUrl: `${assets}cmaps/`, cMapPacked: true, standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/` });

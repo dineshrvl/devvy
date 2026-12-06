@@ -1,0 +1,146 @@
+{
+  "name": "devvy",
+  "displayName": "Devvy Studio",
+  "description": "856 developer and document tools inside the editor: run them on your selection, and open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers.",
+  "version": "0.1.0",
+  "publisher": "devvy",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "icon": "media/icon.png",
+  "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other", "Formatters", "Data Science", "Visualization"],
+  "keywords": ["json", "base64", "jwt", "csv", "xlsx", "pdf", "docx", "pptx", "spreadsheet", "converter", "formatter", "developer tools"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": { "supported": "limited", "description": "Spreadsheets save back only on file systems that can be written." }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "devvy.openStudio", "title": "Open Devvy Studio", "category": "Devvy", "icon": "$(tools)" },
+      { "command": "devvy.openTool", "title": "Open Tool…", "category": "Devvy", "icon": "$(search)" },
+      { "command": "devvy.runOnSelection", "title": "Run Tool on Selection…", "category": "Devvy", "icon": "$(play)" },
+      { "command": "devvy.runLast", "title": "Run Last Tool Again", "category": "Devvy", "enablement": "devvy.hasLastTool" },
+      { "command": "devvy.openSelectionInStudio", "title": "Open Selection in a Tool…", "category": "Devvy" },
+      { "command": "devvy.openWithDevvy", "title": "Open with Devvy", "category": "Devvy" },
+      { "command": "devvy.backendStatus", "title": "Backend Status", "category": "Devvy" },
+      { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" }
+    ],
+    "keybindings": [
+      { "command": "devvy.runOnSelection", "key": "ctrl+alt+d", "mac": "cmd+alt+d", "when": "editorTextFocus" },
+      { "command": "devvy.runLast", "key": "ctrl+alt+shift+d", "mac": "cmd+alt+shift+d", "when": "editorTextFocus && devvy.hasLastTool" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "devvy.runOnSelection", "group": "devvy@1", "when": "editorTextFocus" },
+        { "command": "devvy.openSelectionInStudio", "group": "devvy@2", "when": "editorTextFocus" }
+      ],
+      "explorer/context": [
+        { "command": "devvy.openWithDevvy", "group": "navigation@20", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
+      ],
+      "editor/title/context": [
+        { "command": "devvy.openWithDevvy", "group": "3_open@20", "when": "resourceExtname =~ /^\\.(csv|tsv)$/i" }
+      ],
+      "view/title": [
+        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "navigation@1" },
+        { "command": "devvy.openTool", "when": "view == devvy.tools", "group": "navigation@2" }
+      ],
+      "view/item/context": [
+        { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem == devvy.textTool", "group": "inline" }
+      ],
+      "commandPalette": [
+        { "command": "devvy.openWithDevvy", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [{ "id": "devvy", "title": "Devvy", "icon": "media/activity.svg" }]
+    },
+    "views": {
+      "devvy": [{ "id": "devvy.tools", "name": "Tools" }]
+    },
+    "viewsWelcome": [
+      { "view": "devvy.tools", "contents": "Loading tools…\n[Open Devvy Studio](command:devvy.openStudio)" }
+    ],
+    "customEditors": [
+      {
+        "viewType": "devvy.spreadsheet",
+        "displayName": "Devvy Spreadsheet (SheetVue)",
+        "selector": [{ "filenamePattern": "*.xlsx" }, { "filenamePattern": "*.xlsm" }, { "filenamePattern": "*.xls" }, { "filenamePattern": "*.ods" }],
+        "priority": "default"
+      },
+      {
+        "viewType": "devvy.csv",
+        "displayName": "Devvy Spreadsheet (SheetVue)",
+        "selector": [{ "filenamePattern": "*.csv" }, { "filenamePattern": "*.tsv" }],
+        "priority": "option"
+      },
+      {
+        "viewType": "devvy.pdf",
+        "displayName": "Devvy PDF Studio",
+        "selector": [{ "filenamePattern": "*.pdf" }],
+        "priority": "default"
+      },
+      {
+        "viewType": "devvy.word",
+        "displayName": "Devvy Word Viewer",
+        "selector": [{ "filenamePattern": "*.docx" }, { "filenamePattern": "*.docm" }, { "filenamePattern": "*.dotx" }],
+        "priority": "default"
+      },
+      {
+        "viewType": "devvy.slides",
+        "displayName": "Devvy PowerPoint Viewer",
+        "selector": [{ "filenamePattern": "*.pptx" }],
+        "priority": "default"
+      }
+    ],
+    "configuration": {
+      "title": "Devvy",
+      "properties": {
+        "devvy.selectionResult": {
+          "type": "string",
+          "enum": ["ask", "replace", "insertBelow", "newTab", "copy"],
+          "enumDescriptions": ["Ask each time", "Replace the selection", "Insert below the selection", "Open in a new tab", "Copy to the clipboard"],
+          "default": "ask",
+          "description": "What Run Tool on Selection does with the result."
+        },
+        "devvy.backendUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8001",
+          "description": "Address of the Devvy backend. Media, OCR, LaTeX and Office to PDF tools need it; everything else runs without it. Reopen Devvy views after changing it."
+        },
+        "devvy.checkBackend": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show whether the Devvy backend is running in the status bar."
+        },
+        "devvy.theme": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "default": "auto",
+          "description": "Devvy's colours: follow the editor theme, or always light or dark."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:ext": "node scripts/build.mjs --ext-only",
+    "test": "vitest run",
+    "test:vscode": "node scripts/test-vscode.mjs",
+    "package": "node scripts/build.mjs && vsce package --no-dependencies --out devvy.vsix",
+    "publish:vscode": "vsce publish --no-dependencies --packagePath devvy.vsix",
+    "publish:openvsx": "ovsx publish devvy.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.0",
+    "ovsx": "^0.10.1",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

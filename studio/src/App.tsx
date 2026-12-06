@@ -13,6 +13,8 @@ import { MyToolsPane } from '~/shell/MyTools';
 import { CollectionsPane } from '~/shell/Collections';
 import { cn } from '~/lib/util';
 import { useLicence } from '~/platform/license';
+import { connectHost } from '~/platform/hostApp';
+import { isDocumentView } from '~/platform/host';
 
 export default function App() {
   const s = useStore();
@@ -20,6 +22,9 @@ export default function App() {
   if (s.activeTabId) visited.current.add(s.activeTabId);
 
   useEffect(() => { document.documentElement.classList.toggle('dark', s.theme === 'dark'); }, [s.theme]);
+
+  // Inside an editor (the VS Code extension): files, downloads and theme go through the editor.
+  useEffect(() => { connectHost(); }, []);
 
   useEffect(() => {
     let stop = false;
@@ -52,7 +57,7 @@ export default function App() {
       else if (mod && e.shiftKey && k === 'f') { e.preventDefault(); st.set({ fullscreen: !st.fullscreen }); }
       else if (mod && k === ',') { e.preventDefault(); st.set({ settingsOpen: true }); }
       else if (e.altKey && k === 'w' && st.activeTabId) { e.preventDefault(); st.closeTab(st.activeTabId); }
-      else if (e.key === 'Escape' && st.fullscreen && !st.paletteOpen && !st.settingsOpen) st.set({ fullscreen: false });
+      else if (e.key === 'Escape' && st.fullscreen && !st.paletteOpen && !st.settingsOpen && !isDocumentView()) st.set({ fullscreen: false });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

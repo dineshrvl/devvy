@@ -1,0 +1,230 @@
+/**
+ * One webview running the Devvy app: serves the page, answers the app's file requests and runs
+ * tools in it. Used by the Studio panel and by every custom editor.
+ *
+ * Files: the app can only write to files the extension handed it (opened in the editor, or chosen
+ * by the user in an open or save dialog). Each gets an opaque id; a write to any other id fails.
+ */
+import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { buildPage, makeNonce } from './html';
+import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
+import { settings } from './settings';
+
+export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
+
+let indexHtmlCache: string | undefined;
+
+export class AppHost implements vscode.Disposable {
+  private ready = false;
+  private queue: ToApp[] = [];
+  private readonly files = new Map<string, vscode.Uri>();
+  private readonly runs = new Map<string, { resolve: (r: RunReply) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  private readonly disposables: vscode.Disposable[] = [];
+  private seq = 0;
+  private readyWaiters: (() => void)[] = [];
+  private readonly probes = new Map<string, (text: string) => void>();
+  /** Errors the app reported with its last probe answer. */
+  lastErrors: string[] = [];
+  /** Files the app wrote, newest last (for tests and the output log). */
+  readonly writes: string[] = [];
+
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    readonly webview: vscode.Webview,
+    private readonly view: HostConfig['view'],
+    /** Where save dialogs start: the document's folder for an editor, the workspace for the panel. */
+    private readonly saveFolder: () => vscode.Uri | undefined,
+  ) {
+    const appRoot = vscode.Uri.joinPath(context.extensionUri, 'media', 'app');
+    webview.options = { enableScripts: true, localResourceRoots: [appRoot] };
+    webview.html = this.page(appRoot);
+    this.disposables.push(webview.onDidReceiveMessage((m) => this.receive(m)));
+  }
+
+  private page(appRoot: vscode.Uri): string {
+    indexHtmlCache ??= require('node:fs').readFileSync(path.join(appRoot.fsPath, 'index.html'), 'utf8') as string;
+    const s = settings();
+    return buildPage({
+      indexHtml: indexHtmlCache,
+      appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),
+      cspSource: this.webview.cspSource,
+      nonce: makeNonce(),
+      config: { kind: 'vscode', view: this.view, backendUrl: s.backendUrl, theme: s.theme },
+      persist: this.view === 'panel',
+    });
+  }
+
+  /** Resolves once the app has started and can take messages. */
+  whenReady(): Promise<void> {
+    return this.ready ? Promise.resolve() : new Promise((r) => this.readyWaiters.push(r));
+  }
+
+  send(msg: ToApp) {
+    if (!this.ready) { this.queue.push(msg); return; }
+    void this.webview.postMessage(msg);
+  }
+
+  /** Register a file the app may write back to, and get its id. */
+  grant(uri: vscode.Uri): string {
+    for (const [id, u] of this.files) if (u.toString() === uri.toString()) return id;
+    const id = `f${++this.seq}-${Math.random().toString(36).slice(2, 8)}`;
+    this.files.set(id, uri);
+    return id;
+  }
+
+  async fileFor(uri: vscode.Uri, writable: boolean): Promise<HostFile> {
+    // readFile can return a Node Buffer: a view into a larger shared pool. postMessage sends the
+    // whole underlying ArrayBuffer, so the app would get the wrong bytes. Copy into a buffer of its own.
+    const bytes = ownBuffer(await vscode.workspace.fs.readFile(uri));
+    const canWrite = writable && vscode.workspace.fs.isWritableFileSystem(uri.scheme) !== false;
+    return { id: this.grant(uri), name: path.basename(uri.path), bytes, writable: canWrite };
+  }
+
+  open(msg: Omit<OpenMsg, 'type'>) { this.send({ type: 'open', ...msg }); }
+
+  /** Run a text tool in the app (for tools that need a browser). */
+  run(slug: string, text: string, timeoutMs = 60_000): Promise<RunReply> {
+    const id = `run${++this.seq}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.runs.delete(id); reject(new Error('The tool did not answer in time.')); }, timeoutMs);
+      this.runs.set(id, { resolve, reject, timer });
+      this.send({ type: 'run', id, slug, text });
+    });
+  }
+
+  /** The app's visible text, optionally after pressing a key in it. */
+  probe(key?: { key: string; ctrl?: boolean; meta?: boolean; shift?: boolean }, timeoutMs = 10_000): Promise<string> {
+    const id = `probe${++this.seq}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.probes.delete(id); reject(new Error('The app did not answer.')); }, timeoutMs);
+      this.probes.set(id, (t) => { clearTimeout(timer); resolve(t); });
+      this.send({ type: 'probe', id, ...key });
+    });
+  }
+
+  private readonly selfTests = new Map<string, (r: Record<string, string>) => void>();
+
+  /** Ask the app to check workers, file loading and WebAssembly in this webview. */
+  selfTest(): Promise<Record<string, string>> {
+    const id = `self${++this.seq}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.selfTests.delete(id); reject(new Error('The app did not answer.')); }, 30_000);
+      this.selfTests.set(id, (r) => { clearTimeout(timer); resolve(r); });
+      this.send({ type: 'selfTest', id });
+    });
+  }
+
+  private receive(m: unknown) {
+    if (!isFromApp(m)) return;
+    const msg = m as FromApp;
+    if (msg.type === 'ready') {
+      this.ready = true;
+      const q = this.queue; this.queue = [];
+      q.forEach((x) => void this.webview.postMessage(x));
+      this.readyWaiters.splice(0).forEach((r) => r());
+      return;
+    }
+    if (msg.type === 'selfTestResult') {
+      const p = this.selfTests.get(msg.id);
+      this.selfTests.delete(msg.id);
+      p?.(msg.result);
+      return;
+    }
+    if (msg.type === 'probeResult') {
+      const p = this.probes.get(msg.id);
+      this.probes.delete(msg.id);
+      this.lastErrors = msg.errors ?? [];
+      p?.(msg.text);
+      return;
+    }
+    if (msg.type === 'runResult') {
+      const p = this.runs.get(msg.id);
+      if (!p) return;
+      this.runs.delete(msg.id);
+      clearTimeout(p.timer);
+      if (msg.ok) p.resolve(msg.result ?? {}); else p.reject(new Error(msg.error || 'The tool failed.'));
+      return;
+    }
+    if (msg.type === 'request') {
+      this.handle(msg.method, msg.params ?? {}).then(
+        (result) => this.reply(msg.id, true, result),
+        (e: unknown) => this.reply(msg.id, false, undefined, (e as Error)?.message || String(e)),
+      );
+    }
+  }
+
+  private reply(id: string, ok: boolean, result?: unknown, error?: string) {
+    void this.webview.postMessage({ type: 'reply', id, ok, result, error } satisfies ToApp);
+  }
+
+  private async handle(method: string, params: Record<string, unknown>): Promise<unknown> {
+    switch (method) {
+      case 'openDialog': {
+        const types = (params.types as FileTypeFilter[] | undefined) ?? [];
+        const picked = await vscode.window.showOpenDialog({ canSelectMany: false, defaultUri: this.saveFolder(), filters: filters(types) });
+        if (!picked?.[0]) return null;
+        return this.fileFor(picked[0], true);
+      }
+      case 'write': {
+        const uri = this.files.get(String(params.id));
+        if (!uri) throw new Error('This file was not opened through the editor, so it cannot be written. Use Save As.');
+        await vscode.workspace.fs.writeFile(uri, toBytes(params.bytes));
+        this.writes.push(uri.toString());
+        return { ok: true };
+      }
+      case 'saveAs': {
+        const name = sanitiseName(String(params.suggestedName || 'untitled'));
+        const folder = this.saveFolder();
+        const target = await vscode.window.showSaveDialog({
+          defaultUri: folder ? vscode.Uri.joinPath(folder, name) : undefined,
+          filters: filters((params.types as FileTypeFilter[] | undefined) ?? []),
+          saveLabel: 'Save',
+        });
+        if (!target) return null;
+        await vscode.workspace.fs.writeFile(target, toBytes(params.bytes));
+        void vscode.window.showInformationMessage(`Saved ${path.basename(target.path)}`, 'Open').then((a) => {
+          if (a === 'Open') void vscode.commands.executeCommand('vscode.open', target);
+        });
+        return { id: this.grant(target), name: path.basename(target.path) };
+      }
+      default:
+        throw new Error(`Unknown request ${method}`);
+    }
+  }
+
+  dispose() {
+    for (const p of this.runs.values()) { clearTimeout(p.timer); p.reject(new Error('The Devvy view was closed.')); }
+    this.runs.clear();
+    this.disposables.forEach((d) => d.dispose());
+  }
+}
+
+function filters(types: FileTypeFilter[]): Record<string, string[]> | undefined {
+  if (!types.length) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const t of types) if (t?.description && Array.isArray(t.extensions)) out[t.description] = t.extensions;
+  out['All files'] = ['*'];
+  return out;
+}
+
+/** Bytes from the webview arrive as a Uint8Array, or as a plain object of indices from older hosts. */
+export function toBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v;
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  if (typeof v === 'string') return new TextEncoder().encode(v);
+  if (v && typeof v === 'object') return Uint8Array.from(Object.values(v as Record<string, number>));
+  return new Uint8Array();
+}
+
+/** The same bytes in an ArrayBuffer of exactly their length (safe to post to a webview). */
+export function ownBuffer(b: Uint8Array): Uint8Array {
+  return b.byteOffset === 0 && b.byteLength === b.buffer.byteLength && !(typeof Buffer !== 'undefined' && Buffer.isBuffer(b)) ? b : new Uint8Array(b);
+}
+
+/** A file name the app suggested, without folders. */
+export function sanitiseName(name: string): string {
+  const base = name.split(/[\\/]/).pop() || 'untitled';
+  return base.replace(/[<>:"|?*\u0000-\u001f]/g, '_').slice(0, 200) || 'untitled';
+}

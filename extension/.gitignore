@@ -1,0 +1,8 @@
+node_modules/
+dist/
+media/app/
+.vscode-test/
+*.vsix
+LICENSE
+THIRD_PARTY_NOTICES.md
+test-results.json

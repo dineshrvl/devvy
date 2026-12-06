@@ -3,7 +3,7 @@
 // those requests at the backend explicitly. Absolute URLs are left alone.
 import axios from 'axios';
 
-export const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+export const BACKEND_URL = globalThis.__DEVVY_HOST__?.backendUrl ?? process.env.REACT_APP_BACKEND_URL;
 
 let installed = false;
 export function installBackendBase() {

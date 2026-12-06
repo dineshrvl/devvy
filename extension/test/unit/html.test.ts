@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { buildPage, contentSecurityPolicy, bootstrapScript } from '../../src/html';
+
+const index = `<!doctype html><html><head><meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src *">
+<script type="module" crossorigin src="./assets/index-1.js"></script>
+<link rel="stylesheet" href="/assets/index.css"></head><body><div id="root"></div></body></html>`;
+
+const page = () => buildPage({ indexHtml: index, appUri: 'https://res.example/app', cspSource: 'https://res.example', nonce: 'N0NCE', config: { kind: 'vscode', view: 'panel', backendUrl: 'http://127.0.0.1:8001' }, persist: true });
+
+describe('webview page', () => {
+  it('replaces the app policy with ours and sets the base', () => {
+    const html = page();
+    expect(html).not.toContain('default-src *');
+    expect(html.match(/Content-Security-Policy/g)).toHaveLength(1);
+    expect(html).toContain('<base href="https://res.example/app/">');
+    expect(html.indexOf('<base')).toBeLessThan(html.indexOf('assets/index-1.js'));
+  });
+  it('makes root-relative asset paths relative to the base', () => {
+    expect(page()).toContain('href="./assets/index.css"');
+  });
+  it('puts the nonce on every script, once', () => {
+    const scripts = page().match(/<script[^>]*>/g)!;
+    expect(scripts.length).toBe(2);
+    for (const s of scripts) expect(s.match(/nonce="N0NCE"/g)).toHaveLength(1);
+  });
+  it('injects the host config before the app', () => {
+    const html = page();
+    expect(html.indexOf('__DEVVY_HOST__')).toBeLessThan(html.indexOf('index-1.js'));
+    expect(html).toContain('"view":"panel"');
+  });
+});
+
+describe('content security policy', () => {
+  it('keeps default-src none and allows the backend', () => {
+    const csp = contentSecurityPolicy('https://res.example', 'n', 'http://127.0.0.1:8001/');
+    expect(csp).toMatch(/^default-src 'none'/);
+    expect(csp).toContain(`'nonce-n'`);
+    expect(csp).toContain('http://127.0.0.1:8001');
+    expect(csp).toContain('worker-src https://res.example blob:');
+    expect(csp).toContain("form-action 'none'");
+  });
+});
+
+describe('bootstrap', () => {
+  it('only mirrors storage when asked', () => {
+    expect(bootstrapScript({ kind: 'vscode', view: 'panel' }, true)).toContain('api.setState');
+    expect(bootstrapScript({ kind: 'vscode', view: 'document' }, false)).not.toContain('api.setState');
+  });
+  it('is valid JavaScript', () => {
+    expect(() => new Function(bootstrapScript({ kind: 'vscode', view: 'panel' }, true))).not.toThrow();
+  });
+});

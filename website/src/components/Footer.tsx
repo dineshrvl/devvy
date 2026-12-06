@@ -1,0 +1,45 @@
+import { DOWNLOADS, LICENSING, SITE, SPONSOR } from '../config';
+import { TOOLS } from '../data/tools';
+import { Logo, ThemeButton } from './Nav';
+import { Container } from './ui';
+
+const COLS = [
+  { title: 'Product', links: [['Open the app', SITE.appUrl], ['Download', '#download'], ['All tools', '#tools'], ['Pricing', '#pricing'], ['VS Code extension', DOWNLOADS.extension.marketplace]] },
+  { title: 'Open source', links: [['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['AGPL v3', LICENSING.agpl], ['Commercial licence', LICENSING.commercial], ['Third-party notices', LICENSING.notices]] },
+  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Open Collective', SPONSOR.openCollective], ['Privacy', '#privacy']] },
+];
+
+export function Footer() {
+  return (
+    <footer className="border-t border-line bg-panel/60">
+      <Container className="py-16">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div>
+            <Logo />
+            <p className="mt-4 max-w-sm text-sm leading-6 text-fg-muted">{TOOLS.total} developer and document tools in your browser, on your desktop and in your editor.</p>
+            <div id="privacy" className="mt-6 max-w-sm rounded-xl border border-line bg-panel p-4">
+              <div className="text-xs font-semibold text-fg">Privacy</div>
+              <p className="mt-1.5 text-xs leading-5 text-fg-muted">
+                Tools run on your device. Files you open in an in-browser tool are not uploaded, stored or seen by us.
+                Server tools say so before they run, and process files only to return your result.
+                Accounts store your email address and what you choose to save or sync. No ads, no selling data.
+              </p>
+            </div>
+          </div>
+          {COLS.map((c) => (
+            <div key={c.title}>
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">{c.title}</div>
+              <ul className="mt-4 space-y-2.5">
+                {c.links.map(([label, href]) => <li key={label}><a href={href} className="text-sm text-fg-muted hover:text-fg">{label}</a></li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-line pt-6 text-xs text-fg-subtle sm:flex-row sm:items-center">
+          <span>© {new Date().getFullYear()} Devvy Studio. Community Edition licensed under the GNU AGPL v3.</span>
+          <ThemeButton />
+        </div>
+      </Container>
+    </footer>
+  );
+}

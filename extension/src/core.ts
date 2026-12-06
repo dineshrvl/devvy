@@ -1,0 +1,44 @@
+/**
+ * The Devvy tool registry and runner, without the app: studio/src/headless, built to
+ * dist/core/devvy-core.cjs. Loaded on first use, not at activation, since it is several megabytes.
+ */
+import * as path from 'node:path';
+import type { PlainOutput } from './protocol';
+
+export interface TextMode {
+  id: string; name: string; tool: string; toolName: string; category: string; description: string;
+  inputs: { id: string; label?: string; language?: string }[];
+  needsBackend: boolean;
+}
+export interface EntryInfo { slug: string; name: string; tool: string; toolName: string; category: string; description: string }
+export type CoreReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };
+
+export interface Core {
+  textModes(): TextMode[];
+  entries(): EntryInfo[];
+  run(req: { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }): Promise<CoreReply>;
+  setBackendUrl(url: string): void;
+}
+
+let core: Core | undefined;
+let root = '';
+
+export function setCoreRoot(extensionPath: string) { root = extensionPath; }
+
+export function loadCore(): Core {
+  if (!core) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    core = require(path.join(root, 'dist', 'core', 'devvy-core.cjs')) as Core;
+  }
+  return core;
+}
+
+/**
+ * Errors that mean the tool needs a browser (a DOM, canvas or DOMPurify) rather than that the
+ * input is wrong. Those tools are run again in the Devvy panel.
+ */
+export function needsBrowser(error: string): boolean {
+  return /\b(DOMParser|document|window|HTMLCanvasElement|OffscreenCanvas|Image|XMLSerializer|navigator|localStorage) is not defined\b/.test(error)
+    || /\.sanitize is not a function/.test(error)
+    || /createElement is not a function/.test(error);
+}

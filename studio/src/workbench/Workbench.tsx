@@ -14,6 +14,8 @@ import { Fields } from './Fields';
 import { OutputView, outputActions } from './OutputView';
 import { unlocked, useLicence } from '~/platform/license';
 import { ProLock } from '~/shell/Licence';
+import { useNeedsAccount } from '~/platform/hosted';
+import { HostedGate } from '~/shell/HostedGate';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 const LIVE_LIMIT = 500_000;
@@ -99,7 +101,8 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
   const clear = () => { store.resetValues(tab.id, mode.id); tabFiles.clear(fileKey); setResult(null); };
 
   const licence = useLicence((s) => s.status);
-  const locked = !unlocked(licence, tool, mode);
+  const gated = useNeedsAccount(tool, mode);
+  const locked = !unlocked(licence, tool, mode) || gated;
   lockedRef.current = locked;
   const acts = outputActions(result?.output);
   const backendDown = mode.runsOn === 'backend' && store.backendUp === false;
@@ -159,7 +162,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         {!!result?.missing.length && <span className="truncate text-2xs text-warn" title="Add these in Variables">Unknown variable: {result.missing.map((m) => `{{${m}}}`).join(', ')}</span>}
       </PaneHead>
       <div className="relative min-h-0 flex-1">
-        {locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} /> : result?.error ? (
+        {gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} /> : result?.error ? (
           <div className="p-3">
             <div className="flex gap-2.5 rounded-lg border border-danger/30 bg-danger/[0.07] p-3">
               <Icon name="CircleAlert" size={15} className="mt-0.5 shrink-0 text-danger" />
@@ -181,7 +184,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
     <ToolFrame tool={tool} favSlug={modes.length > 1 ? mode.id : tool.id} mode={mode} active={active} onPickMode={(id) => store.setMode(tab.id, id)}
       middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
       actions={<>
-        {mode.runsOn === 'backend' && <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>}
+        {mode.runsOn === 'backend' && (gated ? <Badge tone="info">Free account</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
         {hasSample && <Button variant="ghost" onClick={loadSample}><Icon name="FlaskConical" size={13} />Sample</Button>}
         <Button variant="ghost" onClick={clear}><Icon name="Eraser" size={13} />Clear</Button>
         {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}

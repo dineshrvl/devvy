@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+/**
+ * Writes website/src/data/tools.json from the real Devvy Studio tool registry.
+ *
+ * Builds registry-entry.ts with studio's headless Vite config (no React screens, Node target)
+ * into a temporary folder, loads it, and writes name, category, description and whether each
+ * tool runs in the browser or needs the backend.
+ *
+ *   node scripts/tools.mjs        (needs `npm install` done in ../studio)
+ */
+import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const studio = path.resolve(here, '../../studio');
+const out = path.resolve(here, '../src/data/tools.json');
+
+const requireFromStudio = createRequire(path.join(studio, 'package.json'));
+const { build } = await import(pathToFileURL(requireFromStudio.resolve('vite')).href);
+
+const tmp = mkdtempSync(path.join(tmpdir(), 'devvy-site-'));
+try {
+  await build({
+    root: studio,
+    configFile: path.join(studio, 'vite.headless.config.ts'),
+    logLevel: 'error',
+    build: {
+      ssr: path.join(here, 'registry-entry.ts'),
+      outDir: tmp,
+      emptyOutDir: true,
+      minify: false,
+      rollupOptions: { output: { format: 'cjs', entryFileNames: 'registry.cjs', chunkFileNames: 'chunks/[name]-[hash].cjs' } },
+    },
+  });
+  const req = createRequire(import.meta.url);
+  const mod = req(path.join(tmp, 'registry.cjs'));
+  const tools = mod.websiteTools().sort((a, b) => a.name.localeCompare(b.name));
+  const used = new Set(tools.map((t) => t.category));
+  const categories = mod.categories().filter((c) => used.has(c.id)).map((c) => ({ ...c, count: tools.filter((t) => t.category === c.id).length }));
+  const data = {
+    generated: new Date().toISOString().slice(0, 10),
+    total: tools.length,
+    screens: new Set(tools.map((t) => t.tool)).size,
+    browser: tools.filter((t) => !t.needsBackend).length,
+    backend: tools.filter((t) => t.needsBackend).length,
+    categories,
+    tools,
+  };
+  mkdirSync(path.dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify(data, null, 0) + '\n');
+  console.log(`tools.json: ${data.total} tools in ${data.screens} screens (${data.browser} in the browser, ${data.backend} need the backend)`);
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+}

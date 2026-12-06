@@ -1,0 +1,80 @@
+/**
+ * The tool registry and runner without React or the DOM, for hosts that run tools outside the
+ * app: the VS Code extension (selection commands), and later the command-line tool and MCP server.
+ *
+ * Built for Node by `npm run build:headless` (vite.headless.config.ts) into one CommonJS file.
+ */
+import { allEntries, allTools, findEntry, searchEntries, type Entry } from '~/core/registry';
+import { runMode, withDefaults } from '~/core/runner';
+import type { Mode, Output, Tool } from '~/core/types';
+import { api } from '~/platform/api';
+import { toPlain, plainText, type PlainOutput } from '~/core/plain';
+
+export { toPlain, plainText, type PlainOutput };
+
+export interface HeadlessMode {
+  /** Slug to run it by. */
+  id: string;
+  name: string;
+  tool: string;
+  toolName: string;
+  category: string;
+  description: string;
+  /** Code inputs in order; the first one receives the selection. */
+  inputs: { id: string; label?: string; language?: string }[];
+  needsBackend: boolean;
+}
+
+/** Text-in modes only: every input is code (text), none is a file. */
+export const isTextMode = (m: Mode): boolean => !!m.inputs?.length && m.inputs.every((i) => i.kind === 'code');
+
+/** Point backend tools at another backend (the extension's setting). */
+export function setBackendUrl(url: string) { api.base = url.replace(/\/+$/, ''); (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = api.base; }
+
+const describe = (tool: Tool, mode: Mode): HeadlessMode => ({
+  id: mode.id, name: mode.name, tool: tool.id, toolName: tool.name, category: tool.category,
+  description: mode.description ?? tool.description,
+  inputs: (mode.inputs ?? []).filter((i) => i.kind === 'code').map((i) => ({ id: i.id, label: i.label, language: i.kind === 'code' ? i.language : undefined })),
+  needsBackend: mode.runsOn === 'backend' || !!tool.needsBackend,
+});
+
+/** Every mode that takes text and could run on a selection. */
+export function textModes(): HeadlessMode[] {
+  const out: HeadlessMode[] = [];
+  for (const tool of allTools()) for (const mode of tool.modes ?? []) if (isTextMode(mode)) out.push(describe(tool, mode));
+  return out;
+}
+
+/** Every searchable entry (screens, modes and aliases), for opening the app on one. */
+export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string }[] {
+  return allEntries().map((e: Entry) => ({ slug: e.slug, name: e.name, tool: e.tool.id, toolName: e.tool.name, category: e.tool.category, description: e.mode?.description ?? e.tool.description }));
+}
+
+export function findMode(slug: string): { tool: Tool; mode: Mode } | undefined {
+  const e = findEntry(slug);
+  if (!e) return undefined;
+  const mode = e.mode ?? e.tool.modes?.find((m) => m.id === slug) ?? (e.tool.modes?.length === 1 ? e.tool.modes[0] : undefined);
+  return mode ? { tool: e.tool, mode } : undefined;
+}
+
+export interface RunRequest { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }
+export type RunReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };
+
+/** Run one text mode on `text` (given to its first input). */
+export async function run(req: RunRequest): Promise<RunReply> {
+  const found = findMode(req.slug);
+  if (!found) return { ok: false, error: `No tool called "${req.slug}".` };
+  const { mode } = found;
+  if (!isTextMode(mode)) return { ok: false, error: `${mode.name} works on files. Open it in the Devvy panel instead.` };
+  const first = mode.inputs![0];
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), req.timeoutMs ?? 30_000);
+  try {
+    const r = await runMode(mode, { input: { [first.id]: req.text }, opt: { ...withDefaults(mode), ...(req.opt ?? {}) }, files: {} }, [], api, ctl.signal);
+    if (r.error) return { ok: false, error: r.error };
+    if (!r.output) return { ok: false, idle: true, error: r.idle || 'Nothing to do with this input.' };
+    return { ok: true, output: await toPlain(r.output), ms: r.ms };
+  } finally { clearTimeout(timer); }
+}
+
+export { searchEntries };

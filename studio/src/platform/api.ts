@@ -1,6 +1,12 @@
 /** Client for the Devvy backend (FastAPI). Client-side tools never need it. */
+/** The editor extension (window.__DEVVY_HOST__) and the headless core (globalThis.__DEVVY_BACKEND_URL__) can set it at run time. */
 export const BACKEND_URL: string =
-  (import.meta.env?.VITE_BACKEND_URL as string | undefined) ?? 'http://127.0.0.1:8001';
+  (globalThis as { __DEVVY_HOST__?: { backendUrl?: string } }).__DEVVY_HOST__?.backendUrl
+  ?? (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__
+  ?? (import.meta.env?.VITE_BACKEND_URL as string | undefined) ?? 'http://127.0.0.1:8001';
+
+/** The backend in use now: a host can change it after start (globalThis.__DEVVY_BACKEND_URL__). */
+export const backendUrl = (): string => (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ ?? BACKEND_URL;
 
 export class BackendDown extends Error {
   constructor() { super('Backend not connected. Start the Devvy backend to use this tool.'); }
@@ -18,7 +24,7 @@ export interface ApiClient {
 async function call(path: string, init: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api${path}`, init);
+    res = await fetch(`${backendUrl()}/api${path}`, init);
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     throw new BackendDown();
@@ -44,6 +50,6 @@ export const api: ApiClient = {
   async blob(path, form, signal) { return (await call(path, { method: 'POST', body: form, signal })).blob(); },
   async form(path, form, signal) { return (await call(path, { method: 'POST', body: form, signal })).json(); },
   async health() {
-    try { const r = await fetch(`${BACKEND_URL}/api/`, { signal: AbortSignal.timeout(2500) }); return r.ok; } catch { return false; }
+    try { const r = await fetch(`${backendUrl()}/api/`, { signal: AbortSignal.timeout(2500) }); return r.ok; } catch { return false; }
   },
 };

@@ -3,6 +3,7 @@ import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Kbd, Segmented, Select, TextInput } from '~/components/ui';
 import { cn, copyBlob, download } from '~/lib/util';
 import { FILE_TYPES, saveFileAs } from '~/platform/files';
+import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import * as J from './_pdfjs';
 import { MM } from './_pages';
 import { isBackendDown, pdfBackend, type PageRect } from './_backend';
@@ -358,7 +359,7 @@ async function paintAnnots(ctx: CanvasRenderingContext2D, annots: Annot[], k: nu
   }
 }
 
-export default function StudioView({ entry }: ToolViewProps) {
+export default function StudioView({ entry, tabId }: ToolViewProps) {
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [pages, setPages] = useState<PageState[]>([]);
   const [annots, setAnnots] = useState<Annot[]>([]);
@@ -460,6 +461,9 @@ export default function StudioView({ entry }: ToolViewProps) {
     } catch (e) { setError((e as Error).message || 'This file could not be opened.'); }
     setBusy('');
   }, []);
+
+  // A PDF the editor opened (VS Code extension). Edits are saved as a new file, as from the browser.
+  useLaunchFile(tabId, (f) => { void open(hostFileToFile(f, 'application/pdf')); });
 
   // Thumbnails are drawn one at a time so a long document does not block the first page.
   useEffect(() => {

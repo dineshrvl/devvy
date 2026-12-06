@@ -1,0 +1,51 @@
+import data from './tools.json';
+
+export interface ToolEntry {
+  slug: string;
+  name: string;
+  tool: string;
+  toolName: string;
+  category: string;
+  description: string;
+  kind: 'screen' | 'mode' | 'alias';
+  needsBackend: boolean;
+  usesBackendWhenAvailable: boolean;
+  keywords: string[];
+}
+
+export interface ToolData {
+  generated: string;
+  total: number;
+  screens: number;
+  browser: number;
+  backend: number;
+  categories: { id: string; name: string; count: number }[];
+  tools: ToolEntry[];
+}
+
+/** Shown first when the list is not searched or filtered; the rest follow alphabetically. */
+const FEATURED = ['json-tools', 'sheet-vue', 'pdf-studio', 'api-client', 'workflow-builder', 'pdf-merge', 'regex-studio', 'jwt-tools',
+  'image-compress', 'remove-background', 'docx-to-pdf', 'pdf-to-docx', 'xlsx-to-csv', 'pdf-redact', 'pdf-sign', 'diff-tool',
+  'base64', 'qr-generator', 'uuid-generator', 'hashing', 'timestamp-converter', 'cron-helper', 'loan-calculator', 'mail-merge'];
+const raw = data as ToolData;
+const rank = (slug: string) => { const i = FEATURED.indexOf(slug); return i < 0 ? FEATURED.length : i; };
+export const TOOLS: ToolData = { ...raw, tools: [...raw.tools].sort((a, b) => rank(a.slug) - rank(b.slug)) };
+export const categoryName = (id: string) => TOOLS.categories.find((c) => c.id === id)?.name ?? id;
+
+/** Same ranking idea as the app's search: every word must match; name matches rank first. */
+export function searchTools(list: ToolEntry[], query: string): ToolEntry[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return list;
+  const words = q.split(/\s+/);
+  const scored: { t: ToolEntry; s: number }[] = [];
+  for (const t of list) {
+    const hay = `${t.name} ${t.toolName} ${t.slug.replace(/-/g, ' ')} ${t.description} ${t.category} ${t.keywords.join(' ')}`.toLowerCase();
+    if (!words.every((w) => hay.includes(w))) continue;
+    const name = t.name.toLowerCase();
+    let s = 0;
+    if (name === q) s += 100; else if (name.startsWith(q)) s += 60; else if (name.includes(q)) s += 40;
+    if (t.slug.replace(/-/g, ' ').includes(q)) s += 15;
+    scored.push({ t, s: s - name.length / 100 });
+  }
+  return scored.sort((a, b) => b.s - a.s).map((x) => x.t);
+}

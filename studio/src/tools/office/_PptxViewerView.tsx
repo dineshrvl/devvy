@@ -5,6 +5,7 @@ import { Button, Empty, Icon, IconButton } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, download, formatBytes } from '~/lib/util';
 import { openFile } from '~/platform/files';
+import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import { api } from '~/platform/api';
 import { zipFiles } from './_ooxml';
 import { PPTX_TYPE, SlideFrame, droppedDeck, isPptx, useDeck, useSize, type DeckView } from './_pptxView';
@@ -72,7 +73,7 @@ function Presenter({ deck, start, onClose }: { deck: DeckView; start: number; on
   );
 }
 
-export default function PptxViewerView(_: ToolViewProps) {
+export default function PptxViewerView({ tabId }: ToolViewProps) {
   const [file, setFile] = useState<File | null>(null);
   const [at, setAt] = useState(0);
   const [showNotes, setShowNotes] = useState(true);
@@ -88,6 +89,8 @@ export default function PptxViewerView(_: ToolViewProps) {
     if (!isPptx(f)) { toast.error('Choose a .pptx file. Save older .ppt files as .pptx first.'); return; }
     setFile(f); setAt(0);
   }, []);
+  // A presentation the editor opened (VS Code extension).
+  useLaunchFile(tabId, (f) => load(hostFileToFile(f)));
   const open = async () => { try { const o = await openFile([PPTX_TYPE]); if (o) load(o.file); } catch (e) { toast.error((e as Error).message); } };
   useEffect(() => { strip.current?.querySelector(`[data-slide="${at}"]`)?.scrollIntoView?.({ block: 'nearest' }); }, [at]);
   const closeShow = useCallback((i: number) => { setPresenting(false); setAt(i); }, []);

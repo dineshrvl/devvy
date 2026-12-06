@@ -1,0 +1,109 @@
+/**
+ * The webview page: the built Devvy app's index.html, pointed at the extension's copy of its
+ * assets and given a content security policy and a small bootstrap. Kept free of the `vscode`
+ * module so it can be tested on its own.
+ */
+import type { HostConfig } from './protocol';
+import { pageInstallScript } from './webviewWorkers';
+
+export interface PageOptions {
+  /** The app's index.html as built (vite, base './'). */
+  indexHtml: string;
+  /** webview.asWebviewUri(<extension>/media/app), as a string, without a trailing slash. */
+  appUri: string;
+  /** webview.cspSource */
+  cspSource: string;
+  nonce: string;
+  config: HostConfig;
+  /** Mirror the app's localStorage into the webview's saved state, so it survives reloads. */
+  persist: boolean;
+}
+
+export function makeNonce(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let s = '';
+  for (let i = 0; i < 32; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+/**
+ * The policy. The app runs user code in its playgrounds and formula engine (eval), compiles
+ * WebAssembly codecs, starts workers from blobs, and its API client calls any URL the user types,
+ * so those are allowed; everything else is limited to the extension's own files.
+ */
+export function contentSecurityPolicy(cspSource: string, nonce: string, backendUrl?: string): string {
+  const backend = backendUrl ? ` ${originOf(backendUrl)}` : '';
+  return [
+    `default-src 'none'`,
+    `script-src ${cspSource} 'nonce-${nonce}' 'unsafe-eval' 'wasm-unsafe-eval' blob:`,
+    `worker-src ${cspSource} blob: data:`,
+    `style-src ${cspSource} 'unsafe-inline'`,
+    `img-src ${cspSource} data: blob: https: http:`,
+    `font-src ${cspSource} data:`,
+    `media-src ${cspSource} data: blob:`,
+    `connect-src ${cspSource} data: blob: https: http: ws: wss:${backend}`,
+    `frame-src ${cspSource} blob: data:`,
+    `child-src ${cspSource} blob: data:`,
+    `form-action 'none'`,
+    `base-uri ${cspSource}`,
+  ].join('; ');
+}
+
+function originOf(url: string): string {
+  try { return new URL(url).origin; } catch { return ''; }
+}
+
+/**
+ * Runs before the app. Keeps the one VS Code API handle (it can be acquired only once), mirrors
+ * localStorage into webview state, and lets the app start workers from the extension's files
+ * (see webviewWorkers.ts).
+ */
+export function bootstrapScript(config: HostConfig, persist: boolean): string {
+  return `
+window.__DEVVY_HOST__ = ${JSON.stringify(config)};
+(function () {
+  var api = acquireVsCodeApi();
+  window.acquireVsCodeApi = function () { return api; };
+  ${persist ? `
+  try {
+    var saved = (api.getState() || {}).storage || {};
+    Object.keys(saved).forEach(function (k) { try { localStorage.setItem(k, saved[k]); } catch (e) {} });
+  } catch (e) {}
+  var timer = 0;
+  function flush() {
+    var out = {};
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); out[k] = localStorage.getItem(k); } } catch (e) {}
+    var st = api.getState() || {};
+    st.storage = out;
+    api.setState(st);
+  }
+  function later() { clearTimeout(timer); timer = setTimeout(flush, 300); }
+  var setItem = Storage.prototype.setItem, removeItem = Storage.prototype.removeItem, clear = Storage.prototype.clear;
+  Storage.prototype.setItem = function (k, v) { setItem.call(this, k, v); if (this === window.localStorage) later(); };
+  Storage.prototype.removeItem = function (k) { removeItem.call(this, k); if (this === window.localStorage) later(); };
+  Storage.prototype.clear = function () { clear.call(this); if (this === window.localStorage) later(); };
+  window.addEventListener('pagehide', flush);
+  ` : ''}
+})();
+${pageInstallScript()}
+`;
+}
+
+/** The app's index.html made ready for a webview. */
+export function buildPage(o: PageOptions): string {
+  const csp = contentSecurityPolicy(o.cspSource, o.nonce, o.config.backendUrl);
+  const head = [
+    `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
+    `<base href="${o.appUri}/">`,
+    `<script nonce="${o.nonce}">${bootstrapScript(o.config, o.persist)}</script>`,
+  ].join('\n');
+  let html = o.indexHtml;
+  // Drop any policy the app ships with; ours replaces it.
+  html = html.replace(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '');
+  html = html.replace(/<head([^>]*)>/i, (m) => `${m}\n${head}`);
+  // Vite writes root-relative or ./ asset paths; with <base> both must be relative.
+  html = html.replace(/(src|href)=(["'])\/(?!\/)/g, '$1=$2./');
+  // Every script gets the nonce (inline ones need it; it does no harm on the others).
+  html = html.replace(/<script(?![^>]*\bnonce=)/gi, `<script nonce="${o.nonce}"`);
+  return html;
+}

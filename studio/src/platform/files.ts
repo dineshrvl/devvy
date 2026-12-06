@@ -7,6 +7,9 @@
  *
  * Tools keep the returned `FileRef` and pass it back to `saveFile` for Cmd/Ctrl+S.
  *
+ * - Inside an editor (the VS Code extension): the editor's dialogs, and Save writes back to the file
+ *   the editor opened. The handle is the editor's id for the file, `{ host: id }`.
+ *
  * Cloud files (Google Drive, OneDrive, SharePoint, Dropbox) are a kind of `FileRef` too:
  * `openFromCloud` and `saveToCloud` show the cloud file browser, and `saveFile` on a ref that has
  * `cloud` set writes back to that cloud file. If the file changed in the cloud since it was opened,
@@ -14,6 +17,7 @@
  */
 import { download } from '~/lib/util';
 import type { CloudLocation } from '~/connect/types';
+import { inHost, request as hostRequest, type HostFile } from './host';
 
 export interface FileType { description: string; extensions: string[]; mime?: string }
 export interface FileRef {
@@ -34,7 +38,7 @@ const hasFsAccess = (): boolean => typeof window !== 'undefined' && 'showOpenFil
 
 /** What Save can do here, so tools can label the button honestly. */
 export function saveSupport(): 'in-place' | 'download' {
-  return isDesktop() || hasFsAccess() ? 'in-place' : 'download';
+  return inHost() || isDesktop() || hasFsAccess() ? 'in-place' : 'download';
 }
 
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
@@ -48,8 +52,21 @@ const pickerTypes = (types: FileType[]) => types.map((t) => ({
 }));
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
 
+/** A file the editor handed over, as an opened file that Save writes back to. */
+export function fromHostFile(f: HostFile, types: FileType[] = []): OpenedFile {
+  return { ref: { name: f.name, handle: { host: f.id }, writable: f.writable }, bytes: f.bytes, file: new File([f.bytes as BlobPart], f.name, { type: mimeFor(f.name, types) }) };
+}
+const hostHandle = (ref: FileRef | null | undefined): string | undefined => {
+  const h = ref?.handle as { host?: unknown } | undefined;
+  return h && typeof h === 'object' && typeof h.host === 'string' ? h.host : undefined;
+};
+
 /** Ask the user for a file and read it. Resolves to null when they cancel. */
 export async function openFile(types: FileType[] = []): Promise<OpenedFile | null> {
+  if (inHost()) {
+    const f = await hostRequest<HostFile | null>('openDialog', { types });
+    return f ? fromHostFile(f, types) : null;
+  }
   if (isDesktop()) {
     const { open } = await import('@tauri-apps/plugin-dialog');
     const { readFile } = await import('@tauri-apps/plugin-fs');
@@ -90,6 +107,11 @@ export function refForDropped(file: File): FileRef { return { name: file.name, w
  */
 export async function saveFile(ref: FileRef | null | undefined, data: Uint8Array | Blob | string, types: FileType[] = [], suggestedName = 'untitled'): Promise<FileRef | null> {
   if (ref?.cloud && ref.writable) return (await import('~/connect/cloudFiles')).saveCloudFile(ref, data);
+  const hostId = hostHandle(ref);
+  if (hostId && ref?.writable) {
+    await hostRequest('write', { id: hostId, bytes: await toBytes(data) });
+    return ref;
+  }
   if (!ref?.writable || !ref.handle) return saveFileAs(ref?.name ?? suggestedName, data, types);
   const bytes = await toBytes(data);
   if (isDesktop()) {
@@ -110,6 +132,10 @@ export async function saveFile(ref: FileRef | null | undefined, data: Uint8Array
 /** Ask where to save, then write. Returns the new ref, or null if the user cancelled. */
 export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob | string, types: FileType[] = []): Promise<FileRef | null> {
   const bytes = await toBytes(data);
+  if (inHost()) {
+    const f = await hostRequest<{ id: string; name: string } | null>('saveAs', { suggestedName, bytes, types });
+    return f ? { name: f.name, handle: { host: f.id }, writable: true } : null;
+  }
   if (isDesktop()) {
     const { save } = await import('@tauri-apps/plugin-dialog');
     const { writeFile } = await import('@tauri-apps/plugin-fs');

@@ -7,6 +7,8 @@ import { ToolFrame } from '~/workbench/ToolFrame';
 import Workbench from '~/workbench/Workbench';
 import { unlocked, useLicence } from '~/platform/license';
 import { ProLock } from './Licence';
+import { useNeedsAccount } from '~/platform/hosted';
+import { HostedGate } from './HostedGate';
 
 class Boundary extends Component<{ children: ReactNode; onClose: () => void }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -25,6 +27,8 @@ function ViewTool({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean
   const View = useMemo(() => lazy(tool.view!), [tool]);
   const fullscreen = useStore((s) => s.fullscreen);
   const licence = useLicence((s) => s.status);
+  const gated = useNeedsAccount(tool);
+  if (gated) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><HostedGate tool={tool} /></ToolFrame>;
   if (!unlocked(licence, tool)) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><ProLock tool={tool} /></ToolFrame>;
   return (
     <ToolFrame tool={tool} favSlug={tool.id} active={active}>

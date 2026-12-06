@@ -3,11 +3,13 @@ import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+import { configurePdfWorker, pdfAssetsUrl } from '~/lib/pdfWorker';
+
+configurePdfWorker(pdfjs, workerUrl);
 
 export type { PDFDocumentProxy, PDFPageProxy };
 
-const ASSETS = `${import.meta.env.BASE_URL}pdfjs/`;
+const ASSETS = pdfAssetsUrl();
 /**
  * Everything pdf.js needs for full fidelity, served from `public/pdfjs/`: predefined CMaps (CJK text),
  * the 14 standard fonts for files that do not embed them, the wasm decoders for JPEG 2000 and JBIG2

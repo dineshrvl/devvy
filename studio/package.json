@@ -57,6 +57,7 @@
     "@radix-ui/react-toggle": "^1.2.2",
     "@radix-ui/react-toggle-group": "^1.2.2",
     "@radix-ui/react-tooltip": "^1.4.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
