@@ -1,0 +1,51 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import * as Tooltip from '@radix-ui/react-tooltip';
+
+vi.setConfig({ testTimeout: 30000 });
+
+let root: Root | null = null, host: HTMLDivElement;
+beforeAll(() => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+});
+afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); vi.restoreAllMocks(); });
+
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+
+function typeInto(input: HTMLInputElement, value: string) {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  set.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+describe('CollectionsPane without a backend', () => {
+  it('works on this device: no "backend not connected" state, and a collection can be created', async () => {
+    // Any backend call would fail: the pane must not need one.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    const { useStore } = await import('~/state/store');
+    const { CollectionsPane } = await import('./Collections');
+    useStore.getState().set({ backendUp: false });
+
+    host = document.createElement('div'); document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<Tooltip.Provider><CollectionsPane /></Tooltip.Provider>); });
+    await settle();
+
+    expect(host.textContent).not.toContain('Backend not connected');
+    expect(host.textContent).toContain('No collections yet');
+    expect(host.querySelector('[data-testid="collections-where"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Saved in the Devvy backend');
+
+    const newBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('New collection'))!;
+    await act(async () => { newBtn.click(); });
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Collection name"]')!;
+    await act(async () => { typeInto(input, 'Scratch'); });
+    await act(async () => { input.form!.requestSubmit(); });
+    await settle();
+
+    expect(host.textContent).toContain('Scratch');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

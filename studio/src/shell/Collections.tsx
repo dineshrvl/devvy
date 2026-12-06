@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { api } from '~/platform/api';
+import { collectionsStore, type Collection, type CollectionsStore, type Folder, type LocalStore, type SavedItem } from '~/collections/store';
 import { findEntry } from '~/core/registry';
 import { useStore } from '~/state/store';
 import { Button, Empty, Icon, IconButton, TextInput } from '~/components/ui';
@@ -8,12 +8,6 @@ import { cn } from '~/lib/util';
 import { currentLegacyTab, seedLegacyTab } from '~/legacy/tabState';
 import { savableLegacyId, screenForSavedTool } from '~/tools/devvy/_ids';
 
-interface Collection { id: string; name: string; description?: string }
-interface Folder { id: string; collection_id: string; name: string; parent_folder_id: string | null }
-interface SavedItem {
-  id: string; collection_id: string; folder_id: string | null; name: string; tool_id: string;
-  tool_data?: Record<string, unknown> | null;
-}
 interface Contents { folders: Folder[]; items: SavedItem[] }
 /** Where a new folder or saved tab goes. */
 interface Target { collectionId: string; folderId: string | null }
@@ -26,6 +20,9 @@ export function CollectionsPane() {
   const backendUp = useStore((s) => s.backendUp);
   const activeTab = useStore((s) => s.tabs.find((t) => t.id === s.activeTabId));
 
+  /** Where collections are kept: the backend when it serves them, otherwise this device. */
+  const [store, setStore] = useState<CollectionsStore | null>(null);
+  const [persistent, setPersistent] = useState(true);
   const [collections, setCollections] = useState<Collection[] | null>(null);
   const [contents, setContents] = useState<Record<string, Contents>>({});
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -38,20 +35,34 @@ export function CollectionsPane() {
   const openRef = useRef(open);
   openRef.current = open;
 
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  useEffect(() => {
+    let stale = false;
+    void collectionsStore.select(backendUp).then((s) => {
+      if (stale || s === storeRef.current) return;
+      // A different store holds different collections: start over rather than mix them.
+      setCollections(null); setContents({}); setLoadError(null); setDraft(null); setConfirming(null);
+      setStore(s);
+    });
+    return () => { stale = true; };
+  }, [backendUp]);
+
+  const need = () => { if (!store) throw new Error('Collections are still loading'); return store; };
+
   const loadContents = useCallback(async (collectionId: string) => {
-    const [f, i] = await Promise.all([
-      api.json<{ folders: Folder[] }>('GET', `/folders/list/${collectionId}`),
-      api.json<{ items: SavedItem[] }>('GET', `/saved-items/list/${collectionId}`),
-    ]);
-    setContents((c) => ({ ...c, [collectionId]: { folders: f.folders ?? [], items: i.items ?? [] } }));
-  }, []);
+    if (!store) return;
+    const [folders, items] = await Promise.all([store.listFolders(collectionId), store.listItems(collectionId)]);
+    setContents((c) => ({ ...c, [collectionId]: { folders, items } }));
+  }, [store]);
 
   const refresh = useCallback(async () => {
+    if (!store) return;
     setBusy(true);
     try {
-      const r = await api.json<{ collections: Collection[] }>('GET', '/collections/list');
-      const list = r.collections ?? [];
+      const list = await store.listCollections();
       setCollections(list);
+      setPersistent(store.kind === 'backend' || (store as LocalStore).persistent);
       setLoadError(null);
       const still = list.filter((c) => openRef.current.has(c.id));
       await Promise.all(still.map((c) => loadContents(c.id).catch(() => undefined)));
@@ -60,11 +71,11 @@ export function CollectionsPane() {
     } finally {
       setBusy(false);
     }
-  }, [loadContents]);
+  }, [store, loadContents]);
 
-  useEffect(() => { if (backendUp) void refresh(); }, [backendUp, refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
-  /** Runs a change against the backend and reports a failure as a toast, not a crash. */
+  /** Runs a change against the store and reports a failure as a toast, not a crash. */
   const act = async (what: string, fn: () => Promise<void>) => {
     try { await fn(); } catch (e) { toast.error(`${what}: ${message(e)}`); }
   };
@@ -83,7 +94,7 @@ export function CollectionsPane() {
   const createCollection = () => act('Could not create collection', async () => {
     const name = newName.trim();
     if (!name) return;
-    const made = await api.json<Collection>('POST', '/collections/create', { name, description: '' });
+    const made = await need().createCollection({ name, description: '' });
     setNewName(''); setCreating(false);
     await refresh();
     if (made?.id) { expand(made.id); setContents((c) => ({ ...c, [made.id]: c[made.id] ?? { folders: [], items: [] } })); }
@@ -91,7 +102,7 @@ export function CollectionsPane() {
   });
 
   const deleteCollection = (c: Collection) => act('Could not delete collection', async () => {
-    await api.json('DELETE', `/collections/${c.id}`);
+    await need().deleteCollection(c.id);
     setConfirming(null);
     setContents(({ [c.id]: _gone, ...rest }) => rest);
     await refresh();
@@ -99,14 +110,14 @@ export function CollectionsPane() {
   });
 
   const deleteFolder = (f: Folder) => act('Could not delete folder', async () => {
-    await api.json('DELETE', `/folders/${f.id}`);
+    await need().deleteFolder(f.id);
     setConfirming(null);
     await loadContents(f.collection_id);
     toast.success(`Deleted "${f.name}"`);
   });
 
   const deleteItem = (it: SavedItem) => act('Could not delete item', async () => {
-    await api.json('DELETE', `/saved-items/${it.id}`);
+    await need().deleteItem(it.id);
     setConfirming(null);
     await loadContents(it.collection_id);
     toast.success(`Deleted "${it.name}"`);
@@ -117,14 +128,14 @@ export function CollectionsPane() {
     const name = draft.name.trim();
     if (!name) return;
     if (draft.kind === 'folder') {
-      await api.json('POST', '/folders/create', { collection_id: draft.collectionId, name, parent_folder_id: draft.folderId });
+      await need().createFolder({ collection_id: draft.collectionId, name, parent_folder_id: draft.folderId });
       toast.success('Folder created');
     } else {
       const st = useStore.getState();
       const tab = st.tabs.find((t) => t.id === st.activeTabId);
       const toolId = tab && savableLegacyId(tab.toolId);
       if (!tab || !toolId) throw new Error('The active tab cannot be saved to a collection');
-      await api.json('POST', '/saved-items/create', {
+      await need().createItem({
         name, description: '', tool_id: toolId, tool_data: currentLegacyTab(tab.id)?.data ?? {},
         collection_id: draft.collectionId, folder_id: draft.folderId,
       });
@@ -136,7 +147,7 @@ export function CollectionsPane() {
   });
 
   const updateItem = (it: SavedItem, tabId: string) => act('Could not update item', async () => {
-    await api.json('PUT', `/saved-items/${it.id}`, {
+    await need().updateItem(it.id, {
       name: it.name, description: '', tool_id: it.tool_id, tool_data: currentLegacyTab(tabId)?.data ?? {},
       collection_id: it.collection_id, folder_id: it.folder_id,
     });
@@ -155,7 +166,7 @@ export function CollectionsPane() {
       return;
     }
     // The list can be stale: read the item itself so the tab starts from what is stored now.
-    const full = await api.json<SavedItem>('GET', `/saved-items/${it.id}`);
+    const full = await need().getItem(it.id);
     st.openEntry(screen, { newTab: true });
     const tabId = useStore.getState().activeTabId;
     if (!tabId) return;
@@ -167,12 +178,10 @@ export function CollectionsPane() {
     useStore.getState().renameTab(tabId, full.name);
   });
 
-  if (backendUp === false) {
-    return <Empty icon="CloudOff" title="Backend not connected" hint="Collections are stored by the Devvy backend. Start it and they will appear here." />;
-  }
-  if (backendUp === null && !collections) {
-    return <div className="p-4 text-xs text-fg-subtle">Checking the backend…</div>;
-  }
+  if (!store) return <div className="p-4 text-xs text-fg-subtle">Loading…</div>;
+  const where = store.kind === 'backend' ? { icon: 'Server', text: 'Saved in the Devvy backend' }
+    : persistent ? { icon: 'HardDrive', text: 'Saved on this device' }
+    : { icon: 'TriangleAlert', text: 'This browser blocks storage: collections last until you close the app' };
 
   const savable = activeTab ? savableLegacyId(activeTab.toolId) : undefined;
   const activeName = activeTab ? activeTab.title ?? findEntry(activeTab.toolId)?.name ?? '' : '';
@@ -317,6 +326,10 @@ export function CollectionsPane() {
             </div>
           );
         })}
+      </div>
+      <div className="flex items-center gap-1.5 border-t border-line px-3 py-1.5 text-2xs text-fg-subtle" data-testid="collections-where">
+        <Icon name={where.icon} size={11} className="shrink-0" />
+        <span className="truncate">{where.text}</span>
       </div>
     </>
   );
