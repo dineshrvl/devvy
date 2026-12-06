@@ -161,6 +161,26 @@ python3 deploy/smoke.py https://app.thedevvy.com --site https://thedevvy.com
 
 Set the repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public values) and run the workflow. Without them, the app's sign-up explains that accounts are coming soon. The in-browser tools work either way.
 
+## Deploying without GitHub Actions
+
+`deploy/staging/deploy.sh` does the same as the workflow, from the VM itself:
+1. Pulls `main`.
+2. Builds the website and app in a Node container.
+3. Restarts the containers.
+4. Runs the checks.
+
+Use it when Actions are unavailable, for example when the GitHub account has a billing lock. Run it as root:
+
+```bash
+git clone https://github.com/dineshrvl/devvy.git /opt/devvy
+```
+
+```bash
+/opt/devvy/deploy/staging/deploy.sh
+```
+
+Run the second command again for each later deploy.
+
 ## Day to day
 
 | What | Command (on the VM) |
