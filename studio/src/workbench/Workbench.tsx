@@ -184,7 +184,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
     <ToolFrame tool={tool} favSlug={modes.length > 1 ? mode.id : tool.id} mode={mode} active={active} onPickMode={(id) => store.setMode(tab.id, id)}
       middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
       actions={<>
-        {mode.runsOn === 'backend' && (gated ? <Badge tone="info">Free account</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
+        {mode.runsOn === 'backend' && (gated ? <Badge tone="accent">Pro</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
         {hasSample && <Button variant="ghost" onClick={loadSample}><Icon name="FlaskConical" size={13} />Sample</Button>}
         <Button variant="ghost" onClick={clear}><Icon name="Eraser" size={13} />Clear</Button>
         {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}

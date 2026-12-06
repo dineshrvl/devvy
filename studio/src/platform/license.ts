@@ -95,6 +95,7 @@ export const DEFAULT_FEATURES: Record<string, FeatureInfo> = {
   workspaces: { plan: 'enterprise', name: "Team workspaces", detail: "Shared collections, variables and workflows." },
   'org-tools': { plan: 'enterprise', name: "Org tool library", detail: "Publish a tool once and it appears in everyone's sidebar, with versions and staged rollout." },
   'custom-tools': { plan: 'enterprise', name: "Custom tools for your company", detail: "Tools built for your team and shipped privately, only to your people." },
+  'white-label': { plan: 'enterprise', name: "White-labelling", detail: "Your company's name, logo and colours in the app, on your own domain and in your own installers." },
   governance: { plan: 'enterprise', name: "Governance", detail: "Reviews and approvals, duplicate detection, approved libraries, owners and expiry." },
   sso: { plan: 'enterprise', name: "SSO and SCIM", detail: "Sign in with your company identity provider; users are added and removed automatically." },
   audit: { plan: 'enterprise', name: "Roles, audit log and policies", detail: "Who can do what, a record of what was done, and rules for every install." },

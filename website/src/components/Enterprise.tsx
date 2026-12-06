@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Bot, Building2, Check, CheckCircle2, FolderTree, KeyRound, Library, PackageCheck, RotateCcw, Server, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
+import { AlertTriangle, Bot, Building2, Check, CheckCircle2, FolderTree, KeyRound, Library, PackageCheck, Palette, RotateCcw, Server, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
 import { ENTERPRISE, enterpriseMailto } from '../config';
 import { Container, SectionHead, Window, cn } from './ui';
 
@@ -8,6 +8,7 @@ const PILLARS = [
   { icon: ShieldCheck, title: 'Governance against tool sprawl', body: 'Approvals, duplicate detection, approved libraries with pinned versions and licence and vulnerability checks, and an owner and expiry date on every tool.' },
   { icon: Library, title: 'Org tool library', body: 'Publish once and the tool appears in everyone’s sidebar, marked “from Acme”. Versions and staged rollout to a group first.' },
   { icon: PackageCheck, title: 'Custom tools, shipped privately', body: 'We build a tool for your workflow. It arrives as a signed private pack that only your people receive.' },
+  { icon: Palette, title: 'White-labelling', body: 'Your name, logo and colours in the app, on your own domain, and in your own desktop installers and VS Code extension.' },
   { icon: FolderTree, title: 'Shared workspaces', body: 'Collections, variables and workflows shared with your team instead of copied between machines.' },
   { icon: Bot, title: 'MCP for Claude and other assistants', body: 'Your approved tools, available to AI assistants through an MCP server, with policies on who and what may call them.' },
   { icon: KeyRound, title: 'SSO, SCIM, roles, audit log', body: 'Sign in with your identity provider, provision users automatically, and keep a record of who ran and published what.' },

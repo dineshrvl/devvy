@@ -4,6 +4,8 @@ import { Toaster } from 'sonner';
 import { UpgradeDialog } from '~/shell/Upgrade';
 import { RequestToolDialog } from '~/shell/RequestTool';
 import { useUpdate } from '~/platform/version';
+import { applyBrand, useBrand } from '~/platform/brand';
+import { planOf } from '~/platform/license';
 import { isDesktop } from '~/platform/files';
 import { api } from '~/platform/api';
 import { useStore } from '~/state/store';
@@ -30,6 +32,11 @@ export default function App() {
 
   // Inside an editor (the VS Code extension): files, downloads and theme go through the editor.
   useEffect(() => { connectHost(); }, []);
+  // White-labelling: a signed brand (built in, or imported on an Enterprise licence) replaces Devvy's name and colour.
+  const enterprise = planOf(useLicence((x) => x.status)) === 'enterprise';
+  const brand = useBrand((x) => x.brand);
+  useEffect(() => { void useBrand.getState().load(enterprise); }, [enterprise]);
+  useEffect(() => { applyBrand(brand); }, [brand]);
   useEffect(() => { startToolPacks(); }, []);
   // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.
   useEffect(() => { if (isDesktop()) void useUpdate.getState().check(); }, []);

@@ -37,6 +37,10 @@ function PlanCard({ p }: { p: Plan }) {
       </div>
       {once ? <Price price={once.price} cadence={once.cadence} /> : <Price price={p.price} cadence={p.cadence} />}
       <p className="mt-4 text-sm leading-6 text-fg-muted">{once ? once.detail : p.blurb}</p>
+      <dl className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5">
+        <div><dt className="inline font-medium text-fg">For: </dt><dd className="inline text-fg-muted">{p.audience}</dd></div>
+        <div><dt className="inline font-medium text-fg">Licence: </dt><dd className="inline text-fg-muted">{p.licence}</dd></div>
+      </dl>
       <ul className="mt-5 flex-1 space-y-2.5">
         {p.features.map((f) => (
           <li key={f} className="flex gap-2.5 text-sm text-fg-muted">

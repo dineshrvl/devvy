@@ -54,7 +54,8 @@ else
   docker build -q --label "devvy.rev=$backend_rev" -t "$BACKEND_NEXT" backend >/dev/null
   echo "==> Backend tests, in the image about to be deployed"
   docker run --rm --entrypoint python -e HOME=/tmp -e TMPDIR=/tmp -e DEVVY_PUBLIC=0 \
-    -v "$PWD/backend/tests":/app/tests:ro "$BACKEND_NEXT" -m pytest -q -p no:cacheprovider tests
+    -v "$PWD/backend/tests":/app/tests:ro \
+    -v "$PWD/studio/src/toolpacks/fixtures":/studio/src/toolpacks/fixtures:ro "$BACKEND_NEXT" -m pytest -q -p no:cacheprovider tests
   docker tag "$BACKEND_NEXT" "$BACKEND_IMAGE" && docker rmi -f "$BACKEND_NEXT" >/dev/null
 fi
 

@@ -3,6 +3,8 @@ import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Licences } from './Licences';
 import { LicencePanel } from './Licence';
+import { BrandSection } from './BrandSection';
+import { useBrand } from '~/platform/brand';
 import { ToolPacksSection } from '~/toolpacks/ToolPacksSection';
 import { useStore } from '~/state/store';
 import { BACKEND_URL } from '~/platform/api';
@@ -16,6 +18,7 @@ const KEYS: [string, string[]][] = [
 export function Settings() {
   const s = useStore();
   const [licences, setLicences] = useState(false);
+  const brand = useBrand((x) => x.brand);
   return (<>
     <Licences open={licences} onOpenChange={setLicences} />
     <Dialog.Root open={s.settingsOpen} onOpenChange={(v) => s.set({ settingsOpen: v })}>
@@ -29,6 +32,7 @@ export function Settings() {
           <div className="max-h-[70vh] space-y-5 overflow-auto p-4 scroll-thin">
             <LicencePanel />
             <ToolPacksSection />
+            <BrandSection />
             <Row title="Theme" hint="Editors follow the app theme.">
               <Segmented value={s.theme} onChange={(v) => s.set({ theme: v })} items={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
             </Row>
@@ -44,7 +48,7 @@ export function Settings() {
             <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
               <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
             </Row>
-            <Row title="About" hint={`Devvy Studio ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
+            <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
               <Button onClick={() => setLicences(true)}><Icon name="Scale" size={13} />Open-source licences</Button>
             </Row>
             <div>

@@ -12,6 +12,15 @@ change it first when the model changes.
 - **Enterprise**: Devvy as the company's tool platform: shared workspaces, an org tool library with
   governance, MCP for AI assistants, SSO and audit. Yearly contract per user, self-hosted or hosted.
 
+## Who each licence is for
+
+| | Free | Pro | Enterprise |
+|---|---|---|---|
+| For | Anyone, including at work | One person who uses Devvy daily; bought by them or their employer, one licence per person | Companies and teams |
+| Licence | GNU AGPL v3 | Pro licence: one named person, up to 3 devices, commercial use | Commercial licence for the organisation, per user per year |
+| Change the code and run it for others | Yes, publishing changes (AGPL) | Yes, publishing changes (AGPL) | Yes, changes can stay private |
+| White-labelling | | | ✓ |
+
 ## What each plan includes
 
 | | Free | Pro | Enterprise |
@@ -24,6 +33,7 @@ change it first when the model changes.
 | New tools: arrive in the app as soon as they ship, no reinstall | With the next release | ✓ | ✓ |
 | Request a tool | Public roadmap, votes | Prioritised | Custom tools built for you |
 | Custom tools shipped privately to your company only | | | ✓ |
+| White-labelling: your name, logo and colours, your domain, your installers | | | ✓ |
 | Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression), one-click setup | | ✓ | ✓ |
 | Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
 | AI tool authoring with your own AI key | | ✓ | ✓ with review |

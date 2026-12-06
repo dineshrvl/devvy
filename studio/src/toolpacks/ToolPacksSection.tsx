@@ -51,7 +51,9 @@ export function ToolPacksSection() {
                   {state !== 'active' ? ` · ${lockedLabel(pack)}` : ''}
                 </div>
               </div>
-              {state === 'locked' && <Button variant="primary" onClick={() => openUpgrade({ feature: 'new-tools' })}>Get Pro</Button>}
+              {state === 'locked' && (pack.minPlan === 'enterprise'
+                ? <Button onClick={() => openUpgrade({ plan: 'enterprise', what: pack.name })}>Enterprise</Button>
+                : <Button variant="primary" onClick={() => openUpgrade({ feature: 'new-tools' })}>Get Pro</Button>)}
               {state === 'org-locked' && <Button onClick={() => openUpgrade({ feature: 'custom-tools' })}>Upgrade</Button>}
               {pack.channel === 'org' && <Button variant="ghost" onClick={() => { if (confirm(`Remove ${pack.name}?`)) removePack(pack.id); }}>Remove</Button>}
             </div>

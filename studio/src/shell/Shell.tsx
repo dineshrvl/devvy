@@ -10,6 +10,7 @@ import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
 import { HOSTED } from '~/platform/hosted';
 import { APP_VERSION, useUpdate } from '~/platform/version';
+import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
 
 export function Logo({ size = 22 }: { size?: number }) {
@@ -24,11 +25,12 @@ export function Logo({ size = 22 }: { size?: number }) {
 export function TopBar() {
   const s = useStore();
   const licence = useLicence((x) => x.status);
+  const brand = useBrand((x) => x.brand);
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3" data-tauri-drag-region>
       <div className="flex w-[292px] shrink-0 items-center gap-2">
-        <Logo />
-        <span className="text-[13px] font-semibold tracking-tight">Devvy Studio</span>
+        {brand?.logo ? <img src={brand.logo} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-contain" /> : <Logo />}
+        <span className="truncate text-[13px] font-semibold tracking-tight">{brand?.name ?? 'Devvy Studio'}</span>
         <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Plan and licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[planOf(licence)]}</Badge></button>
       </div>
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
@@ -262,6 +264,8 @@ function UpdateChip() {
 function PlanChip() {
   const plan = planOf(useLicence((x) => x.status));
   const open = useUpgrade((x) => x.open);
+  const brand = useBrand((x) => x.brand);
+  if (brand?.hideDevvy) return null;
   return plan === 'community'
     ? <button type="button" onClick={() => open({ plan: 'pro' })} className="flex items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg"><Icon name="Sparkles" size={11} className="text-accent" />Free · Get Pro</button>
     : <span className="flex items-center gap-1 text-accent"><Icon name="BadgeCheck" size={11} />{PLAN_NAMES[plan]}</span>;
@@ -280,7 +284,7 @@ export function StatusBar() {
         <span className={cn('h-1.5 w-1.5 rounded-full', s.backendUp ? 'bg-ok' : s.backendUp === false ? 'bg-fg-subtle' : 'bg-warn')} />
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
-      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? (HOSTED ? 'Runs on Devvy servers (free account), or in the desktop app' : 'Runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? (HOSTED ? 'Pro: runs on your machine in the desktop app or VS Code' : 'Pro: runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />

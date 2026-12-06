@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "_comment": "What each plan unlocks (docs/plans.md). Free is everything not listed here. 'features' are names the app checks with can(feature); 'routes' are backend path prefixes under /api; 'all_backend_modes' marks every tool that runs on the backend. Enterprise includes everything in Pro. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
   "defaults": {
     "max_devices": 3,
@@ -89,6 +89,11 @@
       "plan": "enterprise",
       "name": "Custom tools for your company",
       "detail": "Tools built for your team and shipped privately, only to your people."
+    },
+    "white-label": {
+      "plan": "enterprise",
+      "name": "White-labelling",
+      "detail": "Your company's name, logo and colours in the app, on your own domain and in your own installers."
     },
     "governance": {
       "plan": "enterprise",

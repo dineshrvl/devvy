@@ -88,17 +88,22 @@ export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
   return (
     <div className="flex h-full min-h-0 items-start justify-center overflow-auto p-6 scroll-thin sm:items-center">
       <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-info/10 text-info"><Icon name="Server" size={18} /></div>
-        <h2 className="mt-3 text-[15px] font-semibold text-fg">{what} runs on our servers</h2>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><Icon name="Sparkles" size={18} /></div>
+        <h2 className="mt-3 text-[15px] font-semibold text-fg">{what} is a Pro tool</h2>
         <p className="mt-1.5 text-xs leading-5 text-fg-muted">
-          {kind === 'signup' ? 'Create a free account to use it here. It comes with a monthly allowance of server runs.' : 'Sign in to use it here.'}
-          {' '}Everything that runs in your browser stays free with no account.
+          With Devvy Pro it runs on your own computer, in the desktop app or VS Code, and nothing is uploaded. $5 a month, or pay once and keep it.
+          {' '}Everything that runs in your browser stays free.
         </p>
-        <div className="mt-4"><AccountForm kind={kind} onKind={setKind} /></div>
-        <div className="mt-4 flex items-start gap-2.5 border-t border-line pt-4 text-xs leading-5 text-fg-muted">
-          <Icon name="Monitor" size={15} className="mt-0.5 shrink-0 text-fg-subtle" />
-          <span>Or <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">download the desktop app</a> to run it on your own computer, with nothing uploaded.</span>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href={PRICING_URL} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-fg hover:brightness-110"><Icon name="Sparkles" size={13} />Get Pro</a>
+          <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-xs text-fg-muted hover:bg-hover hover:text-fg"><Icon name="Monitor" size={13} />Download the app</a>
         </div>
+        {accountsAvailable && (
+          <div className="mt-4 border-t border-line pt-4">
+            <div className="mb-2 text-xs leading-5 text-fg-muted">Want to try it first? Sign in for a few free runs on our servers (your file is uploaded for those runs).</div>
+            <AccountForm kind={kind} onKind={setKind} />
+          </div>
+        )}
       </div>
     </div>
   );

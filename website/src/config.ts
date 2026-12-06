@@ -80,6 +80,9 @@ export interface Plan {
   price: string;
   cadence: string;
   blurb: string;
+  /** Who this licence is for, and what the licence is. Shown on the card and in the comparison. */
+  audience: string;
+  licence: string;
   features: string[];
   cta: { label: string; href: string };
   highlight?: boolean;
@@ -97,12 +100,16 @@ export const PRICING = {
     {
       id: 'free', name: 'Free', price: '$0', cadence: 'forever',
       blurb: 'A complete toolkit for one person. Open source, no account.',
+      audience: 'Anyone: individuals, students, open-source projects, and teams trying Devvy out. Use at work is fine.',
+      licence: 'GNU AGPL v3, open source.',
       features: ['Every browser tool: text, JSON, data, code, most PDF and image tools', 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', 'Tabs, favourites, recent, command palette', 'Collections and variables, saved on this device', 'Tool builder: write your own sandboxed tools (no AI), Workflows'],
       cta: { label: 'Open the app', href: SITE.appUrl },
     },
     {
       id: 'pro', name: 'Pro', price: '$5', cadence: 'per month',
       blurb: 'Power for individuals: heavy files, automation and AI, all on your own machine.',
+      audience: 'One person who uses Devvy every day: developers, freelancers, analysts. You or your employer can buy it, one licence per person.',
+      licence: 'Pro licence for one named person, on up to 3 of their devices. Commercial use included.',
       features: ['Everything in Free', 'New tools as soon as they ship, no reinstall', 'Prioritised tool requests', 'Heavy tools on your machine: media, OCR, Office to PDF, background removal, PDF compression (one-click setup coming soon)', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Office and Google Sheets linked to local files (desktop)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap'],
       cta: { label: 'Get Pro', href: '#download' }, // PLACEHOLDER: checkout link
       highlight: true,
@@ -112,7 +119,9 @@ export const PRICING = {
     {
       id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly, per user',
       blurb: 'Devvy as your company’s tool platform. Self-hosted or hosted.',
-      features: ['Everything in Pro', 'Custom tools built and shipped privately to your company', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
+      audience: 'Companies and teams: shared tools and collections, central control, SSO, or Devvy under your own brand.',
+      licence: 'Commercial licence for your organisation, per user per year. No AGPL obligations; white-labelling allowed.',
+      features: ['Everything in Pro', 'Custom tools built and shipped privately to your company', 'White-labelling: your name, logo and colours, your domain, your installers', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
       cta: { label: 'Talk to us', href: enterpriseMailto() },
     },
   ] as Plan[],
@@ -121,6 +130,15 @@ export const PRICING = {
 type Cell = boolean | string;
 /** The full comparison, row for row from docs/plans.md. Values: [Free, Pro, Enterprise]. */
 export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell, Cell] }[] }[] = [
+  {
+    group: 'Licence', rows: [
+      { label: 'Who it is for', v: ['Anyone, including at work', 'One person, bought by you or your employer', 'Companies and teams'] },
+      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Pro licence, one named person, up to 3 devices', 'Commercial licence for your organisation'] },
+      { label: 'Commercial use', v: [true, true, true] },
+      { label: 'Change the code and run it for others (for example inside your company)', v: ['Yes, if you publish your changes (AGPL)', 'Yes, if you publish your changes (AGPL)', 'Yes, changes can stay private'] },
+      { label: 'White-labelling: your name, logo and colours, your domain, your installers', v: [false, false, true] },
+    ],
+  },
   {
     group: 'Toolkit', rows: [
       { label: 'All browser tools (text, JSON, data, code, most PDF and image tools)', v: [true, true, true] },

@@ -51,9 +51,12 @@ describe('hosted mode', () => {
     await renderWorkbench('hosted-server');
     const gate = host.querySelector('[data-testid="hosted-gate"]');
     expect(gate).not.toBeNull();
-    expect(gate!.textContent).toContain('On the server runs on our servers');
-    expect(gate!.textContent).toContain('Accounts are coming soon');
-    expect(gate!.textContent).toContain('download the desktop app');
+    expect(gate!.textContent).toContain('On the server is a Pro tool');
+    expect(gate!.textContent).toContain('Get Pro');
+    expect(gate!.textContent).toContain('nothing is uploaded');
+    expect(gate!.textContent).toContain('Download the app');
+    // Without accounts configured there is no online trial to offer.
+    expect(gate!.textContent).not.toContain('free runs on our servers');
     act(() => root?.unmount()); root = null; host.remove();
 
     await renderWorkbench('hosted-client');
