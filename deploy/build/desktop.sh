@@ -20,6 +20,8 @@ ONLY=${ONLY:-all}
 want() { [ "$ONLY" = all ] || [ "$ONLY" = "$1" ]; }
 uid=$(id -u); gid=$(id -g)
 t0=$SECONDS
+# Containers write as root: hand everything back to this user however the build ends.
+trap 'docker run --rm -v "$ROOT":/w alpine:3.20 chown -R "$uid:$gid" /w >/dev/null 2>&1 || true' EXIT
 
 engine_linux() {
   echo "==> Engine for Linux"

@@ -30,6 +30,9 @@ jobs:
     runs-on: [self-hosted, devvy-staging]
     timeout-minutes: 150
     steps:
+      # Build containers run as root: give back anything a failed run left behind, so checkout can clean.
+      - name: Reclaim the workspace
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 chown -R "$(id -u):$(id -g)" /w
       - uses: actions/checkout@v4.2.2
       - name: Build
         env:
