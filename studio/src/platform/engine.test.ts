@@ -31,6 +31,22 @@ describe('engine key', () => {
     expect(seen.slice(-2)).toEqual([['http://127.0.0.1:40221/api/', null], ['http://127.0.0.1:50000/api/', 'k2']]);
   });
 
+  it('asks the host for the engine when the backend cannot be reached, not too often', async () => {
+    globalThis.fetch = vi.fn(async (input: any) => {
+      if (String(input).startsWith('http://127.0.0.1:8001')) throw new TypeError('Failed to fetch');
+      return new Response('{}');
+    }) as any;
+    (globalThis as any).__DEVVY_BACKEND_URL__ = 'http://127.0.0.1:8001';
+    const { whenEngineDown } = await import('./engine');
+    const down = vi.fn();
+    whenEngineDown(down);
+    await expect(fetch('http://127.0.0.1:8001/api/studio/x')).rejects.toThrow('Failed to fetch');
+    await expect(fetch('http://127.0.0.1:8001/api/studio/y')).rejects.toThrow();
+    await fetch('https://example.com/');
+    expect(down).toHaveBeenCalledTimes(1);
+    whenEngineDown(null);
+  });
+
   it('does nothing without a key', () => {
     const f = globalThis.fetch;
     installEngineKey(undefined);

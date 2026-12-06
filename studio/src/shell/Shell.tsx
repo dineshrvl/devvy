@@ -13,6 +13,7 @@ import { HOSTED } from '~/platform/hosted';
 import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
+import { RestartEngine } from './RestartEngine';
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -286,6 +287,7 @@ export function StatusBar() {
         <span className={cn('h-1.5 w-1.5 rounded-full', s.backendUp ? 'bg-ok' : s.backendUp === false ? 'bg-fg-subtle' : 'bg-warn')} />
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
+      <RestartEngine />
       {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Pro: runs on your machine in the desktop app or VS Code' : 'Pro: runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
