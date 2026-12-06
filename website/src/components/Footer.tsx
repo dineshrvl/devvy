@@ -6,7 +6,7 @@ import { Container } from './ui';
 const COLS = [
   { title: 'Product', links: [['Open the app', SITE.appUrl], ['Download', '#download'], ['All tools', '#tools'], ['Pricing', '#pricing'], ['Enterprise', '#enterprise'], ['Request a tool', '#request'], ['VS Code extension', DOWNLOADS.extension.marketplace]] },
   { title: 'Open source', links: [['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['AGPL v3', LICENSING.agpl], ['Commercial licence', LICENSING.commercial], ['Third-party notices', LICENSING.notices]] },
-  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['Buy me a coffee', SPONSOR.buyMeACoffee], ['Supporters wall', '#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '#privacy']] },
+  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['Buy me a coffee', SPONSOR.buyMeACoffee], ['Supporters wall', '#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
 ];
 
 export function Footer() {

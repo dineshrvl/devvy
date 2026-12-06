@@ -28,6 +28,22 @@
     "category": "DeveloperTool",
     "resources": {
       "engine/": "engine/"
+    },
+    "publisher": "Devvy",
+    "shortDescription": "850+ developer and document tools on your computer",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
     }
   }
 }

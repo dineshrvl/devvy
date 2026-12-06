@@ -18,6 +18,8 @@ export const SITE = {
 };
 
 const RELEASES = 'https://github.com/dineshrvl/devvy/releases/latest';
+/** Files of the newest release, by stable name (deploy/build/desktop.sh names them). */
+const LATEST = `${RELEASES}/download`;
 
 /**
  * Download links. PLACEHOLDER: every file link points at the latest GitHub release page until
@@ -28,14 +30,14 @@ export const DOWNLOADS = {
   releasesPage: RELEASES,
   version: 'v2.0.0', // PLACEHOLDER: current release
   desktop: [
-    { os: 'windows', label: 'Windows', detail: '64-bit installer (.exe)', href: RELEASES, size: '' },
+    { os: 'windows', label: 'Windows', detail: '64-bit installer (.exe), Windows 10 and 11', href: `${LATEST}/Devvy-Studio_x64-setup.exe`, size: '' },
     { os: 'mac-arm', label: 'macOS (Apple Silicon)', detail: 'M1 and later (.dmg)', href: RELEASES, size: '' },
     { os: 'mac-intel', label: 'macOS (Intel)', detail: 'Intel Macs (.dmg)', href: RELEASES, size: '' },
-    { os: 'linux-appimage', label: 'Linux (AppImage)', detail: 'Any distribution (.AppImage)', href: RELEASES, size: '' },
-    { os: 'linux-deb', label: 'Linux (Debian/Ubuntu)', detail: '64-bit package (.deb)', href: RELEASES, size: '' },
+    { os: 'linux-appimage', label: 'Linux (AppImage)', detail: 'Any distribution (.AppImage)', href: `${LATEST}/Devvy-Studio_amd64.AppImage`, size: '' },
+    { os: 'linux-deb', label: 'Linux (Debian/Ubuntu)', detail: '64-bit package (.deb)', href: `${LATEST}/Devvy-Studio_amd64.deb`, size: '' },
   ],
   extension: {
-    vsix: RELEASES, // PLACEHOLDER: direct .vsix asset URL
+    vsix: `${LATEST}/devvy.vsix`,
     /** PLACEHOLDER: Marketplace listing once published (publisher.extension id). */
     marketplace: 'https://marketplace.visualstudio.com/items?itemName=devvy.devvy',
     /** PLACEHOLDER: Open VSX listing once published. */

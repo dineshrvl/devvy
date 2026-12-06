@@ -1,0 +1,44 @@
+# Desktop builds on the VM's self-hosted runner (deploy/build/desktop.sh): the Windows installer
+# (cross-compiled) and the Linux packages, each with the engine inside, plus the engine zips the
+# VS Code extension downloads. Run it by hand (Actions > Desktop > Run workflow). With "publish",
+# the files become a GitHub Release marked latest, so the website's download links and the
+# engine manifest (thedevvy.com/releases/engine.json) point at them.
+#
+# Safety: manual runs only (never pull requests), as for Staging. GITHUB_TOKEN may write releases.
+name: Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'What to build: all, windows or linux'
+        default: all
+      publish:
+        description: 'Publish as the latest release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: [self-hosted, devvy-staging]
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Build
+        env:
+          ONLY: ${{ inputs.only }}
+        run: rm -rf out && deploy/build/desktop.sh
+      - name: Publish
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_number }}
+        run: python3 deploy/build/publish.py out

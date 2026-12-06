@@ -46,6 +46,8 @@
 	import common
 	header X-Frame-Options DENY
 	# Read by the app on its own host (releases for the update notice, tool packs): allow it, keep them fresh.
+	# The engine manifest is published with each GitHub release; send apps to the newest one.
+	redir /releases/engine.json https://github.com/dineshrvl/devvy/releases/latest/download/engine.json 302
 	@feeds path /releases/* /packs/*
 	header @feeds Access-Control-Allow-Origin "*"
 	header @feeds Cache-Control "public, max-age=300"

@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Build the desktop app and the engine on a Linux machine with Docker (the self-hosted runner):
+#   - engine for Linux (python:3.13 on Debian bullseye, so it runs on older glibc too)
+#   - engine for Windows (Windows Python under Wine, tobix/pywine)
+#   - the Windows installer (.exe, cross-compiled) and Linux packages (.deb, .AppImage), each with
+#     its engine inside
+# Results go to out/ with stable names, plus engine.json (the manifest the VS Code extension reads).
+# macOS needs a Mac: scripts/build-mac.sh.
+#
+#   deploy/build/desktop.sh            build all
+#   ONLY=windows deploy/build/desktop.sh
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+ROOT=$PWD
+OUT=$ROOT/out
+CACHE=${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/devvy-build
+mkdir -p "$OUT" "$CACHE"/{pip-linux,pip-win,cargo-registry,xwin,npm,target}
+VERSION=$(python3 -c "import json;print(json.load(open('studio/src-tauri/tauri.conf.json'))['version'])")
+ONLY=${ONLY:-all}
+want() { [ "$ONLY" = all ] || [ "$ONLY" = "$1" ]; }
+uid=$(id -u); gid=$(id -g)
+t0=$SECONDS
+
+engine_linux() {
+  echo "==> Engine for Linux"
+  rm -rf backend/dist-linux
+  docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-linux":/root/.cache/pip -w /src python:3.13-bullseye bash -c '
+    set -e
+    python -m pip install -q -r requirements.txt pyinstaller
+    pyinstaller engine.spec --noconfirm --distpath dist-linux --workpath /tmp/build
+    python scripts/engine_smoke.py dist-linux/devvy-engine/devvy-engine
+    chown -R '"$uid:$gid"' dist-linux'
+}
+
+engine_windows() {
+  echo "==> Engine for Windows (Windows Python under Wine)"
+  rm -rf backend/dist-win
+  docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-win":/root/.cache/pip -w /src tobix/pywine:3.13 bash -c '
+    set -e
+    export WINEDEBUG=-all
+    wine python -m pip install -q -r requirements.txt pyinstaller
+    wine pyinstaller engine.spec --noconfirm --distpath dist-win --workpath C:/build
+    test -f dist-win/devvy-engine/devvy-engine.exe
+    wine dist-win/devvy-engine/devvy-engine.exe --version
+    chown -R '"$uid:$gid"' dist-win'
+}
+
+zip_engine() { # dir platform
+  local name="devvy-engine-$VERSION-$2.zip"
+  rm -f "$OUT/$name"
+  # Python's zipfile, not zip(1): the VM may not have zip. Keeps the executable bit.
+  python3 - "backend/$1" "$OUT/$name" <<'PY'
+import os, sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for root, _, files in os.walk(os.path.join(src, "devvy-engine")):
+        for f in files:
+            p = os.path.join(root, f)
+            z.write(p, os.path.relpath(p, src))
+PY
+  echo "$name"
+}
+
+app() { # platform engine-dir
+  echo "==> Desktop app for $1"
+  docker build -q -t devvy-desktop-builder -f deploy/build/Dockerfile.desktop deploy/build >/dev/null
+  rm -rf studio/src-tauri/engine/devvy-engine
+  cp -r "backend/$2/devvy-engine" studio/src-tauri/engine/devvy-engine
+  local args
+  if [ "$1" = windows-x64 ]; then
+    args="--runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis"
+  else
+    args="--bundles deb,appimage"
+  fi
+  docker run --rm -v "$ROOT":/src -v "$CACHE/cargo-registry":/usr/local/cargo/registry -v "$CACHE/xwin":/cache/xwin \
+    -v "$CACHE/npm":/root/.npm -v "$CACHE/target":/src/studio/src-tauri/target -w /src/studio \
+    -e APPIMAGE_EXTRACT_AND_RUN=1 devvy-desktop-builder bash -c "
+      set -e
+      npm ci --no-audit --no-fund --loglevel=error
+      npx tauri build $args --ignore-version-mismatches
+      chown -R $uid:$gid /src/studio/node_modules /src/studio/dist /src/studio/src-tauri/engine"
+  rm -rf studio/src-tauri/engine/devvy-engine
+  local b=$CACHE/target
+  if [ "$1" = windows-x64 ]; then
+    cp "$(ls -t $b/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe | head -1)" "$OUT/Devvy-Studio_x64-setup.exe"
+  else
+    cp "$(ls -t $b/release/bundle/deb/*.deb | head -1)" "$OUT/Devvy-Studio_amd64.deb"
+    cp "$(ls -t $b/release/bundle/appimage/*.AppImage | head -1)" "$OUT/Devvy-Studio_amd64.AppImage"
+  fi
+}
+
+vsix() {
+  echo "==> VS Code extension (.vsix)"
+  docker build -q -t devvy-desktop-builder -f deploy/build/Dockerfile.desktop deploy/build >/dev/null
+  docker run --rm -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -w /src devvy-desktop-builder bash -c "
+    set -e
+    (cd studio && npm ci --no-audit --no-fund --loglevel=error)
+    cd extension && npm ci --no-audit --no-fund --loglevel=error && npm run package
+    chown -R $uid:$gid /src/studio/node_modules /src/studio/dist /src/extension"
+  cp extension/devvy.vsix "$OUT/devvy.vsix"
+}
+
+manifest() {
+  echo "==> Checksums and engine.json"
+  python3 - "$OUT" "$VERSION" "${RELEASE_BASE:-https://github.com/dineshrvl/devvy/releases/latest/download}" <<'PY'
+import glob, hashlib, json, os, sys
+out, version, base = sys.argv[1:4]
+sums, assets = [], {}
+for f in sorted(glob.glob(os.path.join(out, "*"))):
+    n = os.path.basename(f)
+    if n in ("engine.json", "SHA256SUMS.txt"):
+        continue
+    h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+    sums.append(f"{h}  {n}")
+    if n.startswith("devvy-engine-") and n.endswith(".zip"):
+        platform = n[:-4].split("-", 3)[3]
+        assets[platform] = {"url": f"{base}/{n}", "sha256": h, "size": os.path.getsize(f)}
+open(os.path.join(out, "SHA256SUMS.txt"), "w").write("\n".join(sums) + "\n")
+json.dump({"version": version, "assets": assets}, open(os.path.join(out, "engine.json"), "w"), indent=2)
+print("\n".join(sums))
+PY
+}
+
+if want linux; then engine_linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
+if want windows; then engine_windows; zip_engine dist-win windows-x64; app windows-x64 dist-win; fi
+if want vsix || [ "$ONLY" = all ]; then vsix; fi
+manifest
+echo "==> Done in $((SECONDS - t0)) s"; ls -la "$OUT"

@@ -102,3 +102,10 @@ generate_from_html.py
 generate_generic_invitation.py
 .claude/
 /deploy/staging/web/
+
+# Desktop and engine builds (deploy/build)
+/out/
+backend/dist-linux/
+backend/dist-win/
+backend/.venv-build/
+studio/src-tauri/engine/devvy-engine/
