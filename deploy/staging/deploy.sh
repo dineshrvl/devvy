@@ -17,6 +17,7 @@ export SITE_HOST="${SITE_HOST:-thedevvy.com}" APP_HOST="${APP_HOST:-app.thedevvy
 NODE_IMAGE=node:22.23.5-bookworm
 WEB_IMAGE=devvy-web:staging
 BACKEND_IMAGE=devvy-backend:staging
+BACKEND_NEXT=devvy-backend:staging-next
 
 if [ "${1:-}" != "--no-pull" ]; then
   git fetch --quiet origin main && git checkout --quiet main && git reset --quiet --hard origin/main
@@ -50,11 +51,11 @@ if [ "${FORCE:-}" != 1 ] && [ "$(label $BACKEND_IMAGE)" = "$backend_rev" ]; then
   echo "==> Backend unchanged: skipping its build and tests"
 else
   echo "==> Building the backend (unchanged layers come from Docker's cache)"
-  docker build -q --label "devvy.rev=$backend_rev" -t "$BACKEND_IMAGE:next" backend >/dev/null
+  docker build -q --label "devvy.rev=$backend_rev" -t "$BACKEND_NEXT" backend >/dev/null
   echo "==> Backend tests, in the image about to be deployed"
   docker run --rm --entrypoint python -e HOME=/tmp -e TMPDIR=/tmp -e DEVVY_PUBLIC=0 \
-    -v "$PWD/backend/tests":/app/tests:ro "$BACKEND_IMAGE:next" -m pytest -q -p no:cacheprovider tests
-  docker tag "$BACKEND_IMAGE:next" "$BACKEND_IMAGE" && docker rmi -f "$BACKEND_IMAGE:next" >/dev/null
+    -v "$PWD/backend/tests":/app/tests:ro "$BACKEND_NEXT" -m pytest -q -p no:cacheprovider tests
+  docker tag "$BACKEND_NEXT" "$BACKEND_IMAGE" && docker rmi -f "$BACKEND_NEXT" >/dev/null
 fi
 
 echo "==> Starting the containers (only changed ones restart)"
