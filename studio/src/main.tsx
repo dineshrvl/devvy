@@ -9,6 +9,19 @@ import { useStore } from './state/store';
 import { openToolFromUrl } from './platform/deeplink';
 import { HostedChrome } from './shell/HostedGate';
 
+// A tab left open across a deploy asks for code files the new deploy no longer has. Reload once to
+// pick up the new version, instead of showing a tool that cannot load. At most once a minute, so a
+// file that is really missing does not reload in a loop.
+window.addEventListener('vite:preloadError', (e) => {
+  try {
+    const last = Number(sessionStorage.getItem('devvy:reloadedForDeploy') || 0);
+    if (Date.now() - last < 60_000) return;
+    sessionStorage.setItem('devvy:reloadedForDeploy', String(Date.now()));
+  } catch { return; }
+  e.preventDefault();
+  window.location.reload();
+});
+
 syncUserTools();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });

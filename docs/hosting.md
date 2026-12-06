@@ -1,6 +1,7 @@
 # Hosting the website and the web app
 
-Two Vercel projects from this one repository:
+Two **Cloudflare Pages** projects from this one repository. Pages is free for commercial use, with no
+bandwidth charge, which suits two static sites.
 
 | Project | Folder | Domain | What it is |
 |---|---|---|---|
@@ -9,8 +10,13 @@ Two Vercel projects from this one repository:
 
 `thedevvy.com` is used as the example domain throughout. Use your own.
 
-Nothing here needs a server for the in-browser tools: both projects are static files on Vercel's CDN.
+The in-browser tools need no server: both projects are static files on Cloudflare's network.
 The FastAPI backend is a separate, optional service (see the last section).
+
+Free plan limits that matter here (check Cloudflare's current terms):
+- 500 builds a month: each push to the repository rebuilds both projects.
+- 20,000 files per deploy: the app has about 870.
+- 25 MB per file: the largest is 7 MB. `npm run build:hosted` checks both of these.
 
 ## 1. Before the first deploy
 
@@ -19,40 +25,53 @@ The FastAPI backend is a separate, optional service (see the last section).
    account allowance and the checkout link.
 2. **Regenerate the tool list** whenever tools change, and commit the result:
    ```bash
-   cd studio && npm install --legacy-peer-deps   # once
-   cd ../website && npm install && npm run tools # writes src/data/tools.json
+   cd studio && npm install          # once (studio/.npmrc sets legacy-peer-deps)
+   cd ../website && npm install && npm run tools   # writes src/data/tools.json
    ```
-   Vercel does not run this step (it would need the studio's dependencies installed too), so the
+   Pages does not run this step (it would need the studio's dependencies installed too), so the
    committed `tools.json` is what gets deployed.
-3. Check both builds locally:
+3. Check both builds locally, the way Pages will serve them:
    ```bash
-   cd website && npm run build && npm run preview          # http://localhost:4173
-   cd studio && VITE_HOSTED=1 npx vite build && npx vite preview
+   cd website && npm run build && npx wrangler pages dev dist         # http://localhost:8788
+   cd studio && npm run build:hosted && npx wrangler pages dev dist
    ```
 
 ## 2. The website project (apex domain)
 
-1. Vercel dashboard → **Add New… → Project** → import the GitHub repository.
-2. **Root Directory**: `website`. Framework preset: Vite (also set in `website/vercel.json`).
-3. Build settings come from `website/vercel.json`: `npm install`, `npm run build`, output `dist`.
-   `npm run build` type-checks, builds, then prerenders the page into `dist/index.html`.
-4. No environment variables are needed.
-5. Deploy. Then **Settings → Domains**: add `thedevvy.com` and `www.thedevvy.com`, and choose to redirect
-   `www` to the apex (or the other way round).
-6. DNS at your registrar, as Vercel shows it: an `A` record for the apex pointing to Vercel
-   (`76.76.21.21` at the time of writing) and a `CNAME` for `www` to `cname.vercel-dns.com`.
-   Or move the domain's nameservers to Vercel and it does this for you.
+1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** → choose the GitHub
+   repository (Cloudflare asks to install its GitHub app the first time).
+2. Project name `devvy-website`. Production branch: `main`.
+3. Build settings:
+   - Framework preset: *None*
+   - **Root directory**: `website`
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+4. Node: `website/.node-version` pins Node 22, which Vite 8 needs. If the build log shows an older
+   Node, add the environment variable `NODE_VERSION` = `22`.
+5. Save and deploy. Headers come from `website/public/_headers`: hashed assets are cached for a year,
+   the page revalidates, and it cannot be framed.
+6. **Custom domains** → add `thedevvy.com` and `www.thedevvy.com`.
+   - Easiest: move the domain's nameservers to Cloudflare (free). Pages then adds the DNS records itself.
+   - Otherwise, follow the CNAME records Pages shows.
+   - Redirect `www` to the apex with a Bulk Redirect, or a Redirect Rule on the zone.
 
 ## 3. The app project (`app.` subdomain)
 
-1. **Add New… → Project** → the same repository again.
-2. **Root Directory**: `studio`.
-3. Build settings come from `studio/vercel.json`:
-   - install: `npm install --legacy-peer-deps` (the studio needs it),
-   - build: `VITE_HOSTED=1 npx vite build` (hosted mode is forced for this project; the type check is
-     left to CI because it doubles the build time),
-   - output: `dist`, with every path that is not a file rewritten to `index.html`.
-4. **Environment variables** (Settings → Environment Variables, for Production and Preview). They are
+1. **Create → Pages → Connect to Git** → the same repository again. Project name `devvy-app`.
+2. Build settings:
+   - Framework preset: *None*
+   - **Root directory**: `studio`
+   - Build command: `npm run build:hosted`. This runs `VITE_HOSTED=1 vite build`, then
+     `scripts/cloudflare-pages.mjs`, which writes `dist/_headers` and checks the Pages limits. The type
+     check is left to CI because it doubles the build time.
+   - Build output directory: `dist`
+3. Install: Pages runs `npm clean-install`. `studio/.npmrc` sets `legacy-peer-deps`, which the studio
+   needs. `studio/.node-version` pins Node 22.
+4. Routing needs no setting. With no `404.html`, Pages serves `index.html` for any path that is not a
+   file, so deep links (`?tool=…`) and refreshes work.
+   - A tab left open across a deploy can ask for code files the new deploy no longer has. The app then
+     reloads once to pick up the new version (`vite:preloadError` in `src/main.tsx`).
+5. **Environment variables** (Settings → Variables and Secrets, for Production and Preview). They are
    read at build time, so redeploy after changing any of them.
 
    | Variable | Required | Value |
@@ -62,11 +81,14 @@ The FastAPI backend is a separate, optional service (see the last section).
    | `VITE_SUPABASE_ANON_KEY` | for accounts | The project's anon (public) key. It is meant to be public. |
    | `VITE_BACKEND_URL` | for server tools | The hosted backend, e.g. `https://api.thedevvy.com`. Leave unset until you run one. |
 
-   Without the Supabase variables, the app still works: server tools show "Accounts are coming soon"
-   and point to the desktop app. Without `VITE_BACKEND_URL`, the app never contacts any backend (it
-   deliberately does not probe `127.0.0.1`, which would make browsers ask the visitor for local network
-   access).
-5. **Settings → Domains**: add `app.thedevvy.com`. DNS: a `CNAME` for `app` to `cname.vercel-dns.com`.
+   Without the Supabase variables, the app still works.
+   - Server tools show "Accounts are coming soon" and point to the desktop app.
+   - Without `VITE_BACKEND_URL`, the app never contacts any backend. It deliberately does not probe
+     `127.0.0.1`, which would make browsers ask the visitor for local network access.
+6. **Custom domains** → add `app.thedevvy.com`.
+
+Every push to `main` deploys both projects. Pushes to other branches get preview URLs
+(`<branch>.devvy-app.pages.dev`), which are handy for checking a change before it goes live.
 
 ### What hosted mode changes
 
@@ -93,17 +115,17 @@ multithreaded AVIF/JPEG XL encoders, try `Cross-Origin-Embedder-Policy: credenti
 
 ### Caching
 
-Hashed files under `/assets/` are cached for a year (`immutable`); `index.html` is revalidated on every
+Hashed files under `/assets/` are cached for a year (`immutable`). `index.html` is revalidated on every
 load, so a new deploy reaches visitors on their next page load.
 
 ## 4. Supabase (accounts)
 
 You create the project; nothing in this repository creates it.
 
-1. supabase.com → New project. Copy **Project URL** and **anon public key** into the Vercel variables
-   above.
+1. supabase.com → New project. Copy **Project URL** and **anon public key** into the app project's
+   variables above.
 2. **Authentication → URL Configuration**: Site URL `https://app.thedevvy.com`; add
-   `https://app.thedevvy.com/**` and your Vercel preview URL pattern to **Redirect URLs**.
+   `https://app.thedevvy.com/**` and `https://*.devvy-app.pages.dev/**` (previews) to **Redirect URLs**.
 3. **Authentication → Providers → Email**: enabled (magic link). Set up custom SMTP before launch;
    Supabase's built-in mailer is rate-limited and meant for testing.
 4. **Authentication → Providers → Google**: enable, with a Google OAuth client (type *Web
@@ -112,16 +134,34 @@ You create the project; nothing in this repository creates it.
 5. The monthly allowance of server runs is not enforced anywhere yet: the hosted backend has to count
    runs per user (for example in a Supabase table keyed by the user id from the token).
 
-## 5. The backend cannot run on Vercel
+## 5. The backend runs on its own server
 
-The FastAPI backend shells out to FFmpeg, Tesseract, Tectonic and headless Chrome, keeps jobs and
-files on disk, and runs long requests (video, OCR). Vercel functions have none of those binaries,
-a read-only filesystem, size limits and short timeouts. Run it as a container somewhere else.
+Cloudflare Pages (like Vercel) only serves static files and short functions. The FastAPI backend
+shells out to FFmpeg, Tesseract, Tectonic and headless Chrome, keeps jobs and files on disk, and runs
+long requests (video, OCR). It needs a server that runs a Docker container all the time.
 
-**Recommendation: Fly.io** (or Railway if you prefer a simpler dashboard; a small VPS such as Hetzner
-with Docker Compose is cheapest at steady load). Fly runs a Docker image close to users, scales to
-zero between bursts, and gives you `api.thedevvy.com` with TLS. Start with one machine with 2 shared
-CPUs and 2 GB of RAM; video and OCR are CPU-bound, so scale up rather than out at first.
+Media jobs are kept in the server's memory (`_JOBS` in `backend/studio/media_routes.py`), and
+`DEVVY_MEDIA_MAX_JOBS` (default 4) caps how many encode at once. So:
+
+- **Run exactly one always-on instance.** A host that scales to zero, or runs several copies behind a
+  load balancer, would lose jobs or send a status check to the wrong copy.
+- **Grow by moving to a bigger server**, not by adding servers. Several servers would first need the
+  jobs moved into a shared store (Redis or Postgres).
+
+| Host | About | Notes |
+|---|---|---|
+| **Hetzner Cloud** (recommended) | €8–15 a month for 4 vCPU / 8 GB | Cheapest. 20 TB traffic included. You run Docker Compose and update the server yourself. |
+| Fly.io | $40–60 a month | Container deploys from the repo. Set one machine and turn off auto-stop. |
+| DigitalOcean / Vultr | $40–50 a month | A plain VPS like Hetzner, with a friendlier console. |
+| Railway | $60–100 a month | Easiest dashboard. Billed by use. |
+| Oracle Cloud Always Free | $0 | 4 Arm cores / 24 GB free, but sign-up capacity is patchy and idle free machines can be reclaimed. Fine for testing, risky for production. |
+| Google Cloud Run | pay per use | **Poor fit as is**: it scales to zero and throttles CPU between requests, which stops background encodes. |
+
+Point `api.thedevvy.com` at the server, and put Cloudflare's proxy (the orange cloud, free) in front of
+it for TLS and protection.
+- Cloudflare's free proxy cuts off requests after 100 seconds. Uploads and job polling are short
+  requests, so the job API is fine.
+- Raise that limit or bypass the proxy only if a route ever needs one long request.
 
 The existing `docker/Dockerfile.backend` is for an older web mode and does not install the engines.
 A hosted image needs at least: `ffmpeg`, `tesseract-ocr` (plus language packs), Chromium, and the
