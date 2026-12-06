@@ -101,3 +101,4 @@ generate_from_canva_site.py
 generate_from_html.py
 generate_generic_invitation.py
 .claude/
+/deploy/staging/web/

@@ -1,21 +1,28 @@
-# Staging backend on the Contabo VM
+# Staging on the Contabo VM: website, app and backend
 
-Each push to `main` that changes `backend/` or `deploy/` runs `.github/workflows/backend-staging.yml`:
+Everything runs on one VM, with free HTTPS certificates:
 
+| Address | What |
+|---|---|
+| https://169-58-149-42.sslip.io | The website |
+| https://app.169-58-149-42.sslip.io | The app. Its server tools call `/api` on the same address, so no cross-site set-up is needed. |
+
+sslip.io names resolve to the IP address inside them, so no DNS set-up is needed. To use your own domain, see "Your own domain" at the end.
+
+Each push to `main` that changes `backend/`, `studio/`, `website/` or `deploy/` runs `.github/workflows/staging.yml`:
 1. **test**: the backend tests run on GitHub's machines.
-2. **deploy**: the runner on the VM builds the image and restarts the containers, then checks the public URL.
-3. **public-check**: the same checks run again from GitHub's network, which is what a user on the internet sees.
+2. **build-web**: GitHub's machines build the website and the app, so the VM does not spend its memory on it.
+3. **deploy**: the runner on the VM builds two images and restarts them, then checks both public addresses.
+4. **public-check**: the same checks run again from GitHub's network, which is what a visitor on the internet sees.
 
-You can also start it by hand: **Actions → Backend staging → Run workflow**.
+To start it by hand: **Actions → Staging → Run workflow**.
 
 What runs on the VM (`compose.yml`):
+- **caddy** (`web.Dockerfile`): Caddy with the website and the app built in. It handles HTTPS on ports 80 and 443 and passes `/api/*` on the app's address to the backend.
 - **backend**: the file tools only (`DEVVY_PUBLIC=1`, see `backend/public_guard.py`).
   - Every other route answers 404.
   - Uploads are limited to 100 MB and to 60 per address per hour.
-  - Runs as a non-root user with a read-only filesystem.
-- **caddy**: HTTPS with a free Let's Encrypt certificate, on ports 80 and 443.
-
-The public address is **https://169-58-149-42.sslip.io**. sslip.io turns that name into the IP address, so no DNS set-up is needed.
+  - It runs as a non-root user with a read-only filesystem, and is not reachable from outside except through Caddy.
 
 ## One-time set-up (about 15 minutes)
 
@@ -51,10 +58,6 @@ Leave this out to use the defaults. To change them, create the file:
 ```bash
 mkdir -p /etc/devvy
 cat > /etc/devvy/staging.env <<'EOF'
-# Sites allowed to call the backend from a browser (comma-separated, no spaces).
-CORS_ORIGINS=https://app.thedevvy.com,https://devvy-app.pages.dev
-# The name Caddy gets a certificate for. Change it once api.thedevvy.com points here.
-PUBLIC_HOST=169-58-149-42.sslip.io
 DEVVY_PUBLIC_MAX_UPLOAD_MB=100
 DEVVY_PUBLIC_UPLOADS_PER_HOUR=60
 # Limits for the backend container. Raise them on a bigger VM.
@@ -63,7 +66,7 @@ BACKEND_CPUS=2
 EOF
 ```
 
-None of these are secret. Do not put passwords or keys in this file.
+None of these are secret. Do not put passwords or keys in this file. The addresses are not set here; they are repository variables (see "Your own domain").
 
 ### 4. Register the runner with GitHub
 
@@ -101,21 +104,21 @@ Open **Settings → Actions → General → Fork pull request workflows from out
 The workflow starts from `main`, so it runs once these files reach `main`:
 - this folder;
 - `backend/Dockerfile`;
-- `.github/workflows/backend-staging.yml`.
+- `.github/workflows/staging.yml`.
 
-After that, every merge deploys. **Actions → Backend staging → Run workflow** redeploys without a change.
+After that, every merge deploys. **Actions → Staging → Run workflow** redeploys without a change.
 
-The first build takes about 5 to 10 minutes, because it installs LibreOffice and ffmpeg. Later builds reuse those layers.
+The first deploy takes about 10 to 15 minutes, because the backend image installs LibreOffice and ffmpeg. Later deploys reuse those layers.
 
 Check it yourself from anywhere:
 
 ```bash
-python3 deploy/smoke.py https://169-58-149-42.sslip.io
+python3 deploy/smoke.py https://app.169-58-149-42.sslip.io --site https://169-58-149-42.sslip.io
 ```
 
-### 7. Point the app at it
+### 7. Accounts (optional)
 
-In the Cloudflare Pages project for the app, set `VITE_BACKEND_URL=https://169-58-149-42.sslip.io` and redeploy. The app's origin must be listed in `CORS_ORIGINS`.
+Set the repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public values) and run the workflow. Without them, the app's sign-up explains that accounts are coming soon. The in-browser tools work either way.
 
 ## Day to day
 
@@ -127,11 +130,15 @@ In the Cloudflare Pages project for the app, set `VITE_BACKEND_URL=https://169-5
 | Runner status | `systemctl status 'actions.runner.*'` |
 | Disk used by Docker | `docker system df` |
 
-**Using your own domain:**
-1. Add an `A` record for `api.thedevvy.com` pointing to `169.58.149.42`.
-2. Set `PUBLIC_HOST=api.thedevvy.com` in `/etc/devvy/staging.env`.
-3. Set the repository variable `STAGING_URL=https://api.thedevvy.com` under **Settings → Secrets and variables → Actions → Variables**.
-4. Run the workflow.
+## Your own domain
+
+1. Add `A` records pointing to `169.58.149.42` for `thedevvy.com` and `app.thedevvy.com`.
+2. Under **Settings → Secrets and variables → Actions → Variables**, set the repository variables:
+   - `SITE_HOST=thedevvy.com`
+   - `APP_HOST=app.thedevvy.com`
+3. Run the workflow. Caddy gets the new certificates by itself.
+
+**Later, if you want Cloudflare in front:** host your DNS on Cloudflare and turn on its proxy (the orange cloud) for both names. Visitors then get the website and app from Cloudflare's cache near them, attack traffic stops at Cloudflare, and everything still deploys to this VM. Its free plan limits uploads through it to 100 MB, which matches the backend's limit.
 
 ## What is deliberately off
 

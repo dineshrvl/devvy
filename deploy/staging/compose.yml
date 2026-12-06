@@ -1,7 +1,8 @@
-# Staging: the backend behind Caddy, which gets a free HTTPS certificate for the public name.
-# Started by .github/workflows/backend-staging.yml on the self-hosted runner:
-#   docker compose -f deploy/staging/compose.yml up -d --build
-# Settings come from deploy/staging/.env on the VM (see README.md); none are secret.
+# Staging: website, app and backend on one VM. Caddy serves the website and the app and passes
+# /api/* on the app's address to the backend, with free HTTPS certificates.
+# Started by .github/workflows/staging.yml on the self-hosted runner, after build-web.sh:
+#   docker compose -f deploy/staging/compose.yml --env-file /etc/devvy/staging.env up -d --build
+# Settings come from /etc/devvy/staging.env on the VM (see README.md); none are secret.
 name: devvy-staging
 
 services:
@@ -10,7 +11,8 @@ services:
     image: devvy-backend:staging
     restart: unless-stopped
     environment:
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.thedevvy.com,https://devvy-app.pages.dev}
+      # The app calls the backend on its own address, so only that origin needs allowing.
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${APP_HOST:-app.169-58-149-42.sslip.io}}
       DEVVY_PUBLIC_ALLOW: ${DEVVY_PUBLIC_ALLOW:-media,pdf,office,ocr,image}
       DEVVY_PUBLIC_MAX_UPLOAD_MB: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}
       DEVVY_PUBLIC_UPLOADS_PER_HOUR: ${DEVVY_PUBLIC_UPLOADS_PER_HOUR:-60}
@@ -30,15 +32,18 @@ services:
     cpus: ${BACKEND_CPUS:-2}
 
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    image: devvy-web:staging
     restart: unless-stopped
     depends_on: [backend]
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
-      PUBLIC_HOST: ${PUBLIC_HOST:-169-58-149-42.sslip.io}
+      SITE_HOST: ${SITE_HOST:-169-58-149-42.sslip.io}
+      APP_HOST: ${APP_HOST:-app.169-58-149-42.sslip.io}
       MAX_BODY: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}MB
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
 

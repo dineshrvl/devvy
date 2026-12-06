@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check a deployed backend from the outside, the way the app uses it.
 
-    python3 deploy/smoke.py https://169-58-149-42.sslip.io [--origin https://app.thedevvy.com]
+    python3 deploy/smoke.py https://app.169-58-149-42.sslip.io [--site https://169-58-149-42.sslip.io]
+
+The first argument is the app's address; the backend is at <app>/api. With --site, the website is
+checked too.
 
 Standard library only, so it runs on the VM and on any CI machine. Exits non-zero on the first
 failed check. It sends two small files through real tools (PDF protect, Word to PDF), so it
@@ -27,6 +30,8 @@ def call(base, method, path, body=None, headers=None, timeout=120):
             return r.status, dict(r.headers), r.read()
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), e.read()
+    except (urllib.error.URLError, OSError) as e:  # not reachable: a failed check, not a crash
+        return f"unreachable: {getattr(e, 'reason', e)}", {}, b""
 
 
 def check(name, ok, detail=""):
@@ -79,18 +84,17 @@ def tiny_docx():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("base")
-    ap.add_argument("--origin", default="https://app.thedevvy.com", help="an origin the backend should allow (CORS_ORIGINS)")
+    ap.add_argument("base", help="the app's address; the backend answers at <base>/api")
+    ap.add_argument("--site", help="the website's address, to check it too")
+    ap.add_argument("--origin", help="an origin the backend should allow (default: the app's own)")
     ap.add_argument("--wait", type=int, default=0, help="seconds to wait for the backend to come up")
     a = ap.parse_args()
     base = a.base.rstrip("/")
+    a.origin = (a.origin or base).rstrip("/")
 
     deadline = time.time() + a.wait
     while True:
-        try:
-            status, _, _ = call(base, "GET", "/api/", timeout=10)
-        except Exception as e:  # not up yet, or TLS certificate still being issued
-            status = str(e)
+        status, _, _ = call(base, "GET", "/api/", timeout=10)  # may be starting, or its certificate still being issued
         if status == 200 or time.time() >= deadline:
             break
         time.sleep(3)
@@ -112,11 +116,29 @@ def main():
     status, _, out = call(base, "POST", "/api/studio/office/to-pdf", body, h, timeout=180)
     check("tool: Word to PDF (LibreOffice)", status == 200 and out.startswith(b"%PDF"), f"{status} {out[:200]!r}")
 
-    for method, path in [("GET", "/docs"), ("GET", "/openapi.json"), ("POST", "/api/execute-script"), ("POST", "/api/code/execute"),
+    for path in ["/docs", "/openapi.json", "/api/docs", "/api/openapi.json"]:
+        status, _, page = call(base, "GET", path)
+        check(f"API docs not exposed: {path}", status == 404 or (b"swagger" not in page.lower() and b'"openapi"' not in page), status)
+
+    for method, path in [("POST", "/api/execute-script"), ("POST", "/api/code/execute"),
                          ("GET", "/api/env"), ("POST", "/api/studio/http/proxy"), ("POST", "/api/studio/html/render"),
                          ("POST", "/api/studio/latex/compile"), ("POST", "/api/auth/login"), ("GET", "/api/docker/containers")]:
         status, _, _ = call(base, method, path, b"{}" if method == "POST" else None, {"Content-Type": "application/json"})
         check(f"blocked: {method} {path}", status == 404, status)
+
+    for name, url, marker in [("app", base, b'id="root"'), ("website", (a.site or "").rstrip("/"), b"Devvy")]:
+        if not url:
+            continue
+        status, h, page = call(url, "GET", "/")
+        check(f"{name}: page loads", status == 200 and marker in page, status)
+        status, _, deep = call(url, "GET", "/some/deep/link?tool=json-format")
+        check(f"{name}: any path opens the page (single-page routing)", status == 200 and marker in deep, status)
+        assets = sorted(set(__import__("re").findall(rb'/?assets/[\w.-]+\.js', page)))
+        if assets:
+            path = "/" + assets[0].decode().lstrip("/")
+            status, h, _ = call(url, "GET", path)
+            cache = {k.lower(): v for k, v in h.items()}.get("cache-control", "")
+            check(f"{name}: built files load and are cached", status == 200 and "immutable" in cache, f"{status} {cache}")
 
     pre = {"Origin": a.origin, "Access-Control-Request-Method": "POST"}
     status, h, _ = call(base, "OPTIONS", "/api/studio/pdf/protect", headers=pre)

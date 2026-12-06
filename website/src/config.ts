@@ -3,12 +3,15 @@
  * Search for PLACEHOLDER to find each value that still needs a real one.
  */
 
+const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+const trim = (u: string) => u.replace(/\/+$/, '');
+
 export const SITE = {
   name: 'Devvy Studio',
-  /** PLACEHOLDER: the apex domain the site is served from. */
-  url: 'https://thedevvy.com',
-  /** PLACEHOLDER: the hosted app (the studio build with VITE_HOSTED=1) on the app. subdomain. */
-  appUrl: 'https://app.thedevvy.com',
+  /** PLACEHOLDER: the apex domain the site is served from (VITE_SITE_URL at build time overrides it). */
+  url: trim(env.VITE_SITE_URL || 'https://thedevvy.com'),
+  /** PLACEHOLDER: the hosted app (the studio build with VITE_HOSTED=1) on the app. subdomain (VITE_APP_URL overrides it). */
+  appUrl: trim(env.VITE_APP_URL || 'https://app.thedevvy.com'),
   github: 'https://github.com/dineshrvl/devvy',
   /** PLACEHOLDER: support / sales address. */
   email: 'hello@thedevvy.com',

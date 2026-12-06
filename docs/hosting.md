@@ -1,5 +1,10 @@
 # Hosting the website and the web app
 
+> **Current set-up: everything on one VM.** The website, the app and the backend run on the Contabo
+> VM and deploy from GitHub on every push to `main`: see [`deploy/staging/README.md`](../deploy/staging/README.md).
+> The Cloudflare Pages set-up below is an alternative for the website and the app. To get
+> Cloudflare's caching while keeping the VM, use its DNS proxy instead (end of that README).
+
 Two **Cloudflare Pages** projects from this one repository. Pages is free for commercial use, with no
 bandwidth charge, which suits two static sites.
 
