@@ -140,6 +140,17 @@ def main():
             cache = {k.lower(): v for k, v in h.items()}.get("cache-control", "")
             check(f"{name}: built files load and are cached", status == 200 and "immutable" in cache, f"{status} {cache}")
 
+    if a.site:
+        site = a.site.rstrip("/")
+        for path in ("/releases/latest.json", "/packs/index.json"):
+            status, h, body = call(site, "GET", path, headers={"Origin": a.origin})
+            hl = {k.lower(): v for k, v in h.items()}
+            try:
+                ok = status == 200 and isinstance(json.loads(body), dict)
+            except ValueError:
+                ok = False
+            check(f"website: {path} is JSON the app may read", ok and hl.get("access-control-allow-origin") == "*", f"{status} {hl.get('content-type')} {hl.get('access-control-allow-origin')}")
+
     pre = {"Origin": a.origin, "Access-Control-Request-Method": "POST"}
     status, h, _ = call(base, "OPTIONS", "/api/studio/pdf/protect", headers=pre)
     allowed = {k.lower(): v for k, v in h.items()}.get("access-control-allow-origin")

@@ -45,6 +45,10 @@
 {$SITE_PREFIX}{$SITE_HOST} {
 	import common
 	header X-Frame-Options DENY
+	# Read by the app on its own host (releases for the update notice, tool packs): allow it, keep them fresh.
+	@feeds path /releases/* /packs/*
+	header @feeds Access-Control-Allow-Origin "*"
+	header @feeds Cache-Control "public, max-age=300"
 	root * /srv/site
 	import static
 }
