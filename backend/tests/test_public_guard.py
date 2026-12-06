@@ -100,6 +100,9 @@ def test_forwarded_for_uses_last_entry():
     g = PublicGuard(None, allow=[], trust_proxy=True)
     scope = {"headers": [(b"x-forwarded-for", b"6.6.6.6, 9.9.9.9")], "client": ("172.18.0.2", 5)}
     assert g.client(scope) == "9.9.9.9"  # a client cannot pick its own address by sending the header
+    # Two proxies on the VM (its Caddy, then ours): skip their private addresses.
+    chain = {"headers": [(b"x-forwarded-for", b"6.6.6.6, 9.9.9.9, 172.18.0.1")], "client": ("172.18.0.3", 5)}
+    assert g.client(chain) == "9.9.9.9"
     assert PublicGuard(None, allow=[], trust_proxy=False).client(scope) == "172.18.0.2"
 
 

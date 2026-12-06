@@ -1,8 +1,19 @@
-# Everything on one VM, with free HTTPS certificates from Let's Encrypt:
+# Website, app and backend routing. Two ways to run it:
+#  - Behind the VM's own Caddy (default, compose.yml): this listens on plain HTTP at 127.0.0.1:8180
+#    and the VM's Caddy handles HTTPS (SITE_PREFIX=http://). See host-caddy.snippet.
+#  - Alone on a VM (compose.standalone.yml): this takes ports 80 and 443 and gets its own
+#    certificates from Let's Encrypt (SITE_PREFIX empty).
 #   SITE_HOST  the website                         (default thedevvy.com; www. redirects to it)
 #   APP_HOST   the app, and the backend at /api/*  (default app.thedevvy.com)
 # Each name needs a DNS A record pointing at the VM before Caddy can get its certificate.
 # (Free wildcard names such as sslip.io do not work: their shared certificate quota is used up.)
+
+{
+	servers {
+		# Requests come through the VM's Caddy: keep the client address it reports.
+		trusted_proxies static private_ranges
+	}
+}
 
 (common) {
 	encode zstd gzip
@@ -31,18 +42,18 @@
 	file_server
 }
 
-{$SITE_HOST} {
+{$SITE_PREFIX}{$SITE_HOST} {
 	import common
 	header X-Frame-Options DENY
 	root * /srv/site
 	import static
 }
 
-www.{$SITE_HOST} {
+{$SITE_PREFIX}www.{$SITE_HOST} {
 	redir https://{$SITE_HOST}{uri} permanent
 }
 
-{$APP_HOST} {
+{$SITE_PREFIX}{$APP_HOST} {
 	import common
 	handle /api/* {
 		request_body {

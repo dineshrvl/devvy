@@ -1,0 +1,12 @@
+# Add to the VM's /etc/caddy/Caddyfile, then: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# The VM's Caddy gets the HTTPS certificates and passes the requests to the Devvy containers.
+thedevvy.com, www.thedevvy.com, app.thedevvy.com {
+	reverse_proxy 127.0.0.1:8180 {
+		# Long conversions stream progress; do not cut them off.
+		flush_interval -1
+		transport http {
+			read_timeout 15m
+			write_timeout 15m
+		}
+	}
+}

@@ -26,6 +26,7 @@ Enable them only once they run in a sandbox with nothing secret readable.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import time
@@ -77,10 +78,14 @@ class PublicGuard:
         if self.trust_proxy:
             for name, value in scope.get("headers") or []:
                 if name == b"x-forwarded-for":
-                    # The proxy appends the address it saw; the last entry is the one it vouches for.
+                    # Each proxy appends the address it saw. Our proxies have private addresses, so the
+                    # last public entry is the visitor; entries before it are whatever the visitor sent.
                     parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
+                    for part in reversed(parts):
+                        if not _private(part):
+                            return part
                     if parts:
-                        return parts[-1]
+                        return parts[0]
         peer = scope.get("client")
         return peer[0] if peer else "unknown"
 
@@ -135,6 +140,14 @@ class PublicGuard:
                                     extra=[(b"retry-after", str(wait).encode())])
             receive = _capped(receive, self.max_bytes)
         return await self.app(scope, receive, send)
+
+
+def _private(addr: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
 def _capped(receive, limit: int):

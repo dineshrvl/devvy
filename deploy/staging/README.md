@@ -31,7 +31,10 @@ Each push to `main` that changes `backend/`, `studio/`, `website/` or `deploy/` 
 To start it by hand: **Actions → Staging → Run workflow**.
 
 What runs on the VM (`compose.yml`):
-- **caddy** (`web.Dockerfile`): Caddy with the website and the app built in. It handles HTTPS on ports 80 and 443 and passes `/api/*` on the app's address to the backend.
+- **caddy** (`web.Dockerfile`): Caddy with the website and the app built in. It passes `/api/*` on the app's address to the backend.
+  - It listens only on `127.0.0.1:8180`.
+  - The VM's own Caddy, which also serves Tharam staging, handles HTTPS and passes our three names to it (step 1b).
+  - On a VM with nothing else on ports 80 and 443, add `-f deploy/staging/compose.standalone.yml` and it handles HTTPS itself.
 - **backend**: the file tools only (`DEVVY_PUBLIC=1`, see `backend/public_guard.py`).
   - Every other route answers 404.
   - Uploads are limited to 100 MB and to 60 per address per hour.
@@ -52,6 +55,31 @@ apt-get update && apt-get -y upgrade
 curl -fsSL https://get.docker.com | sh
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
 ```
+
+### 1b. Add the Devvy names to the VM's Caddy
+
+The VM's Caddy, installed directly on the machine, keeps serving `staging.tharam.store` unchanged. Add the block from `deploy/staging/host-caddy.snippet` to the end of its Caddyfile, then reload:
+
+```bash
+cat >> /etc/caddy/Caddyfile <<'EOF'
+
+thedevvy.com, www.thedevvy.com, app.thedevvy.com {
+	reverse_proxy 127.0.0.1:8180 {
+		flush_interval -1
+		transport http {
+			read_timeout 15m
+			write_timeout 15m
+		}
+	}
+}
+EOF
+```
+
+```bash
+caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+`reload` swaps the configuration without dropping Tharam's connections. Until the first deploy, the Devvy names answer *502 Bad Gateway*: that is normal.
 
 Ubuntu and Debian already have `python3`, which the checks use. If `python3 --version` fails, install it with `apt-get install -y python3`.
 

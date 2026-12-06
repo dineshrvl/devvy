@@ -1,0 +1,7 @@
+# On a VM with nothing else on ports 80 and 443: our Caddy handles HTTPS itself.
+#   docker compose -f deploy/staging/compose.yml -f deploy/staging/compose.standalone.yml up -d
+services:
+  caddy:
+    ports: !override ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_PREFIX: ""
