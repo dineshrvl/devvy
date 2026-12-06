@@ -13,11 +13,11 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
-      // Set the theme before first paint: saved choice, else the system setting.
+      // Set the theme before first paint: the saved choice, else dark, like the app.
       (function () {
         try {
           var t = localStorage.getItem('devvy-site-theme');
-          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          if (t !== 'light' && t !== 'dark') t = 'dark';
           document.documentElement.classList.toggle('dark', t === 'dark');
         } catch (e) { document.documentElement.classList.add('dark'); }
       })();

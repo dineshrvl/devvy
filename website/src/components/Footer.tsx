@@ -40,6 +40,13 @@ export function Footer() {
           <ThemeButton />
         </div>
       </Container>
+      {/* the app's status bar */}
+      <div className="flex h-6 items-center gap-4 border-t border-line bg-canvas px-4 font-mono text-[10px] text-fg-subtle">
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ok" />All systems normal</span>
+        <span className="hidden sm:inline">{TOOLS.browser} tools run on your device, nothing uploaded</span>
+        <span className="ml-auto">{TOOLS.total} tools</span>
+        <span>v2.0.0</span>
+      </div>
     </footer>
   );
 }

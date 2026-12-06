@@ -9,25 +9,24 @@ export function Container({ children, className }: { children: ReactNode; classN
 export function SectionHead({ eyebrow, title, children, center }: { eyebrow: string; title: ReactNode; children?: ReactNode; center?: boolean }) {
   return (
     <div className={cn('max-w-2xl', center && 'mx-auto text-center')}>
-      <div className="eyebrow">{eyebrow}</div>
+      <div className="eyebrow font-mono">{'// '}{eyebrow.toLowerCase()}</div>
       <h2 className="mt-3 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{title}</h2>
       {children && <p className="mt-4 text-base leading-7 text-fg-muted">{children}</p>}
     </div>
   );
 }
 
-/** A desktop-app style window frame for the mockups. */
+/** A frame for the mockups in the app's own style: an editor tab strip on top, like Devvy and VS Code. */
 export function Window({ title, children, className, bar }: { title: string; children: ReactNode; className?: string; bar?: ReactNode }) {
   return (
-    <div className={cn('overflow-hidden rounded-xl bg-panel shadow-window', className)} role="img" aria-label={`Illustration: ${title}`}>
-      <div className="flex h-9 items-center gap-3 border-b border-line bg-raised px-3">
-        <div className="flex gap-1.5" aria-hidden>
-          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+    <div className={cn('overflow-hidden rounded-xl border border-line-strong bg-panel shadow-window', className)} role="img" aria-label={`Illustration: ${title}`}>
+      <div className="flex h-9 items-stretch border-b border-line bg-canvas">
+        <div className="relative flex min-w-0 max-w-[70%] items-center gap-2 border-r border-line bg-panel pl-3 pr-3 text-xs text-fg">
+          <span className="absolute inset-x-0 top-0 h-[2px] bg-accent" />
+          <span className="h-2 w-2 shrink-0 rounded-sm bg-accent/80" aria-hidden />
+          <span className="truncate">{title}</span>
         </div>
-        <div className="min-w-0 flex-1 truncate text-center text-2xs font-medium text-fg-subtle">{title}</div>
-        <div className="w-10">{bar}</div>
+        <div className="ml-auto flex items-center pr-2">{bar}</div>
       </div>
       {children}
     </div>

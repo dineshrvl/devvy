@@ -1,16 +1,95 @@
-import { useMemo, useState } from 'react';
-import { Lock, Search, Server, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Link2, Lock, Search, Server, X } from 'lucide-react';
 import { SITE } from '../config';
 import { TOOLS, categoryName, searchTools, type ToolEntry } from '../data/tools';
+import { CAT, catIcon } from './mockups/AppShell';
 import { Container, SectionHead, cn } from './ui';
 
 type Where = 'all' | 'browser' | 'backend';
-const PAGE = 60;
+const PAGE = 80;
+const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
 
-function Badge({ t }: { t: ToolEntry }) {
-  return t.needsBackend
-    ? <span className="chip shrink-0 whitespace-nowrap border-info/30 bg-info/10 text-info" title="Runs on a server: free account on the web, or included in the desktop app"><Server size={10} />Needs account</span>
-    : <span className="chip shrink-0 whitespace-nowrap border-accent/30 bg-accent/10 text-accent" title="Runs entirely in your browser; nothing is uploaded"><Lock size={10} />Runs in browser</span>;
+function CatChip({ id, size = 20 }: { id: string; size?: number }) {
+  const I = catIcon(id);
+  const hue = CAT[id]?.hue ?? 160;
+  return (
+    <span className="flex shrink-0 items-center justify-center rounded-md" style={{ width: size, height: size, background: `hsl(${hue} 70% 50% / 0.14)`, color: `hsl(${hue} 75% 52%)` }}>
+      <I size={Math.round(size * 0.6)} strokeWidth={2} />
+    </span>
+  );
+}
+
+function RunsWhere({ t, long }: { t: ToolEntry; long?: boolean }) {
+  if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Runs on a server: free account on the web, or on your own computer in the desktop app' : 'Free account'}</span>;
+  if (long && t.usesBackendWhenAvailable) return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />Runs in your browser; the desktop app can also use its built-in engine for big files</span>;
+  return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />{long ? 'Runs in your browser: nothing is uploaded, no signup' : 'In browser'}</span>;
+}
+
+/** Details of one tool, with its other modes. Only "Try it free" leaves the page. */
+function ToolModal({ slug, onPick, onClose }: { slug: string; onPick: (slug: string) => void; onClose: () => void }) {
+  const t = TOOLS.tools.find((x) => x.slug === slug)!;
+  const siblings = useMemo(() => TOOLS.tools.filter((x) => x.tool === t.tool), [t.tool]);
+  const [copied, setCopied] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', key);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = ''; prev?.focus?.(); };
+  }, [onClose]);
+  const copy = () => {
+    const url = `${window.location.origin}${window.location.pathname}#tool=${t.slug}`;
+    navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => undefined);
+  };
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="tool-modal-title"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-line-strong bg-panel shadow-window outline-none sm:rounded-2xl">
+        {/* an editor-style tab as the title bar */}
+        <div className="flex h-10 shrink-0 items-stretch border-b border-line bg-canvas">
+          <div className="relative flex items-center gap-2 border-r border-line bg-panel pl-3 pr-4 text-xs text-fg">
+            <span className="absolute inset-x-0 top-0 h-[2px] bg-accent" />
+            <CatChip id={t.category} size={16} />{t.toolName}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="ml-auto flex w-10 items-center justify-center text-fg-subtle hover:bg-hover hover:text-fg"><X size={16} /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto p-6 scroll-thin">
+          <div className="flex items-start gap-4">
+            <CatChip id={t.category} size={44} />
+            <div className="min-w-0">
+              <h3 id="tool-modal-title" className="text-xl font-semibold tracking-tight text-fg">{t.name}</h3>
+              <div className="mt-0.5 text-xs text-fg-subtle">{t.toolName !== t.name ? `${t.toolName} · ` : ''}{categoryName(t.category)}</div>
+            </div>
+          </div>
+          <p className="mt-4 text-sm leading-6 text-fg-muted">{t.description}</p>
+          <div className="mt-4 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"><RunsWhere t={t} long /></div>
+          {siblings.length > 1 && (
+            <div className="mt-5">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{siblings.length} modes in {t.toolName}</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {siblings.map((x) => (
+                  <button key={x.slug} type="button" onClick={() => onPick(x.slug)}
+                    className={cn('rounded-md border px-2 py-1 text-xs', x.slug === t.slug ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-fg-muted hover:border-line-strong hover:text-fg')}>{x.name}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {t.keywords.length > 0 && (
+            <div className="mt-5 flex flex-wrap gap-1">
+              {t.keywords.slice(0, 10).map((k) => <span key={k} className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] text-fg-subtle">{k}</span>)}
+            </div>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-canvas px-6 py-4">
+          <button type="button" onClick={copy} className="btn-ghost py-2 text-xs">{copied ? <Check size={14} /> : <Link2 size={14} />}{copied ? 'Link copied' : 'Copy link'}</button>
+          <span className="flex-1" />
+          <a href={appLink(t.slug)} className="btn-primary py-2">Try it free<ArrowRight size={15} /></a>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** Every tool, generated from the app's registry by scripts/tools.mjs. */
@@ -19,6 +98,22 @@ export function ToolsList() {
   const [cat, setCat] = useState('all');
   const [where, setWhere] = useState<Where>('all');
   const [shown, setShown] = useState(PAGE);
+  const [open, setOpen] = useState<string | null>(null);
+
+  // #tool=<slug> opens that tool's details, so a link can point at one tool.
+  useEffect(() => {
+    const read = () => {
+      const m = window.location.hash.match(/^#tool=([\w-]+)$/);
+      if (m && TOOLS.tools.some((t) => t.slug === m[1])) setOpen(m[1]);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const close = () => {
+    setOpen(null);
+    if (window.location.hash.startsWith('#tool=')) history.replaceState(null, '', `${window.location.pathname}${window.location.search}#tools`);
+  };
 
   const list = useMemo(() => {
     let l = TOOLS.tools;
@@ -29,70 +124,87 @@ export function ToolsList() {
   const reset = (fn: () => void) => { fn(); setShown(PAGE); };
 
   return (
-    <section id="tools" className="border-t border-line bg-panel/40 py-24">
+    <section id="tools" className="border-t border-line py-24">
       <Container>
-        <SectionHead eyebrow="Every tool" title={`All ${TOOLS.total} tools`}>
+        <SectionHead eyebrow="Explorer" title={`All ${TOOLS.total} tools`}>
           {TOOLS.browser} run entirely in your browser. {TOOLS.backend} need a server (OCR, video frames, certificate signing, cloud files):
-          on the web they come with a free account, and the desktop app runs them on your own computer.
+          on the web they come with a free account, and the desktop app runs them on your own computer. Click a tool for details.
         </SectionHead>
 
-        <div className="mt-10 flex flex-col gap-3 lg:flex-row lg:items-center">
-          <label className="flex h-11 shrink-0 items-center gap-2.5 lg:flex-1 rounded-xl border border-line-strong bg-panel px-3.5 focus-within:border-accent/70">
-            <Search size={16} className="shrink-0 text-fg-subtle" />
-            <input value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder={`Search ${TOOLS.total} tools: “base64”, “merge pdf”, “loan”…`}
-              aria-label="Search tools" className="h-full min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
-            {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={15} /></button>}
-          </label>
-          <div className="flex rounded-xl border border-line-strong bg-panel p-1 text-xs font-medium" role="group" aria-label="Where it runs">
-            {([['all', 'All'], ['browser', 'Runs in browser'], ['backend', 'Needs account']] as [Where, string][]).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={where === v} onClick={() => reset(() => setWhere(v))}
-                className={cn('rounded-lg px-3 py-2', where === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
-            ))}
+        <div className="mt-10 overflow-hidden rounded-xl border border-line-strong bg-panel shadow-window">
+          {/* toolbar */}
+          <div className="flex flex-col gap-2 border-b border-line bg-canvas p-2 sm:flex-row sm:items-center">
+            <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-panel px-2.5 focus-within:border-accent/60">
+              <Search size={14} className="shrink-0 text-fg-subtle" />
+              <input value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder={`Filter ${TOOLS.total} tools: “base64”, “merge pdf”, “loan”…`}
+                aria-label="Search tools" className="h-full min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-subtle focus:outline-none" />
+              {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={13} /></button>}
+            </label>
+            <div className="flex rounded-md border border-line bg-panel p-0.5 text-2xs font-medium" role="group" aria-label="Where it runs">
+              {([['all', 'All'], ['browser', 'In browser'], ['backend', 'Free account']] as [Where, string][]).map(([v, l]) => (
+                <button key={v} type="button" aria-pressed={where === v} onClick={() => reset(() => setWhere(v))}
+                  className={cn('rounded px-2.5 py-1', where === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex h-[620px]">
+            {/* category tree */}
+            <nav className="hidden w-56 shrink-0 overflow-auto border-r border-line bg-canvas p-1.5 scroll-thin md:block" aria-label="Category">
+              {[{ id: 'all', name: 'All tools', count: TOOLS.total }, ...TOOLS.categories].map((c) => (
+                <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => reset(() => setCat(c.id))}
+                  className={cn('flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-xs', cat === c.id ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
+                  {c.id === 'all' ? <span className="flex h-5 w-5 items-center justify-center rounded-md bg-raised text-fg-subtle"><Search size={11} /></span> : <CatChip id={c.id} />}
+                  <span className="flex-1 truncate text-left">{c.name}</span>
+                  <span className="font-mono text-[10px] text-fg-subtle">{c.count}</span>
+                </button>
+              ))}
+            </nav>
+
+            {/* rows */}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <select value={cat} onChange={(e) => reset(() => setCat(e.target.value))} aria-label="Category" className="m-2 h-8 rounded-md border border-line bg-panel px-2 text-xs text-fg md:hidden">
+                <option value="all">All tools ({TOOLS.total})</option>
+                {TOOLS.categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.count})</option>)}
+              </select>
+              <div className="flex h-7 shrink-0 items-center border-b border-line px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-fg-subtle" aria-live="polite">
+                {list.length === TOOLS.total ? `${list.length} tools` : `${list.length} of ${TOOLS.total}`}
+                <span className="ml-auto hidden normal-case tracking-normal sm:block">Click for details</span>
+              </div>
+              <ul className="min-h-0 flex-1 overflow-auto py-1 scroll-thin">
+                {list.slice(0, shown).map((t) => {
+                  const I = catIcon(t.category);
+                  return (
+                    <li key={t.slug}>
+                      <button type="button" onClick={() => setOpen(t.slug)}
+                        className="group flex h-8 w-full items-center gap-2.5 px-3 text-left text-xs hover:bg-raised focus-visible:bg-raised">
+                        <I size={13} className="shrink-0 text-fg-subtle group-hover:text-accent" />
+                        <span className="w-44 shrink-0 truncate font-medium text-fg sm:w-52">{t.name}</span>
+                        <span className="hidden w-36 shrink-0 truncate text-fg-subtle lg:block">{t.toolName !== t.name ? t.toolName : categoryName(t.category)}</span>
+                        <span className="hidden min-w-0 flex-1 truncate text-fg-muted sm:block">{t.description}</span>
+                        <span className="ml-auto shrink-0 text-2xs"><RunsWhere t={t} /></span>
+                      </button>
+                    </li>
+                  );
+                })}
+                {list.length === 0 && (
+                  <li className="p-10 text-center text-xs text-fg-muted">
+                    Nothing matches “{q}”. <button type="button" className="text-accent hover:underline" onClick={() => reset(() => { setQ(''); setCat('all'); setWhere('all'); })}>Show every tool</button>
+                  </li>
+                )}
+                {list.length > shown && (
+                  <li className="p-3 text-center">
+                    <button type="button" className="rounded-md border border-line px-3 py-1.5 text-xs text-fg-muted hover:border-line-strong hover:text-fg" onClick={() => setShown(list.length)}>
+                      Show all {list.length}
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </div>
           </div>
         </div>
-
-        <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Category">
-          <button type="button" aria-pressed={cat === 'all'} onClick={() => reset(() => setCat('all'))}
-            className={cn('rounded-full border px-3 py-1 text-xs', cat === 'all' ? 'border-accent bg-accent/10 text-accent' : 'border-line text-fg-muted hover:border-line-strong hover:text-fg')}>
-            All <span className="opacity-60">{TOOLS.total}</span>
-          </button>
-          {TOOLS.categories.map((c) => (
-            <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => reset(() => setCat(c.id))}
-              className={cn('rounded-full border px-3 py-1 text-xs', cat === c.id ? 'border-accent bg-accent/10 text-accent' : 'border-line text-fg-muted hover:border-line-strong hover:text-fg')}>
-              {c.name} <span className="opacity-60">{c.count}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-6 text-xs text-fg-subtle" aria-live="polite">{list.length === TOOLS.total ? `${list.length} tools` : `${list.length} of ${TOOLS.total} tools`}</div>
-        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.slice(0, shown).map((t) => (
-            <li key={t.slug} className="min-w-0">
-              <a href={`${SITE.appUrl}/?tool=${encodeURIComponent(t.slug)}`} className="group flex h-full flex-col rounded-xl border border-line bg-panel p-4 transition-colors hover:border-accent/50">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-fg group-hover:text-accent">{t.name}</div>
-                    <div className="truncate text-2xs text-fg-subtle">{t.toolName !== t.name ? `${t.toolName} · ` : ''}{categoryName(t.category)}</div>
-                  </div>
-                  <Badge t={t} />
-                </div>
-                <p className="mt-2 line-clamp-2 text-xs leading-5 text-fg-muted">{t.description}</p>
-              </a>
-            </li>
-          ))}
-        </ul>
-        {list.length === 0 && (
-          <div className="card mt-3 p-10 text-center text-sm text-fg-muted">
-            Nothing matches “{q}”. <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => reset(() => { setQ(''); setCat('all'); setWhere('all'); })}>Show every tool</button>
-          </div>
-        )}
-        {list.length > shown && (
-          <div className="mt-8 flex justify-center gap-3">
-            <button type="button" className="btn-ghost" onClick={() => setShown(shown + PAGE * 2)}>Show more</button>
-            <button type="button" className="btn-ghost" onClick={() => setShown(list.length)}>Show all {list.length}</button>
-          </div>
-        )}
       </Container>
+      {open && <ToolModal slug={open} onPick={setOpen} onClose={close} />}
     </section>
   );
 }

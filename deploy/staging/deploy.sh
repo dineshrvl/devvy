@@ -35,7 +35,7 @@ if [ "${FORCE:-}" != 1 ] && [ "$(label $WEB_IMAGE)" = "$web_rev" ]; then
 else
   echo "==> Building the website and the app"
   # npm's download cache lives on the VM between deploys, so npm ci does not fetch everything again.
-  NPM_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/devvy-npm"
+  NPM_CACHE="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/devvy-npm"
   mkdir -p "$NPM_CACHE"
   # As the calling user, so the files it writes can be cleaned up by that user (the runner's checkout).
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache \

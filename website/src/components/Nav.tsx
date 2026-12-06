@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { TOOLS } from '../data/tools';
 import { SITE } from '../config';
 import { Container, GithubMark, cn } from './ui';
 
@@ -20,35 +21,65 @@ export function toggleTheme() {
 export function ThemeButton() {
   return (
     <button type="button" onClick={toggleTheme} aria-label="Switch between light and dark"
-      className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg">
-      <Sun size={17} className="hidden dark:block" />
-      <Moon size={17} className="dark:hidden" />
+      className="flex h-7 w-7 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg">
+      <Sun size={15} className="hidden dark:block" />
+      <Moon size={15} className="dark:hidden" />
     </button>
   );
 }
 
 export function Logo() {
   return (
-    <a href="#top" className="flex items-center gap-2.5 font-semibold tracking-tight text-fg">
-      <img src="/logo.png" alt="" width={28} height={28} className="rounded-md" />
+    <a href="#top" className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
+      <svg width={22} height={22} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <rect width="24" height="24" rx="6.5" fill="rgb(var(--accent))" />
+        <path d="M8 7.5h4.2a4.5 4.5 0 0 1 0 9H8v-9Z" stroke="rgb(var(--accent-fg))" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
       <span>Devvy Studio</span>
     </a>
+  );
+}
+
+/** Jump to the tools explorer and put the cursor in its filter, like ⌘K in the app. */
+function openSearch() {
+  document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' });
+  setTimeout(() => (document.querySelector('#tools input[aria-label="Search tools"]') as HTMLInputElement | null)?.focus({ preventScroll: true }), 450);
+}
+
+export function SearchButton() {
+  // ⌘K / Ctrl+K anywhere on the page, except inside the app replica, which has its own palette.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
+      e.preventDefault();
+      openSearch();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  return (
+    <button type="button" onClick={openSearch}
+      className="mx-auto hidden h-7 w-full max-w-[340px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted lg:flex">
+      <Search size={13} /><span className="flex-1 text-left">Search {TOOLS.total} tools</span>
+      <kbd className="rounded border border-line-strong bg-raised px-1 font-mono text-[10px] text-fg-muted">⌘K</kbd>
+    </button>
   );
 }
 
 export function Nav() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-50 border-b border-line/70 bg-canvas/80 backdrop-blur-md">
-      <Container className="flex h-16 items-center gap-6">
+    <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
+      <Container className="flex h-11 items-center gap-4">
         <Logo />
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-          {LINKS.map((l) => <a key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm text-fg-muted hover:text-fg">{l.label}</a>)}
+        <nav className="hidden items-center md:flex" aria-label="Main">
+          {LINKS.map((l) => <a key={l.href} href={l.href} className="rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg">{l.label}</a>)}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <SearchButton />
+        <div className="ml-auto flex items-center gap-1 lg:ml-0">
           <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
-          <a href={SITE.appUrl} className="btn-primary ml-2 hidden py-2 sm:inline-flex">Open the app</a>
+          <a href={SITE.appUrl} className="btn-primary ml-2 hidden h-7 px-3 py-0 text-xs sm:inline-flex">Open the app</a>
           <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover md:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
