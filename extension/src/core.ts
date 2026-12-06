@@ -17,7 +17,8 @@ export interface Core {
   textModes(): TextMode[];
   entries(): EntryInfo[];
   run(req: { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }): Promise<CoreReply>;
-  setBackendUrl(url: string): void;
+  /** The backend for backend tools, with the local engine's key when it has one. */
+  setBackendUrl(url: string, key?: string): void;
 }
 
 let core: Core | undefined;

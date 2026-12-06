@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { buildPage, makeNonce } from './html';
 import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
+import { engine } from './engine';
 import { settings } from './settings';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
@@ -28,6 +29,10 @@ export class AppHost implements vscode.Disposable {
   lastErrors: string[] = [];
   /** Files the app wrote, newest last (for tests and the output log). */
   readonly writes: string[] = [];
+  /** The backend the page was built with: the app reads it once, at load. */
+  private pageBackend: { url: string; key?: string } = { url: '' };
+  private reloadWhenIdle = false;
+  private readonly appRoot: vscode.Uri;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -36,7 +41,7 @@ export class AppHost implements vscode.Disposable {
     /** Where save dialogs start: the document's folder for an editor, the workspace for the panel. */
     private readonly saveFolder: () => vscode.Uri | undefined,
   ) {
-    const appRoot = vscode.Uri.joinPath(context.extensionUri, 'media', 'app');
+    const appRoot = this.appRoot = vscode.Uri.joinPath(context.extensionUri, 'media', 'app');
     webview.options = { enableScripts: true, localResourceRoots: [appRoot] };
     webview.html = this.page(appRoot);
     this.disposables.push(webview.onDidReceiveMessage((m) => this.receive(m)));
@@ -45,14 +50,34 @@ export class AppHost implements vscode.Disposable {
   private page(appRoot: vscode.Uri): string {
     indexHtmlCache ??= require('node:fs').readFileSync(path.join(appRoot.fsPath, 'index.html'), 'utf8') as string;
     const s = settings();
+    // The engine in use (its address and key), else the configured address as before.
+    const conn = engine().current;
+    this.pageBackend = { url: conn?.url ?? s.backendUrl, key: conn?.key };
     return buildPage({
       indexHtml: indexHtmlCache,
       appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),
       cspSource: this.webview.cspSource,
       nonce: makeNonce(),
-      config: { kind: 'vscode', view: this.view, backendUrl: s.backendUrl, theme: s.theme },
+      config: { kind: 'vscode', view: this.view, backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme },
       persist: this.view === 'panel',
     });
+  }
+
+  /** Whether the page was built for another backend than `conn`. */
+  stale(conn: { url: string; key?: string }): boolean {
+    return conn.url !== this.pageBackend.url || conn.key !== this.pageBackend.key;
+  }
+
+  /**
+   * Reload the page so the app picks up a new backend (the engine started after the view opened,
+   * or restarted on another port): the app reads its backend address once, at load. Waits for
+   * tools running in it to finish. Only for the panel, whose state survives a reload.
+   */
+  reload() {
+    if (this.runs.size) { this.reloadWhenIdle = true; return; }
+    this.reloadWhenIdle = false;
+    this.ready = false;
+    this.webview.html = this.page(this.appRoot);
   }
 
   /** Resolves once the app has started and can take messages. */
@@ -144,6 +169,7 @@ export class AppHost implements vscode.Disposable {
       this.runs.delete(msg.id);
       clearTimeout(p.timer);
       if (msg.ok) p.resolve(msg.result ?? {}); else p.reject(new Error(msg.error || 'The tool failed.'));
+      if (this.reloadWhenIdle && !this.runs.size) setTimeout(() => this.reload(), 0);
       return;
     }
     if (msg.type === 'request') {
@@ -187,6 +213,12 @@ export class AppHost implements vscode.Disposable {
           if (a === 'Open') void vscode.commands.executeCommand('vscode.open', target);
         });
         return { id: this.grant(target), name: path.basename(target.path) };
+      }
+      case 'ensureEngine': {
+        // A tool in the page could not reach the engine: set it up or start it. When it comes up,
+        // the panel reloads with the new address (extension.ts), so only the outcome is returned.
+        const conn = await engine().ensure({ interactive: true });
+        return { ok: !!conn, url: conn?.url };
       }
       case 'openExternal': {
         const url = String(params.url || '');

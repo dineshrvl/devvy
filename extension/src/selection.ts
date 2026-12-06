@@ -5,7 +5,8 @@
  * are run in the Devvy panel instead, which opens beside the editor if it is not already open.
  */
 import * as vscode from 'vscode';
-import { backendUp, offerPro } from './backend';
+import { offerPro } from './backend';
+import { engine } from './engine';
 import * as path from 'node:path';
 import { loadCore, needsBrowser, type TextMode } from './core';
 import { StudioPanel } from './panel';
@@ -66,7 +67,9 @@ async function remember(context: vscode.ExtensionContext, slug: string) {
 /** Run one tool on one text, in the extension, or in the panel if it needs a browser. */
 export async function runText(context: vscode.ExtensionContext, slug: string, text: string): Promise<PlainOutput | { error: string } | { idle: string }> {
   const core = loadCore();
-  core.setBackendUrl(settings().backendUrl);
+  // The engine in use (with its key), else the configured address as before.
+  const conn = engine().current;
+  core.setBackendUrl(conn?.url ?? settings().backendUrl, conn?.key);
   const r = await core.run({ slug, text });
   if (r.ok) return r.output;
   if (r.idle) return { idle: r.error };
@@ -111,7 +114,9 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   else mode = await pickTool(context);
   if (!mode) { if (slug) void vscode.window.showErrorMessage(`Devvy has no text tool called "${slug}".`); return undefined; }
   await remember(context, mode.id);
-  if (mode.needsBackend && !(await backendUp(settings().backendUrl))) { void offerPro(mode.name); return undefined; }
+  // Find the engine, or start or set it up (one prompt). A Pro tool without Pro then gets 402 from
+  // the engine, and offerPro below explains.
+  if (mode.needsBackend && !(await engine().ensure({ interactive: true }))) return undefined;
 
   const doc = editor.document;
   const ranges = targetRanges(doc, editor.selections);

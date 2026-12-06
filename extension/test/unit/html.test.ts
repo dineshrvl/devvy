@@ -51,3 +51,11 @@ describe('bootstrap', () => {
     expect(() => new Function(bootstrapScript({ kind: 'vscode', view: 'panel' }, true))).not.toThrow();
   });
 });
+
+describe('local engine in the page', () => {
+  it('passes the engine address and key to the app and allows its origin', () => {
+    const html = buildPage({ indexHtml: index, appUri: 'https://res.example/app', cspSource: 'https://res.example', nonce: 'N', config: { kind: 'vscode', view: 'panel', backendUrl: 'http://127.0.0.1:54321', engineKey: 'K3y' }, persist: false });
+    expect(html).toContain('"backendUrl":"http://127.0.0.1:54321","engineKey":"K3y"');
+    expect(html).toMatch(/connect-src [^;]*http:\/\/127\.0\.0\.1:54321/);
+  });
+});

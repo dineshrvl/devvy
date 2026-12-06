@@ -11,6 +11,8 @@ export interface HostConfig {
   kind: 'vscode';
   view: 'panel' | 'document';
   backendUrl?: string;
+  /** The local engine's key, sent only to backendUrl (studio/src/platform/engine.ts). */
+  engineKey?: string;
   theme?: 'auto' | 'light' | 'dark';
 }
 

@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { AppHost } from './appHost';
+import { engine } from './engine';
 
 export interface EditorKind {
   viewType: string;
@@ -49,6 +50,8 @@ class Provider implements vscode.CustomReadonlyEditorProvider<DevvyDocument> {
   openCustomDocument(uri: vscode.Uri): DevvyDocument { return new DevvyDocument(uri); }
 
   async resolveCustomEditor(doc: DevvyDocument, panel: vscode.WebviewPanel): Promise<void> {
+    // Build the page with the engine's address if one is running (the app reads it once).
+    await engine().whenDiscovered();
     const host = new AppHost(this.context, panel.webview, 'document', () => vscode.Uri.joinPath(doc.uri, '..'));
     openEditors.set(doc.uri.toString(), host);
     panel.onDidDispose(() => { host.dispose(); if (openEditors.get(doc.uri.toString()) === host) openEditors.delete(doc.uri.toString()); });

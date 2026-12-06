@@ -26,6 +26,9 @@
       { "command": "devvy.openSelectionInStudio", "title": "Open Selection in a Tool…", "category": "Devvy" },
       { "command": "devvy.openWithDevvy", "title": "Open with Devvy", "category": "Devvy" },
       { "command": "devvy.backendStatus", "title": "Backend Status", "category": "Devvy" },
+      { "command": "devvy.engine.setup", "title": "Set up the engine", "category": "Devvy" },
+      { "command": "devvy.engine.restart", "title": "Restart the engine", "category": "Devvy" },
+      { "command": "devvy.engine.status", "title": "Engine status", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
       { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" }
@@ -110,7 +113,7 @@
         "devvy.backendUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8001",
-          "description": "Address of the Devvy backend. Media, OCR, LaTeX and Office to PDF tools need it; everything else runs without it. Reopen Devvy views after changing it."
+          "description": "Address of your own Devvy backend. Leave it at the default and Devvy finds or sets up its engine on this computer by itself (shared with the desktop app when it is running). Media, OCR, Office to PDF and desktop tools need it; everything else runs without it. Reopen Devvy views after changing it."
         },
         "devvy.checkBackend": {
           "type": "boolean",

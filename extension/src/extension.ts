@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { BackendStatus, PRICING_URL } from './backend';
+import { BackendStatus, PRICING_URL, SITE_URL } from './backend';
+import { EngineManager, setEngineManager } from './engine';
 import { loadCore, setCoreRoot } from './core';
 import { editorFor, registerEditors, openEditors, EDITORS } from './editors';
 import { StudioPanel } from './panel';
@@ -10,12 +11,26 @@ import { settings } from './settings';
 
 export function activate(context: vscode.ExtensionContext) {
   setCoreRoot(context.extensionPath);
-  const backend = new BackendStatus();
+  const engine = new EngineManager(context.globalStorageUri.fsPath);
+  setEngineManager(engine);
+  activeEngine = engine;
+  context.subscriptions.push(engine);
+  void engine.whenDiscovered();
+  const backend = new BackendStatus(engine);
   context.subscriptions.push(backend);
+  // The app in the panel reads its backend once, at load: when the engine comes up (or moves to
+  // another port after a restart) reload the panel, whose state survives a reload. Document
+  // editors are left alone, since reloading would drop unsaved edits; they use the engine from
+  // the next time they are opened.
+  context.subscriptions.push(engine.onDidChange((conn) => {
+    const host = StudioPanel.current?.host;
+    if (conn && host?.stale(conn)) host.reload();
+    void backend.check();
+  }));
 
   registerEditors(context);
   context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(StudioPanel.viewType, {
-    async deserializeWebviewPanel(panel) { StudioPanel.revive(panel, context); },
+    async deserializeWebviewPanel(panel) { await engine.whenDiscovered(); StudioPanel.revive(panel, context); },
   }));
   context.subscriptions.push(vscode.window.createTreeView('devvy.tools', { treeDataProvider: new ToolsTree(), showCollapseAll: true }));
 
@@ -38,12 +53,15 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.runLast', () => runLast(context));
   cmd('devvy.openSelectionInStudio', () => openSelectionInStudio(context));
   cmd('devvy.backendStatus', () => backend.explain());
+  cmd('devvy.engine.setup', async () => (await engine.discover()) ?? engine.setup());
+  cmd('devvy.engine.restart', () => engine.restart());
+  cmd('devvy.engine.status', () => engine.status());
   cmd('devvy.getPro', () => vscode.env.openExternal(vscode.Uri.parse(PRICING_URL)));
   cmd('devvy.requestTool', async () => {
     const tool = await vscode.window.showInputBox({ title: 'Request a tool', prompt: 'Which tool do you need? The request opens on thedevvy.com to send.', placeHolder: 'For example: CSV to Parquet' });
     if (!tool?.trim()) return;
     const q = new URLSearchParams({ tool: tool.trim().slice(0, 120), plan: backend.plan });
-    void vscode.env.openExternal(vscode.Uri.parse(`https://thedevvy.com/?${q.toString()}#request`));
+    void vscode.env.openExternal(vscode.Uri.parse(`${SITE_URL}/?${q.toString()}#request`));
   });
 
   cmd('devvy.diagnostics', async () => {
@@ -51,7 +69,7 @@ export function activate(context: vscode.ExtensionContext) {
     await host.whenReady();
     const r = await host.selfTest();
     const up = await backend.check();
-    const lines = [...Object.entries(r).map(([k, v]) => `${k}: ${v}`), `backend (${settings().backendUrl}): ${up ? 'running' : 'not running'}`, `VS Code ${vscode.version}`];
+    const lines = [...Object.entries(r).map(([k, v]) => `${k}: ${v}`), `backend (${engine.current?.url ?? settings().backendUrl}${engine.current ? `, ${engine.current.source}` : ''}): ${up ? 'running' : 'not running'}`, `VS Code ${vscode.version}`];
     const doc = await vscode.workspace.openTextDocument({ content: `Devvy diagnostics\n\n${lines.join('\n')}\n`, language: 'plaintext' });
     await vscode.window.showTextDocument(doc, { preview: true });
     return r;
@@ -76,6 +94,7 @@ export function activate(context: vscode.ExtensionContext) {
     core: () => loadCore(),
     panel: () => StudioPanel.current?.host,
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
+    engine: () => engine,
   };
 }
 
@@ -85,4 +104,7 @@ function treeSlug(arg: unknown): string | undefined {
   return typeof e?.slug === 'string' ? e.slug : undefined;
 }
 
-export function deactivate() { /* disposables are released by VS Code */ }
+let activeEngine: EngineManager | undefined;
+
+/** Stop the engine this window started (a shared one is left running). Disposables do the rest. */
+export function deactivate() { activeEngine?.dispose(); activeEngine = undefined; }
