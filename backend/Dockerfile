@@ -1,25 +1,27 @@
 # syntax=docker/dockerfile:1
 # Devvy backend for a public server: the file tools only (see public_guard.py).
 # Build from the backend folder:  docker build -t devvy-backend backend
-FROM python:3.11-slim-bookworm
+# Versions are pinned: the base image here, Python packages in requirements.lock. Upgrade on purpose.
+FROM python:3.11.18-slim-bookworm
 
 # The engines the tool routes drive. Each one missing only switches its tools off.
 # html (Chrome) and latex (Tectonic) are left out: public mode does not serve them.
+# Ghostscript (AGPL) is left out too: PDF compression uses its own engine (pypdf, Pillow, qpdf).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
         tesseract-ocr tesseract-ocr-eng \
-        qpdf ghostscript libheif-examples \
+        qpdf libheif-examples \
         libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
         fonts-dejavu-core fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea \
         tini curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt .
+COPY requirements.lock .
 # extra_ca: only for building behind a TLS-inspecting proxy (docker build --secret id=extra_ca,src=ca.crt).
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -f /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi; \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements.lock
 
 COPY . .
 

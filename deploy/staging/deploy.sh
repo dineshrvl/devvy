@@ -1,38 +1,69 @@
 #!/usr/bin/env bash
 # Deploy staging on the VM. The Staging workflow runs this on the self-hosted runner; it also works by hand:
-#   /opt/devvy/deploy/staging/deploy.sh            pull main, build, restart, check
+#   /opt/devvy/deploy/staging/deploy.sh            pull main, build what changed, restart, check
 #   /opt/devvy/deploy/staging/deploy.sh --no-pull  deploy the checkout as it is
-# Builds the website and app inside a Node container, so the VM needs only Docker, git and python3.
+#   FORCE=1 .../deploy.sh                          rebuild everything
+#   CHECK=0 .../deploy.sh                          skip the public check at the end
+# Needs only Docker, git and python3 on the VM: the website and app build in a Node container.
 # Addresses and limits: /etc/devvy/staging.env (SITE_HOST, APP_HOST, SUPABASE_URL, ...), all optional.
+#
+# Only what changed is rebuilt. Each image is labelled with the git tree of the files it is made
+# from; when the label matches, its build (and for the backend, its tests) is skipped.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ENV_FILE=/etc/devvy/staging.env
 if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 export SITE_HOST="${SITE_HOST:-thedevvy.com}" APP_HOST="${APP_HOST:-app.thedevvy.com}"
+NODE_IMAGE=node:22.23.5-bookworm
+WEB_IMAGE=devvy-web:staging
+BACKEND_IMAGE=devvy-backend:staging
 
 if [ "${1:-}" != "--no-pull" ]; then
   git fetch --quiet origin main && git checkout --quiet main && git reset --quiet --hard origin/main
 fi
 echo "==> Deploying $(git log --oneline -1)"
 
-echo "==> Building the website and the app"
-# As the calling user, so the files it writes can be cleaned up by that user (the runner's checkout).
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src \
-  -e SITE_URL="https://$SITE_HOST" -e APP_URL="https://$APP_HOST" \
-  -e SUPABASE_URL="${SUPABASE_URL:-}" -e SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
-  node:22-bookworm bash deploy/staging/build-web.sh
+# What each image is made from. Settings baked into the web build count too.
+tree() { git rev-parse "HEAD:$1"; }
+web_rev=$(printf '%s ' "$(tree studio)" "$(tree website)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
+backend_rev=$(tree backend)
+label() { docker image inspect "$1" --format '{{index .Config.Labels "devvy.rev"}}' 2>/dev/null || true; }
+started=$SECONDS
 
-echo "==> Building the images"
+if [ "${FORCE:-}" != 1 ] && [ "$(label $WEB_IMAGE)" = "$web_rev" ]; then
+  echo "==> Website and app unchanged: skipping their build"
+else
+  echo "==> Building the website and the app"
+  # npm's download cache lives on the VM between deploys, so npm ci does not fetch everything again.
+  NPM_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/devvy-npm"
+  mkdir -p "$NPM_CACHE"
+  # As the calling user, so the files it writes can be cleaned up by that user (the runner's checkout).
+  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache \
+    -v "$NPM_CACHE":/npm-cache -v "$PWD":/src -w /src \
+    -e SITE_URL="https://$SITE_HOST" -e APP_URL="https://$APP_HOST" \
+    -e SUPABASE_URL="${SUPABASE_URL:-}" -e SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
+    "$NODE_IMAGE" bash deploy/staging/build-web.sh
+  docker build -q -f deploy/staging/web.Dockerfile --label "devvy.rev=$web_rev" -t "$WEB_IMAGE" deploy/staging >/dev/null
+fi
+
+if [ "${FORCE:-}" != 1 ] && [ "$(label $BACKEND_IMAGE)" = "$backend_rev" ]; then
+  echo "==> Backend unchanged: skipping its build and tests"
+else
+  echo "==> Building the backend (unchanged layers come from Docker's cache)"
+  docker build -q --label "devvy.rev=$backend_rev" -t "$BACKEND_IMAGE:next" backend >/dev/null
+  echo "==> Backend tests, in the image about to be deployed"
+  docker run --rm --entrypoint python -e HOME=/tmp -e TMPDIR=/tmp -e DEVVY_PUBLIC=0 \
+    -v "$PWD/backend/tests":/app/tests:ro "$BACKEND_IMAGE:next" -m pytest -q -p no:cacheprovider tests
+  docker tag "$BACKEND_IMAGE:next" "$BACKEND_IMAGE" && docker rmi -f "$BACKEND_IMAGE:next" >/dev/null
+fi
+
+echo "==> Starting the containers (only changed ones restart)"
 ARGS=(-f deploy/staging/compose.yml)
 [ -f "$ENV_FILE" ] && ARGS+=(--env-file "$ENV_FILE")
-docker compose "${ARGS[@]}" build --pull
-
-echo "==> Backend tests, in the image about to be deployed"
-docker run --rm --entrypoint python -e HOME=/tmp -e TMPDIR=/tmp -e DEVVY_PUBLIC=0 \
-  -v "$PWD/backend/tests":/app/tests:ro devvy-backend:staging -m pytest -q -p no:cacheprovider tests
-
-docker compose "${ARGS[@]}" up -d --remove-orphans
+docker compose "${ARGS[@]}" up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
 
+if [ "${CHECK:-1}" = 0 ]; then echo "==> Done in $((SECONDS - started)) s (public check skipped)"; exit 0; fi
 echo "==> Checking https://$APP_HOST and https://$SITE_HOST"
 python3 deploy/smoke.py "https://$APP_HOST" --site "https://$SITE_HOST" --wait 240
+echo "==> Done in $((SECONDS - started)) s"

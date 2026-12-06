@@ -181,6 +181,22 @@ git clone https://github.com/dineshrvl/devvy.git /opt/devvy
 
 Run the second command again for each later deploy.
 
+## Pinned versions
+
+Nothing upgrades by itself. Every version is fixed in the repository and changes only by a commit:
+
+| What | Pinned in | To upgrade |
+|---|---|---|
+| Python | `backend/Dockerfile` (`python:3.11.18-slim-bookworm`) | Change the tag, then regenerate the lock |
+| Python packages | `backend/requirements.lock` (exact `==` versions) | Raise the minimum in `requirements.txt`, run `backend/scripts/lock_requirements.sh`, deploy |
+| Website and app packages | `studio/package-lock.json`, `website/package-lock.json` (installed with `npm ci`) | `npm install <pkg>@<version>` in that folder |
+| Node | `deploy/staging/deploy.sh` (`node:22.23.5-bookworm`) | Change the tag |
+| Caddy | `deploy/staging/web.Dockerfile` (`caddy:2.11.9-alpine`) | Change the tag |
+| Workflow actions | `.github/workflows/*.yml` (`actions/checkout@v4.2.2`) | Change the version |
+| System programs (ffmpeg, LibreOffice, qpdf, Tesseract) | Debian bookworm, from the pinned Python image | Only Debian's security fixes, and only when the backend image is rebuilt |
+
+Deploys rebuild only what changed. If the website, app and backend are all unchanged, a deploy just restarts nothing and runs the checks. `FORCE=1 deploy/staging/deploy.sh` rebuilds everything.
+
 ## Day to day
 
 | What | Command (on the VM) |

@@ -105,7 +105,7 @@ def main():
     check("capabilities", status == 200, status)
     for mod in ["media_routes", "pdf_routes", "office_routes", "ocr_routes", "image_routes"]:
         check(f"module loaded: {mod}", mod in caps.get("modules", []), caps.get("modules"))
-    for tool in ["ffmpeg", "qpdf", "gs", "soffice"]:
+    for tool in ["ffmpeg", "qpdf", "soffice"]:
         check(f"engine installed: {tool}", caps.get("tools", {}).get(tool) is True, caps.get("tools"))
 
     body, h = multipart({"user_password": "smoke"}, {"file": ("t.pdf", tiny_pdf(), "application/pdf")})
