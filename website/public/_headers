@@ -9,3 +9,12 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+
+# Read by the app (other origins included) to check for updates and new tool packs. Keep them fresh.
+/releases/*
+  Cache-Control: public, max-age=300
+  Access-Control-Allow-Origin: *
+
+/packs/*
+  Cache-Control: public, max-age=300
+  Access-Control-Allow-Origin: *

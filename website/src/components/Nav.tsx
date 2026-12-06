@@ -4,11 +4,13 @@ import { TOOLS } from '../data/tools';
 import { SITE } from '../config';
 import { Container, GithubMark, cn } from './ui';
 
-const LINKS = [
+/** `wide`: only in the desktop bar from lg up (the mobile menu always lists it). */
+const LINKS: { href: string; label: string; wide?: boolean }[] = [
   { href: '#features', label: 'Features' },
   { href: '#tools', label: 'Tools' },
   { href: '#pricing', label: 'Pricing' },
   { href: '#enterprise', label: 'Enterprise' },
+  { href: '#request', label: 'Request a tool', wide: true },
   { href: '#download', label: 'Download' },
   { href: '#faq', label: 'FAQ' },
 ];
@@ -36,7 +38,7 @@ export function Logo() {
         <rect width="24" height="24" rx="6.5" fill="rgb(var(--accent))" />
         <path d="M8 7.5h4.2a4.5 4.5 0 0 1 0 9H8v-9Z" stroke="rgb(var(--accent-fg))" strokeWidth="2" strokeLinejoin="round" />
       </svg>
-      <span>Devvy Studio</span>
+      <span className="whitespace-nowrap">Devvy Studio</span>
     </a>
   );
 }
@@ -74,13 +76,13 @@ export function Nav() {
       <Container className="flex h-11 items-center gap-4">
         <Logo />
         <nav className="hidden items-center md:flex" aria-label="Main">
-          {LINKS.map((l) => <a key={l.href} href={l.href} className="rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg">{l.label}</a>)}
+          {LINKS.map((l) => <a key={l.href} href={l.href} className={cn('whitespace-nowrap rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg', l.wide && 'hidden lg:inline')}>{l.label}</a>)}
         </nav>
         <SearchButton />
         <div className="ml-auto flex items-center gap-1 lg:ml-0">
           <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
-          <a href={SITE.appUrl} className="btn-primary ml-2 hidden h-7 px-3 py-0 text-xs sm:inline-flex">Open the app</a>
+          <a href={SITE.appUrl} className="btn-primary ml-2 hidden h-7 whitespace-nowrap px-3 py-0 text-xs sm:inline-flex">Open the app</a>
           <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover md:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>

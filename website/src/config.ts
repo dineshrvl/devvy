@@ -56,6 +56,12 @@ export const ENTERPRISE = {
   bookingUrl: '',
 };
 
+/** PLACEHOLDER: where "Request a tool" submissions go (a prefilled email), and the public roadmap. */
+export const REQUESTS = {
+  email: SITE.email,
+  roadmap: `${SITE.github}/discussions/categories/ideas`,
+};
+
 export const enterpriseMailto = (subject = 'Devvy Studio Enterprise') =>
   `mailto:${ENTERPRISE.email}?subject=${encodeURIComponent(subject)}`;
 
@@ -91,13 +97,13 @@ export const PRICING = {
     {
       id: 'free', name: 'Free', price: '$0', cadence: 'forever',
       blurb: 'A complete toolkit for one person. Open source, no account.',
-      features: ['Every browser tool: text, JSON, data, code, most PDF and image tools', 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', 'Tabs, favourites, recent, command palette', 'Collections and variables, saved on this device', 'My tools and Workflows'],
+      features: ['Every browser tool: text, JSON, data, code, most PDF and image tools', 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', 'Tabs, favourites, recent, command palette', 'Collections and variables, saved on this device', 'Tool builder: write your own sandboxed tools (no AI), Workflows'],
       cta: { label: 'Open the app', href: SITE.appUrl },
     },
     {
       id: 'pro', name: 'Pro', price: '$5', cadence: 'per month',
       blurb: 'Power for individuals: heavy files, automation and AI, all on your own machine.',
-      features: ['Everything in Free', 'Heavy tools on your machine: media, OCR, Office to PDF, background removal, PDF compression (one-click setup coming soon)', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Office and Google Sheets linked to local files (desktop)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap'],
+      features: ['Everything in Free', 'New tools as soon as they ship, no reinstall', 'Prioritised tool requests', 'Heavy tools on your machine: media, OCR, Office to PDF, background removal, PDF compression (one-click setup coming soon)', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Office and Google Sheets linked to local files (desktop)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap'],
       cta: { label: 'Get Pro', href: '#download' }, // PLACEHOLDER: checkout link
       highlight: true,
       // PLACEHOLDER: one-time Pro price
@@ -106,7 +112,7 @@ export const PRICING = {
     {
       id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly, per user',
       blurb: 'Devvy as your company’s tool platform. Self-hosted or hosted.',
-      features: ['Everything in Pro', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
+      features: ['Everything in Pro', 'Custom tools built and shipped privately to your company', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
       cta: { label: 'Talk to us', href: enterpriseMailto() },
     },
   ] as Plan[],
@@ -121,7 +127,14 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
       { label: 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', v: [true, true, true] },
       { label: 'Tabs, favourites, recent, command palette', v: [true, true, true] },
       { label: 'Collections and variables, saved on this device', v: [true, true, true] },
-      { label: 'My tools (your own sandboxed tools), Workflows', v: [true, true, true] },
+      { label: 'Tool builder: write your own sandboxed tools (no AI), Workflows', v: [true, true, true] },
+    ],
+  },
+  {
+    group: 'New tools', rows: [
+      { label: 'New tools: arrive in the app as soon as they ship, no reinstall', v: ['With the next release', true, true] },
+      { label: 'Request a tool', v: ['Public roadmap, votes', 'Prioritised', 'Custom tools built for you'] },
+      { label: 'Custom tools shipped privately to your company only', v: [false, false, true] },
     ],
   },
   {
