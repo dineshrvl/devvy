@@ -22,13 +22,13 @@ Caddy requests the certificates by itself once these resolve, usually within min
 
 Do not use free wildcard names such as sslip.io for HTTPS. Everyone shares their Let's Encrypt quota, which is usually used up.
 
-Each push to `main` that changes `backend/`, `studio/`, `website/` or `deploy/` runs `.github/workflows/staging.yml`:
-1. **test**: the backend tests run on GitHub's machines.
-2. **build-web**: GitHub's machines build the website and the app, so the VM does not spend its memory on it.
-3. **deploy**: the runner on the VM builds two images and restarts them, then checks both public addresses.
-4. **public-check**: the same checks run again from GitHub's network, which is what a visitor on the internet sees.
+Each push to `main` that changes `backend/`, `studio/`, `website/` or `deploy/` runs `.github/workflows/staging.yml` on the VM's own runner. Nothing runs on GitHub's machines, so it costs no Actions minutes and works even while the account has a billing lock. The runner runs `deploy/staging/deploy.sh`, which:
+1. builds the website and the app in a Node container;
+2. builds the backend image and runs the backend tests inside it, stopping here if any fail;
+3. restarts the containers;
+4. checks both public addresses: pages, real conversions, blocked routes.
 
-To start it by hand: **Actions → Staging → Run workflow**.
+To start it by hand: **Actions → Staging → Run workflow**. To check that the runner picks up jobs: **Actions → Runner check → Run workflow**.
 
 What runs on the VM (`compose.yml`):
 - **caddy** (`web.Dockerfile`): Caddy with the website and the app built in. It passes `/api/*` on the app's address to the backend.
@@ -163,13 +163,13 @@ Set the repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public
 
 ## Deploying without GitHub Actions
 
-`deploy/staging/deploy.sh` does the same as the workflow, from the VM itself:
+`deploy/staging/deploy.sh` is what the workflow runs. You can also run it by hand on the VM:
 1. Pulls `main`.
 2. Builds the website and app in a Node container.
 3. Restarts the containers.
 4. Runs the checks.
 
-Use it when Actions are unavailable, for example when the GitHub account has a billing lock. Run it as root:
+Use it to deploy without GitHub, for example if the runner is down. Run it as root:
 
 ```bash
 git clone https://github.com/dineshrvl/devvy.git /opt/devvy
