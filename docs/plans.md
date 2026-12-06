@@ -103,6 +103,18 @@ download on first use. If the desktop app is installed, VS Code uses its backend
 10. MCP server (Enterprise), with policies.
 11. SSO and SCIM, roles, audit log, admin console, managed installs.
 
+## Next phase: mobile (companion app)
+
+Phones get the browser tools (most of the catalogue), not the whole workbench. Steps:
+1. The web app gets a phone layout (one tool at a time, bottom navigation, touch targets), installs as
+   a PWA and works offline; on Android it accepts files shared from other apps.
+2. If people use it, the same build ships to the App Store and Google Play with Capacitor, adding the
+   iOS share extension and camera scan-to-PDF with OCR.
+
+Office conversion (LibreOffice) and the Python backend cannot run on a phone: Office stays
+browser-only on mobile, or runs on a server for Enterprise. App store payment rules (15–30%, Apple's
+in-app purchase rules) apply to selling Pro inside the store apps.
+
 ## Owner inputs still needed
 
 - One-time Pro price (suggested $49–79 with a year of updates).
