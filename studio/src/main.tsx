@@ -1,4 +1,6 @@
-// First: in hosted builds this sets the backend address before anything else reads it.
+// First: the local engine's key goes on every request to it (desktop app and VS Code only).
+import { installEngineKey } from './platform/engine';
+// Then: in hosted builds this sets the backend address before anything else reads it.
 import { startHosted } from './platform/hosted';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -22,6 +24,7 @@ window.addEventListener('vite:preloadError', (e) => {
   window.location.reload();
 });
 
+installEngineKey();
 syncUserTools();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });

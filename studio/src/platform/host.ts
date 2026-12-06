@@ -21,6 +21,8 @@ export interface HostConfig {
   /** 'panel': the full app. 'document': one file in a custom editor, without the app's chrome. */
   view: 'panel' | 'document';
   backendUrl?: string;
+  /** The local engine's key (platform/engine.ts); sent only to backendUrl. */
+  engineKey?: string;
   /** Follow the editor theme ('auto') or force one. */
   theme?: 'auto' | 'light' | 'dark';
 }

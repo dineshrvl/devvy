@@ -1096,6 +1096,11 @@ import public_guard
 if public_guard.enabled():
     app.add_middleware(public_guard.PublicGuard)
 
+# Local engine (DEVVY_ENGINE_KEY set by engine.py): only the Devvy apps that know the key get in.
+import engine_guard
+if engine_guard.enabled():
+    app.add_middleware(engine_guard.EngineGuard)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

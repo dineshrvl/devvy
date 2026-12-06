@@ -4,6 +4,7 @@
  *
  * Built for Node by `npm run build:headless` (vite.headless.config.ts) into one CommonJS file.
  */
+import { setEngine } from '~/platform/engine';
 import { allEntries, allTools, findEntry, searchEntries, type Entry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
 import type { Mode, Output, Tool } from '~/core/types';
@@ -28,8 +29,12 @@ export interface HeadlessMode {
 /** Text-in modes only: every input is code (text), none is a file. */
 export const isTextMode = (m: Mode): boolean => !!m.inputs?.length && m.inputs.every((i) => i.kind === 'code');
 
-/** Point backend tools at another backend (the extension's setting). */
-export function setBackendUrl(url: string) { api.base = url.replace(/\/+$/, ''); (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = api.base; }
+/** Point backend tools at another backend (the extension's setting), with the local engine's key if it has one. */
+export function setBackendUrl(url: string, key?: string) {
+  api.base = url.replace(/\/+$/, '');
+  (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = api.base;
+  if (key) setEngine(api.base, key);
+}
 
 const describe = (tool: Tool, mode: Mode): HeadlessMode => ({
   id: mode.id, name: mode.name, tool: tool.id, toolName: tool.name, category: tool.category,

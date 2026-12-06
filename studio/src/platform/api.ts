@@ -1,7 +1,8 @@
 /** Client for the Devvy backend (FastAPI). Client-side tools never need it. */
 /** The editor extension (window.__DEVVY_HOST__) and the headless core (globalThis.__DEVVY_BACKEND_URL__) can set it at run time. */
 export const BACKEND_URL: string =
-  (globalThis as { __DEVVY_HOST__?: { backendUrl?: string } }).__DEVVY_HOST__?.backendUrl
+  (globalThis as { __DEVVY_ENGINE__?: { url?: string } }).__DEVVY_ENGINE__?.url
+  ?? (globalThis as { __DEVVY_HOST__?: { backendUrl?: string } }).__DEVVY_HOST__?.backendUrl
   ?? (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__
   ?? (import.meta.env?.VITE_BACKEND_URL as string | undefined) ?? 'http://127.0.0.1:8001';
 

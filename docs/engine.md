@@ -1,0 +1,84 @@
+# The Devvy engine
+
+The engine is the backend packaged to run on the user's own computer. The desktop app and the
+VS Code extension start it themselves: **the user never runs a server.**
+
+It powers the tools that a web page can't run:
+- **Desktop-only tools, free:** Docker, Shell, S3, Cloud files, Google Sheets sync.
+- **Pro heavy tools:** media, OCR, Office conversion, PDF security. The licence is checked inside
+  the engine.
+
+## The package
+
+- One self-contained folder per platform, built by PyInstaller from `backend/engine.spec`:
+  `devvy-engine-<version>-<platform>.zip`, holding `devvy-engine/devvy-engine[.exe]`.
+- The platforms are `windows-x64`, `macos-arm64`, `macos-x64` and `linux-x64`.
+- It is built in CI (`.github/workflows/engine.yml`), on GitHub-hosted runners for each operating
+  system.
+- Releases go to GitHub Releases under the tag `engine-v<version>`. A manifest at
+  `${SITE_URL}/releases/engine.json` lists them:
+
+  ```json
+  { "version": "2.0.0",
+    "assets": { "linux-x64": { "url": "https://…zip", "sha256": "…", "size": 123 } } }
+  ```
+
+- External programs (ffmpeg, qpdf, Tesseract, LibreOffice) are found on PATH, or downloaded on
+  first use into the data folder. They are not in the first package.
+
+## Starting it (the contract)
+
+```
+devvy-engine --port <n|0> --owner desktop|vscode --parent-pid <pid>
+env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
+```
+
+- **Port:** the engine listens on `127.0.0.1:<port>` only. The caller picks a free port, so it
+  knows the address before the engine is up.
+- **Key:** the caller makes a random key and passes it in the environment. It never goes in the
+  arguments, where the process list would show it.
+- **Ready:** stdout prints one JSON line, `{"ready": true, "url": …, "pid": …, "version": …}`. Until
+  then, `GET <url>/api/` fails.
+- **Discovery file:** the engine writes `<data dir>/engine.json`,
+  `{url, port, key, pid, version, owner, started}`, with mode 0600, and removes it on exit. The data
+  dir is:
+  - macOS: `~/Library/Application Support/Devvy Studio`
+  - Windows: `%APPDATA%\Devvy Studio`
+  - Linux: `$XDG_DATA_HOME/devvy-studio` (default `~/.local/share/devvy-studio`)
+  - `DEVVY_DATA_DIR` overrides all of these.
+- **One engine per user:**
+  - If engine.json names a live process, a second start prints
+    `{"already_running": true, …engine.json}` and exits with code 3.
+  - Callers should read engine.json first, check `GET <url>/api/`, and use that engine if it
+    answers.
+  - The desktop app and VS Code share one engine this way.
+- **Shutdown:** `--parent-pid` makes the engine exit when that process exits. If the owner dies,
+  the other app sees the engine go away (its health check fails) and starts its own.
+- **Other commands:** `devvy-engine --info` prints the live engine.json, and `--version` prints the
+  version.
+
+## Talking to it
+
+- **Every request needs the key:** send it in the `X-Devvy-Key` header. Only `GET /api/` (the health
+  check) and CORS preflights work without it.
+- **Host check:** the Host must be `127.0.0.1` or `localhost`, which blocks DNS rebinding.
+- **Refusals:** a request without the key gets 401 `{"code":"engine_key_required"}`. A bad Host
+  gets 421.
+- **In the app:** `studio/src/platform/engine.ts` adds the key to every fetch sent to the engine's
+  origin, and to nothing else.
+  - The desktop app sets `window.__DEVVY_ENGINE__ = {url, key}` in a Tauri initialization script,
+    before the page loads.
+  - VS Code webviews get `__DEVVY_HOST__.backendUrl` and `.engineKey`.
+  - The extension host (Node) calls `setBackendUrl(url, key)` from the headless core.
+
+## Who starts it
+
+| App | Finds it | Gets it | Starts it | Stops it |
+|---|---|---|---|---|
+| Desktop | engine.json, then the copy bundled with the app (`resources/engine/`) | Bundled in the installer. Later, an "engine only" update downloads it again | At app start, in the background | When the app quits (`--parent-pid`) |
+| VS Code | engine.json; the desktop app's engine if it is running | First use of a tool that needs it: one click, "Set up the Devvy engine (about 100 MB)". Downloads the zip for the platform, checks sha256, unpacks into the extension's global storage | On demand, when a tool needs it | When VS Code closes |
+
+- **Crashes:** both apps restart the engine up to 3 times in 5 minutes, then show "The engine
+  stopped" with a Restart button.
+- **Updates:** checked against `releases/engine.json`. A newer engine is downloaded in the
+  background and used from the next start.

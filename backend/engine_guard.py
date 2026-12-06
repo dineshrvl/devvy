@@ -1,0 +1,76 @@
+"""
+Engine guard: what keeps the local engine private to the Devvy apps on this computer.
+
+The engine runs shell commands, drives Docker and holds cloud accounts. It listens on 127.0.0.1,
+but any web page the user visits can also send requests to 127.0.0.1. So when the engine is started
+by the desktop app or the VS Code extension (DEVVY_ENGINE_KEY set), every request must carry:
+
+- the key, in the X-Devvy-Key header, which only the apps that started or found the engine know
+  (it is in engine.json, readable only by the user), and
+- a Host of 127.0.0.1 or localhost, so a DNS-rebinding page cannot pass as the engine's own origin.
+
+GET /api/ (the health check) and CORS preflights need no key: they reveal nothing and do nothing.
+Without DEVVY_ENGINE_KEY (development, Docker, tests) the guard is off.
+"""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+from typing import Optional
+
+HEADER = b"x-devvy-key"
+OPEN_PATHS = {"/api", "/api/"}
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def enabled() -> bool:
+    return bool(os.environ.get("DEVVY_ENGINE_KEY"))
+
+
+def _host_ok(raw: Optional[str]) -> bool:
+    if not raw:
+        return False
+    host = raw.rsplit(":", 1)[0] if not raw.endswith("]") else raw
+    return host.lower() in LOCAL_HOSTS
+
+
+class EngineGuard:
+    """ASGI middleware. Handles HTTP and WebSocket scopes."""
+
+    def __init__(self, app, key: Optional[str] = None):
+        self.app = app
+        self.key = (key if key is not None else os.environ.get("DEVVY_ENGINE_KEY", "")).encode()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        headers = {k.lower(): v for k, v in scope.get("headers", [])}
+        host = headers.get(b"host", b"").decode("latin-1")
+        if not _host_ok(host):
+            return await self._refuse(scope, send, 421, "This engine only answers on 127.0.0.1.")
+        path = scope.get("path", "")
+        method = scope.get("method", "GET")
+        if scope["type"] == "http" and (method == "OPTIONS" or (method in ("GET", "HEAD") and path in OPEN_PATHS)):
+            return await self.app(scope, receive, send)
+        given = headers.get(HEADER, b"")
+        if not given and scope["type"] == "websocket":
+            # Browsers cannot set headers on a WebSocket: the key may come as ?key=.
+            from urllib.parse import parse_qs
+            given = (parse_qs(scope.get("query_string", b"").decode()).get("key") or [""])[0].encode()
+        if not self.key or not hmac.compare_digest(given, self.key):
+            return await self._refuse(scope, send, 401, "This request did not come from a Devvy app.")
+        return await self.app(scope, receive, send)
+
+    async def _refuse(self, scope, send, status: int, detail: str):
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        body = json.dumps({"detail": detail, "code": "engine_key_required" if status == 401 else "bad_host"}).encode()
+        origin = next((v for k, v in scope.get("headers", []) if k.lower() == b"origin"), None)
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+        if origin:
+            # Let the app read why it was refused; the body says nothing secret.
+            headers += [(b"access-control-allow-origin", origin), (b"vary", b"Origin")]
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        await send({"type": "http.response.body", "body": body})

@@ -1,0 +1,105 @@
+# The Devvy engine (docs/engine.md): one self-contained build per platform, made on GitHub's own
+# machines because Windows and macOS builds need those systems. No secrets are used here.
+#
+# - Every push to main that touches backend/ builds and checks all four, and keeps them as
+#   workflow artifacts.
+# - A tag engine-v<version> also publishes them to a GitHub Release, with engine.json
+#   (the manifest the apps read) attached.
+name: Engine
+
+on:
+  push:
+    branches: [main]
+    tags: ['engine-v*']
+    paths:
+      - backend/**
+      - .github/workflows/engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x64 }
+          - { os: windows-latest, platform: windows-x64 }
+          - { os: macos-14, platform: macos-arm64 }
+          - { os: macos-15-intel, platform: macos-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build
+        run: pyinstaller engine.spec --noconfirm
+      - name: Check the built engine
+        run: python scripts/engine_smoke.py "dist/devvy-engine/devvy-engine$([ '${{ runner.os }}' = Windows ] && echo .exe)"
+      - name: Package
+        id: pkg
+        run: |
+          v=$(python -c "import json;print(json.load(open('version.json'))['version'])")
+          name="devvy-engine-$v-${{ matrix.platform }}.zip"
+          cd dist
+          if [ "${{ runner.os }}" = Windows ]; then 7z a -tzip -mx=9 "../$name" devvy-engine >/dev/null; else zip -qr9 "../$name" devvy-engine; fi
+          cd ..
+          python - "$name" "${{ matrix.platform }}" <<'EOF'
+          import hashlib, json, os, sys
+          name, platform = sys.argv[1], sys.argv[2]
+          h = hashlib.sha256(open(name, 'rb').read()).hexdigest()
+          json.dump({"platform": platform, "file": name, "sha256": h, "size": os.path.getsize(name)}, open(f"{platform}.json", "w"))
+          print(name, h)
+          EOF
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.platform }}
+          path: |
+            backend/${{ steps.pkg.outputs.name }}
+            backend/${{ matrix.platform }}.json
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/engine-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Manifest
+        run: |
+          python - <<'EOF'
+          import glob, json, os
+          tag = os.environ["GITHUB_REF_NAME"]
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+          assets = {}
+          for f in glob.glob("out/*.json"):
+              a = json.load(open(f))
+              assets[a["platform"]] = {"url": f"{base}/{a['file']}", "sha256": a["sha256"], "size": a["size"]}
+          json.dump({"version": tag.removeprefix("engine-v"), "assets": assets}, open("out/engine.json", "w"), indent=2)
+          print(open("out/engine.json").read())
+          EOF
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip out/engine.json --title "Devvy engine ${GITHUB_REF_NAME#engine-v}" --notes "The local engine for the desktop app and VS Code. See docs/engine.md."

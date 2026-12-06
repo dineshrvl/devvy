@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Start a built engine the way the apps do and check it: ready line, engine.json, key, host, licence.
+
+    python scripts/engine_smoke.py dist/devvy-engine/devvy-engine[.exe]
+"""
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+def get(url, key=None, host=None):
+    req = urllib.request.Request(url)
+    if key:
+        req.add_header("X-Devvy-Key", key)
+    if host:
+        req.add_header("Host", host)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def main(binary: str) -> int:
+    data = Path(tempfile.mkdtemp(prefix="devvy-engine-smoke-"))
+    key = secrets.token_urlsafe(32)
+    env = {**os.environ, "DEVVY_DATA_DIR": str(data), "DEVVY_ENGINE_KEY": key}
+    p = subprocess.Popen([binary, "--owner", "smoke", "--parent-pid", str(os.getpid())], env=env,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    fails = []
+
+    def check(name, ok):
+        print(("ok   " if ok else "FAIL ") + name, flush=True)
+        if not ok:
+            fails.append(name)
+
+    try:
+        ready, deadline, log = None, time.time() + 120, []
+        while time.time() < deadline and p.poll() is None:
+            line = p.stdout.readline()
+            log.append(line)
+            if line.startswith("{") and '"ready"' in line:
+                ready = json.loads(line)
+                break
+        check("prints the ready line", bool(ready))
+        if not ready:
+            print("".join(log[-40:]))
+            return 1
+        url = ready["url"]
+        info = json.loads((data / "engine.json").read_text())
+        check("engine.json names this engine", info["url"] == url and info["key"] == key and info["pid"] == p.pid)
+        if os.name != "nt":
+            check("engine.json is private", (data / "engine.json").stat().st_mode & 0o077 == 0)
+        check("health needs no key", get(f"{url}/api/")[0] == 200)
+        check("other routes need the key", get(f"{url}/api/license/status")[0] == 401)
+        status, body = get(f"{url}/api/license/status", key=key)
+        check("licence status answers with the key", status == 200 and json.loads(body)["plan"] == "community")
+        check("other hosts are refused", get(f"{url}/api/", host="rebind.example")[0] == 421)
+        out = subprocess.run([binary, "--owner", "smoke"], env=env, capture_output=True, text=True, timeout=60)
+        check("a second start finds the running engine", out.returncode == 3 and "already_running" in out.stdout)
+        check("--version", subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=60).stdout.strip() != "")
+    finally:
+        p.terminate()
+        try:
+            p.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    if os.name != "nt":  # Windows terminate() is a hard kill: no cleanup runs
+        check("engine.json is removed on exit", not (data / "engine.json").exists())
+    print("All engine checks passed" if not fails else f"{len(fails)} engine check(s) failed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
