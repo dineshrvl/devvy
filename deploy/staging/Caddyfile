@@ -1,8 +1,8 @@
 # Everything on one VM, with free HTTPS certificates from Let's Encrypt:
-#   SITE_HOST  the website                         (default 169-58-149-42.sslip.io)
-#   APP_HOST   the app, and the backend at /api/*  (default app.169-58-149-42.sslip.io)
-# sslip.io names resolve to the IP address inside them, so no DNS set-up is needed.
-# With your own domain: SITE_HOST=thedevvy.com APP_HOST=app.thedevvy.com.
+#   SITE_HOST  the website                         (default thedevvy.com; www. redirects to it)
+#   APP_HOST   the app, and the backend at /api/*  (default app.thedevvy.com)
+# Each name needs a DNS A record pointing at the VM before Caddy can get its certificate.
+# (Free wildcard names such as sslip.io do not work: their shared certificate quota is used up.)
 
 (common) {
 	encode zstd gzip
@@ -36,6 +36,10 @@
 	header X-Frame-Options DENY
 	root * /srv/site
 	import static
+}
+
+www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
 }
 
 {$APP_HOST} {

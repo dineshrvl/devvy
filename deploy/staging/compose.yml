@@ -12,7 +12,7 @@ services:
     restart: unless-stopped
     environment:
       # The app calls the backend on its own address, so only that origin needs allowing.
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://${APP_HOST:-app.169-58-149-42.sslip.io}}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${APP_HOST:-app.thedevvy.com}}
       DEVVY_PUBLIC_ALLOW: ${DEVVY_PUBLIC_ALLOW:-media,pdf,office,ocr,image}
       DEVVY_PUBLIC_MAX_UPLOAD_MB: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}
       DEVVY_PUBLIC_UPLOADS_PER_HOUR: ${DEVVY_PUBLIC_UPLOADS_PER_HOUR:-60}
@@ -40,8 +40,8 @@ services:
     depends_on: [backend]
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
-      SITE_HOST: ${SITE_HOST:-169-58-149-42.sslip.io}
-      APP_HOST: ${APP_HOST:-app.169-58-149-42.sslip.io}
+      SITE_HOST: ${SITE_HOST:-thedevvy.com}
+      APP_HOST: ${APP_HOST:-app.thedevvy.com}
       MAX_BODY: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}MB
     volumes:
       - caddy_data:/data

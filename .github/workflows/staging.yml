@@ -31,9 +31,9 @@ concurrency:
 
 env:
   # Repository variables (Settings > Secrets and variables > Actions > Variables) override these.
-  # With your own domain: SITE_HOST=thedevvy.com, APP_HOST=app.thedevvy.com.
-  SITE_HOST: ${{ vars.SITE_HOST || '169-58-149-42.sslip.io' }}
-  APP_HOST: ${{ vars.APP_HOST || 'app.169-58-149-42.sslip.io' }}
+  # Both names need DNS A records pointing at the VM (deploy/staging/README.md).
+  SITE_HOST: ${{ vars.SITE_HOST || 'thedevvy.com' }}
+  APP_HOST: ${{ vars.APP_HOST || 'app.thedevvy.com' }}
 
 jobs:
   test:

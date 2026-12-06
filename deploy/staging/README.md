@@ -4,10 +4,23 @@ Everything runs on one VM, with free HTTPS certificates:
 
 | Address | What |
 |---|---|
-| https://169-58-149-42.sslip.io | The website |
-| https://app.169-58-149-42.sslip.io | The app. Its server tools call `/api` on the same address, so no cross-site set-up is needed. |
+| https://thedevvy.com | The website (`www.` redirects here) |
+| https://app.thedevvy.com | The app. Its server tools call `/api` on the same address, so no cross-site set-up is needed. |
 
-sslip.io names resolve to the IP address inside them, so no DNS set-up is needed. To use your own domain, see "Your own domain" at the end.
+### DNS (Namecheap → Domain List → thedevvy.com → Advanced DNS)
+
+1. Delete the existing parking records and the URL Redirect records for `@` and `www`.
+2. Add these records. TTL can stay Automatic.
+
+| Type | Host | Value |
+|---|---|---|
+| A Record | `@` | `169.58.149.42` |
+| A Record | `www` | `169.58.149.42` |
+| A Record | `app` | `169.58.149.42` |
+
+Caddy requests the certificates by itself once these resolve, usually within minutes. Until then, browsers show a certificate error.
+
+Do not use free wildcard names such as sslip.io for HTTPS. Everyone shares their Let's Encrypt quota, which is usually used up.
 
 Each push to `main` that changes `backend/`, `studio/`, `website/` or `deploy/` runs `.github/workflows/staging.yml`:
 1. **test**: the backend tests run on GitHub's machines.
@@ -113,7 +126,7 @@ The first deploy takes about 10 to 15 minutes, because the backend image install
 Check it yourself from anywhere:
 
 ```bash
-python3 deploy/smoke.py https://app.169-58-149-42.sslip.io --site https://169-58-149-42.sslip.io
+python3 deploy/smoke.py https://app.thedevvy.com --site https://thedevvy.com
 ```
 
 ### 7. Accounts (optional)
@@ -130,13 +143,12 @@ Set the repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public
 | Runner status | `systemctl status 'actions.runner.*'` |
 | Disk used by Docker | `docker system df` |
 
-## Your own domain
+## Other names
 
-1. Add `A` records pointing to `169.58.149.42` for `thedevvy.com` and `app.thedevvy.com`.
-2. Under **Settings → Secrets and variables → Actions → Variables**, set the repository variables:
-   - `SITE_HOST=thedevvy.com`
-   - `APP_HOST=app.thedevvy.com`
-3. Run the workflow. Caddy gets the new certificates by itself.
+To serve other names, for example a separate staging domain:
+1. Point their A records at the VM.
+2. Set the repository variables `SITE_HOST` and `APP_HOST` under **Settings → Secrets and variables → Actions → Variables**.
+3. Run the workflow.
 
 **Later, if you want Cloudflare in front:** host your DNS on Cloudflare and turn on its proxy (the orange cloud) for both names. Visitors then get the website and app from Cloudflare's cache near them, attack traffic stops at Cloudflare, and everything still deploys to this VM. Its free plan limits uploads through it to 100 MB, which matches the backend's limit.
 

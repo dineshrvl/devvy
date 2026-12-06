@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the website and the hosted app into deploy/staging/web/{site,app}, ready for web.Dockerfile.
-#   SITE_URL=https://169-58-149-42.sslip.io APP_URL=https://app.169-58-149-42.sslip.io deploy/staging/build-web.sh
+#   SITE_URL=https://thedevvy.com APP_URL=https://app.thedevvy.com deploy/staging/build-web.sh
 # The app calls the backend on its own address (APP_URL/api), which Caddy passes to the backend.
 # Optional: SUPABASE_URL and SUPABASE_ANON_KEY (public values) turn on accounts.
 set -euo pipefail

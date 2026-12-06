@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a deployed backend from the outside, the way the app uses it.
 
-    python3 deploy/smoke.py https://app.169-58-149-42.sslip.io [--site https://169-58-149-42.sslip.io]
+    python3 deploy/smoke.py https://app.thedevvy.com [--site https://thedevvy.com]
 
 The first argument is the app's address; the backend is at <app>/api. With --site, the website is
 checked too.
