@@ -1,19 +1,16 @@
 # The Devvy engine (docs/engine.md): one self-contained build per platform, made on GitHub's own
 # machines because Windows and macOS builds need those systems. No secrets are used here.
 #
-# - Every push to main that touches backend/ builds and checks all four, and keeps them as
-#   workflow artifacts.
+# - A manual run builds and checks all four, and keeps them as workflow artifacts.
 # - A tag engine-v<version> also publishes them to a GitHub Release, with engine.json
 #   (the manifest the apps read) attached.
 name: Engine
 
+# Manual runs and engine-v* tags only while the account cannot use GitHub's machines; the
+# Desktop workflow (self-hosted) builds the Windows and Linux engines meanwhile.
 on:
   push:
-    branches: [main]
     tags: ['engine-v*']
-    paths:
-      - backend/**
-      - .github/workflows/engine.yml
   workflow_dispatch:
 
 permissions:
