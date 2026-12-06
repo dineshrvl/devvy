@@ -1,0 +1,48 @@
+# What the local engine needs (engine.spec): requirements.txt without development tools, the
+# hosted server's Postgres drivers, and numpy-based packages (background removal downloads its
+# model and runtime on first use). numpy's Windows build also cannot run under Wine, where the
+# Windows engine is built.
+fastapi==0.110.1
+uvicorn==0.25.0
+boto3>=1.34.129
+requests-oauthlib>=2.0.0
+cryptography>=42.0.8
+python-dotenv>=1.0.1
+pymongo==4.5.0
+pydantic>=2.6.4
+email-validator>=2.2.0
+pyjwt>=2.10.1
+bcrypt==4.1.3
+passlib>=1.7.4
+tzdata>=2024.2
+motor==3.3.1
+python-jose>=3.3.0
+requests>=2.31.0
+python-multipart>=0.0.9
+jq>=1.6.0
+typer>=0.9.0
+grpcio>=1.60.0
+grpcio-tools>=1.60.0
+protobuf>=4.25.0
+sqlalchemy>=2.0.0
+aiosqlite>=0.19.0
+greenlet
+razorpay>=1.4.1
+httpx[http2]>=0.27
+socksio>=1.0
+# Studio tool routes (/api/studio/*). Versions are the ones the desktop build ships (THIRD_PARTY_PYTHON.json).
+pillow>=13.0.0
+pikepdf>=10.13.0
+pypdf>=7.2.0
+pyhanko>=0.38.2
+pyhanko-certvalidator>=0.33.0
+asn1crypto>=1.5.1
+lxml>=6.2.1
+python-docx>=1.2.0
+python-pptx>=1.0.2
+openpyxl>=3.1.5
+pyoxipng>=9.1.1
+mozjpeg-lossless-optimization>=1.3.3
+aiohttp>=3.14.5
+docker>=7.1.0
+keyring>=25.7.0

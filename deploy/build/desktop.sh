@@ -28,7 +28,7 @@ engine_linux() {
   rm -rf backend/dist-linux
   docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-linux":/root/.cache/pip -w /src python:3.13-bullseye bash -c '
     set -e
-    python -m pip install -q -r requirements.txt pyinstaller
+    python -m pip install -q -r requirements-engine.txt pyinstaller
     pyinstaller engine.spec --noconfirm --distpath dist-linux --workpath /tmp/build
     python scripts/engine_smoke.py dist-linux/devvy-engine/devvy-engine
     chown -R '"$uid:$gid"' dist-linux'
@@ -40,7 +40,7 @@ engine_windows() {
   docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-win":/root/.cache/pip -w /src tobix/pywine:3.13 bash -c '
     set -e
     export WINEDEBUG=-all
-    wine python -m pip install -q -r requirements.txt pyinstaller
+    wine python -m pip install -q -r requirements-engine.txt pyinstaller
     wine pyinstaller engine.spec --noconfirm --distpath dist-win --workpath C:/build
     test -f dist-win/devvy-engine/devvy-engine.exe
     wine dist-win/devvy-engine/devvy-engine.exe --version

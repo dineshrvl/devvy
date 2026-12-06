@@ -33,7 +33,7 @@ cd backend
 python3.13 -m venv .venv-build
 . .venv-build/bin/activate
 pip install -q --upgrade pip
-pip install -q -r requirements.txt pyinstaller
+pip install -q -r requirements-engine.txt pyinstaller
 rm -rf dist build
 pyinstaller engine.spec --noconfirm
 python scripts/engine_smoke.py dist/devvy-engine/devvy-engine
