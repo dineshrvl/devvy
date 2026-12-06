@@ -9,6 +9,8 @@ import { PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
 import { HOSTED } from '~/platform/hosted';
+import { APP_VERSION, useUpdate } from '~/platform/version';
+import { openExternal } from '~/platform/host';
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -27,7 +29,7 @@ export function TopBar() {
       <div className="flex w-[292px] shrink-0 items-center gap-2">
         <Logo />
         <span className="text-[13px] font-semibold tracking-tight">Devvy Studio</span>
-        <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{licence?.pro ? 'Pro' : 'Community'}</Badge></button>
+        <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Plan and licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[planOf(licence)]}</Badge></button>
       </div>
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
         className="mx-auto flex h-7 w-full max-w-[460px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
@@ -242,6 +244,20 @@ export function TabBar() {
   );
 }
 
+/** A newer release exists: open its download page, or hide the notice for this version. */
+function UpdateChip() {
+  const { available, dismissed, dismiss } = useUpdate();
+  if (!available || dismissed === available.version) return null;
+  return (
+    <span className="flex items-center gap-1 text-accent">
+      <button type="button" onClick={() => void openExternal(available.url)} className="flex items-center gap-1 rounded px-1 hover:bg-hover" title={available.notes || `Devvy Studio ${available.version} is available`}>
+        <Icon name="ArrowUpCircle" size={11} />Update to {available.version}
+      </button>
+      <button type="button" onClick={dismiss} aria-label="Hide this update notice" className="rounded px-0.5 text-fg-subtle hover:bg-hover hover:text-fg"><Icon name="X" size={10} /></button>
+    </span>
+  );
+}
+
 /** The plan this device is on; on Free it opens the upgrade dialog. */
 function PlanChip() {
   const plan = planOf(useLicence((x) => x.status));
@@ -267,8 +283,9 @@ export function StatusBar() {
       {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{runsOnBackend ? (HOSTED ? 'Runs on Devvy servers (free account), or in the desktop app' : 'Runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
+      <UpdateChip />
       <PlanChip />
-      <span className="font-mono">v2.0.0</span>
+      <span className="font-mono">v{APP_VERSION}</span>
     </footer>
   );
 }

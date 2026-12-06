@@ -5,6 +5,7 @@ import { allEntries, findEntry, searchEntries, type Entry } from '~/core/registr
 import { CATEGORIES } from '~/core/types';
 import { useStore } from '~/state/store';
 import { Icon, Kbd } from '~/components/ui';
+import { useRequestTool } from './RequestTool';
 
 export function Palette() {
   const open = useStore((s) => s.paletteOpen);
@@ -17,6 +18,14 @@ export function Palette() {
   const hits = useMemo(() => searchEntries(q, 60), [q]);
   const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter(Boolean).slice(0, 12) as Entry[], [favorites, recents, open]);
   const pick = (slug: string, newTab = false) => { openEntry(slug, { newTab }); set({ paletteOpen: false }); };
+  const request = () => { set({ paletteOpen: false }); useRequestTool.getState().show(q); };
+  const RequestRow = () => (
+    <Command.Item value="__request" onSelect={request} className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/12 text-accent"><Icon name="Lightbulb" size={13} strokeWidth={2} /></span>
+      <span className="truncate text-fg">{q ? <>Request “{q}”</> : 'Request a tool'}</span>
+      <span className="ml-auto shrink-0 text-2xs text-fg-subtle">Can't find it?</span>
+    </Command.Item>
+  );
 
   const Row = ({ e }: { e: Entry }) => {
     const cat = CATEGORIES.find((c) => c.id === e.tool.category);
@@ -50,13 +59,15 @@ export function Palette() {
             </div>
             <Command.List className="max-h-[52vh] overflow-auto p-1.5 scroll-thin">
               {q ? (<>
-                <Command.Empty className="p-8 text-center text-xs text-fg-subtle">No tool matches “{q}”.</Command.Empty>
+                {!hits.length && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool matches “{q}”. Ask for it:</div>}
                 {hits.map((e) => <Row key={e.slug} e={e} />)}
+                <RequestRow />
               </>) : starters.length ? (
                 <Command.Group heading="Favourites and recent" className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5">
                   {starters.map((e) => <Row key={e.slug} e={e} />)}
                 </Command.Group>
               ) : <div className="p-8 text-center text-xs text-fg-subtle">Type to search every tool. Each result opens on the right screen with the right mode selected.</div>}
+              {!q && <RequestRow />}
             </Command.List>
             <div className="flex items-center gap-4 border-t border-line bg-canvas px-4 py-2 text-2xs text-fg-subtle">
               <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate</span>

@@ -1,3 +1,4 @@
+import { APP_VERSION } from '~/platform/version';
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Licences } from './Licences';
@@ -41,7 +42,7 @@ export function Settings() {
             <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
               <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
             </Row>
-            <Row title="About" hint="Devvy Studio 2.0.0 · open-source core under the GNU AGPL v3">
+            <Row title="About" hint={`Devvy Studio ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
               <Button onClick={() => setLicences(true)}><Icon name="Scale" size={13} />Open-source licences</Button>
             </Row>
             <div>

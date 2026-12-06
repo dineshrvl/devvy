@@ -26,6 +26,8 @@
       { "command": "devvy.openSelectionInStudio", "title": "Open Selection in a Tool…", "category": "Devvy" },
       { "command": "devvy.openWithDevvy", "title": "Open with Devvy", "category": "Devvy" },
       { "command": "devvy.backendStatus", "title": "Backend Status", "category": "Devvy" },
+      { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
+      { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
       { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" }
     ],
     "keybindings": [

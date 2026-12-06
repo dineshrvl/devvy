@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { BackendStatus } from './backend';
+import { BackendStatus, PRICING_URL } from './backend';
 import { loadCore, setCoreRoot } from './core';
 import { editorFor, registerEditors, openEditors, EDITORS } from './editors';
 import { StudioPanel } from './panel';
@@ -38,6 +38,13 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.runLast', () => runLast(context));
   cmd('devvy.openSelectionInStudio', () => openSelectionInStudio(context));
   cmd('devvy.backendStatus', () => backend.explain());
+  cmd('devvy.getPro', () => vscode.env.openExternal(vscode.Uri.parse(PRICING_URL)));
+  cmd('devvy.requestTool', async () => {
+    const tool = await vscode.window.showInputBox({ title: 'Request a tool', prompt: 'Which tool do you need? The request opens on thedevvy.com to send.', placeHolder: 'For example: CSV to Parquet' });
+    if (!tool?.trim()) return;
+    const q = new URLSearchParams({ tool: tool.trim().slice(0, 120), plan: backend.plan });
+    void vscode.env.openExternal(vscode.Uri.parse(`https://thedevvy.com/?${q.toString()}#request`));
+  });
 
   cmd('devvy.diagnostics', async () => {
     const host = StudioPanel.show(context, { background: true }).host;

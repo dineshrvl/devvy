@@ -20,7 +20,10 @@ change it first when the model changes.
 | SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ | ✓ |
 | Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
 | Collections and variables, saved on this device | ✓ | ✓ | ✓ |
-| My tools (your own sandboxed tools), Workflows | ✓ | ✓ | ✓ |
+| Tool builder: write your own sandboxed tools (no AI), Workflows | ✓ | ✓ | ✓ |
+| New tools: arrive in the app as soon as they ship, no reinstall | With the next release | ✓ | ✓ |
+| Request a tool | Public roadmap, votes | Prioritised | Custom tools built for you |
+| Custom tools shipped privately to your company only | | | ✓ |
 | Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression), one-click setup | | ✓ | ✓ |
 | Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
 | AI tool authoring with your own AI key | | ✓ | ✓ with review |
@@ -37,6 +40,22 @@ change it first when the model changes.
 | Support | Community (GitHub) | Email, best effort | Contracted, SLA |
 
 Rule of thumb: charge for what a company needs, never for what one person needs to do their work.
+
+## Tools are never finished
+
+Requirements change and new formats and trends appear all the time, so the catalogue keeps growing.
+That is part of what paid plans buy:
+
+- **Tool packs.** New tools ship as signed tool packs that the app downloads and adds without a
+  reinstall (same sandboxed format as My tools; the signature means only Devvy, or for a private
+  pack the customer's own org key, can publish one). Pro and Enterprise get each new pack as soon as
+  it ships; Free gets those tools when they are folded into the next release.
+- **Request a tool**, from the website or inside the app (palette "Request a tool", and when a
+  search finds nothing). Free requests go to the public roadmap where people vote; Pro requests
+  are prioritised; Enterprise can have custom tools built for it, shipped as a private pack that
+  only its people receive.
+- **App updates**: the desktop app updates itself; the extension updates through the Marketplace;
+  the web app is always current.
 
 ## Buy me a coffee
 
@@ -77,11 +96,12 @@ download on first use. If the desktop app is installed, VS Code uses its backend
 3. Local-first collections: browser storage without a backend, the backend when present. **Done in this change.**
 4. Backend pack: standalone build per platform, one-click install and lifecycle in desktop and VS Code.
 5. Windows installer (and signing), then macOS signing and notarisation.
-6. Pro features: batch and watch folders, AI tool authoring (BYO key), device sync through the user's cloud, split view and pinned tabs.
-7. Workspace server (Enterprise): accounts, workspaces, shared collections, sync.
-8. Org tool library and governance: publish, review, versions, rollout, duplicate detection, approved libraries.
-9. MCP server (Enterprise), with policies.
-10. SSO and SCIM, roles, audit log, admin console, managed installs.
+6. Tool packs: signed packs, in-app delivery, Request a tool (website and app). **Skeleton in this sweep.**
+7. Pro features: batch and watch folders, AI tool authoring (BYO key), device sync through the user's cloud, split view and pinned tabs.
+8. Workspace server (Enterprise): accounts, workspaces, shared collections, sync.
+9. Org tool library and governance: publish, review, versions, rollout, duplicate detection, approved libraries.
+10. MCP server (Enterprise), with policies.
+11. SSO and SCIM, roles, audit log, admin console, managed installs.
 
 ## Owner inputs still needed
 

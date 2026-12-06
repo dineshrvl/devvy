@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { create } from 'zustand';
+import { Button, Icon, TextInput } from '~/components/ui';
+import { SITE_URL } from '~/platform/hosted';
+import { openExternal } from '~/platform/host';
+import { PLAN_NAMES, planOf, useLicence } from '~/platform/license';
+
+interface RequestState { open: boolean; tool: string; show(tool?: string): void; hide(): void }
+export const useRequestTool = create<RequestState>((set) => ({
+  open: false, tool: '',
+  show: (tool = '') => set({ open: true, tool }),
+  hide: () => set({ open: false }),
+}));
+
+/** The request page on the website, prefilled. Requests are handled there, whatever the app runs in. */
+export function requestUrl(tool: string, detail: string, plan: string): string {
+  const q = new URLSearchParams({ tool: tool.trim(), plan });
+  if (detail.trim()) q.set('detail', detail.trim().slice(0, 1500));
+  return `${SITE_URL}/?${q.toString()}#request`;
+}
+
+const WHAT_HAPPENS: Record<string, string> = {
+  community: 'Free requests go to the public roadmap, where people vote on what comes next.',
+  pro: 'As a Pro user, your request goes to the front of the queue.',
+  enterprise: 'On Enterprise we can build it for your company and ship it privately to your people.',
+};
+
+/** "Request a tool": from the palette when a search finds nothing, and from the command list. */
+export function RequestToolDialog() {
+  const { open, tool, hide } = useRequestTool();
+  const plan = planOf(useLicence((s) => s.status));
+  const [name, setName] = useState('');
+  const [detail, setDetail] = useState('');
+  useEffect(() => { if (open) { setName(tool); setDetail(''); } }, [open, tool]);
+  const send = () => { void openExternal(requestUrl(name, detail, plan)); hide(); };
+
+  return (
+    <Dialog.Root open={open} onOpenChange={(v) => { if (!v) hide(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-[2px] animate-in fade-in-0" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] w-[min(460px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-line bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+          <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) send(); }}>
+            <div className="border-b border-line px-5 pb-4 pt-5">
+              <Dialog.Title className="flex items-center gap-2 text-[15px] font-semibold text-fg"><Icon name="Lightbulb" size={16} className="text-accent" />Request a tool</Dialog.Title>
+              <Dialog.Description className="mt-1.5 text-xs leading-5 text-fg-muted">
+                Missing something? Tell us what you need. New tools arrive in the app without reinstalling.
+              </Dialog.Description>
+            </div>
+            <div className="space-y-3 px-5 py-4">
+              <label className="block text-xs text-fg-muted">Tool
+                <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="For example: CSV to Parquet" className="mt-1" maxLength={120} />
+              </label>
+              <label className="block text-xs text-fg-muted">What should it do?
+                <textarea value={detail} onChange={(e) => setDetail(e.target.value)} rows={4} maxLength={1500}
+                  placeholder="What goes in, what comes out, and an example if you have one."
+                  className="mt-1 w-full resize-none rounded-md border border-line bg-canvas px-2.5 py-2 text-xs text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none" />
+              </label>
+              <p className="flex gap-2 rounded-lg border border-line bg-raised/40 px-3 py-2 text-2xs leading-4 text-fg-subtle">
+                <Icon name="Info" size={13} className="mt-px shrink-0" /><span><b className="text-fg-muted">Devvy {PLAN_NAMES[plan]}.</b> {WHAT_HAPPENS[plan]} The request opens on thedevvy.com to send.</span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2 border-t border-line bg-raised/40 px-5 py-3">
+              <Button variant="primary" size="md" type="submit" disabled={!name.trim()}>Continue<Icon name="ArrowUpRight" size={14} /></Button>
+              <Dialog.Close asChild><button type="button" className="ml-auto text-xs text-fg-subtle hover:text-fg">Cancel</button></Dialog.Close>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

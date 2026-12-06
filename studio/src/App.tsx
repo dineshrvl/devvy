@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Toaster } from 'sonner';
 import { UpgradeDialog } from '~/shell/Upgrade';
+import { RequestToolDialog } from '~/shell/RequestTool';
+import { useUpdate } from '~/platform/version';
+import { isDesktop } from '~/platform/files';
 import { api } from '~/platform/api';
 import { useStore } from '~/state/store';
 import { ContentPane, IconPane, StatusBar, TabBar, TopBar } from '~/shell/Shell';
@@ -26,6 +29,8 @@ export default function App() {
 
   // Inside an editor (the VS Code extension): files, downloads and theme go through the editor.
   useEffect(() => { connectHost(); }, []);
+  // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.
+  useEffect(() => { if (isDesktop()) void useUpdate.getState().check(); }, []);
 
   useEffect(() => {
     let stop = false;
@@ -89,6 +94,7 @@ export default function App() {
       <Palette />
       <Settings />
       <UpgradeDialog />
+      <RequestToolDialog />
       <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
     </Tooltip.Provider>
   );
