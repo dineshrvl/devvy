@@ -3,6 +3,7 @@ import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Licences } from './Licences';
 import { LicencePanel } from './Licence';
+import { ToolPacksSection } from '~/toolpacks/ToolPacksSection';
 import { useStore } from '~/state/store';
 import { BACKEND_URL } from '~/platform/api';
 import { Button, Icon, IconButton, Kbd, Segmented } from '~/components/ui';
@@ -27,6 +28,7 @@ export function Settings() {
           </div>
           <div className="max-h-[70vh] space-y-5 overflow-auto p-4 scroll-thin">
             <LicencePanel />
+            <ToolPacksSection />
             <Row title="Theme" hint="Editors follow the app theme.">
               <Segmented value={s.theme} onChange={(v) => s.set({ theme: v })} items={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
             </Row>

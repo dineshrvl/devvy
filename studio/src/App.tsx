@@ -19,6 +19,7 @@ import { cn } from '~/lib/util';
 import { useLicence } from '~/platform/license';
 import { connectHost } from '~/platform/hostApp';
 import { isDocumentView } from '~/platform/host';
+import { startToolPacks } from '~/toolpacks/store';
 
 export default function App() {
   const s = useStore();
@@ -29,6 +30,7 @@ export default function App() {
 
   // Inside an editor (the VS Code extension): files, downloads and theme go through the editor.
   useEffect(() => { connectHost(); }, []);
+  useEffect(() => { startToolPacks(); }, []);
   // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.
   useEffect(() => { if (isDesktop()) void useUpdate.getState().check(); }, []);
 
