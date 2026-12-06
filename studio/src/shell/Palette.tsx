@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Command } from 'cmdk';
+import { allEntries, findEntry, searchEntries, type Entry } from '~/core/registry';
+import { CATEGORIES } from '~/core/types';
+import { useStore } from '~/state/store';
+import { Icon, Kbd } from '~/components/ui';
+
+export function Palette() {
+  const open = useStore((s) => s.paletteOpen);
+  const set = useStore((s) => s.set);
+  const openEntry = useStore((s) => s.openEntry);
+  const recents = useStore((s) => s.recents);
+  const favorites = useStore((s) => s.favorites);
+  const [q, setQ] = useState('');
+  useEffect(() => { if (open) setQ(''); }, [open]);
+  const hits = useMemo(() => searchEntries(q, 60), [q]);
+  const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter(Boolean).slice(0, 12) as Entry[], [favorites, recents, open]);
+  const pick = (slug: string, newTab = false) => { openEntry(slug, { newTab }); set({ paletteOpen: false }); };
+
+  const Row = ({ e }: { e: Entry }) => {
+    const cat = CATEGORIES.find((c) => c.id === e.tool.category);
+    const inside = e.slug !== e.tool.id;
+    return (
+      <Command.Item value={e.slug} onSelect={() => pick(e.slug)}
+        className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ background: `hsl(${cat?.hue ?? 160} 70% 50% / 0.14)`, color: `hsl(${cat?.hue ?? 160} 75% 62%)` }}>
+          <Icon name={e.tool.icon ?? cat?.icon} size={13} strokeWidth={2} />
+        </span>
+        <span className="truncate text-fg">{e.name}</span>
+        {inside && <span className="flex shrink-0 items-center gap-1 truncate text-xs text-fg-subtle"><Icon name="CornerDownRight" size={11} />{e.tool.name}</span>}
+        <span className="ml-auto shrink-0 text-2xs text-fg-subtle">{cat?.name}</span>
+      </Command.Item>
+    );
+  };
+
+  return (
+    <Dialog.Root open={open} onOpenChange={(v) => set({ paletteOpen: v })}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-[2px] animate-in fade-in-0" />
+        <Dialog.Content aria-describedby={undefined}
+          className="fixed left-1/2 top-[14vh] z-[71] w-[min(640px,92vw)] -translate-x-1/2 overflow-hidden rounded-2xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+          <Dialog.Title className="sr-only">Search tools</Dialog.Title>
+          <Command shouldFilter={false} loop>
+            <div className="flex items-center gap-3 border-b border-line px-4">
+              <Icon name="Search" size={16} className="text-fg-subtle" />
+              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder={`Search ${allEntries().length.toLocaleString()} tools: try "camel case", "merge pdf", "emi"`}
+                className="h-12 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
+              <Kbd>Esc</Kbd>
+            </div>
+            <Command.List className="max-h-[52vh] overflow-auto p-1.5 scroll-thin">
+              {q ? (<>
+                <Command.Empty className="p-8 text-center text-xs text-fg-subtle">No tool matches “{q}”.</Command.Empty>
+                {hits.map((e) => <Row key={e.slug} e={e} />)}
+              </>) : starters.length ? (
+                <Command.Group heading="Favourites and recent" className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5">
+                  {starters.map((e) => <Row key={e.slug} e={e} />)}
+                </Command.Group>
+              ) : <div className="p-8 text-center text-xs text-fg-subtle">Type to search every tool. Each result opens on the right screen with the right mode selected.</div>}
+            </Command.List>
+            <div className="flex items-center gap-4 border-t border-line bg-canvas px-4 py-2 text-2xs text-fg-subtle">
+              <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate</span>
+              <span className="flex items-center gap-1"><Kbd>↵</Kbd> open</span>
+              <span className="ml-auto">{q ? `${hits.length} result${hits.length === 1 ? '' : 's'}` : ''}</span>
+            </div>
+          </Command>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

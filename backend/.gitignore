@@ -1,0 +1,15 @@
+bin/
+
+# Licence server data and keys: never commit
+licenses.db*
+.license-*
+.dev-data/
+
+# PyInstaller output and local databases/logs
+build/
+dist/
+*.db
+*.db.old
+*.log
+__pycache__/
+venv/

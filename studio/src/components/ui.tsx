@@ -1,0 +1,145 @@
+import * as React from 'react';
+import * as TooltipP from '@radix-ui/react-tooltip';
+import * as SwitchP from '@radix-ui/react-switch';
+import * as SelectP from '@radix-ui/react-select';
+import { icons, Check, ChevronDown, type LucideProps } from 'lucide-react';
+import { cn } from '~/lib/util';
+
+const ICONS = icons as Record<string, React.ComponentType<LucideProps>>;
+const ICON_ALIAS: Record<string, string> = { History: 'RotateCcwClock', Fingerprint: 'FingerprintPattern', TerminalSquare: 'SquareTerminal', Code2: 'CodeXml' };
+/** Look an icon up by name, tolerating names from older lucide releases. */
+export function resolveIcon(name?: string): React.ComponentType<LucideProps> {
+  if (!name) return ICONS.Box;
+  return ICONS[name] ?? ICONS[ICON_ALIAS[name] ?? ''] ?? ICONS[name.replace('Alert', 'ExclamationPoint')] ?? ICONS[name.replace(/2$/, '')] ?? ICONS.Box;
+}
+export function Icon({ name, ...p }: { name?: string } & LucideProps) {
+  const C = resolveIcon(name);
+  return <C {...p} />;
+}
+
+type BtnVariant = 'primary' | 'soft' | 'ghost' | 'outline' | 'danger';
+const btnVariants: Record<BtnVariant, string> = {
+  primary: 'bg-accent text-accent-fg hover:brightness-110 font-medium shadow-sm',
+  soft: 'bg-raised text-fg hover:bg-hover border border-line',
+  outline: 'border border-line-strong text-fg hover:bg-hover',
+  ghost: 'text-fg-muted hover:text-fg hover:bg-hover',
+  danger: 'text-danger hover:bg-danger/10',
+};
+export const Button = React.forwardRef<HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' }>(
+  ({ className, variant = 'soft', size = 'sm', ...p }, ref) => (
+    <button ref={ref} type="button"
+      className={cn('inline-flex items-center justify-center gap-1.5 rounded-md whitespace-nowrap transition-colors select-none',
+        'disabled:opacity-40 disabled:pointer-events-none',
+        size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-[13px]', btnVariants[variant], className)}
+      {...p} />
+  ));
+Button.displayName = 'Button';
+
+export function Tip({ label, children, side = 'bottom', keys }: { label: React.ReactNode; children: React.ReactElement; side?: 'top' | 'bottom' | 'left' | 'right'; keys?: string }) {
+  return (
+    <TooltipP.Root>
+      <TooltipP.Trigger asChild>{children}</TooltipP.Trigger>
+      <TooltipP.Portal>
+        <TooltipP.Content side={side} sideOffset={6}
+          className="z-[100] flex items-center gap-2 rounded-md bg-fg px-2 py-1 text-2xs font-medium text-canvas shadow-lg animate-in fade-in-0 zoom-in-95">
+          {label}{keys && <span className="opacity-60 font-mono">{keys}</span>}
+        </TooltipP.Content>
+      </TooltipP.Portal>
+    </TooltipP.Root>
+  );
+}
+
+export const IconButton = React.forwardRef<HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: string; keys?: string; active?: boolean; side?: 'top' | 'bottom' | 'left' | 'right'; size?: number }>(
+  ({ label, icon, keys, active, side, size = 15, className, ...p }, ref) => (
+    <Tip label={label} keys={keys} side={side}>
+      <button ref={ref} type="button" aria-label={label}
+        className={cn('inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors',
+          'text-fg-muted hover:text-fg hover:bg-hover disabled:opacity-40 disabled:pointer-events-none',
+          active && 'text-accent bg-accent/10 hover:text-accent', className)}
+        {...p}>
+        <Icon name={icon} size={size} strokeWidth={1.75} />
+      </button>
+    </Tip>
+  ));
+IconButton.displayName = 'IconButton';
+
+export function Segmented<T extends string>({ value, onChange, items, className }: {
+  value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; className?: string }) {
+  return (
+    <div role="tablist" className={cn('inline-flex rounded-md bg-raised p-0.5 border border-line', className)}>
+      {items.map((it) => (
+        <button key={it.value} role="tab" type="button" aria-selected={value === it.value} onClick={() => onChange(it.value)}
+          className={cn('h-6 px-2.5 rounded-[5px] text-xs whitespace-nowrap transition-colors',
+            value === it.value ? 'bg-panel text-fg shadow-sm font-medium ring-1 ring-line-strong' : 'text-fg-muted hover:text-fg')}>
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Switch({ checked, onChange, id }: { checked: boolean; onChange: (v: boolean) => void; id?: string }) {
+  return (
+    <SwitchP.Root id={id} checked={checked} onCheckedChange={onChange}
+      className="relative h-[18px] w-8 shrink-0 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-accent">
+      <SwitchP.Thumb className="block h-3.5 w-3.5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[16px]" />
+    </SwitchP.Root>
+  );
+}
+
+export function Select({ value, onChange, choices, className, id }: {
+  value: string; onChange: (v: string) => void; choices: { value: string; label: string }[]; className?: string; id?: string }) {
+  return (
+    <SelectP.Root value={value} onValueChange={onChange}>
+      <SelectP.Trigger id={id}
+        className={cn('flex h-7 w-full items-center justify-between gap-2 rounded-md border border-line bg-raised px-2 text-xs text-fg',
+          'hover:border-line-strong data-[state=open]:border-accent/60', className)}>
+        <span className="truncate"><SelectP.Value /></span>
+        <SelectP.Icon><ChevronDown size={13} className="text-fg-subtle" /></SelectP.Icon>
+      </SelectP.Trigger>
+      <SelectP.Portal>
+        <SelectP.Content position="popper" sideOffset={4}
+          className="z-[90] max-h-[320px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-raised shadow-pop animate-in fade-in-0 zoom-in-95">
+          <SelectP.Viewport className="p-1">
+            {choices.map((c) => (
+              <SelectP.Item key={c.value} value={c.value}
+                className="relative flex h-7 cursor-default select-none items-center rounded-md pl-7 pr-3 text-xs text-fg outline-none data-[highlighted]:bg-hover">
+                <SelectP.ItemIndicator className="absolute left-2"><Check size={13} className="text-accent" /></SelectP.ItemIndicator>
+                <SelectP.ItemText>{c.label}</SelectP.ItemText>
+              </SelectP.Item>
+            ))}
+          </SelectP.Viewport>
+        </SelectP.Content>
+      </SelectP.Portal>
+    </SelectP.Root>
+  );
+}
+
+export const inputCls =
+  'h-7 w-full rounded-md border border-line bg-raised px-2 text-xs text-fg placeholder:text-fg-subtle hover:border-line-strong focus:border-accent/60 focus:outline-none transition-colors';
+
+export const TextInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} spellCheck={false} {...p} />);
+TextInput.displayName = 'TextInput';
+
+export function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-line-strong bg-raised px-1 font-mono text-[10px] text-fg-muted">{children}</kbd>;
+}
+
+export function Badge({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'accent' | 'warn' | 'info' }) {
+  const tones = { muted: 'bg-raised text-fg-muted border-line', accent: 'bg-accent/10 text-accent border-accent/20', warn: 'bg-warn/10 text-warn border-warn/25', info: 'bg-info/10 text-info border-info/25' };
+  return <span className={cn('inline-flex h-[18px] items-center rounded border px-1.5 text-[10px] font-medium uppercase tracking-wide', tones[tone])}>{children}</span>;
+}
+
+export function Empty({ icon, title, hint, children }: { icon: string; title: string; hint?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 p-6 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-raised text-fg-subtle"><Icon name={icon} size={18} strokeWidth={1.5} /></div>
+      <div className="text-[13px] font-medium text-fg-muted">{title}</div>
+      {hint && <div className="max-w-xs text-xs text-fg-subtle">{hint}</div>}
+      {children}
+    </div>
+  );
+}

@@ -1,0 +1,48 @@
+import { Component, lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { getTool } from '~/core/registry';
+import type { Tool } from '~/core/types';
+import { useStore, type Tab } from '~/state/store';
+import { Button, Empty } from '~/components/ui';
+import { ToolFrame } from '~/workbench/ToolFrame';
+import Workbench from '~/workbench/Workbench';
+import { unlocked, useLicence } from '~/platform/license';
+import { ProLock } from './Licence';
+
+class Boundary extends Component<{ children: ReactNode; onClose: () => void }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <Empty icon="Bug" title="This tool hit a problem" hint={<span className="font-mono">{this.state.error.message}</span>}>
+        <div className="mt-2 flex gap-2"><Button onClick={() => this.setState({ error: null })}>Try again</Button><Button variant="ghost" onClick={this.props.onClose}>Close tab</Button></div>
+      </Empty>
+    );
+  }
+}
+
+function ViewTool({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean }) {
+  const View = useMemo(() => lazy(tool.view!), [tool]);
+  const fullscreen = useStore((s) => s.fullscreen);
+  const licence = useLicence((s) => s.status);
+  if (!unlocked(licence, tool)) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><ProLock tool={tool} /></ToolFrame>;
+  return (
+    <ToolFrame tool={tool} favSlug={tool.id} active={active}>
+      <Suspense fallback={<div className="p-6 text-xs text-fg-subtle">Loading…</div>}>
+        <View tabId={tab.id} entry={tab.entry} fullscreen={fullscreen} />
+      </Suspense>
+    </ToolFrame>
+  );
+}
+
+export function ToolHost({ tab, active }: { tab: Tab; active: boolean }) {
+  const closeTab = useStore((s) => s.closeTab);
+  useStore((s) => s.userTools);
+  const tool = getTool(tab.toolId);
+  if (!tool) return <Empty icon="PackageX" title="This tool is no longer available"><Button className="mt-2" onClick={() => closeTab(tab.id)}>Close tab</Button></Empty>;
+  return (
+    <Boundary onClose={() => closeTab(tab.id)}>
+      {tool.view ? <ViewTool tool={tool} tab={tab} active={active} /> : <Workbench tool={tool} tab={tab} active={active} />}
+    </Boundary>
+  );
+}

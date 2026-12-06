@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
+    "module": "ESNext", "moduleResolution": "bundler", "jsx": "react-jsx",
+    "strict": true, "noEmit": true, "skipLibCheck": true, "allowJs": true, "checkJs": false,
+    "resolveJsonModule": true, "isolatedModules": true, "esModuleInterop": true,
+    "noUnusedLocals": false, "noImplicitAny": true,
+    "paths": { "~/*": ["./src/*"], "@/*": ["./src/legacy/*"] },
+    "types": ["vite/client"]
+  },
+  "include": ["src"],
+  "exclude": ["src/legacy"]
+}

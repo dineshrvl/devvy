@@ -1,0 +1,73 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* studio tokens (rgb triplets) : light */
+    --canvas: 250 250 251; --panel: 255 255 255; --raised: 244 245 247; --hover: 236 238 241;
+    --line: 228 230 235; --line-strong: 208 212 220;
+    --fg: 22 24 29; --fg-muted: 82 88 102; --fg-subtle: 128 134 148;
+    --accent: 5 150 105; --accent-fg: 255 255 255;
+    --ok: 5 150 105; --warn: 202 138 4; --danger: 220 38 38; --info: 37 99 235;
+    --radius: 0.5rem;
+    /* shadcn tokens for carried-over devvy components */
+    --background: 0 0% 100%; --foreground: 224 14% 10%;
+    --card: 0 0% 100%; --card-foreground: 224 14% 10%;
+    --popover: 0 0% 100%; --popover-foreground: 224 14% 10%;
+    --primary: 161 94% 30%; --primary-foreground: 0 0% 100%;
+    --secondary: 220 13% 95%; --secondary-foreground: 224 14% 10%;
+    --muted: 220 13% 95%; --muted-foreground: 220 9% 40%;
+    --destructive: 0 72% 51%; --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 90%; --input: 220 13% 90%; --ring: 161 94% 30%;
+    /* devvy v1 theme variables */
+    --bg-primary: #fafafb; --bg-secondary: #ffffff; --bg-tertiary: #f4f5f7; --bg-elevated: #eceef1; --bg-hover: #e4e6eb;
+    --text-primary: #16181d; --text-secondary: #525866; --text-tertiary: #808694; --text-muted: #a0a6b4;
+    --border-primary: #e4e6eb; --border-secondary: #eceef1; --border-focus: #059669;
+    --accent-primary: #059669; --accent-secondary: #047857; --accent-hover: #065f46;
+    --status-success: #059669; --status-error: #dc2626; --status-warning: #ca8a04; --status-info: #2563eb;
+  }
+  .dark {
+    --canvas: 10 11 13; --panel: 15 16 19; --raised: 22 24 28; --hover: 30 33 38;
+    --line: 34 37 43; --line-strong: 48 52 60;
+    --fg: 232 234 238; --fg-muted: 160 166 178; --fg-subtle: 110 116 130;
+    --accent: 16 185 129; --accent-fg: 4 20 14;
+    --ok: 16 185 129; --warn: 245 158 11; --danger: 248 113 113; --info: 96 165 250;
+    --background: 220 13% 5%; --foreground: 220 14% 92%;
+    --card: 220 12% 7%; --card-foreground: 220 14% 92%;
+    --popover: 220 12% 9%; --popover-foreground: 220 14% 92%;
+    --primary: 160 84% 39%; --primary-foreground: 160 70% 5%;
+    --secondary: 220 10% 14%; --secondary-foreground: 220 14% 92%;
+    --muted: 220 10% 14%; --muted-foreground: 220 9% 66%;
+    --destructive: 0 70% 45%; --destructive-foreground: 0 0% 100%;
+    --border: 220 10% 15%; --input: 220 10% 18%; --ring: 160 84% 39%;
+    --bg-primary: #0a0b0d; --bg-secondary: #0f1013; --bg-tertiary: #16181c; --bg-elevated: #1e2126; --bg-hover: #262a31;
+    --text-primary: #e8eaee; --text-secondary: #a0a6b2; --text-tertiary: #6e7482; --text-muted: #525866;
+    --border-primary: #22252b; --border-secondary: #1a1c21; --border-focus: #10b981;
+    --accent-primary: #10b981; --accent-secondary: #059669; --accent-hover: #047857;
+    --status-success: #10b981; --status-error: #f87171; --status-warning: #f59e0b; --status-info: #60a5fa;
+  }
+  * { @apply border-line; }
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-canvas text-fg font-sans text-[13px] leading-5 antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    overflow: hidden;
+  }
+  ::selection { background: rgb(var(--accent) / 0.3); }
+  *:focus-visible { outline: 2px solid rgb(var(--accent) / 0.7); outline-offset: 1px; border-radius: 4px; }
+  /* Number fields show their unit on the right, so the native spinner is hidden. Arrow keys still step. */
+  input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+  input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+}
+
+@layer utilities {
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line-strong)) transparent; }
+  .scroll-thin::-webkit-scrollbar { width: 10px; height: 10px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--line-strong)); border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+  .scroll-thin::-webkit-scrollbar-thumb:hover { background: rgb(var(--fg-subtle)); background-clip: content-box; border: 3px solid transparent; }
+  .eyebrow { @apply text-2xs font-medium uppercase tracking-[0.08em] text-fg-subtle; }
+  .checker { background-image: conic-gradient(rgb(var(--raised)) 25%, rgb(var(--panel)) 0 50%, rgb(var(--raised)) 0 75%, rgb(var(--panel)) 0); background-size: 16px 16px; }
+}

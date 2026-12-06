@@ -1,0 +1,128 @@
+import type { ComponentType } from 'react';
+import type { ApiClient } from '~/platform/api';
+
+export type Category =
+  | 'developer' | 'data' | 'text' | 'security' | 'images' | 'pdf' | 'media' | 'files'
+  | 'design' | 'utilities' | 'business' | 'social' | 'api' | 'devops' | 'office' | 'my-tools';
+
+export type InputSpec =
+  | { id: string; kind: 'code'; label?: string; language?: string; placeholder?: string; sample?: string }
+  | { id: string; kind: 'file'; label?: string; accept?: string; multiple?: boolean; hint?: string };
+
+export type OptValues = Record<string, any>;
+
+interface OptionBase { id: string; label: string; help?: string; showIf?: (opt: OptValues) => boolean }
+export type OptionSpec = OptionBase & (
+  | { kind: 'text'; default?: string; placeholder?: string; multiline?: boolean }
+  | { kind: 'number'; default?: number; min?: number; max?: number; step?: number; unit?: string }
+  | { kind: 'range'; default?: number; min: number; max: number; step?: number; unit?: string }
+  | { kind: 'select'; default?: string; choices: { value: string; label: string }[] }
+  | { kind: 'toggle'; default?: boolean }
+  | { kind: 'color'; default?: string }
+  | { kind: 'date'; default?: string; withTime?: boolean }
+);
+
+export interface KvRow { label: string; value: string; hint?: string }
+
+export type Output =
+  | { kind: 'code'; value: string; language?: string; filename?: string }
+  /** Key/value results. The first row is shown as the headline result when `hero` is set. */
+  | { kind: 'kv'; rows: KvRow[]; hero?: boolean }
+  | { kind: 'table'; columns: string[]; rows: (string | number)[][]; filename?: string }
+  | { kind: 'image'; blob: Blob; filename: string }
+  | { kind: 'media'; blob: Blob; filename: string; type: 'audio' | 'video' }
+  | { kind: 'files'; files: { blob: Blob; filename: string }[] }
+  /** Rendered in a sandboxed frame. `source` is what Copy and Download give. */
+  | { kind: 'html'; html: string; source?: string; filename?: string }
+  | { kind: 'multi'; parts: { title: string; output: Output }[] };
+
+/** Documentation shown in the tool's help panel (the info icon) and written to docs/tools in the repo. */
+export interface HelpDoc {
+  /** One to three plain sentences: what this does and when you would use it. */
+  summary?: string;
+  /** How to use it, as short steps. */
+  steps?: string[];
+  /** A small worked example. */
+  example?: { input?: string; output?: string; note?: string };
+  /** Limits, caveats and anything surprising. */
+  notes?: string[];
+}
+
+export interface RunContext {
+  /** Code inputs by id, with {{variables}} resolved. */
+  input: Record<string, string>;
+  files: Record<string, File[]>;
+  /** Option values by id. Text options have {{variables}} resolved. */
+  opt: OptValues;
+  api: ApiClient;
+  signal: AbortSignal;
+}
+
+export interface Mode {
+  /** Stable slug. Search finds modes individually and opens the parent screen on this mode. */
+  id: string;
+  name: string;
+  description?: string;
+  keywords?: string[];
+  inputs?: InputSpec[];
+  options?: OptionSpec[];
+  /** Run as the user types. Defaults to true for client modes, false for backend modes. */
+  live?: boolean;
+  runsOn?: 'client' | 'backend';
+  /** Set when a device mode also sends its input to the backend if it is running (for a better result). */
+  usesBackendWhenAvailable?: boolean;
+  help?: HelpDoc;
+  run(ctx: RunContext): Output | Promise<Output>;
+}
+
+export interface ToolViewProps {
+  tabId: string;
+  /** The alias or mode slug the tab was opened with, if any. */
+  entry?: string;
+  fullscreen: boolean;
+}
+
+export interface Tool {
+  id: string;
+  name: string;
+  description: string;
+  category: Category;
+  /** lucide-react icon name */
+  icon?: string;
+  tier?: 'free' | 'premium';
+  keywords?: string[];
+  modes?: Mode[];
+  /** A custom screen. Used instead of the standard workbench. */
+  view?: () => Promise<{ default: ComponentType<ToolViewProps> }>;
+  /** Extra search entries for custom screens. */
+  aliases?: { id: string; name: string; keywords?: string[] }[];
+  needsBackend?: boolean;
+  /** Set when a custom screen works on the device but sends data to the backend when it is running. */
+  usesBackendWhenAvailable?: boolean;
+  help?: HelpDoc;
+}
+
+export const defineTool = (t: Tool): Tool => t;
+
+export class ToolError extends Error {}
+/** Throw from `run` when there is nothing to do yet (empty input). Shows the idle state, not an error. */
+export class Idle extends Error { constructor(msg = '') { super(msg); } }
+
+export const CATEGORIES: { id: Category; name: string; icon: string; hue: number }[] = [
+  { id: 'developer', name: 'Developer', icon: 'Code2', hue: 160 },
+  { id: 'data', name: 'Data', icon: 'Braces', hue: 200 },
+  { id: 'text', name: 'Text', icon: 'Type', hue: 45 },
+  { id: 'api', name: 'API', icon: 'Send', hue: 20 },
+  { id: 'devops', name: 'DevOps', icon: 'Container', hue: 215 },
+  { id: 'office', name: 'Sheets & Office', icon: 'Table2', hue: 140 },
+  { id: 'security', name: 'Security', icon: 'ShieldCheck', hue: 350 },
+  { id: 'images', name: 'Images', icon: 'Image', hue: 265 },
+  { id: 'pdf', name: 'PDF', icon: 'FileText', hue: 5 },
+  { id: 'media', name: 'Audio & Video', icon: 'Clapperboard', hue: 300 },
+  { id: 'files', name: 'Files', icon: 'FolderArchive', hue: 30 },
+  { id: 'design', name: 'Design', icon: 'Palette', hue: 320 },
+  { id: 'utilities', name: 'Utilities', icon: 'Calculator', hue: 180 },
+  { id: 'business', name: 'Business', icon: 'Briefcase', hue: 240 },
+  { id: 'social', name: 'Social', icon: 'Share2', hue: 280 },
+  { id: 'my-tools', name: 'My Tools', icon: 'Wrench', hue: 90 },
+];

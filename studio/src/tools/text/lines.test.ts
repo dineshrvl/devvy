@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { collapseSpaces, dedupeLines, numberLines, seededRandom, shuffle, sortLines, stripLineNumbers, trimLines } from './lines';
+
+describe('line tools', () => {
+  it('sorts in each order', () => {
+    expect(sortLines(['b', 'A', 'c'], 'az', true)).toEqual(['A', 'b', 'c']);
+    expect(sortLines(['b', 'A', 'c'], 'az', false)).toEqual(['A', 'b', 'c']);
+    expect(sortLines(['a', 'B'], 'az', false)).toEqual(['B', 'a']);
+    expect(sortLines(['file10', 'file2', 'file1'], 'natural')).toEqual(['file1', 'file2', 'file10']);
+    expect(sortLines(['x 10', 'x 9', 'none', 'x -1.5'], 'numeric')).toEqual(['x -1.5', 'x 9', 'x 10', 'none']);
+    expect(sortLines(['ccc', 'a', 'bb'], 'length-desc')).toEqual(['ccc', 'bb', 'a']);
+    expect(sortLines(['a', 'c', 'b'], 'za')).toEqual(['c', 'b', 'a']);
+  });
+  it('shuffles the same way for the same seed and keeps every line', () => {
+    const items = Array.from({ length: 30 }, (_, i) => String(i));
+    const one = shuffle(items, seededRandom('abc'));
+    expect(one).toEqual(shuffle(items, seededRandom('abc')));
+    expect(one).not.toEqual(items);
+    expect([...one].sort()).toEqual([...items].sort());
+  });
+  it('removes duplicates', () => {
+    expect(dedupeLines(['a', 'A', 'a ', 'b'])).toEqual(['a', 'A', 'a ', 'b']);
+    expect(dedupeLines(['a', 'A', 'a ', 'b'], { ignoreCase: true, trim: true })).toEqual(['a', 'b']);
+    expect(dedupeLines(['a', 'b', 'a'], { keep: 'last' })).toEqual(['b', 'a']);
+    expect(dedupeLines(['a', '', 'a', '', 'b'], { keepEmpty: true })).toEqual(['a', '', '', 'b']);
+  });
+  it('adds and removes line numbers', () => {
+    expect(numberLines(['a', '', 'b'], { skipEmpty: true })).toEqual(['1. a', '', '2. b']);
+    expect(numberLines(Array(10).fill('x'), { pad: true, sep: ': ' })[0]).toBe(' 1: x');
+    expect(numberLines(['a', 'b'], { start: 10, step: 5, sep: ') ' })).toEqual(['10) a', '15) b']);
+    expect(stripLineNumbers(['1. a', ' 12) b', '3: c', 'plain'])).toEqual(['a', 'b', 'c', 'plain']);
+  });
+  it('trims and collapses spaces', () => {
+    expect(trimLines(['  a  '], 'start')).toEqual(['a  ']);
+    expect(trimLines(['  a  '], 'end')).toEqual(['  a']);
+    expect(collapseSpaces(' a   b\t\tc \n\n\n\nd', { trim: true, blank: true })).toBe('a b c\n\nd');
+    expect(collapseSpaces('a  b ', {})).toBe('a b ');
+  });
+});

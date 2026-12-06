@@ -1,0 +1,80 @@
+import { useEffect, useRef } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import { Toaster } from 'sonner';
+import { api } from '~/platform/api';
+import { useStore } from '~/state/store';
+import { ContentPane, IconPane, StatusBar, TabBar, TopBar } from '~/shell/Shell';
+import { Palette } from '~/shell/Palette';
+import { Home } from '~/shell/Home';
+import { VariablesPane } from '~/shell/Variables';
+import { ToolHost } from '~/shell/ToolHost';
+import { Settings } from '~/shell/Settings';
+import { MyToolsPane } from '~/shell/MyTools';
+import { CollectionsPane } from '~/shell/Collections';
+import { cn } from '~/lib/util';
+import { useLicence } from '~/platform/license';
+
+export default function App() {
+  const s = useStore();
+  const visited = useRef(new Set<string>());
+  if (s.activeTabId) visited.current.add(s.activeTabId);
+
+  useEffect(() => { document.documentElement.classList.toggle('dark', s.theme === 'dark'); }, [s.theme]);
+
+  useEffect(() => {
+    let stop = false;
+    const check = async () => {
+      const up = await api.health();
+      if (stop) return;
+      useStore.getState().set({ backendUp: up });
+      if (up) useLicence.getState().load();
+    };
+    check();
+    const t = setInterval(check, 15000);
+    return () => { stop = true; clearInterval(t); };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const st = useStore.getState();
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === 'k') { e.preventDefault(); st.set({ paletteOpen: !st.paletteOpen }); }
+      else if (mod && k === 'b') { e.preventDefault(); st.set({ sidebarOpen: !st.sidebarOpen }); }
+      else if (mod && e.shiftKey && k === 'f') { e.preventDefault(); st.set({ fullscreen: !st.fullscreen }); }
+      else if (mod && k === ',') { e.preventDefault(); st.set({ settingsOpen: true }); }
+      else if (e.altKey && k === 'w' && st.activeTabId) { e.preventDefault(); st.closeTab(st.activeTabId); }
+      else if (e.key === 'Escape' && st.fullscreen && !st.paletteOpen && !st.settingsOpen) st.set({ fullscreen: false });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const full = s.fullscreen && !!s.activeTabId;
+  return (
+    <Tooltip.Provider delayDuration={350} skipDelayDuration={200}>
+      <div className="flex h-full flex-col">
+        {!full && <TopBar />}
+        <div className="flex min-h-0 flex-1">
+          {!full && <IconPane />}
+          {!full && <ContentPane variables={<VariablesPane />} myTools={<MyToolsPane />} collections={<CollectionsPane />} />}
+          <main className="flex min-w-0 flex-1 flex-col">
+            {!full && <TabBar />}
+            <div className="relative min-h-0 flex-1">
+              {!s.tabs.length && <Home />}
+              {s.tabs.filter((t) => visited.current.has(t.id)).map((t) => (
+                <div key={t.id} className={cn('absolute inset-0', t.id !== s.activeTabId && 'hidden')}>
+                  <ToolHost tab={t} active={t.id === s.activeTabId} />
+                </div>
+              ))}
+            </div>
+          </main>
+        </div>
+        {!full && <StatusBar />}
+      </div>
+      <Palette />
+      <Settings />
+      <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
+    </Tooltip.Provider>
+  );
+}

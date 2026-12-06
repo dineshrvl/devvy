@@ -1,0 +1,274 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import * as Popover from '@radix-ui/react-popover';
+import { Command } from 'cmdk';
+import type { Mode, Tool } from '~/core/types';
+import { runMode, withDefaults, type RunResult } from '~/core/runner';
+import { api } from '~/platform/api';
+import { activeVars, tabFiles, useStore, type Tab } from '~/state/store';
+import { Badge, Button, Empty, Icon, IconButton, Segmented } from '~/components/ui';
+import { cn, copyText } from '~/lib/util';
+import { ToolFrame } from './ToolFrame';
+import { FileDrop } from './FileDrop';
+import { Fields } from './Fields';
+import { OutputView, outputActions } from './OutputView';
+import { unlocked, useLicence } from '~/platform/license';
+import { ProLock } from '~/shell/Licence';
+
+const CodeEditor = lazy(() => import('./CodeEditor'));
+const LIVE_LIMIT = 500_000;
+
+export function Handle({ vertical }: { vertical?: boolean }) {
+  return <PanelResizeHandle className={cn('group relative shrink-0 bg-line transition-colors data-[resize-handle-state=drag]:bg-accent hover:bg-accent/60', vertical ? 'h-px' : 'w-px')}>
+    <div className={cn('absolute z-10', vertical ? '-inset-y-1 inset-x-0' : '-inset-x-1 inset-y-0')} />
+  </PanelResizeHandle>;
+}
+
+export function PaneHead({ title, children, right }: { title: string; children?: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
+      <span className="eyebrow">{title}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
+      <div className="flex items-center gap-0.5">{right}</div>
+    </div>
+  );
+}
+
+export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean }) {
+  const modes = tool.modes!;
+  const mode = modes.find((m) => m.id === tab.modeId) ?? modes[0];
+  const store = useStore();
+  const vars = useStore(activeVars);
+  const saved = tab.values[mode.id];
+  const fileKey = `${tab.id}:${mode.id}`;
+  const files = useSyncExternalStore(tabFiles.subscribe, () => tabFiles.get(fileKey));
+
+  const input = saved?.input ?? {};
+  const opt = useMemo(() => withDefaults(mode, saved?.opt), [mode, saved?.opt]);
+  const codeInputs = (mode.inputs ?? []).filter((i) => i.kind === 'code');
+  const fileInputs = (mode.inputs ?? []).filter((i) => i.kind === 'file');
+  const hasInputs = (mode.inputs ?? []).length > 0;
+  const hasOptions = (mode.options ?? []).length > 0;
+
+  const textSize = codeInputs.reduce((n, i) => n + (input[i.id]?.length ?? 0), 0);
+  const live = (mode.live ?? mode.runsOn !== 'backend') && textSize <= LIVE_LIMIT;
+
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const abort = useRef<AbortController | null>(null);
+  const seq = useRef(0);
+
+  const lockedRef = useRef(false);
+  const run = useCallback(async () => {
+    if (lockedRef.current) return;
+    abort.current?.abort();
+    const ac = new AbortController();
+    abort.current = ac;
+    const my = ++seq.current;
+    setBusy(true);
+    const r = await runMode(mode, { input, opt, files }, vars, api, ac.signal);
+    if (my !== seq.current) return;
+    setBusy(false);
+    setResult(r);
+  }, [mode, input, opt, files, vars]);
+
+  // Live modes re-run shortly after any change. Manual modes clear stale output on mode switch only.
+  const runRef = useRef(run);
+  runRef.current = run;
+  useEffect(() => {
+    if (!live) return;
+    const t = setTimeout(() => runRef.current(), codeInputs.length ? 180 : 60);
+    return () => clearTimeout(t);
+  }, [live, mode, saved?.input, saved?.opt, files, vars]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setResult(null); seq.current++; setBusy(false); }, [mode.id]);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runRef.current(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+
+  const setInput = (id: string, v: string) => store.patchValues(tab.id, mode.id, { input: { [id]: v } });
+  const setOpt = (id: string, v: any) => store.patchValues(tab.id, mode.id, { opt: { [id]: v } });
+  const hasSample = codeInputs.some((i) => i.sample);
+  const loadSample = () => store.patchValues(tab.id, mode.id, { input: Object.fromEntries(codeInputs.filter((i) => i.sample).map((i) => [i.id, i.sample!])) });
+  const clear = () => { store.resetValues(tab.id, mode.id); tabFiles.clear(fileKey); setResult(null); };
+
+  const licence = useLicence((s) => s.status);
+  const locked = !unlocked(licence, tool, mode);
+  lockedRef.current = locked;
+  const acts = outputActions(result?.output);
+  const backendDown = mode.runsOn === 'backend' && store.backendUp === false;
+
+  const inputPanel = hasInputs && (
+    <div className="flex h-full min-h-0 flex-col">
+      {mode.inputs!.length === 1 ? renderInput(mode.inputs![0]) : (
+        <PanelGroup direction="vertical" autoSaveId={`wb-in-${mode.inputs!.length}`}>
+          {mode.inputs!.map((spec, i) => (
+            <FragmentPanel key={spec.id} first={i === 0}>{renderInput(spec)}</FragmentPanel>
+          ))}
+        </PanelGroup>
+      )}
+    </div>
+  );
+
+  function renderInput(spec: NonNullable<Mode['inputs']>[number]) {
+    if (spec.kind === 'file') {
+      return (
+        <div className="flex h-full min-h-0 flex-col">
+          <PaneHead title={spec.label ?? 'Input file'} />
+          <FileDrop spec={spec} files={files[spec.id] ?? []} onFiles={(f) => tabFiles.set(fileKey, spec.id, f)} active={active && fileInputs[0]?.id === spec.id} />
+        </div>
+      );
+    }
+    const val = input[spec.id] ?? '';
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PaneHead title={spec.label ?? 'Input'} right={<>
+          <IconButton label="Paste from clipboard" icon="ClipboardPaste" onClick={async () => { try { setInput(spec.id, await navigator.clipboard.readText()); } catch { /* denied */ } }} />
+          <OpenFile onText={(t) => setInput(spec.id, t)} />
+          <IconButton label="Copy input" icon="Copy" disabled={!val} onClick={() => copyText(val)} />
+        </>}>
+          {spec.language && spec.language !== 'plaintext' && <span className="font-mono text-2xs text-fg-subtle">{spec.language}</span>}
+        </PaneHead>
+        <div className="min-h-0 flex-1" onDragOver={(e) => e.preventDefault()}
+          onDrop={async (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); setInput(spec.id, await f.text()); } }}>
+          <Suspense fallback={null}>
+            <CodeEditor value={val} onChange={(v) => setInput(spec.id, v)} language={spec.language}
+              placeholder={spec.placeholder ?? 'Paste or type here, or drop a file'} />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  const optionsBody = hasOptions && <Fields specs={mode.options!} values={opt} onChange={setOpt} dense={hasInputs} />;
+
+  const outputPanel = (
+    <div className="flex h-full min-h-0 flex-col">
+      <PaneHead title="Output" right={<>
+        {acts.copy && <IconButton label="Copy output" icon="Copy" onClick={acts.copy} />}
+        {acts.save && <IconButton label={`Download${acts.saveLabel ? ` ${acts.saveLabel}` : ''}`} icon="Download" onClick={acts.save} />}
+      </>}>
+        {busy && <span className="flex items-center gap-1.5 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Working</span>}
+        {!busy && result?.output && <span className="font-mono text-2xs text-fg-subtle">{result.ms < 1 ? '<1' : Math.round(result.ms)} ms</span>}
+        {!!result?.missing.length && <span className="truncate text-2xs text-warn" title="Add these in Variables">Unknown variable: {result.missing.map((m) => `{{${m}}}`).join(', ')}</span>}
+      </PaneHead>
+      <div className="relative min-h-0 flex-1">
+        {locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} /> : result?.error ? (
+          <div className="p-3">
+            <div className="flex gap-2.5 rounded-lg border border-danger/30 bg-danger/[0.07] p-3">
+              <Icon name="CircleAlert" size={15} className="mt-0.5 shrink-0 text-danger" />
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-danger">Could not produce a result</div>
+                <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{result.error}</div>
+                {backendDown && <Button className="mt-2" onClick={async () => { store.set({ backendUp: await api.health() }); run(); }}>Retry</Button>}
+              </div>
+            </div>
+          </div>
+        ) : result?.output ? <OutputView output={result.output} />
+          : <Empty icon={live ? 'Sparkles' : 'Play'} title={result?.idle || (live ? 'Output appears here' : 'Ready to run')}
+              hint={live ? (hasInputs ? 'Results update as you type.' : 'Adjust the values to see results.') : <>Press <b>Run</b> or ⌘↵.</>} />}
+      </div>
+    </div>
+  );
+
+  return (
+    <ToolFrame tool={tool} favSlug={modes.length > 1 ? mode.id : tool.id} mode={mode} active={active} onPickMode={(id) => store.setMode(tab.id, id)}
+      middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
+      actions={<>
+        {mode.runsOn === 'backend' && <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>}
+        {hasSample && <Button variant="ghost" onClick={loadSample}><Icon name="FlaskConical" size={13} />Sample</Button>}
+        <Button variant="ghost" onClick={clear}><Icon name="Eraser" size={13} />Clear</Button>
+        {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
+      </>}>
+      {mode.description && <div className="border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
+      <div className={cn('min-h-0', mode.description ? 'h-[calc(100%-33px)]' : 'h-full')}>
+        <PanelGroup direction="horizontal" autoSaveId={hasInputs ? (hasOptions ? 'wb-3' : 'wb-2') : 'wb-form'}>
+          {hasInputs ? (
+            <>
+              <Panel id="in" order={1} defaultSize={hasOptions ? 38 : 50} minSize={18}>{inputPanel}</Panel>
+              <Handle />
+              <Panel id="out" order={2} defaultSize={hasOptions ? 40 : 50} minSize={18}>{outputPanel}</Panel>
+              {hasOptions && (<>
+                <Handle />
+                <Panel id="opt" order={3} defaultSize={22} minSize={14} maxSize={40}>
+                  <div className="flex h-full min-h-0 flex-col bg-canvas/40">
+                    <PaneHead title="Options" />
+                    <div className="min-h-0 flex-1 overflow-auto p-3 scroll-thin">{optionsBody}</div>
+                  </div>
+                </Panel>
+              </>)}
+            </>
+          ) : (
+            <>
+              <Panel id="form" order={1} defaultSize={40} minSize={24}>
+                <div className="flex h-full min-h-0 flex-col">
+                  <PaneHead title="Values" />
+                  <div className="min-h-0 flex-1 overflow-auto p-4 scroll-thin">{optionsBody || <Empty icon="MousePointerClick" title="Nothing to set" hint="Press Run to generate." />}</div>
+                </div>
+              </Panel>
+              <Handle />
+              <Panel id="out" order={2} defaultSize={60} minSize={24}>{outputPanel}</Panel>
+            </>
+          )}
+        </PanelGroup>
+      </div>
+    </ToolFrame>
+  );
+}
+
+function FragmentPanel({ children, first }: { children: React.ReactNode; first: boolean }) {
+  return <>{!first && <Handle vertical />}<Panel minSize={15}>{children}</Panel></>;
+}
+
+function OpenFile({ onText }: { onText: (t: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return <>
+    <input ref={ref} type="file" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) onText(await f.text()); e.target.value = ''; }} />
+    <IconButton label="Open a file" icon="FolderOpen" onClick={() => ref.current?.click()} />
+  </>;
+}
+
+function ModePicker({ modes, value, onChange }: { modes: Mode[]; value: string; onChange: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const cur = modes.find((m) => m.id === value) ?? modes[0];
+  const compact = modes.length <= 4 && modes.reduce((n, m) => n + m.name.length, 0) <= 44;
+  if (compact) return <Segmented value={cur.id} onChange={onChange} items={modes.map((m) => ({ value: m.id, label: m.name }))} />;
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" className="flex h-7 max-w-[320px] items-center gap-2 rounded-md border border-line bg-raised pl-2.5 pr-2 text-xs hover:border-line-strong data-[state=open]:border-accent/60">
+          <span className="truncate font-medium text-fg">{cur.name}</span>
+          <span className="shrink-0 rounded bg-panel px-1 font-mono text-[10px] text-fg-subtle">{modes.findIndex((m) => m.id === cur.id) + 1}/{modes.length}</span>
+          <Icon name="ChevronsUpDown" size={12} className="shrink-0 text-fg-subtle" />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={6} className="z-[80] w-[340px] overflow-hidden rounded-xl bg-raised shadow-pop animate-in fade-in-0 zoom-in-95">
+          <Command loop>
+            <div className="flex items-center gap-2 border-b border-line px-3">
+              <Icon name="Search" size={13} className="text-fg-subtle" />
+              <Command.Input autoFocus placeholder={`Search ${modes.length} tools in this screen`} className="h-9 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-subtle focus:outline-none" />
+            </div>
+            <Command.List className="max-h-[340px] overflow-auto p-1 scroll-thin">
+              <Command.Empty className="p-4 text-center text-xs text-fg-subtle">Nothing matches</Command.Empty>
+              {modes.map((m) => (
+                <Command.Item key={m.id} value={`${m.name} ${m.id} ${(m.keywords ?? []).join(' ')}`} onSelect={() => { onChange(m.id); setOpen(false); }}
+                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-xs text-fg data-[selected=true]:bg-hover">
+                  <Icon name="Check" size={13} className={cn('shrink-0 text-accent', m.id !== cur.id && 'invisible')} />
+                  <span className="truncate">{m.name}</span>
+                  {m.runsOn === 'backend' && <span className="ml-auto text-[10px] uppercase text-info">backend</span>}
+                </Command.Item>
+              ))}
+            </Command.List>
+          </Command>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

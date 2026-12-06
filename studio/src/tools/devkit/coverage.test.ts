@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import partition from '../../../catalogue/partition.json';
+import { allTools, findEntry } from '~/core/registry';
+import { runMode } from '~/core/runner';
+import { api } from '~/platform/api';
+import type { Output } from '~/core/types';
+
+const PACK = (partition as Record<string, string[]>)['developer-b'];
+const mine = () => allTools().filter((t) => (t.modes ?? []).some((m) => PACK.includes(m.id)) || (t.aliases ?? []).some((a) => PACK.includes(a.id)));
+
+it('covers every slug in the pack', () => {
+  const missing = PACK.filter((s) => !findEntry(s));
+  expect(missing).toEqual([]);
+});
+
+it('uses each slug once, and screen ids do not collide with catalogue slugs', () => {
+  const all = new Set(Object.values(partition as Record<string, string[]>).flat());
+  const seen: string[] = [];
+  for (const t of mine()) {
+    const modes = t.modes ?? [];
+    if (!(modes.length === 1 && modes[0].id === t.id)) expect(all.has(t.id), `screen id ${t.id}`).toBe(false);
+    seen.push(...modes.map((m) => m.id), ...(t.aliases ?? []).map((a) => a.id));
+  }
+  expect(seen.filter((s, i) => seen.indexOf(s) !== i)).toEqual([]);
+  expect(seen.filter((s) => !PACK.includes(s))).toEqual([]);
+  expect(seen.length).toBe(PACK.length);
+});
+
+// Modes that need a file, a canvas or a real layout engine cannot run under jsdom.
+const NEEDS_BROWSER = new Set(['file-hash', 'placeholder-image', 'favicon-generator', 'app-icon-generator', 'og-image-maker', 'code-to-image', 'sprite-sheet-generator', 'html-to-pdf']);
+const size = (o: Output): number => o.kind === 'code' ? o.value.length : o.kind === 'kv' ? o.rows.length : o.kind === 'table' ? o.rows.length
+  : o.kind === 'multi' ? Math.min(...o.parts.map((p) => size(p.output))) : o.kind === 'html' ? o.html.length : 1;
+
+describe('every mode gives a result with its defaults and sample', () => {
+  for (const tool of mine()) {
+    for (const mode of tool.modes ?? []) {
+      if (NEEDS_BROWSER.has(mode.id)) continue;
+      it(mode.id, async () => {
+        const input = Object.fromEntries((mode.inputs ?? []).filter((i) => i.kind === 'code').map((i) => [i.id, (i as { sample?: string }).sample ?? '']));
+        const r = await runMode(mode, { input, opt: {}, files: {} }, [], api, new AbortController().signal);
+        expect(r.error, r.error).toBeUndefined();
+        expect(r.idle).toBeUndefined();
+        expect(size(r.output!)).toBeGreaterThan(0);
+      }, 30000);
+    }
+  }
+});

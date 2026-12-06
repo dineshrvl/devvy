@@ -1,0 +1,11 @@
+[
+  { "name": "Noto Sans", "version": "hinted TTF", "licence": "OFL-1.1", "where": "studio/public/fonts", "url": "https://github.com/notofonts/notofonts.github.io", "note": "Embedded in PDFs produced on the device." },
+  { "name": "Inter", "version": "variable", "licence": "OFL-1.1", "where": "npm @fontsource-variable/inter", "url": "https://github.com/rsms/inter" },
+  { "name": "JetBrains Mono", "version": "variable", "licence": "OFL-1.1", "where": "npm @fontsource-variable/jetbrains-mono", "url": "https://github.com/JetBrains/JetBrainsMono" },
+  { "name": "pdf.js character maps and standard fonts", "version": "from pdfjs-dist", "licence": "BSD-3-Clause (Adobe cMaps), Apache-2.0, and the font licences in the folder", "where": "studio/public/pdfjs", "url": "https://github.com/mozilla/pdf.js" },
+  { "name": "Tectonic", "version": "0.17.0", "licence": "MIT", "where": "backend/bin (separate program, fetched by backend/scripts/fetch_tectonic.py)", "url": "https://github.com/tectonic-typesetting/tectonic", "note": "Downloads TeX Live support files at run time; those files carry their own free licences." },
+  { "name": "U2-Net and IS-Net segmentation models", "version": "downloaded on first use by rembg", "licence": "Apache-2.0", "where": "user cache (~/.u2net)", "url": "https://github.com/danielgatis/rembg", "note": "Model weights are fetched on first use, not shipped." },
+  { "name": "FFmpeg", "version": "system", "licence": "LGPL-2.1-or-later or GPL-2.0-or-later, depending on the build", "where": "separate program on the backend machine", "url": "https://ffmpeg.org", "note": "Not bundled. If you ship FFmpeg with an installer, use an LGPL build, keep it as a separate executable, and include its licence and a source offer." },
+  { "name": "Tesseract OCR", "version": "system", "licence": "Apache-2.0", "where": "separate program on the backend machine", "url": "https://github.com/tesseract-ocr/tesseract" },
+  { "name": "Chromium or Google Chrome", "version": "system", "licence": "BSD-3-Clause and others (Chromium)", "where": "separate program on the backend machine", "url": "https://www.chromium.org", "note": "Used headless for HTML to PDF. Not bundled." }
+]

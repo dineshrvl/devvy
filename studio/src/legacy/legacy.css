@@ -1,0 +1,9 @@
+/*
+ * Carried-over devvy tools.
+ *
+ * The v1 App.css rules that used to live here are gone: every tool is now styled with the v2
+ * design tokens (see src/legacy/kit.tsx). What remains is the little that Tailwind classes
+ * cannot express for third-party markup rendered inside a tool.
+ */
+.devvy-legacy { color-scheme: light; }
+.dark .devvy-legacy { color-scheme: dark; }

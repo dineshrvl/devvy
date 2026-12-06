@@ -1,0 +1,196 @@
+"""End-to-end tests of the licence system: server, on-device client, and the attacks it must stop."""
+import json
+import os
+from datetime import date
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def env(tmp_path, monkeypatch):
+    from licensing import client, device, keys, policy, server, tokens
+    private, public = tokens.generate_keypair()
+    monkeypatch.setattr(tokens, "public_keys", lambda: {"t1": public})
+    monkeypatch.setenv("DEVVY_LICENSE_PRIVATE_KEY", private)
+    monkeypatch.setenv("DEVVY_LICENSE_KEY_ID", "t1")
+    monkeypatch.setenv("DEVVY_LICENSE_ADMIN_TOKEN", "a" * 32)
+    monkeypatch.setenv("DEVVY_LICENSE_DB", str(tmp_path / "lic.db"))
+    monkeypatch.setenv("DEVVY_DATA_DIR", str(tmp_path / "data"))
+    server._attempts.clear()
+    state = {"device": "d" * 32}
+    monkeypatch.setattr(device, "_cached", None)
+    monkeypatch.setattr(client, "device_id", lambda: state["device"])
+    monkeypatch.setattr(client, "build_info", lambda: {"version": "2.0.0", "released": state.get("released", date.today().isoformat())})
+
+    srv = FastAPI(); srv.include_router(server.router, prefix="/api")
+    sc = TestClient(srv)
+
+    async def fake_post(path, body, timeout=20):
+        r = sc.post(f"/api/licensing{path}", json=body)
+        if r.status_code >= 400:
+            from fastapi import HTTPException
+            raise HTTPException(r.status_code, r.json().get("detail"))
+        return r.json()
+    monkeypatch.setattr(client, "_post", fake_post)
+
+    app = FastAPI(); app.middleware("http")(client.enforce); app.include_router(client.router, prefix="/api")
+
+    @app.post("/api/studio/media/trim")
+    async def pro_route():
+        return {"ok": True}
+
+    @app.get("/api/favorites/list")
+    async def free_route():
+        return {"ok": True}
+
+    admin = {"Authorization": "Bearer " + "a" * 32}
+    return dict(sc=sc, cc=TestClient(app), admin=admin, state=state, tokens=tokens, keys=keys, client=client, server=server, policy=policy, private=private)
+
+
+def issue(env, **kw):
+    r = env["sc"].post("/api/licensing/admin/issue", json={"name": "Asha Rao", "email": "asha@example.com", **kw}, headers=env["admin"])
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_community_by_default_and_pro_routes_are_blocked(env):
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "community" and s["pro"] is False
+    assert env["cc"].post("/api/studio/media/trim").status_code == 402
+    assert env["cc"].get("/api/favorites/list").status_code == 200
+
+
+def test_activate_unlocks_pro_and_then_needs_no_network(env, monkeypatch):
+    lic = issue(env)
+    assert lic["key"].startswith("DVY-") and lic["max_devices"] == 3
+    r = env["cc"].post("/api/license/activate", json={"key": lic["key"].lower().replace("-", " ")})
+    assert r.status_code == 200 and r.json()["pro"] is True
+    assert r.json()["licence"]["name"] == "Asha Rao"
+
+    async def offline(*a, **k):
+        import httpx
+        raise httpx.ConnectError("offline")
+    monkeypatch.setattr(env["client"], "_post", offline)
+    assert env["client"].evaluate()["pro"] is True          # verified locally, forever
+    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].get("/api/license/status").json()["pro"] is True
+
+
+def test_key_is_stored_only_as_a_hash(env):
+    lic = issue(env)
+    raw = open(os.environ["DEVVY_LICENSE_DB"], "rb").read()
+    assert lic["key"].encode() not in raw and lic["key"].replace("-", "").encode() not in raw
+
+
+def test_tampered_token_is_rejected(env):
+    lic = issue(env)
+    env["cc"].post("/api/license/activate", json={"key": lic["key"]})
+    f = os.path.join(os.environ["DEVVY_DATA_DIR"], "license.token")
+    body, sig = open(f).read().split(".")
+    payload = json.loads(env["tokens"].unb64u(body))
+    payload["support_until"] = "2099-01-01"; payload["max_devices"] = 999
+    forged = env["tokens"].b64u(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()) + "." + sig
+    open(f, "w").write(forged)
+    s = env["client"].evaluate()
+    assert s["pro"] is False and "altered" in s["reason"]
+
+
+def test_token_signed_with_another_key_is_rejected(env):
+    other_private, _ = env["tokens"].generate_keypair()
+    fake = env["tokens"].sign({"v": 1, "typ": "activation", "plan": "pro", "device": "d" * 32, "support_until": "2099-01-01"}, other_private, "t1")
+    assert env["client"].evaluate(fake)["pro"] is False
+    unknown = env["tokens"].sign({"v": 1, "typ": "activation", "plan": "pro", "device": "d" * 32, "support_until": "2099-01-01"}, other_private, "evil")
+    assert env["client"].evaluate(unknown)["pro"] is False
+
+
+def test_copying_the_licence_file_to_another_machine_does_not_work(env):
+    lic = issue(env)
+    env["cc"].post("/api/license/activate", json={"key": lic["key"]})
+    token = open(os.path.join(os.environ["DEVVY_DATA_DIR"], "license.token")).read()
+    env["state"]["device"] = "e" * 32
+    s = env["client"].evaluate(token)
+    assert s["pro"] is False and "different computer" in s["reason"]
+
+
+def test_device_limit_and_release(env):
+    lic = issue(env, max_devices=2)
+    for d in ("1", "2"):
+        env["state"]["device"] = d * 32
+        assert env["cc"].post("/api/license/activate", json={"key": lic["key"]}).status_code == 200
+    env["state"]["device"] = "3" * 32
+    r = env["cc"].post("/api/license/activate", json={"key": lic["key"]})
+    assert r.status_code == 409 and "2 of 2" in r.json()["detail"]
+    # activating again on an existing device does not use another seat
+    env["state"]["device"] = "1" * 32
+    assert env["cc"].post("/api/license/activate", json={"key": lic["key"]}).status_code == 200
+    # release that device, then the third one fits
+    assert env["cc"].post("/api/license/deactivate").json()["pro"] is False
+    env["state"]["device"] = "3" * 32
+    assert env["cc"].post("/api/license/activate", json={"key": lic["key"]}).json()["pro"] is True
+
+
+def test_bad_keys(env):
+    assert env["cc"].post("/api/license/activate", json={"key": "PRO-anything"}).status_code == 400
+    assert env["cc"].post("/api/license/activate", json={"key": "DVY-00000-00000-00000-00000-00000"}).status_code == 400  # checksum
+    unknown = env["keys"].generate()
+    assert env["cc"].post("/api/license/activate", json={"key": unknown}).status_code == 404
+
+
+def test_revocation_is_picked_up_when_online_and_only_then(env):
+    lic = issue(env)
+    env["cc"].post("/api/license/activate", json={"key": lic["key"]})
+    assert env["sc"].post("/api/licensing/admin/revoke", json={"license_id": lic["id"], "reason": "refund"}, headers=env["admin"]).status_code == 200
+    assert env["client"].evaluate()["pro"] is True            # not yet seen: device has been offline
+    s = env["cc"].post("/api/license/refresh").json()         # goes online
+    assert s["pro"] is False and "revoked" in s["reason"]
+    assert env["cc"].post("/api/license/activate", json={"key": lic["key"]}).status_code == 403
+
+
+def test_perpetual_for_covered_versions_and_renewal_unlocks_newer_ones(env):
+    lic = issue(env, support_months=12)
+    env["cc"].post("/api/license/activate", json={"key": lic["key"]})
+    # a build released years later, after support ended
+    env["state"]["released"] = "2031-01-01"
+    s = env["client"].evaluate()
+    assert s["pro"] is False and "Renew support" in s["reason"] and s["activated"] is True
+    # the build they bought stays unlocked no matter what the clock says
+    env["state"]["released"] = date.today().isoformat()
+    assert env["client"].evaluate()["pro"] is True
+    # renewing support, then refreshing once online, unlocks newer builds
+    r = env["sc"].post("/api/licensing/admin/renew-support", json={"license_id": lic["id"], "months": 120}, headers=env["admin"])
+    assert r.status_code == 200
+    env["state"]["released"] = "2031-01-01"
+    assert env["cc"].post("/api/license/refresh").json()["pro"] is True
+
+
+def test_admin_routes_need_the_admin_token(env):
+    assert env["sc"].post("/api/licensing/admin/issue", json={"name": "x", "email": "x@example.com"}).status_code == 401
+    assert env["sc"].post("/api/licensing/admin/issue", json={"name": "x", "email": "x@example.com"}, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert env["sc"].get("/api/licensing/admin/licenses").status_code == 401
+
+
+def test_key_guessing_is_throttled(env):
+    codes = [env["sc"].post("/api/licensing/activate", json={"key": env["keys"].generate(), "device_id": "f" * 32}).status_code for _ in range(25)]
+    assert 429 in codes and codes[0] == 404
+
+
+def test_signed_policy_can_change_what_is_paid_but_an_edited_one_cannot(env, tmp_path, monkeypatch):
+    newer = {**env["policy"].bundled(), "version": 99, "pro": {"categories": [], "tools": ["only-this"], "modes": [], "all_backend_modes": False, "routes": []}}
+    token = env["tokens"].sign({"v": 1, "typ": "policy", "policy": newer}, env["private"], "t1")
+    assert env["policy"].accept_signed(token) is True
+    assert env["policy"].current()["pro"]["tools"] == ["only-this"]
+    assert env["cc"].post("/api/studio/media/trim").status_code == 200       # no longer a Pro route
+    # hand-edited cache file: ignored, bundled policy applies again
+    f = os.path.join(os.environ["DEVVY_DATA_DIR"], "policy.token")
+    open(f, "w").write(token[:-6] + "AAAAAA")
+    assert env["policy"].current()["version"] == env["policy"].bundled()["version"]
+
+
+def test_one_licence_per_paid_order(env):
+    a = env["server"].issue_license("A", "a@example.com", order_id="order_1")
+    assert a["key"]
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        env["server"].issue_license("A", "a@example.com", order_id="order_1")

@@ -1,0 +1,223 @@
+"""Licence handling on the customer's machine.
+
+Activation is the only step that needs the internet. After it, the signed activation is
+verified on this device every time, with no network. When the app happens to be online
+it quietly asks the licence server whether the licence was revoked or its support period
+was extended; failure to reach the server never takes Pro away.
+"""
+import json
+import os
+import time
+from datetime import date
+from pathlib import Path
+from typing import Optional
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from . import keys, policy, tokens
+from .device import data_dir, device_id, device_name
+
+SERVER_URL = os.environ.get("DEVVY_LICENSE_SERVER_URL", "https://api.thedevvy.com").rstrip("/")
+_FILE = "license.token"
+_STATE = "license-state.json"
+_REFRESH_EVERY = 24 * 3600
+
+router = APIRouter(prefix="/license", tags=["license"])
+
+
+def build_info() -> dict:
+    f = Path(__file__).resolve().parent.parent / "version.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        return {"version": "0.0.0", "released": "1970-01-01"}
+
+
+def _read_token() -> Optional[str]:
+    f = data_dir() / _FILE
+    return f.read_text(encoding="utf-8").strip() if f.exists() else None
+
+
+def _write_token(token: Optional[str]) -> None:
+    f = data_dir() / _FILE
+    if token is None:
+        f.unlink(missing_ok=True)
+    else:
+        f.write_text(token, encoding="utf-8")
+        try:
+            os.chmod(f, 0o600)
+        except OSError:
+            pass
+
+
+def _state() -> dict:
+    f = data_dir() / _STATE
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_state(**patch) -> None:
+    s = {**_state(), **patch}
+    (data_dir() / _STATE).write_text(json.dumps(s), encoding="utf-8")
+
+
+def evaluate(token: Optional[str] = None) -> dict:
+    """Decide what this device is entitled to. Never raises and never uses the network."""
+    token = _read_token() if token is None else token
+    build = build_info()
+    base = {
+        "plan": "community", "pro": False, "activated": False, "reason": "",
+        "device": {"id": device_id()[:8], "name": device_name()},
+        "build": build, "policy": policy.public_view(),
+    }
+    if not token:
+        return base
+    try:
+        p = tokens.verify(token)
+    except tokens.TokenError as e:
+        return {**base, "reason": str(e)}
+    if p.get("typ") != "activation":
+        return {**base, "reason": "This file is not a device activation."}
+    if p.get("device") != device_id():
+        return {**base, "reason": "This licence was activated on a different computer. Activate it here with your key."}
+    info = {
+        **base, "activated": True,
+        "licence": {
+            "id": p.get("lid"), "plan": p.get("plan"), "name": p.get("name"), "email": p.get("email"),
+            "key_hint": p.get("key_hint"), "max_devices": p.get("max_devices"),
+            "activated_at": p.get("activated_at"), "support_until": p.get("support_until"),
+        },
+    }
+    if _state().get("revoked"):
+        return {**info, "reason": "This licence was revoked. Contact support if you think this is a mistake."}
+    # Perpetual: a build released while support was active stays unlocked forever.
+    # The comparison uses the build's release date, never the clock, so changing the
+    # system date does nothing.
+    try:
+        covered = date.fromisoformat(build["released"]) <= date.fromisoformat(str(p.get("support_until")))
+    except Exception:
+        covered = False
+    if not covered:
+        return {**info, "reason": (f"Your licence covers versions released up to {p.get('support_until')}. "
+                                   f"This version ({build['version']}) is newer. Renew support to unlock it, "
+                                   "or keep using the earlier version, which stays unlocked forever.")}
+    return {**info, "plan": p.get("plan", "pro"), "pro": p.get("plan") == "pro"}
+
+
+def is_pro() -> bool:
+    return bool(evaluate().get("pro"))
+
+
+async def _post(path: str, body: dict, timeout: float = 20) -> dict:
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        r = await client.post(f"{SERVER_URL}/api/licensing{path}", json=body)
+    try:
+        data = r.json()
+    except Exception:
+        data = {}
+    if r.status_code >= 400:
+        raise HTTPException(r.status_code if r.status_code < 500 else 502, data.get("detail") or "The licence server could not process this request.")
+    return data
+
+
+async def refresh_if_due(force: bool = False) -> None:
+    """Quiet check for revocation or a renewed support period. Offline is fine."""
+    token = _read_token()
+    if not token:
+        return
+    if not force and time.time() - float(_state().get("refreshed_at", 0)) < _REFRESH_EVERY:
+        return
+    try:
+        data = await _post("/refresh", {"token": token}, timeout=8)
+    except Exception:
+        return  # offline or server down: nothing changes
+    _save_state(refreshed_at=time.time(), revoked=bool(data.get("revoked")))
+    new_token = data.get("token")
+    if new_token:
+        try:
+            if tokens.verify(new_token).get("device") == device_id():
+                _write_token(new_token)
+        except tokens.TokenError:
+            pass
+    if data.get("policy"):
+        try:
+            policy.accept_signed(data["policy"])
+        except tokens.TokenError:
+            pass
+
+
+class ActivateBody(BaseModel):
+    key: str = Field(max_length=80)
+
+
+@router.get("/status")
+async def status():
+    await refresh_if_due()
+    return evaluate()
+
+
+@router.post("/activate")
+async def activate(body: ActivateBody):
+    if not keys.is_well_formed(body.key):
+        raise HTTPException(400, "That key is not valid. Check it for typos; keys look like DVY-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.")
+    try:
+        data = await _post("/activate", {
+            "key": keys.normalise(body.key), "device_id": device_id(), "device_name": device_name(),
+            "app_version": build_info()["version"],
+        })
+    except httpx.HTTPError:
+        raise HTTPException(503, "The licence server could not be reached. Activation needs an internet connection, once.")
+    token = data.get("token", "")
+    try:
+        payload = tokens.verify(token)
+    except tokens.TokenError as e:
+        raise HTTPException(502, f"The licence server sent an invalid response. {e}")
+    if payload.get("device") != device_id():
+        raise HTTPException(502, "The licence server sent an activation for a different device.")
+    _write_token(token)
+    _save_state(refreshed_at=time.time(), revoked=False)
+    if data.get("policy"):
+        try:
+            policy.accept_signed(data["policy"])
+        except tokens.TokenError:
+            pass
+    return evaluate()
+
+
+@router.post("/deactivate")
+async def deactivate():
+    """Release this device so the licence can be used on another one."""
+    token = _read_token()
+    if not token:
+        return evaluate()
+    try:
+        await _post("/deactivate", {"token": token})
+    except httpx.HTTPError:
+        raise HTTPException(503, "The licence server could not be reached. Releasing a device needs an internet connection so the seat is freed.")
+    _write_token(None)
+    _save_state(revoked=False)
+    return evaluate()
+
+
+@router.post("/refresh")
+async def refresh():
+    await refresh_if_due(force=True)
+    return evaluate()
+
+
+async def enforce(request: Request, call_next):
+    """Middleware for the desktop backend: Pro routes answer 402 without a valid licence."""
+    path = request.url.path
+    if request.method != "OPTIONS" and path.startswith("/api/"):
+        sub = path[len("/api"):]
+        if policy.route_needs_pro(sub) and not is_pro():
+            return JSONResponse(status_code=402, content={
+                "detail": "This tool is part of Devvy Studio Pro. Activate a licence in Settings to use it.",
+                "code": "pro_required",
+            })
+    return await call_next(request)

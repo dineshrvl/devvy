@@ -1,0 +1,143 @@
+/**
+ * Real files on disk: open a document, save it back to the same file, save it as a new one.
+ *
+ * - Desktop app (Tauri): native open and save dialogs, direct file reads and writes.
+ * - Chromium browsers: the File System Access API, so Save writes back to the opened file.
+ * - Other browsers: Open uses a file picker and Save downloads a copy (the browser decides where).
+ *
+ * Tools keep the returned `FileRef` and pass it back to `saveFile` for Cmd/Ctrl+S.
+ */
+import { download } from '~/lib/util';
+
+export interface FileType { description: string; extensions: string[]; mime?: string }
+export interface FileRef {
+  name: string;
+  /** Full path on the desktop app; undefined in browsers, which never reveal paths. */
+  path?: string;
+  /** Opaque handle used to write back. Absent when the platform can only download. */
+  handle?: unknown;
+  /** True when `saveFile` will overwrite this file in place. */
+  writable: boolean;
+}
+export interface OpenedFile { ref: FileRef; bytes: Uint8Array; file: File }
+
+export const isDesktop = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+const hasFsAccess = (): boolean => typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
+
+/** What Save can do here, so tools can label the button honestly. */
+export function saveSupport(): 'in-place' | 'download' {
+  return isDesktop() || hasFsAccess() ? 'in-place' : 'download';
+}
+
+const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
+const mimeFor = (name: string, types: FileType[]) => {
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
+  return types.find((t) => t.extensions.includes(ext))?.mime ?? 'application/octet-stream';
+};
+const pickerTypes = (types: FileType[]) => types.map((t) => ({
+  description: t.description,
+  accept: { [t.mime ?? 'application/octet-stream']: t.extensions.map((e) => `.${e}`) },
+}));
+const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
+
+/** Ask the user for a file and read it. Resolves to null when they cancel. */
+export async function openFile(types: FileType[] = []): Promise<OpenedFile | null> {
+  if (isDesktop()) {
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    const { readFile } = await import('@tauri-apps/plugin-fs');
+    const path = await open({ multiple: false, directory: false, filters: types.map((t) => ({ name: t.description, extensions: t.extensions })) });
+    if (!path || Array.isArray(path)) return null;
+    const bytes = await readFile(path);
+    const name = baseName(path);
+    return { ref: { name, path, handle: path, writable: true }, bytes, file: new File([bytes], name, { type: mimeFor(name, types) }) };
+  }
+  if (hasFsAccess()) {
+    try {
+      const [handle] = await (window as any).showOpenFilePicker({ multiple: false, types: types.length ? pickerTypes(types) : undefined });
+      const file: File = await handle.getFile();
+      return { ref: { name: file.name, handle, writable: true }, bytes: new Uint8Array(await file.arrayBuffer()), file };
+    } catch (e) { if (isAbort(e)) return null; throw e; }
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    if (types.length) input.accept = types.flatMap((t) => t.extensions.map((e) => `.${e}`)).join(',');
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return resolve(null);
+      resolve({ ref: { name: file.name, writable: false }, bytes: new Uint8Array(await file.arrayBuffer()), file });
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+/** Wrap a file the user dropped or pasted, so it can be saved with Save As later. */
+export function refForDropped(file: File): FileRef { return { name: file.name, writable: false }; }
+
+/**
+ * Write `data` back to the file behind `ref`. When the platform cannot write in place this
+ * falls through to `saveFileAs`. Returns the ref that now represents the saved file, or null
+ * if the user cancelled.
+ */
+export async function saveFile(ref: FileRef | null | undefined, data: Uint8Array | Blob | string, types: FileType[] = [], suggestedName = 'untitled'): Promise<FileRef | null> {
+  if (!ref?.writable || !ref.handle) return saveFileAs(ref?.name ?? suggestedName, data, types);
+  const bytes = await toBytes(data);
+  if (isDesktop()) {
+    const { writeFile } = await import('@tauri-apps/plugin-fs');
+    await writeFile(ref.handle as string, bytes);
+    return ref;
+  }
+  const handle = ref.handle as any;
+  if ((await handle.queryPermission?.({ mode: 'readwrite' })) !== 'granted' && (await handle.requestPermission?.({ mode: 'readwrite' })) !== 'granted') {
+    throw new Error('Permission to write this file was not given. Use Save As to choose a location.');
+  }
+  const w = await handle.createWritable();
+  await w.write(bytes);
+  await w.close();
+  return ref;
+}
+
+/** Ask where to save, then write. Returns the new ref, or null if the user cancelled. */
+export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob | string, types: FileType[] = []): Promise<FileRef | null> {
+  const bytes = await toBytes(data);
+  if (isDesktop()) {
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const { writeFile } = await import('@tauri-apps/plugin-fs');
+    const path = await save({ defaultPath: suggestedName, filters: types.map((t) => ({ name: t.description, extensions: t.extensions })) });
+    if (!path) return null;
+    await writeFile(path, bytes);
+    return { name: baseName(path), path, handle: path, writable: true };
+  }
+  if (hasFsAccess()) {
+    try {
+      const handle = await (window as any).showSaveFilePicker({ suggestedName, types: types.length ? pickerTypes(types) : undefined });
+      const w = await handle.createWritable();
+      await w.write(bytes);
+      await w.close();
+      return { name: handle.name, handle, writable: true };
+    } catch (e) { if (isAbort(e)) return null; throw e; }
+  }
+  download(new Blob([bytes as BlobPart], { type: mimeFor(suggestedName, types) }), suggestedName);
+  return { name: suggestedName, writable: false };
+}
+
+async function toBytes(data: Uint8Array | Blob | string): Promise<Uint8Array> {
+  if (typeof data === 'string') return new TextEncoder().encode(data);
+  if (data instanceof Blob) return new Uint8Array(await data.arrayBuffer());
+  return data;
+}
+
+export const FILE_TYPES = {
+  excel: { description: 'Excel workbook', extensions: ['xlsx'], mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  excelAny: { description: 'Spreadsheets', extensions: ['xlsx', 'xlsm', 'xls', 'ods', 'csv', 'tsv'], mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  csv: { description: 'CSV', extensions: ['csv'], mime: 'text/csv' },
+  tsv: { description: 'TSV', extensions: ['tsv'], mime: 'text/tab-separated-values' },
+  json: { description: 'JSON', extensions: ['json'], mime: 'application/json' },
+  markdown: { description: 'Markdown', extensions: ['md', 'markdown'], mime: 'text/markdown' },
+  text: { description: 'Text', extensions: ['txt'], mime: 'text/plain' },
+  html: { description: 'HTML', extensions: ['html', 'htm'], mime: 'text/html' },
+  latex: { description: 'LaTeX', extensions: ['tex'], mime: 'application/x-tex' },
+  pdf: { description: 'PDF', extensions: ['pdf'], mime: 'application/pdf' },
+  png: { description: 'PNG image', extensions: ['png'], mime: 'image/png' },
+} satisfies Record<string, FileType>;

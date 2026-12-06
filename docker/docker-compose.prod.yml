@@ -1,0 +1,83 @@
+version: "3.8"
+
+services:
+  # Shared PostgreSQL database
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: devvy_saas
+      POSTGRES_USER: devvy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devvy_secure_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devvy -d devvy_saas"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for sessions and rate limiting
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Shared backend (FastAPI)
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.backend
+    environment:
+      APP_MODE: web
+      DATABASE_URL: postgresql+asyncpg://devvy:${POSTGRES_PASSWORD:-devvy_secure_password}@postgres:5432/devvy_saas
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-this-in-production}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  # Site: ConvertFile.io
+  site-file-converter:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
+      args:
+        SITE_ID: file-converter
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+
+  # Nginx reverse proxy (for production with SSL)
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/sites:/etc/nginx/conf.d
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - backend
+      - site-file-converter
+
+volumes:
+  postgres_data:
+  redis_data:

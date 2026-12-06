@@ -1,0 +1,323 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { api } from '~/platform/api';
+import { findEntry } from '~/core/registry';
+import { useStore } from '~/state/store';
+import { Button, Empty, Icon, IconButton, TextInput } from '~/components/ui';
+import { cn } from '~/lib/util';
+import { currentLegacyTab, seedLegacyTab } from '~/legacy/tabState';
+import { savableLegacyId, screenForSavedTool } from '~/tools/devvy/_ids';
+
+interface Collection { id: string; name: string; description?: string }
+interface Folder { id: string; collection_id: string; name: string; parent_folder_id: string | null }
+interface SavedItem {
+  id: string; collection_id: string; folder_id: string | null; name: string; tool_id: string;
+  tool_data?: Record<string, unknown> | null;
+}
+interface Contents { folders: Folder[]; items: SavedItem[] }
+/** Where a new folder or saved tab goes. */
+interface Target { collectionId: string; folderId: string | null }
+type Draft = (Target & { kind: 'folder' | 'save'; name: string }) | null;
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+
+export function CollectionsPane() {
+  const backendUp = useStore((s) => s.backendUp);
+  const activeTab = useStore((s) => s.tabs.find((t) => t.id === s.activeTabId));
+
+  const [collections, setCollections] = useState<Collection[] | null>(null);
+  const [contents, setContents] = useState<Record<string, Contents>>({});
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [draft, setDraft] = useState<Draft>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  const loadContents = useCallback(async (collectionId: string) => {
+    const [f, i] = await Promise.all([
+      api.json<{ folders: Folder[] }>('GET', `/folders/list/${collectionId}`),
+      api.json<{ items: SavedItem[] }>('GET', `/saved-items/list/${collectionId}`),
+    ]);
+    setContents((c) => ({ ...c, [collectionId]: { folders: f.folders ?? [], items: i.items ?? [] } }));
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    try {
+      const r = await api.json<{ collections: Collection[] }>('GET', '/collections/list');
+      const list = r.collections ?? [];
+      setCollections(list);
+      setLoadError(null);
+      const still = list.filter((c) => openRef.current.has(c.id));
+      await Promise.all(still.map((c) => loadContents(c.id).catch(() => undefined)));
+    } catch (e) {
+      setLoadError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [loadContents]);
+
+  useEffect(() => { if (backendUp) void refresh(); }, [backendUp, refresh]);
+
+  /** Runs a change against the backend and reports a failure as a toast, not a crash. */
+  const act = async (what: string, fn: () => Promise<void>) => {
+    try { await fn(); } catch (e) { toast.error(`${what}: ${message(e)}`); }
+  };
+
+  const toggle = (id: string, collectionId?: string) => {
+    const next = new Set(open);
+    if (next.has(id)) next.delete(id);
+    else {
+      next.add(id);
+      if (!collectionId) void act('Could not load collection', () => loadContents(id));
+    }
+    setOpen(next);
+  };
+  const expand = (...ids: (string | null)[]) => setOpen((o) => { const n = new Set(o); ids.forEach((i) => i && n.add(i)); return n; });
+
+  const createCollection = () => act('Could not create collection', async () => {
+    const name = newName.trim();
+    if (!name) return;
+    const made = await api.json<Collection>('POST', '/collections/create', { name, description: '' });
+    setNewName(''); setCreating(false);
+    await refresh();
+    if (made?.id) { expand(made.id); setContents((c) => ({ ...c, [made.id]: c[made.id] ?? { folders: [], items: [] } })); }
+    toast.success('Collection created');
+  });
+
+  const deleteCollection = (c: Collection) => act('Could not delete collection', async () => {
+    await api.json('DELETE', `/collections/${c.id}`);
+    setConfirming(null);
+    setContents(({ [c.id]: _gone, ...rest }) => rest);
+    await refresh();
+    toast.success(`Deleted "${c.name}"`);
+  });
+
+  const deleteFolder = (f: Folder) => act('Could not delete folder', async () => {
+    await api.json('DELETE', `/folders/${f.id}`);
+    setConfirming(null);
+    await loadContents(f.collection_id);
+    toast.success(`Deleted "${f.name}"`);
+  });
+
+  const deleteItem = (it: SavedItem) => act('Could not delete item', async () => {
+    await api.json('DELETE', `/saved-items/${it.id}`);
+    setConfirming(null);
+    await loadContents(it.collection_id);
+    toast.success(`Deleted "${it.name}"`);
+  });
+
+  const submitDraft = () => act(draft?.kind === 'save' ? 'Could not save tab' : 'Could not create folder', async () => {
+    if (!draft) return;
+    const name = draft.name.trim();
+    if (!name) return;
+    if (draft.kind === 'folder') {
+      await api.json('POST', '/folders/create', { collection_id: draft.collectionId, name, parent_folder_id: draft.folderId });
+      toast.success('Folder created');
+    } else {
+      const st = useStore.getState();
+      const tab = st.tabs.find((t) => t.id === st.activeTabId);
+      const toolId = tab && savableLegacyId(tab.toolId);
+      if (!tab || !toolId) throw new Error('The active tab cannot be saved to a collection');
+      await api.json('POST', '/saved-items/create', {
+        name, description: '', tool_id: toolId, tool_data: currentLegacyTab(tab.id)?.data ?? {},
+        collection_id: draft.collectionId, folder_id: draft.folderId,
+      });
+      toast.success(`Saved "${name}"`);
+    }
+    expand(draft.collectionId, draft.folderId);
+    setDraft(null);
+    await loadContents(draft.collectionId);
+  });
+
+  const updateItem = (it: SavedItem, tabId: string) => act('Could not update item', async () => {
+    await api.json('PUT', `/saved-items/${it.id}`, {
+      name: it.name, description: '', tool_id: it.tool_id, tool_data: currentLegacyTab(tabId)?.data ?? {},
+      collection_id: it.collection_id, folder_id: it.folder_id,
+    });
+    await loadContents(it.collection_id);
+    toast.success(`Updated "${it.name}"`);
+  });
+
+  const openItem = (it: SavedItem) => act('Could not open item', async () => {
+    const st = useStore.getState();
+    const already = st.tabs.find((t) => currentLegacyTab(t.id)?.savedItemId === it.id);
+    if (already) { st.activate(already.id); return; }
+    const screen = screenForSavedTool(it.tool_id);
+    const entry = screen ? findEntry(screen) : undefined;
+    if (!screen || !entry) {
+      toast.error(`"${it.name}" was saved from ${it.tool_id}, which this version cannot open yet.`);
+      return;
+    }
+    // The list can be stale: read the item itself so the tab starts from what is stored now.
+    const full = await api.json<SavedItem>('GET', `/saved-items/${it.id}`);
+    st.openEntry(screen, { newTab: true });
+    const tabId = useStore.getState().activeTabId;
+    if (!tabId) return;
+    seedLegacyTab({
+      tabId, id: it.tool_id, name: entry.tool.name, customName: full.name,
+      data: full.tool_data && typeof full.tool_data === 'object' ? full.tool_data : {},
+      savedItemId: full.id, collectionId: full.collection_id, folderId: full.folder_id,
+    });
+    useStore.getState().renameTab(tabId, full.name);
+  });
+
+  if (backendUp === false) {
+    return <Empty icon="CloudOff" title="Backend not connected" hint="Collections are stored by the Devvy backend. Start it and they will appear here." />;
+  }
+  if (backendUp === null && !collections) {
+    return <div className="p-4 text-xs text-fg-subtle">Checking the backend…</div>;
+  }
+
+  const savable = activeTab ? savableLegacyId(activeTab.toolId) : undefined;
+  const activeName = activeTab ? activeTab.title ?? findEntry(activeTab.toolId)?.name ?? '' : '';
+  const activeSavedItem = activeTab && savable ? currentLegacyTab(activeTab.id)?.savedItemId : undefined;
+  const saveHint = !activeTab ? 'Open a tab to save it here'
+    : savable ? `Save "${activeName}" here`
+    : 'Only tabs of the tools carried over from Devvy v1 can be saved for now';
+
+  const draftRow = (t: Target) => draft && draft.collectionId === t.collectionId && draft.folderId === t.folderId && (
+    <form className="flex items-center gap-1 py-1 pl-2 pr-1" onSubmit={(e) => { e.preventDefault(); void submitDraft(); }}>
+      <Icon name={draft.kind === 'folder' ? 'FolderPlus' : 'BookmarkPlus'} size={13} className="shrink-0 text-fg-subtle" />
+      <TextInput autoFocus value={draft.name} placeholder={draft.kind === 'folder' ? 'Folder name' : 'Name for the saved tab'}
+        aria-label={draft.kind === 'folder' ? 'Folder name' : 'Saved item name'} className="h-6"
+        onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Escape') setDraft(null); }} />
+      <Button type="submit" variant="primary" className="h-6 px-2" disabled={!draft.name.trim()}>{draft.kind === 'folder' ? 'Add' : 'Save'}</Button>
+      <IconButton label="Cancel" icon="X" size={13} className="h-6 w-6" onClick={() => setDraft(null)} />
+    </form>
+  );
+
+  const confirmRow = (id: string, label: string, onYes: () => void) => confirming === id && (
+    <div className="mb-1 ml-2 mr-1 flex items-center gap-1 rounded-md border border-danger/30 bg-danger/5 px-2 py-1 text-2xs text-fg-muted">
+      <span className="min-w-0 flex-1">{label}</span>
+      <Button variant="danger" className="h-6 px-2" onClick={onYes}>Delete</Button>
+      <Button variant="ghost" className="h-6 px-2" onClick={() => setConfirming(null)}>Cancel</Button>
+    </div>
+  );
+
+  const rowActions = (t: Target, deleteId: string, deleteLabel: string) => (
+    <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+      <IconButton label={saveHint} icon="BookmarkPlus" size={13} className="h-6 w-6" disabled={!savable}
+        onClick={() => { expand(t.collectionId, t.folderId); setDraft({ ...t, kind: 'save', name: activeName }); }} />
+      <IconButton label="New folder" icon="FolderPlus" size={13} className="h-6 w-6"
+        onClick={() => { expand(t.collectionId, t.folderId); setDraft({ ...t, kind: 'folder', name: '' }); }} />
+      <IconButton label={deleteLabel} icon="Trash2" size={13} className="h-6 w-6 hover:!text-danger" onClick={() => setConfirming(deleteId)} />
+    </span>
+  );
+
+  const renderItem = (it: SavedItem) => {
+    const screen = screenForSavedTool(it.tool_id);
+    const tool = screen ? findEntry(screen)?.tool : undefined;
+    const isOpenHere = !!activeSavedItem && activeSavedItem === it.id;
+    return (
+      <div key={it.id}>
+        <div className={cn('group flex h-7 items-center rounded-md pl-2 pr-1 text-xs transition-colors',
+          isOpenHere ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg', !tool && 'opacity-60')}>
+          <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => void openItem(it)}
+            title={tool ? `Open in ${tool.name}` : `Saved from ${it.tool_id}, which is not available in this version`}>
+            <Icon name={tool?.icon ?? 'FileQuestion'} size={13} className="shrink-0 text-fg-subtle" />
+            <span className="truncate">{it.name}</span>
+            {tool && <span className="truncate text-2xs text-fg-subtle">{tool.name}</span>}
+          </button>
+          <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+            {isOpenHere && activeTab && <IconButton label="Update with the tab's current contents" icon="Save" size={13} className="h-6 w-6"
+              onClick={() => void updateItem(it, activeTab.id)} />}
+            <IconButton label="Delete saved item" icon="Trash2" size={13} className="h-6 w-6 hover:!text-danger" onClick={() => setConfirming(it.id)} />
+          </span>
+        </div>
+        {confirmRow(it.id, `Delete "${it.name}"?`, () => void deleteItem(it))}
+      </div>
+    );
+  };
+
+  const renderLevel = (c: Collection, data: Contents, parent: string | null, seen: Set<string>): ReactNode => {
+    const folders = data.folders.filter((f) => (f.parent_folder_id ?? null) === parent && !seen.has(f.id)).sort(byName);
+    const known = new Set(data.folders.map((f) => f.id));
+    // Items whose folder no longer exists are shown at the top level rather than lost.
+    const items = data.items.filter((i) => (parent === null ? !i.folder_id || !known.has(i.folder_id) : i.folder_id === parent)).sort(byName);
+    return (
+      <>
+        {draftRow({ collectionId: c.id, folderId: parent })}
+        {folders.map((f) => {
+          const isOpen = open.has(f.id);
+          return (
+            <div key={f.id}>
+              <div className="group flex h-7 items-center rounded-md pl-1 pr-1 text-xs text-fg-muted transition-colors hover:bg-raised hover:text-fg">
+                <button type="button" aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => toggle(f.id, c.id)}>
+                  <Icon name="ChevronRight" size={12} className={cn('shrink-0 text-fg-subtle transition-transform', isOpen && 'rotate-90')} />
+                  <Icon name={isOpen ? 'FolderOpen' : 'Folder'} size={13} className="shrink-0 text-fg-subtle" />
+                  <span className="truncate">{f.name}</span>
+                </button>
+                {rowActions({ collectionId: c.id, folderId: f.id }, f.id, 'Delete folder')}
+              </div>
+              {confirmRow(f.id, `Delete "${f.name}" and everything in it?`, () => void deleteFolder(f))}
+              {isOpen && <div className="mb-1 ml-[11px] border-l border-line pl-1">{renderLevel(c, data, f.id, new Set(seen).add(f.id))}</div>}
+            </div>
+          );
+        })}
+        {items.map(renderItem)}
+        {!folders.length && !items.length && !(draft && draft.collectionId === c.id && draft.folderId === parent)
+          && <div className="px-2 py-1 text-2xs text-fg-subtle">{parent === null ? 'Nothing saved here yet.' : 'Empty folder.'}</div>}
+      </>
+    );
+  };
+
+  return (
+    <>
+      <div className="flex items-center gap-1 p-2">
+        {creating ? (
+          <form className="flex min-w-0 flex-1 items-center gap-1" onSubmit={(e) => { e.preventDefault(); void createCollection(); }}>
+            <TextInput autoFocus value={newName} placeholder="Collection name" aria-label="Collection name"
+              onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setCreating(false); setNewName(''); } }} />
+            <Button type="submit" variant="primary" disabled={!newName.trim()}>Create</Button>
+            <IconButton label="Cancel" icon="X" onClick={() => { setCreating(false); setNewName(''); }} />
+          </form>
+        ) : (
+          <>
+            <Button className="min-w-0 flex-1 justify-start" onClick={() => setCreating(true)}><Icon name="Plus" size={13} />New collection</Button>
+            <IconButton label="Refresh" icon="RefreshCw" disabled={busy} className={busy ? '[&_svg]:animate-spin' : ''} onClick={() => void refresh()} />
+          </>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 scroll-thin">
+        {loadError && !collections ? (
+          <Empty icon="TriangleAlert" title="Could not load collections" hint={loadError}>
+            <Button className="mt-2" onClick={() => void refresh()}>Try again</Button>
+          </Empty>
+        ) : !collections ? (
+          <div className="p-2 text-xs text-fg-subtle">Loading…</div>
+        ) : !collections.length ? (
+          <Empty icon="Bookmark" title="No collections yet" hint="Create a collection, then save tabs into it to reopen them later." />
+        ) : [...collections].sort(byName).map((c) => {
+          const isOpen = open.has(c.id);
+          const data = contents[c.id];
+          return (
+            <div key={c.id} className="mb-0.5">
+              <div className="group flex h-8 items-center rounded-md pl-1.5 pr-1 text-xs font-medium text-fg hover:bg-raised">
+                <button type="button" aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => toggle(c.id)} title={c.description || c.name}>
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent"><Icon name="Bookmark" size={12} strokeWidth={2} /></span>
+                  <span className="truncate">{c.name}</span>
+                </button>
+                {rowActions({ collectionId: c.id, folderId: null }, c.id, 'Delete collection')}
+                {data && <span className="ml-1 font-mono text-[10px] font-normal text-fg-subtle group-focus-within:hidden group-hover:hidden">{data.items.length}</span>}
+                <Icon name="ChevronRight" size={13} className={cn('ml-1 shrink-0 text-fg-subtle transition-transform', isOpen && 'rotate-90')} />
+              </div>
+              {confirmRow(c.id, `Delete "${c.name}" with its folders and saved items?`, () => void deleteCollection(c))}
+              {isOpen && (
+                <div className="mb-1.5 ml-[13px] border-l border-line pl-1">
+                  {data ? renderLevel(c, data, null, new Set()) : <div className="px-2 py-1 text-2xs text-fg-subtle">Loading…</div>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}

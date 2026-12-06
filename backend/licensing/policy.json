@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "_comment": "What is free and what is Pro. Edit this file (or publish a signed copy from the licence server) to change it; nothing else needs to change. 'tools' are screen ids, 'modes' are single tools inside a screen, 'categories' lock a whole category, 'routes' are backend path prefixes under /api.",
+  "defaults": { "max_devices": 3, "support_months_included": 12 },
+  "plans": {
+    "community": { "name": "Community" },
+    "pro": { "name": "Pro" }
+  },
+  "pro": {
+    "categories": ["devops"],
+    "tools": [
+      "sheet-vue", "rest-api-tester", "grpc-tester", "ui-recorder", "openapi-to-tests",
+      "smart-json-diff", "data-compare", "ai-assistant"
+    ],
+    "modes": [],
+    "all_backend_modes": true,
+    "routes": [
+      "/studio/media", "/studio/ocr", "/studio/image", "/studio/office", "/studio/latex",
+      "/studio/pdf", "/docker", "/s3", "/grpc", "/recorder", "/cron", "/code", "/execute-script",
+      "/openapi", "/compare", "/datasources", "/ai"
+    ]
+  }
+}

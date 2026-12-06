@@ -1,0 +1,152 @@
+/*
+ * SheetVue: the Luckysheet chrome in the app's design tokens, for both themes.
+ *
+ * The toolbar, formula bar, sheet tabs, status bar, menus and dialogs are DOM and take the
+ * tokens directly. The grid itself (cells, row and column headers) is painted on a canvas with
+ * fixed white and black, so in the dark theme it is shown through an invert + hue-rotate
+ * filter: white becomes the panel colour, black text becomes light, and cell colours keep
+ * their hue. Pictures and charts on the grid are flipped back so they look as they are.
+ */
+
+/* ---------- shell ---------- */
+.luckysheet { background: rgb(var(--panel)) !important; color: rgb(var(--fg)); font-family: inherit; }
+.luckysheet-work-area { background: rgb(var(--panel)); }
+.luckysheet-wa-editor, .luckysheet-wa-editor.toolbar {
+  background: rgb(var(--panel)) !important; border-bottom: 1px solid rgb(var(--line)) !important; color: rgb(var(--fg)) !important;
+}
+.luckysheet-toolbar-button, .luckysheet-toolbar-menu-button, .luckysheet-toolbar-combo-button, .luckysheet-toolbar-select {
+  color: rgb(var(--fg-muted)) !important; border-color: transparent !important; background: transparent !important; border-radius: 6px;
+}
+.luckysheet-toolbar-button-hover, .luckysheet-toolbar-menu-button:hover, .luckysheet-toolbar-button:hover, .luckysheet-toolbar-combo-button:hover,
+.luckysheet-toolbar-combo-button-open, .luckysheet-toolbar-button-split-right:hover {
+  background: rgb(var(--hover)) !important; color: rgb(var(--fg)) !important; border-color: transparent !important; box-shadow: none !important;
+}
+.luckysheet-toolbar-button .iconfont, .luckysheet-toolbar-menu-button .iconfont, .luckysheet-toolbar-combo-button .iconfont,
+.luckysheet-icon-img-container.iconfont, .luckysheet-wa-calculate .iconfont, .luckysheet-sheet-area .iconfont { color: rgb(var(--fg-muted)) !important; }
+.luckysheet-toolbar-separator { border-left-color: rgb(var(--line)) !important; background: rgb(var(--line)) !important; }
+.luckysheet-toolbar-menu-button-caption, .luckysheet-toolbar-combo-button-caption, .luckysheet-toolbar-zoom-combobox input,
+.luckysheet-toolbar-combo-button-input, .luckysheet-toolbar-textinput {
+  color: rgb(var(--fg)) !important; background: transparent !important; border-color: rgb(var(--line)) !important;
+}
+.luckysheet-toolbar-button-split-left, .luckysheet-toolbar-button-split-right { border-color: transparent !important; }
+
+/* ---------- formula bar ---------- */
+.luckysheet-wa-calculate { background: rgb(var(--panel)) !important; border-bottom: 1px solid rgb(var(--line)) !important; color: rgb(var(--fg)) !important; }
+.luckysheet-wa-calculate-size { background: rgb(var(--raised)) !important; border-color: rgb(var(--line)) !important; }
+#luckysheet-helpbox, .luckysheet-helpbox-cell-input, .luckysheet-wa-calculate-help, .luckysheet-wa-calculate-help-box {
+  background: rgb(var(--panel)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important;
+}
+.luckysheet-wa-calculate-help-tool:hover, .luckysheet-wa-functionbox:hover { background: rgb(var(--hover)) !important; }
+.luckysheet-wa-functionbox { border-color: rgb(var(--line)) !important; color: rgb(var(--fg-muted)) !important; }
+.luckysheet-wa-functionbox .iconfont { color: rgb(var(--fg-muted)) !important; }
+#luckysheet-functionbox, #luckysheet-functionbox-container, .luckysheet-functionbox-cell-input {
+  background: rgb(var(--panel)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important;
+  font-family: "JetBrains Mono Variable", "JetBrains Mono", Menlo, monospace; font-size: 12px;
+}
+
+/* ---------- sheet tabs and status bar ---------- */
+.luckysheet-grid-window, .luckysheet-grid-container { background: rgb(var(--panel)) !important; }
+.luckysheet-sheet-area { background: rgb(var(--panel)) !important; border-top: 1px solid rgb(var(--line)) !important; color: rgb(var(--fg-muted)) !important; }
+.luckysheet-sheet-area div.luckysheet-sheets-item { background: transparent !important; color: rgb(var(--fg-muted)) !important; border-color: rgb(var(--line)) !important; }
+.luckysheet-sheet-area div.luckysheet-sheets-item:hover { background: rgb(var(--hover)) !important; color: rgb(var(--fg)) !important; }
+.luckysheet-sheet-area div.luckysheet-sheets-item-active, .luckysheet-sheet-area div.luckysheet-sheets-item-active:hover {
+  background: rgb(var(--raised)) !important; color: rgb(var(--accent)) !important; border-top-color: rgb(var(--accent)) !important;
+}
+.luckysheet-sheets-item-name[contenteditable="true"] { background: rgb(var(--canvas)) !important; color: rgb(var(--fg)) !important; }
+.lucky-button-custom { color: rgb(var(--fg-muted)) !important; }
+.lucky-button-custom:hover { background: rgb(var(--hover)) !important; color: rgb(var(--fg)) !important; }
+.docs-sheet-fade1, .docs-sheet-fade2, .docs-sheet-fade3 { background: transparent !important; }
+.luckysheet-stat-area, .luckysheet-sta-c { background: rgb(var(--panel)) !important; color: rgb(var(--fg-muted)) !important; border-color: rgb(var(--line)) !important; }
+.luckysheet-sta-content, .luckysheet-bottom-content { color: rgb(var(--fg-muted)) !important; }
+.luckysheet-zoom-content { color: rgb(var(--fg-muted)) !important; }
+.luckysheet-zoom-content .luckysheet-zoom-minus:hover, .luckysheet-zoom-content .luckysheet-zoom-plus:hover, .luckysheet-zoom-content .luckysheet-zoom-ratioText:hover { background: rgb(var(--hover)) !important; }
+.luckysheet-zoom-content .luckysheet-zoom-slider .luckysheet-zoom-line, .luckysheet-zoom-content .luckysheet-zoom-slider .luckysheet-zoom-hundred,
+.luckysheet-zoom-minus-icon, .luckysheet-zoom-plus-icon, .luckysheet-zoom-plus-icon::before, .luckysheet-zoom-plus-icon::after { background: rgb(var(--fg-subtle)) !important; }
+.luckysheet-zoom-content .luckysheet-zoom-slider .luckysheet-zoom-cursor { background: rgb(var(--accent)) !important; }
+.luckysheet-print-viewList { display: none !important; }
+
+/* ---------- menus ---------- */
+.luckysheet-cols-menu, .luckysheet-rightgclick-menu, .luckysheet-filter-menu, .luckysheet-mousedown-cancel.luckysheet-cols-menu,
+#luckysheet-dataVerification-dropdown-List, .luckysheet-formula-search-c, .luckysheet-formula-help-c {
+  background: rgb(var(--raised)) !important; color: rgb(var(--fg)) !important; border: 1px solid rgb(var(--line-strong)) !important;
+  border-radius: 8px; box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.5) !important;
+}
+.luckysheet-cols-menu .luckysheet-cols-menuitem, .luckysheet-cols-menu .luckysheet-cols-menuitem-content { color: rgb(var(--fg)) !important; }
+.luckysheet-cols-menu .luckysheet-cols-menuitem-hover, .luckysheet-cols-menu .luckysheet-cols-menuitem:hover,
+.luckysheet-filter-menu .luckysheet-cols-menuitem:hover, #luckysheet-dataVerification-dropdown-List .dropdown-List-item:hover,
+.luckysheet-formula-search-c .luckysheet-formula-search-item-active, #luckysheet-filter-byvalue-select tr:hover td, #luckysheet-pivotTableFilter-byvalue-select tr:hover td {
+  background: rgb(var(--hover)) !important; color: rgb(var(--fg)) !important;
+}
+.luckysheet-menuseparator, .luckysheet-cols-menu .luckysheet-menuseparator { border-top-color: rgb(var(--line)) !important; }
+.luckysheet-cols-menu input, .luckysheet-cols-menu textarea, .luckysheet-cols-menu select {
+  background: rgb(var(--canvas)) !important; color: rgb(var(--fg)) !important; border: 1px solid rgb(var(--line-strong)) !important; border-radius: 4px;
+}
+.luckysheet-formula-search-c .luckysheet-formula-search-item { background: transparent !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important; }
+.luckysheet-formula-search-item .luckysheet-formula-search-detail, .luckysheet-formula-help-content-detail { color: rgb(var(--fg-muted)) !important; }
+.luckysheet-formula-help-title { background: rgb(var(--panel)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important; }
+.luckysheet-arguments-help-parameter-active { background: rgb(var(--accent) / 0.2) !important; }
+#luckysheet-filter-orderby-color-submenu .title { background: rgb(var(--panel)) !important; color: rgb(var(--fg-muted)) !important; }
+
+/* ---------- dialogs and side panels ---------- */
+.luckysheet-modal-dialog-mask { background: rgb(0 0 0 / 0.5) !important; opacity: 1 !important; }
+.luckysheet-modal-dialog {
+  background: rgb(var(--panel)) !important; color: rgb(var(--fg)) !important; border: 1px solid rgb(var(--line-strong)) !important;
+  border-radius: 10px; box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.5) !important;
+}
+.luckysheet-modal-dialog-title, .luckysheet-modal-dialog-title-text { background: transparent !important; color: rgb(var(--fg)) !important; }
+.luckysheet-modal-dialog-content { background: transparent !important; color: rgb(var(--fg)) !important; }
+.luckysheet-modal-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), .luckysheet-modal-dialog textarea, .luckysheet-modal-dialog select,
+.luckysheet-modal-dialog-slider input:not([type="checkbox"]):not([type="radio"]), .luckysheet-modal-dialog-slider select, .luckysheet-datavisual-config-input, .luckysheet-datavisual-config-input-no {
+  background: rgb(var(--canvas)) !important; color: rgb(var(--fg)) !important; border: 1px solid rgb(var(--line-strong)) !important; border-radius: 4px;
+}
+.luckysheet-modal-dialog .range, .luckysheet-modal-dialog .box, .luckysheet-modal-dialog .listbox, .luckysheet-modal-dialog table, .luckysheet-modal-dialog td, .luckysheet-modal-dialog th { border-color: rgb(var(--line)) !important; }
+.luckysheet-modal-dialog-slider, .luckysheet-modal-dialog-slider-content, .luckysheet-modal-dialog-slider-range, .luckysheet-modal-dialog-slider-list,
+.luckysheet-modal-dialog-slider-config .luckysheet-modal-dialog-slider-config-list, #luckysheet-modal-dialog-slider-pivot-move {
+  background: rgb(var(--panel)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important;
+}
+.luckysheet-modal-dialog-slider-title { background: rgb(var(--raised)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important; }
+.luckysheet-modal-dialog-slider-list .luckysheet-modal-dialog-slider-list-item:hover { background: rgb(var(--hover)) !important; }
+.luckysheet-modal-dialog-slider-config-item, .luckysheet-modal-dialog-slider-list-item { color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important; }
+.btn { border-radius: 6px !important; }
+.luckysheet-modal-dialog .btn-default, .luckysheet-modal-dialog-slider .btn-default, .luckysheet-cols-menu .btn-default {
+  background: rgb(var(--raised)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line-strong)) !important; text-shadow: none !important;
+}
+.luckysheet-modal-dialog .btn-primary, .luckysheet-modal-dialog-slider .btn-primary, .luckysheet-cols-menu .btn-primary {
+  background: rgb(var(--accent)) !important; color: rgb(var(--accent-fg)) !important; border-color: rgb(var(--accent)) !important; text-shadow: none !important;
+}
+.luckysheet-modal-dialog .btn-danger { background: rgb(var(--danger)) !important; border-color: rgb(var(--danger)) !important; color: #fff !important; }
+#luckysheet-search-replace #searchAllbox .boxTitle, #luckysheet-CFicons-dialog .box .title, .luckysheet-datavisual-quick-list-title,
+.luckysheet-datavisual-config .luckysheet-datavisual-accordion-title, .luckysheet-datavisual-tabs .luckysheet-datavisual-tab {
+  background: rgb(var(--raised)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line)) !important;
+}
+#luckysheet-search-replace #searchAllbox .boxItem:hover, #luckysheet-search-replace #searchAllbox .boxItem.on { background: rgb(var(--hover)) !important; }
+#luckysheet-search-replace .tabBox span.on { color: rgb(var(--accent)) !important; border-color: rgb(var(--accent)) !important; }
+.luckysheet-filter-options, .luckysheet-flat-menu-button { background: rgb(var(--raised)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line-strong)) !important; }
+#luckysheet-dataVerification-showHintBox { background: rgb(var(--raised)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line-strong)) !important; }
+#luckysheet-tooltip-up, .luckysheet-tooltip-up { background: rgb(var(--fg)) !important; color: rgb(var(--canvas)) !important; }
+.sp-container { background: rgb(var(--raised)) !important; border-color: rgb(var(--line-strong)) !important; }
+.sp-container .sp-input { background: rgb(var(--canvas)) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--line-strong)) !important; }
+.sp-palette-container { border-color: rgb(var(--line)) !important; }
+.luckysheet-loading-mask, #luckysheetloadingdata { background: rgb(var(--panel)) !important; color: rgb(var(--fg-muted)) !important; }
+
+/* ---------- scrollbars ---------- */
+.luckysheet-scrollbars { scrollbar-width: thin; scrollbar-color: rgb(var(--line-strong)) transparent; }
+.luckysheet-scrollbars::-webkit-scrollbar, .luckysheet-scrollbars::-webkit-scrollbar-track { background: transparent !important; }
+.luckysheet-scrollbars::-webkit-scrollbar-thumb { background: rgb(var(--line-strong)) !important; border-radius: 8px; border: 2px solid transparent; background-clip: content-box !important; }
+.luckysheet-scrollbars::-webkit-scrollbar-button { display: none !important; }
+
+/* ---------- the grid in the dark theme ---------- */
+html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1,
+html.dark body[data-sheet-grid="dark"] #luckysheet-input-box,
+html.dark body[data-sheet-grid="dark"] #luckysheet-postil-overshow {
+  filter: invert(0.925) hue-rotate(180deg);
+}
+/* Pictures and charts sit inside the filtered grid: flip them back. */
+html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 .luckysheet-modal-dialog-image,
+html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 .luckysheet-modal-dialog-chart,
+html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 img {
+  filter: invert(1) hue-rotate(180deg) brightness(1.08);
+}
+/* Scrollbars inside the filtered grid take colours that come out right after the flip. */
+html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 .luckysheet-scrollbars { scrollbar-color: #b9b5ad transparent; }
+html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 .luckysheet-scrollbars::-webkit-scrollbar-thumb { background: #b9b5ad !important; background-clip: content-box !important; }

@@ -1,0 +1,6 @@
+{
+  "_comment": "Public keys only. 'dev' is a development key: generate your own with scripts/license_keygen.py before release and remove 'dev'.",
+  "keys": {
+    "dev": "94M2oRZSnf-QxOTuh4W7ysf-d4W0zbvreUsnwzNFfA8"
+  }
+}
