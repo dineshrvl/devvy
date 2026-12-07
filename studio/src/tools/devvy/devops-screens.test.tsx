@@ -206,10 +206,10 @@ describe('Cron Manager', () => {
     expect(merged.map((j: any) => [j.id, j.name, j.onBackend])).toEqual([['a', 'A2', true], ['local-1', 'L', false], ['b', 'B', true]]);
     expect(merged[0].description).toBe('');
   });
-  it('is usable without the backend and says that nothing is executed', async () => {
+  it('is usable without the backend and says schedules run in the desktop app', async () => {
     ax.get.mockImplementation(unreachable);
     await mount('cron-manager');
-    expect(text()).toContain('Nothing is executed from here');
+    expect(text()).toContain('Schedules run in the desktop app');
     expect(text()).toContain('Backend not running');
     await click(button('New job'));
     expect(text()).toContain('Every 5 minutes');
@@ -221,6 +221,31 @@ describe('Cron Manager', () => {
     expect(text()).toContain('Nightly');
     expect(text()).toContain('At 02:00');
     expect(text()).toContain('Backend connected');
+    expect(text()).toContain('does not run them');
+  });
+  it('lists workflow schedules with their status and runs one now on the engine', async () => {
+    const jobs = [
+      { id: 'j1', name: 'Nightly', kind: 'command', trigger: 'cron', expression: '0 2 * * *', command: '/opt/backup.sh', enabled: true, description: null, lastStatus: 'done' },
+      { id: 'w1', name: 'Weather report', kind: 'workflow', trigger: 'interval', intervalMinutes: 15, expression: '', workflowName: 'Weather', enabled: true, nextRun: '2030-01-01T00:00:00Z', lastStatus: 'failed' },
+    ];
+    ax.get.mockImplementation((url: string) => ok(
+      url.endsWith('/cron/status') ? { executes: true, scheduler: true, pro: true, node: { ok: true }, workflows: true, enabled: 2, total: 2 }
+        : url.includes('/runs') ? { runs: [{ id: 'r1', scheduleId: 'w1', status: 'failed', trigger: 'schedule', startedAt: '2026-01-01T00:00:00Z', ms: 1200, error: 'Step get failed' }] }
+          : { jobs }));
+    ax.post.mockImplementation(() => ok({ id: 'r2', status: 'running' }));
+    await mount('cron-manager');
+    expect(text()).toContain('Jobs run on this computer');
+    expect(text()).toContain('Weather report');
+    expect(text()).toContain('Every 15 minutes');
+    expect(text()).toContain('Workflow: Weather');
+    await click([...document.querySelectorAll('[role="button"]')].find((b) => b.textContent?.includes('Weather report')));
+    expect(text()).toContain('Change the schedule, inputs and webhook from the workflow');
+    expect(text()).toContain('Step get failed');
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Run now'));
+    expect(ax.post).toHaveBeenCalledWith('/api/cron/w1/run', {});
+    await click(button('Pause'));
+    expect(ax.patch).toHaveBeenCalledWith('/api/cron/w1/toggle');
+    expect(ax.put).not.toHaveBeenCalled();
   });
 });
 

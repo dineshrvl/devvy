@@ -6,6 +6,7 @@ Everything runs on one VM, with free HTTPS certificates:
 |---|---|
 | https://thedevvy.com | The website (`www.` redirects here) |
 | https://app.thedevvy.com | The app. Its server tools call `/api` on the same address, so no cross-site set-up is needed. |
+| https://api.thedevvy.com | The licence server only (`/api/licensing/*`): activation from the apps, the Razorpay webhook, the thank-you page. See `docs/payments.md`. |
 
 ### DNS (Namecheap → Domain List → thedevvy.com → Advanced DNS)
 
@@ -17,6 +18,7 @@ Everything runs on one VM, with free HTTPS certificates:
 | A Record | `@` | `169.58.149.42` |
 | A Record | `www` | `169.58.149.42` |
 | A Record | `app` | `169.58.149.42` |
+| A Record | `api` | `169.58.149.42` |
 
 Caddy requests the certificates by itself once these resolve, usually within minutes. Until then, browsers show a certificate error.
 
@@ -63,7 +65,7 @@ The VM's Caddy, installed directly on the machine, keeps serving `staging.tharam
 ```bash
 cat >> /etc/caddy/Caddyfile <<'EOF'
 
-thedevvy.com, www.thedevvy.com, app.thedevvy.com {
+thedevvy.com, www.thedevvy.com, app.thedevvy.com, api.thedevvy.com {
 	reverse_proxy 127.0.0.1:8180 {
 		flush_interval -1
 		transport http {
@@ -108,6 +110,32 @@ EOF
 ```
 
 None of these are secret. Do not put passwords or keys in this file. The addresses are not set here; they are repository variables (see "Your own domain").
+
+Usage stats (the dashboard at `https://thedevvy.com/stats.html` and the daily GitHub collector) need two secrets. They go in a separate file that only root and the runner can read; `deploy.sh` passes it to Docker Compose when it exists. See `docs/stats.md` for how to create the GitHub token.
+
+```bash
+cat > /etc/devvy/secrets.env <<'END'
+DEVVY_STATS_TOKEN=<a long random value: openssl rand -hex 24>
+GITHUB_STATS_TOKEN=<fine-grained token, this repository only, Administration: Read-only>
+END
+chown root:runner /etc/devvy/secrets.env && chmod 640 /etc/devvy/secrets.env
+```
+
+### 3b. Licence server and payments (secret, optional)
+
+The `license` container serves `https://api.thedevvy.com/api/licensing/*` from the same image, running only
+`backend/licensing/app.py`. Its secrets (licence signing key, Razorpay keys, SMTP password) go in a separate
+file that only root can read, never in `staging.env` or the repository:
+
+```bash
+install -m 600 -o root -g root /dev/null /etc/devvy/license.env
+nano /etc/devvy/license.env    # the variables are listed in docs/payments.md
+```
+
+Without the file the container still starts and answers 503. After editing it, run the deploy again
+(**Actions → Staging → Run workflow**, or `deploy.sh --no-pull` on the VM): Compose sees the changed settings and
+recreates only the `license` container. (`restart` alone does not reload the file.) Its data (licences, payments,
+supporters) is in the `license_data` volume: back it up.
 
 ### 4. Register the runner with GitHub
 

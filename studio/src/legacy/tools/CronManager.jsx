@@ -9,6 +9,15 @@ import { ConfirmProvider, Spinner, StateDot, useConfirm } from '@/devops/ui';
 import { CRON_PRESETS, cronFieldRange, cronInfo, cronNextRuns, countdown, formatDateTime, localTimeZone, timeZones, toCrontab } from '@/devops/core';
 
 const BLANK = { name: '', expression: '*/5 * * * *', command: '', description: '', enabled: true };
+const isWorkflow = (j) => j?.kind === 'workflow';
+const STATUS_TONE = { done: 'accent', failed: 'warn', running: 'info' };
+
+/** How a job runs, in words: cron jobs use the expression, others their trigger. */
+export function triggerText(j) {
+  if (j?.trigger === 'webhook') return 'When its webhook is called';
+  if (j?.trigger === 'interval') return j.intervalMinutes === 1 ? 'Every minute' : `Every ${j.intervalMinutes} minutes`;
+  return null;
+}
 const localId = () => `local-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Jobs kept in the tab joined with what the backend holds. Backend copies win for shared ids. */
@@ -35,6 +44,8 @@ function CronManagerInner({ tab, setTabs }) {
   const [saving, setSaving] = useState(false);
   const [timeZone, setTimeZone] = useState(tab.data?.timeZone || localTimeZone());
   const [now, setNow] = useState(() => new Date());
+  const [status, setStatus] = useState(null); // what the backend can do: GET /api/cron/status
+  const [runsKey, setRunsKey] = useState(0);
   const alive = useRef(true);
   const jobsRef = useRef(jobs);
   jobsRef.current = jobs;
@@ -52,6 +63,7 @@ function CronManagerInner({ tab, setTabs }) {
       if (!alive.current) return;
       setJobs(mergeJobs(jobsRef.current, Array.isArray(r?.data?.jobs) ? r.data.jobs : []));
       setBackend('up'); setBackendError('');
+      try { const st = await axios.get('/api/cron/status'); if (alive.current) setStatus(st.data); } catch { if (alive.current) setStatus(null); }
     } catch (e) {
       if (!alive.current) return;
       setJobs((prev) => prev.map((j) => ({ ...j, onBackend: false })));
@@ -81,10 +93,10 @@ function CronManagerInner({ tab, setTabs }) {
     [info.valid, draft?.expression, timeZone, Math.floor(now.getTime() / 15000)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const problems = [];
-  if (draft) {
+  if (draft && !isWorkflow(draft)) {
     if (!draft.name.trim()) problems.push('Give the job a name.');
     if (!info.valid) problems.push(info.error);
-    if (!draft.command.trim()) problems.push('Enter the command to run.');
+    if (!(draft.command ?? '').trim()) problems.push('Enter the command to run.');
   }
 
   const save = async () => {
@@ -107,9 +119,11 @@ function CronManagerInner({ tab, setTabs }) {
   };
 
   const toggle = async (j) => {
-    const next = { ...j, enabled: j.enabled === false };
+    let next = { ...j, enabled: j.enabled === false };
     try {
-      if (backend === 'up' && j.onBackend) await push(next);
+      // Workflow schedules and other triggers are switched on the backend as they are (no full update).
+      if (backend === 'up' && j.onBackend && (isWorkflow(j) || (j.trigger && j.trigger !== 'cron'))) next = { ...next, ...(await axios.patch(`/api/cron/${encodeURIComponent(j.id)}/toggle`)).data, onBackend: true };
+      else if (backend === 'up' && j.onBackend) next = { ...next, ...(await push(next)), onBackend: true };
       setJobs((prev) => prev.map((x) => (x.id === j.id ? next : x)));
       if (draft?.id === j.id) setDraft((d) => ({ ...d, enabled: next.enabled }));
     } catch (e) { toast.error(errorText(e)); }
@@ -140,7 +154,15 @@ function CronManagerInner({ tab, setTabs }) {
     if (done) toast.success(`${done} job${done === 1 ? '' : 's'} sent to the backend`);
   };
 
-  const crontab = () => `# Exported from Devvy Cron Manager\n# m h dom mon dow command\n\n${toCrontab(jobs)}`;
+  const runNow = async (j) => {
+    try {
+      await axios.post(`/api/cron/${encodeURIComponent(j.id)}/run`, {});
+      toast.success('Started. The result shows in the history.');
+      setTimeout(() => { setRunsKey((k) => k + 1); void sync(); }, 1000);
+    } catch (e) { toast.error(errorText(e)); }
+  };
+
+  const crontab = () => `# Exported from Devvy Cron Manager\n# m h dom mon dow command\n\n${toCrontab(jobs.filter((j) => !isWorkflow(j) && (!j.trigger || j.trigger === 'cron')))}`;
   const dirty = draft && (() => {
     const orig = jobs.find((j) => j.id === draft.id);
     if (!orig) return true;
@@ -165,11 +187,7 @@ function CronManagerInner({ tab, setTabs }) {
       </Toolbar>
 
       <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5">
-        <Note tone="warn">
-          Nothing is executed from here. The backend only stores job definitions in memory (they are gone when it restarts) and has no scheduler, so "next run" is when the schedule would fire, not a promise that the command runs.
-          To really run the jobs, copy them as crontab (top right) and install them with <code className="font-mono">crontab -e</code>, or use your scheduler of choice. A copy of every job is kept in this tab.
-          {backend === 'error' && backendError ? ` Backend error: ${backendError}` : ''}
-        </Note>
+        <RunNote backend={backend} status={status} backendError={backendError} />
       </div>
 
       <div className="min-h-0 flex-1">
@@ -183,8 +201,10 @@ function CronManagerInner({ tab, setTabs }) {
                     <Button variant="primary" onClick={() => startNew()}><Icon name="Plus" size={13} />New job</Button>
                   </Empty>
                 ) : jobs.map((j) => {
-                  const ji = cronInfo(j.expression);
-                  const next = ji.valid && j.enabled !== false ? cronNextRuns(j.expression, 1, timeZone, now)[0] : null;
+                  const tt = triggerText(j);
+                  const ji = tt ? { valid: true, description: tt } : cronInfo(j.expression);
+                  const stored = j.onBackend && j.nextRun ? new Date(j.nextRun) : null;
+                  const next = j.enabled === false ? null : stored ?? (ji.valid && !tt ? cronNextRuns(j.expression, 1, timeZone, now)[0] : null);
                   return (
                     <div key={j.id} role="button" tabIndex={0} onClick={() => edit(j)} onKeyDown={(e) => { if (e.key === 'Enter') edit(j); }}
                       className={cn('group flex cursor-pointer items-start gap-2 border-b border-line px-3 py-2 hover:bg-hover/60', selectedId === j.id && 'bg-accent/10')}>
@@ -193,21 +213,24 @@ function CronManagerInner({ tab, setTabs }) {
                         <div className="flex items-center gap-2">
                           <span className={cn('truncate text-[13px] font-medium', j.enabled === false ? 'text-fg-muted' : 'text-fg')}>{j.name}</span>
                           {!j.onBackend && <Badge tone="muted">this tab only</Badge>}
+                          {isWorkflow(j) && <Badge tone="info">workflow</Badge>}
+                          {j.running ? <Badge tone="info">running</Badge> : j.lastStatus && <Badge tone={STATUS_TONE[j.lastStatus] ?? 'muted'}>{j.lastStatus}</Badge>}
                           {!ji.valid && <Badge tone="warn">invalid</Badge>}
                         </div>
                         <div className="mt-0.5 flex items-center gap-2 text-xs">
-                          <code className="shrink-0 rounded border border-line bg-raised px-1 font-mono text-2xs text-fg">{j.expression}</code>
+                          {!tt && <code className="shrink-0 rounded border border-line bg-raised px-1 font-mono text-2xs text-fg">{j.expression}</code>}
                           <span className="truncate text-fg-muted">{ji.valid ? ji.description : ji.error}</span>
                         </div>
-                        <div className="mt-0.5 truncate font-mono text-2xs text-fg-subtle" title={j.command}>{j.command}</div>
+                        <div className="mt-0.5 truncate font-mono text-2xs text-fg-subtle" title={isWorkflow(j) ? j.workflowName : j.command}>{isWorkflow(j) ? `Workflow: ${j.workflowName ?? j.name}` : j.command}</div>
                         <div className="mt-0.5 text-2xs text-fg-subtle">
                           {j.enabled === false ? 'Disabled' : next ? <>Next: {formatDateTime(next, timeZone)} <span className="text-accent">({countdown(next.getTime() - now.getTime())})</span></> : 'No upcoming run'}
                           {j.lastRun ? ` · Last run ${formatDateTime(j.lastRun, timeZone)}` : ''}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
-                        <IconButton label="Copy crontab line" icon="Copy" onClick={() => copyText(toCrontab([j]).trim(), 'crontab line copied')} />
-                        <IconButton label="Duplicate" icon="CopyPlus" onClick={() => duplicate(j)} />
+                        {status?.executes && j.onBackend && <IconButton label="Run now" icon="Play" onClick={() => runNow(j)} />}
+                        {!isWorkflow(j) && <IconButton label="Copy crontab line" icon="Copy" onClick={() => copyText(toCrontab([j]).trim(), 'crontab line copied')} />}
+                        {!isWorkflow(j) && <IconButton label="Duplicate" icon="CopyPlus" onClick={() => duplicate(j)} />}
                         <IconButton label="Delete" icon="Trash2" className="hover:text-danger" onClick={() => remove(j)} />
                       </div>
                     </div>
@@ -222,7 +245,22 @@ function CronManagerInner({ tab, setTabs }) {
               <PaneHead title={draft ? (draft.id ? 'Edit job' : 'New job') : 'Job'} right={draft && <>
                 <CopyButton label="Copy crontab line" text={() => toCrontab([draft]).trim()} disabled={!info.valid} />
               </>} />
-              {!draft ? <Empty icon="CalendarClock" title="Select a job" hint="Or create a new one." /> : (
+              {draft && isWorkflow(draft) ? (
+                <div className="scroll-thin min-h-0 flex-1 overflow-auto p-3">
+                  <div className="mx-auto flex max-w-2xl flex-col gap-3 text-xs">
+                    <div className="text-[13px] font-medium text-fg">{draft.name}</div>
+                    <div className="text-fg-muted">Runs the workflow <b className="text-fg">{draft.workflowName ?? draft.name}</b>: {triggerText(draft) ?? (cronInfo(draft.expression).valid ? cronInfo(draft.expression).description : draft.expression)}{draft.timezone && !triggerText(draft) ? ` (${draft.timezone})` : ''}.</div>
+                    <div className="text-fg-muted">Next run: {draft.enabled === false ? 'paused' : draft.nextRun ? formatDateTime(draft.nextRun, timeZone) : draft.trigger === 'webhook' ? 'when its webhook is called' : 'none'}</div>
+                    <Note tone="info">Change the schedule, inputs and webhook from the workflow: open Workflows, then Schedule. A copy of the workflow is saved with the schedule.</Note>
+                    <div className="flex items-center gap-2">
+                      <Button variant="primary" onClick={() => runNow(draft)} disabled={!status?.executes}><Icon name="Play" size={13} />Run now</Button>
+                      <Button onClick={() => toggle(jobs.find((j) => j.id === draft.id) ?? draft)}>{draft.enabled === false ? 'Turn on' : 'Pause'}</Button>
+                      <Button variant="danger" className="ml-auto" onClick={() => remove(jobs.find((j) => j.id === draft.id) ?? draft)}><Icon name="Trash2" size={13} />Delete</Button>
+                    </div>
+                    <JobRuns key={`${draft.id}:${runsKey}`} job={draft} timeZone={timeZone} />
+                  </div>
+                </div>
+              ) : !draft ? <Empty icon="CalendarClock" title="Select a job" hint="Or create a new one." /> : (
                 <div className="scroll-thin min-h-0 flex-1 overflow-auto p-3">
                   <div className="mx-auto flex max-w-2xl flex-col gap-3">
                     <Field label="Name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Nightly backup" /></Field>
@@ -256,7 +294,7 @@ function CronManagerInner({ tab, setTabs }) {
                       </div>
                     </div>
 
-                    <Field label="Command" hint="Stored as text. Devvy does not run it.">
+                    <Field label="Command" hint={status?.executes ? 'Runs in a shell on this computer, from your home folder.' : 'Stored as text. This backend does not run it.'}>
                       <textarea value={draft.command} onChange={(e) => setDraft({ ...draft, command: e.target.value })} rows={3} spellCheck={false} placeholder="/usr/local/bin/backup.sh >> /var/log/backup.log 2>&1"
                         className={cn(inputCls, 'h-auto resize-y py-1.5 font-mono leading-5')} />
                     </Field>
@@ -268,8 +306,10 @@ function CronManagerInner({ tab, setTabs }) {
                       <Button variant="primary" onClick={save} disabled={saving || problems.length > 0 || !dirty}>{saving ? <Spinner /> : <Icon name="Save" size={13} />}{draft.id ? 'Save changes' : 'Create job'}</Button>
                       {draft.id && dirty && <Button variant="ghost" onClick={() => edit(jobs.find((j) => j.id === draft.id))}>Discard changes</Button>}
                       {!draft.id && <Button variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>}
+                      {draft.id && status?.executes && draft.onBackend && <Button onClick={() => runNow(draft)}><Icon name="Play" size={13} />Run now</Button>}
                       {draft.id && <Button variant="danger" className="ml-auto" onClick={() => remove(jobs.find((j) => j.id === draft.id) ?? draft)}><Icon name="Trash2" size={13} />Delete</Button>}
                     </div>
+                    {draft.id && draft.onBackend && <JobRuns key={`${draft.id}:${runsKey}`} job={draft} timeZone={timeZone} />}
 
                     <div className="rounded-lg border border-line">
                       <div className="flex h-8 items-center justify-between border-b border-line px-3">
@@ -297,6 +337,71 @@ function CronManagerInner({ tab, setTabs }) {
           </Panel>
         </PanelGroup>
       </div>
+    </div>
+  );
+}
+
+/** What runs where, given the backend: the desktop engine runs jobs; elsewhere they are only kept. */
+export function RunNote({ backend, status, backendError }) {
+  if (backend === 'up' && status?.executes) {
+    return (
+      <Note tone="info">
+        Jobs run on this computer while the Devvy app is running: commands in a shell, workflows with Node.js.
+        {status.node && !status.node.ok ? ` ${status.node.error}` : ''}
+        {status.pro ? '' : ' Automatic runs are part of Pro; Run now is free.'}
+        {' '}Close the window to the tray (desktop app, Schedule panel option) to keep them running.
+      </Note>
+    );
+  }
+  return (
+    <Note tone="warn">
+      {backend === 'up'
+        ? 'This backend keeps job definitions but does not run them. Schedules run in the desktop app (or on a remote runner).'
+        : 'Schedules run in the desktop app, which keeps an engine on this computer. Here there is none, so jobs are kept in this tab.'}
+      {' '}To run commands elsewhere, copy them as crontab (top right) and install them with <code className="font-mono">crontab -e</code>.
+      {backend === 'error' && backendError ? ` Backend error: ${backendError}` : ''}
+    </Note>
+  );
+}
+
+/** Recent runs of a job, with their logs. */
+function JobRuns({ job, timeZone }) {
+  const [runs, setRuns] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = useCallback(async () => {
+    try { setRuns((await axios.get(`/api/cron/${encodeURIComponent(job.id)}/runs`)).data.runs ?? []); } catch { setRuns([]); }
+  }, [job.id]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!runs?.some((r) => r.status === 'running')) return undefined; const t = setTimeout(load, 2000); return () => clearTimeout(t); }, [runs, load]);
+  return (
+    <div className="rounded-lg border border-line">
+      <div className="flex h-8 items-center justify-between border-b border-line px-3">
+        <span className="eyebrow">History</span>
+        <IconButton label="Reload history" icon="RefreshCw" onClick={load} />
+      </div>
+      {!runs?.length ? <div className="px-3 py-2 text-xs text-fg-subtle">{runs ? 'No runs yet.' : 'Loading'}</div> : (
+        <ul className="max-h-56 divide-y divide-line overflow-auto">
+          {runs.map((r) => (
+            <li key={r.id}>
+              <button type="button" className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-hover/60"
+                onClick={async () => { try { setOpen((await axios.get(`/api/cron/${encodeURIComponent(job.id)}/runs/${encodeURIComponent(r.id)}`)).data); } catch (e) { toast.error(errorText(e)); } }}>
+                <Badge tone={STATUS_TONE[r.status] ?? 'muted'}>{r.status}</Badge>
+                <span className="text-fg">{formatDateTime(r.startedAt, timeZone)}</span>
+                <span className="text-fg-subtle">{r.trigger}</span>
+                {r.ms != null && <span className="text-fg-subtle">{(r.ms / 1000).toFixed(1)} s</span>}
+                <span className="min-w-0 flex-1 truncate text-right text-fg-muted">{r.error || r.summary}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <div className="border-t border-line p-3">
+          <div className="mb-1 flex items-center justify-between text-xs"><span className="font-medium">Run log</span><IconButton label="Close log" icon="X" onClick={() => setOpen(null)} /></div>
+          {open.error && <div className="mb-1 text-xs text-danger">{open.error}</div>}
+          <pre className="max-h-52 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-raised p-2 font-mono text-2xs text-fg">{open.log || open.summary || 'No output.'}</pre>
+        </div>
+      )}
     </div>
   );
 }

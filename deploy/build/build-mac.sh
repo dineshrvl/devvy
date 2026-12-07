@@ -38,6 +38,9 @@ rm -rf dist build
 pyinstaller engine.spec --noconfirm
 python scripts/engine_smoke.py dist/devvy-engine/devvy-engine
 deactivate
+# The workflow runner for scheduled workflows sits next to the engine (docs/workflows-scheduling.md).
+(cd "$ROOT/studio" && npm ci --no-audit --no-fund --loglevel=error && npm run build:runner)
+cp "$ROOT/studio/dist-runner/runner.mjs" dist/devvy-engine/runner.mjs
 (cd dist && rm -f "$ROOT/out/devvy-engine-$VERSION-$PLAT.zip" && ditto -c -k --keepParent devvy-engine "$ROOT/out/devvy-engine-$VERSION-$PLAT.zip")
 cd "$ROOT"
 
@@ -45,7 +48,6 @@ say "App"
 rm -rf studio/src-tauri/engine/devvy-engine
 cp -R backend/dist/devvy-engine studio/src-tauri/engine/devvy-engine
 cd studio
-npm ci --no-audit --no-fund --loglevel=error
 npx tauri build --bundles dmg --ignore-version-mismatches
 cd "$ROOT"
 rm -rf studio/src-tauri/engine/devvy-engine

@@ -3,7 +3,8 @@
 # (host-caddy.snippet); on a VM of its own, add -f compose.standalone.yml instead.
 # Started by .github/workflows/staging.yml on the self-hosted runner, after build-web.sh:
 #   docker compose -f deploy/staging/compose.yml --env-file /etc/devvy/staging.env up -d --build
-# Settings come from /etc/devvy/staging.env on the VM (see README.md); only the stats tokens are secret.
+# Settings come from /etc/devvy/staging.env on the VM (see README.md); none are secret.
+# Secrets (the stats tokens) come from /etc/devvy/secrets.env, which deploy.sh adds when it exists.
 name: devvy-staging
 
 services:
@@ -21,7 +22,7 @@ services:
       DEVVY_MEDIA_MAX_JOBS: ${DEVVY_MEDIA_MAX_JOBS:-2}
       DEVVY_MEDIA_TIMEOUT: ${DEVVY_MEDIA_TIMEOUT:-600}
       # Usage stats (backend/stats, docs/stats.md). Counts go to /data/stats.db on the data volume.
-      # The two tokens are secrets: keep them only in /etc/devvy/staging.env (chmod 600).
+      # The two tokens are secrets: they come from /etc/devvy/secrets.env (see deploy.sh, docs/stats.md).
       # Without DEVVY_STATS_TOKEN the dashboard answers 503; without GITHUB_STATS_TOKEN the daily
       # collector still stores stars, forks and release downloads, but not views and clones.
       DEVVY_STATS_TOKEN: ${DEVVY_STATS_TOKEN:-}
@@ -42,19 +43,54 @@ services:
     mem_limit: ${BACKEND_MEMORY:-3g}
     cpus: ${BACKEND_CPUS:-2}
 
+  # The licence server (activation, refresh, Razorpay webhook and the thank-you page's claim),
+  # served at https://${API_HOST}/api/licensing/*. Same image as the backend, but it runs only
+  # licensing/app.py: none of the backend's other routes exist in this process.
+  # Its secrets (signing key, Razorpay, SMTP) are in /etc/devvy/license.env on the VM, readable
+  # only by root (docs/payments.md). Without that file it starts and answers 503.
+  license:
+    image: devvy-backend:staging
+    restart: unless-stopped
+    entrypoint: ["/usr/bin/tini", "--"]
+    command: ["uvicorn", "licensing.app:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1",
+              "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]
+    env_file:
+      - path: /etc/devvy/license.env
+        required: false
+    environment:
+      DEVVY_LICENSE_DB: /data/licenses.db
+      DEVVY_DATA_DIR: /data/client
+      HOME: /tmp
+      TMPDIR: /tmp
+    volumes:
+      - license_data:/data
+    expose: ["8001"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8001/api/licensing/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   caddy:
     build:
       context: .
       dockerfile: web.Dockerfile
     image: devvy-web:staging
     restart: unless-stopped
-    depends_on: [backend]
+    depends_on: [backend, license]
     # Only the VM's own Caddy reaches this (it handles HTTPS). compose.standalone.yml takes 80 and 443 instead.
     ports: ["127.0.0.1:${WEB_PORT:-8180}:80"]
     environment:
       SITE_PREFIX: ${SITE_PREFIX-http://}
       SITE_HOST: ${SITE_HOST:-thedevvy.com}
       APP_HOST: ${APP_HOST:-app.thedevvy.com}
+      API_HOST: ${API_HOST:-api.thedevvy.com}
       MAX_BODY: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}MB
     volumes:
       - caddy_data:/data
@@ -62,5 +98,7 @@ services:
 
 volumes:
   data:
+  # Licences, payments and supporters (SQLite). Back this up: it cannot be rebuilt.
+  license_data:
   caddy_data:
   caddy_config:

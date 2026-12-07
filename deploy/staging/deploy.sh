@@ -66,6 +66,9 @@ fi
 echo "==> Starting the containers (only changed ones restart)"
 ARGS=(-f deploy/staging/compose.yml)
 [ -f "$ENV_FILE" ] && ARGS+=(--env-file "$ENV_FILE")
+# Secrets (the stats tokens, docs/stats.md) live apart from the settings, readable only by root and the runner.
+SECRETS_FILE=/etc/devvy/secrets.env
+[ -f "$SECRETS_FILE" ] && ARGS+=(--env-file "$SECRETS_FILE")
 docker compose "${ARGS[@]}" up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
 

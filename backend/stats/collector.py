@@ -21,7 +21,7 @@ Settings (environment variables):
     DEVVY_STATS_OPENVSX_ID    namespace.name on Open VSX (unset: skipped)
     DEVVY_STATS_COLLECT       1 to run the daily collector in the server (default: on in public mode)
 
-Run once by hand:  python -m stats.collector   (in the backend container: docker compose exec backend python -m stats.collector)
+Run once by hand:  python -m stats   (in the backend container: docker compose exec backend python -m stats)
 """
 from __future__ import annotations
 
@@ -226,7 +226,3 @@ async def stop() -> None:
         _task.cancel()
         _task = None
 
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
-    print(json.dumps(asyncio.run(collect_all()), indent=2))

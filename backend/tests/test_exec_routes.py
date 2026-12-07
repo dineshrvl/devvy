@@ -201,3 +201,15 @@ def test_engine_needs_its_key():
     assert c.post("/api/studio/exec/python", json={"code": "output = 1"}).status_code == 401
     r = c.post("/api/studio/exec/python", json={"code": "output = 1", "python": sys.executable}, headers={"X-Devvy-Key": "k3y"})
     assert r.status_code == 200 and r.json()["output"] == 1
+
+
+def test_frozen_engine_gives_children_their_own_library_path(monkeypatch):
+    from studio.exec_routes import child_env
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/bundle")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/usr/lib/mine")
+    monkeypatch.setenv("DYLD_LIBRARY_PATH", "/bundle")
+    monkeypatch.delenv("DYLD_LIBRARY_PATH_ORIG", raising=False)
+    env = child_env({"CITY": "Oslo", "BAD=NAME": "x"})
+    assert env["LD_LIBRARY_PATH"] == "/usr/lib/mine" and "DYLD_LIBRARY_PATH" not in env
+    assert env["CITY"] == "Oslo" and "BAD=NAME" not in env

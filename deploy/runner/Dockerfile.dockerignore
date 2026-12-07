@@ -1,0 +1,14 @@
+# Context for deploy/runner/Dockerfile (built from the repository root).
+**/node_modules
+**/__pycache__
+**/.venv*
+**/.pytest_cache
+studio/dist
+studio/dist-*
+studio/src-tauri
+backend/dist*
+backend/build
+website
+extension
+out
+.git

@@ -6,7 +6,7 @@ import { Container } from './ui';
 const COLS = [
   { title: 'Product', links: [['Open the app', SITE.appUrl], ['Download', '#download'], ['All tools', '/tools/'], ['Tools by category', '/tools/#categories'], ['Pricing', '#pricing'], ['Enterprise', '#enterprise'], ['Request a tool', '#request'], ['VS Code extension', DOWNLOADS.extension.marketplace]] },
   { title: 'Open source', links: [['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['AGPL v3', LICENSING.agpl], ['Commercial licence', LICENSING.commercial], ['Third-party notices', LICENSING.notices]] },
-  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['Buy me a coffee', SPONSOR.buyMeACoffee], ['Supporters wall', '#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
+  { title: 'Support', links: [['Contact', `mailto:${SITE.email}`], ['Report a bug', `${SITE.github}/issues`], ['Buy me a coffee', SPONSOR.buyMeACoffee || '#coffee'], ['Supporters wall', '#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
 ];
 
 /** `base`: '' on the home page, '/' on other pages, so #section links become /#section. */

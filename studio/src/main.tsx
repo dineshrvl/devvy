@@ -14,6 +14,9 @@ import { useStore } from './state/store';
 import { openToolFromUrl } from './platform/deeplink';
 import { HostedChrome } from './shell/HostedGate';
 
+// Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
+if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
+
 // A tab left open across a deploy asks for code files the new deploy no longer has. Reload once to
 // pick up the new version, instead of showing a tool that cannot load. At most once a minute, so a
 // file that is really missing does not reload in a loop.

@@ -84,6 +84,8 @@ export const useStore = create<State>()(
       openEntry(slug, opts) {
         const e = findEntry(slug);
         if (!e) return;
+        // Visit counting on the hosted web app only (s.js is loaded there alone; see main.tsx).
+        (window as unknown as { devvyTrack?: (ev: string, p?: Record<string, string>) => void }).devvyTrack?.('open-tool', { tool: e.tool.id });
         const { tabs, recents } = get();
         const nextRecents = [slug, ...recents.filter((r) => r !== slug)].slice(0, 30);
         const existing = !opts?.newTab && tabs.find((t) => t.toolId === e.tool.id);

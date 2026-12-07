@@ -69,6 +69,15 @@ def child_env(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
     env.pop("PYTHONHOME", None)  # set inside a frozen app; would break the user's own Python
+    if getattr(sys, "frozen", False):
+        # PyInstaller points the library path at its own bundle and keeps the original in *_ORIG.
+        # Programs the user runs must get their own libraries back.
+        for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            orig = env.pop(var + "_ORIG", None)
+            if orig is not None:
+                env[var] = orig
+            else:
+                env.pop(var, None)
     for k, v in (extra or {}).items():
         if k and "=" not in k and "\0" not in k:
             env[k] = v

@@ -1,15 +1,19 @@
 mod engine;
+mod tray;
 
 use std::sync::Arc;
 
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
-    .invoke_handler(tauri::generate_handler![engine::engine_connection, engine::engine_status, engine::engine_restart])
+    .invoke_handler(tauri::generate_handler![
+      engine::engine_connection, engine::engine_status, engine::engine_restart,
+      tray::background_settings, tray::set_background_settings
+    ])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -37,15 +41,38 @@ pub fn run() {
 
       engine::spawn_watcher(Arc::clone(&engine), app.handle().clone());
       app.manage(engine);
+
+      // Keep running in the background for scheduled workflows (tray icon), if the user chose it.
+      let bg = Arc::new(tray::Background::new(engine::data_dir()));
+      if bg.keep_running() {
+        if let Err(e) = tray::install_safely(app.handle(), true) {
+          log::warn!("{e}");
+        }
+      }
+      app.manage(bg);
       Ok(())
+    })
+    .on_window_event(|window, event| {
+      if let WindowEvent::CloseRequested { api, .. } = event {
+        if window.label() == "main" && tray::should_hide_on_close(window.app_handle()) {
+          api.prevent_close();
+          let _ = window.hide();
+        }
+      }
     })
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
     .run(|app, event| {
-      if let RunEvent::Exit = event {
-        if let Some(engine) = app.try_state::<Arc<engine::Engine>>() {
-          engine.shutdown();
+      match event {
+        RunEvent::Exit => {
+          if let Some(engine) = app.try_state::<Arc<engine::Engine>>() {
+            engine.shutdown();
+          }
         }
+        // macOS: clicking the Dock icon brings back a window hidden to the menu bar.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => tray::show_main(app),
+        _ => {}
       }
     });
 }

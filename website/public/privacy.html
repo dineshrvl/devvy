@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy · Devvy Studio</title><link rel="icon" href="/favicon.png"><style>body{font:15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#1d2125;background:#fff}h1{font-size:28px}h2{font-size:18px;margin-top:28px}a{color:#0d8a63}.muted{color:#666;font-size:13px}@media(prefers-color-scheme:dark){body{background:#16181b;color:#e6e8ea}.muted{color:#999}a{color:#3fd29b}}</style></head><body><p><a href="/">← Devvy Studio</a></p><h1>Privacy</h1>
-<p class="muted">Last updated: 6 December 2026</p>
+<p class="muted">Last updated: 7 December 2026</p>
 <p>Devvy Studio is built so that your files and data stay with you. This page says exactly what leaves your device, and when.</p>
 
 <h2>Tools run on your device</h2>
@@ -7,13 +7,23 @@
 
 <h2>What we receive</h2>
 <ul>
-<li><b>Website and web app visits.</b> Our server sees the requests your browser makes (IP address, the page asked for, browser type), as any website does. We keep these logs for at most 30 days, for security and to fix faults. We use no analytics, advertising or tracking cookies.</li>
+<li><b>Website and web app visits.</b> Our server sees the requests your browser makes (IP address, the page asked for, browser type), as any website does. We keep these logs for at most 30 days, for security and to fix faults. We use no advertising or tracking cookies, and no third-party analytics.</li>
 <li><b>Update checks.</b> The desktop app and the extension check thedevvy.com for new versions and tool packs about once a day. That request carries no personal data beyond what any web request carries.</li>
 <li><b>Licences.</b> When you activate Pro or Enterprise, the app sends your licence key, a random device id and your computer's name, so the licence can be limited to your devices. When you buy, we keep your name, email and the order details to issue and support the licence.</li>
 <li><b>Payments.</b> Payments are handled by our payment provider (Razorpay). We never see or store your card details.</li>
 <li><b>Accounts (web app, optional).</b> If you create an account, we store your email address to sign you in. Accounts are provided by Supabase.</li>
 <li><b>Server tool trial (web app, optional).</b> If you use a heavy tool on our servers while signed in, the file you choose is uploaded to process it and deleted as soon as the result is sent back.</li>
 <li><b>Tool requests and email.</b> "Request a tool" opens an email to us; we receive what you write.</li>
+</ul>
+
+<h2>Visit counting</h2>
+<p>To know how many people use Devvy Studio, our own server counts visits to the website and the web app. It is built to count, not to follow anyone:</p>
+<ul>
+<li><b>What is counted:</b> the page (its path, without query or fragment), the site that sent you (its name only, such as reddit.com), whether the screen is phone, tablet or desktop size, and your country if our network provider reports it. In the web app we also count which tools are opened, and on the website which download buttons are clicked. Only daily totals are kept.</li>
+<li><b>No cookies, nothing stored on your device.</b> No cookie, local storage or device identifier is used.</li>
+<li><b>No IP addresses stored.</b> To count each visitor once a day, your IP address and browser name are combined with a random value that changes every day and turned into a one-way code (a hash). Only the code is kept, and only until the day ends; then it and the day's random value are deleted, so visits cannot be linked across days or back to you.</li>
+<li><b>Do Not Track is respected.</b> If your browser sends Do Not Track or Global Privacy Control, nothing is counted. Automated visitors (bots) are not counted either.</li>
+<li>The desktop app and the VS Code extension count nothing. For GitHub and the extension marketplaces we read only the public totals those services show us (stars, forks, downloads, page views).</li>
 </ul>
 
 <h2>Google, Microsoft and Dropbox accounts</h2>

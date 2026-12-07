@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- The licence server that hands out the key. Razorpay redirects here after payment (docs/payments.md). -->
+<meta name="devvy-api" content="https://api.thedevvy.com">
+<title>Thank you · Devvy Studio</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --canvas: 10 11 13; --panel: 15 16 19; --raised: 22 24 28; --line: 34 37 43; --line-strong: 48 52 60;
+          --fg: 232 234 238; --muted: 160 166 178; --subtle: 110 116 130; --accent: 16 185 129; --accent-fg: 4 20 14; --danger: 248 113 113; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--fg)); }
+  body { font: 15px/1.6 "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; padding: 48px 20px;
+         background-image: radial-gradient(600px 300px at 50% -80px, rgb(var(--accent) / 0.16), transparent); }
+  a { color: rgb(var(--accent)); }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 32px; text-decoration: none; color: inherit; font-weight: 600; }
+  header img { width: 28px; height: 28px; }
+  main { width: 100%; max-width: 560px; background: rgb(var(--panel)); border: 1px solid rgb(var(--line)); border-radius: 16px; padding: 32px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 8px; }
+  p { margin: 0 0 14px; color: rgb(var(--muted)); }
+  .key { display: flex; gap: 8px; margin: 20px 0 8px; }
+  .key code { flex: 1; font: 15px/1.4 "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace; letter-spacing: .02em;
+              background: rgb(var(--raised)); border: 1px solid rgb(var(--line-strong)); border-radius: 10px; padding: 12px 14px;
+              color: rgb(var(--fg)); user-select: all; word-break: break-all; }
+  button, .btn { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
+                 background: rgb(var(--accent)); color: rgb(var(--accent-fg)); text-decoration: none; display: inline-block; }
+  button.ghost { background: rgb(var(--raised)); color: rgb(var(--fg)); border: 1px solid rgb(var(--line-strong)); }
+  .note { font-size: 13px; color: rgb(var(--subtle)); }
+  ol { padding-left: 20px; margin: 16px 0; color: rgb(var(--muted)); }
+  ol li { margin: 6px 0; }
+  ol b { color: rgb(var(--fg)); font-weight: 600; }
+  .err { color: rgb(var(--danger)); }
+  form { display: flex; gap: 8px; margin: 16px 0; }
+  input { flex: 1; font: inherit; color: rgb(var(--fg)); background: rgb(var(--raised)); border: 1px solid rgb(var(--line-strong));
+          border-radius: 10px; padding: 10px 12px; }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgb(var(--line-strong)); border-top-color: rgb(var(--accent));
+          display: inline-block; vertical-align: -4px; margin-right: 8px; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  footer { margin-top: 24px; font-size: 13px; color: rgb(var(--subtle)); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<a href="/"><header><img src="/favicon.svg" alt=""><span>Devvy Studio</span></header></a>
+<main id="view" aria-live="polite">
+  <h1><span class="spin"></span>Confirming your payment…</h1>
+  <p>This takes a few seconds.</p>
+</main>
+<footer>Questions? <a href="mailto:hello@thedevvy.com">hello@thedevvy.com</a></footer>
+
+<script>
+(function () {
+  var CONTACT = 'hello@thedevvy.com';
+  var meta = document.querySelector('meta[name="devvy-api"]');
+  var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var API = local ? '' : (meta && meta.content || '').replace(/\/$/, '');
+  var q = new URLSearchParams(location.search);
+  var FIELDS = ['razorpay_payment_id', 'razorpay_order_id', 'razorpay_subscription_id', 'razorpay_payment_link_id',
+                'razorpay_payment_link_reference_id', 'razorpay_payment_link_status', 'razorpay_signature'];
+  var params = {};
+  FIELDS.forEach(function (f) { if (q.get(f)) params[f] = q.get(f); });
+  var paymentId = params.razorpay_payment_id || params.razorpay_subscription_id || '';
+  var view = document.getElementById('view');
+  var tries = 0;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function show(html) { view.innerHTML = html; }
+  function forget() { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+
+  var STEPS = '<ol>' +
+    '<li>Open <b>Devvy Studio</b> (the desktop app) or the <b>Devvy Studio extension</b> in VS Code.</li>' +
+    '<li>Go to <b>Settings → Licence</b>.</li>' +
+    '<li>Paste the key and choose <b>Activate</b>. It needs the internet once; after that Pro works offline.</li></ol>';
+
+  function coffee(name) {
+    var body = 'Hello,\n\nI just bought a coffee' + (paymentId ? ' (payment ' + paymentId + ')' : '') +
+      '.\n\nGitHub username (for the supporter badge): \nRequest or issue to prioritise (link): \n';
+    var mail = 'mailto:' + CONTACT + '?subject=' + encodeURIComponent('Coffee supporter') + '&body=' + encodeURIComponent(body);
+    show('<h1>Thank you' + (name ? ', ' + esc(name.split(' ')[0]) : '') + '! ☕</h1>' +
+      '<p>Your coffee keeps Devvy Studio free and open. It unlocks no features: it is a thank-you, and it moves one of your tool requests or bug reports to the front of the queue.</p>' +
+      '<p>If you did not add them when paying, send us your GitHub username (for the supporter badge) and a link to the request you want prioritised.</p>' +
+      '<p><a class="btn" href="' + mail + '">Send my GitHub username and request</a></p>');
+    forget();
+  }
+
+  function keyView(d) {
+    var title = d.product === 'subscription' ? 'Welcome to Devvy Studio Pro' : 'Your Founder licence is ready';
+    var period = d.product === 'subscription'
+      ? 'Your licence stays active while your monthly subscription is paid.'
+      : 'Every Pro feature that ships until ' + esc(d.support_until) + ' is yours, and the version you have keeps working forever.';
+    show('<h1>' + title + '</h1><p>' + period + '</p>' +
+      '<div class="key"><code id="key">' + esc(d.key) + '</code><button id="copy" type="button">Copy</button></div>' +
+      '<p class="note">Copy it now: this page shows the key only once. ' +
+      (d.emailed ? 'We have also emailed it to ' + esc(d.email_hint) + '.' : 'We are also emailing it to ' + esc(d.email_hint) + '.') +
+      ' Works on up to ' + esc(d.max_devices) + ' of your devices.</p>' +
+      '<h2 style="font-size:16px;margin:24px 0 0">Activate it</h2>' + STEPS +
+      '<p class="note">No desktop app yet? <a href="/#download">Download Devvy Studio</a>.</p>');
+    document.getElementById('copy').onclick = function () {
+      var b = this, text = document.getElementById('key').textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 2000);
+      }, function () {
+        var r = document.createRange(); r.selectNodeContents(document.getElementById('key'));
+        var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      });
+    };
+    forget();
+  }
+
+  function emailForm(msg) {
+    show('<h1>Thank you for your purchase</h1>' +
+      '<p>' + esc(msg || 'Enter the email address you paid with to show your licence key.') + '</p>' +
+      '<form id="ef"><input id="em" type="email" required autocomplete="email" placeholder="you@example.com"><button type="submit">Show my key</button></form>' +
+      '<p class="note">Your key has also been emailed to that address.</p>');
+    document.getElementById('ef').onsubmit = function (e) {
+      e.preventDefault(); params.email = document.getElementById('em').value.trim(); claim();
+    };
+  }
+
+  function message(title, text, isErr) {
+    show('<h1>' + esc(title) + '</h1><p' + (isErr ? ' class="err"' : '') + '>' + text + '</p>' +
+      '<p class="note">Payment reference: ' + esc(paymentId || 'none') + '. Write to <a href="mailto:' + CONTACT + '">' + CONTACT + '</a> and we will sort it out.</p>');
+  }
+
+  function claim() {
+    tries++;
+    fetch(API + '/api/licensing/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { code: r.status, d: d }; }); })
+      .then(function (res) {
+        var d = res.d || {};
+        if (res.code === 202 || d.status === 'pending') {
+          if (tries < 8) { setTimeout(claim, 3000); return; }
+          return message('Almost there', 'Your payment is still being confirmed. Your key will arrive by email within a few minutes; you can also reload this page.');
+        }
+        if (res.code === 401 || d.status === 'email_required') return emailForm();
+        if (res.code === 403) return emailForm(d.detail || 'That email does not match this payment.');
+        if (res.code >= 400) return message('We could not confirm this payment', esc(d.detail || 'Something went wrong.') + ' If you paid, your key is emailed to you.', true);
+        if (d.product === 'coffee') return coffee(d.name);
+        if (d.status === 'ok' && d.key) return keyView(d);
+        if (d.status === 'claimed') return message('Your key was already shown',
+          'For your security the key is shown only once. It ends in ' + esc(d.key_hint) + ' and was ' + (d.emailed ? 'emailed' : 'sent') + ' to ' + esc(d.email_hint) + '. Check your inbox (and spam folder).');
+        if (d.status === 'revoked') return message('This licence is no longer active', 'This payment was refunded or the licence was revoked.', true);
+        return message('Thank you!', esc(d.detail || 'We received your payment and will email your key shortly.'));
+      })
+      .catch(function () {
+        if (tries < 4) { setTimeout(claim, 3000); return; }
+        message('We could not reach our server', 'Your payment is safe. Your key will arrive by email; you can also reload this page in a minute.', true);
+      });
+  }
+
+  if (q.get('product') === 'coffee') return coffee('');
+  if (!paymentId) return message('Thank you!', 'If you have just paid, your licence key is on its way to your email.');
+  claim();
+})();
+</script>
+</body>
+</html>

@@ -63,6 +63,24 @@ engine_windows() {
     chown -R '"$uid:$gid"' dist-win'
 }
 
+# The workflow runner (studio: npm run build:runner), one file that scheduled workflows run with
+# Node. It ships inside the engine folder, so both the app and the engine zip (VS Code) have it.
+runner_js() {
+  [ -f studio/dist-runner/runner.mjs ] && [ -n "${RUNNER_BUILT:-}" ] && return
+  echo "==> Workflow runner (runner.mjs)"
+  docker build -q -t devvy-desktop-builder -f deploy/build/Dockerfile.desktop deploy/build >/dev/null
+  docker run --rm -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -w /src/studio devvy-desktop-builder bash -c "
+    set -e
+    npm ci --no-audit --no-fund --loglevel=error
+    npm run build:runner
+    chown -R $uid:$gid /src/studio/node_modules /src/studio/dist-runner"
+  RUNNER_BUILT=1
+}
+add_runner() { # dist-dir
+  runner_js
+  cp studio/dist-runner/runner.mjs "backend/$1/devvy-engine/runner.mjs"
+}
+
 zip_engine() { # dir platform
   local name="devvy-engine-$VERSION-$2.zip"
   rm -f "$OUT/$name"
@@ -139,8 +157,8 @@ PY
 }
 
 # Windows first: it is what most people download.
-if want windows; then engine_cached dist-win windows-x64 engine_windows; zip_engine dist-win windows-x64; app windows-x64 dist-win; fi
-if want linux; then engine_cached dist-linux linux-x64 engine_linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
+if want windows; then engine_cached dist-win windows-x64 engine_windows; add_runner dist-win; zip_engine dist-win windows-x64; app windows-x64 dist-win; fi
+if want linux; then engine_cached dist-linux linux-x64 engine_linux; add_runner dist-linux; zip_engine dist-linux linux-x64; app linux-x64 dist-linux; fi
 if want vsix || [ "$ONLY" = all ]; then vsix; fi
 manifest
 echo "==> Done in $((SECONDS - t0)) s"; ls -la "$OUT"

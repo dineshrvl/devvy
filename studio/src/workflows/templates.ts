@@ -1,4 +1,8 @@
-/** Ready-made workflows. All but the API one run without the backend. */
+/**
+ * Ready-made workflows. Most run without the backend. The API examples use public APIs that need no
+ * key; Python, shell and SSH steps need the local engine (desktop app or VS Code); the AI examples
+ * need a key in a secret variable (or Ollama).
+ */
 import { newWorkflow, uid, type Edge, type Graph, type Step, type Workflow } from './model';
 
 const COL = 300, ROW = 150;
@@ -12,6 +16,81 @@ const edge = (a: string, ap: string, b: string, bp: string): Edge => ({ id: uid(
 
 const b64url = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 export const SAMPLE_JWT = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: '1234567890', name: 'Ada Lovelace', iat: 1767225600, exp: 4102444800 })}.c2lnbmF0dXJlLW5vdC1jaGVja2Vk`;
+
+// Shared settings for the API, code and AI examples.
+const GET = { method: 'GET', headers: 'Accept: application/json', bodyType: 'none', auth: 'none', timeout: 30, follow: true, verifyTls: true, failOnStatus: true };
+const RETRY: Partial<Step> = { retry: { attempts: 3, delayMs: 1000, backoff: 2 } };
+const PY = { named: '', python: '', cwd: '', parseJson: true, failOnExit: true, timeout: 60 };
+const AI = { provider: 'anthropic', model: '', apiKey: '', system: '', json: false, maxTokens: 1024, timeout: 120 };
+
+const COMBINE = `{
+  "country": "{{steps.facts.body[0].name.common}}",
+  "capital": "{{steps.facts.body[0].capital | first}}",
+  "region": "{{steps.facts.body[0].region}}",
+  "population": "{{steps.facts.body[0].population}}",
+  "currency": "{{steps.facts.body[0].currencies | keys | first}}",
+  "per_us_dollar": "{{steps.rates.body.rates[(steps.facts.body[0].currencies | keys | first)]}}",
+  "rates_updated": "{{steps.rates.body.time_last_update_utc}}",
+  "temperature_c": "{{steps.weather.body.current.temperature_2m}}",
+  "wind_kmh": "{{steps.weather.body.current.wind_speed_10m}}"
+}`;
+
+const PY_STATS = `# input is the list of posts from the API request.
+import csv, io, statistics
+from collections import defaultdict
+
+lengths = defaultdict(list)
+for post in input:
+    lengths[post["userId"]].append(len(post["body"]))
+
+rows = [
+    {"user": user, "posts": len(v), "avg_length": round(statistics.mean(v), 1), "longest": max(v)}
+    for user, v in sorted(lengths.items())
+]
+print(f"{len(rows)} users, {sum(r['posts'] for r in rows)} posts")
+
+buf = io.StringIO()
+writer = csv.DictWriter(buf, fieldnames=["user", "posts", "avg_length", "longest"], lineterminator="\\n")
+writer.writeheader()
+writer.writerows(rows)
+output = buf.getvalue()
+`;
+
+const JS_TIDY = `// input is the list of comments. Keep what the AI needs, on one line each.
+return input.map((c) => ({ id: c.id, from: c.email, text: c.body.replace(/\\s+/g, ' ').trim() }));
+`;
+
+const PY_REPORT = `# input is the AI's labels; inputs["comments"] is the tidied list (a named input).
+from collections import Counter
+
+labels = {item["id"]: item for item in input}
+rows = []
+for c in inputs["comments"]:
+    label = labels.get(c["id"], {})
+    rows.append({"id": c["id"], "from": c["from"], "sentiment": label.get("sentiment", "unknown"), "topic": label.get("topic", "")})
+
+counts = Counter(r["sentiment"] for r in rows)
+output = {"total": len(rows), "sentiment": dict(counts), "rows": rows}
+`;
+
+const JS_DF = `// input is what "uptime && df -hP" printed. Find each disk and how full it is.
+const lines = String(input).split('\\n').filter(Boolean);
+const uptime = lines.find((l) => /load average/.test(l))?.trim() ?? '';
+const disks = lines
+  .filter((l) => /\\d+%/.test(l) && !/^Filesystem/.test(l))
+  .map((l) => { const p = l.trim().split(/\\s+/); return { filesystem: p[0], size: p[1], used: p[2], avail: p[3], percent: parseInt(p[4], 10), mount: p.slice(5).join(' ') }; })
+  .filter((d) => !/^(tmpfs|devtmpfs|overlay|udev)$/.test(d.filesystem));
+const fullest = disks.reduce((a, d) => (d.percent > (a?.percent ?? -1) ? d : a), null) ?? { percent: 0, mount: '(none)', avail: '' };
+console.log(\`\${disks.length} disks, fullest \${fullest.mount} at \${fullest.percent}%\`);
+return { uptime, disks, fullest };
+`;
+
+const JS_ALERT = `const d = input.fullest;
+return \`ALERT: \${d.mount} on \${inputs.host} is \${d.percent}% full (\${d.avail} free). \${input.uptime}\`;
+`;
+
+const JS_FINE = `return \`OK: every disk on \${inputs.host} is below \${inputs.limit}% (fullest: \${input.fullest.mount} at \${input.fullest.percent}%).\`;
+`;
 
 export interface Template {
   id: string;
@@ -164,6 +243,124 @@ export const TEMPLATES: Template[] = [
         output('result', 'CSV', at(5)),
       ],
       edges: [edge('csv', 'value', 'rows', 'text'), edge('rows', 'output', 'keep', 'data'), edge('keep', 'output', 'order', 'data'), edge('order', 'output', 'csv_out', 'data'), edge('csv_out', 'output', 'result', 'value')],
+    }),
+  },
+  // ---------- API examples ----------
+  {
+    id: 'api-weather', name: 'Fetch from one API: a weather forecast table',
+    description: 'GET a public JSON API (Open-Meteo, no key) -> pick the daily fields -> table. Change the latitude and longitude for your city.',
+    needs: 'Network access.',
+    build: () => ({
+      steps: [
+        input('latitude', 'Latitude', at(0), 'number', '52.52'),
+        input('longitude', 'Longitude', at(0, 1), 'number', '13.41'),
+        step('forecast', 'http', 'Get forecast', at(1), { ...GET, url: 'https://api.open-meteo.com/v1/forecast', query: 'latitude={{inputs.latitude}}\nlongitude={{inputs.longitude}}\ndaily=temperature_2m_max,temperature_2m_min,precipitation_sum\ntimezone=auto', assertions: 'status == 200' }, {}, RETRY),
+        step('days', 'map', 'One row per day', at(2), { template: '{"date": "{{item}}", "max_c": "{{steps.forecast.body.daily.temperature_2m_max[index]}}", "min_c": "{{steps.forecast.body.daily.temperature_2m_min[index]}}", "rain_mm": "{{steps.forecast.body.daily.precipitation_sum[index]}}"}' }, { data: '{{steps.forecast.body.daily.time}}' }),
+        step('table', 'to-table', 'Make table', at(3)),
+        output('result', 'Forecast', at(4)),
+      ],
+      edges: [edge('days', 'output', 'table', 'data'), edge('table', 'output', 'result', 'value')],
+      notes: [{ id: uid('n_'), text: 'The API answers with one list per field (daily.time, daily.temperature_2m_max...). "One row per day" walks the dates and reads the other lists at the same index.', position: { x: COL, y: -130 } }],
+    }),
+  },
+  {
+    id: 'api-combine', name: 'Combine several APIs: weather, country facts and exchange rates',
+    description: 'Three public APIs called at the same time (Open-Meteo weather, REST Countries, open.er-api.com rates; no keys) -> one combined record -> output.',
+    needs: 'Network access.',
+    build: () => ({
+      steps: [
+        input('country', 'Country', at(0), 'text', 'Japan', true),
+        input('latitude', 'Latitude', at(0, 1), 'number', '35.68'),
+        input('longitude', 'Longitude', at(0, 2), 'number', '139.69'),
+        step('weather', 'http', 'Weather now', at(1, 0), { ...GET, url: 'https://api.open-meteo.com/v1/forecast', query: 'latitude={{inputs.latitude}}\nlongitude={{inputs.longitude}}\ncurrent=temperature_2m,wind_speed_10m' }, {}, RETRY),
+        step('facts', 'http', 'Country facts', at(1, 1), { ...GET, url: 'https://restcountries.com/v3.1/name/{{inputs.country | urlencode}}', query: 'fields=name,capital,population,currencies,region' }, {}, RETRY),
+        step('rates', 'http', 'Exchange rates', at(1, 2), { ...GET, url: 'https://open.er-api.com/v6/latest/USD' }, {}, RETRY),
+        step('combine', 'value', 'Combine', at(2, 1), { type: 'json', value: COMBINE }),
+        output('result', 'Summary', at(3, 1)),
+      ],
+      edges: [edge('combine', 'value', 'result', 'value')],
+      notes: [{ id: uid('n_'), text: 'The three requests do not depend on each other, so they run in parallel. "Combine" reads all three with {{steps.<name>.body...}} templates.', position: { x: COL, y: -130 } }],
+    }),
+  },
+  {
+    id: 'api-python-csv', name: 'API -> Python -> CSV file',
+    description: 'Fetch JSON (JSONPlaceholder posts) -> a Python step works out statistics per user with the csv and statistics modules -> download stats.csv and show it as a table.',
+    needs: 'The desktop app or VS Code (the Python step runs on your computer).',
+    build: () => ({
+      steps: [
+        step('posts', 'http', 'Get posts', at(0), { ...GET, url: 'https://jsonplaceholder.typicode.com/posts' }, {}, RETRY),
+        step('stats', 'python', 'Stats per user', at(1), { ...PY, code: PY_STATS }),
+        step('preview', 'parse', 'Read CSV', at(2, 1), { format: 'csv' }),
+        output('file', 'stats.csv', at(2), 'download', 'stats.csv'),
+        output('table', 'Table', at(3, 1)),
+      ],
+      edges: [edge('posts', 'body', 'stats', 'input'), edge('stats', 'output', 'file', 'value'), edge('stats', 'output', 'preview', 'text'), edge('preview', 'output', 'table', 'value')],
+      notes: [{ id: uid('n_'), text: 'In a Python step, input is the upstream value. Set output = ... to pass a result on. Your own python3 is used, so pip packages such as pandas work too.', position: { x: COL, y: -130 } }],
+    }),
+  },
+  {
+    id: 'api-ai-summary', name: 'API -> AI summary of Hacker News',
+    description: 'Top Hacker News stories (for each: fetch the story) -> an AI step summarises the themes -> text. Create a secret variable ANTHROPIC_API_KEY in your environment and turn on Use secret variables for this workflow, or switch the AI step to Ollama.',
+    needs: 'Network access and an AI key (ANTHROPIC_API_KEY), or Ollama on this computer.',
+    build: () => ({
+      steps: [
+        input('count', 'How many stories', at(0), 'number', '10'),
+        step('top', 'http', 'Top stories', at(1), { ...GET, url: 'https://hacker-news.firebaseio.com/v0/topstories.json' }, {}, RETRY),
+        step('each', 'foreach', 'For each story', at(2), { concurrency: 8, onItemError: 'skip' }, { items: '{{steps.top.body | slice:0,inputs.count}}' }, {
+          body: {
+            steps: [
+              input('item', 'Story id', at(0), 'any'),
+              step('story', 'http', 'Get story', at(1), { ...GET, url: 'https://hacker-news.firebaseio.com/v0/item/{{inputs.item}}.json' }, {}, RETRY),
+              step('row', 'value', 'Keep fields', at(2), { type: 'json', value: '{"title": "{{steps.story.body.title}}", "score": "{{steps.story.body.score}}", "comments": "{{steps.story.body.descendants}}", "url": "{{steps.story.body.url}}"}' }),
+              output('result', 'Result', at(3)),
+            ],
+            edges: [edge('row', 'value', 'result', 'value')],
+          },
+        }),
+        step('summary', 'ai', 'Summarise', at(3), { ...AI, system: 'You are a concise tech news editor.', prompt: 'Here are the top Hacker News stories right now, as JSON:\n\n{{input}}\n\nSummarise the main themes in five short bullet points. Then name the one story most worth reading and say why in one sentence.' }),
+        output('result', 'Summary', at(4)),
+        output('stories', 'Stories', at(3, 1)),
+      ],
+      edges: [edge('each', 'results', 'summary', 'input'), edge('summary', 'output', 'result', 'value'), edge('each', 'results', 'stories', 'value')],
+      notes: [{ id: uid('n_'), text: 'The AI step reads its key from the secret variable ANTHROPIC_API_KEY (Environments). Turn on Use secret variables in this workflow\'s settings. For a local model, set Provider to Ollama.', position: { x: 3 * COL, y: -130 } }],
+    }),
+  },
+  {
+    id: 'api-js-ai-python', name: 'API -> JavaScript -> AI -> Python',
+    description: 'A longer chain with code between the steps: fetch comments -> JavaScript tidies them -> AI labels each one (as JSON) -> Python joins the labels back and counts them -> report.',
+    needs: 'The desktop app or VS Code (Python step) and an AI key (ANTHROPIC_API_KEY) or Ollama.',
+    build: () => ({
+      steps: [
+        input('post', 'Post number', at(0), 'number', '1'),
+        step('comments', 'http', 'Get comments', at(1), { ...GET, url: 'https://jsonplaceholder.typicode.com/comments', query: 'postId={{inputs.post}}' }, {}, RETRY),
+        step('tidy', 'js', 'Tidy (JavaScript)', at(2), { code: JS_TIDY, timeout: 5 }),
+        step('label', 'ai', 'Label (AI)', at(3), { ...AI, json: true, prompt: 'Label each comment below with a sentiment (positive, neutral or negative) and a topic of three words or fewer. Reply with a JSON list of objects with the fields id, sentiment and topic.\n\n{{input}}' }),
+        step('report', 'python', 'Report (Python)', at(4), { ...PY, code: PY_REPORT, named: 'comments = {{steps.tidy.output}}' }),
+        output('result', 'Report', at(5)),
+      ],
+      edges: [edge('comments', 'body', 'tidy', 'input'), edge('tidy', 'output', 'label', 'input'), edge('label', 'output', 'report', 'input'), edge('report', 'output', 'result', 'value')],
+      notes: [{ id: uid('n_'), text: 'Each code step takes the value on its Input port and passes its result on. The Python step also gets the tidied comments as a named input.', position: { x: 2 * COL, y: -130 } }],
+    }),
+  },
+  {
+    id: 'ssh-health', name: 'SSH health check: alert when a disk is nearly full',
+    description: 'Run uptime && df -h on a server over SSH -> parse the disks -> if one is fuller than the limit, output an alert; otherwise all is well. Uses your ssh-agent or keys in ~/.ssh.',
+    needs: 'The desktop app or VS Code, and SSH access to the server.',
+    build: () => ({
+      steps: [
+        input('host', 'Server', at(0), 'text', '', true),
+        input('user', 'User', at(0, 1), 'text', ''),
+        input('limit', 'Alert above (%)', at(0, 2), 'number', '90'),
+        step('check', 'ssh', 'uptime and df', at(1), { host: '{{inputs.host}}', port: 22, user: '{{inputs.user}}', auth: 'agent', knownHosts: 'accept-new', command: 'uptime && df -hP', parseJson: false, failOnExit: true, timeout: 30 }),
+        step('parse', 'js', 'Parse', at(2), { code: JS_DF, timeout: 5 }),
+        step('full', 'if', 'Disk too full?', at(3), { condition: 'value.fullest.percent > inputs.limit' }),
+        step('alert', 'js', 'Alert message', at(4), { code: JS_ALERT, named: 'host = {{inputs.host}}', timeout: 5 }),
+        output('alert_out', 'Alert', at(5)),
+        step('fine', 'js', 'All good', at(4, 1), { code: JS_FINE, named: 'host = {{inputs.host}}\nlimit = {{inputs.limit}}', timeout: 5 }),
+        output('ok_out', 'Status', at(5, 1)),
+      ],
+      edges: [edge('check', 'output', 'parse', 'input'), edge('parse', 'output', 'full', 'value'), edge('full', 'true', 'alert', 'input'), edge('alert', 'output', 'alert_out', 'value'), edge('full', 'false', 'fine', 'input'), edge('fine', 'output', 'ok_out', 'value')],
+      notes: [{ id: uid('n_'), text: 'Sign-in uses your ssh-agent or keys in ~/.ssh. For a password or a key in a secret variable, change "Sign in with" on the SSH step.', position: { x: COL, y: -130 } }],
     }),
   },
 ];

@@ -54,7 +54,7 @@ function PlanCard({ p }: { p: Plan }) {
       </ul>
       {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.</div>}
       {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
-      <a href={p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{p.cta.label}</a>
+      <a href={once ? once.href : p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>
     </div>
   );
 }
@@ -179,7 +179,7 @@ export function BuyCoffee() {
               </ul>
               <p className="mt-4 text-xs leading-5 text-fg-subtle">In the note, add your GitHub username and the link to your request or bug report, so we can find it.</p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <a href={SPONSOR.buyMeACoffee} className="btn-primary"><Coffee size={16} />Buy me a coffee</a>
+                {SPONSOR.buyMeACoffee && <a href={SPONSOR.buyMeACoffee} data-track="coffee" className="btn-primary"><Coffee size={16} />Buy me a coffee</a>}
                 <a href={SPONSOR.githubSponsors} className="btn-ghost"><GithubMark size={15} />GitHub Sponsors</a>
               </div>
             </div>

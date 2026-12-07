@@ -5,6 +5,8 @@
 #    certificates from Let's Encrypt (SITE_PREFIX empty).
 #   SITE_HOST  the website                         (default thedevvy.com; www. redirects to it)
 #   APP_HOST   the app, and the backend at /api/*  (default app.thedevvy.com)
+#   API_HOST   the licence server at /api/licensing/* (default api.thedevvy.com): activation from
+#              the apps, the Razorpay webhook and the thank-you page (docs/payments.md)
 # Each name needs a DNS A record pointing at the VM before Caddy can get its certificate.
 # (Free wildcard names such as sslip.io do not work: their shared certificate quota is used up.)
 
@@ -115,5 +117,20 @@
 	handle {
 		root * /srv/app
 		import static
+	}
+}
+
+# The licence server only. Everything else on this name answers 404.
+{$SITE_PREFIX}{$API_HOST:api.thedevvy.com} {
+	import common
+	header X-Frame-Options DENY
+	handle /api/licensing/* {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy license:8001
+	}
+	handle {
+		respond "Not found" 404
 	}
 }

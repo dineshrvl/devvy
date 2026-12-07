@@ -41,7 +41,7 @@ export function Download() {
                 const mine = os === d.os;
                 return (
                   <li key={d.os}>
-                    <a href={d.href} className={cn('flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors', mine ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong hover:bg-hover/50')}>
+                    <a href={d.href} data-track="download" data-platform={d.os} data-asset={d.href.split('/').pop()} className={cn('flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors', mine ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong hover:bg-hover/50')}>
                       <I size={18} className={mine ? 'text-accent' : 'text-fg-muted'} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium text-fg">{d.label}{mine && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-2xs font-semibold text-accent">Your system</span>}</span>
@@ -55,7 +55,7 @@ export function Download() {
             </ul>
             <p className="mt-4 text-xs leading-5 text-fg-subtle">
               Free to install, with every tool. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
-              <a href={DOWNLOADS.releasesPage} className="ml-1 text-accent hover:underline">All releases and checksums</a>
+              <a href={DOWNLOADS.releasesPage} data-track="download" data-platform="releases-page" className="ml-1 text-accent hover:underline">All releases and checksums</a>
             </p>
           </div>
 
@@ -67,10 +67,10 @@ export function Download() {
               </div>
               <p className="mt-3 text-sm leading-6 text-fg-muted">For VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Run tools on your selection and open spreadsheets, PDFs, Word and PowerPoint files in Devvy’s viewers.</p>
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                <a href={ext.marketplace} className="btn-primary">VS Code Marketplace</a>
-                <a href={ext.openVsx} className="btn-ghost">Open VSX</a>
+                <a href={ext.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-primary">VS Code Marketplace</a>
+                <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost">Open VSX</a>
               </div>
-              <p className="mt-3 text-xs text-fg-subtle">Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</p>
+              <p className="mt-3 text-xs text-fg-subtle">Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</p>
             </div>
             <a href={SITE.appUrl} className="card group flex items-center gap-4 p-6 transition-colors hover:border-accent/50">
               <div className="flex-1">

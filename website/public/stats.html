@@ -30,8 +30,8 @@ main{max-width:1240px;margin:0 auto;padding:24px}
 .eyebrow{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:32px 0 10px}
 .grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
-.two{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
-.three{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+.three{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
 .card h3{margin:0 0 2px;font-size:13px;font-weight:600}
 .card .sub{color:var(--subtle);font-size:12px;margin-bottom:10px}
@@ -199,7 +199,7 @@ main{max-width:1240px;margin:0 auto;padding:24px}
 
   // ---- charts (inline SVG) ----
 
-  function niceMax(v) { if (v <= 0) return 4; var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  function niceMax(v) { if (v <= 0) return 4; var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; var t = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; return t < 40 ? Math.ceil(t / 4) * 4 : t; }
   function niceMin(lo, hi) { if (lo <= 0) return 0; var span = hi - lo || hi * 0.1 || 1; var p = Math.pow(10, Math.floor(Math.log10(span))); return Math.max(0, Math.floor((lo - span * 0.1) / p) * p); }
 
   // series: [{name, color, values:[number|null]}]; opts: {kind:'line'|'bar', running:bool}

@@ -1,11 +1,13 @@
 /** Every template runs end to end with the real tool modes and the backend offline. */
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import { BackendDown, type ApiClient } from '~/platform/api';
 import { runWorkflow, validate, type RunResult } from './engine';
 import { exportWorkflows, importWorkflows } from './format';
 import { TEMPLATES, fromTemplate, SAMPLE_JWT } from './templates';
+import { getKind } from './steps';
 import { offlineApi, testHost } from './test-host';
-import type { HttpRequest } from './steps';
+import type { HttpRequest, HttpResponse } from './steps';
 import type { WfFile } from './values';
 
 const tpl = (id: string) => fromTemplate(TEMPLATES.find((t) => t.id === id)!);
@@ -139,5 +141,149 @@ describe('export and import', () => {
     expect(() => importWorkflows('{"a":1}')).toThrow('not a Devvy Studio workflow file');
     expect(() => importWorkflows(JSON.stringify({ format: 'devvy-workflows', version: 9, workflows: [] }))).toThrow(/newer version/);
     expect(() => importWorkflows(JSON.stringify({ format: 'devvy-workflows', version: 1, workflows: [] }))).toThrow(/no workflows/);
+  });
+});
+
+// ---------- API, code, AI and SSH examples ----------
+
+const jsonRes = (body: unknown, status = 200): HttpResponse => ({ status, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ms: 4, size: 1 });
+
+/** A fake engine whose Python step really runs the code with python3 (same contract as backend/studio/exec_routes.py). */
+const PY_SHIM = `import json, sys
+d = json.load(sys.stdin)
+g = {"input": d["input"], "inputs": d["inputs"], "vars": d["vars"]}
+exec(compile(d["code"], "main.py", "exec"), g)
+sys.stdout.write("\\n__RESULT__" + json.dumps({"set": "output" in g, "output": g.get("output")}))
+`;
+function hasPython(): boolean { try { execFileSync('python3', ['--version']); return true; } catch { return false; } }
+function enginePython(sent: { path: string; body: any }[], ssh?: (body: any) => unknown): ApiClient {
+  return {
+    ...offlineApi,
+    json: async (_m: string, path: string, body?: any) => {
+      sent.push({ path, body });
+      if (path === '/studio/exec/python') {
+        const out = execFileSync('python3', ['-c', PY_SHIM], { input: JSON.stringify(body), encoding: 'utf8' });
+        const [stdout, result] = out.split('\n__RESULT__');
+        const r = JSON.parse(result);
+        return { output: r.output, outputSet: r.set, stdout, stderr: '', exitCode: 0, durationMs: 1, timedOut: false, truncated: false, interpreter: 'python3' };
+      }
+      if (path === '/studio/ssh/exec' && ssh) return ssh(body);
+      throw new BackendDown();
+    },
+  } as ApiClient;
+}
+const python = hasPython() ? it : it.skip;
+
+describe('API, code, AI and SSH templates', () => {
+  const ids = ['api-weather', 'api-combine', 'api-python-csv', 'api-ai-summary', 'api-js-ai-python', 'ssh-health'];
+
+  it('are all there and valid against the step registry', () => {
+    const host = testHost();
+    for (const id of ids) {
+      const t = TEMPLATES.find((x) => x.id === id);
+      expect(t, id).toBeDefined();
+      const w = fromTemplate(t!);
+      expect(validate(w, host.catalog).filter((i) => i.level === 'error'), id).toEqual([]);
+      const kinds = (g: { steps: { kind: string; body?: any }[] }): string[] => g.steps.flatMap((s) => [s.kind, ...(s.body ? kinds(s.body) : [])]);
+      for (const k of kinds(w)) expect(getKind(k), `${id}: ${k}`).toBeDefined();
+    }
+  });
+
+  it('one API -> rows per day -> table', async () => {
+    const seen: HttpRequest[] = [];
+    const http = async (req: HttpRequest) => { seen.push(req); return jsonRes({ daily: { time: ['2026-12-07', '2026-12-08'], temperature_2m_max: [4.1, 6], temperature_2m_min: [-1, 0.5], precipitation_sum: [0, 2.3] } }); };
+    const r = await runWorkflow(tpl('api-weather'), { host: testHost({ http }) });
+    expect(r.status, failText(r)).toBe('done');
+    expect(seen[0].url).toBe('https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum&timezone=auto');
+    expect(r.outputs.result).toEqual({ kind: 'table', columns: ['date', 'max_c', 'min_c', 'rain_mm'], rows: [['2026-12-07', 4.1, -1, 0], ['2026-12-08', 6, 0.5, 2.3]] });
+  });
+
+  it('three APIs in parallel -> one combined record', async () => {
+    const started: string[] = [];
+    let running = 0, most = 0;
+    const http = async (req: HttpRequest) => {
+      started.push(new URL(req.url).host); running++; most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 20)); running--;
+      if (req.url.includes('open-meteo')) return jsonRes({ current: { temperature_2m: 12.5, wind_speed_10m: 9 } });
+      if (req.url.includes('restcountries')) return jsonRes([{ name: { common: 'Japan' }, capital: ['Tokyo'], region: 'Asia', population: 123, currencies: { JPY: { name: 'Japanese yen' } } }]);
+      return jsonRes({ time_last_update_utc: 'Mon, 07 Dec 2026', rates: { USD: 1, JPY: 151.2, EUR: 0.9 } });
+    };
+    const r = await runWorkflow(tpl('api-combine'), { host: testHost({ http }) });
+    expect(r.status, failText(r)).toBe('done');
+    expect(most).toBe(3);
+    expect(started.sort()).toEqual(['api.open-meteo.com', 'open.er-api.com', 'restcountries.com']);
+    expect(r.outputs.result).toEqual({ country: 'Japan', capital: 'Tokyo', region: 'Asia', population: 123, currency: 'JPY', per_us_dollar: 151.2, rates_updated: 'Mon, 07 Dec 2026', temperature_c: 12.5, wind_kmh: 9 });
+  });
+
+  python('API -> Python -> CSV file (the Python really runs)', async () => {
+    const posts = [{ userId: 1, body: 'abcd' }, { userId: 1, body: 'ab' }, { userId: 2, body: 'abcdef' }];
+    const sent: { path: string; body: any }[] = [];
+    const host = testHost({ http: async () => jsonRes(posts), api: enginePython(sent) });
+    const r = await runWorkflow(tpl('api-python-csv'), { host });
+    expect(r.status, failText(r)).toBe('done');
+    expect(sent[0].body.input).toEqual(posts);
+    expect(r.outputs.file).toBe('user,posts,avg_length,longest\n1,2,3,4\n2,1,6,6\n');
+    expect(r.outputs.table).toMatchObject({ kind: 'table', columns: ['user', 'posts', 'avg_length', 'longest'] });
+    expect(host.saved.map((f) => f.name)).toEqual(['stats.csv']);
+    expect(r.steps.stats.logs[0]).toBe('2 users, 3 posts');
+  });
+
+  it('API -> for each story -> AI summary', async () => {
+    const seen: HttpRequest[] = [];
+    const http = async (req: HttpRequest) => {
+      seen.push(req);
+      if (req.url.endsWith('/topstories.json')) return jsonRes([101, 102, 103, 104]);
+      const m = /item\/(\d+)\.json$/.exec(req.url);
+      if (m) return jsonRes({ id: +m[1], title: `Story ${m[1]}`, score: 10, descendants: 2, url: `https://x.test/${m[1]}` });
+      return jsonRes({ content: [{ type: 'text', text: '- Themes' }], usage: { input_tokens: 50, output_tokens: 5 } });
+    };
+    const w = { ...tpl('api-ai-summary'), allowSecrets: true };
+    const host = testHost({ http, env: [{ key: 'ANTHROPIC_API_KEY', value: 'sk-ant-test', secret: true }] });
+    const r = await runWorkflow(w, { host, inputs: { count: 2 } });
+    expect(r.status, failText(r)).toBe('done');
+    expect(r.outputs.result).toBe('- Themes');
+    expect(r.outputs.stories).toEqual([{ title: 'Story 101', score: 10, comments: 2, url: 'https://x.test/101' }, { title: 'Story 102', score: 10, comments: 2, url: 'https://x.test/102' }]);
+    const ai = seen.find((q) => q.url.includes('anthropic'))!;
+    expect(ai.headers['x-api-key']).toBe('sk-ant-test');
+    expect(JSON.parse(ai.body!).messages[0].content).toMatch(/"title": "Story 102"/);
+    // without the permission the run explains what to set up
+    const r2 = await runWorkflow(tpl('api-ai-summary'), { host, inputs: { count: 1 } });
+    expect(r2.error).toMatch(/ANTHROPIC_API_KEY/);
+  });
+
+  python('API -> JavaScript -> AI -> Python (the Python really runs)', async () => {
+    const comments = [{ postId: 1, id: 1, email: 'a@x', body: 'Great\npost' }, { postId: 1, id: 2, email: 'b@x', body: 'Not   sure' }];
+    const http = async (req: HttpRequest) => (req.url.includes('anthropic')
+      ? jsonRes({ content: [{ type: 'text', text: '[{"id": 1, "sentiment": "positive", "topic": "praise"}, {"id": 2, "sentiment": "neutral", "topic": "doubt"}]' }] })
+      : jsonRes(comments));
+    const sent: { path: string; body: any }[] = [];
+    const host = testHost({ http, api: enginePython(sent), env: [{ key: 'ANTHROPIC_API_KEY', value: 'k', secret: true }] });
+    const r = await runWorkflow({ ...tpl('api-js-ai-python'), allowSecrets: true }, { host });
+    expect(r.status, failText(r)).toBe('done');
+    expect(sent[0].body.inputs.comments).toEqual([{ id: 1, from: 'a@x', text: 'Great post' }, { id: 2, from: 'b@x', text: 'Not sure' }]);
+    expect(r.outputs.result).toEqual({ total: 2, sentiment: { positive: 1, neutral: 1 }, rows: [
+      { id: 1, from: 'a@x', sentiment: 'positive', topic: 'praise' }, { id: 2, from: 'b@x', sentiment: 'neutral', topic: 'doubt' },
+    ] });
+  });
+
+  it('SSH health check -> alert when a disk is too full', async () => {
+    const df = (pct: number) => ` 10:01:02 up 12 days,  3:04,  1 user,  load average: 0.10, 0.20, 0.30
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        50G   ${Math.round(pct / 2)}G   ${50 - Math.round(pct / 2)}G  ${pct}% /
+tmpfs           2.0G     0  2.0G   0% /dev/shm
+/dev/sdb1       100G   10G   90G  10% /data
+`;
+    let pct = 95;
+    const sent: { path: string; body: any }[] = [];
+    const api = enginePython(sent, () => ({ stdout: df(pct), stderr: '', exitCode: 0, durationMs: 30, timedOut: false, truncated: false }));
+    const r = await runWorkflow(tpl('ssh-health'), { host: testHost({ api }), inputs: { host: 'web1', user: 'ops' } });
+    expect(r.status, failText(r)).toBe('done');
+    expect(sent[0].body).toMatchObject({ host: 'web1', user: 'ops', auth: 'agent', command: 'uptime && df -hP' });
+    expect(r.outputs.alert_out).toBe('ALERT: / on web1 is 95% full (2G free). 10:01:02 up 12 days,  3:04,  1 user,  load average: 0.10, 0.20, 0.30');
+    expect(r.outputs.ok_out).toBeUndefined();
+    pct = 40;
+    const r2 = await runWorkflow(tpl('ssh-health'), { host: testHost({ api }), inputs: { host: 'web1' } });
+    expect(r2.outputs.ok_out).toBe('OK: every disk on web1 is below 90% (fullest: / at 40%).');
+    expect(r2.outputs.alert_out).toBeUndefined();
   });
 });

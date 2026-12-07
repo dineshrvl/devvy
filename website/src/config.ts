@@ -44,10 +44,10 @@ export const DOWNLOADS = {
   },
 };
 
-/** PLACEHOLDER: support pages. Buy me a coffee is a thank-you and unlocks no features. */
+/** Support pages. Buy me a coffee is a Razorpay Payment Page (docs/payments.md). */
 export const SPONSOR = {
-  /** PLACEHOLDER: the Buy me a coffee page name is not decided yet. */
-  buyMeACoffee: 'https://buymeacoffee.com/devvy',
+  /** The Razorpay coffee Payment Page URL. Empty hides the coffee button until it is set. */
+  buyMeACoffee: '',
   githubSponsors: 'https://github.com/sponsors/dineshrvl',
 };
 
@@ -89,8 +89,20 @@ export interface Plan {
   highlight?: boolean;
   /** Pro only: the one-time option shown in the monthly / one-time toggle. `was` is shown struck
    * through, `offer` as a badge (the early-bird price). */
-  oneTime?: { price: string; was?: string; offer?: string; cadence: string; detail: string };
+  oneTime?: { href: string; label: string; price: string; was?: string; offer?: string; cadence: string; detail: string };
 }
+
+/** Checkout (docs/payments.md). The licence server issues the key after Razorpay confirms payment. */
+export const CHECKOUT = {
+  /** Pro monthly: the licence server creates a Razorpay subscription and redirects to it.
+   * Set to 'https://api.thedevvy.com/api/licensing/subscribe' once license.env is filled in. */
+  proMonthly: '',
+  /** The Razorpay Payment Page URL for the Founder licence. */
+  founder: '',
+};
+/** Until a checkout link is set, its button asks to be told when Pro is on sale. */
+export const checkoutOr = (href: string, what: string) =>
+  href || `mailto:${SITE.email}?subject=${encodeURIComponent(`Tell me when ${what} is available`)}`;
 
 /**
  * Pricing: Free, Pro and Enterprise, as approved in docs/plans.md. One-time Pro: $299, early-bird
@@ -113,9 +125,9 @@ export const PRICING = {
       audience: 'Power users: developers, freelancers and analysts who process whole folders, run things on a schedule or work across machines. You or your employer can buy it, one licence per person.',
       licence: 'Pro licence for one named person, on up to 3 of their devices. Commercial use included.',
       features: ['Everything in Free', 'Early access to new tools, weeks before Free', 'Prioritised support, by email', 'Your tool requests, custom tools included, go first', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap, Supporter badge'],
-      cta: { label: 'Get Pro', href: '#download' }, // PLACEHOLDER: checkout link
+      cta: { label: CHECKOUT.proMonthly ? 'Get Pro' : 'Get notified', href: checkoutOr(CHECKOUT.proMonthly, 'Devvy Pro') },
       highlight: true,
-      oneTime: { price: '$99', was: '$299', offer: 'Founder licence, early bird', cadence: 'one-time payment', detail: 'Pay once and back Devvy early: every Pro feature that ships in your year of updates, and the version you have keeps working forever.' },
+      oneTime: { href: checkoutOr(CHECKOUT.founder, 'the Devvy Founder licence'), label: CHECKOUT.founder ? 'Get the Founder licence' : 'Get notified', price: '$99', was: '$299', offer: 'Founder licence, early bird', cadence: 'one-time payment', detail: 'Pay once and back Devvy early: every Pro feature that ships in your year of updates, and the version you have keeps working forever.' },
     },
     {
       id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly quote by company size, no per-seat fees',

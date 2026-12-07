@@ -6,6 +6,8 @@ under /api/licensing:
 
     POST /razorpay/webhook   Razorpay's webhook (X-Razorpay-Signature, HMAC-SHA256 of the body)
     POST /claim              the thank-you page (website/public/thanks.html) fetches the key once
+    GET  /subscribe          a stable "Subscribe to Pro monthly" link: makes a subscription for
+                             RZP_PRO_PLAN_ID and sends the buyer to Razorpay's hosted page
     GET  /admin/payments, /admin/supporters, /admin/subscriptions, POST /admin/payments/resolve
 
 What was bought is decided from the Payment Page / Payment Link id (RZP_FOUNDER_PAGE_ID,
@@ -29,7 +31,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import BackgroundTasks, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from . import mailer, server
@@ -393,6 +395,17 @@ def _queue(background: BackgroundTasks, mails: list) -> None:
 
 # ---------------------------------------------------------------- webhook
 
+def _process(event_id: str, evt: dict, mails: list) -> Optional[str]:
+    """Handle one event exactly once. Returns None for an event already handled."""
+    with server._db() as con:
+        _ensure(con)
+        if con.execute("SELECT 1 FROM rzp_events WHERE event_id=?", (event_id[:120],)).fetchone():
+            return None
+        outcome = handle_event(con, evt, mails)
+        con.execute("INSERT INTO rzp_events VALUES (?,?,?,?)", (event_id[:120], str(evt.get("event"))[:60], server._now(), outcome[:200]))
+    return outcome
+
+
 @router.post("/razorpay/webhook")
 async def razorpay_webhook(request: Request, background: BackgroundTasks):
     rzp = _rzp()
@@ -407,12 +420,10 @@ async def razorpay_webhook(request: Request, background: BackgroundTasks):
         raise HTTPException(400, "Bad JSON.")
     event_id = request.headers.get("x-razorpay-event-id") or "sha256:" + hashlib.sha256(body).hexdigest()
     mails: list = []
-    with server._db() as con:
-        _ensure(con)
-        if con.execute("SELECT 1 FROM rzp_events WHERE event_id=?", (event_id,)).fetchone():
-            return {"ok": True, "duplicate": True}
-        outcome = handle_event(con, evt, mails)
-        con.execute("INSERT INTO rzp_events VALUES (?,?,?,?)", (event_id[:120], str(evt.get("event"))[:60], server._now(), outcome[:200]))
+    # In a thread: a subscription without an email may ask Razorpay for the customer.
+    outcome = await asyncio.to_thread(_process, event_id, evt, mails)
+    if outcome is None:
+        return {"ok": True, "duplicate": True}
     log.info("Razorpay %s %s -> %s", evt.get("event"), event_id[:40], outcome)
     _queue(background, mails)
     return {"ok": True, "outcome": outcome}
@@ -556,6 +567,30 @@ async def claim(req: ClaimReq, request: Request, background: BackgroundTasks):
             server._log(con, lic["id"], "claimed", request.client.host if request.client else "")
             return {"status": "ok", "key": key, **info}
     return {"status": "claimed", **info}
+
+
+# ---------------------------------------------------------------- subscribe link
+
+@router.get("/subscribe")
+async def subscribe(request: Request):
+    """One link for the website's Pro monthly button. A Razorpay subscription link made in the
+    dashboard can be used by one customer only, so each visit here makes a fresh subscription."""
+    server._throttle(f"subscribe:{request.client.host if request.client else '?'}", 10, 3600)
+    rzp = _rzp()
+    plans = sorted(_ids("RZP_PRO_PLAN_ID"))
+    if not plans or not rzp.api_configured():
+        raise HTTPException(503, "Subscriptions are not configured yet. Write to hello@thedevvy.com.")
+    try:
+        sub = await asyncio.to_thread(rzp.api_post, "/subscriptions", {
+            "plan_id": plans[0], "total_count": _int("RZP_SUBSCRIPTION_CYCLES", 120), "customer_notify": 1,
+            "notes": {"product": "pro-monthly", "source": "website"}})
+    except Exception as e:
+        log.warning("Creating a subscription failed: %s", type(e).__name__)
+        raise HTTPException(502, "Razorpay could not start the subscription. Try again in a minute.")
+    url = sub.get("short_url") or ""
+    if not url.startswith("https://"):
+        raise HTTPException(502, "Razorpay did not return a payment page.")
+    return RedirectResponse(url, status_code=303)
 
 
 # ---------------------------------------------------------------- administration

@@ -363,3 +363,14 @@ class _FakeDate(date):
     @classmethod
     def today(cls):
         return cls._today
+
+
+def test_subscribe_link_makes_a_subscription_and_redirects(env, monkeypatch):
+    from services import razorpay_service
+    assert env["sc"].get("/api/licensing/subscribe", follow_redirects=False).status_code == 503  # no API keys yet
+    monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_x")
+    made = []
+    monkeypatch.setattr(razorpay_service, "api_post", lambda path, data, timeout=15: made.append((path, data)) or {"id": "sub_NEW", "short_url": "https://rzp.io/i/abc"})
+    r = env["sc"].get("/api/licensing/subscribe", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "https://rzp.io/i/abc"
+    assert made[0][0] == "/subscriptions" and made[0][1]["plan_id"] == "plan_PRO1"

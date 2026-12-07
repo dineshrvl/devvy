@@ -28,10 +28,13 @@ terms see `LICENSING.md`.
 
 ## Life of a licence
 
-1. **Purchase.** `POST /api/licensing/checkout/order` creates a one-time
-   Razorpay order. After payment, `POST /api/licensing/checkout/verify` checks
-   Razorpay's signature and issues exactly one licence for that order. You can
-   also issue one by hand (`/api/licensing/admin/issue`).
+1. **Purchase.** Razorpay Payment Pages and Subscriptions: Razorpay's
+   webhook (`/api/licensing/razorpay/webhook`) issues exactly one licence per
+   payment or subscription, and the thank-you page shows the key once
+   (`docs/payments.md`). Monthly subscription licences carry an `expires_at`
+   and lapse when the subscription stops being paid. The older
+   `/api/licensing/checkout/order` + `/checkout/verify` pair still works. You
+   can also issue one by hand (`/api/licensing/admin/issue`).
 2. **Key.** The customer receives a key like
    `DVY-7K2QF-M9XWD-4HT8B-PV3NC-6RJZA`: 125 random bits, with a checksum
    character so typos are caught before the server is asked. The server stores

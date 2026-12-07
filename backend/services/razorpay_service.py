@@ -100,6 +100,15 @@ def api_get(path: str, params: Optional[dict] = None, timeout: float = 10) -> Di
     return r.json()
 
 
+def api_post(path: str, data: dict, timeout: float = 15) -> Dict[str, Any]:
+    """POST JSON to Razorpay's REST API with the key id and secret."""
+    if not api_configured():
+        raise ValueError("Razorpay credentials not configured")
+    r = httpx.post(f"{API}{path}", json=data, auth=(key_id(), key_secret()), timeout=timeout)
+    r.raise_for_status()
+    return r.json()
+
+
 def fetch_payment(payment_id: str) -> Dict[str, Any]:
     """Fetch payment details from Razorpay."""
     return api_get(f"/payments/{payment_id}")
