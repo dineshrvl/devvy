@@ -346,8 +346,11 @@ def on_refund(con, refund: dict, payment: Optional[dict]) -> str:
         return "partial-refund"
     now = server._now()
     if not row:
+        # Kept so a late payment webhook for it issues nothing. It may be another product's payment
+        # (same Razorpay account), so no personal details are kept.
         con.execute("INSERT INTO payments (payment_id, product, status, amount, currency, created_at, refunded_at, detail) VALUES (?,?,?,?,?,?,?,?)",
-                    (pid, "unknown", "refunded", amount, payment.get("currency"), now, now, _safe_detail(payment)))
+                    (pid, "unknown", "refunded", amount, payment.get("currency"), now, now,
+                     json.dumps({"sources": sorted(_source_ids(payment))})))
         return "refund:unknown-payment"
     con.execute("UPDATE payments SET status='refunded', refunded_at=? WHERE payment_id=?", (now, pid))
     con.execute("UPDATE supporters SET refunded_at=? WHERE payment_id=?", (now, pid))
