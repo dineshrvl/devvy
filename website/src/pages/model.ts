@@ -16,7 +16,7 @@ export interface HelpDoc {
 }
 interface Override { name?: string; title?: string; description?: string; canonical?: string }
 
-const PAGES = pagesData as unknown as Record<string, { help: HelpDoc | null; keywords: string[]; icon?: string }>;
+const PAGES = pagesData as unknown as Record<string, { help: HelpDoc | null; keywords: string[]; icon?: string; functions?: string[] }>;
 /** The tool's lucide-react icon name (the app's own), if it has one. */
 export const toolIconName = (slug: string) => PAGES[slug]?.icon;
 const OVERRIDES = overridesData as unknown as Record<string, Override>;
@@ -25,6 +25,11 @@ export const SUFFIX = ' | Devvy Studio';
 export const url = (p: string) => `${SITE.url}${p}`;
 export const toolPath = (slug: string) => `/tools/${slug}/`;
 export const categoryPath = (id: string) => `/tools/category/${id}/`;
+export const functionPath = (id: string) => `/tools/for/${id}/`;
+/** Who a tool is for (function ids, from the app's studio/src/core/functions.ts). A screen can be in several. */
+export const functionsOf = (slug: string) => PAGES[slug]?.functions ?? [];
+/** "Free tools for data analysts": the function page's heading. */
+export const functionHeading = (f: { audience: string }) => `Free tools for ${f.audience}`;
 export const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
 export const docsLink = (category: string) => `${SITE.github}/blob/main/docs/tools/${category}.md`;
 
@@ -156,6 +161,11 @@ export function categoryTree(id: string) {
     screen: s,
     modes: inCat.filter((p) => p.t.kind === 'mode' && p.t.tool === s.t.tool),
   }));
+}
+
+/** Like categoryTree, for every category, keeping only the screens in a function (all screens when `fn` is unset). */
+export function functionTree(fn?: string) {
+  return TOOLS.categories.map((c) => ({ c, tree: categoryTree(c.id).filter((s) => !fn || functionsOf(s.screen.t.tool).includes(fn)) })).filter((g) => g.tree.length);
 }
 
 /** Modes of the same screen (indexable), and the screen itself. */

@@ -33,10 +33,10 @@ export function Settings() {
             <Dialog.Close asChild><IconButton label="Close" icon="X" /></Dialog.Close>
           </div>
           <div className="max-h-[70vh] space-y-5 overflow-auto p-4 scroll-thin">
+            <ThemePicker />
             <LicencePanel />
             <ToolPacksSection />
             <BrandSection />
-            <ThemePicker />
             <Row title="Clicking a tool" hint="In the side panel. Ctrl/Cmd-click does the other. Duplicate a tab from its menu.">
               <Segmented value={s.toolClick ?? 'new'} onChange={(v) => s.set({ toolClick: v })} items={[{ value: 'new', label: 'New tab' }, { value: 'reuse', label: 'Its open tab' }]} />
             </Row>
@@ -108,7 +108,7 @@ function ThemePicker() {
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0"><div className="text-xs font-medium text-fg">Theme</div><div className="truncate text-2xs text-fg-subtle">Editors and charts follow it. The sun/moon button switches between your dark and light theme.</div></div>
+        <div className="min-w-0"><div className="text-xs font-medium text-fg">Theme</div><div className="truncate text-2xs text-fg-subtle">Editors and charts follow it; sun/moon swaps dark and light.</div></div>
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-2xs text-fg-muted">
           <input type="checkbox" checked={system} onChange={(e) => s.pickTheme(e.target.checked ? 'system' : s.activeTheme)} className="accent-[rgb(var(--accent))]" />
           Follow system (light/dark)

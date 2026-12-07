@@ -49,6 +49,7 @@ try {
     backend: tools.filter((t) => t.needsBackend && !t.desktopOnly).length,
     desktop: tools.filter((t) => t.needsBackend && t.desktopOnly).length,
     categories,
+    functions: mod.functions(),
     tools,
   };
   mkdirSync(path.dirname(out), { recursive: true });

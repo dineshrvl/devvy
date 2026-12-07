@@ -6,9 +6,9 @@ import { TOOLS, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
 import { HASH_REDIRECT_SCRIPT, REDIRECTS, ROUTES, routeFor } from './routes';
-import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, toolPath, url, type Page } from './pages/model';
+import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, functionHeading, functionPath, functionTree, toolPath, url, type Page } from './pages/model';
 import { ToolPage } from './pages/ToolPage';
-import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
+import { CategoryPage, FunctionPage, NotFound, ToolsIndex } from './pages/Listing';
 
 import { STATIC_SCRIPT as BASE_STATIC_SCRIPT } from './pages/Layout';
 import { tryScript } from './try';
@@ -136,7 +136,7 @@ export function pageHead(path: string): string {
   return head({ title: r.title, description: r.description, canonical, jsonLd: ld });
 }
 
-export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'index' | '404' }
+export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'function' | 'index' | '404' }
 
 const html = (el: ReactElement) => renderToStaticMarkup(el);
 
@@ -212,6 +212,26 @@ export function staticPages(): StaticPage[] {
       }),
     });
   }
+  // Tools by role (studio/src/core/functions.ts): /tools/for/<id>/, linked from the chips on /tools/.
+  for (const f of TOOLS.functions) {
+    const groups = functionTree(f.id);
+    const list = groups.flatMap((g) => g.tree);
+    const count = list.reduce((n, s) => n + 1 + s.modes.length, 0);
+    const title = `${count} free tools for ${f.audience} | Devvy Studio`;
+    let description = `${count} free tools for ${f.audience}: ${f.blurb}. Private, open source, no signup: web, desktop and VS Code.`;
+    if (description.length > 158) description = `${count} free tools for ${f.audience}: ${f.blurb}. Private and open source.`;
+    out.push({
+      path: functionPath(f.id), kind: 'function', indexable: true, html: html(<FunctionPage id={f.id} />),
+      head: head({
+        title, description, canonical: url(functionPath(f.id)),
+        jsonLd: [
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: functionHeading(f), description, url: url(functionPath(f.id)), isPartOf: { '@id': `${SITE.url}/#website` },
+            mainEntity: { '@type': 'ItemList', numberOfItems: list.length, itemListElement: list.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.screen.seoName, url: url(toolPath(s.screen.slug)) })) } },
+          breadcrumbs([['Devvy Studio', `${SITE.url}/`], ['Tools', url('/tools/')], [f.name, undefined]]),
+        ],
+      }),
+    });
+  }
   for (const p of pages) {
     out.push({ path: toolPath(p.slug), kind: p.indexable ? 'tool' : 'alias', indexable: p.indexable, html: html(<ToolPage p={p} />), head: toolHead(p) });
   }
@@ -255,6 +275,10 @@ export function llmsTexts(): { short: string; full: string } {
     '## Tools by category',
     '',
     ...TOOLS.categories.map((c) => `- [${categoryTools(c.id)}](${u(categoryPath(c.id))}): ${c.count} ${c.count === 1 ? 'tool' : 'tools'}`),
+    '',
+    '## Tools by role',
+    '',
+    ...TOOLS.functions.map((f) => `- [${functionHeading(f)}](${u(functionPath(f.id))}): ${f.blurb}`),
     '',
     '## Optional',
     '',

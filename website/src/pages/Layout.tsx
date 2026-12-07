@@ -67,16 +67,20 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 /**
- * The only script on static pages (inline, ~0.6 kB): the theme button, and the ?q= filter on /tools/.
+ * The only script on static pages (inline, ~1.4 kB): the theme button, and the ?q= text filter and the
+ * function chips (?for=) on /tools/ (the chips are links to /tools/for/<id>/ without JavaScript).
  * Everything else is plain HTML and works with JavaScript off.
  */
 export const STATIC_SCRIPT = `<script>(function(){
 document.querySelectorAll('[data-theme-toggle]').forEach(function(b){b.addEventListener('click',function(){var d=!document.documentElement.classList.contains('dark');document.documentElement.classList.toggle('dark',d);try{localStorage.setItem('devvy-site-theme',d?'dark':'light')}catch(e){}})});
 var f=document.getElementById('tool-filter');if(!f)return;
+var fn='',chips=document.querySelectorAll('[data-fn-live] a[data-fn]');
 var run=function(){var w=f.value.toLowerCase().trim().split(/\\s+/).filter(Boolean),n=0;
-document.querySelectorAll('[data-k]').forEach(function(a){var ok=w.every(function(x){return a.getAttribute('data-k').indexOf(x)>=0});a.hidden=!ok;if(ok)n++});
-document.querySelectorAll('[data-group]').forEach(function(g){g.hidden=!g.querySelector('[data-k]:not([hidden])')});
-var c=document.getElementById('filter-count');if(c)c.textContent=w.length?n+' matching':''};
-var q=new URLSearchParams(location.search).get('q');if(q){f.value=q;run()}
+document.querySelectorAll('[data-k]').forEach(function(a){var ok=w.every(function(x){return a.getAttribute('data-k').indexOf(x)>=0})&&(!fn||(' '+a.getAttribute('data-f')+' ').indexOf(' '+fn+' ')>=0);a.hidden=!ok;if(ok)n++});
+document.querySelectorAll('[data-group]').forEach(function(g){var m=0,e=g.querySelector('[data-count]');g.querySelectorAll('[data-k]:not([hidden])').forEach(function(a){m+=+a.getAttribute('data-n')||1});g.hidden=!m;if(e){if(!e.hasAttribute('data-all'))e.setAttribute('data-all',e.textContent);e.textContent=w.length||fn?m:e.getAttribute('data-all')}});
+var c=document.getElementById('filter-count');if(c)c.textContent=w.length||fn?n+' matching':''};
+var pick=function(id){fn=id;chips.forEach(function(x){if(x.getAttribute('data-fn')===id)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})};
+chips.forEach(function(x){x.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();pick(x.getAttribute('data-fn'));var u=new URLSearchParams(location.search);fn?u.set('for',fn):u.delete('for');history.replaceState(null,'',location.pathname+(u.toString()?'?'+u:''));run()})});
+var p=new URLSearchParams(location.search),q=p.get('q'),g=p.get('for');if(g&&document.querySelector('[data-fn-live] a[data-fn="'+g.replace(/[^a-z-]/g,'')+'"]'))pick(g);if(q)f.value=q;if(q||fn)run();
 f.addEventListener('input',run);f.form&&f.form.addEventListener('submit',function(e){e.preventDefault();run()});
 })();</script>`;

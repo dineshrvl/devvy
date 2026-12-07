@@ -2,9 +2,10 @@
  * Bundled for Node by tools.mjs (with studio's headless Vite config) to read the real tool registry.
  * Lives here, not in studio/src/headless, so the headless core's public API stays as it is.
  */
-import { allEntries } from '~/core/registry';
+import { allEntries, allTools } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { desktopOnly } from '~/core/reach';
+import { FUNCTIONS, functionsOf } from '~/core/functions';
 
 export function websiteTools() {
   return allEntries().map((e) => ({
@@ -27,7 +28,7 @@ export function websiteTools() {
  * tools.json so the home page bundle does not grow. Aliases carry no help: their page uses the screen's.
  */
 export function toolPages() {
-  const pages: Record<string, { help: unknown; keywords: string[]; icon?: string }> = {};
+  const pages: Record<string, { help: unknown; keywords: string[]; icon?: string; functions: string[] }> = {};
   for (const e of allEntries()) {
     if (pages[e.slug]) continue;
     const alias = !e.mode && e.slug !== e.tool.id;
@@ -35,9 +36,15 @@ export function toolPages() {
       help: e.mode ? e.mode.help ?? null : alias ? null : e.tool.help ?? null,   // an alias page uses its screen's help
       keywords: [...new Set(e.mode ? e.mode.keywords ?? [] : alias ? e.tool.aliases?.find((a) => a.id === e.slug)?.keywords ?? e.tool.keywords ?? [] : e.tool.keywords ?? [])],
       icon: e.tool.icon,   // lucide-react name, for the tool tray on /tools/
+      functions: functionsOf(e.tool),   // who it is for (studio/src/core/functions.ts): the /tools/ chips and /tools/for/<id>/ pages
     };
   }
   return pages;
 }
 
 export const categories = () => CATEGORIES.map(({ id, name }) => ({ id, name }));
+
+/** The functions (personas) a screen can belong to, with how many screens each has. */
+export const functions = () => FUNCTIONS.map(({ id, name, blurb, audience }) => ({
+  id, name, blurb, audience, screens: allTools().filter((t) => functionsOf(t).includes(id)).length,
+}));

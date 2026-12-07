@@ -114,4 +114,4 @@ writeFileSync(path.join(dist, 'robots.txt'), [
 
 rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true });
 const count = (k) => pages.filter((p) => p.kind === k).length;
-console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);
+console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, ${count('function')} pages by role, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);

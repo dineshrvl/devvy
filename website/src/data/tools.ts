@@ -23,6 +23,8 @@ export interface ToolData {
   backend: number;
   desktop: number;
   categories: { id: string; name: string; count: number }[];
+  /** Who tools are for (studio/src/core/functions.ts); a screen can be in several. Per-screen ids are in tool-pages.json. */
+  functions: { id: string; name: string; blurb: string; audience: string; screens: number }[];
   tools: ToolEntry[];
 }
 
