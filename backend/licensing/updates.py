@@ -68,7 +68,7 @@ async def subscribe(r: SubscribeReq, request: Request):
         return {"ok": True}  # a bot: say thanks, keep nothing
     ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
     if contact._limited("updates:" + ip, 10):
-        raise HTTPException(429, "Too many sign-ups from here. Please try again in an hour.")
+        raise HTTPException(429, "Too many subscriptions from here. Please try again in an hour.")
     email = str(r.email).strip().lower()
     with server._db() as con:
         con.executescript(_SCHEMA)
@@ -99,7 +99,7 @@ async def confirm(t: str = ""):
         con.executescript(_SCHEMA)
         row = con.execute("SELECT email, confirmed_at FROM update_subscribers WHERE token=?", (t,)).fetchone() if t else None
         if row is None:
-            return _page("That link has expired", "Sign up again on the website and use the newest email.")
+            return _page("That link has expired", "Subscribe again on the website and use the newest email.")
         if not row["confirmed_at"]:
             con.execute("UPDATE update_subscribers SET confirmed_at=? WHERE token=?", (server._now(), t))
     return _page("You're subscribed", "We'll email you when new tools arrive. Every email has a one-click unsubscribe link.")

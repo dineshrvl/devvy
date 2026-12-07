@@ -17,9 +17,9 @@ export function UpdatesForm({ where, className, center }: { where: string; class
         </label>
         {/* people leave this empty; bots fill it in */}
         <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-        <button type="submit" className="btn-primary h-9 px-4 text-sm">Get new tools by email</button>
+        <button type="submit" className="btn-primary h-9 px-4 text-sm">Subscribe</button>
       </div>
-      <p data-updates-note className="text-2xs leading-4 text-fg-subtle">Free, and we mean it: no card, no account, just an email when new tools arrive. Unsubscribe in one click.</p>
+      <p data-updates-note className="text-2xs leading-4 text-fg-subtle">No account, no sign-in, no card. Just an email when new tools arrive. Unsubscribe in one click.</p>
     </form>
   );
 }

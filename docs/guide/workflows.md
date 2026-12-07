@@ -116,6 +116,9 @@ code, with the standard library only.
 
 ### API -> AI summary of Hacker News
 
+AI steps need Devvy Studio Pro. On the Free plan the templates that use one still open, so you
+can see how they work, but the AI step will not run.
+
 1. **Top stories** fetches the list of top Hacker News story ids.
 2. **For each story** takes the first 10 (change **How many stories** when you run it) and fetches
    each one, 8 at a time, keeping its title, score, comment count and link. A story that fails is

@@ -16,7 +16,7 @@ export function Footer() {
     <footer className="border-t border-line bg-panel/60">
       <Container className="flex flex-col gap-3 border-b border-line py-5 md:flex-row md:items-start md:justify-between">
         <div>
-          <div className="text-sm font-semibold text-fg">New tools, in your inbox</div>
+          <div className="text-sm font-semibold text-fg">Subscribe to new tools</div>
           <p className="mt-0.5 text-xs leading-5 text-fg-muted">New tools arrive every few weeks. Hear about them first.</p>
         </div>
         <UpdatesForm where="footer" className="md:w-[28rem]" />

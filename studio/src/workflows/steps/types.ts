@@ -64,6 +64,8 @@ export interface EngineHost {
   saveFile?: (name: string, blob: Blob, how: string) => Promise<string | void>;
   /** The hosted web app: there is no local engine, so Python, shell and SSH steps cannot run. */
   hosted?: boolean;
+  /** Whether this device may use a paid feature. Absent: every step may run (the headless runner). */
+  can?: (feature: string) => boolean;
 }
 
 export interface StepContext {
@@ -94,6 +96,8 @@ export interface StepKind {
   ports(step: Step, cat: Catalog): { inputs: PortSpec[]; outputs: PortSpec[] };
   /** Runs on the local engine (desktop app or VS Code), not on the hosted web app. */
   needsEngine?: boolean;
+  /** A paid feature (platform/license.ts) needed to add or run this step. Its plan comes from the policy. */
+  feature?: string;
   /** Runs even when some incoming edges carry nothing (merge). */
   acceptsPartial?: boolean;
   /** Extra checks before a run. */

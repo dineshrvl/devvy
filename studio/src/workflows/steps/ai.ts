@@ -101,7 +101,7 @@ const PROVIDERS = choice(['anthropic', 'Anthropic (Claude)'], ['openai', 'OpenAI
 const provOf = (s: Record<string, any>): AiProvider => (s.provider in AI_DEFAULTS ? s.provider : 'anthropic');
 
 export const aiStep: StepKind = {
-  kind: 'ai', label: 'AI prompt', group: 'ai', icon: 'Sparkles',
+  kind: 'ai', label: 'AI prompt', group: 'ai', icon: 'Sparkles', feature: 'workflow-ai',
   description: 'Sends a prompt to an AI model (Anthropic, OpenAI, an OpenAI-compatible server or Ollama) with the upstream value in it, and outputs the reply as text, or as data with Reply as JSON. The API key comes from a secret variable.',
   settings: (step) => {
     const p = provOf(step.settings);

@@ -8,6 +8,7 @@ import { findEntry } from '~/core/registry';
 import type { Mode, Tool } from '~/core/types';
 import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
+import { can, useLicence } from '~/platform/license';
 import * as files from '~/platform/files';
 import { activeVars, useStore } from '~/state/store';
 import { download } from '~/lib/util';
@@ -82,5 +83,6 @@ export function appHost(): EngineHost {
     sendSavedRequest: async (input) => (await loadApiEngine()).sendSavedRequest(input),
     saveFile,
     hosted: HOSTED,
+    can: (feature) => can(useLicence.getState().status, feature),
   };
 }

@@ -6,6 +6,7 @@ import { allTools } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { Icon } from '~/components/ui';
 import { HOSTED } from '~/platform/hosted';
+import { can, requireFeature, useLicence } from '~/platform/license';
 import { GROUPS, STEP_KINDS } from '../steps';
 
 export interface PickedStep { kind: string; tool?: string; name?: string }
@@ -19,7 +20,12 @@ export function AddStep({ open, onOpenChange, onPick }: { open: boolean; onOpenC
       views: list.filter((t) => t.category === c.id && !t.modes?.length && t.view),
     })).filter((g) => g.modes.length || g.views.length);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (p: PickedStep) => { onPick(p); onOpenChange(false); };
+  const licence = useLicence((s) => s.status);
+  const pick = (p: PickedStep) => {
+    const f = STEP_KINDS.find((k) => k.kind === p.kind)?.feature;
+    if (f && !requireFeature(f)) { onOpenChange(false); return; }
+    onPick(p); onOpenChange(false);
+  };
   const item = 'flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-xs text-fg data-[selected=true]:bg-hover data-[disabled=true]:opacity-50';
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -41,6 +47,7 @@ export function AddStep({ open, onOpenChange, onPick }: { open: boolean; onOpenC
                       <Icon name={k.icon} size={13} className="shrink-0 text-accent" />
                       <span className="shrink-0 font-medium">{k.label}</span>
                       <span className="truncate text-fg-subtle">{k.description}</span>
+                      {k.feature && !can(licence, k.feature) && <span className="ml-auto shrink-0 rounded bg-accent/15 px-1.5 text-[10px] font-semibold uppercase text-accent" title="Needs Devvy Studio Pro">Pro</span>}
                       {k.needsEngine && <span className={`ml-auto shrink-0 text-[10px] uppercase ${HOSTED ? 'text-warn' : 'text-info'}`} title="Runs in the desktop app and VS Code">desktop app</span>}
                     </Command.Item>
                   ))}

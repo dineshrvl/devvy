@@ -86,6 +86,7 @@ const RANK: Record<string, number> = { community: 0, pro: 1, enterprise: 2 };
  * backend). Mirrors backend/licensing/policy.json, which stays the authority; a test keeps them equal.
  */
 export const DEFAULT_FEATURES: Record<string, FeatureInfo> = {
+  'workflow-ai': { plan: 'pro', name: "AI in workflows", detail: "AI prompt steps in your workflows, with your own AI key or a local model." },
   batch: { plan: 'pro', name: "Batch and automation", detail: "Run a tool or workflow on a whole folder, watch folders and schedules." },
   'ai-authoring': { plan: 'pro', name: "AI tool authoring", detail: "Describe a tool and AI builds it into My tools, with your own AI key." },
   'new-tools': { plan: 'pro', name: "Early access to new tools", detail: "New tools reach Pro first; everyone gets them free a few weeks later." },

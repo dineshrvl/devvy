@@ -127,7 +127,7 @@ export function topoOrder(graph: Graph, deps: Map<string, Set<string>>): { order
 }
 
 /** Everything that would stop a run, and warnings worth showing. */
-export function validate(graph: Graph, cat: Catalog, opts: { env?: string[]; given?: Record<string, unknown>; depth?: number } = {}): Issue[] {
+export function validate(graph: Graph, cat: Catalog, opts: { env?: string[]; given?: Record<string, unknown>; depth?: number; can?: (feature: string) => boolean } = {}): Issue[] {
   const issues: Issue[] = [];
   const err = (message: string, step?: string, edge?: string) => issues.push({ level: 'error', message, step, edge });
   const warn = (message: string, step?: string, edge?: string) => issues.push({ level: 'warning', message, step, edge });
@@ -142,6 +142,7 @@ export function validate(graph: Graph, cat: Catalog, opts: { env?: string[]; giv
     if (s.disabled) continue;
     const k = getKind(s.kind);
     if (!k) { err(`"${s.name || s.id}" has an unknown step type (${s.kind}).`, s.id); continue; }
+    if (k.feature && opts.can && !opts.can(k.feature)) err(`${s.name || s.id}: ${k.label} steps need Devvy Studio Pro.`, s.id);
     for (const m of k.validate?.(s, cat) ?? []) err(m, s.id);
     const r = stepRefs(s, cat);
     r.errors.forEach((m) => err(`${s.name || s.id}: ${m}`, s.id));
@@ -159,7 +160,7 @@ export function validate(graph: Graph, cat: Catalog, opts: { env?: string[]; giv
       if ((g === undefined || g === '' || (Array.isArray(g) && !g.length)) && (s.settings.default === undefined || s.settings.default === '')) err(`The workflow input "${s.settings.label || s.id}" needs a value.`, s.id);
     }
     if (s.kind === 'foreach' && s.body) {
-      if ((opts.depth ?? 0) < MAX_DEPTH) for (const i of validate(s.body, cat, { env: opts.env, depth: (opts.depth ?? 0) + 1 })) issues.push({ ...i, step: s.id, message: `In the loop body of ${s.name || s.id}: ${i.message}` });
+      if ((opts.depth ?? 0) < MAX_DEPTH) for (const i of validate(s.body, cat, { env: opts.env, depth: (opts.depth ?? 0) + 1, can: opts.can })) issues.push({ ...i, step: s.id, message: `In the loop body of ${s.name || s.id}: ${i.message}` });
     }
   }
   const into = new Map<string, number>();
@@ -220,7 +221,7 @@ export async function runWorkflow(graph: Graph & Partial<Pick<Workflow, 'concurr
   };
 
   if (depth > MAX_DEPTH) return finish('failed', 'Workflows call each other too deeply (more than 8 levels).');
-  result.issues = validate(graph, cat, { env: Object.keys(env), given, depth });
+  result.issues = validate(graph, cat, { env: Object.keys(env), given, depth, can: host.can });
   const errors = result.issues.filter((i) => i.level === 'error');
   if (errors.length) return finish('failed', errors.map((e) => e.message).join('\n'));
 

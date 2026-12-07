@@ -20,6 +20,11 @@
     }
   },
   "features": {
+    "workflow-ai": {
+      "plan": "pro",
+      "name": "AI in workflows",
+      "detail": "AI prompt steps in your workflows, with your own AI key or a local model."
+    },
     "batch": {
       "plan": "pro",
       "name": "Batch and automation",

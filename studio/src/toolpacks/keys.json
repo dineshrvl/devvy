@@ -1,6 +1,6 @@
 {
-  "_comment": "Public keys only. 'dev' is a development key: generate your own with scripts/license_keygen.py before release and remove 'dev'.",
+  "_comment": "Public keys only. s1 is the live licence server's key (it makes it itself; see licensing/selfkeys.py and GET /api/licensing/public-key).",
   "keys": {
-    "dev": "94M2oRZSnf-QxOTuh4W7ysf-d4W0zbvreUsnwzNFfA8"
+    "s1": "gIYy0WsIsWkGM4HeM3hWFv3S9O-Nz1xsSb5hQV6hhs8"
   }
 }

@@ -38,6 +38,7 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
 | Collections, variables, Workflows, tool builder (no AI) | ✓ | ✓ | ✓ |
 | Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
+| AI steps in workflows, with your own AI key or a local model | | ✓ | ✓ |
 | AI tool authoring with your own AI key | | ✓ | ✓ with review |
 | Sync across your devices through your own Drive, OneDrive or Dropbox | | ✓ | ✓ via the company server |
 | Split view, pinned tabs, saved tab sets | | ✓ | ✓ |
@@ -120,7 +121,7 @@ download on first use. If the desktop app is installed, VS Code uses its backend
 4. Backend pack: standalone build per platform, one-click install and lifecycle in desktop and VS Code.
 5. Windows installer (and signing), then macOS signing and notarisation.
 6. Tool packs: signed packs, in-app delivery, Request a tool (website and app). **Skeleton in this sweep.**
-7. Pro features: batch and watch folders, AI tool authoring (BYO key), device sync through the user's cloud, split view and pinned tabs.
+7. Pro features: AI steps in workflows (BYO key or local model), batch and watch folders, AI tool authoring (BYO key), device sync through the user's cloud, split view and pinned tabs.
 8. Workspace server (Enterprise): accounts, workspaces, shared collections, sync.
 9. Org tool library and governance: publish, review, versions, rollout, duplicate detection, approved libraries.
 10. MCP server (Enterprise), with policies.

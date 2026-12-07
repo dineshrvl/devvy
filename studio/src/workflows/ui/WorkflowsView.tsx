@@ -9,6 +9,7 @@ import { activeVars, useStore } from '~/state/store';
 import { Badge, Button, Empty, Icon, IconButton, Switch, TextInput } from '~/components/ui';
 import { Handle } from '~/workbench/Workbench';
 import { cn, downloadText } from '~/lib/util';
+import { can, useLicence } from '~/platform/license';
 import { downstream, runWorkflow, stepPorts, validate, type RunResult, type StepState } from '../engine';
 import { exportFileName, exportWorkflows, importWorkflows } from '../format';
 import { appCatalog, appHost } from '../host';
@@ -149,6 +150,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
   const envAll = useStore(activeVars);
   const env = useMemo(() => envAll.filter((v) => wf.allowSecrets || !v.secret), [envAll, wf.allowSecrets]);
   const cat = appCatalog;
+  const licence = useLicence((s) => s.status);
   const rf = useReactFlow();
   const box = useRef<HTMLDivElement>(null);
 
@@ -177,7 +179,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
   const redo = () => { const next = future.current.pop(); if (!next) return; past.current.push(wfRef.current); upsert(next); force((n) => n + 1); };
 
   // ----- validation -----
-  const issues = useMemo(() => validate(graph, cat, { env: env.map((v) => v.key) }), [graph, cat, env]);
+  const issues = useMemo(() => validate(graph, cat, { env: env.map((v) => v.key), can: (f) => can(licence, f) }), [graph, cat, env, licence]);
 
   // ----- running -----
   const [states, setStates] = useState<Record<string, StepState>>({});
