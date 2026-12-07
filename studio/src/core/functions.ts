@@ -107,7 +107,7 @@ const EXTRA: Record<string, FunctionId[]> = {
 const ONLY: Record<string, FunctionId[]> = {
   'csv-charts': ['data', 'business'],
   'code-compare': ['backend', 'frontend', 'qa'],
-  'api-client': ['backend', 'frontend', 'qa'],
+  'rest-api-tester': ['backend', 'frontend', 'qa'],
   'browser-tools': ['frontend', 'qa'],
   'css-units': ['frontend'],
   'web-code': ['frontend'],

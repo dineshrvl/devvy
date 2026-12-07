@@ -54,7 +54,7 @@ web app needs no account).
 >   result replaces the selection. Excel and PDF files open in Devvy's editors.
 >
 > About the number: "856" is what search can find. Screens have modes (Encode & Decode has Base64,
-> URL, hex...) and each mode counts, plus some alternative names. It's 167 screens.
+> URL, hex...) and each mode counts, plus some alternative names. It's 166 screens.
 >
 > Privacy: 825 of the 856 run entirely in the browser; you can watch the network panel. The other
 > 31 (video, OCR, Office to PDF, background removal) need a local backend (FastAPI + ffmpeg,

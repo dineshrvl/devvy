@@ -8,7 +8,7 @@ categories. Regenerate with `npm run tools` in `website/` and update the numbers
 How "856 tools" is counted, so nobody is caught out: it is the number of entries search can find.
 A screen such as *Encode & Decode* holds several modes (*Base64 encode*, *URL decode*, ...), and each
 mode is counted, as are a few alternative names for a screen (*Cron expression builder* opens *Cron
-Helper*). 167 screens, 536 modes, 153 alternative names. Say "856 tools" in headlines and be ready to
+Helper*). 166 screens, 536 modes, 154 alternative names. Say "856 tools" in headlines and be ready to
 explain it; never say "856 apps" or "856 screens".
 
 ---
@@ -80,7 +80,7 @@ and a ⌘K / Ctrl+K palette that finds the tool and mode, not just a category ("
 "merge pdf", "emi").
 
 Proof points:
-- 856 tools in 167 screens across 17 categories (Developer, Data, Text, API, DevOps, Sheets &
+- 856 tools in 166 screens across 17 categories (Developer, Data, Text, API, DevOps, Sheets &
   Office, Security, Images, PDF, Audio & Video, Files, Design, Utilities, Business, Social,
   Workflows, My Tools).
 - Every tool has the same input and output panes, a fullscreen view, copy and download on every

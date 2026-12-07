@@ -17,7 +17,7 @@
   "csv-to-json": { "name": "CSV to JSON converter", "title": "CSV to JSON converter online, free and private" },
   "sql-formatter": { "name": "SQL formatter", "title": "SQL formatter and beautifier online, free" },
   "sheet-vue": { "name": "SheetVue: spreadsheet editor for Excel and CSV files", "title": "SheetVue: free spreadsheet editor for Excel and CSV", "description": "Open and edit Excel, CSV and JSON files in a spreadsheet with Excel-compatible formulas, charts, pivot tables and filters. Free, nothing is uploaded." },
-  "api-client": { "name": "HTTP client for testing APIs", "title": "HTTP API client: test REST and GraphQL APIs", "description": "Send HTTP requests with JSON, form, GraphQL or binary bodies and Basic, Bearer, API key or OAuth 2 auth. A free, open-source API client in your browser." },
+  "rest-api-tester": { "name": "API client for REST, GraphQL and WebSocket", "title": "API client: test REST and GraphQL APIs", "description": "Send REST, GraphQL and WebSocket requests with collections, environments, auth, scripts, tests and a runner. A free, open-source Postman alternative." },
   "workflows": { "name": "Workflows: automate tools without code", "title": "Workflow builder: chain tools without code" },
   "regex-studio": { "name": "Regex tester and explainer", "title": "Regex tester: test and explain regular expressions", "description": "Test a JavaScript regular expression with live highlighting, get it explained in plain language, and export it to other languages. Free and private." },
   "image-compressor": { "name": "Image compressor", "title": "Compress images: JPG, PNG, WebP, AVIF, no upload" },

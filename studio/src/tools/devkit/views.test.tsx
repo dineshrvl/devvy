@@ -65,42 +65,4 @@ describe('custom views render and respond', () => {
     expect(frame.getAttribute('srcdoc')).toContain('__devvyPlay');
     expect(el.textContent).toContain('console.log output and errors from the preview appear here.');
   });
-
-  it('HTTP client sends through the proxy and shows the response', async () => {
-    const fetchMock = vi.fn(async (url: any, init?: any) => {
-      expect(String(url)).toMatch(/\/api\/studio\/http\/send$/);
-      const sent = JSON.parse(init.body);
-      expect(sent).toMatchObject({ method: 'GET', url: 'https://httpbin.org/get', follow_redirects: true });
-      return new Response(JSON.stringify({ status: 200, status_text: 'OK', headers: [['content-type', 'application/json'], ['x-test', 'yes']], body: btoa('{"hello":"world"}'), elapsed_ms: 12.3, size: 17, url: sent.url, truncated: false, redirects: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    try {
-      const el = await mount('http-client');
-      const send = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Send')!;
-      await act(async () => { send.click(); await new Promise((r) => setTimeout(r, 30)); });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(el.textContent).toContain('200 OK');
-      expect(el.textContent).toContain('12 ms');
-      expect(el.textContent).toContain('17 B');
-      expect(el.textContent).toContain('via backend');
-      expect((el.querySelector('textarea[readonly]') as HTMLTextAreaElement).value).toBe('{\n  "hello": "world"\n}');
-    } finally { vi.unstubAllGlobals(); }
-  });
-
-  it('HTTP client falls back to the browser when the backend is down, and says so', async () => {
-    const fetchMock = vi.fn(async (url: any) => {
-      if (String(url).includes('/api/studio/http/send')) throw new TypeError('Failed to fetch');
-      return new Response('plain text', { status: 404, statusText: 'Not Found', headers: { 'Content-Type': 'text/plain' } });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    try {
-      const el = await mount('http-client');
-      const send = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Send')!;
-      await act(async () => { send.click(); await new Promise((r) => setTimeout(r, 30)); });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(el.textContent).toContain('404 Not Found');
-      expect(el.textContent).toContain('via browser');
-      expect(el.textContent).toContain('The Devvy backend is not running, so requests are sent by the browser.');
-    } finally { vi.unstubAllGlobals(); }
-  });
 });

@@ -194,7 +194,7 @@ export const useStore = create<State>()(
       }) as unknown as State,
       merge: (persisted, current) => {
         const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
-        const tabs = Array.isArray(p.tabs) ? p.tabs.filter((t) => t && typeof t.toolId === 'string' && t.values) : [];
+        const tabs = Array.isArray(p.tabs) ? p.tabs.filter((t) => t && typeof t.toolId === 'string' && t.values).map(movedTab) : [];
         // Themes: before there were more, `theme` was the choice ('dark' or 'light').
         const appTheme: ThemeChoice = isThemeChoice(p.appTheme) ? p.appTheme : p.theme === 'light' ? 'light' : 'dark';
         const darkTheme = themeDef(p.darkTheme)?.dark ? p.darkTheme! : 'dark';
@@ -216,6 +216,18 @@ export const useStore = create<State>()(
     },
   ),
 );
+
+/**
+ * A tab of a screen that was merged into another one (its id is now an alias, such as the HTTP
+ * Client's 'api-client' in the API Client) opens the screen that took it over. A function
+ * declaration, hoisted like systemDark: hydration runs while the store is created.
+ */
+function movedTab(t: Tab): Tab {
+  let e: ReturnType<typeof findEntry>;
+  try { e = findEntry(t.toolId); } catch { return t; }
+  if (!e || e.mode || e.tool.id === t.toolId) return t;
+  return { ...t, toolId: e.tool.id, modeId: e.tool.modes?.[0]?.id, entry: t.toolId, values: {} };
+}
 
 /** A function declaration (hoisted): hydration runs while the store is created, before later consts exist. */
 function systemDark(): boolean { try { return !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } }

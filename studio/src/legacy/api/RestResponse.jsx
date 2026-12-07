@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
-import { Badge, Button, Empty, Icon, IconButton, Note, PaneHead, Segmented, cn, copyText, download, formatBytes, readOnlyEditorOptions } from '@/kit';
+import { Badge, Button, Empty, Icon, IconButton, Note, PaneHead, Segmented, TextInput, cn, copyText, download, formatBytes, readOnlyEditorOptions } from '@/kit';
+import { jsonPathAll } from './rest-extract';
 import { EXT_FOR, PRETTY_LIMIT, VIEW_LIMIT, bodyKind, decodeBody, fmtMs, getHeader, parseCookies, prettyBody, statusTone } from './rest-model';
 
 const TONE = { ok: 'text-ok', info: 'text-info', warn: 'text-warn', danger: 'text-danger' };
@@ -90,7 +91,14 @@ export default function RestResponse({ response: res, error, tests, loading, onC
   const isText = kind === 'json' || kind === 'xml' || kind === 'html' || kind === 'text';
   const tooBig = !!res && res.size > VIEW_LIMIT;
   const raw = useMemo(() => (res && isText && !tooBig ? decodeBody(res.body, contentType) : ''), [res, isText, tooBig, contentType]);
-  const shownText = useMemo(() => (view === 'pretty' ? prettyBody(raw, kind) : raw), [raw, view, kind]);
+  // A JSONPath filter for JSON bodies, as the HTTP Client had: $.items[*].id lists every id.
+  const [filter, setFilter] = useState('');
+  const filtered = useMemo(() => {
+    if (kind !== 'json' || !filter.trim() || !raw) return null;
+    try { return { text: JSON.stringify(jsonPathAll(JSON.parse(raw), filter), null, 2) }; }
+    catch (e) { return { error: e instanceof SyntaxError ? 'The body is not valid JSON, so it cannot be filtered.' : e.message }; }
+  }, [kind, filter, raw]);
+  const shownText = useMemo(() => (filtered?.text !== undefined ? filtered.text : view === 'pretty' ? prettyBody(raw, kind) : raw), [filtered, raw, view, kind]);
   const imageUrl = useMemo(() => (res && kind === 'image' ? URL.createObjectURL(new Blob([res.body], { type: contentType.split(';')[0] })) : null), [res, kind, contentType]);
   useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
   useEffect(() => { if (res && tests?.some((t) => !t.pass)) setTab('tests'); }, [res, tests]);
@@ -167,6 +175,13 @@ export default function RestResponse({ response: res, error, tests, loading, onC
             items={[{ value: 'pretty', label: 'Pretty' }, { value: 'raw', label: 'Raw' }, ...(canPreview ? [{ value: 'preview', label: 'Preview' }] : [])]} />
         )}
       </div>
+      {tab === 'body' && kind === 'json' && !tooBig && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-1">
+          <Icon name="Filter" size={12} className="shrink-0 text-fg-subtle" />
+          <TextInput value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter with a JSON path, such as $.items[*].id" aria-label="Filter the body with a JSON path" className="h-6 flex-1 font-mono" data-testid="body-filter" />
+          {filtered?.error && <span className="shrink-0 text-2xs text-danger">{filtered.error}</span>}
+        </div>
+      )}
       {error && <div className="px-3 pt-2"><Note tone="warn">{error}</Note></div>}
       {res.notes?.length > 0 && <div className="px-3 pt-2"><Note>{res.notes.join(' ')}</Note></div>}
       <div className="min-h-0 flex-1">

@@ -3,6 +3,7 @@
  * and the local collection and history. Nothing here writes a secret to disk.
  */
 import { JSONPath } from 'jsonpath-plus';
+import { toAxios, toCsharp, toGo, toJava, toPhp, type HttpRequest } from '~/tools/devkit/_http';
 import {
   defaultState, emptyRow, emptySecrets, getHeader, paramsFromUrl, rid, scrubUrl, splitSecrets, decodeBody, urlWithParams,
   type AuthType, type BodyType, type Built, type RequestState, type ResponseData, type Row, type Secrets, type TestRow,
@@ -148,13 +149,29 @@ export function parseCurl(command: string): { state: RequestState; secrets: Secr
 
 /* ---------------------------------------- code export ---------------------------------------- */
 
-export type CodeTarget = 'curl' | 'fetch' | 'python' | 'httpie';
+export type CodeTarget = 'curl' | 'fetch' | 'python' | 'httpie' | 'axios' | 'go' | 'java' | 'csharp' | 'php';
 export const CODE_TARGETS: { value: CodeTarget; label: string; language: string; ext: string }[] = [
   { value: 'curl', label: 'cURL', language: 'shell', ext: 'sh' },
   { value: 'fetch', label: 'JavaScript fetch', language: 'javascript', ext: 'js' },
+  { value: 'axios', label: 'JavaScript axios', language: 'javascript', ext: 'js' },
   { value: 'python', label: 'Python requests', language: 'python', ext: 'py' },
+  { value: 'go', label: 'Go net/http', language: 'go', ext: 'go' },
+  { value: 'java', label: 'Java HttpClient', language: 'java', ext: 'java' },
+  { value: 'csharp', label: 'C# HttpClient', language: 'csharp', ext: 'cs' },
+  { value: 'php', label: 'PHP cURL', language: 'php', ext: 'php' },
   { value: 'httpie', label: 'HTTPie', language: 'shell', ext: 'sh' },
 ];
+/** The generators shared with the Request to Code tool, which take a plain request description. */
+const SHARED: Partial<Record<CodeTarget, (r: HttpRequest) => string>> = { axios: (r) => toAxios(r), go: toGo, java: toJava, csharp: toCsharp, php: toPhp };
+/** A built request as the shared generators want it. Files are referred to by name. */
+export function asHttpRequest(b: Built, o: { follow?: boolean; verifyTls?: boolean; timeout?: number } = {}): HttpRequest {
+  return {
+    method: b.method, url: b.url, headers: b.headers,
+    ...(b.multipart ? { form: b.multipart.map((p): [string, string] => [p.name, p.file ? `@${p.filename ?? 'file'}${p.contentType ? `;type=${p.contentType}` : ''}` : p.value ?? '']) }
+      : b.bytes ? { bodyFile: (b.bytes as File).name || 'body.bin' } : b.body !== undefined && b.body !== '' ? { body: b.body } : {}),
+    ...(o.follow !== undefined ? { followRedirects: o.follow } : {}), ...(o.verifyTls === false ? { insecure: true } : {}), ...(o.timeout ? { timeout: o.timeout } : {}),
+  };
+}
 const sh = (s: string) => (/^[A-Za-z0-9_\-.,:/@%+=]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 const py = (s: string) => JSON.stringify(s);
 const pyValue = (v: unknown, indent = 0): string => {
@@ -168,6 +185,8 @@ const pyValue = (v: unknown, indent = 0): string => {
 
 /** Source code that sends the same request. Files are written as paths to fill in. */
 export function toCode(b: Built, target: CodeTarget, o: { follow?: boolean; verifyTls?: boolean; timeout?: number } = {}): string {
+  const shared = SHARED[target];
+  if (shared) return shared(asHttpRequest(b, o));
   const headers = b.headers;
   const fileNote = b.bytes ? ((b.bytes as File).name || 'body.bin') : '';
   if (target === 'curl') {

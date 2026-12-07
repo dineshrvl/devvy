@@ -31,7 +31,7 @@ From `allEntries()` in `studio/src/core/registry` (what `registry-entry.ts` alre
 | `category` | screen category | 17 categories |
 | `description` | mode description, else screen description | some mode descriptions are a caveat, not a description |
 | `keywords` | mode keywords, else screen keywords | currently cut to 8 for `tools.json` |
-| `kind` | `screen` (167), `mode` (536), `alias` (153) | |
+| `kind` | `screen` (166), `mode` (536), `alias` (154) | |
 | `needsBackend`, `usesBackendWhenAvailable` | | 31 need the backend (free; they run on the user's own machine in the desktop app or VS Code) |
 | `help` (**not exported yet**) | `HelpDoc`: `summary`, `steps[]`, `example {input, output, note}`, `notes[]` | the same text as the in-app help and `docs/tools/` |
 
@@ -59,7 +59,7 @@ Two facts shape the templates:
 | mode | yes: its own job | itself | yes |
 | alias | yes, so links and old URLs work | the target screen's page | no |
 
-That is 703 indexable pages (167 + 536) plus 153 alias pages that canonicalise to their screen.
+That is 702 indexable pages (166 + 536) plus 154 alias pages that canonicalise to their screen.
 An alias can be promoted to its own canonical page later via the override file, if search data shows
 it is a distinct query.
 

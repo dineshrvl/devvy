@@ -28,6 +28,7 @@ import {
 import { loadCollection, loadCollectionVars, runTests, saveCollectionVars, isSecretVarName, type SavedRequest } from '@/api/rest-io';
 import { send as sendHttp, type SendOptions } from '@/api/rest-send';
 import { readTokens, tokenRequestFor, tokenStatus } from '@/api/rest-auth';
+import { runExtraction, type Extraction } from '@/api/rest-extract';
 import { applyChanges, runScript, type Exec, type ScriptContext, type ScriptRequest } from '@/api/rest-scripts';
 import { jarIdFor } from '@/api/rest-cookies';
 import { nativeCall, tlsPayload, requestMessages, emptyLive, applyEvent } from '@/api/grpc-native';
@@ -116,6 +117,8 @@ export interface StepResult {
   /** The variables after this step (for the next one in a run). */
   vars: RunVars;
   nextRequest?: string | null; skipped: boolean; elapsed: number;
+  /** What the Extract tab's rules found (also in `changes.environment`). */
+  extracted?: Extraction[];
   /** A token the engine fetched for this step (the caller may keep it in memory). */
   tokens?: Pick<Secrets, 'accessToken' | 'refreshToken' | 'tokenExpiresAt'>;
 }
@@ -234,12 +237,30 @@ export async function executeRequest(state: RequestState, secretsIn: Secrets, va
     return done({ method: built.method, url: built.url, error: (e as Error).message });
   }
 
-  // 5. Checks from the Tests tab, then the post-response script.
+  // 5. Checks from the Tests tab, then extraction (6) and the post-response script (7).
   const resolve = (s: string) => resolveTemplate(s ?? '', mergeVars(vars)).text;
   for (const t of runTests(state.tests ?? [], res, resolve)) tests.push({ ...t, source: 'check' });
+  const contentType = getHeader(res.headers, 'content-type') ?? '';
+  const bodyText = () => (res.body.length > SCRIPT_BODY_LIMIT ? '' : decodeBody(res.body, contentType));
+  // 6. The Extract tab: each value becomes an environment change, as if a script had called pm.environment.set.
+  let extracted: Extraction[] | undefined;
+  if (state.extract?.some((r) => r.enabled && r.name.trim())) {
+    if (res.body.length > SCRIPT_BODY_LIMIT) logs.push('warn: the response body is over 5 MB, so values were not extracted from it.');
+    extracted = runExtraction(state.extract, res, bodyText());
+    const set: Record<string, string> = {};
+    for (const x of extracted) {
+      if (x.value !== undefined) set[x.name] = x.value;
+      else logs.push(`warn: Extract {{${x.name}}}: ${x.error}`);
+    }
+    if (Object.keys(set).length) {
+      Object.assign(changes.environment, set);
+      vars = { ...vars, environment: { ...vars.environment, ...set } };
+      logs.push(`Extract: set ${Object.keys(set).map((k) => `{{${k}}}`).join(', ')}.`);
+    }
+  }
+  // 7. The post-response script, which sees the extracted values.
   if (state.postScript?.trim()) {
-    const contentType = getHeader(res.headers, 'content-type') ?? '';
-    const body = res.body.length > SCRIPT_BODY_LIMIT ? '' : decodeBody(res.body, contentType);
+    const body = bodyText();
     if (res.body.length > SCRIPT_BODY_LIMIT) logs.push('warn: the response body is over 5 MB and was not given to the script.');
     const ctx: ScriptContext = {
       event: 'test', request: scriptRequest(built, state), environment: vars.environment, collection: vars.collection, data: vars.data, locals: vars.locals, info,
@@ -249,7 +270,7 @@ export async function executeRequest(state: RequestState, secretsIn: Secrets, va
     absorb(out, 'post');
     if (out.nextRequest !== undefined) nextRequest = out.nextRequest;
   }
-  return done({ method: built.method, url: built.url, response: res, nextRequest });
+  return done({ method: built.method, url: built.url, response: res, nextRequest, ...(extracted ? { extracted } : {}) });
 }
 
 /* ---------------------------------------- gRPC step ---------------------------------------- */

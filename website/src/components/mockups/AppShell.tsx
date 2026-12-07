@@ -60,8 +60,8 @@ export function useShell() {
   const [envId, setEnvId] = useState('dev');
   const [expanded, setExpanded] = useState<string[]>(['data']);
   const [saved, setSaved] = useState<{ folder: string; name: string; slug: string }[]>([
-    { folder: 'Requests', name: 'List orders', slug: 'api-client' },
-    { folder: 'Requests', name: 'Create order', slug: 'api-client' },
+    { folder: 'Requests', name: 'List orders', slug: 'rest-api-tester' },
+    { folder: 'Requests', name: 'Create order', slug: 'rest-api-tester' },
     { folder: 'Fixtures', name: 'Order payload', slug: 'json-tools' },
   ]);
   const seq = useRef(10);

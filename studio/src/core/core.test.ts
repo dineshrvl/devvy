@@ -81,4 +81,11 @@ describe('saved state', () => {
     expect(useStore.getState().tabs.map((t) => t.id)).toEqual(['b']);
     expect(useStore.getState().activeTabId).toBe('b');
   });
+  it('opens tabs of a merged screen in the screen that took it over', async () => {
+    localStorage.setItem('devvy-studio-v2', JSON.stringify({ state: { tabs: [{ id: 'h', toolId: 'api-client', values: { x: { input: {}, opt: {} } } }, { id: 'j', toolId: 'json-tools', values: {} }], activeTabId: 'h' }, version: 1 }));
+    const { useStore } = await import('~/state/store');
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().tabs.map((t) => [t.id, t.toolId, t.entry])).toEqual([['h', 'rest-api-tester', 'api-client'], ['j', 'json-tools', undefined]]);
+    expect(useStore.getState().activeTabId).toBe('h');
+  });
 });

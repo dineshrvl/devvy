@@ -7,7 +7,7 @@ import { useStore } from '~/state/store';
 import { exportOpenApi, exportPostman, importAny, toYaml } from './rest-import';
 
 const METHOD_TONE = { GET: 'text-ok', POST: 'text-warn', PUT: 'text-info', PATCH: 'text-info', DELETE: 'text-danger', GRPC: 'text-accent', WS: 'text-accent', SSE: 'text-accent' };
-const FORMAT_NAME = { openapi3: 'OpenAPI 3', swagger2: 'Swagger 2', 'postman-collection': 'Postman collection', 'postman-environment': 'Postman environment', insomnia: 'Insomnia export', har: 'HAR file', curl: 'cURL' };
+const FORMAT_NAME = { openapi3: 'OpenAPI 3', swagger2: 'Swagger 2', 'postman-collection': 'Postman collection', 'postman-environment': 'Postman environment', insomnia: 'Insomnia export', har: 'HAR file', curl: 'cURL', 'devvy-http': 'HTTP Client export' };
 const STATUS_TONE = { ok: 'text-ok', info: 'text-info', warn: 'text-warn', danger: 'text-danger' };
 const ago = (at) => {
   const s = Math.max(0, (Date.now() - at) / 1000);

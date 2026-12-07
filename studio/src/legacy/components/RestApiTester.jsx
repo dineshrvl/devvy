@@ -16,6 +16,8 @@ import {
 } from '@/api/rest-model';
 import { CODE_TARGETS, COLLECTION_EVENT, TEST_TYPES, authRefsOf, historyEntry, loadCollection, loadHistory, parseCurl, saveCollection, saveHistory, toCode } from '@/api/rest-io';
 import { send } from '@/api/rest-send';
+import { EXTRACT_SOURCES } from '@/api/rest-extract';
+import { migrateHttpClient } from '@/api/rest-migrate';
 import RestAuthPanel from '@/api/RestAuthPanel';
 import RestScripts from '@/api/RestScripts';
 import RestRunner from '@/api/RestRunner';
@@ -40,6 +42,10 @@ const BODY_TYPES = [
 ];
 const COMMON_HEADERS = ['Accept', 'Accept-Language', 'Authorization', 'Cache-Control', 'Content-Type', 'Cookie', 'If-Match', 'If-None-Match', 'Origin', 'Referer', 'User-Agent', 'X-API-Key', 'X-Request-ID'];
 const filled = (rows) => rows.filter((r) => r.enabled && r.key).length;
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** The HTTP Client screen was merged into this one: its saved requests and history are moved here once. */
+let migration;
+const migrateOnce = () => { if (migration === undefined) migration = migrateHttpClient(); return migration; };
 
 export default function RestApiTester({ tab, setTabs, editorTheme }) {
   const { monacoTheme } = useAppTheme();
@@ -72,9 +78,16 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
   const [customMethod, setCustomMethod] = useState(!METHODS.includes(initial.state.method));
   const [loading, setLoading] = useState(false);
   const [, bump] = useState(0);
-  const [collection, setCollection] = useState(loadCollection);
+  const [collection, setCollection] = useState(() => { migrateOnce(); return loadCollection(); });
   const [history, setHistory] = useState(loadHistory);
   const [savedId, setSavedId] = useState(tab.data?.localRequestId ?? null);
+  useEffect(() => {
+    const m = migrateOnce();
+    if (!m) return;
+    migration = null;
+    const parts = [m.requests ? plural(m.requests, 'saved request') : '', m.history.length ? plural(m.history.length, 'history entry', 'history entries') : ''].filter(Boolean);
+    toast.success(`The HTTP Client is now part of this screen. Added from it: ${parts.join(' and ') || 'its empty collections'}.${m.secrets ? ` ${plural(m.secrets, 'saved credential')} ${m.secrets === 1 ? 'was' : 'were'} left out: enter ${m.secrets === 1 ? 'it' : 'them'} again or use {{variables}}.` : ''}`, { duration: 9000 });
+  }, []);
   // Steps saved from another screen (the gRPC Tester) appear without reopening this one.
   useEffect(() => { const on = () => setCollection((c) => { const next = loadCollection(); return JSON.stringify(next) === JSON.stringify(c) ? c : next; }); window.addEventListener(COLLECTION_EVENT, on); return () => window.removeEventListener(COLLECTION_EVENT, on); }, []);
   const [curlOpen, setCurlOpen] = useState(false);
@@ -149,6 +162,8 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
       const step = await executeRequest(cur, secrets, currentVars(), { files: mem.files, engine: engineFor(), cookieJar: jar, signal: ctrl.signal, name: cur.name });
       commitVars(step.changes);
       if (step.tokens) setSecret(step.tokens);
+      const missed = (step.extracted ?? []).filter((x) => x.error);
+      if (missed.length) toast(`Not extracted: ${missed.map((x) => `{{${x.name}}} (${x.error})`).join('; ')}`, { duration: 6000 });
       mem.response = step.response; mem.tests = step.tests; mem.logs = step.logs; mem.error = step.response ? '' : step.error || (step.skipped ? 'The pre-request script skipped this request.' : '');
       if (step.response) {
         if (step.response.via === 'browser' && cur.options.engine === 'auto') mem.error = 'Sent from the browser because the Devvy backend is not running. CORS rules apply, and cookies and some headers are hidden.';
@@ -267,12 +282,17 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
   const setMeta = (patch) => update((s) => ({ ...s, authMeta: { ...s.authMeta, ...patch } }));
   const setOption = (patch) => update((s) => ({ ...s, options: { ...s.options, ...patch } }));
   const noBody = ['GET', 'HEAD'].includes(state.method);
+  const rules = state.extract ?? [];
+  const extractOn = rules.filter((r) => r.enabled && r.name.trim()).length;
+  const setRule = (id, patch) => update((s) => ({ ...s, extract: (s.extract ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const addRule = () => update((s) => ({ ...s, extract: [...(s.extract ?? []), { id: rid(), enabled: true, name: '', from: 'json', expr: '' }] }));
   const sections = [
     { value: 'params', label: `Params${filled(state.params) ? ` ${filled(state.params)}` : ''}` },
     { value: 'headers', label: `Headers${filled(state.headers) ? ` ${filled(state.headers)}` : ''}` },
     { value: 'auth', label: state.authType === 'none' ? 'Auth' : 'Auth on' },
     { value: 'body', label: state.bodyType === 'none' || noBody ? 'Body' : 'Body on' },
     { value: 'tests', label: `Tests${state.tests.length ? ` ${state.tests.filter((t) => t.enabled).length}` : ''}` },
+    { value: 'extract', label: `Extract${extractOn ? ` ${extractOn}` : ''}` },
     { value: 'scripts', label: state.preScript?.trim() || state.postScript?.trim() ? 'Scripts on' : 'Scripts' },
     { value: 'settings', label: 'Settings' },
     { value: 'code', label: 'Code' },
@@ -425,6 +445,30 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                               <Icon name="Plus" size={12} />{x.label}
                             </Button>
                           ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {section === 'extract' && (
+                      <div className="scroll-thin h-full overflow-auto p-3" data-testid="extract-panel">
+                        {rules.length === 0 && <div className="mb-2 text-xs text-fg-subtle">Copy a value from each response into a variable, so the next request can use it as {'{{name}}'}. For example, log in once and reuse the token.</div>}
+                        {rules.map((r) => {
+                          const src = EXTRACT_SOURCES.find((x) => x.value === r.from);
+                          return (
+                            <div key={r.id} className="mb-1.5 grid grid-cols-[20px_minmax(0,0.8fr)_150px_minmax(0,1.2fr)_28px] items-center gap-1.5">
+                              <input type="checkbox" checked={r.enabled} onChange={(e) => setRule(r.id, { enabled: e.target.checked })} aria-label="Use this rule" className="h-3.5 w-3.5 justify-self-center accent-[rgb(var(--accent))]" />
+                              <TextInput value={r.name} onChange={(e) => setRule(r.id, { name: e.target.value })} placeholder="variable" aria-label="Variable name" className="font-mono" />
+                              <Select value={r.from} onChange={(v) => setRule(r.id, { from: v })} choices={EXTRACT_SOURCES.map((x) => ({ value: x.value, label: x.label }))} />
+                              {r.from === 'status' ? <span className="text-2xs text-fg-subtle">The status code, such as 200</span>
+                                : <TextInput value={r.expr} onChange={(e) => setRule(r.id, { expr: e.target.value })} placeholder={src?.placeholder} aria-label="What to extract" className="font-mono" />}
+                              <IconButton label="Remove rule" icon="X" size={13} onClick={() => update((s) => ({ ...s, extract: (s.extract ?? []).filter((x) => x.id !== r.id) }))} />
+                            </div>
+                          );
+                        })}
+                        <Button className="mt-1" onClick={addRule}><Icon name="Plus" size={12} />Add a value to extract</Button>
+                        <div className="mt-3 max-w-2xl text-2xs text-fg-subtle">
+                          Values are set in the active environment{envName ? ` (${envName})` : ''} after each response, before the post-response script runs, and also during a Runner run. Like values set by scripts, they last until the app closes unless "Write variables set by scripts into the environment" is on in the Settings tab.
+                          A JSON path follows JSONPath ($.data.token; a plain data.token works too). A regex keeps its first group. What was set shows in the response's Console.
                         </div>
                       </div>
                     )}

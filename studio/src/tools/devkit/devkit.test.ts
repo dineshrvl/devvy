@@ -7,7 +7,6 @@ import { generatePair, makeSecret, opensshPrivateKey, opensshPublicKey, pem, ssh
 import { checkCode, cleanSecret, parseUri, secretError, totpAt, totpUri, type TotpConfig } from './_totp';
 import { parseCurl, parseHeaderLines, shellSplit, toAxios, toCurl, toFetch, toHttpie, toPython } from './_http';
 import { requestFromOptions } from './request-code';
-import { bodyKind, buildRequest, DEFAULT_STATE, decodeBody, prettyJson, statusTone } from './_httpClient';
 import { filterRows, mimeLookup } from './reference';
 import { HTTP_STATUS, HTTP_HEADERS, GIT_COMMANDS } from './_refdata';
 import { branchName, conventionalCommit, gitignore, parseGithubUrl } from './git';
@@ -243,43 +242,6 @@ describe('request code', () => {
   });
 });
 
-describe('http client', () => {
-  const vars = [{ key: 'host', value: 'api.example.com' }, { key: 'token', value: 'T0K' }];
-  it('builds the request with variables', () => {
-    const b = buildRequest({ ...DEFAULT_STATE, method: 'POST', url: 'https://{{host}}/v1?a=1', params: [{ on: true, key: 'q', value: 'x y' }, { on: false, key: 'off', value: '1' }, { on: true, key: '', value: '' }],
-      headers: [{ on: true, key: 'X-A', value: '{{missing}}' }], auth: 'bearer', token: '{{token}}', bodyType: 'json', body: '{"t":"{{token}}"}' }, vars);
-    expect(b.url).toBe('https://api.example.com/v1?a=1&q=x+y');
-    expect(b.headers).toEqual([['X-A', '{{missing}}'], ['Authorization', 'Bearer T0K'], ['Content-Type', 'application/json']]);
-    expect(b.body).toBe('{"t":"T0K"}');
-    expect(b.missing).toEqual(['missing']);
-  });
-  it('handles schemes, forms and bad input', () => {
-    expect(buildRequest({ ...DEFAULT_STATE, url: 'example.com/a' }, []).url).toBe('https://example.com/a');
-    expect(buildRequest({ ...DEFAULT_STATE, url: 'localhost:3000/a' }, []).url).toBe('http://localhost:3000/a');
-    expect(() => buildRequest({ ...DEFAULT_STATE, url: 'file:///etc/passwd' }, [])).toThrow(/http and https/);
-    expect(() => buildRequest({ ...DEFAULT_STATE, url: '' }, [])).toThrow(/URL/);
-    expect(() => buildRequest({ ...DEFAULT_STATE, headers: [{ on: true, key: 'Bad Name', value: 'x' }] }, [])).toThrow(/header name/);
-    const f = buildRequest({ ...DEFAULT_STATE, method: 'POST', bodyType: 'form', form: [{ on: true, key: 'a', value: '1 2' }, { on: true, key: 'b', value: '&' }], headers: [] }, []);
-    expect(f.body).toBe('a=1%202&b=%26'); expect(f.headers).toEqual([['Content-Type', 'application/x-www-form-urlencoded']]);
-    expect(buildRequest({ ...DEFAULT_STATE, method: 'GET', bodyType: 'json' }, []).body).toBeUndefined();
-    expect(buildRequest({ ...DEFAULT_STATE, auth: 'basic', user: 'a', pass: 'b', headers: [] }, []).headers).toEqual([['Authorization', 'Basic YTpi']]);
-  });
-  it('classifies and decodes bodies', () => {
-    expect(bodyKind('application/json; charset=utf-8', enc('{}'))).toBe('json');
-    expect(bodyKind('application/problem+json', enc('{}'))).toBe('json');
-    expect(bodyKind('text/html', enc('<p>'))).toBe('html');
-    expect(bodyKind('image/png', new Uint8Array([1]))).toBe('image');
-    expect(bodyKind('image/svg+xml', enc('<svg/>'))).toBe('xml');
-    expect(bodyKind('', enc('  {"a":1}'))).toBe('json');
-    expect(bodyKind('application/octet-stream', new Uint8Array([0, 1, 2]))).toBe('binary');
-    expect(bodyKind('application/zip', new Uint8Array([80, 75]))).toBe('binary');
-    expect(bodyKind('text/plain', new Uint8Array())).toBe('empty');
-    expect(decodeBody(new Uint8Array([0xe9]), 'text/plain; charset=iso-8859-1')).toBe('é');
-    expect(prettyJson('{"a":[1]}')).toBe('{\n  "a": [\n    1\n  ]\n}');
-    expect(prettyJson('not json')).toBe('not json');
-    expect([200, 302, 404, 503].map(statusTone)).toEqual(['ok', 'info', 'warn', 'danger']);
-  });
-});
 
 describe('reference', () => {
   it('has consistent data', () => {
