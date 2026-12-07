@@ -32,7 +32,8 @@ def ensure(data_dir: str) -> None:
     saved = json.loads(f.read_text()) if f.exists() else {}
     if not saved:
         private, _ = tokens.generate_keypair()
-        saved = {"DEVVY_LICENSE_KEY_ID": "s1", "DEVVY_LICENSE_PRIVATE_KEY": private,
+        saved = {"DEVVY_LICENSE_KEY_ID": "s" + secrets.token_hex(3),  # unique, so it never clashes with a shipped id
+                  "DEVVY_LICENSE_PRIVATE_KEY": private,
                  "DEVVY_LICENSE_ADMIN_TOKEN": secrets.token_urlsafe(30), "DEVVY_PAYMENTS_SECRET": secrets.token_urlsafe(36)}
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(".tmp")

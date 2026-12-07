@@ -45,7 +45,7 @@ def public_keys() -> Dict[str, str]:
     also trusts its own key (DEVVY_LICENSE_SELF_PUBLIC, set by licensing/selfkeys.py)."""
     keys = public_keys_file()
     kid, _, pub = os.environ.get("DEVVY_LICENSE_SELF_PUBLIC", "").partition(":")
-    if kid and pub and kid not in keys:
+    if kid and pub:
         keys = {**keys, kid: pub}
     return keys
 
