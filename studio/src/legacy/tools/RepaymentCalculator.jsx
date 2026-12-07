@@ -173,7 +173,7 @@ function RepaymentCalculator({ tab, setTabs }) {
     if (!res.rows.length) return null;
     const css = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
     const v = (name, fallback) => { const t = css?.getPropertyValue(name).trim(); return t ? `rgb(${t.replace(/ /g, ', ')})` : fallback; };
-    const fg = v('--fg-muted', '#888'); const line = v('--line', '#333'); const accent = v('--accent', '#10b981'); const warn = v('--warn', '#f59e0b'); const info = v('--info', '#60a5fa');
+    const fg = v('--fg-muted', '#888'); const line = v('--line', '#333'); const accent = v('--accent', '#22d3ee'); const warn = v('--warn', '#f59e0b'); const info = v('--info', '#60a5fa');
     const otherYears = other?.rows?.length ? byYear(other.rows, decimals) : null;
     const labels = [...new Set([...years.map((y) => y.year), ...(otherYears ?? []).map((y) => y.year)])].sort();
     const pickY = (list, key) => labels.map((l) => { const y = list.find((x) => x.year === l); return y ? y[key] : null; });

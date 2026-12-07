@@ -342,7 +342,7 @@ export function MiniWave({ pcm, className }: { pcm: Pcm; className?: string }) {
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    g.fillStyle = `rgb(${getComputedStyle(cv).getPropertyValue('--accent').trim() || '16 185 129'})`;
+    g.fillStyle = `rgb(${getComputedStyle(cv).getPropertyValue('--accent').trim() || '34 211 238'})`;
     const c = pcm.channels[0], per = c.length / W;
     for (let x = 0; x < W; x++) {
       const [lo, hi] = peakRange(c, pyr, x * per, (x + 1) * per);

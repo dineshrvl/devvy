@@ -245,9 +245,9 @@ export const MD_CSS = `
 .devvy-md .hljs-deletion { color: var(--md-danger); } .devvy-md .hljs-emphasis { font-style: italic; } .devvy-md .hljs-strong { font-weight: 600; }
 `;
 
-export const MD_LIGHT = '--md-fg:#16181d;--md-muted:#525866;--md-subtle:#808694;--md-line:#e4e6eb;--md-line-strong:#d0d4dc;--md-accent:#047857;--md-code-bg:#f4f5f7;--md-stripe:#fafafb;--md-danger:#dc2626;--md-bg:#ffffff;'
+export const MD_LIGHT = '--md-fg:#16181d;--md-muted:#525866;--md-subtle:#808694;--md-line:#e4e6eb;--md-line-strong:#d0d4dc;--md-accent:#0e7490;--md-code-bg:#f4f5f7;--md-stripe:#fafafb;--md-danger:#dc2626;--md-bg:#ffffff;'
   + '--md-hl-comment:#6b7280;--md-hl-keyword:#9333ea;--md-hl-string:#047857;--md-hl-number:#b45309;--md-hl-title:#1d4ed8;--md-hl-attr:#be185d;';
-export const MD_DARK = '--md-fg:#e8eaee;--md-muted:#a0a6b2;--md-subtle:#6e7482;--md-line:#22252b;--md-line-strong:#30343c;--md-accent:#34d399;--md-code-bg:#16181c;--md-stripe:#121316;--md-danger:#f87171;--md-bg:#0f1013;'
+export const MD_DARK = '--md-fg:#e8eaee;--md-muted:#a0a6b2;--md-subtle:#6e7482;--md-line:#22252b;--md-line-strong:#30343c;--md-accent:#22d3ee;--md-code-bg:#16181c;--md-stripe:#121316;--md-danger:#f87171;--md-bg:#0f1013;'
   + '--md-hl-comment:#6e7482;--md-hl-keyword:#c084fc;--md-hl-string:#6ee7b7;--md-hl-number:#fbbf24;--md-hl-title:#93c5fd;--md-hl-attr:#f9a8d4;';
 
 export type ExportTheme = 'light' | 'dark' | 'auto';

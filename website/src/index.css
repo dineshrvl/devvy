@@ -10,7 +10,7 @@
     --canvas: 250 250 251; --panel: 255 255 255; --raised: 244 245 247; --hover: 236 238 241;
     --line: 228 230 235; --line-strong: 208 212 220;
     --fg: 22 24 29; --fg-muted: 82 88 102; --fg-subtle: 128 134 148;
-    --accent: 5 150 105; --accent-fg: 255 255 255;
+    --accent: 14 116 144; --accent-fg: 255 255 255;
     --ok: 5 150 105; --warn: 202 138 4; --danger: 220 38 38; --info: 37 99 235;
     color-scheme: light;
   }
@@ -18,7 +18,7 @@
     --canvas: 10 11 13; --panel: 15 16 19; --raised: 22 24 28; --hover: 30 33 38;
     --line: 34 37 43; --line-strong: 48 52 60;
     --fg: 232 234 238; --fg-muted: 160 166 178; --fg-subtle: 110 116 130;
-    --accent: 16 185 129; --accent-fg: 4 20 14;
+    --accent: 34 211 238; --accent-fg: 3 25 29;
     --ok: 16 185 129; --warn: 245 158 11; --danger: 248 113 113; --info: 96 165 250;
     color-scheme: dark;
   }

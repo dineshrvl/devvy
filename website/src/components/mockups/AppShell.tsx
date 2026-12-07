@@ -97,9 +97,10 @@ export type Shell = ReturnType<typeof useShell>;
 function Logo({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect width="24" height="24" rx="6" fill="rgb(var(--accent))" />
-      <path d="M6.5 5.5h5.25a6.5 6.5 0 0 1 0 13H6.5z" fill="#fff" />
-      <path d="M9.6 9.4l2.7 2.6-2.7 2.6" stroke="rgb(var(--accent))" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <rect width="24" height="24" rx="6" fill="#0F1B1F" />
+      <circle cx="8.7" cy="13.5" r="3.35" stroke="#fff" strokeWidth="2.3" />
+      <path d="M12.05 5.7v11.6" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" />
+      <path d="M15.5 17.6l3.1-11.2" stroke="#22D3EE" strokeWidth="2.3" strokeLinecap="round" />
     </svg>
   );
 }

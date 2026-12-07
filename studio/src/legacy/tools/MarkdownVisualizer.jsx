@@ -233,7 +233,7 @@ function MarkdownVisualizer({ tab, setTabs }) {
       const host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;';
       const r = exportBody();
-      host.innerHTML = `<style>${MD_CSS}</style><article class="devvy-md" style="--md-fg:#16181d;--md-muted:#525866;--md-subtle:#808694;--md-line:#e4e6eb;--md-line-strong:#d0d4dc;--md-accent:#047857;--md-code-bg:#f4f5f7;--md-stripe:#fafafb;--md-danger:#dc2626;--md-hl-comment:#6b7280;--md-hl-keyword:#9333ea;--md-hl-string:#047857;--md-hl-number:#b45309;--md-hl-title:#1d4ed8;--md-hl-attr:#be185d;font-family:Inter,Arial,sans-serif;padding:8px">${r.html}</article>`;
+      host.innerHTML = `<style>${MD_CSS}</style><article class="devvy-md" style="--md-fg:#16181d;--md-muted:#525866;--md-subtle:#808694;--md-line:#e4e6eb;--md-line-strong:#d0d4dc;--md-accent:#0e7490;--md-code-bg:#f4f5f7;--md-stripe:#fafafb;--md-danger:#dc2626;--md-hl-comment:#6b7280;--md-hl-keyword:#9333ea;--md-hl-string:#047857;--md-hl-number:#b45309;--md-hl-title:#1d4ed8;--md-hl-attr:#be185d;font-family:Inter,Arial,sans-serif;padding:8px">${r.html}</article>`;
       document.body.appendChild(host);
       try {
         const pdf = await html2pdf().set({ margin: 12, filename: `${baseName}.pdf`, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' },

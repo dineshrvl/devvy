@@ -20,7 +20,7 @@ const html = `<!doctype html><html><head><style>
   ${fonts}
   * { box-sizing: border-box; margin: 0; }
   body { width: 1200px; height: 630px; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #e8eaee;
-    background: radial-gradient(ellipse 80% 70% at 15% 0%, rgba(16,185,129,.22), transparent 60%), #0a0b0d; overflow: hidden; position: relative; }
+    background: radial-gradient(ellipse 80% 70% at 15% 0%, rgba(34,211,238,.18), transparent 60%), #0a0b0d; overflow: hidden; position: relative; }
   .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(48,52,60,.45) 1px, transparent 1px), linear-gradient(90deg, rgba(48,52,60,.45) 1px, transparent 1px);
     background-size: 44px 44px; mask-image: radial-gradient(ellipse 90% 80% at 30% 10%, black 20%, transparent 75%); }
   .wrap { position: relative; padding: 72px 80px; height: 100%; display: flex; flex-direction: column; }
@@ -28,11 +28,11 @@ const html = `<!doctype html><html><head><style>
   .brand svg { width: 76px; height: 76px; }
   .name { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
   h1 { margin-top: 44px; font-size: 60px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; max-width: 1000px; }
-  h1 span { color: #10b981; }
+  h1 span { color: #22d3ee; }
   .sub { margin-top: 20px; font-size: 27px; line-height: 1.4; color: #a0a6b2; }
   .chips { margin-top: auto; display: flex; flex-wrap: wrap; gap: 12px; }
   .chip { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 22px; padding: 10px 18px; border-radius: 10px; border: 1px solid #30343c; background: #16181c; color: #e8eaee; }
-  .url { position: absolute; right: 80px; top: 92px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 24px; color: #10b981; }
+  .url { position: absolute; right: 80px; top: 92px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 24px; color: #22d3ee; }
 </style></head><body><div class="grid"></div><div class="wrap">
   <div class="brand">${logo}<div class="name">Devvy Studio</div></div>
   <div class="url">thedevvy.com</div>

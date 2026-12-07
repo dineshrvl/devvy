@@ -62,7 +62,7 @@ Languages, SCM Providers, Snippets, Testing, Themes, Visualization.)
 ```
 
 `#0A0B0D` is the site's dark canvas colour (`--canvas: 10 11 13` in `website/src/index.css`), so the
-Marketplace header matches the website and the app's default dark theme, and the emerald icon stands
+Marketplace header matches the website and the app's default dark theme, and the cyan d/ icon stands
 out on it. Add it when the owner next edits `package.json` (it was left out here to avoid touching
 other fields).
 

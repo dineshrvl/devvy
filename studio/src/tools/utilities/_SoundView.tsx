@@ -118,7 +118,7 @@ export default function SoundView({ entry }: ToolViewProps) {
         let start = 0;
         for (let i = 1; i < data.length / 2; i++) if (data[i - 1] < 128 && data[i] >= 128) { start = i; break; }
         const span = data.length / 2;
-        g.strokeStyle = `rgb(${css.getPropertyValue('--accent').trim() || '16 185 129'})`;
+        g.strokeStyle = `rgb(${css.getPropertyValue('--accent').trim() || '34 211 238'})`;
         g.lineWidth = 1.75; g.beginPath();
         for (let i = 0; i < span; i++) { const x = (i / (span - 1)) * w, y = h / 2 - ((data[start + i] - 128) / 128) * (h / 2 - 6); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
         g.stroke();
