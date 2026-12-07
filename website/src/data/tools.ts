@@ -35,6 +35,8 @@ const FEATURED = ['json-tools', 'sheet-vue', 'pdf-studio', 'rest-api-tester', 'w
 const raw = data as ToolData;
 const rank = (slug: string) => { const i = FEATURED.indexOf(slug); return i < 0 ? FEATURED.length : i; };
 export const TOOLS: ToolData = { ...raw, tools: [...raw.tools].sort((a, b) => rank(a.slug) - rank(b.slug)) };
+/** The count for headlines and descriptions: rounded down to the nearest 50, "850+", so it stays true as tools are added. */
+export const TOOLS_COUNT = `${Math.floor(TOOLS.total / 50) * 50}+`;
 export const categoryName = (id: string) => TOOLS.categories.find((c) => c.id === id)?.name ?? id;
 
 /** Same ranking idea as the app's search: every word must match; name matches rank first. */

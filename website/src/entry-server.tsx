@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import App from './App';
 import { DOWNLOADS, PRICING, SITE } from './config';
-import { TOOLS, categoryTools } from './data/tools';
+import { TOOLS, TOOLS_COUNT, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
 import { HASH_REDIRECT_SCRIPT, REDIRECTS, ROUTES, routeFor } from './routes';
@@ -57,7 +57,7 @@ const PRODUCT = { '@type': 'SoftwareApplication', '@id': `${SITE.url}/#app`, nam
 
 export const HOME = {
   title: 'Devvy Studio: free, open-source developer and document toolkit',
-  description: `${TOOLS.total} free tools for JSON, regex, PDF, spreadsheets, images, APIs and workflows. Open source, private and offline: web, desktop and VS Code.`,
+  description: `${TOOLS_COUNT} free tools for JSON, regex, PDF, spreadsheets, images, APIs and workflows. Open source, private and offline: web, desktop and VS Code.`,
 };
 
 /** <head> for the home page. */
@@ -84,7 +84,7 @@ export function homeHead(): string {
         isAccessibleForFree: true,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         publisher: { '@id': `${SITE.url}/#org` },
-        featureList: ['JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS.total} tools in all`],
+        featureList: ['JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS_COUNT} tools and counting`],
         offers: [
           { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
           { '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.',
@@ -182,8 +182,8 @@ function toolHead(p: Page): string {
 export function staticPages(): StaticPage[] {
   const { pages } = allPages();
   const out: StaticPage[] = [];
-  const indexTitle = `All ${TOOLS.total} free developer and document tools | Devvy Studio`;
-  const indexDesc = `Browse ${TOOLS.total} free tools by category: JSON, regex, PDF, spreadsheets, images, audio, video, APIs and more. Private, open source, no signup.`;
+  const indexTitle = `${TOOLS_COUNT} free developer and document tools | Devvy Studio`;
+  const indexDesc = `Browse ${TOOLS_COUNT} free tools by category: JSON, regex, PDF, spreadsheets, images, audio, video, APIs and more. Private, open source, no signup.`;
   out.push({
     path: '/tools/', kind: 'index', indexable: true, html: html(<ToolsIndex />),
     head: head({
@@ -253,7 +253,7 @@ export function llmsTexts(): { short: string; full: string } {
   const short = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.name} is a free, open-source (AGPL v3) toolkit of ${TOOLS.total} developer and document tools: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Plans: Free (every tool, unlimited, free for life, no account), Pro for power users ($5/month: early access, priority support, automation), Enterprise for companies (custom tools, SSO, self-hosting).`,
+    `> ${SITE.name} is a free, open-source (AGPL v3) toolkit of ${TOOLS_COUNT} developer and document tools: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Plans: Free (every tool, unlimited, free for life, no account), Pro for power users ($5/month: early access, priority support, automation), Enterprise for companies (custom tools, SSO, self-hosting).`,
     '',
     'Every tool has a page at /tools/<slug>/ with how-to steps and an example, and opens in the app at ' + `${SITE.appUrl}/?tool=<slug>.`,
     '',
@@ -289,7 +289,7 @@ export function llmsTexts(): { short: string; full: string } {
   const lines = [
     `# ${SITE.name}: full tool list`,
     '',
-    `> ${TOOLS.total} free, open-source developer and document tools (${pages.filter((p) => p.indexable).length} listed here; the rest are alternative names). Runs in the browser, as a desktop app and as a VS Code extension; files stay on the user's device. Each entry: name, one-line description, its page on ${SITE.url.replace(/^https?:\/\//, '')} and a link that opens it in the web app. Generated ${TOOLS.generated}.`,
+    `> ${TOOLS_COUNT} free, open-source developer and document tools (${pages.filter((p) => p.indexable).length} listed here; the rest are alternative names). Runs in the browser, as a desktop app and as a VS Code extension; files stay on the user's device. Each entry: name, one-line description, its page on ${SITE.url.replace(/^https?:\/\//, '')} and a link that opens it in the web app. Generated ${TOOLS.generated}.`,
     '',
   ];
   for (const c of TOOLS.categories) {

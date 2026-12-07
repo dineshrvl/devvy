@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS, categoryName, categoryTools, searchTools, type ToolEntry } from '../data/tools';
+import { TOOLS, TOOLS_COUNT, categoryName, categoryTools, searchTools, type ToolEntry } from '../data/tools';
 import { CAT, catIcon } from './mockups/AppShell';
 import { Container, SectionHead, cn } from './ui';
 
@@ -130,7 +130,7 @@ export function ToolsList() {
   return (
     <section id="tools" className="border-t border-line py-24">
       <Container>
-        <SectionHead eyebrow="Explorer" title={`All ${TOOLS.total} tools`}>
+        <SectionHead eyebrow="Explorer" title={`${TOOLS_COUNT} tools and counting`}>
           {TOOLS.browser} run entirely in your browser. {TOOLS.backend} are heavy tools (OCR, media, Office to PDF, certificate signing):
           they are free and run on your own machine, in the desktop app or VS Code. {TOOLS.desktop} work with your own computer and accounts
           (Docker, a shell, cloud files): they are free in the desktop app and VS Code. Click a tool for details.
@@ -141,7 +141,7 @@ export function ToolsList() {
           <div className="flex flex-col gap-2 border-b border-line bg-canvas p-2 sm:flex-row sm:items-center">
             <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-panel px-2.5 focus-within:border-accent/60">
               <Search size={14} className="shrink-0 text-fg-subtle" />
-              <input value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder={`Filter ${TOOLS.total} tools: “base64”, “merge pdf”, “loan”…`}
+              <input value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder={`Filter ${TOOLS_COUNT} tools: “base64”, “merge pdf”, “loan”…`}
                 aria-label="Search tools" className="h-full min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-subtle focus:outline-none" />
               {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={13} /></button>}
             </label>
@@ -221,7 +221,7 @@ export function ToolsList() {
                 </a>
               </li>
             ))}
-            <li><a href="/tools/" className="inline-flex items-center rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/15">All {TOOLS.total} tools</a></li>
+            <li><a href="/tools/" className="inline-flex items-center rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/15">All {TOOLS_COUNT} tools</a></li>
           </ul>
         </nav>
       </Container>

@@ -41,7 +41,7 @@ export function Breadcrumbs({ items }: { items: [string, string | undefined][] }
   );
 }
 
-/** "856 tools, free and open source" strip at the end of every tool page. */
+/** "Free and open source" strip at the end of every tool page. */
 export function MoreStrip({ request }: { request?: string }) {
   return (
     <div className="mt-16 flex flex-col items-start justify-between gap-3 rounded-xl border border-line bg-panel px-5 py-4 text-sm text-fg-muted sm:flex-row sm:items-center">

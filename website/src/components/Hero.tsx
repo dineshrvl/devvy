@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Search, Sparkles } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS, categoryName } from '../data/tools';
+import { TOOLS, TOOLS_COUNT, categoryName } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
 import { Container, cn } from './ui';
 
@@ -53,7 +53,7 @@ export function Hero() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · macOS · Linux · VS Code
           </a>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
-            {TOOLS.total} free tools. <span className="text-accent">One workbench.</span>
+            {TOOLS_COUNT} free tools and counting. <span className="text-accent">One workbench.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
             JSON and regex tools, PDF editing, a real spreadsheet, an API client and workflows, in one private window

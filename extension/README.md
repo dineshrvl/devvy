@@ -1,6 +1,6 @@
 # Devvy Studio for VS Code
 
-**856 developer and document tools inside your editor.** Format JSON, decode a JWT, convert YAML or change case on the text you have selected, without leaving the editor. Open Excel, CSV, PDF, Word and PowerPoint files in Devvy's own editors. Open the full Devvy Studio app in a tab when you need more.
+**850+ developer and document tools inside your editor, and counting.** Format JSON, decode a JWT, convert YAML or change case on the text you have selected, without leaving the editor. Open Excel, CSV, PDF, Word and PowerPoint files in Devvy's own editors. Open the full Devvy Studio app in a tab when you need more.
 
 Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Free and open source (AGPL-3.0). The text tools run on your computer, and nothing is sent anywhere.
 
@@ -54,7 +54,7 @@ Double-click a file in the Explorer, or right-click it and choose **Open with De
 
 Every tool opens in an editor tab of its own, named after the tool and with its icon, showing just the tool. Split, drag and close them like any other tab; opening a tool that is already open shows its tab. Tool tabs come back with their state when you restart the editor.
 
-The Devvy icon in the activity bar is a tool browser: your favourites, the tools you opened recently, and every tool by category. Click a tool to open it; right-click to open it to the side or add it to your favourites. The search button (or **Devvy: Open Tool…**) searches all 856 tools. Downloads from any tool become a save dialog.
+The Devvy icon in the activity bar is a tool browser: your favourites, the tools you opened recently, and every tool by category. Click a tool to open it; right-click to open it to the side or add it to your favourites. The search button (or **Devvy: Open Tool…**) searches every tool. Downloads from any tool become a save dialog.
 
 **Devvy: Environments and Variables** and **Devvy: Settings** open in tabs of their own too (also from the two buttons at the top right of every tool). **Devvy: Open Devvy Studio** still opens the whole app, with its own tabs and sidebar, in one editor tab.
 
