@@ -9,6 +9,8 @@ describe('messages from the app', () => {
     expect(isFromApp({ type: 'request', id: '1', method: 'write', params: {} })).toBe(true);
     expect(isFromApp({ type: 'request', method: 'write' })).toBe(false);
     expect(isFromApp({ type: 'runResult', id: 'r' })).toBe(true);
+    expect(isFromApp({ type: 'shared', name: 'devvy-studio-v2', value: '{}' })).toBe(true);
+    expect(isFromApp({ type: 'shared', name: 'devvy-studio-v2' })).toBe(false);
     expect(isFromApp({ type: 'evil' })).toBe(false);
     expect(isFromApp(null)).toBe(false);
   });

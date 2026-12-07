@@ -6,7 +6,9 @@ import { loadCore, setCoreRoot } from './core';
 import { editorFor, registerEditors, openEditors, EDITORS } from './editors';
 import { StudioPanel } from './panel';
 import { openSelectionInStudio, runLast, runOnSelection } from './selection';
-import { ToolsTree } from './tree';
+import { ToolsTree, type Node } from './tree';
+import { ToolPanel } from './toolPanel';
+import { screenEntry } from './browse';
 import { settings } from './settings';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -23,8 +25,7 @@ export function activate(context: vscode.ExtensionContext) {
   // editors are left alone, since reloading would drop unsaved edits; they use the engine from
   // the next time they are opened.
   context.subscriptions.push(engine.onDidChange((conn) => {
-    const host = StudioPanel.current?.host;
-    if (conn && host?.stale(conn)) host.reload();
+    for (const host of [StudioPanel.current?.host, ...ToolPanel.all().map((t) => t.host)]) if (conn && host?.stale(conn)) host.reload();
     void backend.check();
   }));
 
@@ -32,22 +33,33 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(StudioPanel.viewType, {
     async deserializeWebviewPanel(panel) { await engine.whenDiscovered(); StudioPanel.revive(panel, context); },
   }));
-  context.subscriptions.push(vscode.window.createTreeView('devvy.tools', { treeDataProvider: new ToolsTree(), showCollapseAll: true }));
+  context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(ToolPanel.viewType, {
+    async deserializeWebviewPanel(panel, state) { await engine.whenDiscovered(); ToolPanel.revive(panel, context, state); },
+  }));
+  const tree = new ToolsTree(context);
+  ToolPanel.onDidOpen = (key) => { void tree.opened(key); };
+  context.subscriptions.push(vscode.window.createTreeView('devvy.tools', { treeDataProvider: tree, showCollapseAll: true }));
 
   const cmd = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
   cmd('devvy.openStudio', () => { StudioPanel.show(context); });
 
-  cmd('devvy.openTool', async (slug?: string) => {
-    if (typeof slug !== 'string') {
-      const entries = loadCore().entries();
-      const picked = await vscode.window.showQuickPick(
-        entries.map((e) => ({ label: e.name, description: e.name === e.toolName ? e.category : `${e.toolName} · ${e.category}`, detail: e.description, slug: e.slug })),
-        { placeHolder: `Open one of ${entries.length} Devvy tools`, matchOnDescription: true, matchOnDetail: true });
-      slug = picked?.slug;
-    }
-    if (slug) StudioPanel.open(context, { slug });
-  });
+  // Every tool opens in an editor tab of its own (toolPanel.ts); a tree row passes its node.
+  const openTool = async (arg: unknown, toSide = false) => {
+    const slug = typeof arg === 'string' ? arg : treeSlug(arg);
+    if (slug) return ToolPanel.open(context, slug, { toSide });
+    const picked = await pickTool(tree);
+    return picked ? ToolPanel.open(context, picked.slug, { toSide: toSide || picked.toSide }) : undefined;
+  };
+  cmd('devvy.openTool', (arg?: unknown) => openTool(arg));
+  cmd('devvy.open', (arg?: unknown) => openTool(arg));
+  cmd('devvy.searchTools', () => openTool(undefined));
+  cmd('devvy.openToolToSide', (arg?: unknown) => openTool(arg, true));
+  cmd('devvy.addFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, true) : undefined; });
+  cmd('devvy.removeFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, false) : undefined; });
+  cmd('devvy.clearRecent', () => tree.clearRecent());
+  cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
+  cmd('devvy.openVariables', () => ToolPanel.open(context, '@variables'));
 
   cmd('devvy.runOnSelection', (arg?: unknown) => runOnSelection(context, typeof arg === 'string' ? arg : treeSlug(arg)));
   cmd('devvy.runLast', () => runLast(context));
@@ -65,7 +77,8 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   cmd('devvy.diagnostics', async () => {
-    const host = StudioPanel.show(context, { background: true }).host;
+    // Any open Devvy tab will do; else the full app opens beside the editor.
+    const host = ToolPanel.all()[0]?.host ?? StudioPanel.show(context, { background: true }).host;
     await host.whenReady();
     const r = await host.selfTest();
     const up = await backend.check();
@@ -93,6 +106,10 @@ export function activate(context: vscode.ExtensionContext) {
     editors: EDITORS.map((e) => e.viewType),
     core: () => loadCore(),
     panel: () => StudioPanel.current?.host,
+    /** The tool tab for a slug, if open. */
+    tool: (slug: string) => ToolPanel.find(slug)?.host,
+    toolTabs: () => ToolPanel.all().map((t) => ({ key: t.key, title: t.panel.title })),
+    tree: () => tree,
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
     engine: () => engine,
   };
@@ -102,6 +119,45 @@ export function activate(context: vscode.ExtensionContext) {
 function treeSlug(arg: unknown): string | undefined {
   const e = (arg as { entry?: { slug?: string } } | undefined)?.entry;
   return typeof e?.slug === 'string' ? e.slug : undefined;
+}
+
+/** The tool (screen id) of a tree row, or a slug given to the command. */
+function treeTool(arg: unknown): string | undefined {
+  if (typeof arg === 'string') return screenEntry(loadCore().entries(), arg)?.tool ?? arg;
+  const e = (arg as Node | undefined);
+  return e && e.kind === 'tool' ? e.entry.tool : undefined;
+}
+
+type ToolPick = vscode.QuickPickItem & { slug?: string };
+
+/** Search every tool, mode and alias: favourites and recent first. Each row can open to the side. */
+function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | undefined> {
+  const entries = loadCore().entries();
+  const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
+  const item = (e: (typeof entries)[number]): ToolPick => ({
+    label: e.name, description: e.name === e.toolName ? e.category : `${e.toolName} · ${e.category}`, detail: e.description, slug: e.slug, buttons: [side],
+  });
+  const pinned = (ids: string[]) => ids.map((id) => screenEntry(entries, id)).filter((e): e is (typeof entries)[number] => !!e).map(item);
+  const favs = pinned(tree.favorites), recent = pinned(tree.recent.filter((r) => !tree.favorites.includes(r)));
+  const items: ToolPick[] = [
+    ...(favs.length ? [{ label: 'Favorites', kind: vscode.QuickPickItemKind.Separator }, ...favs] : []),
+    ...(recent.length ? [{ label: 'Recent', kind: vscode.QuickPickItemKind.Separator }, ...recent] : []),
+    ...(favs.length || recent.length ? [{ label: 'All tools', kind: vscode.QuickPickItemKind.Separator }] : []),
+    ...entries.map(item),
+  ];
+  return new Promise((resolve) => {
+    const qp = vscode.window.createQuickPick<ToolPick>();
+    qp.items = items;
+    qp.placeholder = `Search ${entries.length} Devvy tools`;
+    qp.matchOnDescription = true;
+    qp.matchOnDetail = true;
+    let done = false;
+    const finish = (v: { slug: string; toSide: boolean } | undefined) => { if (done) return; done = true; resolve(v); qp.hide(); };
+    qp.onDidAccept(() => { const s = qp.selectedItems[0]?.slug; finish(s ? { slug: s, toSide: false } : undefined); });
+    qp.onDidTriggerItemButton((e) => { if (e.item.slug) finish({ slug: e.item.slug, toSide: true }); });
+    qp.onDidHide(() => { finish(undefined); qp.dispose(); });
+    qp.show();
+  });
 }
 
 let activeEngine: EngineManager | undefined;

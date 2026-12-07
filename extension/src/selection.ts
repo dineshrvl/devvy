@@ -2,14 +2,14 @@
  * Run a Devvy tool on the editor selection (or the whole file when nothing is selected).
  *
  * Text tools run in the extension itself through the headless core. Tools that need a browser
- * are run in the Devvy panel instead, which opens beside the editor if it is not already open.
+ * are run in the tool's own Devvy tab instead, which opens beside the editor if it is not open.
  */
 import * as vscode from 'vscode';
 import { offerPro } from './backend';
 import { engine } from './engine';
 import * as path from 'node:path';
 import { loadCore, needsBrowser, type TextMode } from './core';
-import { StudioPanel } from './panel';
+import { ToolPanel } from './toolPanel';
 import { plainFiles, plainText, type PlainOutput } from './protocol';
 import { settings, type ResultAction } from './settings';
 
@@ -64,7 +64,7 @@ async function remember(context: vscode.ExtensionContext, slug: string) {
   void vscode.commands.executeCommand('setContext', 'devvy.hasLastTool', true);
 }
 
-/** Run one tool on one text, in the extension, or in the panel if it needs a browser. */
+/** Run one tool on one text, in the extension, or in its tool tab if it needs a browser. */
 export async function runText(context: vscode.ExtensionContext, slug: string, text: string): Promise<PlainOutput | { error: string } | { idle: string }> {
   const core = loadCore();
   // The engine in use (with its key), else the configured address as before.
@@ -74,7 +74,8 @@ export async function runText(context: vscode.ExtensionContext, slug: string, te
   if (r.ok) return r.output;
   if (r.idle) return { idle: r.error };
   if (!needsBrowser(r.error)) return { error: r.error };
-  const panel = StudioPanel.show(context, { background: true });
+  const panel = ToolPanel.open(context, slug, { background: true });
+  if (!panel) return { error: `Devvy has no tool called "${slug}".` };
   await panel.host.whenReady();
   const reply = await panel.host.run(slug, text);
   if (reply.output) return reply.output;
@@ -164,11 +165,11 @@ export async function runLast(context: vscode.ExtensionContext) {
   return runOnSelection(context, last);
 }
 
-/** Open the selection (or file) in the Devvy panel, in the chosen tool, to adjust options there. */
+/** Open the selection (or file) in the chosen tool's tab, to adjust options there. */
 export async function openSelectionInStudio(context: vscode.ExtensionContext) {
   const editor = vscode.window.activeTextEditor;
   const mode = await pickTool(context);
   if (!mode) return;
   const text = editor ? editor.document.getText(editor.selection.isEmpty ? undefined : editor.selection) : undefined;
-  StudioPanel.open(context, { slug: mode.id, input: text });
+  ToolPanel.open(context, mode.id, { input: text });
 }

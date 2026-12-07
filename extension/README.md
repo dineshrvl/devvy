@@ -36,7 +36,7 @@ Select some text and press **Ctrl+Alt+D** (**Cmd+Alt+D** on macOS), or right-cli
 
 Nothing selected? The tool runs on the whole file. Each of several selections is processed on its own. **Ctrl+Alt+Shift+D** runs the last tool again. Set `devvy.selectionResult` to stop being asked what to do with the result.
 
-136 text tools run directly in the editor, with no window and nothing sent anywhere. The few that need a browser engine (SVG tools, Markdown to HTML, HTML cleaning) run in the Devvy panel, which opens beside your editor.
+136 text tools run directly in the editor, with no window and nothing sent anywhere. The few that need a browser engine (SVG tools, Markdown to HTML, HTML cleaning) run in the tool's own tab, which opens beside your editor.
 
 ## Open documents in Devvy's viewers
 
@@ -50,9 +50,13 @@ Nothing selected? The tool runs on the whole file. Each of several selections is
 
 Double-click a file in the Explorer, or right-click it and choose **Open with Devvy**. In a spreadsheet, **Ctrl+S** (**Cmd+S**) or the sheet's Save button writes the file.
 
-## The full app
+## Tools in editor tabs
 
-**Devvy: Open Devvy Studio** opens the whole app in an editor tab, and the Devvy icon in the activity bar lists every tool by category. **Devvy: Open Tool…** searches all 856 tools. Downloads from any tool become a save dialog.
+Every tool opens in an editor tab of its own, named after the tool and with its icon, showing just the tool. Split, drag and close them like any other tab; opening a tool that is already open shows its tab. Tool tabs come back with their state when you restart the editor.
+
+The Devvy icon in the activity bar is a tool browser: your favourites, the tools you opened recently, and every tool by category. Click a tool to open it; right-click to open it to the side or add it to your favourites. The search button (or **Devvy: Open Tool…**) searches all 856 tools. Downloads from any tool become a save dialog.
+
+**Devvy: Environments and Variables** and **Devvy: Settings** open in tabs of their own too (also from the two buttons at the top right of every tool). **Devvy: Open Devvy Studio** still opens the whole app, with its own tabs and sidebar, in one editor tab.
 
 Devvy follows your editor's light or dark theme (`devvy.theme` to fix one).
 
@@ -62,11 +66,14 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 
 | Command | What it does |
 |---|---|
+| **Devvy: Open Tool…** | Searches every tool and opens the one you pick in its own tab. |
+| **Devvy: Open Tool to the Side…** | The same, in the editor group to the side. |
+| **Devvy: Environments and Variables** | The environments and `{{variables}}` tools use, in a tab. |
+| **Devvy: Settings** | Devvy's settings (plan, theme, tool packs), in a tab. |
 | **Devvy: Open Devvy Studio** | Opens the full app in an editor tab. |
-| **Devvy: Open Tool…** | Searches every tool and opens the one you pick. |
 | **Devvy: Run Tool on Selection…** | Runs a text tool on the selection (or the whole file). **Ctrl+Alt+D** / **Cmd+Alt+D**. |
 | **Devvy: Run Last Tool Again** | Repeats the last tool. **Ctrl+Alt+Shift+D** / **Cmd+Alt+Shift+D**. |
-| **Devvy: Open Selection in a Tool…** | Opens a tool in the Devvy panel with the selection (or the whole file) as its input, so you can change options and see the result there. |
+| **Devvy: Open Selection in a Tool…** | Opens a tool in its tab with the selection (or the whole file) as its input, so you can change options and see the result there. |
 | **Devvy: Open with Devvy** | Opens a spreadsheet, CSV, PDF, Word or PowerPoint file in Devvy's editor. |
 | **Devvy: Backend Status** | Shows your plan and whether the heavy tools are available. |
 | **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |

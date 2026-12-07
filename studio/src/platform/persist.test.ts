@@ -26,6 +26,7 @@ describe('saved data on this computer', () => {
     expect(tracked('devvy:qr-scanner:source')).toBe(false);
     expect(tracked('devvy-media-device-cam')).toBe(false);
     expect(tracked('devvy:persist:meta')).toBe(false);
+    expect(tracked('devvy:panel:tabs:json-formatter')).toBe(false);
     expect(tracked('something-else')).toBe(false);
   });
 

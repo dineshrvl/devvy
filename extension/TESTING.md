@@ -5,12 +5,15 @@
 | Suite | Command | What it covers |
 |---|---|---|
 | Unit | `npm test` | Webview page and security policy, the worker loader's source rewriting, message validation, result handling (15 tests) |
-| Real VS Code | `npm run build && npm run test:vscode` (Linux without a screen: `xvfb-run -a npm run test:vscode`) | Downloads VS Code into `.vscode-test/` and runs `test/vscode/suite.cjs` inside it: 21 end-to-end tests |
+| Real VS Code | `npm run build && npm run test:vscode` (Linux without a screen: `xvfb-run -a npm run test:vscode`) | Downloads VS Code into `.vscode-test/` and runs `test/vscode/suite.cjs` inside it: 25 end-to-end tests |
 
 The VS Code suite checks:
 - Run Tool on Selection with replace, a new tab, several selections, and the whole file.
 - Run Last.
-- Tools that need a browser running in the Studio panel.
+- Tools that need a browser running in their own tool tab.
+- A tool opening in a tab of its own with only the tool in it, one tab per tool, and the settings tab.
+- Favorites and Recent in the Devvy view.
+- Open Devvy Studio still opening the full app.
 - Every custom editor opening a real file: xlsx, csv, pdf, docx and pptx.
 - Ctrl+S in a spreadsheet writing the file back.
 - A self-test of workers and WebAssembly inside the webview.
@@ -41,9 +44,9 @@ code --install-extension devvy.vsix        # Cursor: cursor --install-extension 
 2. With nothing selected, press **Ctrl+Alt+D** and pick *Base64 encode*. The whole file is encoded.
 3. **Ctrl+Alt+Shift+D** runs it again.
 4. Select `<p>Hello <b>world</b></p>` and run *Strip HTML tags*.
-   - The Devvy panel opens beside the editor, because this tool needs a browser engine.
+   - The tool's own tab opens beside the editor, because this tool needs a browser engine.
    - The selection becomes `Hello world`.
-5. Right-click a selection and choose **Devvy: Open Selection in a Tool…**. The panel opens on that tool with your text as its input.
+5. Right-click a selection and choose **Devvy: Open Selection in a Tool…**. The tool's tab opens with your text as its input.
 6. Set `devvy.selectionResult` to `newTab` in Settings. The result now opens in a new tab and the source is left alone.
 
 ### 2. Documents
@@ -59,14 +62,19 @@ code --install-extension devvy.vsix        # Cursor: cursor --install-extension 
 4. Open a `.docx`. It shows as pages, read-only, with an outline.
 5. Open a `.pptx`. Slides show, arrow keys move between them, and **Present** goes full screen.
 
-### 3. The full app
-1. **Devvy: Open Devvy Studio**. The whole app opens in a tab.
-2. Open a few tools. Close and reopen VS Code: the panel comes back with its tabs.
-3. In any tool, use Download or Export. A save dialog appears, and **Open** shows the saved file.
-4. Switch VS Code between a light and a dark theme. Devvy follows.
-5. The Devvy icon in the activity bar lists tools by category. Click one to open it, or use the play icon on a text tool to run it on the selection.
-6. Image tools: open *Image Compress*, add a JPEG, choose AVIF or WebP. It should convert. This uses WebAssembly codecs in workers, the part most specific to editors.
-7. **Devvy: Diagnostics** lists the webview self-test. Every line should start with `ok`.
+### 3. Tool tabs and the Devvy view
+1. The Devvy icon in the activity bar lists tools by category, with icons. Click *JSON Formatter*: it opens in an editor tab named after it, with its icon, showing only the tool (no Devvy sidebar, tab bar or status bar).
+2. Click it again in the tree: the same tab comes forward, no second one. Right-click another tool and choose **Open to the Side**: it opens in the next group.
+3. Right-click a tool and choose **Add to Favorites**: a Favorites section appears at the top. **Recent** lists the tools you opened.
+4. The search button at the top of the view searches every tool; the split button on a result opens it to the side.
+5. Type in a tool, close and reopen VS Code: its tab comes back with what you typed.
+6. In a tool, the (x) button opens **Environments and Variables** in a tab and the gear opens **Settings**. Add a variable: an open API Client tab sees it.
+7. In any tool, use Download or Export. A save dialog appears, and **Open** shows the saved file.
+8. Switch VS Code between a light and a dark theme. Devvy follows.
+9. The play icon on a text tool runs it on the selection.
+10. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in one tab.
+11. Image tools: open *Image Compress*, add a JPEG, choose AVIF or WebP. It should convert. This uses WebAssembly codecs in workers, the part most specific to editors.
+12. **Devvy: Diagnostics** lists the webview self-test. Every line should start with `ok`.
 
 ### 4. Backend
 - With the backend stopped, the status bar shows `⊘ Devvy`. Click it for the explanation.

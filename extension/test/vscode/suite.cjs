@@ -1,5 +1,5 @@
 // Runs inside VS Code (extension host). Exercises the extension end to end: the headless core,
-// Run Tool on Selection, the browser fallback in the Studio panel, and every custom editor.
+// Run Tool on Selection, the browser fallback in a tool tab, tool tabs, the full app, and every custom editor.
 const vscode = require('vscode');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -35,7 +35,7 @@ exports.run = async function run() {
 
   await test('commands are registered', async () => {
     const all = await vscode.commands.getCommands(true);
-    for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus']) assert.ok(all.includes(c), c);
+    for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus', 'devvy.searchTools', 'devvy.openToolToSide', 'devvy.addFavorite', 'devvy.removeFavorite', 'devvy.openSettings', 'devvy.openVariables'])assert.ok(all.includes(c), c);
   });
 
   await test('headless core lists tools', async () => {
@@ -87,11 +87,11 @@ exports.run = async function run() {
     }
   });
 
-  await test('browser-only tool runs in the Studio panel (strip HTML tags)', async () => {
+  await test('browser-only tool runs in its tool tab (strip HTML tags)', async () => {
     const ed = await selectAllIn('<p>Hello <b>world</b></p>', 'html');
     await vscode.commands.executeCommand('devvy.runOnSelection', 'strip-html-tags');
     assert.strictEqual(ed.document.getText().trim(), 'Hello world');
-    assert.ok(api.panel(), 'the panel was opened');
+    assert.ok(api.tool('strip-html-tags'), 'the tool tab was opened');
   });
 
   await test('browser-only tool: Markdown to HTML (DOMPurify)', async () => {
@@ -101,12 +101,58 @@ exports.run = async function run() {
     assert.match(ed.document.getText(), /<strong>bold<\/strong>/);
   });
 
-  await test('Studio panel shows the app and opens a tool', async () => {
+  await test('a tool opens in an editor tab of its own, with only the tool in it', async () => {
     await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
-    const host = api.panel();
+    const host = api.tool('json-formatter');
+    assert.ok(host, 'tool tab');
     await host.whenReady();
     const text = await until('the tool on screen', async () => { const t = await host.probe(); return /Format/.test(t) && /JSON/i.test(t) ? t : false; }, 30000);
-    return text.slice(0, 100).replace(/\s+/g, ' ');
+    const tab = api.toolTabs().find((t) => t.key === 'json-tools');
+    assert.ok(tab && /JSON/.test(tab.title), JSON.stringify(api.toolTabs()));
+    // None of the app's own chrome: its status bar names the environment, its side panel filters tools.
+    assert.ok(!/ · \d+ variables?|No environment|Filter tools/.test(text), text.slice(0, 400));
+    return `${tab.title}: ${text.slice(0, 80).replace(/\s+/g, ' ')}`;
+  });
+
+  await test('opening an open tool shows its tab instead of another one', async () => {
+    const before = api.toolTabs().length;
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    await vscode.commands.executeCommand('devvy.openTool', 'json-tools');
+    assert.strictEqual(api.toolTabs().length, before);
+  });
+
+  await test('favourites and recent tools in the Devvy view', async () => {
+    const tree = api.tree();
+    // A row of a category, as the context menu passes it.
+    const cat = tree.getChildren().find((r) => r.kind === 'category');
+    const row = tree.getChildren(cat)[0];
+    const id = row.entry.tool;
+    await vscode.commands.executeCommand('devvy.addFavorite', row);
+    assert.ok(tree.favorites.includes(id), JSON.stringify(tree.favorites));
+    const roots = tree.getChildren();
+    assert.ok(roots[0].kind === 'section' && roots[0].id === 'favorites', JSON.stringify(roots[0]));
+    assert.ok(roots.some((r) => r.kind === 'section' && r.id === 'recent'), 'recent section');
+    assert.ok(tree.getChildren(roots[0]).some((r) => r.entry.tool === id));
+    assert.ok(tree.getChildren(roots[1]).some((r) => r.entry.tool === 'json-tools'), 'json-tools is recent');
+    await vscode.commands.executeCommand('devvy.removeFavorite', row);
+    assert.ok(!tree.favorites.includes(id));
+    return `${roots.length} top-level rows, favourite ${id}`;
+  });
+
+  await test('settings open in a tab of their own', async () => {
+    await vscode.commands.executeCommand('devvy.openSettings');
+    const host = api.tool('@settings');
+    assert.ok(host);
+    await host.whenReady();
+    await until('the settings page', async () => /Environments and variables/.test(await host.probe()), 30000);
+  });
+
+  await test('Open Devvy Studio still opens the full app', async () => {
+    await vscode.commands.executeCommand('devvy.openStudio');
+    const host = api.panel();
+    assert.ok(host);
+    await host.whenReady();
+    await until('the app', async () => (await host.probe()).length > 0, 30000);
   });
 
   const editors = [
@@ -168,7 +214,7 @@ exports.run = async function run() {
 
   await test('Monaco editor workers start in the webview', async () => {
     await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
-    const host = api.panel();
+    const host = api.tool('json-formatter');
     // The JSON language worker reports a syntax error as a marker, which only happens if the worker runs.
     await host.probe();
     await sleep(4000);
@@ -178,7 +224,7 @@ exports.run = async function run() {
   });
 
   await test('no page errors in any Devvy view', async () => {
-    const hosts = [api.panel(), ...['people.xlsx', 'cities.csv', 'report.pdf', 'charter.docx', 'launch.pptx'].map((f) => api.editor(vscode.Uri.file(path.join(fixtures, f))))].filter(Boolean);
+    const hosts = [api.panel(), api.tool('json-formatter'), api.tool('@settings'), ...['people.xlsx', 'cities.csv', 'report.pdf', 'charter.docx', 'launch.pptx'].map((f) => api.editor(vscode.Uri.file(path.join(fixtures, f))))].filter(Boolean);
     const all = [];
     for (const h of hosts) { await h.probe(); all.push(...h.lastErrors); }
     assert.deepStrictEqual(all, []);

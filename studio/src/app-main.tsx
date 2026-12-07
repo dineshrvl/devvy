@@ -12,6 +12,7 @@ import { inHost, request } from './platform/host';
 import { whenEngineDown } from './platform/engine';
 import { followEngine } from './platform/desktopEngine';
 import { startPersistenceNotices } from './platform/persistNotices';
+import { initToolView } from './platform/hostApp';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
@@ -37,6 +38,8 @@ syncUserTools();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });
 openToolFromUrl();
+// One tool in its own VS Code editor tab: that tool's tab, restored or new (nothing elsewhere).
+initToolView();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /><HostedChrome /></React.StrictMode>);
 

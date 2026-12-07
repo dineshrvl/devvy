@@ -64,7 +64,10 @@ window.__DEVVY_HOST__ = ${JSON.stringify(config)};
 (function () {
   var api = acquireVsCodeApi();
   window.acquireVsCodeApi = function () { return api; };
-  ${persist ? `
+  ${config.tool ? `
+  // What this tool tab shows, for restoring it after a restart (extension: ToolPanel.revive).
+  try { var st0 = api.getState() || {}; st0.tool = ${JSON.stringify(config.tool)}; api.setState(st0); } catch (e) {}
+  ` : ''}  ${persist ? `
   try {
     var saved = (api.getState() || {}).storage || {};
     Object.keys(saved).forEach(function (k) { try { localStorage.setItem(k, saved[k]); } catch (e) {} });

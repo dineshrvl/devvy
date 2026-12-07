@@ -9,7 +9,10 @@ export interface HostFile { id: string; name: string; bytes: Uint8Array; writabl
 /** Injected as window.__DEVVY_HOST__ before the app loads. */
 export interface HostConfig {
   kind: 'vscode';
-  view: 'panel' | 'document';
+  /** 'panel': the full app. 'document': a custom editor. 'tool': one tool in its own editor tab. */
+  view: 'panel' | 'document' | 'tool';
+  /** For 'tool': the slug it opens (a screen, mode or alias), or a page: '@settings', '@variables'. */
+  tool?: string;
   backendUrl?: string;
   /** The local engine's key, sent only to backendUrl (studio/src/platform/engine.ts). */
   engineKey?: string;
@@ -29,18 +32,20 @@ export interface ReplyMsg { type: 'reply'; id: string; ok: boolean; result?: unk
 export interface ThemeMsg { type: 'theme'; theme: 'light' | 'dark' }
 export interface ProbeMsg { type: 'probe'; id: string; key?: string; ctrl?: boolean; meta?: boolean; shift?: boolean }
 export interface SelfTestMsg { type: 'selfTest'; id: string }
-export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg;
+/** Both ways: the saved state every Devvy view shares changed in one of them (studio/src/state/panelStorage.ts). */
+export interface SharedMsg { type: 'shared'; name: string; value: string }
+export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg;
 
 // ---- app → extension ----
 export interface ReadyMsg { type: 'ready' }
-export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs'; params: Record<string, unknown> }
+export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel'; params: Record<string, unknown> }
 export interface RunResultMsg {
   type: 'runResult'; id: string; ok: boolean; error?: string;
   result?: { output?: PlainOutput; ms?: number; idle?: string };
 }
 export interface ProbeResultMsg { type: 'probeResult'; id: string; text: string; errors?: string[] }
 export interface SelfTestResultMsg { type: 'selfTestResult'; id: string; result: Record<string, string> }
-export type FromApp = ReadyMsg | RequestMsg | RunResultMsg | ProbeResultMsg | SelfTestResultMsg;
+export type FromApp = ReadyMsg | RequestMsg | RunResultMsg | ProbeResultMsg | SelfTestResultMsg | SharedMsg;
 
 export interface FileTypeFilter { description: string; extensions: string[] }
 
@@ -50,6 +55,7 @@ export function isFromApp(m: unknown): m is FromApp {
   if (t === 'ready') return true;
   if (t === 'request') return typeof (m as RequestMsg).id === 'string' && typeof (m as RequestMsg).method === 'string';
   if (t === 'runResult' || t === 'probeResult' || t === 'selfTestResult') return typeof (m as RunResultMsg).id === 'string';
+  if (t === 'shared') return typeof (m as SharedMsg).name === 'string' && typeof (m as SharedMsg).value === 'string' && (m as SharedMsg).value.length < 5_000_000;
   return false;
 }
 

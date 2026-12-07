@@ -1,6 +1,7 @@
 // Builds everything the extension ships:
 //   media/app/            the Devvy app (studio), built for webviews (relative asset paths)
 //   dist/core/            the headless registry and runner for Node (studio/src/headless)
+//   media/icons/          each tool's icon as SVG, for its editor tab and tree row (scripts/icons.mjs)
 //   dist/extension.js     the extension itself
 // `--ext-only` rebuilds only dist/extension.js, for quick iteration.
 import { execSync } from 'node:child_process';
@@ -8,6 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { createRequire } from 'node:module';
+import { writeIcons } from './icons.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ext = path.resolve(here, '..');
@@ -52,6 +55,13 @@ if (!extOnly) {
   const core = path.join(ext, 'dist', 'core');
   run('npx vite build -c vite.headless.config.ts', studio, { HEADLESS_OUT: core, NODE_ENV: 'production' });
   console.log(`core: ${mb(size(core))}`);
+
+  // Each tool's icon, for its editor tab and its row in the Devvy view.
+  const { entries, categories } = createRequire(import.meta.url)(path.join(core, 'devvy-core.cjs'));
+  // The settings and variables pages' tabs (src/browse.ts, PAGES) too.
+  const pages = [{ icon: 'Settings', hue: 215 }, { icon: 'Variable', hue: 200 }];
+  const n = writeIcons([...entries(), ...categories(), ...pages], path.join(studio, 'node_modules', 'lucide-react', 'dist', 'esm', 'icons'), path.join(ext, 'media', 'icons'));
+  console.log(`icons: ${n}`);
 }
 
 await esbuild.build({

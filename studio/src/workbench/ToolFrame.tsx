@@ -2,8 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CATEGORIES, type Mode, type Tool } from '~/core/types';
 import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
-import { Badge, Icon, IconButton } from '~/components/ui';
+import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
+import { isSingleToolView, isToolView, request } from '~/platform/host';
 
 /** Header shared by every tool: identity, favourite, per-tool actions, fullscreen. */
 export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPickMode, active = true }: {
@@ -43,12 +44,35 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
         <div className="flex shrink-0 items-center gap-1">
           {actions}
-          <IconButton label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'} keys={fullscreen ? 'Esc' : '⌘⇧F'} icon={fullscreen ? 'Minimize2' : 'Maximize2'}
-            onClick={() => set({ fullscreen: !fullscreen })} />
+          {isToolView() && <EditorTabActions />}
+          {!isSingleToolView() && <IconButton label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'} keys={fullscreen ? 'Esc' : '⌘⇧F'} icon={fullscreen ? 'Minimize2' : 'Maximize2'}
+            onClick={() => set({ fullscreen: !fullscreen })} />}
         </div>
       </header>
       <div className="min-h-0 flex-1">{children}</div>
       <HelpPanel tool={tool} mode={mode} open={help} onOpenChange={setHelp} onPickMode={onPickMode} />
     </div>
+  );
+}
+
+/**
+ * In a tool's own editor tab there is no app top bar: the active environment (when there is more
+ * than one), and its variables and the settings, which open in editor tabs of their own.
+ */
+function EditorTabActions() {
+  const envs = useStore((s) => s.envs);
+  const activeEnvId = useStore((s) => s.activeEnvId);
+  const set = useStore((s) => s.set);
+  const openPage = (panel: 'variables' | 'settings') => { void request('openPanel', { panel }).catch(() => undefined); };
+  return (
+    <>
+      {envs.length > 1 && (
+        <div className="w-[130px]" title="Active environment for {{variables}}">
+          <Select value={activeEnvId ?? ''} onChange={(v) => set({ activeEnvId: v })} choices={envs.map((e) => ({ value: e.id, label: e.name }))} />
+        </div>
+      )}
+      <IconButton label="Environments and variables" icon="Variable" onClick={() => openPage('variables')} />
+      <IconButton label="Settings" icon="Settings" onClick={() => openPage('settings')} />
+    </>
   );
 }

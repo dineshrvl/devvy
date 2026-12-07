@@ -10,12 +10,18 @@ export interface TextMode {
   inputs: { id: string; label?: string; language?: string }[];
   needsBackend: boolean;
 }
-export interface EntryInfo { slug: string; name: string; tool: string; toolName: string; category: string; description: string }
+export interface EntryInfo {
+  slug: string; name: string; tool: string; toolName: string; category: string; description: string;
+  /** The screen's lucide icon name and its category's hue (older cores have neither). */
+  icon?: string; hue?: number;
+}
+export interface CategoryInfo { id: string; name: string; icon: string; hue: number }
 export type CoreReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };
 
 export interface Core {
   textModes(): TextMode[];
   entries(): EntryInfo[];
+  categories?(): CategoryInfo[];
   run(req: { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }): Promise<CoreReply>;
   /** The backend for backend tools, with the local engine's key when it has one. */
   setBackendUrl(url: string, key?: string): void;

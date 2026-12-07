@@ -7,7 +7,7 @@
 import { setEngine } from '~/platform/engine';
 import { allEntries, allTools, findEntry, searchEntries, type Entry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
-import type { Mode, Output, Tool } from '~/core/types';
+import { CATEGORIES, type Mode, type Output, type Tool } from '~/core/types';
 import { api } from '~/platform/api';
 import { toPlain, plainText, type PlainOutput } from '~/core/plain';
 
@@ -50,9 +50,21 @@ export function textModes(): HeadlessMode[] {
   return out;
 }
 
-/** Every searchable entry (screens, modes and aliases), for opening the app on one. */
-export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string }[] {
-  return allEntries().map((e: Entry) => ({ slug: e.slug, name: e.name, tool: e.tool.id, toolName: e.tool.name, category: e.tool.category, description: e.mode?.description ?? e.tool.description }));
+/** The categories in the app's order, with their names, lucide icons and colours. */
+export function categories(): { id: string; name: string; icon: string; hue: number }[] {
+  return CATEGORIES.map((c) => ({ id: c.id, name: c.name, icon: c.icon, hue: c.hue }));
+}
+
+/**
+ * Every searchable entry (screens, modes and aliases), for opening the app on one. `icon` is the
+ * screen's lucide icon name (its category's when it has none) and `hue` its category's colour.
+ */
+export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number }[] {
+  return allEntries().map((e: Entry) => {
+    const cat = CATEGORIES.find((c) => c.id === e.tool.category);
+    return { slug: e.slug, name: e.name, tool: e.tool.id, toolName: e.tool.name, category: e.tool.category, description: e.mode?.description ?? e.tool.description,
+      icon: e.tool.icon ?? cat?.icon ?? 'Box', hue: cat?.hue ?? 160 };
+  });
 }
 
 export function findMode(slug: string): { tool: Tool; mode: Mode } | undefined {

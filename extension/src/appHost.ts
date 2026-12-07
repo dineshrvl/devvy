@@ -1,6 +1,6 @@
 /**
  * One webview running the Devvy app: serves the page, answers the app's file requests and runs
- * tools in it. Used by the Studio panel and by every custom editor.
+ * tools in it. Used by the Studio panel, every tool tab and every custom editor.
  *
  * Files: the app can only write to files the extension handed it (opened in the editor, or chosen
  * by the user in an open or save dialog). Each gets an opaque id; a write to any other id fails.
@@ -15,6 +15,8 @@ import { settings } from './settings';
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
 let indexHtmlCache: string | undefined;
+/** Every open Devvy view, to pass changes to the state they share from one to the others. */
+const liveHosts = new Set<AppHost>();
 
 export class AppHost implements vscode.Disposable {
   private ready = false;
@@ -40,11 +42,14 @@ export class AppHost implements vscode.Disposable {
     private readonly view: HostConfig['view'],
     /** Where save dialogs start: the document's folder for an editor, the workspace for the panel. */
     private readonly saveFolder: () => vscode.Uri | undefined,
+    /** For a tool tab: the slug it opens, or a page ('@settings', '@variables'). */
+    private readonly tool?: string,
   ) {
     const appRoot = this.appRoot = vscode.Uri.joinPath(context.extensionUri, 'media', 'app');
     webview.options = { enableScripts: true, localResourceRoots: [appRoot] };
     webview.html = this.page(appRoot);
     this.disposables.push(webview.onDidReceiveMessage((m) => this.receive(m)));
+    liveHosts.add(this);
   }
 
   private page(appRoot: vscode.Uri): string {
@@ -58,8 +63,9 @@ export class AppHost implements vscode.Disposable {
       appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),
       cspSource: this.webview.cspSource,
       nonce: makeNonce(),
-      config: { kind: 'vscode', view: this.view, backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme },
-      persist: this.view === 'panel',
+      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme },
+      // The full app and tool tabs keep their state across reloads and restarts; a document editor reopens its file.
+      persist: this.view !== 'document',
     });
   }
 
@@ -71,7 +77,7 @@ export class AppHost implements vscode.Disposable {
   /**
    * Reload the page so the app picks up a new backend (the engine started after the view opened,
    * or restarted on another port): the app reads its backend address once, at load. Waits for
-   * tools running in it to finish. Only for the panel, whose state survives a reload.
+   * tools running in it to finish. Only for the panel and tool tabs, whose state survives a reload.
    */
   reload() {
     if (this.runs.size) { this.reloadWhenIdle = true; return; }
@@ -150,6 +156,11 @@ export class AppHost implements vscode.Disposable {
       this.readyWaiters.splice(0).forEach((r) => r());
       return;
     }
+    if (msg.type === 'shared') {
+      // Variables, favourites, theme…: each view keeps its own copy, so pass the change on.
+      for (const h of liveHosts) if (h !== this) h.send({ type: 'shared', name: msg.name, value: msg.value });
+      return;
+    }
     if (msg.type === 'selfTestResult') {
       const p = this.selfTests.get(msg.id);
       this.selfTests.delete(msg.id);
@@ -225,6 +236,19 @@ export class AppHost implements vscode.Disposable {
         if (!/^https:\/\//i.test(url)) throw new Error('Only https links can be opened.');
         return vscode.env.openExternal(vscode.Uri.parse(url));
       }
+      case 'openTool': {
+        // A tool linked to another one: it opens in an editor tab of its own.
+        const slug = String(params.slug ?? '');
+        if (!/^@?[\w.-]{1,120}$/.test(slug)) throw new Error('No such tool.');
+        await vscode.commands.executeCommand('devvy.openTool', slug);
+        return { ok: true };
+      }
+      case 'openPanel': {
+        const page = params.panel === 'settings' ? 'devvy.openSettings' : params.panel === 'variables' ? 'devvy.openVariables' : undefined;
+        if (!page) throw new Error('No such page.');
+        await vscode.commands.executeCommand(page);
+        return { ok: true };
+      }
       default:
         throw new Error(`Unknown request ${method}`);
     }
@@ -233,6 +257,7 @@ export class AppHost implements vscode.Disposable {
   dispose() {
     for (const p of this.runs.values()) { clearTimeout(p.timer); p.reject(new Error('The Devvy view was closed.')); }
     this.runs.clear();
+    liveHosts.delete(this);
     this.disposables.forEach((d) => d.dispose());
   }
 }

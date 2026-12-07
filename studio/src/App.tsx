@@ -20,7 +20,8 @@ import { CollectionsPane } from '~/shell/Collections';
 import { cn } from '~/lib/util';
 import { useLicence } from '~/platform/license';
 import { connectHost } from '~/platform/hostApp';
-import { isDocumentView } from '~/platform/host';
+import { isDocumentView, isSingleToolView, request } from '~/platform/host';
+import { SingleTool } from '~/shell/SingleTool';
 import { startToolPacks } from '~/toolpacks/store';
 
 export default function App() {
@@ -80,6 +81,11 @@ export default function App() {
       const st = useStore.getState();
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
+      // One tool in an editor tab: the editor has the tabs, sidebar and search; Settings is a tab of its own.
+      if (isSingleToolView()) {
+        if (mod && k === ',' && !isDocumentView()) { e.preventDefault(); void request('openPanel', { panel: 'settings' }).catch(() => undefined); }
+        return;
+      }
       if (mod && k === 'k') { e.preventDefault(); st.set({ paletteOpen: !st.paletteOpen }); }
       else if (mod && k === 'b') { e.preventDefault(); st.set({ sidebarOpen: !st.sidebarOpen }); }
       else if (mod && e.shiftKey && k === 'f') { e.preventDefault(); st.set({ fullscreen: !st.fullscreen }); }
@@ -90,6 +96,21 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const overlays = (<>
+    <Settings />
+    <UpgradeDialog />
+    <RequestToolDialog />
+    <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
+  </>);
+  if (isSingleToolView()) {
+    return (
+      <Tooltip.Provider delayDuration={350} skipDelayDuration={200}>
+        <div className="flex h-full flex-col"><SingleTool /></div>
+        {overlays}
+      </Tooltip.Provider>
+    );
+  }
 
   const full = s.fullscreen && !!s.activeTabId;
   return (
@@ -114,10 +135,7 @@ export default function App() {
         {!full && <StatusBar />}
       </div>
       <Palette />
-      <Settings />
-      <UpgradeDialog />
-      <RequestToolDialog />
-      <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
+      {overlays}
     </Tooltip.Provider>
   );
 }

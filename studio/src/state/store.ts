@@ -1,10 +1,12 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { findEntry } from '~/core/registry';
 import type { OptValues } from '~/core/types';
 import type { Environment } from '~/core/variables';
 import { cleanFocus, type FunctionId } from '~/core/functions';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
+import { hostTool, inHost, isSingleToolView } from '~/platform/host';
+import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
 
 export interface ModeValues { input: Record<string, string>; opt: OptValues }
 export interface Tab {
@@ -92,11 +94,37 @@ interface State {
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** localStorage that never throws: a corrupt or unavailable store falls back to defaults. */
-const safeStorage = createJSONStorage(() => ({
+const localStore: StateStorage = {
   getItem: (k) => { try { const v = localStorage.getItem(k); if (v) JSON.parse(v); return v; } catch { return null; } },
   setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { /* quota or private mode */ } },
   removeItem: (k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } },
-}));
+};
+/** One tool in an editor tab keeps its tab apart from the shared state (state/panelStorage.ts). */
+const single = isSingleToolView();
+const STORE_NAME = 'devvy-studio-v2';
+/** Told when what every window shares changes here (inside an editor only: platform/hostApp.ts sends it to the other tabs). */
+export const sharedStateWrites: { send?: (name: string, value: string) => void } = {};
+const hostStorage = inHost() ? notifyingStorage(
+  single ? splitStorage(localStore, hostTool() ? panelTabsKey(toolIdOf(hostTool()!)) : null) : localStore,
+  (name, value) => sharedStateWrites.send?.(name, value),
+) : undefined;
+const safeStorage = createJSONStorage(() => hostStorage?.storage ?? localStore);
+
+/** Take what every window shares from another editor tab, keeping this tab's own tabs. */
+export async function applySharedState(name: string, value: string): Promise<void> {
+  if (!hostStorage || name !== STORE_NAME) return;
+  const merged = withShared(hostStorage.storage.getItem(name) as string | null, value);
+  if (!merged) return;
+  hostStorage.seen(name, merged);
+  await hostStorage.storage.setItem(name, merged);
+  await useStore.persist.rehydrate();
+}
+
+/**
+ * Where opening a tool goes instead of a tab here. In a tool's editor tab, another tool opens in an
+ * editor tab of its own (platform/hostApp.ts). Returns true when it took the tool.
+ */
+export const entryRouter: { route?: (slug: string, toolId: string) => boolean } = {};
 
 export const useStore = create<State>()(
   persist(
@@ -111,10 +139,12 @@ export const useStore = create<State>()(
       openEntry(slug, opts) {
         const e = findEntry(slug);
         if (!e) return;
+        if (entryRouter.route?.(slug, e.tool.id)) return;
         // Visit counting on the hosted web app only (s.js is loaded there alone; see main.tsx).
         (window as unknown as { devvyTrack?: (ev: string, p?: Record<string, string>) => void }).devvyTrack?.('open-tool', { tool: e.tool.id });
         const { tabs, recents } = get();
-        const nextRecents = [slug, ...recents.filter((r) => r !== slug)].slice(0, 30);
+        // A tool's own editor tab leaves the shared recent list to the full app (the editor keeps its own).
+        const nextRecents = single ? recents : [slug, ...recents.filter((r) => r !== slug)].slice(0, 30);
         const existing = !opts?.newTab && tabs.find((t) => t.toolId === e.tool.id);
         if (existing) {
           set({
@@ -182,7 +212,7 @@ export const useStore = create<State>()(
       saveUserTools(list) { set({ userTools: list }); },
     }),
     {
-      name: 'devvy-studio-v2',
+      name: STORE_NAME,
       version: 1,
       storage: safeStorage,
       partialize: (s) => ({
@@ -227,6 +257,11 @@ function movedTab(t: Tab): Tab {
   try { e = findEntry(t.toolId); } catch { return t; }
   if (!e || e.mode || e.tool.id === t.toolId) return t;
   return { ...t, toolId: e.tool.id, modeId: e.tool.modes?.[0]?.id, entry: t.toolId, values: {} };
+}
+
+/** The screen a slug belongs to (a function declaration: used while the store is created). */
+function toolIdOf(slug: string): string {
+  try { return findEntry(slug)?.tool.id ?? slug; } catch { return slug; }
 }
 
 /** A function declaration (hoisted): hydration runs while the store is created, before later consts exist. */

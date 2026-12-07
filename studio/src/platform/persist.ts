@@ -32,8 +32,8 @@ export interface Adapter {
 const META = 'devvy:persist:meta';
 const SYNCED = 'devvy:persist:synced';
 const LS = 'ls';
-/** Window-only keys: this computer's camera and recorder choices, running jobs, the runner's location. */
-const SKIP = /^devvy:(persist:|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-/;
+/** Window-only keys: this computer's camera and recorder choices, running jobs, the runner's location, an editor tab's own tool state. */
+const SKIP = /^devvy:(persist:|panel:|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-/;
 export const tracked = (key: string) => /^devvy(-|:|\.|_)/.test(key) && !SKIP.test(key);
 
 const g = globalThis as { localStorage?: Storage };

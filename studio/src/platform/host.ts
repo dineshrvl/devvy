@@ -18,8 +18,13 @@ import { useEffect, useRef } from 'react';
 
 export interface HostConfig {
   kind: 'vscode';
-  /** 'panel': the full app. 'document': one file in a custom editor, without the app's chrome. */
-  view: 'panel' | 'document';
+  /**
+   * 'panel': the full app. 'document': one file in a custom editor, without the app's chrome.
+   * 'tool': one tool in its own editor tab, without the app's chrome (the editor's tabs replace the app's).
+   */
+  view: 'panel' | 'document' | 'tool';
+  /** For 'tool': the slug the tab shows (a screen, mode or alias), or a page: '@settings', '@variables'. */
+  tool?: string;
   backendUrl?: string;
   /** The local engine's key (platform/engine.ts); sent only to backendUrl. */
   engineKey?: string;
@@ -42,6 +47,12 @@ declare global {
 export const hostConfig = (): HostConfig | undefined => (typeof window !== 'undefined' ? window.__DEVVY_HOST__ : undefined);
 export const inHost = (): boolean => !!hostConfig();
 export const isDocumentView = (): boolean => hostConfig()?.view === 'document';
+/** One tool in its own editor tab (the extension's tool tabs). */
+export const isToolView = (): boolean => hostConfig()?.view === 'tool';
+/** The app shows one tool and none of its own chrome: a tool tab or a document editor. */
+export const isSingleToolView = (): boolean => isDocumentView() || isToolView();
+/** The slug or page a tool tab shows. */
+export const hostTool = (): string | undefined => (isToolView() ? hostConfig()?.tool : undefined);
 
 let vscode: VsCodeApi | null = null;
 function channel(): VsCodeApi {
@@ -168,6 +179,8 @@ export interface HostHandlers {
   open(msg: OpenMessage): void;
   run(msg: RunMessage): Promise<unknown>;
   theme(theme: 'light' | 'dark'): void;
+  /** What every window shares changed in another editor tab (state/panelStorage.ts). */
+  shared?(name: string, value: string): void;
 }
 
 let started = false;
@@ -236,6 +249,7 @@ export function startHost(handlers: HostHandlers) {
         return;
       }
       case 'theme': handlers.theme(msg.theme === 'light' ? 'light' : 'dark'); return;
+      case 'shared': if (typeof msg.name === 'string' && typeof msg.value === 'string') handlers.shared?.(msg.name, msg.value); return;
       case 'selfTest': { void selfTest().then((result) => post({ type: 'selfTestResult', id: msg.id, result })); return; }
       case 'probe': {
         // For the extension's tests and the "Devvy: Inspect" command: what is on screen, optionally after a key press.

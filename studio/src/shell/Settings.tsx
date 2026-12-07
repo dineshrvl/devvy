@@ -12,6 +12,7 @@ import { Button, Icon, IconButton, Kbd, Segmented } from '~/components/ui';
 import { RestartEngine } from './RestartEngine';
 import { THEMES, type ThemeDef } from '~/state/themes';
 import { cn } from '~/lib/util';
+import { isSingleToolView, request } from '~/platform/host';
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -21,7 +22,6 @@ const KEYS: [string, string[]][] = [
 export function Settings() {
   const s = useStore();
   const [licences, setLicences] = useState(false);
-  const brand = useBrand((x) => x.brand);
   return (<>
     <Licences open={licences} onOpenChange={setLicences} />
     <Dialog.Root open={s.settingsOpen} onOpenChange={(v) => s.set({ settingsOpen: v })}>
@@ -33,38 +33,54 @@ export function Settings() {
             <Dialog.Close asChild><IconButton label="Close" icon="X" /></Dialog.Close>
           </div>
           <div className="max-h-[70vh] space-y-5 overflow-auto p-4 scroll-thin">
-            <ThemePicker />
-            <LicencePanel />
-            <ToolPacksSection />
-            <BrandSection />
-            <Row title="Clicking a tool" hint="In the side panel. Ctrl/Cmd-click does the other. Duplicate a tab from its menu.">
-              <Segmented value={s.toolClick ?? 'new'} onChange={(v) => s.set({ toolClick: v })} items={[{ value: 'new', label: 'New tab' }, { value: 'reuse', label: 'Its open tab' }]} />
-            </Row>
-            <Row title="Backend" hint={<span className="font-mono">{BACKEND_URL}</span>}>
-              <span className="flex items-center gap-1.5 text-xs text-fg-muted"><span className={`h-2 w-2 rounded-full ${s.backendUp ? 'bg-ok' : 'bg-fg-subtle'}`} />{s.backendUp ? 'Connected' : 'Offline'}<RestartEngine className="ml-1 text-xs" /></span>
-            </Row>
-            <Row title="Environments and variables" hint="Used as {{name}} in any tool.">
-              <Button onClick={() => s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true })}><Icon name="Variable" size={13} />Open</Button>
-            </Row>
-            <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
-              <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
-            </Row>
-            <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
-              <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
-            </Row>
-            <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
-              <Button onClick={() => setLicences(true)}><Icon name="Scale" size={13} />Open-source licences</Button>
-            </Row>
-            <div>
-              <div className="eyebrow mb-2">Keyboard</div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
-                {KEYS.map(([l, k]) => <div key={l} className="flex items-center justify-between text-xs text-fg-muted">{l}<span className="flex gap-1">{k.map((x) => <Kbd key={x}>{x}</Kbd>)}</span></div>)}
-              </div>
-            </div>
+            <SettingsBody onLicences={() => setLicences(true)} />
           </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  </>);
+}
+
+/**
+ * What Settings shows: in the app's dialog, or as a page of its own in an editor tab (shell/SingleTool),
+ * where the rows about the app's own tabs and side panel do not apply.
+ */
+export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
+  const s = useStore();
+  const brand = useBrand((x) => x.brand);
+  const single = isSingleToolView();
+  const [licences, setLicences] = useState(false);
+  const openLicences = onLicences ?? (() => setLicences(true));
+  return (<>
+    {!onLicences && <Licences open={licences} onOpenChange={setLicences} />}
+    <ThemePicker />
+    <LicencePanel />
+    <ToolPacksSection />
+    <BrandSection />
+    {!single && <Row title="Clicking a tool" hint="In the side panel. Ctrl/Cmd-click does the other. Duplicate a tab from its menu.">
+      <Segmented value={s.toolClick ?? 'new'} onChange={(v) => s.set({ toolClick: v })} items={[{ value: 'new', label: 'New tab' }, { value: 'reuse', label: 'Its open tab' }]} />
+    </Row>}
+    <Row title="Backend" hint={<span className="font-mono">{BACKEND_URL}</span>}>
+      <span className="flex items-center gap-1.5 text-xs text-fg-muted"><span className={`h-2 w-2 rounded-full ${s.backendUp ? 'bg-ok' : 'bg-fg-subtle'}`} />{s.backendUp ? 'Connected' : 'Offline'}<RestartEngine className="ml-1 text-xs" /></span>
+    </Row>
+    <Row title="Environments and variables" hint="Used as {{name}} in any tool.">
+      <Button onClick={() => (single ? void request('openPanel', { panel: 'variables' }).catch(() => undefined) : s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true }))}><Icon name="Variable" size={13} />Open</Button>
+    </Row>
+    <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
+      <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
+    </Row>
+    {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
+      <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
+    </Row>}
+    <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
+      <Button onClick={openLicences}><Icon name="Scale" size={13} />Open-source licences</Button>
+    </Row>
+    {!single && <div>
+      <div className="eyebrow mb-2">Keyboard</div>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+        {KEYS.map(([l, k]) => <div key={l} className="flex items-center justify-between text-xs text-fg-muted">{l}<span className="flex gap-1">{k.map((x) => <Kbd key={x}>{x}</Kbd>)}</span></div>)}
+      </div>
+    </div>}
   </>);
 }
 

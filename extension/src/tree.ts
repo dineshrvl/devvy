@@ -1,18 +1,52 @@
-/** The Tools view in the Devvy sidebar: every tool by category; clicking one opens it in the Studio panel. */
+/**
+ * The Devvy view in the activity bar: a browser for the tools. Favourites and recently opened tools
+ * first (kept in the extension's global state), then every tool by category. Clicking a tool opens it
+ * in its own editor tab (toolPanel.ts); right-click opens it to the side or adds it to the favourites.
+ */
 import * as vscode from 'vscode';
-import { loadCore, type EntryInfo } from './core';
+import { loadCore, type CategoryInfo, type EntryInfo } from './core';
+import { FAVORITES_KEY, RECENT_OPENED_KEY, pushRecent, screenEntry, setFavorite, toolContext } from './browse';
+import { treeIcon } from './toolPanel';
 
+/** Categories for a core without categories() (the names the app uses). */
 const CATEGORY_NAMES: Record<string, string> = {
   developer: 'Developer', data: 'Data', text: 'Text', api: 'API', devops: 'DevOps', office: 'Sheets & Office',
   security: 'Security', images: 'Images', pdf: 'PDF', media: 'Audio & Video', files: 'Files', design: 'Design',
   utilities: 'Utilities', business: 'Business', social: 'Social', workflows: 'Workflows', 'my-tools': 'My Tools',
 };
 
-type Node = { kind: 'category'; id: string; count: number } | { kind: 'tool'; entry: EntryInfo; text: boolean };
+export type Node =
+  | { kind: 'section'; id: 'favorites' | 'recent' }
+  | { kind: 'category'; cat: CategoryInfo; count: number }
+  | { kind: 'tool'; entry: EntryInfo; text: boolean; fav: boolean; parent: string };
 
 export class ToolsTree implements vscode.TreeDataProvider<Node> {
   private tools: EntryInfo[] | undefined;
+  private cats: CategoryInfo[] = [];
   private textSlugs = new Set<string>();
+  private readonly changed = new vscode.EventEmitter<Node | undefined>();
+  readonly onDidChangeTreeData = this.changed.event;
+
+  constructor(private readonly context: vscode.ExtensionContext) {}
+
+  get favorites(): string[] { return this.context.globalState.get<string[]>(FAVORITES_KEY, []); }
+  get recent(): string[] { return this.context.globalState.get<string[]>(RECENT_OPENED_KEY, []); }
+
+  async setFavorite(tool: string, on: boolean) {
+    await this.context.globalState.update(FAVORITES_KEY, setFavorite(this.favorites, tool, on));
+    this.changed.fire(undefined);
+  }
+
+  async opened(tool: string) {
+    if (tool.startsWith('@')) return;
+    await this.context.globalState.update(RECENT_OPENED_KEY, pushRecent(this.recent, tool));
+    this.changed.fire(undefined);
+  }
+
+  async clearRecent() {
+    await this.context.globalState.update(RECENT_OPENED_KEY, []);
+    this.changed.fire(undefined);
+  }
 
   private load() {
     if (this.tools) return this.tools;
@@ -20,34 +54,63 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     this.textSlugs = new Set(core.textModes().map((m) => m.id));
     // One row per screen: entries whose slug is the tool's own id.
     this.tools = core.entries().filter((e) => e.slug === e.tool);
+    this.cats = core.categories?.() ?? Object.entries(CATEGORY_NAMES).map(([id, name]) => ({ id, name, icon: '', hue: 0 }));
     return this.tools;
+  }
+
+  private row(entry: EntryInfo, parent: string, favs: Set<string>): Node {
+    return { kind: 'tool', entry, text: this.textSlugs.has(entry.slug), fav: favs.has(entry.tool), parent };
   }
 
   getChildren(node?: Node): Node[] {
     const tools = this.load();
+    const favs = new Set(this.favorites);
     if (!node) {
       const counts = new Map<string, number>();
       for (const t of tools) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
-      return Object.keys(CATEGORY_NAMES).filter((c) => counts.has(c)).map((id) => ({ kind: 'category', id, count: counts.get(id)! }));
+      const sections: Node[] = [];
+      if (favs.size) sections.push({ kind: 'section', id: 'favorites' });
+      if (this.recent.length) sections.push({ kind: 'section', id: 'recent' });
+      return [...sections, ...this.cats.filter((c) => counts.has(c.id)).map((cat): Node => ({ kind: 'category', cat, count: counts.get(cat.id)! }))];
+    }
+    if (node.kind === 'section') {
+      const all = loadCore().entries();
+      const ids = node.id === 'favorites' ? this.favorites : this.recent;
+      return ids.map((id) => screenEntry(all, id)).filter((e): e is EntryInfo => !!e).map((e) => this.row(e, node.id, favs));
     }
     if (node.kind === 'category') {
-      return tools.filter((t) => t.category === node.id).sort((a, b) => a.name.localeCompare(b.name))
-        .map((entry) => ({ kind: 'tool', entry, text: this.textSlugs.has(entry.slug) }));
+      return tools.filter((t) => t.category === node.cat.id).sort((a, b) => a.name.localeCompare(b.name)).map((e) => this.row(e, node.cat.id, favs));
     }
     return [];
   }
 
   getTreeItem(node: Node): vscode.TreeItem {
-    if (node.kind === 'category') {
-      const item = new vscode.TreeItem(CATEGORY_NAMES[node.id] ?? node.id, vscode.TreeItemCollapsibleState.Collapsed);
-      item.description = String(node.count);
-      item.contextValue = 'devvy.category';
+    if (node.kind === 'section') {
+      const fav = node.id === 'favorites';
+      const item = new vscode.TreeItem(fav ? 'Favorites' : 'Recent', vscode.TreeItemCollapsibleState.Expanded);
+      item.id = `section:${node.id}`;
+      item.iconPath = new vscode.ThemeIcon(fav ? 'star-full' : 'history');
+      item.contextValue = `devvySection ${node.id}`;
       return item;
     }
-    const item = new vscode.TreeItem(node.entry.name, vscode.TreeItemCollapsibleState.None);
-    item.tooltip = node.entry.description;
-    item.contextValue = node.text ? 'devvy.textTool' : 'devvy.tool';
-    item.command = { command: 'devvy.openTool', title: 'Open', arguments: [node.entry.slug] };
+    if (node.kind === 'category') {
+      const item = new vscode.TreeItem(node.cat.name, vscode.TreeItemCollapsibleState.Collapsed);
+      item.id = `category:${node.cat.id}`;
+      item.description = String(node.count);
+      item.iconPath = treeIcon(this.context, node.cat.icon, node.cat.hue) ?? vscode.ThemeIcon.Folder;
+      item.contextValue = 'devvyCategory';
+      return item;
+    }
+    const e = node.entry;
+    const item = new vscode.TreeItem(e.name, vscode.TreeItemCollapsibleState.None);
+    item.id = `${node.parent}/${e.slug}`;
+    const inSection = node.parent === 'favorites' || node.parent === 'recent';
+    if (inSection) item.description = this.cats.find((c) => c.id === e.category)?.name ?? e.category;
+    const tip = new vscode.MarkdownString(`**${e.name}**${node.fav ? ' $(star-full)' : ''}\n\n${e.description}`, true);
+    item.tooltip = tip;
+    item.iconPath = treeIcon(this.context, e.icon, e.hue) ?? new vscode.ThemeIcon('tools');
+    item.contextValue = toolContext({ text: node.text, fav: node.fav });
+    item.command = { command: 'devvy.openTool', title: 'Open', arguments: [e.slug] };
     return item;
   }
 }

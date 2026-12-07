@@ -12,7 +12,7 @@
   "categories": ["Other", "Formatters", "Data Science", "Visualization"],
   "keywords": ["json", "json formatter", "yaml", "base64", "jwt", "sql formatter", "regex", "uuid", "hash", "timestamp", "case converter", "encoder", "csv", "xlsx", "excel", "spreadsheet", "pdf", "pdf viewer", "docx", "pptx", "converter", "formatter", "developer tools", "toolkit", "offline"],
   "main": "./dist/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": ["onStartupFinished", "onWebviewPanel:devvy.tool", "onWebviewPanel:devvy.studio"],
   "capabilities": {
     "untrustedWorkspaces": { "supported": true },
     "virtualWorkspaces": { "supported": "limited", "description": "Spreadsheets save back only on file systems that can be written." }
@@ -21,6 +21,14 @@
     "commands": [
       { "command": "devvy.openStudio", "title": "Open Devvy Studio", "category": "Devvy", "icon": "$(tools)" },
       { "command": "devvy.openTool", "title": "Open Tool…", "category": "Devvy", "icon": "$(search)" },
+      { "command": "devvy.searchTools", "title": "Search Tools…", "category": "Devvy", "icon": "$(search)" },
+      { "command": "devvy.open", "title": "Open", "category": "Devvy" },
+      { "command": "devvy.openToolToSide", "title": "Open Tool to the Side…", "category": "Devvy", "icon": "$(split-horizontal)" },
+      { "command": "devvy.addFavorite", "title": "Add to Favorites", "category": "Devvy", "icon": "$(star-empty)" },
+      { "command": "devvy.removeFavorite", "title": "Remove from Favorites", "category": "Devvy", "icon": "$(star-full)" },
+      { "command": "devvy.clearRecent", "title": "Clear Recent Tools", "category": "Devvy", "icon": "$(clear-all)" },
+      { "command": "devvy.openSettings", "title": "Settings", "category": "Devvy", "icon": "$(gear)" },
+      { "command": "devvy.openVariables", "title": "Environments and Variables", "category": "Devvy", "icon": "$(symbol-variable)" },
       { "command": "devvy.runOnSelection", "title": "Run Tool on Selection…", "category": "Devvy", "icon": "$(play)" },
       { "command": "devvy.runLast", "title": "Run Last Tool Again", "category": "Devvy", "enablement": "devvy.hasLastTool" },
       { "command": "devvy.openSelectionInStudio", "title": "Open Selection in a Tool…", "category": "Devvy" },
@@ -49,13 +57,24 @@
         { "command": "devvy.openWithDevvy", "group": "3_open@20", "when": "resourceExtname =~ /^\\.(csv|tsv)$/i" }
       ],
       "view/title": [
-        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "navigation@1" },
-        { "command": "devvy.openTool", "when": "view == devvy.tools", "group": "navigation@2" }
+        { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },
+        { "command": "devvy.openVariables", "when": "view == devvy.tools", "group": "1_pages@1" },
+        { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
+        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" }
       ],
       "view/item/context": [
-        { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem == devvy.textTool", "group": "inline" }
+        { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "inline@1" },
+        { "command": "devvy.clearRecent", "when": "view == devvy.tools && viewItem =~ /^devvySection recent/", "group": "inline" },
+        { "command": "devvy.open", "when": "view == devvy.tools && viewItem =~ /^devvyTool/", "group": "navigation@1" },
+        { "command": "devvy.openToolToSide", "when": "view == devvy.tools && viewItem =~ /^devvyTool/", "group": "navigation@2" },
+        { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "navigation@3" },
+        { "command": "devvy.addFavorite", "when": "view == devvy.tools && viewItem =~ /^devvyTool(?!.*\\bfav\\b)/", "group": "2_favorites@1" },
+        { "command": "devvy.removeFavorite", "when": "view == devvy.tools && viewItem =~ /\\bfav\\b/", "group": "2_favorites@1" }
       ],
       "commandPalette": [
+        { "command": "devvy.open", "when": "false" },
+        { "command": "devvy.addFavorite", "when": "false" },
+        { "command": "devvy.removeFavorite", "when": "false" },
         { "command": "devvy.openWithDevvy", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
       ]
     },
