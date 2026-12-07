@@ -434,3 +434,4 @@ async def checkout_verify(req: VerifyReq):
 # ---- Razorpay Payment Pages, Payment Links and Subscriptions (payments.py) ----
 # Importing it adds its routes to `router`; it uses the helpers above.
 from . import payments as _payments  # noqa: E402,F401
+from . import contact as _contact  # noqa: E402,F401  ("Talk to us" form)

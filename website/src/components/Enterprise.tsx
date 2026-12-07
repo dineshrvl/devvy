@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, Bot, Building2, Check, CheckCircle2, FolderTree, KeyRound, Library, PackageCheck, Palette, RotateCcw, Server, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
-import { ENTERPRISE, enterpriseMailto } from '../config';
+import { ENTERPRISE } from '../config';
 import { Container, SectionHead, Window, cn } from './ui';
 
 const PILLARS = [
@@ -110,8 +110,8 @@ export function Enterprise() {
               <div className="text-sm font-semibold text-fg">No per-seat licences. One yearly quote by company size.</div>
               <p className="mt-1 text-sm leading-6 text-fg-muted">Pricing is by company size band (for example up to 50, 51–250, 251–1,000, 1,000+ people), not per user, so rolling Devvy out to everyone costs nothing extra. Self-hosted or hosted. Tell us your company size and how your teams use tools today, and we will send a quote.</p>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <a href={enterpriseMailto('Devvy Studio Enterprise quote')} className="btn-primary flex-1">Get a quote</a>
-                <a href={enterpriseMailto('Devvy Studio Enterprise early access')} className="btn-ghost flex-1">Join early access</a>
+                <a href="#contact" data-topic="enterprise" className="btn-primary flex-1">Get a quote</a>
+                <a href="#contact" data-topic="enterprise" className="btn-ghost flex-1">Join early access</a>
               </div>
               {ENTERPRISE.bookingUrl && <a href={ENTERPRISE.bookingUrl} className="mt-3 block text-center text-xs text-accent hover:underline">Or book a call</a>}
             </div>

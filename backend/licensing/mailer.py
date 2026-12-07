@@ -19,7 +19,7 @@ def configured() -> bool:
     return bool(os.environ.get("SMTP_HOST") and os.environ.get("SMTP_FROM"))
 
 
-def send(to: str, subject: str, body: str) -> bool:
+def send(to: str, subject: str, body: str, reply_to: str = "") -> bool:
     """Send a plain-text email. Returns True if handed to the SMTP server."""
     if not configured():
         log.info("SMTP is not configured; email to %s skipped (%s)", mask_email(to), subject)
@@ -34,7 +34,7 @@ def send(to: str, subject: str, body: str) -> bool:
     msg["From"] = formataddr((name, addr)) if name else addr
     msg["To"] = to
     msg["Subject"] = subject
-    reply_to = os.environ.get("SMTP_REPLY_TO")
+    reply_to = reply_to or os.environ.get("SMTP_REPLY_TO")
     if reply_to:
         msg["Reply-To"] = reply_to
     msg.set_content(body)

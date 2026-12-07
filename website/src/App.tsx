@@ -4,6 +4,7 @@ import { Features } from './components/Features';
 import { ToolsList } from './components/ToolsList';
 import { Pricing, Sponsor } from './components/Pricing';
 import { Enterprise } from './components/Enterprise';
+import { Contact } from './components/Contact';
 import { RequestTool } from './components/RequestTool';
 import { Download } from './components/Download';
 import { Faq } from './components/Faq';
@@ -39,6 +40,7 @@ export default function App() {
         <Pricing />
         <Sponsor />
         <Enterprise />
+        <Contact />
         <RequestTool />
         <Download />
         <Faq />

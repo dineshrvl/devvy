@@ -136,7 +136,7 @@ export const PRICING = {
       audience: 'Companies that need central control, SSO, private custom tools for their teams, or Devvy under their own brand.',
       licence: 'Commercial licence for your whole organisation. No per-seat licences: one yearly price for your company size band, so adding people costs nothing extra. No AGPL obligations; white-labelling allowed.',
       features: ['Everything in Pro', 'Custom tools built for your workflows and shipped privately to your company', 'White-labelling: your name, logo and colours, your domain, your installers', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
-      cta: { label: 'Talk to us', href: enterpriseMailto('Devvy Studio Enterprise quote') },
+      cta: { label: 'Talk to us', href: '#contact' },
     },
   ] as Plan[],
 };

@@ -58,7 +58,7 @@ function PlanCard({ p }: { p: Plan }) {
       {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
       {once && CHECKOUT.founderButtonId
         ? <div className="mt-6"><RazorpayButton id={CHECKOUT.founderButtonId} track="buy-founder" /></div>
-        : <a href={once ? once.href : p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>}
+        : <a href={once ? once.href : p.cta.href} data-topic={p.id === 'enterprise' ? 'enterprise' : undefined} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>}
     </div>
   );
 }
