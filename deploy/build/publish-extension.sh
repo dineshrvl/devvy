@@ -19,4 +19,11 @@ if [ -n "${OVSX_PAT:-}" ] && [ "${STORES:-both}" != marketplace ]; then
   # The namespace (the publisher name) must exist first. "Already exists" is fine; anything else is shown.
   run 'ns=$(node -p "require(\"./package.json\").publisher"); npx ovsx verify-pat "$ns" || true; out=$(npx ovsx create-namespace "$ns" 2>&1) || echo "$out" | grep -qi "already" || { echo "$out"; exit 1; }; npx ovsx publish /src/out/devvy.vsix'
 elif [ "${STORES:-both}" = marketplace ]; then echo "Open VSX not asked for this run."
+elif [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ "${OVSX_TRUSTED:-}" = 1 ]; then
+  # Trusted publishing: no stored token; the job's short-lived GitHub OIDC token is exchanged at
+  # publish time. Needs the extension already on Open VSX and this workflow registered for it at
+  # open-vsx.org/user-settings/trusted-publishers, and ovsx 1.1 or later.
+  echo "==> Open VSX (trusted publishing)"
+  docker run --rm -v "$PWD":/src -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN -w /src/extension devvy-desktop-builder \
+    bash -c 'npx --yes ovsx@^1.4 publish /src/out/devvy.vsix --trusted-publishing'
 else echo "::notice::OVSX_PAT not set: skipped Open VSX."; fi

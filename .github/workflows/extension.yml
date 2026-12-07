@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  # For Open VSX trusted publishing (the repository variable OVSX_TRUSTED=1 turns it on).
+  id-token: write
 
 concurrency:
   group: extension
@@ -36,4 +38,5 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
           STORES: ${{ inputs.stores }}
+          OVSX_TRUSTED: ${{ vars.OVSX_TRUSTED }}
         run: deploy/build/publish-extension.sh
