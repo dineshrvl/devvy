@@ -1,5 +1,6 @@
 import * as monaco from 'monaco-editor';
 import { loader } from '@monaco-editor/react';
+import { THEMES, monacoTheme } from '~/state/themes';
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
 import cssWorker from 'monaco-editor/language/css/css.worker.js?worker';
@@ -18,24 +19,7 @@ import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
 };
 loader.config({ monaco });
 
-monaco.editor.defineTheme('devvy-dark', {
-  base: 'vs-dark', inherit: true, rules: [],
-  colors: {
-    'editor.background': '#0f1013', 'editor.foreground': '#e8eaee',
-    'editor.lineHighlightBackground': '#16181c', 'editorLineNumber.foreground': '#4a4f5a',
-    'editorLineNumber.activeForeground': '#a0a6b2', 'editor.selectionBackground': '#22d3ee40',
-    'editorCursor.foreground': '#22d3ee', 'editorIndentGuide.background1': '#1e2126',
-    'editorWidget.background': '#16181c', 'editorWidget.border': '#30343c',
-    'scrollbarSlider.background': '#30343c80', 'scrollbarSlider.hoverBackground': '#6e748280',
-    'editorGutter.background': '#0f1013', 'editorStickyScroll.background': '#0f1013',
-  },
-});
-monaco.editor.defineTheme('devvy-light', {
-  base: 'vs', inherit: true, rules: [],
-  colors: {
-    'editor.background': '#ffffff', 'editor.lineHighlightBackground': '#f4f5f7',
-    'editorLineNumber.foreground': '#b0b6c4', 'editor.selectionBackground': '#0e749033', 'editorCursor.foreground': '#0e7490',
-  },
-});
+// One editor theme per app theme (devvy-<id>), so editors match whichever theme is on.
+for (const t of THEMES) monaco.editor.defineTheme(monacoTheme(t.id), { base: t.monacoBase, inherit: true, rules: [], colors: t.editor });
 
 export { monaco };

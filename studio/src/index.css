@@ -49,6 +49,115 @@
     --accent-primary: #22d3ee; --accent-secondary: #06b6d4; --accent-hover: #0891b2;
     --status-success: #10b981; --status-error: #f87171; --status-warning: #f59e0b; --status-info: #60a5fa;
   }
+  /* More themes (state/themes.ts). Dark ones also get the .dark class, light ones do not. */
+  :root[data-theme="midnight"] {
+    --canvas: 7 10 20; --panel: 11 15 28; --raised: 18 24 42; --hover: 26 33 56;
+    --line: 30 38 62; --line-strong: 46 56 88;
+    --fg: 226 232 246; --fg-muted: 152 164 192; --fg-subtle: 110 122 152;
+    --accent: 56 214 245; --accent-fg: 2 20 30;
+    --ok: 45 212 160; --warn: 250 178 60; --danger: 248 120 128; --info: 120 170 255;
+    --background: 226 48% 5%; --foreground: 222 53% 93%;
+    --card: 226 44% 8%; --card-foreground: 222 53% 93%;
+    --popover: 225 40% 12%; --popover-foreground: 222 53% 93%;
+    --secondary: 225 40% 12%; --secondary-foreground: 222 53% 93%;
+    --muted: 225 40% 12%; --muted-foreground: 222 24% 67%;
+    --border: 225 35% 18%; --input: 226 31% 26%;
+    --bg-primary: #070a14; --bg-secondary: #0b0f1c; --bg-tertiary: #12182a; --bg-elevated: #1a2138; --bg-hover: #1e263e;
+    --text-primary: #e2e8f6; --text-secondary: #98a4c0; --text-tertiary: #6e7a98; --text-muted: #555f79;
+    --border-primary: #1e263e; --border-secondary: #141a2d; --border-focus: #38d6f5;
+    --accent-primary: #38d6f5; --accent-secondary: #30b6d0; --accent-hover: #2796ac;
+    --status-success: #2dd4a0; --status-error: #f87880; --status-warning: #fab23c; --status-info: #78aaff;
+  }
+  :root[data-theme="ember"] {
+    --canvas: 23 19 17; --panel: 29 24 21; --raised: 38 32 28; --hover: 48 41 36;
+    --line: 52 44 39; --line-strong: 72 62 54;
+    --fg: 230 220 207; --fg-muted: 178 164 148; --fg-subtle: 134 121 108;
+    --accent: 78 204 214; --accent-fg: 16 22 22;
+    --ok: 120 196 120; --warn: 232 164 72; --danger: 232 120 100; --info: 130 170 230;
+    --background: 20 15% 8%; --foreground: 34 32% 86%;
+    --card: 22 16% 10%; --card-foreground: 34 32% 86%;
+    --popover: 24 15% 13%; --popover-foreground: 34 32% 86%;
+    --secondary: 24 15% 13%; --secondary-foreground: 34 32% 86%;
+    --muted: 24 15% 13%; --muted-foreground: 32 16% 64%;
+    --border: 23 14% 18%; --input: 27 14% 25%;
+    --bg-primary: #171311; --bg-secondary: #1d1815; --bg-tertiary: #26201c; --bg-elevated: #302924; --bg-hover: #342c27;
+    --text-primary: #e6dccf; --text-secondary: #b2a494; --text-tertiary: #86796c; --text-muted: #6c6156;
+    --border-primary: #342c27; --border-secondary: #28221e; --border-focus: #4eccd6;
+    --accent-primary: #4eccd6; --accent-secondary: #42adb6; --accent-hover: #378f96;
+    --status-success: #78c478; --status-error: #e87864; --status-warning: #e8a448; --status-info: #82aae6;
+  }
+  :root[data-theme="graphite"] {
+    --canvas: 30 31 34; --panel: 37 38 42; --raised: 45 47 51; --hover: 55 57 62;
+    --line: 58 60 66; --line-strong: 78 81 88;
+    --fg: 236 237 240; --fg-muted: 176 179 186; --fg-subtle: 138 141 149;
+    --accent: 34 211 238; --accent-fg: 3 25 29;
+    --ok: 52 211 153; --warn: 251 191 36; --danger: 248 113 113; --info: 96 165 250;
+    --background: 225 6% 13%; --foreground: 225 12% 93%;
+    --card: 228 6% 15%; --card-foreground: 225 12% 93%;
+    --popover: 220 6% 19%; --popover-foreground: 225 12% 93%;
+    --secondary: 220 6% 19%; --secondary-foreground: 225 12% 93%;
+    --muted: 220 6% 19%; --muted-foreground: 222 7% 71%;
+    --border: 225 6% 24%; --input: 222 6% 33%;
+    --bg-primary: #1e1f22; --bg-secondary: #25262a; --bg-tertiary: #2d2f33; --bg-elevated: #37393e; --bg-hover: #3a3c42;
+    --text-primary: #ecedf0; --text-secondary: #b0b3ba; --text-tertiary: #8a8d95; --text-muted: #71737a;
+    --border-primary: #3a3c42; --border-secondary: #303136; --border-focus: #22d3ee;
+    --accent-primary: #22d3ee; --accent-secondary: #1db3ca; --accent-hover: #1894a7;
+    --status-success: #34d399; --status-error: #f87171; --status-warning: #fbbf24; --status-info: #60a5fa;
+  }
+  :root[data-theme="contrast"] {
+    --canvas: 0 0 0; --panel: 6 6 6; --raised: 22 22 22; --hover: 44 44 44;
+    --line: 120 120 120; --line-strong: 190 190 190;
+    --fg: 255 255 255; --fg-muted: 230 230 230; --fg-subtle: 200 200 200;
+    --accent: 0 232 255; --accent-fg: 0 0 0;
+    --ok: 60 235 150; --warn: 255 206 60; --danger: 255 128 128; --info: 130 185 255;
+    --background: 0 0% 0%; --foreground: 0 0% 100%;
+    --card: 0 0% 2%; --card-foreground: 0 0% 100%;
+    --popover: 0 0% 9%; --popover-foreground: 0 0% 100%;
+    --secondary: 0 0% 9%; --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 9%; --muted-foreground: 0 0% 90%;
+    --border: 0 0% 47%; --input: 0 0% 75%;
+    --bg-primary: #000000; --bg-secondary: #060606; --bg-tertiary: #161616; --bg-elevated: #2c2c2c; --bg-hover: #787878;
+    --text-primary: #ffffff; --text-secondary: #e6e6e6; --text-tertiary: #c8c8c8; --text-muted: #989898;
+    --border-primary: #787878; --border-secondary: #3f3f3f; --border-focus: #00e8ff;
+    --accent-primary: #00e8ff; --accent-secondary: #00c5d9; --accent-hover: #00a2b2;
+    --status-success: #3ceb96; --status-error: #ff8080; --status-warning: #ffce3c; --status-info: #82b9ff;
+  }
+  :root[data-theme="paper"] {
+    --canvas: 244 240 232; --panel: 251 248 242; --raised: 238 233 223; --hover: 230 224 212;
+    --line: 224 217 203; --line-strong: 204 195 178;
+    --fg: 38 33 28; --fg-muted: 92 83 72; --fg-subtle: 122 111 98;
+    --accent: 10 106 128; --accent-fg: 255 255 255;
+    --ok: 22 128 74; --warn: 166 108 0; --danger: 190 42 32; --info: 36 90 190;
+    --background: 40 35% 93%; --foreground: 30 15% 13%;
+    --card: 40 53% 97%; --card-foreground: 30 15% 13%;
+    --popover: 40 31% 90%; --popover-foreground: 30 15% 13%;
+    --secondary: 40 31% 90%; --secondary-foreground: 30 15% 13%;
+    --muted: 40 31% 90%; --muted-foreground: 33 12% 32%;
+    --border: 40 25% 84%; --input: 39 20% 75%;
+    --bg-primary: #f4f0e8; --bg-secondary: #fbf8f2; --bg-tertiary: #eee9df; --bg-elevated: #e6e0d4; --bg-hover: #e0d9cb;
+    --text-primary: #26211c; --text-secondary: #5c5348; --text-tertiary: #7a6f62; --text-muted: #9a9186;
+    --border-primary: #e0d9cb; --border-secondary: #eee8de; --border-focus: #0a6a80;
+    --accent-primary: #0a6a80; --accent-secondary: #085a6d; --accent-hover: #074a5a;
+    --status-success: #16804a; --status-error: #be2a20; --status-warning: #a66c00; --status-info: #245abe;
+  }
+  :root[data-theme="contrast-light"] {
+    --canvas: 255 255 255; --panel: 255 255 255; --raised: 240 240 240; --hover: 224 224 224;
+    --line: 118 118 118; --line-strong: 40 40 40;
+    --fg: 0 0 0; --fg-muted: 28 28 28; --fg-subtle: 64 64 64;
+    --accent: 0 84 110; --accent-fg: 255 255 255;
+    --ok: 0 110 56; --warn: 130 76 0; --danger: 176 0 0; --info: 0 66 176;
+    --background: 0 0% 100%; --foreground: 0 0% 0%;
+    --card: 0 0% 100%; --card-foreground: 0 0% 0%;
+    --popover: 0 0% 94%; --popover-foreground: 0 0% 0%;
+    --secondary: 0 0% 94%; --secondary-foreground: 0 0% 0%;
+    --muted: 0 0% 94%; --muted-foreground: 0 0% 11%;
+    --border: 0 0% 46%; --input: 0 0% 16%;
+    --bg-primary: #ffffff; --bg-secondary: #ffffff; --bg-tertiary: #f0f0f0; --bg-elevated: #e0e0e0; --bg-hover: #767676;
+    --text-primary: #000000; --text-secondary: #1c1c1c; --text-tertiary: #404040; --text-muted: #707070;
+    --border-primary: #767676; --border-secondary: #bababa; --border-focus: #00546e;
+    --accent-primary: #00546e; --accent-secondary: #00475e; --accent-hover: #003b4d;
+    --status-success: #006e38; --status-error: #b00000; --status-warning: #824c00; --status-info: #0042b0;
+  }
   * { @apply border-line; }
   html, body, #root { height: 100%; }
   body {
@@ -58,6 +167,7 @@
   }
   ::selection { background: rgb(var(--accent) / 0.3); }
   *:focus-visible { outline: 2px solid rgb(var(--accent) / 0.7); outline-offset: 1px; border-radius: 4px; }
+  :root[data-theme^='contrast'] *:focus-visible { outline: 3px solid rgb(var(--accent)); outline-offset: 2px; }
   /* Number fields show their unit on the right, so the native spinner is hidden. Arrow keys still step. */
   input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

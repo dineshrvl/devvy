@@ -4,7 +4,7 @@
  * Import from '@/kit' in src/legacy.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { activeVars, useStore } from '~/state/store';
+import { activeVars, useMonacoTheme, useStore } from '~/state/store';
 import { resolveTemplate, type Variable } from '~/core/variables';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
 import { PaneHead, Handle } from '~/workbench/Workbench';
@@ -20,10 +20,12 @@ export { Panel, PanelGroup } from 'react-resizable-panels';
 /* Theme and editors                                                                          */
 /* ----------------------------------------------------------------------------------------- */
 
-export type MonacoTheme = 'devvy-dark' | 'devvy-light';
+/** devvy-<theme id>: one Monaco theme per app theme. */
+export type MonacoTheme = string;
 export function useAppTheme(): { dark: boolean; monacoTheme: MonacoTheme } {
   const theme = useStore((s) => s.theme);
-  return { dark: theme === 'dark', monacoTheme: theme === 'dark' ? 'devvy-dark' : 'devvy-light' };
+  const monacoTheme = useMonacoTheme();
+  return { dark: theme === 'dark', monacoTheme };
 }
 
 /** Options every Monaco editor in a carried-over tool uses, the same as the v2 workbench editor. */

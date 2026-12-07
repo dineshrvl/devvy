@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { findEntry } from '~/core/registry';
 import type { OptValues } from '~/core/types';
 import type { Environment } from '~/core/variables';
+import { cleanFocus, type FunctionId } from '~/core/functions';
+import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
 
 export interface ModeValues { input: Record<string, string>; opt: OptValues }
 export interface Tab {
@@ -16,6 +18,7 @@ export interface Tab {
   values: Record<string, ModeValues>;
 }
 export type Pane = 'tools' | 'favorites' | 'recent' | 'collections' | 'variables' | 'my-tools' | 'workflows';
+/** Whether the theme on screen is dark or light (see `activeTheme` for which one). */
 export type Theme = 'dark' | 'light';
 
 export interface UserToolDef {
@@ -35,7 +38,21 @@ interface State {
   recents: string[];
   envs: Environment[];
   activeEnvId: string | null;
+  /** Dark or light, resolved from `appTheme`. Read this for anything that only cares about dark vs light. */
   theme: Theme;
+  /** The theme on screen, resolved from `appTheme`. */
+  activeTheme: ThemeId;
+  /** What the user picked in Settings: a theme, or follow the system. */
+  appTheme: ThemeChoice;
+  /** The dark and the light theme the user prefers: used by "follow system" and the top-bar sun/moon toggle. */
+  darkTheme: ThemeId;
+  lightTheme: ThemeId;
+  /** Functions (personas) Home focuses on. Empty: all tools. Several: their union. */
+  focus: FunctionId[];
+  /** The first-run "What do you work on?" card was answered or skipped. */
+  focusAsked: boolean;
+  /** The side panel's tools tree follows the focus (off by default: it shows every tool). */
+  treeFocus: boolean;
   pane: Pane;
   sidebarOpen: boolean;
   expanded: string[];
@@ -62,6 +79,12 @@ interface State {
   toggleFavorite(slug: string): void;
   set(patch: Partial<State>): void;
   toggleExpanded(cat: string): void;
+  /** Pick a theme (or 'system'). Remembers it as the preferred dark or light theme. */
+  pickTheme(choice: ThemeChoice): void;
+  /** Flip between the preferred dark and light themes. */
+  toggleTheme(): void;
+  /** Re-resolve the theme on screen (the system setting changed). */
+  applyTheme(): void;
   saveEnvs(envs: Environment[], activeEnvId: string | null): void;
   saveUserTools(list: UserToolDef[]): void;
 }
@@ -80,7 +103,9 @@ export const useStore = create<State>()(
     (set, get) => ({
       tabs: [], activeTabId: null, favorites: [], recents: [],
       envs: [{ id: 'default', name: 'Default', vars: [] }], activeEnvId: 'default',
-      theme: 'dark', pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new',
+      theme: 'dark', activeTheme: 'dark', appTheme: 'dark', darkTheme: 'dark', lightTheme: 'light',
+      focus: [], focusAsked: false, treeFocus: false,
+      pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new',
       backendUp: null, paletteOpen: false, settingsOpen: false, fullscreen: false, editingUserTool: null,
 
       openEntry(slug, opts) {
@@ -146,6 +171,13 @@ export const useStore = create<State>()(
         const { expanded } = get();
         set({ expanded: expanded.includes(cat) ? expanded.filter((c) => c !== cat) : [...expanded, cat] });
       },
+      pickTheme(choice) {
+        const t = themeDef(choice);
+        set({ appTheme: choice, ...(t ? (t.dark ? { darkTheme: t.id } : { lightTheme: t.id }) : {}) });
+        get().applyTheme();
+      },
+      toggleTheme() { const s = get(); s.pickTheme(s.theme === 'dark' ? s.lightTheme : s.darkTheme); },
+      applyTheme() { set(resolved(get())); },
       saveEnvs(envs, activeEnvId) { set({ envs, activeEnvId }); },
       saveUserTools(list) { set({ userTools: list }); },
     }),
@@ -156,13 +188,21 @@ export const useStore = create<State>()(
       partialize: (s) => ({
         tabs: s.tabs.map((t) => ({ ...t, values: trimValues(t.values) })), activeTabId: s.activeTabId,
         favorites: s.favorites, recents: s.recents, envs: s.envs, activeEnvId: s.activeEnvId,
-        theme: s.theme, pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
+        theme: s.theme, activeTheme: s.activeTheme, appTheme: s.appTheme, darkTheme: s.darkTheme, lightTheme: s.lightTheme,
+        focus: s.focus, focusAsked: s.focusAsked, treeFocus: s.treeFocus,
+        pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
       }) as unknown as State,
       merge: (persisted, current) => {
         const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
         const tabs = Array.isArray(p.tabs) ? p.tabs.filter((t) => t && typeof t.toolId === 'string' && t.values) : [];
+        // Themes: before there were more, `theme` was the choice ('dark' or 'light').
+        const appTheme: ThemeChoice = isThemeChoice(p.appTheme) ? p.appTheme : p.theme === 'light' ? 'light' : 'dark';
+        const darkTheme = themeDef(p.darkTheme)?.dark ? p.darkTheme! : 'dark';
+        const lightTheme = themeDef(p.lightTheme) && !themeDef(p.lightTheme)!.dark ? p.lightTheme! : 'light';
+        const look = { appTheme, darkTheme, lightTheme };
         return {
-          ...current, ...p, tabs,
+          ...current, ...p, tabs, ...look, ...resolved(look),
+          focus: cleanFocus(p.focus), focusAsked: p.focusAsked === true, treeFocus: p.treeFocus === true,
           activeTabId: tabs.some((t) => t.id === p.activeTabId) ? p.activeTabId! : tabs[0]?.id ?? null,
           favorites: Array.isArray(p.favorites) ? p.favorites : [],
           recents: Array.isArray(p.recents) ? p.recents : [],
@@ -175,6 +215,16 @@ export const useStore = create<State>()(
     },
   ),
 );
+
+const systemDark = () => { try { return !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } };
+/** The theme on screen for a choice. */
+function resolved(s: Pick<State, 'appTheme' | 'darkTheme' | 'lightTheme'>): Pick<State, 'theme' | 'activeTheme'> {
+  const t = resolveTheme(s.appTheme, s, systemDark());
+  return { theme: t.dark ? 'dark' : 'light', activeTheme: t.id };
+}
+
+/** Monaco theme name for the theme on screen. */
+export const useMonacoTheme = () => useStore((s) => monacoTheme(s.activeTheme));
 
 /** Do not persist very large inputs: they would blow the storage quota. */
 function trimValues(values: Record<string, ModeValues>): Record<string, ModeValues> {

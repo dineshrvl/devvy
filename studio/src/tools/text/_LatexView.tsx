@@ -9,7 +9,7 @@ import { Handle, PaneHead } from '~/workbench/Workbench';
 import { monaco } from '~/workbench/monaco';
 import { api } from '~/platform/api';
 import { copyText, download, downloadText, formatBytes } from '~/lib/util';
-import { useStore } from '~/state/store';
+import { useMonacoTheme, useStore } from '~/state/store';
 import { htmlToPdf } from '~/tools/_shared/pdf-export';
 import { FILE_TYPES } from '~/platform/files';
 import { DocFileBar, FileButton, readClipboard, useDebounced, useDocFile, usePersisted } from './_kit';
@@ -72,6 +72,7 @@ const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCode
 
 export default function LatexView(_: ToolViewProps) {
   const theme = useStore((s) => s.theme);
+  const monaco = useMonacoTheme();
   const [src, setSrc] = usePersisted('devvy:latex:doc', LATEX_SAMPLE);
   const [side, setSide] = useState<Side>('preview');
   const [pdf, setPdf] = useState<Pdf | null>(null);
@@ -364,7 +365,7 @@ export default function LatexView(_: ToolViewProps) {
               )}
               <div className="min-h-0 flex-1" onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); if (/\.(tex|ltx|txt)$/i.test(f.name)) void doc.adopt(f); else setAttached((a) => [...a.filter((x) => x.name !== f.name), f]); }}>
-                <Editor value={src} language="latex" theme={theme === 'dark' ? 'devvy-dark' : 'devvy-light'} onChange={(v) => setSrc(v ?? '')}
+                <Editor value={src} language="latex" theme={monaco} onChange={(v) => setSrc(v ?? '')}
                   onMount={onMount} loading={<div className="h-full w-full bg-panel" />} options={editorOptions} />
               </div>
             </div>

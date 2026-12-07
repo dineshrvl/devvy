@@ -5,7 +5,7 @@ import { Panel, PanelGroup } from 'react-resizable-panels';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Segmented, Switch } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
-import { useStore } from '~/state/store';
+import { useMonacoTheme, useStore } from '~/state/store';
 import { api } from '~/platform/api';
 import { htmlToPdf } from '~/tools/_shared/pdf-export';
 import { copyText, download, downloadText } from '~/lib/util';
@@ -51,6 +51,7 @@ const editorOptions = {
 
 export default function MarkdownView({ entry }: ToolViewProps) {
   const theme = useStore((s) => s.theme);
+  const monaco = useMonacoTheme();
   const [md, setMd] = usePersisted('devvy:markdown:doc', WELCOME);
   const [layout, setLayout] = usePersisted<Layout>('devvy:markdown:layout', 'split');
   const [sync, setSync] = usePersisted('devvy:markdown:sync', true);
@@ -177,7 +178,7 @@ export default function MarkdownView({ entry }: ToolViewProps) {
       </div>
       <div className="min-h-0 flex-1" onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { const files = Array.from(e.dataTransfer.files); if (files.length) { e.preventDefault(); void dropFiles(files); } }}>
-        <Editor value={md} language="markdown" theme={theme === 'dark' ? 'devvy-dark' : 'devvy-light'} onChange={(v) => setMd(v ?? '')}
+        <Editor value={md} language="markdown" theme={monaco} onChange={(v) => setMd(v ?? '')}
           onMount={onMount} loading={<div className="h-full w-full bg-panel" />} options={editorOptions} />
       </div>
     </div>

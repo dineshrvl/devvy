@@ -3,7 +3,7 @@ import * as TooltipP from '@radix-ui/react-tooltip';
 import '~/workbench/monaco'; // legacy @monaco-editor/react editors load Monaco from the bundle
 import './legacy.css';
 import { installBackendBase } from '@/lib/http';
-import { useStore } from '~/state/store';
+import { useMonacoTheme, useStore } from '~/state/store';
 import type { ToolViewProps } from '~/core/types';
 import { liveLegacyTab, setLiveLegacyTab, startLegacySweep, writeLegacyTab, type LegacyTab } from './tabState';
 
@@ -18,7 +18,7 @@ export interface LegacyToolProps {
   tabs: LegacyTab[];
   setTabs: SetLegacyTabs;
   /** Monaco theme of the app: pass it to every editor. */
-  editorTheme: 'devvy-dark' | 'devvy-light';
+  editorTheme: string;
 }
 
 function normalise(stored: LegacyTab | null, tabId: string, toolId: string, name: string): LegacyTab {
@@ -39,7 +39,7 @@ interface AdapterProps {
 
 /** Renders a devvy v1 tool inside a studio tab, giving it the tab props v1's App.js provided. */
 export function Adapter({ tabId, toolId, name, component: Component, extra }: AdapterProps) {
-  const theme = useStore((s) => s.theme);
+  const editorTheme = useMonacoTheme();
   const [tab, setTab] = useState<LegacyTab>(() => normalise(liveLegacyTab(tabId), tabId, toolId, name));
   const tabRef = useRef(tab);
   tabRef.current = tab;
@@ -81,7 +81,7 @@ export function Adapter({ tabId, toolId, name, component: Component, extra }: Ad
       <div className="devvy-legacy flex h-full min-h-0 w-full flex-col overflow-auto scroll-thin bg-canvas text-[13px] leading-5 text-fg">
         <div className="h-full min-h-0">
           <Component toolId={toolId} tab={tab} tabs={tabs} setTabs={setTabs}
-            editorTheme={theme === 'dark' ? 'devvy-dark' : 'devvy-light'} {...extra} />
+            editorTheme={editorTheme} {...extra} />
         </div>
       </div>
     </TooltipP.Provider>

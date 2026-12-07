@@ -1,6 +1,6 @@
 import Editor, { DiffEditor } from '@monaco-editor/react';
 import './monaco';
-import { useStore } from '~/state/store';
+import { useMonacoTheme, useStore } from '~/state/store';
 
 export interface CodeEditorProps {
   value: string;
@@ -25,12 +25,12 @@ const base = {
 };
 
 export default function CodeEditor({ value, onChange, language = 'plaintext', readOnly, placeholder, wrap = true, lineNumbers = true }: CodeEditorProps) {
-  const theme = useStore((s) => s.theme);
+  const theme = useMonacoTheme();
   return (
     <Editor
       value={value}
       language={language}
-      theme={theme === 'dark' ? 'devvy-dark' : 'devvy-light'}
+      theme={theme}
       onChange={(v) => onChange?.(v ?? '')}
       loading={<div className="h-full w-full bg-panel" />}
       options={{ ...base, readOnly, domReadOnly: readOnly, placeholder, wordWrap: wrap ? 'on' : 'off',
@@ -41,10 +41,10 @@ export default function CodeEditor({ value, onChange, language = 'plaintext', re
 }
 
 export function CodeDiff({ original, modified, language = 'plaintext', sideBySide = true }: { original: string; modified: string; language?: string; sideBySide?: boolean }) {
-  const theme = useStore((s) => s.theme);
+  const theme = useMonacoTheme();
   return (
     <DiffEditor original={original} modified={modified} language={language} keepCurrentOriginalModel keepCurrentModifiedModel
-      theme={theme === 'dark' ? 'devvy-dark' : 'devvy-light'}
+      theme={theme}
       options={{ ...base, readOnly: true, renderSideBySide: sideBySide, originalEditable: false, useInlineViewWhenSpaceIsLimited: false }} />
   );
 }
