@@ -27,13 +27,14 @@ export function websiteTools() {
  * tools.json so the home page bundle does not grow. Aliases carry no help: their page uses the screen's.
  */
 export function toolPages() {
-  const pages: Record<string, { help: unknown; keywords: string[] }> = {};
+  const pages: Record<string, { help: unknown; keywords: string[]; icon?: string }> = {};
   for (const e of allEntries()) {
     if (pages[e.slug]) continue;
     const alias = !e.mode && e.slug !== e.tool.id;
     pages[e.slug] = {
       help: e.mode ? e.mode.help ?? null : alias ? null : e.tool.help ?? null,   // an alias page uses its screen's help
       keywords: [...new Set(e.mode ? e.mode.keywords ?? [] : alias ? e.tool.aliases?.find((a) => a.id === e.slug)?.keywords ?? e.tool.keywords ?? [] : e.tool.keywords ?? [])],
+      icon: e.tool.icon,   // lucide-react name, for the tool tray on /tools/
     };
   }
   return pages;

@@ -16,7 +16,9 @@ export interface HelpDoc {
 }
 interface Override { name?: string; title?: string; description?: string; canonical?: string }
 
-const PAGES = pagesData as unknown as Record<string, { help: HelpDoc | null; keywords: string[] }>;
+const PAGES = pagesData as unknown as Record<string, { help: HelpDoc | null; keywords: string[]; icon?: string }>;
+/** The tool's lucide-react icon name (the app's own), if it has one. */
+export const toolIconName = (slug: string) => PAGES[slug]?.icon;
 const OVERRIDES = overridesData as unknown as Record<string, Override>;
 
 export const SUFFIX = ' | Devvy Studio';

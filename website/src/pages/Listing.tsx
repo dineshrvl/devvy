@@ -1,11 +1,40 @@
-import { Search } from 'lucide-react';
+import { Search, icons } from 'lucide-react';
 import { TOOLS, categoryTools } from '../data/tools';
 import { CatChip } from '../components/ToolsList';
+import { CAT, catIcon } from '../components/mockups/AppShell';
 import { Breadcrumbs, Layout, MoreStrip } from './Layout';
-import { CATEGORY_BLURB, categoryPath, categoryTree, toolPath, type Page } from './model';
+import { CATEGORY_BLURB, categoryPath, categoryTree, toolIconName, toolPath, type Page } from './model';
 
 /** Words the /tools/ filter matches against (lowercase). */
 const key = (p: Page) => [p.seoName, p.t.name, p.t.toolName, p.slug.replace(/-/g, ' '), p.t.category, ...p.keywords].join(' ').toLowerCase();
+
+/** The tool's own icon (the one the app shows), on its category's colour, like an app tray. */
+function ToolIcon({ p, size = 36 }: { p: Page; size?: number }) {
+  const name = toolIconName(p.t.tool) ?? toolIconName(p.slug);
+  const I = (name && (icons as Record<string, typeof Search>)[name]) || catIcon(p.t.category);
+  const hue = CAT[p.t.category]?.hue ?? 160;
+  return (
+    <span className="flex shrink-0 items-center justify-center rounded-lg" style={{ width: size, height: size, background: `hsl(${hue} 70% 50% / 0.14)`, color: `hsl(${hue} 75% 52%)` }}>
+      <I size={Math.round(size * 0.5)} strokeWidth={1.8} />
+    </span>
+  );
+}
+
+/** One screen as a small tray tile: icon, name, and how many tools it holds. Its modes' words make the filter find it. */
+function TrayTile({ screen, modes }: { screen: Page; modes: Page[] }) {
+  const k = [key(screen), ...modes.map(key)].join(' ');
+  const title = modes.length ? `${screen.seoName}: ${modes.map((m) => m.t.name).join(', ')}` : screen.t.description;
+  return (
+    <li data-k={k}>
+      <a href={toolPath(screen.slug)} title={title}
+        className="group relative flex h-full flex-col items-center gap-2 rounded-lg border border-transparent px-1.5 py-3 text-center hover:border-line hover:bg-panel">
+        <ToolIcon p={screen} />
+        <span className="line-clamp-2 text-[11.5px] leading-tight text-fg-muted group-hover:text-fg">{screen.t.toolName}</span>
+        {modes.length > 0 && <span className="absolute right-1.5 top-1.5 rounded bg-raised px-1 font-mono text-[9.5px] leading-4 text-fg-subtle">{modes.length}</span>}
+      </a>
+    </li>
+  );
+}
 
 function CategoryLinks({ current }: { current?: string }) {
   return (
@@ -37,18 +66,21 @@ export function CategoryPage({ id, name }: { id: string; name: string }) {
       <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
         {CATEGORY_BLURB[id] ?? `${name} tools in Devvy Studio.`} {count} free {count === 1 ? 'tool' : 'tools'} in {tree.length} {tree.length === 1 ? 'screen' : 'screens'}, in your browser, the desktop app and VS Code. No signup.
       </p>
-      <div className="mt-10 grid gap-4 lg:grid-cols-2">
+      <div className="mt-10 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {tree.map(({ screen, modes }) => (
-          <section key={screen.slug} className="rounded-xl border border-line bg-panel p-5">
-            <h2 className="text-lg font-semibold tracking-tight"><a href={toolPath(screen.slug)} className="text-fg hover:text-accent">{screen.seoName}</a></h2>
-            <p className="mt-1 text-sm leading-6 text-fg-muted">{screen.t.description}</p>
+          <section key={screen.slug} className="rounded-xl border border-line bg-panel p-4">
+            <a href={toolPath(screen.slug)} className="group flex items-start gap-3">
+              <ToolIcon p={screen} size={32} />
+              <span className="min-w-0">
+                <h2 className="text-sm font-semibold tracking-tight text-fg group-hover:text-accent">{screen.seoName}</h2>
+                <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-fg-muted">{screen.t.description}</p>
+              </span>
+            </a>
             {modes.length > 0 && (
-              <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
+              <ul className="mt-3 flex flex-wrap gap-1.5">
                 {modes.map((m) => (
-                  <li key={m.slug} className="text-sm leading-6">
-                    <a href={toolPath(m.slug)} className="font-medium text-accent hover:underline">{m.t.name}</a>
-                    <span className="text-fg-muted">: {m.t.description}</span>
-                  </li>
+                  <li key={m.slug}><a href={toolPath(m.slug)} title={m.t.description}
+                    className="block rounded-md border border-line bg-canvas px-2 py-0.5 text-[11.5px] text-fg-muted hover:border-accent/50 hover:text-accent">{m.t.name}</a></li>
                 ))}
               </ul>
             )}
@@ -79,25 +111,23 @@ export function ToolsIndex() {
       </form>
       <h2 id="categories" className="mt-12 text-xl font-semibold tracking-tight text-fg">Categories</h2>
       <CategoryLinks />
-      {TOOLS.categories.map((c) => (
-        <section key={c.id} data-group className="mt-14">
-          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
-            <CatChip id={c.id} /><a href={categoryPath(c.id)} className="text-fg hover:text-accent">{categoryTools(c.id)}</a>
-          </h2>
-          <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categoryTree(c.id).map(({ screen, modes }) => (
-              <li key={screen.slug} data-group>
-                <a href={toolPath(screen.slug)} data-k={key(screen)} className="text-sm font-semibold text-fg hover:text-accent">{screen.seoName}</a>
-                {modes.length > 0 && (
-                  <ul className="mt-1 text-xs leading-6 text-fg-muted">
-                    {modes.map((m) => <li key={m.slug} data-k={key(m)} className="inline after:px-1 after:text-fg-subtle after:content-['·'] last:after:content-none"><a href={toolPath(m.slug)} className="hover:text-accent">{m.t.name}</a></li>)}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {TOOLS.categories.map((c) => {
+        const tree = categoryTree(c.id);
+        if (!tree.length) return null;
+        return (
+          <section key={c.id} data-group className="mt-10">
+            <div className="flex items-center gap-2.5 border-b border-line pb-2">
+              <CatChip id={c.id} />
+              <h2 className="text-base font-semibold tracking-tight"><a href={categoryPath(c.id)} className="text-fg hover:text-accent">{categoryTools(c.id)}</a></h2>
+              <span className="font-mono text-2xs text-fg-subtle">{c.count}</span>
+              <a href={categoryPath(c.id)} className="ml-auto text-xs text-fg-subtle hover:text-accent">Details →</a>
+            </div>
+            <ul className="mt-2 grid grid-cols-3 gap-1 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-9">
+              {tree.map(({ screen, modes }) => <TrayTile key={screen.slug} screen={screen} modes={modes} />)}
+            </ul>
+          </section>
+        );
+      })}
       <MoreStrip />
     </Layout>
   );
