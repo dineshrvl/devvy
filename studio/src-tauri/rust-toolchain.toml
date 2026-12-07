@@ -1,0 +1,5 @@
+# The Rust version every desktop build uses (GitHub runners, the VM's Docker image, a Mac).
+# Change it on purpose, with a test build: deploy/build/README.md.
+[toolchain]
+channel = "1.97.0"
+profile = "minimal"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the macOS desktop app (.dmg) with its engine, on a Mac. One command:
+# Build the macOS desktop app (.dmg) with its engine, on a Mac. Releases are built by
+# .github/workflows/desktop.yml on GitHub's Macs; this is for testing on your own Mac. One command:
 #
 #   deploy/build/build-mac.sh
 #
@@ -33,7 +34,7 @@ cd backend
 python3.13 -m venv .venv-build
 . .venv-build/bin/activate
 pip install -q --upgrade pip
-pip install -q -r requirements-engine.txt pyinstaller
+pip install -q -r requirements-engine.lock
 rm -rf dist build
 pyinstaller engine.spec --noconfirm
 python scripts/engine_smoke.py dist/devvy-engine/devvy-engine
@@ -48,7 +49,7 @@ say "App"
 rm -rf studio/src-tauri/engine/devvy-engine
 cp -R backend/dist/devvy-engine studio/src-tauri/engine/devvy-engine
 cd studio
-npx tauri build --bundles dmg --ignore-version-mismatches
+npx tauri build --bundles dmg
 cd "$ROOT"
 rm -rf studio/src-tauri/engine/devvy-engine
 cp "$(ls -t studio/src-tauri/target/release/bundle/dmg/*.dmg | head -1)" "out/Devvy-Studio_$DMG.dmg"

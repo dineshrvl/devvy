@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the desktop app and the engine on a Linux machine with Docker (the self-hosted runner):
+# Build the desktop app and the engine on a Linux machine with Docker. A fallback: releases are built
+# on GitHub's machines (.github/workflows/desktop.yml), which is faster and also builds macOS.
 #   - engine for Linux (python:3.13 on Debian bullseye, so it runs on older glibc too)
 #   - engine for Windows (Windows Python under Wine, tobix/pywine)
 #   - the Windows installer (.exe, cross-compiled) and the Linux package (.deb), each with
@@ -26,18 +27,24 @@ trap 'docker run --rm -v "$ROOT":/w alpine:3.20 chown -R "$uid:$gid" /w >/dev/nu
 engine_linux() {
   echo "==> Engine for Linux"
   rm -rf backend/dist-linux
-  docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-linux":/root/.cache/pip -w /src python:3.13-bullseye bash -c '
+  docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-linux":/root/.cache/pip -w /src python:3.13.6-bullseye bash -c '
     set -e
-    python -m pip install -q -r requirements-engine.txt pyinstaller
+    python -m pip install -q -r requirements-engine.lock
     pyinstaller engine.spec --noconfirm --distpath dist-linux --workpath /tmp/build
     python scripts/engine_smoke.py dist-linux/devvy-engine/devvy-engine
     chown -R '"$uid:$gid"' dist-linux'
 }
 
-# A built engine is kept per backend version (its git tree), so a rebuild that changes only the
-# app or the installer skips the slow Wine step.
+# A built engine is kept per version of what goes into it (the same files as desktop.yml's engine
+# cache), so a rebuild that changes only the app, the website or the licence server's other parts
+# skips the slow Wine step.
+engine_inputs() {
+  git ls-files -s backend/requirements-engine.lock backend/engine.spec backend/version.json backend/scripts/engine_smoke.py \
+    backend/studio backend/connectors backend/licensing backend/database backend/services backend/scheduling \
+    $(git ls-files 'backend/*.py' | grep -v '^backend/.*/') | sha256sum | cut -c1-16
+}
 engine_cached() { # dist-dir platform builder
-  local key; key=$(git rev-parse HEAD:backend 2>/dev/null || echo none)
+  local key; key=$(engine_inputs 2>/dev/null || echo none)
   local keep="$CACHE/engine/$2-$key"
   if [ "$key" != none ] && [ -d "$keep/devvy-engine" ]; then
     echo "==> Engine for $2: reusing the build of backend $key"
@@ -52,17 +59,17 @@ engine_cached() { # dist-dir platform builder
 
 # Windows Python with the engine's packages already installed, as a local image named after the
 # package list: installing them under Wine is most of the build, so it happens only when the list
-# (requirements-engine.txt) or the base image changes. PyInstaller's work folder is kept too.
+# (requirements-engine.lock) or the base image changes. PyInstaller's work folder is kept too.
 win_deps_image() {
-  local tag; tag=$(cat backend/requirements-engine.txt | sha256sum | cut -c1-12)
+  local tag; tag=$(cat backend/requirements-engine.lock | sha256sum | cut -c1-12)
   WIN_IMAGE="devvy-pywine-deps:$tag"
   docker image inspect "$WIN_IMAGE" >/dev/null 2>&1 && return
   echo "==> Windows Python packages (once per package list)"
   local c="devvy-pywine-deps-$$"
   docker rm -f "$c" >/dev/null 2>&1 || true
-  docker run --name "$c" -v "$ROOT/backend/requirements-engine.txt":/req.txt:ro -v "$CACHE/pip-win":/root/.cache/pip tobix/pywine:3.13 bash -c '
+  docker run --name "$c" -v "$ROOT/backend/requirements-engine.lock":/req.txt:ro -v "$CACHE/pip-win":/root/.cache/pip tobix/pywine:3.13 bash -c '
     set -e; export WINEDEBUG=-all
-    wine python -m pip install -q -r /req.txt pyinstaller'
+    wine python -m pip install -q -r /req.txt'
   docker commit "$c" "$WIN_IMAGE" >/dev/null && docker rm "$c" >/dev/null
   # Older package lists are not needed any more.
   docker images --format '{{.Repository}}:{{.Tag}}' devvy-pywine-deps | grep -v ":$tag$" | xargs -r docker rmi >/dev/null 2>&1 || true
@@ -132,7 +139,7 @@ app() { # platform engine-dir
     -e APPIMAGE_EXTRACT_AND_RUN=1 devvy-desktop-builder bash -c "
       set -e
       npm ci --no-audit --no-fund --loglevel=error
-      npx tauri build $args --ignore-version-mismatches
+      npx tauri build $args
       chown -R $uid:$gid /src/studio/node_modules /src/studio/dist /src/studio/src-tauri/engine"
   rm -rf studio/src-tauri/engine/devvy-engine
   local b=$CACHE/target

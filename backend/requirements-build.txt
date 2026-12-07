@@ -1,0 +1,2 @@
+# Tools that build the engine (not shipped). Pinned with the engine packages in requirements-engine.lock.
+pyinstaller==6.16.0

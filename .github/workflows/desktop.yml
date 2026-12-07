@@ -1,17 +1,28 @@
-# Desktop builds on the VM's self-hosted runner (deploy/build/desktop.sh): the Windows installer
-# (cross-compiled) and the Linux packages, each with the engine inside, plus the engine zips the
-# VS Code extension downloads. Run it by hand (Actions > Desktop > Run workflow). With "publish",
-# the files become a GitHub Release marked latest, so the website's download links and the
-# engine manifest (thedevvy.com/releases/engine.json) point at them.
+# Desktop builds on GitHub's own machines, each platform natively and in parallel:
+#   Windows installer (.exe), macOS (.dmg, Apple Silicon and Intel), Linux (.deb), each with the
+#   engine inside, plus the engine zips the VS Code extension downloads and the .vsix.
+# Run it by hand (Actions > Desktop > Run workflow). With "publish", the files become a GitHub
+# Release marked latest, so the website's download links and the engine manifest
+# (thedevvy.com/releases/engine.json) point at them.
 #
-# Safety: manual runs only (never pull requests), as for Staging. GITHUB_TOKEN may write releases.
+# Versions are pinned so a build today and a build next month ship the same thing:
+#   Python packages  backend/requirements-engine.lock (Python 3.13.9; Linux engine: python:3.13.6-bullseye)
+#   Rust             studio/src-tauri/rust-toolchain.toml and Cargo.lock
+#   Node             studio/.nvmrc and package-lock.json (Tauri npm packages match the Rust crates)
+# Speed: a built engine is reused while its inputs are unchanged (most builds change only the app),
+# and pip, npm and Rust downloads/compiles are cached between runs.
+#
+# Safety: manual runs only (never pull requests). Runs on GitHub's machines, not the VM, so deploys
+# never wait for it. GITHUB_TOKEN may write releases. Not code-signed yet (docs/guide/install.md).
 name: Desktop
 
 on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'What to build: all, windows or linux'
+        description: 'What to build'
+        type: choice
+        options: [all, windows, macos, linux]
         default: all
       publish:
         description: 'Publish as the latest release'
@@ -26,20 +37,180 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: [self-hosted, devvy-staging]
-    timeout-minutes: 150
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
     steps:
-      # Build containers run as root: give back anything a failed run left behind, so checkout can clean.
-      - name: Reclaim the workspace
-        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 chown -R "$(id -u):$(id -g)" /w
-      - uses: actions/checkout@v4.2.2
-      - name: Build
+      - id: m
         env:
           ONLY: ${{ inputs.only }}
-        run: rm -rf out && deploy/build/desktop.sh
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          all_ = [
+            {"platform": "windows-x64",  "os": "windows-2022", "target": "x86_64-pc-windows-msvc", "bundles": "nsis", "py_arch": "x64",   "family": "windows"},
+            {"platform": "macos-arm64",  "os": "macos-14",     "target": "aarch64-apple-darwin",   "bundles": "dmg",  "py_arch": "arm64", "family": "macos"},
+            {"platform": "macos-x64",    "os": "macos-14",     "target": "x86_64-apple-darwin",    "bundles": "dmg",  "py_arch": "x64",   "family": "macos"},
+            {"platform": "linux-x64",    "os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "bundles": "deb", "py_arch": "x64",  "family": "linux"},
+          ]
+          only = os.environ.get("ONLY") or "all"
+          pick = [m for m in all_ if only == "all" or m["family"] == only]
+          print("matrix=" + json.dumps({"include": pick}))
+          PY
+
+  app:
+    needs: plan
+    name: app (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      # ---- Engine (Python, PyInstaller). Reused while backend code and packages are unchanged.
+      - name: Engine cache
+        id: engine
+        uses: actions/cache@v4.2.3
+        with:
+          path: backend/dist/devvy-engine
+          key: engine-${{ matrix.platform }}-${{ hashFiles('backend/requirements-engine.lock', 'backend/engine.spec', 'backend/*.py', 'backend/version.json', 'backend/studio/**', 'backend/connectors/**', 'backend/licensing/**', 'backend/database/**', 'backend/services/**', 'backend/scheduling/**', 'backend/scripts/engine_smoke.py') }}
+
+      - name: Python
+        if: steps.engine.outputs.cache-hit != 'true' && matrix.family != 'linux'
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.13.9'
+          architecture: ${{ matrix.py_arch }}
+          cache: pip
+          cache-dependency-path: backend/requirements-engine.lock
+
+      - name: Build the engine (Windows, macOS)
+        if: steps.engine.outputs.cache-hit != 'true' && matrix.family != 'linux'
+        working-directory: backend
+        run: |
+          python -c "import platform; print(platform.python_version(), platform.machine())"
+          python -m pip install -q -r requirements-engine.lock
+          pyinstaller engine.spec --noconfirm --distpath dist --workpath build
+          exe=dist/devvy-engine/devvy-engine; [ "${{ matrix.family }}" = windows ] && exe=$exe.exe
+          python scripts/engine_smoke.py "$exe"
+
+      # Linux: built on Debian bullseye so it runs on older Linux too (glibc 2.31).
+      - name: Build the engine (Linux)
+        if: steps.engine.outputs.cache-hit != 'true' && matrix.family == 'linux'
+        run: |
+          docker run --rm -v "$PWD/backend":/src -w /src python:3.13.6-bullseye bash -c '
+            set -e
+            python -m pip install -q -r requirements-engine.lock
+            pyinstaller engine.spec --noconfirm --distpath dist --workpath /tmp/build
+            python scripts/engine_smoke.py dist/devvy-engine/devvy-engine'
+          sudo chown -R "$(id -u):$(id -g)" backend
+
+      # ---- App (Tauri)
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version-file: studio/.nvmrc
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Rust ${{ matrix.target }}
+        working-directory: studio/src-tauri
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2.8.0
+        with:
+          workspaces: studio/src-tauri -> target
+          key: ${{ matrix.target }}
+
+      - name: Linux packages for Tauri
+        if: matrix.family == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf file
+
+      - name: npm ci and the workflow runner
+        working-directory: studio
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          npm run build:runner
+          cp dist-runner/runner.mjs ../backend/dist/devvy-engine/runner.mjs
+
+      - name: Engine zip (VS Code extension)
+        run: python3 deploy/build/zip_engine.py backend/dist out ${{ matrix.platform }} || python deploy/build/zip_engine.py backend/dist out ${{ matrix.platform }}
+
+      - name: Build the app
+        working-directory: studio
+        run: |
+          rm -rf src-tauri/engine/devvy-engine
+          cp -R ../backend/dist/devvy-engine src-tauri/engine/devvy-engine
+          extra=""
+          # Not signed with an Apple certificate yet: sign ad hoc, so macOS offers "Open Anyway"
+          # instead of calling the app damaged.
+          [ "${{ matrix.family }}" = macos ] && extra='--config {"bundle":{"macOS":{"signingIdentity":"-"}}}'
+          npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} $extra
+
+      - name: Collect
+        run: |
+          b=studio/src-tauri/target/${{ matrix.target }}/release/bundle
+          case "${{ matrix.platform }}" in
+            windows-x64) cp "$(ls -t $b/nsis/*.exe | head -1)" out/Devvy-Studio_x64-setup.exe ;;
+            macos-arm64) cp "$(ls -t $b/dmg/*.dmg | head -1)" out/Devvy-Studio_aarch64.dmg ;;
+            macos-x64)   cp "$(ls -t $b/dmg/*.dmg | head -1)" out/Devvy-Studio_x64.dmg ;;
+            linux-x64)   cp "$(ls -t $b/deb/*.deb | head -1)" out/Devvy-Studio_amd64.deb ;;
+          esac
+          ls -la out
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: out/*
+          retention-days: 7
+
+  vsix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version-file: studio/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            studio/package-lock.json
+            extension/package-lock.json
+      - name: Build the VS Code extension
+        run: |
+          (cd studio && npm ci --no-audit --no-fund --loglevel=error)
+          cd extension && npm ci --no-audit --no-fund --loglevel=error && npm run package
+          mkdir -p ../out && cp devvy.vsix ../out/devvy.vsix
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: desktop-vsix
+          path: out/*
+          retention-days: 7
+
+  publish:
+    needs: [app, vsix]
+    if: ${{ !cancelled() && inputs.publish && needs.vsix.result == 'success' && needs.app.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: desktop-*
+          path: out
+          merge-multiple: true
+      - name: Checksums and engine.json
+        run: python3 deploy/build/manifest.py out
       - name: Publish
-        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

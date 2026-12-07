@@ -18,17 +18,17 @@ COPY studio/ ./
 RUN npm run build:runner
 
 # ---- the engine ----
-FROM python:3.13-slim-bookworm
+FROM python:3.13.9-slim-bookworm
 # Node.js runs scheduled workflows (one binary, no npm needed at run time).
 COPY --from=node:22.12-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY backend/requirements-engine.txt .
+COPY backend/requirements-engine.lock .
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -f /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi; \
-    pip install --no-cache-dir -r requirements-engine.txt
+    pip install --no-cache-dir -r requirements-engine.lock
 COPY backend/ .
 COPY --from=runner /src/studio/dist-runner/runner.mjs /app/runner.mjs
 
