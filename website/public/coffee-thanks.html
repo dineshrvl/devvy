@@ -50,17 +50,17 @@
   <h1>Thank you for sponsoring! &#10084;&#65039;</h1>
   <p>Your sponsorship keeps Devvy Studio free and open. It unlocks no features: it is a thank-you, and it moves one of your tool requests or bug reports to the front of the queue.</p>
   <p>If you did not add them when paying, send us your GitHub username (for the supporter badge) and a link to the request or issue you want prioritised.</p>
-  <p><a class="btn" id="mail" href="mailto:hello@thedevvy.com?subject=Devvy%20sponsor">Send my GitHub username and request</a></p>
+  <p><a class="btn" id="mail" href="mailto:admin@thedevvy.com?subject=Devvy%20sponsor">Send my GitHub username and request</a></p>
   <p class="note">Want automation, AI tool authoring and sync across devices too? That is <a href="/#pricing">Devvy Studio Pro</a>.</p>
 </main>
-<footer>Questions? <a href="mailto:hello@thedevvy.com">hello@thedevvy.com</a></footer>
+<footer>Questions? <a href="mailto:admin@thedevvy.com">admin@thedevvy.com</a></footer>
 <script>
 (function () {
   var id = new URLSearchParams(location.search).get('razorpay_payment_id') || '';
   if (!/^[A-Za-z0-9_]{1,40}$/.test(id)) id = '';
   var body = 'Hello,\n\nI just sponsored Devvy' + (id ? ' (payment ' + id + ')' : '') +
     '.\n\nGitHub username (for the supporter badge): \nRequest or issue to prioritise (link): \n';
-  document.getElementById('mail').href = 'mailto:hello@thedevvy.com?subject=' + encodeURIComponent('Devvy sponsor') + '&body=' + encodeURIComponent(body);
+  document.getElementById('mail').href = 'mailto:admin@thedevvy.com?subject=' + encodeURIComponent('Devvy sponsor') + '&body=' + encodeURIComponent(body);
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 })();
 </script>

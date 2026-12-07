@@ -97,7 +97,7 @@ SMTP_HOST=smtp.example.com
 SMTP_PORT=587                            # 465 = TLS from the start; otherwise STARTTLS
 SMTP_USER=...
 SMTP_PASSWORD=...
-SMTP_FROM=Devvy Studio <hello@thedevvy.com>
+SMTP_FROM=Devvy Studio <admin@thedevvy.com>
 ```
 
 Optional, with their defaults: `RZP_FOUNDER_SUPPORT_MONTHS=12`, `RZP_SUBSCRIPTION_GRACE_DAYS=3` (days after a period ends before an unpaid subscription lapses, while Razorpay retries the card), `RZP_SUBSCRIPTION_CYCLES=120`, `RZP_COFFEE_EMAIL=1` (thank-you email to coffee buyers), `DEVVY_CLAIM_WAIT_SECONDS=8` (how long a claim waits for the webhook), `DEVVY_LICENSE_CORS=https://thedevvy.com,https://www.thedevvy.com` (sites allowed to call `/claim`), `SMTP_REPLY_TO`, `SMTP_STARTTLS=1`.

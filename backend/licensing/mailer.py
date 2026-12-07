@@ -1,7 +1,7 @@
 """Plain-text email for licence keys. Used only when SMTP_HOST is set; otherwise skipped and logged.
 
     SMTP_HOST, SMTP_PORT (465 = TLS from the start, anything else = STARTTLS unless SMTP_STARTTLS=0),
-    SMTP_USER, SMTP_PASSWORD, SMTP_FROM (e.g. "Devvy Studio <hello@thedevvy.com>")
+    SMTP_USER, SMTP_PASSWORD, SMTP_FROM (e.g. "Devvy Studio <admin@thedevvy.com>")
 
 Never log a full key: callers pass the key only to the message body.
 """

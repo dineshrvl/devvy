@@ -584,7 +584,7 @@ async def subscribe(request: Request):
     rzp = _rzp()
     plans = sorted(_ids("RZP_PRO_PLAN_ID"))
     if not plans or not rzp.api_configured():
-        raise HTTPException(503, "Subscriptions are not configured yet. Write to hello@thedevvy.com.")
+        raise HTTPException(503, "Subscriptions are not configured yet. Write to admin@thedevvy.com.")
     try:
         sub = await asyncio.to_thread(rzp.api_post, "/subscriptions", {
             "plan_id": plans[0], "total_count": _int("RZP_SUBSCRIPTION_CYCLES", 120), "customer_notify": 1,

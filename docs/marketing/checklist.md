@@ -19,7 +19,7 @@ Do not post anywhere until section 4 ("Go / no-go") is all ticked.
 | 1.5 | **Buy me a coffee page name** | `SPONSOR.buyMeACoffee` (currently `https://buymeacoffee.com/devvy`, unclaimed until created) | footer, pricing |
 | 1.6 | **GitHub Sponsors** enabled for the account, or remove the link | `SPONSOR.githubSponsors` | pricing |
 | 1.7 | **Enterprise contact**: email that is actually read, and optional booking link | `ENTERPRISE.email`, `ENTERPRISE.bookingUrl` | Enterprise section |
-| 1.8 | **Support / request mailbox** `hello@thedevvy.com` exists and is monitored (or change `SITE.email`) | `SITE.email`, `REQUESTS.email` | Request a tool (it is a `mailto:`) |
+| 1.8 | **Support / request mailbox** `admin@thedevvy.com` exists and is monitored (or change `SITE.email`) | `SITE.email`, `REQUESTS.email` | Request a tool (it is a `mailto:`) |
 | 1.9 | **Public roadmap**: GitHub Discussions enabled with an "Ideas" category | `REQUESTS.roadmap` | Request a tool, extension README |
 | 1.10 | **Legal entity name** in licence files; lawyer review of `LICENSE-COMMERCIAL.md` and `CLA.md` | repo root | going public |
 | 1.11 | **Pro scope moved into `ee/` folders before the code is public.** AGPL is irrevocable for anything pushed publicly | repo | going public |

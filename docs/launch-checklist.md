@@ -41,7 +41,7 @@ Status as of 6 December 2026. **Owner** marks what only you can do.
 | 1 | Fix what tomorrow's test finds | Me | Send screenshots and notes |
 | 2 | GitHub billing lock | **Owner** | github.com/settings/billing, or support.github.com → Billing. It unblocks macOS builds in CI |
 | 3 | Payment links: Pro monthly ($5) and the Founder licence ($99 early bird, was $299), plus the Buy me a coffee page | **Owner** | Then I wire up checkout and licence issuing |
-| 4 | Contact email that works: hello@thedevvy.com | **Owner** | Used by Request a tool, privacy, terms and Enterprise |
+| 4 | Contact email that works: admin@thedevvy.com | **Owner** | Used by Request a tool, privacy, terms and Enterprise |
 | 5 | Buy me a coffee page name | **Owner** | Placeholder `buymeacoffee.com/devvy` today |
 | 6 | Decide: free online trial of heavy tools (keep or remove) | **Owner** | It shows only if accounts are switched on; today it is off |
 | 7 | Decide: MCP free locally, or Enterprise only | **Owner** | Plan today: Enterprise only |

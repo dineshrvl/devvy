@@ -14,7 +14,7 @@ export const SITE = {
   appUrl: trim(env.VITE_APP_URL || 'https://app.thedevvy.com'),
   github: 'https://github.com/dineshrvl/devvy',
   /** PLACEHOLDER: support / sales address. */
-  email: 'hello@thedevvy.com',
+  email: 'admin@thedevvy.com',
 };
 
 const RELEASES = 'https://github.com/dineshrvl/devvy/releases/latest';
