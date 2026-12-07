@@ -5,10 +5,15 @@
 # the files become a GitHub Release marked latest, so the website's download links and the
 # engine manifest (thedevvy.com/releases/engine.json) point at them.
 #
-# Safety: manual runs only (never pull requests), as for Staging. GITHUB_TOKEN may write releases.
+# Nightly at 21:17 UTC (02:47 in India) it also runs by itself, but only when the app, engine or
+# extension changed in the last 24 hours; it then publishes the release and the extension to both stores.
+#
+# Safety: manual and nightly runs of main only (never pull requests), as for Staging. GITHUB_TOKEN may write releases.
 name: Desktop (VM)
 
 on:
+  schedule:
+    - cron: '17 21 * * *'
   workflow_dispatch:
     inputs:
       only:
@@ -35,19 +40,29 @@ jobs:
       - name: Reclaim the workspace
         run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 sh -c "chown -R $(id -u):$(id -g) /w && chmod -R u+rwX /w"
       - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 50
+      # Nightly: skip when nothing that goes into the apps changed in the last 24 hours.
+      - name: Anything new?
+        id: changed
+        run: |
+          if [ "${{ github.event_name }}" != schedule ]; then echo "go=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -n "$(git log --since='24 hours ago' --format=%h -- studio backend extension deploy/build)" ]; then echo "go=1" >> "$GITHUB_OUTPUT"
+          else echo "go=0" >> "$GITHUB_OUTPUT"; echo "::notice::No app, engine or extension changes in the last 24 hours: nothing to build."; fi
       - name: Build
+        if: steps.changed.outputs.go == '1'
         env:
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ inputs.only || 'all' }}
         run: export EXT_VERSION=$(deploy/build/ext-version.sh) && rm -rf out && deploy/build/desktop.sh
       - name: Publish
-        if: inputs.publish
+        if: steps.changed.outputs.go == '1' && (inputs.publish || github.event_name == 'schedule')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: python3 deploy/build/publish.py out
       # The extension also goes to the VS Code Marketplace and Open VSX (skipped without the secrets).
       - name: Publish the extension to the Marketplace and Open VSX
-        if: inputs.publish
+        if: steps.changed.outputs.go == '1' && (inputs.publish || github.event_name == 'schedule')
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
