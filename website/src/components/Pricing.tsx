@@ -31,7 +31,7 @@ function PlanCard({ p }: { p: Plan }) {
       {p.id === 'free' && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5 text-2xs font-semibold text-fg"><Heart size={10} className="text-danger" />Built and offered with love</span>}
       <div className="flex items-center justify-between gap-3">
         <div className="font-mono text-sm font-semibold text-fg">{p.name}</div>
-        {p.oneTime && (
+        {p.oneTime && CHECKOUT.proMonthly && (
           <div className="flex rounded-md border border-line bg-canvas p-0.5 text-2xs font-medium" role="group" aria-label="Pro billing">
             {([['monthly', 'Monthly'], ['once', 'One-time']] as [Billing, string][]).map(([v, l]) => (
               <button key={v} type="button" aria-pressed={billing === v} onClick={() => setBilling(v)}
@@ -54,7 +54,7 @@ function PlanCard({ p }: { p: Plan }) {
           </li>
         ))}
       </ul>
-      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.</div>}
+      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">{CHECKOUT.proMonthly ? '$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.' : 'Pay once: a year of updates included, and the version you have keeps working forever. A $5 monthly plan is coming soon.'}</div>}
       {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
       {once && CHECKOUT.founderButtonId
         ? <div className="mt-6"><RazorpayButton id={CHECKOUT.founderButtonId} track="buy-founder" /></div>
