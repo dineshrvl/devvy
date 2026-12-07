@@ -1,0 +1,34 @@
+name: Extension
+# Build only the VS Code extension and publish it to the VS Code Marketplace and Open VSX
+# (secrets VSCE_PAT and OVSX_PAT). A few minutes, against the hour of the full desktop build.
+# Manual only; it runs on the VM's runner, so it waits while another job is running there.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension
+  cancel-in-progress: false
+
+jobs:
+  extension:
+    runs-on: [self-hosted, devvy-staging]
+    timeout-minutes: 30
+    steps:
+      - name: Reclaim the workspace
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 sh -c "chown -R $(id -u):$(id -g) /w && chmod -R u+rwX /w"
+      - uses: actions/checkout@v4.2.2
+      - name: Build the extension
+        env:
+          ONLY: vsix
+        run: |
+          export EXT_VERSION=$(deploy/build/ext-version.sh)
+          echo "Extension version $EXT_VERSION"
+          rm -rf out && deploy/build/desktop.sh
+      - name: Publish to the Marketplace and Open VSX
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: deploy/build/publish-extension.sh
