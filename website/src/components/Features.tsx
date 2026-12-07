@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, Boxes, Code2, FileSpreadsheet, HardDrive, Keyboard, Layers, Lock, MousePointerClick, Plug, Share2, ShieldCheck, Workflow, WifiOff, type LucideIcon } from 'lucide-react';
+import { ArrowRight, HardDrive, Keyboard, Layers, Lock, MousePointerClick, Share2, WifiOff } from 'lucide-react';
+import { SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { SheetMock } from './mockups/SheetMock';
 import { PdfMock } from './mockups/PdfMock';
@@ -8,9 +9,9 @@ import { WorkflowMock } from './mockups/WorkflowMock';
 import { VscodeMock } from './mockups/VscodeMock';
 import { OfficeMock } from './mockups/OfficeMock';
 import { AppShell, SheetsSyncView, TOUR, useShell } from './mockups/AppShell';
-import { PageSection, SectionHead, Steps, Window, cn } from './ui';
+import { Container, SectionHead, Steps, Window, cn } from './ui';
 
-interface Feature { id: string; eyebrow: string; title: string; body: ReactNode; steps: string[]; mock: ReactNode; hint?: string; label?: string }
+export interface Feature { id: string; eyebrow: string; title: string; body: ReactNode; steps: string[]; mock: ReactNode; hint?: string; label?: string }
 
 const FEATURES: Feature[] = [
   {
@@ -57,8 +58,7 @@ const FEATURES: Feature[] = [
     mock: <VscodeMock />, hint: 'Press the blue button to step through.',
   },
 ];
-const byId = (id: string) => FEATURES.find((f) => f.id === id)!;
-const DOCS = ['sheetvue', 'cloud', 'pdf', 'office'];
+export const featureById = (id: string) => FEATURES.find((f) => f.id === id)!;
 
 const PILLARS = [
   { icon: Lock, title: 'Private by default', body: `${TOOLS.browser} tools run on your device. Files are never uploaded unless a tool says so.` },
@@ -69,29 +69,41 @@ const PILLARS = [
   { icon: Share2, title: 'Share and reuse', body: 'Send a link that opens a tool, export your own tools and workflows as files, and copy share links for cloud files.' },
 ];
 
-const TABS: { id: string; label: string; icon: LucideIcon }[] = [
-  { id: 'workspace', label: 'Workspace', icon: Boxes },
-  { id: 'workflows', label: 'Workflows', icon: Workflow },
-  { id: 'documents', label: 'Spreadsheets & documents', icon: FileSpreadsheet },
-  { id: 'api', label: 'API client', icon: Plug },
-  { id: 'vscode', label: 'VS Code & desktop', icon: Code2 },
-  { id: 'privacy', label: 'Privacy', icon: ShieldCheck },
+/** The sections of /features/, in order, for the in-page bar. Old links (#documents, #features) land on the first of their group. */
+const SECTIONS: { id: string; label: string }[] = [
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'workflows', label: 'Workflows' },
+  { id: 'sheetvue', label: 'Spreadsheets' },
+  { id: 'cloud', label: 'Cloud files' },
+  { id: 'pdf', label: 'PDF Studio' },
+  { id: 'office', label: 'Office' },
+  { id: 'api', label: 'API client' },
+  { id: 'vscode', label: 'VS Code & desktop' },
+  { id: 'privacy', label: 'Privacy' },
 ];
 
-/** Text on the left, the working sketch on the right. */
-function Panel({ f, children, extra }: { f: Feature; children?: ReactNode; extra?: ReactNode }) {
+/**
+ * One feature: text on one side, the working sketch on the other. `flip` puts the sketch first on wide
+ * screens; `compact` (the home page) leaves out the steps and links to the full section on /features/.
+ */
+export function FeatureRow({ f, flip, compact, extra }: { f: Feature; flip?: boolean; compact?: boolean; extra?: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[5fr_7fr] lg:gap-10">
-      <div>
-        {children}
+    <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[5fr_7fr] lg:gap-14">
+      <div className={cn(flip && 'lg:order-2')}>
         <div className="eyebrow font-mono">{'// '}{f.eyebrow.toLowerCase()}</div>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">{f.title}</h2>
-        <p className="mt-3 text-sm leading-6 text-fg-muted">{f.body}</p>
-        <div className="mt-4 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">How to use it</div>
-        <Steps steps={f.steps} className="mt-3 space-y-2" />
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg sm:text-[28px] sm:leading-tight">{f.title}</h2>
+        <p className="mt-3 text-[15px] leading-7 text-fg-muted">{f.body}</p>
+        {compact ? (
+          <a href={`/features/#${f.id}`} className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">More about {f.label ?? f.eyebrow}<ArrowRight size={14} /></a>
+        ) : (
+          <>
+            <div className="mt-5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">How to use it</div>
+            <Steps steps={f.steps} className="mt-3 space-y-2" />
+          </>
+        )}
         {extra}
       </div>
-      <div className="min-w-0">
+      <div className={cn('min-w-0', flip && 'lg:order-1')}>
         {f.mock}
         {f.hint && <p className="mt-2 text-center text-2xs text-fg-subtle">{f.hint}</p>}
       </div>
@@ -104,12 +116,12 @@ function WorkspacePanel() {
   const [step, setStep] = useState(0);
   const tour = TOUR.filter((t) => !['Google Sheets sync', 'SheetVue'].includes(t.label));
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[4fr_8fr] lg:gap-10">
+    <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[4fr_8fr] lg:gap-12">
       <div>
         <div className="eyebrow font-mono">{'// workspace'}</div>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">One workbench that works like your code editor</h2>
-        <p className="mt-3 text-sm leading-6 text-fg-muted">Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode. Tabs, favourites, recent, collections and {'{{variables}}'}, with copy and download on every result.</p>
-        <div className="mt-4 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle"><MousePointerClick size={12} className="text-accent" />Try it in the replica</div>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg sm:text-[28px] sm:leading-tight">One workbench that works like your code editor</h2>
+        <p className="mt-3 text-[15px] leading-7 text-fg-muted">Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode. Tabs, favourites, recent, collections and {'{{variables}}'}, with copy and download on every result.</p>
+        <div className="mt-5 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle"><MousePointerClick size={12} className="text-accent" />Try it in the replica</div>
         <div className="mt-2 flex flex-wrap gap-1.5" role="toolbar" aria-label="Tour">
           {tour.map((t, i) => (
             <button key={t.label} type="button" onClick={() => { t.run(shell); setStep(i); }} aria-pressed={step === i}
@@ -121,22 +133,22 @@ function WorkspacePanel() {
         </div>
         <p className="mt-3 min-h-[40px] text-xs leading-5 text-fg-muted" aria-live="polite">{tour[step].hint}</p>
       </div>
-      <div className="min-w-0"><AppShell s={shell} height="h-[420px]" /></div>
+      <div className="min-w-0"><AppShell s={shell} height="h-[460px]" /></div>
     </div>
   );
 }
 
 function PrivacyPanel() {
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[5fr_7fr] lg:gap-10">
+    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[5fr_7fr] lg:gap-14">
       <div>
         <div className="eyebrow font-mono">{'// privacy'}</div>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">Your files stay on your device</h2>
-        <p className="mt-3 text-sm leading-6 text-fg-muted">
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg sm:text-[28px] sm:leading-tight">Your files stay on your device</h2>
+        <p className="mt-3 text-[15px] leading-7 text-fg-muted">
           Tools run on your device. Files you open are not uploaded, stored or seen by us, and the heavy tools run on your own machine too.
           Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
         </p>
-        <p className="mt-3 text-sm leading-6 text-fg-muted">
+        <p className="mt-3 text-[15px] leading-7 text-fg-muted">
           Everything runs on your machine, in every plan: it needs no Devvy server. You can check it in your browser’s network panel.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
@@ -157,63 +169,83 @@ function PrivacyPanel() {
   );
 }
 
-/** The /features/ page: one feature area at a time. The URL hash (#workflows, #pdf, …) picks the tab. */
-export function Features() {
-  const [tab, setTab] = useState('workspace');
-  const [doc, setDoc] = useState('sheetvue');
+/** The section in view, for the in-page bar. */
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState(ids[0]);
   useEffect(() => {
-    const read = () => {
-      const h = window.location.hash.slice(1);
-      if (DOCS.includes(h)) { setTab('documents'); setDoc(h); } else if (TABS.some((t) => t.id === h)) setTab(h);
-    };
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
-  }, []);
-  const pick = (id: string) => { setTab(id); history.replaceState(null, '', `#${id}`); };
-  const pickDoc = (id: string) => { setDoc(id); history.replaceState(null, '', `#${id}`); };
+    const els = ids.map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
+    const io = new IntersectionObserver((entries) => {
+      const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (seen[0]) setActive(seen[0].target.id);
+    }, { rootMargin: '-120px 0px -55% 0px' });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [ids]);
+  return active;
+}
 
+const IDS = SECTIONS.map((s) => s.id);
+
+function Section({ id, children, ruled = true }: { id: string; children: ReactNode; ruled?: boolean }) {
+  return <section id={id} className={cn('scroll-mt-4 py-14 sm:py-16', ruled && 'border-t border-line')}>{children}</section>;
+}
+
+/** The /features/ page: every feature area, one after another, with a bar of anchors that follows the page. */
+export function Features() {
+  const active = useActiveSection(IDS);
   return (
-    <PageSection inner="pt-6 sm:pt-7">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <SectionHead eyebrow="Features" title="The tools you open ten times a day, in one place" className="max-w-none">
-          Formatters and converters for the quick jobs, and full editors for the big ones. Each one is a working sketch of the real screen.
-        </SectionHead>
-        <a href="/tools/" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline">Browse all {TOOLS.total} tools<ArrowRight size={14} /></a>
+    <>
+      <div className="relative overflow-hidden border-b border-line">
+        <div className="grid-bg pointer-events-none absolute inset-0" aria-hidden />
+        <Container className="relative pb-10 pt-12 sm:pb-12 sm:pt-16">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <SectionHead eyebrow="Features" title="The tools you open ten times a day, in one place" className="max-w-3xl">
+              Formatters and converters for the quick jobs, and full editors for the big ones: spreadsheets, PDFs, Office files, an API client
+              and workflows. Each section below is a working sketch of the real screen.
+            </SectionHead>
+            <a href="/tools/" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline">Browse all {TOOLS.total} tools<ArrowRight size={14} /></a>
+          </div>
+        </Container>
       </div>
 
-      <div className="scroll-thin -mx-5 mt-4 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-        <div className="flex min-w-max border-b border-line" role="tablist" aria-label="Features">
-          {TABS.map((t) => {
-            const on = tab === t.id;
-            return (
-              <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={on} aria-controls="feature-panel" onClick={() => pick(t.id)}
-                className={cn('relative -mb-px flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors',
-                  on ? 'border-accent text-fg' : 'border-transparent text-fg-muted hover:text-fg')}>
-                <t.icon size={14} className={on ? 'text-accent' : 'text-fg-subtle'} />{t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <nav aria-label="On this page" className="sticky top-[45px] z-40 border-b border-line bg-canvas/90 backdrop-blur-md">
+        <Container>
+          <ul className="scroll-thin -mx-5 flex gap-1 overflow-x-auto px-5 py-1.5 sm:mx-0 sm:px-0">
+            {SECTIONS.map((s) => (
+              <li key={s.id} className="shrink-0">
+                <a href={`#${s.id}`} aria-current={active === s.id ? 'true' : undefined}
+                  className={cn('block whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors', active === s.id ? 'bg-accent/10 font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg')}>{s.label}</a>
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </nav>
 
-      <div id="feature-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="pt-5">
-        {tab === 'workspace' && <WorkspacePanel />}
-        {tab === 'workflows' && <Panel f={byId('workflows')} />}
-        {tab === 'documents' && (
-          <Panel key={doc} f={byId(doc)}>
-            <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Spreadsheets and documents">
-              {DOCS.map((id) => (
-                <button key={id} type="button" aria-pressed={doc === id} onClick={() => pickDoc(id)}
-                  className={cn('rounded-full border px-2.5 py-0.5 text-xs font-medium', doc === id ? 'border-accent bg-accent/10 text-accent' : 'border-line text-fg-muted hover:text-fg')}>{byId(id).label}</button>
-              ))}
-            </div>
-          </Panel>
-        )}
-        {tab === 'api' && <Panel f={byId('api')} />}
-        {tab === 'vscode' && <Panel f={byId('vscode')} extra={<a href="/download/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Get the extension or the desktop app<ArrowRight size={14} /></a>} />}
-        {tab === 'privacy' && <PrivacyPanel />}
+      <Container>
+        <Section id="workspace" ruled={false}><WorkspacePanel /></Section>
+        <Section id="workflows"><FeatureRow f={featureById('workflows')} flip /></Section>
+        <span id="documents" className="block scroll-mt-4" aria-hidden />
+        <Section id="sheetvue"><FeatureRow f={featureById('sheetvue')} /></Section>
+        <Section id="cloud"><FeatureRow f={featureById('cloud')} flip /></Section>
+        <Section id="pdf"><FeatureRow f={featureById('pdf')} /></Section>
+        <Section id="office"><FeatureRow f={featureById('office')} flip /></Section>
+        <Section id="api"><FeatureRow f={featureById('api')} /></Section>
+        <Section id="vscode"><FeatureRow f={featureById('vscode')} flip extra={<a href="/download/" className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Get the extension or the desktop app<ArrowRight size={14} /></a>} /></Section>
+        <Section id="privacy"><PrivacyPanel /></Section>
+      </Container>
+
+      <div className="border-t border-line">
+        <Container className="flex flex-col items-center justify-between gap-4 py-10 text-center sm:flex-row sm:text-left">
+          <div>
+            <div className="text-lg font-semibold text-fg">Try any of it now, free</div>
+            <p className="mt-1 text-sm text-fg-muted">No account and no install. Every tool is free, unlimited, for life.</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <a href={SITE.appUrl} className="btn-primary px-5">Open the app<ArrowRight size={15} /></a>
+            <a href="/pricing/" className="btn-ghost px-5">See pricing</a>
+          </div>
+        </Container>
       </div>
-    </PageSection>
+    </>
   );
 }

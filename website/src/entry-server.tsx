@@ -5,7 +5,7 @@ import { DOWNLOADS, PRICING, SITE } from './config';
 import { TOOLS, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
-import { HASH_REDIRECT_SCRIPT, ROUTES, routeFor } from './routes';
+import { HASH_REDIRECT_SCRIPT, REDIRECTS, ROUTES, routeFor } from './routes';
 import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, toolPath, url, type Page } from './pages/model';
 import { ToolPage } from './pages/ToolPage';
 import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
@@ -19,6 +19,32 @@ export function render(path = '/'): string {
 
 /** The hydrated pages, for scripts/prerender.mjs. */
 export const routes = ROUTES.map((r) => r.path);
+
+/** Pages that moved into another page (src/routes.ts): a tiny page each that sends the visitor on. Not in the sitemap. */
+export function redirectPages(): { path: string; html: string }[] {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return REDIRECTS.map(({ from, to }) => {
+    const target = to.split('#')[0];
+    return {
+      path: from,
+      html: [
+        '<!doctype html>',
+        '<html lang="en">',
+        '<head>',
+        '  <meta charset="utf-8" />',
+        `  <title>Moved: ${esc(SITE.name)}</title>`,
+        `  <link rel="canonical" href="${esc(url(target))}" />`,
+        `  <meta http-equiv="refresh" content="0; url=${esc(to)}" />`,
+        // Keep the visitor's own #hash (/sponsor/#supporters goes to /pricing/#supporters) and query.
+        `  <script>(function(){var t=${JSON.stringify(to)},j=t.indexOf('#');location.replace(t.slice(0,j<0?t.length:j)+location.search+(location.hash||(j<0?'':t.slice(j))))})();</script>`,
+        '</head>',
+        `<body><p>This page has moved to <a href="${esc(to)}">${esc(url(to))}</a>.</p></body>`,
+        '</html>',
+        '',
+      ].join('\n'),
+    };
+  });
+}
 
 export const site = { url: SITE.url, appUrl: SITE.appUrl, generated: TOOLS.generated };
 
@@ -212,10 +238,9 @@ export function llmsTexts(): { short: string; full: string } {
     `- [Home](${SITE.url}/): what Devvy Studio is, with an interactive replica of the app`,
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
-    `- [Pricing](${u('/pricing/')}): Free, Pro and Enterprise, with a full plan comparison`,
+    `- [Pricing](${u('/pricing/')}): Free, Pro and Enterprise, with a full plan comparison, pricing questions and one-time sponsorship (the Supporters wall)`,
     `- [Download](${u('/download/')}): desktop app (Windows, macOS, Linux) and VS Code extension`,
     `- [Enterprise](${u('/enterprise/')}): custom tools, org tool library, SSO, self-hosting; quote request form`,
-    `- [Sponsor](${u('/sponsor/')}): one-time sponsorship and the Supporters wall`,
     `- [FAQ](${u('/faq/')}): free plan, Pro, privacy, offline use, VS Code, Enterprise`,
     `- [Contact](${u('/contact/')}): Enterprise quotes, custom tools, Pro and support`,
     `- [Request a tool](${u('/request/')}): ask for a new tool`,

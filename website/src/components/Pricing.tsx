@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, HardDrive, Heart, HelpCircle, Minus } from 'lucide-react';
+import { ArrowRight, Check, HardDrive, Heart, HelpCircle, Minus, Table2 } from 'lucide-react';
 import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
-import { GithubMark, PageSection, SectionHead, cn } from './ui';
+import { Band, GithubMark, SectionHead, cn } from './ui';
+import { FaqList, PRICING_FAQ } from './Faq';
 
 type Billing = 'monthly' | 'once';
 
@@ -20,7 +21,7 @@ function Price({ price, cadence, was, offer }: { price: string; cadence: string;
   );
 }
 
-function PlanCard({ p }: { p: Plan }) {
+export function PlanCard({ p }: { p: Plan }) {
   // Until monthly checkout is wired, open Pro on the one-time Founder licence, which can be bought now.
   const [billing, setBilling] = useState<Billing>(p.oneTime && !CHECKOUT.proMonthly && CHECKOUT.founderButtonId ? 'once' : 'monthly');
   const once = billing === 'once' && p.oneTime;
@@ -64,10 +65,10 @@ function Mark({ v }: { v: boolean | string }) {
   return <span className="text-2xs leading-4 text-fg-muted">{v}</span>;
 }
 
-function Comparison({ open }: { open: boolean }) {
+function Comparison() {
   const heads = PRICING.plans.map((p) => p.name);
   return (
-    <div id="compare" hidden={!open} className="mt-4 scroll-mt-16 overflow-hidden rounded-xl border border-line bg-panel">
+    <div className="overflow-hidden rounded-xl border border-line bg-panel">
       <div className="scroll-thin overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-left text-xs">
           <caption className="sr-only">What each plan includes</caption>
@@ -121,50 +122,71 @@ export function SupportersWall() {
   );
 }
 
-export function Pricing() {
-  const [compare, setCompare] = useState(false);
-  useEffect(() => { if (window.location.hash === '#compare') setCompare(true); }, []);
-  const toggle = () => {
-    const next = !compare;
-    setCompare(next);
-    if (next) requestAnimationFrame(() => document.getElementById('compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
+/** The three plan cards (the home page shows them too). */
+export function PlanGrid({ className }: { className?: string }) {
   return (
-    <PageSection inner="pt-5 sm:pt-6">
-      <SectionHead eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center className="max-w-4xl">
-        Every tool is free with unlimited use and no account. Pro adds new tools first, prioritised support and automation; Enterprise adds central control and custom tools.
-      </SectionHead>
+    <div id="plans" className={cn('mx-auto grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-3 md:gap-4', className)}>
+      {PRICING.plans.map((p) => <PlanCard key={p.id} p={p} />)}
+    </div>
+  );
+}
 
-      <div className="mx-auto mt-6 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
-        {PRICING.plans.map((p) => <PlanCard key={p.id} p={p} />)}
-      </div>
+/** The /pricing/ page: plans, the full comparison, pricing questions and, at the end, sponsoring. */
+export function Pricing() {
+  return (
+    <>
+      <Band ruled={false} inner="pb-12 pt-12 sm:pb-14 sm:pt-16">
+        <SectionHead eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center className="max-w-4xl">
+          Every tool is free with unlimited use and no account. Pro adds new tools first, prioritised support and automation; Enterprise adds central control and custom tools.
+        </SectionHead>
 
-      <div className="mx-auto mt-4 flex max-w-6xl flex-col items-center justify-between gap-3 text-xs text-fg-muted lg:flex-row">
-        <span className="flex items-center gap-2 text-center lg:text-left">
-          <HardDrive size={14} className="shrink-0 text-accent" />
-          <span><span className="font-semibold text-fg">Everything runs on your machine, in every plan.</span> Your files are never sent to us.</span>
-        </span>
-        <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-          <a href="/faq/" className="inline-flex items-center gap-1 hover:text-fg"><HelpCircle size={13} />Pricing FAQ</a>
-          <a href="/sponsor/" className="inline-flex items-center gap-1 hover:text-fg"><Heart size={13} className="text-danger" />Or sponsor Devvy</a>
-          <a href={LICENSING.agpl} className="inline-flex items-center gap-1 hover:text-fg"><GithubMark size={13} />AGPL v3, open source</a>
-          <button type="button" onClick={toggle} aria-expanded={compare} aria-controls="compare" className="btn-ghost h-8 px-3 py-0 text-xs">
-            {compare ? 'Hide the comparison' : 'Compare plans in detail'}<ChevronDown size={14} className={cn('transition-transform', compare && 'rotate-180')} />
-          </button>
-        </span>
-      </div>
+        <PlanGrid className="mt-10" />
 
-      <div className="mx-auto max-w-6xl">
-        <Comparison open={compare} />
-        {compare && (
-          <p className="mt-3 text-center text-xs leading-5 text-fg-muted">
+        <div className="mx-auto mt-6 flex max-w-6xl flex-col items-center justify-between gap-3 text-xs text-fg-muted lg:flex-row">
+          <span className="flex items-center gap-2 text-center lg:text-left">
+            <HardDrive size={14} className="shrink-0 text-accent" />
+            <span><span className="font-semibold text-fg">Everything runs on your machine, in every plan.</span> Your files are never sent to us.</span>
+          </span>
+          <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <a href="#compare" className="inline-flex items-center gap-1 hover:text-fg"><Table2 size={13} />Compare plans</a>
+            <a href="#pricing-faq" className="inline-flex items-center gap-1 hover:text-fg"><HelpCircle size={13} />Pricing FAQ</a>
+            <a href="#sponsor" className="inline-flex items-center gap-1 hover:text-fg"><Heart size={13} className="text-danger" />Or sponsor Devvy</a>
+            <a href={LICENSING.agpl} className="inline-flex items-center gap-1 hover:text-fg"><GithubMark size={13} />AGPL v3, open source</a>
+          </span>
+        </div>
+      </Band>
+
+      <Band id="compare" inner="py-14 sm:py-16">
+        <div className="mx-auto max-w-6xl">
+          <SectionHead as="h2" eyebrow="Compare" title="Compare the plans in detail" center>
+            Everything in Free stays free. Pro and Enterprise add to it; nothing is taken away.
+          </SectionHead>
+          <div className="mt-8"><Comparison /></div>
+          <p className="mt-4 text-center text-xs leading-5 text-fg-muted">
             Devvy is free software under the <a className="text-accent hover:underline" href={LICENSING.agpl}>GNU AGPL v3</a>, on <a className="text-accent hover:underline" href={SITE.github}>GitHub</a>.
             Pro and Enterprise features are under a separate <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
             {' '}<a href="/contact/?topic=pro" className="inline-flex items-center gap-0.5 text-accent hover:underline">Questions about Pro<ArrowRight size={11} /></a>
           </p>
-        )}
-      </div>
-    </PageSection>
+        </div>
+      </Band>
+
+      <Band id="pricing-faq" inner="py-14 sm:py-16">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
+          <div>
+            <SectionHead as="h2" eyebrow="Pricing FAQ" title="Questions about plans">
+              Free, Pro, the Founder licence, sponsoring and Enterprise.
+            </SectionHead>
+            <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col">
+              <a href="/faq/" className="text-accent hover:underline">All questions</a>
+              <a href="/contact/?topic=pro" className="text-accent hover:underline">Ask us about Pro</a>
+            </div>
+          </div>
+          <FaqList items={PRICING_FAQ} idPrefix="pricing-faq" />
+        </div>
+      </Band>
+
+      <Sponsor />
+    </>
   );
 }
 
@@ -184,16 +206,16 @@ export function RazorpayButton({ id, track = 'sponsor' }: { id: string; track?: 
   return <form ref={form} data-track={track} className="min-h-[44px]" />;
 }
 
-/** Sponsor Devvy: the way to support it. One-time; everything in Free is already free. */
+/** Sponsor Devvy, at the end of /pricing/ (/sponsor/ and the old #sponsor links land here). One-time; everything in Free is already free. */
 export function Sponsor() {
   return (
-    <PageSection>
-      <SectionHead eyebrow="Sponsor" title="Sponsor Devvy ❤️" center>
+    <Band id="sponsor" inner="py-14 sm:py-20">
+      <SectionHead as="h2" eyebrow="Sponsor" title="Sponsor Devvy ❤️" center>
         Devvy is built and offered with love, and Free stays unlimited for life. If it saves you time,
         sponsoring keeps it going: one-time, any amount, no subscription, no account.
       </SectionHead>
       <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr]">
-        <div id="sponsor" className="card flex flex-col gap-4 p-6 sm:flex-row">
+        <div className="card flex flex-col gap-4 p-6 sm:flex-row">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger"><Heart size={20} /></div>
           <div className="flex-1">
             <div className="text-base font-semibold text-fg">Every sponsor gets</div>
@@ -212,9 +234,9 @@ export function Sponsor() {
         <SupportersWall />
       </div>
       <p className="mx-auto mt-5 max-w-5xl text-center text-xs leading-5 text-fg-muted">
-        Sponsoring unlocks nothing, because nothing in Free is locked. Want new tools first, prioritised support and automation? <a href="/pricing/" className="text-accent hover:underline">See Pro</a>.
+        Sponsoring unlocks nothing, because nothing in Free is locked. Want new tools first, prioritised support and automation? <a href="#plans" className="text-accent hover:underline">See Pro</a>.
         {' '}Need a tool? <a href="/request/" className="text-accent hover:underline">Request it</a>.
       </p>
-    </PageSection>
+    </Band>
   );
 }

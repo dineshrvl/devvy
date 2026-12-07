@@ -1,6 +1,7 @@
 /**
  * Writes the prerendered pages into dist/ so the site works and indexes without JavaScript:
  *  - dist/index.html and dist/<page>/index.html: the hydrated pages (src/routes.ts; hydrated by src/main.tsx)
+ *  - dist/sponsor/index.html: redirects for pages that moved (src/routes.ts REDIRECTS)
  *  - dist/tools/index.html, dist/tools/category/<id>/index.html, dist/tools/<slug>/index.html and
  *    dist/404.html: static pages with no app bundle (see docs/marketing/seo-tool-pages.md)
  *  - dist/sitemap.xml, dist/robots.txt, dist/llms.txt, dist/llms-full.txt (absolute URLs follow VITE_SITE_URL)
@@ -14,7 +15,7 @@ const started = Date.now();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const ssr = await import(pathToFileURL(path.join(root, 'dist-ssr/entry-server.js')).href);
-const { render, pageHead, routes, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
+const { render, pageHead, routes, redirectPages, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
 
 const file = path.join(dist, 'index.html');
 const template = readFileSync(file, 'utf8');
@@ -40,6 +41,14 @@ for (const r of routes) {
   const out = path.join(dist, r, 'index.html');
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, withHead(stripSeo(template), pageHead(r)).replace('<!--app-html-->', render(r)));
+}
+
+// Pages that moved into another page (/sponsor/ is now part of /pricing/): a redirect each, not in the sitemap.
+// Links to them still fail the link check below, so the site itself always links to the new place.
+for (const r of redirectPages()) {
+  const out = path.join(dist, r.path, 'index.html');
+  mkdirSync(path.dirname(out), { recursive: true });
+  writeFileSync(out, r.html);
 }
 
 // Static pages: same CSS and theme script, no app bundle (it would hydrate <App /> over them).

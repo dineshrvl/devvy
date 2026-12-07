@@ -17,11 +17,20 @@ export function SectionHead({ eyebrow, title, children, center, as: H = 'h1', cl
   );
 }
 
-/** The main block of a one-screen page: container and the shared vertical rhythm. */
+/** The main block of a short page (a form, the FAQ): container and the shared vertical rhythm. */
 export function PageSection({ children, className, inner }: { children: ReactNode; className?: string; inner?: string }) {
   return (
     <section className={cn('relative', className)}>
-      <Container className={cn('py-8 sm:py-10', inner)}>{children}</Container>
+      <Container className={cn('py-12 sm:py-16', inner)}>{children}</Container>
+    </section>
+  );
+}
+
+/** One section of a longer, scrolling page (home, features, pricing): a rule above it and generous spacing. */
+export function Band({ id, children, className, inner, ruled = true }: { id?: string; children: ReactNode; className?: string; inner?: string; ruled?: boolean }) {
+  return (
+    <section id={id} className={cn('relative', ruled && 'border-t border-line', className)}>
+      <Container className={cn('py-14 sm:py-20', inner)}>{children}</Container>
     </section>
   );
 }

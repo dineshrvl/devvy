@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Nav } from './components/Nav';
-import { Hero } from './components/Hero';
+import { Home } from './components/Home';
 import { Features } from './components/Features';
-import { Pricing, Sponsor } from './components/Pricing';
+import { Pricing } from './components/Pricing';
 import { Enterprise } from './components/Enterprise';
 import { ContactPage } from './components/Contact';
 import { RequestTool } from './components/RequestTool';
@@ -12,12 +12,11 @@ import { Footer } from './components/Footer';
 import { routeFor, type RouteId } from './routes';
 
 const PAGES: Record<RouteId, () => ReactNode> = {
-  home: () => <Hero />,
+  home: () => <Home />,
   features: () => <Features />,
   pricing: () => <Pricing />,
   download: () => <Download />,
   enterprise: () => <Enterprise />,
-  sponsor: () => <Sponsor />,
   faq: () => <Faq />,
   contact: () => <ContactPage />,
   request: () => <RequestTool />,

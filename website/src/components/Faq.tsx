@@ -1,6 +1,5 @@
-import { ChevronDown } from 'lucide-react';
-import { TOOLS } from '../data/tools';
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { PageSection, SectionHead, cn } from './ui';
 
 export const FAQ: { q: string; a: string }[] = [
@@ -19,9 +18,43 @@ export const FAQ: { q: string; a: string }[] = [
   { q: 'Does it work offline?', a: 'The desktop app and the extension work with no connection at all. The web app keeps working for browser tools once it has loaded.' },
 ];
 
-/** One answer open at a time. Answers stay in the HTML (hidden), for search engines and find-in-page. */
-export function Faq() {
+/** The questions shown on the home page and on /pricing/ (the full list is on /faq/). */
+const HOME_QS = ['Is it really free?', 'Are my files uploaded?', 'What is the difference between the web app, the desktop app and the extension?', 'Does it work offline?', 'Is it open source?'];
+const PRICING_QS = ['Is it really free?', 'Who is Pro for?', 'One-time or monthly: what is the difference?', 'Does anything need your servers?', 'Why sponsor?', 'What is Enterprise, and is it available?'];
+const pick = (qs: string[]) => qs.map((q) => FAQ.find((f) => f.q === q)!).filter(Boolean);
+export const HOME_FAQ = pick(HOME_QS);
+export const PRICING_FAQ = pick(PRICING_QS);
+
+/**
+ * Questions as an accordion, one answer open at a time. Answers stay in the HTML (hidden), for search
+ * engines and find-in-page. `idPrefix` keeps ids unique when a page has more than one list.
+ */
+export function FaqList({ items, idPrefix = 'faq', as: H = 'h3' }: { items: { q: string; a: string }[]; idPrefix?: string; as?: 'h2' | 'h3' }) {
   const [open, setOpen] = useState<number | null>(null);
+  return (
+    <div className="divide-y divide-line rounded-xl border border-line bg-panel">
+      {items.map(({ q, a }, i) => {
+        const on = open === i;
+        return (
+          <div key={q} className="px-4 sm:px-5">
+            <H>
+              <button type="button" id={`${idPrefix}-q-${i}`} aria-expanded={on} aria-controls={`${idPrefix}-a-${i}`} onClick={() => setOpen(on ? null : i)}
+                className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium text-fg hover:text-accent">
+                {q}<ChevronDown size={15} className={cn('shrink-0 text-fg-subtle transition-transform', on && 'rotate-180 text-accent')} />
+              </button>
+            </H>
+            <div id={`${idPrefix}-a-${i}`} role="region" aria-labelledby={`${idPrefix}-q-${i}`} hidden={!on}>
+              <p className="-mt-0.5 pb-3.5 text-sm leading-6 text-fg-muted">{a}</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The /faq/ page. */
+export function Faq() {
   return (
     <PageSection>
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-12">
@@ -29,29 +62,12 @@ export function Faq() {
           <SectionHead eyebrow="FAQ" title="Questions">
             About the free plan, Pro, privacy, offline use and the extension.
           </SectionHead>
-          <div className="mt-5 hidden flex-col gap-2 text-sm lg:flex">
+          <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col">
             <a href="/pricing/" className="text-accent hover:underline">Compare the plans</a>
             <a href="/contact/" className="text-accent hover:underline">Ask us something else</a>
           </div>
         </div>
-        <div className="divide-y divide-line rounded-xl border border-line bg-panel">
-          {FAQ.map(({ q, a }, i) => {
-            const on = open === i;
-            return (
-              <div key={q} className="px-4 sm:px-5">
-                <h2>
-                  <button type="button" id={`faq-q-${i}`} aria-expanded={on} aria-controls={`faq-a-${i}`} onClick={() => setOpen(on ? null : i)}
-                    className="flex w-full items-center justify-between gap-4 py-2.5 text-left text-sm font-medium text-fg hover:text-accent">
-                    {q}<ChevronDown size={15} className={cn('shrink-0 text-fg-subtle transition-transform', on && 'rotate-180 text-accent')} />
-                  </button>
-                </h2>
-                <div id={`faq-a-${i}`} role="region" aria-labelledby={`faq-q-${i}`} hidden={!on}>
-                  <p className="-mt-0.5 pb-3 text-sm leading-6 text-fg-muted">{a}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <FaqList items={FAQ} as="h2" />
       </div>
     </PageSection>
   );

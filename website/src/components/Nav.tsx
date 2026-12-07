@@ -4,16 +4,15 @@ import { TOOLS } from '../data/tools';
 import { SITE } from '../config';
 import { Container, GithubMark, cn } from './ui';
 
-/** The site's pages, in the bar and the mobile menu. `wide`: in the desktop bar from xl up only (the mobile menu always lists it). */
-export const NAV_LINKS: { href: string; label: string; wide?: boolean }[] = [
+/** The site's pages, in the bar and the mobile menu. `menu`: in the mobile menu only (the bar has the search box, the footer the rest). */
+export const NAV_LINKS: { href: string; label: string; menu?: boolean }[] = [
   { href: '/features/', label: 'Features' },
-  { href: '/tools/', label: 'Tools' },
   { href: '/pricing/', label: 'Pricing' },
   { href: '/download/', label: 'Download' },
   { href: '/enterprise/', label: 'Enterprise' },
-  { href: '/sponsor/', label: 'Sponsor ❤️' },
   { href: '/faq/', label: 'FAQ' },
-  { href: '/contact/', label: 'Contact', wide: true },
+  { href: '/tools/', label: `All ${TOOLS.total} tools`, menu: true },
+  { href: '/contact/', label: 'Contact', menu: true },
 ];
 
 export function toggleTheme() {
@@ -79,9 +78,9 @@ export function Nav({ current }: { current?: string }) {
       <Container className="flex h-11 items-center gap-4">
         <Logo />
         <nav className="hidden items-center md:flex" aria-label="Main">
-          {NAV_LINKS.map((l) => (
+          {NAV_LINKS.filter((l) => !l.menu).map((l) => (
             <a key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined}
-              className={cn('whitespace-nowrap rounded px-2 py-1 text-xs', on(l.href) ? 'bg-raised font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg', l.wide && 'hidden xl:inline')}>{l.label}</a>
+              className={cn('whitespace-nowrap rounded px-2.5 py-1 text-xs', on(l.href) ? 'bg-raised font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg')}>{l.label}</a>
           ))}
         </nav>
         <SearchBox />

@@ -2,7 +2,7 @@
  * The hydrated pages of the site. Each is prerendered to dist/<path>/index.html (scripts/prerender.mjs)
  * and picked on the client from location.pathname (src/main.tsx). /tools/ is a static page (src/pages).
  */
-export type RouteId = 'home' | 'features' | 'pricing' | 'download' | 'enterprise' | 'sponsor' | 'faq' | 'contact' | 'request';
+export type RouteId = 'home' | 'features' | 'pricing' | 'download' | 'enterprise' | 'faq' | 'contact' | 'request';
 
 export interface Route { id: RouteId; path: string; title: string; description: string; name: string }
 
@@ -20,9 +20,6 @@ export const ROUTES: Route[] = [
   { id: 'enterprise', path: '/enterprise/', name: 'Enterprise',
     title: 'Enterprise: your company’s tool platform | Devvy Studio',
     description: 'Custom tools shipped privately, an org tool library with review and governance, MCP for AI assistants, SSO and self-hosting. One yearly quote by company size.' },
-  { id: 'sponsor', path: '/sponsor/', name: 'Sponsor',
-    title: 'Sponsor Devvy Studio: keep the free toolkit going',
-    description: 'Devvy is free for life. Sponsor it once, any amount: get a Supporter badge, a place on the Supporters wall and one request moved to the front of the queue.' },
   { id: 'faq', path: '/faq/', name: 'FAQ',
     title: 'FAQ: free plan, Pro, privacy, offline and VS Code | Devvy Studio',
     description: 'Answers about Devvy Studio: is it really free, who Pro is for, whether files are uploaded, offline use, the VS Code extension, Enterprise and open source.' },
@@ -43,6 +40,14 @@ export function routeFor(pathname: string): Route {
 export const routePath = (id: RouteId) => ROUTES.find((r) => r.id === id)!.path;
 
 /**
+ * Pages that moved into another page. Each gets a tiny prerendered page (scripts/prerender.mjs) that sends
+ * the visitor on (meta refresh, and a script that keeps the link's own #hash), with a canonical to the target.
+ */
+export const REDIRECTS: { from: string; to: string }[] = [
+  { from: '/sponsor/', to: '/pricing/#sponsor' },
+];
+
+/**
  * Old one-page links (/#pricing, /?tool=x#request, /#tool=slug) moved to their own pages. Inline in the
  * home page's <head>, so it runs before the page paints or hydrates. Keeps the query string.
  */
@@ -50,8 +55,8 @@ export const HASH_REDIRECT_SCRIPT = `<script>(function(){
 var h=location.hash.slice(1);if(!h)return;var q=location.search,i=h.indexOf('?');
 if(i>=0){q=q?q+'&'+h.slice(i+1):'?'+h.slice(i+1);h=h.slice(0,i)}
 var t=/^tool=([\\w-]+)$/.exec(h);if(t){location.replace('/tools/'+t[1]+'/');return}
-var f=['features','workflows','sheetvue','cloud','pdf','api','vscode','office','workspace','privacy'];
-var m={pricing:'/pricing/',download:'/download/',contact:'/contact/',enterprise:'/enterprise/',sponsor:'/sponsor/',supporters:'/sponsor/',faq:'/faq/',tools:'/tools/',request:'/request/'};
-var to=m[h]?m[h]+q:f.indexOf(h)>=0?'/features/'+q+(h==='features'?'':'#'+h):null;
-if(to)location.replace(to);
+var f=['features','workflows','sheetvue','cloud','pdf','api','vscode','office','workspace','privacy','documents'];
+var m={pricing:'/pricing/',compare:'/pricing/#compare',download:'/download/',contact:'/contact/',enterprise:'/enterprise/',sponsor:'/pricing/#sponsor',coffee:'/pricing/#sponsor',supporters:'/pricing/#supporters',faq:'/faq/',tools:'/tools/',request:'/request/'};
+var to=m[h]||(f.indexOf(h)>=0?'/features/'+(h==='features'?'':'#'+h):null);if(!to)return;
+var j=to.indexOf('#');location.replace(j<0?to+q:to.slice(0,j)+q+to.slice(j));
 })();</script>`;

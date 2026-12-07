@@ -6,7 +6,7 @@ import { Container } from './ui';
 const COLS = [
   { title: 'Product', links: [['Open the app', SITE.appUrl], ['Features', '/features/'], ['All tools', '/tools/'], ['Tools by category', '/tools/#categories'], ['Pricing', '/pricing/'], ['Download', '/download/'], ['VS Code extension', DOWNLOADS.extension.marketplace], ['Enterprise', '/enterprise/'], ['Request a tool', '/request/']] },
   { title: 'Open source', links: [['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['AGPL v3', LICENSING.agpl], ['Commercial licence', LICENSING.commercial], ['Third-party notices', LICENSING.notices]] },
-  { title: 'Support', links: [['Contact', '/contact/'], ['FAQ', '/faq/'], ['Report a bug', `${SITE.github}/issues`], ['Sponsor ❤️', '/sponsor/'], ['Supporters wall', '/sponsor/#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
+  { title: 'Support', links: [['Contact', '/contact/'], ['FAQ', '/faq/'], ['Report a bug', `${SITE.github}/issues`], ['Sponsor ❤️', '/pricing/#sponsor'], ['Supporters wall', '/pricing/#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
 ];
 
 /** Compact footer, shared by the React pages and the static tool pages. */

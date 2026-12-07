@@ -52,10 +52,10 @@ Coming soon to Pro (buyers get these as they ship):
 A Pro licence is for one named person, on up to 3 of their own devices, and includes commercial
 use. You or your employer can buy it.
 
-Buy Pro at [thedevvy.com/#pricing](https://thedevvy.com/#pricing), or from **Get Pro** in the app.
+Buy Pro at [thedevvy.com/pricing](https://thedevvy.com/pricing/), or from **Get Pro** in the app.
 
 If Free already covers you and you would just like to say thanks, there is **Sponsor ❤️** on
-[thedevvy.com](https://thedevvy.com/#sponsor). It is a one-time thank-you that unlocks nothing
+[thedevvy.com](https://thedevvy.com/pricing/#sponsor). It is a one-time thank-you that unlocks nothing
 (nothing in Free is locked), and moves one of your tool requests or bug reports to the front of
 the queue.
 
