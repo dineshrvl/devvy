@@ -141,8 +141,14 @@ def main():
             continue
         status, h, page = call(url, "GET", "/")
         check(f"{name}: page loads", status == 200 and marker in page, status)
-        status, _, deep = call(url, "GET", "/some/deep/link?tool=json-format")
-        check(f"{name}: any path opens the page (single-page routing)", status == 200 and marker in deep, status)
+        if name == "app":
+            status, _, deep = call(url, "GET", "/some/deep/link?tool=json-format")
+            check(f"{name}: any path opens the page (single-page routing)", status == 200 and marker in deep, status)
+        else:  # the website is prerendered: real pages exist, unknown paths get a real 404 (for search engines)
+            status, _, tool = call(url, "GET", "/tools/jwt-decoder/")
+            check(f"{name}: tool pages are served", status == 200 and marker in tool, status)
+            status, _, missing = call(url, "GET", "/no/such/page")
+            check(f"{name}: unknown paths answer 404 with the site's page", status == 404 and marker in missing, status)
         assets = sorted(set(__import__("re").findall(rb'/?assets/[\w.-]+\.js', page)))
         if assets:
             path = "/" + assets[0].decode().lstrip("/")
