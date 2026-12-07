@@ -1,6 +1,6 @@
 /**
  * "New tools by email": every form marked data-updates="<where>" posts the address to the licence
- * server, which emails a confirmation link (backend/licensing/updates.py). Free, no account, no card.
+ * server, which puts it on the list at once (backend/licensing/updates.py). Free, no account, no card.
  * One implementation for every page, like try.ts: the React pages call installUpdates() (main.tsx)
  * and the static tool pages get it as an inline script. Plain DOM, no React, no dependencies: it
  * must not refer to anything outside itself, because it is copied into pages with toString().
@@ -29,9 +29,7 @@ export function installUpdates(api: string): void {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Please check the address and try again.');
       form.querySelectorAll('input, button').forEach((x) => { (x as HTMLElement).style.display = 'none'; });
-      say(d.confirm_by_email === false
-        ? 'Thanks! We will email you a link to confirm.'
-        : 'Thanks! Check your inbox and click the link to confirm.', true);
+      say("You're subscribed. Every email has a one-click unsubscribe link.", true);
       (window as unknown as { devvyTrack?: (n: string, p?: Record<string, string>) => void }).devvyTrack?.('updates', { source: form.dataset.updates || '' });
     } catch (err) {
       say(err instanceof Error && err.message !== 'Failed to fetch' ? err.message : 'That did not go through. Please try again later.', false);

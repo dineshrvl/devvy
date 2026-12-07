@@ -2,7 +2,7 @@ import { defineTool } from '~/core/types';
 
 export default [
   defineTool({
-    id: 'rest-api-tester', name: 'API Client', category: 'api', icon: 'Globe', tier: 'premium', usesBackendWhenAvailable: true,
+    id: 'rest-api-tester', name: 'API Client', category: 'api', icon: 'Globe', usesBackendWhenAvailable: true,
     description: 'Postman-style API client with a saved collection for REST, GraphQL, gRPC, WebSocket and SSE: folders, history, {{variables}} and environments, auth (Bearer, Basic, Digest, API key, OAuth 2.0 with authorization code and PKCE, device code, password, refresh token and client credentials, AWS Signature v4), pre-request and post-response scripts with tests, values extracted from responses into variables, code in nine languages, a collection runner with data files and JSON, JUnit and HTML reports, a cookie jar per environment, a GraphQL editor with schema completion, and import and export for OpenAPI, Swagger, Postman, Insomnia, HAR and cURL. Sends through the Devvy backend (no CORS limits; cookies, redirects, timing and TLS) and falls back to the browser when the backend is off.',
     keywords: ['api client', 'http client', 'rest client', 'api tester', 'postman', 'rest api tester', 'rest', 'http', 'request', 'hoppscotch', 'insomnia', 'collection', 'runner', 'get', 'post', 'put', 'delete', 'headers', 'bearer', 'basic auth', 'digest', 'api key', 'oauth', 'pkce', 'device code', 'openid', 'aws signature', 'graphql', 'introspection', 'subscription', 'websocket', 'sse', 'server-sent events', 'cookies', 'cookie jar', 'scripts', 'pre-request', 'tests', 'assertions', 'junit', 'openapi', 'swagger', 'har', 'multipart', 'curl', 'endpoint', 'api test', 'http2', 'extract', 'jsonpath', 'code generation'],
     // The HTTP Client screen was merged into this one; its ids open this screen.
@@ -50,7 +50,7 @@ export default [
     },
   }),
   defineTool({
-    id: 'grpc-tester', name: 'gRPC Tester', category: 'api', icon: 'Network', tier: 'premium', usesBackendWhenAvailable: true,
+    id: 'grpc-tester', name: 'gRPC Tester', category: 'api', icon: 'Network', usesBackendWhenAvailable: true,
     description: 'Call gRPC services from .proto files or from server reflection: pick a service and method, send JSON messages with metadata, and read the status, replies, headers and trailers. Native gRPC goes through the Devvy backend: unary, server, client and bidirectional streams, a deadline, TLS and client certificates. gRPC-Web and Connect calls are encoded on this device (unary and server streaming). Stream replies are shown as they arrive.',
     keywords: ['grpc', 'grpc-web', 'connect', 'proto', 'protobuf', 'rpc', 'service', 'method', 'metadata', 'trailers', 'grpcurl', 'reflection', 'server reflection', 'streaming', 'server stream', 'client stream', 'bidirectional', 'bidi', 'deadline', 'tls', 'mtls', 'client certificate', 'descriptor'],
     view: () => import('./_views/GrpcTester'),
@@ -136,7 +136,7 @@ export default [
     },
   }),
   defineTool({
-    id: 'ui-recorder', name: 'UI Recorder', category: 'api', icon: 'MousePointerClick', tier: 'premium',
+    id: 'ui-recorder', name: 'UI Recorder', category: 'api', icon: 'MousePointerClick',
     description: 'Record clicks, typing, choices and page changes on a web page and get Playwright, Cypress or Selenium code with test id, role, label and text locators. Pages of the app\'s own origin are recorded in a frame; other sites through a console snippet.',
     keywords: ['recorder', 'playwright', 'cypress', 'automation', 'ui test', 'browser', 'record', 'e2e', 'selenium', 'codegen', 'locator'],
     view: () => import('./_views/UiRecorder'),

@@ -1,16 +1,13 @@
-"""Free email updates: "Tell me about new tools". No account, no card, nothing to pay.
+"""Free email updates: "Tell me about new tools". No account, no sign-in, no card, nothing to pay.
 
-    POST /api/licensing/updates/subscribe      {email, source?} -> stores it unconfirmed and emails a
-                                               confirmation link (double opt-in), when SMTP is set
-    GET  /api/licensing/updates/confirm?t=...  the link in that email: the address is now subscribed
+    POST /api/licensing/updates/subscribe      {email, source?} -> the address is on the list (one click)
     GET  /api/licensing/updates/unsubscribe?t= the link in every update: removes the address for good
     GET  /api/licensing/admin/updates          (admin token) the list, for sending an update
-    POST /api/licensing/admin/updates/send-confirmations
-                                               (admin token) email the confirmation link to addresses
-                                               that signed up before SMTP was set up
+    GET  /api/licensing/updates/confirm?t=...  kept for confirmation links sent before one-click sign-up
 
-Only addresses that clicked the confirmation link are subscribed. Signing up twice is harmless and
-says the same thing either way, so the form never reveals whether an address is on the list.
+Subscribing creates no account, so there is nothing to log in to: the only thing anyone can do with
+the address is leave the list, from the unsubscribe link in every email. Signing up twice is harmless
+and says the same thing either way, so the form never reveals whether an address is on the list.
 Spam guards are the contact form's: a hidden field bots fill in, a minimum fill time, and a limit
 per address.
 """
@@ -34,6 +31,7 @@ _SCHEMA = """
     CREATE TABLE IF NOT EXISTS update_subscribers (
         email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, source TEXT, created_at TEXT NOT NULL,
         confirm_sent_at TEXT, confirmed_at TEXT);
+    UPDATE update_subscribers SET confirmed_at = created_at WHERE confirmed_at IS NULL;
 """
 SITE = os.environ.get("DEVVY_SITE_URL", "https://thedevvy.com").rstrip("/")
 
@@ -49,19 +47,6 @@ class SubscribeReq(BaseModel):
     elapsed_ms: int = Field(default=0, ge=0)
 
 
-def _send_confirmation(con, email: str, token: str) -> bool:
-    body = ("Please confirm you want emails about new Devvy Studio tools:\n\n"
-            f"{_api()}/confirm?t={token}\n\n"
-            "That is all it is: an email when new tools arrive, now and then. It is free, there is no account, "
-            "and every email has a one-click unsubscribe link.\n\n"
-            "If you did not ask for this, ignore this email and you will hear nothing more.\n\n"
-            f"Devvy Studio\n{SITE}")
-    sent = mailer.send(email, "Confirm: new tools from Devvy Studio", body)
-    if sent:
-        con.execute("UPDATE update_subscribers SET confirm_sent_at=? WHERE email=?", (server._now(), email))
-    return sent
-
-
 @router.post("/updates/subscribe")
 async def subscribe(r: SubscribeReq, request: Request):
     if r.website or r.elapsed_ms and r.elapsed_ms < 1500:
@@ -74,14 +59,10 @@ async def subscribe(r: SubscribeReq, request: Request):
         con.executescript(_SCHEMA)
         row = con.execute("SELECT token, confirmed_at FROM update_subscribers WHERE email=?", (email,)).fetchone()
         if row is None:
-            token = secrets.token_urlsafe(24)
-            con.execute("INSERT INTO update_subscribers (email, token, source, created_at) VALUES (?,?,?,?)",
-                        (email, token, r.source.strip()[:40], server._now()))
-            _send_confirmation(con, email, token)
-        elif not row["confirmed_at"]:
-            _send_confirmation(con, email, row["token"])
+            con.execute("INSERT INTO update_subscribers (email, token, source, created_at, confirmed_at) VALUES (?,?,?,?,?)",
+                        (email, secrets.token_urlsafe(24), r.source.strip()[:40], server._now(), server._now()))
     log.info("Updates sign-up from %s (%s)", mailer.mask_email(email), r.source or "-")
-    return {"ok": True, "confirm_by_email": mailer.configured()}
+    return {"ok": True}
 
 
 def _page(title: str, text: str) -> HTMLResponse:
@@ -126,14 +107,3 @@ async def admin_list(authorization: Optional[str] = Header(default=None), confir
              "unsubscribe": f"{_api()}/unsubscribe?t={x['token']}"} for x in rows]
 
 
-@router.post("/admin/updates/send-confirmations")
-async def admin_send_confirmations(authorization: Optional[str] = Header(default=None)):
-    server._admin(authorization)
-    if not mailer.configured():
-        raise HTTPException(409, "Set up SMTP first (SMTP_HOST and SMTP_FROM in license.env).")
-    sent = 0
-    with server._db() as con:
-        con.executescript(_SCHEMA)
-        for x in con.execute("SELECT email, token FROM update_subscribers WHERE confirmed_at IS NULL AND confirm_sent_at IS NULL").fetchall():
-            sent += _send_confirmation(con, x["email"], x["token"])
-    return {"sent": sent}

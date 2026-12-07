@@ -17,37 +17,27 @@ def _client(tmp_path, monkeypatch, smtp=False):
     return TestClient(app), sent
 
 
-def test_double_opt_in_then_unsubscribe(tmp_path, monkeypatch):
+def test_one_click_then_unsubscribe(tmp_path, monkeypatch):
     c, sent = _client(tmp_path, monkeypatch, smtp=True)
     r = c.post("/api/licensing/updates/subscribe", json={"email": "Asha@Example.com", "source": "footer", "elapsed_ms": 5000})
-    assert r.json() == {"ok": True, "confirm_by_email": True}
-    assert sent[0][0] == "asha@example.com" and "/updates/confirm?t=" in sent[0][1]
-    assert c.get("/api/licensing/admin/updates", headers=ADMIN).json() == []  # not confirmed yet
-    token = sent[0][1].split("confirm?t=")[1].split()[0]
-    assert "subscribed" in c.get(f"/api/licensing/updates/confirm?t={token}").text
+    assert r.json() == {"ok": True} and sent == []  # no confirmation email: subscribed at once
     rows = c.get("/api/licensing/admin/updates", headers=ADMIN).json()
     assert [x["email"] for x in rows] == ["asha@example.com"] and rows[0]["source"] == "footer"
-    # Signing up again once confirmed sends nothing and says the same thing.
-    assert c.post("/api/licensing/updates/subscribe", json={"email": "asha@example.com", "elapsed_ms": 5000}).json()["ok"]
-    assert len(sent) == 1
+    # Signing up again says the same thing and changes nothing.
+    assert c.post("/api/licensing/updates/subscribe", json={"email": "asha@example.com", "elapsed_ms": 5000}).json() == {"ok": True}
+    assert len(c.get("/api/licensing/admin/updates", headers=ADMIN).json()) == 1
     c.get(rows[0]["unsubscribe"].split("api.thedevvy.com")[1])
     assert c.get("/api/licensing/admin/updates", headers=ADMIN).json() == []
-    assert "expired" in c.get(f"/api/licensing/updates/confirm?t={token}").text
 
 
-def test_without_smtp_waits_then_sends(tmp_path, monkeypatch):
+def test_earlier_unconfirmed_sign_ups_count(tmp_path, monkeypatch):
     c, _ = _client(tmp_path, monkeypatch)
-    r = c.post("/api/licensing/updates/subscribe", json={"email": "b@example.com", "elapsed_ms": 5000})
-    assert r.json() == {"ok": True, "confirm_by_email": False}
-    assert c.post("/api/licensing/admin/updates/send-confirmations", headers=ADMIN).status_code == 409
-    assert [x["email"] for x in c.get("/api/licensing/admin/updates?confirmed=false", headers=ADMIN).json()] == ["b@example.com"]
-    from licensing import mailer
-    sent = []
-    monkeypatch.setattr(mailer, "configured", lambda: True)
-    monkeypatch.setattr(mailer, "send", lambda to, s, b, reply_to="": sent.append(to) or True)
-    assert c.post("/api/licensing/admin/updates/send-confirmations", headers=ADMIN).json() == {"sent": 1}
-    assert c.post("/api/licensing/admin/updates/send-confirmations", headers=ADMIN).json() == {"sent": 0}
-    assert sent == ["b@example.com"]
+    from licensing import server, updates
+    with server._db() as con:
+        con.execute("CREATE TABLE IF NOT EXISTS update_subscribers (email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, source TEXT, created_at TEXT NOT NULL, confirm_sent_at TEXT, confirmed_at TEXT)")
+        con.execute("INSERT INTO update_subscribers (email, token, created_at) VALUES ('old@example.com', 'tok', '2026-12-01T00:00:00Z')")
+    assert [x["email"] for x in c.get("/api/licensing/admin/updates", headers=ADMIN).json()] == ["old@example.com"]
+    assert "subscribed" in c.get("/api/licensing/updates/confirm?t=tok").text
 
 
 def test_bots_floods_and_admin_guard(tmp_path, monkeypatch):

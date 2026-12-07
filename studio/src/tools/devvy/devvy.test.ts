@@ -74,9 +74,8 @@ describe('devvy v1 screens', () => {
     expect(notes).not.toMatch(/asks once per session/);
   });
 
-  it('marks the v1 premium tools', () => {
-    const premium = screens.filter((s) => s.tier === 'premium').map((s) => s.id).sort();
-    expect(premium).toEqual(['grpc-tester', 'rest-api-tester', 'ui-recorder']);
+  it('labels no tool premium: every tool is free', () => {
+    expect(screens.filter((s) => s.tier === 'premium').map((s) => s.id)).toEqual([]);
   });
 
   it('maps saved-item tool ids to screens in both directions', () => {
