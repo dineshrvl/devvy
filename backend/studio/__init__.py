@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 studio_router = APIRouter(prefix="/studio", tags=["studio"])
 
 _MODULES = ["media_routes", "pdf_routes", "office_routes", "latex_routes", "http_routes",
-            "html_routes", "ocr_routes", "image_routes", "exec_routes", "ssh_routes"]
+            "html_routes", "ocr_routes", "image_routes", "exec_routes", "ssh_routes", "mock_routes"]
 _loaded = []
 
 for _name in _MODULES:

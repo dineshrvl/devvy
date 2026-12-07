@@ -34,6 +34,7 @@ lay the JSON out neatly.
 | [First steps](first-steps.md) | Search, tabs, favourites, recent tools, the input and output panes, variables and environments, collections, and what stays private. |
 | [Examples](examples.md) | 14 walkthroughs with exact inputs and the results to expect: JWTs, JSON, CSV, regex, diffs, checksums, PDFs, images, OCR, video, API requests and your own tool. |
 | [Workflows](workflows.md) | Chaining tools, API calls, code and AI on a canvas. Each example template, step by step. Secrets, and running on a schedule. |
+| [Mock APIs](mock-api.md) | Fake APIs to build and test against: on your computer, or as a shareable link that expires. Paths, templates, and making a mock from a response. |
 | [VS Code](vscode.md) | Running tools on your selection, opening spreadsheets and PDFs in Devvy's editors, and the engine for heavy tools. |
 | [Troubleshooting](troubleshooting.md) | What to do when something gets in your way, and how to report a bug. |
 | [Pro and licences](pro-and-licences.md) | What Free includes, what Pro adds, activating a key, moving it to another computer, refunds, and Enterprise. |

@@ -436,3 +436,4 @@ async def checkout_verify(req: VerifyReq):
 from . import payments as _payments  # noqa: E402,F401
 from . import contact as _contact  # noqa: E402,F401  ("Talk to us" form)
 from . import updates as _updates  # noqa: E402,F401  (free email updates about new tools)
+from . import mocks as _mocks  # noqa: E402,F401  (shareable mock APIs; app.py also mounts _mocks.serve_router)

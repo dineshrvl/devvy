@@ -23,7 +23,8 @@ Settings (environment variables):
     DEVVY_TRUST_PROXY=1                  take the client address from X-Forwarded-For
                                          (set when a reverse proxy such as Caddy is in front)
 
-Code and remote access (exec, ssh, http) are never served, whatever DEVVY_PUBLIC_ALLOW says.
+Code and remote access (exec, ssh, http) and local mock APIs (mock) are never served, whatever
+DEVVY_PUBLIC_ALLOW says. Shareable mocks are served by the licence server (licensing/mocks.py).
 HTML to PDF (html) and LaTeX (latex) are not allowed by default: both let a document read
 files on the server (Chrome loads local file:// pages; TeX can \\input any readable file).
 Enable them only once they run in a sandbox with nothing secret readable.
@@ -42,8 +43,9 @@ DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
 STATS_PATHS = frozenset({"/api/hit", "/api/hit.gif", "/api/stats", "/api/stats.csv"})
 STATS_MAX_BYTES = 4096
 # Areas that run code or reach other machines for the caller. Never served publicly, even if
-# DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy).
-NEVER_PUBLIC = ("exec", "ssh", "http")
+# DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy), and
+# mock (local mock APIs: they would let anyone host content on the app's own address).
+NEVER_PUBLIC = ("exec", "ssh", "http", "mock")
 WRITE_METHODS = {"POST", "PUT", "PATCH"}
 
 

@@ -1,4 +1,4 @@
-"""The licence server on its own: activation, refresh, admin and Razorpay payments, nothing else.
+"""The licence server on its own: activation, refresh, admin, Razorpay payments and shareable mock APIs.
 
 This is what runs at https://api.thedevvy.com (deploy/staging/compose.yml, service `license`):
     uvicorn licensing.app:app --host 0.0.0.0 --port 8001
@@ -12,6 +12,8 @@ Settings (environment, from /etc/devvy/license.env on the server; see docs/payme
     RZP_FOUNDER_PAGE_ID, RZP_COFFEE_PAGE_ID, RZP_PRO_PLAN_ID
     SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
     DEVVY_LICENSE_CORS  origins allowed to call /claim from a browser (default: the website)
+    DEVVY_MOCK_PUBLIC_URL  the address shareable mocks are given (default: from the request, https://api.thedevvy.com)
+    DEVVY_MOCK_MAX_LIVE    most shareable mocks kept at once (default 20000)
 """
 import logging
 import os
@@ -19,7 +21,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import selfkeys, server
+from . import mocks, selfkeys, server
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -32,9 +34,22 @@ def _secrets():
     selfkeys.ensure(os.path.dirname(os.path.abspath(os.environ.get("DEVVY_LICENSE_DB", "licenses.db"))))
 
 app.include_router(server.router, prefix="/api")
+# Shareable mock APIs at /mock/<id>/... (licensing/mocks.py; management is under /api/licensing/mocks).
+app.include_router(mocks.serve_router)
+
+
+class SiteCORS(CORSMiddleware):
+    """CORS for the website only, except mock APIs: they answer CORS themselves, for any origin
+    (they use no cookies), so the website-only rules are skipped for their paths alone."""
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and mocks.open_cors(scope.get("path", "")):
+            return await self.app(scope, receive, send)
+        return await super().__call__(scope, receive, send)
+
 
 _origins = [o.strip() for o in os.environ.get("DEVVY_LICENSE_CORS", "https://thedevvy.com,https://www.thedevvy.com").split(",") if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["POST"], allow_headers=["Content-Type"], max_age=600)
+app.add_middleware(SiteCORS, allow_origins=_origins, allow_methods=["POST"], allow_headers=["Content-Type"], max_age=600)
 
 
 @app.get("/api/licensing/health")

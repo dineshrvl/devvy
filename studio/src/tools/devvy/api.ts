@@ -37,6 +37,7 @@ export default [
         'The cookie jar, HTTP/2 option, WebSocket and SSE relay and gRPC steps need a current Devvy backend. If one of them says "Restart the Devvy backend", the backend that is running was started before the feature was installed.',
         'Chosen files are not kept after the app restarts: choose them again. A file sent through the backend can be up to 100 MB. Response bodies over 5 MB are not handed to scripts.',
         'The collection and history are stored in this browser\'s storage on this device, not on a server. History keeps no secret values and drops request bodies over 100,000 characters. The last response is not kept when the app closes.',
+        'Mock: once a response has arrived, the Mock button opens the Mock API screen with a new endpoint that answers like it (same method, path, status, content type and body). Run the mock on this computer, or publish it as a shareable link that expires after 1 hour to 30 days. Then point this tester, or your app, at the mock\'s address.',
       ],
     },
   }),

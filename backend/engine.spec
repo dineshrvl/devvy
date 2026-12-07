@@ -4,7 +4,7 @@
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ours = []
-for pkg in ("studio", "connectors", "licensing", "database", "services", "scheduling"):
+for pkg in ("studio", "connectors", "licensing", "database", "services", "scheduling", "mockapi"):
     ours += collect_submodules(pkg)
 
 hidden = ours + [

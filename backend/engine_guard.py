@@ -12,6 +12,9 @@ by the desktop app or the VS Code extension (DEVVY_ENGINE_KEY set), every reques
 GET /api/ (the health check) and CORS preflights need no key: they reveal nothing and do nothing.
 Webhooks (POST /api/hooks/<id>/<token>) need no key either: each carries its own random 32-byte token,
 checked by the route (scheduling/routes.py), so a script on this computer can start a schedule.
+Local mock APIs (/api/studio/mock/<id>/..., studio/mock_routes.py) need no key either, so the user's
+own programs and pages can call them: each mock's id is 20 random hex characters, they only answer
+on 127.0.0.1 (the Host check still applies), and they return only what the user typed into the mock.
 Without DEVVY_ENGINE_KEY (development, Docker, tests) the guard is off.
 
 Remote runner (DEVVY_ENGINE_REMOTE=1, set by `devvy-engine --remote`, docs/workflows-scheduling.md):
@@ -30,6 +33,7 @@ from typing import Optional
 HEADER = b"x-devvy-key"
 OPEN_PATHS = {"/api", "/api/"}
 HOOKS_PREFIX = "/api/hooks/"
+MOCK_PREFIX = "/api/studio/mock/"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
@@ -43,6 +47,14 @@ def _is_hook(path: str) -> bool:
         return False
     parts = path[len(HOOKS_PREFIX):].split("/")
     return len(parts) == 2 and all(p and p not in (".", "..") and "\\" not in p for p in parts)
+
+
+def _is_mock(path: str) -> bool:
+    """/api/studio/mock/<20 hex>[/...]: a local mock being called (never the _manage routes)."""
+    if not path.startswith(MOCK_PREFIX):
+        return False
+    mock_id = path[len(MOCK_PREFIX):].split("/", 1)[0]
+    return len(mock_id) == 20 and all(c in "0123456789abcdef" for c in mock_id)
 
 
 def remote() -> bool:
@@ -79,6 +91,8 @@ class EngineGuard:
             return await self.app(scope, receive, send)
         if scope["type"] == "http" and method == "POST" and _is_hook(path):
             return await self.app(scope, receive, send)  # the route checks the webhook's own token
+        if scope["type"] == "http" and not self.remote and _is_mock(path):
+            return await self.app(scope, receive, send)  # a local mock: its random id is the secret
         given = headers.get(HEADER, b"")
         if not given and self.remote:
             auth = headers.get(b"authorization", b"")

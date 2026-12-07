@@ -42,7 +42,7 @@ describe('modes that use the backend when it is running say so', () => {
       const flagged = tool.needsBackend || tool.usesBackendWhenAvailable || modes.some((m) => m.usesBackendWhenAvailable || m.runsOn === 'backend');
       expect(flagged, file).toBe(true);
     }
-    expect(reaching.sort()).toEqual(['./browser.ts', './http-client.tsx']);
+    expect(reaching.sort()).toEqual(['./browser.ts', './http-client.tsx', './mock-api.ts']);
   });
 });
 
