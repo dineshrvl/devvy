@@ -18,7 +18,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | Request a tool: goes to the public roadmap, where people vote | Free |
 | Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Free |
 | One-click setup of the engine that runs the heavy tools, started and stopped with VS Code | Free |
-| New tools as soon as they ship | Free |
+| New tools: early access in Pro, then free for everyone a few weeks later | Free and Pro |
 | Batch and automation (whole folders, watch folders, schedules), AI tool authoring with your own key, sync across your devices, split view, pinned tabs | Pro, coming soon |
 | Early builds and prioritised tool requests | Pro |
 | Company workspace and your organisation's own tools | Enterprise, early access |
@@ -97,7 +97,7 @@ Tools run on your computer. Nothing is sent anywhere unless a tool says it uses 
 
 ## Tools are never finished
 
-Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools reach everyone, Free included, as soon as they ship.
+Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools come to Pro first as early access, then to everyone, Free included, a few weeks later.
 
 ## Links
 
