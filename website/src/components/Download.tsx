@@ -57,6 +57,10 @@ export function Download() {
               Free to install, with every tool. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
               <a href={DOWNLOADS.releasesPage} data-track="download" data-platform="releases-page" className="ml-1 text-accent hover:underline">All releases and checksums</a>
             </p>
+            <p className="mt-3 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5 text-fg-muted">
+              <span className="font-medium text-fg">Not code-signed yet.</span> The first time you open it, Windows shows “Windows protected your PC” (click <b>More info → Run anyway</b>) and macOS asks you to confirm in <b>System Settings → Privacy &amp; Security → Open Anyway</b>. It is the same app either way; signing is on our roadmap.
+              <a href={`${SITE.github}/blob/main/docs/guide/install.md`} className="ml-1 text-accent hover:underline">Step-by-step install guide</a>
+            </p>
           </div>
 
           <div className="flex flex-col gap-6">
