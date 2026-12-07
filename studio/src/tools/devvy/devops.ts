@@ -166,7 +166,7 @@ export default [
     keywords: ['run code', 'execute', 'python', 'javascript', 'java', 'go', 'rust', 'compiler', 'playground', 'repl', 'piston', 'judge0', 'stdin', 'bash'],
     view: () => import('./_views/CodeExecutor'),
     help: {
-      summary: 'Runs a short program and shows what it printed, without setting up a project. Choose where it runs: inside the app (JavaScript only), on this computer through the backend, or on a code execution server you have added in Connections.',
+      summary: 'Runs a short program and shows what it printed, without setting up a project. Choose where it runs: inside the app (JavaScript, TypeScript, Python, Ruby, Lua and R), on this computer through the backend, or on a code execution server you have added in Connections.',
       steps: [
         'Choose where to run in the first list: This app, This computer, or a host from Connections.',
         'Choose the language. Languages the chosen place cannot run are marked "not available here".',
@@ -174,7 +174,8 @@ export default [
         'Set a time limit and choose Run, or press Ctrl/Cmd+Enter in the editor. The output shows stdout, stderr, the exit code (0 means success) and the time taken.',
       ],
       notes: [
-        'This app: needs nothing. JavaScript runs in a Web Worker with the browser\'s JavaScript and network access, but no files and no Node.js modules. Read input with readline(); arguments are in the array args.',
+        'This app: needs nothing. JavaScript runs in a Web Worker with the browser\'s JavaScript and network access, but no files and no Node.js modules. Read input with readline(); arguments are in the array args. TypeScript runs the same way once its types are removed (they are not checked).',
+        'Python, Ruby, Lua and R also run inside the app, compiled to WebAssembly (Pyodide, ruby.wasm, wasmoon and webR) and downloaded from a CDN the first time; the browser keeps them. Python installs packages such as numpy and pandas when they are imported. Other languages (Go, Rust, C, C++, Java and the rest) run on this computer in the desktop app or VS Code, or on a Piston or Judge0 host.',
         'This computer: needs the Devvy backend running (by default at http://127.0.0.1:8001) and the language\'s command on the PATH of that machine: python3 or python; node, deno or bun; deno, bun, tsx or node for TypeScript; bash (on Windows: Git Bash, from Git for Windows); pwsh or powershell; go; rustc; cc; c++; java; ruby; php; perl; swift; lua; Rscript. The screen checks which are installed. Kotlin and C# run on a host only.',
         'This computer runs the code as your user with full access to your files and network. Only run code you trust. Other tools keep working while it runs; the time limit ends a program that runs too long.',
         'A host: add its API URL under Code execution hosts in Connections. It must be a Piston or Judge0 server (two open-source code-running services); the screen detects which and lists the languages it has. Your code, input and arguments are sent to that host.',

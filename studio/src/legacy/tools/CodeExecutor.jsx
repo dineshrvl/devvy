@@ -5,8 +5,9 @@ import {
   Segmented, Select, TextInput, Toolbar, cn, editorOptions, useBackend, ConnectionsButton,
 } from '@/kit';
 import { CONNECTION_KEYS, resolveConnection } from '@/lib/connections';
-import { LANGUAGES, detectHost, languageById, localCommand, parseAnsi, probeLocal, runInBrowser, runLocal, runRemote, stripAnsi } from '@/apitools/runner';
+import { BROWSER_LANGUAGES, LANGUAGES, detectHost, languageById, localCommand, parseAnsi, probeLocal, runInBrowser, runLocal, runRemote, stripAnsi } from '@/apitools/runner';
 import { explain } from '@/observe/transport';
+import { HOSTED } from '~/platform/hosted';
 import { MissingConnVars, useConnection, useTabData } from '@/observe/ui';
 
 async function postBackend(path, body, signal) {
@@ -48,7 +49,8 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
 
   const language = languageById(data.language ?? 'javascript');
   const code = data.codes?.[language.id] ?? language.template;
-  const engine = data.engine ?? 'browser';
+  // The web app has no backend of its own: a saved "This computer" choice falls back to the app.
+  const engine = HOSTED && data.engine === 'local' ? 'browser' : (data.engine ?? 'browser');
   const timeoutSec = Number(data.timeoutSec ?? 10);
   const host = engine.startsWith('host:') ? list.find((c) => `host:${c.id}` === engine) : null;
   const hostInfo = host ? hosts[host.id] : null;
@@ -69,20 +71,22 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const engines = useMemo(() => [
-    { value: 'browser', label: 'This app (JavaScript only)' },
-    { value: 'local', label: 'This computer' },
+    { value: 'browser', label: 'This app (in the browser)' },
+    ...(HOSTED ? [] : [{ value: 'local', label: 'This computer' }]),
     ...list.filter((c) => c.apiUrl).map((c) => ({ value: `host:${c.id}`, label: c.name || c.apiUrl })),
   ], [list]);
 
   const canRun = (lang) => {
-    if (engine === 'browser') return lang.id === 'javascript';
+    if (engine === 'browser') return BROWSER_LANGUAGES.includes(lang.id);
     if (engine === 'local') return !!local && !!localCommand(lang, local);
     return !!hostInfo?.languages?.[lang.id];
   };
   const langChoices = LANGUAGES.map((l) => ({ value: l.id, label: canRun(l) ? l.name : `${l.name} (not available here)` }));
 
   const why = (() => {
-    if (engine === 'browser') return language.id === 'javascript' ? null : `Only JavaScript runs inside the app. Choose "This computer" or a host to run ${language.name}.`;
+    if (engine === 'browser') return BROWSER_LANGUAGES.includes(language.id) ? null
+      : HOSTED ? `JavaScript, TypeScript, Python, Ruby, Lua and R run here in the browser. ${language.name} runs in the free desktop app or VS Code, or on a Piston or Judge0 host you add in Connections.`
+      : `JavaScript, TypeScript, Python, Ruby, Lua and R run inside the app. Choose "This computer" or a host to run ${language.name}.`;
     if (engine === 'local') {
       if (backend.up === false) return `The Devvy backend is not running (${BACKEND_URL}), so nothing can be started on this computer.`;
       if (local === null) return 'Checking which interpreters are installed...';
@@ -135,7 +139,9 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
       </Toolbar>
       <MissingConnVars names={engine.startsWith('host:') ? missing : []} />
       <div className="border-b border-line bg-panel px-3 py-1.5">
-        {engine === 'browser' ? <Note>Runs in a Web Worker inside this app. It has the browser's JavaScript and network access, but no files and no Node.js modules. Input is read with <code className="font-mono">readline()</code>.</Note>
+        {engine === 'browser' ? <Note>{language.id === 'javascript' || language.id === 'typescript'
+          ? <>Runs in a Web Worker inside this app, with the browser's JavaScript and network access but no files and no Node.js modules. Input is read with <code className="font-mono">readline()</code>.{language.id === 'typescript' ? ' Types are removed, not checked.' : ''}</>
+          : <>Runs inside this app: the language is compiled to WebAssembly and downloaded the first time (the browser keeps it). Nothing is uploaded. Input and arguments work as usual; there is no access to your files.{language.id === 'python' ? ' Packages such as numpy and pandas install themselves when imported.' : ''}</>}</Note>
           : engine === 'local' ? <Note tone="warn">Runs on this computer as your user through the Devvy backend, with full access to your files and network. Only run code you trust. Stop does not end a program that has started; the time limit does.</Note>
           : <Note tone="warn">The code, input and arguments are sent to <code className="font-mono">{host?.apiUrl}</code> and run there with that host's permissions.</Note>}
         {why && <Note tone="danger" className="mt-1.5">{why}</Note>}

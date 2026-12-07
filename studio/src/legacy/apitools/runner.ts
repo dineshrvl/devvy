@@ -199,9 +199,177 @@ self.onmessage = async (ev) => {
   } catch (e) { out('e')(e && e.stack ? e.stack : String(e)); postMessage({ t: 'x', code: 1 }); }
 };`;
 
+/* ------------------------------ Python in the browser ---------------------------------- */
+
+/** Pyodide (CPython compiled to WebAssembly), loaded from jsDelivr the first time Python runs. */
+export const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
+/** Languages that run inside the app, with no backend: JavaScript, and Python through Pyodide. */
+export const BROWSER_LANGUAGES = ['javascript', 'typescript', 'python', 'ruby', 'lua', 'r'];
+
+export const PY_WORKER_SOURCE = `
+importScripts(${JSON.stringify(PYODIDE_BASE)} + 'pyodide.js');
+const ready = loadPyodide({ indexURL: ${JSON.stringify(PYODIDE_BASE)} });
+ready.then(() => postMessage({ t: 'ready' }), (e) => postMessage({ t: 'fail', s: String(e && e.message || e) }));
+onmessage = async (ev) => {
+  const py = await ready;
+  postMessage({ t: 'start' });
+  const { code, stdin, args } = ev.data;
+  py.setStdout({ batched: (s) => postMessage({ t: 'o', s: s + '\\n' }) });
+  py.setStderr({ batched: (s) => postMessage({ t: 'e', s: s + '\\n' }) });
+  const lines = String(stdin || '').split('\\n'); let i = 0;
+  py.setStdin({ stdin: () => (i < lines.length && !(i === lines.length - 1 && lines[i] === '') ? lines[i++] : undefined) });
+  const g = py.toPy({ __name__: '__main__' });
+  try {
+    await py.loadPackagesFromImports(code, { messageCallback: () => {} });
+    py.globals.set('__devvy_args', py.toPy(args || []));
+    py.runPython('import sys\\nsys.argv = ["main.py", *__devvy_args]');
+    await py.runPythonAsync(code, { globals: g });
+    postMessage({ t: 'x', code: 0 });
+  } catch (e) {
+    const msg = String(e && e.message || e);
+    const exit = /SystemExit: ?(\\d*)/.exec(msg);
+    if (exit) { postMessage({ t: 'x', code: Number(exit[1] || 0) }); return; }
+    // Hide Pyodide's own frames: the traceback starts at the user's code, as in CPython.
+    const at = msg.indexOf('  File "<exec>"');
+    const clean = at > 0 && msg.startsWith('Traceback') ? 'Traceback (most recent call last):\\n' + msg.slice(at).replace(/"<exec>"/g, '"main.py"') : msg;
+    postMessage({ t: 'e', s: clean.endsWith('\\n') ? clean : clean + '\\n' }); postMessage({ t: 'x', code: 1 });
+  } finally { g.destroy(); }
+};`;
+
+/* Ruby (ruby.wasm), Lua (wasmoon) and R (webR): each in a module worker, loaded from a CDN the first time. */
+const RUBY_WORKER_SOURCE = `import { DefaultRubyVM } from 'https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser/+esm';
+const mod = WebAssembly.compileStreaming(fetch('https://cdn.jsdelivr.net/npm/@ruby/3.4-wasm-wasi@2.10.1/dist/ruby+stdlib.wasm'));
+onmessage = async (ev) => {
+  const { code, stdin, args } = ev.data;
+  const log = console.log, warn = console.warn;
+  const line = (a) => { const s = a.join(' '); return s.endsWith('\\n') ? s : s + '\\n'; };
+  console.log = (...a) => postMessage({ t: 'o', s: line(a) });
+  console.warn = (...a) => postMessage({ t: 'e', s: line(a) });
+  try {
+    const { vm } = await DefaultRubyVM(await mod, { consolePrint: true });
+    postMessage({ t: 'start' });
+    vm.eval('require "stringio"; $stdout.sync = true');
+    vm.eval('$stdin = StringIO.new(' + JSON.stringify(stdin || '') + '); ARGV.replace(' + JSON.stringify(args || []) + '); module Kernel; def gets(*a) = $stdin.gets(*a); def readlines(*a) = $stdin.readlines(*a); end');
+    try { vm.eval(code); postMessage({ t: 'x', code: 0 }); }
+    catch (e) { const m = String(e && e.message || e); const ex = /SystemExit|exit/.test(m) && /status[: ]+(\\d+)/.exec(m); postMessage({ t: 'e', s: m + '\\n' }); postMessage({ t: 'x', code: ex ? Number(ex[1]) : 1 }); }
+  } catch (e) { postMessage({ t: 'e', s: 'Ruby could not load: ' + (e && e.message || e) + '\\n' }); postMessage({ t: 'x', code: 1 }); }
+  finally { console.log = log; console.warn = warn; }
+};`;
+const LUA_WORKER_SOURCE = `import { LuaFactory } from 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/+esm';
+const factory = new LuaFactory('https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/glue.wasm');
+onmessage = async (ev) => {
+  const { code, stdin, args } = ev.data;
+  const lua = await factory.createEngine();
+  postMessage({ t: 'start' });
+  try {
+    lua.global.set('print', (...a) => postMessage({ t: 'o', s: a.map((x) => x === null || x === undefined ? 'nil' : String(x)).join('\\t') + '\\n' }));
+    const lines = String(stdin || '').split('\\n'); let i = 0;
+    lua.global.set('__devvy_read', () => (i < lines.length && !(i === lines.length - 1 && lines[i] === '') ? lines[i++] : null));
+    lua.global.set('arg', args || []);
+    lua.global.set('__devvy_write', (s) => postMessage({ t: 'o', s: String(s) }));
+    await lua.doString('io.read = function() return __devvy_read() end; io.write = function(...) local t = {...}; for i=1,#t do t[i]=tostring(t[i]) end; __devvy_write(table.concat(t)) end');
+    await lua.doString(code);
+    postMessage({ t: 'x', code: 0 });
+  } catch (e) { postMessage({ t: 'e', s: String(e && e.message || e) + '\\n' }); postMessage({ t: 'x', code: 1 }); }
+  finally { lua.global.close(); }
+};`;
+const R_WORKER_SOURCE = `import { WebR } from 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
+const webR = new WebR({ baseUrl: 'https://webr.r-wasm.org/v0.6.1/' });
+const ready = webR.init();
+onmessage = async (ev) => {
+  const { code } = ev.data;
+  await ready;
+  postMessage({ t: 'start' });
+  const shelter = await new webR.Shelter();
+  try {
+    const res = await shelter.captureR(code, { withAutoprint: true, captureStreams: true, captureConditions: false });
+    for (const o of res.output) postMessage({ t: o.type === 'stderr' ? 'e' : 'o', s: String(o.data) + '\\n' });
+    postMessage({ t: 'x', code: 0 });
+  } catch (e) { postMessage({ t: 'e', s: String(e && e.message || e) + '\\n' }); postMessage({ t: 'x', code: 1 }); }
+  finally { shelter.purge(); }
+};`;
+
+const WASM_WORKERS: Record<string, { source: string; module: boolean; name: string; size: string }> = {
+  python: { source: PY_WORKER_SOURCE, module: false, name: 'Python (Pyodide)', size: 'about 10 MB' },
+  ruby: { source: RUBY_WORKER_SOURCE, module: true, name: 'Ruby (ruby.wasm)', size: 'about 30 MB' },
+  lua: { source: LUA_WORKER_SOURCE, module: true, name: 'Lua (wasmoon)', size: 'under 1 MB' },
+  r: { source: R_WORKER_SOURCE, module: true, name: 'R (webR)', size: 'about 30 MB' },
+};
+
+const live = new Map<string, { worker: Worker; url: string; loaded: boolean }>();
+function wasmWorker(lang: string) {
+  let w = live.get(lang);
+  if (!w) {
+    const spec = WASM_WORKERS[lang];
+    const url = URL.createObjectURL(new Blob([spec.source], { type: 'text/javascript' }));
+    w = { worker: new Worker(url, spec.module ? { type: 'module' } : undefined), url, loaded: false };
+    live.set(lang, w);
+  }
+  return w;
+}
+function dropWasmWorker(lang: string) {
+  const w = live.get(lang);
+  if (!w) return;
+  w.worker.terminate(); URL.revokeObjectURL(w.url); live.delete(lang);
+}
+
+/** A language compiled to WebAssembly, in a Web Worker. It stays loaded between runs; a stop or time-out starts afresh. */
+function runWasmInBrowser(r: RunRequest): Promise<RunResult> {
+  const lang = r.language;
+  const spec = WASM_WORKERS[lang];
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const w = wasmWorker(lang);
+    const first = !w.loaded;
+    let stdout = ''; let stderr = '';
+    const limit = Math.min(Math.max(r.timeoutSec ?? 10, 1), 120);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The first run downloads Python (about 10 MB, then cached by the browser): allow it a minute.
+    const loadTimer = setTimeout(() => { stderr += `${spec.name} did not load within 90 s. Check the connection and try again.\n`; finish(null, true); }, 90_000);
+    const finish = (exitCode: number | null, reset = false, extra: Partial<RunResult> = {}) => {
+      clearTimeout(timer); clearTimeout(loadTimer);
+      w.worker.onmessage = null; w.worker.onerror = null;
+      if (reset) dropWasmWorker(lang);
+      resolve({ stdout, stderr, exitCode, ms: Date.now() - started,
+        note: `Ran with ${spec.name} in a Web Worker inside this app${first ? `; the first run downloads it (${spec.size}), then the browser keeps it` : ''}`, ...extra });
+    };
+    r.signal?.addEventListener('abort', () => { stderr += 'Stopped.\n'; finish(null, true); });
+    w.worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.t === 'ready') { w.loaded = true; return; }
+      if (m.t === 'fail') { stderr += `${spec.name} could not load: ${m.s}\n`; finish(1, true); return; }
+      if (m.t === 'start') {
+        w.loaded = true; clearTimeout(loadTimer);
+        timer = setTimeout(() => { stderr += `Stopped: the ${limit} s time limit was reached.\n`; finish(null, true, { timedOut: true }); }, limit * 1000);
+        return;
+      }
+      if (m.t === 'o') stdout += m.s; else if (m.t === 'e') stderr += m.s; else if (m.t === 'x') finish(m.code);
+      if (stdout.length + stderr.length > 5_000_000) { stderr += 'Stopped: more than 5 MB of output.\n'; finish(null, true); }
+    };
+    w.worker.onerror = (e) => { stderr += `${e.message}\n`; finish(1, true); };
+    w.worker.postMessage({ code: r.code, stdin: r.stdin ?? '', args: r.args ?? [] });
+  });
+}
+
+/** TypeScript: types are stripped (sucrase, loaded from a CDN the first time), then it runs as JavaScript. */
+async function runTypeScriptInBrowser(r: RunRequest): Promise<RunResult> {
+  const sucraseUrl = 'https://esm.sh/sucrase@3.35.1?bundle';
+  let js: string;
+  try {
+    const { transform } = await import(/* @vite-ignore */ sucraseUrl);
+    js = transform(r.code, { transforms: ['typescript'], disableESTransforms: true }).code;
+  } catch (e) {
+    return { stdout: '', stderr: `TypeScript: ${(e as Error).message}\n`, exitCode: 1, ms: 0, note: 'TypeScript is converted to JavaScript inside this app' };
+  }
+  const res = await runInBrowser({ ...r, language: 'javascript', code: js });
+  return { ...res, note: 'Types removed, then ran as JavaScript in a Web Worker inside this app (types are not checked)' };
+}
+
 export function runInBrowser(r: RunRequest): Promise<RunResult> {
+  if (r.language === 'typescript') return runTypeScriptInBrowser(r);
+  if (WASM_WORKERS[r.language]) return runWasmInBrowser(r);
   return new Promise((resolve, reject) => {
-    if (r.language !== 'javascript') { reject(new Error('Only JavaScript can run inside this app. Choose another engine for other languages.')); return; }
+    if (r.language !== 'javascript') { reject(new Error('This language does not run inside this app. Choose another engine for it.')); return; }
     const started = Date.now();
     const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
     const worker = new Worker(url);
