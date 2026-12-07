@@ -7,6 +7,8 @@ each run is its own release and "latest" always names the newest build.
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -22,8 +24,16 @@ def call(method, url, data=None, ctype="application/json"):
     req = urllib.request.Request(url, data=body, method=method, headers={
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28", "Content-Type": ctype})
-    with urllib.request.urlopen(req, timeout=1800) as r:
-        return json.loads(r.read() or b"{}")
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=1800) as r:
+                return json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            # Say why GitHub refused (permissions, rate limit, billing, rules), then retry the passing kinds.
+            print(f"GitHub {method} {url.split('?')[0]} -> {e.code}: {e.read()[:600].decode('utf-8', 'replace')}", file=sys.stderr, flush=True)
+            if e.code not in (403, 429, 500, 502, 503) or attempt == 3:
+                raise
+            time.sleep(60 * (attempt + 1))
 
 
 notes = (f"Devvy Studio {version}, build {run}.\n\n"
