@@ -15,6 +15,8 @@ export const SITE = {
   github: 'https://github.com/dineshrvl/devvy',
   /** PLACEHOLDER: support / sales address. */
   email: 'admin@thedevvy.com',
+  /** Free email updates about new tools (backend/licensing/updates.py). */
+  updatesApi: 'https://api.thedevvy.com/api/licensing/updates/subscribe',
 };
 
 const RELEASES = 'https://github.com/dineshrvl/devvy/releases/latest';

@@ -2,6 +2,7 @@ import { DOWNLOADS, LICENSING, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Logo, ThemeButton } from './Nav';
 import { Container } from './ui';
+import { UpdatesForm } from './UpdatesForm';
 
 /** One row: what is not in the top menu, plus the few legal links. */
 const LINKS: [string, string][] = [
@@ -13,6 +14,13 @@ const LINKS: [string, string][] = [
 export function Footer() {
   return (
     <footer className="border-t border-line bg-panel/60">
+      <Container className="flex flex-col gap-3 border-b border-line py-5 md:flex-row md:items-start md:justify-between">
+        <div>
+          <div className="text-sm font-semibold text-fg">New tools, in your inbox</div>
+          <p className="mt-0.5 text-xs leading-5 text-fg-muted">New tools arrive every few weeks. Hear about them first.</p>
+        </div>
+        <UpdatesForm where="footer" className="md:w-[28rem]" />
+      </Container>
       <Container className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Logo />

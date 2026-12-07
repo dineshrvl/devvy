@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import { SITE } from './config';
 import { installTry } from './try';
+import { installUpdates } from './updates';
 
 const root = document.getElementById('root')!;
 const app = <React.StrictMode><App path={window.location.pathname} /></React.StrictMode>;
@@ -12,3 +13,4 @@ if (root.firstElementChild) hydrateRoot(root, app);
 else createRoot(root).render(app);
 
 installTry(new URL(SITE.appUrl).origin);
+installUpdates(SITE.updatesApi);
