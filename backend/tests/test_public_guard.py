@@ -108,7 +108,6 @@ def test_forwarded_for_uses_last_entry():
 
 def test_server_wires_guard(monkeypatch, tmp_path):
     monkeypatch.setenv("DEVVY_PUBLIC", "1")
-    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-secret")
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path}/t.db")
     import importlib, sys
     sys.modules.pop("server", None)

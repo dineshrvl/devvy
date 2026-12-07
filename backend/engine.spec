@@ -4,18 +4,18 @@
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ours = []
-for pkg in ("studio", "connectors", "licensing", "database", "services", "scheduling"):
+for pkg in ("studio", "connectors", "licensing", "services", "scheduling"):
     ours += collect_submodules(pkg)
 
 hidden = ours + [
-    "server", "auth", "public_guard", "engine_guard",
-    "aiosqlite", "sqlalchemy.dialects.sqlite", "croniter",
+    "server", "collections_routes", "public_guard", "engine_guard",
+    "croniter",
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",
     "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on",
     # Standard library for the Run Python step when the computer has no Python (--run-python)
     "csv", "statistics", "decimal", "fractions", "random", "textwrap", "difflib", "pprint", "heapq",
     "bisect", "calendar", "zoneinfo", "sqlite3", "html.parser", "xml.etree.ElementTree", "urllib.request",
-] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends") + collect_submodules("passlib.handlers")
+] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends")
 
 datas = [
     ("version.json", "."),

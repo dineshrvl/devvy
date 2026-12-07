@@ -4,22 +4,16 @@ boto3>=1.34.129
 requests-oauthlib>=2.0.0
 cryptography>=42.0.8
 python-dotenv>=1.0.1
-pymongo==4.5.0
 pydantic>=2.6.4
 email-validator>=2.2.0
-pyjwt>=2.10.1
-bcrypt==4.1.3
-passlib>=1.7.4
 tzdata>=2024.2
 # Scheduled workflows and Cron Manager jobs (scheduling/timing.py)
 croniter>=2.0.0
-motor==3.3.1
 pytest>=8.0.0
 black>=24.1.1
 isort>=5.13.2
 flake8>=7.0.0
 mypy>=1.8.0
-python-jose>=3.3.0
 requests>=2.31.0
 pandas>=2.2.0
 numpy>=1.26.0
@@ -29,12 +23,7 @@ typer>=0.9.0
 grpcio>=1.60.0
 grpcio-tools>=1.60.0
 protobuf>=4.25.0
-sqlalchemy>=2.0.0
-aiosqlite>=0.19.0
-greenlet
 razorpay>=1.4.1
-psycopg2-binary>=2.9.9
-asyncpg>=0.29.0
 httpx[http2]>=0.27
 socksio>=1.0
 # Studio tool routes (/api/studio/*). Versions are the ones the desktop build ships (THIRD_PARTY_PYTHON.json).

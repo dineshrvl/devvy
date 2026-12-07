@@ -4,7 +4,7 @@
  * the collection routes (the desktop app's own backend, a self-hosted one), it is used instead.
  * The hosted web app's public backend answers 404 for these routes, so there the device is used.
  *
- * Both stores keep the backend's data shapes (backend/auth.py Collection, Folder, SavedItem).
+ * Both stores keep the backend's data shapes (backend/collections_routes.py).
  *
  * TODO(workspace sync): collections saved on this device are not merged into a backend that
  * appears later, nor the other way round. Each store shows its own data. The future workspace
