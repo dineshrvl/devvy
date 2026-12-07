@@ -1,52 +1,73 @@
 import { useState } from 'react';
-import { ArrowRight, Download, MousePointerClick } from 'lucide-react';
+import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Search, Sparkles } from 'lucide-react';
 import { SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
 import { Container, cn } from './ui';
 
+/** Proof points, each a way onward. */
+const PROOF = [
+  { icon: Lock, title: `${TOOLS.browser} tools run in your browser`, body: 'Files never leave your device.', href: '/features/#privacy' },
+  { icon: Search, title: `Browse all ${TOOLS.total} tools`, body: 'JSON, regex, PDF, images, APIs and more.', href: '/tools/' },
+  { icon: Sparkles, title: 'Free for life, no account', body: 'Every tool, unlimited. Pro for power users.', href: '/pricing/' },
+  { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, macOS, Linux; works offline.', href: '/download/' },
+];
+
+/** The home page: headline, the interactive app replica, and a row of proof points. */
 export function Hero() {
   const shell = useShell();
   const [step, setStep] = useState<number | null>(null);
   return (
-    <section id="top" className="relative overflow-hidden">
+    <section className="relative overflow-hidden">
       <div className="grid-bg pointer-events-none absolute inset-0" aria-hidden />
       <div className="pointer-events-none absolute left-1/2 top-[-220px] h-[460px] w-[900px] -translate-x-1/2 rounded-full bg-accent/12 blur-3xl" aria-hidden />
-      <Container className="relative pb-20 pt-14 sm:pt-20">
+      <Container className="relative pb-4 pt-5 sm:pt-6">
         <div className="mx-auto max-w-3xl text-center">
-          <a href="#download" className="chip mx-auto border-accent/30 bg-accent/10 font-mono text-accent">
+          <a href="/download/" className="chip mx-auto border-accent/30 bg-accent/10 font-mono text-accent">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · macOS · Linux · VS Code
           </a>
-          <h1 className="mt-6 text-4xl font-semibold tracking-tight text-fg sm:text-6xl sm:leading-[1.05]">
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-fg sm:text-5xl sm:leading-[1.08]">
             {TOOLS.total} free tools. <span className="text-accent">One workbench.</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            A free, open-source developer and document toolkit: JSON and regex tools, PDF editing, a real spreadsheet, image tools,
-            an API client and workflows, in one private window that works like your code editor. On the web, desktop and in VS Code.
+          <p className="mx-auto mt-2 max-w-[680px] text-[15px] leading-6 text-fg-muted sm:text-base sm:leading-7">
+            JSON and regex tools, PDF editing, a real spreadsheet, an API client and workflows, in one private window
+            that works like your code editor. On the web, desktop and in VS Code.
           </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
-            <a href="#download" className="btn-ghost w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Download</a>
+          <div className="mt-4 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a href={SITE.appUrl} className="btn-primary w-full px-5 py-2.5 sm:w-auto">Open the app, no signup<ArrowRight size={16} /></a>
+            <a href="/download/" className="btn-ghost w-full px-5 py-2.5 sm:w-auto"><Download size={16} />Download</a>
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Free. {TOOLS.browser} of {TOOLS.total} tools run entirely in your browser, and your files never leave your device.</p>
         </div>
 
-        <div className="mx-auto mt-12 max-w-6xl">
-          <div className="mb-3 flex items-center justify-center gap-2 text-xs text-fg-subtle">
-            <MousePointerClick size={14} className="text-accent" />This is the real layout. Click anything, or take the tour:
-          </div>
-          <div className="mb-4 flex flex-wrap justify-center gap-1.5" role="toolbar" aria-label="Tour">
-            {TOUR.map((t, i) => (
-              <button key={t.label} type="button" onClick={() => { t.run(shell); setStep(i); }}
-                className={cn('inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors',
+        <div className="mx-auto mt-5 max-w-6xl">
+          <div className="mb-2 hidden flex-wrap items-center justify-center gap-1.5 sm:flex" role="toolbar" aria-label="Tour">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-2xs text-fg-subtle"><MousePointerClick size={13} className="text-accent" />The real layout. Click anything, or try:</span>
+            {TOUR.slice(0, 6).map((t, i) => (
+              <button key={t.label} type="button" title={t.hint} onClick={() => { t.run(shell); setStep(i); }}
+                className={cn('inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-2xs transition-colors',
                   step === i ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-panel text-fg-muted hover:border-line-strong hover:text-fg')}>
-                <t.icon size={13} />{t.label}
+                <t.icon size={12} />{t.label}
               </button>
             ))}
+            <a href="/features/" className="ml-1 inline-flex items-center gap-1 text-2xs font-medium text-accent hover:underline">All features<ArrowRight size={12} /></a>
           </div>
-          <AppShell s={shell} />
-          <p className="mt-3 min-h-[20px] text-center text-xs text-fg-muted" aria-live="polite">{step !== null ? TOUR[step].hint : ' '}</p>
+          <AppShell s={shell} height="h-[440px] sm:h-[clamp(320px,calc(100vh-480px),430px)]" />
+          <p className="sr-only" aria-live="polite">{step !== null ? TOUR[step].hint : ''}</p>
         </div>
+
+        <ul className="mx-auto mt-3 grid max-w-6xl grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+          {PROOF.map((p) => (
+            <li key={p.title}>
+              <a href={p.href} className="group flex items-start gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-hover/50">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><p.icon size={14} /></span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 text-[13px] font-semibold leading-5 text-fg group-hover:text-accent">{p.title}<ArrowRight size={12} className="opacity-0 transition-opacity group-hover:opacity-100" /></span>
+                  <span className="block text-xs leading-5 text-fg-muted">{p.body}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </Container>
     </section>
   );

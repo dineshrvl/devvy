@@ -9,7 +9,7 @@
   <a href="https://app.thedevvy.com"><strong>Open the web app</strong></a> ·
   <a href="https://github.com/dineshrvl/devvy/releases/latest"><strong>Download (Windows, Linux, VS Code)</strong></a> ·
   <a href="docs/guide/README.md"><strong>User guide</strong></a> ·
-  <a href="https://thedevvy.com/#contact"><strong>Contact</strong></a>
+  <a href="https://thedevvy.com/contact/"><strong>Contact</strong></a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 
 ---
 
-> Questions, Enterprise quotes or custom tools: [admin@thedevvy.com](mailto:admin@thedevvy.com) or the [contact form](https://thedevvy.com/#contact).
+> Questions, Enterprise quotes or custom tools: [admin@thedevvy.com](mailto:admin@thedevvy.com) or the [contact form](https://thedevvy.com/contact/).
 > Bugs and ideas: [GitHub issues](https://github.com/dineshrvl/devvy/issues).
 
 > **Status: in development.** The app runs and is extensively tested, but it has

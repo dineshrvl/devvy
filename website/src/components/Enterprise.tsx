@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { AlertTriangle, Bot, Building2, Check, CheckCircle2, FolderTree, KeyRound, Library, PackageCheck, Palette, RotateCcw, Server, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
 import { ENTERPRISE } from '../config';
-import { Container, SectionHead, Window, cn } from './ui';
+import { PageSection, SectionHead, Window, cn } from './ui';
+import { ContactForm } from './Contact';
 
 const PILLARS = [
-  { icon: Sparkles, title: 'AI tool authoring, with review', body: 'Anyone can describe a tool and let AI write it. Nothing reaches colleagues until a reviewer approves it.' },
-  { icon: ShieldCheck, title: 'Governance against tool sprawl', body: 'Approvals, duplicate detection, approved libraries with pinned versions and licence and vulnerability checks, and an owner and expiry date on every tool.' },
-  { icon: Library, title: 'Org tool library', body: 'Publish once and the tool appears in everyone’s sidebar, marked “from Acme”. Versions and staged rollout to a group first.' },
-  { icon: PackageCheck, title: 'Custom tools, shipped privately', body: 'We build a tool for your workflow. It arrives as a signed private pack that only your people receive.' },
-  { icon: Palette, title: 'White-labelling', body: 'Your name, logo and colours in the app, on your own domain, and in your own desktop installers and VS Code extension.' },
-  { icon: FolderTree, title: 'Shared workspaces', body: 'Collections, variables and workflows shared with your team instead of copied between machines.' },
-  { icon: Bot, title: 'MCP for Claude and other assistants', body: 'Your approved tools, available to AI assistants through an MCP server, with policies on who and what may call them.' },
-  { icon: KeyRound, title: 'SSO, SCIM, roles, audit log', body: 'Sign in with your identity provider, provision users automatically, and keep a record of who ran and published what.' },
-  { icon: Server, title: 'Self-hosted or hosted', body: 'Run the workspace server yourself or let us host it. Managed desktop installs, central processing, contracted support with an SLA.' },
+  { icon: Sparkles, title: 'AI tool authoring, with review', body: 'Anyone can describe a tool and let AI write it. Nothing reaches colleagues until a reviewer approves it.', short: 'AI writes the tool; a reviewer approves it before anyone gets it.' },
+  { icon: ShieldCheck, title: 'Governance against tool sprawl', body: 'Approvals, duplicate detection, approved libraries with pinned versions and licence and vulnerability checks, and an owner and expiry date on every tool.', short: 'Approvals, duplicate checks, approved libraries, owners and expiry.' },
+  { icon: Library, title: 'Org tool library', body: 'Publish once and the tool appears in everyone’s sidebar, marked “from Acme”. Versions and staged rollout to a group first.', short: 'Publish once and it is in everyone’s sidebar. Staged rollout.' },
+  { icon: PackageCheck, title: 'Custom tools, shipped privately', body: 'We build a tool for your workflow. It arrives as a signed private pack that only your people receive.', short: 'We build it; a signed private pack only your people receive.' },
+  { icon: Palette, title: 'White-labelling', body: 'Your name, logo and colours in the app, on your own domain, and in your own desktop installers and VS Code extension.', short: 'Your name, logo and colours, your domain and installers.' },
+  { icon: FolderTree, title: 'Shared workspaces', body: 'Collections, variables and workflows shared with your team instead of copied between machines.', short: 'Collections, variables and workflows shared with your team.' },
+  { icon: Bot, title: 'MCP for Claude and other assistants', body: 'Your approved tools, available to AI assistants through an MCP server, with policies on who and what may call them.', short: 'Your approved tools for AI assistants, with policies.' },
+  { icon: KeyRound, title: 'SSO, SCIM, roles, audit log', body: 'Sign in with your identity provider, provision users automatically, and keep a record of who ran and published what.', short: 'Your identity provider, auto-provisioning, a record of who did what.' },
+  { icon: Server, title: 'Self-hosted or hosted', body: 'Run the workspace server yourself or let us host it. Managed desktop installs, central processing, contracted support with an SLA.', short: 'Run it yourself or let us host it. Support with an SLA.' },
 ];
 
 type Review = 'pending' | 'approved' | 'changes';
@@ -79,45 +80,51 @@ function ReviewMock() {
 }
 
 export function Enterprise() {
+  const [view, setView] = useState<'pillars' | 'review'>('pillars');
   return (
-    <section id="enterprise" className="border-t border-line bg-panel/40 py-24">
-      <Container>
-        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_minmax(0,460px)]">
-          <div>
-            <span className="chip mb-5 border-accent/40 text-accent"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Enterprise · early access</span>
-            <SectionHead eyebrow="Enterprise" title="More than a toolkit: your company’s tool platform">
-              Your people already write little tools and scripts. Enterprise gives them one place to build, review, share and govern
-              them, and hands the approved ones to your AI assistants. It is on our roadmap and not available yet: we are building it
-              with early-access companies.
-            </SectionHead>
-            <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+    <PageSection>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:gap-10">
+        <div>
+          <span className="chip mb-2 border-accent/40 text-accent"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Enterprise · early access</span>
+          <SectionHead eyebrow="Enterprise" title="More than a toolkit: your company’s tool platform" className="max-w-none">
+            One place for your people to build, review, share and govern their tools, with the approved ones handed to your AI assistants.
+            It is on our roadmap and not available yet: we are building it with early-access companies.
+          </SectionHead>
+          <div className="mt-5 flex w-fit rounded-md border border-line bg-canvas p-0.5 text-xs font-medium" role="tablist" aria-label="Enterprise">
+            {([['pillars', 'What it includes'], ['review', 'Preview: tool review']] as const).map(([v, l]) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                className={cn('rounded px-2.5 py-1', view === v ? 'bg-raised text-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
+            ))}
+          </div>
+          {view === 'pillars' ? (
+            <ul className="mt-4 grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
               {PILLARS.map((p) => (
-                <div key={p.title} className="flex gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><p.icon size={16} /></span>
-                  <div>
-                    <div className="text-sm font-semibold text-fg">{p.title}</div>
-                    <p className="mt-1 text-sm leading-6 text-fg-muted">{p.body}</p>
+                <li key={p.title} className="flex gap-2.5" title={p.body}>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><p.icon size={14} /></span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold leading-5 text-fg">{p.title}</div>
+                    <p className="mt-0.5 text-xs leading-[18px] text-fg-muted">{p.short}</p>
                   </div>
-                </div>
+                </li>
               ))}
+            </ul>
+          ) : (
+            <div className="mt-4 max-w-xl">
+              <ReviewMock />
+              <p className="mt-2 text-center text-2xs text-fg-subtle">A preview of the planned review flow. Try Approve or Request changes.</p>
             </div>
-          </div>
-
-          <div className="lg:sticky lg:top-20">
-            <ReviewMock />
-            <p className="mt-3 text-center text-2xs text-fg-subtle">A preview of the planned review flow. Try Approve or Request changes.</p>
-            <div className="card mt-6 p-5">
-              <div className="text-sm font-semibold text-fg">No per-seat licences. One yearly quote by company size.</div>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">Pricing is by company size band (for example up to 50, 51–250, 251–1,000, 1,000+ people), not per user, so rolling Devvy out to everyone costs nothing extra. Self-hosted or hosted. Tell us your company size and how your teams use tools today, and we will send a quote.</p>
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <a href="#contact" data-topic="enterprise" className="btn-primary flex-1">Get a quote</a>
-                <a href="#contact" data-topic="enterprise" className="btn-ghost flex-1">Join early access</a>
-              </div>
-              {ENTERPRISE.bookingUrl && <a href={ENTERPRISE.bookingUrl} className="mt-3 block text-center text-xs text-accent hover:underline">Or book a call</a>}
-            </div>
-          </div>
+          )}
         </div>
-      </Container>
-    </section>
+
+        <div>
+          <div className="mb-3 rounded-xl border border-line bg-panel/60 px-4 py-3">
+            <div className="text-sm font-semibold text-fg">No per-seat licences. One yearly quote by company size.</div>
+            <p className="mt-1 text-xs leading-5 text-fg-muted">Priced by company size band (up to 50, 51–250, 251–1,000, 1,000+ people), not per user, so adding people costs nothing extra. Tell us your size and how your teams use tools, and we will send a quote or add you to early access.</p>
+            {ENTERPRISE.bookingUrl && <a href={ENTERPRISE.bookingUrl} className="mt-2 inline-block text-xs text-accent hover:underline">Or book a call</a>}
+          </div>
+          <ContactForm topic="enterprise" rows={3} />
+        </div>
+      </div>
+    </PageSection>
   );
 }

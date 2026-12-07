@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { TOOLS } from '../data/tools';
-import { Container, SectionHead } from './ui';
+import { useState } from 'react';
+import { PageSection, SectionHead, cn } from './ui';
 
 export const FAQ: { q: string; a: string }[] = [
   { q: 'Is it really free?', a: 'Yes. Free is unlimited and free for life: every tool, including the heavy ones (video and audio, OCR, Office to PDF, background removal, PDF compression), with no account, no time limit and no usage cap. It is built and offered with love, and it stays that way.' },
@@ -9,7 +10,7 @@ export const FAQ: { q: string; a: string }[] = [
   { q: 'Does anything need your servers?', a: 'No. Every tool runs on your machine, in every plan: the heavy tools install into the app’s or extension’s own folder and start when you need them. Pro’s sync goes through your own cloud storage. Your files are never sent to us.' },
   { q: 'Are my files uploaded?', a: 'No. The browser tools read and write files on your device, and you can check in your browser’s network panel. The heavy tools run on your own computer too. Cloud tools only talk to the service you connect, such as Google Drive.' },
   { q: 'How do new tools arrive?', a: 'As signed tool packs, delivered in the app without reinstalling. Pro gets each new tool first, as early access; a few weeks later it is free for everyone. The desktop app tells you when an app update is available.' },
-  { q: 'Can I get a tool built for me?', a: 'Request it in the “Request a tool” form above. Free requests go to the public roadmap, where everyone can vote; each sponsorship moves one request to the front of the queue, and Pro requests are always prioritised; Enterprise can have custom tools built and shipped privately, to your company only.' },
+  { q: 'Can I get a tool built for me?', a: 'Request it on the “Request a tool” page. Free requests go to the public roadmap, where everyone can vote; each sponsorship moves one request to the front of the queue, and Pro requests are always prioritised; Enterprise can have custom tools built and shipped privately, to your company only.' },
   { q: 'Why sponsor?', a: 'To say thanks when Free covers everything you need. It is one-time, any amount, and unlocks nothing, because nothing in Free is locked: each sponsorship moves one of your tool requests or bug reports to the front of the queue with a priority reply, and you get a Supporter badge (on the Supporters wall, in the app’s About page and on GitHub) and a mention in the release notes.' },
   { q: 'Is it open source?', a: 'Yes. Devvy is under the GNU AGPL v3 on GitHub. Pro and Enterprise features are under a separate commercial licence.' },
   { q: 'What about VS Code and Cursor?', a: 'The extension is free and includes every browser tool, run on your selection, plus Devvy’s editors for spreadsheets, PDFs and Office files. The heavy tools are free too: set up the engine in one click, and it starts and stops with VS Code. Enterprise adds your company workspace and org tools.' },
@@ -18,22 +19,40 @@ export const FAQ: { q: string; a: string }[] = [
   { q: 'Does it work offline?', a: 'The desktop app and the extension work with no connection at all. The web app keeps working for browser tools once it has loaded.' },
 ];
 
+/** One answer open at a time. Answers stay in the HTML (hidden), for search engines and find-in-page. */
 export function Faq() {
+  const [open, setOpen] = useState<number | null>(null);
   return (
-    <section id="faq" className="border-t border-line py-24">
-      <Container className="max-w-3xl">
-        <SectionHead eyebrow="FAQ" title="Questions" center />
-        <div className="mt-12 divide-y divide-line rounded-2xl border border-line bg-panel">
-          {FAQ.map(({ q, a }) => (
-            <details key={q} className="group px-6 [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-sm font-semibold text-fg">
-                {q}<ChevronDown size={16} className="shrink-0 text-fg-subtle transition-transform group-open:rotate-180" />
-              </summary>
-              <p className="-mt-1 pb-5 text-sm leading-7 text-fg-muted">{a}</p>
-            </details>
-          ))}
+    <PageSection>
+      <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-12">
+        <div className="lg:sticky lg:top-20">
+          <SectionHead eyebrow="FAQ" title="Questions">
+            About the free plan, Pro, privacy, offline use and the extension.
+          </SectionHead>
+          <div className="mt-5 hidden flex-col gap-2 text-sm lg:flex">
+            <a href="/pricing/" className="text-accent hover:underline">Compare the plans</a>
+            <a href="/contact/" className="text-accent hover:underline">Ask us something else</a>
+          </div>
         </div>
-      </Container>
-    </section>
+        <div className="divide-y divide-line rounded-xl border border-line bg-panel">
+          {FAQ.map(({ q, a }, i) => {
+            const on = open === i;
+            return (
+              <div key={q} className="px-4 sm:px-5">
+                <h2>
+                  <button type="button" id={`faq-q-${i}`} aria-expanded={on} aria-controls={`faq-a-${i}`} onClick={() => setOpen(on ? null : i)}
+                    className="flex w-full items-center justify-between gap-4 py-2.5 text-left text-sm font-medium text-fg hover:text-accent">
+                    {q}<ChevronDown size={15} className={cn('shrink-0 text-fg-subtle transition-transform', on && 'rotate-180 text-accent')} />
+                  </button>
+                </h2>
+                <div id={`faq-a-${i}`} role="region" aria-labelledby={`faq-q-${i}`} hidden={!on}>
+                  <p className="-mt-0.5 pb-3 text-sm leading-6 text-fg-muted">{a}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </PageSection>
   );
 }

@@ -8,11 +8,11 @@ import { Container, GithubMark } from '../components/ui';
 
 /** Header for the static pages: plain links only, so it works without JavaScript. */
 function StaticNav() {
-  const links: [string, string, string?][] = [['/tools/', 'All tools'], ['/#features', 'Features', 'hidden md:inline'], ['/#pricing', 'Pricing', 'hidden sm:inline'], ['/#download', 'Download', 'hidden md:inline'], ['/#faq', 'FAQ', 'hidden lg:inline']];
+  const links: [string, string, string?][] = [['/features/', 'Features', 'hidden md:inline'], ['/tools/', 'All tools'], ['/pricing/', 'Pricing', 'hidden sm:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden lg:inline'], ['/sponsor/', 'Sponsor ❤️', 'hidden lg:inline'], ['/faq/', 'FAQ', 'hidden lg:inline']];
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
       <Container className="flex h-11 items-center gap-4">
-        <Logo base="/" />
+        <Logo />
         <nav className="flex items-center" aria-label="Main">
           {links.map(([href, label, cls]) => <a key={href} href={href} className={`whitespace-nowrap rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg ${cls ?? ''}`}>{label}</a>)}
         </nav>
@@ -48,7 +48,7 @@ export function MoreStrip({ request }: { request?: string }) {
       <span>{TOOLS.total} tools, free and open source. Web app, desktop app and VS Code extension.</span>
       <span className="flex shrink-0 gap-4 whitespace-nowrap">
         <a href="/tools/" className="font-medium text-accent hover:underline">Browse all tools</a>
-        <a href={`/#request${request ? `?tool=${encodeURIComponent(request)}` : ''}`} className="font-medium text-accent hover:underline">Request a tool</a>
+        <a href={`/request/${request ? `?tool=${encodeURIComponent(request)}` : ''}`} className="font-medium text-accent hover:underline">Request a tool</a>
       </span>
     </div>
   );
@@ -61,7 +61,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main id="top">
         <Container className="py-10 sm:py-14">{children}</Container>
       </main>
-      <Footer base="/" />
+      <Footer />
     </>
   );
 }

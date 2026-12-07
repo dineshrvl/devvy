@@ -1,0 +1,57 @@
+/**
+ * The hydrated pages of the site. Each is prerendered to dist/<path>/index.html (scripts/prerender.mjs)
+ * and picked on the client from location.pathname (src/main.tsx). /tools/ is a static page (src/pages).
+ */
+export type RouteId = 'home' | 'features' | 'pricing' | 'download' | 'enterprise' | 'sponsor' | 'faq' | 'contact' | 'request';
+
+export interface Route { id: RouteId; path: string; title: string; description: string; name: string }
+
+export const ROUTES: Route[] = [
+  { id: 'home', path: '/', name: 'Home', title: '', description: '' }, // home head: homeHead() in entry-server.tsx
+  { id: 'features', path: '/features/', name: 'Features',
+    title: 'Features: workspace, workflows, spreadsheets, PDF, API client | Devvy Studio',
+    description: 'Tabs, search, favourites and variables; no-code workflows; a real spreadsheet, PDF Studio and Office conversion; a full API client; VS Code and desktop. All private.' },
+  { id: 'pricing', path: '/pricing/', name: 'Pricing',
+    title: 'Pricing: Free for life, Pro for power users, Enterprise | Devvy Studio',
+    description: 'Every tool is free with unlimited use and no account. Pro adds early access, priority support and automation. Enterprise adds custom tools, SSO and self-hosting.' },
+  { id: 'download', path: '/download/', name: 'Download',
+    title: 'Download Devvy Studio for Windows, macOS, Linux and VS Code',
+    description: 'Free desktop app for Windows, macOS and Linux that works offline, heavy tools included, and an extension for VS Code, Cursor, Windsurf and VSCodium.' },
+  { id: 'enterprise', path: '/enterprise/', name: 'Enterprise',
+    title: 'Enterprise: your company’s tool platform | Devvy Studio',
+    description: 'Custom tools shipped privately, an org tool library with review and governance, MCP for AI assistants, SSO and self-hosting. One yearly quote by company size.' },
+  { id: 'sponsor', path: '/sponsor/', name: 'Sponsor',
+    title: 'Sponsor Devvy Studio: keep the free toolkit going',
+    description: 'Devvy is free for life. Sponsor it once, any amount: get a Supporter badge, a place on the Supporters wall and one request moved to the front of the queue.' },
+  { id: 'faq', path: '/faq/', name: 'FAQ',
+    title: 'FAQ: free plan, Pro, privacy, offline and VS Code | Devvy Studio',
+    description: 'Answers about Devvy Studio: is it really free, who Pro is for, whether files are uploaded, offline use, the VS Code extension, Enterprise and open source.' },
+  { id: 'contact', path: '/contact/', name: 'Contact',
+    title: 'Contact Devvy Studio: Enterprise quotes, custom tools and support',
+    description: 'Talk to us about Enterprise quotes, custom tools for your company, Pro or the Founder licence, or help with the app. A person reads every message.' },
+  { id: 'request', path: '/request/', name: 'Request a tool',
+    title: 'Request a tool | Devvy Studio',
+    description: 'Missing a tool? Tell us what it should do. Requests go to the public roadmap; sponsors, Pro and Enterprise requests go first.' },
+];
+
+/** The route for a pathname: '/pricing', '/pricing/' and '/pricing/index.html' all match. Unknown paths give home (dev only; production serves 404.html). */
+export function routeFor(pathname: string): Route {
+  const p = pathname.replace(/index\.html$/, '').replace(/\/*$/, '/');
+  return ROUTES.find((r) => r.path === p) ?? ROUTES[0];
+}
+
+export const routePath = (id: RouteId) => ROUTES.find((r) => r.id === id)!.path;
+
+/**
+ * Old one-page links (/#pricing, /?tool=x#request, /#tool=slug) moved to their own pages. Inline in the
+ * home page's <head>, so it runs before the page paints or hydrates. Keeps the query string.
+ */
+export const HASH_REDIRECT_SCRIPT = `<script>(function(){
+var h=location.hash.slice(1);if(!h)return;var q=location.search,i=h.indexOf('?');
+if(i>=0){q=q?q+'&'+h.slice(i+1):'?'+h.slice(i+1);h=h.slice(0,i)}
+var t=/^tool=([\\w-]+)$/.exec(h);if(t){location.replace('/tools/'+t[1]+'/');return}
+var f=['features','workflows','sheetvue','cloud','pdf','api','vscode','office','workspace','privacy'];
+var m={pricing:'/pricing/',download:'/download/',contact:'/contact/',enterprise:'/enterprise/',sponsor:'/sponsor/',supporters:'/sponsor/',faq:'/faq/',tools:'/tools/',request:'/request/'};
+var to=m[h]?m[h]+q:f.indexOf(h)>=0?'/features/'+q+(h==='features'?'':'#'+h):null;
+if(to)location.replace(to);
+})();</script>`;

@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { useEffect, useRef } from 'react';
-import { Check, HardDrive, Heart, Minus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, HardDrive, Heart, HelpCircle, Minus } from 'lucide-react';
 import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
-import { Container, GithubMark, SectionHead, cn } from './ui';
+import { GithubMark, PageSection, SectionHead, cn } from './ui';
 
 type Billing = 'monthly' | 'once';
 
@@ -10,13 +9,13 @@ function Price({ price, cadence, was, offer }: { price: string; cadence: string;
   const tbd = isPlaceholderPrice(price);
   return (
     <>
-      {offer && <div className="mt-4 inline-flex self-start rounded-full bg-warn/15 px-2 py-0.5 text-2xs font-semibold text-warn">{offer}</div>}
-      <div className={cn('flex flex-wrap items-baseline gap-2', offer ? 'mt-2' : 'mt-4')}>
-        {was && <s className="text-xl font-medium text-fg-subtle" aria-label={`was ${was}`}>{was}</s>}
-        <span className="text-4xl font-semibold tracking-tight text-fg">{price}</span>
+      <div className="mt-3 flex flex-wrap items-baseline gap-2">
+        {was && <s className="text-lg font-medium text-fg-subtle" aria-label={`was ${was}`}>{was}</s>}
+        <span className="text-[32px] font-semibold leading-none tracking-tight text-fg">{price}</span>
         {tbd && <span className="chip">set at launch</span>}
+        {offer && <span className="rounded-full bg-warn/15 px-2 py-0.5 text-2xs font-semibold text-warn">{offer}</span>}
       </div>
-      <div className="mt-1 text-xs text-fg-subtle">{cadence}</div>
+      <div className="mt-1.5 text-xs text-fg-subtle">{cadence}</div>
     </>
   );
 }
@@ -26,9 +25,9 @@ function PlanCard({ p }: { p: Plan }) {
   const [billing, setBilling] = useState<Billing>(p.oneTime && !CHECKOUT.proMonthly && CHECKOUT.founderButtonId ? 'once' : 'monthly');
   const once = billing === 'once' && p.oneTime;
   return (
-    <div className={cn('relative flex flex-col rounded-2xl border bg-panel p-6', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
-      {p.highlight && <span className="absolute -top-3 left-6 rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-fg">For power users</span>}
-      {p.id === 'free' && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5 text-2xs font-semibold text-fg"><Heart size={10} className="text-danger" />Built and offered with love</span>}
+    <div className={cn('relative flex flex-col rounded-2xl border bg-panel px-5 pb-5 pt-4', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
+      {p.highlight && <span className="absolute -top-3 left-5 rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-fg">For power users</span>}
+      {p.id === 'free' && <span className="absolute -top-3 left-5 inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5 text-2xs font-semibold text-fg"><Heart size={10} className="text-danger" />Built and offered with love</span>}
       <div className="flex items-center justify-between gap-3">
         <div className="font-mono text-sm font-semibold text-fg">{p.name}</div>
         {p.oneTime && CHECKOUT.proMonthly && (
@@ -41,24 +40,20 @@ function PlanCard({ p }: { p: Plan }) {
         )}
       </div>
       {once ? <Price price={once.price} was={once.was} offer={once.offer} cadence={once.cadence} /> : <Price price={p.price} cadence={p.cadence} />}
-      <p className="mt-4 text-sm leading-6 text-fg-muted">{once ? once.detail : p.blurb}</p>
-      <dl className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5">
-        <div><dt className="inline font-medium text-fg">For: </dt><dd className="inline text-fg-muted">{p.audience}</dd></div>
-        <div><dt className="inline font-medium text-fg">Licence: </dt><dd className="inline text-fg-muted">{p.licence}</dd></div>
-      </dl>
-      <ul className="mt-5 flex-1 space-y-2.5">
+      <p className="mt-3 text-[13px] leading-5 text-fg-muted">{once ? once.detail : p.blurb}</p>
+      <ul className="mt-3 flex-1 space-y-1.5 border-t border-line pt-3">
         {p.features.map((f) => (
-          <li key={f} className="flex gap-2.5 text-sm text-fg-muted">
-            <Check size={15} className="mt-0.5 shrink-0 text-accent" />
+          <li key={f} className="flex gap-2 text-[13px] leading-5 text-fg-muted">
+            <Check size={14} className="mt-0.5 shrink-0 text-accent" />
             <span>{f}</span>
           </li>
         ))}
       </ul>
-      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">{CHECKOUT.proMonthly ? '$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.' : 'Pay once: a year of updates included, and the version you have keeps working forever. A $5 monthly plan is coming soon.'}</div>}
-      {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
+      {p.oneTime && <div className="mt-3 text-2xs leading-4 text-fg-subtle">{CHECKOUT.proMonthly ? '$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.' : 'A year of updates included; the version you have keeps working forever. A $5 monthly plan is coming soon.'}</div>}
+      {p.id === 'enterprise' && <div className="mt-3 text-2xs leading-4 text-fg-subtle">Enterprise is in early access. <a href="/enterprise/" className="text-accent hover:underline">What it includes</a></div>}
       {once && CHECKOUT.founderButtonId
-        ? <div className="mt-6"><RazorpayButton id={CHECKOUT.founderButtonId} track="buy-founder" /></div>
-        : <a href={once ? once.href : p.cta.href} data-topic={p.id === 'enterprise' ? 'enterprise' : undefined} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>}
+        ? <div className="mt-4"><RazorpayButton id={CHECKOUT.founderButtonId} track="buy-founder" /></div>
+        : <a href={once ? once.href : p.cta.href} data-topic={p.id === 'enterprise' ? 'enterprise' : undefined} className={cn('mt-4', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>}
     </div>
   );
 }
@@ -69,10 +64,10 @@ function Mark({ v }: { v: boolean | string }) {
   return <span className="text-2xs leading-4 text-fg-muted">{v}</span>;
 }
 
-function Comparison() {
+function Comparison({ open }: { open: boolean }) {
   const heads = PRICING.plans.map((p) => p.name);
   return (
-    <div className="mt-6 overflow-hidden rounded-xl border border-line bg-panel">
+    <div id="compare" hidden={!open} className="mt-4 scroll-mt-16 overflow-hidden rounded-xl border border-line bg-panel">
       <div className="scroll-thin overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-left text-xs">
           <caption className="sr-only">What each plan includes</caption>
@@ -106,7 +101,7 @@ function Comparison() {
 /** Supporters wall: names of sponsors. Empty until the first one. */
 export function SupportersWall() {
   return (
-    <div id="supporters" className="flex flex-col rounded-xl border border-line bg-canvas p-4">
+    <div id="supporters" className="flex scroll-mt-16 flex-col rounded-xl border border-line bg-canvas p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="font-mono text-2xs font-semibold text-fg-subtle">{'// supporters wall'}</div>
         <span className="chip">{SUPPORTERS.length} {SUPPORTERS.length === 1 ? 'supporter' : 'supporters'}</span>
@@ -127,44 +122,55 @@ export function SupportersWall() {
 }
 
 export function Pricing() {
+  const [compare, setCompare] = useState(false);
+  useEffect(() => { if (window.location.hash === '#compare') setCompare(true); }, []);
+  const toggle = () => {
+    const next = !compare;
+    setCompare(next);
+    if (next) requestAnimationFrame(() => document.getElementById('compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   return (
-    <section id="pricing" className="border-t border-line py-24">
-      <Container>
-        <SectionHead eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center>
-          Every tool is free with unlimited use, including the heavy ones, with no account. Pro is for power users: new tools
-          first, prioritised support and requests, and automation. Enterprise is for companies that need central control or custom tools.
-        </SectionHead>
+    <PageSection inner="pt-5 sm:pt-6">
+      <SectionHead eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center className="max-w-4xl">
+        Every tool is free with unlimited use and no account. Pro adds new tools first, prioritised support and automation; Enterprise adds central control and custom tools.
+      </SectionHead>
 
-        <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {PRICING.plans.map((p) => <PlanCard key={p.id} p={p} />)}
-        </div>
+      <div className="mx-auto mt-6 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
+        {PRICING.plans.map((p) => <PlanCard key={p.id} p={p} />)}
+      </div>
 
-        <div className="mt-6 flex items-center justify-center gap-2 text-center text-sm text-fg-muted">
-          <HardDrive size={15} className="shrink-0 text-accent" />
-          <span><span className="font-semibold text-fg">Everything runs on your machine, in every plan.</span> It needs no Devvy server, and your files are never sent to us.</span>
-        </div>
+      <div className="mx-auto mt-4 flex max-w-6xl flex-col items-center justify-between gap-3 text-xs text-fg-muted lg:flex-row">
+        <span className="flex items-center gap-2 text-center lg:text-left">
+          <HardDrive size={14} className="shrink-0 text-accent" />
+          <span><span className="font-semibold text-fg">Everything runs on your machine, in every plan.</span> Your files are never sent to us.</span>
+        </span>
+        <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          <a href="/faq/" className="inline-flex items-center gap-1 hover:text-fg"><HelpCircle size={13} />Pricing FAQ</a>
+          <a href="/sponsor/" className="inline-flex items-center gap-1 hover:text-fg"><Heart size={13} className="text-danger" />Or sponsor Devvy</a>
+          <a href={LICENSING.agpl} className="inline-flex items-center gap-1 hover:text-fg"><GithubMark size={13} />AGPL v3, open source</a>
+          <button type="button" onClick={toggle} aria-expanded={compare} aria-controls="compare" className="btn-ghost h-8 px-3 py-0 text-xs">
+            {compare ? 'Hide the comparison' : 'Compare plans in detail'}<ChevronDown size={14} className={cn('transition-transform', compare && 'rotate-180')} />
+          </button>
+        </span>
+      </div>
 
-        <Comparison />
-
-        <div className="card mt-4 flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-raised text-fg"><GithubMark size={22} /></div>
-          <div className="flex-1">
-            <div className="text-sm font-semibold text-fg">Open source</div>
-            <p className="mt-1 text-sm leading-6 text-fg-muted">
-              Devvy is free software under the <a className="text-accent hover:underline" href={LICENSING.agpl}>GNU AGPL v3</a>, on GitHub.
-              Pro and Enterprise features are under a separate <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
-            </p>
-          </div>
-          <a href={SITE.github} className="btn-ghost shrink-0">View source</a>
-        </div>
-      </Container>
-    </section>
+      <div className="mx-auto max-w-6xl">
+        <Comparison open={compare} />
+        {compare && (
+          <p className="mt-3 text-center text-xs leading-5 text-fg-muted">
+            Devvy is free software under the <a className="text-accent hover:underline" href={LICENSING.agpl}>GNU AGPL v3</a>, on <a className="text-accent hover:underline" href={SITE.github}>GitHub</a>.
+            Pro and Enterprise features are under a separate <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
+            {' '}<a href="/contact/?topic=pro" className="inline-flex items-center gap-0.5 text-accent hover:underline">Questions about Pro<ArrowRight size={11} /></a>
+          </p>
+        )}
+      </div>
+    </PageSection>
   );
 }
 
 /** Razorpay's Payment Button. React does not run <script> tags it renders, so the script is added
  * to the form after mount, exactly as Razorpay's embed snippet would. */
-function RazorpayButton({ id, track = 'sponsor' }: { id: string; track?: string }) {
+export function RazorpayButton({ id, track = 'sponsor' }: { id: string; track?: string }) {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const f = form.current;
@@ -181,32 +187,34 @@ function RazorpayButton({ id, track = 'sponsor' }: { id: string; track?: string 
 /** Sponsor Devvy: the way to support it. One-time; everything in Free is already free. */
 export function Sponsor() {
   return (
-    <section id="sponsor" className="border-t border-line py-24">
-      <Container>
-        <SectionHead eyebrow="Sponsor" title="Sponsor Devvy ❤️" center>
-          Devvy is built and offered with love, and Free stays unlimited for life. If it saves you time,
-          sponsoring keeps it going: one-time, any amount, no subscription, no account.
-        </SectionHead>
-        <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
-          <div className="card flex flex-col gap-4 p-6 sm:flex-row">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger"><Heart size={20} /></div>
-            <div className="flex-1">
-              <div className="text-base font-semibold text-fg">Every sponsor gets</div>
-              <ul className="mt-3 space-y-2">
-                {COFFEE_PERKS.map((f) => (
-                  <li key={f} className="flex gap-2.5 text-sm text-fg-muted"><Heart size={14} className="mt-1 shrink-0 text-danger" /><span>{f}</span></li>
-                ))}
-              </ul>
-              <p className="mt-4 text-xs leading-5 text-fg-subtle">Add your GitHub username and the link to your request or bug report when you pay, so we can find it.</p>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <RazorpayButton id={SPONSOR.razorpayButtonId} />
-                <a href={SPONSOR.githubSponsors} className="btn-ghost"><GithubMark size={15} />GitHub Sponsors</a>
-              </div>
+    <PageSection>
+      <SectionHead eyebrow="Sponsor" title="Sponsor Devvy ❤️" center>
+        Devvy is built and offered with love, and Free stays unlimited for life. If it saves you time,
+        sponsoring keeps it going: one-time, any amount, no subscription, no account.
+      </SectionHead>
+      <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr]">
+        <div id="sponsor" className="card flex flex-col gap-4 p-6 sm:flex-row">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger"><Heart size={20} /></div>
+          <div className="flex-1">
+            <div className="text-base font-semibold text-fg">Every sponsor gets</div>
+            <ul className="mt-3 space-y-2">
+              {COFFEE_PERKS.map((f) => (
+                <li key={f} className="flex gap-2.5 text-sm text-fg-muted"><Heart size={14} className="mt-1 shrink-0 text-danger" /><span>{f}</span></li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs leading-5 text-fg-subtle">Add your GitHub username and the link to your request or bug report when you pay, so we can find it.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <RazorpayButton id={SPONSOR.razorpayButtonId} />
+              <a href={SPONSOR.githubSponsors} className="btn-ghost"><GithubMark size={15} />GitHub Sponsors</a>
             </div>
           </div>
-          <SupportersWall />
         </div>
-      </Container>
-    </section>
+        <SupportersWall />
+      </div>
+      <p className="mx-auto mt-5 max-w-5xl text-center text-xs leading-5 text-fg-muted">
+        Sponsoring unlocks nothing, because nothing in Free is locked. Want new tools first, prioritised support and automation? <a href="/pricing/" className="text-accent hover:underline">See Pro</a>.
+        {' '}Need a tool? <a href="/request/" className="text-accent hover:underline">Request it</a>.
+      </p>
+    </PageSection>
   );
 }

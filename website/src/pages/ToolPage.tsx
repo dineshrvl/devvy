@@ -65,7 +65,7 @@ export function ToolPage({ p }: { p: Page }) {
         <RunsWhere p={p} />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <a href={appLink(t.slug)} className="btn-primary px-5 py-3 text-base">Open in Devvy (free, no signup)<ArrowRight size={16} aria-hidden /></a>
-          <a href="/#download" className="btn-ghost px-5 py-3 text-base"><Download size={16} aria-hidden />{t.needsBackend ? 'Get the free desktop app' : 'Download the desktop app'}</a>
+          <a href="/download/" className="btn-ghost px-5 py-3 text-base"><Download size={16} aria-hidden />{t.needsBackend ? 'Get the free desktop app' : 'Download the desktop app'}</a>
         </div>
 
         {h?.steps && h.steps.length > 0 && (

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, FileCode2, Lightbulb, PackageCheck, Send, ThumbsUp, Zap } from 'lucide-react';
 import { REQUESTS } from '../config';
-import { Container, SectionHead, Window, cn } from './ui';
+import { PageSection, SectionHead, Window, cn } from './ui';
 
 type PlanId = 'free' | 'pro' | 'enterprise';
 const PLANS: { id: PlanId; label: string }[] = [{ id: 'free', label: 'Free' }, { id: 'pro', label: 'Pro' }, { id: 'enterprise', label: 'Enterprise' }];
@@ -14,8 +14,8 @@ const MAX_DETAIL = 1500;
 const clip = (v: string | null | undefined, max: number) => (v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, max);
 
 /**
- * The app opens `/?tool=<name>&plan=<community|pro|enterprise>&detail=<text>#request`;
- * `#request?tool=…` in the hash works too.
+ * The app opens `/?tool=<name>&plan=<community|pro|enterprise>&detail=<text>#request`, which the home
+ * page sends here as `/request/?tool=…`; `#request?tool=…` in the hash works too.
  */
 function readPrefill(): { tool: string; detail: string; plan: PlanId | null; fromHash: boolean } {
   const q = new URLSearchParams(window.location.search);
@@ -54,8 +54,6 @@ export function RequestTool() {
     if (p.tool) setTool(p.tool);
     if (p.detail) setWhat(p.detail);
     if (p.plan) setPlan(p.plan);
-    // "#request?tool=…" is not a valid element id, so the browser does not scroll there itself.
-    if (p.fromHash || p.tool || p.detail || p.plan) requestAnimationFrame(() => document.getElementById('request')?.scrollIntoView());
   }, []);
 
   const submit = (e: FormEvent) => {
@@ -71,14 +69,13 @@ export function RequestTool() {
   };
 
   return (
-    <section id="request" className="scroll-mt-12 border-t border-line py-24">
-      <Container>
-        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_minmax(0,520px)]">
+    <PageSection>
+        <div id="request" className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_minmax(0,520px)] lg:gap-12">
           <div>
             <SectionHead eyebrow="Request a tool" title="Tools are never finished">
               We have built hundreds of tools, and the list will never be complete. Ask for the one you need.
             </SectionHead>
-            <ul className="mt-8 space-y-5">
+            <ul className="mt-6 space-y-4">
               {WHY.map((w) => (
                 <li key={w.text} className="flex gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><w.icon size={16} /></span>
@@ -86,12 +83,20 @@ export function RequestTool() {
                 </li>
               ))}
             </ul>
-            <a href={REQUESTS.roadmap} className="btn-ghost mt-8"><ThumbsUp size={15} />Vote on the public roadmap</a>
+            <a href={REQUESTS.roadmap} className="btn-ghost mt-6"><ThumbsUp size={15} />Vote on the public roadmap</a>
+            <ul className="mt-6 space-y-3 border-t border-line pt-5">
+              {PER_PLAN.map((p) => (
+                <li key={p.plan} className="flex gap-2.5 text-xs leading-5 text-fg-muted">
+                  <p.icon size={14} className="mt-0.5 shrink-0 text-accent" />
+                  <span><span className="font-mono font-semibold text-fg">{p.plan}</span> · {p.text}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div>
             <Window title="Request a tool" interactive>
-              <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
+              <form onSubmit={submit} className="space-y-3 p-4 sm:p-5">
                 <div>
                   <label htmlFor="rq-tool" className={label}>Tool name</label>
                   <input id="rq-tool" required maxLength={MAX_TOOL} value={tool} onChange={(e) => setTool(e.target.value)} placeholder="e.g. CSV to Parquet" className={field} />
@@ -102,7 +107,7 @@ export function RequestTool() {
                 </div>
                 <div>
                   <label htmlFor="rq-example" className={label}>Example input and output <span className="font-normal text-fg-subtle">(optional)</span></label>
-                  <textarea id="rq-example" rows={3} value={example} onChange={(e) => setExample(e.target.value)} placeholder={'in:  orders.csv (12 columns)\nout: orders.parquet'} className={cn(field, 'resize-y font-mono text-xs')} />
+                  <textarea id="rq-example" rows={2} value={example} onChange={(e) => setExample(e.target.value)} placeholder={'in:  orders.csv (12 columns)\nout: orders.parquet'} className={cn(field, 'resize-y font-mono text-xs')} />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_150px]">
                   <div>
@@ -122,17 +127,8 @@ export function RequestTool() {
                 </p>
               </form>
             </Window>
-            <ul className="mt-5 space-y-3">
-              {PER_PLAN.map((p) => (
-                <li key={p.plan} className="flex gap-2.5 text-xs leading-5 text-fg-muted">
-                  <p.icon size={14} className="mt-0.5 shrink-0 text-accent" />
-                  <span><span className="font-mono font-semibold text-fg">{p.plan}</span> · {p.text}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
-      </Container>
-    </section>
+    </PageSection>
   );
 }

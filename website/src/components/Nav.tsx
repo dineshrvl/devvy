@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { TOOLS } from '../data/tools';
 import { SITE } from '../config';
 import { Container, GithubMark, cn } from './ui';
 
-/** `wide`: only in the desktop bar from lg up (the mobile menu always lists it). */
-const LINKS: { href: string; label: string; wide?: boolean }[] = [
-  { href: '#features', label: 'Features' },
-  { href: '#tools', label: 'Tools' },
-  { href: '#pricing', label: 'Pricing' },
-  { href: '#sponsor', label: 'Sponsor ❤️' },
-  { href: '#enterprise', label: 'Enterprise' },
-  { href: '#request', label: 'Request a tool', wide: true },
-  { href: '#download', label: 'Download' },
-  { href: '#faq', label: 'FAQ' },
+/** The site's pages, in the bar and the mobile menu. `wide`: in the desktop bar from xl up only (the mobile menu always lists it). */
+export const NAV_LINKS: { href: string; label: string; wide?: boolean }[] = [
+  { href: '/features/', label: 'Features' },
+  { href: '/tools/', label: 'Tools' },
+  { href: '/pricing/', label: 'Pricing' },
+  { href: '/download/', label: 'Download' },
+  { href: '/enterprise/', label: 'Enterprise' },
+  { href: '/sponsor/', label: 'Sponsor ❤️' },
+  { href: '/faq/', label: 'FAQ' },
+  { href: '/contact/', label: 'Contact', wide: true },
 ];
 
 export function toggleTheme() {
@@ -32,9 +32,9 @@ export function ThemeButton() {
   );
 }
 
-export function Logo({ base = '' }: { base?: string }) {
+export function Logo() {
   return (
-    <a href={base || '#top'} className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
+    <a href="/" aria-label="Devvy Studio home" className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
       <svg width={22} height={22} viewBox="0 0 24 24" fill="none" aria-hidden>
         <rect width="24" height="24" rx="6" fill="#0F1B1F" />
         <circle cx="8.7" cy="13.5" r="3.35" stroke="#fff" strokeWidth="2.3" />
@@ -46,42 +46,45 @@ export function Logo({ base = '' }: { base?: string }) {
   );
 }
 
-/** Jump to the tools explorer and put the cursor in its filter, like ⌘K in the app. */
-function openSearch() {
-  document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' });
-  setTimeout(() => (document.querySelector('#tools input[aria-label="Search tools"]') as HTMLInputElement | null)?.focus({ preventScroll: true }), 450);
-}
-
-export function SearchButton() {
+/** Search box: a plain form to the tools index, which filters by ?q= (works without JavaScript). ⌘K focuses it. */
+export function SearchBox() {
+  const input = useRef<HTMLInputElement>(null);
   // ⌘K / Ctrl+K anywhere on the page, except inside the app replica, which has its own palette.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
       e.preventDefault();
-      openSearch();
+      input.current?.focus();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
   return (
-    <button type="button" onClick={openSearch}
-      className="mx-auto hidden h-7 w-full max-w-[340px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted lg:flex">
-      <Search size={13} /><span className="flex-1 text-left">Search {TOOLS.total} tools</span>
+    <form action="/tools/" method="get" role="search"
+      className="mx-auto hidden h-7 w-full max-w-[300px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors focus-within:border-accent/60 hover:border-line-strong lg:flex">
+      <Search size={13} className="shrink-0" />
+      <input ref={input} type="search" name="q" aria-label={`Search ${TOOLS.total} tools`} placeholder={`Search ${TOOLS.total} tools`}
+        className="h-full min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden" />
       <kbd className="rounded border border-line-strong bg-raised px-1 font-mono text-[10px] text-fg-muted">⌘K</kbd>
-    </button>
+    </form>
   );
 }
 
-export function Nav() {
+/** `current`: the path of the page being shown, highlighted in the bar. */
+export function Nav({ current }: { current?: string }) {
   const [open, setOpen] = useState(false);
+  const on = (href: string) => current === href;
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
       <Container className="flex h-11 items-center gap-4">
         <Logo />
         <nav className="hidden items-center md:flex" aria-label="Main">
-          {LINKS.map((l) => <a key={l.href} href={l.href} className={cn('whitespace-nowrap rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg', l.wide && 'hidden lg:inline')}>{l.label}</a>)}
+          {NAV_LINKS.map((l) => (
+            <a key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined}
+              className={cn('whitespace-nowrap rounded px-2 py-1 text-xs', on(l.href) ? 'bg-raised font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg', l.wide && 'hidden xl:inline')}>{l.label}</a>
+          ))}
         </nav>
-        <SearchButton />
+        <SearchBox />
         <div className="ml-auto flex items-center gap-1 lg:ml-0">
           <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
@@ -93,7 +96,7 @@ export function Nav() {
       </Container>
       <div className={cn('border-t border-line bg-canvas md:hidden', !open && 'hidden')}>
         <Container className="flex flex-col py-3">
-          {LINKS.map((l) => <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="py-2.5 text-sm text-fg-muted">{l.label}</a>)}
+          {NAV_LINKS.map((l) => <a key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined} className={cn('py-2.5 text-sm', on(l.href) ? 'font-medium text-accent' : 'text-fg-muted')}>{l.label}</a>)}
           <a href={SITE.appUrl} className="btn-primary mt-2">Open the app, no signup</a>
         </Container>
       </div>

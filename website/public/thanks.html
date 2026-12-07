@@ -99,7 +99,7 @@
       (d.emailed ? 'We have also emailed it to ' + esc(d.email_hint) + '.' : 'We are also emailing it to ' + esc(d.email_hint) + '.') +
       ' Works on up to ' + esc(d.max_devices) + ' of your devices.</p>' +
       '<h2 style="font-size:16px;margin:24px 0 0">Activate it</h2>' + STEPS +
-      '<p class="note">No desktop app yet? <a href="/#download">Download Devvy Studio</a>.</p>');
+      '<p class="note">No desktop app yet? <a href="/download/">Download Devvy Studio</a>.</p>');
     document.getElementById('copy').onclick = function () {
       var b = this, text = document.getElementById('key').textContent;
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {

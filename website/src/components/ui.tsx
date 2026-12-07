@@ -6,13 +6,23 @@ export function Container({ children, className }: { children: ReactNode; classN
   return <div className={cn('mx-auto w-full max-w-site px-5 sm:px-8', className)}>{children}</div>;
 }
 
-export function SectionHead({ eyebrow, title, children, center }: { eyebrow: string; title: ReactNode; children?: ReactNode; center?: boolean }) {
+/** A page's heading: eyebrow, title (the page's h1 unless `as` says otherwise) and an optional lead. */
+export function SectionHead({ eyebrow, title, children, center, as: H = 'h1', className }: { eyebrow: string; title: ReactNode; children?: ReactNode; center?: boolean; as?: 'h1' | 'h2'; className?: string }) {
   return (
-    <div className={cn('max-w-2xl', center && 'mx-auto text-center')}>
+    <div className={cn('max-w-2xl', center && 'mx-auto text-center', className)}>
       <div className="eyebrow font-mono">{'// '}{eyebrow.toLowerCase()}</div>
-      <h2 className="mt-3 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{title}</h2>
-      {children && <p className="mt-4 text-base leading-7 text-fg-muted">{children}</p>}
+      <H className="mt-2 text-[28px] font-semibold leading-tight tracking-tight text-fg sm:text-[34px]">{title}</H>
+      {children && <p className="mt-3 text-[15px] leading-6 text-fg-muted">{children}</p>}
     </div>
+  );
+}
+
+/** The main block of a one-screen page: container and the shared vertical rhythm. */
+export function PageSection({ children, className, inner }: { children: ReactNode; className?: string; inner?: string }) {
+  return (
+    <section className={cn('relative', className)}>
+      <Container className={cn('py-8 sm:py-10', inner)}>{children}</Container>
+    </section>
   );
 }
 
@@ -34,9 +44,9 @@ export function Window({ title, children, className, bar, interactive }: { title
   );
 }
 
-export function Steps({ steps }: { steps: string[] }) {
+export function Steps({ steps, className }: { steps: string[]; className?: string }) {
   return (
-    <ol className="mt-6 space-y-3">
+    <ol className={className ?? 'mt-6 space-y-3'}>
       {steps.map((s, i) => (
         <li key={i} className="flex gap-3 text-sm leading-6 text-fg-muted">
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-2xs font-semibold text-accent">{i + 1}</span>

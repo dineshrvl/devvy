@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Lock, WifiOff, Keyboard, Layers, Share2 } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowRight, Boxes, Code2, FileSpreadsheet, HardDrive, Keyboard, Layers, Lock, MousePointerClick, Plug, Share2, ShieldCheck, Workflow, WifiOff, type LucideIcon } from 'lucide-react';
 import { TOOLS } from '../data/tools';
 import { SheetMock } from './mockups/SheetMock';
 import { PdfMock } from './mockups/PdfMock';
@@ -7,30 +7,36 @@ import { ApiMock } from './mockups/ApiMock';
 import { WorkflowMock } from './mockups/WorkflowMock';
 import { VscodeMock } from './mockups/VscodeMock';
 import { OfficeMock } from './mockups/OfficeMock';
-import { SheetsSyncView } from './mockups/AppShell';
-import { Container, SectionHead, Steps, Window, cn } from './ui';
+import { AppShell, SheetsSyncView, TOUR, useShell } from './mockups/AppShell';
+import { PageSection, SectionHead, Steps, Window, cn } from './ui';
 
-interface Feature { id: string; eyebrow: string; title: string; body: ReactNode; steps: string[]; mock: ReactNode; hint?: string }
+interface Feature { id: string; eyebrow: string; title: string; body: ReactNode; steps: string[]; mock: ReactNode; hint?: string; label?: string }
 
 const FEATURES: Feature[] = [
   {
-    id: 'sheetvue', eyebrow: 'Spreadsheets', title: 'Open real Excel files and work on them',
+    id: 'sheetvue', label: 'SheetVue', eyebrow: 'Spreadsheets', title: 'Open real Excel files and work on them',
     body: 'SheetVue opens .xlsx, .xls, .ods and CSV with formulas, formatting, multiple sheets and charts, and saves them back as real Excel files. No upload, no conversion service.',
     steps: ['Drop an Excel or CSV file on SheetVue, or start a blank sheet.', 'Edit cells and formulas: SUM, VLOOKUP, IF, pivots and hundreds more functions recalculate as you type.', 'Add a chart, then save as .xlsx, CSV or PDF.'],
     mock: <SheetMock />, hint: 'Change a number in the Units column.',
   },
   {
-    id: 'cloud', eyebrow: 'Cloud files', title: 'Google Sheets, Drive, OneDrive, SharePoint and Dropbox',
-    body: 'Connect your accounts once, then open, save and convert cloud files from any tool. Link an Excel file on your computer to a Google Sheet and keep the two in sync: only changed cells are sent, edits in different cells merge, and when the same cell changed in both places you choose what to keep. Nothing is ever overwritten silently.',
+    id: 'cloud', label: 'Google Sheets & cloud', eyebrow: 'Cloud files', title: 'Google Sheets, Drive, OneDrive, SharePoint and Dropbox',
+    body: 'Connect your accounts once, then open, save and convert cloud files from any tool. Link an Excel file on your computer to a Google Sheet and keep the two in sync: only changed cells are sent, edits in different cells merge, and when the same cell changed in both places you choose what to keep.',
     steps: ['Settings → Connections: sign in to Google, Microsoft or Dropbox in your browser. Devvy never sees your password.', 'Open Google Sheets, choose a sheet, then “Save a linked copy…” to your computer.', 'Work on the file in Excel or SheetVue and press Sync, or let it sync every few minutes or whenever you save.'],
     mock: <Window title="Google Sheets"><div className="h-[330px]"><SheetsSyncView compact /></div></Window>,
-    hint: 'Edit on either side, then press Sync. Edit both to see the conflict dialog. Linking Office and Google Sheets to files on your computer works in the desktop app, free.',
+    hint: 'Edit on either side, then press Sync. Edit both to see the conflict dialog. Works in the desktop app, free.',
   },
   {
-    id: 'pdf', eyebrow: 'PDF Studio', title: 'Sign, redact and fill PDFs without uploading them',
+    id: 'pdf', label: 'PDF Studio', eyebrow: 'PDF Studio', title: 'Sign, redact and fill PDFs without uploading them',
     body: 'View, annotate, reorder, fill forms, sign and redact in one place. Redaction removes the text under the box, not just the pixels on top of it. Certificate signing and verification are built in.',
     steps: ['Open a PDF in PDF Studio.', 'Pick a tool from the toolbar: annotate, fill the form, sign, or draw redaction boxes.', 'Save. You get a new PDF and the original is left as it was.'],
     mock: <PdfMock />, hint: 'Click the toolbar to see each tool.',
+  },
+  {
+    id: 'office', label: 'Office', eyebrow: 'Office', title: 'Convert Word, Excel and PowerPoint in batches',
+    body: 'Word to PDF, Excel to CSV, PowerPoint to PDF or images, PDF back to Word, and dozens more. Inspect, merge, split and clean Office files, remove metadata, and fill .docx templates from a spreadsheet.',
+    steps: ['Drop one file or a whole folder.', 'Choose the output format for each file, or one for all.', 'Download the results one by one or as a single zip.'],
+    mock: <OfficeMock />,
   },
   {
     id: 'api', eyebrow: 'API client', title: 'A full API client, not a toy',
@@ -45,61 +51,169 @@ const FEATURES: Feature[] = [
     mock: <WorkflowMock />, hint: 'Switch between example workflows.',
   },
   {
-    id: 'vscode', eyebrow: 'In your editor', title: 'Run any text tool on your selection',
-    body: 'The extension brings every browser tool into VS Code, Cursor, Windsurf and VSCodium, free, and the heavy tools set up in one click. Select text, press Ctrl+Alt+D, pick a tool, and the result replaces the selection, goes below it, opens in a tab or lands on the clipboard. Spreadsheets, PDFs and Office files open in Devvy’s viewers.',
+    id: 'vscode', eyebrow: 'In your editor and on your desktop', title: 'Run any text tool on your selection',
+    body: 'The extension brings every browser tool into VS Code, Cursor, Windsurf and VSCodium, free, and the heavy tools set up in one click. Select text, press Ctrl+Alt+D, pick a tool, and the result replaces the selection, goes below it, opens in a tab or lands on the clipboard. The desktop app works with no connection at all.',
     steps: ['Install the extension from the Marketplace or Open VSX.', 'Select some text and press Ctrl+Alt+D (Cmd+Alt+D on macOS).', 'Pick a tool. Ctrl+Alt+Shift+D runs the same tool again.'],
     mock: <VscodeMock />, hint: 'Press the blue button to step through.',
   },
-  {
-    id: 'office', eyebrow: 'Office', title: 'Convert Word, Excel and PowerPoint in batches',
-    body: 'Word to PDF, Excel to CSV, PowerPoint to PDF or images, PDF back to Word, and dozens more. Inspect, merge, split and clean Office files, remove metadata, and fill .docx templates from a spreadsheet.',
-    steps: ['Drop one file or a whole folder.', 'Choose the output format for each file, or one for all.', 'Download the results one by one or as a single zip.'],
-    mock: <OfficeMock />,
-  },
 ];
+const byId = (id: string) => FEATURES.find((f) => f.id === id)!;
+const DOCS = ['sheetvue', 'cloud', 'pdf', 'office'];
 
 const PILLARS = [
   { icon: Lock, title: 'Private by default', body: `${TOOLS.browser} tools run on your device. Files are never uploaded unless a tool says so.` },
   { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection; the web app keeps working once loaded.' },
+  { icon: HardDrive, title: 'Heavy tools on your machine', body: 'Video and audio, OCR, Office to PDF and background removal run on your own computer, in every plan.' },
   { icon: Keyboard, title: 'Search, not menus', body: 'Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode.' },
   { icon: Layers, title: 'One consistent workbench', body: 'Tabs, favourites, recent, collections and {{variables}}, with copy and download on every result.' },
   { icon: Share2, title: 'Share and reuse', body: 'Send a link that opens a tool, export your own tools and workflows as files, and copy share links for cloud files.' },
 ];
 
-export function Features() {
+const TABS: { id: string; label: string; icon: LucideIcon }[] = [
+  { id: 'workspace', label: 'Workspace', icon: Boxes },
+  { id: 'workflows', label: 'Workflows', icon: Workflow },
+  { id: 'documents', label: 'Spreadsheets & documents', icon: FileSpreadsheet },
+  { id: 'api', label: 'API client', icon: Plug },
+  { id: 'vscode', label: 'VS Code & desktop', icon: Code2 },
+  { id: 'privacy', label: 'Privacy', icon: ShieldCheck },
+];
+
+/** Text on the left, the working sketch on the right. */
+function Panel({ f, children, extra }: { f: Feature; children?: ReactNode; extra?: ReactNode }) {
   return (
-    <section id="features" className="border-t border-line py-24">
-      <Container>
-        <SectionHead eyebrow="What you get" title="The tools you open ten times a day, in one place" center>
-          Formatters and converters for the quick jobs, and full editors for the big ones. Each one below is a working sketch of the real screen.
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[5fr_7fr] lg:gap-10">
+      <div>
+        {children}
+        <div className="eyebrow font-mono">{'// '}{f.eyebrow.toLowerCase()}</div>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">{f.title}</h2>
+        <p className="mt-3 text-sm leading-6 text-fg-muted">{f.body}</p>
+        <div className="mt-4 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">How to use it</div>
+        <Steps steps={f.steps} className="mt-3 space-y-2" />
+        {extra}
+      </div>
+      <div className="min-w-0">
+        {f.mock}
+        {f.hint && <p className="mt-2 text-center text-2xs text-fg-subtle">{f.hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+function WorkspacePanel() {
+  const shell = useShell();
+  const [step, setStep] = useState(0);
+  const tour = TOUR.filter((t) => !['Google Sheets sync', 'SheetVue'].includes(t.label));
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[4fr_8fr] lg:gap-10">
+      <div>
+        <div className="eyebrow font-mono">{'// workspace'}</div>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">One workbench that works like your code editor</h2>
+        <p className="mt-3 text-sm leading-6 text-fg-muted">Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode. Tabs, favourites, recent, collections and {'{{variables}}'}, with copy and download on every result.</p>
+        <div className="mt-4 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle"><MousePointerClick size={12} className="text-accent" />Try it in the replica</div>
+        <div className="mt-2 flex flex-wrap gap-1.5" role="toolbar" aria-label="Tour">
+          {tour.map((t, i) => (
+            <button key={t.label} type="button" onClick={() => { t.run(shell); setStep(i); }} aria-pressed={step === i}
+              className={cn('inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors',
+                step === i ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-panel text-fg-muted hover:border-line-strong hover:text-fg')}>
+              <t.icon size={12} />{t.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 min-h-[40px] text-xs leading-5 text-fg-muted" aria-live="polite">{tour[step].hint}</p>
+      </div>
+      <div className="min-w-0"><AppShell s={shell} height="h-[420px]" /></div>
+    </div>
+  );
+}
+
+function PrivacyPanel() {
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[5fr_7fr] lg:gap-10">
+      <div>
+        <div className="eyebrow font-mono">{'// privacy'}</div>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">Your files stay on your device</h2>
+        <p className="mt-3 text-sm leading-6 text-fg-muted">
+          Tools run on your device. Files you open are not uploaded, stored or seen by us, and the heavy tools run on your own machine too.
+          Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
+        </p>
+        <p className="mt-3 text-sm leading-6 text-fg-muted">
+          Everything runs on your machine, in every plan: it needs no Devvy server. You can check it in your browser’s network panel.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <a href="/privacy.html" className="btn-ghost h-9 py-0 text-xs">Privacy policy</a>
+          <a href="/download/" className="btn-ghost h-9 py-0 text-xs">Get the offline desktop app<ArrowRight size={13} /></a>
+        </div>
+      </div>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {PILLARS.map(({ icon: I, title, body }) => (
+          <li key={title} className="card p-4">
+            <I size={17} className="text-accent" />
+            <div className="mt-2 text-sm font-semibold text-fg">{title}</div>
+            <p className="mt-1 text-[13px] leading-5 text-fg-muted">{body}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The /features/ page: one feature area at a time. The URL hash (#workflows, #pdf, …) picks the tab. */
+export function Features() {
+  const [tab, setTab] = useState('workspace');
+  const [doc, setDoc] = useState('sheetvue');
+  useEffect(() => {
+    const read = () => {
+      const h = window.location.hash.slice(1);
+      if (DOCS.includes(h)) { setTab('documents'); setDoc(h); } else if (TABS.some((t) => t.id === h)) setTab(h);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const pick = (id: string) => { setTab(id); history.replaceState(null, '', `#${id}`); };
+  const pickDoc = (id: string) => { setDoc(id); history.replaceState(null, '', `#${id}`); };
+
+  return (
+    <PageSection inner="pt-6 sm:pt-7">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <SectionHead eyebrow="Features" title="The tools you open ten times a day, in one place" className="max-w-none">
+          Formatters and converters for the quick jobs, and full editors for the big ones. Each one is a working sketch of the real screen.
         </SectionHead>
-        <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {PILLARS.map(({ icon: I, title, body }) => (
-            <div key={title} className="card p-5">
-              <I size={18} className="text-accent" />
-              <div className="mt-3 text-sm font-semibold text-fg">{title}</div>
-              <p className="mt-1.5 text-sm leading-6 text-fg-muted">{body}</p>
+        <a href="/tools/" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline">Browse all {TOOLS.total} tools<ArrowRight size={14} /></a>
+      </div>
+
+      <div className="scroll-thin -mx-5 mt-4 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+        <div className="flex min-w-max border-b border-line" role="tablist" aria-label="Features">
+          {TABS.map((t) => {
+            const on = tab === t.id;
+            return (
+              <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={on} aria-controls="feature-panel" onClick={() => pick(t.id)}
+                className={cn('relative -mb-px flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors',
+                  on ? 'border-accent text-fg' : 'border-transparent text-fg-muted hover:text-fg')}>
+                <t.icon size={14} className={on ? 'text-accent' : 'text-fg-subtle'} />{t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div id="feature-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="pt-5">
+        {tab === 'workspace' && <WorkspacePanel />}
+        {tab === 'workflows' && <Panel f={byId('workflows')} />}
+        {tab === 'documents' && (
+          <Panel key={doc} f={byId(doc)}>
+            <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Spreadsheets and documents">
+              {DOCS.map((id) => (
+                <button key={id} type="button" aria-pressed={doc === id} onClick={() => pickDoc(id)}
+                  className={cn('rounded-full border px-2.5 py-0.5 text-xs font-medium', doc === id ? 'border-accent bg-accent/10 text-accent' : 'border-line text-fg-muted hover:text-fg')}>{byId(id).label}</button>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="mt-24 space-y-28">
-          {FEATURES.map((f, i) => (
-            <article key={f.id} id={f.id} className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[5fr_7fr] lg:gap-16">
-              <div className={cn(i % 2 === 1 && 'lg:order-2')}>
-                <div className="eyebrow font-mono">{'// '}{f.eyebrow.toLowerCase()}</div>
-                <h3 className="mt-3 text-2xl font-semibold tracking-tight text-fg sm:text-3xl">{f.title}</h3>
-                <p className="mt-4 text-base leading-7 text-fg-muted">{f.body}</p>
-                <div className="mt-6 text-xs font-semibold uppercase tracking-wider text-fg-subtle">How to use it</div>
-                <Steps steps={f.steps} />
-              </div>
-              <div className={cn('min-w-0', i % 2 === 1 && 'lg:order-1')}>
-                {f.mock}
-                {f.hint && <p className="mt-3 text-center text-2xs text-fg-subtle">{f.hint}</p>}
-              </div>
-            </article>
-          ))}
-        </div>
-      </Container>
-    </section>
+          </Panel>
+        )}
+        {tab === 'api' && <Panel f={byId('api')} />}
+        {tab === 'vscode' && <Panel f={byId('vscode')} extra={<a href="/download/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Get the extension or the desktop app<ArrowRight size={14} /></a>} />}
+        {tab === 'privacy' && <PrivacyPanel />}
+      </div>
+    </PageSection>
   );
 }

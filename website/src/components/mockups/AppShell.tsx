@@ -515,7 +515,8 @@ function CommandPalette({ s }: { s: Shell }) {
 
 // ---- the window ----
 
-export function AppShell({ s, className }: { s: Shell; className?: string }) {
+/** `height`: the window's height classes (the home page fits it to the viewport). */
+export function AppShell({ s, className, height = 'h-[560px]' }: { s: Shell; className?: string; height?: string }) {
   const drag = useRef<number | null>(null);
   const activeTab = s.tabs.find((t) => t.id === s.active);
   const t = activeTab ? tool(activeTab.slug) : undefined;
@@ -524,7 +525,7 @@ export function AppShell({ s, className }: { s: Shell; className?: string }) {
   const paneTitle = RAIL.find((r) => r.id === s.pane)?.label;
 
   return (
-    <div className={cn('relative flex h-[560px] flex-col overflow-hidden rounded-xl border border-line-strong bg-canvas text-left shadow-window', className)}
+    <div className={cn('relative flex flex-col overflow-hidden rounded-xl', height, 'border border-line-strong bg-canvas text-left shadow-window', className)}
       onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); s.setPalette(true); } }}>
       {/* top bar */}
       <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3">

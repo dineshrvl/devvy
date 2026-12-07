@@ -1,6 +1,6 @@
 /**
  * Writes the prerendered pages into dist/ so the site works and indexes without JavaScript:
- *  - dist/index.html: the home page (hydrated by src/main.tsx)
+ *  - dist/index.html and dist/<page>/index.html: the hydrated pages (src/routes.ts; hydrated by src/main.tsx)
  *  - dist/tools/index.html, dist/tools/category/<id>/index.html, dist/tools/<slug>/index.html and
  *    dist/404.html: static pages with no app bundle (see docs/marketing/seo-tool-pages.md)
  *  - dist/sitemap.xml, dist/robots.txt, dist/llms.txt, dist/llms-full.txt (absolute URLs follow VITE_SITE_URL)
@@ -14,7 +14,7 @@ const started = Date.now();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const ssr = await import(pathToFileURL(path.join(root, 'dist-ssr/entry-server.js')).href);
-const { render, homeHead, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
+const { render, pageHead, routes, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
 
 const file = path.join(dist, 'index.html');
 const template = readFileSync(file, 'utf8');
@@ -35,8 +35,12 @@ if (!inter) console.warn('prerender: Inter font file not found, no preload');
 
 const withHead = (h, tags) => h.replace('</head>', `    ${preload}${tags}\n  </head>`);
 
-// Home page.
-writeFileSync(file, withHead(stripSeo(template), homeHead()).replace('<!--app-html-->', render()));
+// The hydrated pages: the same app bundle, each with its own head and prerendered HTML.
+for (const r of routes) {
+  const out = path.join(dist, r, 'index.html');
+  mkdirSync(path.dirname(out), { recursive: true });
+  writeFileSync(out, withHead(stripSeo(template), pageHead(r)).replace('<!--app-html-->', render(r)));
+}
 
 // Static pages: same CSS and theme script, no app bundle (it would hydrate <App /> over them).
 const base = stripSeo(template)
@@ -55,9 +59,13 @@ for (const c of checks()) {
     titles.set(c.title, c.slug);
   }
 }
-const paths = new Set(['/', ...pages.map((p) => p.path)]);
+const paths = new Set([...routes, ...pages.map((p) => p.path)]);
 for (const p of pages) {
   for (const m of p.html.matchAll(/href="(\/tools\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
+}
+// Links between the hydrated pages (and from the static pages to them) must point at a page.
+for (const [from, h] of [...routes.map((r) => [r, render(r)]), ...pages.map((p) => [p.path, p.html])]) {
+  for (const m of h.matchAll(/href="(\/[a-z-]*\/?)(?:[?#][^"]*)?"/g)) if (m[1] !== '/' && !m[1].startsWith('/tools') && !paths.has(m[1])) problems.push(`${from}: link to missing page ${m[1]}`);
 }
 if (problems.length) throw new Error(`prerender: ${problems.length} problem(s):\n  ${problems.slice(0, 30).join('\n  ')}`);
 
@@ -69,7 +77,7 @@ for (const p of pages) {
 
 // Sitemap: indexable pages only (aliases canonicalise to their screen).
 const lastmod = site.generated;
-const urls = ['/', ...pages.filter((p) => p.indexable).map((p) => p.path)];
+const urls = [...routes, ...pages.filter((p) => p.indexable).map((p) => p.path)];
 writeFileSync(path.join(dist, 'sitemap.xml'), [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -97,4 +105,4 @@ writeFileSync(path.join(dist, 'robots.txt'), [
 
 rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true });
 const count = (k) => pages.filter((p) => p.kind === k).length;
-console.log(`prerendered dist/index.html, ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);
+console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);

@@ -5,16 +5,20 @@ import { DOWNLOADS, PRICING, SITE } from './config';
 import { TOOLS, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
+import { HASH_REDIRECT_SCRIPT, ROUTES, routeFor } from './routes';
 import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, toolPath, url, type Page } from './pages/model';
 import { ToolPage } from './pages/ToolPage';
 import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
 
 export { STATIC_SCRIPT } from './pages/Layout';
 
-/** Used by scripts/prerender.mjs to write the page's HTML into dist/index.html. */
-export function render(): string {
-  return renderToString(<App />);
+/** Used by scripts/prerender.mjs to write each page's HTML into dist/<path>/index.html. */
+export function render(path = '/'): string {
+  return renderToString(<App path={path} />);
 }
+
+/** The hydrated pages, for scripts/prerender.mjs. */
+export const routes = ROUTES.map((r) => r.path);
 
 export const site = { url: SITE.url, appUrl: SITE.appUrl, generated: TOOLS.generated };
 
@@ -45,7 +49,7 @@ export function homeHead(): string {
         softwareVersion: DOWNLOADS.version.replace(/^v/, ''),
         image: `${SITE.url}/og.png`,
         screenshot: `${SITE.url}/og.png`,
-        downloadUrl: `${SITE.url}/#download`,
+        downloadUrl: `${SITE.url}/download/`,
         installUrl: SITE.appUrl,
         isAccessibleForFree: true,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
@@ -67,13 +71,40 @@ export function homeHead(): string {
         publisher: { '@id': `${SITE.url}/#org` },
         potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE.url}/tools/?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
       },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
-      },
     ],
+  }) + `\n    ${HASH_REDIRECT_SCRIPT}`;
+}
+
+/** <head> for any hydrated page: the home page's own, or title, description, canonical and JSON-LD per route. */
+export function pageHead(path: string): string {
+  const r = routeFor(path);
+  if (r.id === 'home') return homeHead();
+  const canonical = url(r.path);
+  const crumbs = breadcrumbs([['Devvy Studio', `${SITE.url}/`], [r.name, undefined]]);
+  const page = (type: string, extra: Record<string, unknown> = {}) => ({
+    '@context': 'https://schema.org', '@type': type, name: r.title, description: r.description, url: canonical,
+    isPartOf: { '@id': `${SITE.url}/#website` }, about: { '@id': `${SITE.url}/#app` }, ...extra,
   });
+  const ld: unknown[] = [];
+  if (r.id === 'faq') {
+    ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', url: canonical,
+      mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+  } else if (r.id === 'contact') {
+    ld.push(page('ContactPage', { mainEntity: { ...ORG, contactPoint: { '@type': 'ContactPoint', email: SITE.email, contactType: 'sales and support' } } }));
+  } else if (r.id === 'pricing') {
+    const pro = PRICING.plans.find((p) => p.id === 'pro');
+    const proPrice = pro?.price.replace(/[^0-9.]/g, '') || '5';
+    const founder = pro?.oneTime?.price.replace(/[^0-9.]/g, '');
+    ld.push(page('WebPage', { mainEntity: { ...PRODUCT, offers: [
+      { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
+      { '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.' },
+      ...(founder ? [{ '@type': 'Offer', name: 'Founder licence', price: founder, priceCurrency: 'USD', description: 'Pro, one-time payment with a year of updates.' }] : []),
+    ] } }));
+  } else {
+    ld.push(page('WebPage'));
+  }
+  ld.push(crumbs);
+  return head({ title: r.title, description: r.description, canonical, jsonLd: ld });
 }
 
 export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'index' | '404' }
@@ -178,10 +209,16 @@ export function llmsTexts(): { short: string; full: string } {
     '',
     '## Key pages',
     '',
-    `- [Home](${SITE.url}/): what Devvy Studio is, features, pricing, download and FAQ`,
+    `- [Home](${SITE.url}/): what Devvy Studio is, with an interactive replica of the app`,
+    `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
-    `- [Pricing](${SITE.url}/#pricing): Free, Pro and Enterprise`,
-    `- [Download](${SITE.url}/#download): desktop app (Windows, macOS, Linux) and VS Code extension`,
+    `- [Pricing](${u('/pricing/')}): Free, Pro and Enterprise, with a full plan comparison`,
+    `- [Download](${u('/download/')}): desktop app (Windows, macOS, Linux) and VS Code extension`,
+    `- [Enterprise](${u('/enterprise/')}): custom tools, org tool library, SSO, self-hosting; quote request form`,
+    `- [Sponsor](${u('/sponsor/')}): one-time sponsorship and the Supporters wall`,
+    `- [FAQ](${u('/faq/')}): free plan, Pro, privacy, offline use, VS Code, Enterprise`,
+    `- [Contact](${u('/contact/')}): Enterprise quotes, custom tools, Pro and support`,
+    `- [Request a tool](${u('/request/')}): ask for a new tool`,
     `- [Web app](${SITE.appUrl}/): open any tool in the browser, no signup`,
     `- [Privacy](${u('/privacy.html')}): what is and is not collected`,
     `- [Terms](${u('/terms.html')})`,

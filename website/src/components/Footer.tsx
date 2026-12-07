@@ -4,48 +4,40 @@ import { Logo, ThemeButton } from './Nav';
 import { Container } from './ui';
 
 const COLS = [
-  { title: 'Product', links: [['Open the app', SITE.appUrl], ['Download', '#download'], ['All tools', '/tools/'], ['Tools by category', '/tools/#categories'], ['Pricing', '#pricing'], ['Enterprise', '#enterprise'], ['Request a tool', '#request'], ['VS Code extension', DOWNLOADS.extension.marketplace]] },
+  { title: 'Product', links: [['Open the app', SITE.appUrl], ['Features', '/features/'], ['All tools', '/tools/'], ['Tools by category', '/tools/#categories'], ['Pricing', '/pricing/'], ['Download', '/download/'], ['VS Code extension', DOWNLOADS.extension.marketplace], ['Enterprise', '/enterprise/'], ['Request a tool', '/request/']] },
   { title: 'Open source', links: [['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['AGPL v3', LICENSING.agpl], ['Commercial licence', LICENSING.commercial], ['Third-party notices', LICENSING.notices]] },
-  { title: 'Support', links: [['Contact', '#contact'], ['Report a bug', `${SITE.github}/issues`], ['Sponsor ❤️', '#sponsor'], ['Supporters wall', '#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
+  { title: 'Support', links: [['Contact', '/contact/'], ['FAQ', '/faq/'], ['Report a bug', `${SITE.github}/issues`], ['Sponsor ❤️', '/sponsor/'], ['Supporters wall', '/sponsor/#supporters'], ['GitHub Sponsors', SPONSOR.githubSponsors], ['Privacy', '/privacy.html'], ['Terms', '/terms.html']] },
 ];
 
-/** `base`: '' on the home page, '/' on other pages, so #section links become /#section. */
-export function Footer({ base = '' }: { base?: string }) {
+/** Compact footer, shared by the React pages and the static tool pages. */
+export function Footer() {
   return (
     <footer className="border-t border-line bg-panel/60">
-      <Container className="py-16">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-          <div>
-            <Logo base={base} />
-            <p className="mt-4 max-w-sm text-sm leading-6 text-fg-muted">{TOOLS.total} developer and document tools in your browser, on your desktop and in your editor.</p>
-            <div id="privacy" className="mt-6 max-w-sm rounded-xl border border-line bg-panel p-4">
-              <div className="text-xs font-semibold text-fg">Privacy</div>
-              <p className="mt-1.5 text-xs leading-5 text-fg-muted">
-                Tools run on your device. Files you open are not uploaded, stored or seen by us, and the heavy tools run on your own machine too.
-                Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
-              </p>
-            </div>
-          </div>
+      <Container className="flex flex-col gap-4 py-4 md:flex-row md:gap-10">
+        <div className="md:w-[270px] md:shrink-0">
+          <Logo />
+          <p className="mt-2 text-xs leading-5 text-fg-muted">
+            {TOOLS.total} developer and document tools on the web, on your desktop and in your editor.
+          </p>
+        </div>
+        <div className="min-w-0 flex-1 space-y-2 md:space-y-1">
           {COLS.map((c) => (
-            <div key={c.title}>
-              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">{c.title}</div>
-              <ul className="mt-4 space-y-2.5">
-                {c.links.map(([label, href]) => <li key={label}><a href={href.startsWith('#') ? base + href : href} className="text-sm text-fg-muted hover:text-fg">{label}</a></li>)}
+            <div key={c.title} className="flex flex-col gap-1 sm:flex-row sm:gap-3">
+              <div className="w-24 shrink-0 font-mono leading-5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">{c.title}</div>
+              <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5">
+                {c.links.map(([label, href]) => <li key={label}><a href={href} className="text-fg-muted hover:text-fg">{label}</a></li>)}
               </ul>
             </div>
           ))}
         </div>
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-line pt-6 text-xs text-fg-subtle sm:flex-row sm:items-center">
-          <span>© {new Date().getFullYear()} Devvy Studio. Community Edition licensed under the GNU AGPL v3.</span>
-          <ThemeButton />
-        </div>
       </Container>
       {/* the app's status bar */}
-      <div className="flex h-6 items-center gap-4 border-t border-line bg-canvas px-4 font-mono text-[10px] text-fg-subtle">
+      <div className="flex h-7 items-center gap-4 border-t border-line bg-canvas px-4 font-mono text-[10px] text-fg-subtle">
         <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ok" />All systems normal</span>
-        <span className="hidden sm:inline">{TOOLS.browser} tools run on your device, nothing uploaded</span>
-        <span className="ml-auto">{TOOLS.total} tools</span>
-        <span>v2.0.0</span>
+        <span className="hidden md:inline">© {new Date().getFullYear()} Devvy Studio · Community Edition under the GNU AGPL v3</span>
+        <span className="ml-auto hidden sm:inline">{TOOLS.browser} of {TOOLS.total} tools run on your device</span>
+        <span>{DOWNLOADS.version}</span>
+        <ThemeButton />
       </div>
     </footer>
   );

@@ -83,6 +83,7 @@ export interface Plan {
   /** Who this licence is for, and what the licence is. Shown on the card and in the comparison. */
   audience: string;
   licence: string;
+  /** Short highlights on the card; the full detail is in COMPARISON. */
   features: string[];
   cta: { label: string; href: string };
   highlight?: boolean;
@@ -117,7 +118,7 @@ export const PRICING = {
       blurb: 'Every tool, unlimited use, no account. Built and offered with love.',
       audience: 'Everyone: individuals, freelancers, students, open-source projects and teams. Use at work is fine.',
       licence: 'GNU AGPL v3, open source. Commercial use included.',
-      features: ['Every tool, unlimited: text, JSON, data, code, PDF, images', 'Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression', 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', 'Office and Google Sheets linked to local files (desktop)', 'New tools free for everyone, in the app with no reinstall', 'Tabs, favourites, recent, command palette', 'Collections, variables, Workflows and the tool builder', 'Desktop app, VS Code extension and web app'],
+      features: ['Every tool, unlimited, the heavy ones included', 'SheetVue, PDF Studio, API client, Workflows', 'Desktop app, VS Code extension and web app', 'New tools free for everyone, no reinstall', 'No account; commercial use included'],
       cta: { label: 'Open the app', href: SITE.appUrl },
     },
     {
@@ -125,7 +126,7 @@ export const PRICING = {
       blurb: 'For power users who want new tools first, support first, and automation, and want to back Devvy.',
       audience: 'Power users: developers, freelancers and analysts who process whole folders, run things on a schedule or work across machines. You or your employer can buy it, one licence per person.',
       licence: 'Pro licence for one named person, on up to 3 of their devices. Commercial use included.',
-      features: ['Everything in Free', 'Early access to new tools, weeks before Free', 'Prioritised support, by email', 'Your tool requests, custom tools included, go first', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap, Supporter badge'],
+      features: ['Everything in Free', 'Early access to new tools, weeks before Free', 'Prioritised support and tool requests', 'Batch, watch folders and schedules (coming soon)', 'Sync, AI tool authoring, split view (coming soon)'],
       cta: { label: CHECKOUT.proMonthly ? 'Get Pro' : 'Get notified', href: checkoutOr(CHECKOUT.proMonthly, 'Devvy Pro') },
       highlight: true,
       oneTime: { href: checkoutOr(CHECKOUT.founder, 'the Devvy Founder licence'), label: CHECKOUT.founder ? 'Get the Founder licence' : 'Get notified', price: '$99', was: '$299', offer: 'Founder licence, early bird', cadence: 'one-time payment', detail: 'Pay once and back Devvy early: every Pro feature that ships in your year of updates, and the version you have keeps working forever.' },
@@ -135,8 +136,8 @@ export const PRICING = {
       blurb: 'Devvy as your company’s tool platform, with custom tools built for your organisation.',
       audience: 'Companies that need central control, SSO, private custom tools for their teams, or Devvy under their own brand.',
       licence: 'Commercial licence for your whole organisation. No per-seat licences: one yearly price for your company size band, so adding people costs nothing extra. No AGPL obligations; white-labelling allowed.',
-      features: ['Everything in Pro', 'Custom tools built for your workflows and shipped privately to your company', 'White-labelling: your name, logo and colours, your domain, your installers', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
-      cta: { label: 'Talk to us', href: '#contact' },
+      features: ['Everything in Pro', 'Custom tools shipped privately to your company', 'White-labelling, team workspaces, org tool library', 'SSO, SCIM, audit log, MCP server with policies', 'Self-hosting, managed installs, support with SLA'],
+      cta: { label: 'Talk to us', href: '/contact/?topic=enterprise' },
     },
   ] as Plan[],
 };
