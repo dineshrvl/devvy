@@ -9,6 +9,7 @@ const LINKS: { href: string; label: string; wide?: boolean }[] = [
   { href: '#features', label: 'Features' },
   { href: '#tools', label: 'Tools' },
   { href: '#pricing', label: 'Pricing' },
+  { href: '#coffee', label: 'Buy me a coffee' },
   { href: '#enterprise', label: 'Enterprise' },
   { href: '#request', label: 'Request a tool', wide: true },
   { href: '#download', label: 'Download' },

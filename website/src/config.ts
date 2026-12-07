@@ -75,9 +75,8 @@ export const LICENSING = {
 };
 
 export interface Plan {
-  id: 'free' | 'pro' | 'enterprise';
+  id: 'free' | 'enterprise';
   name: string;
-  /** Shown large. PLACEHOLDER values contain a dash ('$—') and render as "set at launch". */
   price: string;
   cadence: string;
   blurb: string;
@@ -87,105 +86,94 @@ export interface Plan {
   features: string[];
   cta: { label: string; href: string };
   highlight?: boolean;
-  /** Pro only: the one-time option shown in the monthly / one-time toggle. `was` is shown struck
-   * through, `offer` as a badge (the early-bird price). */
-  oneTime?: { price: string; was?: string; offer?: string; cadence: string; detail: string };
 }
 
 /**
- * Pricing: Free, Pro and Enterprise, as approved in docs/plans.md. One-time Pro: $299, early-bird
- * $99 for a limited time. PLACEHOLDER: the checkout links. Prices shown as '$—' render as "set at launch".
+ * Plans, as decided in docs/plans.md: everything for individuals is free ("built and offered with
+ * love"); companies that need Enterprise-grade features or custom tools talk to us. Support is
+ * through Buy me a coffee.
  */
 export const PRICING = {
   currency: 'USD',
   plans: [
     {
-      id: 'free', name: 'Free', price: '$0', cadence: 'forever',
-      blurb: 'A complete toolkit for one person. Open source, no account.',
-      audience: 'Anyone: individuals, students, open-source projects, and teams trying Devvy out. Use at work is fine.',
-      licence: 'GNU AGPL v3, open source.',
-      features: ['Every browser tool: text, JSON, data, code, most PDF and image tools', 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', 'Tabs, favourites, recent, command palette', 'Collections and variables, saved on this device', 'Tool builder: write your own sandboxed tools (no AI), Workflows'],
+      id: 'free', name: 'Free', price: '$0', cadence: 'forever, every tool',
+      blurb: 'Every tool and every feature, for everyone. Built and offered with love.',
+      audience: 'Anyone: individuals, freelancers, students, open-source projects and teams. Use at work is fine.',
+      licence: 'GNU AGPL v3, open source. Commercial use included.',
+      features: [
+        'Every tool: text, JSON, data, code, PDF, images, media, OCR, Office',
+        'Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression',
+        'SheetVue, API client, gRPC, DevOps, data compare and every other screen',
+        'Office and Google Sheets linked to local files (desktop)',
+        'New tools as soon as they ship, no reinstall',
+        'Tabs, favourites, recent, command palette',
+        'Collections, variables, Workflows and the tool builder',
+        'Batch and watch folders, AI tool authoring with your own key, device sync, split view (coming soon)',
+        'Desktop app, VS Code extension and web app',
+      ],
       cta: { label: 'Open the app', href: SITE.appUrl },
-    },
-    {
-      id: 'pro', name: 'Pro', price: '$5', cadence: 'per month',
-      blurb: 'Power for individuals: heavy files, automation and AI, all on your own machine.',
-      audience: 'One person who uses Devvy every day: developers, freelancers, analysts. You or your employer can buy it, one licence per person.',
-      licence: 'Pro licence for one named person, on up to 3 of their devices. Commercial use included.',
-      features: ['Everything in Free', 'New tools as soon as they ship, no reinstall', 'Prioritised tool requests', 'Heavy tools on your machine: media, OCR, Office to PDF, background removal, PDF compression (one-click setup coming soon)', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Office and Google Sheets linked to local files (desktop)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap'],
-      cta: { label: 'Get Pro', href: '#download' }, // PLACEHOLDER: checkout link
       highlight: true,
-      oneTime: { price: '$99', was: '$299', offer: 'Early bird, limited time', cadence: 'one-time payment', detail: 'Pay once: a year of updates included, and the version you have keeps working forever. Early-bird price for a limited time.' },
     },
     {
       id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly quote by company size, no per-seat fees',
-      blurb: 'Devvy as your company’s tool platform. Self-hosted or hosted.',
-      audience: 'Companies and teams: shared tools and collections, central control, SSO, or Devvy under your own brand.',
+      blurb: 'Devvy as your company’s tool platform, with custom tools built for your organisation.',
+      audience: 'Companies that need central control, SSO, private custom tools, or Devvy under their own brand.',
       licence: 'Commercial licence for your whole organisation. No per-seat licences: one yearly price for your company size band, so adding people costs nothing extra. No AGPL obligations; white-labelling allowed.',
-      features: ['Everything in Pro', 'Custom tools built and shipped privately to your company', 'White-labelling: your name, logo and colours, your domain, your installers', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
-      cta: { label: 'Get a quote', href: enterpriseMailto('Devvy Studio Enterprise quote') },
+      features: ['Everything in Free', 'Custom tools built for your workflows and shipped privately to your company', 'White-labelling: your name, logo and colours, your domain, your installers', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
+      cta: { label: 'Talk to us', href: enterpriseMailto('Devvy Studio Enterprise quote') },
     },
   ] as Plan[],
 };
 
 type Cell = boolean | string;
-/** The full comparison, row for row from docs/plans.md. Values: [Free, Pro, Enterprise]. */
-export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell, Cell] }[] }[] = [
+/** The full comparison. Values: [Free, Enterprise]. */
+export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell] }[] }[] = [
   {
     group: 'Licence', rows: [
-      { label: 'Who it is for', v: ['Anyone, including at work', 'One person, bought by you or your employer', 'Companies and teams'] },
-      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Pro licence, one named person, up to 3 devices', 'Commercial licence for your organisation, priced by company size, not per seat'] },
-      { label: 'Commercial use', v: [true, true, true] },
-      { label: 'Change the code and run it for others (for example inside your company)', v: ['Yes, if you publish your changes (AGPL)', 'Yes, if you publish your changes (AGPL)', 'Yes, changes can stay private'] },
-      { label: 'White-labelling: your name, logo and colours, your domain, your installers', v: [false, false, true] },
+      { label: 'Who it is for', v: ['Anyone, including at work', 'Companies and teams'] },
+      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Commercial licence for your organisation, priced by company size, not per seat'] },
+      { label: 'Commercial use', v: [true, true] },
+      { label: 'Change the code and run it for others (for example inside your company)', v: ['Yes, if you publish your changes (AGPL)', 'Yes, changes can stay private'] },
+      { label: 'White-labelling: your name, logo and colours, your domain, your installers', v: [false, true] },
     ],
   },
   {
     group: 'Toolkit', rows: [
-      { label: 'All browser tools (text, JSON, data, code, most PDF and image tools)', v: [true, true, true] },
-      { label: 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', v: [true, true, true] },
-      { label: 'Tabs, favourites, recent, command palette', v: [true, true, true] },
-      { label: 'Collections and variables, saved on this device', v: [true, true, true] },
-      { label: 'Tool builder: write your own sandboxed tools (no AI), Workflows', v: [true, true, true] },
+      { label: 'Every tool: browser tools, plus heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression)', v: [true, true] },
+      { label: 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', v: [true, true] },
+      { label: 'Office and Google Sheets linked to local files (desktop)', v: [true, true] },
+      { label: 'Tabs, favourites, recent, command palette', v: [true, true] },
+      { label: 'Collections, variables, Workflows, tool builder', v: [true, true] },
+      { label: 'New tools as soon as they ship, no reinstall', v: [true, true] },
+      { label: 'Batch and watch folders, AI tool authoring, device sync, split view (coming soon)', v: [true, true] },
     ],
   },
   {
-    group: 'New tools', rows: [
-      { label: 'New tools: arrive in the app as soon as they ship, no reinstall', v: ['With the next release', true, true] },
-      { label: 'Request a tool', v: ['Public roadmap, votes', 'Prioritised', 'Custom tools built for you'] },
-      { label: 'Custom tools shipped privately to your company only', v: [false, false, true] },
-    ],
-  },
-  {
-    group: 'Power', rows: [
-      { label: 'Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression); one-click setup coming soon', v: [false, true, true] },
-      { label: 'Batch and automation: whole folders, watch folders, schedules (coming soon)', v: [false, true, true] },
-      { label: 'AI tool authoring with your own AI key (coming soon)', v: [false, true, 'With review'] },
-      { label: 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', v: [false, true, 'Via the company server'] },
-      { label: 'Office and Google Sheets linked to local files (desktop)', v: [false, true, true] },
-      { label: 'Split view, pinned tabs, saved tab sets (coming soon)', v: [false, true, true] },
-      { label: 'Early builds, vote on the roadmap', v: [false, true, true] },
+    group: 'Requests', rows: [
+      { label: 'Request a tool', v: ['Public roadmap, votes; a coffee moves one request to the front', 'Custom tools built for you'] },
+      { label: 'Custom tools shipped privately to your company only', v: [false, true] },
     ],
   },
   {
     group: 'Company', rows: [
-      { label: 'MCP server for Claude and other assistants, with policies', v: [false, false, true] },
-      { label: 'Team workspaces: shared collections, variables, workflows', v: [false, false, true] },
-      { label: 'Org tool library: publish to everyone, versions, staged rollout', v: [false, false, true] },
-      { label: 'Governance: approvals, duplicate detection, approved libraries, owners, expiry', v: [false, false, true] },
-      { label: 'SSO, SCIM, roles, audit log, policies', v: [false, false, true] },
-      { label: 'Managed desktop installs, central processing, self-hosting', v: [false, false, true] },
+      { label: 'MCP server for Claude and other assistants, with policies', v: [false, true] },
+      { label: 'Team workspaces: shared collections, variables, workflows', v: [false, true] },
+      { label: 'Org tool library: publish to everyone, versions, staged rollout', v: [false, true] },
+      { label: 'Governance: approvals, duplicate detection, approved libraries, owners, expiry', v: [false, true] },
+      { label: 'SSO, SCIM, roles, audit log, policies', v: [false, true] },
+      { label: 'Managed desktop installs, central processing, self-hosting', v: [false, true] },
     ],
   },
   {
     group: 'Support', rows: [
-      { label: 'Support', v: ['Community (GitHub)', 'Email, best effort', 'Contracted, SLA'] },
+      { label: 'Support', v: ['Community (GitHub); coffee supporters get a priority reply', 'Contracted, SLA'] },
     ],
   },
 ];
 
-/** What a Buy me a coffee supporter gets: a one-time thank-you that unlocks no features. Priority is
- * per coffee (one request or bug each); ongoing priority for everything stays a Pro benefit. */
+/** What a Buy me a coffee supporter gets: a one-time thank-you. Everything is already free, so a
+ * coffee buys recognition and one prioritised request or bug report per coffee. */
 export const COFFEE_PERKS = [
   'A Supporter badge: on the Supporters wall, in the app’s About page and next to your name on GitHub issues',
   'Each coffee moves one tool request or bug report to the front of the queue',
@@ -196,4 +184,3 @@ export const COFFEE_PERKS = [
 /** PLACEHOLDER: supporter names for the Supporters wall. Empty shows "Be the first". */
 export const SUPPORTERS: string[] = [];
 
-export const isPlaceholderPrice = (p: string) => p.includes('—');
