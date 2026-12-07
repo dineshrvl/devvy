@@ -13,6 +13,7 @@ import { syncUserTools } from './usertools/register';
 import { useStore } from './state/store';
 import { openToolFromUrl } from './platform/deeplink';
 import { HostedChrome } from './shell/HostedGate';
+import { HOSTED } from './platform/hosted';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }

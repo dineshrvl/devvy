@@ -25,6 +25,9 @@ It powers the tools that a web page can't run:
 
 - External programs (ffmpeg, qpdf, Tesseract, LibreOffice) are found on PATH, or downloaded on
   first use into the data folder. They are not in the first package.
+- `runner.mjs`, the workflow runner, sits next to the executable: the engine's scheduler runs
+  scheduled workflows with it and Node.js (docs/workflows-scheduling.md). `devvy-engine --remote`
+  serves the engine as a remote workflow runner behind a token (deploy/runner).
 
 ## Starting it (the contract)
 

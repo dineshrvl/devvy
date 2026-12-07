@@ -39,10 +39,10 @@ const FEATURES: Feature[] = [
     mock: <ApiMock />, hint: 'Switch between protocols.',
   },
   {
-    id: 'workflows', eyebrow: 'Workflows', title: 'Chain tools into a pipeline',
-    body: 'Drag tools onto a canvas and connect them: merge, compress and stamp a folder of PDFs, or resize, convert and rename a batch of images. Save the workflow and run it again next month.',
-    steps: ['Start from a template or an empty canvas.', 'Add tools as nodes and connect outputs to inputs; set each node’s options.', 'Drop your files on the first node and press Run. Save it for next time.'],
-    mock: <WorkflowMock />,
+    id: 'workflows', eyebrow: 'Workflows', title: 'Automate with APIs, code and AI',
+    body: 'Connect steps on a canvas: call several APIs at once, reshape the data with JavaScript, Python or a shell command, ask an AI model to summarise it, check servers over SSH, and use any of the 850+ tools in between. Run it by hand, or schedule it on your computer or a server.',
+    steps: ['Start from a template (several APIs, API to Python to CSV, AI summary, SSH health check) or an empty canvas.', 'Add steps and connect outputs to inputs. Keep API keys and passwords in secret variables.', 'Press Run and watch each step. Save it, then run it again or put it on a schedule.'],
+    mock: <WorkflowMock />, hint: 'Switch between example workflows.',
   },
   {
     id: 'vscode', eyebrow: 'In your editor', title: 'Run any text tool on your selection',

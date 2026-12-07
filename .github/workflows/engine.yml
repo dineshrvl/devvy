@@ -49,6 +49,13 @@ jobs:
         run: pyinstaller engine.spec --noconfirm
       - name: Check the built engine
         run: python scripts/engine_smoke.py "dist/devvy-engine/devvy-engine$([ '${{ runner.os }}' = Windows ] && echo .exe)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Workflow runner (runner.mjs, next to the engine; docs/workflows-scheduling.md)
+        run: |
+          (cd ../studio && npm ci --no-audit --no-fund --loglevel=error && npm run build:runner)
+          cp ../studio/dist-runner/runner.mjs dist/devvy-engine/runner.mjs
       - name: Package
         id: pkg
         run: |
