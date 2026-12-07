@@ -126,7 +126,7 @@ export const PRICING = {
       blurb: 'For power users who want new tools first, support first, and automation, and want to back Devvy.',
       audience: 'Power users: developers, freelancers and analysts who process whole folders, run things on a schedule or work across machines. You or your employer can buy it, one licence per person.',
       licence: 'Pro licence for one named person, on up to 3 of their devices. Commercial use included.',
-      features: ['Everything in Free', 'Early access to new tools, weeks before Free', 'Prioritised support and tool requests', 'Batch, watch folders and schedules (coming soon)', 'Sync, AI tool authoring, split view (coming soon)'],
+      features: ['Everything in Free', 'Early access to new tools, weeks before Free', 'Prioritised support and tool requests', 'Batch, watch folders and schedules (coming soon)', 'Sync, AI tool authoring, split view (coming soon)', 'Supporter badge in the app'],
       cta: { label: CHECKOUT.proMonthly ? 'Get Pro' : 'Get notified', href: checkoutOr(CHECKOUT.proMonthly, 'Devvy Pro') },
       highlight: true,
       oneTime: { href: checkoutOr(CHECKOUT.founder, 'the Devvy Founder licence'), label: CHECKOUT.founder ? 'Get the Founder licence' : 'Get notified', price: '$99', was: '$299', offer: 'Founder licence, early bird', cadence: 'one-time payment', detail: 'Pay once and back Devvy early: every Pro feature that ships in your year of updates, and the version you have keeps working forever.' },
