@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Stats · Devvy Studio</title>
+<link rel="icon" href="/favicon.png">
+<style>
+:root{color-scheme:dark;--canvas:#0a0b0d;--panel:#0f1013;--raised:#16181c;--hover:#1e2126;--line:#22252b;--line-strong:#30343c;
+--fg:#e8eaee;--muted:#a0a6b2;--subtle:#6e7482;--accent:#10b981;--s1:#338ced;--s2:#e76624;--warn:#f59e0b;--danger:#f87171}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--line);background:rgba(10,11,13,.85);backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600}
+.brand img{width:22px;height:22px}
+.brand small{color:var(--subtle);font-weight:500}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line-strong);background:var(--panel);color:var(--muted);padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--fg)}
+input[type=date],input[type=password]{background:var(--panel);border:1px solid var(--line-strong);border-radius:8px;color:var(--fg);padding:6px 8px;font:inherit;font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--panel);color:var(--fg);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04140e}
+main{max-width:1240px;margin:0 auto;padding:24px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:32px 0 10px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.two{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.three{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
+.card h3{margin:0 0 2px;font-size:13px;font-weight:600}
+.card .sub{color:var(--subtle);font-size:12px;margin-bottom:10px}
+.kpi .label{color:var(--muted);font-size:12px}
+.kpi .value{font-size:26px;font-weight:650;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .note{color:var(--subtle);font-size:12px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--subtle);font-size:11px;font-family:inherit}
+.tip{position:absolute;pointer-events:none;background:var(--raised);border:1px solid var(--line-strong);border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4);display:none;z-index:2}
+.tip b{font-weight:600}
+.tip .row{display:flex;gap:8px;align-items:center;color:var(--muted)}
+.tip .row span:last-child{margin-left:auto;color:var(--fg);font-variant-numeric:tabular-nums;padding-left:12px}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.bars{display:flex;flex-direction:column;gap:3px;max-height:360px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.bar{position:relative;display:flex;justify-content:space-between;gap:12px;padding:5px 8px;border-radius:6px;font-size:13px}
+.bar .fill{position:absolute;inset:0 auto 0 0;background:rgba(16,185,129,.14);border-radius:6px}
+.bar span{position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar span.n{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.empty{color:var(--subtle);font-size:13px;padding:8px 0}
+.login{max-width:420px;margin:12vh auto;text-align:center}
+.login .card{padding:28px;text-align:left}
+.login p{color:var(--muted);font-size:13px}
+.login input{width:100%;margin:6px 0 12px;padding:9px 10px}
+.err{color:var(--danger);font-size:13px;min-height:1.2em}
+.status{color:var(--subtle);font-size:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<section id="login" class="login hidden">
+  <div class="brand" style="justify-content:center;margin-bottom:16px"><img src="/favicon.svg" alt="">Devvy stats</div>
+  <form class="card" id="loginForm">
+    <label for="token"><b>Stats token</b></label>
+    <p>The value of <code>DEVVY_STATS_TOKEN</code> on the server. Kept only in this tab until you close it.</p>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary" type="submit">Show stats</button>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+<header>
+  <div class="brand"><img src="/favicon.svg" alt="">Devvy stats <small id="apiLabel"></small></div>
+  <div class="controls">
+    <div class="seg" id="presets" role="group" aria-label="Range">
+      <button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button><button data-days="365">1 year</button>
+    </div>
+    <input type="date" id="from" aria-label="From"> <input type="date" id="to" aria-label="To">
+    <a class="btn" id="csv" href="#">Export CSV</a>
+    <button class="btn" id="logout">Sign out</button>
+  </div>
+</header>
+<main>
+  <div class="err" id="loadErr"></div>
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="eyebrow">Visits</div>
+  <div class="grid two">
+    <div class="card"><h3>Visitors per day</h3><div class="sub">Unique visitors, counted once a day per site</div><div id="cVisitors"></div></div>
+    <div class="card"><h3>Page views per day</h3><div class="sub">Website and web app</div><div id="cViews"></div></div>
+  </div>
+  <div class="grid three" style="margin-top:14px">
+    <div class="card"><h3>Top pages</h3><div class="sub">web: website · app: web app</div><div id="lPages"></div></div>
+    <div class="card"><h3>Top referrers</h3><div class="sub">Site that sent the visitor (host only)</div><div id="lRefs"></div></div>
+    <div class="card"><h3>Countries and screens</h3><div class="sub">Country only when the proxy reports it</div><div id="lCountries"></div><div id="lScreens" style="margin-top:10px"></div></div>
+  </div>
+
+  <div class="eyebrow">Downloads</div>
+  <div class="grid two">
+    <div class="card"><h3>Download clicks per day</h3><div class="sub">Clicks on download links on the website</div><div id="cClicks"></div></div>
+    <div class="card"><h3>GitHub release downloads per day</h3><div class="sub">Change in GitHub's own download counts, collected daily</div><div id="cGhDl"></div></div>
+  </div>
+  <div class="grid three" style="margin-top:14px">
+    <div class="card"><h3>Clicks by platform</h3><div class="sub">In the selected range</div><div id="lClickPlat"></div></div>
+    <div class="card"><h3>GitHub downloads by platform</h3><div class="sub" id="ghDlAsOf">All time</div><div id="lGhPlat"></div></div>
+    <div class="card"><h3>GitHub downloads by file</h3><div class="sub">All releases, all time</div><div id="lGhAssets"></div></div>
+  </div>
+
+  <div class="eyebrow">Web app</div>
+  <div class="grid three">
+    <div class="card"><h3>Tools opened per day</h3><div class="sub">open-tool events</div><div id="cTools"></div></div>
+    <div class="card"><h3>Tools opened</h3><div class="sub">In the selected range</div><div id="lTools"></div></div>
+    <div class="card"><h3>Events</h3><div class="sub">Every event, by site</div><div id="lEvents"></div><div class="sub" style="margin-top:12px">Tools requested</div><div id="lRequested"></div></div>
+  </div>
+
+  <div class="eyebrow">GitHub</div>
+  <div class="grid three">
+    <div class="card"><h3>Stars</h3><div class="sub">Collected daily</div><div id="cStars"></div></div>
+    <div class="card"><h3>Forks</h3><div class="sub">Collected daily</div><div id="cForks"></div></div>
+    <div class="card"><h3>Repository views per day</h3><div class="sub">github.com traffic (needs GITHUB_STATS_TOKEN)</div><div id="cGhViews"></div></div>
+    <div class="card"><h3>Clones per day</h3><div class="sub">git clone and source downloads</div><div id="cGhClones"></div></div>
+    <div class="card"><h3>GitHub referrers</h3><div class="sub" id="ghRefAsOf">Last 14 days</div><div id="lGhRefs"></div></div>
+    <div class="card"><h3>Popular GitHub pages</h3><div class="sub">Last 14 days</div><div id="lGhPaths"></div></div>
+  </div>
+
+  <div class="eyebrow">Extension</div>
+  <div class="grid two">
+    <div class="card"><h3>VS Code Marketplace installs</h3><div class="sub">Running total (DEVVY_STATS_VSCODE_ID)</div><div id="cVscode"></div></div>
+    <div class="card"><h3>Open VSX downloads</h3><div class="sub">Running total (DEVVY_STATS_OPENVSX_ID)</div><div id="cOpenvsx"></div></div>
+  </div>
+
+  <div class="status" id="status"></div>
+</main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'devvy-stats-token';
+  var qs = new URLSearchParams(location.search);
+  var API = (qs.get('api') || location.origin).replace(/\/+$/, '').replace(/\/api$/, '') + '/api';
+  var $ = function (id) { return document.getElementById(id); };
+  var C1 = 'var(--s1)', C2 = 'var(--s2)', CA = 'var(--accent)';
+  var state = { from: '', to: '', data: null };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { if (n == null || isNaN(n)) return '–'; n = Math.round(n); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : n.toLocaleString('en-US'); }
+  function sum(a) { return (a || []).reduce(function (s, v) { return s + (v || 0); }, 0); }
+  function iso(d) { return d.toISOString().slice(0, 10); }
+  function shortDay(s) { var d = new Date(s + 'T00:00:00Z'); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+
+  function token() { return sessionStorage.getItem(KEY) || ''; }
+  function showLogin(msg) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('loginErr').textContent = msg || ''; $('token').focus(); }
+  function showApp() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); }
+
+  $('loginForm').addEventListener('submit', function (e) { e.preventDefault(); sessionStorage.setItem(KEY, $('token').value.trim()); load(); });
+  $('logout').addEventListener('click', function () { sessionStorage.removeItem(KEY); $('token').value = ''; showLogin(); });
+  $('presets').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setRange(+b.dataset.days); });
+  ['from', 'to'].forEach(function (id) { $(id).addEventListener('change', function () { state.from = $('from').value; state.to = $('to').value; markPreset(0); load(); }); });
+  $('csv').addEventListener('click', function (e) {
+    e.preventDefault();
+    fetch(API + '/stats.csv?from=' + state.from + '&to=' + state.to, { headers: { Authorization: 'Bearer ' + token() } })
+      .then(function (r) { if (!r.ok) throw new Error('CSV export failed (' + r.status + ')'); return r.blob(); })
+      .then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'devvy-stats-' + state.from + '-to-' + state.to + '.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); })
+      .catch(function (err) { $('loadErr').textContent = err.message; });
+  });
+  var resizeTimer;
+  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (state.data) render(state.data); }, 150); });
+
+  function markPreset(days) { [].forEach.call($('presets').children, function (b) { b.setAttribute('aria-pressed', String(+b.dataset.days === days)); }); }
+  function setRange(days) {
+    var to = new Date(), from = new Date(to.getTime() - (days - 1) * 864e5);
+    state.from = iso(from); state.to = iso(to); $('from').value = state.from; $('to').value = state.to; markPreset(days); load();
+  }
+
+  function load() {
+    if (!token()) return showLogin();
+    $('apiLabel').textContent = qs.get('api') ? '· ' + API : '';
+    fetch(API + '/stats?from=' + state.from + '&to=' + state.to, { headers: { Authorization: 'Bearer ' + token() } })
+      .then(function (r) {
+        if (r.status === 401) { sessionStorage.removeItem(KEY); throw { login: 'That token is not right.' }; }
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.detail || ('The server answered ' + r.status)); });
+        return r.json();
+      })
+      .then(function (d) { state.data = d; showApp(); $('loadErr').textContent = ''; render(d); })
+      .catch(function (err) {
+        if (err && err.login) return showLogin(err.login);
+        if ($('app').classList.contains('hidden')) return showLogin(err.message || 'Could not reach ' + API);
+        $('loadErr').textContent = err.message || 'Could not reach ' + API;
+      });
+  }
+
+  // ---- charts (inline SVG) ----
+
+  function niceMax(v) { if (v <= 0) return 4; var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  function niceMin(lo, hi) { if (lo <= 0) return 0; var span = hi - lo || hi * 0.1 || 1; var p = Math.pow(10, Math.floor(Math.log10(span))); return Math.max(0, Math.floor((lo - span * 0.1) / p) * p); }
+
+  // series: [{name, color, values:[number|null]}]; opts: {kind:'line'|'bar', running:bool}
+  function chart(el, days, series, opts) {
+    opts = opts || {};
+    el.innerHTML = '';
+    var has = series.some(function (s) { return s.values && s.values.some(function (v) { return v != null; }); });
+    if (!has) { el.innerHTML = '<div class="empty">' + esc(opts.empty || 'No data in this range yet.') + '</div>'; return; }
+    if (series.length > 1) {
+      var lg = document.createElement('div'); lg.className = 'legend';
+      lg.innerHTML = series.map(function (s) { return '<span><i style="background:' + s.color + '"></i>' + esc(s.name) + ' <b style="color:var(--fg)">' + fmt(opts.running ? null : sum(s.values)) + '</b></span>'; }).join('');
+      el.appendChild(lg);
+    }
+    var box = document.createElement('div'); box.className = 'chart'; el.appendChild(box);
+    var W = Math.max(280, el.clientWidth || 500), H = opts.height || 180, pl = 40, pr = 10, pt = 10, pb = 24;
+    var iw = W - pl - pr, ih = H - pt - pb, n = days.length;
+    var all = []; series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v); }); });
+    var hi = Math.max.apply(null, all), lo = opts.running ? niceMin(Math.min.apply(null, all), hi) : 0;
+    var top = opts.running ? lo + niceMax(hi - lo || 1) : niceMax(hi);
+    var y = function (v) { return pt + ih - (v - lo) / (top - lo) * ih; };
+    var bw = iw / n, x = function (i) { return pl + bw * i + bw / 2; };
+    var svg = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opts.label || '') + '">'];
+    for (var g = 0; g <= 4; g++) {
+      var gv = lo + (top - lo) * g / 4, gy = y(gv);
+      svg.push('<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '" stroke="var(--line)" stroke-width="1"' + (g ? ' stroke-dasharray="2 3"' : '') + '/>');
+      svg.push('<text x="' + (pl - 6) + '" y="' + (gy + 3.5) + '" text-anchor="end">' + fmt(gv) + '</text>');
+    }
+    var step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
+    for (var i = 0; i < n; i += step) svg.push('<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(shortDay(days[i])) + '</text>');
+    if (opts.kind === 'bar') {
+      var k = series.length, gap = Math.min(2, bw * 0.15), inner = Math.max(1, (bw - gap * 2) / k - (k > 1 ? 1 : 0));
+      series.forEach(function (s, si) {
+        s.values.forEach(function (v, i) {
+          if (!v) return;
+          var bx = pl + bw * i + gap + si * (inner + 1), by = y(v), h = pt + ih - by, r = Math.min(4, inner / 2, h);
+          svg.push('<path fill="' + s.color + '" d="M' + bx + ',' + (pt + ih) + 'V' + (by + r) + 'Q' + bx + ',' + by + ' ' + (bx + r) + ',' + by + 'H' + (bx + inner - r) + 'Q' + (bx + inner) + ',' + by + ' ' + (bx + inner) + ',' + (by + r) + 'V' + (pt + ih) + 'Z"/>');
+        });
+      });
+    } else {
+      series.forEach(function (s) {
+        var d = '', pen = false, pts = [];
+        s.values.forEach(function (v, i) {
+          if (v == null) { pen = false; return; }
+          d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; pts.push(i);
+        });
+        if (!opts.running) {
+          // area under a single series, faint
+          if (series.length === 1 && s.values.every(function (v) { return v != null; })) svg.push('<path d="' + d + 'L' + x(n - 1) + ',' + (pt + ih) + 'L' + x(0) + ',' + (pt + ih) + 'Z" fill="' + s.color + '" opacity=".10"/>');
+        }
+        svg.push('<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>');
+        if (pts.length < 20) pts.forEach(function (i) { svg.push('<circle cx="' + x(i) + '" cy="' + y(s.values[i]) + '" r="3" fill="' + s.color + '" stroke="var(--panel)" stroke-width="2"/>'); });
+      });
+    }
+    svg.push('<line id="xh" x1="0" x2="0" y1="' + pt + '" y2="' + (pt + ih) + '" stroke="var(--line-strong)" stroke-width="1" visibility="hidden"/>');
+    svg.push('<rect x="' + pl + '" y="0" width="' + iw + '" height="' + H + '" fill="transparent"/></svg>');
+    box.innerHTML = svg.join('');
+    var tip = document.createElement('div'); tip.className = 'tip'; box.appendChild(tip);
+    var s = box.querySelector('svg'), xh = s.querySelector('#xh');
+    s.addEventListener('mousemove', function (e) {
+      var r = s.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width, i = Math.floor((px - pl) / bw);
+      if (i < 0 || i >= n) return hide();
+      xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+      tip.innerHTML = '<b>' + esc(shortDay(days[i])) + '</b>' + series.map(function (sr) {
+        return '<div class="row"><i style="background:' + sr.color + '"></i><span>' + esc(sr.name) + '</span><span>' + fmt(sr.values[i]) + '</span></div>';
+      }).join('');
+      tip.style.display = 'block';
+      var left = x(i) * r.width / W + 12; if (left + tip.offsetWidth > r.width) left = x(i) * r.width / W - tip.offsetWidth - 12;
+      tip.style.left = left + 'px'; tip.style.top = '4px';
+    });
+    s.addEventListener('mouseleave', hide);
+    function hide() { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); }
+  }
+
+  function bars(el, rows, opts) {
+    opts = opts || {};
+    rows = (rows || []).filter(function (r) { return r.n > 0; });
+    if (!rows.length) { el.innerHTML = '<div class="empty">' + esc(opts.empty || 'Nothing yet.') + '</div>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.n; }));
+    el.innerHTML = '<div class="bars">' + rows.map(function (r) {
+      var label = opts.label ? opts.label(r.key) : r.key;
+      return '<div class="bar" title="' + esc(label) + ': ' + esc(r.n) + '"><div class="fill" style="width:' + (r.n / max * 100).toFixed(1) + '%"></div><span>' + esc(label) + '</span><span class="n">' + fmt(r.n) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function kpi(label, value, note) { return '<div class="card kpi"><div class="label">' + esc(label) + '</div><div class="value">' + fmt(value) + '</div><div class="note">' + esc(note || '') + '</div></div>'; }
+  function lastVal(a) { a = a || []; for (var i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; }
+
+  var PLAT = { windows: 'Windows', macos: 'macOS', linux: 'Linux', 'vscode-vsix': 'VS Code (.vsix)', engine: 'Engine (extension)', manifests: 'Manifests (update checks)', other: 'Other', 'mac-arm': 'macOS (Apple Silicon)', 'mac-intel': 'macOS (Intel)', 'linux-deb': 'Linux (.deb)' };
+
+  function render(d) {
+    var days = d.days, web = d.sites.web, app = d.sites.app, gh = d.github, dl = d.downloads;
+    var ghTotal = sum(dl.github_by_platform.filter(function (r) { return r.key !== 'manifests'; }).map(function (r) { return r.n; }));
+    $('kpis').innerHTML = [
+      kpi('Website visitors', web.totals.visitors, fmt(web.totals.pageviews) + ' page views'),
+      kpi('Web app visitors', app.totals.visitors, fmt(app.totals.pageviews) + ' page views'),
+      kpi('Download clicks', sum(dl.clicks_daily), 'on the website, this range'),
+      kpi('GitHub downloads', ghTotal, dl.github_as_of ? 'all time, as of ' + shortDay(dl.github_as_of) : 'not collected yet'),
+      kpi('Tools opened', sum(d.tools.daily), 'in the web app, this range'),
+      kpi('GitHub stars', gh.latest.stars, fmt(gh.latest.forks) + ' forks · ' + fmt(gh.latest.watchers) + ' watching'),
+      kpi('Repo views', gh.latest.views_total, fmt(gh.latest.views_uniques_total) + ' unique (daily sum)'),
+      kpi('Clones', gh.latest.clones_total, fmt(gh.latest.clones_uniques_total) + ' unique (daily sum)'),
+      kpi('Extension installs', (d.extensions.vscode.installs || 0) + (d.extensions.openvsx.downloads || 0) || null, 'Marketplace + Open VSX')
+    ].join('');
+
+    chart($('cVisitors'), days, [{ name: 'Website', color: C1, values: web.series.visitors }, { name: 'Web app', color: C2, values: app.series.visitors }], { label: 'Visitors per day' });
+    chart($('cViews'), days, [{ name: 'Website', color: C1, values: web.series.pageviews }, { name: 'Web app', color: C2, values: app.series.pageviews }], { label: 'Page views per day' });
+    bars($('lPages'), d.top.pages);
+    bars($('lRefs'), d.top.referrers, { empty: 'No referrers yet (direct visits are not listed).' });
+    bars($('lCountries'), d.top.countries, { empty: 'No country data (the proxy sends none).' });
+    bars($('lScreens'), d.top.screens);
+
+    chart($('cClicks'), days, [{ name: 'Clicks', color: CA, values: dl.clicks_daily }], { kind: 'bar', label: 'Download clicks per day' });
+    chart($('cGhDl'), days, [{ name: 'Downloads', color: CA, values: dl.github_daily }], { kind: 'bar', label: 'GitHub downloads per day', empty: 'Needs two daily collections to show a change.' });
+    bars($('lClickPlat'), dl.clicks_by_platform, { label: function (k) { return PLAT[k] || k; } });
+    bars($('lGhPlat'), dl.github_by_platform, { label: function (k) { return PLAT[k] || k; }, empty: 'Not collected yet.' });
+    $('ghDlAsOf').textContent = dl.github_as_of ? 'All time, as of ' + dl.github_as_of : 'All time';
+    bars($('lGhAssets'), dl.github_by_asset, { empty: 'Not collected yet.' });
+
+    chart($('cTools'), days, [{ name: 'Tools opened', color: CA, values: d.tools.daily }], { kind: 'bar', label: 'Tools opened per day' });
+    bars($('lTools'), d.tools.top);
+    bars($('lEvents'), d.top.events);
+    bars($('lRequested'), d.tools.requested);
+
+    var gs = gh.series || {};
+    chart($('cStars'), days, [{ name: 'Stars', color: CA, values: gs.stars || [] }], { running: true, label: 'Stars', empty: 'Not collected yet.' });
+    chart($('cForks'), days, [{ name: 'Forks', color: CA, values: gs.forks || [] }], { running: true, label: 'Forks', empty: 'Not collected yet.' });
+    chart($('cGhViews'), days, [{ name: 'Views', color: C1, values: gs.views || [] }, { name: 'Unique', color: C2, values: gs.views_uniques || [] }], { label: 'Repository views', empty: 'Set GITHUB_STATS_TOKEN to collect views.' });
+    chart($('cGhClones'), days, [{ name: 'Clones', color: C1, values: gs.clones || [] }, { name: 'Unique', color: C2, values: gs.clones_uniques || [] }], { label: 'Clones', empty: 'Set GITHUB_STATS_TOKEN to collect clones.' });
+    bars($('lGhRefs'), gh.referrers, { empty: 'Set GITHUB_STATS_TOKEN to collect referrers.' });
+    $('ghRefAsOf').textContent = gh.as_of ? 'Last 14 days, as of ' + gh.as_of : 'Last 14 days';
+    bars($('lGhPaths'), gh.paths, { empty: 'Set GITHUB_STATS_TOKEN to collect popular pages.' });
+
+    var ex = d.extensions;
+    chart($('cVscode'), days, [{ name: 'Installs', color: CA, values: (ex.vscode.series || {}).installs || [] }], { running: true, label: 'VS Code installs', empty: 'Not configured or not collected yet.' });
+    chart($('cOpenvsx'), days, [{ name: 'Downloads', color: CA, values: (ex.openvsx.series || {}).downloads || [] }], { running: true, label: 'Open VSX downloads', empty: 'Not configured or not collected yet.' });
+
+    var c = d.collector || {}, res = c.last_result || {};
+    $('status').innerHTML = 'Range ' + esc(d.range.from) + ' to ' + esc(d.range.to) + ' (UTC). Collector last ran: ' + esc(c.last_run || 'never') +
+      (res.errors && res.errors.length ? ' · <span style="color:var(--warn)">' + esc(res.errors.join('; ')) + '</span>' : '') +
+      (res.notes && res.notes.length ? ' · ' + esc(res.notes.join('; ')) : '');
+  }
+
+  setRange(30);
+})();
+</script>
+</body>
+</html>

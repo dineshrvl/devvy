@@ -214,3 +214,13 @@ def test_refused_in_public_mode(client, monkeypatch):
     monkeypatch.setenv("DEVVY_PUBLIC", "1")
     for path in ("exec", "upload", "download"):
         assert client.post(f"/api/studio/ssh/{path}", json={**BASE, "command": "id", "remotePath": "x"}).status_code == 404
+
+
+def test_real_paramiko_reads_a_key_given_as_text():
+    paramiko = pytest.importorskip("paramiko")
+    import io
+    key = paramiko.RSAKey.generate(1024)
+    buf = io.StringIO()
+    key.write_private_key(buf)
+    loaded = ssh_routes._load_private_key(paramiko, buf.getvalue(), "")
+    assert loaded.get_base64() == key.get_base64()

@@ -5,6 +5,7 @@ import { Command } from 'cmdk';
 import { allTools } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { Icon } from '~/components/ui';
+import { HOSTED } from '~/platform/hosted';
 import { GROUPS, STEP_KINDS } from '../steps';
 
 export interface PickedStep { kind: string; tool?: string; name?: string }
@@ -40,6 +41,7 @@ export function AddStep({ open, onOpenChange, onPick }: { open: boolean; onOpenC
                       <Icon name={k.icon} size={13} className="shrink-0 text-accent" />
                       <span className="shrink-0 font-medium">{k.label}</span>
                       <span className="truncate text-fg-subtle">{k.description}</span>
+                      {k.needsEngine && <span className={`ml-auto shrink-0 text-[10px] uppercase ${HOSTED ? 'text-warn' : 'text-info'}`} title="Runs in the desktop app and VS Code">desktop app</span>}
                     </Command.Item>
                   ))}
                 </Command.Group>

@@ -94,6 +94,10 @@ def evaluate(token: Optional[str] = None) -> dict:
         },
     }
     if _state().get("revoked"):
+        ended = _state().get("expired")
+        if ended:
+            return {**info, "reason": f"Your Pro subscription ended on {ended}. Renew it to use Pro again; "
+                                      "the app checks again the next time it is online."}
         return {**info, "reason": "This licence was revoked. Contact support if you think this is a mistake."}
     # Perpetual: a build released while support was active stays unlocked forever.
     # The comparison uses the build's release date, never the clock, so changing the
@@ -140,7 +144,8 @@ async def refresh_if_due(force: bool = False) -> None:
         data = await _post("/refresh", {"token": token}, timeout=8)
     except Exception:
         return  # offline or server down: nothing changes
-    _save_state(refreshed_at=time.time(), revoked=bool(data.get("revoked")))
+    _save_state(refreshed_at=time.time(), revoked=bool(data.get("revoked")),
+                expired=data.get("expires_at") if data.get("expired") else None)
     new_token = data.get("token")
     if new_token:
         try:

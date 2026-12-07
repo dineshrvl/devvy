@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:runner": "NODE_ENV=production vite build -c vite.runner.config.ts",
     "build:hosted": "VITE_HOSTED=1 vite build && node scripts/cloudflare-pages.mjs",
     "preview": "vite preview",
     "test": "vitest run",

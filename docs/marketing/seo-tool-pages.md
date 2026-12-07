@@ -1,8 +1,14 @@
 # Plan: one static page per tool
 
-**Status: plan only. Not implemented.** Another step will build it. This document says what to build,
-the templates, three finished example pages, and the implementation steps in terms of
-`website/scripts/tools.mjs`, `website/scripts/registry-entry.ts` and `website/scripts/prerender.mjs`.
+**Status: implemented (December 2026).** The generator lives in `website/src/pages/` (`model.ts`: names,
+titles, descriptions, related tools; `ToolPage.tsx`, `Listing.tsx`; `head.ts`: meta and JSON-LD),
+`website/src/entry-server.tsx` (`staticPages()`, `homeHead()`, `llmsTexts()`) and
+`website/scripts/prerender.mjs`, which writes every page, `sitemap.xml`, `robots.txt`, `llms.txt` and
+`llms-full.txt` in one pass (about 3 seconds). Differences from the plan below are noted inline; the main
+ones: URLs end in a slash (`/tools/<slug>/`, written as `dist/tools/<slug>/index.html`), one shared
+social image (`website/public/og.png`, made by `scripts/og-image.cjs`), and **no Pro anywhere on tool
+pages**: every tool is free, heavy tools included (they run on the user's own machine in the desktop app
+or VS Code, not in the browser). The rest of this document is the original plan, kept for reference.
 
 ## Why
 
@@ -26,7 +32,7 @@ From `allEntries()` in `studio/src/core/registry` (what `registry-entry.ts` alre
 | `description` | mode description, else screen description | some mode descriptions are a caveat, not a description |
 | `keywords` | mode keywords, else screen keywords | currently cut to 8 for `tools.json` |
 | `kind` | `screen` (167), `mode` (536), `alias` (153) | |
-| `needsBackend`, `usesBackendWhenAvailable` | | 31 need the backend (Pro, on the user's machine) |
+| `needsBackend`, `usesBackendWhenAvailable` | | 31 need the backend (free; they run on the user's own machine in the desktop app or VS Code) |
 | `help` (**not exported yet**) | `HelpDoc`: `summary`, `steps[]`, `example {input, output, note}`, `notes[]` | the same text as the in-app help and `docs/tools/` |
 
 Two facts shape the templates:
@@ -57,7 +63,10 @@ That is 703 indexable pages (167 + 536) plus 153 alias pages that canonicalise t
 An alias can be promoted to its own canonical page later via the override file, if search data shows
 it is a distinct query.
 
-**Files and hosting.** Write each page as `dist/tools/<slug>/index.html` and use the trailing-slash
+**Files and hosting.** *(Built: `dist/tools/<slug>/index.html`, canonical `https://thedevvy.com/tools/<slug>/`
+with the trailing slash. Cloudflare Pages and Caddy's `file_server` both serve that with a 200 and
+redirect `/tools/<slug>` to it; the site's Caddy block no longer falls back to the home page, and
+unknown paths get `404.html`.)* Write each page as `dist/tools/<slug>/index.html` and use the trailing-slash
 form only if the host redirects to it; otherwise write `dist/tools/<slug>.html`. Pick one and make the
 canonical URL exactly what the host serves with a 200, with no redirect:
 - Cloudflare Pages serves `tools/<slug>.html` at `/tools/<slug>` (and redirects the `.html` form),
@@ -83,11 +92,12 @@ Breadcrumb: Devvy Studio › Tools › {categoryName} › {seoName}
 H1:         {seoName}
 Lead:       {help.summary || description}
 Badge:      "Runs on your device. Nothing is uploaded."     (needsBackend false)
-            "Heavy tool: runs on your own machine with Pro, in the desktop app or VS Code."  (needsBackend true;
+            "Heavy tool: free, runs on your own machine in the desktop app or VS Code."  (needsBackend true;
              same wording as website/src/components/ToolsList.tsx)
             + "Uses the Devvy backend on your machine when it is running, for a better result." (usesBackendWhenAvailable)
 CTA:        [Open {seoName} in Devvy]  -> https://app.thedevvy.com/?tool={slug}
-            secondary: [Download the desktop app] -> /#download ; for needsBackend: [See Pro] -> /#pricing
+            (built as "Open in Devvy (free, no signup)")
+            secondary: [Download the desktop app] -> /#download ; for needsBackend: [Get the free desktop app] -> /#download
 H2 How to use it          {help.steps} as an ordered list (omit if none)
 H2 Example                {help.example.input} / {help.example.output} in <pre>, {help.example.note} (omit if none)
 H2 Good to know           {help.notes} as a list (omit if none)
@@ -132,9 +142,10 @@ Three blocks per page:
      workflows, my-tools), `BusinessApplication` (office, business), `MultimediaApplication` (images,
      media, design, social), `UtilitiesApplication` (pdf, files, utilities)
    - `operatingSystem`: `"Web, Windows, macOS, Linux"`
-   - `isAccessibleForFree`: `true` unless needsBackend
-   - `offers`: `{ "@type": "Offer", "price": "0", "priceCurrency": "USD" }`; for needsBackend tools
-     `{ "price": "5", "priceCurrency": "USD", "description": "Devvy Pro, per month" }`
+   - `isAccessibleForFree`: `true` (every tool is free)
+   - `offers`: `{ "@type": "Offer", "price": "0", "priceCurrency": "USD" }` for every tool, heavy tools
+     included. (The Pro plan, $5/month, appears only in the home page's `SoftwareApplication` offers.)
+   - *(Built: `@type` is `WebApplication` for browser tools and `SoftwareApplication` for heavy tools.)*
    - `featureList`: the keywords; `softwareHelp`: link to the help on GitHub (`docs/tools/<category>.md`)
    - `isPartOf`: `{ "@type": "SoftwareApplication", "name": "Devvy Studio", "url": "https://thedevvy.com" }`
    - **Never** add `aggregateRating` or `review`: we have none, and inventing them breaks Google's
@@ -164,7 +175,8 @@ Validate a sample with the Rich Results Test and the Schema.org validator before
 - `dist/sitemap.xml`: `/`, `/tools`, every `/tools/category/<id>`, and every screen and mode page
   (not aliases). `<lastmod>` = `tools.json`'s `generated` date. 703 + 1 + 17 + 1 URLs, well under the
   50,000 limit, so one file is enough.
-- `website/public/robots.txt`: add `Sitemap: https://thedevvy.com/sitemap.xml`.
+- `robots.txt` (built by `prerender.mjs`, so it follows `VITE_SITE_URL`): `Sitemap: https://thedevvy.com/sitemap.xml`,
+  plus comment lines pointing at `/llms.txt` and `/llms-full.txt`.
 - Submit the sitemap in Google Search Console and Bing Webmaster Tools (see `checklist.md`).
 - The app (`app.thedevvy.com`) should not compete with these pages: add `<meta name="robots"
   content="noindex">` to the hosted app build, or at least a canonical to the site. (Studio change;

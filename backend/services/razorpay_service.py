@@ -1,23 +1,59 @@
 """
-Razorpay integration service for SaaS subscriptions.
-Handles order creation, payment verification, and subscription management.
+Razorpay integration service.
+
+Signatures are checked here with plain HMAC (no SDK needed); the SDK is imported only for the
+calls that create things (orders, subscriptions). Settings are read when used, not at import,
+so a server started before the environment is complete still picks them up.
+
+Signatures Razorpay uses (all HMAC-SHA256, hex):
+  webhook             body                                         with RAZORPAY_WEBHOOK_SECRET
+  checkout (order)    "{order_id}|{payment_id}"                    with RAZORPAY_KEY_SECRET
+  checkout (sub)      "{payment_id}|{subscription_id}"             with RAZORPAY_KEY_SECRET
+  payment link        "{link_id}|{reference_id}|{status}|{payment_id}" with RAZORPAY_KEY_SECRET
 """
-import os
-import hmac
 import hashlib
-from typing import Optional, Dict, Any
+import hmac
+import os
+from typing import Any, Dict, Optional
 
-import razorpay
+import httpx
 
+API = "https://api.razorpay.com/v1"
+
+# Kept for older callers; the functions below read the environment each time.
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
 
 
+def key_id() -> str:
+    return os.environ.get("RAZORPAY_KEY_ID", "")
+
+
+def key_secret() -> str:
+    return os.environ.get("RAZORPAY_KEY_SECRET", "")
+
+
+def webhook_secret() -> str:
+    return os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
+
+
+def api_configured() -> bool:
+    return bool(key_id() and key_secret())
+
+
 def get_client():
-    if not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET:
+    if not api_configured():
         raise ValueError("Razorpay credentials not configured")
-    return razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
+    import razorpay  # only needed to create orders and subscriptions
+    return razorpay.Client(auth=(key_id(), key_secret()))
+
+
+def _hmac_ok(secret: str, message: bytes, signature: str) -> bool:
+    if not secret or not signature:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature.strip())
 
 
 def create_order(amount_paise: int, currency: str = "INR", receipt: str = "",
@@ -36,35 +72,37 @@ def create_order(amount_paise: int, currency: str = "INR", receipt: str = "",
 
 
 def verify_payment_signature(order_id: str, payment_id: str, signature: str) -> bool:
-    """Verify Razorpay payment signature."""
-    try:
-        client = get_client()
-        client.utility.verify_payment_signature({
-            "razorpay_order_id": order_id,
-            "razorpay_payment_id": payment_id,
-            "razorpay_signature": signature,
-        })
-        return True
-    except razorpay.errors.SignatureVerificationError:
-        return False
+    """Checkout signature for an order: HMAC(order_id|payment_id, key secret)."""
+    return _hmac_ok(key_secret(), f"{order_id}|{payment_id}".encode(), signature)
+
+
+def verify_subscription_signature(subscription_id: str, payment_id: str, signature: str) -> bool:
+    """Checkout signature for a subscription: HMAC(payment_id|subscription_id, key secret)."""
+    return _hmac_ok(key_secret(), f"{payment_id}|{subscription_id}".encode(), signature)
+
+
+def verify_payment_link_signature(link_id: str, reference_id: str, status: str, payment_id: str, signature: str) -> bool:
+    """Signature on a Payment Link's redirect: HMAC(link_id|reference_id|status|payment_id, key secret)."""
+    return _hmac_ok(key_secret(), f"{link_id}|{reference_id}|{status}|{payment_id}".encode(), signature)
 
 
 def verify_webhook_signature(body: bytes, signature: str) -> bool:
-    """Verify Razorpay webhook signature."""
-    if not RAZORPAY_WEBHOOK_SECRET:
-        return False
-    expected = hmac.new(
-        RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
-        body,
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    """Verify Razorpay webhook signature (constant-time)."""
+    return _hmac_ok(webhook_secret(), body, signature or "")
+
+
+def api_get(path: str, params: Optional[dict] = None, timeout: float = 10) -> Dict[str, Any]:
+    """GET from Razorpay's REST API with the key id and secret. Raises ValueError if not configured."""
+    if not api_configured():
+        raise ValueError("Razorpay credentials not configured")
+    r = httpx.get(f"{API}{path}", params=params, auth=(key_id(), key_secret()), timeout=timeout)
+    r.raise_for_status()
+    return r.json()
 
 
 def fetch_payment(payment_id: str) -> Dict[str, Any]:
     """Fetch payment details from Razorpay."""
-    client = get_client()
-    return client.payment.fetch(payment_id)
+    return api_get(f"/payments/{payment_id}")
 
 
 def create_subscription(plan_id: str, customer_email: str,
@@ -91,5 +129,4 @@ def cancel_subscription(subscription_id: str, cancel_at_cycle_end: bool = True) 
 
 def fetch_subscription(subscription_id: str) -> Dict[str, Any]:
     """Fetch subscription details from Razorpay."""
-    client = get_client()
-    return client.subscription.fetch(subscription_id)
+    return api_get(f"/subscriptions/{subscription_id}")

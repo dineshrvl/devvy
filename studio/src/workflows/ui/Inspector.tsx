@@ -6,6 +6,7 @@ import { PaneHead } from '~/workbench/Workbench';
 import { cn } from '~/lib/util';
 import { stepPorts, type Issue, type StepState } from '../engine';
 import { STEP_ID, type Graph, type Step, type Workflow } from '../model';
+import { HOSTED } from '~/platform/hosted';
 import { getKind, settingSpecs, type Catalog, type SettingSpec } from '../steps';
 import { getPath, setPath } from '../ops';
 import type { Field } from '../runlog';
@@ -112,6 +113,7 @@ export function Inspector(p: InspectorProps) {
               <div className="text-xs font-medium text-fg">{hit ? `${hit.mode.name} (${hit.tool.name})` : kind?.label ?? step.kind}</div>
               {hit?.mode.description ?? kind?.description}
               {hit?.mode.runsOn === 'backend' && <div className="mt-1"><Badge tone="info">Needs the backend</Badge></div>}
+              {kind?.needsEngine && <div className="mt-1"><Badge tone={HOSTED ? 'warn' : 'info'}>{HOSTED ? 'Runs in the desktop app, not on the web' : 'Runs in the desktop app and VS Code'}</Badge></div>}
             </div>
           </div>
           {myIssues.map((i, n) => <div key={n} className={cn('rounded-md border px-2 py-1.5 text-2xs', i.level === 'error' ? 'border-danger/40 bg-danger/[0.06] text-danger' : 'border-warn/40 bg-warn/[0.06] text-warn')}>{i.message}</div>)}

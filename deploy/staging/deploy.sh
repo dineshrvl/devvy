@@ -44,7 +44,11 @@ else
     -e SITE_URL="https://$SITE_HOST" -e APP_URL="https://$APP_HOST" \
     -e SUPABASE_URL="${SUPABASE_URL:-}" -e SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
     "$NODE_IMAGE" bash deploy/staging/build-web.sh
-  docker build -q -f deploy/staging/web.Dockerfile --label "devvy.rev=$web_rev" -t "$WEB_IMAGE" deploy/staging >/dev/null
+  docker build -q -f deploy/staging/web.Dockerfile --label "devvy.rev=$web_rev" -t "$WEB_IMAGE-next" deploy/staging >/dev/null
+  echo "==> Checking the Caddyfile in the new image (a bad one stops here; the live site keeps running)"
+  docker run --rm -e SITE_PREFIX="${SITE_PREFIX-http://}" -e SITE_HOST="$SITE_HOST" -e APP_HOST="$APP_HOST" \
+    -e MAX_BODY="${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}MB" "$WEB_IMAGE-next" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  docker tag "$WEB_IMAGE-next" "$WEB_IMAGE" && docker rmi -f "$WEB_IMAGE-next" >/dev/null
 fi
 
 if [ "${FORCE:-}" != 1 ] && [ "$(label $BACKEND_IMAGE)" = "$backend_rev" ]; then

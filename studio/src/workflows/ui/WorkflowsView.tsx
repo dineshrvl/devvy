@@ -22,6 +22,7 @@ import { AddStep, type PickedStep } from './AddStep';
 import { Canvas, type Selection } from './Canvas';
 import { Inspector } from './Inspector';
 import { RunForm, RunPanel, type PanelTab } from './RunPanel';
+import { SchedulePanel } from './SchedulePanel';
 
 const LAST = 'devvy:workflows:last';
 let clipboard: Clip | null = null;
@@ -185,6 +186,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
   const [panel, setPanel] = useState<PanelTab>('log');
   const [historyKey, setHistoryKey] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [lastInputs, setLastInputs] = useState<Record<string, unknown>>({});
   const ac = useRef<AbortController | null>(null);
   const inputSteps = wf.steps.filter((s) => s.kind === 'input');
@@ -306,6 +308,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
         <WorkflowMenu wf={wf} onChange={(w) => commit(w)} />
         <Versions wf={wf} onRestore={(v) => { commit({ ...v.workflow, id: wf.id }, { version: true }); toast.success('Version restored. Undo to go back.'); }} />
         <IconButton label="Export as a file" icon="Download" onClick={() => downloadText(exportWorkflows([wf], cat), exportFileName([wf]), 'application/json')} />
+        <Button onClick={() => setScheduleOpen(true)} disabled={!!wf.needsReview}><Icon name="CalendarClock" size={13} />Schedule</Button>
         {busy ? <Button variant="danger" onClick={stop}><Icon name="Square" size={12} />Stop</Button>
           : <Button variant="primary" onClick={startRun} disabled={!!wf.needsReview}><Icon name="Play" size={13} />Run</Button>}
       </div>
@@ -361,6 +364,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
         </PanelGroup>
       </div>
       <AddStep open={!!adding} onOpenChange={(v) => { if (!v) setAdding(null); }} onPick={(p) => addStep(p)} />
+      {scheduleOpen && <SchedulePanel open={scheduleOpen} onOpenChange={setScheduleOpen} wf={wf} all={allWorkflows} vars={envAll} cat={cat} />}
       <RunForm open={formOpen} onOpenChange={setFormOpen} inputs={inputSteps} values={lastInputs} onRun={(v) => { setFormOpen(false); run(v); }} />
     </div>
   );

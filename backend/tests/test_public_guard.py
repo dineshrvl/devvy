@@ -122,4 +122,33 @@ def test_server_wires_guard(monkeypatch, tmp_path):
     assert c.post("/api/execute-script", json={}).status_code == 404
     assert c.get("/api/").status_code == 200
     assert c.get("/api/studio/capabilities").status_code == 200
+    # Usage stats are mounted and reachable; reading them needs the token.
+    assert c.get("/api/stats").status_code in (401, 503)
+    assert c.get("/api/hit.gif").status_code == 200
+    assert c.get("/api/stats/anything").status_code == 404
     sys.modules.pop("server", None)
+
+
+def test_code_and_remote_areas_are_never_public():
+    """Run Python / shell (exec), SSH and the HTTP proxy stay off the public server even if configured."""
+    app = FastAPI()
+
+    @app.post("/api/studio/exec/python")
+    async def py():
+        return {"ran": True}
+
+    @app.post("/api/studio/ssh/exec")
+    async def ssh():
+        return {"ran": True}
+
+    @app.post("/api/studio/http/send")
+    async def send():
+        return {"sent": True}
+
+    app.add_middleware(PublicGuard, allow=["exec", "ssh", "http", "pdf"], max_upload_mb=1, uploads_per_hour=0, trust_proxy=False)
+    c = TestClient(app)
+    for path in ["/api/studio/exec/python", "/api/studio/exec/shell", "/api/studio/ssh/exec", "/api/studio/ssh/upload", "/api/studio/ssh/download", "/api/studio/http/send"]:
+        assert c.post(path, content=b"{}").status_code == 404, path
+    # and with the default allowlist
+    g = PublicGuard(app, allow=None)
+    assert not g.allowed("/api/studio/exec/python") and not g.allowed("/api/studio/ssh/exec")

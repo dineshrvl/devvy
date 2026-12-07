@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import App from './App';
 import { DOWNLOADS, PRICING, SITE } from './config';
-import { TOOLS } from './data/tools';
+import { TOOLS, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
 import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, toolPath, url, type Page } from './pages/model';
@@ -129,23 +129,23 @@ export function staticPages(): StaticPage[] {
       title: indexTitle, description: indexDesc, canonical: url('/tools/'),
       jsonLd: [
         { '@context': 'https://schema.org', '@type': 'CollectionPage', name: indexTitle.replace(' | Devvy Studio', ''), description: indexDesc, url: url('/tools/'), isPartOf: { '@id': `${SITE.url}/#website` },
-          mainEntity: { '@type': 'ItemList', numberOfItems: TOOLS.categories.length, itemListElement: TOOLS.categories.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: `${c.name} tools`, url: url(categoryPath(c.id)) })) } },
+          mainEntity: { '@type': 'ItemList', numberOfItems: TOOLS.categories.length, itemListElement: TOOLS.categories.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: categoryTools(c.id), url: url(categoryPath(c.id)) })) } },
         breadcrumbs([['Devvy Studio', `${SITE.url}/`], ['Tools', undefined]]),
       ],
     }),
   });
   for (const c of TOOLS.categories) {
-    const title = `${c.name} tools: ${c.count} free tools online | Devvy Studio`;
+    const title = `${categoryTools(c.id)}: ${c.count} free ${c.count === 1 ? 'tool' : 'tools'} online | Devvy Studio`;
     const indexable = pages.filter((p) => p.indexable && p.t.category === c.id);
     const lead = indexable.filter((p) => p.t.kind !== 'mode').slice(0, 4).map((p) => p.t.name).join(', ');
-    let description = `${c.count} free ${c.name} tools${lead ? `, including ${lead}` : ''}. Private, open source, no signup: web, desktop and VS Code.`;
+    let description = `${c.count} free ${c.name} ${c.count === 1 ? 'tool' : 'tools'}${lead ? `, including ${lead}` : ''}. Private, open source, no signup: web, desktop and VS Code.`;
     if (description.length > 158) description = `${c.count} free ${c.name} tools. Private, open source, no signup: in your browser, the desktop app and VS Code.`;
     out.push({
       path: categoryPath(c.id), kind: 'category', indexable: true, html: html(<CategoryPage id={c.id} name={c.name} />),
       head: head({
         title, description, canonical: url(categoryPath(c.id)),
         jsonLd: [
-          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: `${c.name} tools`, description, url: url(categoryPath(c.id)),
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: categoryTools(c.id), description, url: url(categoryPath(c.id)),
             mainEntity: { '@type': 'ItemList', numberOfItems: indexable.length, itemListElement: indexable.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.seoName, url: url(toolPath(p.slug)) })) } },
           breadcrumbs([['Devvy Studio', `${SITE.url}/`], ['Tools', url('/tools/')], [c.name, undefined]]),
         ],
@@ -189,7 +189,7 @@ export function llmsTexts(): { short: string; full: string } {
     '',
     '## Tools by category',
     '',
-    ...TOOLS.categories.map((c) => `- [${c.name} tools](${u(categoryPath(c.id))}): ${c.count} tools`),
+    ...TOOLS.categories.map((c) => `- [${categoryTools(c.id)}](${u(categoryPath(c.id))}): ${c.count} ${c.count === 1 ? 'tool' : 'tools'}`),
     '',
     '## Optional',
     '',

@@ -66,6 +66,8 @@ def clean_ref(r: Any) -> Optional[str]:
     if not isinstance(r, str) or not r.strip():
         return None
     r = r.strip().lower()[:300]
+    if ":" in r and "://" not in r:  # javascript:, data:, mailto: ...
+        return None
     host = urlsplit(r).hostname if "://" in r else r.split("/", 1)[0].split(":", 1)[0]
     if not host:
         return None

@@ -126,6 +126,16 @@ def main():
         status, _, _ = call(base, method, path, b"{}" if method == "POST" else None, {"Content-Type": "application/json"})
         check(f"blocked: {method} {path}", status == 404, status)
 
+    # Usage stats (backend/stats). This script's requests say Python, so they are dropped as a bot, not counted.
+    stats_hosts = [base] + ([a.site.rstrip("/")] if a.site else [])
+    for host in stats_hosts:
+        status, h, gif = call(host, "GET", "/api/hit.gif?s=web&p=/smoke")
+        check(f"stats: counter answers on {host}", status == 200 and gif.startswith(b"GIF"), status)
+        status, _, _ = call(host, "GET", "/api/stats")
+        check(f"stats: dashboard data needs the token on {host}", status in (401, 503), status)
+    status, _, _ = call(base, "GET", "/api/stats/raw")
+    check("stats: nothing else under /api/stats", status == 404, status)
+
     for name, url, marker in [("app", base, b'id="root"'), ("website", (a.site or "").rstrip("/"), b"Devvy")]:
         if not url:
             continue

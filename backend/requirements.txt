@@ -55,3 +55,5 @@ onnxruntime>=1.32.0
 aiohttp>=3.14.5
 docker>=7.1.0
 keyring>=25.7.0
+# SSH workflow steps (studio/ssh_routes.py)
+paramiko>=3.4.0

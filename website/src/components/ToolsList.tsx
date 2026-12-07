@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS, categoryName, searchTools, type ToolEntry } from '../data/tools';
+import { TOOLS, categoryName, categoryTools, searchTools, type ToolEntry } from '../data/tools';
 import { CAT, catIcon } from './mockups/AppShell';
 import { Container, SectionHead, cn } from './ui';
 
 type Where = 'all' | 'browser' | 'desktop' | 'backend';
 const PAGE = 80;
 const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
+/** The tool's static page (scripts/prerender.mjs); an alias's page points search engines at its screen. */
+const pageLink = (slug: string) => `/tools/${slug}/`;
 
 export function CatChip({ id, size = 20 }: { id: string; size?: number }) {
   const I = catIcon(id);
@@ -85,6 +87,7 @@ function ToolModal({ slug, onPick, onClose }: { slug: string; onPick: (slug: str
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-canvas px-6 py-4">
           <button type="button" onClick={copy} className="btn-ghost py-2 text-xs">{copied ? <Check size={14} /> : <Link2 size={14} />}{copied ? 'Link copied' : 'Copy link'}</button>
+          <a href={pageLink(t.slug)} className="btn-ghost py-2 text-xs"><BookOpen size={14} />How to use it</a>
           <span className="flex-1" />
           <a href={appLink(t.slug)} className="btn-primary py-2">Try it free<ArrowRight size={15} /></a>
         </div>
@@ -178,14 +181,15 @@ export function ToolsList() {
                   const I = catIcon(t.category);
                   return (
                     <li key={t.slug}>
-                      <button type="button" onClick={() => setOpen(t.slug)}
+                      {/* A real link to the tool's page (crawlable, works without JavaScript); a plain click opens the details here. */}
+                      <a href={pageLink(t.slug)} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); setOpen(t.slug); }}
                         className="group flex h-8 w-full items-center gap-2.5 px-3 text-left text-xs hover:bg-raised focus-visible:bg-raised">
                         <I size={13} className="shrink-0 text-fg-subtle group-hover:text-accent" />
                         <span className="w-44 shrink-0 truncate font-medium text-fg sm:w-52">{t.name}</span>
                         <span className="hidden w-36 shrink-0 truncate text-fg-subtle lg:block">{t.toolName !== t.name ? t.toolName : categoryName(t.category)}</span>
                         <span className="hidden min-w-0 flex-1 truncate text-fg-muted sm:block">{t.description}</span>
                         <span className="ml-auto shrink-0 text-2xs"><RunsWhere t={t} /></span>
-                      </button>
+                      </a>
                     </li>
                   );
                 })}
@@ -205,6 +209,21 @@ export function ToolsList() {
             </div>
           </div>
         </div>
+
+        {/* Plain links to every category page, so the static tool pages are reachable without JavaScript. */}
+        <nav aria-label="Tools by category" className="mt-8">
+          <h3 className="text-sm font-semibold text-fg">Browse tools by category</h3>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {TOOLS.categories.map((c) => (
+              <li key={c.id}>
+                <a href={`/tools/category/${c.id}/`} className="inline-flex items-center gap-2 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-fg-muted hover:border-line-strong hover:text-fg">
+                  <CatChip id={c.id} size={16} />{categoryTools(c.id)}<span className="font-mono text-[10px] text-fg-subtle">{c.count}</span>
+                </a>
+              </li>
+            ))}
+            <li><a href="/tools/" className="inline-flex items-center rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/15">All {TOOLS.total} tools</a></li>
+          </ul>
+        </nav>
       </Container>
       {open && <ToolModal slug={open} onPick={setOpen} onClose={close} />}
     </section>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, Download, Lock, Monitor, Server } from 'lucide-react';
 import { CatChip } from '../components/ToolsList';
+import { categoryTools } from '../data/tools';
 import { Breadcrumbs, Layout, MoreStrip } from './Layout';
 import { appLink, catName, categoryPath, related, siblings, toolPath, type Page } from './model';
 
@@ -25,14 +26,14 @@ function RunsWhere({ p }: { p: Page }) {
 
 const H2 = ({ children, id }: { children: ReactNode; id?: string }) => <h2 id={id} className="mt-12 text-xl font-semibold tracking-tight text-fg">{children}</h2>;
 
-function LinkList({ items }: { items: Page[] }) {
+function LinkList({ items, prefix }: { items: Page[]; prefix?: string }) {
   return (
     <ul className="mt-4 grid gap-2 sm:grid-cols-2">
       {items.map((x) => (
         <li key={x.slug}>
           <a href={toolPath(x.slug)} className="block h-full rounded-lg border border-line bg-panel px-4 py-3 hover:border-line-strong">
-            <span className="block text-sm font-medium text-fg">{x.seoName}</span>
-            <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-fg-muted">{x.t.description}</span>
+            <span className="block text-sm font-medium text-fg">{prefix && x.seoName.startsWith(prefix) ? x.seoName.slice(prefix.length) : x.seoName}</span>
+            <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-fg-muted">{x.t.description}</span>
           </a>
         </li>
       ))}
@@ -114,7 +115,7 @@ export function ToolPage({ p }: { p: Page }) {
         {(modes.length > 0 || screen) && (
           <section>
             <H2 id="more">{t.kind === 'mode' ? `More in ${t.toolName}` : `What ${p.seoName} can do`}</H2>
-            {modes.length > 0 && <LinkList items={modes} />}
+            {modes.length > 0 && <LinkList items={modes} prefix={`${t.toolName}: `} />}
             {screen && <p className="mt-4 text-sm text-fg-muted"><a href={toolPath(screen.slug)} className="font-medium text-accent hover:underline">{screen.seoName}</a>: {screen.t.description}</p>}
           </section>
         )}
@@ -123,7 +124,7 @@ export function ToolPage({ p }: { p: Page }) {
           <section>
             <H2 id="related">Related tools</H2>
             <LinkList items={rel} />
-            <p className="mt-4 text-sm"><a href={categoryPath(t.category)} className="font-medium text-accent hover:underline">All {catName(t.category)} tools</a></p>
+            <p className="mt-4 text-sm"><a href={categoryPath(t.category)} className="font-medium text-accent hover:underline">More {categoryTools(t.category)}</a></p>
           </section>
         )}
 

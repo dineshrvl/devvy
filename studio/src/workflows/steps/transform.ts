@@ -1,4 +1,4 @@
-/** Transform steps: JavaScript in the sandbox, plus no-code transforms on lists, tables, text and JSON. */
+/** Transform steps: no-code transforms on lists, tables, text and JSON. (JavaScript is in code.ts.) */
 import { evaluate, getProp, resolveDeep, resolveTemplate, truthy, type EvalInfo } from '../expr';
 import type { DataType } from '../model';
 import { coerce, isFile, isTable, parseCsv, recordsToTable, tableToCsv, tableToRecords, toText, type WfTable } from '../values';
@@ -32,44 +32,8 @@ function compareValues(a: unknown, b: unknown): number {
 }
 const DATA_IN = { id: 'data', label: 'Data', type: 'any' as DataType, required: true, hint: 'A JSON list, a table or CSV text' };
 
-// ---------- JavaScript ----------
-const JS_TEMPLATE = `// input is the value on the Input port; inputs holds every port by name.
-// vars holds the active environment's variables (secret ones only if this workflow may use them).
-// Return the result. console.log lines appear in the run log.
-return input;
-`;
-function plain(v: unknown): unknown {
-  if (isTable(v)) return { columns: v.columns, rows: v.rows };
-  if (isFile(v)) return { name: v.name, type: v.type, size: v.size };
-  if (Array.isArray(v)) return v.map(plain);
-  return v;
-}
-
-export const jsStep: StepKind = {
-  kind: 'js', label: 'JavaScript', group: 'transform', icon: 'Braces',
-  description: 'Your own JavaScript, run in the same sandbox as user tools: no network, no access to the app, stopped after the time limit.',
-  settings: [
-    { id: 'code', label: 'Code', kind: 'code', language: 'javascript', default: JS_TEMPLATE },
-    { id: 'timeout', label: 'Time limit', kind: 'number', default: 5, help: 'Seconds. The code is stopped after this.' },
-  ],
-  create: () => ({ settings: { code: JS_TEMPLATE, timeout: 5 } }),
-  ports: () => ({
-    inputs: [{ id: 'input', label: 'Input', type: 'any' }, { id: 'second', label: 'Second input', type: 'any' }],
-    outputs: [{ id: 'output', label: 'Result', type: 'any', primary: true }, { id: 'logs', label: 'Console', type: 'text' }],
-  }),
-  async run(ctx) {
-    if (!ctx.host.runCode) throw new Error('JavaScript steps need the sandbox, which is not available here.');
-    const inputs = Object.fromEntries(Object.entries(ctx.inputs).map(([k, v]) => [k, plain(v)]));
-    const vars = Object.fromEntries(ctx.host.env.filter((v) => v.key).map((v) => [v.key, v.value]));
-    const code = `const inputs = options.__inputs; input = inputs.input; delete options.__inputs;\n${ctx.settings.code ?? ''}`;
-    const r = await ctx.host.runCode(code, { input: '', options: { __inputs: inputs }, vars }, { timeoutMs: Math.max(0.1, Number(ctx.settings.timeout) || 5) * 1000, signal: ctx.signal });
-    r.logs.forEach((l) => ctx.log(l));
-    if (!r.ok) throw new Error(r.error || 'The code failed.');
-    let output: unknown = r.text ?? '';
-    if (r.json) { try { output = JSON.parse(r.text ?? 'null'); } catch { /* keep text */ } }
-    return { output, logs: r.logs.join('\n') };
-  },
-};
+// The JavaScript step lives with the other code steps (code.ts); re-exported for older imports.
+export { jsStep } from './code';
 
 // ---------- no-code ----------
 export const pickStep: StepKind = {

@@ -3,7 +3,7 @@
  *  - dist/index.html: the home page (hydrated by src/main.tsx)
  *  - dist/tools/index.html, dist/tools/category/<id>/index.html, dist/tools/<slug>/index.html and
  *    dist/404.html: static pages with no app bundle (see docs/marketing/seo-tool-pages.md)
- *  - dist/sitemap.xml, dist/llms.txt, dist/llms-full.txt
+ *  - dist/sitemap.xml, dist/robots.txt, dist/llms.txt, dist/llms-full.txt (absolute URLs follow VITE_SITE_URL)
  * Fails the build on duplicate titles, long descriptions, missing canonicals or broken internal links.
  */
 import { readFileSync, writeFileSync, rmSync, mkdirSync, readdirSync } from 'node:fs';
@@ -82,6 +82,18 @@ writeFileSync(path.join(dist, 'sitemap.xml'), [
 const llms = llmsTexts();
 writeFileSync(path.join(dist, 'llms.txt'), llms.short);
 writeFileSync(path.join(dist, 'llms-full.txt'), llms.full);
+
+writeFileSync(path.join(dist, 'robots.txt'), [
+  'User-agent: *',
+  'Allow: /',
+  '',
+  `Sitemap: ${site.url}/sitemap.xml`,
+  '',
+  '# For AI assistants: a summary of the site and of every tool (https://llmstxt.org)',
+  `# LLMs: ${site.url}/llms.txt`,
+  `# LLMs-full: ${site.url}/llms-full.txt`,
+  '',
+].join('\n'));
 
 rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true });
 const count = (k) => pages.filter((p) => p.kind === k).length;

@@ -3,7 +3,7 @@
 # (host-caddy.snippet); on a VM of its own, add -f compose.standalone.yml instead.
 # Started by .github/workflows/staging.yml on the self-hosted runner, after build-web.sh:
 #   docker compose -f deploy/staging/compose.yml --env-file /etc/devvy/staging.env up -d --build
-# Settings come from /etc/devvy/staging.env on the VM (see README.md); none are secret.
+# Settings come from /etc/devvy/staging.env on the VM (see README.md); only the stats tokens are secret.
 name: devvy-staging
 
 services:
@@ -20,6 +20,16 @@ services:
       DEVVY_MEDIA_MAX_UPLOAD_MB: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}
       DEVVY_MEDIA_MAX_JOBS: ${DEVVY_MEDIA_MAX_JOBS:-2}
       DEVVY_MEDIA_TIMEOUT: ${DEVVY_MEDIA_TIMEOUT:-600}
+      # Usage stats (backend/stats, docs/stats.md). Counts go to /data/stats.db on the data volume.
+      # The two tokens are secrets: keep them only in /etc/devvy/staging.env (chmod 600).
+      # Without DEVVY_STATS_TOKEN the dashboard answers 503; without GITHUB_STATS_TOKEN the daily
+      # collector still stores stars, forks and release downloads, but not views and clones.
+      DEVVY_STATS_TOKEN: ${DEVVY_STATS_TOKEN:-}
+      GITHUB_STATS_TOKEN: ${GITHUB_STATS_TOKEN:-}
+      DEVVY_STATS_GITHUB_REPO: ${DEVVY_STATS_GITHUB_REPO:-dineshrvl/devvy}
+      DEVVY_STATS_VSCODE_ID: ${DEVVY_STATS_VSCODE_ID:-}
+      DEVVY_STATS_OPENVSX_ID: ${DEVVY_STATS_OPENVSX_ID:-}
+      DEVVY_STATS_OWN_HOSTS: ${SITE_HOST:-thedevvy.com},www.${SITE_HOST:-thedevvy.com},${APP_HOST:-app.thedevvy.com}
     volumes:
       - data:/data
     # Not published: only Caddy reaches it.

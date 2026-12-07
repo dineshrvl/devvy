@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { TOOLS } from '../data/tools';
+import { TOOLS, categoryTools } from '../data/tools';
 import { CatChip } from '../components/ToolsList';
 import { Breadcrumbs, Layout, MoreStrip } from './Layout';
 import { CATEGORY_BLURB, categoryPath, categoryTree, toolPath, type Page } from './model';
@@ -32,10 +32,10 @@ export function CategoryPage({ id, name }: { id: string; name: string }) {
       <Breadcrumbs items={[['Devvy Studio', '/'], ['Tools', '/tools/'], [name, undefined]]} />
       <div className="mt-6 flex items-center gap-4">
         <CatChip id={id} size={48} />
-        <h1 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{name} tools</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{categoryTools(id)}</h1>
       </div>
       <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
-        {CATEGORY_BLURB[id] ?? `${name} tools in Devvy Studio.`} {count} free {name} tools in {tree.length} {tree.length === 1 ? 'screen' : 'screens'}, in your browser, the desktop app and VS Code. No signup.
+        {CATEGORY_BLURB[id] ?? `${name} tools in Devvy Studio.`} {count} free {count === 1 ? 'tool' : 'tools'} in {tree.length} {tree.length === 1 ? 'screen' : 'screens'}, in your browser, the desktop app and VS Code. No signup.
       </p>
       <div className="mt-10 grid gap-4 lg:grid-cols-2">
         {tree.map(({ screen, modes }) => (
@@ -82,7 +82,7 @@ export function ToolsIndex() {
       {TOOLS.categories.map((c) => (
         <section key={c.id} data-group className="mt-14">
           <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
-            <CatChip id={c.id} /><a href={categoryPath(c.id)} className="text-fg hover:text-accent">{c.name} tools</a>
+            <CatChip id={c.id} /><a href={categoryPath(c.id)} className="text-fg hover:text-accent">{categoryTools(c.id)}</a>
           </h2>
           <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {categoryTree(c.id).map(({ screen, modes }) => (

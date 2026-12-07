@@ -63,12 +63,41 @@ def _db():
         CREATE TABLE IF NOT EXISTS events (
             at TEXT NOT NULL, license_id TEXT, kind TEXT NOT NULL, detail TEXT);
     """)
+    _migrate(con)
     try:
         with _lock:
             yield con
             con.commit()
     finally:
         con.close()
+
+
+# Columns added after the first release. `kind` is one_time (perpetual, the default) or
+# subscription; `expires_at` is set only for subscriptions: the last day the licence is paid for.
+_ADDED_COLUMNS = {"kind": "TEXT NOT NULL DEFAULT 'one_time'", "expires_at": "TEXT"}
+_migrated: set = set()
+
+
+def _migrate(con) -> None:
+    path = _db_path()
+    if path in _migrated:
+        return
+    have = {r[1] for r in con.execute("PRAGMA table_info(licenses)")}
+    for col, decl in _ADDED_COLUMNS.items():
+        if col not in have:
+            con.execute(f"ALTER TABLE licenses ADD COLUMN {col} {decl}")
+    _migrated.add(path)
+
+
+def lapsed(lic) -> bool:
+    """A subscription licence whose paid period has ended. One-time licences never lapse."""
+    exp = lic["expires_at"] if "expires_at" in lic.keys() else None
+    if not exp:
+        return False
+    try:
+        return date.today() > date.fromisoformat(exp)
+    except ValueError:
+        return False
 
 
 def _now() -> str:
@@ -121,26 +150,43 @@ def _policy_token() -> Optional[str]:
 
 
 def issue_license(name: str, email: str, plan: str = "pro", max_devices: Optional[int] = None,
-                  support_months: Optional[int] = None, order_id: Optional[str] = None, notes: str = "") -> dict:
+                  support_months: Optional[int] = None, order_id: Optional[str] = None, notes: str = "",
+                  kind: str = "one_time", expires_at: Optional[str] = None) -> dict:
     """Create a licence and return it with its key. The key is shown once; only its hash is kept."""
+    with _db() as con:
+        return issue_in(con, name, email, plan, max_devices, support_months, order_id, notes, kind, expires_at)
+
+
+def issue_in(con, name: str, email: str, plan: str = "pro", max_devices: Optional[int] = None,
+             support_months: Optional[int] = None, order_id: Optional[str] = None, notes: str = "",
+             kind: str = "one_time", expires_at: Optional[str] = None) -> dict:
+    """issue_license inside a transaction the caller already holds (the payment handlers)."""
     defaults = policy.bundled().get("defaults", {})
     max_devices = int(max_devices or defaults.get("max_devices", 3))
     support_months = int(support_months if support_months is not None else defaults.get("support_months_included", 12))
     if not 1 <= max_devices <= 1000:
         raise HTTPException(400, "Device limit must be between 1 and 1000.")
+    if kind not in ("one_time", "subscription"):
+        raise HTTPException(400, "Unknown licence kind.")
     key = keys.generate()
     lid = uuid.uuid4().hex
     today = date.today()
-    row = (lid, keys.digest(key), keys.hint(key), plan, name.strip()[:120], email.strip().lower()[:200], max_devices,
-           today.isoformat(), _add_months(today, support_months).isoformat(), None, None, order_id, notes[:500])
-    with _db() as con:
-        if order_id:
-            existing = con.execute("SELECT id FROM licenses WHERE order_id=?", (order_id,)).fetchone()
-            if existing:
-                raise HTTPException(409, "A licence was already issued for this order.")
-        con.execute("INSERT INTO licenses VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
-        _log(con, lid, "issued", f"plan={plan} devices={max_devices} support_until={row[8]}")
-    return {"id": lid, "key": key, "plan": plan, "max_devices": max_devices, "support_until": row[8]}
+    support_until = _add_months(today, support_months).isoformat()
+    if kind == "subscription" and expires_at:
+        support_until = expires_at
+    if order_id:
+        existing = con.execute("SELECT id FROM licenses WHERE order_id=?", (order_id,)).fetchone()
+        if existing:
+            raise HTTPException(409, "A licence was already issued for this order.")
+    con.execute(
+        "INSERT INTO licenses (id, key_hash, key_hint, plan, name, email, max_devices, issued_at, support_until, "
+        "revoked_at, revoke_reason, order_id, notes, kind, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (lid, keys.digest(key), keys.hint(key), plan, name.strip()[:120], email.strip().lower()[:200], max_devices,
+         today.isoformat(), support_until, None, None, order_id, notes[:500], kind, expires_at))
+    _log(con, lid, "issued", f"plan={plan} kind={kind} devices={max_devices} support_until={support_until}"
+                             + (f" expires_at={expires_at}" if expires_at else ""))
+    return {"id": lid, "key": key, "key_hint": keys.hint(key), "plan": plan, "max_devices": max_devices,
+            "support_until": support_until, "kind": kind, "expires_at": expires_at}
 
 
 def _find(con, key: str):
@@ -166,6 +212,8 @@ async def activate(req: ActivateReq, request: Request):
         lic = _find(con, req.key)
         if lic["revoked_at"]:
             raise HTTPException(403, "This licence has been revoked. Contact support.")
+        if lapsed(lic):
+            raise HTTPException(403, f"This subscription ended on {lic['expires_at']}. Renew it to use Pro again.")
         active = con.execute("SELECT * FROM activations WHERE license_id=? AND released_at IS NULL ORDER BY activated_at", (lic["id"],)).fetchall()
         mine = next((a for a in active if a["device_id"] == req.device_id), None)
         now = _now()
@@ -208,6 +256,10 @@ async def refresh(req: TokenReq, request: Request):
         act = _active_row(con, payload)
         if lic["revoked_at"] or not act:
             return {"revoked": True}
+        if lapsed(lic):
+            # A subscription past its paid period: the device loses Pro, as for a revocation, until a
+            # new charge extends it (the next refresh then answers revoked: false again).
+            return {"revoked": True, "expired": True, "expires_at": lic["expires_at"]}
         con.execute("UPDATE activations SET last_seen_at=? WHERE id=?", (_now(), act["id"]))
         return {"revoked": False, "token": _activation_token(lic, act["device_id"], act["activated_at"]), "policy": _policy_token()}
 
@@ -242,6 +294,7 @@ async def devices(req: KeyReq, request: Request):
         lic = _find(con, req.key)
         rows = con.execute("SELECT device_id, device_name, activated_at, last_seen_at FROM activations WHERE license_id=? AND released_at IS NULL", (lic["id"],)).fetchall()
     return {"max_devices": lic["max_devices"], "support_until": lic["support_until"], "revoked": bool(lic["revoked_at"]),
+            "kind": lic["kind"], "expires_at": lic["expires_at"], "expired": lapsed(lic),
             "devices": [{"device": r["device_id"][:8], "name": r["device_name"], "activated_at": r["activated_at"], "last_seen_at": r["last_seen_at"]} for r in rows]}
 
 
@@ -365,7 +418,7 @@ async def checkout_order(req: OrderReq):
                                               receipt=f"pro-{uuid.uuid4().hex[:12]}", notes={"email": req.email, "product": "devvy-studio-pro"})
     except ValueError as e:
         raise HTTPException(503, str(e))
-    return {"order_id": order["id"], "amount": order["amount"], "currency": order["currency"], "key_id": razorpay_service.RAZORPAY_KEY_ID}
+    return {"order_id": order["id"], "amount": order["amount"], "currency": order["currency"], "key_id": razorpay_service.key_id()}
 
 
 @router.post("/checkout/verify")
@@ -376,3 +429,9 @@ async def checkout_verify(req: VerifyReq):
         raise HTTPException(400, "The payment could not be verified.")
     lic = issue_license(req.name, req.email, order_id=req.order_id, notes=f"payment {req.payment_id}")
     return {"key": lic["key"], "support_until": lic["support_until"], "max_devices": lic["max_devices"]}
+
+
+# ---- Razorpay Payment Pages, Payment Links and Subscriptions (payments.py) ----
+from . import payments as _payments  # noqa: E402  (needs the helpers above)
+
+router.include_router(_payments.router)

@@ -42,6 +42,7 @@ export interface Page {
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 const STOP = new Set('a an and as at by for from in into is it of on or the to with your this that you one each any all its are be can'.split(' '));
 
+const DEFINITION = /^(an?|the)\s[^.]{0,80}?\s(is|are)\s/i;
 const sentences = (s: string) => s.split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/);
 
 /** Whole sentences up to `max` characters, or '' if even the first is longer. */
@@ -88,7 +89,13 @@ function descriptionFor(t: ToolEntry, help: HelpDoc | null): string {
   const o = OVERRIDES[t.slug]?.description;
   if (o) return o;
   // Screen descriptions describe the screen; mode descriptions are sometimes a caveat, so modes prefer the help summary.
-  const sources = t.kind === 'mode' ? [help?.summary, t.description] : [t.description, help?.summary];
+  // Help summaries often open with a definition ("A Unix timestamp is ..."); a meta description should say what the tool does.
+  // Drop it, unless what follows leans on it ("This reads one ..."); then keep both if they fit.
+  const all = help?.summary ? sentences(help.summary.replace(/\s+/g, ' ').trim()) : [];
+  const noDef = all.filter((x, i) => !(i < all.length - 1 && DEFINITION.test(x))).join(' ');
+  const summary = noDef && !/^(this|it|these|they|one)\b/i.test(noDef) ? noDef : undefined;
+  const both = all.length > 1 && bySentence(all.join(' '), 155).length > all[0].length + 1 ? all.join(' ') : undefined;
+  const sources = t.kind === 'mode' ? [summary, both, t.description] : [t.description, summary, both];
   const usable = sources.filter((s): s is string => !!s && s.length > 20);
   // Prefer whole sentences from any source over a cut-off first choice.
   let base = usable.map((s) => bySentence(s, 155)).find((s) => s.length >= 60) ?? cut(usable[0] ?? t.description ?? t.name, 155);

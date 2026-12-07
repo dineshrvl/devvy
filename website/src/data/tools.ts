@@ -52,3 +52,7 @@ export function searchTools(list: ToolEntry[], query: string): ToolEntry[] {
   }
   return scored.sort((a, b) => b.s - a.s).map((x) => x.t);
 }
+
+/** "PDF tools", "Image tools": the name of a category's page and links to it. */
+const TOOLS_LABEL: Record<string, string> = { images: 'Image tools', files: 'File tools', utilities: 'Utilities', workflows: 'Workflows', 'my-tools': 'My Tools', social: 'Social media tools' };
+export const categoryTools = (id: string) => TOOLS_LABEL[id] ?? `${categoryName(id)} tools`;

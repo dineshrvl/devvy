@@ -12,7 +12,7 @@ hidden = ours + [
     "aiosqlite", "sqlalchemy.dialects.sqlite", "croniter",
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",
     "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on",
-] + collect_submodules("pyhanko") + collect_submodules("keyring.backends") + collect_submodules("passlib.handlers")
+] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends") + collect_submodules("passlib.handlers")
 
 datas = [
     ("version.json", "."),

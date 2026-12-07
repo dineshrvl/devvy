@@ -46,7 +46,7 @@ export function MoreStrip({ request }: { request?: string }) {
   return (
     <div className="mt-16 flex flex-col items-start justify-between gap-3 rounded-xl border border-line bg-panel px-5 py-4 text-sm text-fg-muted sm:flex-row sm:items-center">
       <span>{TOOLS.total} tools, free and open source. Web app, desktop app and VS Code extension.</span>
-      <span className="flex gap-4">
+      <span className="flex shrink-0 gap-4 whitespace-nowrap">
         <a href="/tools/" className="font-medium text-accent hover:underline">Browse all tools</a>
         <a href={`/#request${request ? `?tool=${encodeURIComponent(request)}` : ''}`} className="font-medium text-accent hover:underline">Request a tool</a>
       </span>

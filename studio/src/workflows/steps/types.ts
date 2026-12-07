@@ -62,6 +62,8 @@ export interface EngineHost {
   sendSavedRequest?: (input: { requestId: string; variables?: Record<string, string>; commit?: boolean; signal?: AbortSignal }) => Promise<SavedRequestResult>;
   /** Saves an Output step's file: download, Save As dialog or cloud. */
   saveFile?: (name: string, blob: Blob, how: string) => Promise<string | void>;
+  /** The hosted web app: there is no local engine, so Python, shell and SSH steps cannot run. */
+  hosted?: boolean;
 }
 
 export interface StepContext {
@@ -80,7 +82,7 @@ export interface StepContext {
   runGraph(graph: Graph, inputs: Record<string, unknown>, opts?: { concurrency?: number; label?: string }): Promise<{ status: string; error?: string; outputs: Record<string, unknown> }>;
 }
 
-export type StepGroup = 'input-output' | 'api' | 'transform' | 'control' | 'tool';
+export type StepGroup = 'input-output' | 'api' | 'code' | 'ai' | 'remote' | 'transform' | 'control' | 'tool';
 
 export interface StepKind {
   kind: string;
@@ -90,6 +92,8 @@ export interface StepKind {
   description: string;
   settings?: SettingSpec[] | ((step: Step, cat: Catalog) => SettingSpec[]);
   ports(step: Step, cat: Catalog): { inputs: PortSpec[]; outputs: PortSpec[] };
+  /** Runs on the local engine (desktop app or VS Code), not on the hosted web app. */
+  needsEngine?: boolean;
   /** Runs even when some incoming edges carry nothing (merge). */
   acceptsPartial?: boolean;
   /** Extra checks before a run. */
