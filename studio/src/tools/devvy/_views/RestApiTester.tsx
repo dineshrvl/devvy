@@ -8,4 +8,4 @@ function View(props: Record<string, unknown>) {
   return <Tooltip.Provider delayDuration={350}><RestApiTester {...(props as any)} /></Tooltip.Provider>;
 }
 
-export default legacyView(View, 'rest-api-tester', 'REST API Tester');
+export default legacyView(View, 'rest-api-tester', 'API Client');

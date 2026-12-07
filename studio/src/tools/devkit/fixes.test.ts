@@ -1,22 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import browser from './browser';
-import httpClient from './http-client';
 import mock, { fillTemplate } from './mock';
 import hashing, { compareChecksum, digest, expectedCandidates } from './hash';
 import imageGen, { faviconMeta, MIN_SPRITES } from './image-gen';
 import git, { githubApiBase, githubLinks, parseGithubUrl } from './git';
 import requestCode from './request-code';
 import { parseCurl, toAxios, toCsharp, toCurl, toFetch, toGo, toHttpie, toJava, toPhp, toPython } from './_http';
-import { curlImportWarnings, stateFromCurl } from './_httpClient';
 import { toBase64 } from './_random';
 
 const modeOf = (tool: { modes?: any[] }, id: string) => tool.modes!.find((m) => m.id === id)!;
 const ctx = (input: Record<string, string>, opt: Record<string, unknown>, files: Record<string, File[]> = {}) => ({ input, opt, files, api: {} as any, signal: new AbortController().signal });
 
 describe('modes that use the backend when it is running say so', () => {
-  it('flags HTML to PDF and the HTTP client', () => {
+  it('flags HTML to PDF', () => {
     expect(modeOf(browser, 'html-to-pdf').usesBackendWhenAvailable).toBe(true);
-    expect(httpClient.usesBackendWhenAvailable).toBe(true);
   });
   it('flags every screen in developer/ and devkit/ whose code reaches the backend', () => {
     const sources = { ...import.meta.glob('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob('../developer/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) } as Record<string, string>;
@@ -42,7 +39,7 @@ describe('modes that use the backend when it is running say so', () => {
       const flagged = tool.needsBackend || tool.usesBackendWhenAvailable || modes.some((m) => m.usesBackendWhenAvailable || m.runsOn === 'backend');
       expect(flagged, file).toBe(true);
     }
-    expect(reaching.sort()).toEqual(['./browser.ts', './http-client.tsx']);
+    expect(reaching.sort()).toEqual(['./browser.ts']);
   });
 });
 
@@ -217,7 +214,7 @@ describe('parseCurl options', () => {
     expect(toHttpie(r, { multiline: false })).toBe(`http --timeout=7 --proxy='http:http://proxy.local:3128' --proxy='https:http://proxy.local:3128' GET 'https://e.com/a'`);
     expect(toPython(parseCurl('curl https://e.com'))).toContain('timeout=30');
   });
-  it('shows the warnings in the converter and the HTTP client', async () => {
+  it('shows the warnings in the converter', async () => {
     const m = modeOf(requestCode, 'curl-converter');
     const out = await m.run(ctx({ src: 'curl https://e.com --cacert ca.pem -x p:1' }, { style: 'async' }));
     expect(out.parts[0].title).toBe('Warnings (1)');
@@ -228,9 +225,5 @@ describe('parseCurl options', () => {
     expect((await m.run(ctx({ src: 'curl -sS https://e.com' }, { style: 'async' }))).parts[0].title).toBe('fetch');
     expect(JSON.stringify(m.help)).not.toMatch(/ignored without a warning/);
 
-    const r = parseCurl('curl https://e.com --cacert ca.pem -x p:1 -m 2.2');
-    expect(stateFromCurl(r)).toMatchObject({ url: 'https://e.com/', timeout: 3 });
-    expect(curlImportWarnings(r)).toEqual([expect.stringMatching(/--cacert/), expect.stringMatching(/proxy \(p:1\) was left out/)]);
-    expect(curlImportWarnings(parseCurl('curl https://e.com'))).toEqual([]);
   });
 });

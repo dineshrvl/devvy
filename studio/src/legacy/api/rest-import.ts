@@ -11,11 +11,13 @@ import {
   type AuthMeta, type AuthType, type RequestState, type Row, type Secrets,
 } from './rest-model';
 import { fromPostman, parseCurl, type LocalCollection } from './rest-io';
+import { importHttpClientExport } from './rest-migrate';
 import { deref, exampleFor, listOperations, paramValue, parseSpec, serverUrl, type Operation } from '../apitools/openapi';
 
 export { exportPostman, exportOpenApi, toYaml } from './rest-import-export';
+import { readDevvyTestBlock } from './rest-import-export';
 
-export type ImportFormat = 'openapi3' | 'swagger2' | 'postman-collection' | 'postman-environment' | 'insomnia' | 'har' | 'curl' | 'unknown';
+export type ImportFormat = 'openapi3' | 'swagger2' | 'postman-collection' | 'postman-environment' | 'insomnia' | 'har' | 'curl' | 'devvy-http' | 'unknown';
 export interface ImportedVariable { key: string; value: string; secret?: boolean }
 export interface ImportedEnvironment { name: string; vars: ImportedVariable[] }
 export type OAuthGrant = 'client_credentials' | 'authorization_code' | 'device_code' | 'password' | 'refresh_token';
@@ -121,6 +123,7 @@ function formatOf(doc: any): ImportFormat {
   if ((doc._type === 'export' || doc.__export_format !== undefined) && Array.isArray(doc.resources)) return 'insomnia';
   if (typeof doc.type === 'string' && /insomnia\.rest\//.test(doc.type)) return 'insomnia';
   if (Array.isArray(doc.item) && (doc.info && typeof doc.info === 'object')) return 'postman-collection';
+  if (doc.devvy === 'http-collections' && Array.isArray(doc.collections)) return 'devvy-http';
   if (Array.isArray(doc.values) && doc.values.every((v: any) => v && typeof v === 'object' && 'key' in v)) return 'postman-environment';
   return 'unknown';
 }
@@ -445,7 +448,10 @@ function importPostmanCollection(doc: any): ImportResult {
         const s = saved.request as ImportRequest;
         const own = pmScripts(it.event);
         const join = (kind: 'pre' | 'post') => [...chain.filter((l) => l[kind]).map((l) => `// From the ${l.label}\n${l[kind]}`), own[kind]].filter(Boolean).join('\n\n');
-        const pre = join('pre'); const post = join('post');
+        const pre = join('pre'); let post = join('post');
+        // A collection exported from here carries the Tests tab and Extract rules in its test script.
+        const devvy = readDevvyTestBlock(post);
+        if (devvy) { post = devvy.script; s.tests = devvy.tests; s.extract = devvy.extract; }
         if (pre) s.preScript = pre;
         if (post) s.postScript = post;
         if (Array.isArray(it.response)) examples += it.response.length;
@@ -761,6 +767,16 @@ function importCurl(text: string, filename?: string): ImportResult {
   return { format: 'curl', name: baseName(filename) || 'cURL import', collection, environments: [], secrets, notes, authRefs };
 }
 
+/* ---------------------------------------- the old HTTP Client's export ---------------------------------------- */
+
+/** A file exported by the HTTP Client screen, which was merged into this one. Each of its collections becomes a folder. */
+function importDevvyHttp(doc: any, filename?: string): ImportResult {
+  const got = importHttpClientExport(doc)!;
+  const authRefs: Record<string, Partial<Secrets>> = {};
+  got.collection.requests = got.collection.requests.map(({ authRefs: refs, ...r }) => { if (refs) authRefs[r.id] = refs; return r; });
+  return { format: 'devvy-http', name: baseName(filename) || 'HTTP Client collections', collection: got.collection, environments: [], secrets: got.secrets, notes: [], authRefs };
+}
+
 /* ---------------------------------------- entry point ---------------------------------------- */
 
 /**
@@ -779,8 +795,9 @@ export function importAny(text: string, filename?: string, options: ImportOption
     else if (format === 'postman-collection') result = importPostmanCollection(doc);
     else if (format === 'postman-environment') result = importPostmanEnvironment(doc, filename);
     else if (format === 'insomnia') result = importInsomnia(doc);
+    else if (format === 'devvy-http') result = importDevvyHttp(doc, filename);
     else if (doc === undefined) throw new Error('The file is neither JSON nor YAML, and it is not a curl command.');
-    else throw new Error('The format was not recognised. Supported: OpenAPI 3 and Swagger 2 (JSON or YAML), Postman collections and environments, Insomnia exports, HAR files and curl commands.');
+    else throw new Error('The format was not recognised. Supported: OpenAPI 3 and Swagger 2 (JSON or YAML), Postman collections and environments, Insomnia exports, HAR files, curl commands and HTTP Client exports.');
   }
   // Last line of defence: nothing with a literal credential leaves this function.
   let extra = 0;

@@ -45,7 +45,7 @@ export default defineTool({
         notes: [
           'The first digit gives the class: 1xx information, 2xx success, 3xx redirect, 4xx a problem with the request, 5xx a problem on the server.',
           'The filter matches any column, and every word you type must appear somewhere in the row. Try "rate limit" or "redirect".',
-          'This is a reference table. It does not check a live URL; use the HTTP Client for that.',
+          'This is a reference table. It does not check a live URL; use the API Client for that.',
         ],
       },
       keywords: ['404', '500', 'status code', 'response code', '301', '429'],

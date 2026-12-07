@@ -10,6 +10,9 @@ export type OAuthGrant = 'client_credentials' | 'authorization_code' | 'device_c
 export type BodyType = 'none' | 'json' | 'text' | 'xml' | 'form' | 'multipart' | 'binary' | 'graphql';
 export type TestType = 'status' | 'time' | 'header' | 'body' | 'jsonpath' | 'jsonpath-exists';
 export interface TestRow { id: string; type: TestType; target: string; expected: string; enabled: boolean }
+export type ExtractFrom = 'json' | 'header' | 'cookie' | 'regex' | 'status';
+/** Copies one value from each response into a variable (the Extract tab). */
+export interface ExtractRule { id: string; enabled: boolean; name: string; from: ExtractFrom; expr: string }
 
 /** The non-secret part of the auth settings. */
 export interface AuthMeta {
@@ -37,6 +40,8 @@ export interface RequestState {
   tests: TestRow[]; options: Options;
   /** JavaScript run in the sandbox before the request is built and after the response arrives. */
   preScript: string; postScript: string;
+  /** Values copied from each response into variables. Absent in requests saved before the Extract tab. */
+  extract?: ExtractRule[];
 }
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -51,8 +56,13 @@ export const defaultState = (): RequestState => ({
   authType: 'none', authMeta: defaultAuthMeta(),
   bodyType: 'json', bodyContent: '', form: [emptyRow()], multipart: [emptyRow()], binaryName: '',
   graphqlQuery: 'query {\n  \n}', graphqlVariables: '{}', graphqlOperation: '',
-  tests: [], options: defaultOptions(), preScript: '', postScript: '',
+  tests: [], options: defaultOptions(), preScript: '', postScript: '', extract: [],
 });
+const EXTRACT_FROM = ['json', 'header', 'cookie', 'regex', 'status'];
+/** Extract rules from stored data. Also reads the HTTP Client's form ({ on, name, from, expr }). */
+export const extractRules = (v: unknown): ExtractRule[] => (Array.isArray(v) ? v : [])
+  .filter((r: any) => r && typeof r === 'object' && typeof r.name === 'string' && EXTRACT_FROM.includes(r.from))
+  .map((r: any) => ({ id: typeof r.id === 'string' ? r.id : rid(), enabled: r.enabled !== false && r.on !== false, name: r.name, from: r.from, expr: String(r.expr ?? '') }));
 
 const rows = (v: any): Row[] => {
   const list = Array.isArray(v) ? v.filter((r) => r && typeof r === 'object') : [];
@@ -90,6 +100,7 @@ export function fromTabData(data: Record<string, any> | undefined): { state: Req
     graphqlOperation: typeof d.graphqlOperation === 'string' ? d.graphqlOperation : '',
     preScript: typeof d.preScript === 'string' ? d.preScript : '', postScript: typeof d.postScript === 'string' ? d.postScript : '',
     tests: Array.isArray(d.tests) ? d.tests.filter((t: any) => t && t.type).map((t: any) => ({ id: t.id ?? rid(), type: t.type, target: String(t.target ?? ''), expected: String(t.expected ?? ''), enabled: t.enabled !== false })) : [],
+    extract: extractRules(d.extract),
     options: { ...base.options, ...(d.options ?? {}), ...(typeof d.sendCookies === 'boolean' ? { sendCookies: d.sendCookies } : {}) },
   };
   return { state, legacySecrets };

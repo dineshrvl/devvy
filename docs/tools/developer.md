@@ -1,6 +1,6 @@
 # Developer
 
-24 screens, 108 tools. [Back to the index](README.md)
+23 screens, 107 tools. [Back to the index](README.md)
 
 - [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
@@ -14,7 +14,6 @@
 - [Git Helpers](#git-helpers)
 - [HTML, CSS & JavaScript](#html-css-javascript)
 - [HTML, CSS, JS, TypeScript and React Playground](#html-css-js-typescript-and-react-playground)
-- [HTTP Client](#http-client)
 - [HTTP Request Code](#http-request-code)
 - [ID and String Generators](#id-and-string-generators)
 - [Image Generators](#image-generators)
@@ -641,7 +640,7 @@ out: 404  Not Found  Client error
 
 - The first digit gives the class: 1xx information, 2xx success, 3xx redirect, 4xx a problem with the request, 5xx a problem on the server.
 - The filter matches any column, and every word you type must appear somewhere in the row. Try "rate limit" or "redirect".
-- This is a reference table. It does not check a live URL; use the HTTP Client for that.
+- This is a reference table. It does not check a live URL; use the API Client for that.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1435,30 +1434,6 @@ A scratchpad for web code. Write HTML, CSS and JavaScript (or TypeScript) in thr
 
 Also found by searching for: HTML playground (`html-playground`), CSS playground (`css-playground`), JavaScript playground (`javascript-playground`), React (JSX and TSX) playground (`react-playground`).
 
-## HTTP Client
-
-Send HTTP requests with JSON, form, multipart, GraphQL or binary bodies and Basic, Bearer, API key or OAuth 2 auth; keep them in collections and history; inspect body, headers, cookies and timing. Sent through the Devvy backend when it is running (no CORS limits, full timing and cookies), otherwise by the browser. Uses {{variables}} from the active environment.
-
-Sends web requests to an API and shows what comes back: status, body, headers, cookies and timing. Use it to try out an endpoint, debug a failing call or explore an API, in the way Postman or Insomnia are used.
-
-1. Choose the method (GET, POST and so on) and type the URL, or paste a whole curl command into the URL box to import it.
-2. Fill in the tabs as needed: Params for the query string, Headers, Body (JSON, form, multipart with files, GraphQL, raw text or a binary file) and Auth (Bearer token, Basic, API key or OAuth 2 client credentials).
-3. Press Send, or Ctrl/Cmd+Enter. The response appears with its status, time and size. Filter a JSON body with a JSONPath such as $.items[*].id.
-4. Use the save button beside Send to keep the request in a collection. Every request sent is also kept in History.
-5. Open the Code tab to get the same request as curl or as code in several languages.
-
-- Requests are sent through the Devvy backend on your machine when it is running. Then there are no browser (CORS) limits, any header can be set, and cookies, redirects, certificate details and a timing breakdown are shown. A badge on the response says "via backend" or "via browser".
-- Without the backend the browser sends the request itself. Servers that do not allow calls from web pages are blocked, some headers cannot be set or read, Set-Cookie is hidden, and certificate checks cannot be turned off.
-- The request, including its URL, headers and body, goes to the server you name. Do not point it at systems you are not allowed to test.
-- Write {{name}} anywhere to insert a variable from the active environment. Tokens, passwords, API keys and client secrets typed into the Auth tab, and the values of headers or parameters named like Authorization, Cookie or X-API-Key, stay in memory only: they are not written to this browser's storage, to saved requests, to exports or to the last 100 history entries, and are gone when the app closes. Keep a credential in a variable (write {{token}} in the field), or turn on "Remember on this device" in the Auth tab, which stores typed credentials in plain text.
-- The Extract tab copies a value from each response (a JSON path, header, cookie, regex match or the status) into a variable, so one request can log in and the next can reuse the token.
-- A pasted curl command is imported with its method, URL, headers, body, auth, cookies, redirect and certificate settings and time limit (--max-time). Options this client has no equivalent for, such as a proxy, client certificates or retries, are named in a warning above the response; the rest of the request is still imported.
-- Collections can be imported from and exported to Postman (v2.1) JSON. Files chosen for a body are not saved with the request and must be chosen again after a reload.
-- OAuth 2 support is the client credentials flow: the token is fetched from the Token URL and added for you. Flows that need a browser sign-in are not supported.
-- In Settings you can set the timeout, whether and how far to follow redirects, and whether to verify TLS certificates.
-
-Also found by searching for: HTTP client (`http-client`).
-
 ## HTTP Request Code
 
 Write a request as curl, fetch, axios or HTTPie, or convert a curl command to fetch, axios, Python, Go, Java, C#, PHP or HTTPie code.
@@ -1478,7 +1453,7 @@ Turns a curl command into working code in other languages: JavaScript (fetch and
 - Values that curl would read from a file (-b cookies.txt, --data-urlencode name@file) cannot be read here and are listed in the Warnings tab.
 - A command copied from a browser includes your cookies and tokens. Remove them before sharing the result.
 - Shell variables such as $TOKEN are kept as plain text, not replaced.
-- The request is only written as code. Nothing is sent. To send it and see the response, use the HTTP Client.
+- The request is only written as code. Nothing is sent. To send it and see the response, use the API Client.
 
 Input:
 
@@ -1501,7 +1476,7 @@ Builds a curl command from a form. curl is the command-line tool for making web 
 - The command is quoted for macOS and Linux shells (bash, zsh). In Windows Command Prompt the single quotes will not work; use PowerShell, Git Bash or WSL.
 - "Skip certificate checks" turns off TLS verification. Use it only against your own test servers.
 - Tokens and passwords you type appear in the generated code. Use a placeholder such as YOUR_TOKEN, or a {{variable}}, before sharing it.
-- The request is only written as code. Nothing is sent. To send it and see the response, use the HTTP Client.
+- The request is only written as code. Nothing is sent. To send it and see the response, use the API Client.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1534,7 +1509,7 @@ Writes a request as JavaScript using fetch, the function for making web requests
 - fetch does not treat 404 or 500 as an error. With "Include response handling" on, the code checks the status for you and reads the response as JSON. Change that line if the API returns something else.
 - When run in a browser, the target server must allow your site through CORS, or the browser blocks the response.
 - Tokens and passwords you type appear in the generated code. Use a placeholder such as YOUR_TOKEN, or a {{variable}}, before sharing it.
-- The request is only written as code. Nothing is sent. To send it and see the response, use the HTTP Client.
+- The request is only written as code. Nothing is sent. To send it and see the response, use the API Client.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1565,7 +1540,7 @@ Writes a request as JavaScript using axios, a widely used request library for br
 - axios is a separate package. Install it in your project with npm install axios.
 - Turn on "CommonJS require" for older Node.js projects that use require() in place of import.
 - Tokens and passwords you type appear in the generated code. Use a placeholder such as YOUR_TOKEN, or a {{variable}}, before sharing it.
-- The request is only written as code. Nothing is sent. To send it and see the response, use the HTTP Client.
+- The request is only written as code. Nothing is sent. To send it and see the response, use the API Client.
 
 | Option | What it does | Default |
 |---|---|---|
@@ -1596,7 +1571,7 @@ Builds a command for HTTPie, a command-line tool for calling APIs with a shorter
 
 - HTTPie is not installed by default. The command starts with "http" or "https".
 - Tokens and passwords you type appear in the generated code. Use a placeholder such as YOUR_TOKEN, or a {{variable}}, before sharing it.
-- The request is only written as code. Nothing is sent. To send it and see the response, use the HTTP Client.
+- The request is only written as code. Nothing is sent. To send it and see the response, use the API Client.
 
 | Option | What it does | Default |
 |---|---|---|

@@ -176,7 +176,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
     const entry = { id, folderId: existing?.folderId ?? null, name, kind: 'grpc', payload, request: { ...defaultState(), name, method: 'GRPC', url: `${server}/${svc.fullName}/${mth.name}`, bodyType: 'none' } };
     if (!saveCollection({ ...c, requests: existing ? c.requests.map((r) => (r.id === id ? entry : r)) : [...c.requests, entry] })) { toast.error('The collection could not be stored: browser storage is full.'); return; }
     setSavedItem(id); persist({ collectionItemId: id });
-    toast.success(existing ? 'Collection step updated' : 'Saved to the REST API Tester collection, where the Runner can run it with other steps.', { duration: 5000 });
+    toast.success(existing ? 'Collection step updated' : 'Saved to the API Client collection, where the Runner can run it with other steps.', { duration: 5000 });
   };
   // A gRPC step opened from the REST API Tester's collection arrives through session storage.
   useEffect(() => {
@@ -574,7 +574,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
               )}
               {section === 'tests' && (
                 <div className="flex h-full min-h-0 flex-col" data-testid="grpc-tests">
-                  <div className="shrink-0 border-b border-line px-3 py-1.5 text-2xs text-fg-muted">A script that runs after the reply when this call is run as a collection step (Save as collection step, then use the Runner in the REST API Tester). It uses the same API as REST scripts: <code className="font-mono">pm.response.code</code> is the gRPC status code (0 is OK), <code className="font-mono">pm.response.status</code> its name, <code className="font-mono">pm.response.json()</code> the reply (an array for a stream), and trailers are read with <code className="font-mono">pm.response.headers.get(name)</code>. Every step also checks that the status is OK. Scripts do not run when you choose Invoke here.</div>
+                  <div className="shrink-0 border-b border-line px-3 py-1.5 text-2xs text-fg-muted">A script that runs after the reply when this call is run as a collection step (Save as collection step, then use the Runner in the API Client). It uses the same API as REST scripts: <code className="font-mono">pm.response.code</code> is the gRPC status code (0 is OK), <code className="font-mono">pm.response.status</code> its name, <code className="font-mono">pm.response.json()</code> the reply (an array for a stream), and trailers are read with <code className="font-mono">pm.response.headers.get(name)</code>. Every step also checks that the status is OK. Scripts do not run when you choose Invoke here.</div>
                   <div className="min-h-0 flex-1">
                     <Editor language="javascript" theme={theme} value={postScript} onChange={(v) => { setPostScript(v ?? ''); persist({ postScript: v ?? '' }); }} loading={<div className="h-full w-full bg-panel" />} options={editorOptions} />
                   </div>

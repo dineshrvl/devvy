@@ -7,6 +7,9 @@
 import { dump as yamlDump } from 'js-yaml';
 import { isReference, isSensitiveName, splitSecrets, type AuthMeta, type RequestState, type Row } from './rest-model';
 import { toPostman, type LocalCollection, type SavedRequest } from './rest-io';
+import { chain, extractScript } from './rest-extract';
+import { TEST_TYPES } from './rest-io';
+import { extractRules, rid, type ExtractRule, type TestRow } from './rest-model';
 
 type Variable = { key: string; value: string; secret?: boolean };
 type Environment = { name: string; vars: Variable[] };
@@ -20,12 +23,80 @@ const secretVariable = (v: Variable) => !!v.secret || ((isSensitiveName(v.key) |
 
 /* ---------------------------------------- Postman ---------------------------------------- */
 
+const js = (s: string) => JSON.stringify(s);
+/** A string literal for a Postman script; {{variables}} are filled in by Postman when the script runs. */
+const lit = (s: string) => (/\{\{/.test(s) ? `pm.variables.replaceIn(${js(s)})` : js(s));
+
+/**
+ * The Tests tab's checks as pm.test lines, so an exported collection still checks the same things
+ * in Postman. A JSON path Postman cannot follow without a library becomes a comment.
+ */
+export function checksScript(tests: TestRow[] | undefined): string {
+  const lines: string[] = [];
+  for (const t of tests ?? []) {
+    if (!t.enabled) continue;
+    const target = t.target.trim(); const expected = t.expected;
+    const label = `${TEST_TYPES.find((x) => x.value === t.type)?.label ?? t.type}${target ? ` ${target}` : ''}${expected && t.type !== 'jsonpath-exists' ? ` ${t.type === 'jsonpath' ? '= ' : ''}${expected}` : ''}`;
+    const test = (body: string) => lines.push(`pm.test(${js(label)}, () => { ${body} });`);
+    if (t.type === 'status') {
+      const spec = expected.trim() || '2xx';
+      const parts = spec.split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
+        if (/^\dxx$/i.test(p)) return `Math.floor(c / 100) === ${p[0]}`;
+        const range = p.match(/^(\d{3})\s*-\s*(\d{3})$/);
+        if (range) return `(c >= ${range[1]} && c <= ${range[2]})`;
+        return /^\d{3}$/.test(p) ? `c === ${p}` : null;
+      });
+      if (parts.some((x) => x === null)) { lines.push(`// ${label}: not converted.`); continue; }
+      test(`const c = pm.response.code; pm.expect(${parts.join(' || ')}, 'status ' + c).to.be.true;`);
+    } else if (t.type === 'time') test(`pm.expect(pm.response.responseTime).to.be.below(Number(${lit(expected)}));`);
+    else if (t.type === 'header') test(expected ? `pm.expect((pm.response.headers.get(${lit(target)}) || '').toLowerCase()).to.include(${lit(expected)}.toLowerCase());` : `pm.response.to.have.header(${lit(target)});`);
+    else if (t.type === 'body') test(`pm.expect(pm.response.text()).to.include(${lit(expected)});`);
+    else if (t.type === 'jsonpath' || t.type === 'jsonpath-exists') {
+      const c = chain(target);
+      if (c === null || /\{\{/.test(target)) { lines.push(`// ${label}: not converted, Postman has no JSONPath.`); continue; }
+      const read = `const v = pm.response.json()${c};`;
+      if (t.type === 'jsonpath-exists') { test(`${read} pm.expect(v).to.not.be.undefined;`); continue; }
+      let want: unknown = expected; try { want = JSON.parse(expected); } catch { /* text */ }
+      test(want !== null && typeof want === 'object' ? `${read} pm.expect(v).to.eql(${JSON.stringify(want)});` : `${read} pm.expect(String(v)).to.eql(String(${/\{\{/.test(expected) ? lit(expected) : js(String(want))}));`);
+    }
+  }
+  return lines.join('\n');
+}
+
+const BLOCK_START = '// Devvy API Client: the checks of the Tests tab and the Extract rules.';
+const BLOCK_DATA = '// devvy-data: ';
+const BLOCK_END = '// End of the Devvy API Client part.';
+/**
+ * The Tests tab and Extract rules as the start of a Postman test script: runnable lines, then the
+ * rules themselves as JSON on one comment line, so importing the file here gives back the rows.
+ */
+export function devvyTestBlock(tests: TestRow[] | undefined, extract: ExtractRule[] | undefined): string {
+  const t = (tests ?? []).map(({ id: _id, ...rest }) => rest); const x = (extract ?? []).map(({ id: _id, ...rest }) => rest);
+  if (!t.length && !x.length) return '';
+  return [BLOCK_START, checksScript(tests), extractScript(extract), `${BLOCK_DATA}${JSON.stringify({ tests: t, extract: x })}`, BLOCK_END].filter(Boolean).join('\n');
+}
+/** Take that block out of a test script again. Null when the script has none. */
+export function readDevvyTestBlock(script: string): { script: string; tests: TestRow[]; extract: ExtractRule[] } | null {
+  const start = script.indexOf(BLOCK_START); const end = script.indexOf(BLOCK_END, start);
+  if (start < 0 || end < 0) return null;
+  const block = script.slice(start, end);
+  const line = block.split('\n').find((l) => l.startsWith(BLOCK_DATA));
+  let data: any;
+  try { data = JSON.parse(line?.slice(BLOCK_DATA.length) ?? ''); } catch { return null; }
+  const tests: TestRow[] = (Array.isArray(data?.tests) ? data.tests : []).filter((r: any) => r && TEST_TYPES.some((x) => x.value === r.type))
+    .map((r: any) => ({ id: rid(), type: r.type, target: String(r.target ?? ''), expected: String(r.expected ?? ''), enabled: r.enabled !== false }));
+  const rest = `${script.slice(0, start)}${script.slice(end + BLOCK_END.length)}`.replace(/^\s+|\s+$/g, '');
+  return { script: rest, tests, extract: extractRules(data?.extract) };
+}
+
 const event = (listen: 'prerequest' | 'test', src: string) => ({ listen, script: { type: 'text/javascript', exec: src.split(/\r?\n/) } });
 
 function postmanItem(r: SavedRequest, name: string): any {
   const s = r.request as Request;
   const item: any = (toPostman({ folders: [], requests: [{ ...r, folderId: null }] }, name).item as any[])[0];
-  const events = [s.preScript?.trim() ? event('prerequest', s.preScript) : null, s.postScript?.trim() ? event('test', s.postScript) : null].filter(Boolean);
+  // Here the checks run first, then the Extract rules, then the post-response script: Postman's test script keeps that order.
+  const post = [devvyTestBlock(s.tests, s.extract), s.postScript?.trim() ? s.postScript : ''].filter(Boolean).join('\n\n');
+  const events = [s.preScript?.trim() ? event('prerequest', s.preScript) : null, post ? event('test', post) : null].filter(Boolean);
   if (events.length) item.event = events;
   const m = s.authMeta as Meta;
   const oauth: any[] | undefined = item.request?.auth?.oauth2;
