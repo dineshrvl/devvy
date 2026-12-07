@@ -160,7 +160,8 @@ vsix() {
     cd extension && npm ci --no-audit --no-fund --loglevel=error
     if [ -n "$EXT_VERSION" ]; then npm pkg set version="$EXT_VERSION"; fi
     npm run package'"
-    chown -R $uid:$gid /src/studio/node_modules /src/studio/dist /src/extension"
+    chown -R $uid:$gid /src/studio/node_modules /src/extension
+    if [ -d /src/studio/dist ]; then chown -R $uid:$gid /src/studio/dist; fi"
   cp extension/devvy.vsix "$OUT/devvy.vsix"
 }
 
