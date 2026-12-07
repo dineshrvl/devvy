@@ -147,8 +147,8 @@ export function Pricing() {
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warn/10 text-warn"><Coffee size={20} /></div>
             <div className="flex-1">
               <div className="font-mono text-2xs text-fg-subtle">{'// buy me a coffee'}</div>
-              <div className="mt-1 text-base font-semibold text-fg">Happy on Free? Say thanks</div>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">If Free covers what you need and you want to give something back, buy a coffee: it unlocks no features. If you use Devvy every day, <a href="#pricing" className="text-accent hover:underline">Pro</a> is the better way to support it, and you get the power tools too. Supporters get:</p>
+              <div className="mt-1 text-base font-semibold text-fg">Happy on Free? Buy a coffee</div>
+              <p className="mt-1 text-sm leading-6 text-fg-muted">A one-time thank-you, no subscription. It unlocks no tools, but it gets you heard first. Each coffee gets you:</p>
               <ul className="mt-3 space-y-2">
                 {COFFEE_PERKS.map((f) => (
                   <li key={f} className="flex gap-2.5 text-sm text-fg-muted"><Heart size={14} className="mt-1 shrink-0 text-danger" /><span>{f}</span></li>
@@ -158,6 +158,7 @@ export function Pricing() {
                 <a href={SPONSOR.buyMeACoffee} className="btn-primary"><Coffee size={16} />Buy me a coffee</a>
                 <a href={SPONSOR.githubSponsors} className="btn-ghost"><GithubMark size={15} />GitHub Sponsors</a>
               </div>
+              <p className="mt-3 text-2xs leading-5 text-fg-subtle">Want the power tools and priority on everything? <a href="#pricing" className="text-accent hover:underline">Pro</a> is $5 a month.</p>
             </div>
           </div>
           <SupportersWall />

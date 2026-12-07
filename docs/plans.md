@@ -69,10 +69,17 @@ That is part of what paid plans buy:
 
 ## Buy me a coffee
 
-A thank-you, not a purchase. It unlocks no features (or it would undercut Pro). Supporters get:
-their name on the Supporters wall (website and the app's About page), a mention in release notes,
-and nothing else. It is for people Free already covers; daily users are pointed to Pro ($5 a month
-or $99 once), which is the better way to support Devvy.
+A one-time thank-you, not a subscription, for people Free already covers. It unlocks no tools (or it
+would undercut Pro). Each coffee gets:
+
+- a Supporter badge: the Supporters wall, the app's About page, and a `supporter` label on the
+  person's GitHub issues;
+- one tool request or bug report moved to the front of the queue, with a priority reply;
+- a mention in the release notes.
+
+Pro keeps the ongoing benefits: priority on every request while subscribed, plus the power tools.
+Fulfilment is manual for now: match the Buy me a coffee note (GitHub username, request link) and
+add the label and the wall entry.
 
 ## Distribution
 

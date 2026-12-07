@@ -184,12 +184,14 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
   },
 ];
 
-/** What a Buy me a coffee supporter gets. A thank-you: it unlocks no features. It is for people
- * who don't need Pro (Free users, open-source fans); anyone using Devvy daily is pointed to Pro. */
+/** What a Buy me a coffee supporter gets: a one-time thank-you that unlocks no features. Priority is
+ * per coffee (one request or bug each); ongoing priority for everything stays a Pro benefit. */
 export const COFFEE_PERKS = [
-  'Your name on the Supporters wall, here and in the app’s About page',
+  'A Supporter badge: on the Supporters wall, in the app’s About page and next to your name on GitHub issues',
+  'Each coffee moves one tool request or bug report to the front of the queue',
+  'A priority reply on that request',
   'A mention in the release notes',
-];
+]
 
 /** PLACEHOLDER: supporter names for the Supporters wall. Empty shows "Be the first". */
 export const SUPPORTERS: string[] = [];
