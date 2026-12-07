@@ -13,7 +13,7 @@ else echo "::notice::VSCE_PAT not set: skipped the VS Code Marketplace."; fi
 if [ -n "${OVSX_PAT:-}" ] && [ "${STORES:-both}" != marketplace ]; then
   echo "==> Open VSX"
   # A token pasted with a space or line break is refused as invalid: drop whitespace. The length
-  # (never the token) is printed, so a cut-off paste is easy to spot (Open VSX tokens are 36 long).
+  # (never the token) is printed, to spot a paste of the wrong thing or a cut-off one.
   OVSX_PAT=$(printf %s "$OVSX_PAT" | tr -d '[:space:]'); export OVSX_PAT
   echo "Token length: ${#OVSX_PAT}"
   # The namespace (the publisher name) must exist first. "Already exists" is fine; anything else is shown.
