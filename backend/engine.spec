@@ -4,12 +4,12 @@
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ours = []
-for pkg in ("studio", "connectors", "licensing", "database", "services"):
+for pkg in ("studio", "connectors", "licensing", "database", "services", "scheduling"):
     ours += collect_submodules(pkg)
 
 hidden = ours + [
     "server", "auth", "public_guard", "engine_guard",
-    "aiosqlite", "sqlalchemy.dialects.sqlite",
+    "aiosqlite", "sqlalchemy.dialects.sqlite", "croniter",
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",
     "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on",
 ] + collect_submodules("pyhanko") + collect_submodules("keyring.backends") + collect_submodules("passlib.handlers")

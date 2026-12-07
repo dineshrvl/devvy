@@ -1,13 +1,88 @@
-/** Writes the rendered page into dist/index.html so the site works and indexes without JavaScript. */
-import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+/**
+ * Writes the prerendered pages into dist/ so the site works and indexes without JavaScript:
+ *  - dist/index.html: the home page (hydrated by src/main.tsx)
+ *  - dist/tools/index.html, dist/tools/category/<id>/index.html, dist/tools/<slug>/index.html and
+ *    dist/404.html: static pages with no app bundle (see docs/marketing/seo-tool-pages.md)
+ *  - dist/sitemap.xml, dist/llms.txt, dist/llms-full.txt
+ * Fails the build on duplicate titles, long descriptions, missing canonicals or broken internal links.
+ */
+import { readFileSync, writeFileSync, rmSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+const started = Date.now();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { render } = await import(pathToFileURL(path.join(root, 'dist-ssr/entry-server.js')).href);
-const file = path.join(root, 'dist/index.html');
-const html = readFileSync(file, 'utf8');
-if (!html.includes('<!--app-html-->')) throw new Error('dist/index.html has no <!--app-html--> marker');
-writeFileSync(file, html.replace('<!--app-html-->', render()));
+const dist = path.join(root, 'dist');
+const ssr = await import(pathToFileURL(path.join(root, 'dist-ssr/entry-server.js')).href);
+const { render, homeHead, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
+
+const file = path.join(dist, 'index.html');
+const template = readFileSync(file, 'utf8');
+if (!template.includes('<!--app-html-->')) throw new Error('dist/index.html has no <!--app-html--> marker');
+
+// The template's own SEO tags are placeholders for `vite dev`; each page brings its own.
+const stripSeo = (h) => h
+  .replace(/<title>[\s\S]*?<\/title>\s*/, '')
+  .replace(/<meta name="description"[^>]*>\s*/g, '')
+  .replace(/<meta (property="og:|name="twitter:)[^>]*>\s*/g, '')
+  .replace(/<link rel="canonical"[^>]*>\s*/g, '');
+
+// Preload the main text font (Inter, Latin subset) so text does not reflow when it arrives.
+const assets = readdirSync(path.join(dist, 'assets'));
+const inter = assets.find((f) => /^inter-latin-wght-normal-.*\.woff2$/.test(f));
+const preload = inter ? `<link rel="preload" href="/assets/${inter}" as="font" type="font/woff2" crossorigin />\n    ` : '';
+if (!inter) console.warn('prerender: Inter font file not found, no preload');
+
+const withHead = (h, tags) => h.replace('</head>', `    ${preload}${tags}\n  </head>`);
+
+// Home page.
+writeFileSync(file, withHead(stripSeo(template), homeHead()).replace('<!--app-html-->', render()));
+
+// Static pages: same CSS and theme script, no app bundle (it would hydrate <App /> over them).
+const base = stripSeo(template)
+  .replace(/<script type="module"[^>]*><\/script>\s*/g, '')
+  .replace(/<link rel="modulepreload"[^>]*>\s*/g, '');
+if (/<script type="module"/.test(base)) throw new Error('prerender: could not remove the app bundle from static pages');
+
+const pages = staticPages();
+const titles = new Map();
+const problems = [];
+for (const c of checks()) {
+  if (!c.canonicalExists) problems.push(`${c.slug}: canonical ${c.canonical} has no indexable page`);
+  if (c.description.length > 160) problems.push(`${c.slug}: description is ${c.description.length} characters`);
+  if (c.indexable) {
+    if (titles.has(c.title)) problems.push(`duplicate title "${c.title}" (${titles.get(c.title)}, ${c.slug})`);
+    titles.set(c.title, c.slug);
+  }
+}
+const paths = new Set(['/', ...pages.map((p) => p.path)]);
+for (const p of pages) {
+  for (const m of p.html.matchAll(/href="(\/tools\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
+}
+if (problems.length) throw new Error(`prerender: ${problems.length} problem(s):\n  ${problems.slice(0, 30).join('\n  ')}`);
+
+for (const p of pages) {
+  const out = p.path.endsWith('/') ? path.join(dist, p.path, 'index.html') : path.join(dist, p.path);
+  mkdirSync(path.dirname(out), { recursive: true });
+  writeFileSync(out, withHead(base, p.head).replace('<!--app-html-->', p.html).replace('</body>', `  ${STATIC_SCRIPT}\n  </body>`));
+}
+
+// Sitemap: indexable pages only (aliases canonicalise to their screen).
+const lastmod = site.generated;
+const urls = ['/', ...pages.filter((p) => p.indexable).map((p) => p.path)];
+writeFileSync(path.join(dist, 'sitemap.xml'), [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...urls.map((u) => `  <url><loc>${site.url}${u}</loc><lastmod>${lastmod}</lastmod></url>`),
+  '</urlset>',
+  '',
+].join('\n'));
+
+// For AI assistants (https://llmstxt.org).
+const llms = llmsTexts();
+writeFileSync(path.join(dist, 'llms.txt'), llms.short);
+writeFileSync(path.join(dist, 'llms-full.txt'), llms.full);
+
 rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true });
-console.log('prerendered dist/index.html');
+const count = (k) => pages.filter((p) => p.kind === k).length;
+console.log(`prerendered dist/index.html, ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);

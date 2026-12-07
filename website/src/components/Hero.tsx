@@ -18,11 +18,11 @@ export function Hero() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · macOS · Linux · VS Code
           </a>
           <h1 className="mt-6 text-4xl font-semibold tracking-tight text-fg sm:text-6xl sm:leading-[1.05]">
-            {TOOLS.total} tools. <span className="text-accent">One workbench.</span>
+            {TOOLS.total} free tools. <span className="text-accent">One workbench.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            Formatters, converters, a real spreadsheet, PDF editing, an API client and Google Sheets sync, in one window
-            that works like your code editor: tabs, a sidebar, favourites and a command palette.
+            A free, open-source developer and document toolkit: JSON and regex tools, PDF editing, a real spreadsheet, image tools,
+            an API client and workflows, in one private window that works like your code editor. On the web, desktop and in VS Code.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>

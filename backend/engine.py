@@ -14,7 +14,8 @@ The user never starts it. The app that needs it does:
 - Exits when --parent-pid exits, so no engine is left behind when the app closes.
 
 Data (licence, accounts, collections, OCR languages) lives in the same data dir as before: see
-connectors/paths.py. `--info` prints engine.json for a running engine and exits.
+connectors/paths.py. `--info` prints engine.json for a running engine and exits. `--run-python <file>` runs a
+Python file with the engine's own interpreter (the Run Python workflow step, when the computer has no Python).
 """
 from __future__ import annotations
 
@@ -170,13 +171,63 @@ def configure(key: str, data: Path) -> None:
     extend_path(data)
 
 
+def run_python_file(args: list[str]) -> int:
+    """`devvy-engine --run-python <file> [args]`: run a Python file with the engine's own interpreter.
+
+    The Run Python workflow step uses this when the computer has no Python of its own
+    (studio/exec_routes.py). In the packaged engine that is the frozen interpreter, with the
+    standard library and the engine's bundled packages."""
+    import runpy
+    if not args:
+        print("usage: devvy-engine --run-python <file> [args...]", file=sys.stderr)
+        return 2
+    path = os.path.abspath(args[0])
+    sys.argv = [path] + list(args[1:])
+    sys.path.insert(0, os.path.dirname(path))
+    runpy.run_path(path, run_name="__main__")
+    return 0
+
+
+MIN_RUNNER_TOKEN = 24
+
+
+def serve_remote(host: str, port: int) -> int:
+    """A remote workflow runner: the engine on a server, reachable over the network, with the
+    scheduler on. Every request needs DEVVY_RUNNER_TOKEN (X-Devvy-Key or Authorization: Bearer);
+    webhooks carry their own per-schedule token. Public mode is never on here."""
+    token = os.environ.get("DEVVY_RUNNER_TOKEN", "")
+    if len(token) < MIN_RUNNER_TOKEN:
+        print(f"Set DEVVY_RUNNER_TOKEN to a random secret of at least {MIN_RUNNER_TOKEN} characters "
+              "(for example: openssl rand -base64 32).", file=sys.stderr)
+        return 2
+    data = data_dir()
+    configure(token, data)
+    os.environ["DEVVY_ENGINE_REMOTE"] = "1"
+    os.environ["DEVVY_ENGINE_URL"] = f"http://127.0.0.1:{port}"
+    os.chdir(data)
+
+    import uvicorn
+    sys.path.insert(0, str(HERE))
+    from server import app  # noqa: E402  (after configure)
+
+    print(json.dumps({"ready": True, "remote": True, "port": port, "version": version()}), flush=True)
+    uvicorn.run(app, host=host, port=port, log_level="warning", access_log=False, lifespan="on")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "--run-python":
+        return run_python_file(argv[1:])
     ap = argparse.ArgumentParser(prog="devvy-engine", description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (0 picks a free one)")
     ap.add_argument("--owner", default="manual", help="who started it: desktop, vscode or manual")
     ap.add_argument("--parent-pid", type=int, default=0, help="exit when this process exits")
     ap.add_argument("--info", action="store_true", help="print engine.json of the running engine and exit")
     ap.add_argument("--version", action="store_true")
+    ap.add_argument("--remote", action="store_true",
+                    help="serve as a remote workflow runner (Docker): token in DEVVY_RUNNER_TOKEN, see docs/workflows-scheduling.md")
+    ap.add_argument("--host", default="0.0.0.0", help="with --remote: address to listen on")
     args = ap.parse_args(argv)
 
     if args.version:
@@ -186,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
         info = read_info()
         print(json.dumps(info or {}))
         return 0 if info else 1
+    if args.remote:
+        return serve_remote(args.host, args.port or 8080)
 
     running = read_info()
     if running and running.get("pid") != os.getpid() and answers(running.get("url", "")):
@@ -197,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     key = os.environ.get("DEVVY_ENGINE_KEY") or secrets.token_urlsafe(32)
     port = args.port or free_port()
     configure(key, data)
+    # Scheduled workflows run in the Node runner, which calls this engine back (key in the environment).
+    os.environ["DEVVY_ENGINE_URL"] = f"http://127.0.0.1:{port}"
     os.chdir(data)
 
     import uvicorn

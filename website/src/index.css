@@ -23,6 +23,7 @@
     color-scheme: dark;
   }
   * { @apply border-line; }
+  [hidden] { display: none !important; }
   html { scroll-behavior: smooth; scroll-padding-top: 72px; }
   body {
     @apply bg-canvas text-fg font-sans antialiased;

@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { TOOLS } from '../data/tools';
 import { Container, SectionHead } from './ui';
 
-const FAQ: { q: string; a: string }[] = [
+export const FAQ: { q: string; a: string }[] = [
   { q: 'Is it really free?', a: 'Yes. Free is unlimited and free for life: every tool, including the heavy ones (video and audio, OCR, Office to PDF, background removal, PDF compression), with no account, no time limit and no usage cap. It is built and offered with love, and it stays that way.' },
   { q: 'Who is Pro for?', a: 'Power users: early access to new tools, prioritised support, tool requests (custom tools included) that go to the front of the queue, plus batch runs over whole folders, watch folders and schedules, AI tool authoring with your own AI key, sync through your own Drive, OneDrive or Dropbox, split view and saved tab sets, prioritised requests and early builds. It is also how power users back the project. Most of these features are on the way; Pro buyers get them as they ship.' },
   { q: 'One-time or monthly: what is the difference?', a: 'Monthly is $5 a month and always includes the latest version. The Founder licence is a single payment, $99 as an early-bird offer for a limited time (normally $299), that includes a year of updates; the version you have when that year ends keeps working forever.' },

@@ -7,6 +7,9 @@ of that may be reachable, so public mode is an allowlist: only the file-processi
 the hosted app needs are served, and every other path answers 404, whatever is added later.
 
 Also in public mode:
+- usage stats (stats/): /api/hit and /api/hit.gif (counting) and /api/stats, /api/stats.csv
+  (reading, token only), exactly these paths; their bodies are limited to STATS_MAX_BYTES and
+  they do not use up the upload allowance (stats/router.py limits hits per client itself),
 - a request body limit (Content-Length is required for uploads),
 - a per-client limit on uploads (POST, PUT, PATCH) per hour,
 - no API docs (/docs, /openapi.json).
@@ -20,6 +23,7 @@ Settings (environment variables):
     DEVVY_TRUST_PROXY=1                  take the client address from X-Forwarded-For
                                          (set when a reverse proxy such as Caddy is in front)
 
+Code and remote access (exec, ssh, http) are never served, whatever DEVVY_PUBLIC_ALLOW says.
 HTML to PDF (html) and LaTeX (latex) are not allowed by default: both let a document read
 files on the server (Chrome loads local file:// pages; TeX can \\input any readable file).
 Enable them only once they run in a sandbox with nothing secret readable.
@@ -34,6 +38,12 @@ from collections import defaultdict, deque
 from typing import Callable, Deque, Dict, Iterable, Optional
 
 DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
+# Usage stats (see stats/__init__.py). Exact paths only: nothing under them is reachable.
+STATS_PATHS = frozenset({"/api/hit", "/api/hit.gif", "/api/stats", "/api/stats.csv"})
+STATS_MAX_BYTES = 4096
+# Areas that run code or reach other machines for the caller. Never served publicly, even if
+# DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy).
+NEVER_PUBLIC = ("exec", "ssh", "http")
 WRITE_METHODS = {"POST", "PUT", "PATCH"}
 
 
@@ -56,7 +66,7 @@ class PublicGuard:
                  clock: Callable[[], float] = time.monotonic):
         self.app = app
         areas = allow if allow is not None else [a.strip() for a in os.environ.get("DEVVY_PUBLIC_ALLOW", ",".join(DEFAULT_ALLOW)).split(",")]
-        self.areas = tuple(sorted({a for a in areas if a and a.isidentifier()}))
+        self.areas = tuple(sorted({a for a in areas if a and a.isidentifier() and a not in NEVER_PUBLIC}))
         self.max_bytes = (max_upload_mb if max_upload_mb is not None else _int_env("DEVVY_PUBLIC_MAX_UPLOAD_MB", 100)) * 1024 * 1024
         self.per_hour = uploads_per_hour if uploads_per_hour is not None else _int_env("DEVVY_PUBLIC_UPLOADS_PER_HOUR", 60)
         self.trust_proxy = trust_proxy if trust_proxy is not None else os.environ.get("DEVVY_TRUST_PROXY") == "1"
@@ -66,7 +76,7 @@ class PublicGuard:
     # ---- policy ----
 
     def allowed(self, path: str) -> bool:
-        if path in ("/api", "/api/", "/api/studio/capabilities"):
+        if path in ("/api", "/api/", "/api/studio/capabilities") or path in STATS_PATHS:
             return True
         for area in self.areas:
             prefix = f"/api/studio/{area}"
@@ -75,19 +85,7 @@ class PublicGuard:
         return False
 
     def client(self, scope) -> str:
-        if self.trust_proxy:
-            for name, value in scope.get("headers") or []:
-                if name == b"x-forwarded-for":
-                    # Each proxy appends the address it saw. Our proxies have private addresses, so the
-                    # last public entry is the visitor; entries before it are whatever the visitor sent.
-                    parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
-                    for part in reversed(parts):
-                        if not _private(part):
-                            return part
-                    if parts:
-                        return parts[0]
-        peer = scope.get("client")
-        return peer[0] if peer else "unknown"
+        return client_ip(scope, self.trust_proxy)
 
     def over_limit(self, who: str) -> Optional[int]:
         """Seconds to wait if `who` has used up the hour's uploads, else None (and the upload is counted)."""
@@ -121,6 +119,15 @@ class PublicGuard:
             return await self.app(scope, receive, send)
 
         method = scope.get("method", "GET")
+        if path in STATS_PATHS:
+            if method in WRITE_METHODS:
+                length = _content_length(scope)
+                if length is None or length < 0:
+                    return await _reply(send, 411, {"detail": "Content-Length required."})
+                if length > STATS_MAX_BYTES:
+                    return await _reply(send, 413, {"detail": "Too large."})
+                receive = _capped(receive, STATS_MAX_BYTES)
+            return await self.app(scope, receive, send)
         if method in WRITE_METHODS:
             length = None
             for name, value in scope.get("headers") or []:
@@ -140,6 +147,33 @@ class PublicGuard:
                                     extra=[(b"retry-after", str(wait).encode())])
             receive = _capped(receive, self.max_bytes)
         return await self.app(scope, receive, send)
+
+
+def client_ip(scope, trust_proxy: bool) -> str:
+    """The visitor's address. Behind our proxies (trust_proxy), from X-Forwarded-For."""
+    if trust_proxy:
+        for name, value in scope.get("headers") or []:
+            if name == b"x-forwarded-for":
+                # Each proxy appends the address it saw. Our proxies have private addresses, so the
+                # last public entry is the visitor; entries before it are whatever the visitor sent.
+                parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
+                for part in reversed(parts):
+                    if not _private(part):
+                        return part
+                if parts:
+                    return parts[0]
+    peer = scope.get("client")
+    return peer[0] if peer else "unknown"
+
+
+def _content_length(scope) -> Optional[int]:
+    for name, value in scope.get("headers") or []:
+        if name == b"content-length":
+            try:
+                return int(value)
+            except ValueError:
+                return -1
+    return None
 
 
 def _private(addr: str) -> bool:

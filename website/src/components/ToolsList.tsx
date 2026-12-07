@@ -9,7 +9,7 @@ type Where = 'all' | 'browser' | 'desktop' | 'backend';
 const PAGE = 80;
 const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
 
-function CatChip({ id, size = 20 }: { id: string; size?: number }) {
+export function CatChip({ id, size = 20 }: { id: string; size?: number }) {
   const I = catIcon(id);
   const hue = CAT[id]?.hue ?? 160;
   return (

@@ -10,7 +10,14 @@ by the desktop app or the VS Code extension (DEVVY_ENGINE_KEY set), every reques
 - a Host of 127.0.0.1 or localhost, so a DNS-rebinding page cannot pass as the engine's own origin.
 
 GET /api/ (the health check) and CORS preflights need no key: they reveal nothing and do nothing.
+Webhooks (POST /api/hooks/<id>/<token>) need no key either: each carries its own random 32-byte token,
+checked by the route (scheduling/routes.py), so a script on this computer can start a schedule.
 Without DEVVY_ENGINE_KEY (development, Docker, tests) the guard is off.
+
+Remote runner (DEVVY_ENGINE_REMOTE=1, set by `devvy-engine --remote`, docs/workflows-scheduling.md):
+the engine is reached over the network, so the Host check is off, but the key (DEVVY_RUNNER_TOKEN,
+in X-Devvy-Key or Authorization: Bearer) is required on every request, the health check included.
+Only CORS preflights and webhooks (with their own token) pass without it.
 """
 from __future__ import annotations
 
@@ -22,11 +29,24 @@ from typing import Optional
 
 HEADER = b"x-devvy-key"
 OPEN_PATHS = {"/api", "/api/"}
+HOOKS_PREFIX = "/api/hooks/"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
 def enabled() -> bool:
     return bool(os.environ.get("DEVVY_ENGINE_KEY"))
+
+
+def _is_hook(path: str) -> bool:
+    """POST /api/hooks/<id>/<token> exactly: two plain segments, nothing else reachable this way."""
+    if not path.startswith(HOOKS_PREFIX):
+        return False
+    parts = path[len(HOOKS_PREFIX):].split("/")
+    return len(parts) == 2 and all(p and p not in (".", "..") and "\\" not in p for p in parts)
+
+
+def remote() -> bool:
+    return os.environ.get("DEVVY_ENGINE_REMOTE") == "1"
 
 
 def _host_ok(raw: Optional[str]) -> bool:
@@ -39,8 +59,9 @@ def _host_ok(raw: Optional[str]) -> bool:
 class EngineGuard:
     """ASGI middleware. Handles HTTP and WebSocket scopes."""
 
-    def __init__(self, app, key: Optional[str] = None):
+    def __init__(self, app, key: Optional[str] = None, remote_mode: Optional[bool] = None):
         self.app = app
+        self.remote = remote() if remote_mode is None else remote_mode
         self.key = (key if key is not None else os.environ.get("DEVVY_ENGINE_KEY", "")).encode()
         # DEVVY_ENGINE_TRACE=1: log each accepted request too (paths only), for support.
         self.trace = os.environ.get("DEVVY_ENGINE_TRACE") == "1"
@@ -50,13 +71,19 @@ class EngineGuard:
             return await self.app(scope, receive, send)
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         host = headers.get(b"host", b"").decode("latin-1")
-        if not _host_ok(host):
+        if not self.remote and not _host_ok(host):
             return await self._refuse(scope, send, 421, "This engine only answers on 127.0.0.1.")
         path = scope.get("path", "")
         method = scope.get("method", "GET")
-        if scope["type"] == "http" and (method == "OPTIONS" or (method in ("GET", "HEAD") and path in OPEN_PATHS)):
+        if scope["type"] == "http" and (method == "OPTIONS" or (not self.remote and method in ("GET", "HEAD") and path in OPEN_PATHS)):
             return await self.app(scope, receive, send)
+        if scope["type"] == "http" and method == "POST" and _is_hook(path):
+            return await self.app(scope, receive, send)  # the route checks the webhook's own token
         given = headers.get(HEADER, b"")
+        if not given and self.remote:
+            auth = headers.get(b"authorization", b"")
+            if auth[:7].lower() == b"bearer ":
+                given = auth[7:].strip()
         if not given and scope["type"] == "websocket":
             # Browsers cannot set headers on a WebSocket: the key may come as ?key=.
             from urllib.parse import parse_qs

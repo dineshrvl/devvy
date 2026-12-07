@@ -24,7 +24,7 @@ export function toggleTheme() {
 
 export function ThemeButton() {
   return (
-    <button type="button" onClick={toggleTheme} aria-label="Switch between light and dark"
+    <button type="button" onClick={toggleTheme} data-theme-toggle aria-label="Switch between light and dark"
       className="flex h-7 w-7 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg">
       <Sun size={15} className="hidden dark:block" />
       <Moon size={15} className="dark:hidden" />
@@ -32,9 +32,9 @@ export function ThemeButton() {
   );
 }
 
-export function Logo() {
+export function Logo({ base = '' }: { base?: string }) {
   return (
-    <a href="#top" className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
+    <a href={base || '#top'} className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
       <svg width={22} height={22} viewBox="0 0 24 24" fill="none" aria-hidden>
         <rect width="24" height="24" rx="6" fill="rgb(var(--accent))" />
         <path d="M6.5 5.5h5.25a6.5 6.5 0 0 1 0 13H6.5z" fill="#fff" />

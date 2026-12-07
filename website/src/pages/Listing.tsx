@@ -1,0 +1,120 @@
+import { Search } from 'lucide-react';
+import { TOOLS } from '../data/tools';
+import { CatChip } from '../components/ToolsList';
+import { Breadcrumbs, Layout, MoreStrip } from './Layout';
+import { CATEGORY_BLURB, categoryPath, categoryTree, toolPath, type Page } from './model';
+
+/** Words the /tools/ filter matches against (lowercase). */
+const key = (p: Page) => [p.seoName, p.t.name, p.t.toolName, p.slug.replace(/-/g, ' '), p.t.category, ...p.keywords].join(' ').toLowerCase();
+
+function CategoryLinks({ current }: { current?: string }) {
+  return (
+    <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      {TOOLS.categories.map((c) => (
+        <li key={c.id}>
+          <a href={categoryPath(c.id)} aria-current={c.id === current ? 'page' : undefined}
+            className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm hover:border-line-strong ${c.id === current ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-panel text-fg-muted'}`}>
+            <CatChip id={c.id} />
+            <span className="flex-1 truncate">{c.name}</span>
+            <span className="font-mono text-2xs text-fg-subtle">{c.count}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function CategoryPage({ id, name }: { id: string; name: string }) {
+  const tree = categoryTree(id);
+  const count = tree.reduce((n, s) => n + 1 + s.modes.length, 0);
+  return (
+    <Layout>
+      <Breadcrumbs items={[['Devvy Studio', '/'], ['Tools', '/tools/'], [name, undefined]]} />
+      <div className="mt-6 flex items-center gap-4">
+        <CatChip id={id} size={48} />
+        <h1 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{name} tools</h1>
+      </div>
+      <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
+        {CATEGORY_BLURB[id] ?? `${name} tools in Devvy Studio.`} {count} free {name} tools in {tree.length} {tree.length === 1 ? 'screen' : 'screens'}, in your browser, the desktop app and VS Code. No signup.
+      </p>
+      <div className="mt-10 grid gap-4 lg:grid-cols-2">
+        {tree.map(({ screen, modes }) => (
+          <section key={screen.slug} className="rounded-xl border border-line bg-panel p-5">
+            <h2 className="text-lg font-semibold tracking-tight"><a href={toolPath(screen.slug)} className="text-fg hover:text-accent">{screen.seoName}</a></h2>
+            <p className="mt-1 text-sm leading-6 text-fg-muted">{screen.t.description}</p>
+            {modes.length > 0 && (
+              <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
+                {modes.map((m) => (
+                  <li key={m.slug} className="text-sm leading-6">
+                    <a href={toolPath(m.slug)} className="font-medium text-accent hover:underline">{m.t.name}</a>
+                    <span className="text-fg-muted">: {m.t.description}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+      <h2 className="mt-16 text-xl font-semibold tracking-tight text-fg">Other categories</h2>
+      <CategoryLinks current={id} />
+      <MoreStrip />
+    </Layout>
+  );
+}
+
+export function ToolsIndex() {
+  return (
+    <Layout>
+      <Breadcrumbs items={[['Devvy Studio', '/'], ['Tools', undefined]]} />
+      <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">All {TOOLS.total} free developer and document tools</h1>
+      <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
+        JSON, regex, PDF, spreadsheets, images, audio and video, an API client and workflows: every tool in Devvy Studio, free and open source.
+        {' '}{TOOLS.browser} run entirely in your browser with nothing uploaded; the heavy ones run on your own machine in the desktop app or VS Code. Pick a tool for its guide and open it in the app with one click.
+      </p>
+      <form action="/tools/" method="get" role="search" className="mt-8 flex max-w-xl items-center gap-2 rounded-lg border border-line-strong bg-panel px-3 focus-within:border-accent/60">
+        <Search size={16} className="shrink-0 text-fg-subtle" aria-hidden />
+        <input id="tool-filter" type="search" name="q" placeholder="Filter tools: “merge pdf”, “base64”, “cron”…" aria-label="Filter tools"
+          className="h-11 min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
+        <span id="filter-count" className="text-xs text-fg-subtle" aria-live="polite" />
+      </form>
+      <h2 id="categories" className="mt-12 text-xl font-semibold tracking-tight text-fg">Categories</h2>
+      <CategoryLinks />
+      {TOOLS.categories.map((c) => (
+        <section key={c.id} data-group className="mt-14">
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+            <CatChip id={c.id} /><a href={categoryPath(c.id)} className="text-fg hover:text-accent">{c.name} tools</a>
+          </h2>
+          <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            {categoryTree(c.id).map(({ screen, modes }) => (
+              <li key={screen.slug} data-group>
+                <a href={toolPath(screen.slug)} data-k={key(screen)} className="text-sm font-semibold text-fg hover:text-accent">{screen.seoName}</a>
+                {modes.length > 0 && (
+                  <ul className="mt-1 text-xs leading-6 text-fg-muted">
+                    {modes.map((m) => <li key={m.slug} data-k={key(m)} className="inline after:px-1 after:text-fg-subtle after:content-['·'] last:after:content-none"><a href={toolPath(m.slug)} className="hover:text-accent">{m.t.name}</a></li>)}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <MoreStrip />
+    </Layout>
+  );
+}
+
+export function NotFound() {
+  return (
+    <Layout>
+      <div className="mx-auto max-w-2xl py-16 text-center">
+        <div className="eyebrow font-mono">{'// 404'}</div>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">This page does not exist</h1>
+        <p className="mt-4 text-base leading-7 text-fg-muted">The link may be old or mistyped. Every tool has its own page under Tools, or open the app and search for the job you need done.</p>
+        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <a href="/tools/" className="btn-primary px-6 py-3 text-base">Browse all {TOOLS.total} tools</a>
+          <a href="/" className="btn-ghost px-6 py-3 text-base">Home page</a>
+        </div>
+      </div>
+    </Layout>
+  );
+}
