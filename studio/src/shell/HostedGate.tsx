@@ -135,7 +135,8 @@ function DesktopOnlyGate({ what }: { what: string }) {
 export function AccountButton() {
   const user = useAccount((s) => s.user);
   const set = useAccount((s) => s.set);
-  if (!HOSTED) return null;
+  // No accounts yet (and none needed: every tool here is free without one), so no Sign in button.
+  if (!HOSTED || (!accountsAvailable && !user)) return null;
   if (user) {
     return (
       <span className="flex items-center gap-1">
