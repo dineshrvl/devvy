@@ -222,9 +222,10 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
     toast.success(existing ? 'Request updated' : 'Saved to the collection');
   };
   const newRequest = () => { const fresh = defaultState(); stateRef.current = fresh; setState(fresh); setSavedId(null); setCustomMethod(false); writeTab(fresh, { ...emptySecrets() }, { localRequestId: null }); mem.response = null; mem.error = ''; mem.tests = []; mem.logs = []; mem.files = {}; if (kind !== 'http') changeKind('http'); };
-  const importCurl = () => {
+  /** Replaces the request with a curl command: the "Import cURL" box, or a curl command pasted into the URL (as in Postman). */
+  const importCurl = (text = curlText) => {
     try {
-      const { state: next, secrets: got, notes } = parseCurl(curlText);
+      const { state: next, secrets: got, notes } = parseCurl(text);
       const merged = { ...next, name: '' };
       stateRef.current = merged; setState(merged); setSavedId(null);
       setCustomMethod(!METHODS.includes(merged.method));
@@ -233,7 +234,12 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
       setCurlOpen(false); setCurlText('');
       setSection(merged.bodyType !== 'none' ? 'body' : 'headers');
       toast.success(notes.length ? `Imported. ${notes.join(' ')}` : 'Imported from cURL', { duration: notes.length ? 6000 : 1800 });
-    } catch (e) { toast.error(e.message); }
+    } catch (e) { toast.error(e.message); return false; }
+    return true;
+  };
+  const pasteIntoUrl = (e) => {
+    const t = e.clipboardData.getData('text');
+    if (/^\s*curl(\.exe)?\s/.test(t) && importCurl(t)) e.preventDefault();
   };
 
   /* ---- code ---- */
@@ -311,7 +317,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                   <Select value={state.method} choices={methodChoices} className="w-28 font-mono font-semibold text-accent"
                     onChange={(v) => { if (v === '__custom') { setCustomMethod(true); update({ method: '' }); } else update({ method: v }); }} />
                 )}
-                <TextInput value={state.url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/users/{{id}}" aria-label="URL"
+                <TextInput value={state.url} onChange={(e) => setUrl(e.target.value)} onPaste={pasteIntoUrl} placeholder="https://api.example.com/users/{{id}}, or paste a curl command" aria-label="URL"
                   className="h-7 flex-1 font-mono" data-testid="url-input" onKeyDown={(e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) sendRequest(); }} />
                 {loading
                   ? <Button variant="outline" size="md" onClick={cancel} data-testid="cancel-button"><Icon name="X" size={14} />Cancel</Button>
@@ -329,7 +335,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                   <textarea value={curlText} onChange={(e) => setCurlText(e.target.value)} autoFocus spellCheck={false} placeholder={"curl -X POST 'https://api.example.com/items' -H 'Content-Type: application/json' -d '{\"name\":\"x\"}'"}
                     className="scroll-thin h-24 w-full resize-none rounded-md border border-line bg-panel p-2 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none" />
                   <div className="mt-1.5 flex items-center gap-2">
-                    <Button variant="primary" onClick={importCurl} disabled={!curlText.trim()}>Import</Button>
+                    <Button variant="primary" onClick={() => importCurl()} disabled={!curlText.trim()}>Import</Button>
                     <Button onClick={() => setCurlOpen(false)}>Cancel</Button>
                     <span className="text-2xs text-fg-subtle">Replaces the current request. Tokens and passwords in the command are kept in memory only.</span>
                   </div>

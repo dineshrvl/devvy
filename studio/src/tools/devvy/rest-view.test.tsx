@@ -81,6 +81,31 @@ describe('REST API Tester screen', () => {
     await click(button('Cookies 0'));
     expect(q('[data-testid="jar-report"]')?.textContent).toContain('stored sid (added)');
   });
+  it('fills in the request when a curl command is pasted into the URL, as in Postman', async () => {
+    proxy(() => ({ body: { ok: true } }));
+    await mount({ ...defaultState() });
+    const input = q('[data-testid="url-input"]') as HTMLInputElement;
+    const paste = (txt: string) => {
+      const ev = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'clipboardData', { value: { getData: () => txt } });
+      return ev;
+    };
+    // A plain URL is pasted as usual.
+    const plain = paste('https://a.test/x');
+    await act(async () => { input.dispatchEvent(plain); });
+    expect(plain.defaultPrevented).toBe(false);
+    const ev = paste(`curl -X POST 'https://a.test/items?x=1' -H 'Content-Type: application/json' -H 'X-Trace: 7' --data '{"name":"pen"}'`);
+    await act(async () => { input.dispatchEvent(ev); });
+    await wait();
+    expect(ev.defaultPrevented).toBe(true);
+    expect((q('[data-testid="url-input"]') as HTMLInputElement).value).toBe('https://a.test/items?x=1');
+    await click(q('[data-testid="send-button"]'));
+    await wait(80);
+    expect(calls.length).toBe(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].headers['X-Trace']).toBe('7');
+    expect(JSON.stringify(calls[0])).toContain('pen');
+  });
   it('keeps auth secrets and tokens out of what is stored', async () => {
     proxy((p) => (String(p.url).includes('/token') ? { body: { access_token: 'AT-SECRET', refresh_token: 'RT-SECRET', expires_in: 600 } } : { body: {} }));
     await mount({ ...defaultState(), url: 'https://a.test/x', authType: 'oauth2', authMeta: { ...defaultState().authMeta, tokenUrl: 'https://id.test/token', clientId: 'app', grant: 'client_credentials' } });
