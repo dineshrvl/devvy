@@ -374,3 +374,16 @@ def test_subscribe_link_makes_a_subscription_and_redirects(env, monkeypatch):
     r = env["sc"].get("/api/licensing/subscribe", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "https://rzp.io/i/abc"
     assert made[0][0] == "/subscriptions" and made[0][1]["plan_id"] == "plan_PRO1"
+
+
+def test_other_products_on_the_same_razorpay_account_are_ignored(env):
+    # Webhooks are per account: a payment from another product's page reaches us too.
+    r = hook(env, "payment.captured", page_payment("pay_T1", "pl_OTHERPRODUCT", email="buyer@example.com"))
+    assert r.json()["outcome"] == "unknown:unmatched"
+    pays = {p["payment_id"]: p for p in env["sc"].get("/api/licensing/admin/payments", headers=env["admin"]).json()}
+    assert pays["pay_T1"]["license_id"] is None and not pays["pay_T1"]["email"] and not pays["pay_T1"]["name"]
+    # A subscription on another plan, even one called "Pro", is not Devvy Pro.
+    other = sub_payload("sub_T1", "active", date.today() + timedelta(days=30), pid="pay_T2")
+    other["subscription"]["entity"].update(plan_id="plan_OTHER", notes={"product": "Other app Pro"})
+    assert hook(env, "subscription.charged", other).json()["outcome"].startswith("other-plan")
+    assert env["sc"].get("/api/licensing/admin/licenses", headers=env["admin"]).json() == []

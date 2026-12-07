@@ -238,8 +238,11 @@ def on_payment(con, payment: dict, order: Optional[dict], link: Optional[dict], 
             mails.append((None, email, *mailer.coffee_email(name)))
         status = "supporter"
     else:
+        # Most likely another product sold from the same Razorpay account: keep no personal details.
         status = "unmatched"
-        log.warning("Payment %s matches no product (sources %s). Resolve it in /admin/payments.", pid, detail[:200])
+        name, email = "", ""
+        detail = json.dumps({"sources": sorted(_source_ids(payment, order, link))})
+        log.info("Payment %s is not a Devvy product (sources %s): ignored.", pid, detail[:200])
     con.execute("INSERT OR REPLACE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
         pid, product, status, amount, currency, name, email, payment.get("order_id"), source, None, lid,
         row["created_at"] if row else server._now(), None, detail))
@@ -247,12 +250,11 @@ def on_payment(con, payment: dict, order: Optional[dict], link: Optional[dict], 
 
 
 def _pro_plan(sub: dict) -> bool:
-    plans = _ids("RZP_PRO_PLAN_ID")
-    if not plans:
-        return True  # one subscription product: every subscription is Pro monthly
-    if sub.get("plan_id") in plans:
+    # The Razorpay account may sell other products too (their webhooks get our events and we get
+    # theirs), so a subscription is Pro only if it is on our plan or was started by /subscribe.
+    if sub.get("plan_id") in _ids("RZP_PRO_PLAN_ID"):
         return True
-    return "pro" in _pick(_norm_notes(sub), "product", "plan").lower()
+    return _pick(_norm_notes(sub), "product").lower() == "pro-monthly"
 
 
 def _upsert_sub(con, sub: dict, **cols) -> None:
