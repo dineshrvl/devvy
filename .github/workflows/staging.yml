@@ -41,6 +41,9 @@ jobs:
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:
+      # The desktop build's containers write as root; a cancelled one can leave such files behind.
+      - name: Reclaim the workspace
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 chown -R "$(id -u):$(id -g)" /w
       - uses: actions/checkout@v4.2.2
       - name: Build, test, deploy and check
         run: deploy/staging/deploy.sh --no-pull
