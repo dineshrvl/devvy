@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import '~/workbench/monaco';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Segmented, Switch } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';

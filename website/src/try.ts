@@ -54,13 +54,14 @@ export function installTry(appOrigin: string): void {
       const body = document.createElement('div');
       body.style.cssText = 'flex:1;display:flex;min-height:0';
       const side = document.createElement('aside');
-      side.style.cssText = 'width:min(380px,34%);flex-shrink:0;overflow:auto;padding:18px 20px;border-right:1px solid rgba(255,255,255,.08);background:#0e171b';
+      side.style.cssText = 'width:min(280px,26%);flex-shrink:0;overflow:auto;padding:14px 16px;border-right:1px solid rgba(255,255,255,.08);background:#0e171b';
       side.className = 'scroll-thin devvy-try-side';
       if (!document.getElementById('devvy-try-css')) {
         const css = document.createElement('style');
         css.id = 'devvy-try-css';
-        css.textContent = '.devvy-try-side h1{font-size:20px;line-height:1.25}.devvy-try-side h2{font-size:15px;margin-top:22px}'
-          + '.devvy-try-side p,.devvy-try-side li{font-size:13px;line-height:1.6}.devvy-try-side pre{max-height:180px;font-size:11.5px}'
+        css.textContent = '@media (max-width:1199px){.devvy-try-side{display:none}}'
+          + '.devvy-try-side h1{font-size:17px;line-height:1.25;font-weight:600;color:#e6f1f3}.devvy-try-side h2{font-size:13px;font-weight:600;margin-top:16px;color:#cfe0e4}'
+          + '.devvy-try-side p,.devvy-try-side li{font-size:12.5px;line-height:1.55;margin-top:8px;color:#9fb3b8}.devvy-try-side ol{margin-top:6px}.devvy-try-side li{margin-top:6px}.devvy-try-side pre{max-height:180px;font-size:11.5px}'
           + '.devvy-try-side .mt-6{margin-top:14px}.devvy-try-side img,.devvy-try-side [class*="h-[48px]"]{max-width:36px}';
         document.head.append(css);
       }
@@ -69,8 +70,24 @@ export function installTry(appOrigin: string): void {
         const art = new DOMParser().parseFromString(html, 'text/html').querySelector('article');
         if (!art) { side.remove(); return; }
         art.querySelectorAll('[data-try-skip], script').forEach((n) => n.remove());
+        // Short: the name, one line on what it does, and the first steps. The full page has the rest.
+        const pick: Node[] = [];
+        const h1 = art.querySelector('h1');
+        if (h1) pick.push(h1);
+        const lead = Array.from(art.querySelectorAll('p')).find((q) => (q.textContent || '').trim().length > 60);
+        if (lead) {
+          const t = (lead.textContent || '').trim();
+          const cut = t.length > 180 ? t.slice(0, t.lastIndexOf(' ', 180)) + '…' : t;
+          const q = document.createElement('p'); q.textContent = cut; pick.push(q);
+        }
+        const steps = art.querySelector('#how-to')?.parentElement?.querySelector('ol');
+        if (steps) {
+          const h = document.createElement('h2'); h.textContent = 'How to use'; pick.push(h);
+          Array.from(steps.children).slice(4).forEach((li) => li.remove());
+          pick.push(steps);
+        }
         side.textContent = '';
-        side.append(...Array.from(art.childNodes).map((n) => document.importNode(n, true)));
+        side.append(...pick.map((n) => document.importNode(n, true)));
         const more = document.createElement('a');
         more.href = details; more.textContent = 'Full page for this tool →'; more.setAttribute('data-no-try', '');
         more.style.cssText = 'display:inline-block;margin-top:18px;color:#22d3ee;font-size:13px;text-decoration:none';

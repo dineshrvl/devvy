@@ -96,7 +96,7 @@ export default function App() {
     <Tooltip.Provider delayDuration={350} skipDelayDuration={200}>
       <div className="flex h-full flex-col">
         {!full && <TopBar />}
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           {!full && <IconPane />}
           {!full && <ContentPane variables={<VariablesPane />} myTools={<MyToolsPane />} collections={<CollectionsPane />} />}
           <main className="flex min-w-0 flex-1 flex-col">

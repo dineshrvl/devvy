@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Switch, TextInput, inputCls } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';

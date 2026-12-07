@@ -14,7 +14,7 @@ import { KEEP_SECRETS_KEY, SECRET_KEY, type LegacyTab } from './tabState';
 
 export { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
 export { cn, copyText, download, downloadText, formatBytes, BACKEND_URL };
-export { Panel, PanelGroup } from 'react-resizable-panels';
+export { Panel, PanelGroup } from '~/components/panels';
 
 /* ----------------------------------------------------------------------------------------- */
 /* Theme and editors                                                                          */

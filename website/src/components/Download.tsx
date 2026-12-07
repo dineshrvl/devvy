@@ -73,9 +73,13 @@ export function Download() {
                 <>
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     <a href={ext.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-primary">VS Code Marketplace</a>
-                    <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost">Open VSX</a>
+                    {ext.openVsxListed
+                      ? <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost">Open VSX</a>
+                      : <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="btn-ghost">Download .vsix</a>}
                   </div>
-                  <p className="mt-3 text-xs text-fg-subtle">Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</p>
+                  <p className="mt-3 text-xs text-fg-subtle">{ext.openVsxListed
+                    ? <>Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</>
+                    : <>In VS Code, search the Extensions view for <b>Devvy Studio</b>. For Cursor, Windsurf or VSCodium, download the .vsix and use “Install from VSIX…” in the Extensions view’s … menu (Open VSX listing coming soon).</>}</p>
                 </>
               ) : (
                 <>

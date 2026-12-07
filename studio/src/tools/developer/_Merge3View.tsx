@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import { Badge, Button, Empty, Icon, IconButton } from '~/components/ui';
 import { cn, copyText, downloadText } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';

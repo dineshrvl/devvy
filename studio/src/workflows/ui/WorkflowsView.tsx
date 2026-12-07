@@ -1,6 +1,6 @@
 /** The Workflows screen: saved workflows and templates, the canvas editor, step inspector and runs. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { toast } from 'sonner';

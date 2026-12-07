@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Segmented, Select, Switch, TextInput, inputCls } from '~/components/ui';

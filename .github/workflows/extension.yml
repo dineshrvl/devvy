@@ -4,6 +4,10 @@ name: Extension
 # Manual only; it runs on the VM's runner, so it waits while another job is running there.
 on:
   workflow_dispatch:
+    inputs:
+      stores:
+        description: 'Publish to: both, marketplace or openvsx'
+        default: both
 
 permissions:
   contents: read
@@ -31,4 +35,5 @@ jobs:
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          STORES: ${{ inputs.stores }}
         run: deploy/build/publish-extension.sh

@@ -15,6 +15,7 @@ import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
 import { focusLabel, inFocus } from '~/core/functions';
+import { narrowNow, useNarrow } from '~/components/panels';
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -33,20 +34,20 @@ export function TopBar() {
   const brand = useBrand((x) => x.brand);
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3" data-tauri-drag-region>
-      <div className="flex w-[292px] shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 md:w-[292px]">
         {brand?.logo ? <img src={brand.logo} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-contain" /> : <Logo />}
         <span className="truncate text-[13px] font-semibold tracking-tight">{brand?.name ?? 'Devvy Studio'}</span>
         <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Plan and licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[planOf(licence)]}</Badge></button>
       </div>
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
-        className="mx-auto flex h-7 w-full max-w-[460px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
+        className="mx-auto flex h-7 w-full min-w-0 max-w-[460px] items-center gap-2 whitespace-nowrap rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
         <Icon name="Search" size={13} />
-        <span className="flex-1 text-left">Search tools</span>
-        <Kbd>⌘</Kbd><Kbd>K</Kbd>
+        <span className="min-w-0 flex-1 truncate text-left">Search tools</span>
+        <span className="hidden shrink-0 gap-0.5 sm:flex"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
       </button>
       <div className="flex shrink-0 items-center gap-1.5">
         <Tip label="Active environment for {{variables}}">
-          <div className="w-[130px]"><Select value={s.activeEnvId ?? ''} onChange={(v) => s.set({ activeEnvId: v })} choices={s.envs.map((e) => ({ value: e.id, label: e.name }))} /></div>
+          <div className="hidden w-[130px] sm:block"><Select value={s.activeEnvId ?? ''} onChange={(v) => s.set({ activeEnvId: v })} choices={s.envs.map((e) => ({ value: e.id, label: e.name }))} /></div>
         </Tip>
         <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
         <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} />
@@ -191,10 +192,22 @@ function SlugList({ slugs, empty }: { slugs: string[]; empty: React.ReactNode })
 
 export function ContentPane({ variables, myTools, collections }: { variables: React.ReactNode; myTools: React.ReactNode; collections: React.ReactNode }) {
   const s = useStore();
+  const narrow = useNarrow();
+  // A narrow window starts with the sidebar closed, and closes it again after a tool is opened from it.
+  const tabId = s.activeTabId;
+  useEffect(() => { if (narrowNow()) useStore.getState().set({ sidebarOpen: false }); }, []);
+  const lastTab = useRef(tabId);
+  useEffect(() => {
+    if (lastTab.current !== tabId && narrowNow() && useStore.getState().pane !== 'variables') useStore.getState().set({ sidebarOpen: false });
+    lastTab.current = tabId;
+  }, [tabId]);
   if (!s.sidebarOpen) return null;
   const title = RAIL.find((r) => r.id === s.pane)?.label ?? '';
   return (
-    <aside className={cn('flex shrink-0 flex-col border-r border-line bg-panel', s.pane === 'variables' || s.pane === 'my-tools' ? 'w-[340px]' : 'w-[260px]')}>
+    <aside className={cn('flex shrink-0 flex-col border-r border-line bg-panel',
+      // On a narrow window it floats over the tool instead of squeezing it.
+      narrow && 'absolute bottom-0 left-12 top-0 z-40 max-w-[calc(100vw-56px)] shadow-pop',
+      s.pane === 'variables' || s.pane === 'my-tools' ? 'w-[340px]' : 'w-[260px]')}>
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-line pl-3 pr-1.5">
         <span className="eyebrow">{title}</span>
         <IconButton label="Hide sidebar" keys="⌘B" icon="PanelLeftClose" onClick={() => s.set({ sidebarOpen: false })} />
@@ -305,18 +318,18 @@ export function StatusBar() {
   const desktop = !!e && runsOnBackend && desktopOnly(e.tool);
   const optionalBackend = !runsOnBackend && (e?.mode?.usesBackendWhenAvailable || e?.tool.usesBackendWhenAvailable);
   return (
-    <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-line bg-canvas px-3 text-2xs text-fg-subtle">
-      <span className="flex items-center gap-1.5">
+    <footer className="flex h-6 shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-line bg-canvas px-3 text-2xs text-fg-subtle">
+      <span className="flex shrink-0 items-center gap-1.5">
         <span className={cn('h-1.5 w-1.5 rounded-full', s.backendUp ? 'bg-ok' : s.backendUp === false ? 'bg-fg-subtle' : 'bg-warn')} />
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
       <RestartEngine />
-      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Runs free in the desktop app or VS Code' : 'Runs on your computer, through your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
-      <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
-      <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
+      {e && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Runs free in the desktop app or VS Code' : 'Runs on your computer, through your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
+      <span className="hidden shrink-0 lg:inline">{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />
       <PlanChip />
-      <span className="font-mono">v{APP_VERSION}</span>
+      <span className="ml-auto shrink-0 font-mono sm:ml-0">v{APP_VERSION}</span>
     </footer>
   );
 }

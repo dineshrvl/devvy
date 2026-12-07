@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { Panel, PanelGroup, PanelResizeHandle } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
 import { Command } from 'cmdk';
 import type { Mode, Tool } from '~/core/types';
@@ -20,9 +20,10 @@ import { HostedGate } from '~/shell/HostedGate';
 const CodeEditor = lazy(() => import('./CodeEditor'));
 const LIVE_LIMIT = 500_000;
 
-export function Handle({ vertical }: { vertical?: boolean }) {
-  return <PanelResizeHandle className={cn('group relative shrink-0 bg-line transition-colors data-[resize-handle-state=drag]:bg-accent hover:bg-accent/60', vertical ? 'h-px' : 'w-px')}>
-    <div className={cn('absolute z-10', vertical ? '-inset-y-1 inset-x-0' : '-inset-x-1 inset-y-0')} />
+/** A resize handle. It follows its group's direction (groups stack on narrow windows: components/panels). */
+export function Handle(_: { vertical?: boolean }) {
+  return <PanelResizeHandle className="group relative shrink-0 bg-line transition-colors data-[resize-handle-state=drag]:bg-accent hover:bg-accent/60 data-[panel-group-direction=horizontal]:w-px data-[panel-group-direction=vertical]:h-px">
+    <div className="absolute z-10 group-data-[panel-group-direction=horizontal]:-inset-x-1 group-data-[panel-group-direction=horizontal]:inset-y-0 group-data-[panel-group-direction=vertical]:-inset-y-1 group-data-[panel-group-direction=vertical]:inset-x-0" />
   </PanelResizeHandle>;
 }
 

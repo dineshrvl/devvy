@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, IconButton, Segmented } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';

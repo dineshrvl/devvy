@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';

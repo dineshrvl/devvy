@@ -39,8 +39,10 @@ export const DOWNLOADS = {
   ],
   extension: {
     vsix: `${LATEST}/devvy.vsix`,
-    /** Set true once the extension is live on the VS Code Marketplace and Open VSX. Until then the site offers the .vsix. */
-    listed: false,
+    /** Whether the extension is live on the VS Code Marketplace; until then the site offers the .vsix. */
+    listed: true,
+    /** Whether it is live on Open VSX too (Cursor, Windsurf, VSCodium); until then those get the .vsix. */
+    openVsxListed: false,
     /** PLACEHOLDER: Marketplace listing once published (publisher.extension id). */
     marketplace: 'https://marketplace.visualstudio.com/items?itemName=Devvy.devvy',
     /** PLACEHOLDER: Open VSX listing once published. */
