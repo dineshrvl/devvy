@@ -1,7 +1,7 @@
 """Razorpay Payment Pages, Payment Links and Subscriptions -> licences, automatically.
 
 The products are made in the Razorpay dashboard (see docs/payments.md); this module only
-listens. Mounted with the licence server (server.py includes `router`), so every path here is
+listens. Registered on the licence server's router (server.py imports this module), so every path here is
 under /api/licensing:
 
     POST /razorpay/webhook   Razorpay's webhook (X-Razorpay-Signature, HMAC-SHA256 of the body)
@@ -28,14 +28,15 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import mailer, server
 
 log = logging.getLogger("devvy.licensing.payments")
-router = APIRouter(tags=["payments"])
+# The routes are added to the licence server's own router (prefix /licensing).
+router = server.router
 
 _ID = r"^[A-Za-z0-9_]*$"
 _SCHEMA = """

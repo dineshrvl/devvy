@@ -285,7 +285,6 @@ main{max-width:1240px;margin:0 auto;padding:24px}
   }
 
   function kpi(label, value, note) { return '<div class="card kpi"><div class="label">' + esc(label) + '</div><div class="value">' + fmt(value) + '</div><div class="note">' + esc(note || '') + '</div></div>'; }
-  function lastVal(a) { a = a || []; for (var i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; }
 
   var PLAT = { windows: 'Windows', macos: 'macOS', linux: 'Linux', 'vscode-vsix': 'VS Code (.vsix)', engine: 'Engine (extension)', manifests: 'Manifests (update checks)', other: 'Other', 'mac-arm': 'macOS (Apple Silicon)', 'mac-intel': 'macOS (Intel)', 'linux-deb': 'Linux (.deb)' };
 
