@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studio = path.resolve(here, '../../studio');
 const out = path.resolve(here, '../src/data/tools.json');
+const pagesOut = path.resolve(here, '../src/data/tool-pages.json');
 
 const requireFromStudio = createRequire(path.join(studio, 'package.json'));
 const { build } = await import(pathToFileURL(requireFromStudio.resolve('vite')).href);
@@ -52,7 +53,13 @@ try {
   };
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(data, null, 0) + '\n');
-  console.log(`tools.json: ${data.total} tools in ${data.screens} screens (${data.browser} in the browser, ${data.backend} Pro, ${data.desktop} desktop only)`);
+  console.log(`tools.json: ${data.total} tools in ${data.screens} screens (${data.browser} in the browser, ${data.backend} heavy tools on the user's machine, ${data.desktop} desktop only)`);
+  // Help text for the static pages under /tools/ (scripts/prerender.mjs). Not bundled into the home page.
+  const pages = mod.toolPages();
+  writeFileSync(pagesOut, JSON.stringify(pages, null, 0) + '\n');
+  const indexable = tools.filter((t) => t.kind !== 'alias');
+  const noHelp = indexable.filter((t) => !pages[t.slug]?.help).length;
+  console.log(`tool-pages.json: ${indexable.length} indexable tool pages (+${tools.length - indexable.length} alias pages), ${noHelp} without help text`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
