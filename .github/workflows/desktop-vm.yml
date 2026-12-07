@@ -33,7 +33,7 @@ jobs:
     steps:
       # Build containers run as root: give back anything a failed run left behind, so checkout can clean.
       - name: Reclaim the workspace
-        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 chown -R "$(id -u):$(id -g)" /w
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3.20 sh -c "chown -R $(id -u):$(id -g) /w && chmod -R u+rwX /w"
       - uses: actions/checkout@v4.2.2
       - name: Build
         env:
