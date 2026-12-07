@@ -1,9 +1,10 @@
 # API
 
-5 screens, 6 tools. [Back to the index](README.md)
+6 screens, 7 tools. [Back to the index](README.md)
 
 - [API Client](#api-client)
 - [gRPC Tester](#grpc-tester)
+- [Mock API](#mock-api)
 - [OpenAPI to Test Cases](#openapi-to-test-cases)
 - [Swagger Payload Builder](#swagger-payload-builder)
 - [UI Recorder](#ui-recorder)
@@ -44,6 +45,7 @@ Send requests to an API and inspect what comes back: status, body, headers, cook
 - The cookie jar, HTTP/2 option, WebSocket and SSE relay and gRPC steps need a current Devvy backend. If one of them says "Restart the Devvy backend", the backend that is running was started before the feature was installed.
 - Chosen files are not kept after the app restarts: choose them again. A file sent through the backend can be up to 100 MB. Response bodies over 5 MB are not handed to scripts.
 - The collection and history are stored in this browser's storage on this device, not on a server. History keeps no secret values and drops request bodies over 100,000 characters. The last response is not kept when the app closes.
+- Mock: once a response has arrived, the Mock button opens the Mock API screen with a new endpoint that answers like it (same method, path, status, content type and body). Run the mock on this computer, or publish it as a shareable link that expires after 1 hour to 30 days. Then point this tester, or your app, at the mock's address.
 
 Also found by searching for: HTTP API client (`api-client`), HTTP client (`http-client`).
 
@@ -77,6 +79,28 @@ Call a method of a gRPC service and read what comes back. gRPC is a way for prog
 - {{variables}} work in the server address, the message and metadata keys and values.
 - Collection steps: "Save as collection step" puts the call (native transport only) into the API Client's collection, where the Runner can run it with REST and GraphQL requests. Every step checks that the gRPC status is OK. The Tests tab holds a script that runs after the reply in a run, with the same API as REST scripts: pm.response.code is the gRPC status code (0 is OK), pm.response.status its name, pm.response.json() the reply (an array for a stream) and pm.response.headers.get(name) reads headers and trailers. Scripts do not run when you choose Invoke on this screen. Metadata values with sensitive names and the client private key are not saved with a step: use {{variables}}, and note that a step cannot use a client certificate.
 - Metadata values with names such as authorization or token, and the client private key, stay in memory only and are not written to disk unless you turn on "Remember on this device". The key is sent to the local backend for each call and is not stored there. Use a secret variable, such as {{token}}, to keep a metadata value across sessions. The last response is not kept when the app closes.
+
+## Mock API
+
+Make a fake API to build or test against: endpoints with a method, a path such as /users/:id, a status, headers, a JSON, text, XML or CSV body and an optional delay. Serve it on this computer through the Devvy backend, or publish it as a shareable link that expires after the time you choose.
+
+Make a fake API that answers the way you define, so a front end, a test or a demo can run before the real API exists. A mock is a list of endpoints. Each endpoint answers one method and path with the status, headers and body you give it. Run it on this computer, or publish it as a link anyone can call until it expires.
+
+1. Choose New mock, give it a name, and choose where it runs: "On this computer" or "Shareable link". "Start from an example" fills in a small users API.
+2. For a shareable link, choose when it expires: 1 hour, 1 day, 7 days (the default) or 30 days. A mock on this computer never expires unless you choose a time.
+3. Add endpoints. For each one set the method (ANY answers every method), the path, the status, the content type and the body. Open an endpoint to edit its body, headers (one "Name: value" per line), a delay and a note.
+4. Choose Create. The address of the mock appears with a copy button. Call it from your app, a script or the API Client: the address plus the endpoint path, for example <address>/users/1.
+5. Use "Try it" to call the mock from here and see which endpoint answered. Change endpoints and choose Save; the address stays the same.
+6. From the API Client, the Mock button turns the response you are looking at into a new mock endpoint.
+
+- Paths: /users is a fixed path, /users/:id matches any value in that place, and a * at the end matches the rest of the path (/files/*). When several endpoints match, the most specific wins: fixed parts before :params before *.
+- Templates fill in parts of the body and header values from the request: {{params.id}}, {{query.page}}, {{headers.x-user}}, {{body}} (the request body), {{body.user.name}} (a field of a JSON body), {{method}}, {{path}}, {{now}} (the time, UTC), {{timestamp}} (Unix seconds) and {{uuid}}. A name that is not in the request becomes empty.
+- On this computer: the Devvy backend in the desktop app or the VS Code extension serves the mock at http://127.0.0.1:<port>/api/studio/mock/<id>/. It answers only on this computer, needs no key, and any program or page here can call it. The port can change when the app restarts; the screen always shows the current address. The mocks are kept in the app data folder.
+- Shareable link: the mock runs on api.thedevvy.com at https://api.thedevvy.com/mock/<id>/ and anyone with the link can call it, from anywhere, including from web pages (CORS is allowed for every site). Do not put real customer data, passwords or keys in it. It is deleted when it expires.
+- Shareable mocks are free and need no account. Limits: 20 endpoints, 64 KB per body, 256 KB per mock, a delay of up to 3 seconds, 120 calls a minute per mock, and 10 new mocks an hour from one internet address. They cannot set cookies or redirect, and never answer as a web page.
+- Whoever creates a shareable mock gets its manage token, kept in this browser or app on this device. It is what lets you change or delete the mock, so clearing this app's storage leaves the mock running until it expires.
+- On the web version of Devvy only shareable links are available. Mocks on this computer need the desktop app or the VS Code extension.
+- Responses are JSON, plain text, XML or CSV, always in UTF-8. A path that no endpoint matches answers 404; a path that matches with another method answers 405.
 
 ## OpenAPI to Test Cases
 

@@ -6,7 +6,8 @@
 #   SITE_HOST  the website                         (default thedevvy.com; www. redirects to it)
 #   APP_HOST   the app, and the backend at /api/*  (default app.thedevvy.com)
 #   API_HOST   the licence server at /api/licensing/* (default api.thedevvy.com): activation from
-#              the apps, the Razorpay webhook and the thank-you page (docs/payments.md)
+#              the apps, the Razorpay webhook and the thank-you page (docs/payments.md), and
+#              shareable mock APIs at /mock/<id>/* (backend/licensing/mocks.py, docs/guide/mock-api.md)
 # Each name needs a DNS A record pointing at the VM before Caddy can get its certificate.
 # (Free wildcard names such as sslip.io do not work: their shared certificate quota is used up.)
 
@@ -129,6 +130,15 @@
 	handle /api/licensing/* {
 		request_body {
 			max_size 1MB
+		}
+		reverse_proxy license:8001
+	}
+	# Shareable mock APIs (backend/licensing/mocks.py): public, any origin may call them (the
+	# licence server answers CORS for these paths itself). They answer with JSON, text, XML or CSV
+	# only, sandboxed, and read at most 64 KB of a request.
+	handle /mock/* {
+		request_body {
+			max_size 64KB
 		}
 		reverse_proxy license:8001
 	}

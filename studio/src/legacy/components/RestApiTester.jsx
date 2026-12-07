@@ -18,6 +18,7 @@ import { CODE_TARGETS, COLLECTION_EVENT, TEST_TYPES, authRefsOf, historyEntry, l
 import { send } from '@/api/rest-send';
 import { EXTRACT_SOURCES } from '@/api/rest-extract';
 import { migrateHttpClient } from '@/api/rest-migrate';
+import { mockResponse } from '~/tools/devkit/_mockOpen';
 import RestAuthPanel from '@/api/RestAuthPanel';
 import RestScripts from '@/api/RestScripts';
 import RestRunner from '@/api/RestRunner';
@@ -325,6 +326,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                   {kind === 'http' && <Button variant="ghost" onClick={() => setCurlOpen((o) => !o)}><Icon name="Terminal" size={13} />Import cURL</Button>}
                   <Button variant="ghost" onClick={() => setOverlay('cookies')}><Icon name="Cookie" size={13} />Cookies</Button>
                   <Button variant="ghost" onClick={() => { setRunFolder(''); setOverlay('runner'); }} data-testid="open-runner"><Icon name="ListChecks" size={13} />Runner</Button>
+                  {kind === 'http' && mem.response && <Button variant="ghost" onClick={() => mockResponse(state, mem.response)} title="Make a mock API endpoint that answers like this response"><Icon name="ServerCog" size={13} />Mock</Button>}
                   <IconButton label="New request" icon="FilePlus" onClick={newRequest} />
                 </div>
               </div>
