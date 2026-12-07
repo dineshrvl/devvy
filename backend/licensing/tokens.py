@@ -1,6 +1,7 @@
 """Signed tokens (Ed25519). The app ships only public keys, so tokens cannot be forged."""
 import base64
 import json
+import os
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -32,11 +33,21 @@ def generate_keypair() -> tuple[str, str]:
     return b64u(raw_priv), b64u(raw_pub)
 
 
-def public_keys() -> Dict[str, str]:
-    """Key id -> public key. Several ids allow the signing key to be rotated."""
+def public_keys_file() -> Dict[str, str]:
+    """The keys shipped with every build (licensing/public_keys.json)."""
     if not _KEYS_FILE.exists():
         return {}
     return json.loads(_KEYS_FILE.read_text(encoding="utf-8")).get("keys", {})
+
+
+def public_keys() -> Dict[str, str]:
+    """Key id -> public key. Several ids allow the signing key to be rotated. The licence server
+    also trusts its own key (DEVVY_LICENSE_SELF_PUBLIC, set by licensing/selfkeys.py)."""
+    keys = public_keys_file()
+    kid, _, pub = os.environ.get("DEVVY_LICENSE_SELF_PUBLIC", "").partition(":")
+    if kid and pub and kid not in keys:
+        keys = {**keys, kid: pub}
+    return keys
 
 
 def sign(payload: dict, private_key_b64: str, kid: str) -> str:

@@ -55,7 +55,7 @@ services:
     command: ["uvicorn", "licensing.app:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1",
               "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]
     env_file:
-      - path: /etc/devvy/license.env
+      - path: ${LICENSE_ENV_FILE:-/etc/devvy/license.env}
         required: false
     environment:
       DEVVY_LICENSE_DB: /data/licenses.db

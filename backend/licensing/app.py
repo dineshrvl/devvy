@@ -19,11 +19,18 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import server
+from . import selfkeys, server
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 app = FastAPI(title="Devvy licence server", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.on_event("startup")
+def _secrets():
+    # Signing key, admin token and encryption key: made by the server itself, kept in its data volume.
+    selfkeys.ensure(os.path.dirname(os.path.abspath(os.environ.get("DEVVY_LICENSE_DB", "licenses.db"))))
+
 app.include_router(server.router, prefix="/api")
 
 _origins = [o.strip() for o in os.environ.get("DEVVY_LICENSE_CORS", "https://thedevvy.com,https://www.thedevvy.com").split(",") if o.strip()]
@@ -33,4 +40,11 @@ app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["POST"
 @app.get("/api/licensing/health")
 async def health():
     return {"ok": True, "signing": bool(os.environ.get("DEVVY_LICENSE_PRIVATE_KEY")),
-            "payments": bool(os.environ.get("RAZORPAY_WEBHOOK_SECRET"))}
+            "payments": bool(os.environ.get("RAZORPAY_WEBHOOK_SECRET")),
+            "razorpay_api": bool(os.environ.get("RAZORPAY_KEY_ID") and os.environ.get("RAZORPAY_KEY_SECRET"))}
+
+
+@app.get("/api/licensing/public-key")
+async def public_key():
+    """The public half of the signing key (safe to publish): it goes into licensing/public_keys.json."""
+    return selfkeys.current_public()

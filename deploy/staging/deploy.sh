@@ -69,6 +69,13 @@ ARGS=(-f deploy/staging/compose.yml)
 # Secrets (the stats tokens, docs/stats.md) live apart from the settings, readable only by root and the runner.
 SECRETS_FILE=/etc/devvy/secrets.env
 [ -f "$SECRETS_FILE" ] && ARGS+=(--env-file "$SECRETS_FILE")
+# The licence server's Razorpay keys (docs/payments.md). The runner must be able to read the file
+# (root:runner, 640); if it cannot, deploy without it rather than fail.
+LICENSE_FILE=/etc/devvy/license.env
+if [ -e "$LICENSE_FILE" ] && [ ! -r "$LICENSE_FILE" ]; then
+  echo "!! $LICENSE_FILE is not readable by $(id -un): the licence server starts without it. Fix: sudo chown root:$(id -gn) $LICENSE_FILE && sudo chmod 640 $LICENSE_FILE"
+  export LICENSE_ENV_FILE=/dev/null
+fi
 docker compose "${ARGS[@]}" up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
 

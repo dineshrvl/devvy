@@ -13,15 +13,18 @@ set -euo pipefail
 F=/etc/devvy/license.env
 IMAGE=${IMAGE:-devvy-backend:staging}
 mkdir -p /etc/devvy
-[ -f "$F" ] || install -m 600 -o root -g root /dev/null "$F"
-chmod 600 "$F"
+[ -f "$F" ] || install -m 640 -o root -g root /dev/null "$F"
+# Readable by root and the deploy runner only (deploy.sh hands it to Docker Compose).
+GRP=$(id -gn runner 2>/dev/null || echo root)
+fix_mode() { chown "root:$GRP" "$F"; chmod 640 "$F"; }
+fix_mode
 
 have() { grep -q "^$1=." "$F"; }
 put() { # name value: replace or add, without the value ever reaching the command line of another process
   local tmp; tmp=$(mktemp /etc/devvy/.license.XXXXXX)
   grep -v "^$1=" "$F" > "$tmp" || true
   printf '%s=%s\n' "$1" "$2" >> "$tmp"
-  chmod 600 "$tmp"; mv "$tmp" "$F"
+  mv "$tmp" "$F"; fix_mode
 }
 ask() { # name prompt
   have "$1" && { echo "  $1: already set, kept"; return; }

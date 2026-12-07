@@ -1,4 +1,5 @@
 """Razorpay Payment Pages / Links / Subscriptions -> licences. Razorpay is mocked: no network."""
+import os
 import hashlib
 import hmac
 import json
@@ -387,3 +388,23 @@ def test_other_products_on_the_same_razorpay_account_are_ignored(env):
     other["subscription"]["entity"].update(plan_id="plan_OTHER", notes={"product": "Other app Pro"})
     assert hook(env, "subscription.charged", other).json()["outcome"].startswith("other-plan")
     assert env["sc"].get("/api/licensing/admin/licenses", headers=env["admin"]).json() == []
+
+
+def test_licence_server_makes_its_own_secrets_once(tmp_path, monkeypatch):
+    from licensing import selfkeys, tokens
+    for k in ("DEVVY_LICENSE_PRIVATE_KEY", "DEVVY_LICENSE_KEY_ID", "DEVVY_LICENSE_ADMIN_TOKEN", "DEVVY_PAYMENTS_SECRET",
+              "DEVVY_LICENSE_SELF_PUBLIC", "RZP_FOUNDER_PAGE_ID", "RZP_COFFEE_PAGE_ID"):
+        monkeypatch.delenv(k, raising=False)
+    selfkeys.ensure(str(tmp_path))
+    first = {k: os.environ[k] for k in ("DEVVY_LICENSE_PRIVATE_KEY", "DEVVY_LICENSE_ADMIN_TOKEN", "DEVVY_PAYMENTS_SECRET")}
+    assert all(first.values()) and os.environ["RZP_FOUNDER_PAGE_ID"].startswith("pl_")
+    pub = selfkeys.current_public()
+    assert tokens.public_keys()[pub["kid"]] == pub["public_key"]  # the server trusts its own key
+    token = tokens.sign({"x": 1}, first["DEVVY_LICENSE_PRIVATE_KEY"], pub["kid"])
+    assert tokens.verify(token)["x"] == 1
+    # a restart reads the same secrets back
+    for k in first:
+        monkeypatch.delenv(k)
+    selfkeys.ensure(str(tmp_path))
+    assert {k: os.environ[k] for k in first} == first
+    assert oct((tmp_path / "server-secrets.json").stat().st_mode & 0o777) == "0o600"
