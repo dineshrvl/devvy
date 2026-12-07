@@ -3,6 +3,8 @@
 POST /api/studio/exec/python   {code, input, inputs, vars, timeout, python, cwd}
 POST /api/studio/exec/shell    {script, input, inputs, timeout, shell, cwd}
 GET  /api/studio/exec/info     which Python and shells this computer has
+POST /api/studio/exec/code/probe {names}  which of these commands this computer has (Code Executor)
+POST /api/studio/exec/code     {file, code, steps, stdin, args, env, timeout}  run a program (Code Executor)
 
 Both answer {output, outputSet, stdout, stderr, exitCode, durationMs, timedOut, truncated, interpreter}.
 
@@ -25,6 +27,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -413,3 +417,125 @@ async def exec_info():
     shells = [s for s in ("bash", "sh", "zsh", "pwsh", "powershell") if shutil.which(s)]
     return {"python": python, "bundledPython": frozen(), "shells": shells, "platform": sys.platform,
             "defaultTimeout": DEFAULT_TIMEOUT, "maxTimeout": MAX_TIMEOUT}
+
+
+# ----------------------------------------------------------------------------------------------
+# Code Executor (Developer tools): run a program in a given language with what this computer has.
+# The same on Windows, macOS and Linux: no shell script in between, each step is started directly,
+# in a worker thread (other tools keep working), and killed with what it started at the time limit.
+
+_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._-]{0,31}$")
+
+
+def _git_bash() -> Optional[str]:
+    """Git for Windows' bash. Not System32's bash.exe: that is WSL, which cannot open C:\\ paths as given."""
+    roots = [os.environ.get(k, "") for k in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")]
+    roots.append(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs"))
+    for r in filter(None, roots):
+        for rel in (("Git", "bin", "bash.exe"), ("Git", "usr", "bin", "bash.exe")):
+            c = os.path.join(r, *rel)
+            if os.path.isfile(c):
+                return c
+    found = shutil.which("bash")
+    if found and "system32" not in found.lower() and "windowsapps" not in found.lower():
+        return found
+    return None
+
+
+def find_command(name: str) -> Optional[List[str]]:
+    """How to start `name` on this computer, or None. Skips the Store and Xcode placeholders."""
+    if not _NAME.match(name or ""):
+        return None
+    if WINDOWS and name == "bash":
+        b = _git_bash()
+        return [b] if b else None
+    if name in ("python3", "python"):
+        names = ("python", "python3", "py") if WINDOWS else (name,)
+        for n in names:
+            f = shutil.which(n)
+            if f and not _windows_stub(f) and not _macos_stub(f):
+                return [f, "-3"] if n == "py" else [f]
+        return None
+    f = shutil.which(name)
+    if f and not _windows_stub(f) and not _macos_stub(f):
+        return [f]
+    return None
+
+
+class CodeProbe(BaseModel):
+    names: List[str] = Field(default_factory=list)
+
+
+@router.post("/code/probe")
+async def code_probe(req: CodeProbe):
+    refuse_public()
+    found = {}
+    for n in req.names[:64]:
+        c = find_command(n)
+        if c:
+            found[n] = c[0]
+    return {"found": found, "platform": sys.platform}
+
+
+class CodeRun(BaseModel):
+    file: str = "main.txt"
+    code: str = ""
+    steps: List[str] = Field(default_factory=list)   # e.g. ["python3 -u {file}"] or ["rustc -o {dir}/main {file}", "{dir}/main"]
+    stdin: str = ""
+    args: List[str] = Field(default_factory=list)
+    env: Dict[str, str] = Field(default_factory=dict)
+    timeout: Optional[float] = 10
+
+
+def _argv(step: str, d: str, file: str) -> List[str]:
+    toks = [t.replace("{file}", file).replace("{dir}", d) for t in shlex.split(step)]
+    if not toks:
+        raise HTTPException(400, "An empty command was given.")
+    first = toks[0]
+    if first.startswith(d):  # a program the previous step built
+        if WINDOWS and not os.path.exists(first) and os.path.exists(first + ".exe"):
+            first += ".exe"
+        return [first] + toks[1:]
+    cmd = find_command(first)
+    if not cmd:
+        hint = " On Windows, install Git for Windows (it includes Git Bash), or use PowerShell." if WINDOWS and first == "bash" else ""
+        raise HTTPException(400, f"{first} was not found on this computer.{hint}")
+    return cmd + toks[1:]
+
+
+def run_code_sync(req: CodeRun) -> Dict[str, Any]:
+    if not req.steps:
+        raise HTTPException(400, "Nothing to run.")
+    name = os.path.basename(req.file or "main.txt") or "main.txt"
+    budget = clamp_timeout(req.timeout)
+    t0 = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="devvy-run-") as d:
+        path = os.path.join(d, name)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(req.code)
+        env = child_env({k: str(v) for k, v in (req.env or {}).items() if k and "=" not in k})
+        out, err, r, ran = "", "", None, ""
+        for i, step in enumerate(req.steps[:4]):
+            last = i == len(req.steps[:4]) - 1
+            argv = _argv(step, d, path) + (list(req.args) if last else [])
+            ran = ran or os.path.basename(argv[0])
+            left = budget - (time.monotonic() - t0)
+            if left <= 0:
+                r = {"stdout": "", "stderr": "", "exitCode": None, "timedOut": True, "truncated": False}
+                break
+            r = run_process(argv, cwd=d, env=env, stdin=(req.stdin.encode("utf-8") if last else b""), timeout=left)
+            out += r["stdout"]
+            err += r["stderr"]
+            if r["timedOut"] or r["exitCode"] != 0:
+                break
+    timed = bool(r and r["timedOut"])
+    if timed:
+        err += f"\nStopped: the {int(budget)} s time limit was reached.\n"
+    return {"stdout": out, "stderr": err, "exitCode": None if timed else (r or {}).get("exitCode"), "timedOut": timed,
+            "truncated": bool(r and r.get("truncated")), "durationMs": int((time.monotonic() - t0) * 1000), "ran": ran}
+
+
+@router.post("/code")
+async def code_run(req: CodeRun):
+    refuse_public()
+    return await run_in_threadpool(run_code_sync, req)

@@ -37,15 +37,33 @@ describe('code executor', () => {
     expect(r).toContain("' 120 \"$@\"");
   });
 
-  it('runs on this computer through the shell route', async () => {
-    const post = vi.fn(async (_p: string, body: any) => (body.script.startsWith('for c in') ? { output: 'python3\nnode\nnot-a-command\n', exitCode: 0 } : { output: 'hello\n\n--- STDERR ---\nwarn\n', exitCode: 3, executionTime: 0.25 }));
+  it('runs on this computer through the backend (Windows, macOS and Linux)', async () => {
+    const post = vi.fn(async (path: string, body: any) => {
+      if (path === '/api/studio/exec/code/probe') return { found: { python3: '/usr/bin/python3', node: '/usr/bin/node', 'not-a-command': 'x' } };
+      return { stdout: 'hello\n', stderr: 'warn\n', exitCode: 3, durationMs: 250, timedOut: false };
+    });
+    const available = await probeLocal(post);
+    expect(available).toEqual(['python3', 'node']);
+    const r = await runLocal(post, available, { language: 'python', code: 'x', stdin: 'in', args: ['a'], env: { A: '1' }, timeoutSec: 7 });
+    expect(r).toMatchObject({ stdout: 'hello\n', stderr: 'warn\n', exitCode: 3, ms: 250 });
+    expect(post.mock.calls[1][0]).toBe('/api/studio/exec/code');
+    expect(post.mock.calls[1][1]).toMatchObject({ file: 'main.py', code: 'x', steps: ['python3 -u {file}'], stdin: 'in', args: ['a'], env: { A: '1' }, timeout: 7 });
+    const rust = await runLocal(vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0, durationMs: 1 })), ['rustc'], { language: 'rust', code: 'fn main(){}' });
+    expect(rust.exitCode).toBe(0);
+    await expect(runLocal(post, available, { language: 'go', code: 'x' })).rejects.toThrow(/none of go is installed/);
+  });
+
+  it('falls back to the shell route on an older backend', async () => {
+    const post = vi.fn(async (path: string, body: any) => {
+      if (path.startsWith('/api/studio/exec/')) throw new Error('Not Found');
+      return body.script.startsWith('for c in') ? { output: 'python3\nnode\nnot-a-command\n', exitCode: 0 } : { output: 'hello\n\n--- STDERR ---\nwarn\n', exitCode: 3, executionTime: 0.25 };
+    });
     const available = await probeLocal(post);
     expect(available).toEqual(['python3', 'node']);
     const r = await runLocal(post, available, { language: 'python', code: 'x', env: { A: '1' } });
     expect(r).toMatchObject({ stdout: 'hello\n', stderr: 'warn\n', exitCode: 3, ms: 250 });
-    expect(post.mock.calls[1][0]).toBe('/api/execute-script');
-    expect(post.mock.calls[1][1].env).toEqual({ A: '1' });
-    await expect(runLocal(post, available, { language: 'go', code: 'x' })).rejects.toThrow(/none of go is installed/);
+    expect(post.mock.calls.at(-1)![0]).toBe('/api/execute-script');
+    expect(post.mock.calls.at(-1)![1].env).toEqual({ A: '1' });
   });
 
   it('maps Piston and Judge0 runtimes and reads their results', async () => {

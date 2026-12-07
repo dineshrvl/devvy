@@ -40,6 +40,8 @@ interface State {
   sidebarOpen: boolean;
   expanded: string[];
   userTools: UserToolDef[];
+  /** What clicking a tool in the side panel does: open a new tab (default) or go to its open tab. Ctrl/Cmd-click does the other. */
+  toolClick: 'new' | 'reuse';
   // not persisted
   backendUp: boolean | null;
   paletteOpen: boolean;
@@ -78,7 +80,7 @@ export const useStore = create<State>()(
     (set, get) => ({
       tabs: [], activeTabId: null, favorites: [], recents: [],
       envs: [{ id: 'default', name: 'Default', vars: [] }], activeEnvId: 'default',
-      theme: 'dark', pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [],
+      theme: 'dark', pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new',
       backendUp: null, paletteOpen: false, settingsOpen: false, fullscreen: false, editingUserTool: null,
 
       openEntry(slug, opts) {
@@ -154,7 +156,7 @@ export const useStore = create<State>()(
       partialize: (s) => ({
         tabs: s.tabs.map((t) => ({ ...t, values: trimValues(t.values) })), activeTabId: s.activeTabId,
         favorites: s.favorites, recents: s.recents, envs: s.envs, activeEnvId: s.activeEnvId,
-        theme: s.theme, pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools,
+        theme: s.theme, pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
       }) as unknown as State,
       merge: (persisted, current) => {
         const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
@@ -166,6 +168,7 @@ export const useStore = create<State>()(
           recents: Array.isArray(p.recents) ? p.recents : [],
           envs: Array.isArray(p.envs) && p.envs.length ? p.envs : current.envs,
           expanded: Array.isArray(p.expanded) ? p.expanded : current.expanded,
+          toolClick: p.toolClick === 'reuse' ? 'reuse' : 'new',
           userTools: Array.isArray(p.userTools) ? p.userTools : [],
         };
       },

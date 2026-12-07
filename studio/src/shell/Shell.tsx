@@ -104,6 +104,7 @@ function BackendDot() {
 
 function EntryRow({ slug, name, tool, sub, count, indent }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean }) {
   const openEntry = useStore((s) => s.openEntry);
+  const toolClick = useStore((s) => s.toolClick);
   const active = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId); return !!t && (t.entry === slug || (t.toolId === slug)); });
   const fav = useStore((s) => s.favorites.includes(slug));
   const toggleFavorite = useStore((s) => s.toggleFavorite);
@@ -111,8 +112,9 @@ function EntryRow({ slug, name, tool, sub, count, indent }: { slug: string; name
   return (
     <div className={cn('group flex h-7 items-center rounded-md pr-1 text-xs transition-colors', indent ? 'pl-7' : 'pl-2',
       active ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" title={tool.description}
-        onClick={(e) => openEntry(slug, { newTab: e.metaKey || e.ctrlKey })}>
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        title={`${tool.description}\n${toolClick === 'new' ? 'Opens a new tab. Ctrl/Cmd-click: go to its open tab.' : 'Goes to its open tab. Ctrl/Cmd-click: new tab.'}`}
+        onClick={(e) => openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey) })}>
         {!indent && <Icon name={tool.icon ?? CATEGORIES.find((c) => c.id === tool.category)?.icon} size={13} className="shrink-0 text-fg-subtle" />}
         <span className="truncate">{name}</span>
         {sub && <span className="truncate text-2xs text-fg-subtle">{sub}</span>}

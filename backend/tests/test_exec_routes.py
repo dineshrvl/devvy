@@ -213,3 +213,49 @@ def test_frozen_engine_gives_children_their_own_library_path(monkeypatch):
     env = child_env({"CITY": "Oslo", "BAD=NAME": "x"})
     assert env["LD_LIBRARY_PATH"] == "/usr/lib/mine" and "DYLD_LIBRARY_PATH" not in env
     assert env["CITY"] == "Oslo" and "BAD=NAME" not in env
+
+
+# ---- Code Executor: /api/studio/exec/code (Windows, macOS and Linux, no shell script in between)
+
+def test_code_probe_finds_python_and_ignores_odd_names(client):
+    r = client.post("/api/studio/exec/code/probe", json={"names": ["python3", "python", "no-such-cmd-xyz", "rm -rf /"]})
+    assert r.status_code == 200
+    found = r.json()["found"]
+    assert "python3" in found or "python" in found
+    assert "no-such-cmd-xyz" not in found and "rm -rf /" not in found
+
+
+def test_code_runs_python_with_stdin_args_and_env(client):
+    code = "import os, sys\nprint(input(), sys.argv[1:], os.environ['GREETING'])\n"
+    r = client.post("/api/studio/exec/code", json={"file": "main.py", "code": code, "steps": ["python3 -u {file}"],
+                                                    "stdin": "Ada\n", "args": ["a b", "c"], "env": {"GREETING": "hi"}})
+    j = r.json()
+    assert r.status_code == 200, j
+    assert j["stdout"].strip() == "Ada ['a b', 'c'] hi" and j["exitCode"] == 0 and not j["timedOut"]
+
+
+def test_code_exit_code_stderr_and_time_limit(client):
+    j = client.post("/api/studio/exec/code", json={"file": "main.py", "code": "import sys\nsys.stderr.write('bad')\nsys.exit(3)",
+                                                    "steps": ["python3 {file}"]}).json()
+    assert j["exitCode"] == 3 and "bad" in j["stderr"]
+    j = client.post("/api/studio/exec/code", json={"file": "main.py", "code": "while True: pass", "steps": ["python3 {file}"], "timeout": 1}).json()
+    assert j["timedOut"] and j["exitCode"] is None and "time limit" in j["stderr"]
+
+
+def test_code_missing_command_says_so(client):
+    r = client.post("/api/studio/exec/code", json={"file": "x.txt", "code": "", "steps": ["no-such-cmd-xyz {file}"]})
+    assert r.status_code == 400 and "was not found on this computer" in r.json()["detail"]
+
+
+def test_code_on_windows_uses_git_bash_not_wsl(monkeypatch, tmp_path):
+    git = tmp_path / "Git" / "bin"
+    git.mkdir(parents=True)
+    (git / "bash.exe").write_text("")
+    monkeypatch.setattr(exec_routes, "WINDOWS", True)
+    monkeypatch.setenv("ProgramW6432", str(tmp_path))
+    assert exec_routes.find_command("bash") == [str(git / "bash.exe")]
+    (git / "bash.exe").unlink()
+    monkeypatch.setattr(exec_routes.shutil, "which", lambda n: r"C:\Windows\System32\bash.exe" if n == "bash" else None)
+    for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(k, raising=False)
+    assert exec_routes.find_command("bash") is None

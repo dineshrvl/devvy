@@ -86,7 +86,7 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
     if (engine === 'local') {
       if (backend.up === false) return `The Devvy backend is not running (${BACKEND_URL}), so nothing can be started on this computer.`;
       if (local === null) return 'Checking which interpreters are installed...';
-      if (!localCommand(language, local)) return language.local?.length ? `${language.name} needs ${language.local.map((c) => c.needs).join(' or ')} on this computer's PATH, and none was found.` : `${language.name} has no local command set up. Use a Piston or Judge0 host.`;
+      if (!localCommand(language, local)) return language.local?.length ? `${language.name} needs ${language.local.map((c) => c.needs).join(' or ')} on this computer's PATH, and none was found.${language.id === 'bash' && /Win/i.test(navigator.platform || navigator.userAgent) ? ' On Windows, install Git for Windows (it includes Git Bash), or pick PowerShell.' : ''}` : `${language.name} has no local command set up. Use a Piston or Judge0 host.`;
       return null;
     }
     if (!host) return 'This execution host is no longer in Connections.';
@@ -136,7 +136,7 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
       <MissingConnVars names={engine.startsWith('host:') ? missing : []} />
       <div className="border-b border-line bg-panel px-3 py-1.5">
         {engine === 'browser' ? <Note>Runs in a Web Worker inside this app. It has the browser's JavaScript and network access, but no files and no Node.js modules. Input is read with <code className="font-mono">readline()</code>.</Note>
-          : engine === 'local' ? <Note tone="warn">Runs on this computer as your user through the Devvy backend, with full access to your files and network. Only run code you trust. The backend handles one script at a time, so other backend tools wait until the program ends; Stop does not end a program that has started, the time limit does.</Note>
+          : engine === 'local' ? <Note tone="warn">Runs on this computer as your user through the Devvy backend, with full access to your files and network. Only run code you trust. Stop does not end a program that has started; the time limit does.</Note>
           : <Note tone="warn">The code, input and arguments are sent to <code className="font-mono">{host?.apiUrl}</code> and run there with that host's permissions.</Note>}
         {why && <Note tone="danger" className="mt-1.5">{why}</Note>}
         {hostProblem && <Note tone="danger" className="mt-1.5"><div className="font-medium">{hostProblem.title}</div><div className="whitespace-pre-wrap font-mono text-2xs">{hostProblem.detail}</div>{hostProblem.steps.map((s, i) => <div key={i}>{s}</div>)}

@@ -122,7 +122,7 @@ def main():
 
     for method, path in [("POST", "/api/execute-script"), ("POST", "/api/code/execute"),
                          ("GET", "/api/env"), ("POST", "/api/studio/http/proxy"), ("POST", "/api/studio/html/render"),
-                         ("POST", "/api/studio/latex/compile"), ("POST", "/api/auth/login"), ("GET", "/api/docker/containers")]:
+                         ("POST", "/api/studio/latex/compile"), ("POST", "/api/studio/exec/code"), ("POST", "/api/auth/login"), ("GET", "/api/docker/containers")]:
         status, _, _ = call(base, method, path, b"{}" if method == "POST" else None, {"Content-Type": "application/json"})
         check(f"blocked: {method} {path}", status == 404, status)
 

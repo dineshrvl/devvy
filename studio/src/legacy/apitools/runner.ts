@@ -1,8 +1,9 @@
 /**
  * Engines of the Code Executor.
  *  - browser: JavaScript in a Web Worker inside this app.
- *  - local:   the interpreters and compilers installed on this computer, started through the
- *             backend's shell route (POST /api/execute-script).
+ *  - local:   the interpreters and compilers installed on this computer, started by the backend
+ *             (POST /api/studio/exec/code: Windows, macOS and Linux alike). Older backends without
+ *             it get a bash script through POST /api/execute-script (macOS and Linux only).
  *  - piston / judge0: a code execution host from Connections that speaks one of those two APIs.
  * The backend's /api/code/execute route is not used: it returns a fixed "Hello, World!".
  */
@@ -47,6 +48,9 @@ export const LANGUAGES: Language[] = [
   { id: 'swift', name: 'Swift', monaco: 'swift', file: 'main.swift', piston: 'swift', judge0: /^Swift/, template: 'print("Hello, world!")\n', local: [{ needs: 'swift', run: 'swift {file}' }] },
   { id: 'lua', name: 'Lua', monaco: 'lua', file: 'main.lua', piston: 'lua', judge0: /^Lua/, template: 'print("Hello, world!")\n', local: [{ needs: 'lua', run: 'lua {file}' }] },
   { id: 'r', name: 'R', monaco: 'r', file: 'main.R', piston: 'rscript', judge0: /^R \(/, template: 'cat("Hello, world!\\n")\n', local: [{ needs: 'Rscript', run: 'Rscript {file}' }] },
+  { id: 'powershell', name: 'PowerShell', monaco: 'powershell', file: 'main.ps1', piston: 'powershell',
+    template: '$name = if ($args.Count) { $args[0] } else { "world" }\nWrite-Output "Hello, $name!"\n',
+    local: [{ needs: 'pwsh', run: 'pwsh -NoProfile -NonInteractive -File {file}' }, { needs: 'powershell', run: 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {file}' }] },
   { id: 'kotlin', name: 'Kotlin', monaco: 'kotlin', file: 'main.kt', piston: 'kotlin', judge0: /^Kotlin/, template: 'fun main() {\n    println("Hello, world!")\n}\n' },
   { id: 'csharp', name: 'C#', monaco: 'csharp', file: 'main.cs', piston: 'csharp', judge0: /^C# /, template: 'using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("Hello, world!");\n    }\n}\n' },
 ];
@@ -142,6 +146,12 @@ type PostJson = (path: string, body: unknown, signal?: AbortSignal) => Promise<a
 
 /** Commands from LOCAL_COMMANDS that exist on this computer. */
 export async function probeLocal(post: PostJson, signal?: AbortSignal): Promise<string[]> {
+  try {
+    const r = await post('/api/studio/exec/code/probe', { names: LOCAL_COMMANDS }, signal);
+    if (r && typeof r.found === 'object') return Object.keys(r.found).filter((s) => LOCAL_COMMANDS.includes(s));
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e;   // an older backend: ask its shell route below
+  }
   const r = await post('/api/execute-script', { script: probeScript() }, signal);
   return String(r?.output ?? '').split('\n').map((s) => s.trim()).filter((s) => LOCAL_COMMANDS.includes(s));
 }
@@ -151,6 +161,18 @@ export async function runLocal(post: PostJson, available: string[], r: RunReques
   const cmd = localCommand(lang, available);
   if (!cmd) throw new Error(`${lang.name} cannot run on this computer: ${lang.local?.length ? `none of ${lang.local.map((c) => c.needs).join(', ')} is installed` : 'no local command is known for it'}.`);
   const started = Date.now();
+  const timeout = Math.min(Math.max(Math.round(r.timeoutSec ?? 10), 1), 120);
+  let direct: any = null;
+  try {
+    direct = await post('/api/studio/exec/code', { file: lang.file, code: r.code, steps: cmd.run.split(' && '), stdin: r.stdin ?? '', args: r.args ?? [], env: r.env ?? {}, timeout }, r.signal);
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? '');
+    if ((e as Error)?.name === 'AbortError' || !/404|not found/i.test(msg) || /was not found on this computer/.test(msg)) throw e;
+  }
+  if (direct && typeof direct.stdout === 'string') {
+    return { stdout: direct.stdout, stderr: direct.stderr ?? '', exitCode: typeof direct.exitCode === 'number' ? direct.exitCode : null,
+      ms: typeof direct.durationMs === 'number' ? direct.durationMs : Date.now() - started, timedOut: !!direct.timedOut, note: `Ran with ${cmd.needs} on this computer` };
+  }
   const res = await post('/api/execute-script', { script: buildLocalScript(lang, cmd, r), env: r.env && Object.keys(r.env).length ? r.env : undefined }, r.signal);
   const { stdout, stderr } = splitOutput(String(res?.output ?? ''));
   const exitCode = typeof res?.exitCode === 'number' ? res.exitCode : null;
