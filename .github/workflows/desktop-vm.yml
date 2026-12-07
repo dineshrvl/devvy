@@ -44,5 +44,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN: ${{ github.run_number }}
         run: python3 deploy/build/publish.py out

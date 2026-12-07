@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Publish out/ as a GitHub Release marked latest (needs GH_TOKEN with contents: write, REPO, RUN).
+"""Publish out/ as a GitHub Release marked latest (needs GH_TOKEN with contents: write, and REPO).
 
-Standard library only: the runner may not have the gh CLI. The tag is v<version>-build.<run>, so
-each run is its own release and "latest" always names the newest build.
+Standard library only: the runner may not have the gh CLI. The tag is v<version>-build.<n>, where n
+is one more than the highest build number already released, so builds from any workflow (GitHub's
+machines or the VM, each with its own run count) never clash and "latest" is always the newest.
 """
 import json
 import os
@@ -13,9 +14,8 @@ import urllib.request
 from pathlib import Path
 
 out = Path(sys.argv[1])
-token, repo, run = os.environ["GH_TOKEN"], os.environ["REPO"], os.environ.get("RUN", "0")
+token, repo = os.environ["GH_TOKEN"], os.environ["REPO"]
 version = json.load(open("studio/src-tauri/tauri.conf.json"))["version"]
-tag = f"v{version}-build.{run}"
 api = f"https://api.github.com/repos/{repo}"
 
 
@@ -36,12 +36,37 @@ def call(method, url, data=None, ctype="application/json"):
             time.sleep(60 * (attempt + 1))
 
 
-notes = (f"Devvy Studio {version}, build {run}.\n\n"
-         "- Windows: Devvy-Studio_x64-setup.exe (not signed yet: Windows SmartScreen asks once; More info, then Run anyway)\n"
-         "- Linux: .deb (Debian, Ubuntu and derivatives)\n"
-         "- macOS: Devvy-Studio_aarch64.dmg (Apple Silicon) and Devvy-Studio_x64.dmg (Intel); not signed yet: right-click the app, Open (or System Settings, Privacy & Security, Open Anyway)\n"
-         "- The engine zips are what the VS Code extension downloads; engine.json lists them.\n\n"
-         "SHA256SUMS.txt has every file's checksum.")
+def next_build():
+    """One more than the highest -build.<n> among the releases."""
+    best, page = 0, 1
+    while True:
+        rels = call("GET", f"{api}/releases?per_page=100&page={page}")
+        for r in rels:
+            tail = r.get("tag_name", "").rpartition("-build.")[2]
+            if tail.isdigit():
+                best = max(best, int(tail))
+        if len(rels) < 100:
+            return best + 1
+        page += 1
+
+
+run = next_build()
+tag = f"v{version}-build.{run}"
+files = {f.name for f in out.iterdir()}
+lines = []
+if "Devvy-Studio_x64-setup.exe" in files:
+    lines.append("- Windows: Devvy-Studio_x64-setup.exe (not signed yet: Windows SmartScreen asks once; More info, then Run anyway)")
+if "Devvy-Studio_amd64.deb" in files:
+    lines.append("- Linux: Devvy-Studio_amd64.deb (Debian, Ubuntu and derivatives)")
+dmgs = [n for n, label in (("Devvy-Studio_aarch64.dmg", "Apple Silicon"), ("Devvy-Studio_x64.dmg", "Intel")) if n in files]
+if dmgs:
+    lines.append("- macOS: " + " and ".join(f"{n} ({'Apple Silicon' if 'aarch64' in n else 'Intel'})" for n in dmgs)
+                 + "; not signed yet: right-click the app, Open (or System Settings, Privacy & Security, Open Anyway)")
+if any(n.startswith("devvy-engine-") for n in files):
+    lines.append("- The engine zips are what the VS Code extension downloads; engine.json lists them.")
+if "devvy.vsix" in files:
+    lines.append("- devvy.vsix: the VS Code extension")
+notes = f"Devvy Studio {version}, build {run}.\n\n" + "\n".join(lines) + "\n\nSHA256SUMS.txt has every file's checksum."
 rel = call("POST", f"{api}/releases", {"tag_name": tag, "target_commitish": os.environ.get("GITHUB_SHA", "main"),
                                          "name": f"Devvy Studio {version} (build {run})", "body": notes,
                                          "draft": False, "prerelease": False, "make_latest": "true"})
