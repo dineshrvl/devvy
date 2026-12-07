@@ -108,6 +108,8 @@
 			}
 		}
 	}
+	# Only the website may show the app in a frame (its "try it here" window); no other site can.
+	header Content-Security-Policy "frame-ancestors 'self' https://{$SITE_HOST}"
 	# The stats counter lives with the website; the app loads it from its own address too.
 	handle /s.js {
 		root * /srv/site

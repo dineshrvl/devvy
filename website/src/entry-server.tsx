@@ -10,7 +10,10 @@ import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, toolP
 import { ToolPage } from './pages/ToolPage';
 import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
 
-export { STATIC_SCRIPT } from './pages/Layout';
+import { STATIC_SCRIPT as BASE_STATIC_SCRIPT } from './pages/Layout';
+import { tryScript } from './try';
+/** Static pages' only scripts: theme button and /tools/ filter, and the try-it window. */
+export const STATIC_SCRIPT = BASE_STATIC_SCRIPT + '\n  ' + tryScript(new URL(SITE.appUrl).origin);
 
 /** Used by scripts/prerender.mjs to write each page's HTML into dist/<path>/index.html. */
 export function render(path = '/'): string {

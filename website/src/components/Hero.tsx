@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Search, Sparkles } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS } from '../data/tools';
+import { TOOLS, categoryName } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
 import { Container, cn } from './ui';
 
@@ -12,6 +12,32 @@ const PROOF = [
   { icon: Sparkles, title: 'Free for life, no account', body: 'Every tool, unlimited. Pro for power users.', href: '/pricing/' },
   { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, macOS, Linux; works offline.', href: '/download/' },
 ];
+
+/** Under the replica: what the selected tab's tool is and does, and a way to run it for real, in a window over this page (try.ts). */
+function SelectedTool({ shell, hint }: { shell: ReturnType<typeof useShell>; hint: string }) {
+  const slug = shell.tabs.find((t) => t.id === shell.active)?.slug;
+  const t = slug ? TOOLS.tools.find((x) => x.slug === slug) : undefined;
+  if (!t) return <p className="mt-3 min-h-[20px] text-center text-xs text-fg-muted" aria-live="polite">{hint}</p>;
+  const modes = TOOLS.tools.filter((x) => x.tool === t.tool && x.kind === 'mode').length;
+  const href = `${SITE.appUrl}/?tool=${encodeURIComponent(t.slug)}`;
+  return (
+    <div className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-panel/70 px-4 py-3 sm:flex-row sm:items-center" aria-live="polite">
+      <div className="min-w-0 flex-1 text-left">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span className="font-semibold text-fg">{t.toolName}</span>
+          <span className="chip text-2xs">{categoryName(t.category)}</span>
+          {modes > 0 && <span className="text-2xs text-fg-subtle">{modes} tools in this screen</span>}
+          <span className="text-2xs text-fg-subtle">{t.needsBackend ? 'Runs on your machine (desktop, VS Code)' : 'Runs in your browser'}</span>
+        </div>
+        <p className="mt-1 line-clamp-2 text-xs leading-5 text-fg-muted">{hint || t.description}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <a href={`/tools/${t.slug}/`} className="btn-ghost h-8 px-3 py-0 text-xs">Guide</a>
+        <a href={href} data-try-label={`Devvy Studio · ${t.toolName}`} className="btn-primary h-8 px-3 py-0 text-xs">Try {t.toolName} live<ArrowRight size={13} /></a>
+      </div>
+    </div>
+  );
+}
 
 /** The top of the home page: headline, the two ways in, and the interactive app replica with its tour. */
 export function Hero() {
@@ -51,8 +77,8 @@ export function Hero() {
               </button>
             ))}
           </div>
-          <AppShell s={shell} height="h-[440px] sm:h-[500px]" />
-          <p className="mt-3 min-h-[20px] text-center text-xs text-fg-muted" aria-live="polite">{step !== null ? TOUR[step].hint : ''}</p>
+          <AppShell s={shell} height="h-[440px] sm:h-[560px] xl:h-[600px]" />
+          <SelectedTool shell={shell} hint={step !== null ? TOUR[step].hint : ''} />
         </div>
 
         <ul className="mx-auto mt-6 grid max-w-6xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
