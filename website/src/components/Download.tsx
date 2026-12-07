@@ -69,11 +69,22 @@ export function Download() {
                 <h3 className="text-lg font-semibold text-fg">Editor extension</h3>
               </div>
               <p className="mt-3 text-sm leading-6 text-fg-muted">For VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Run tools on your selection and open spreadsheets, PDFs, Word and PowerPoint files in Devvy’s viewers.</p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                <a href={ext.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-primary">VS Code Marketplace</a>
-                <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost">Open VSX</a>
-              </div>
-              <p className="mt-3 text-xs text-fg-subtle">Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</p>
+              {ext.listed ? (
+                <>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                    <a href={ext.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-primary">VS Code Marketplace</a>
+                    <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost">Open VSX</a>
+                  </div>
+                  <p className="mt-3 text-xs text-fg-subtle">Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</p>
+                </>
+              ) : (
+                <>
+                  <div className="mt-4">
+                    <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="btn-primary">Download the extension (.vsix)</a>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-fg-subtle">To install: in your editor open the Extensions view, choose the <b>…</b> menu, then <b>Install from VSIX…</b> and pick the file. Or run <code className="text-fg-muted">code --install-extension devvy.vsix</code>. Listings on the VS Code Marketplace and Open VSX are coming soon.</p>
+                </>
+              )}
             </div>
             <a href={SITE.appUrl} className="card group flex flex-1 items-center gap-4 p-5 transition-colors hover:border-accent/50">
               <div className="flex-1">

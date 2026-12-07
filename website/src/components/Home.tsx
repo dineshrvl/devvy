@@ -25,7 +25,9 @@ const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: stri
   {
     icon: Puzzle, title: 'Editor extension', body: 'Select text, press Ctrl+Alt+D and pick a tool. Spreadsheets, PDFs and Office files open in Devvy’s viewers.',
     detail: 'VS Code, Cursor, Windsurf and VSCodium',
-    cta: <a href={DOWNLOADS.extension.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-ghost h-9 py-0 text-sm">Get the extension</a>,
+    cta: DOWNLOADS.extension.listed
+      ? <a href={DOWNLOADS.extension.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-ghost h-9 py-0 text-sm">Get the extension</a>
+      : <a href="/download/" className="btn-ghost h-9 py-0 text-sm">Get the extension</a>,
   },
 ];
 
