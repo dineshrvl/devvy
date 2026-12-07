@@ -14,6 +14,7 @@ import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
+import { focusLabel, inFocus } from '~/core/functions';
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -132,7 +133,8 @@ function EntryRow({ slug, name, tool, sub, count, indent }: { slug: string; name
 function ToolsPane() {
   const s = useStore();
   const [q, setQ] = useState('');
-  const groups = useMemo(() => CATEGORIES.map((c) => ({ c, tools: allTools().filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [s.userTools]);
+  const follow = s.treeFocus && s.focus.length > 0;
+  const groups = useMemo(() => CATEGORIES.map((c) => ({ c, tools: allTools().filter((t) => t.category === c.id && (!follow || inFocus(t, s.focus))).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [s.userTools, follow, s.focus]);
   const hits = useMemo(() => searchEntries(q, 80), [q]);
   return (
     <>
@@ -142,6 +144,16 @@ function ToolsPane() {
           <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter tools" className="pl-7" aria-label="Filter tools" />
           {q && <button type="button" aria-label="Clear filter" onClick={() => setQ('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-fg-subtle hover:text-fg"><Icon name="X" size={12} /></button>}
         </div>
+        {s.focus.length > 0 && !q && (
+          <div className="mt-1.5 flex h-6 items-center gap-1 px-1 text-2xs text-fg-subtle">
+            <Icon name="Crosshair" size={11} className={follow ? 'text-accent' : ''} />
+            {follow
+              ? <><span className="min-w-0 truncate">Focus: <span className="text-fg-muted">{focusLabel(s.focus)}</span></span><span aria-hidden>·</span>
+                  <button type="button" onClick={() => s.set({ treeFocus: false })} className="shrink-0 text-accent hover:underline">Show all</button></>
+              : <><span className="shrink-0">All tools</span><span aria-hidden>·</span>
+                  <button type="button" onClick={() => s.set({ treeFocus: true })} title="Show only the tools in your Home focus" className="min-w-0 truncate text-accent hover:underline">Focus: {focusLabel(s.focus)}</button></>}
+          </div>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 scroll-thin">
         {q ? (hits.length ? hits.map((e) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.mode || e.slug !== e.tool.id ? e.tool.name : undefined} />)
@@ -200,6 +212,13 @@ export function ContentPane({ variables, myTools, collections }: { variables: Re
 
 export function TabBar() {
   const s = useStore();
+  /** Close every tab on one side of this one; this one becomes active if the active tab was closed. */
+  const closeSide = (id: string, side: 'left' | 'right') => {
+    const i = s.tabs.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const tabs = side === 'left' ? s.tabs.slice(i) : s.tabs.slice(0, i + 1);
+    s.set({ tabs, activeTabId: tabs.some((x) => x.id === s.activeTabId) ? s.activeTabId : id });
+  };
   const [editing, setEditing] = useState<string | null>(null);
   const drag = useRef<number | null>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -238,7 +257,7 @@ export function TabBar() {
               </ContextMenu.Trigger>
               <ContextMenu.Portal>
                 <ContextMenu.Content className="z-[90] min-w-[170px] rounded-lg bg-raised p-1 text-xs shadow-pop">
-                  {([['Rename', () => setEditing(t.id)], ['Duplicate', () => s.duplicateTab(t.id)], ['Close', () => s.closeTab(t.id)], ['Close others', () => s.closeOthers(t.id)], ['Close all', () => s.set({ tabs: [], activeTabId: null })]] as [string, () => void][]).map(([l, fn]) => (
+                  {([['Rename', () => setEditing(t.id)], ['Duplicate', () => s.duplicateTab(t.id)], ['Close', () => s.closeTab(t.id)], ['Close others', () => s.closeOthers(t.id)], ['Close tabs to the left', () => closeSide(t.id, 'left')], ['Close tabs to the right', () => closeSide(t.id, 'right')], ['Close all', () => s.set({ tabs: [], activeTabId: null })]] as [string, () => void][]).map(([l, fn]) => (
                     <ContextMenu.Item key={l} onSelect={fn} className="flex h-7 cursor-default items-center rounded-md px-2 text-fg outline-none data-[highlighted]:bg-hover">{l}</ContextMenu.Item>
                   ))}
                 </ContextMenu.Content>
