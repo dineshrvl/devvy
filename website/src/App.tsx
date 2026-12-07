@@ -2,7 +2,7 @@ import { Nav } from './components/Nav';
 import { Hero } from './components/Hero';
 import { Features } from './components/Features';
 import { ToolsList } from './components/ToolsList';
-import { BuyCoffee, Pricing } from './components/Pricing';
+import { Pricing, Sponsor } from './components/Pricing';
 import { Enterprise } from './components/Enterprise';
 import { RequestTool } from './components/RequestTool';
 import { Download } from './components/Download';
@@ -37,7 +37,7 @@ export default function App() {
         <Features />
         <ToolsList />
         <Pricing />
-        <BuyCoffee />
+        <Sponsor />
         <Enterprise />
         <RequestTool />
         <Download />

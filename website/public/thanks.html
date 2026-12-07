@@ -78,11 +78,11 @@
     '<li>Paste the key and choose <b>Activate</b>. It needs the internet once; after that Pro works offline.</li></ol>';
 
   function coffee(name) {
-    var body = 'Hello,\n\nI just bought a coffee' + (paymentId ? ' (payment ' + paymentId + ')' : '') +
+    var body = 'Hello,\n\nI just sponsored Devvy' + (paymentId ? ' (payment ' + paymentId + ')' : '') +
       '.\n\nGitHub username (for the supporter badge): \nRequest or issue to prioritise (link): \n';
-    var mail = 'mailto:' + CONTACT + '?subject=' + encodeURIComponent('Coffee supporter') + '&body=' + encodeURIComponent(body);
+    var mail = 'mailto:' + CONTACT + '?subject=' + encodeURIComponent('Devvy sponsor') + '&body=' + encodeURIComponent(body);
     show('<h1>Thank you' + (name ? ', ' + esc(name.split(' ')[0]) : '') + '! ☕</h1>' +
-      '<p>Your coffee keeps Devvy Studio free and open. It unlocks no features: it is a thank-you, and it moves one of your tool requests or bug reports to the front of the queue.</p>' +
+      '<p>Your sponsorship keeps Devvy Studio free and open. It unlocks no features: it is a thank-you, and it moves one of your tool requests or bug reports to the front of the queue.</p>' +
       '<p>If you did not add them when paying, send us your GitHub username (for the supporter badge) and a link to the request you want prioritised.</p>' +
       '<p><a class="btn" href="' + mail + '">Send my GitHub username and request</a></p>');
     forget();

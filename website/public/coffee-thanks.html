@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<!-- Razorpay's Buy me a coffee page redirects here after payment (docs/payments.md). -->
-<title>Thank you for the coffee · Devvy Studio</title>
+<!-- Razorpay's Sponsor button redirects here after payment (docs/payments.md). -->
+<title>Thank you for sponsoring · Devvy Studio</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   :root { --canvas: 10 11 13; --panel: 15 16 19; --raised: 22 24 28; --line: 34 37 43; --line-strong: 48 52 60;
@@ -47,10 +47,10 @@
 <body>
 <a href="/"><header><img src="/favicon.svg" alt=""><span>Devvy Studio</span></header></a>
 <main>
-  <h1>Thank you for the coffee! &#9749;</h1>
-  <p>Your coffee keeps Devvy Studio free and open. It unlocks no features: it is a thank-you, and it moves one of your tool requests or bug reports to the front of the queue.</p>
+  <h1>Thank you for sponsoring! &#10084;&#65039;</h1>
+  <p>Your sponsorship keeps Devvy Studio free and open. It unlocks no features: it is a thank-you, and it moves one of your tool requests or bug reports to the front of the queue.</p>
   <p>If you did not add them when paying, send us your GitHub username (for the supporter badge) and a link to the request or issue you want prioritised.</p>
-  <p><a class="btn" id="mail" href="mailto:hello@thedevvy.com?subject=Coffee%20supporter">Send my GitHub username and request</a></p>
+  <p><a class="btn" id="mail" href="mailto:hello@thedevvy.com?subject=Devvy%20sponsor">Send my GitHub username and request</a></p>
   <p class="note">Want automation, AI tool authoring and sync across devices too? That is <a href="/#pricing">Devvy Studio Pro</a>.</p>
 </main>
 <footer>Questions? <a href="mailto:hello@thedevvy.com">hello@thedevvy.com</a></footer>
@@ -58,9 +58,9 @@
 (function () {
   var id = new URLSearchParams(location.search).get('razorpay_payment_id') || '';
   if (!/^[A-Za-z0-9_]{1,40}$/.test(id)) id = '';
-  var body = 'Hello,\n\nI just bought a coffee' + (id ? ' (payment ' + id + ')' : '') +
+  var body = 'Hello,\n\nI just sponsored Devvy' + (id ? ' (payment ' + id + ')' : '') +
     '.\n\nGitHub username (for the supporter badge): \nRequest or issue to prioritise (link): \n';
-  document.getElementById('mail').href = 'mailto:hello@thedevvy.com?subject=' + encodeURIComponent('Coffee supporter') + '&body=' + encodeURIComponent(body);
+  document.getElementById('mail').href = 'mailto:hello@thedevvy.com?subject=' + encodeURIComponent('Devvy sponsor') + '&body=' + encodeURIComponent(body);
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 })();
 </script>

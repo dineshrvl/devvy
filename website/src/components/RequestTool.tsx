@@ -32,7 +32,7 @@ const WHY = [
 ];
 
 const PER_PLAN = [
-  { icon: ThumbsUp, plan: 'Free', text: 'Requests go to the public roadmap, where everyone can vote. A coffee moves one request to the front. New tools reach everyone for free.' },
+  { icon: ThumbsUp, plan: 'Free', text: 'Requests go to the public roadmap, where everyone can vote. Sponsors move one request to the front. New tools reach everyone for free.' },
   { icon: Zap, plan: 'Pro', text: 'All your requests go first, custom tools included, and you get new tools early.' },
   { icon: Building2, plan: 'Enterprise', text: 'We build custom tools for your workflow and ship them privately, to your company only.' },
 ];

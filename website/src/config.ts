@@ -44,10 +44,9 @@ export const DOWNLOADS = {
   },
 };
 
-/** Support pages. Buy me a coffee is a Razorpay Payment Page (docs/payments.md). */
+/** Sponsor Devvy: a Razorpay Payment Button (docs/payments.md). Its id is also RZP_COFFEE_PAGE_ID on the licence server. */
 export const SPONSOR = {
-  /** The Razorpay coffee Payment Page URL. Empty hides the coffee button until it is set. */
-  buyMeACoffee: '',
+  razorpayButtonId: 'pl_U90bGan0lYkxY0',
   githubSponsors: 'https://github.com/sponsors/dineshrvl',
 };
 
@@ -174,7 +173,7 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
   },
   {
     group: 'Requests', rows: [
-      { label: 'Request a tool', v: ['Public roadmap, votes; a coffee moves one request to the front', 'Prioritised, custom tools included', 'Custom tools built for you'] },
+      { label: 'Request a tool', v: ['Public roadmap, votes; sponsors move one request to the front', 'Prioritised, custom tools included', 'Custom tools built for you'] },
       { label: 'Custom tools shipped privately to your company only', v: [false, false, true] },
     ],
   },
@@ -190,16 +189,16 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
   },
   {
     group: 'Support', rows: [
-      { label: 'Support', v: ['Community (GitHub); coffee supporters get a priority reply', 'Prioritised, by email', 'Contracted, SLA'] },
+      { label: 'Support', v: ['Community (GitHub); sponsors get a priority reply', 'Prioritised, by email', 'Contracted, SLA'] },
     ],
   },
 ];
 
-/** What a Buy me a coffee supporter gets: a one-time thank-you that unlocks no features. Priority is
- * per coffee (one request or bug each); ongoing priority for everything stays a Pro benefit. */
+/** What a sponsor gets: a one-time thank-you that unlocks no features. Priority is per sponsorship
+ * (one request or bug each); ongoing priority for everything stays a Pro benefit. */
 export const COFFEE_PERKS = [
   'A Supporter badge: on the Supporters wall, in the app’s About page and next to your name on GitHub issues',
-  'Each coffee moves one tool request or bug report to the front of the queue',
+  'One tool request or bug report moved to the front of the queue',
   'A priority reply on that request',
   'A mention in the release notes',
 ]

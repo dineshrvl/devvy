@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Coffee, HardDrive, Heart, Minus } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Check, HardDrive, Heart, Minus } from 'lucide-react';
 import { COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
 import { Container, GithubMark, SectionHead, cn } from './ui';
 
@@ -99,7 +100,7 @@ function Comparison() {
   );
 }
 
-/** Supporters wall: names of people who bought a coffee. Empty until the first one. */
+/** Supporters wall: names of sponsors. Empty until the first one. */
 export function SupportersWall() {
   return (
     <div id="supporters" className="flex flex-col rounded-xl border border-line bg-canvas p-4">
@@ -113,9 +114,9 @@ export function SupportersWall() {
         </ul>
       ) : (
         <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong px-4 py-5 text-center">
-          <Coffee size={18} className="text-fg-subtle" />
+          <Heart size={18} className="text-danger" />
           <div className="text-sm font-semibold text-fg">Be the first</div>
-          <p className="text-xs leading-5 text-fg-muted">Buy a coffee and your name goes here and in the app’s About page.</p>
+          <p className="text-xs leading-5 text-fg-muted">Sponsor Devvy and your name goes here and in the app’s About page.</p>
         </div>
       )}
     </div>
@@ -158,28 +159,44 @@ export function Pricing() {
   );
 }
 
-/** Buy me a coffee: the way to support Devvy. One-time; everything is already free. */
-export function BuyCoffee() {
+/** Razorpay's Payment Button. React does not run <script> tags it renders, so the script is added
+ * to the form after mount, exactly as Razorpay's embed snippet would. */
+function RazorpayButton({ id }: { id: string }) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const f = form.current;
+    if (!f || f.querySelector('script')) return;
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/payment-button.js';
+    s.async = true;
+    s.dataset.payment_button_id = id;
+    f.appendChild(s);
+  }, [id]);
+  return <form ref={form} data-track="sponsor" className="min-h-[44px]" />;
+}
+
+/** Sponsor Devvy: the way to support it. One-time; everything in Free is already free. */
+export function Sponsor() {
   return (
-    <section id="coffee" className="border-t border-line py-24">
+    <section id="sponsor" className="border-t border-line py-24">
       <Container>
-        <SectionHead eyebrow="Buy me a coffee" title="Like Devvy? Buy me a coffee" center>
-          Devvy is built and offered with love, and Free stays unlimited for life. If it saves you time, a coffee
-          keeps it going: one-time, no subscription, no account.
+        <SectionHead eyebrow="Sponsor" title="Sponsor Devvy ❤️" center>
+          Devvy is built and offered with love, and Free stays unlimited for life. If it saves you time,
+          sponsoring keeps it going: one-time, any amount, no subscription, no account.
         </SectionHead>
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
           <div className="card flex flex-col gap-4 p-6 sm:flex-row">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warn/10 text-warn"><Coffee size={20} /></div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger"><Heart size={20} /></div>
             <div className="flex-1">
-              <div className="text-base font-semibold text-fg">Each coffee gets you</div>
+              <div className="text-base font-semibold text-fg">Every sponsor gets</div>
               <ul className="mt-3 space-y-2">
                 {COFFEE_PERKS.map((f) => (
                   <li key={f} className="flex gap-2.5 text-sm text-fg-muted"><Heart size={14} className="mt-1 shrink-0 text-danger" /><span>{f}</span></li>
                 ))}
               </ul>
-              <p className="mt-4 text-xs leading-5 text-fg-subtle">In the note, add your GitHub username and the link to your request or bug report, so we can find it.</p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {SPONSOR.buyMeACoffee && <a href={SPONSOR.buyMeACoffee} data-track="coffee" className="btn-primary"><Coffee size={16} />Buy me a coffee</a>}
+              <p className="mt-4 text-xs leading-5 text-fg-subtle">Add your GitHub username and the link to your request or bug report when you pay, so we can find it.</p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <RazorpayButton id={SPONSOR.razorpayButtonId} />
                 <a href={SPONSOR.githubSponsors} className="btn-ghost"><GithubMark size={15} />GitHub Sponsors</a>
               </div>
             </div>
