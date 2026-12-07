@@ -449,7 +449,7 @@ function GenericView({ t }: { t: ToolEntry }) {
       <a href={`${SITE.appUrl}/?tool=${encodeURIComponent(t.slug)}`} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-semibold text-accent-fg hover:bg-accent/90">
         Try {t.name} free
       </a>
-      <span className="text-2xs text-fg-subtle">{t.needsBackend ? (t.desktopOnly ? 'Free in the desktop app and VS Code: it works with your own computer.' : 'Pro: runs on your own machine, in the desktop app or VS Code.') : 'Free, no signup, runs in your browser.'}</span>
+      <span className="text-2xs text-fg-subtle">{t.needsBackend ? (t.desktopOnly ? 'Free in the desktop app and VS Code: it works with your own computer.' : 'Free, heavy tool: runs on your own machine, in the desktop app or VS Code.') : 'Free, no signup, runs in your browser.'}</span>
     </div>
   );
 }
@@ -517,7 +517,7 @@ export function AppShell({ s, className }: { s: Shell; className?: string }) {
   const drag = useRef<number | null>(null);
   const activeTab = s.tabs.find((t) => t.id === s.active);
   const t = activeTab ? tool(activeTab.slug) : undefined;
-  const runs = t ? (t.needsBackend ? (t.desktopOnly ? 'Desktop app and VS Code only: free there' : 'Pro: runs on your own machine, in the desktop app or VS Code')
+  const runs = t ? (t.needsBackend ? (t.desktopOnly ? 'Desktop app and VS Code only: free there' : 'Free, heavy tool: runs on your own machine, in the desktop app or VS Code')
     : t.usesBackendWhenAvailable ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded') : '';
   const paneTitle = RAIL.find((r) => r.id === s.pane)?.label;
 

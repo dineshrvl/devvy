@@ -21,7 +21,7 @@ function CatChip({ id, size = 20 }: { id: string; size?: number }) {
 
 function RunsWhere({ t, long }: { t: ToolEntry; long?: boolean }) {
   if (t.needsBackend && t.desktopOnly) return <span className="inline-flex items-center gap-1 text-info"><Monitor size={11} />{long ? 'Free in the desktop app and VS Code: it works with your own computer and accounts, which a web page cannot reach' : 'Desktop app & VS Code'}</span>;
-  if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Heavy tool: runs on your own machine with Pro, in the desktop app or VS Code' : 'Pro, on your machine'}</span>;
+  if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Heavy tool: free, runs on your own machine in the desktop app or VS Code' : 'Free, on your machine'}</span>;
   if (long && t.usesBackendWhenAvailable) return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />Runs in your browser; the desktop app can also use its built-in engine for big files</span>;
   return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />{long ? 'Runs in your browser: nothing is uploaded, no signup' : 'In browser'}</span>;
 }
@@ -129,7 +129,7 @@ export function ToolsList() {
       <Container>
         <SectionHead eyebrow="Explorer" title={`All ${TOOLS.total} tools`}>
           {TOOLS.browser} run entirely in your browser. {TOOLS.backend} are heavy tools (OCR, media, Office to PDF, certificate signing):
-          they are part of Pro and run on your own machine, in the desktop app or VS Code. {TOOLS.desktop} work with your own computer and accounts
+          they are free and run on your own machine, in the desktop app or VS Code. {TOOLS.desktop} work with your own computer and accounts
           (Docker, a shell, cloud files): they are free in the desktop app and VS Code. Click a tool for details.
         </SectionHead>
 
@@ -143,7 +143,7 @@ export function ToolsList() {
               {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={13} /></button>}
             </label>
             <div className="flex rounded-md border border-line bg-panel p-0.5 text-2xs font-medium" role="group" aria-label="Where it runs">
-              {([['all', 'All'], ['browser', 'In browser'], ['desktop', 'Desktop app'], ['backend', 'Pro']] as [Where, string][]).map(([v, l]) => (
+              {([['all', 'All'], ['browser', 'In browser'], ['desktop', 'Desktop app'], ['backend', 'Heavy tools']] as [Where, string][]).map(([v, l]) => (
                 <button key={v} type="button" aria-pressed={where === v} onClick={() => reset(() => setWhere(v))}
                   className={cn('rounded px-2.5 py-1', where === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
               ))}

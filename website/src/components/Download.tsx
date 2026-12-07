@@ -24,7 +24,7 @@ export function Download() {
     <section id="download" className="border-t border-line bg-panel/40 py-24">
       <Container>
         <SectionHead eyebrow="Download" title="On your desktop and in your editor" center>
-          The desktop app runs on your computer and works offline; with Pro, the heavy tools run there too.
+          The desktop app runs on your computer and works offline, heavy tools included, free.
           The extension brings the tools into VS Code and the editors built on it.
         </SectionHead>
 
@@ -54,7 +54,7 @@ export function Download() {
               })}
             </ul>
             <p className="mt-4 text-xs leading-5 text-fg-subtle">
-              Free to install. Pro adds the heavy tools (media, OCR, Office to PDF, background removal, PDF compression): activate a key and they set up in one click, on your own machine.
+              Free to install, with every tool. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
               <a href={DOWNLOADS.releasesPage} className="ml-1 text-accent hover:underline">All releases and checksums</a>
             </p>
           </div>

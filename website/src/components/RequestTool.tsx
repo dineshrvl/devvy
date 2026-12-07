@@ -32,8 +32,8 @@ const WHY = [
 ];
 
 const PER_PLAN = [
-  { icon: ThumbsUp, plan: 'Free', text: 'Requests go to the public roadmap, where everyone can vote. Shipped tools reach Free with the next release.' },
-  { icon: Zap, plan: 'Pro', text: 'Requests are prioritised, and new tools reach you as soon as they ship.' },
+  { icon: ThumbsUp, plan: 'Free', text: 'Requests go to the public roadmap, where everyone can vote. A coffee moves one request to the front. New tools reach everyone as soon as they ship.' },
+  { icon: Zap, plan: 'Pro', text: 'All your requests are prioritised, and you try new builds first.' },
   { icon: Building2, plan: 'Enterprise', text: 'We build custom tools for your workflow and ship them privately, to your company only.' },
 ];
 

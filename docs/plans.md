@@ -1,22 +1,25 @@
-# Plans: Free, Pro, Enterprise
+# Plans: Free (unlimited, for life), Pro, Enterprise
 
 The approved product, pricing and distribution model. Code, website and extension follow this file;
 change it first when the model changes.
 
 ## In one line each
 
-- **Free**: a complete toolkit for one person. Open source (AGPL). Optional "Buy me a coffee".
-- **Pro**: power for individuals: heavy files, automation, AI. Everything runs on the user's own
-  machine, so a Pro user costs us nothing to serve. $5 a month, or a one-time fee that includes a
-  year of updates and keeps working forever.
-- **Enterprise**: Devvy as the company's tool platform: shared workspaces, an org tool library with
-  governance, MCP for AI assistants, SSO and audit. Yearly contract priced by company size band, never per seat; self-hosted or hosted.
+Decided 7 December 2026: every tool is free; Pro is for automation and comfort at scale.
+
+- **Free: unlimited, free for life.** Every tool with unlimited use, heavy tools included, no
+  account. Open source (AGPL). "Built and offered with love." Optional Buy me a coffee.
+- **Pro: for power users** who automate, work across devices and want to back the project. $5 a
+  month, or the one-time Founder licence ($299; early bird $99) with a year of updates that keeps
+  working forever.
+- **Enterprise: for companies** that need central control, SSO, private custom tools or their own
+  brand. Yearly contract priced by company size band, never per seat; self-hosted or hosted.
 
 ## Who each licence is for
 
 | | Free | Pro | Enterprise |
 |---|---|---|---|
-| For | Anyone, including at work | One person who uses Devvy daily; bought by them or their employer, one licence per person | Companies and teams |
+| For | Everyone, including at work | Power users: one person who automates and uses several devices; bought by them or their employer | Companies that need central control or custom tools |
 | Licence | GNU AGPL v3 | Pro licence: one named person, up to 3 devices, commercial use | Commercial licence for the organisation, yearly, priced by company size band (no per-seat licences) |
 | Change the code and run it for others | Yes, publishing changes (AGPL) | Yes, publishing changes (AGPL) | Yes, changes can stay private |
 | White-labelling | | | ✓ |
@@ -25,44 +28,44 @@ change it first when the model changes.
 
 | | Free | Pro | Enterprise |
 |---|---|---|---|
-| All browser tools (text, JSON, data, code, most PDF and image tools) | ✓ | ✓ | ✓ |
+| Every browser tool (text, JSON, data, code, PDF and images), unlimited | ✓ | ✓ | ✓ |
+| Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression) | ✓ | ✓ | ✓ |
 | SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ | ✓ |
+| Office and Google Sheets linked to local files (desktop) | ✓ | ✓ | ✓ |
+| New tools as soon as they ship, no reinstall | ✓ | ✓ | ✓ |
 | Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
-| Collections and variables, saved on this device | ✓ | ✓ | ✓ |
-| Tool builder: write your own sandboxed tools (no AI), Workflows | ✓ | ✓ | ✓ |
-| New tools: arrive in the app as soon as they ship, no reinstall | With the next release | ✓ | ✓ |
-| Request a tool | Public roadmap, votes | Prioritised | Custom tools built for you |
-| Custom tools shipped privately to your company only | | | ✓ |
-| White-labelling: your name, logo and colours, your domain, your installers | | | ✓ |
-| Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression), one-click setup | | ✓ | ✓ |
+| Collections, variables, Workflows, tool builder (no AI) | ✓ | ✓ | ✓ |
 | Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
 | AI tool authoring with your own AI key | | ✓ | ✓ with review |
 | Sync across your devices through your own Drive, OneDrive or Dropbox | | ✓ | ✓ via the company server |
-| Office and Google Sheets linked to local files (desktop) | | ✓ | ✓ |
 | Split view, pinned tabs, saved tab sets | | ✓ | ✓ |
-| Early builds, vote on the roadmap | | ✓ | ✓ |
+| Early builds, vote on the roadmap; Supporter badge | | ✓ | ✓ |
+| Request a tool | Public roadmap, votes; a coffee prioritises one request | Prioritised | Custom tools built for you |
+| Custom tools shipped privately to your company only | | | ✓ |
+| White-labelling: your name, logo and colours, your domain, your installers | | | ✓ |
 | MCP server for Claude and other assistants, with policies | | | ✓ |
 | Team workspaces: shared collections, variables, workflows | | | ✓ |
 | Org tool library: publish to everyone, versions, staged rollout | | | ✓ |
 | Governance: approvals, duplicate detection, approved libraries, owners, expiry | | | ✓ |
 | SSO, SCIM, roles, audit log, policies | | | ✓ |
 | Managed desktop installs, central processing, self-hosting | | | ✓ |
-| Support | Community (GitHub) | Email, best effort | Contracted, SLA |
+| Support | Community (GitHub); coffee: priority reply | Email, best effort | Contracted, SLA |
 
-Rule of thumb: charge for what a company needs, never for what one person needs to do their work.
+Rule of thumb: never lock a tool. Charge for automation and comfort at scale (Pro) and for what a
+company needs (Enterprise).
 
 ## Tools are never finished
 
 Requirements change and new formats and trends appear all the time, so the catalogue keeps growing.
-That is part of what paid plans buy:
+Everyone gets them:
 
 - **Tool packs.** New tools ship as signed tool packs that the app downloads and adds without a
   reinstall (same sandboxed format as My tools; the signature means only Devvy, or for a private
-  pack the customer's own org key, can publish one). Pro and Enterprise get each new pack as soon as
-  it ships; Free gets those tools when they are folded into the next release.
+  pack the customer's own org key, can publish one). Every plan gets each new pack as soon as it
+  ships.
 - **Request a tool**, from the website or inside the app (palette "Request a tool", and when a
-  search finds nothing). Free requests go to the public roadmap where people vote; Pro requests
-  are prioritised; Enterprise can have custom tools built for it, shipped as a private pack that
+  search finds nothing). Free requests go to the public roadmap where people vote, and each coffee
+  prioritises one request; Pro requests are always prioritised; Enterprise can have custom tools built for it, shipped as a private pack that
   only its people receive.
 - **App updates**: the desktop app updates itself; the extension updates through the Marketplace;
   the web app is always current.
@@ -77,7 +80,7 @@ would undercut Pro). Each coffee gets:
 - one tool request or bug report moved to the front of the queue, with a priority reply;
 - a mention in the release notes.
 
-Pro keeps the ongoing benefits: priority on every request while subscribed, plus the power tools.
+Pro keeps the ongoing benefits: priority on every request while subscribed, plus automation and sync.
 Fulfilment is manual for now: match the Buy me a coffee note (GitHub username, request link) and
 add the label and the wall entry.
 

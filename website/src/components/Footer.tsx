@@ -20,7 +20,7 @@ export function Footer() {
             <div id="privacy" className="mt-6 max-w-sm rounded-xl border border-line bg-panel p-4">
               <div className="text-xs font-semibold text-fg">Privacy</div>
               <p className="mt-1.5 text-xs leading-5 text-fg-muted">
-                Tools run on your device. Files you open are not uploaded, stored or seen by us, and Pro’s heavy tools run on your own machine too.
+                Tools run on your device. Files you open are not uploaded, stored or seen by us, and the heavy tools run on your own machine too.
                 Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
               </p>
             </div>

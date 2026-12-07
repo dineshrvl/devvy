@@ -5,7 +5,8 @@ Status as of 6 December 2026. **Owner** marks what only you can do.
 ## Ready now
 
 - **Web app** (app.thedevvy.com): 825 browser tools, no signup, nothing uploaded.
-  - Pro tools say "Pro" in the app.
+  - Every tool is free (Free is unlimited, for life); only Pro features (batch and automation, AI
+    authoring, sync, split view) say "Pro", and most of them are still "coming soon".
   - Desktop-only tools say "free in the desktop app".
 - **Website** (thedevvy.com):
   - features, the full tool list with filters, and pricing with who each licence is for;
@@ -39,7 +40,7 @@ Status as of 6 December 2026. **Owner** marks what only you can do.
 |---|---|---|---|
 | 1 | Fix what tomorrow's test finds | Me | Send screenshots and notes |
 | 2 | GitHub billing lock | **Owner** | github.com/settings/billing, or support.github.com → Billing. It unblocks macOS builds in CI |
-| 3 | Payment links: Pro monthly and one-time | **Owner** | Then I wire up checkout, licence issuing and the launch price ($99, shown struck through as $299, for 3 weeks) |
+| 3 | Payment links: Pro monthly ($5) and the Founder licence ($99 early bird, was $299), plus the Buy me a coffee page | **Owner** | Then I wire up checkout and licence issuing |
 | 4 | Contact email that works: hello@thedevvy.com | **Owner** | Used by Request a tool, privacy, terms and Enterprise |
 | 5 | Buy me a coffee page name | **Owner** | Placeholder `buymeacoffee.com/devvy` today |
 | 6 | Decide: free online trial of heavy tools (keep or remove) | **Owner** | It shows only if accounts are switched on; today it is off |
@@ -55,7 +56,7 @@ The first audience can start without 3–7 if they get free use or free Pro keys
 | 9 | Google, Microsoft and Dropbox sign-in apps | **Owner**, then me | You register the apps (the privacy page URL is ready: thedevvy.com/privacy.html); I wire in the IDs. Until then, Cloud files and Sheets sync can't sign in |
 | 10 | Code signing | **Owner**, then me | Windows certificate (about $70–300/year) removes SmartScreen. Apple Developer ID ($99/year) removes the Gatekeeper warning and allows notarisation |
 | 11 | Publish the extension to the VS Code Marketplace and Open VSX | **Owner**, then me | Needs publisher accounts (free); listing copy is ready in docs/marketing |
-| 12 | Engine extras on first use: ffmpeg, Tesseract, LibreOffice, background-removal model | Me | Today Pro media, OCR and Office tools need these installed separately |
+| 12 | Engine extras on first use: ffmpeg, Tesseract, LibreOffice, background-removal model | Me | Today the media, OCR and Office tools need these installed separately |
 | 13 | macOS builds in CI | Me, once 2 is done | Today the .dmg is built on your Mac |
 | 14 | Auto-update of the desktop app (signed updates) | Me | Today the app shows "update available" with a link |
 | 15 | Private repo split (licence server, payments, business docs) | Me, with your OK | Do it before payments go live |

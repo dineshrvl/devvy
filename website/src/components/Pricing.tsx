@@ -1,15 +1,45 @@
+import { useState } from 'react';
 import { Check, Coffee, HardDrive, Heart, Minus } from 'lucide-react';
-import { COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, type Plan } from '../config';
+import { COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
 import { Container, GithubMark, SectionHead, cn } from './ui';
 
+type Billing = 'monthly' | 'once';
+
+function Price({ price, cadence, was, offer }: { price: string; cadence: string; was?: string; offer?: string }) {
+  const tbd = isPlaceholderPrice(price);
+  return (
+    <>
+      {offer && <div className="mt-4 inline-flex self-start rounded-full bg-warn/15 px-2 py-0.5 text-2xs font-semibold text-warn">{offer}</div>}
+      <div className={cn('flex flex-wrap items-baseline gap-2', offer ? 'mt-2' : 'mt-4')}>
+        {was && <s className="text-xl font-medium text-fg-subtle" aria-label={`was ${was}`}>{was}</s>}
+        <span className="text-4xl font-semibold tracking-tight text-fg">{price}</span>
+        {tbd && <span className="chip">set at launch</span>}
+      </div>
+      <div className="mt-1 text-xs text-fg-subtle">{cadence}</div>
+    </>
+  );
+}
+
 function PlanCard({ p }: { p: Plan }) {
+  const [billing, setBilling] = useState<Billing>('monthly');
+  const once = billing === 'once' && p.oneTime;
   return (
     <div className={cn('relative flex flex-col rounded-2xl border bg-panel p-6', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
-      {p.highlight && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-fg"><Heart size={10} />Built and offered with love</span>}
-      <div className="font-mono text-sm font-semibold text-fg">{p.name}</div>
-      <div className="mt-4 text-4xl font-semibold tracking-tight text-fg">{p.price}</div>
-      <div className="mt-1 text-xs text-fg-subtle">{p.cadence}</div>
-      <p className="mt-4 text-sm leading-6 text-fg-muted">{p.blurb}</p>
+      {p.highlight && <span className="absolute -top-3 left-6 rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-fg">For power users</span>}
+      {p.id === 'free' && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5 text-2xs font-semibold text-fg"><Heart size={10} className="text-danger" />Built and offered with love</span>}
+      <div className="flex items-center justify-between gap-3">
+        <div className="font-mono text-sm font-semibold text-fg">{p.name}</div>
+        {p.oneTime && (
+          <div className="flex rounded-md border border-line bg-canvas p-0.5 text-2xs font-medium" role="group" aria-label="Pro billing">
+            {([['monthly', 'Monthly'], ['once', 'One-time']] as [Billing, string][]).map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={billing === v} onClick={() => setBilling(v)}
+                className={cn('rounded px-2 py-0.5', billing === v ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:text-fg')}>{l}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {once ? <Price price={once.price} was={once.was} offer={once.offer} cadence={once.cadence} /> : <Price price={p.price} cadence={p.cadence} />}
+      <p className="mt-4 text-sm leading-6 text-fg-muted">{once ? once.detail : p.blurb}</p>
       <dl className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5">
         <div><dt className="inline font-medium text-fg">For: </dt><dd className="inline text-fg-muted">{p.audience}</dd></div>
         <div><dt className="inline font-medium text-fg">Licence: </dt><dd className="inline text-fg-muted">{p.licence}</dd></div>
@@ -22,6 +52,7 @@ function PlanCard({ p }: { p: Plan }) {
           </li>
         ))}
       </ul>
+      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.</div>}
       {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
       <a href={p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{p.cta.label}</a>
     </div>
@@ -39,25 +70,25 @@ function Comparison() {
   return (
     <div className="mt-6 overflow-hidden rounded-xl border border-line bg-panel">
       <div className="scroll-thin overflow-x-auto">
-        <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+        <table className="w-full min-w-[620px] border-collapse text-left text-xs">
           <caption className="sr-only">What each plan includes</caption>
           <thead>
             <tr className="border-b border-line bg-canvas">
               <th scope="col" className="px-4 py-3 font-mono text-2xs font-medium text-fg-subtle">{'// compare plans'}</th>
               {heads.map((h, i) => (
-                <th key={h} scope="col" className={cn('w-[24%] px-3 py-3 text-center font-mono text-xs font-semibold', i === 0 ? 'text-accent' : 'text-fg')}>{h}</th>
+                <th key={h} scope="col" className={cn('w-[17%] px-3 py-3 text-center font-mono text-xs font-semibold', i === 1 ? 'text-accent' : 'text-fg')}>{h}</th>
               ))}
             </tr>
           </thead>
           {COMPARISON.map((g) => (
             <tbody key={g.group}>
               <tr className="border-b border-line">
-                <th colSpan={3} scope="colgroup" className="bg-raised/60 px-4 py-1.5 font-mono text-2xs font-semibold uppercase tracking-wider text-fg-subtle">{g.group}</th>
+                <th colSpan={4} scope="colgroup" className="bg-raised/60 px-4 py-1.5 font-mono text-2xs font-semibold uppercase tracking-wider text-fg-subtle">{g.group}</th>
               </tr>
               {g.rows.map((r) => (
                 <tr key={r.label} className="border-b border-line last:border-0 hover:bg-hover/40">
                   <th scope="row" className="px-4 py-2.5 font-normal leading-5 text-fg-muted">{r.label}</th>
-                  {r.v.map((v, i) => <td key={i} className={cn('px-3 py-2.5 text-center', i === 0 && 'bg-accent/[0.04]')}><Mark v={v} /></td>)}
+                  {r.v.map((v, i) => <td key={i} className={cn('px-3 py-2.5 text-center', i === 1 && 'bg-accent/[0.04]')}><Mark v={v} /></td>)}
                 </tr>
               ))}
             </tbody>
@@ -95,18 +126,18 @@ export function Pricing() {
   return (
     <section id="pricing" className="border-t border-line py-24">
       <Container>
-        <SectionHead eyebrow="Pricing" title="Free, with love. Enterprise for your company." center>
-          Every tool and every feature is free for everyone, with no account and no catch. Companies that need
-          central control, SSO or custom tools built for their organisation talk to us.
+        <SectionHead eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center>
+          Every tool is free with unlimited use, including the heavy ones, with no account. Pro is for people who automate
+          and work across devices. Enterprise is for companies that need central control or custom tools.
         </SectionHead>
 
-        <div className="mx-auto mt-14 grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
           {PRICING.plans.map((p) => <PlanCard key={p.id} p={p} />)}
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-2 text-center text-sm text-fg-muted">
           <HardDrive size={15} className="shrink-0 text-accent" />
-          <span><span className="font-semibold text-fg">Everything runs on your machine.</span> It needs no Devvy server, and your files are never sent to us.</span>
+          <span><span className="font-semibold text-fg">Everything runs on your machine, in every plan.</span> It needs no Devvy server, and your files are never sent to us.</span>
         </div>
 
         <Comparison />
@@ -117,7 +148,7 @@ export function Pricing() {
             <div className="text-sm font-semibold text-fg">Open source</div>
             <p className="mt-1 text-sm leading-6 text-fg-muted">
               Devvy is free software under the <a className="text-accent hover:underline" href={LICENSING.agpl}>GNU AGPL v3</a>, on GitHub.
-              Enterprise features are under a separate <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
+              Pro and Enterprise features are under a separate <a className="text-accent hover:underline" href={LICENSING.commercial}>commercial licence</a>.
             </p>
           </div>
           <a href={SITE.github} className="btn-ghost shrink-0">View source</a>
@@ -133,8 +164,8 @@ export function BuyCoffee() {
     <section id="coffee" className="border-t border-line py-24">
       <Container>
         <SectionHead eyebrow="Buy me a coffee" title="Like Devvy? Buy me a coffee" center>
-          Devvy is built and offered with love, and it stays free. If it saves you time, a coffee keeps it
-          going: one-time, no subscription, no account.
+          Devvy is built and offered with love, and Free stays unlimited for life. If it saves you time, a coffee
+          keeps it going: one-time, no subscription, no account.
         </SectionHead>
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
           <div className="card flex flex-col gap-4 p-6 sm:flex-row">

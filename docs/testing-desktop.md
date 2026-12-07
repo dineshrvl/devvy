@@ -67,7 +67,8 @@ Check each of these:
       Merge PDFs.
 - [ ] **A desktop-only tool:** open Docker or Shell. It runs if Docker is installed; otherwise it
       says Docker is not reachable. It must never show a Pro lock.
-- [ ] **A Pro tool without a licence:** open OCR or Compress PDF. It shows "Pro" with Get Pro.
+- [ ] **A heavy tool without a licence:** open OCR or Compress PDF. It runs, free, with no Pro lock.
+      If a program it needs is missing (Tesseract for OCR), it says what to install.
 - [ ] Settings → Backend shows the engine's address.
 
 ## 4. Life cycle
@@ -101,6 +102,6 @@ Check each of these:
 
 - **Not signed:** SmartScreen on Windows, Gatekeeper on macOS. Signing is the next step: a Windows
   code-signing certificate, and an Apple Developer ID at $99/year.
-- **Pro tools need external programs:** ffmpeg (video and audio), Tesseract (OCR) and LibreOffice
+- **Heavy tools need external programs:** ffmpeg (video and audio), Tesseract (OCR) and LibreOffice
   (Office to PDF) are not bundled yet. Without them those tools say what is missing.
 - **Background removal:** its AI model is not in the engine yet.
