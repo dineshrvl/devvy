@@ -48,7 +48,7 @@ export function TopBar() {
           <div className="w-[130px]"><Select value={s.activeEnvId ?? ''} onChange={(v) => s.set({ activeEnvId: v })} choices={s.envs.map((e) => ({ value: e.id, label: e.name }))} /></div>
         </Tip>
         <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
-        <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={() => s.set({ theme: s.theme === 'dark' ? 'light' : 'dark' })} />
+        <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} />
         <IconButton label="Settings" icon="Settings" onClick={() => s.set({ settingsOpen: true })} />
         <AccountButton />
       </div>

@@ -48,6 +48,6 @@ export function connectHost() {
   startHost({
     open,
     run,
-    theme: (theme) => { if (useStore.getState().theme !== theme) useStore.setState({ theme }); },
+    theme: (theme) => { const st = useStore.getState(); if (st.theme !== theme) st.pickTheme(theme === 'light' ? st.lightTheme : st.darkTheme); },
   });
 }

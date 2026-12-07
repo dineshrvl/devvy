@@ -28,7 +28,20 @@ export default function App() {
   const visited = useRef(new Set<string>());
   if (s.activeTabId) visited.current.add(s.activeTabId);
 
-  useEffect(() => { document.documentElement.classList.toggle('dark', s.theme === 'dark'); }, [s.theme]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', s.theme === 'dark');
+    if (s.activeTheme === 'dark' || s.activeTheme === 'light') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', s.activeTheme);
+    root.style.colorScheme = s.theme;
+  }, [s.theme, s.activeTheme]);
+  // "Follow system": re-resolve when the system switches between light and dark.
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const on = () => useStore.getState().applyTheme();
+    on();
+    mq?.addEventListener?.('change', on);
+    return () => mq?.removeEventListener?.('change', on);
+  }, []);
 
   // Inside an editor (the VS Code extension): files, downloads and theme go through the editor.
   useEffect(() => { connectHost(); }, []);

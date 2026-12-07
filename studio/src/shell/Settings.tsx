@@ -10,6 +10,8 @@ import { useStore } from '~/state/store';
 import { BACKEND_URL } from '~/platform/api';
 import { Button, Icon, IconButton, Kbd, Segmented } from '~/components/ui';
 import { RestartEngine } from './RestartEngine';
+import { THEMES, type ThemeDef } from '~/state/themes';
+import { cn } from '~/lib/util';
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -34,9 +36,7 @@ export function Settings() {
             <LicencePanel />
             <ToolPacksSection />
             <BrandSection />
-            <Row title="Theme" hint="Editors follow the app theme.">
-              <Segmented value={s.theme} onChange={(v) => s.set({ theme: v })} items={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
-            </Row>
+            <ThemePicker />
             <Row title="Clicking a tool" hint="In the side panel. Ctrl/Cmd-click does the other. Duplicate a tab from its menu.">
               <Segmented value={s.toolClick ?? 'new'} onChange={(v) => s.set({ toolClick: v })} items={[{ value: 'new', label: 'New tab' }, { value: 'reuse', label: 'Its open tab' }]} />
             </Row>
@@ -73,6 +73,64 @@ function Row({ title, hint, children }: { title: string; hint?: React.ReactNode;
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0"><div className="text-xs font-medium text-fg">{title}</div>{hint && <div className="truncate text-2xs text-fg-subtle">{hint}</div>}</div>
       <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/** A tiny picture of the app in a theme: top bar, side panel, a line of text and the accent. */
+function Swatch({ t }: { t: ThemeDef }) {
+  const w = t.swatch;
+  return (
+    <span aria-hidden className="block h-[46px] w-full overflow-hidden rounded-md" style={{ background: w.canvas, boxShadow: `inset 0 0 0 1px ${w.line}` }}>
+      <span className="flex h-full">
+        <span className="h-full w-[26%]" style={{ background: w.canvas, borderRight: `1px solid ${w.line}` }}>
+          <span className="mx-1.5 mt-2 block h-1 rounded-full" style={{ background: w.accent }} />
+          <span className="mx-1.5 mt-1 block h-1 rounded-full" style={{ background: w.muted }} />
+          <span className="mx-1.5 mt-1 block h-1 w-2/3 rounded-full" style={{ background: w.muted }} />
+        </span>
+        <span className="h-full flex-1 p-1.5" style={{ background: w.panel }}>
+          <span className="block h-1.5 w-3/4 rounded-full" style={{ background: w.fg }} />
+          <span className="mt-1 block h-1 w-1/2 rounded-full" style={{ background: w.muted }} />
+          <span className="mt-1.5 flex gap-1">
+            <span className="block h-2.5 w-6 rounded-sm" style={{ background: w.accent }} />
+            <span className="block h-2.5 w-6 rounded-sm" style={{ background: w.raised, boxShadow: `inset 0 0 0 1px ${w.line}` }} />
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** Theme cards with previews, and "follow system" (uses the last dark and light theme picked). */
+function ThemePicker() {
+  const s = useStore();
+  const system = s.appTheme === 'system';
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0"><div className="text-xs font-medium text-fg">Theme</div><div className="truncate text-2xs text-fg-subtle">Editors and charts follow it. The sun/moon button switches between your dark and light theme.</div></div>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-2xs text-fg-muted">
+          <input type="checkbox" checked={system} onChange={(e) => s.pickTheme(e.target.checked ? 'system' : s.activeTheme)} className="accent-[rgb(var(--accent))]" />
+          Follow system (light/dark)
+        </label>
+      </div>
+      <div role="radiogroup" aria-label="Theme" className="mt-2.5 grid grid-cols-4 gap-2">
+        {THEMES.map((t) => {
+          const on = system ? (t.dark ? s.darkTheme : s.lightTheme) === t.id : s.appTheme === t.id;
+          return (
+            <button key={t.id} type="button" role="radio" aria-checked={on} title={t.blurb}
+              onClick={() => { if (!system) return s.pickTheme(t.id); s.set(t.dark ? { darkTheme: t.id } : { lightTheme: t.id }); s.applyTheme(); }}
+              className={cn('rounded-lg border p-1.5 text-left transition-colors', on ? 'border-accent bg-accent/10' : 'border-line hover:border-line-strong')}>
+              <Swatch t={t} />
+              <span className="mt-1 flex items-center gap-1 text-2xs">
+                <span className={cn('truncate', on ? 'text-fg' : 'text-fg-muted')}>{t.name}</span>
+                {system && on && <span className="ml-auto shrink-0 text-[10px] text-fg-subtle">{t.dark ? 'dark' : 'light'}</span>}
+                {!system && on && <span className="ml-auto shrink-0 text-accent"><Icon name="Check" size={11} /></span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
