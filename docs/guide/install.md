@@ -205,10 +205,29 @@ In it you will find, among other things:
 - `logs/engine.log`: the engine's log, useful for bug reports;
 - `engine.json`: the address of the running engine and its private key (do not share this file);
 - your licence activation, if you have Pro;
-- `devvy.db`: workflow schedules and their run history;
+- `devvy.db`: your saved data (see below), and workflow schedules with their run history;
 - OCR languages you have downloaded.
 
-Your tabs, favourites, recent tools, variables, your own tools and workflows are kept in the
-app's own storage on this device, not on any server. In the web app that is your browser's
-storage for app.thedevvy.com. Collections are saved on this device too: through the engine when
-it is running, otherwise in the same app storage.
+### Where your data is saved
+
+In the desktop app and VS Code, your data is saved in `devvy.db` in that folder, like Postman or
+Insomnia keep theirs: API collections, environments and history, workflows with their versions and
+runs, tabs, favourites, recent tools, variables, your own tools and each tool's last state. The
+window keeps a fast copy and every change is written to the database straight away.
+
+- The desktop app and VS Code on the same computer share it, so you see the same collections and
+  workflows in both.
+- Clearing the app's storage, reinstalling or uninstalling does not remove it: the folder is kept.
+  To start over, close Devvy and delete `devvy.db`. To back it up, copy the file.
+- If the engine is not running when the app starts, the app works from its own copy and catches
+  up with the database once the engine is back.
+
+Passwords, tokens and API keys you type into a request in the API client are not written to the
+database or to the app's storage: they stay in memory until you close the app. To keep a credential,
+save it as a secret variable in an environment and write `{{token}}` in the field. Secret variables
+are saved with your environments, like Postman's: hidden on screen, but stored on this computer in
+plain text, so keep the data folder private.
+
+The web app (app.thedevvy.com) keeps your data in your browser's storage for that site, on your
+device only. Nothing is kept on our servers. Use Export in the API client and in Workflows to keep
+a copy as a file.

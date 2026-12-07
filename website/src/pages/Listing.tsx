@@ -3,7 +3,7 @@ import { TOOLS, categoryTools } from '../data/tools';
 import { CatChip } from '../components/ToolsList';
 import { CAT, catIcon } from '../components/mockups/AppShell';
 import { Breadcrumbs, Layout, MoreStrip } from './Layout';
-import { CATEGORY_BLURB, categoryPath, categoryTree, functionHeading, functionPath, functionTree, functionsOf, toolIconName, toolPath, type Page } from './model';
+import { CATEGORY_BLURB, categoryPath, categoryTree, functionHeading, functionPath, functionTree, functionsOf, toolIconName, toolPath, tryAttrs, type Page } from './model';
 
 /** Words the /tools/ filter matches against (lowercase). */
 const key = (p: Page) => [p.seoName, p.t.name, p.t.toolName, p.slug.replace(/-/g, ' '), p.t.category, ...p.keywords].join(' ').toLowerCase();
@@ -26,7 +26,7 @@ function TrayTile({ screen, modes }: { screen: Page; modes: Page[] }) {
   const title = modes.length ? `${screen.seoName}: ${modes.map((m) => m.t.name).join(', ')}` : screen.t.description;
   return (
     <li data-k={k} data-f={functionsOf(screen.t.tool).join(' ')} data-n={1 + modes.length}>
-      <a href={toolPath(screen.slug)} title={title}
+      <a href={toolPath(screen.slug)} {...tryAttrs(screen)} title={title}
         className="group relative flex h-full flex-col items-center gap-2 rounded-lg border border-transparent px-1.5 py-3 text-center hover:border-line hover:bg-panel">
         <ToolIcon p={screen} />
         <span className="line-clamp-2 text-[11.5px] leading-tight text-fg-muted group-hover:text-fg">{screen.t.toolName}</span>
@@ -69,7 +69,7 @@ export function CategoryPage({ id, name }: { id: string; name: string }) {
       <div className="mt-10 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {tree.map(({ screen, modes }) => (
           <section key={screen.slug} className="rounded-xl border border-line bg-panel p-4">
-            <a href={toolPath(screen.slug)} className="group flex items-start gap-3">
+            <a href={toolPath(screen.slug)} {...tryAttrs(screen)} className="group flex items-start gap-3">
               <ToolIcon p={screen} size={32} />
               <span className="min-w-0">
                 <h2 className="text-sm font-semibold tracking-tight text-fg group-hover:text-accent">{screen.seoName}</h2>
@@ -79,7 +79,7 @@ export function CategoryPage({ id, name }: { id: string; name: string }) {
             {modes.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {modes.map((m) => (
-                  <li key={m.slug}><a href={toolPath(m.slug)} title={m.t.description}
+                  <li key={m.slug}><a href={toolPath(m.slug)} {...tryAttrs(m)} title={m.t.description}
                     className="block rounded-md border border-line bg-canvas px-2 py-0.5 text-[11.5px] text-fg-muted hover:border-accent/50 hover:text-accent">{m.t.name}</a></li>
                 ))}
               </ul>

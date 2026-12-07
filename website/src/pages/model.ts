@@ -31,6 +31,8 @@ export const functionsOf = (slug: string) => PAGES[slug]?.functions ?? [];
 /** "Free tools for data analysts": the function page's heading. */
 export const functionHeading = (f: { audience: string }) => `Free tools for ${f.audience}`;
 export const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
+/** On a tool link: a click opens the tool's details and the app together, in one window (try.ts). */
+export const tryAttrs = (p: { slug: string; seoName: string }) => ({ 'data-try-app': appLink(p.slug), 'data-try-label': p.seoName });
 export const docsLink = (category: string) => `${SITE.github}/blob/main/docs/tools/${category}.md`;
 
 export interface Page {

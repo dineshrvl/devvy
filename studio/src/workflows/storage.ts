@@ -4,6 +4,7 @@
  * in-memory store is used, so nothing persists but everything works.
  */
 import type { Workflow } from './model';
+import { changed, registerAdapter } from '~/platform/persist';
 
 export interface StepRecord {
   status: string; ms?: number; attempts?: number; error?: string; note?: string; logs: string[];
@@ -69,6 +70,33 @@ function idbBackend(): Backend {
 }
 
 let backend: Backend = typeof indexedDB !== 'undefined' ? idbBackend() : memoryBackend();
+
+/** Each record's key in its store, as the database on this computer knows it (platform/persist.ts). */
+const recordKey = (store: string, v: any) => (store === 'versions' ? `${v.workflowId}:${v.savedAt}` : String(v.id));
+const STORES = ['workflows', 'versions', 'runs'];
+async function put(store: string, value: unknown) { await backend.put(store, value); changed(`wf.${store}`, recordKey(store, value), value); }
+async function del(store: string, key: IDBValidKey) {
+  await backend.del(store, key);
+  changed(`wf.${store}`, Array.isArray(key) ? key.join(':') : String(key), null);
+}
+
+/** Workflows, versions and runs take part in the saved data on this computer. Call before startPersistence. */
+export function registerWorkflowPersistence(): void {
+  registerAdapter('wf.', {
+    async list() {
+      const out: { ns: string; key: string; value: unknown }[] = [];
+      for (const s of STORES) for (const v of await backend.getAll<any>(s)) out.push({ ns: `wf.${s}`, key: recordKey(s, v), value: v });
+      return out;
+    },
+    async apply(ns, key, value) {
+      const store = ns.slice(3);
+      if (!STORES.includes(store)) return;
+      if (value !== null && value !== undefined) { await backend.put(store, value); return; }
+      if (store === 'versions') { const i = key.lastIndexOf(':'); await backend.del(store, [key.slice(0, i), Number(key.slice(i + 1))]); }
+      else await backend.del(store, key);
+    },
+  });
+}
 /** Tests: start from an empty in-memory store. */
 export function useMemoryStorage() { backend = memoryBackend(); }
 
@@ -83,20 +111,20 @@ export async function saveWorkflow(wf: Workflow, opts: { version?: boolean } = {
   // Blobs (files pinned on a step) cannot be stored reliably everywhere; pinned data stays in memory.
   const { pinned: _p, ...clean } = wf as Workflow & { pinned?: unknown };
   const stored = { ...clean, steps: wf.steps.map(({ pinned: _x, ...s }) => s) } as Workflow;
-  await backend.put('workflows', stored);
+  await put('workflows', stored);
   const last = lastVersion.get(wf.id) ?? 0;
   if (opts.version || Date.now() - last > 60_000) {
     lastVersion.set(wf.id, Date.now());
-    await backend.put('versions', { workflowId: wf.id, savedAt: Date.now(), workflow: stored } satisfies VersionRecord);
+    await put('versions', { workflowId: wf.id, savedAt: Date.now(), workflow: stored } satisfies VersionRecord);
     const all = (await backend.getAll<VersionRecord>('versions')).filter((v) => v.workflowId === wf.id).sort((a, b) => b.savedAt - a.savedAt);
-    for (const v of all.slice(KEEP_VERSIONS)) await backend.del('versions', [v.workflowId, v.savedAt]);
+    for (const v of all.slice(KEEP_VERSIONS)) await del('versions', [v.workflowId, v.savedAt]);
   }
 }
 
 export async function deleteWorkflow(id: string): Promise<void> {
-  await backend.del('workflows', id);
-  for (const v of (await backend.getAll<VersionRecord>('versions')).filter((x) => x.workflowId === id)) await backend.del('versions', [v.workflowId, v.savedAt]);
-  for (const r of (await backend.getAll<RunRecord>('runs')).filter((x) => x.workflowId === id)) await backend.del('runs', r.id);
+  await del('workflows', id);
+  for (const v of (await backend.getAll<VersionRecord>('versions')).filter((x) => x.workflowId === id)) await del('versions', [v.workflowId, v.savedAt]);
+  for (const r of (await backend.getAll<RunRecord>('runs')).filter((x) => x.workflowId === id)) await del('runs', r.id);
 }
 
 export async function listVersions(id: string): Promise<VersionRecord[]> {
@@ -104,9 +132,9 @@ export async function listVersions(id: string): Promise<VersionRecord[]> {
 }
 
 export async function saveRun(r: RunRecord): Promise<void> {
-  await backend.put('runs', r);
+  await put('runs', r);
   const all = (await backend.getAll<RunRecord>('runs')).filter((x) => x.workflowId === r.workflowId).sort((a, b) => b.startedAt - a.startedAt);
-  for (const old of all.slice(KEEP_RUNS)) await backend.del('runs', old.id);
+  for (const old of all.slice(KEEP_RUNS)) await del('runs', old.id);
 }
 
 export async function listRuns(workflowId: string): Promise<RunRecord[]> {
@@ -114,5 +142,5 @@ export async function listRuns(workflowId: string): Promise<RunRecord[]> {
 }
 
 export async function clearRuns(workflowId: string): Promise<void> {
-  for (const r of await listRuns(workflowId)) await backend.del('runs', r.id);
+  for (const r of await listRuns(workflowId)) await del('runs', r.id);
 }

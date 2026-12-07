@@ -42,8 +42,9 @@ DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
 STATS_PATHS = frozenset({"/api/hit", "/api/hit.gif", "/api/stats", "/api/stats.csv"})
 STATS_MAX_BYTES = 4096
 # Areas that run code or reach other machines for the caller. Never served publicly, even if
-# DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy).
-NEVER_PUBLIC = ("exec", "ssh", "http")
+# DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy), and
+# store (the app's saved data on this computer: the public server keeps no one's data).
+NEVER_PUBLIC = ("exec", "ssh", "http", "store")
 WRITE_METHODS = {"POST", "PUT", "PATCH"}
 
 

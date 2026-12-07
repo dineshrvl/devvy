@@ -4,8 +4,11 @@
  * installTry() (main.tsx) and the static tool pages get the same function as an inline script
  * (TRY_SCRIPT, written by prerender). Plain DOM, no React, no dependencies.
  *
+ * A tool link in the listings (data-try-app) opens the same window with the tool's details beside
+ * the app: they are read from the tool's own page, so there is one source for them.
+ *
  * Not on small screens (the app needs the room) and not for Ctrl/Cmd/Shift/middle clicks: those
- * open the app normally. The app allows being framed only by the website (Caddyfile, frame-ancestors).
+ * open the app (or the tool's page) normally. The app allows being framed only by the website (Caddyfile, frame-ancestors).
  */
 export function installTry(appOrigin: string): void {
   if ((window as unknown as { __devvyTry?: boolean }).__devvyTry) return;
@@ -18,8 +21,8 @@ export function installTry(appOrigin: string): void {
     document.documentElement.style.overflow = '';
     if (lastFocus instanceof HTMLElement) lastFocus.focus();
   };
-  const open = (href: string, label: string) => {
-    lastFocus = document.activeElement;
+  const open = (href: string, label: string, details?: string) => {
+    if (box) { box.remove(); box = null; } else lastFocus = document.activeElement;
     box = document.createElement('div');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
@@ -46,7 +49,36 @@ export function installTry(appOrigin: string): void {
     frame.title = 'Devvy Studio';
     frame.allow = 'clipboard-read; clipboard-write; fullscreen';
     frame.style.cssText = 'flex:1;width:100%;border:0;background:#0b1215';
-    panel.append(bar, frame);
+    if (details) {
+      // The tool's details on the left, read from its page (its article, without the links around it).
+      const body = document.createElement('div');
+      body.style.cssText = 'flex:1;display:flex;min-height:0';
+      const side = document.createElement('aside');
+      side.style.cssText = 'width:min(380px,34%);flex-shrink:0;overflow:auto;padding:18px 20px;border-right:1px solid rgba(255,255,255,.08);background:#0e171b';
+      side.className = 'scroll-thin devvy-try-side';
+      if (!document.getElementById('devvy-try-css')) {
+        const css = document.createElement('style');
+        css.id = 'devvy-try-css';
+        css.textContent = '.devvy-try-side h1{font-size:20px;line-height:1.25}.devvy-try-side h2{font-size:15px;margin-top:22px}'
+          + '.devvy-try-side p,.devvy-try-side li{font-size:13px;line-height:1.6}.devvy-try-side pre{max-height:180px;font-size:11.5px}'
+          + '.devvy-try-side .mt-6{margin-top:14px}.devvy-try-side img,.devvy-try-side [class*="h-[48px]"]{max-width:36px}';
+        document.head.append(css);
+      }
+      side.textContent = 'Loading…';
+      fetch(details).then((r) => r.text()).then((html) => {
+        const art = new DOMParser().parseFromString(html, 'text/html').querySelector('article');
+        if (!art) { side.remove(); return; }
+        art.querySelectorAll('[data-try-skip], script').forEach((n) => n.remove());
+        side.textContent = '';
+        side.append(...Array.from(art.childNodes).map((n) => document.importNode(n, true)));
+        const more = document.createElement('a');
+        more.href = details; more.textContent = 'Full page for this tool →'; more.setAttribute('data-no-try', '');
+        more.style.cssText = 'display:inline-block;margin-top:18px;color:#22d3ee;font-size:13px;text-decoration:none';
+        side.append(more);
+      }).catch(() => side.remove());
+      body.append(side, frame);
+      panel.append(bar, body);
+    } else panel.append(bar, frame);
     box.append(panel);
     box.addEventListener('click', (e) => { if (e.target === box) close(); });
     document.body.append(box);
@@ -60,6 +92,8 @@ export function installTry(appOrigin: string): void {
     if (window.innerWidth < 900) return;
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (!a || a.target === '_blank' || a.hasAttribute('data-no-try')) return;
+    const app = a.getAttribute('data-try-app');
+    if (app) { e.preventDefault(); open(app, a.getAttribute('data-try-label') || 'Devvy Studio', a.href); return; }
     let u: URL;
     try { u = new URL(a.href, location.href); } catch { return; }
     if (u.origin !== appOrigin) return;

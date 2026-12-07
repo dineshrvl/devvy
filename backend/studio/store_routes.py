@@ -1,0 +1,105 @@
+"""The app's saved data on this computer: collections, environments, history, workflows, settings.
+
+Like Postman or Insomnia, the desktop app and the VS Code extension keep their data in a database
+in the app's data folder (<data dir>/devvy.db, the same SQLite file as schedules), not only in the
+window's own storage. Both share it, so the same collections and workflows appear in each, and
+clearing the window's storage loses nothing.
+
+The app keeps a fast copy in the window and writes every change here (studio/src/platform/persist.ts).
+Each item is (namespace, key) -> value with the time it was changed; the newer change wins, and a
+deletion is kept as a tombstone so it reaches the other copy too.
+
+    GET  /api/studio/store?since=<ms>   every item changed after `since` (all of them without it)
+    POST /api/studio/store              {items: [{ns, key, value | null, updated}]}: save the newer ones
+
+Engine only: refused on the public server (DEVVY_PUBLIC=1), which never keeps anyone's data, and
+not on its allowlist (public_guard.py NEVER_PUBLIC).
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from typing import Any, List, Optional
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from .exec_routes import refuse_public
+
+router = APIRouter(prefix="/store", tags=["studio-store"])
+
+MAX_ITEM = 20 * 1024 * 1024   # one value, as JSON text
+MAX_BATCH = 2000
+_lock = threading.Lock()
+
+
+def _connect() -> sqlite3.Connection:
+    from scheduling.store import db_path  # the engine's database file (<data dir>/devvy.db)
+    path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(path), timeout=15)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("""CREATE TABLE IF NOT EXISTS devvy_app_store (
+        ns TEXT NOT NULL, key TEXT NOT NULL, value TEXT, updated REAL NOT NULL, deleted INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (ns, key))""")
+    con.execute("CREATE INDEX IF NOT EXISTS devvy_app_store_by_time ON devvy_app_store (updated)")
+    return con
+
+
+def _q(fn):
+    with _lock:
+        con = _connect()
+        try:
+            out = fn(con)
+            con.commit()
+            return out
+        finally:
+            con.close()
+
+
+class Item(BaseModel):
+    ns: str = Field(min_length=1, max_length=40)
+    key: str = Field(min_length=1, max_length=400)
+    value: Optional[Any] = None       # None: deleted
+    updated: float = Field(ge=0)      # milliseconds since 1970, set by the app when it changed
+
+
+class Batch(BaseModel):
+    items: List[Item] = Field(max_length=MAX_BATCH)
+
+
+@router.get("")
+async def read(since: float = 0):
+    refuse_public()
+
+    def go(con):
+        rows = con.execute("SELECT ns, key, value, updated, deleted FROM devvy_app_store WHERE updated > ? ORDER BY updated",
+                           (since,)).fetchall()
+        return [{"ns": ns, "key": k, "value": None if d else json.loads(v), "updated": u} for ns, k, v, u, d in rows]
+    return {"items": _q(go)}
+
+
+@router.post("")
+async def write(b: Batch):
+    refuse_public()
+    rows = []
+    skipped = []
+    for it in b.items:
+        text = None if it.value is None else json.dumps(it.value, separators=(",", ":"))
+        if text is not None and len(text) > MAX_ITEM:
+            skipped.append(f"{it.ns}/{it.key}")
+            continue
+        rows.append((it.ns, it.key, text, it.updated, 1 if it.value is None else 0))
+
+    def go(con):
+        saved = 0
+        for ns, key, text, updated, deleted in rows:
+            # Keep whichever change is newer; an older write (from a copy that was offline) loses.
+            cur = con.execute(
+                """INSERT INTO devvy_app_store (ns, key, value, updated, deleted) VALUES (?,?,?,?,?)
+                   ON CONFLICT(ns, key) DO UPDATE SET value=excluded.value, updated=excluded.updated, deleted=excluded.deleted
+                   WHERE excluded.updated > devvy_app_store.updated""", (ns, key, text, updated, deleted))
+            saved += cur.rowcount
+        return saved
+    return {"saved": _q(go), "skipped": skipped}
