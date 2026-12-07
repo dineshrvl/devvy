@@ -1,18 +1,34 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FEATURES, can, planOf, type LicenceStatus } from './license';
+import type { Mode, Tool } from '~/core/types';
+import { DEFAULT_FEATURES, can, needsPro, planOf, unlocked, type LicenceStatus } from './license';
 
 const policy = JSON.parse(readFileSync(resolve(__dirname, '../../../backend/licensing/policy.json'), 'utf8'));
 const status = (over: Partial<LicenceStatus>): LicenceStatus => ({
   plan: 'community', pro: false, activated: false, reason: '', device: { id: '', name: '' }, build: { version: '', released: '' },
-  policy: { version: 2, categories: [], tools: [], modes: [], all_backend_modes: true }, ...over,
+  policy: { version: 2, categories: [], tools: [], modes: [], all_backend_modes: false }, ...over,
 });
 
 describe('plans', () => {
   it('the built-in feature list matches the backend policy', () => {
     const fromPolicy = Object.fromEntries(Object.entries(policy.features as Record<string, { plan: string; name: string; detail: string }>).map(([k, f]) => [k, { plan: f.plan, name: f.name, detail: f.detail }]));
     expect(DEFAULT_FEATURES).toEqual(fromPolicy);
+  });
+  it('heavy tools are free: the bundled policy locks no tool or mode', () => {
+    expect(policy.pro.all_backend_modes).toBe(false);
+    expect(policy.pro.tools).toEqual([]);
+    expect(policy.pro.modes).toEqual([]);
+    expect(policy.pro.categories).toEqual([]);
+    expect([...policy.pro.routes].sort()).toEqual(['/studio/ai', '/studio/batch']);
+    for (const gone of ['backend-tools', 'new-tools', 'office-link']) expect(DEFAULT_FEATURES[gone]).toBeUndefined();
+    const tool = { id: 'media-convert', category: 'media' } as Tool;
+    const mode = { id: 'convert', runsOn: 'backend' } as Mode;
+    const s = status({ policy: { version: policy.version, categories: [], tools: [], modes: [], all_backend_modes: false } });
+    expect(needsPro(s.policy, tool, mode)).toBe(false);
+    expect(unlocked(s, tool, mode)).toBe(true);
+    expect(can(s, 'office-link')).toBe(true);
+    expect(can(s, 'new-tools')).toBe(true);
   });
   it('Free has every screen and no paid feature', () => {
     const s = status({});

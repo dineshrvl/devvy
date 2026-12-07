@@ -11,9 +11,9 @@ describe('reach', () => {
       expect(reachOf(t!), id).toBe('desktop');
     }
   });
-  it('heavy tools are Pro and the rest run in the browser', () => {
+  it('heavy tools need the backend and the rest run in the browser', () => {
     const tools = allTools();
-    expect(tools.some((t) => reachOf(t) === 'pro' || t.modes?.some((m) => reachOf(t, m) === 'pro'))).toBe(true);
+    expect(tools.some((t) => reachOf(t) === 'heavy' || t.modes?.some((m) => reachOf(t, m) === 'heavy'))).toBe(true);
     expect(tools.filter((t) => reachOf(t) === 'browser').length).toBeGreaterThan(50);
   });
 });

@@ -1,9 +1,10 @@
 /**
  * Where a tool can run, in words people see (hosted app, status bar, website).
  *
- * Tools that need the backend are of two kinds:
- *  - Pro tools: heavy work (media, OCR, Office conversion, PDF security). Pro runs them on the
- *    user's own machine, in the desktop app or VS Code.
+ * Tools that need the backend are of two kinds, and both are free:
+ *  - Heavy tools: heavy work (media, OCR, Office conversion, PDF compression, background removal).
+ *    They run free on the user's own machine, in the desktop app or VS Code. The hosted web app
+ *    cannot run them for free, so there it points to the desktop app.
  *  - Desktop-only tools: they work with things on the user's computer or the user's own accounts
  *    (Docker, a shell, local cloud credentials). They are free in the desktop app and VS Code and
  *    can never run on a public web page or a shared server.
@@ -20,8 +21,8 @@ export function needsBackend(tool: Tool, mode?: Mode): boolean {
 /** True for tools that only make sense next to the user's own computer. */
 export const desktopOnly = (tool: Pick<Tool, 'id'>): boolean => DESKTOP_ONLY.has(tool.id);
 
-export type Reach = 'browser' | 'pro' | 'desktop';
+export type Reach = 'browser' | 'heavy' | 'desktop';
 export function reachOf(tool: Tool, mode?: Mode): Reach {
   if (!needsBackend(tool, mode)) return 'browser';
-  return desktopOnly(tool) ? 'desktop' : 'pro';
+  return desktopOnly(tool) ? 'desktop' : 'heavy';
 }

@@ -38,6 +38,14 @@ def env(tmp_path, monkeypatch):
     app = FastAPI(); app.middleware("http")(client.enforce); app.include_router(client.router, prefix="/api")
 
     @app.post("/api/studio/media/trim")
+    async def heavy_route():
+        return {"ok": True}
+
+    @app.post("/api/studio/ocr/image")
+    async def ocr_route():
+        return {"ok": True}
+
+    @app.post("/api/studio/batch/run")
     async def pro_route():
         return {"ok": True}
 
@@ -62,8 +70,25 @@ def issue(env, **kw):
 def test_community_by_default_and_pro_routes_are_blocked(env):
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "community" and s["pro"] is False
-    assert env["cc"].post("/api/studio/media/trim").status_code == 402
+    r = env["cc"].post("/api/studio/batch/run")
+    assert r.status_code == 402 and r.json()["code"] == "pro_required"
     assert env["cc"].get("/api/favorites/list").status_code == 200
+
+
+def test_heavy_tools_are_free_without_a_licence(env):
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "community"
+    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].post("/api/studio/ocr/image").status_code == 200
+    pol = env["policy"]
+    for path in ("/studio/media/trim", "/studio/ocr/image", "/studio/office/to-pdf", "/studio/image/remove-bg",
+                 "/studio/pdf/compress", "/studio/latex/render", "/studio/html/to-pdf"):
+        assert pol.route_plan(path) == "community", path
+    view = pol.public_view()
+    assert view["all_backend_modes"] is False and view["modes"] == [] and view["tools"] == [] and view["categories"] == []
+    for gone in ("backend-tools", "new-tools", "office-link"):
+        assert gone not in view["features"]
+    assert sorted(pol.bundled()["pro"]["routes"]) == ["/studio/ai", "/studio/batch"]
 
 
 def test_activate_unlocks_pro_and_then_needs_no_network(env, monkeypatch):
@@ -78,7 +103,7 @@ def test_activate_unlocks_pro_and_then_needs_no_network(env, monkeypatch):
         raise httpx.ConnectError("offline")
     monkeypatch.setattr(env["client"], "_post", offline)
     assert env["client"].evaluate()["pro"] is True          # verified locally, forever
-    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200
     assert env["cc"].get("/api/license/status").json()["pro"] is True
 
 
@@ -185,7 +210,7 @@ def test_signed_policy_can_change_what_is_paid_but_an_edited_one_cannot(env, tmp
     token = env["tokens"].sign({"v": 1, "typ": "policy", "policy": newer}, env["private"], "t1")
     assert env["policy"].accept_signed(token) is True
     assert env["policy"].current()["pro"]["tools"] == ["only-this"]
-    assert env["cc"].post("/api/studio/media/trim").status_code == 200       # no longer a Pro route
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200        # no longer a Pro route
     # hand-edited cache file: ignored, bundled policy applies again
     f = os.path.join(os.environ["DEVVY_DATA_DIR"], "policy.token")
     open(f, "w").write(token[:-6] + "AAAAAA")
@@ -202,10 +227,11 @@ def test_one_licence_per_paid_order(env):
 
 def test_plans_free_pro_enterprise(env):
     pol = env["policy"]
-    # Free: every screen; only heavy backend tools and company features are paid
+    # Free: every tool, the heavy ones too; only automation, AI authoring and company features are paid
     assert pol.route_plan("/favorites/list") == "community"
     assert pol.route_plan("/grpc/call") == "community" and pol.route_plan("/docker/containers") == "community"
-    assert pol.route_plan("/studio/media/trim") == "pro"
+    assert pol.route_plan("/studio/media/trim") == "community"
+    assert pol.route_plan("/studio/batch/run") == "pro" and pol.route_plan("/studio/ai/draft") == "pro"
     assert pol.route_plan("/workspaces/list") == "enterprise"
     assert pol.bundled()["pro"]["tools"] == [] and pol.bundled()["pro"]["categories"] == []
     view = pol.public_view()
@@ -216,13 +242,14 @@ def test_plans_free_pro_enterprise(env):
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "community" and s["features"] == [] and s["enterprise"] is False
     assert env["cc"].get("/api/workspaces/list").json()["code"] == "enterprise_required"
+    assert env["cc"].post("/api/studio/media/trim").status_code == 200
 
-    # Pro unlocks heavy tools but not company features
+    # Pro unlocks automation but not company features
     pro = issue(env)
     env["cc"].post("/api/license/activate", json={"key": pro["key"]})
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "pro" and s["pro"] is True and s["enterprise"] is False and "batch" in s["features"]
-    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200
     r = env["cc"].get("/api/workspaces/list")
     assert r.status_code == 402 and r.json()["plan"] == "enterprise"
     env["cc"].post("/api/license/deactivate")
@@ -232,7 +259,7 @@ def test_plans_free_pro_enterprise(env):
     env["cc"].post("/api/license/activate", json={"key": ent["key"]})
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "enterprise" and s["pro"] is True and s["enterprise"] is True and "mcp" in s["features"]
-    assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200
     assert env["cc"].get("/api/workspaces/list").status_code == 200
 
 

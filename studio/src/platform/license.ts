@@ -81,13 +81,10 @@ const RANK: Record<string, number> = { community: 0, pro: 1, enterprise: 2 };
  * backend). Mirrors backend/licensing/policy.json, which stays the authority; a test keeps them equal.
  */
 export const DEFAULT_FEATURES: Record<string, FeatureInfo> = {
-  'backend-tools': { plan: 'pro', name: "Heavy tools on your machine", detail: "Video and audio, OCR, Office to PDF, background removal and PDF compression, set up in one click." },
   batch: { plan: 'pro', name: "Batch and automation", detail: "Run a tool or workflow on a whole folder, watch folders and schedules." },
   'ai-authoring': { plan: 'pro', name: "AI tool authoring", detail: "Describe a tool and AI builds it into My tools, with your own AI key." },
-  'new-tools': { plan: 'pro', name: "New tools as they ship", detail: "New tools arrive in the app as soon as they are released, without reinstalling." },
   'tool-requests': { plan: 'pro', name: "Prioritised tool requests", detail: "Ask for the tool you need; Pro requests go to the front of the queue." },
   'device-sync': { plan: 'pro', name: "Sync across your devices", detail: "Collections, favourites, variables and My tools, through your own Drive, OneDrive or Dropbox." },
-  'office-link': { plan: 'pro', name: "Office and Sheets linked to local files", detail: "Keep a Google Sheet or an Office file in step with a file on disk." },
   'split-view': { plan: 'pro', name: "Split view", detail: "Two tools side by side." },
   'pinned-tabs': { plan: 'pro', name: "Pinned tabs and saved tab sets", detail: "Keep your everyday tools open and switch between sets of tabs." },
   'early-builds': { plan: 'pro', name: "Early builds", detail: "Try new versions first and vote on the roadmap." },

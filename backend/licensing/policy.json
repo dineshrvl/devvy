@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "_comment": "What each plan unlocks (docs/plans.md). Free is everything not listed here. 'features' are names the app checks with can(feature); 'routes' are backend path prefixes under /api; 'all_backend_modes' marks every tool that runs on the backend. Enterprise includes everything in Pro. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
+  "version": 5,
+  "_comment": "What each plan unlocks (docs/plans.md). Free is everything not listed here: every tool, the heavy ones included, unlimited and free for life. Pro is for automation and working across devices. 'features' are names the app checks with can(feature); 'routes' are backend path prefixes under /api; 'categories', 'tools' and 'modes' lock individual tools (all empty: no tool is paid); 'all_backend_modes' would lock every tool that runs on the backend and stays false. Enterprise includes everything in Pro. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
   "defaults": {
     "max_devices": 3,
     "support_months_included": 12
@@ -20,11 +20,6 @@
     }
   },
   "features": {
-    "backend-tools": {
-      "plan": "pro",
-      "name": "Heavy tools on your machine",
-      "detail": "Video and audio, OCR, Office to PDF, background removal and PDF compression, set up in one click."
-    },
     "batch": {
       "plan": "pro",
       "name": "Batch and automation",
@@ -35,11 +30,6 @@
       "name": "AI tool authoring",
       "detail": "Describe a tool and AI builds it into My tools, with your own AI key."
     },
-    "new-tools": {
-      "plan": "pro",
-      "name": "New tools as they ship",
-      "detail": "New tools arrive in the app as soon as they are released, without reinstalling."
-    },
     "tool-requests": {
       "plan": "pro",
       "name": "Prioritised tool requests",
@@ -49,11 +39,6 @@
       "plan": "pro",
       "name": "Sync across your devices",
       "detail": "Collections, favourites, variables and My tools, through your own Drive, OneDrive or Dropbox."
-    },
-    "office-link": {
-      "plan": "pro",
-      "name": "Office and Sheets linked to local files",
-      "detail": "Keep a Google Sheet or an Office file in step with a file on disk."
     },
     "split-view": {
       "plan": "pro",
@@ -115,15 +100,8 @@
     "categories": [],
     "tools": [],
     "modes": [],
-    "all_backend_modes": true,
+    "all_backend_modes": false,
     "routes": [
-      "/studio/media",
-      "/studio/ocr",
-      "/studio/image",
-      "/studio/office",
-      "/studio/latex",
-      "/studio/pdf",
-      "/studio/html",
       "/studio/batch",
       "/studio/ai"
     ]

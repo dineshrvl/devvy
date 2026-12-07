@@ -10,15 +10,16 @@ export const todayIso = (d = new Date()) =>
 /**
  * Whether a verified pack's tools are usable on this device.
  * - Org packs: only on Enterprise (custom-tools).
- * - Public packs: on Pro and above (new-tools), or when the pack is for everyone (minPlan community),
- *   or once its freeFrom date has come. Otherwise locked: listed, but its tools are not registered.
+ * - Public packs: free for everyone as soon as they ship. A pack marked minPlan 'pro' is free too
+ *   (new tools are no longer Pro-early); freeFrom is kept in the format but no longer holds a pack back.
+ *   Only a public pack marked minPlan 'enterprise' is locked below Enterprise: listed, but its tools
+ *   are not registered.
  */
 export function packState(pack: ToolPack, status: LicenceStatus | null, today = todayIso()): PackState {
   if (pack.channel === 'org') return can(status, 'custom-tools') ? 'active' : 'org-locked';
-  if (pack.minPlan === 'community') return 'active';
+  if (pack.minPlan !== 'enterprise') return 'active';
   if (pack.freeFrom && pack.freeFrom.slice(0, 10) <= today) return 'active';
-  if (pack.minPlan === 'enterprise') return can(status, 'custom-tools') ? 'active' : 'locked';
-  return can(status, 'new-tools') ? 'active' : 'locked';
+  return can(status, 'custom-tools') ? 'active' : 'locked';
 }
 
 export const fmtDate = (iso?: string) =>
@@ -27,6 +28,5 @@ export const fmtDate = (iso?: string) =>
 /** The line shown on a locked pack. */
 export function lockedLabel(pack: ToolPack): string {
   if (pack.channel === 'org') return 'Company pack · needs Enterprise';
-  const plan = pack.minPlan === 'enterprise' ? 'Enterprise' : 'Pro';
-  return pack.freeFrom ? `New in ${plan} · free from ${fmtDate(pack.freeFrom)}` : `New in ${plan}`;
+  return pack.freeFrom ? `Enterprise pack · free from ${fmtDate(pack.freeFrom)}` : 'Enterprise pack';
 }
