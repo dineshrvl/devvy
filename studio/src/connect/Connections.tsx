@@ -40,7 +40,7 @@ function ConfigForm({ p, onDone }: { p: ProviderInfo; onDone: () => void }) {
   };
   return (
     <div className="space-y-2 rounded-lg border border-line bg-canvas p-3">
-      <ol className="list-decimal space-y-1 pl-4 text-xs text-fg-muted">{p.setup.map((s) => <li key={s}>{s}</li>)}</ol>
+      <ol className="list-decimal space-y-1 pl-4 text-xs text-fg-muted">{p.setup.map((s) => <li key={s}>{linkify(s)}</li>)}</ol>
       <div className="flex items-center gap-2 text-xs"><span className="text-fg-subtle">Redirect URI</span>
         <code className="truncate rounded bg-raised px-1.5 py-0.5 font-mono text-2xs">{p.redirect_uri}</code>
         <IconButton label="Copy redirect URI" icon="Copy" onClick={() => void copyText(p.redirect_uri)} /></div>
@@ -179,4 +179,16 @@ export function ConnectionsPanel() {
 
 export function ConnectionsDialog({ onClose }: { onClose: () => void }) {
   return <Modal title="Connections" onClose={onClose} width="min(720px,94vw)"><ConnectionsPanel /></Modal>;
+}
+
+/** Setup steps carry plain https addresses: show each as a short link that opens in the browser. */
+function linkify(text: string) {
+  return text.split(/(https:\/\/\S+)/).map((part, i) => {
+    if (!part.startsWith('https://')) return part;
+    const url = part.replace(/[.,)]+$/, '');
+    // The host, or the API's name for the three Google API pages (so they read differently).
+    const last = url.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '';
+    const short = /googleapis\.com$/.test(last) ? last.replace('.googleapis.com', ' API') : url.replace(/^https:\/\//, '').split(/[/?#]/)[0];
+    return <span key={i}><a href={url} target="_blank" rel="noreferrer" className="text-accent hover:underline" title={url}>{short} ↗</a>{part.slice(url.length)}</span>;
+  });
 }

@@ -44,11 +44,14 @@ PROVIDERS: Dict[str, ProviderSpec] = {
         extra_auth={"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
         secret="required",
         setup=[
-            "In Google Cloud Console create a project and enable the Google Drive API, the Google Sheets API and the Google Picker API.",
-            "Configure the OAuth consent screen and add the scope .../auth/drive.file.",
-            "Create an OAuth client ID of type 'Desktop app'. Copy its client ID and client secret.",
-            "For picking existing files, create an API key (restricted to the Picker API) and note the project number (the app ID).",
-            "Set DEVVY_GOOGLE_CLIENT_ID and DEVVY_GOOGLE_CLIENT_SECRET (and DEVVY_GOOGLE_API_KEY, DEVVY_GOOGLE_APP_ID), or enter them under 'Use my own client ID'.",
+            'About 10 minutes, once. Your files go straight between this computer and Google: nothing passes through Devvy.',
+            'Create a project (any name) at https://console.cloud.google.com/projectcreate',
+            'Turn on three APIs for it (Enable on each): https://console.cloud.google.com/apis/library/drive.googleapis.com and https://console.cloud.google.com/apis/library/sheets.googleapis.com and https://console.cloud.google.com/apis/library/picker.googleapis.com',
+            'Set up the sign-in screen: enter an app name and your email, choose External, and save, at https://console.cloud.google.com/auth/branding',
+            'Add your own Google address (and anyone else who will use it) under Test users, or Google refuses the sign-in: https://console.cloud.google.com/auth/audience',
+            'Create a client of type Desktop app and copy its client ID and client secret into the boxes below: https://console.cloud.google.com/auth/clients',
+            'Optional, to pick existing files from your Drive: create an API key restricted to the Google Picker API at https://console.cloud.google.com/apis/credentials and copy the project number from https://console.cloud.google.com/home/dashboard',
+            'Save, then Connect. Teams can set DEVVY_GOOGLE_CLIENT_ID and DEVVY_GOOGLE_CLIENT_SECRET (and DEVVY_GOOGLE_API_KEY, DEVVY_GOOGLE_APP_ID) on each computer instead.',
         ]),
     "microsoft": ProviderSpec(
         key="microsoft", name="OneDrive and SharePoint", env="DEVVY_MICROSOFT",
@@ -59,10 +62,12 @@ PROVIDERS: Dict[str, ProviderSpec] = {
         extra_auth={"prompt": "select_account"},
         secret="none",
         setup=[
-            "In the Microsoft Entra admin centre (App registrations) register an app for 'Accounts in any organizational directory and personal Microsoft accounts'.",
-            "Under Authentication add the platform 'Mobile and desktop applications' with the redirect URI shown below (a 127.0.0.1 address is added through the app manifest; see docs/cloud-connections.md).",
-            "Under API permissions add the delegated Microsoft Graph permissions Files.ReadWrite, offline_access and User.Read.",
-            "Set DEVVY_MICROSOFT_CLIENT_ID to the Application (client) ID, or enter it under 'Use my own client ID'. No client secret is used.",
+            'About 5 minutes, once. Your files go straight between this computer and Microsoft: nothing passes through Devvy.',
+            "Choose New registration (any name; account types: 'Accounts in any organizational directory and personal Microsoft accounts') at https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+            "Under Authentication add the platform 'Mobile and desktop applications' with the redirect URI shown below. A 127.0.0.1 address is added in the app's Manifest, as described at https://github.com/dineshrvl/devvy/blob/main/docs/cloud-connections.md",
+            'Under API permissions add the delegated Microsoft Graph permissions Files.ReadWrite, offline_access and User.Read.',
+            'Copy the Application (client) ID from the Overview page into the box below. No client secret is used. Save, then Connect.',
+            'Teams can set DEVVY_MICROSOFT_CLIENT_ID on each computer instead.',
         ],
         revoke_note="Microsoft has no way for an app to revoke its own sign-in. Disconnect deletes the tokens from this device; "
                     "to withdraw the permission itself, remove the app at https://account.live.com/consent/Manage (personal accounts) "
@@ -76,10 +81,12 @@ PROVIDERS: Dict[str, ProviderSpec] = {
         extra_auth={"token_access_type": "offline"},
         secret="optional",
         setup=[
-            "In the Dropbox App Console create an app with 'Scoped access' and 'Full Dropbox' (or 'App folder' to confine it to one folder).",
-            "On the Permissions tab tick files.metadata.read, files.content.read and files.content.write, then Submit.",
-            "On the Settings tab add the redirect URI shown below and make sure 'Allow public clients (Implicit Grant & PKCE)' is set to Allow.",
-            "Set DEVVY_DROPBOX_CLIENT_ID to the App key, or enter it under 'Use my own client ID'. No secret is needed with PKCE.",
+            'About 3 minutes, once. Your files go straight between this computer and Dropbox: nothing passes through Devvy.',
+            'Create an app with Scoped access and Full Dropbox (or App folder to keep it to one folder), any name, at https://www.dropbox.com/developers/apps/create',
+            'On the Permissions tab tick files.metadata.read, files.content.read and files.content.write, then Submit.',
+            "On the Settings tab add the redirect URI shown below, and set 'Allow public clients (Implicit Grant & PKCE)' to Allow.",
+            'Copy the App key into the box below (no secret needed). Save, then Connect.',
+            'Teams can set DEVVY_DROPBOX_CLIENT_ID on each computer instead.',
         ]),
 }
 
