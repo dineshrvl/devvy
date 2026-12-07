@@ -178,7 +178,7 @@ function Nudge() {
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><Icon name="Monitor" size={16} /></div>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-fg">Using Devvy a lot?</div>
-          <p className="mt-1 text-xs leading-5 text-fg-muted">The desktop app runs every tool on your computer, works offline and opens instantly. Pro is a one-time purchase.</p>
+          <p className="mt-1 text-xs leading-5 text-fg-muted">The desktop app runs every tool on your computer, works offline and opens instantly. Pro is $5 a month, or $99 once as an early-bird offer.</p>
           <div className="mt-2.5 flex gap-2">
             <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" onClick={dismissNudge} className="inline-flex h-7 items-center rounded-md bg-accent px-2.5 text-xs font-medium text-accent-fg hover:brightness-110">Get the desktop app</a>
             <a href={PRICING_URL} target="_blank" rel="noreferrer" onClick={dismissNudge} className="inline-flex h-7 items-center rounded-md px-2.5 text-xs text-fg-muted hover:bg-hover hover:text-fg">See Pro</a>

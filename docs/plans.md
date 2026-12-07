@@ -10,14 +10,14 @@ change it first when the model changes.
   machine, so a Pro user costs us nothing to serve. $5 a month, or a one-time fee that includes a
   year of updates and keeps working forever.
 - **Enterprise**: Devvy as the company's tool platform: shared workspaces, an org tool library with
-  governance, MCP for AI assistants, SSO and audit. Yearly contract per user, self-hosted or hosted.
+  governance, MCP for AI assistants, SSO and audit. Yearly contract priced by company size band, never per seat; self-hosted or hosted.
 
 ## Who each licence is for
 
 | | Free | Pro | Enterprise |
 |---|---|---|---|
 | For | Anyone, including at work | One person who uses Devvy daily; bought by them or their employer, one licence per person | Companies and teams |
-| Licence | GNU AGPL v3 | Pro licence: one named person, up to 3 devices, commercial use | Commercial licence for the organisation, per user per year |
+| Licence | GNU AGPL v3 | Pro licence: one named person, up to 3 devices, commercial use | Commercial licence for the organisation, yearly, priced by company size band (no per-seat licences) |
 | Change the code and run it for others | Yes, publishing changes (AGPL) | Yes, publishing changes (AGPL) | Yes, changes can stay private |
 | White-labelling | | | ✓ |
 
@@ -71,7 +71,8 @@ That is part of what paid plans buy:
 
 A thank-you, not a purchase. It unlocks no features (or it would undercut Pro). Supporters get:
 their name on the Supporters wall (website and the app's About page), a mention in release notes,
-and, for five coffees, a free month of Pro.
+and nothing else. It is for people Free already covers; daily users are pointed to Pro ($5 a month
+or $99 once), which is the better way to support Devvy.
 
 ## Distribution
 
@@ -127,7 +128,7 @@ in-app purchase rules) apply to selling Pro inside the store apps.
 
 ## Owner inputs still needed
 
-- One-time Pro price (suggested $49–79 with a year of updates).
+- One-time Pro price: **decided**, $299 with a year of updates; early-bird $99 for a limited time.
 - Buy me a coffee page name.
 - Enterprise contact: email or booking link.
 - Payment provider that handles worldwide sales tax (Paddle or Lemon Squeezy suggested).

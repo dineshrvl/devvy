@@ -107,10 +107,10 @@ export function Enterprise() {
             <ReviewMock />
             <p className="mt-3 text-center text-2xs text-fg-subtle">A preview of the planned review flow. Try Approve or Request changes.</p>
             <div className="card mt-6 p-5">
-              <div className="text-sm font-semibold text-fg">Yearly, per user. Self-hosted or hosted.</div>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">Tell us how your teams use tools today, and we will shape early access around it.</p>
+              <div className="text-sm font-semibold text-fg">No per-seat licences. One yearly quote by company size.</div>
+              <p className="mt-1 text-sm leading-6 text-fg-muted">Pricing is by company size band (for example up to 50, 51–250, 251–1,000, 1,000+ people), not per user, so rolling Devvy out to everyone costs nothing extra. Self-hosted or hosted. Tell us your company size and how your teams use tools today, and we will send a quote.</p>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <a href={enterpriseMailto('Devvy Studio Enterprise')} className="btn-primary flex-1">Talk to us</a>
+                <a href={enterpriseMailto('Devvy Studio Enterprise quote')} className="btn-primary flex-1">Get a quote</a>
                 <a href={enterpriseMailto('Devvy Studio Enterprise early access')} className="btn-ghost flex-1">Join early access</a>
               </div>
               {ENTERPRISE.bookingUrl && <a href={ENTERPRISE.bookingUrl} className="mt-3 block text-center text-xs text-accent hover:underline">Or book a call</a>}

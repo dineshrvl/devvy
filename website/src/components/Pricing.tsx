@@ -5,11 +5,13 @@ import { Container, GithubMark, SectionHead, cn } from './ui';
 
 type Billing = 'monthly' | 'once';
 
-function Price({ price, cadence }: { price: string; cadence: string }) {
+function Price({ price, cadence, was, offer }: { price: string; cadence: string; was?: string; offer?: string }) {
   const tbd = isPlaceholderPrice(price);
   return (
     <>
-      <div className="mt-4 flex items-baseline gap-2">
+      {offer && <div className="mt-4 inline-flex self-start rounded-full bg-warn/15 px-2 py-0.5 text-2xs font-semibold text-warn">{offer}</div>}
+      <div className={cn('flex flex-wrap items-baseline gap-2', offer ? 'mt-2' : 'mt-4')}>
+        {was && <s className="text-xl font-medium text-fg-subtle" aria-label={`was ${was}`}>{was}</s>}
         <span className="text-4xl font-semibold tracking-tight text-fg">{price}</span>
         {tbd && <span className="chip">set at launch</span>}
       </div>
@@ -35,7 +37,7 @@ function PlanCard({ p }: { p: Plan }) {
           </div>
         )}
       </div>
-      {once ? <Price price={once.price} cadence={once.cadence} /> : <Price price={p.price} cadence={p.cadence} />}
+      {once ? <Price price={once.price} was={once.was} offer={once.offer} cadence={once.cadence} /> : <Price price={p.price} cadence={p.cadence} />}
       <p className="mt-4 text-sm leading-6 text-fg-muted">{once ? once.detail : p.blurb}</p>
       <dl className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5">
         <div><dt className="inline font-medium text-fg">For: </dt><dd className="inline text-fg-muted">{p.audience}</dd></div>
@@ -49,7 +51,7 @@ function PlanCard({ p }: { p: Plan }) {
           </li>
         ))}
       </ul>
-      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or pay once: a year of updates included, and the version you have keeps working forever.</div>}
+      {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or pay once: $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.</div>}
       {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
       <a href={p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{p.cta.label}</a>
     </div>
@@ -125,7 +127,7 @@ export function Pricing() {
       <Container>
         <SectionHead eyebrow="Pricing" title="Free for you. Pro for power. Enterprise for your company." center>
           The free toolkit is complete for one person and open source. Pro adds heavy files, automation and AI for $5 a month,
-          or once. Enterprise turns Devvy into your company’s tool platform.
+          or $99 once (early-bird price). Enterprise turns Devvy into your company’s tool platform.
         </SectionHead>
 
         <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -145,8 +147,8 @@ export function Pricing() {
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warn/10 text-warn"><Coffee size={20} /></div>
             <div className="flex-1">
               <div className="font-mono text-2xs text-fg-subtle">{'// buy me a coffee'}</div>
-              <div className="mt-1 text-base font-semibold text-fg">A thank-you, not a purchase</div>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">Use Devvy for free and want to say thanks? A coffee unlocks no features; it keeps the project going. Supporters get:</p>
+              <div className="mt-1 text-base font-semibold text-fg">Happy on Free? Say thanks</div>
+              <p className="mt-1 text-sm leading-6 text-fg-muted">If Free covers what you need and you want to give something back, buy a coffee: it unlocks no features. If you use Devvy every day, <a href="#pricing" className="text-accent hover:underline">Pro</a> is the better way to support it, and you get the power tools too. Supporters get:</p>
               <ul className="mt-3 space-y-2">
                 {COFFEE_PERKS.map((f) => (
                   <li key={f} className="flex gap-2.5 text-sm text-fg-muted"><Heart size={14} className="mt-1 shrink-0 text-danger" /><span>{f}</span></li>

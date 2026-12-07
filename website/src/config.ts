@@ -87,13 +87,14 @@ export interface Plan {
   features: string[];
   cta: { label: string; href: string };
   highlight?: boolean;
-  /** Pro only: the one-time option shown in the monthly / one-time toggle. */
-  oneTime?: { price: string; cadence: string; detail: string };
+  /** Pro only: the one-time option shown in the monthly / one-time toggle. `was` is shown struck
+   * through, `offer` as a badge (the early-bird price). */
+  oneTime?: { price: string; was?: string; offer?: string; cadence: string; detail: string };
 }
 
 /**
- * Pricing: Free, Pro and Enterprise, as approved in docs/plans.md. PLACEHOLDER: the one-time Pro
- * price and the checkout links are not decided yet. Prices shown as '$—' render as "set at launch".
+ * Pricing: Free, Pro and Enterprise, as approved in docs/plans.md. One-time Pro: $299, early-bird
+ * $99 for a limited time. PLACEHOLDER: the checkout links. Prices shown as '$—' render as "set at launch".
  */
 export const PRICING = {
   currency: 'USD',
@@ -114,16 +115,15 @@ export const PRICING = {
       features: ['Everything in Free', 'New tools as soon as they ship, no reinstall', 'Prioritised tool requests', 'Heavy tools on your machine: media, OCR, Office to PDF, background removal, PDF compression (one-click setup coming soon)', 'Batch and automation: whole folders, watch folders, schedules (coming soon)', 'AI tool authoring with your own AI key (coming soon)', 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', 'Office and Google Sheets linked to local files (desktop)', 'Split view, pinned tabs, saved tab sets (coming soon)', 'Early builds, vote on the roadmap'],
       cta: { label: 'Get Pro', href: '#download' }, // PLACEHOLDER: checkout link
       highlight: true,
-      // PLACEHOLDER: one-time Pro price
-      oneTime: { price: '$—', cadence: 'one-time', detail: 'Includes a year of updates and keeps working forever.' },
+      oneTime: { price: '$99', was: '$299', offer: 'Early bird, limited time', cadence: 'one-time payment', detail: 'Pay once: a year of updates included, and the version you have keeps working forever. Early-bird price for a limited time.' },
     },
     {
-      id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly, per user',
+      id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly quote by company size, no per-seat fees',
       blurb: 'Devvy as your company’s tool platform. Self-hosted or hosted.',
       audience: 'Companies and teams: shared tools and collections, central control, SSO, or Devvy under your own brand.',
-      licence: 'Commercial licence for your organisation, per user per year. No AGPL obligations; white-labelling allowed.',
+      licence: 'Commercial licence for your whole organisation. No per-seat licences: one yearly price for your company size band, so adding people costs nothing extra. No AGPL obligations; white-labelling allowed.',
       features: ['Everything in Pro', 'Custom tools built and shipped privately to your company', 'White-labelling: your name, logo and colours, your domain, your installers', 'Team workspaces: shared collections, variables, workflows', 'Org tool library with governance and review', 'MCP server for Claude and other assistants, with policies', 'SSO, SCIM, roles, audit log, policies', 'Managed desktop installs, self-hosting, contracted support with SLA'],
-      cta: { label: 'Talk to us', href: enterpriseMailto() },
+      cta: { label: 'Get a quote', href: enterpriseMailto('Devvy Studio Enterprise quote') },
     },
   ] as Plan[],
 };
@@ -134,7 +134,7 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
   {
     group: 'Licence', rows: [
       { label: 'Who it is for', v: ['Anyone, including at work', 'One person, bought by you or your employer', 'Companies and teams'] },
-      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Pro licence, one named person, up to 3 devices', 'Commercial licence for your organisation'] },
+      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Pro licence, one named person, up to 3 devices', 'Commercial licence for your organisation, priced by company size, not per seat'] },
       { label: 'Commercial use', v: [true, true, true] },
       { label: 'Change the code and run it for others (for example inside your company)', v: ['Yes, if you publish your changes (AGPL)', 'Yes, if you publish your changes (AGPL)', 'Yes, changes can stay private'] },
       { label: 'White-labelling: your name, logo and colours, your domain, your installers', v: [false, false, true] },
@@ -184,11 +184,11 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
   },
 ];
 
-/** What a Buy me a coffee supporter gets. A thank-you: it unlocks no features. */
+/** What a Buy me a coffee supporter gets. A thank-you: it unlocks no features. It is for people
+ * who don't need Pro (Free users, open-source fans); anyone using Devvy daily is pointed to Pro. */
 export const COFFEE_PERKS = [
   'Your name on the Supporters wall, here and in the app’s About page',
   'A mention in the release notes',
-  'Five coffees = a free month of Pro',
 ];
 
 /** PLACEHOLDER: supporter names for the Supporters wall. Empty shows "Be the first". */
