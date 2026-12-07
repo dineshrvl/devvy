@@ -50,14 +50,33 @@ engine_cached() { # dist-dir platform builder
   fi
 }
 
+# Windows Python with the engine's packages already installed, as a local image named after the
+# package list: installing them under Wine is most of the build, so it happens only when the list
+# (requirements-engine.txt) or the base image changes. PyInstaller's work folder is kept too.
+win_deps_image() {
+  local tag; tag=$(cat backend/requirements-engine.txt | sha256sum | cut -c1-12)
+  WIN_IMAGE="devvy-pywine-deps:$tag"
+  docker image inspect "$WIN_IMAGE" >/dev/null 2>&1 && return
+  echo "==> Windows Python packages (once per package list)"
+  local c="devvy-pywine-deps-$$"
+  docker rm -f "$c" >/dev/null 2>&1 || true
+  docker run --name "$c" -v "$ROOT/backend/requirements-engine.txt":/req.txt:ro -v "$CACHE/pip-win":/root/.cache/pip tobix/pywine:3.13 bash -c '
+    set -e; export WINEDEBUG=-all
+    wine python -m pip install -q -r /req.txt pyinstaller'
+  docker commit "$c" "$WIN_IMAGE" >/dev/null && docker rm "$c" >/dev/null
+  # Older package lists are not needed any more.
+  docker images --format '{{.Repository}}:{{.Tag}}' devvy-pywine-deps | grep -v ":$tag$" | xargs -r docker rmi >/dev/null 2>&1 || true
+}
+
 engine_windows() {
   echo "==> Engine for Windows (Windows Python under Wine)"
   rm -rf backend/dist-win
-  docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pip-win":/root/.cache/pip -w /src tobix/pywine:3.13 bash -c '
+  win_deps_image
+  mkdir -p "$CACHE/pyi-win"
+  docker run --rm -v "$ROOT/backend":/src -v "$CACHE/pyi-win":/pyiwork -w /src "$WIN_IMAGE" bash -c '
     set -e
     export WINEDEBUG=-all
-    wine python -m pip install -q -r requirements-engine.txt pyinstaller
-    wine pyinstaller engine.spec --noconfirm --distpath dist-win --workpath C:/build
+    wine pyinstaller engine.spec --noconfirm --distpath dist-win --workpath Z:/pyiwork
     test -f dist-win/devvy-engine/devvy-engine.exe
     wine dist-win/devvy-engine/devvy-engine.exe --version
     chown -R '"$uid:$gid"' dist-win'
