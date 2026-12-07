@@ -16,8 +16,8 @@ if [ -n "${OVSX_PAT:-}" ] && [ "${STORES:-both}" != marketplace ]; then
   # (never the token) is printed, to spot a paste of the wrong thing or a cut-off one.
   OVSX_PAT=$(printf %s "$OVSX_PAT" | tr -d '[:space:]'); export OVSX_PAT
   echo "Token length: ${#OVSX_PAT}"
-  # The namespace (the publisher name) must exist first. "Already exists" is fine; anything else is shown.
-  run 'ns=$(node -p "require(\"./package.json\").publisher"); npx ovsx verify-pat "$ns" || true; out=$(npx ovsx create-namespace "$ns" 2>&1) || echo "$out" | grep -qi "already" || { echo "$out"; exit 1; }; npx ovsx publish /src/out/devvy.vsix'
+  # If the token cannot publish to the namespace yet, the namespace is made first (once).
+  run 'ns=$(node -p "require(\"./package.json\").publisher"); npx ovsx verify-pat "$ns" || npx ovsx create-namespace "$ns"; npx ovsx publish /src/out/devvy.vsix'
 elif [ "${STORES:-both}" = marketplace ]; then echo "Open VSX not asked for this run."
 elif [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ "${OVSX_TRUSTED:-}" = 1 ]; then
   # Trusted publishing: no stored token; the job's short-lived GitHub OIDC token is exchanged at
