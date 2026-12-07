@@ -3,6 +3,8 @@
 Generated from the tool definitions by `npm run docs` in `studio/`. Do not edit by hand.
 The same text appears in the app behind each tool's info icon (or press F1).
 
+New to Devvy Studio? Start with the [user guide](../guide/README.md): install, first steps, worked examples and troubleshooting.
+
 | Category | Screens | Tools |
 |---|---|---|
 | [Developer](developer.md) | 24 | 108 |

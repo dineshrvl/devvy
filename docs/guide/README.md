@@ -1,0 +1,52 @@
+# Devvy Studio user guide
+
+Welcome. This guide shows you how to install Devvy Studio, find your way around, and get real
+work done with it. It is written for anyone who uses the tools: developers, analysts, students,
+and anyone who just needs to turn one file into another.
+
+Devvy Studio puts 700+ everyday tools in one place: JSON, text, encoding, regex, diffs, hashes,
+images, PDFs, spreadsheets, audio and video, an API client, and workflows that chain tools
+together. Most tools run entirely on your own computer. Nothing is uploaded.
+
+Every tool is free, with no limits and no account. [Pro](pro-and-licences.md) is an optional
+extra for power users.
+
+## Quick start (2 minutes)
+
+1. **Open it.** Go to [app.thedevvy.com](https://app.thedevvy.com) in your browser. Nothing to
+   install. (Want the desktop app or the VS Code extension instead? See [Install](install.md).)
+2. **Find a tool.** Press **Ctrl+K** (**Cmd+K** on a Mac) and type what you want to do, for
+   example `json formatter`, `merge pdf` or `camel case`. Press **Enter** to open it.
+3. **Give it something to work on.** Paste text into the input pane on the left, or drop a file
+   on it. Many tools update as you type. If you see a **Run** button, press it (or
+   **Ctrl+Enter** / **Cmd+Enter**).
+4. **Take the result.** Use the copy or download button at the top of the **Output** pane.
+5. **Keep it handy.** Click the star next to the tool's name to add it to your favourites.
+
+Try it now: open **JSON Formatter**, paste `{"name":"Devvy","tags":["a","b"]}`, and watch it
+lay the JSON out neatly.
+
+## Contents
+
+| Page | What you will find |
+|---|---|
+| [Install](install.md) | The web app, Windows, macOS, Linux and VS Code. Why Windows warns you, and how to check a download. Uninstalling, and where your data lives. |
+| [First steps](first-steps.md) | Search, tabs, favourites, recent tools, the input and output panes, variables and environments, collections, and what stays private. |
+| [Examples](examples.md) | 14 walkthroughs with exact inputs and the results to expect: JWTs, JSON, CSV, regex, diffs, checksums, PDFs, images, OCR, video, API requests and your own tool. |
+| [Workflows](workflows.md) | Chaining tools, API calls, code and AI on a canvas. Each example template, step by step. Secrets, and running on a schedule. |
+| [VS Code](vscode.md) | Running tools on your selection, opening spreadsheets and PDFs in Devvy's editors, and the engine for heavy tools. |
+| [Troubleshooting](troubleshooting.md) | What to do when something gets in your way, and how to report a bug. |
+| [Pro and licences](pro-and-licences.md) | What Free includes, what Pro adds, activating a key, moving it to another computer, refunds, and Enterprise. |
+
+## Reference
+
+Each tool has its own detailed help: what it does, every option, and examples. You can read it
+in the app (the **i** icon next to a tool's name, or press **F1**) or here on GitHub in the
+[tool reference](../tools/README.md). This guide links to it rather than repeating it.
+
+## Getting help
+
+- Something not working? Start with [Troubleshooting](troubleshooting.md).
+- Found a bug or want a tool? Open an issue on
+  [GitHub](https://github.com/dineshrvl/devvy/issues), or use **Request a tool** in the app.
+- Anything else, including licences and refunds: [admin@thedevvy.com](mailto:admin@thedevvy.com).

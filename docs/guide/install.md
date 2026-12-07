@@ -1,0 +1,214 @@
+# Install Devvy Studio
+
+[Back to the guide](README.md)
+
+Devvy Studio comes in three forms. They share the same tools and the same workbench, so you can
+start with one and add another later.
+
+| | Install? | Best for |
+|---|---|---|
+| **Web app** | No | Trying it out, or a computer where you cannot install software |
+| **Desktop app** (Windows, macOS, Linux) | Yes | Everyday use, working offline, and the heavy tools (video, OCR, Office to PDF and more) |
+| **VS Code extension** | Yes, inside your editor | Running tools on code you have selected, and opening spreadsheets and PDFs in your editor |
+
+All three are free. Downloads are on [thedevvy.com](https://thedevvy.com) and on the
+[latest GitHub release](https://github.com/dineshrvl/devvy/releases/latest).
+
+## The web app
+
+Open [app.thedevvy.com](https://app.thedevvy.com). That is all.
+
+- No account, no download. Browser tools read and write files on your own device.
+- Once it has loaded, the browser tools keep working without a connection.
+- A few tools need the Devvy engine on your computer (video and audio, OCR, Office to PDF and
+  similar). In the web app those tools tell you they run free in the desktop app or VS Code.
+- Your tabs, favourites and variables are kept in your browser's storage for this site. Clearing
+  your browser's site data, or using a private window, starts you fresh.
+
+## Windows
+
+You need 64-bit Windows 10 or 11.
+
+1. Download **Devvy-Studio_x64-setup.exe** from [thedevvy.com](https://thedevvy.com) or the
+   [latest release](https://github.com/dineshrvl/devvy/releases/latest).
+2. Double-click it.
+3. Windows may show a blue box: **"Windows protected your PC"**. Click **More info**, then
+   **Run anyway**. (Why? See below.)
+4. Click **Next** and **Install**. You do not need administrator rights: Devvy installs for your
+   user only, in `%LOCALAPPDATA%\Programs\Devvy Studio`.
+5. Open **Devvy Studio** from the Start menu.
+
+If WebView2 (the part of Windows that draws the app) is missing, the installer fetches it for you.
+That needs an internet connection. It is rare on Windows 10 and 11.
+
+### Why does Windows say "Windows protected your PC"?
+
+It is not you, and it does not mean something is wrong with the file. Devvy's installer is not
+code-signed yet. Code signing needs a paid certificate, and that is the next step for the
+project. Until then, Windows SmartScreen shows this warning for any unsigned app it has not seen
+many times before.
+
+If you would like to check that the file you downloaded is exactly the one that was published,
+compare its checksum with the one in **SHA256SUMS.txt**, which is attached to every release:
+
+1. Download `SHA256SUMS.txt` from the same release page.
+2. In PowerShell, in your Downloads folder, run:
+
+   ```powershell
+   certutil -hashfile Devvy-Studio_x64-setup.exe SHA256
+   ```
+
+3. The long hex string it prints should match the line for `Devvy-Studio_x64-setup.exe` in
+   `SHA256SUMS.txt`.
+
+You can also do this inside Devvy itself, with the **File checksum** tool (see
+[Examples](examples.md#6-check-a-download-with-a-checksum)), for example in the web app before you
+install.
+
+## macOS
+
+You need macOS 11 or later. There are builds for Apple Silicon (M1 and later) and for Intel Macs.
+
+The macOS app is built on a Mac rather than by the automatic release builds, so a `.dmg` may not
+be attached to every release yet. Look on the
+[releases page](https://github.com/dineshrvl/devvy/releases/latest). If you are comfortable with
+a terminal, you can also build it yourself on your Mac:
+
+```bash
+git clone https://github.com/dineshrvl/devvy && cd devvy && deploy/build/build-mac.sh
+```
+
+That makes `out/Devvy-Studio_aarch64.dmg` (Apple Silicon) or `out/Devvy-Studio_x64.dmg` (Intel).
+
+To install:
+
+1. Open the `.dmg` and drag **Devvy Studio** to **Applications**.
+2. Open it from Applications.
+3. The app is not notarised by Apple yet, so Gatekeeper may say it "cannot be opened because
+   Apple cannot check it". This is expected:
+   - **macOS 15 and later:** open **System Settings → Privacy & Security**, scroll down, click
+     **Open Anyway**, and confirm.
+   - **macOS 14 and earlier:** right-click (or Control-click) the app, choose **Open**, then
+     **Open** again.
+
+   You only need to do this once.
+4. If macOS says the app **"is damaged"**, that is a signing problem, not a broken download. Run
+   this once in Terminal, then open the app again:
+
+   ```bash
+   xattr -cr /Applications/Devvy\ Studio.app
+   ```
+
+   Please also [tell us](troubleshooting.md#report-a-bug) your macOS version and Mac type, so we
+   can fix it properly.
+
+## Linux (Debian, Ubuntu and derivatives)
+
+1. Download **Devvy-Studio_amd64.deb** from the
+   [latest release](https://github.com/dineshrvl/devvy/releases/latest).
+2. Install it:
+
+   ```bash
+   sudo apt install ./Devvy-Studio_amd64.deb
+   ```
+
+3. Open **Devvy Studio** from your applications menu.
+
+To check the download first: `sha256sum Devvy-Studio_amd64.deb`, and compare with the line in
+`SHA256SUMS.txt` from the same release.
+
+If you want scheduled workflows to keep running with the window closed, the system tray needs
+`libayatana-appindicator3-1` (`sudo apt install libayatana-appindicator3-1`).
+
+## The first time you open the desktop app
+
+- The window opens with the tool list on the left.
+- The status bar at the bottom left reads **Backend checking**, then **Backend connected**
+  within about ten seconds. That is the Devvy engine starting by itself. You never start a server.
+- Browser tools work straight away, even with no internet.
+
+### Extra programs for some heavy tools
+
+The engine does the heavy work on your computer, but a few tools also use well-known open-source
+programs that are not bundled yet. If one is missing, the tool tells you what to install. You
+only need the ones for the tools you use:
+
+| Program | Used by | Windows | macOS | Linux |
+|---|---|---|---|---|
+| FFmpeg | Video and audio tools on the engine | `winget install Gyan.FFmpeg` | `brew install ffmpeg` | `sudo apt install ffmpeg` |
+| Tesseract | OCR (reading text from scans) | `winget install UB-Mannheim.TesseractOCR` | `brew install tesseract` | `sudo apt install tesseract-ocr` |
+| LibreOffice | Word, Excel and PowerPoint to PDF | `winget install TheDocumentFoundation.LibreOffice` | `brew install --cask libreoffice` | `sudo apt install libreoffice` |
+| Node.js 20+ | Scheduled workflows (not needed to run a workflow by hand) | [nodejs.org](https://nodejs.org) | [nodejs.org](https://nodejs.org) | [nodejs.org](https://nodejs.org) |
+
+Many video tools can also run inside the app without FFmpeg, using your system's own video
+encoders. See [Troubleshooting](troubleshooting.md#nothing-happens-when-i-convert-a-video).
+
+## Updates
+
+The desktop app checks for new versions. When one is out, the status bar shows
+**Update to** followed by the version number; click it to open the download page and install the
+new version over the old one. Your settings, tabs and collections are kept. If you would rather
+not see the notice for that version, click the small **x** beside it.
+
+The web app is always the latest version.
+
+## VS Code extension
+
+The extension works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
+
+**Install from the .vsix file:**
+
+1. Download **devvy.vsix** from the
+   [latest release](https://github.com/dineshrvl/devvy/releases/latest/download/devvy.vsix).
+2. In your editor, open the Extensions view, click the **…** menu at its top, and choose
+   **Install from VSIX…**. Pick the file you downloaded.
+
+   Or from a terminal: `code --install-extension devvy.vsix`
+
+If you find Devvy Studio listed in the VS Code Marketplace or on Open VSX (where Cursor,
+Windsurf and VSCodium install from), you can install it from there instead and get updates
+automatically.
+
+**The engine for heavy tools.** Most tools run in the editor straight away. The first time you
+use one that needs the engine (video, OCR, Office to PDF and similar), the extension asks:
+"Devvy needs its engine for this tool (about 100 MB, runs only on this computer). Set it up?"
+Choose **Set up**. It downloads once, is checked against its published checksum, and from then on
+starts and stops with your editor. You can also run **Devvy: Set up the engine** from the Command
+Palette at any time. If the desktop app is already running, the extension uses its engine
+instead of downloading its own.
+
+More in [Using Devvy in VS Code](vscode.md).
+
+## Uninstall
+
+- **Windows:** **Settings → Apps → Devvy Studio → Uninstall**.
+- **macOS:** drag **Devvy Studio** from Applications to the Bin.
+- **Linux:** `sudo apt remove devvy-studio`. (If the name differs on your system,
+  `apt list --installed | grep -i devvy` shows it.)
+- **VS Code:** in the Extensions view, find Devvy Studio and choose **Uninstall**.
+
+Uninstalling leaves your data folder in place, so a reinstall picks up where you left off. Delete
+the folder yourself if you want a clean slate.
+
+## Where your data lives
+
+The desktop app and the engine keep their files in one data folder:
+
+| System | Data folder |
+|---|---|
+| Windows | `%APPDATA%\Devvy Studio` |
+| macOS | `~/Library/Application Support/Devvy Studio` |
+| Linux | `~/.local/share/devvy-studio` (or `$XDG_DATA_HOME/devvy-studio`) |
+
+In it you will find, among other things:
+
+- `logs/engine.log`: the engine's log, useful for bug reports;
+- `engine.json`: the address of the running engine and its private key (do not share this file);
+- your licence activation, if you have Pro;
+- `devvy.db`: workflow schedules and their run history;
+- OCR languages you have downloaded.
+
+Your tabs, favourites, recent tools, variables, your own tools and workflows are kept in the
+app's own storage on this device, not on any server. In the web app that is your browser's
+storage for app.thedevvy.com. Collections are saved on this device too: through the engine when
+it is running, otherwise in the same app storage.

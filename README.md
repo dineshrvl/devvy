@@ -27,6 +27,12 @@ browser genuinely cannot do the job well — compressing a video, removing a
 photo background with a model, reading text from a scan, compiling LaTeX — a
 local backend does the work, still on your computer.
 
+## User guide
+
+**New here? Read the [user guide](docs/guide/README.md).** It covers installing the app
+(web, Windows, macOS, Linux and VS Code), a two-minute quick start, worked examples with exact
+inputs and results, workflows, troubleshooting, and Pro.
+
 ## Highlights
 
 - **Search that finds the tool, not the category.** Type "camel case", "merge
@@ -70,6 +76,7 @@ browser** for high-fidelity PDF output. For LaTeX, run
 
 | | |
 |---|---|
+| [User guide](docs/guide/README.md) | Install, first steps, examples, workflows, VS Code, troubleshooting and Pro |
 | [Tool reference](docs/tools/README.md) | Every tool, what it does, its options and examples |
 | [PROGRESS.md](PROGRESS.md) | Current state and what comes next |
 | [studio/TOOL_GUIDE.md](studio/TOOL_GUIDE.md) | How to write a tool |
