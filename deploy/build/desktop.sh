@@ -153,10 +153,13 @@ app() { # platform engine-dir
 vsix() {
   echo "==> VS Code extension (.vsix)"
   docker build -q -t devvy-desktop-builder -f deploy/build/Dockerfile.desktop deploy/build >/dev/null
-  docker run --rm -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -w /src devvy-desktop-builder bash -c "
+  # EXT_VERSION (set by the release workflow) gives each published build its own extension version.
+  docker run --rm -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -e EXT_VERSION="${EXT_VERSION:-}" -w /src devvy-desktop-builder bash -c '
     set -e
     (cd studio && npm ci --no-audit --no-fund --loglevel=error)
-    cd extension && npm ci --no-audit --no-fund --loglevel=error && npm run package
+    cd extension && npm ci --no-audit --no-fund --loglevel=error
+    if [ -n "$EXT_VERSION" ]; then npm pkg set version="$EXT_VERSION"; fi
+    npm run package'"
     chown -R $uid:$gid /src/studio/node_modules /src/studio/dist /src/extension"
   cp extension/devvy.vsix "$OUT/devvy.vsix"
 }

@@ -4,6 +4,8 @@
 Standard library only: the runner may not have the gh CLI. The tag is v<version>-build.<n>, where n
 is one more than the highest build number already released, so builds from any workflow (GitHub's
 machines or the VM, each with its own run count) never clash and "latest" is always the newest.
+
+    publish.py --ext-version   prints the extension version the next release will carry
 """
 import json
 import os
@@ -49,6 +51,13 @@ def next_build():
             return best + 1
         page += 1
 
+
+if sys.argv[1] == "--ext-version":
+    # The extension's version for this build: <major>.<minor>.<build>, one higher every build, as the
+    # VS Code Marketplace and Open VSX refuse a version they already have.
+    major, minor = version.split(".")[:2]
+    print(f"{major}.{minor}.{next_build()}")
+    sys.exit(0)
 
 run = next_build()
 tag = f"v{version}-build.{run}"
