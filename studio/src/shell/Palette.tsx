@@ -53,7 +53,7 @@ export function Palette() {
           <Command shouldFilter={false} loop>
             <div className="flex items-center gap-3 border-b border-line px-4">
               <Icon name="Search" size={16} className="text-fg-subtle" />
-              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder={`Search ${allEntries().length.toLocaleString()} tools: try "camel case", "merge pdf", "emi"`}
+              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder='Search tools: try "camel case", "merge pdf", "emi"'
                 className="h-12 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
               <Kbd>Esc</Kbd>
             </div>

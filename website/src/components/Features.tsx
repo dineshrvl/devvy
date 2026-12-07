@@ -61,7 +61,7 @@ const FEATURES: Feature[] = [
 export const featureById = (id: string) => FEATURES.find((f) => f.id === id)!;
 
 const PILLARS = [
-  { icon: Lock, title: 'Private by default', body: `${TOOLS.browser} tools run on your device. Files are never uploaded unless a tool says so.` },
+  { icon: Lock, title: 'Private by default', body: 'Most tools run on your device. Files are never uploaded unless a tool says so.' },
   { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection; the web app keeps working once loaded.' },
   { icon: HardDrive, title: 'Heavy tools on your machine', body: 'Video and audio, OCR, Office to PDF and background removal run on your own computer, in every plan.' },
   { icon: Keyboard, title: 'Search, not menus', body: 'Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode.' },
@@ -203,7 +203,7 @@ export function Features() {
               Formatters and converters for the quick jobs, and full editors for the big ones: spreadsheets, PDFs, Office files, an API client
               and workflows. Each section below is a working sketch of the real screen.
             </SectionHead>
-            <a href="/tools/" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline">Browse all {TOOLS.total} tools<ArrowRight size={14} /></a>
+            <a href="/tools/" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline">Browse all tools<ArrowRight size={14} /></a>
           </div>
         </Container>
       </div>

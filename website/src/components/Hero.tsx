@@ -7,8 +7,8 @@ import { Container, cn } from './ui';
 
 /** Proof points under the replica, each a way onward. */
 const PROOF = [
-  { icon: Lock, title: `${TOOLS.browser} tools run in your browser`, body: 'Files never leave your device.', href: '/features/#privacy' },
-  { icon: Search, title: `Browse all ${TOOLS.total} tools`, body: 'JSON, regex, PDF, images, APIs and more.', href: '/tools/' },
+  { icon: Lock, title: 'Runs in your browser', body: 'Files never leave your device.', href: '/features/#privacy' },
+  { icon: Search, title: 'Browse every tool', body: 'JSON, regex, PDF, images, APIs and more.', href: '/tools/' },
   { icon: Sparkles, title: 'Free for life, no account', body: 'Every tool, unlimited. Pro for power users.', href: '/pricing/' },
   { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, macOS, Linux; works offline.', href: '/download/' },
 ];
@@ -29,7 +29,7 @@ function SelectedTool({ shell, hint }: { shell: ReturnType<typeof useShell>; hin
           {modes > 0 && <span className="text-2xs text-fg-subtle">{modes} tools in this screen</span>}
           <span className="text-2xs text-fg-subtle">{t.needsBackend ? 'Runs on your machine (desktop, VS Code)' : 'Runs in your browser'}</span>
         </div>
-        <p className="mt-1 line-clamp-2 text-xs leading-5 text-fg-muted">{hint || t.description}</p>
+        {hint && <p className="mt-1 line-clamp-2 text-xs leading-5 text-fg-muted">{hint}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <a href={`/tools/${t.slug}/`} className="btn-ghost h-8 px-3 py-0 text-xs">Guide</a>
@@ -63,7 +63,7 @@ export function Hero() {
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
             <a href="/download/" className="btn-ghost w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Download</a>
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Free for life. {TOOLS.browser} of {TOOLS.total} tools run entirely in your browser, and your files never leave your device.</p>
+          <p className="mt-4 text-xs text-fg-subtle">Free for life. No signup, and your files never leave your device.</p>
         </div>
 
         <div className="mx-auto mt-12 max-w-6xl">

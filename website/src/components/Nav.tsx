@@ -62,7 +62,7 @@ export function SearchBox() {
     <form action="/tools/" method="get" role="search"
       className="mx-auto hidden h-7 w-full max-w-[300px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors focus-within:border-accent/60 hover:border-line-strong lg:flex">
       <Search size={13} className="shrink-0" />
-      <input ref={input} type="search" name="q" aria-label={`Search ${TOOLS.total} tools`} placeholder={`Search ${TOOLS.total} tools`}
+      <input ref={input} type="search" name="q" aria-label="Search tools" placeholder="Search tools"
         className="h-full min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden" />
       <kbd className="rounded border border-line-strong bg-raised px-1 font-mono text-[10px] text-fg-muted">⌘K</kbd>
     </form>

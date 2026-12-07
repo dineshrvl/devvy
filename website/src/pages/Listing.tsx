@@ -151,7 +151,7 @@ export function ToolsIndex() {
       <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">All {TOOLS.total} free developer and document tools</h1>
       <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
         JSON, regex, PDF, spreadsheets, images, audio and video, an API client and workflows: every tool in Devvy Studio, free and open source.
-        {' '}{TOOLS.browser} run entirely in your browser with nothing uploaded; the heavy ones run on your own machine in the desktop app or VS Code. Pick what you work on for a focused list, or a tool for its guide and open it in the app with one click.
+        {' '}Most run entirely in your browser with nothing uploaded; the heavy ones run on your own machine in the desktop app or VS Code. Pick what you work on for a focused list, or a tool for its guide and open it in the app with one click.
       </p>
       <FunctionChips live />
       <FilterForm action="/tools/" />
@@ -192,7 +192,7 @@ export function NotFound() {
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">This page does not exist</h1>
         <p className="mt-4 text-base leading-7 text-fg-muted">The link may be old or mistyped. Every tool has its own page under Tools, or open the app and search for the job you need done.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <a href="/tools/" className="btn-primary px-6 py-3 text-base">Browse all {TOOLS.total} tools</a>
+          <a href="/tools/" className="btn-primary px-6 py-3 text-base">Browse all tools</a>
           <a href="/" className="btn-ghost px-6 py-3 text-base">Home page</a>
         </div>
       </div>

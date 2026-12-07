@@ -104,7 +104,7 @@ function FinalCta() {
     <section className="relative overflow-hidden border-t border-line">
       <div className="pointer-events-none absolute bottom-[-260px] left-1/2 h-[420px] w-[900px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" aria-hidden />
       <Container className="relative py-16 text-center sm:py-20">
-        <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Your next {TOOLS.total} tools are one click away</h2>
+        <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Every tool is one click away</h2>
         <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">No account, no install. Open the app and search for the job you need done.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <a href={SITE.appUrl} className="btn-primary px-6 py-3 text-base">Open the app, no signup<ArrowRight size={17} /></a>

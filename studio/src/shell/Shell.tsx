@@ -41,7 +41,7 @@ export function TopBar() {
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
         className="mx-auto flex h-7 w-full max-w-[460px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
         <Icon name="Search" size={13} />
-        <span className="flex-1 text-left">Search {allEntries().length.toLocaleString()} tools</span>
+        <span className="flex-1 text-left">Search tools</span>
         <Kbd>⌘</Kbd><Kbd>K</Kbd>
       </button>
       <div className="flex shrink-0 items-center gap-1.5">

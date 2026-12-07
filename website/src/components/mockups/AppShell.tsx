@@ -485,7 +485,7 @@ function CommandPalette({ s }: { s: Shell }) {
               if (e.key === 'Enter' && results[sel]) s.open(results[sel].slug);
             }}
             className="h-11 min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
-            placeholder={`Search ${TOOLS.total} tools: try "camel case", "merge pdf", "emi"`} />
+            placeholder='Search tools: try "camel case", "merge pdf", "emi"' />
         </label>
         {!q && <div className="px-3.5 pt-2 text-2xs font-medium uppercase tracking-wider text-fg-subtle">Favourites and recent</div>}
         <ul className="max-h-[260px] overflow-auto p-1.5 scroll-thin">
@@ -535,7 +535,7 @@ export function AppShell({ s, className, height = 'h-[560px]' }: { s: Shell; cla
         </div>
         <button type="button" onClick={() => s.setPalette(true)}
           className="mx-auto flex h-7 w-full max-w-[400px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
-          <Search size={13} /><span className="flex-1 truncate text-left">Search {TOOLS.total} tools</span><Kbd>⌘</Kbd><Kbd>K</Kbd>
+          <Search size={13} /><span className="flex-1 truncate text-left">Search tools</span><Kbd>⌘</Kbd><Kbd>K</Kbd>
         </button>
         <div className="flex shrink-0 items-center gap-1">
           <select value={s.env.id} onChange={(e) => s.setEnvId(e.target.value)} title="Active environment for {{variables}}" aria-label="Active environment"

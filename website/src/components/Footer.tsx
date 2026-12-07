@@ -16,7 +16,6 @@ export function Footer() {
       <Container className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Logo />
-          <span className="hidden text-xs text-fg-subtle lg:inline">{TOOLS.total} tools on the web, desktop and in your editor</span>
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5">
           {LINKS.map(([label, href]) => <li key={label}><a href={href} className="text-fg-muted hover:text-fg">{label}</a></li>)}
@@ -25,8 +24,7 @@ export function Footer() {
       {/* the app's status bar */}
       <div className="flex h-7 items-center gap-4 border-t border-line bg-canvas px-4 font-mono text-[10px] text-fg-subtle">
         <span>© {new Date().getFullYear()} Devvy Studio · open source (AGPL v3)</span>
-        <span className="ml-auto hidden sm:inline">{TOOLS.browser} of {TOOLS.total} tools run on your device</span>
-        <span>{DOWNLOADS.version}</span>
+        <span className="ml-auto">{DOWNLOADS.version}</span>
         <ThemeButton />
       </div>
     </footer>
