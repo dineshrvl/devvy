@@ -40,7 +40,7 @@ engine_linux() {
 # skips the slow Wine step.
 engine_inputs() {
   git ls-files -s backend/requirements-engine.lock backend/engine.spec backend/version.json backend/scripts/engine_smoke.py \
-    backend/studio backend/connectors backend/licensing backend/database backend/services backend/scheduling \
+    backend/studio backend/connectors backend/licensing backend/services backend/scheduling \
     $(git ls-files 'backend/*.py' | grep -v '^backend/.*/') | sha256sum | cut -c1-16
 }
 engine_cached() { # dist-dir platform builder
