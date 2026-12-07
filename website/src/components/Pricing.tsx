@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useEffect, useRef } from 'react';
 import { Check, HardDrive, Heart, Minus } from 'lucide-react';
-import { COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
+import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
 import { Container, GithubMark, SectionHead, cn } from './ui';
 
 type Billing = 'monthly' | 'once';
@@ -22,7 +22,8 @@ function Price({ price, cadence, was, offer }: { price: string; cadence: string;
 }
 
 function PlanCard({ p }: { p: Plan }) {
-  const [billing, setBilling] = useState<Billing>('monthly');
+  // Until monthly checkout is wired, open Pro on the one-time Founder licence, which can be bought now.
+  const [billing, setBilling] = useState<Billing>(p.oneTime && !CHECKOUT.proMonthly && CHECKOUT.founderButtonId ? 'once' : 'monthly');
   const once = billing === 'once' && p.oneTime;
   return (
     <div className={cn('relative flex flex-col rounded-2xl border bg-panel p-6', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
@@ -55,7 +56,9 @@ function PlanCard({ p }: { p: Plan }) {
       </ul>
       {p.oneTime && <div className="mt-4 text-2xs leading-5 text-fg-subtle">$5 a month, or the Founder licence: pay once, $99 early bird (was $299), a year of updates included, and the version you have keeps working forever.</div>}
       {p.id === 'enterprise' && <div className="mt-4 text-2xs leading-5 text-fg-subtle">Enterprise is in early access. <a href="#enterprise" className="text-accent hover:underline">What it includes</a></div>}
-      <a href={once ? once.href : p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>
+      {once && CHECKOUT.founderButtonId
+        ? <div className="mt-6"><RazorpayButton id={CHECKOUT.founderButtonId} track="buy-founder" /></div>
+        : <a href={once ? once.href : p.cta.href} className={cn('mt-6', p.highlight ? 'btn-primary' : 'btn-ghost')}>{once ? once.label : p.cta.label}</a>}
     </div>
   );
 }
@@ -161,7 +164,7 @@ export function Pricing() {
 
 /** Razorpay's Payment Button. React does not run <script> tags it renders, so the script is added
  * to the form after mount, exactly as Razorpay's embed snippet would. */
-function RazorpayButton({ id }: { id: string }) {
+function RazorpayButton({ id, track = 'sponsor' }: { id: string; track?: string }) {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const f = form.current;
@@ -172,7 +175,7 @@ function RazorpayButton({ id }: { id: string }) {
     s.dataset.payment_button_id = id;
     f.appendChild(s);
   }, [id]);
-  return <form ref={form} data-track="sponsor" className="min-h-[44px]" />;
+  return <form ref={form} data-track={track} className="min-h-[44px]" />;
 }
 
 /** Sponsor Devvy: the way to support it. One-time; everything in Free is already free. */

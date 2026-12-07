@@ -17,6 +17,8 @@ Code: `backend/licensing/payments.py` (webhook, claim, subscribe link, admin), `
 
 
 > **Sponsor button (live):** the website's "Sponsor ❤️" section embeds Razorpay Payment Button `pl_U90bGan0lYkxY0`. Set `RZP_COFFEE_PAGE_ID=pl_U90bGan0lYkxY0` in `license.env` so its payments are recorded as sponsorships, and set the button's redirect to `https://thedevvy.com/coffee-thanks.html`.
+>
+> **Pro button (live):** the Pro card's one-time (Founder licence) checkout embeds Razorpay Payment Button `pl_U90ut6fXpF80Ra`. Set `RZP_FOUNDER_PAGE_ID=pl_U90ut6fXpF80Ra` in `license.env` so each payment issues a Pro licence key by email, and set the button's redirect to `https://thedevvy.com/thanks.html`.
 
 ## Where it runs
 
