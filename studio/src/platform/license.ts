@@ -74,6 +74,11 @@ export function unlocked(status: LicenceStatus | null, tool: Tool, mode?: Mode):
 export const supportEnded = (s: LicenceStatus | null) => !!s?.licence && new Date(s.licence.support_until) < new Date(new Date().toISOString().slice(0, 10));
 
 export const PLAN_NAMES: Record<Plan, string> = { community: 'Free', pro: 'Pro', enterprise: 'Enterprise' };
+
+/** How Free is described anywhere in the app. */
+export const FREE_PITCH = 'Unlimited, free for life: every tool, the heavy ones too.';
+/** Who Pro is for, in one breath. Shown only next to Pro features. */
+export const PRO_PITCH = 'Pro is for power users: early access to new tools, prioritised support and tool requests, and automation (whole folders, watch folders, schedules). $5 a month, or $99 once (Founder licence, early-bird price).';
 const RANK: Record<string, number> = { community: 0, pro: 1, enterprise: 2 };
 
 /**
@@ -83,7 +88,9 @@ const RANK: Record<string, number> = { community: 0, pro: 1, enterprise: 2 };
 export const DEFAULT_FEATURES: Record<string, FeatureInfo> = {
   batch: { plan: 'pro', name: "Batch and automation", detail: "Run a tool or workflow on a whole folder, watch folders and schedules." },
   'ai-authoring': { plan: 'pro', name: "AI tool authoring", detail: "Describe a tool and AI builds it into My tools, with your own AI key." },
-  'tool-requests': { plan: 'pro', name: "Prioritised tool requests", detail: "Ask for the tool you need; Pro requests go to the front of the queue." },
+  'new-tools': { plan: 'pro', name: "Early access to new tools", detail: "New tools reach Pro first; everyone gets them free a few weeks later." },
+  'priority-support': { plan: 'pro', name: "Prioritised support", detail: "Your questions and bug reports are answered first, by email." },
+  'tool-requests': { plan: 'pro', name: "Prioritised tool requests", detail: "Your tool requests, including custom tools you need, go to the front of the queue." },
   'device-sync': { plan: 'pro', name: "Sync across your devices", detail: "Collections, favourites, variables and My tools, through your own Drive, OneDrive or Dropbox." },
   'split-view': { plan: 'pro', name: "Split view", detail: "Two tools side by side." },
   'pinned-tabs': { plan: 'pro', name: "Pinned tabs and saved tab sets", detail: "Keep your everyday tools open and switch between sets of tabs." },
@@ -113,7 +120,7 @@ export function can(status: LicenceStatus | null, feature: string): boolean {
   return (RANK[planOf(status)] ?? 0) >= (RANK[f.plan] ?? 0);
 }
 
-/** What the upgrade dialog is about: a feature, or a tool that needs Pro. */
+/** What the upgrade dialog is about: a paid feature, or a plan. */
 export interface UpgradeAsk { feature?: string; plan?: Plan; what?: string }
 interface UpgradeState { ask: UpgradeAsk | null; open(ask: UpgradeAsk): void; close(): void }
 export const useUpgrade = create<UpgradeState>((set) => ({

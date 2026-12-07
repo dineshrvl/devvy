@@ -86,7 +86,8 @@ def test_heavy_tools_are_free_without_a_licence(env):
         assert pol.route_plan(path) == "community", path
     view = pol.public_view()
     assert view["all_backend_modes"] is False and view["modes"] == [] and view["tools"] == [] and view["categories"] == []
-    for gone in ("backend-tools", "new-tools", "office-link"):
+    assert view["features"]["new-tools"]["plan"] == "pro"  # early access; free later
+    for gone in ("backend-tools", "office-link"):
         assert gone not in view["features"]
     assert sorted(pol.bundled()["pro"]["routes"]) == ["/studio/ai", "/studio/batch"]
 

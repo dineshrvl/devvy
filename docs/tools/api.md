@@ -12,8 +12,6 @@
 
 Call gRPC services from .proto files or from server reflection: pick a service and method, send JSON messages with metadata, and read the status, replies, headers and trailers. Native gRPC goes through the Devvy backend: unary, server, client and bidirectional streams, a deadline, TLS and client certificates. gRPC-Web and Connect calls are encoded on this device (unary and server streaming). Stream replies are shown as they arrive.
 
-_Pro_
-
 Call a method of a gRPC service and read what comes back. gRPC is a way for programs to call each other using messages described in a .proto file (the service definition). You load that file, or ask the server for its services (reflection), pick a service and method, write the request as JSON and choose Invoke. All four kinds of method work with native gRPC: unary (one request, one reply), server stream (one request, many replies), client stream (many requests, one reply) and bidirectional stream. Use it to try a method or check what a server returns without writing a client.
 
 1. Choose the transport (see the notes) and enter the server address. Turn on the TLS switch if the server uses TLS.
@@ -64,8 +62,6 @@ Writes a ready-to-run test file from an API description. OpenAPI (earlier called
 ## REST API Tester
 
 API client with a saved collection for REST, GraphQL, gRPC, WebSocket and SSE: folders, history, {{variables}} and environments, auth (Bearer, Basic, Digest, API key, OAuth 2.0 with authorization code and PKCE, device code, password, refresh token and client credentials, AWS Signature v4), pre-request and post-response scripts with tests, a collection runner with data files and JSON, JUnit and HTML reports, a cookie jar per environment, a GraphQL editor with schema completion, and import and export for OpenAPI, Swagger, Postman, Insomnia, HAR and cURL. Sends through the Devvy backend (no CORS limits; cookies, redirects, timing and TLS) and falls back to the browser when the backend is off.
-
-_Pro_
 
 Send requests to an API and inspect what comes back: status, body, headers, cookies and timing. Requests are kept in a collection, reuse values through {{variables}} that change with the environment, and can carry checks and scripts that run on every response. The same collection holds REST and GraphQL requests, gRPC calls, and WebSocket and Server-Sent Events connections, and the Runner runs a folder of them in order. Use it to try an endpoint, debug a failing call, or keep and re-run a set of requests for a project.
 
@@ -120,8 +116,6 @@ Builds an example request for one operation of an API from its OpenAPI or Swagge
 ## UI Recorder
 
 Record clicks, typing, choices and page changes on a web page and get Playwright, Cypress or Selenium code with test id, role, label and text locators. Pages of the app's own origin are recorded in a frame; other sites through a console snippet.
-
-_Pro_
 
 Watches what you do on a web page (clicks, typing, ticking boxes, choosing from lists, pressing Enter or Escape, moving to another page) and writes it as an automated browser test for Playwright, Cypress or Selenium. Use it to get the first draft of a UI test without writing each step by hand.
 

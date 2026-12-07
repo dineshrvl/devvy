@@ -85,7 +85,6 @@ export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
             <p className="text-[13px] leading-5 text-fg-muted">{tool.description}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Badge tone={backend || optional ? 'info' : 'accent'}>{backend ? 'Runs on the backend' : optional ? 'Device, or backend when running' : 'Runs on this device'}</Badge>
-              {tool.tier === 'premium' && <Badge tone="warn">Pro</Badge>}
               {mode && <Badge>{live ? 'Updates as you type' : 'Press Run'}</Badge>}
             </div>
             {tool.help && <div className="mt-4"><Doc doc={tool.help} /></div>}

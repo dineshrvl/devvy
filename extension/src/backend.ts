@@ -31,10 +31,16 @@ export async function backendPlan(url: string, key?: string, timeoutMs = 2500): 
   } catch { return 'community'; }
 }
 
-/** Offer Pro when a heavy tool is used without it. */
+/** Who Pro is for, in one breath. Shown only next to Pro features (batch and automation, AI tool authoring). */
+export const PRO_PITCH = 'Pro is for people who automate: whole folders, watch folders and schedules. $5 a month, or $99 once (Founder licence, early-bird price).';
+
+/**
+ * Offer Pro when the engine answers that something is part of Pro. Every tool is free, the heavy ones
+ * too, so this only shows for Pro features such as batch runs and AI tool authoring.
+ */
 export async function offerPro(what: string) {
   const pick = await vscode.window.showInformationMessage(
-    `${what} runs heavy work on your own machine with Devvy Pro: video and audio, OCR, Office to PDF and more, set up in one click. $5 a month, or pay once and keep it.`,
+    `${what} is part of Devvy Pro. ${PRO_PITCH}`,
     'Get Pro', 'I have a licence');
   if (pick === 'Get Pro') void vscode.env.openExternal(vscode.Uri.parse(PRICING_URL));
   else if (pick === 'I have a licence') void vscode.commands.executeCommand('devvy.openStudio');
@@ -67,8 +73,8 @@ export class BackendStatus implements vscode.Disposable {
     const name = PLAN_NAME[this.plan];
     this.item.text = this.up ? `$(check) Devvy ${name}` : `$(circle-outline) Devvy ${name}`;
     this.item.tooltip = conn
-      ? `Devvy ${name}. Heavy tools run on your machine (${conn.source === 'manual' ? conn.url : `Devvy engine at ${conn.url}`}).`
-      : `Devvy ${name}. Every browser tool works here. Tools that need the Devvy engine set it up on first use. Click for details.`;
+      ? `Devvy ${name}. Heavy tools run free on your machine (${conn.source === 'manual' ? conn.url : `Devvy engine at ${conn.url}`}).`
+      : `Devvy ${name}. Every browser tool works here. To run the heavy tools, set up the engine (free, one click) on first use. Click for details.`;
     this.item.show();
     return this.up;
   }
@@ -76,12 +82,11 @@ export class BackendStatus implements vscode.Disposable {
   async explain() {
     const up = await this.check();
     const conn = this.engine.current;
-    if (up && conn) { void vscode.window.showInformationMessage(`Devvy ${PLAN_NAME[this.plan]}: heavy tools run on your machine (${conn.url}).`, 'Engine status').then((p) => { if (p) void vscode.commands.executeCommand('devvy.engine.status'); }); return; }
+    if (up && conn) { void vscode.window.showInformationMessage(`Devvy ${PLAN_NAME[this.plan]}: heavy tools run free on your machine (${conn.url}).`, 'Engine status').then((p) => { if (p) void vscode.commands.executeCommand('devvy.engine.status'); }); return; }
     const pick = await vscode.window.showInformationMessage(
-      'You are on Devvy Free: every browser tool works here. Desktop tools (Docker, Shell, S3) and Pro heavy tools (video and audio, OCR, Office to PDF) run in the Devvy engine on your own machine, set up in one click.',
-      'Set up the engine', 'Get Pro', 'Use my own backend');
+      'You are on Devvy Free: unlimited, free for life. Every browser tool works here. Set up the engine (free, one click) to run the heavy tools (video and audio, OCR, Office to PDF) and the desktop tools (Docker, Shell, S3) on your own machine.',
+      'Set up the engine', 'Use my own backend');
     if (pick === 'Set up the engine') { await this.engine.ensure({ interactive: true }); await this.check(); }
-    else if (pick === 'Get Pro') void vscode.env.openExternal(vscode.Uri.parse(PRICING_URL));
     else if (pick === 'Use my own backend') void vscode.commands.executeCommand('workbench.action.openSettings', 'devvy.backendUrl');
   }
 

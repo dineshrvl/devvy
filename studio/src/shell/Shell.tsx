@@ -5,7 +5,7 @@ import { CATEGORIES, type Tool } from '~/core/types';
 import { useStore, type Pane, type Tab } from '~/state/store';
 import { Badge, Empty, Icon, IconButton, Kbd, Select, TextInput, Tip } from '~/components/ui';
 import { cn } from '~/lib/util';
-import { PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform/license';
+import { FREE_PITCH, PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
 import { desktopOnly } from '~/core/reach';
@@ -18,8 +18,9 @@ import { RestartEngine } from './RestartEngine';
 export function Logo({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect width="24" height="24" rx="6.5" fill="rgb(var(--accent))" />
-      <path d="M8 7.5h4.2a4.5 4.5 0 0 1 0 9H8v-9Z" stroke="rgb(var(--accent-fg))" strokeWidth="2" strokeLinejoin="round" />
+      <rect width="24" height="24" rx="6" fill="rgb(var(--accent))" />
+      <path d="M6.5 5.5h5.25a6.5 6.5 0 0 1 0 13H6.5z" fill="#fff" />
+      <path d="M9.6 9.4l2.7 2.6-2.7 2.6" stroke="rgb(var(--accent))" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -269,7 +270,7 @@ function PlanChip() {
   const brand = useBrand((x) => x.brand);
   if (brand?.hideDevvy) return null;
   return plan === 'community'
-    ? <button type="button" onClick={() => open({ plan: 'pro' })} className="flex items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg"><Icon name="Sparkles" size={11} className="text-accent" />Free · Get Pro</button>
+    ? <button type="button" title={FREE_PITCH} onClick={() => open({ plan: 'pro' })} className="flex items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg"><Icon name="Sparkles" size={11} className="text-accent" />Free</button>
     : <span className="flex items-center gap-1 text-accent"><Icon name="BadgeCheck" size={11} />{PLAN_NAMES[plan]}</span>;
 }
 
@@ -288,7 +289,7 @@ export function StatusBar() {
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
       <RestartEngine />
-      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Pro: runs on your machine in the desktop app or VS Code' : 'Pro: runs on your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      {e && <span className="flex items-center gap-1.5 truncate"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Runs free in the desktop app or VS Code' : 'Runs on your computer, through your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto flex items-center gap-1.5"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span>{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />

@@ -9,7 +9,8 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 
 - **Free: unlimited, free for life.** Every tool with unlimited use, heavy tools included, no
   account. Open source (AGPL). "Built and offered with love." Optional Buy me a coffee.
-- **Pro: for power users** who automate, work across devices and want to back the project. $5 a
+- **Pro: for power users**: early access to new tools, prioritised support and tool requests
+  (custom tools included), plus automation, sync and comfort; and a way to back the project. $5 a
   month, or the one-time Founder licence ($299; early bird $99) with a year of updates that keeps
   working forever.
 - **Enterprise: for companies** that need central control, SSO, private custom tools or their own
@@ -32,7 +33,8 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression) | ✓ | ✓ | ✓ |
 | SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ | ✓ |
 | Office and Google Sheets linked to local files (desktop) | ✓ | ✓ | ✓ |
-| New tools as soon as they ship, no reinstall | ✓ | ✓ | ✓ |
+| New tools in the app, no reinstall | A few weeks after Pro | Early access | Early access |
+| Prioritised support | | ✓ (email) | ✓ (contracted, SLA) |
 | Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
 | Collections, variables, Workflows, tool builder (no AI) | ✓ | ✓ | ✓ |
 | Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
@@ -40,7 +42,7 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | Sync across your devices through your own Drive, OneDrive or Dropbox | | ✓ | ✓ via the company server |
 | Split view, pinned tabs, saved tab sets | | ✓ | ✓ |
 | Early builds, vote on the roadmap; Supporter badge | | ✓ | ✓ |
-| Request a tool | Public roadmap, votes; a coffee prioritises one request | Prioritised | Custom tools built for you |
+| Request a tool | Public roadmap, votes; a coffee prioritises one request | Prioritised, custom tools included | Custom tools built for you |
 | Custom tools shipped privately to your company only | | | ✓ |
 | White-labelling: your name, logo and colours, your domain, your installers | | | ✓ |
 | MCP server for Claude and other assistants, with policies | | | ✓ |
@@ -49,7 +51,7 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | Governance: approvals, duplicate detection, approved libraries, owners, expiry | | | ✓ |
 | SSO, SCIM, roles, audit log, policies | | | ✓ |
 | Managed desktop installs, central processing, self-hosting | | | ✓ |
-| Support | Community (GitHub); coffee: priority reply | Email, best effort | Contracted, SLA |
+| Support | Community (GitHub); coffee: priority reply | Prioritised, by email | Contracted, SLA |
 
 Rule of thumb: never lock a tool. Charge for automation and comfort at scale (Pro) and for what a
 company needs (Enterprise).
@@ -61,8 +63,8 @@ Everyone gets them:
 
 - **Tool packs.** New tools ship as signed tool packs that the app downloads and adds without a
   reinstall (same sandboxed format as My tools; the signature means only Devvy, or for a private
-  pack the customer's own org key, can publish one). Every plan gets each new pack as soon as it
-  ships.
+  pack the customer's own org key, can publish one). Pro and Enterprise get each new pack first, as early
+  access; it becomes free for everyone on its free-from date, a few weeks later.
 - **Request a tool**, from the website or inside the app (palette "Request a tool", and when a
   search finds nothing). Free requests go to the public roadmap where people vote, and each coffee
   prioritises one request; Pro requests are always prioritised; Enterprise can have custom tools built for it, shipped as a private pack that

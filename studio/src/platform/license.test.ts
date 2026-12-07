@@ -21,14 +21,15 @@ describe('plans', () => {
     expect(policy.pro.modes).toEqual([]);
     expect(policy.pro.categories).toEqual([]);
     expect([...policy.pro.routes].sort()).toEqual(['/studio/ai', '/studio/batch']);
-    for (const gone of ['backend-tools', 'new-tools', 'office-link']) expect(DEFAULT_FEATURES[gone]).toBeUndefined();
+    for (const gone of ['backend-tools', 'office-link']) expect(DEFAULT_FEATURES[gone]).toBeUndefined();
+    expect(DEFAULT_FEATURES['new-tools'].plan).toBe('pro'); // early access: free for everyone later
     const tool = { id: 'media-convert', category: 'media' } as Tool;
     const mode = { id: 'convert', runsOn: 'backend' } as Mode;
     const s = status({ policy: { version: policy.version, categories: [], tools: [], modes: [], all_backend_modes: false } });
     expect(needsPro(s.policy, tool, mode)).toBe(false);
     expect(unlocked(s, tool, mode)).toBe(true);
     expect(can(s, 'office-link')).toBe(true);
-    expect(can(s, 'new-tools')).toBe(true);
+    expect(can(s, 'new-tools')).toBe(false);
   });
   it('Free has every screen and no paid feature', () => {
     const s = status({});

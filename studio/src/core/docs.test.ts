@@ -44,7 +44,7 @@ function modeMd(tool: Tool, mode: Mode, single: boolean): string[] {
 
 export function toolMd(tool: Tool): string[] {
   const out = [`## ${tool.name}`, '', tool.description, ''];
-  const tags = [tool.tier === 'premium' ? 'Pro' : '', tool.needsBackend ? 'needs the backend' : ''].filter(Boolean);
+  const tags = [tool.needsBackend ? 'needs the backend' : ''].filter(Boolean);
   if (tags.length) out.push(`_${tags.join(' · ')}_`, '');
   out.push(...helpMd(tool.help));
   const modes = tool.modes ?? [];

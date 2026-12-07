@@ -28,7 +28,7 @@ export function ToolPacksSection() {
         <Icon name="PackagePlus" size={16} className="text-fg-subtle" />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-fg">Tool packs</div>
-          <div className="truncate text-2xs text-fg-subtle">{status || 'New tools arrive here without reinstalling, free.'}</div>
+          <div className="truncate text-2xs text-fg-subtle">{status || 'New tools arrive here without reinstalling.'}</div>
         </div>
         <Button disabled={busy} onClick={() => void checkForPacks({ force: true })}><Icon name="RefreshCw" size={13} className={busy ? 'animate-spin' : ''} />Check for new tools</Button>
       </div>
@@ -51,7 +51,9 @@ export function ToolPacksSection() {
                   {state !== 'active' ? ` · ${lockedLabel(pack)}` : ''}
                 </div>
               </div>
-              {state === 'locked' && <Button onClick={() => openUpgrade({ plan: 'enterprise', what: pack.name })}>Enterprise</Button>}
+              {state === 'locked' && (pack.minPlan === 'enterprise'
+                ? <Button onClick={() => openUpgrade({ plan: 'enterprise', what: pack.name })}>Enterprise</Button>
+                : <Button variant="primary" onClick={() => openUpgrade({ feature: 'new-tools' })}>Get Pro</Button>)}
               {state === 'org-locked' && <Button onClick={() => openUpgrade({ feature: 'custom-tools' })}>Upgrade</Button>}
               {pack.channel === 'org' && <Button variant="ghost" onClick={() => { if (confirm(`Remove ${pack.name}?`)) removePack(pack.id); }}>Remove</Button>}
             </div>

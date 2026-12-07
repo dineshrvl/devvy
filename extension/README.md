@@ -16,13 +16,14 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | Word and PowerPoint viewers (read only) | Free |
 | The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
 | Request a tool: goes to the public roadmap, where people vote | Free |
-| Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Pro |
-| One-click setup of the heavy tools, started and stopped with VS Code | Pro, coming soon |
-| New tools as soon as they ship, and prioritised tool requests | Pro |
-| Batch and automation, AI tool authoring with your own key, sync across your devices, split view | Pro, coming soon |
+| Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Free |
+| One-click setup of the engine that runs the heavy tools, started and stopped with VS Code | Free |
+| New tools as soon as they ship | Free |
+| Batch and automation (whole folders, watch folders, schedules), AI tool authoring with your own key, sync across your devices, split view, pinned tabs | Pro, coming soon |
+| Early builds and prioritised tool requests | Pro |
 | Company workspace and your organisation's own tools | Enterprise, early access |
 
-Pro is $5 a month, or a one-time payment that includes a year of updates and keeps working forever. Everything in Pro runs on your own machine. See [pricing](https://thedevvy.com/#pricing).
+Free is unlimited and free for life: every tool, the heavy ones too. Pro is for people who automate and work across devices, and want to back the project: $5 a month, or $99 once (Founder licence, early-bird price). See [pricing](https://thedevvy.com/#pricing).
 
 ## Run a tool on your selection
 
@@ -68,6 +69,7 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Open Selection in a Tool…** | Opens a tool in the Devvy panel with the selection (or the whole file) as its input, so you can change options and see the result there. |
 | **Devvy: Open with Devvy** | Opens a spreadsheet, CSV, PDF, Word or PowerPoint file in Devvy's editor. |
 | **Devvy: Backend Status** | Shows your plan and whether the heavy tools are available. |
+| **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |
 | **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
 | **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |
 | **Devvy: Diagnostics** | Runs a self-test and shows the results, for bug reports. |
@@ -83,9 +85,9 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 
 ## Heavy tools and the backend
 
-Most tools run entirely on your computer. Media conversion (FFmpeg), OCR, LaTeX, Office to PDF, background removal, PDF compression and a few network tools need the Devvy backend, which also runs on your computer. These heavy tools are part of [Devvy Pro](https://thedevvy.com/#pricing).
+Most tools run entirely on your computer. Media conversion (FFmpeg), OCR, LaTeX, Office to PDF, background removal, PDF compression and a few network tools need the Devvy backend, which also runs on your computer. These heavy tools are free: set up the engine (free, one click) to run them.
 
-The status bar shows your plan and whether the backend is running; click it (or run **Devvy: Backend Status**) for details. One-click setup, where the extension installs the backend and starts and stops it with VS Code, is coming soon. Until then, start the backend yourself (see the [repository](https://github.com/dineshrvl/devvy)) and point `devvy.backendUrl` at it.
+The status bar shows your plan and whether the backend is running; click it (or run **Devvy: Backend Status**) for details. The first time you use a heavy tool, the extension offers to set up the engine (or run **Devvy: Set up the engine**); it then starts and stops it with VS Code. To use a backend you run yourself (see the [repository](https://github.com/dineshrvl/devvy)), point `devvy.backendUrl` at it.
 
 ## Privacy
 
@@ -95,7 +97,7 @@ Tools run on your computer. Nothing is sent anywhere unless a tool says it uses 
 
 ## Tools are never finished
 
-Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools reach Pro as soon as they ship, and Free with the next release.
+Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools reach everyone, Free included, as soon as they ship.
 
 ## Links
 

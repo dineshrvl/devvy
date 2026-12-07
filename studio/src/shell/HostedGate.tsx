@@ -10,7 +10,7 @@ import type { Mode, Tool } from '~/core/types';
 import { Button, Icon, IconButton, TextInput } from '~/components/ui';
 import { desktopOnly } from '~/core/reach';
 import {
-  DOWNLOAD_URL, HOSTED, PRICING_URL, accountsAvailable, dismissNudge, signInWithEmail, signInWithGoogle, signOut, useAccount,
+  DOWNLOAD_URL, HOSTED, accountsAvailable, dismissNudge, signInWithEmail, signInWithGoogle, signOut, useAccount,
 } from '~/platform/hosted';
 
 type Kind = 'signup' | 'signin';
@@ -89,16 +89,15 @@ export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
   if (desktopOnly(tool)) return <DesktopOnlyGate what={what} />;
   return (
     <div className="flex h-full min-h-0 items-start justify-center overflow-auto p-6 scroll-thin sm:items-center">
-      <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><Icon name="Sparkles" size={18} /></div>
-        <h2 className="mt-3 text-[15px] font-semibold text-fg">{what} is a Pro tool</h2>
+      <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate" data-reach="heavy">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><Icon name="Monitor" size={18} /></div>
+        <h2 className="mt-3 text-[15px] font-semibold text-fg">{what} runs free in the desktop app</h2>
         <p className="mt-1.5 text-xs leading-5 text-fg-muted">
-          With Devvy Pro it runs on your own computer, in the desktop app or VS Code, and nothing is uploaded. $5 a month, or pay once and keep it.
-          {' '}Everything that runs in your browser stays free.
+          This is a heavy tool. It runs free, with no limits, on your own computer, in the desktop app or VS Code, and nothing is uploaded.
+          {' '}Everything that runs in your browser is free here too.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href={PRICING_URL} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-fg hover:brightness-110"><Icon name="Sparkles" size={13} />Get Pro</a>
-          <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-xs text-fg-muted hover:bg-hover hover:text-fg"><Icon name="Monitor" size={13} />Download the app</a>
+          <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-fg hover:brightness-110"><Icon name="Download" size={13} />Get the desktop app</a>
         </div>
         {accountsAvailable && (
           <div className="mt-4 border-t border-line pt-4">
@@ -178,10 +177,9 @@ function Nudge() {
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><Icon name="Monitor" size={16} /></div>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-fg">Using Devvy a lot?</div>
-          <p className="mt-1 text-xs leading-5 text-fg-muted">The desktop app runs every tool on your computer, works offline and opens instantly. Pro is $5 a month, or $99 once as an early-bird offer.</p>
+          <p className="mt-1 text-xs leading-5 text-fg-muted">The desktop app runs every tool on your computer, works offline and opens instantly. Free, with every tool.</p>
           <div className="mt-2.5 flex gap-2">
             <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" onClick={dismissNudge} className="inline-flex h-7 items-center rounded-md bg-accent px-2.5 text-xs font-medium text-accent-fg hover:brightness-110">Get the desktop app</a>
-            <a href={PRICING_URL} target="_blank" rel="noreferrer" onClick={dismissNudge} className="inline-flex h-7 items-center rounded-md px-2.5 text-xs text-fg-muted hover:bg-hover hover:text-fg">See Pro</a>
           </div>
         </div>
         <IconButton label="Dismiss" icon="X" onClick={dismissNudge} />

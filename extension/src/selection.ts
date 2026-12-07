@@ -45,7 +45,7 @@ async function pickTool(context: vscode.ExtensionContext): Promise<TextMode | un
   const byId = new Map(modes.map((m) => [m.id, m]));
   const item = (m: TextMode): vscode.QuickPickItem & { mode: TextMode } => ({
     label: m.name, description: m.toolName === m.name ? m.category : `${m.toolName} · ${m.category}`,
-    detail: m.description + (m.needsBackend ? '  (Pro: runs on your machine)' : ''), mode: m,
+    detail: m.description + (m.needsBackend ? '  (free, runs in the Devvy engine on your machine)' : ''), mode: m,
   });
   const recentItems = recent.map((id) => byId.get(id)).filter((m): m is TextMode => !!m).map(item);
   const rest = modes.filter((m) => !recent.includes(m.id)).sort((a, b) => a.name.localeCompare(b.name)).map(item);
@@ -114,8 +114,8 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   else mode = await pickTool(context);
   if (!mode) { if (slug) void vscode.window.showErrorMessage(`Devvy has no text tool called "${slug}".`); return undefined; }
   await remember(context, mode.id);
-  // Find the engine, or start or set it up (one prompt). A Pro tool without Pro then gets 402 from
-  // the engine, and offerPro below explains.
+  // Find the engine, or start or set it up (free, one prompt). Heavy tools are free; only a Pro
+  // feature (batch, AI authoring) gets 402 from the engine, and offerPro below explains.
   if (mode.needsBackend && !(await engine().ensure({ interactive: true }))) return undefined;
 
   const doc = editor.document;

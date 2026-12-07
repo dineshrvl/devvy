@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "_comment": "What each plan unlocks (docs/plans.md). Free is everything not listed here: every tool, the heavy ones included, unlimited and free for life. Pro is for automation and working across devices. 'features' are names the app checks with can(feature); 'routes' are backend path prefixes under /api; 'categories', 'tools' and 'modes' lock individual tools (all empty: no tool is paid); 'all_backend_modes' would lock every tool that runs on the backend and stays false. Enterprise includes everything in Pro. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
   "defaults": {
     "max_devices": 3,
@@ -30,10 +30,20 @@
       "name": "AI tool authoring",
       "detail": "Describe a tool and AI builds it into My tools, with your own AI key."
     },
+    "new-tools": {
+      "plan": "pro",
+      "name": "Early access to new tools",
+      "detail": "New tools reach Pro first; everyone gets them free a few weeks later."
+    },
+    "priority-support": {
+      "plan": "pro",
+      "name": "Prioritised support",
+      "detail": "Your questions and bug reports are answered first, by email."
+    },
     "tool-requests": {
       "plan": "pro",
       "name": "Prioritised tool requests",
-      "detail": "Ask for the tool you need; Pro requests go to the front of the queue."
+      "detail": "Your tool requests, including custom tools you need, go to the front of the queue."
     },
     "device-sync": {
       "plan": "pro",

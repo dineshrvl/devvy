@@ -120,32 +120,24 @@ describe('org packs', () => {
 describe('plan rules', () => {
   const today = '2026-12-06';
   const p = (over: Partial<ToolPack>) => ({ ...pack(), ...over }) as ToolPack;
-  it('new public tools are free as soon as they ship', () => {
+  it('gates on minPlan and freeFrom', () => {
     expect(packState(p({ minPlan: 'community' }), null, today)).toBe('active');
-    expect(packState(p({ minPlan: 'pro' }), null, today)).toBe('active');
-    expect(packState(p({ minPlan: 'pro', freeFrom: '2027-03-01' }), null, today)).toBe('active');
-  });
-
-  it('gates Enterprise and org packs', () => {
+    expect(packState(p({ minPlan: 'pro', freeFrom: '2027-03-01' }), null, today)).toBe('locked');
+    expect(packState(p({ minPlan: 'pro', freeFrom: '2027-03-01' }), status('pro'), today)).toBe('active');
+    expect(packState(p({ minPlan: 'pro', freeFrom: '2026-12-06' }), null, today)).toBe('active');
+    expect(packState(p({ minPlan: 'pro' }), null, today)).toBe('locked');
     expect(packState(p({ minPlan: 'enterprise' }), status('pro'), today)).toBe('locked');
-    expect(packState(p({ minPlan: 'enterprise' }), status('enterprise'), today)).toBe('active');
-    expect(packState(p({ minPlan: 'enterprise', freeFrom: '2026-12-06' }), null, today)).toBe('active');
     expect(packState(p({ channel: 'org' }), status('pro'), today)).toBe('org-locked');
-    expect(lockedLabel(p({ minPlan: 'enterprise', freeFrom: '2027-03-01' }))).toMatch(/^Enterprise pack · free from /);
+    expect(lockedLabel(p({ minPlan: 'pro', freeFrom: '2027-03-01' }))).toMatch(/^Early access in Pro · free for everyone from /);
   });
 
   it('a locked pack is listed but its tools are not registered', async () => {
-    await installToken(await sign(pack({ id: 'later', minPlan: 'enterprise', freeFrom: '2999-01-01' }), devvy.priv));
+    await installToken(await sign(pack({ id: 'later', minPlan: 'pro', freeFrom: '2999-01-01' }), devvy.priv));
     expect(usePacks.getState().installed.map((x) => x.pack.id)).toEqual(['later']);
     expect(getTool('pack-later-slugify')).toBeUndefined();
-    useLicence.setState({ status: status('enterprise') });
+    useLicence.setState({ status: status('pro') });
     (await import('./store')).registerAll();
     expect(getTool('pack-later-slugify')).toBeDefined();
-  });
-
-  it('a Pro-marked pack registers its tools on Free', async () => {
-    await installToken(await sign(pack({ id: 'fresh', minPlan: 'pro' }), devvy.priv));
-    expect(getTool('pack-fresh-slugify')).toBeDefined();
   });
 });
 

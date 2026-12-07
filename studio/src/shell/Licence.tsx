@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { PLAN_NAMES, planOf, supportEnded, useLicence, useUpgrade } from '~/platform/license';
+import { FREE_PITCH, PLAN_NAMES, PRO_PITCH, planOf, supportEnded, useLicence, useUpgrade } from '~/platform/license';
 import { useStore } from '~/state/store';
 import { Badge, Button, Icon, TextInput } from '~/components/ui';
 import type { Tool } from '~/core/types';
@@ -38,10 +38,10 @@ export function LicencePanel() {
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-fg">Devvy Studio {PLAN_NAMES[plan]}</div>
           <div className="truncate text-2xs text-fg-subtle">
-            {status?.pro ? `Licensed to ${lic?.name} · ${lic?.email}` : 'Free and open source, every tool included. Pro adds heavy tools, automation and AI, all on your machine.'}
+            {status?.pro ? `Licensed to ${lic?.name} · ${lic?.email}` : `${FREE_PITCH} Pro adds automation, AI tool authoring and sync across devices.`}
           </div>
         </div>
-        {plan === 'community' && <Button onClick={() => openUpgrade({ plan: 'pro' })}><Icon name="Sparkles" size={13} />Get Pro</Button>}
+        {plan === 'community' && <Button onClick={() => openUpgrade({ plan: 'pro' })}><Icon name="Sparkles" size={13} />About Pro</Button>}
         <Badge tone={status?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[plan]}</Badge>
       </div>
 
@@ -89,7 +89,10 @@ function Field({ label, value, mono, tone }: { label: string; value: string; mon
   return <div className="min-w-0"><div className="text-2xs text-fg-subtle">{label}</div><div className={`truncate ${mono ? 'font-mono' : ''} ${tone === 'warn' ? 'text-warn' : 'text-fg'}`}>{value}</div></div>;
 }
 
-/** Shown in place of a Pro tool when this device has no Pro licence. */
+/**
+ * Shown in place of a screen the policy marks as Pro when this device has no Pro licence. The bundled
+ * policy marks no tool as Pro (every tool is free); this only shows if a signed policy says otherwise.
+ */
 export function ProLock({ tool, what }: { tool: Tool; what?: string }) {
   const set = useStore((s) => s.set);
   const reason = useLicence((s) => s.status?.reason);
@@ -98,9 +101,9 @@ export function ProLock({ tool, what }: { tool: Tool; what?: string }) {
     <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-warn/30 bg-warn/10 text-warn"><Icon name="Lock" size={20} strokeWidth={1.6} /></div>
       <div className="text-sm font-semibold text-fg">{what ?? tool.name} is part of Devvy Studio Pro</div>
-      <p className="max-w-sm text-xs leading-5 text-fg-muted">{reason || 'Pro runs heavy tools on your own machine. $5 a month, or pay once and keep it forever.'}</p>
+      <p className="max-w-sm text-xs leading-5 text-fg-muted">{reason || PRO_PITCH}</p>
       <div className="flex gap-2">
-        <Button variant="primary" size="md" onClick={() => openUpgrade({ feature: 'backend-tools', what: what ?? tool.name })}><Icon name="Sparkles" size={14} />Get Pro</Button>
+        <Button variant="primary" size="md" onClick={() => openUpgrade({ plan: 'pro', what: what ?? tool.name })}><Icon name="Sparkles" size={14} />Get Pro</Button>
         <Button size="md" onClick={() => set({ settingsOpen: true })}><Icon name="KeyRound" size={14} />Enter a licence key</Button>
       </div>
     </div>

@@ -36,8 +36,9 @@ export function Logo() {
   return (
     <a href="#top" className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
       <svg width={22} height={22} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <rect width="24" height="24" rx="6.5" fill="rgb(var(--accent))" />
-        <path d="M8 7.5h4.2a4.5 4.5 0 0 1 0 9H8v-9Z" stroke="rgb(var(--accent-fg))" strokeWidth="2" strokeLinejoin="round" />
+        <rect width="24" height="24" rx="6" fill="rgb(var(--accent))" />
+        <path d="M6.5 5.5h5.25a6.5 6.5 0 0 1 0 13H6.5z" fill="#fff" />
+        <path d="M9.6 9.4l2.7 2.6-2.7 2.6" stroke="rgb(var(--accent))" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <span className="whitespace-nowrap">Devvy Studio</span>
     </a>

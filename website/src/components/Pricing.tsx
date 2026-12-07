@@ -127,8 +127,8 @@ export function Pricing() {
     <section id="pricing" className="border-t border-line py-24">
       <Container>
         <SectionHead eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center>
-          Every tool is free with unlimited use, including the heavy ones, with no account. Pro is for people who automate
-          and work across devices. Enterprise is for companies that need central control or custom tools.
+          Every tool is free with unlimited use, including the heavy ones, with no account. Pro is for power users: new tools
+          first, prioritised support and requests, and automation. Enterprise is for companies that need central control or custom tools.
         </SectionHead>
 
         <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">

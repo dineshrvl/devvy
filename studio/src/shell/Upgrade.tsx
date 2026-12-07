@@ -1,16 +1,19 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button, Icon } from '~/components/ui';
 import { ENTERPRISE_URL, PRICING_URL } from '~/platform/hosted';
-import { PLAN_NAMES, featureInfo, planOf, useLicence, useUpgrade, type Plan } from '~/platform/license';
+import { FREE_PITCH, PLAN_NAMES, PRO_PITCH, featureInfo, planOf, useLicence, useUpgrade, type Plan } from '~/platform/license';
 import { openExternal } from '~/platform/host';
 import { useStore } from '~/state/store';
 
 const PRO_POINTS = [
-  'Heavy tools on your machine: video, OCR, Office to PDF, background removal',
+  'Early access to new tools, weeks before Free',
+  'Prioritised support, by email',
+  'Your tool requests go first, custom tools included',
   'Batch and automation: whole folders, watch folders, schedules (coming soon)',
   'AI tool authoring with your own AI key (coming soon)',
   'Sync across your devices through your own cloud (coming soon)',
   'Split view, pinned tabs and saved tab sets (coming soon)',
+  'Early builds, and a Supporter badge',
 ];
 const ENTERPRISE_POINTS = [
   'Early access: we are building Enterprise with the first companies',
@@ -49,7 +52,7 @@ export function UpgradeDialog() {
               {info?.detail ? `${info.detail} ` : ''}
               {enterprise
                 ? 'Enterprise turns Devvy into your company’s tool platform.'
-                : 'Pro runs entirely on your own machine. $5 a month, or pay once and keep it forever.'}
+                : PRO_PITCH}
             </Dialog.Description>
           </div>
           <ul className="space-y-1.5 px-5 py-4">
@@ -57,6 +60,7 @@ export function UpgradeDialog() {
               <li key={p} className="flex gap-2 text-xs leading-5 text-fg-muted"><Icon name="Check" size={14} className={`mt-0.5 shrink-0 ${enterprise ? 'text-info' : 'text-accent'}`} />{p}</li>
             ))}
           </ul>
+          {!enterprise && <p className="-mt-2 px-5 pb-4 text-2xs leading-4 text-fg-subtle">Free stays {FREE_PITCH.charAt(0).toLowerCase()}{FREE_PITCH.slice(1)}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-line bg-raised/40 px-5 py-3">
             <Button variant="primary" size="md" onClick={() => go(enterprise ? ENTERPRISE_URL : PRICING_URL)}>
               {enterprise ? 'Talk to us' : 'Get Pro'}<Icon name="ArrowUpRight" size={14} />
