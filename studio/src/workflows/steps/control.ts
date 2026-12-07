@@ -135,6 +135,41 @@ export const mergeStep: StepKind = {
   },
 };
 
+/** The check lines of an Expect step: one condition per line; blank lines and # comments are left out. */
+export const checkLines = (s: unknown) => String(s ?? '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+
+export const expectStep: StepKind = {
+  kind: 'expect', label: 'Expect', group: 'control', icon: 'ListChecks',
+  description: 'Checks the data at this point of the run, one condition per line, and passes the value on. Stops the run when a check fails, or just reports it.',
+  settings: [
+    { id: 'checks', label: 'Checks', kind: 'expr', placeholder: '# value is the input\nvalue.status == 200\nvalue.body.items | length > 0\nvalue.body.items[0].price >= 0', help: 'One condition per line. value is the input value; other steps and inputs can be read too. Lines starting with # are notes.' },
+    { id: 'onFail', label: 'When a check fails', kind: 'select', choices: [{ value: 'stop', label: 'Stop the run' }, { value: 'continue', label: 'Report it and carry on' }], default: 'stop' },
+  ],
+  create: () => ({ settings: { checks: '', onFail: 'stop' } }),
+  ports: () => ({
+    inputs: [{ id: 'value', label: 'Value', type: 'any' }],
+    outputs: [
+      { id: 'value', label: 'Value', type: 'any', primary: true, hint: 'The input, passed on unchanged' },
+      { id: 'passed', label: 'All passed', type: 'boolean' },
+      { id: 'results', label: 'Results', type: 'json', hint: '[{check, ok, error?}]' },
+    ],
+  }),
+  validate: (step) => (checkLines(step.settings.checks).length ? [] : ['Write at least one check.']),
+  async run(ctx) {
+    const value = ctx.inputs.value;
+    const results: { check: string; ok: boolean; error?: string }[] = [];
+    for (const check of checkLines(ctx.settings.checks)) {
+      try { results.push({ check, ok: truthy(evaluate(check, { ...ctx.scope, value })) }); }
+      catch (e) { results.push({ check, ok: false, error: (e as Error).message }); }
+    }
+    for (const r of results) ctx.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.check}${r.error ? ` (${r.error})` : ''}`);
+    const failed = results.filter((r) => !r.ok);
+    ctx.log(`${results.length - failed.length} of ${results.length} checks passed.`);
+    if (failed.length && ctx.settings.onFail !== 'continue') throw new Error(`Expectation failed: ${failed.map((r) => r.check).join('; ')}`);
+    return { value, passed: !failed.length, results };
+  },
+};
+
 export const stopStep: StepKind = {
   kind: 'stop', label: 'Stop with error', group: 'control', icon: 'OctagonX',
   description: 'Fails the run with your message when it is reached. Put it after an If / else to stop on bad data.',

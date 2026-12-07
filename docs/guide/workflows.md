@@ -70,6 +70,31 @@ What they need:
 The other templates (clean a CSV, Markdown to PDF, resize images into a ZIP, check a JWT's expiry,
 and more) run entirely on your device.
 
+### Check a GitHub project before you depend on it
+
+A complete example of calling an API, taking what you need from the answer and checking it on the way.
+
+1. **Get the repository** calls `https://api.github.com/repos/<owner>/<name>` (no key needed).
+2. **Expect a repository** checks the answer: status 200, a name and a last-push date. If any check
+   fails, the run stops here with the check that failed.
+3. **Keep the useful fields** (JavaScript) keeps stars, forks, open issues, language, licence,
+   archived, the last push date, and works out the days since the last push.
+4. **Good signs (report only)** checks a licence, at least 100 stars and fewer than 2,000 open
+   issues. It is set to "Report it and carry on", so a failed check is shown in **Checks** but the
+   run goes on.
+5. **Inactive?** (If / else) sends the facts down one of two paths, and the run ends with a
+   **Verdict**: "Looks healthy" or "Think twice: it looks inactive".
+
+Change **Repository** when you run it, for example `facebook/react`, and **Inactive after (days)**.
+
+### The Expect step
+
+Put an **Expect** step anywhere between two steps to check the data at that point. Write one
+condition per line, where `value` is what comes in, for example `value.status == 200` or
+`value.body.items | length > 0`. Lines starting with `#` are notes. The value is passed on unchanged.
+**When a check fails** either stops the run, or reports it and carries on; the **All passed** and
+**Results** ports tell later steps what happened.
+
 ### Fetch from one API: a weather forecast table
 
 The simplest API example. It uses Open-Meteo, a free weather API that needs no key.

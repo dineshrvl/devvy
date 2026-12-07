@@ -87,7 +87,8 @@ export function stepRefs(step: Step, cat: Catalog) {
     const spec = kinds.get(id);
     if (spec?.kind === 'code') continue;
     if (spec?.kind === 'expr' && typeof v === 'string' && !v.includes('{{')) {
-      for (const line of v.split(/\r?\n/).filter((l) => l.trim())) add(references(line, false));
+      // One condition per line; lines starting with # are notes.
+      for (const line of v.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'))) add(references(line, false));
     } else add(references(v));
   }
   return acc;

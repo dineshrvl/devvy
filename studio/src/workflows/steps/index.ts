@@ -1,7 +1,7 @@
 import { toolStep } from './tool';
 import { inputStep, outputStep, valueStep, zipStep } from './io';
 import { dedupeStep, filterStep, mapStep, mergeJsonStep, parseStep, pickStep, sortStep, splitStep, stringifyStep, joinStep, toTableStep } from './transform';
-import { delayStep, forEachStep, ifStep, mergeStep, stopStep, subWorkflowStep, switchStep } from './control';
+import { delayStep, expectStep, forEachStep, ifStep, mergeStep, stopStep, subWorkflowStep, switchStep } from './control';
 import { httpStep, savedRequestStep } from './http';
 import { jsStep, pythonStep, shellStep } from './code';
 import { aiStep } from './ai';
@@ -17,7 +17,7 @@ export const STEP_KINDS: StepKind[] = [
   aiStep,
   sshExecStep, sshFileStep,
   pickStep, filterStep, mapStep, sortStep, dedupeStep, joinStep, splitStep, mergeJsonStep, parseStep, stringifyStep, toTableStep, zipStep,
-  ifStep, switchStep, forEachStep, mergeStep, delayStep, stopStep, subWorkflowStep,
+  ifStep, switchStep, expectStep, forEachStep, mergeStep, delayStep, stopStep, subWorkflowStep,
   toolStep,
 ];
 

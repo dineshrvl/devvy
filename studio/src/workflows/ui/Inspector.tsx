@@ -84,7 +84,7 @@ export function Inspector(p: InspectorProps) {
         control = <Select value={asText} onChange={(x) => setSetting(s.id, x)} choices={p.workflows.map((w) => ({ value: w.id, label: w.name }))} />;
         break;
       case 'expr':
-        control = <ExprField value={asText} onChange={(x) => setSetting(s.id, x)} fields={itemFields} expression multiline={asText.includes('\n') || s.id === 'assertions' || s.id === 'template'} placeholder={s.placeholder} label={s.label} rows={2} />;
+        control = <ExprField value={asText} onChange={(x) => setSetting(s.id, x)} fields={itemFields} expression multiline={asText.includes('\n') || s.id === 'assertions' || s.id === 'checks' || s.id === 'template'} placeholder={s.placeholder} label={s.label} rows={2} />;
         break;
       default:
         control = <ExprField value={asText} onChange={(x) => setSetting(s.id, s.kind === 'number' && x !== '' && !x.includes('{') && !Number.isNaN(Number(x)) ? Number(x) : x)} fields={fields}

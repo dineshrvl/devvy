@@ -23,6 +23,31 @@ describe('templates', () => {
     }
   });
 
+  it('GitHub repo -> expect -> keep fields -> expect (report only) -> healthy or inactive', async () => {
+    const day = 86400000;
+    const repo = (over: Record<string, unknown> = {}) => ({ full_name: 'acme/widgets', description: 'Widgets', stargazers_count: 50, forks_count: 3, open_issues_count: 4, language: 'TypeScript', license: { spdx_id: 'MIT' }, archived: false, pushed_at: new Date(Date.now() - 3 * day).toISOString(), ...over });
+    const answer = (status: number, body: unknown) => async (req: HttpRequest) => ({ status, statusText: status === 200 ? 'OK' : 'Not Found', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ms: 2, size: 1, req });
+    const seen: HttpRequest[] = [];
+    const ok = answer(200, repo());
+    let r = await runWorkflow(tpl('api-repo-health'), { host: testHost({ http: async (q) => { seen.push(q); return ok(q); } }), inputs: { repo: 'acme/widgets' } });
+    expect(r.status, failText(r)).toBe('done');
+    expect(seen[0].url).toBe('https://api.github.com/repos/acme/widgets');
+    expect(String(r.outputs.fine_out)).toMatch(/^Looks healthy: acme\/widgets was updated 3 days ago/);
+    expect(r.steps.warn.status).toBe('skipped');
+    expect(r.outputs.facts_out).toMatchObject({ stars: 50, license: 'MIT', days_since_push: 3 });
+    // The report-only check fails (fewer than 100 stars) but the run carries on and says so.
+    expect(r.outputs.checks_out).toEqual([
+      { check: 'value.license != "none"', ok: true }, { check: 'value.stars >= 100', ok: false }, { check: 'value.open_issues < 2000', ok: true },
+    ]);
+    // Inactive: archived.
+    r = await runWorkflow(tpl('api-repo-health'), { host: testHost({ http: answer(200, repo({ archived: true })) }) });
+    expect(String(r.outputs.warn_out)).toMatch(/looks inactive \(it is archived\)/);
+    // A bad answer stops the run at the first Expect.
+    r = await runWorkflow(tpl('api-repo-health'), { host: testHost({ http: answer(200, { message: 'Moved' }) }) });
+    expect(r.status).toBe('failed');
+    expect(failText(r)).toMatch(/Expectation failed: value.body.full_name != null/);
+  });
+
   it('CSV file -> clean -> remove duplicates -> JSON -> download', async () => {
     const host = testHost();
     const csv = new File(['name , email\nAda , ada@x.com\n\nAda,ada@x.com\nBob,bob@x.com\n'], 'people.csv', { type: 'text/csv' });

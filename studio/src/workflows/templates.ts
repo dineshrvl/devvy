@@ -92,6 +92,32 @@ return \`ALERT: \${d.mount} on \${inputs.host} is \${d.percent}% full (\${d.avai
 const JS_FINE = `return \`OK: every disk on \${inputs.host} is below \${inputs.limit}% (fullest: \${input.fullest.mount} at \${input.fullest.percent}%).\`;
 `;
 
+const JS_REPO = `// input is the API response: {status, headers, body}. Keep the fields that matter.
+const r = input.body;
+const days = Math.floor((Date.now() - Date.parse(r.pushed_at)) / 86400000);
+return {
+  repo: r.full_name,
+  description: r.description ?? '',
+  stars: r.stargazers_count,
+  forks: r.forks_count,
+  open_issues: r.open_issues_count,
+  language: r.language ?? 'unknown',
+  license: r.license?.spdx_id ?? 'none',
+  archived: r.archived,
+  last_push: r.pushed_at.slice(0, 10),
+  days_since_push: days,
+};
+`;
+
+const JS_REPO_STALE = `const r = input;
+const why = r.archived ? 'it is archived' : \`nothing was pushed for \${r.days_since_push} days\`;
+return \`Think twice: \${r.repo} looks inactive (\${why}). \${r.stars} stars, \${r.open_issues} open issues, licence \${r.license}.\`;
+`;
+
+const JS_REPO_ACTIVE = `const r = input;
+return \`Looks healthy: \${r.repo} was updated \${r.days_since_push} days ago (\${r.last_push}). \${r.stars} stars, \${r.forks} forks, \${r.open_issues} open issues, \${r.language}, licence \${r.license}.\`;
+`;
+
 export interface Template {
   id: string;
   name: string;
@@ -102,6 +128,36 @@ export interface Template {
 }
 
 export const TEMPLATES: Template[] = [
+  {
+    id: 'api-repo-health', name: 'Check a GitHub project before you depend on it',
+    description: 'Call the GitHub API for a repository -> expect a good answer -> keep the fields that matter -> check them -> say whether the project looks healthy or inactive. No key needed.',
+    needs: 'Network access.',
+    build: () => ({
+      steps: [
+        input('repo', 'Repository (owner/name)', at(0), 'text', 'microsoft/vscode', true),
+        input('stale_days', 'Inactive after (days)', at(0, 1), 'number', '90'),
+        step('fetch', 'http', 'Get the repository', at(1), { ...GET, url: 'https://api.github.com/repos/{{inputs.repo}}', headers: 'Accept: application/vnd.github+json', assertions: 'status == 200' }, {}, RETRY),
+        step('valid', 'expect', 'Expect a repository', at(2), { checks: '# Stop here if the answer is not what we need\nvalue.status == 200\nvalue.body.full_name != null\nvalue.body.pushed_at != null', onFail: 'stop' }),
+        step('facts', 'js', 'Keep the useful fields', at(3), { code: JS_REPO, timeout: 5 }),
+        step('quality', 'expect', 'Good signs (report only)', at(4, 1), { checks: '# These only report: the run carries on\nvalue.license != "none"\nvalue.stars >= 100\nvalue.open_issues < 2000', onFail: 'continue' }),
+        step('stale', 'if', 'Inactive?', at(4), { condition: 'value.archived || value.days_since_push > inputs.stale_days' }),
+        step('warn', 'js', 'Inactive message', at(5), { code: JS_REPO_STALE, timeout: 5 }),
+        output('warn_out', 'Verdict', at(6)),
+        step('fine', 'js', 'Healthy message', at(5, 1), { code: JS_REPO_ACTIVE, timeout: 5 }),
+        output('fine_out', 'Verdict', at(6, 1)),
+        output('facts_out', 'Facts', at(5, 2)),
+        output('checks_out', 'Checks', at(5, 3)),
+      ],
+      edges: [
+        edge('fetch', 'response', 'valid', 'value'), edge('valid', 'value', 'facts', 'input'),
+        edge('facts', 'output', 'stale', 'value'), edge('facts', 'output', 'quality', 'value'),
+        edge('stale', 'true', 'warn', 'input'), edge('warn', 'output', 'warn_out', 'value'),
+        edge('stale', 'false', 'fine', 'input'), edge('fine', 'output', 'fine_out', 'value'),
+        edge('facts', 'output', 'facts_out', 'value'), edge('quality', 'results', 'checks_out', 'value'),
+      ],
+      notes: [{ id: uid('n_'), text: 'Change the repository when you run it, for example facebook/react. The two Expect steps check the data on the way: the first stops the run on a bad answer, the second only reports.', position: { x: COL, y: -130 } }],
+    }),
+  },
   {
     id: 'csv-clean-json', name: 'Clean a CSV file and convert it to JSON',
     description: 'CSV file -> clean (trim, drop empty rows) -> remove duplicate rows -> JSON -> download.',

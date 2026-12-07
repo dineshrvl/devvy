@@ -29,7 +29,7 @@ export function ExprField({ value, onChange, fields, multiline, expression, plac
   const syntax = useMemo(() => {
     if (!value) return undefined;
     if (!expression || value.includes('{{')) return checkSyntax(value, true);
-    for (const line of value.split(/\r?\n/)) { const e = line.trim() ? checkSyntax(line, false) : undefined; if (e) return e; }
+    for (const line of value.split(/\r?\n/)) { const e = line.trim() && !line.trim().startsWith('#') ? checkSyntax(line, false) : undefined; if (e) return e; }
     return undefined;
   }, [value, expression]);
 
