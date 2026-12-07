@@ -152,5 +152,11 @@ export const cleanFocus = (v: unknown): FunctionId[] => Array.isArray(v) ? ALL.f
 /** Is a screen in the focus? An empty focus means all tools. A focus of several functions is their union. */
 export const inFocus = (tool: Tool, focus: readonly string[]) => !focus.length || functionsOf(tool).some((f) => focus.includes(f));
 
+/** "Data & analytics", "Data & analytics + QA & testing", or "3 focuses". */
+export function focusLabel(focus: readonly string[]): string {
+  if (focus.length > 2) return `${focus.length} focuses`;
+  return focus.map((f) => functionDef(f)?.name ?? f).join(' + ');
+}
+
 /** For tests and the website: the raw override tables. */
 export const FUNCTION_TABLES = { BY_CATEGORY, EXTRA, ONLY };

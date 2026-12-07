@@ -199,7 +199,8 @@ export const useStore = create<State>()(
         const appTheme: ThemeChoice = isThemeChoice(p.appTheme) ? p.appTheme : p.theme === 'light' ? 'light' : 'dark';
         const darkTheme = themeDef(p.darkTheme)?.dark ? p.darkTheme! : 'dark';
         const lightTheme = themeDef(p.lightTheme) && !themeDef(p.lightTheme)!.dark ? p.lightTheme! : 'light';
-        const look = { appTheme, darkTheme, lightTheme };
+        const picked = themeDef(appTheme);
+        const look = { appTheme, darkTheme: picked?.dark ? picked.id : darkTheme, lightTheme: picked && !picked.dark ? picked.id : lightTheme };
         return {
           ...current, ...p, tabs, ...look, ...resolved(look),
           focus: cleanFocus(p.focus), focusAsked: p.focusAsked === true, treeFocus: p.treeFocus === true,
@@ -216,7 +217,8 @@ export const useStore = create<State>()(
   ),
 );
 
-const systemDark = () => { try { return !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } };
+/** A function declaration (hoisted): hydration runs while the store is created, before later consts exist. */
+function systemDark(): boolean { try { return !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } }
 /** The theme on screen for a choice. */
 function resolved(s: Pick<State, 'appTheme' | 'darkTheme' | 'lightTheme'>): Pick<State, 'theme' | 'activeTheme'> {
   const t = resolveTheme(s.appTheme, s, systemDark());
