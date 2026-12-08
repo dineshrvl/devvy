@@ -7,12 +7,13 @@ import type { ToolViewProps } from '~/core/types';
 import { ocrBackend, pdfBackend, type OcrLanguage } from './_backend';
 import { asFile, makeForm, makePdf } from './_testkit';
 
-// pdf.js needs a real canvas and a worker. The views only need page sizes from it here.
+// pdf.js needs a real canvas and a worker. The views only need page sizes from it here, and the text runs a test sets.
+const pdfText = vi.hoisted(() => ({ items: [] as unknown[] }));
 vi.mock('./_pdfjs', () => {
   const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }), render: () => ({ promise: Promise.resolve(), cancel() {} }) };
   return {
     openPdf: async () => ({ numPages: 1, getPage: async () => page }), closePdf: async () => {},
-    renderPage: async () => { throw new Error('no canvas in tests'); }, pageItems: async () => ({ items: [], width: 400, height: 600 }),
+    renderPage: async () => { throw new Error('no canvas in tests'); }, pageItems: async () => ({ items: pdfText.items, width: 400, height: 600 }),
     canvasToBlob: async () => new Blob([]),
   };
 });
@@ -33,7 +34,7 @@ beforeAll(() => {
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 const realPdf = { ...pdfBackend }, realOcr = { ...ocrBackend };
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; localStorage.clear(); Object.assign(pdfBackend, realPdf); Object.assign(ocrBackend, realOcr); });
+afterEach(() => { pdfText.items = []; act(() => root?.unmount()); host?.remove(); root = null; localStorage.clear(); Object.assign(pdfBackend, realPdf); Object.assign(ocrBackend, realOcr); });
 const settle = (ms = 60) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
 async function mount(View: ComponentType<ToolViewProps>, entry?: string) {
@@ -102,6 +103,8 @@ describe('PDF Studio: form, search and redact, certificate', () => {
   });
   it('marks every match as a pending redaction for review and explains the method', async () => {
     const asked: unknown[] = [];
+    // The search runs on this device: with the default method the PDF is not sent anywhere to be searched.
+    pdfText.items = [{ str: 'mail a@b.co', x: 10, y: 20, width: 110, height: 10, fontName: 'f', eol: true }, { str: 'and a@b.co', x: 10, y: 40, width: 100, height: 10, fontName: 'f', eol: true }];
     pdfBackend.find = async (_b, q) => { asked.push(q); return { matches: [{ page: 1, kind: 'email', text: 'a@b.co', rects: [{ x: 10, y: 20, w: 60, h: 12 }, { x: 10, y: 40, w: 30, h: 12 }] }, { page: 7, kind: 'email', text: 'gone@page.x', rects: [{ x: 1, y: 1, w: 5, h: 5 }] }], unread_pages: [], truncated: false }; };
     const View = (await import('./_StudioView')).default;
     const el = await mount(View, 'pdf-search-redact-studio');
@@ -111,8 +114,8 @@ describe('PDF Studio: form, search and redact, certificate', () => {
     expect(button(el, 'Mark matches').disabled).toBe(true);
     await type(box, 'a@b.co');
     await click(button(el, 'Mark matches'));
-    expect(asked).toEqual([[{ kind: 'text', value: 'a@b.co', case: false, whole_word: false }]]);
-    expect(el.textContent).toContain('2 areas marked on 1 page, found by the Devvy backend from the exact position of each letter.');
+    expect(asked).toEqual([]);
+    expect(el.textContent).toContain('2 areas marked on 1 page, found on this device, with positions estimated from the width of each line.');
     expect(el.textContent).toContain('Nothing is removed until you save.');
     expect(button(el, 'Clear all 2')).toBeTruthy();
     await click(button(el, 'Dismiss'));
@@ -122,7 +125,7 @@ describe('PDF Studio: form, search and redact, certificate', () => {
   });
   it('saves filled fields into the page, then redacts on the backend and keeps those pages as text', async () => {
     const { PDFDocument } = await import('pdf-lib');
-    pdfBackend.find = async () => ({ matches: [{ page: 1, kind: 'text', text: 'x', rects: [{ x: 10, y: 20, w: 60, h: 12 }] }], unread_pages: [], truncated: false });
+    pdfText.items = [{ str: 'x', x: 10, y: 20, width: 10, height: 10, fontName: 'f', eol: true }];
     const got: { fields: number; rects: unknown; opts: unknown }[] = [];
     pdfBackend.redact = async (bytes, rects, opts) => {
       got.push({ fields: (await PDFDocument.load(bytes as Uint8Array)).getForm().getFields().length, rects, opts });
@@ -141,7 +144,7 @@ describe('PDF Studio: form, search and redact, certificate', () => {
     await settle(400);
     expect(el.textContent).not.toContain('could not be saved');
     // The backend received the form already flattened, with the box for page 1 of the file as opened.
-    expect(got).toEqual([{ fields: 0, rects: [{ page: 1, x: 10, y: 20, w: 60, h: 12 }], opts: { stripMetadata: false, removeHiddenLayers: false } }]);
+    expect(got).toEqual([{ fields: 0, rects: [{ page: 1, x: 8.8, y: 19.2, w: 12.4, h: 12.4 }], opts: { stripMetadata: false, removeHiddenLayers: false } }]);
     expect(saved.map((f) => f.name)).toEqual(['application-edited.pdf']);
     const out = await PDFDocument.load(saved[0].bytes);
     expect(out.getPageCount()).toBe(1);

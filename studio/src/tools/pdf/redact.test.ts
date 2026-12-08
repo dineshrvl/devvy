@@ -25,7 +25,7 @@ describe('search and redact', () => {
   });
   it('builds searches from words, ready patterns and a custom pattern', () => {
     expect(buildQueries({ terms: [' Jane Doe ', ''], kinds: ['email', 'nope'], regex: 'INV-\\d+', matchCase: true, wholeWord: true })).toEqual([
-      { kind: 'text', value: 'Jane Doe', case: true, whole_word: true }, { kind: 'email' }, { kind: 'regex', value: 'INV-\\d+', case: true }]);
+      { kind: 'text', value: 'Jane Doe', case: true, whole_word: true }, { kind: 'email', whole_word: true }, { kind: 'regex', value: 'INV-\\d+', case: true }]);
     expect(buildQueries({})).toEqual([]);
     expect('x jane   doe y'.match(toRegExp({ kind: 'text', value: 'Jane Doe' }))![0]).toBe('jane   doe');
     expect('party art'.search(toRegExp({ kind: 'text', value: 'art', whole_word: true }))).toBe(6);
@@ -37,6 +37,33 @@ describe('search and redact', () => {
     expect('ssn 078-05-1120.'.match(toRegExp({ kind: 'ssn' }))![0]).toBe('078-05-1120');
     expect('on 03/04/2021 and 2021-04-03'.match(toRegExp({ kind: 'date' }))).toEqual(['03/04/2021', '2021-04-03']);
     expect('pay DE89 3704 0044 0532 0130 00 today'.match(toRegExp({ kind: 'iban' }))![0]).toBe('DE89 3704 0044 0532 0130 00');
+  });
+  it('matches built-in patterns regardless of capitals and honours whole word for them', () => {
+    // A lowercase IBAN is still an account number.
+    expect('pay de89 3704 0044 0532 0130 00 today'.match(toRegExp({ kind: 'iban' }))![0]).toBe('de89 3704 0044 0532 0130 00');
+    expect('JANE.DOE@EXAMPLE.COM'.match(toRegExp({ kind: 'email' }))![0]).toBe('JANE.DOE@EXAMPLE.COM');
+    for (const k of Object.keys(PATTERNS)) expect(() => toRegExp({ kind: k, whole_word: true }), k).not.toThrow();
+    expect('ref078-05-1120'.match(toRegExp({ kind: 'ssn', whole_word: true }))).toBeNull();
+    expect('ref 078-05-1120'.match(toRegExp({ kind: 'ssn', whole_word: true }))![0]).toBe('078-05-1120');
+  });
+  it('boxes a rotated run along its angle, not as if it were upright', () => {
+    // A run turned 90 degrees (reading downwards) at baseline (100, 50), 100 pt long and 10 pt high.
+    const down: TextItem = { ...item('ABCDEFGHIJ', 100, 50, 100), angle: Math.PI / 2 };
+    const [m] = deviceFind([{ items: [down] }], buildQueries({ terms: ['ABCDEFGHIJ'] }));
+    const r = m.rects[0];
+    // Turned clockwise, the tops of the letters face right: the box covers x 100 to 110 and y 50 to 150.
+    expect(r.x).toBeLessThanOrEqual(100); expect(r.x + r.w).toBeGreaterThanOrEqual(110);
+    expect(r.y).toBeLessThanOrEqual(50); expect(r.y + r.h).toBeGreaterThanOrEqual(150);
+    expect(r.w).toBeLessThan(20);
+    // At 45 degrees the box spans both directions.
+    const tilt: TextItem = { ...item('ABCDEFGHIJ', 100, 200, 100), angle: -Math.PI / 4 };
+    const t = deviceFind([{ items: [tilt] }], buildQueries({ terms: ['ABCDEFGHIJ'] }))[0].rects[0];
+    expect(t.x + t.w).toBeGreaterThanOrEqual(100 + 100 * Math.SQRT1_2);
+    expect(t.y).toBeLessThanOrEqual(200 - 100 * Math.SQRT1_2);
+  });
+  it('stops at the limit across pages', () => {
+    const pages = Array.from({ length: 3 }, () => ({ items: [item('a a a', 0, 0, 50)] }));
+    expect(deviceFind(pages, buildQueries({ terms: ['a'] }), 4)).toHaveLength(4);
   });
   it('finds matches on the device and estimates a box inside the line', () => {
     const pages = [{ items: [item('Name: Jane Doe lives', 10, 100, 200, true), item('Card 4111 1111 1111 1111', 10, 120, 240, true), item('and 1234 5678 9012 3456', 10, 140, 230, true), item('Call Jane', 10, 160, 90), item('Doe now', 110, 160, 70, true)] }, { items: [item('jane doe again', 5, 50, 140)] }];
