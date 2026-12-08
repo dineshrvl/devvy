@@ -8,7 +8,8 @@ import * as path from 'node:path';
 import {
   KEY_HEADER, binaryPath, checkEntries, checkTree, compareVersions, dataDir, download, engineFetch, engineHeaders, freePort,
   healthy, installedEngine, isLocalUrl, makeKey, parseEngineInfo, parseEngineLine, pickAsset, platformKey, readEngineInfo,
-  sha256Matches, sizeLabel, unsafeEntry, unzipSafely, verifySha256, probe, isCurrentEngine, proxyEnv, Tail, moveDir, networkReason,
+  sha256Matches, sizeLabel, unsafeEntry, unzipSafely, verifySha256, installDirName, pendingEngine, readRecord, updateAction, updateCheckDue,
+  updateNeeded, writeRecord, UPDATE_CHECK_MS, probe, isCurrentEngine, proxyEnv, Tail, moveDir, networkReason,
 } from '../../src/engineUtil';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'devvy-engine-test-'));
@@ -114,9 +115,56 @@ describe('installed engines', () => {
     for (const v of ['2.9.0', '2.10.0']) fs.writeFileSync(binaryPath(d, v, 'linux'), '');
     fs.mkdirSync(path.join(d, 'engine', '.download-3.1.0-x'));
     // 3.0.0 has no binary (half unpacked): skipped.
-    expect(installedEngine(d, 'linux')).toEqual({ version: '2.10.0', bin: binaryPath(d, '2.10.0', 'linux') });
+    expect(installedEngine(d, 'linux')).toEqual({ version: '2.10.0', bin: binaryPath(d, '2.10.0', 'linux'), dir: '2.10.0' });
     expect(binaryPath('/s', '1.0.0', 'win32')).toMatch(/devvy-engine[\\/]devvy-engine\.exe$/);
     expect(compareVersions('2.10.0', '2.9.1')).toBeGreaterThan(0);
+  });
+
+  const A = 'a'.repeat(64), B = 'b'.repeat(64);
+  it('keeps one folder per build and follows current.json and pending.json', () => {
+    const d = tmp();
+    const dirA = installDirName('2.0.0', A), dirB = installDirName('2.0.0', B);
+    expect(dirA).toBe('2.0.0+aaaaaaaaaaaa');
+    for (const dir of ['2.0.0', dirA, dirB]) { fs.mkdirSync(path.dirname(binaryPath(d, dir, 'linux')), { recursive: true }); fs.writeFileSync(binaryPath(d, dir, 'linux'), ''); }
+    writeRecord(d, 'current', { dir: dirA, version: '2.0.0', sha256: A });
+    expect(installedEngine(d, 'linux')).toEqual({ version: '2.0.0', bin: binaryPath(d, dirA, 'linux'), dir: dirA, sha256: A });
+    expect(pendingEngine(d, 'linux')).toBeUndefined();
+    writeRecord(d, 'pending', { dir: dirB, version: '2.0.0', sha256: B });
+    expect(pendingEngine(d, 'linux')?.dir).toBe(dirB);
+    // A pending record whose files are gone counts as nothing.
+    fs.rmSync(path.join(d, 'engine', dirB), { recursive: true });
+    expect(pendingEngine(d, 'linux')).toBeUndefined();
+    writeRecord(d, 'pending', undefined);
+    expect(readRecord(d, 'pending')).toBeUndefined();
+    // Without current.json (an install from before builds were told apart): the folder found, no sha256.
+    writeRecord(d, 'current', undefined);
+    expect(installedEngine(d, 'linux')?.sha256).toBeUndefined();
+  });
+  it('decides when an installed engine is out of date', () => {
+    expect(updateNeeded(undefined, { version: '2.0.0', sha256: A })).toBe(true);
+    // Same version, another build: update. Same build: not.
+    expect(updateNeeded({ version: '2.0.0', sha256: A }, { version: '2.0.0', sha256: B })).toBe(true);
+    expect(updateNeeded({ version: '2.0.0', sha256: A }, { version: '2.0.0', sha256: A.toUpperCase() })).toBe(false);
+    // Installed before builds were told apart (build 11): unknown build, update.
+    expect(updateNeeded({ version: '2.0.0' }, { version: '2.0.0', sha256: A })).toBe(true);
+    expect(updateNeeded({ version: '2.0.0', sha256: A }, { version: '2.1.0', sha256: A })).toBe(true);
+    // Never downgrade, whatever the build.
+    expect(updateNeeded({ version: '2.1.0', sha256: A }, { version: '2.0.0', sha256: B })).toBe(false);
+    expect(updateNeeded({ version: '2.1.0' }, { version: '2.0.0', sha256: B })).toBe(false);
+  });
+  it('checks at most once a day and does not retry a build that failed to start', () => {
+    const now = 1_000_000_000_000;
+    expect(updateCheckDue(undefined, now)).toBe(true);
+    expect(updateCheckDue(now - 60_000, now)).toBe(false);
+    expect(updateCheckDue(now - UPDATE_CHECK_MS, now)).toBe(true);
+    expect(updateCheckDue(now + 60_000, now)).toBe(true); // clock moved back
+    const latest = { version: '2.0.0', sha256: B };
+    expect(updateAction({ installed: { version: '2.0.0', sha256: B }, latest })).toBe('none');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, latest })).toBe('download');
+    expect(updateAction({ installed: { version: '2.0.0' }, latest })).toBe('download');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, pending: { sha256: B }, latest })).toBe('offer');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, pending: { sha256: 'c'.repeat(64) }, latest })).toBe('download');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, latest, failedSha: B })).toBe('none');
   });
 });
 

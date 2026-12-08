@@ -14,6 +14,12 @@
  *    window, with a fresh key, and stopped when VS Code closes (--parent-pid, and killed on deactivate).
  * 5. Interactive only: one prompt to download it (about 100 MB; the size comes from the release
  *    manifest when it can be read), checked against the release's sha256.
+ *
+ * Updates: each build is unpacked into its own folder (<version>+<sha12>, engineUtil.ts). Once a day,
+ * after our engine starts, the release list is read in the background; a newer build is downloaded
+ * and checked, kept as "pending", and used from the next start ("Restart engine to update"). It
+ * becomes current, and older copies are deleted, only once it has started healthy; if it does not
+ * start, the previous copy is started instead and that build is not tried again.
  */
 import * as vscode from 'vscode';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -24,6 +30,8 @@ import { SITE_URL } from './backend';
 import {
   DEFAULT_BACKEND_URL, MIN_ENGINE_API, Tail, binaryPath, dataDir, download, freePort, healthy, installedEngine, isCurrentEngine, makeKey,
   moveDir, networkReason, parseEngineLine, pickAsset, probe, proxyEnv, readEngineInfo, sizeLabel, unzipSafely, verifySha256, type EngineInfo,
+  installDirName, pendingEngine, readRecord, readUpdateState, updateAction, updateCheckDue, writeRecord, writeUpdateState,
+  type EngineAsset, type Installed,
 } from './engineUtil';
 import { settings } from './settings';
 
@@ -206,17 +214,52 @@ export class EngineManager implements vscode.Disposable {
     return { url: info.url, key: info.key, source: ours ? 'ours' : 'shared', version: info.version, owner: info.owner, pid: info.pid };
   }
 
-  /** The engine binary to start: DEVVY_ENGINE_BIN (development), else the newest one installed. */
-  installedBin(): { bin: string; version: string } | undefined {
+  /** The engine binary to start: DEVVY_ENGINE_BIN (development), else the copy in use. */
+  installedBin(): Installed | undefined {
     const dev = process.env.DEVVY_ENGINE_BIN;
-    if (dev && fs.existsSync(dev)) return { bin: dev, version: 'dev' };
+    if (dev && fs.existsSync(dev)) return { bin: dev, version: 'dev', dir: '' };
     return installedEngine(this.storageDir);
   }
 
-  /** Start our own engine. Resolves once it is ready; throws if it does not come up. */
+  /**
+   * Start our own engine: a pending update first (made current once it is up), else the copy in
+   * use. Resolves once it is ready; throws if it does not come up.
+   */
   async start(): Promise<EngineConn> {
+    const pending = process.env.DEVVY_ENGINE_BIN ? undefined : pendingEngine(this.storageDir);
+    if (pending) {
+      try {
+        const conn = await this.startBin(pending);
+        // Another app's engine answered instead (exit code 3): the update stays pending.
+        if (conn.source === 'ours') this.promote(pending);
+        return conn;
+      } catch (e) {
+        this.log(`the updated engine (${pending.dir}) did not start: ${(e as Error).message} Starting the copy before it.`);
+        writeUpdateState(this.storageDir, { ...readUpdateState(this.storageDir), failedSha: pending.sha256 });
+        writeRecord(this.storageDir, 'pending', undefined);
+        if (pending.dir !== installedEngine(this.storageDir)?.dir) {
+          try { fs.rmSync(path.join(this.storageDir, 'engine', pending.dir), { recursive: true, force: true }); } catch { /* next clean-up */ }
+        }
+        if (!this.installedBin()) throw e;
+      }
+    }
     const found = this.installedBin();
     if (!found) throw new Error('The Devvy engine is not set up.');
+    const conn = await this.startBin(found);
+    this.scheduleUpdateCheck();
+    return conn;
+  }
+
+  /** The pending copy started healthy: it is the one in use now, older copies go. */
+  private promote(p: Installed) {
+    if (!p.sha256) return;
+    writeRecord(this.storageDir, 'current', { dir: p.dir, version: p.version, sha256: p.sha256 });
+    writeRecord(this.storageDir, 'pending', undefined);
+    this.log(`engine ${p.version} (${p.dir}) is now the one in use`);
+    this.removeOldVersions(p.dir);
+  }
+
+  private async startBin(found: Installed): Promise<EngineConn> {
     this.stopChild();
     const port = await freePort();
     const key = makeKey();
@@ -382,60 +425,118 @@ export class EngineManager implements vscode.Disposable {
           const { version, platform, asset } = pickAsset(manifest ?? await fetchManifest(20_000, abort.signal));
           this.log(`installing engine ${version} for ${platform} from ${asset.url}`);
 
-          const finalDir = path.join(this.storageDir, 'engine', version);
-          if (force && fs.existsSync(finalDir)) {
-            if (this.child?.spawnfile?.startsWith(finalDir + path.sep)) this.stopChild();
-            try { fs.rmSync(finalDir, { recursive: true, force: true }); } catch (e) { this.log(`could not remove the old copy: ${(e as Error).message}`); }
-          }
-          if (!fs.existsSync(binaryPath(this.storageDir, version))) {
-            fs.mkdirSync(path.join(this.storageDir, 'engine'), { recursive: true });
-            // A short name: Windows paths over 260 characters fail, and the package nests deeply.
-            const tmp = fs.mkdtempSync(path.join(this.storageDir, 'engine', '.dl-'));
-            try {
-              const zip = path.join(tmp, 'engine.zip');
-              let last = 0;
-              const sha = await download(asset.url, zip, (done, total) => {
-                total ??= asset.size;
-                const pct = total ? Math.floor((done / total) * 100) : 0;
-                const inc = total ? pct - last : 0;
-                last = Math.max(last, pct);
-                progress.report({ message: `downloading ${(done / 1e6).toFixed(0)}${total ? ` of ${(total / 1e6).toFixed(0)}` : ''} MB`, increment: inc > 0 ? inc : undefined });
-              }, abort.signal);
-              if (asset.size && fs.statSync(zip).size !== asset.size) throw new Error('The engine download is incomplete. Nothing was installed.');
-              progress.report({ message: 'checking…' });
-              await verifySha256(zip, asset.sha256);
-              this.log(`sha256 ok (${sha})`);
-              progress.report({ message: 'unpacking…' });
-              const unpacked = path.join(tmp, 'u');
-              const tool = await unzipSafely(zip, unpacked);
-              this.log(`unpacked with ${tool}`);
-              const bin = path.join(unpacked, 'devvy-engine', path.basename(binaryPath(this.storageDir, version)));
-              if (!fs.existsSync(bin)) {
-                throw new Error(process.platform === 'win32'
-                  ? 'The engine program is missing after unpacking: Windows Security or another antivirus may have removed it. Allow devvy-engine.exe in its protection history, then try again.'
-                  : 'The engine package does not contain devvy-engine. Nothing was installed.');
-              }
-              if (process.platform !== 'win32') fs.chmodSync(bin, 0o755);
-              fs.rmSync(finalDir, { recursive: true, force: true });
-              await moveDir(unpacked, finalDir);
-              this.log(`unpacked into ${finalDir}`);
-            } finally {
-              fs.rmSync(tmp, { recursive: true, force: true });
+          const dirName = installDirName(version, asset.sha256);
+          const finalDir = path.join(this.storageDir, 'engine', dirName);
+          if (force) {
+            // Set up again: start from the new copy, whatever runs now.
+            this.stopChild();
+            if (fs.existsSync(finalDir)) {
+              try { fs.rmSync(finalDir, { recursive: true, force: true }); } catch (e) { this.log(`could not remove the old copy: ${(e as Error).message}`); }
             }
           }
-          this.removeOldVersions(version);
+          if (!fs.existsSync(binaryPath(this.storageDir, dirName))) {
+            await this.unpack(asset, dirName, abort.signal, progress);
+          }
+          if (readRecord(this.storageDir, 'current')?.dir !== dirName || !installedEngine(this.storageDir)) {
+            writeRecord(this.storageDir, 'pending', { dir: dirName, version, sha256: asset.sha256 });
+          }
           progress.report({ message: 'starting (the first start can take a minute)…' });
           const found = await this.discover();
           return found ?? await this.start();
         }));
   }
 
-  /** Keep only the version just installed (and whatever our running engine uses). */
+  /** Download, check and unpack one build into <storage>/engine/<dirName>. */
+  private async unpack(asset: EngineAsset, dirName: string, signal: AbortSignal, progress?: vscode.Progress<{ message?: string; increment?: number }>): Promise<void> {
+    const finalDir = path.join(this.storageDir, 'engine', dirName);
+    fs.mkdirSync(path.join(this.storageDir, 'engine'), { recursive: true });
+    // A short name: Windows paths over 260 characters fail, and the package nests deeply.
+    const tmp = fs.mkdtempSync(path.join(this.storageDir, 'engine', '.dl-'));
+    try {
+      const zip = path.join(tmp, 'engine.zip');
+      let last = 0;
+      const sha = await download(asset.url, zip, (done, total) => {
+        total ??= asset.size;
+        const pct = total ? Math.floor((done / total) * 100) : 0;
+        const inc = total ? pct - last : 0;
+        last = Math.max(last, pct);
+        progress?.report({ message: `downloading ${(done / 1e6).toFixed(0)}${total ? ` of ${(total / 1e6).toFixed(0)}` : ''} MB`, increment: inc > 0 ? inc : undefined });
+      }, signal);
+      if (asset.size && fs.statSync(zip).size !== asset.size) throw new Error('The engine download is incomplete. Nothing was installed.');
+      progress?.report({ message: 'checking…' });
+      await verifySha256(zip, asset.sha256);
+      this.log(`sha256 ok (${sha})`);
+      progress?.report({ message: 'unpacking…' });
+      const unpacked = path.join(tmp, 'u');
+      const tool = await unzipSafely(zip, unpacked);
+      this.log(`unpacked with ${tool}`);
+      const bin = path.join(unpacked, 'devvy-engine', path.basename(binaryPath(this.storageDir, dirName)));
+      if (!fs.existsSync(bin)) {
+        throw new Error(process.platform === 'win32'
+          ? 'The engine program is missing after unpacking: Windows Security or another antivirus may have removed it. Allow devvy-engine.exe in its protection history, then try again.'
+          : 'The engine package does not contain devvy-engine. Nothing was installed.');
+      }
+      if (process.platform !== 'win32') fs.chmodSync(bin, 0o755);
+      fs.rmSync(finalDir, { recursive: true, force: true });
+      await moveDir(unpacked, finalDir);
+      this.log(`unpacked into ${finalDir}`);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  private updateTimer: NodeJS.Timeout | undefined;
+  private updating = false;
+  /** Look for a newer build a little after our engine started (at most once a day), without waiting for it. */
+  private scheduleUpdateCheck() {
+    if (process.env.DEVVY_ENGINE_BIN || this.updateTimer) return;
+    this.updateTimer = setTimeout(() => { this.updateTimer = undefined; void this.checkForUpdate(); }, 20_000);
+    this.updateTimer.unref?.();
+  }
+
+  /**
+   * Read the release list and, when it has a newer build than the one in use, download it in the
+   * background and offer to restart the engine with it. Failures are only logged.
+   */
+  async checkForUpdate(opts: { now?: boolean } = {}): Promise<'none' | 'offer' | 'download' | 'failed'> {
+    if (this.updating || process.env.DEVVY_ENGINE_BIN) return 'none';
+    const state = readUpdateState(this.storageDir);
+    if (!opts.now && !updateCheckDue(state.at, Date.now())) return 'none';
+    this.updating = true;
+    try {
+      writeUpdateState(this.storageDir, { ...state, at: Date.now() });
+      const { version, asset } = pickAsset(await fetchManifest(20_000));
+      const installed = installedEngine(this.storageDir);
+      const action = updateAction({ installed, pending: pendingEngine(this.storageDir), latest: { version, sha256: asset.sha256 }, failedSha: state.failedSha });
+      if (action === 'none') return action;
+      const dirName = installDirName(version, asset.sha256);
+      if (action === 'download') {
+        this.log(`engine update: ${version} (${dirName}) is newer than ${installed ? `${installed.version} (${installed.dir})` : 'none'}; downloading in the background`);
+        await this.unpack(asset, dirName, new AbortController().signal);
+        writeRecord(this.storageDir, 'pending', { dir: dirName, version, sha256: asset.sha256 });
+        this.log(`engine update ${dirName} is ready; it is used from the next start`);
+      }
+      if (this.conn?.source === 'ours') {
+        void vscode.window.showInformationMessage(`A Devvy engine update (${version}) is ready.`, 'Restart engine to update', 'Later').then((pick) => {
+          if (pick === 'Restart engine to update') void this.restart();
+        });
+      }
+      return action;
+    } catch (e) {
+      this.log(`engine update check failed: ${(e as Error).message}`);
+      return 'failed';
+    } finally {
+      this.updating = false;
+    }
+  }
+
+  /** Keep only the copy in use (and whatever our running engine uses, and a pending update). */
   private removeOldVersions(keep: string) {
     const root = path.join(this.storageDir, 'engine');
     const runningBin = this.child?.spawnfile;
+    const pending = readRecord(this.storageDir, 'pending')?.dir;
     for (const v of fs.readdirSync(root)) {
-      if (v === keep || v.startsWith('.')) continue;
+      if (v === keep || v === pending || v.startsWith('.') || v.endsWith('.json')) continue;
       const dir = path.join(root, v);
       if (runningBin && runningBin.startsWith(dir + path.sep)) continue;
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* in use on Windows: next time */ }
@@ -455,7 +556,9 @@ export class EngineManager implements vscode.Disposable {
         `Key: ${c.key ? 'yes' : 'none'}`,
       ]
       : ['Not running.'];
-    lines.push(`Installed here: ${installed ? `${installed.version} (${installed.bin})` : 'no'}`, `Data folder: ${dataDir()}`, `Platform: ${os.platform()} ${os.arch()}`);
+    lines.push(`Installed here: ${installed ? `${installed.version}${installed.dir ? ` (build ${installed.dir})` : ''}, ${installed.bin}` : 'no'}`, `Data folder: ${dataDir()}`, `Platform: ${os.platform()} ${os.arch()}`);
+    const pend = pendingEngine(this.storageDir);
+    if (pend) lines.push(`Update ready: ${pend.version} (${pend.dir}), used from the next start`);
     if (this.foreign) lines.push(`Not used: an older Devvy backend at ${this.foreign.url}${this.foreign.version ? ` (version ${this.foreign.version})` : ''}, probably from the removed desktop app`);
     this.output.appendLine(['', 'Devvy engine status', ...lines.map((l) => `  ${l}`)].join('\n'));
     const actions = c ? ['Show log', 'Restart'] : installed ? ['Start', 'Show log'] : ['Set up', 'Show log'];
@@ -480,6 +583,7 @@ export class EngineManager implements vscode.Disposable {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    clearTimeout(this.updateTimer);
     this.stopChild();
     this.changed.dispose();
     this.output.dispose();

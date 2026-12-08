@@ -57,16 +57,104 @@ export function compareVersions(a: string, b: string): number {
 
 const VERSION_RE = /^\d+(\.\d+){0,3}([-+][0-9A-Za-z.-]+)?$/;
 
-/** The newest engine unpacked in global storage: {version, bin}, or undefined. */
-export function installedEngine(storageDir: string, platform: NodeJS.Platform = process.platform): { version: string; bin: string } | undefined {
-  let versions: string[];
-  try { versions = fs.readdirSync(path.join(storageDir, 'engine')).filter((v) => VERSION_RE.test(v)); } catch { return undefined; }
-  versions.sort(compareVersions).reverse();
-  for (const version of versions) {
-    const bin = binaryPath(storageDir, version, platform);
-    if (fs.existsSync(bin)) return { version, bin };
+// ---------------------------------------------------------------- installed builds and updates
+//
+// Every build of a release has the same version (2.0.0, build 9, 10, 11 …), so an installed engine
+// is known by the version and the sha256 of its zip: it is unpacked into <storage>/engine/<version>+<sha12>.
+// <storage>/engine/current.json names the copy in use; pending.json a newer one downloaded in the
+// background, used from the next start and made current only once it has started healthy.
+// Copies from before this (a folder named just <version>) have no sha256 and count as outdated.
+
+/** An installed engine copy. `dir` is its folder name under <storage>/engine. */
+export interface Installed { version: string; bin: string; dir: string; sha256?: string }
+export interface InstallRecord { dir: string; version: string; sha256: string }
+export type RecordName = 'current' | 'pending';
+
+/** `<version>+<first 12 of sha256>`: one folder per build. */
+export const installDirName = (version: string, sha256: string): string => `${version}+${sha256.slice(0, 12).toLowerCase()}`;
+
+const recordPath = (storageDir: string, which: RecordName) => path.join(storageDir, 'engine', `${which}.json`);
+
+export function readRecord(storageDir: string, which: RecordName): InstallRecord | undefined {
+  try {
+    const j = JSON.parse(fs.readFileSync(recordPath(storageDir, which), 'utf8'));
+    if (typeof j?.dir === 'string' && VERSION_RE.test(j.dir) && typeof j.version === 'string' && /^[0-9a-f]{64}$/.test(j.sha256)) return { dir: j.dir, version: j.version, sha256: j.sha256 };
+  } catch { /* none */ }
+  return undefined;
+}
+
+export function writeRecord(storageDir: string, which: RecordName, rec: InstallRecord | undefined): void {
+  const p = recordPath(storageDir, which);
+  if (!rec) { fs.rmSync(p, { force: true }); return; }
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(rec));
+}
+
+function fromRecord(storageDir: string, rec: InstallRecord | undefined, platform: NodeJS.Platform): Installed | undefined {
+  if (!rec) return undefined;
+  const bin = binaryPath(storageDir, rec.dir, platform);
+  return fs.existsSync(bin) ? { version: rec.version, bin, dir: rec.dir, sha256: rec.sha256 } : undefined;
+}
+
+/** The engine copy in use: current.json, else the newest folder found (an install from before records). */
+export function installedEngine(storageDir: string, platform: NodeJS.Platform = process.platform): Installed | undefined {
+  const cur = fromRecord(storageDir, readRecord(storageDir, 'current'), platform);
+  if (cur) return cur;
+  let dirs: string[];
+  try { dirs = fs.readdirSync(path.join(storageDir, 'engine')).filter((v) => VERSION_RE.test(v)); } catch { return undefined; }
+  dirs.sort(compareVersions).reverse();
+  for (const dir of dirs) {
+    const bin = binaryPath(storageDir, dir, platform);
+    if (fs.existsSync(bin)) return { version: dir.split('+')[0], bin, dir };
   }
   return undefined;
+}
+
+/** A newer copy waiting to be started (pending.json), if its files are there. */
+export function pendingEngine(storageDir: string, platform: NodeJS.Platform = process.platform): Installed | undefined {
+  return fromRecord(storageDir, readRecord(storageDir, 'pending'), platform);
+}
+
+/**
+ * Whether the release's build should replace the installed one: a higher version, or the same
+ * version from another build (another sha256). A copy without a known sha256 (installed before
+ * builds were told apart) is replaced; a lower version never is.
+ */
+export function updateNeeded(installed: { version: string; sha256?: string } | undefined, latest: { version: string; sha256: string }): boolean {
+  if (!installed) return true;
+  const d = compareVersions(latest.version, installed.version);
+  if (d !== 0) return d > 0;
+  return installed.sha256?.toLowerCase() !== latest.sha256.toLowerCase();
+}
+
+export const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
+
+/** Whether to look for an engine update now: once a day (a clock moved back counts as due). */
+export function updateCheckDue(lastCheck: number | undefined, now: number, intervalMs = UPDATE_CHECK_MS): boolean {
+  return !lastCheck || now - lastCheck >= intervalMs || now < lastCheck;
+}
+
+/**
+ * What to do with the release's build at a check: nothing, offer the copy already downloaded,
+ * or download it. A build that failed to start here before is not tried again.
+ */
+export function updateAction(o: {
+  installed?: { version: string; sha256?: string }; pending?: { sha256?: string }; latest: { version: string; sha256: string }; failedSha?: string;
+}): 'none' | 'offer' | 'download' {
+  const sha = o.latest.sha256.toLowerCase();
+  if (o.failedSha?.toLowerCase() === sha) return 'none';
+  if (!updateNeeded(o.installed, o.latest)) return 'none';
+  if (o.pending?.sha256?.toLowerCase() === sha) return 'offer';
+  return 'download';
+}
+
+export interface UpdateState { at?: number; failedSha?: string }
+export function readUpdateState(storageDir: string): UpdateState {
+  try { const j = JSON.parse(fs.readFileSync(path.join(storageDir, 'engine', 'update.json'), 'utf8')); return { at: Number(j.at) || undefined, failedSha: typeof j.failedSha === 'string' ? j.failedSha : undefined }; } catch { return {}; }
+}
+export function writeUpdateState(storageDir: string, s: UpdateState): void {
+  fs.mkdirSync(path.join(storageDir, 'engine'), { recursive: true });
+  fs.writeFileSync(path.join(storageDir, 'engine', 'update.json'), JSON.stringify(s));
 }
 
 // ---------------------------------------------------------------- engine.json
