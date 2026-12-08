@@ -13,7 +13,7 @@ for (const [path, mod] of Object.entries(modules)) {
 const extra: Tool[] = [];
 
 /** One thing a user can search for: a whole screen, or one mode / alias inside it. */
-export interface Entry { slug: string; name: string; tool: Tool; mode?: Mode; haystack: string }
+export interface Entry { slug: string; name: string; tool: Tool; mode?: Mode; haystack: string; /** Another name for the screen. */ alias?: boolean }
 
 let entries: Entry[] | null = null;
 let bySlug: Map<string, Entry> | null = null;
@@ -34,7 +34,7 @@ function build() {
         haystack: [mode.name, mode.id.replace(/-/g, ' '), mode.description ?? '', ...(mode.keywords ?? []), tool.name].join(' ').toLowerCase() });
     }
     for (const a of tool.aliases ?? []) {
-      add({ slug: a.id, name: a.name, tool,
+      add({ slug: a.id, name: a.name, tool, alias: true,
         haystack: [a.name, a.id.replace(/-/g, ' '), ...(a.keywords ?? []), tool.name].join(' ').toLowerCase() });
     }
   }
@@ -71,9 +71,20 @@ export function searchEntries(query: string, limit = 50): Entry[] {
     if (name === q) s += 100;
     else if (name.startsWith(q)) s += 60;
     else if (name.includes(q)) s += 40;
-    if (e.slug.replace(/-/g, ' ').includes(q)) s += 15;
+    // An alias's slug is only its name again, so it earns no extra points for it.
+    if (!e.alias && e.slug.replace(/-/g, ' ').includes(q)) s += 15;
     if (!e.mode && e.slug === e.tool.id) s += 5;
     scored.push({ e, s: s - name.length / 100 });
   }
-  return scored.sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.e);
+  scored.sort((a, b) => b.s - a.s || Number(!!a.e.alias) - Number(!!b.e.alias));
+  // A screen and its aliases open the same thing: list it once, under the name that matched best.
+  const seen = new Set<string>();
+  const out: Entry[] = [];
+  for (const { e } of scored) {
+    if (e.mode) { out.push(e); continue; }
+    if (seen.has(e.tool.id)) continue;
+    seen.add(e.tool.id);
+    out.push(e);
+  }
+  return out.slice(0, limit);
 }

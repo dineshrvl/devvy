@@ -63,6 +63,16 @@ describe('registry', () => {
     expect(hits.some((h) => h.slug === 'json-minifier')).toBe(true);
     expect(searchEntries('zzzz-nothing')).toEqual([]);
   });
+  it('ranks a screen above its alias of the same name and lists the screen once', () => {
+    const hits = searchEntries('CSV Studio');
+    expect(hits[0].slug).toBe('csv-grid');
+    expect(hits[0].name).toBe('CSV Studio');
+    expect(hits.filter((h) => h.tool.id === 'csv-grid' && !h.mode)).toHaveLength(1);
+    // An alias still finds its screen when only the alias matches, under the alias's name.
+    const viewer = searchEntries('cron expression builder');
+    expect(viewer[0].tool.id).toBe(findEntry('cron-helper')!.tool.id);
+    expect(viewer.filter((h) => h.tool.id === viewer[0].tool.id && !h.mode)).toHaveLength(1);
+  });
 });
 
 describe('saved state', () => {
