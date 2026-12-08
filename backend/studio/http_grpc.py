@@ -859,7 +859,7 @@ async def call_end(call_id: str):
 
 # ----------------------------------------------------------------------------- gRPC-Web and Connect, streamed
 
-_SKIP = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding"}
+_SKIP = outbound.SKIP_REQUEST_HEADERS
 
 
 @grpc_router.post("/web")

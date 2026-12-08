@@ -35,6 +35,10 @@ import httpcore
 import httpx
 from fastapi import HTTPException
 
+# Request headers the HTTP client, the SSE relay and gRPC-Web set themselves; a caller's values
+# would corrupt the request.
+SKIP_REQUEST_HEADERS = frozenset({"host", "content-length", "connection", "transfer-encoding", "accept-encoding"})
+
 _METADATA = {ipaddress.ip_address("169.254.169.254"), ipaddress.ip_address("fd00:ec2::254")}
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _LOOKUP_TIMEOUT = 10.0

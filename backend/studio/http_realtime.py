@@ -64,7 +64,7 @@ _WS_SKIP_HEADERS = {
     "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol",
     "sec-websocket-extensions", "sec-websocket-accept",
 }
-_SSE_SKIP_HEADERS = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding"}
+_SSE_SKIP_HEADERS = outbound.SKIP_REQUEST_HEADERS
 
 
 def _now_ms() -> int:

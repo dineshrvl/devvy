@@ -77,7 +77,7 @@ _BLOCKED_METHODS = {"CONNECT"}
 _MAX_BODY = 25 * 1024 * 1024  # response bodies above this are cut off
 _MAX_UPLOAD = 100 * 1024 * 1024  # request bodies above this are refused
 # Headers the proxy must set itself; forwarding the browser's values would corrupt the request.
-_SKIP_REQUEST_HEADERS = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding"}
+_SKIP_REQUEST_HEADERS = outbound.SKIP_REQUEST_HEADERS
 
 _MAX_JARS = 64
 _MAX_COOKIES = 600  # per jar

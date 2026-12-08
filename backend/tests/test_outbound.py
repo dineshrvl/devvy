@@ -148,3 +148,15 @@ def test_restricted_timestamper_uses_the_checked_connection():
     checked = _timestamper("http://tsa.example/", True)
     assert type(open_ts) is timestamps.HTTPTimeStamper
     assert type(checked) is not timestamps.HTTPTimeStamper and isinstance(checked, timestamps.HTTPTimeStamper)
+
+
+def test_one_list_of_headers_the_proxies_set_themselves():
+    from studio import http_grpc, http_realtime, http_routes
+    assert http_routes._SKIP_REQUEST_HEADERS is http_realtime._SSE_SKIP_HEADERS is http_grpc._SKIP is outbound.SKIP_REQUEST_HEADERS
+    assert "host" in outbound.SKIP_REQUEST_HEADERS
+
+
+def test_one_matrix_product_for_the_pdf_tools():
+    from studio import ocr_routes, pdf_routes
+    assert ocr_routes._mul is pdf_routes._mul
+    assert ocr_routes.text_layer_matrix((0, 0, 612, 792), 0, 1224, 1584) == (0.5, 0, 0, 0.5, 0, 0)

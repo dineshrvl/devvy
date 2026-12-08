@@ -563,12 +563,7 @@ async def ocr_pdf_text(
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _mul(outer, m):
-    return (
-        outer[0] * m[0] + outer[2] * m[1], outer[1] * m[0] + outer[3] * m[1],
-        outer[0] * m[2] + outer[2] * m[3], outer[1] * m[2] + outer[3] * m[3],
-        outer[0] * m[4] + outer[2] * m[5] + outer[4], outer[1] * m[4] + outer[3] * m[5] + outer[5],
-    )
+from .pdf_routes import _mul  # noqa: E402  (one matrix product for the PDF tools)
 
 
 def text_layer_matrix(box, rotation: int, layer_w: float, layer_h: float):
