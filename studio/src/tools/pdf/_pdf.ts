@@ -134,10 +134,40 @@ export const FONT_CHOICES = [
 export const embedFont = (doc: PDFDocument, name = 'helvetica') => doc.embedFont(FONTS[name] ?? StandardFonts.Helvetica);
 
 /** Embed a JPEG or PNG directly; anything else the browser can decode is converted to PNG first. */
+/** The EXIF orientation of a JPEG (1 to 8), or 1 when it has none. Phones store most photos turned, with this flag. */
+export function jpegOrientation(bytes: Uint8Array): number {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let p = 2;
+  while (p + 4 <= bytes.length && bytes[p] === 0xff) {
+    const marker = bytes[p + 1], len = v.getUint16(p + 2);
+    if (marker === 0xda || marker === 0xd9) break; // image data starts: no more metadata
+    if (marker === 0xe1 && len >= 16 && v.getUint32(p + 4) === 0x45786966 && v.getUint16(p + 8) === 0) { // "Exif\0\0"
+      const t = p + 10, little = v.getUint16(t) === 0x4949;
+      if (t + 8 > bytes.length) return 1;
+      const ifd = t + v.getUint32(t + 4, little);
+      if (ifd + 2 > bytes.length) return 1;
+      for (let i = 0, n = v.getUint16(ifd, little); i < n; i++) {
+        const e = ifd + 2 + i * 12;
+        if (e + 10 > bytes.length) break;
+        if (v.getUint16(e, little) === 0x0112) { const o = v.getUint16(e + 8, little); return o >= 1 && o <= 8 ? o : 1; }
+      }
+      return 1;
+    }
+    p += 2 + len;
+  }
+  return 1;
+}
+
 export async function embedImage(doc: PDFDocument, file: Blob): Promise<PDFImage> {
   const bytes = await readBytes(file);
   const isJpg = bytes[0] === 0xff && bytes[1] === 0xd8;
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+  // A PDF ignores the EXIF orientation, so a turned photo would lie on its side: draw it upright first.
+  if (isJpg && jpegOrientation(bytes) !== 1) {
+    const { fileToCanvas, canvasBlob } = await import('~/tools/_shared/image');
+    const { canvas } = await fileToCanvas(file);
+    return doc.embedJpg(await readBytes(await canvasBlob(canvas, 'jpg', 0.92)));
+  }
   try {
     if (isJpg) return await doc.embedJpg(bytes);
     if (isPng) return await doc.embedPng(bytes);
