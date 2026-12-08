@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { load as yamlLoad } from 'js-yaml';
 import { defaultState, type RequestState, type Row } from '@/api/rest-model';
 import type { LocalCollection } from '@/api/rest-io';
-import { detectFormat, exportOpenApi, exportPostman, importAny, splitCurlCommands, toYaml, type ImportRequest, type ImportResult } from '@/api/rest-import';
+import { detectFormat, exportOpenApi, exportPostman, groupImported, importAny, splitCurlCommands, toYaml, type ImportRequest, type ImportResult } from '@/api/rest-import';
 
 /* ---------------------------------------- fixtures ---------------------------------------- */
 
@@ -863,5 +863,22 @@ describe('toYaml', () => {
     const obj = { a: 1, b: ['x', { c: null }], long: 'word '.repeat(40).trim(), text: 'line1\nline2' };
     expect(yamlLoad(toYaml(obj))).toEqual(obj);
     expect(toYaml({ a: 1 })).toBe('a: 1\n');
+  });
+});
+
+describe('adding an import to the collection', () => {
+  it('makes no empty folder for an OpenAPI import whose requests all sit in tag folders', () => {
+    const got = importAny(PETSTORE_YAML);
+    expect(got.collection.requests.every((r) => r.folderId)).toBe(true);
+    const { folders, requests } = groupImported(got);
+    expect(folders.map((f) => f.name)).not.toContain(got.name);
+    expect(folders.every((f) => requests.some((r) => r.folderId === f.id))).toBe(true);
+  });
+  it('keeps loose requests together in a folder named after the import', () => {
+    const got = importAny('curl https://api.example.com/a\ncurl https://api.example.com/b', 'two.sh');
+    const { folders, requests } = groupImported(got);
+    expect(folders).toHaveLength(1);
+    expect(folders[0].name).toBe(got.name);
+    expect(requests.every((r) => r.folderId === folders[0].id)).toBe(true);
   });
 });
