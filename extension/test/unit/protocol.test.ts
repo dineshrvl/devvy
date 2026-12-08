@@ -7,6 +7,7 @@ describe('messages from the app', () => {
   it('accepts known messages and rejects others', () => {
     expect(isFromApp({ type: 'ready' })).toBe(true);
     expect(isFromApp({ type: 'request', id: '1', method: 'write', params: {} })).toBe(true);
+    expect(isFromApp({ type: 'request', id: '2', method: 'secrets', params: { op: 'list' } })).toBe(true);
     expect(isFromApp({ type: 'request', method: 'write' })).toBe(false);
     expect(isFromApp({ type: 'runResult', id: 'r' })).toBe(true);
     expect(isFromApp({ type: 'shared', name: 'devvy-studio-v2', value: '{}' })).toBe(true);

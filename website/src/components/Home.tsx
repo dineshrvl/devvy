@@ -35,7 +35,7 @@ const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: stri
 const PRIVACY = [
   { icon: ShieldCheck, title: 'Processed on your computer', body: 'The desktop app and the editor extension do all their work on your own machine: files, requests, conversions and workflows.' },
   { icon: CloudOff, title: 'Nothing kept on our servers', body: 'No cloud copy of your files, collections, variables or workflows. Your saved work lives in a local database on your computer.' },
-  { icon: KeyRound, title: 'Secrets stay put', body: 'API keys and passwords are used where you are and never sent to Devvy. Cloud sign-ins go to the system keychain.' },
+  { icon: KeyRound, title: 'Secrets stay put', body: 'API keys and passwords are used where you are and never sent to Devvy. Cloud sign-ins, and secret variables in the desktop app and the editor, go to the system keychain.' },
   { icon: UserX, title: 'No account, no tracking of your work', body: 'No signup. We count page visits without cookies; we never see what you paste, open or run.' },
 ];
 

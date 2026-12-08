@@ -21,6 +21,7 @@
  * - It never throws for a failed request: `ok` is false and `error` says why.
  */
 import { resolveTemplate, type Variable } from '~/core/variables';
+import { secretPending, valueOf, whenSecretsLoaded } from '~/core/secretValues';
 import { activeVars, useStore } from '~/state/store';
 import {
   buildRequest, decodeBody, emptySecrets, getHeader, type Built, type RequestState, type ResponseData, type Secrets,
@@ -61,7 +62,8 @@ export function clearRuntimeVars(envId: string | null) { runtimeEnv.delete(envId
 export function currentVars(extra: Record<string, string> = {}): RunVars {
   const s = useStore.getState();
   const environment: Record<string, string> = {};
-  for (const v of activeVars(s)) environment[v.key] = v.value;
+  // A secret not loaded yet from the keychain is left out, so it is reported as missing.
+  for (const v of activeVars(s)) { const val = valueOf(v); if (val !== undefined) environment[v.key] = val; }
   Object.assign(environment, runtimeEnvVars(s.activeEnvId), extra);
   return { environment, collection: loadCollectionVars(), data: {}, locals: {} };
 }
@@ -379,6 +381,7 @@ export async function sendSavedRequest(input: SendSavedInput): Promise<SendSaved
   const item = loadCollection().requests.find((r) => r.id === input.requestId);
   if (!item) return fail(`There is no saved request with the id "${input.requestId}".`);
   if (input.collectionId !== undefined && (item.folderId ?? null) !== (input.collectionId ?? null)) return fail(`The saved request "${item.name}" is not in that collection folder any more.`);
+  if (activeVars(useStore.getState()).some(secretPending)) await whenSecretsLoaded(5000);
   const vars = currentVars(input.variables ?? {});
   const step = await executeItem(item, vars, { signal: input.signal, cookieJar: jarIdFor(useStore.getState().activeEnvId) });
   if (input.commit) commitVars(step.changes);

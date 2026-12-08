@@ -3,6 +3,7 @@ import { persist, createJSONStorage, type StateStorage } from 'zustand/middlewar
 import { findEntry } from '~/core/registry';
 import type { OptValues } from '~/core/types';
 import type { Environment } from '~/core/variables';
+import { forStorage, withSecretValues } from '~/core/secretValues';
 import { cleanFocus, type FunctionId } from '~/core/functions';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
 import { hostTool, inHost, isSingleToolView } from '~/platform/host';
@@ -250,7 +251,8 @@ export const useStore = create<State>()(
       storage: safeStorage,
       partialize: (s) => ({
         tabs: s.tabs.map((t) => ({ ...t, values: trimValues(t.values) })), activeTabId: s.activeTabId,
-        favorites: s.favorites, recents: s.recents, envs: s.envs, activeEnvId: s.activeEnvId,
+        // Secret variables are saved without their values when those are kept in a secure store (state/secrets.ts).
+        favorites: s.favorites, recents: s.recents, envs: forStorage(s.envs), activeEnvId: s.activeEnvId,
         theme: s.theme, activeTheme: s.activeTheme, appTheme: s.appTheme, darkTheme: s.darkTheme, lightTheme: s.lightTheme,
         focus: s.focus, focusAsked: s.focusAsked, treeFocus: s.treeFocus,
         pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
@@ -272,7 +274,7 @@ export const useStore = create<State>()(
           activeTabId: tabs.some((t) => t.id === p.activeTabId) ? p.activeTabId! : tabs[0]?.id ?? null,
           favorites: Array.isArray(p.favorites) ? p.favorites : [],
           recents: Array.isArray(p.recents) ? p.recents : [],
-          envs: Array.isArray(p.envs) && p.envs.length ? p.envs : current.envs,
+          envs: Array.isArray(p.envs) && p.envs.length ? withSecretValues(p.envs) : current.envs,
           expanded: Array.isArray(p.expanded) ? p.expanded : current.expanded,
           toolClick: p.toolClick === 'reuse' ? 'reuse' : 'new',
           userTools: Array.isArray(p.userTools) ? p.userTools : [],

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Button, Field, Icon, MissingVars, Note, SecretInput, SecretNotice, TextInput, errorText, isUnreachable } from '@/kit';
-import { resolveConnection, useKeepSecrets } from '@/lib/connections';
+import { connectionSecretsSecure, resolveConnection, useKeepSecrets } from '@/lib/connections';
 import { Modal, Spinner } from './ui';
 import { S3_ENDPOINT_PRESETS, S3_PROBLEM_TEXT, S3_REGIONS, classifyS3Error, newS3Profile, s3Credentials, s3ProfileProblems, type S3Profile } from './core';
 
@@ -64,7 +64,7 @@ export function S3ProfileDialog({ open, profile, names, onClose, onSave, onDelet
             <TextInput value={p.endpoint ?? ''} onChange={(e) => set({ endpoint: e.target.value })} placeholder="https://s3.example.internal" className="font-mono" />
           </Field>
         </div>
-        <SecretNotice keep={keep} onKeep={setKeep} what="Secret access keys typed here" />
+        <SecretNotice keep={keep} onKeep={setKeep} secure={connectionSecretsSecure()} what="Secret access keys typed here" />
         <Note>
           The best way to keep a key across restarts: define a secret variable (for example <code className="font-mono">aws_secret_access_key</code>) in Variables and enter <code className="font-mono">{'{{aws_secret_access_key}}'}</code> here.
           Temporary credentials with a session token (STS, SSO) are not supported by the backend yet; use a long-lived access key.

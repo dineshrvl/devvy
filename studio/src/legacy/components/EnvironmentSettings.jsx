@@ -4,7 +4,7 @@ import {
   Badge, Button, Empty, Field, Icon, IconButton, MissingVars, Note, PaneHead, SecretInput, SecretNotice, Select, TextInput, Toolbar,
   cn, downloadText, inputCls, openScreen, openVariables, templateNames,
 } from '@/kit';
-import { readConnections, resolveConnection, useConnections, useKeepSecrets, writeConnections } from '@/lib/connections';
+import { connectionSecretsSecure, readConnections, resolveConnection, useConnections, useKeepSecrets, writeConnections } from '@/lib/connections';
 import { ConfirmProvider, Modal, Spinner, useConfirm } from '@/devops/ui';
 import { testS3Profile } from '@/devops/S3Profile';
 import {
@@ -205,7 +205,7 @@ function ListForm({ cat }) {
 
 function SecretNoticeForConnections() {
   const [keep, setKeep] = useKeepSecrets();
-  return <SecretNotice keep={keep} onKeep={setKeep} what="Tokens, passwords and keys typed into connections" />;
+  return <SecretNotice keep={keep} onKeep={setKeep} secure={connectionSecretsSecure()} what="Tokens, passwords and keys typed into connections" />;
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -242,7 +242,7 @@ function EnvironmentSettingsInner() {
         <span className="text-xs text-fg-muted">Endpoints and credentials used by the DevOps, data and AI screens.</span>
       </Toolbar>
       <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5">
-        <SecretNotice keep={keep} onKeep={setKeep} what="Tokens, passwords and keys typed into connections" />
+        <SecretNotice keep={keep} onKeep={setKeep} secure={connectionSecretsSecure()} what="Tokens, passwords and keys typed into connections" />
       </div>
       <div className="flex min-h-0 flex-1">
         <nav className="scroll-thin w-52 shrink-0 overflow-auto border-r border-line bg-panel py-1" aria-label="Connection types">

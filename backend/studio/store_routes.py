@@ -11,12 +11,20 @@ deletion is kept as a tombstone so it reaches the other copy too.
 
     GET  /api/studio/store?since=<ms>   every item changed after `since` (all of them without it)
     POST /api/studio/store              {items: [{ns, key, value | null, updated}]}: save the newer ones
+    POST /api/studio/store/compact      rewrite the file so replaced values leave no trace in it
+
+Secret variable values are not kept here: the app saves secret variables with their name and a
+marker only, and their values go to the keychain (secrets_routes.py). Older versions saved them here
+in plain text; after the app moves them out it calls /compact. Overwritten rows are zeroed as they are
+replaced (secure_delete), and compact checkpoints the write-ahead log and runs VACUUM, so the old
+pages are gone from the file too.
 
 Engine only: refused on the public server (DEVVY_PUBLIC=1), which never keeps anyone's data, and
 not on its allowlist (public_guard.py NEVER_PUBLIC).
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import threading
@@ -40,6 +48,7 @@ def _connect() -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(path), timeout=15)
     con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA secure_delete=ON")   # replaced and deleted values are overwritten with zeros
     con.execute("""CREATE TABLE IF NOT EXISTS devvy_app_store (
         ns TEXT NOT NULL, key TEXT NOT NULL, value TEXT, updated REAL NOT NULL, deleted INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (ns, key))""")
@@ -103,3 +112,22 @@ async def write(b: Batch):
             saved += cur.rowcount
         return saved
     return {"saved": _q(go), "skipped": skipped}
+
+
+@router.post("/compact")
+async def compact():
+    """Leave no old copies of replaced values in the database file (after secrets moved out)."""
+    refuse_public()
+
+    def go():
+        with _lock:
+            con = _connect()
+            try:
+                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                con.isolation_level = None
+                con.execute("VACUUM")
+                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                con.close()
+    await asyncio.to_thread(go)
+    return {"ok": True}

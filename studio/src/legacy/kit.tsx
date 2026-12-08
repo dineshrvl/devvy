@@ -7,6 +7,8 @@ import { isSingleToolView, request } from '~/platform/host';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { activeVars, useMonacoTheme, useStore } from '~/state/store';
 import { resolveTemplate, type Variable } from '~/core/variables';
+import { pendingSecretNote } from '~/core/secretValues';
+import { useSecretStatus } from '~/state/useSecretStatus';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
 import { PaneHead, Handle } from '~/workbench/Workbench';
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
@@ -171,10 +173,14 @@ export function templateNames(text: string): string[] {
 
 /** A small line under a form that says which {{names}} are not defined in the active environment. */
 export function MissingVars({ names }: { names: string[] }) {
+  const envs = useStore((s) => s.envs);
+  useSecretStatus();
   if (!names.length) return null;
+  const secretNote = pendingSecretNote(names, envs);
   return (
     <Note tone="warn">
       Not defined in the active environment: {names.map((n) => <code key={n} className="mx-0.5 font-mono">{`{{${n}}}`}</code>)}.{' '}
+      {secretNote && <>{secretNote}{' '}</>}
       <button type="button" className="underline" onClick={openVariables}>Open Variables</button>
     </Note>
   );
@@ -214,12 +220,20 @@ export function useSecrets<T extends Record<string, any>>(tab: LegacyTab, setTab
 }
 
 /** Says where secrets are kept and lets the user opt in to storing them. Show it next to secret fields. */
-export function SecretNotice({ keep, onKeep, what = 'Secrets on this tab', className }: { keep?: boolean; onKeep?: (on: boolean) => void; what?: string; className?: string }) {
+/**
+ * `secure`: remembered secrets go to the system keychain (connections in the desktop app and the
+ * editor, legacy/lib/connections.ts) instead of this device's storage in plain text.
+ */
+export function SecretNotice({ keep, onKeep, what = 'Secrets on this tab', className, secure }: { keep?: boolean; onKeep?: (on: boolean) => void; what?: string; className?: string; secure?: boolean }) {
   return (
     <div className={cn('flex items-center gap-2 rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs text-fg-muted', className)}>
       <Icon name="ShieldCheck" size={13} className="shrink-0 text-fg-subtle" />
       <span className="min-w-0 flex-1">
-        {keep
+        {keep && secure
+          ? `${what} are remembered in the system keychain on this device, not in plain text.`
+          : keep && secure === false
+          ? `${what} are stored on this device in plain text: no system keychain is available here.`
+          : keep
           ? `${what} are stored on this device in plain text and are included when you save this tab to a collection.`
           : `${what} stay in memory only: they are not written to disk, not saved to collections, and are gone when the tab or the app closes.`}
         {' '}Use a secret variable such as <code className="font-mono">{'{{token}}'}</code> to keep a value across sessions.{' '}

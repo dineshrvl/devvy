@@ -1,5 +1,6 @@
 import { Idle, type OptionSpec, type Tool } from '~/core/types';
 import { activeVars, useStore, type UserToolDef, type UserToolKind } from '~/state/store';
+import { secretPending, valueOf, whenSecretsLoaded } from '~/core/secretValues';
 import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
 import { runUserCode } from './sandbox';
@@ -46,7 +47,7 @@ export const newUserTool = (kind: UserToolKind = 'script'): UserToolDef => {
 
 /** The variables a custom tool gets: secret ones only when it was allowed them. */
 export function toolVars(def: Pick<UserToolDef, 'allowSecrets'>, secrets = def.allowSecrets): Record<string, string> {
-  return Object.fromEntries(activeVars(useStore.getState()).filter((v) => v.key && (secrets || !v.secret)).map((v) => [v.key, v.value]));
+  return Object.fromEntries(activeVars(useStore.getState()).filter((v) => v.key && (secrets || !v.secret) && valueOf(v) !== undefined).map((v) => [v.key, valueOf(v)!]));
 }
 const secretNames = () => new Set(activeVars(useStore.getState()).filter((v) => v.secret).map((v) => v.key));
 
@@ -54,6 +55,7 @@ const secretNames = () => new Set(activeVars(useStore.getState()).filter((v) => 
 export async function runHttpTool(def: UserToolDef, input: string, options: Record<string, unknown>, signal: AbortSignal): Promise<{ text: string; json: boolean; logs: string[]; via: 'backend' | 'direct'; status: number; ms: number }> {
   if (!def.http) throw new Error('This HTTP tool has no request set up. Open it in the Tool Builder.');
   if (!def.allowNetwork) throw new Error('This tool may not use the network yet. It was imported: check where it sends your input, then turn on "Network access" for it in the Tool Builder.');
+  if (def.allowSecrets && activeVars(useStore.getState()).some(secretPending)) await whenSecretsLoaded(5000);
   const vars = toolVars(def);
   const req = buildHttpRequest(def.http, { input, options, vars }, secretNames());
   const viaBackend = !HOSTED && useStore.getState().backendUp !== false;

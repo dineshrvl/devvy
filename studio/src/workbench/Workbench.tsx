@@ -6,6 +6,7 @@ import type { Mode, Tool } from '~/core/types';
 import { runMode, withDefaults, type RunResult } from '~/core/runner';
 import { api } from '~/platform/api';
 import { activeVars, tabFiles, useStore, type Tab } from '~/state/store';
+import { pendingSecretNote } from '~/core/secretValues';
 import { Badge, Button, Empty, Icon, IconButton, Segmented } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
 import { ToolFrame } from './ToolFrame';
@@ -160,7 +161,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       </>}>
         {busy && <span className="flex items-center gap-1.5 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Working</span>}
         {!busy && result?.output && <span className="font-mono text-2xs text-fg-subtle">{result.ms < 1 ? '<1' : Math.round(result.ms)} ms</span>}
-        {!!result?.missing.length && <span className="truncate text-2xs text-warn" title="Add these in Variables">Unknown variable: {result.missing.map((m) => `{{${m}}}`).join(', ')}</span>}
+        {!!result?.missing.length && <span className="truncate text-2xs text-warn" title={pendingSecretNote(result.missing, useStore.getState().envs) ?? 'Add these in Variables'}>{pendingSecretNote(result.missing, useStore.getState().envs) ? 'Secret not loaded' : 'Unknown variable'}: {result.missing.map((m) => `{{${m}}}`).join(', ')}</span>}
       </PaneHead>
       <div className="relative min-h-0 flex-1">
         {gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} /> : result?.error ? (

@@ -15,7 +15,10 @@
  *
  * Not used on the public web app (it keeps nothing on the server) or when there is no engine: then the
  * window's own storage is all there is, as before. Credentials typed into a request stay in memory
- * (legacy/tabState); environment variables, secret ones included, are saved like the rest.
+ * (legacy/tabState). Environment variables are saved like the rest, except the values of secret ones:
+ * those go to the system keychain (state/secrets.ts, backend/studio/secrets_routes.py), and only the
+ * variable's name and a marker are saved here. Older versions saved secret values here in plain text;
+ * once they are moved out, `requestCompact` has the database file rewritten so no copy is left in it.
  */
 import { backendUrl } from './api';
 import { HOSTED } from './hosted';
@@ -31,6 +34,8 @@ export interface Adapter {
 
 const META = 'devvy:persist:meta';
 const SYNCED = 'devvy:persist:synced';
+/** Set when values that must leave no trace were replaced: the database file is compacted after the next send. */
+const COMPACT = 'devvy:persist:compact';
 const LS = 'ls';
 /** Window-only keys: this computer's camera and recorder choices, running jobs, the runner's location, an editor tab's own tool state. */
 const SKIP = /^devvy:(persist:|panel:|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-/;
@@ -46,6 +51,7 @@ const queue = new Map<string, StoreItem>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 const adapters = new Map<string, Adapter>();
 const listeners = new Set<(changed: StoreItem[]) => void>();
+const connectedListeners = new Set<() => void>();
 let readyResolve: () => void = () => {};
 /** Settles once the first exchange with the database is done, or it was given up for now. */
 export const persistReady: Promise<void> = new Promise((r) => { readyResolve = r; });
@@ -66,8 +72,8 @@ export function changed(ns: string, key: string, value: unknown): void {
   if (!timer) timer = setTimeout(() => { timer = null; void flush(); }, 400);
 }
 
-async function call(method: 'GET' | 'POST', body?: unknown, timeoutMs = 8000): Promise<any> {
-  const r = await fetch(`${backendUrl()}/api/studio/store`, {
+async function call(method: 'GET' | 'POST', body?: unknown, timeoutMs = 8000, path = ''): Promise<any> {
+  const r = await fetch(`${backendUrl()}/api/studio/store${path}`, {
     method, signal: AbortSignal.timeout(timeoutMs),
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -76,6 +82,29 @@ async function call(method: 'GET' | 'POST', body?: unknown, timeoutMs = 8000): P
   return r.json();
 }
 
+/**
+ * Old copies of replaced values can stay in the database file (SQLite keeps freed pages and its
+ * write-ahead log until they are reused). After secret values were taken out of the saved data, ask
+ * for the file to be compacted once the change has been sent.
+ */
+export function requestCompact(): void {
+  try { (original?.set ?? g.localStorage!.setItem).call(g.localStorage!, COMPACT, '1'); } catch { /* full */ }
+  if (connected && !queue.size) void compactIfAsked();
+}
+
+async function compactIfAsked(): Promise<void> {
+  if (g.localStorage?.getItem(COMPACT) !== '1') return;
+  try {
+    await call('POST', {}, 60_000, '/compact');
+    (original?.remove ?? g.localStorage!.removeItem).call(g.localStorage!, COMPACT);
+  } catch { /* tried again after the next send */ }
+}
+
+/** Whether the database is reachable now (the first exchange is done and nothing has failed since). */
+export const persistConnected = (): boolean => connected;
+/** Told each time the database becomes reachable (the first exchange, and again after it was away). */
+export function onPersistConnected(f: () => void): () => void { connectedListeners.add(f); return () => connectedListeners.delete(f); }
+
 /** Send what is waiting. On failure it stays queued and goes with the next change or exchange. */
 export async function flush(): Promise<void> {
   if (!queue.size) return;
@@ -83,6 +112,7 @@ export async function flush(): Promise<void> {
   queue.clear();
   try {
     for (let i = 0; i < items.length; i += 500) await call('POST', { items: items.slice(i, i + 500) });
+    if (!queue.size) await compactIfAsked();
   } catch {
     for (const it of items) if (!queue.has(id(it.ns, it.key))) queue.set(id(it.ns, it.key), it);
     connected = false;
@@ -158,8 +188,11 @@ async function exchange(): Promise<StoreItem[]> {
   for (const it of send) queue.set(id(it.ns, it.key), it);
   saveMeta();
   try { original!.set.call(g.localStorage!, SYNCED, '1'); } catch { /* full */ }
+  const was = connected;
   connected = true;
   await flush();
+  await compactIfAsked();
+  if (!was) connectedListeners.forEach((f) => { try { f(); } catch { /* a listener's own problem */ } });
   return applied;
 }
 
@@ -203,7 +236,7 @@ export async function startPersistence(opts: { waitMs?: number; enabled?: boolea
 /** Tests: forget everything and undo the patch. */
 export function resetPersistenceForTests(): void {
   if (original && patched) { patched.setItem = original.set; patched.removeItem = original.remove; }
-  original = null; meta = {}; started = false; connected = false; queue.clear(); adapters.clear(); listeners.clear();
+  original = null; meta = {}; started = false; connected = false; queue.clear(); adapters.clear(); listeners.clear(); connectedListeners.clear();
   if (timer) clearTimeout(timer); timer = null;
   if (retry) clearTimeout(retry); retry = null;
 }
