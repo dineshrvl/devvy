@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { allEntries, allTools } from './registry';
-import { CATEGORIES, type HelpDoc, type Mode, type Tool } from './types';
+import { CATEGORIES, type HelpDoc, type Mode, type OptionSpec, type Tool } from './types';
 import { describeDefault, describeInput, describeKind } from '~/workbench/Help';
 import { localityOf, type Locality } from './locality';
 
@@ -34,6 +34,12 @@ function helpMd(doc?: HelpDoc): string[] {
   return out;
 }
 
+/** A date default worked out when the app loads (today, now) is written as such, so the reference does not change by the minute. */
+function docDefault(o: OptionSpec): string {
+  if (o.kind === 'date' && typeof o.default === 'string' && o.default && Math.abs(Date.parse(o.default) - Date.now()) < 36 * 3600_000) return o.withTime ? 'now' : 'today';
+  return describeDefault(o);
+}
+
 function modeMd(tool: Tool, mode: Mode, single: boolean): string[] {
   const out: string[] = [];
   if (!single) out.push(`### ${mode.name}`, '');
@@ -43,7 +49,7 @@ function modeMd(tool: Tool, mode: Mode, single: boolean): string[] {
   if (mode.inputs?.length) out.push('Input:', '', ...mode.inputs.map((i) => `- ${describeInput(i)}`), '');
   if (mode.options?.length) {
     out.push('| Option | What it does | Default |', '|---|---|---|');
-    for (const o of mode.options) out.push(`| ${cell(o.label)} | ${cell(`${o.help ? `${o.help} ` : ''}${describeKind(o)}`)} | ${cell(describeDefault(o))} |`);
+    for (const o of mode.options) out.push(`| ${cell(o.label)} | ${cell(`${o.help ? `${o.help} ` : ''}${describeKind(o)}`)} | ${cell(docDefault(o))} |`);
     out.push('');
   }
   return out;
