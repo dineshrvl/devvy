@@ -9,6 +9,8 @@
 #
 # Only what changed is rebuilt. Each image is labelled with the git tree of the files it is made
 # from; when the label matches, its build (and for the backend, its tests) is skipped.
+# The web build (build-web.sh) runs the gates first: app type check and unit tests, licence check,
+# and the VS Code extension's type check; a failure stops the deploy before anything is replaced.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ENV_FILE=/etc/devvy/staging.env
@@ -26,7 +28,7 @@ echo "==> Deploying $(git log --oneline -1)"
 
 # What each image is made from. Settings baked into the web build count too.
 tree() { git rev-parse "HEAD:$1"; }
-web_rev=$(printf '%s ' "$(tree studio)" "$(tree website)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
+web_rev=$(printf '%s ' "$(tree studio)" "$(tree website)" "$(tree extension)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
 backend_rev=$(tree backend)
 label() { docker image inspect "$1" --format '{{index .Config.Labels "devvy.rev"}}' 2>/dev/null || true; }
 started=$SECONDS
@@ -34,7 +36,7 @@ started=$SECONDS
 if [ "${FORCE:-}" != 1 ] && [ "$(label $WEB_IMAGE)" = "$web_rev" ]; then
   echo "==> Website and app unchanged: skipping their build"
 else
-  echo "==> Building the website and the app"
+  echo "==> Gates, then building the website and the app"
   # npm's download cache lives on the VM between deploys, so npm ci does not fetch everything again.
   NPM_CACHE="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/devvy-npm"
   mkdir -p "$NPM_CACHE"
