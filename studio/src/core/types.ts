@@ -13,7 +13,8 @@ export type OptValues = Record<string, any>;
 
 interface OptionBase { id: string; label: string; help?: string; showIf?: (opt: OptValues) => boolean }
 export type OptionSpec = OptionBase & (
-  | { kind: 'text'; default?: string; placeholder?: string; multiline?: boolean }
+  /** `secret`: a key, password or token. Its value stays in memory with the tab and is never saved (state/store.ts). */
+  | { kind: 'text'; default?: string; placeholder?: string; multiline?: boolean; secret?: boolean }
   | { kind: 'number'; default?: number; min?: number; max?: number; step?: number; unit?: string }
   | { kind: 'range'; default?: number; min: number; max: number; step?: number; unit?: string }
   | { kind: 'select'; default?: string; choices: { value: string; label: string }[] }

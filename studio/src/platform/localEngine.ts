@@ -10,7 +10,8 @@
  * 2. POST /api/pair/request: the engine answers with a short code, and the desktop app (or VS Code)
  *    asks the user to allow this website, showing the same code.
  * 3. Poll GET /api/pair/status/<id> until the user answers; on Allow the token comes back once and
- *    is kept in localStorage for this origin.
+ *    is kept in localStorage for this origin, and only there (persist.ts never copies it to the
+ *    engine's database).
  * 4. From then on, when the engine answers, backendUrl() is the engine and every request to it
  *    carries the token (platform/engine.ts installPairToken). When it does not answer, the app
  *    falls back to the public API for heavy tools and says "Devvy on this computer is not running".

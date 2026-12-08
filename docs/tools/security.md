@@ -166,7 +166,7 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
-| Secret or public key (optional) | Checks the signature on this device. Leave empty to only decode. Like other fields, it is kept with this tab on this device until you press Clear. Text. Accepts {{variables}}. |  |
+| Secret or public key (optional) | Checks the signature on this device. Leave empty to only decode. It stays in memory with this tab and is not saved. Text. Accepts {{variables}}. |  |
 | Test well-known weak secrets | For HMAC tokens, tries secrets such as "secret" and "password". On or off | On |
 
 ## Key and Secret Generators

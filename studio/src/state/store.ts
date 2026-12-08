@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { findEntry } from '~/core/registry';
-import type { OptValues } from '~/core/types';
+import type { Mode, OptValues } from '~/core/types';
 import type { Environment } from '~/core/variables';
 import { forStorage, withSecretValues } from '~/core/secretValues';
 import { cleanFocus, type FunctionId } from '~/core/functions';
@@ -265,7 +265,7 @@ export const useStore = create<State>()(
       }) as unknown as State,
       merge: (persisted, current) => {
         const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
-        const tabs = Array.isArray(p.tabs) ? p.tabs.filter((t) => t && typeof t.toolId === 'string' && t.values).map(movedTab) : [];
+        const tabs = Array.isArray(p.tabs) ? p.tabs.filter((t) => t && typeof t.toolId === 'string' && t.values).map(movedTab).map((t) => keepSecretOptions(t, current.tabs)) : [];
         // Themes: before there were more, `theme` was the choice ('dark' or 'light').
         const appTheme: ThemeChoice = isThemeChoice(p.appTheme) ? p.appTheme : p.theme === 'light' ? 'light' : 'dark';
         const darkTheme = themeDef(p.darkTheme)?.dark ? p.darkTheme! : 'dark';
@@ -320,13 +320,47 @@ function resolved(s: Pick<State, 'appTheme' | 'darkTheme' | 'lightTheme'>): Pick
 /** Monaco theme name for the theme on screen. */
 export const useMonacoTheme = () => useStore((s) => monacoTheme(s.activeTheme));
 
-/** Do not persist very large inputs: they would blow the storage quota. */
+/** Text options whose name says they hold a credential, when the tool did not mark them itself. */
+const SECRET_OPTION = /^(?:key|secret|token|password|passphrase|pass|pin|api[-_]?key|private[-_]?key|client[-_]?secret|access[-_]?token|auth[-_]?token)$|(?:secret|password|passphrase|token|api[-_]?key|private[-_]?key)$/i;
+
+/**
+ * The text options of a mode that hold keys, passwords or tokens: marked `secret: true`, or named
+ * like one. Their values stay in memory with the tab and are not saved (nor mirrored to the engine's
+ * database or other windows). A function declaration: used while the store is created.
+ */
+export function secretOptionIds(modeId: string): Set<string> {
+  let mode: Mode | undefined;
+  try {
+    const e = findEntry(modeId);
+    mode = e?.mode ?? e?.tool.modes?.find((m) => m.id === modeId) ?? (e?.tool.modes?.length === 1 ? e.tool.modes[0] : undefined);
+  } catch { /* registry not ready */ }
+  const out = new Set<string>();
+  for (const o of mode?.options ?? []) if (o.kind === 'text' && (o.secret || SECRET_OPTION.test(o.id))) out.add(o.id);
+  return out;
+}
+
+/** Saved tabs have no secret option values: keep the ones this window holds in memory (state from another window). */
+function keepSecretOptions(t: Tab, live: Tab[]): Tab {
+  const cur = live.find((x) => x.id === t.id);
+  if (!cur) return t;
+  let values = t.values;
+  for (const [modeId, v] of Object.entries(cur.values)) {
+    const secret = [...secretOptionIds(modeId)].filter((id) => v.opt?.[id] !== undefined);
+    if (!secret.length || !values[modeId]) continue;
+    values = { ...values, [modeId]: { ...values[modeId], opt: { ...values[modeId].opt, ...Object.fromEntries(secret.map((id) => [id, v.opt[id]])) } } };
+  }
+  return values === t.values ? t : { ...t, values };
+}
+
+/** Do not persist very large inputs (they would blow the storage quota), nor secret option values. */
 function trimValues(values: Record<string, ModeValues>): Record<string, ModeValues> {
   const out: Record<string, ModeValues> = {};
   for (const [k, v] of Object.entries(values)) {
     const input: Record<string, string> = {};
     for (const [ik, iv] of Object.entries(v.input ?? {})) input[ik] = typeof iv === 'string' && iv.length > 200_000 ? '' : iv;
-    out[k] = { input, opt: v.opt ?? {} };
+    const secret = secretOptionIds(k);
+    const opt = secret.size ? Object.fromEntries(Object.entries(v.opt ?? {}).filter(([ok]) => !secret.has(ok))) : v.opt ?? {};
+    out[k] = { input, opt };
   }
   return out;
 }

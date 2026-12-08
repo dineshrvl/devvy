@@ -185,7 +185,7 @@ export default defineTool({
         ] },
       inputs: [{ id: 'src', kind: 'code', label: 'Token', sample: SAMPLE_JWT, placeholder: 'Paste a JWT (eyJ...). A leading "Bearer" is fine.' }],
       options: [
-        { id: 'key', label: 'Secret or public key (optional)', kind: 'text', multiline: true, placeholder: 'HMAC secret, PEM public key or JWK', help: 'Checks the signature on this device. Leave empty to only decode. Like other fields, it is kept with this tab on this device until you press Clear.' },
+        { id: 'key', label: 'Secret or public key (optional)', kind: 'text', multiline: true, secret: true, placeholder: 'HMAC secret, PEM public key or JWK', help: 'Checks the signature on this device. Leave empty to only decode. It stays in memory with this tab and is not saved.' },
         { id: 'weak', label: 'Test well-known weak secrets', kind: 'toggle', default: true, help: 'For HMAC tokens, tries secrets such as "secret" and "password".' },
       ],
       run: async (ctx) => {
