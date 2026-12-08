@@ -4,15 +4,16 @@ import type { ApiClient } from '~/platform/api';
 export const PDF_ENGINES = {
   libreoffice: 'LibreOffice on the Devvy backend: layout matches the original closely and the text can be selected.',
   browser: 'Rendered on this device and printed by the backend\'s browser engine: fonts, tables, pictures, headers and footers are kept and the text can be selected.',
-  raster: 'Rendered on this device as page images (the backend is not running): the look is kept but the text cannot be selected or searched.',
+  raster: 'Rendered on this device as page images: the look is kept but the text cannot be selected or searched.',
   text: 'Re-flowed on this device from the document\'s text, headings, lists, tables and pictures: the text can be selected, but fonts, columns, headers and footers are not reproduced.',
 } as const;
 export type PdfEngine = keyof typeof PDF_ENGINES;
 
 /**
- * Convert a .docx to PDF. Tries, in order: LibreOffice on the backend (only when it is installed there),
- * the document rendered here and printed by the backend's browser engine, the rendered pages as images,
- * and finally a plain re-flow of the content. `engine` in the result says in words which one was used.
+ * Convert a .docx to PDF. With `prefer` 'auto' it tries, in order: LibreOffice on the backend (only when it is
+ * installed there), the document rendered here and printed by the backend's browser engine, the rendered pages as
+ * images, and finally a plain re-flow of the content. With 'device' the file never leaves this device: only the last
+ * two are tried. `engine` in the result says in words which one was used.
  */
 export async function docxToPdfBlob(file: Blob, api: ApiClient, signal: AbortSignal, prefer: 'auto' | 'device' = 'auto'): Promise<{ blob: Blob; engine: string; id: PdfEngine }> {
   const named = file instanceof File && /\.docx$/i.test(file.name) ? file : new File([file], 'document.docx', { type: file.type });
