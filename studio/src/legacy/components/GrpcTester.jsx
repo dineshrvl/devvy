@@ -16,7 +16,7 @@ import { ConnectLocalButton } from '~/shell/LocalEngine';
 import { GRPC_CODES, WEB_NO_REQUEST_STREAM, buildCall, missingTypes, nativeTarget, parseProto, readConnect, readGrpcWeb, skeleton, unresolvedImports } from '@/api/proto';
 import {
   BackendDown, KIND_LABEL, NeedsRestart, RESTART_HINT, applyEvent, cancelLive, emptyLive, engineState, kindOf, metadataProblem, nativeCall, nativeEnd, nativeSend,
-  reflect, requestMessages, schemaToProtoFile, tlsPayload, tlsProblem, webCall,
+  reflect, requestMessages, schemaToProtoFile, tlsPayload, tlsProblem, webCall, detailLines,
 } from '@/api/grpc-native';
 
 const session = new Map();
@@ -742,6 +742,9 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
                         {done && result.code !== 0 && (
                           <Note tone="danger">
                             <span className="font-medium">{result.codeName}</span>{result.message ? `: ${result.message}` : ''}
+                            {detailLines(result.details).length > 0 && (
+                              <ul className="mt-1 list-disc space-y-0.5 pl-4" data-testid="grpc-error-details">{detailLines(result.details).map((l, i) => <li key={i} className="whitespace-pre-wrap break-words font-mono">{l}</li>)}</ul>
+                            )}
                             {result.code === 14 && result.transport === 'native' && <div className="mt-0.5">UNAVAILABLE usually means the address is wrong, the server is not running, or TLS does not match: TLS switched on for a plaintext port (or off for a TLS port), a certificate the backend does not trust, or a certificate issued for another name.</div>}
                           </Note>
                         )}

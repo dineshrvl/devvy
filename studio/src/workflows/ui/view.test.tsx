@@ -9,6 +9,9 @@ import { useMemoryStorage } from '../storage';
 import { fromTemplate, TEMPLATES } from '../templates';
 import WorkflowsView from './WorkflowsView';
 import { WorkflowsPane } from './Pane';
+import { Inspector } from './Inspector';
+import { appCatalog } from '../host';
+import { makeStep } from '../ops';
 import tool from '~/tools/workflow/workflows';
 
 vi.mock('~/workbench/CodeEditor', () => ({ default: (p: { value?: string }) => createElement('textarea', { 'data-testid': 'editor', readOnly: true, value: p.value ?? '' }) }));
@@ -94,6 +97,18 @@ describe('Workflows screen', () => {
     await act(async () => button(new RegExp(wf.name))!.click());
     expect(useWorkflows.getState().openRequest?.id).toBe(wf.id);
     expect(useStore.getState().tabs.some((t) => t.toolId === 'workflows')).toBe(true);
+  });
+
+  it('puts a code setting in a named group, not a <label>, so the code editor receives typing', async () => {
+    const step = makeStep({ steps: [], edges: [] }, 'js', { x: 0, y: 0 });
+    await mount(createElement(Inspector, { graph: { steps: [step], edges: [] }, step, cat: appCatalog, fields: () => [], issues: [], workflows: [], busy: false,
+      onChange: () => undefined, onRename: () => undefined, onRunFrom: () => undefined, onRunOnly: () => undefined, onDelete: () => undefined, onDisconnect: () => undefined }));
+    await until(() => !!document.querySelector('[data-testid="editor"]'));
+    const editor = document.querySelector('[data-testid="editor"]')!;
+    // In a label, the browser passes clicks in the editor to the label's first control (Monaco's hidden
+    // textarea) and the editor never gets the typed text.
+    expect(editor.closest('label')).toBeNull();
+    expect(editor.closest('[role="group"]')?.getAttribute('aria-label')).toBe('Code');
   });
 
   it('has help that explains templates, expressions, limits and sharing', () => {

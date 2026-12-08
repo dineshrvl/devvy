@@ -44,6 +44,7 @@ describe('test checklist', () => {
       'are the least likely to be broken. This list is ordered by what automation cannot reach.',
       '', '**Before you start:** run the backend (`backend/scripts/dev_backend.sh`) and the app',
       '(`cd studio && npm run dev`). Press F1 on any tool to see what it should do.', '',
+      '**End-to-end scripts:** `studio/scripts/e2e/` drives the built app in Chrome against the real backend (and, for gRPC, a local grpcio test server, `backend/tests/grpc_demo_server.py`).', 'Build once in `studio/` with `npx vite build && npm run build:runner`, then run `node scripts/e2e/grpc.mjs` or `node scripts/e2e/workflows.mjs`.', 'They need Chrome or Chromium (`CHROME=<path>` if it is not on the PATH) and Python with the backend requirements plus grpcio-tools and grpcio-reflection.', '`E2E_SHOTS=<folder>` keeps the screenshots and `E2E_HEADED=1` shows the browser. Each prints PASS or FAIL per scenario and exits non-zero on a failure.', '',
       ...section('1. Screens with their own interface', 'These need a person: dragging, drawing, canvases, editors. Nothing else can check them.', views),
       ...section('2. Tools that take a file', 'Give each a real file of its kind. Check the result opens correctly elsewhere.', files),
       ...section('3. Tools that use the backend', 'Confirm the backend is connected first. Check the error message when it is stopped.', backend),
