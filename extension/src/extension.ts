@@ -12,6 +12,7 @@ import { screenEntry } from './browse';
 import { AppHost } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
+import { listPaired, revokePaired, startPrompter } from './pairPrompt';
 
 export function activate(context: vscode.ExtensionContext) {
   setCoreRoot(context.extensionPath);
@@ -22,6 +23,13 @@ export function activate(context: vscode.ExtensionContext) {
   void engine.whenDiscovered();
   const backend = new BackendStatus(engine);
   context.subscriptions.push(backend);
+  // A website (the Devvy web app) asking to use Devvy on this computer: ask here when the desktop
+  // app is not running to ask itself (pairPrompt.ts, backend/pairing.py).
+  context.subscriptions.push(startPrompter({
+    conn: () => engine.current,
+    ask: (message, req) => vscode.window.showWarningMessage(`${req.origin.replace(/^https?:\/\//, '')} wants to use Devvy on this computer`, { modal: true, detail: message }, 'Allow', 'Deny'),
+    log: (line) => engine.output.appendLine(`[${new Date().toISOString()}] ${line}`),
+  }));
   // The app in the panel reads its backend once, at load: when the engine comes up (or moves to
   // another port after a restart) reload the panel, whose state survives a reload. Document
   // editors are left alone, since reloading would drop unsaved edits; they use the engine from
@@ -75,6 +83,21 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.engine.setup', async () => (await engine.discover()) ?? engine.setup());
   cmd('devvy.engine.restart', () => engine.restart());
   cmd('devvy.engine.status', () => engine.status());
+  cmd('devvy.connectedWebsites', async () => {
+    const conn = engine.current ?? await engine.discover();
+    if (!conn?.key) { void vscode.window.showInformationMessage('The Devvy engine is not running, so there are no connected websites to show.'); return; }
+    try {
+      const sites = await listPaired(conn);
+      if (!sites.length) { void vscode.window.showInformationMessage('No websites are connected to Devvy on this computer.'); return; }
+      const pick = await vscode.window.showQuickPick(sites.map((t) => ({
+        label: t.origin.replace(/^https?:\/\//, ''), description: t.label,
+        detail: `Allowed ${new Date(t.created * 1000).toLocaleDateString()}, last used ${new Date(t.last_used * 1000).toLocaleDateString()}. Choose to disconnect.`, id: t.id,
+      })), { title: 'Connected websites', placeHolder: 'Websites you allowed to use Devvy on this computer. Choose one to disconnect it.' });
+      if (!pick) return;
+      await revokePaired(conn, pick.id);
+      void vscode.window.showInformationMessage(`${pick.label} is disconnected from Devvy on this computer.`);
+    } catch (e) { void vscode.window.showErrorMessage(`Connected websites: ${(e as Error).message}`); }
+  });
   cmd('devvy.getPro', () => vscode.env.openExternal(vscode.Uri.parse(PRICING_URL)));
   cmd('devvy.requestTool', async () => {
     const tool = await vscode.window.showInputBox({ title: 'Request a tool', prompt: 'Which tool do you need? The request opens on thedevvy.com to send.', placeHolder: 'For example: CSV to Parquet' });

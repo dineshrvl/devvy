@@ -40,6 +40,7 @@
       { "command": "devvy.engine.setup", "title": "Set up the engine", "category": "Devvy" },
       { "command": "devvy.engine.restart", "title": "Restart the engine", "category": "Devvy" },
       { "command": "devvy.engine.status", "title": "Engine status", "category": "Devvy" },
+      { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
       { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" }
