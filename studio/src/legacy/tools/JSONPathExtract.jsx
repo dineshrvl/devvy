@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Handle, Icon, IconButton, PaneHead, Panel, PanelGroup, Segmented, Select, Switch, TextInput, cn } from '@/kit';
+import { Badge, Button, Handle, Icon, IconButton, PaneHead, Panel, PanelGroup, FitTabs, Select, Switch, TextInput, cn } from '@/kit';
 import { JsonSource, OutputPane, PickMenu, persistable, useJsonClient, useJsonDoc, usePersist } from '@/json/ui';
 import { checkJsonPath, FORMAT_EXT } from '@/json/core';
 import { isSuperseded } from '@/json/client';
@@ -89,7 +89,10 @@ function JSONPathExtract({ tab, setTabs }) {
                 </div>
               );
             })}
-            <Button onClick={() => setItems((l) => [...l, newItem('', `result${l.length + 1}`)])}><Icon name="Plus" size={13} />Add expression</Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Button onClick={() => setItems((l) => [...l, newItem('', `result${l.length + 1}`)])}><Icon name="Plus" size={13} />Add expression</Button>
+              <label className="flex items-center gap-1.5 whitespace-nowrap text-2xs text-fg-muted" title="With one expression, output its result directly instead of an object with one key"><Switch checked={single} onChange={setSingle} />Unwrap single</label>
+            </div>
             <p className="text-2xs text-fg-subtle">
               Full JSONPath: filters <code className="font-mono">[?(@.price &gt; 10)]</code>, recursive descent <code className="font-mono">..</code>, slices <code className="font-mono">[0:5]</code>, unions <code className="font-mono">['a','b']</code>.
               Each expression becomes one key of the output, named as you set it.
@@ -101,8 +104,7 @@ function JSONPathExtract({ tab, setTabs }) {
       <Panel defaultSize={36} minSize={20}>
         <OutputPane client={client} result={res} error={ok ? error : ''} busy={busy} filename={`extract.${ext.ext}`} type={ext.type} language={ext.language}
           head={<>
-            <Segmented value={format} onChange={setFormat} items={FORMATS} />
-            <label className="flex items-center gap-1.5 whitespace-nowrap text-2xs text-fg-muted" title="With one expression, output its result directly instead of an object with one key"><Switch checked={single} onChange={setSingle} />Unwrap single</label>
+            <FitTabs className="min-w-[80px] flex-1" value={format} onChange={setFormat} items={FORMATS} aria-label="Output format" />
           </>} />
       </Panel>
     </PanelGroup>

@@ -9,13 +9,13 @@ import { activeVars, useMonacoTheme, useStore } from '~/state/store';
 import { resolveTemplate, type Variable } from '~/core/variables';
 import { pendingSecretNote } from '~/core/secretValues';
 import { useSecretStatus } from '~/state/useSecretStatus';
-import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
+import { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
 import { PaneHead, Handle } from '~/workbench/Workbench';
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
 import { BACKEND_URL } from '@/lib/http';
 import { KEEP_SECRETS_KEY, SECRET_KEY, type LegacyTab } from './tabState';
 
-export { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
+export { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
 export { cn, copyText, download, downloadText, formatBytes, BACKEND_URL };
 export { Panel, PanelGroup } from '~/components/panels';
 
@@ -174,13 +174,17 @@ export function templateNames(text: string): string[] {
 /** A small line under a form that says which {{names}} are not defined in the active environment. */
 export function MissingVars({ names }: { names: string[] }) {
   const envs = useStore((s) => s.envs);
+  const activeEnvId = useStore((s) => s.activeEnvId);
   useSecretStatus();
   if (!names.length) return null;
   const secretNote = pendingSecretNote(names, envs);
+  // An environment that defines them all, such as the one an OpenAPI import created.
+  const other = envs.find((e) => e.id !== activeEnvId && names.every((n) => e.vars.some((v) => v.key === n)));
   return (
     <Note tone="warn">
       Not defined in the active environment: {names.map((n) => <code key={n} className="mx-0.5 font-mono">{`{{${n}}}`}</code>)}.{' '}
       {secretNote && <>{secretNote}{' '}</>}
+      {other && <><button type="button" className="font-medium underline" onClick={() => useStore.getState().set({ activeEnvId: other.id })}>Switch to {other.name}</button>{' · '}</>}
       <button type="button" className="underline" onClick={openVariables}>Open Variables</button>
     </Note>
   );

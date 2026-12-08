@@ -242,6 +242,9 @@ export function buildRequest(s: RequestState, secrets: Secrets, vars: Variable[]
 
   let url = r(urlWithParams(s.url, s.params)).trim();
   if (!url) throw new Error('Enter a URL.');
+  // A URL still holding {{name}} cannot be sent; show it as written rather than as the URL parser rewrites it
+  // (it lowercases the host and percent-encodes the braces in the path).
+  const urlUnresolved = missing.size > 0;
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = `${/^(localhost|127\.|\[::1\]|0\.0\.0\.0|192\.168\.|10\.)/.test(url) ? 'http' : 'https'}://${url}`;
   let parsed: URL;
   try { parsed = new URL(url); } catch { throw new Error(`"${url}" is not a valid URL.`); }
@@ -276,7 +279,7 @@ export function buildRequest(s: RequestState, secrets: Secrets, vars: Variable[]
     sign = { accessKey, secretKey, sessionToken: r(secrets.awsSessionToken).trim(), region: r(m.awsRegion).trim() || 'us-east-1', service: r(m.awsService).trim() || 'execute-api' };
   }
 
-  const built: Built = { method, url: parsed.toString(), headers, missing: [], sign, digest };
+  const built: Built = { method, url: urlUnresolved ? url : parsed.toString(), headers, missing: [], sign, digest };
   if (!['GET', 'HEAD'].includes(method) && s.bodyType !== 'none') {
     const type = CONTENT_TYPES[s.bodyType];
     if (s.bodyType === 'form') {

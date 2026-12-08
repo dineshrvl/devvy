@@ -184,6 +184,15 @@ describe('mock api screen', () => {
     expect(el.querySelector('[data-testid="mock-base"]')?.textContent).toBe('https://api.thedevvy.com/mock/abcd');
     expect(el.querySelectorAll('[data-testid="mock-item"]').length).toBe(1);
     expect(loadHosted()[0].token).toBe('tok');
+    expect(el.textContent).toContain('for example https://api.thedevvy.com/mock/abcd/users.');
+    // An endpoint whose path cannot be called is not used as the example.
+    const path = el.querySelector('input[aria-label="Path"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(path, 'users no slash');
+      path.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(el.textContent).toContain('A path starts with /.');
+    expect(el.textContent).toContain('for example https://api.thedevvy.com/mock/abcd/users/1.');
   });
 
   it('opens with a response handed over from the API client', async () => {

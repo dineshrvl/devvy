@@ -171,7 +171,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
       if (step.response) {
         if (step.response.via === 'browser' && cur.options.engine === 'auto') mem.error = `${browserFallbackNote(step.response.fallback)} CORS rules apply, and cookies and some headers are hidden.`;
         setHistory((h) => saveHistory([historyEntry(cur, step.response), ...h]));
-      } else if (step.error && step.error !== 'Cancelled.' && !step.skipped) setHistory((h) => saveHistory([historyEntry(cur, { status: 0, elapsed: 0, size: 0 }), ...h]));
+      } else if (step.error && step.error !== 'Cancelled.' && !step.skipped && !step.missing) setHistory((h) => saveHistory([historyEntry(cur, { status: 0, elapsed: 0, size: 0 }), ...h]));
     } catch (e) { fail(e.message); }
     finally { setLoading(false); abortRef.current = null; bump((n) => n + 1); backend.check(); }
   };
@@ -335,12 +335,12 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
           <div className="flex h-full min-h-0 flex-col">
             {/* Request line */}
             <div className="shrink-0 border-b border-line bg-panel px-3 py-2">
-              <div className="mb-1.5 flex items-center gap-1.5">
-                <TextInput value={state.name} onChange={(e) => update({ name: e.target.value })} placeholder="Untitled request" aria-label="Request name"
-                  className="h-6 max-w-xs border-transparent bg-transparent px-1 text-[13px] font-medium hover:border-line" />
+              <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <TextInput value={state.name} onChange={(e) => update({ name: e.target.value })} placeholder="Untitled request" aria-label="Request name" title={state.name || undefined}
+                  className="h-6 min-w-[160px] max-w-md flex-1 basis-40 border-transparent bg-transparent px-1 text-[13px] font-medium hover:border-line" />
                 {savedId && <Badge tone="accent">Saved</Badge>}
                 <Segmented value={kind} onChange={changeKind} items={[{ value: 'http', label: 'HTTP' }, { value: 'realtime', label: 'WebSocket / SSE' }]} />
-                <div className="ml-auto flex items-center gap-1">
+                <div className="ml-auto flex flex-wrap items-center gap-1">
                   <Button onClick={() => save(false)}><Icon name="Save" size={13} />{savedId ? 'Update' : 'Save'}</Button>
                   {savedId && <Button variant="ghost" onClick={() => save(true)}>Save as new</Button>}
                   {kind === 'http' && <Button variant="ghost" onClick={() => setCurlOpen((o) => !o)}><Icon name="Terminal" size={13} />Import cURL</Button>}

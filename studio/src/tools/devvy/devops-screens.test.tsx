@@ -272,11 +272,41 @@ describe('Shell Script Executor', () => {
     ax.post.mockImplementation(() => ok({ output: 'hello\n--- STDERR ---\nwarned', exitCode: 3, executionTime: 0.42 }));
     await mount('shell-executor', 't-shell2');
     await click(button('Run'));
-    expect(ax.post).toHaveBeenCalledWith('/api/execute-script', { script: 'echo resolved-secret', workingDir: '/tmp', env: { STAGE: 'dev' } }, expect.anything());
+    expect(ax.post).toHaveBeenCalledWith('/api/execute-script', { script: 'echo resolved-secret', workingDir: '/tmp', env: { STAGE: 'dev' }, runId: expect.any(String) }, expect.anything());
     expect(text()).toContain('exit 3');
     expect(text()).toContain('420 ms');
     expect(text()).toContain('hello');
     expect(text()).not.toContain('--- STDERR ---');
+  });
+  it('Stop ends the running script on the backend, by its run id', async () => {
+    localStorage.setItem('devvy:legacy:t-shell4', JSON.stringify({ tabId: 't-shell4', id: 'shell-executor', name: 'Shell', data: { script: 'sleep 100' } }));
+    let finish: (v: unknown) => void = () => {};
+    ax.post.mockImplementation((url: string) => (url === '/api/execute-script'
+      ? new Promise((r) => { finish = r; })
+      : ok({ stopped: true })));
+    await mount('shell-executor', 't-shell4');
+    await click(button('Run'));
+    const runId = ax.post.mock.calls[0][1].runId;
+    expect(runId).toBeTruthy();
+    await click(button('Stop'));
+    expect(ax.post).toHaveBeenCalledWith('/api/execute-script/stop', { runId }, expect.anything());
+    await act(async () => { finish({ data: { output: 'partial', exitCode: -9, executionTime: 1.2, stopped: true } }); });
+    await wait();
+    expect(text()).toContain('stopped');
+    expect(text()).toContain('The script and the processes it started were ended');
+    expect(text()).not.toContain('exit -9');
+  });
+  it('names undefined {{variables}} and offers the environment that defines them', async () => {
+    localStorage.setItem('devvy:legacy:t-shell5', JSON.stringify({ tabId: 't-shell5', id: 'shell-executor', name: 'Shell', data: { script: 'curl {{host}}' } }));
+    await mount('shell-executor', 't-shell5');
+    // The module registry may have been reset by an earlier test: use the store the screen sees.
+    const store = (await import('~/state/store')).useStore;
+    await act(async () => { store.setState({ envs: [{ id: 'default', name: 'Default', vars: [] }, { id: 'stage', name: 'Staging', vars: [{ key: 'host', value: 'stage.test' }] }], activeEnvId: 'default' }); });
+    await click(button('Run'));
+    expect(ax.post).not.toHaveBeenCalled();
+    expect(text()).toContain('Not defined in the active environment');
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Switch to Staging'));
+    expect(store.getState().activeEnvId).toBe('stage');
   });
   it('asks before running a destructive-looking script', async () => {
     localStorage.setItem('devvy:legacy:t-shell3', JSON.stringify({ tabId: 't-shell3', id: 'shell-executor', name: 'Shell', data: { script: 'rm -rf /' } }));
