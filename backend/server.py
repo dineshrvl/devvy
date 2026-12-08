@@ -266,10 +266,12 @@ class ScriptExecuteResponse(BaseModel):
     executionTime: float
 
 @api_router.post("/execute-script", response_model=ScriptExecuteResponse)
-async def execute_script(request: ScriptExecuteRequest):
+def execute_script(request: ScriptExecuteRequest):
     """
     Execute a shell script and return output
     Security: Runs in isolated process with timeout
+    A plain def: FastAPI runs it in a worker thread, so a script that runs for minutes does not stop
+    the backend answering every other tool meanwhile.
     """
     import time
     start_time = time.time()
