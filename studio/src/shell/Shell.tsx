@@ -8,7 +8,7 @@ import { cn } from '~/lib/util';
 import { FREE_PITCH, PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
-import { desktopOnly } from '~/core/reach';
+import { localityText } from '~/core/locality';
 import { HOSTED } from '~/platform/hosted';
 import { useLocalEngine } from '~/platform/localEngine';
 import { LocalEngineChip } from './LocalEngine';
@@ -319,11 +319,8 @@ export function StatusBar() {
   const tab = s.tabs.find((t) => t.id === s.activeTabId);
   const e = tab ? findEntry(tab.modeId ?? tab.toolId) ?? findEntry(tab.toolId) : undefined;
   const env = s.envs.find((x) => x.id === s.activeEnvId);
-  const runsOnBackend = e?.mode?.runsOn === 'backend' || e?.tool.needsBackend;
-  const desktop = !!e && runsOnBackend && desktopOnly(e.tool);
-  const optionalBackend = !runsOnBackend && (e?.mode?.usesBackendWhenAvailable || e?.tool.usesBackendWhenAvailable);
   // The web app paired with Devvy on this computer: tools run there, as in the desktop app.
-  const web = HOSTED && !local;
+  const where = e ? localityText(e.tool, e.mode, { hosted: HOSTED, paired: local }) : null;
   return (
     <footer className="flex h-6 shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-line bg-canvas px-3 text-2xs text-fg-subtle">
       <span className="flex shrink-0 items-center gap-1.5">
@@ -332,7 +329,7 @@ export function StatusBar() {
       </span>
       <RestartEngine />
       <LocalEngineChip />
-      {e && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (web ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (web ? 'Runs free in the desktop app or VS Code' : 'Runs on your computer, through your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      {where && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex" title={where.sentence}><Icon name={where.icon} size={11} />{where.status}</span>}
       <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span className="hidden shrink-0 lg:inline">{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />

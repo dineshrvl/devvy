@@ -2,6 +2,10 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { CATEGORIES, type HelpDoc, type InputSpec, type Mode, type OptionSpec, type Tool } from '~/core/types';
 import { Badge, Icon, IconButton, Kbd } from '~/components/ui';
 import { cn } from '~/lib/util';
+import { useLocality } from '~/core/useLocality';
+
+/** Live modes stop updating as you type above this much text, and show Run instead (Workbench). */
+export const LIVE_LIMIT = 500_000;
 
 export function describeInput(i: InputSpec): string {
   if (i.kind === 'code') return `${i.label ?? 'Input'}: text${i.language && i.language !== 'plaintext' ? ` (${i.language})` : ''}. Type, paste, drop a file or open one.`;
@@ -64,9 +68,8 @@ export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
   tool: Tool; mode?: Mode; open: boolean; onOpenChange: (v: boolean) => void; onPickMode?: (id: string) => void }) {
   const cat = CATEGORIES.find((c) => c.id === tool.category);
   const modes = tool.modes ?? [];
-  const backend = mode ? mode.runsOn === 'backend' : !!tool.needsBackend;
+  const where = useLocality(tool, mode);
   const live = mode ? (mode.live ?? mode.runsOn !== 'backend') : false;
-  const optional = !backend && !!(mode?.usesBackendWhenAvailable || tool.usesBackendWhenAvailable);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -84,7 +87,7 @@ export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
           <div className="min-h-0 flex-1 overflow-auto p-4 scroll-thin">
             <p className="text-[13px] leading-5 text-fg-muted">{tool.description}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <Badge tone={backend || optional ? 'info' : 'accent'}>{backend ? 'Runs on the backend' : optional ? 'Device, or backend when running' : 'Runs on this device'}</Badge>
+              <Badge tone={where.locality === 'device' ? 'accent' : 'info'}>{where.badge}</Badge>
               {mode && <Badge>{live ? 'Updates as you type' : 'Press Run'}</Badge>}
             </div>
             {tool.help && <div className="mt-4"><Doc doc={tool.help} /></div>}
@@ -127,14 +130,11 @@ export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
 
             <H>Good to know</H>
             <ul className="space-y-1.5 text-xs leading-5 text-fg-muted">
-              {backend
-                ? <li>This tool sends its input to your Devvy backend to do the work. Nothing goes anywhere else.</li>
-                : optional
-                  ? <li>This tool works on this device. When your Devvy backend is running it sends the input there for a better result. Nothing goes anywhere else.</li>
-                  : <li>Everything happens on this device. Nothing is uploaded.</li>}
+              <li>{where.sentence}</li>
+              {live && <li>Results update as you type, up to {LIVE_LIMIT.toLocaleString('en-GB')} characters of input. With more, press Run instead.</li>}
               <li>Write <code className="font-mono text-fg">{'{{name}}'}</code> in any text input or text option to insert a variable from the active environment.</li>
               <li className="flex flex-wrap items-center gap-1.5">Shortcuts: <Kbd>⌘</Kbd><Kbd>↵</Kbd> run · <Kbd>⌘</Kbd><Kbd>⇧</Kbd><Kbd>F</Kbd> fullscreen · <Kbd>⌘</Kbd><Kbd>K</Kbd> search · <Kbd>F1</Kbd> this help</li>
-              <li>Every output has Copy and Download in its header. The star adds this tool to your favourites.</li>
+              <li>Every output can be downloaded from its header, and text, tables and pictures can also be copied there. The star adds this tool to your favourites.</li>
             </ul>
           </div>
         </Dialog.Content>
