@@ -128,10 +128,13 @@ export function Switch({ checked, onChange, id }: { checked: boolean; onChange: 
   );
 }
 
+/** Radix reads an empty value as "nothing chosen" and shows a blank box, so a choice with the value '' goes by this name inside. */
+const EMPTY_CHOICE = '\u0000empty';
 export function Select({ value, onChange, choices, className, id }: {
   value: string; onChange: (v: string) => void; choices: { value: string; label: string }[]; className?: string; id?: string }) {
+  const hasEmpty = choices.some((c) => c.value === '');
   return (
-    <SelectP.Root value={value} onValueChange={onChange}>
+    <SelectP.Root value={value === '' && hasEmpty ? EMPTY_CHOICE : value} onValueChange={(v) => onChange(v === EMPTY_CHOICE ? '' : v)}>
       <SelectP.Trigger id={id}
         className={cn('flex h-7 w-full items-center justify-between gap-2 rounded-md border border-line bg-raised px-2 text-xs text-fg',
           'hover:border-line-strong data-[state=open]:border-accent/60', className)}>
@@ -143,7 +146,7 @@ export function Select({ value, onChange, choices, className, id }: {
           className="z-[90] max-h-[320px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-raised shadow-pop animate-in fade-in-0 zoom-in-95">
           <SelectP.Viewport className="p-1">
             {choices.map((c) => (
-              <SelectP.Item key={c.value} value={c.value}
+              <SelectP.Item key={c.value} value={c.value === '' ? EMPTY_CHOICE : c.value}
                 className="relative flex h-7 cursor-default select-none items-center rounded-md pl-7 pr-3 text-xs text-fg outline-none data-[highlighted]:bg-hover">
                 <SelectP.ItemIndicator className="absolute left-2"><Check size={13} className="text-accent" /></SelectP.ItemIndicator>
                 <SelectP.ItemText>{c.label}</SelectP.ItemText>
