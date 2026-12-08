@@ -9,6 +9,7 @@ import { useMonacoTheme, useStore } from '~/state/store';
 import { api } from '~/platform/api';
 import { htmlToPdf } from '~/tools/_shared/pdf-export';
 import { copyText, download, downloadText } from '~/lib/util';
+import { KEEPS_CTRL_K } from '~/shell/paletteKey';
 import { FILE_TYPES } from '~/platform/files';
 import { DocFileBar, readClipboard, useDebounced, useDocFile, usePersisted } from './_kit';
 import { firstHeading, htmlDocument, mdToHtml, printDocument, PROSE_CSS } from './_md';
@@ -88,6 +89,7 @@ export default function MarkdownView({ entry }: ToolViewProps) {
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
+    editor.getContainerDomNode().setAttribute(KEEPS_CTRL_K, ''); // Ctrl+K inserts a link here, not the command palette
     editor.onDidScrollChange((e) => {
       const el = preview.current;
       if (!el || !syncRef.current || !e.scrollTopChanged || !leads('editor')) return;

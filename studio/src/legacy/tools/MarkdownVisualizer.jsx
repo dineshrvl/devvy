@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import { Button, Empty, Handle, Icon, IconButton, Note, PaneHead, Panel, PanelGroup, Segmented, Select, Switch, Tip, Toolbar, cn, copyText, editorOptions, useAppTheme } from '@/kit';
 import { usePersist } from '@/json/ui';
 import { DocFileBar, DocFileDraft, FILE_TYPES, useDocFile } from '@/lib/docfile';
+import { KEEPS_CTRL_K } from '~/shell/paletteKey';
 import { saveFileAs } from '~/platform/files';
 import { MD_CSS, MD_SAMPLE, inlineImages, mdStats, renderMarkdown, standaloneHtml, toggleLinePrefix, toggleWrap } from '@/misc/markdown';
 import { api } from '~/platform/api';
@@ -134,6 +135,7 @@ function MarkdownVisualizer({ tab, setTabs }) {
 
   const onMount = (ed, monaco) => {
     editorRef.current = ed; monacoRef.current = monaco;
+    ed.getContainerDomNode().setAttribute(KEEPS_CTRL_K, ''); // Ctrl+K inserts a link here, not the command palette
     const { KeyMod, KeyCode } = monaco;
     ed.addCommand(KeyMod.CtrlCmd | KeyCode.KeyB, () => wrap('**', 'bold text'));
     ed.addCommand(KeyMod.CtrlCmd | KeyCode.KeyI, () => wrap('*', 'italic text'));

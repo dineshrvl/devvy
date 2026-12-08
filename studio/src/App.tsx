@@ -11,6 +11,7 @@ import { api } from '~/platform/api';
 import { useStore } from '~/state/store';
 import { ContentPane, IconPane, StatusBar, TabBar, TopBar } from '~/shell/Shell';
 import { Palette } from '~/shell/Palette';
+import { listenEditorPaletteKey } from '~/shell/paletteKey';
 import { Home } from '~/shell/Home';
 import { VariablesPane } from '~/shell/Variables';
 import { ToolHost } from '~/shell/ToolHost';
@@ -94,7 +95,9 @@ export default function App() {
       else if (e.key === 'Escape' && st.fullscreen && !st.paletteOpen && !st.settingsOpen && !isDocumentView()) st.set({ fullscreen: false });
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Ctrl+K from inside a code editor too, which otherwise keeps the key for its own chords.
+    const stopEditorKey = isSingleToolView() ? () => {} : listenEditorPaletteKey(() => { const st = useStore.getState(); st.set({ paletteOpen: !st.paletteOpen }); });
+    return () => { window.removeEventListener('keydown', onKey); stopEditorKey(); };
   }, []);
 
   const overlays = (<>
