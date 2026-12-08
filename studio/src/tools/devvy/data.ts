@@ -219,7 +219,7 @@ export default [
         'Supported services: GitHub and GitHub Enterprise (API URL https://api.github.com or https://host/api/v3), GitLab and self-hosted GitLab (https://gitlab.com/api/v4 or https://host/api/v4) and Bitbucket Cloud (https://api.bitbucket.org/2.0). Bitbucket Server / Data Center is not supported. The service is recognised from the API URL.',
         'Git requests go from this app straight to the hosting service\'s API with your token; the Devvy backend is not involved.',
         'A file that exists on only one side is shown as added or removed. The file list of a very large repository can be incomplete; type the path instead.',
-        'Files over 5 MB are not opened. The language for colouring is detected from the file name or content and can be set by hand.',
+        'Files over 5 MB are not opened, whether chosen with Open or dropped. In Git mode, a file over 3 MB is not fetched. The language for colouring is detected from the file name or content and can be set by hand.',
         'The two sides are remembered with the tab only when together they are under 300,000 characters.',
       ],
     },

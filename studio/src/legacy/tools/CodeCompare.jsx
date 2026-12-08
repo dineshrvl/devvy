@@ -80,9 +80,9 @@ function CodeCompare({ tab, setTabs, editorTheme = 'devvy-dark' }) {
     forcedName.current[side] = undefined;
     return forced !== undefined ? forced : name === fallback ? '' : name;
   };
-  const leftDoc = useDocFile({ tabId: tab.tabId, kind: 'code-left', value: left, types: ANY_FILE, suggestedName: leftName || 'left.txt', pristine: SAMPLE_LEFT,
+  const leftDoc = useDocFile({ tabId: tab.tabId, kind: 'code-left', value: left, types: ANY_FILE, suggestedName: leftName || 'left.txt', pristine: SAMPLE_LEFT, maxBytes: FILE_LIMIT,
     shortcut: focused === 'left', onLoad: (text, name) => { setLeft(text); setLeftName(nameFor('left', name, 'left.txt')); setPatch(null); } });
-  const rightDoc = useDocFile({ tabId: tab.tabId, kind: 'code-right', value: right, types: ANY_FILE, suggestedName: rightName || 'right.txt', pristine: SAMPLE_RIGHT,
+  const rightDoc = useDocFile({ tabId: tab.tabId, kind: 'code-right', value: right, types: ANY_FILE, suggestedName: rightName || 'right.txt', pristine: SAMPLE_RIGHT, maxBytes: FILE_LIMIT,
     shortcut: focused === 'right', onLoad: (text, name) => { setRight(text); setRightName(nameFor('right', name, 'right.txt')); setPatch(null); } });
   const docs = { left: leftDoc, right: rightDoc };
   /** Put text that is not from a file on a side: the side lets go of its file (asking first if it has unsaved changes). */
