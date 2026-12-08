@@ -158,7 +158,7 @@ export class Elastic {
   async search(index: string, p: SearchParams, signal?: AbortSignal): Promise<SearchResult> {
     const { data } = await sendJson<any>({
       method: 'POST', url: this.searchUrl(index), headers: { ...this.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildSearch(p)), signal, timeoutMs: 60_000,
+      body: JSON.stringify(buildSearch(p)), signal, // the 30 s default, like the other DevOps tools
     }, this.transport);
     return parseSearch(data, p.timeField || '@timestamp');
   }
