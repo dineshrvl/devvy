@@ -1,6 +1,46 @@
 # Launch checklist: the first audience
 
-Status as of 6 December 2026. **Owner** marks what only you can do.
+Status as of 8 December 2026. **Owner** marks what only you can do.
+
+## Your to-do list (Owner), in order
+
+1. **Razorpay: Pro monthly subscription ($5 a month).**
+   - Dashboard → **Subscriptions**: turn it on if asked. For USD, International Payments must be on;
+     otherwise make the plan in ₹.
+   - Subscriptions → Plans → **Create plan**: name *Devvy Studio Pro (monthly)*, billing every
+     **1 month**, amount **$5**. Copy the plan id (`plan_...`).
+   - Account & Settings → **Webhooks**: the webhook for
+     `https://api.thedevvy.com/api/licensing/razorpay/webhook` must have every `subscription.*`
+     event ticked, as well as `payment.captured`, `order.paid`, `payment_link.paid` and `refund.processed`.
+   - Details: [payments.md](payments.md), section "Pro monthly: a Subscription plan".
+2. **Email (SMTP) for licence keys.** Subscribers get their key only by email (Razorpay's subscription
+   page does not return to the website), and every buyer gets a copy.
+   - Make a mailbox such as admin@thedevvy.com (Zoho Mail, Google Workspace, Brevo...) and an app
+     password.
+   - You need: SMTP host, port (465 or 587), user, password, and the From name
+     (`Devvy Studio <admin@thedevvy.com>`).
+3. **Put them on the server.** On the VM, in the repository folder:
+   `sudo bash deploy/staging/setup-license.sh` (it asks for the plan id and the SMTP details, typing
+   hidden; values already saved are kept). Then GitHub → Actions → **Staging** → Run workflow.
+   **Tell me**: I check `https://api.thedevvy.com/api/licensing/subscribe` reaches Razorpay, buy one
+   test month with you, and switch the website's $5 button from "Get notified" to "Get Pro".
+4. **macOS build on your Mac.** `deploy/build/build-mac.sh` (10–20 minutes the first time; it installs
+   Python, Node and Rust if missing). It builds for the Mac you run it on:
+   - Apple Silicon Mac → `out/Devvy-Studio_aarch64.dmg`;
+   - Intel Mac → `out/Devvy-Studio_x64.dmg` (an Intel build needs an Intel Mac, or ask me for the
+     cross-build flags);
+   - plus `out/devvy-engine-<version>-macos-<arch>.zip`, which the VS Code extension uses on Macs.
+   - Attach them to the latest release: GitHub → Releases → latest → Edit → drag the files in →
+     Update release. **Tell me**: I switch the website's macOS entry from "Coming soon" to the
+     download, and add the engine zip to the extension's manifest.
+   - Unsigned: the first open needs right-click → Open (see [testing-desktop.md](testing-desktop.md)).
+5. **Open VSX (Cursor, Windsurf, VSCodium).** Wait for the namespace claim you filed at
+   github.com/EclipseFdn/open-vsx.org to be approved. **Tell me**: I mark it listed on the website and
+   Cursor users get updates automatically. Until then, install the .vsix by hand.
+6. **Search engines.** Add thedevvy.com to Google Search Console and Bing Webmaster Tools (DNS TXT
+   record), then submit `https://thedevvy.com/sitemap.xml`.
+7. **Privacy and terms pages.** Add your legal name and address if you trade as a company.
+8. **Test the latest .vsix in Cursor** and the website; send screenshots of anything odd.
 
 ## Ready now
 
@@ -39,9 +79,9 @@ Status as of 6 December 2026. **Owner** marks what only you can do.
 | # | Item | Who | Notes |
 |---|---|---|---|
 | 1 | Fix what tomorrow's test finds | Me | Send screenshots and notes |
-| 2 | GitHub billing lock | **Owner** | github.com/settings/billing, or support.github.com → Billing. It unblocks macOS builds in CI |
-| 3 | Payment links: Pro monthly ($5) and the Founder licence ($99 early bird, was $299), plus the Buy me a coffee page | **Owner** | Then I wire up checkout and licence issuing |
-| 4 | Contact email that works: admin@thedevvy.com | **Owner** | Used by Request a tool, privacy, terms and Enterprise |
+| 2 | GitHub billing lock | **Owner** | Optional now: you build the macOS files on your Mac (to-do 4). Billing would let CI build them every night |
+| 3 | Payments | **Owner** | Founder licence ($99) and the coffee page are live. Pro monthly: to-dos 1–3 above |
+| 4 | Contact email that works: admin@thedevvy.com | **Owner** | Used by Request a tool, privacy, terms and Enterprise; the same mailbox can send licence keys (to-do 2) |
 | 5 | Buy me a coffee page name | **Owner** | Placeholder `buymeacoffee.com/devvy` today |
 | 6 | Decide: free online trial of heavy tools (keep or remove) | **Owner** | It shows only if accounts are switched on; today it is off |
 | 7 | Decide: MCP free locally, or Enterprise only | **Owner** | Plan today: Enterprise only |
@@ -55,7 +95,7 @@ The first audience can start without 3–7 if they get free use or free Pro keys
 |---|---|---|---|
 | 9 | Google, Microsoft and Dropbox sign-in apps | **Owner**, then me | You register the apps (the privacy page URL is ready: thedevvy.com/privacy.html); I wire in the IDs. Until then, Cloud files and Sheets sync can't sign in |
 | 10 | Code signing | **Owner**, then me | Windows certificate (about $70–300/year) removes SmartScreen. Apple Developer ID ($99/year) removes the Gatekeeper warning and allows notarisation |
-| 11 | Publish the extension to the VS Code Marketplace and Open VSX | **Owner**, then me | Needs publisher accounts (free); listing copy is ready in docs/marketing |
+| 11 | Publish the extension to the VS Code Marketplace and Open VSX | Done / waiting | Live on the Marketplace (publisher Devvy); Open VSX waits for the namespace claim (to-do 5) |
 | 12 | Engine extras on first use: ffmpeg, Tesseract, LibreOffice, background-removal model | Me | Today the media, OCR and Office tools need these installed separately |
 | 13 | macOS builds in CI | Me, once 2 is done | Today the .dmg is built on your Mac |
 | 14 | Auto-update of the desktop app (signed updates) | Me | Today the app shows "update available" with a link |
