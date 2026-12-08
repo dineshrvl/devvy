@@ -193,6 +193,25 @@ function SheetVue({ tab, setTabs }) {
   }, [tabId, refresh, schedule]);
 
   /* ------------------------------ the grid ------------------------------ */
+  // The engine renames a sheet without touching the formulas that point at it: follow each rename, as Excel does.
+  const sheetNames = useRef(new Map());
+  const followRenames = useCallback(() => {
+    const mod = engineRef.current;
+    const grid = live.current && mod?.gridOwner() === tabId ? mod.readGrid() : null;
+    if (!grid) return;
+    const s = sessions.get(tabId);
+    const now = new Set(grid.map((sh) => sh.name));
+    let renamed = false;
+    for (const sh of grid) {
+      const before = sheetNames.current.get(sh.index);
+      if (before === undefined || before === sh.name || now.has(before)) continue;
+      mod.followSheetRename(before, sh.name);
+      if (s?.names) for (const k of Object.keys(s.names)) s.names[k] = mod.renameSheetInFormula(s.names[k], before, sh.name);
+      renamed = true;
+    }
+    sheetNames.current = new Map(grid.map((sh) => [sh.index, sh.name]));
+    if (renamed) { setDefinedNames(s?.names); mod.recalculate(); markDirty(); }
+  }, [tabId, markDirty]);
   useEffect(() => {
     if (!ready || !engine || !active) return undefined;
     const mod = engineRef.current;
@@ -211,6 +230,7 @@ function SheetVue({ tab, setTabs }) {
       mod.createGrid({ container: containerId, title: s.name, sheets: s.sheets, hook: { updated: changed, cellUpdated: changed, sheetActivate: () => { schedule(); setTick((n) => n + 1); }, rangeSelect: selected, cellMousedown: selected } });
       live.current = true;
       lastKey.current = '';
+      sheetNames.current = new Map((mod.readGrid() ?? []).map((sh) => [sh.index, sh.name]));
       setTick((n) => n + 1); // draw what sits over the new grid (charts)
       setStats(null);
     } catch (e) {
@@ -219,6 +239,7 @@ function SheetVue({ tab, setTabs }) {
     // Sheets added, renamed, reordered, frozen or resized do not reach the hooks: notice them here.
     const poll = setInterval(() => {
       if (!live.current || mod.gridOwner() !== tabId || Date.now() < quietUntil.current) return;
+      followRenames();
       const key = structureKey(mod.readGrid());
       if (lastKey.current && key !== lastKey.current) { markDirty(); setTick((n) => n + 1); }
       lastKey.current = key;
@@ -261,9 +282,10 @@ function SheetVue({ tab, setTabs }) {
   /* ------------------------------ file actions ------------------------------ */
   const current = useCallback(() => {
     engineRef.current?.commitEdit?.();
+    followRenames();
     snapshotNow();
     return sessions.get(tabId);
-  }, [snapshotNow, tabId]);
+  }, [snapshotNow, tabId, followRenames]);
 
   const replace = useCallback((next) => {
     skipSnapshot.current = true;

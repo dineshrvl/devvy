@@ -7,6 +7,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import * as XLSX from 'xlsx';
 import { openWorkbook, serializeWorkbook } from '@/sheet/workbook';
 import { readSpreadsheet } from '@/sheet/xlsx-read';
+import { followSheetRename, renameSheetInFormula, sheetRef } from '@/sheet/engine';
 import { withAstralCharacters } from '@/sheet/xml-chars';
 import { createGridForTests as create, loadEngineForTests, sheetsNow, wait } from './_sheet-harness';
 import { OPENPYXL_FIXTURE } from './_sheet-openpyxl-fixture';
@@ -98,6 +99,26 @@ describe('an .xlsx written by openpyxl', () => {
     expect(s.B8.v).toBe(2000 - 987.25 + 5 + 0 + 1000000);
     expect(s.F1).toBeUndefined();
     expect(s['!merges']).toEqual([{ s: { r: 10, c: 0 }, e: { r: 10, c: 2 } }]);
+  }, 30_000);
+
+  it('formulas that point at a renamed sheet follow the new name (the engine does not do it itself)', async () => {
+    expect(sheetRef('Data')).toBe('Data');
+    expect(sheetRef('Q2 Data')).toBe("'Q2 Data'");
+    expect(sheetRef('AB12')).toBe("'AB12'");                       // would read as a cell
+    expect(sheetRef("Bob's")).toBe("'Bob''s'");
+    expect(renameSheetInFormula("='Q2 Data'!B2*2+SUM('q2 data'!A1:A3)", 'Q2 Data', 'Renamed')).toBe('=Renamed!B2*2+SUM(Renamed!A1:A3)');
+    expect(renameSheetInFormula('=Data!A1&"Data!A1"&OtherData!A1', 'Data', 'New one')).toBe('=\'New one\'!A1&"Data!A1"&OtherData!A1');
+    expect(renameSheetInFormula("='Bob''s'!A1+1", "Bob's", "Ann's")).toBe("='Ann''s'!A1+1");
+
+    const opened = openWorkbook(fixture(), 'rich.xlsx');
+    await create(opened.sheets);
+    w.luckysheet.setSheetName('Renamed Q2', { order: 1 });
+    expect(followSheetRename('Q2 Data', 'Renamed Q2')).toBe(1);
+    await wait(150);
+    const back = reread(serializeWorkbook(sheetsNow(), 'xlsx') as Uint8Array);
+    expect(back.SheetNames[1]).toBe('Renamed Q2');
+    expect(back.Sheets.Sales.B8).toMatchObject({ f: "'Renamed Q2'!B2*2", v: 42 });
+    expect(back.Sheets.Sales.B9.f).toBe("'Bob''s'!A1+1");
   }, 30_000);
 });
 

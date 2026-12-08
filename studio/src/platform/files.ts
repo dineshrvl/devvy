@@ -18,6 +18,7 @@
 import { toast } from 'sonner';
 import { download } from '~/lib/util';
 import type { CloudLocation } from '~/connect/types';
+import { useStore } from '~/state/store';
 import { inHost, request as hostRequest, type HostFile } from './host';
 
 export interface FileType { description: string; extensions: string[]; mime?: string }
@@ -51,8 +52,16 @@ function suggestOwnWindow(name: string) {
   toast.info(`Saved a copy of ${name} to your downloads.`, {
     description: 'This page is shown inside another site, so the browser will not open its Save window here. Open Devvy in a full window to save files in place.',
     duration: 15000,
-    action: { label: 'Open in a full window ↗', onClick: () => { window.open(window.location.href, '_blank', 'noopener'); } },
+    action: { label: 'Open in a full window ↗', onClick: () => { window.open(ownWindowUrl(), '_blank', 'noopener'); } },
   });
+}
+/** This page's address with the tool on screen in it, so the new window opens that tool (the address alone opens the home screen). */
+export function ownWindowUrl(): string {
+  const url = new URL(window.location.href);
+  const { tabs, activeTabId } = useStore.getState();
+  const tab = tabs.find((t) => t.id === activeTabId);
+  if (tab) url.searchParams.set('tool', tab.entry ?? tab.toolId);
+  return url.toString();
 }
 
 /** What Save can do here, so tools can label the button honestly. */

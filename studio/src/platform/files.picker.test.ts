@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { saveFileAs } from './files';
+import { useStore } from '~/state/store';
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
 
@@ -22,6 +23,10 @@ describe('saveFileAs when the browser refuses the picker', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     opts.action.onClick();
     expect(open).toHaveBeenCalledWith(window.location.href, '_blank', 'noopener');
+    // the new window opens the tool on screen (the app drops ?tool= from the address once it has opened it)
+    useStore.getState().openEntry('sheet-vue');
+    opts.action.onClick();
+    expect(new URL(open.mock.calls[1][0] as string).searchParams.get('tool')).toBe('sheet-vue');
   });
 
   it('still reports other errors', async () => {

@@ -211,6 +211,40 @@ export function viewport(): { scrollLeft: number; scrollTop: number; zoom: numbe
 export function scrollGrid(scrollLeft: number, scrollTop: number) { try { w().luckysheet?.scroll?.({ scrollLeft: Math.max(0, scrollLeft), scrollTop: Math.max(0, scrollTop) }); } catch { /* no grid */ } }
 /** Calculate every formula again (after defined names change). */
 export function recalculate() { try { w().luckysheet_getcelldata_cache = null; w().luckysheet?.refreshFormula?.(); } catch { /* no grid */ } }
+/** A sheet name as a formula writes it before "!": quoted unless it is a plain word that cannot be read as a cell. */
+export function sheetRef(name: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && !/^[A-Za-z]{1,3}\d+$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`;
+}
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** `f` with its references to the sheet `from` pointing at `to` (as Excel does on a rename). Text in quotes is left alone. */
+export function renameSheetInFormula(f: string, from: string, to: string): string {
+  const quoted = new RegExp(`'${escRe(from.replace(/'/g, "''"))}'!`, 'gi');
+  const bare = new RegExp(`(^|[^A-Za-z0-9_.'!])${escRe(from)}!`, 'gi');
+  const target = `${sheetRef(to)}!`;
+  return f.split('"').map((part, i) => (i % 2 ? part : part.replace(quoted, () => target).replace(bare, (_m, pre: string) => pre + target))).join('"');
+}
+/**
+ * The engine renames a sheet without changing the formulas that refer to it, so they would be saved
+ * pointing at a sheet that no longer exists (#REF! in Excel). Point every formula in the workbook at the
+ * new name. Returns how many cells changed.
+ */
+export function followSheetRename(from: string, to: string): number {
+  const sheets = readGrid();
+  if (!sheets || from === to) return 0;
+  let n = 0;
+  const fix = (cell: any) => {
+    if (!cell || typeof cell.f !== 'string') return;
+    const next = renameSheetInFormula(cell.f, from, to);
+    if (next !== cell.f) { cell.f = next; n++; }
+  };
+  for (const s of sheets) {
+    if (Array.isArray(s.data)) for (const row of s.data) if (row) for (const cell of row) fix(cell);
+    if (Array.isArray(s.celldata)) for (const c of s.celldata) fix(c?.v);
+    if (Array.isArray(s.calcChain)) for (const item of s.calcChain as any[]) if (Array.isArray(item?.func) && typeof item.func[2] === 'string') item.func[2] = renameSheetInFormula(item.func[2], from, to);
+  }
+  if (n) recalculate();
+  return n;
+}
 /** Run one of the engine's API calls; false when it is not there or fails. */
 export function gridCall(name: string, ...args: unknown[]): unknown {
   try { const f = w().luckysheet?.[name]; return typeof f === 'function' ? f(...args) : false; } catch { return false; }
