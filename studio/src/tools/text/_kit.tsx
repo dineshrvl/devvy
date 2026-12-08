@@ -7,8 +7,13 @@ import { openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRe
 export const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
 export const CodeDiff = lazy(() => import('~/workbench/CodeEditor').then((m) => ({ default: m.CodeDiff })));
 
-const MAX_SAVED = 400_000;
-/** React state kept in localStorage under a `devvy:` key. Large values are kept in memory only. */
+export const MAX_SAVED = 400_000;
+/** Keys whose value was too large to keep, so the note is shown once and again only after it fitted in between. */
+const tooBig = new Set<string>();
+/**
+ * React state kept in localStorage under a `devvy:` key. A value too large to keep is held in memory only,
+ * and the user is told once that it will not survive closing the tab.
+ */
 export function usePersisted<T>(key: string, initial: T): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
     try { const raw = localStorage.getItem(key); return raw === null ? initial : (JSON.parse(raw) as T); } catch { return initial; }
@@ -19,8 +24,16 @@ export function usePersisted<T>(key: string, initial: T): [T, (v: T) => void] {
     timer.current = setTimeout(() => {
       try {
         const raw = JSON.stringify(value);
-        if (raw.length <= MAX_SAVED) localStorage.setItem(key, raw); else localStorage.removeItem(key);
-      } catch { /* storage full or unavailable */ }
+        if (raw.length <= MAX_SAVED) { localStorage.setItem(key, raw); tooBig.delete(key); return; }
+        // An older, smaller copy would come back on the next visit as if it were current, so it goes.
+        localStorage.removeItem(key);
+        if (!tooBig.has(key)) {
+          tooBig.add(key);
+          toast.message('This text is too large to keep between visits', { description: `It is over ${Math.round(MAX_SAVED / 1000)} kB, so it stays only while this tab is open. Save it to a file to keep it.` });
+        }
+      } catch {
+        if (!tooBig.has(key)) { tooBig.add(key); toast.message('This text could not be kept between visits', { description: 'The browser storage is full or not available. Save it to a file to keep it.' }); }
+      }
     }, 300);
     return () => clearTimeout(timer.current);
   }, [key, value]);

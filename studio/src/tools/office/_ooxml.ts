@@ -156,7 +156,11 @@ export async function readProps(zip: Zip): Promise<Props> {
  */
 export async function scrubProps(zip: Zip): Promise<string[]> {
   const removed: string[] = [];
-  const core = await readXml(zip, 'docProps/core.xml').catch(() => null);
+  // A properties part that cannot be read is an error, not "nothing to remove": it may still hold the details.
+  const strict = (path: string) => readXml(zip, path).catch(() => {
+    throw new Error(`${path} in this file is not valid XML, so the personal details in it could not be removed. The file was not changed; open it in its Office program and save it again, then try once more.`);
+  });
+  const core = await strict('docProps/core.xml');
   if (core) {
     for (const [k, ns, local] of CORE) {
       if (k === 'created' || k === 'modified') continue;
@@ -165,13 +169,13 @@ export async function scrubProps(zip: Zip): Promise<string[]> {
     for (const e of els(core, NS.cp, 'lastPrinted')) e.remove();
     writeXml(zip, 'docProps/core.xml', core);
   }
-  const app = await readXml(zip, 'docProps/app.xml').catch(() => null);
+  const app = await strict('docProps/app.xml');
   if (app) {
     for (const local of ['Company', 'Manager', 'Template', 'HyperlinkBase']) for (const e of els(app, NS.ep, local)) { if (e.textContent) removed.push(local.toLowerCase()); e.textContent = ''; }
     for (const e of els(app, NS.ep, 'TotalTime')) e.textContent = '0';
     writeXml(zip, 'docProps/app.xml', app);
   }
-  const custom = await readXml(zip, 'docProps/custom.xml').catch(() => null);
+  const custom = await strict('docProps/custom.xml');
   if (custom) {
     const props = Array.from(custom.documentElement.children);
     if (props.length) removed.push(`${props.length} custom ${props.length === 1 ? 'property' : 'properties'}`);

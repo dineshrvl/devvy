@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Badge, Button, CopyButton, DownloadButton, IconButton, Note, Pane, TextInput, editorOptions } from '@/kit';
 import { listOperations, parseSpec } from './openapi';
 import { SAMPLE_SPEC } from './sample';
-import { send } from '@/observe/transport';
+import { send, TRUNCATED_NOTE } from '@/observe/transport';
 
 /** Parse the specification a moment after the last edit, so typing in a large document stays smooth. */
 export function useSpec(text) {
@@ -40,6 +40,7 @@ export function SpecPane({ value, onChange, state, editorTheme }) {
     try {
       const res = await send({ url: url.trim(), headers: { Accept: 'application/json, application/yaml, text/yaml, */*' } });
       if (res.status < 200 || res.status >= 300) throw new Error(`The server answered HTTP ${res.status}.`);
+      if (res.truncated) throw new Error(`${TRUNCATED_NOTE} Download the file and open it instead.`);
       onChange(res.text);
       setUrlOpen(false);
     } catch (e) { toast.error(e.kind === 'blocked' ? 'The browser could not read that address (not reachable, or it sends no CORS headers). Start the Devvy backend to load it through the local proxy, or download the file and open it.' : e.message); }

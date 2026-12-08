@@ -1,5 +1,6 @@
 /** CSV helpers shared by the CSV modes, CSV Studio and the chart view. Parsing and writing use Papa Parse. */
 import Papa from 'papaparse';
+import { inferType, toNumber } from './_types';
 
 export interface Table { columns: string[]; rows: string[][] }
 export interface Parsed extends Table { delimiter: string; errors: { row: number; message: string }[]; ragged: { row: number; fields: number }[];
@@ -62,29 +63,13 @@ const MISSING_DEFAULT = ['', 'na', 'n/a', 'null', 'none', 'nan', '-', '--', '?',
 export const missingSet = (tokens?: string) => new Set(tokens === undefined ? MISSING_DEFAULT : ['', ...tokens.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)]);
 export const isMissing = (v: string, set: Set<string> = missingSet()) => set.has((v ?? '').trim().toLowerCase());
 
-/** A number from a cell, or NaN. Accepts thousands separators, currency signs, percent signs and brackets for negatives. */
-export function toNumber(v: string): number {
-  let s = (v ?? '').trim();
-  if (!s) return NaN;
-  let neg = false;
-  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
-  s = s.replace(/^[$€£¥₹]\s*/, '').replace(/\s*%$/, '');
-  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return NaN;
-  const n = Number(s);
-  return neg ? -n : n;
-}
-
-const DATE_RE = /^\d{4}-\d{1,2}-\d{1,2}([T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$|^[A-Za-z]{3,9} \d{1,2},? \d{4}$|^\d{1,2} [A-Za-z]{3,9} \d{4}$/;
+export { toNumber };
 export type ColumnType = 'empty' | 'integer' | 'number' | 'boolean' | 'date' | 'text' | 'mixed';
 
+/** The type of one cell, by the rule Data Compare uses too (see _types.ts). Dates with a time count as dates here. */
 export function cellType(v: string): Exclude<ColumnType, 'empty' | 'mixed'> {
-  const s = v.trim();
-  if (/^(true|false|yes|no)$/i.test(s)) return 'boolean';
-  const n = toNumber(s);
-  if (!isNaN(n)) return /^[+-]?\d+$/.test(s.replace(/,/g, '')) ? 'integer' : 'number';
-  if (DATE_RE.test(s)) return 'date';
-  return 'text';
+  const t = inferType(v);
+  return t === 'datetime' ? 'date' : t === 'empty' ? 'text' : t;
 }
 
 export interface ColumnStats {

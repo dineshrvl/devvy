@@ -28,8 +28,10 @@ export function sig(n: number, digits = 10): string {
   if (!isFinite(n)) return isNaN(n) ? 'Not a number' : n > 0 ? 'Infinity' : '-Infinity';
   if (n === 0) return '0';
   const a = Math.abs(n);
-  if (a >= 1e15 || a < 1e-7) return n.toExponential(Math.min(digits - 1, 8)).replace(/\.?0+e/, 'e');
-  return Number(n.toPrecision(digits)).toLocaleString('en-US', { maximumFractionDigits: 12 });
+  const d = Math.min(15, Math.max(1, Math.round(digits)));
+  // Exponent form keeps at most 9 digits unless more were asked for.
+  if (a >= 1e15 || a < 1e-7) return n.toExponential(d > 10 ? d - 1 : Math.min(d - 1, 8)).replace(/\.?0+e/, 'e');
+  return Number(n.toPrecision(d)).toLocaleString('en-US', { maximumFractionDigits: 20 });
 }
 
 export const kv = (rows: KvRow[], hero = true): Output => ({ kind: 'kv', hero, rows });

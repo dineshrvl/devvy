@@ -107,8 +107,10 @@ export default function PptxViewerView({ tabId }: ToolViewProps) {
   };
 
   const base = file?.name.replace(/\.[^.]+$/, '') ?? 'slides';
+  const noPictures = count > 0 && !deck.rendered;
+  const noPicturesWhy = `The slides could not be drawn on this device${deck.renderError ? ` (${deck.renderError})` : ''}, so they cannot be saved as pictures. PDF still works.`;
   const exportImages = async (type: 'png' | 'jpg', only?: number) => {
-    if (!deck.rendered) return;
+    if (!deck.rendered) { if (count) toast.error(noPicturesWhy); return; }
     setBusy(type);
     try {
       const R = await import('./_pptxPdf');
@@ -145,8 +147,8 @@ export default function PptxViewerView({ tabId }: ToolViewProps) {
         <span className="min-w-14 text-center text-xs tabular-nums text-fg-muted">{count ? `${at + 1} / ${count}` : '0 / 0'}</span>
         <IconButton label="Next slide" icon="ChevronRight" disabled={!count || at >= count - 1} onClick={() => setAt(at + 1)} />
         <IconButton label="Speaker notes" icon="NotebookText" active={showNotes} onClick={() => setShowNotes(!showNotes)} />
-        <Button size="sm" disabled={!count || !!busy} onClick={() => exportImages('png')}>{busy === 'png' ? 'Saving…' : 'PNG'}</Button>
-        <Button size="sm" disabled={!count || !!busy} onClick={() => exportImages('jpg')}>{busy === 'jpg' ? 'Saving…' : 'JPG'}</Button>
+        <Button size="sm" disabled={!count || !!busy || noPictures} title={noPictures ? noPicturesWhy : undefined} onClick={() => exportImages('png')}>{busy === 'png' ? 'Saving…' : 'PNG'}</Button>
+        <Button size="sm" disabled={!count || !!busy || noPictures} title={noPictures ? noPicturesWhy : undefined} onClick={() => exportImages('jpg')}>{busy === 'jpg' ? 'Saving…' : 'JPG'}</Button>
         <Button size="sm" disabled={!count || !!busy} onClick={exportPdf}>{busy === 'pdf' ? 'Converting…' : 'PDF'}</Button>
         <Button size="sm" variant="primary" disabled={!count} onClick={() => setPresenting(true)}><Icon name="Play" size={13} />Present</Button>
       </>}>
@@ -169,7 +171,7 @@ export default function PptxViewerView({ tabId }: ToolViewProps) {
             ))}
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
-            {deck.renderError && <div className="border-b border-line bg-warn/10 px-3 py-1 text-xs text-warn">The slides could not be drawn ({deck.renderError}). Titles, text and notes are still shown.</div>}
+            {noPictures && <div className="border-b border-line bg-warn/10 px-3 py-1 text-xs text-warn">The slides could not be drawn{deck.renderError ? ` (${deck.renderError})` : ''}. Titles, text and notes are still shown; PNG and JPG are not available, PDF is.</div>}
             <div ref={stage} className="checker flex min-h-0 flex-1 items-center justify-center overflow-hidden" onDoubleClick={() => setPresenting(true)}>
               {size.w > 0 && <SlideFrame deck={deck} index={at} width={width} className="shadow-lg" />}
             </div>

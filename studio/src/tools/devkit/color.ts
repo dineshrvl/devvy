@@ -1,5 +1,6 @@
 import { defineTool, type KvRow } from '~/core/types';
 import { paletteExports } from '~/tools/design/_export';
+import { pickReadable } from '~/tools/_shared/contrast';
 
 const lib = () => import('culori');
 const n = (v: number | undefined, d = 0) => String(Number((v ?? 0).toFixed(d)));
@@ -139,10 +140,7 @@ h2{font-size:12px;margin:14px 0 6px;font-weight:600}h2:first-child{margin-top:0}
 .row{display:flex;border-radius:8px;overflow:hidden;border:1px solid #0001}
 .sw{flex:1;min-width:0;height:64px;display:flex;flex-direction:column;justify-content:flex-end;padding:6px;font:10px ui-monospace,monospace}
 </style><title>${title}</title>${rows.map((r) => `<h2>${r.name}</h2><div class="row">${r.colors.map((c) => `<div class="sw" style="background:${c.hex};color:${lightText(c.hex) ? '#fff' : '#000'}">${c.label ? `<b>${c.label}</b>` : ''}${c.hex}</div>`).join('')}</div>`).join('')}`;
-function lightText(hex: string) {
-  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] < 0.36;
-}
+const lightText = (hex: string) => pickReadable(hex, '#000', '#fff') === '#fff';
 
 export default defineTool({
   id: 'colour-tools', name: 'Colour Tools', category: 'developer', icon: 'Palette',

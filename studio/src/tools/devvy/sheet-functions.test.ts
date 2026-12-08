@@ -9,7 +9,7 @@ import { emptySheet } from '@/sheet/model';
 import { typedEntry } from '@/sheet/engine';
 import { compilerInstalled, evaluateFormula, patchEngineSource, setDefinedNames, validName } from '@/sheet/functions';
 import { EXCEL, compareValues, meets, parseDateText, parseNumberText, readsAsValue, roundTo, serialOf, serialText } from '@/sheet/formula-fns';
-import { compileFormula, parseFormula, referencesOf } from '@/sheet/formula-parse';
+import { compileFormula, compileNode, parseFormula, referencesOf } from '@/sheet/formula-parse';
 import { AUDIT, AUDIT_DATA, AUDIT_FUNCTIONS, auditPass } from './_sheet-audit';
 import { createGridForTests, dist, evalFormulas, loadEngineForTests, wait } from './_sheet-harness';
 
@@ -129,6 +129,11 @@ describe('formula parser', () => {
     expect(compileFormula('=SUM(A1:A2')).toContain("luckysheet_getcelldata('A1:A2')");
     expect(compileFormula("='It''s'!A1")).toContain("luckysheet_getcelldata('\\'It\\'\\'s\\'!A1')");
     expect(compileFormula('=Unknown*2')).toContain('"#NAME?"');
+    // An unknown function is #NAME? also with the engine's own plain function table, where nothing fills the gap.
+    const plain: Record<string, { f: (...a: any[]) => unknown }> = { SUM: { f: (...a: any[]) => a.reduce((t, x) => t + x, 0) } };
+    const run = (src: string) => new Function('luckysheet_function', 'luckysheet_getcelldata', 'luckysheet_dv', `return ${compileNode(parseFormula(src))}`)(plain, () => null, { op: (a: unknown) => a });
+    expect(run('=NOSUCHFN(1,2)')).toBe('#NAME?');
+    expect(run('=SUM(1,2)')).toBe(3);
   });
   it('evaluates ranges through a reader', () => {
     const data: Record<string, unknown> = { 'A1:A3': { startCell: 'A1', rowl: 3, coll: 1, data: [[{ v: 1 }], [{ v: 2 }], [{ v: 'x' }]] }, B1: { startCell: 'B1', rowl: 1, coll: 1, data: { v: 10 } } };

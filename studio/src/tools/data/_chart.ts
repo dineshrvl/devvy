@@ -141,7 +141,10 @@ export function buildChartOption(t: Table, cfg: ChartConfig): Record<string, any
     if (grouped && cfg.ys.length) {
       const by = new Map<string, string[][]>();
       for (const r of t.rows) { const k = r[cfg.group!] ?? ''; const g = by.get(k); if (g) g.push(r); else by.set(k, [r]); }
-      series = [...by.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 10).map(([k, rows]) => ({ name: k || '(empty)', data: points(cfg.ys[0], rows) }));
+      // The eight most common groups, then everything else as "Other", as for the other chart types.
+      const ranked = [...by.entries()].sort((a, b) => b[1].length - a[1].length);
+      series = ranked.slice(0, 8).map(([k, rows]) => ({ name: k || '(empty)', data: points(cfg.ys[0], rows) }));
+      if (ranked.length > 8) series.push({ name: 'Other', data: points(cfg.ys[0], ranked.slice(8).flatMap(([, rows]) => rows)) });
     } else series = cfg.ys.map((y) => ({ name: t.columns[y], data: points(y, t.rows) }));
     return { ...base, grid,
       xAxis: { type: 'value', name: cfg.xTitle || t.columns[cfg.x], nameLocation: 'middle', nameGap: 26, scale: true, ...axis, axisLabel: { ...axis.axisLabel, formatter: axisNumber } },

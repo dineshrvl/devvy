@@ -1,6 +1,7 @@
 import { defineTool, Idle, type KvRow, type OptionSpec, type Output } from '~/core/types';
 import { loadBitmap, makeCanvas, canvasBlob } from '~/tools/_shared/image';
 import { need } from './_util';
+import { contrastRatio, relativeLuminance } from '~/tools/_shared/contrast';
 import { RMQR_SIZES, bwipError, bwipOptions, choicesFor, gs1Rows, svgSize, symbology } from './_bwip';
 import { checkUpce, code39Check, code93Checks, gs1CheckDigit, msiChecks, upcaToUpce } from './_barcode';
 import { emailPayload, eventPayload, geoPayload, qrShapes, qrSvg, smsPayload, telPayload, upiPayload, urlPayload, type DotStyle, type EyeStyle, type FrameStyle, type QrStyle, type Shape } from './_qr';
@@ -221,18 +222,14 @@ async function qrOutput(text: string, opt: Record<string, any>, name: string, ex
       { label: 'Characters encoded', value: String([...text].length) },
       { label: 'Module size', value: `${px.toFixed(1)} px`, hint: px < 3 ? 'Very small. Increase the size or shorten the content so cameras can resolve the dots.' : undefined },
       { label: 'Colour contrast', value: `${contrast.toFixed(1)} : 1`, hint: contrast < 4 ? 'Low contrast. Many scanners will fail; use a darker code or a lighter background.' : 'Good for scanning' },
-      ...(colours.some((c) => lum(c) > lum(paper)) ? [{ label: 'Warning', value: 'The code is lighter than its background. Some scanners cannot read inverted codes.' }] : []),
+      ...(colours.some((c) => relativeLuminance(c) > relativeLuminance(paper)) ? [{ label: 'Warning', value: 'The code is lighter than its background. Some scanners cannot read inverted codes.' }] : []),
       ...(shapes.hole ? [{ label: 'Logo covers', value: `${((shapes.hole.size ** 2 / info.modules.size ** 2) * 100).toFixed(1)} % of the code`, hint: 'High error correction recovers up to 30 %, less what dirt and print damage use up.' }] : []),
       { label: 'PDF', value: style.gradient ? 'Picture inside a PDF page (gradients are not drawn as vectors)' : 'Vector shapes, sharp at any print size' },
     ] } },
   ] };
 }
 
-const lum = (h: string) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-export function contrastRatio(a: string, b: string): number {
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
+export { contrastRatio };
 
 // ---- QR content --------------------------------------------------------------------------------
 

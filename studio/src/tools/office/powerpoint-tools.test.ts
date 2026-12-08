@@ -11,6 +11,21 @@ const notes = async (b: Blob) => (await readSlides(await openDeck(b))).map((s) =
 const kv = (o: Parameters<typeof part>[0], label: string) => part(o, 'kv').rows.find((r) => r.label === label)?.value;
 const OTHER = '## Alpha\n\n- one\n\nNotes: alpha notes\n\n## Beta\n\n![p](red.png)\n';
 
+describe('arrange without changes', () => {
+  it('keeps sections when the slide list is unchanged and drops them when it changes', async () => {
+    const JSZip = (await import('jszip')).default;
+    const z = await JSZip.loadAsync(new Uint8Array(await (await makeDeck()).arrayBuffer()));
+    const pres = (await z.file('ppt/presentation.xml')!.async('string')).replace('</p:presentation>', '<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"><p14:section name="Intro" id="{11111111-1111-1111-1111-111111111111}"><p14:sldIdLst/></p14:section></p14:sectionLst></p:ext></p:extLst></p:presentation>');
+    z.file('ppt/presentation.xml', pres);
+    const deck = new Blob([await z.generateAsync({ type: 'uint8array' }) as BlobPart]);
+    const n = (await titles(deck)).length;
+    const same = await buildArranged(deck, Array.from({ length: n }, (_, i) => i));
+    expect(await partText(same, 'ppt/presentation.xml')).toContain('sectionLst');
+    const moved = await buildArranged(deck, [1, 0, ...Array.from({ length: n - 2 }, (_, i) => i + 2)]);
+    expect(await partText(moved, 'ppt/presentation.xml')).not.toContain('sectionLst');
+  });
+});
+
 describe('merge, split and arrange', () => {
   it('merges decks keeping each design, notes and pictures', async () => {
     const a = await makeDeck(), b = await makeDeck(OTHER, 'dark', 'other.pptx'), c = await makeDeck('## Gamma\n\ntext\n', 'warm', 'third.pptx', '4:3');

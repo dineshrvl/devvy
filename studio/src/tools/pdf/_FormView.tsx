@@ -4,6 +4,7 @@ import { Button, Empty, Icon, IconButton, Switch } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
 import { FILE_TYPES, openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRef } from '~/platform/files';
 import * as J from './_pdfjs';
+import { pageSizes } from './_limits';
 import { changedValues, exportValues, fillable, parseValues, type FieldInfo, type FieldValue, type FormValues } from './_forms';
 import { FieldBoxes, FieldList, PageShot, valueFor } from './_formUi';
 
@@ -40,8 +41,9 @@ export default function FormView(_: ToolViewProps) {
     try {
       const fields = await readFields(bytes);
       const pdf = await J.openPdf(bytes);
-      const sizes: { w: number; h: number }[] = [];
-      for (let i = 1; i <= pdf.numPages; i++) { const vp = (await pdf.getPage(i)).getViewport({ scale: 1 }); sizes.push({ w: vp.width, h: vp.height }); }
+      let sizes: { w: number; h: number }[];
+      try { sizes = await pageSizes(pdf, 'Fill PDF Form', (d, n) => setBusy(`Opening: page ${d.toLocaleString('en-US')} of ${n.toLocaleString('en-US')}`)); }
+      catch (e) { void J.closePdf(pdf); throw e; }
       if (docRef.current) void J.closePdf(docRef.current.pdf);
       pageEls.current.clear();
       setDoc({ ref, bytes, pdf, sizes, fields }); setValues({}); setActive(null); setNotice(keep ?? '');

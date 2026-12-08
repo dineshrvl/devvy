@@ -4,10 +4,10 @@
  * parsing libraries as arguments), used by tableCompare.worker.js and by tests.
  */
 
+import { inferType } from '~/tools/data/_types';
+
 const isEmpty = (v) => v === null || v === undefined || v === '';
 const NUMERIC = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
 const pad = (n) => String(n).padStart(2, '0');
 /** Parts of a date ({ y, m, d, H, M, S }) as text: date only when the time is midnight. */
@@ -23,12 +23,8 @@ export function valueType(v) {
   if (typeof v === 'boolean') return 'boolean';
   if (typeof v === 'number') return Number.isInteger(v) ? 'integer' : 'number';
   if (typeof v === 'object') return 'json';
-  const s = String(v).trim();
-  if (NUMERIC.test(s)) return /^[+-]?\d+$/.test(s) && !(s.length > 1 && /^[+-]?0\d/.test(s)) ? 'integer' : /^[+-]?0\d/.test(s) ? 'text' : 'number';
-  if (/^(true|false)$/i.test(s)) return 'boolean';
-  if (ISO_DATE.test(s)) return 'date';
-  if (ISO_DATETIME.test(s)) return 'datetime';
-  return 'text';
+  // Text is typed by the same rule as the CSV tools and the data grid.
+  return inferType(String(v));
 }
 
 /** Rows as objects -> { name, columns, rows } with every row holding every column. */

@@ -285,6 +285,10 @@ describe('connections', () => {
     expect(connectionTestRequest('kafka', { apiUrl: 'http://k:8082' })).toMatchObject({ url: 'http://k:8082/topics' });
     expect(connectionTestRequest('kafka', { apiUrl: 'http://k:8082' })!.headers).not.toHaveProperty('Authorization');
     expect(connectionTestRequest('vector', { apiUrl: 'http://v:8686' })!.url).toBe('http://v:8686/health');
+    // The Test button sends the token the way the screens do: a scheme as written, user:password as Basic.
+    expect(connectionTestRequest('filebeat', { apiUrl: 'http://es:9200', token: 'ApiKey Zm9v' })!.headers.Authorization).toBe('ApiKey Zm9v');
+    expect(connectionTestRequest('filebeat', { apiUrl: 'http://es:9200', token: 'elastic:pw' })!.headers.Authorization).toBe(`Basic ${btoa('elastic:pw')}`);
+    expect(connectionTestRequest('kafka', { apiUrl: 'http://k:8082', token: 'Basic YTpi' })!.headers.Authorization).toBe('Basic YTpi');
     expect(connectionTestRequest('llm', { provider: 'ollama', requestFormat: 'ollama', apiUrl: 'http://localhost:11434/api' })!.url).toBe('http://localhost:11434/api/tags');
     expect(connectionTestRequest('llm', { requestFormat: 'openai', apiUrl: 'https://api.openai.com/v1', apiKey: 'k' })).toMatchObject({ url: 'https://api.openai.com/v1/models', headers: { Authorization: 'Bearer k' } });
     expect(connectionTestRequest('llm', { requestFormat: 'anthropic', apiUrl: 'https://api.anthropic.com/v1', apiKey: '' })).toBeNull();

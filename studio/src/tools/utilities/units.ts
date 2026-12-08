@@ -116,15 +116,15 @@ export type Notation = 'auto' | 'fixed' | 'sci' | 'eng';
 export function showValue(n: number, digits = 10, notation: Notation = 'auto'): string {
   if (!isFinite(n)) return isNaN(n) ? 'Not a number' : n > 0 ? 'Infinity' : '-Infinity';
   const d = Math.min(15, Math.max(1, Math.round(digits)));
-  if (notation === 'fixed') return n.toLocaleString('en-US', { minimumFractionDigits: Math.min(d, 12), maximumFractionDigits: Math.min(d, 12) });
+  if (notation === 'fixed') return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   if (notation === 'sci') return n === 0 ? '0' : n.toExponential(d - 1).replace(/\.?0+e/, 'e').replace('e+', 'e');
   if (notation === 'eng') {
     if (n === 0) return '0';
     const e = Math.floor(Math.log10(Math.abs(n)) / 3) * 3;
     return `${Number((n / 10 ** e).toPrecision(d))}${e ? `e${e}` : ''}`;
   }
-  // Rounding to 12 digits first removes binary noise such as 0.30000000000000004.
-  return sig(Number(n.toPrecision(Math.min(12, Math.max(d, 1)))), d);
+  // Rounding to the digits shown (at most 15) first removes binary noise such as 0.30000000000000004.
+  return sig(Number(n.toPrecision(d)), d);
 }
 
 const precisionOptions: OptionSpec[] = [

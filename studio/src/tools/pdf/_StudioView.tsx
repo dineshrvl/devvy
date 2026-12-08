@@ -5,6 +5,7 @@ import { cn, copyBlob, download } from '~/lib/util';
 import { FILE_TYPES, saveFileAs } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import * as J from './_pdfjs';
+import { pageSizes as pageSizes_ } from './_limits';
 import { MM } from './_pages';
 import { isBackendDown, pdfBackend, type PageRect } from './_backend';
 import { changedValues, type FieldInfo, type FieldValue, type FormValues } from './_forms';
@@ -446,8 +447,9 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const pdf = await J.openPdf(bytes);
-      const pageSizes: Size[] = [];
-      for (let i = 1; i <= pdf.numPages; i++) { const vp = (await pdf.getPage(i)).getViewport({ scale: 1 }); pageSizes.push({ w: vp.width, h: vp.height }); }
+      let pageSizes: Size[];
+      try { pageSizes = await pageSizes_(pdf, 'PDF Studio', (d, n) => setBusy(`Opening: page ${d.toLocaleString('en-US')} of ${n.toLocaleString('en-US')}`)); }
+      catch (e) { void J.closePdf(pdf); throw e; }
       let fields: FieldInfo[] = [];
       try { const [P, F] = await Promise.all([import('./_pdf'), import('./_forms')]); fields = F.listFields(await P.loadDoc(bytes)); } catch { /* a PDF whose form cannot be read is still viewable */ }
       if (docRef.current) void J.closePdf(docRef.current.pdf);
@@ -867,7 +869,9 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     if (!queries.length) { setError('Type the word or phrase to look for.'); return; }
     setError(''); setNotice(''); setBusy('Searching');
     try {
-      const found = await findText(doc.bytes, queries, method === 'device' ? 'device' : method);
+      // The search runs on this device: only redaction with "Devvy backend only" and certificate signing are backend jobs,
+      // so the PDF is sent for searching only when that method is chosen.
+      const found = await findText(doc.bytes, queries, method === 'backend' ? 'backend' : 'device');
       const added: Annot[] = [];
       const touched = new Set<number>();
       for (const m of found.matches) {
@@ -884,7 +888,7 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
         setAnnots((as) => [...as, ...added]);
         const first = pages.findIndex((p) => p.id === added[0].page);
         if (first >= 0) goTo(first, Math.max(0, normRect(added[0] as Rect).y - 80));
-        setNotice(`${added.length} area${added.length === 1 ? '' : 's'} marked on ${touched.size} page${touched.size === 1 ? '' : 's'}${found.truncated ? ' (the first 5000 matches)' : ''}, found ${found.engine === 'backend' ? 'by the Devvy backend from the exact position of each letter' : 'on this device, with positions estimated from the width of each line'}. `
+        setNotice(`${added.length} area${added.length === 1 ? '' : 's'} marked on ${touched.size} page${touched.size === 1 ? '' : 's'}${found.truncated ? ' (the list was cut short at the first 5000 matches: search again after reviewing these)' : ''}, found ${found.engine === 'backend' ? 'by the Devvy backend from the exact position of each letter' : 'on this device, with positions estimated from the width of each line'}. `
           + `Review them: with Select, click a box and press Delete to keep that text. Undo removes them all. Nothing is removed until you save.${unread}`);
       }
     } catch (e) { setError((e as Error).message || 'The search failed.'); }

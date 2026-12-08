@@ -11,8 +11,12 @@ export function branchName(o: { title: string; type?: string; ticket?: string; s
   };
   const ticket = (o.ticket ?? '').trim().replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
   let body = [ticket, slug(o.title)].filter(Boolean).join(sep);
-  const prefix = [slug(o.user ?? ''), o.type && o.type !== 'none' ? o.type : ''].filter(Boolean).join('/');
-  const max = Math.max(8, o.maxLength ?? 60) - (prefix ? prefix.length + 1 : 0);
+  let prefix = [slug(o.user ?? ''), o.type && o.type !== 'none' ? o.type : ''].filter(Boolean).join('/');
+  const total = Math.max(8, o.maxLength ?? 60);
+  // The whole name stays within the limit: a long prefix is shortened so the title keeps at least 8 characters.
+  const room = total - 1 - Math.min(body.length, 8);
+  if (prefix && prefix.length > room) prefix = room > 0 ? prefix.slice(0, room).replace(/[/\-_.]+$/, '') : '';
+  const max = total - (prefix ? prefix.length + 1 : 0);
   if (body.length > max) {
     body = body.slice(0, max);
     const cut = body.lastIndexOf(sep);

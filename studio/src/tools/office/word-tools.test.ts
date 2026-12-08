@@ -16,6 +16,18 @@ const NUM_CT = '<Override PartName="/word/numbering.xml" ContentType="applicatio
 const li = (t: string) => `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`;
 const listed = (body: string, o: Parameters<typeof rawDocx>[1] = {}) => ({ ...o, docRels: `<Relationship Id="rId7" Type="${T}numbering" Target="numbering.xml"/>${o.docRels ?? ''}`, parts: { 'word/numbering.xml': NUMBERING, ...(o.parts ?? {}) }, types: NUM_CT + (o.types ?? '') });
 
+describe('plain text of headers', () => {
+  it('reads a header part that wraps its w:hdr once, not every alternative', async () => {
+    const { Pkg, docxText } = await import('./_word');
+    const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+    const hdr = `<w:hdr>${p('Confidential')}</w:hdr>`;
+    const bytes = await rawDocx(p('Body text'), { parts: { 'word/header1.xml': `<?xml version="1.0" encoding="UTF-8"?><mc:AlternateContent xmlns:mc="${MC}" xmlns:w="${W}"><mc:Choice Requires="w14">${hdr}</mc:Choice><mc:Fallback>${hdr}</mc:Fallback></mc:AlternateContent>` } });
+    const text = await docxText(await Pkg.open(bytes), { headers: true });
+    expect(text.match(/Confidential/g)).toHaveLength(1);
+    expect(text).toContain('Body text');
+  });
+});
+
 describe('merge', () => {
   it('keeps each document\'s styles, lists, pictures and page setup', async () => {
     const a = await rawDocx(p('Alpha title', 'Heading1') + li('a1') + p('Alpha body'), listed(''));

@@ -69,6 +69,13 @@ export interface DocFileOptions {
   pristine?: string;
   /** Whether Cmd/Ctrl+S saves this document (default true). With two documents in a tab, set it on the focused one. */
   shortcut?: boolean;
+  /** Files larger than this many bytes are refused, with a message, whether opened or dropped. */
+  maxBytes?: number;
+}
+const mb = (n: number) => `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)} MB`;
+/** The message for a file over the size limit, or null when it fits. */
+export function tooLarge(name: string, size: number, max?: number): string | null {
+  return max !== undefined && size > max ? `${name} is ${mb(size)}. Files over ${mb(max)} are not opened here.` : null;
 }
 
 export interface DocFile {
@@ -142,15 +149,19 @@ export function useDocFile(o: DocFileOptions): DocFile {
     try {
       const f = await openFile(types);
       if (!f) return;
+      const big = tooLarge(f.ref.name, f.bytes.length, o.maxBytes);
+      if (big) { toast.error(big); return; }
       const text = new TextDecoder().decode(f.bytes);
       guard(`Replace the current document with ${f.ref.name}?`, () => { load(text, f.ref); toast.success(`Opened ${f.ref.name}`); });
     } catch (e) { toast.error(`Could not open the file: ${(e as Error).message}`); }
-  }, [types, guard, load]);
+  }, [types, guard, load, o.maxBytes]);
 
   const openDropped = useCallback(async (file: File) => {
+    const big = tooLarge(file.name, file.size, o.maxBytes);
+    if (big) { toast.error(big); return; }
     const text = await file.text();
     guard(`Replace the current document with ${file.name}?`, () => load(text, refForDropped(file)));
-  }, [guard, load]);
+  }, [guard, load, o.maxBytes]);
 
   const finish = useCallback((r: FileRef | null, text: string) => {
     if (!r) return false;

@@ -12,13 +12,16 @@ import type { Annot, PageState, Raster } from './_studioSave';
 
 export type Engine = 'auto' | 'backend' | 'device';
 
-/** Built-in patterns. The same list exists on the backend; keep the two in step. */
+/**
+ * Built-in patterns. The same list exists on the backend; keep the two in step.
+ * They always match regardless of capitals (a lowercase IBAN or email is still one); Whole word applies to them too.
+ */
 export const PATTERNS: Record<string, { label: string; source: string; flags: string; hint: string }> = {
   email: { label: 'Email addresses', source: '[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}', flags: 'gi', hint: 'name@example.com' },
   phone: { label: 'Phone numbers', source: '(?<![\\w.])(?:\\+\\d{1,3}[ .\\-]?)?(?:\\(\\d{2,5}\\)[ .\\-]?)?\\d{2,5}(?:[ .\\-]?\\d{2,5}){1,4}(?![\\w])', flags: 'g', hint: '7 to 15 digits, with or without a country code' },
   card: { label: 'Card numbers', source: '(?<![\\d\\-])(?:\\d[ \\-]?){12,18}\\d(?![\\d\\-])', flags: 'g', hint: '13 to 19 digits that pass the card check sum' },
   ssn: { label: 'US social security numbers', source: '(?<![\\d\\-])\\d{3}-\\d{2}-\\d{4}(?![\\d\\-])', flags: 'g', hint: '123-45-6789' },
-  iban: { label: 'IBAN account numbers', source: '\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\\b', flags: 'g', hint: 'DE89 3704 0044 0532 0130 00' },
+  iban: { label: 'IBAN account numbers', source: '\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\\b', flags: 'gi', hint: 'DE89 3704 0044 0532 0130 00' },
   date: { label: 'Dates written in digits', source: '(?<![\\d/.\\-])(?:\\d{1,2}[/.\\-]\\d{1,2}[/.\\-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})(?![\\d/.\\-])', flags: 'g', hint: '03/04/2021 or 2021-04-03' },
 };
 
@@ -44,13 +47,16 @@ export interface SearchSpec { terms?: string[]; kinds?: string[]; regex?: string
 export function buildQueries(s: SearchSpec): Query[] {
   const out: Query[] = [];
   for (const t of s.terms ?? []) if (t.trim()) out.push({ kind: 'text', value: t.trim(), case: !!s.matchCase, whole_word: !!s.wholeWord });
-  for (const k of s.kinds ?? []) if (PATTERNS[k]) out.push({ kind: k });
+  for (const k of s.kinds ?? []) if (PATTERNS[k]) out.push(s.wholeWord ? { kind: k, whole_word: true } : { kind: k });
   if (s.regex?.trim()) out.push({ kind: 'regex', value: s.regex.trim(), case: !!s.matchCase });
   return out;
 }
 const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function toRegExp(q: Query): RegExp {
-  if (PATTERNS[q.kind]) return new RegExp(PATTERNS[q.kind].source, PATTERNS[q.kind].flags);
+  if (PATTERNS[q.kind]) {
+    const p = PATTERNS[q.kind], flags = p.flags.includes('i') ? p.flags : p.flags + 'i';
+    return q.whole_word ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${p.source})(?![\\p{L}\\p{N}_])`, flags + 'u') : new RegExp(p.source, flags);
+  }
   const flags = q.case ? 'gu' : 'giu';
   if (q.kind === 'regex') {
     try { return new RegExp(q.value ?? '', flags); } catch (e) { throw new Error(`That pattern is not valid: ${(e as Error).message}`); }
@@ -66,7 +72,8 @@ export function toRegExp(q: Query): RegExp {
 export function deviceFind(pages: { items: TextItem[] }[], queries: Query[], limit = 5000): TextMatch[] {
   const out: TextMatch[] = [];
   const rx = queries.map((q) => [q.kind, toRegExp(q)] as const);
-  pages.forEach((pg, pi) => {
+  for (let pi = 0; pi < pages.length; pi++) {
+    const pg = pages[pi];
     let text = '';
     const owner: (number | null)[] = [], offset: number[] = [];
     pg.items.forEach((it, k) => {
@@ -89,17 +96,36 @@ export function deviceFind(pages: { items: TextItem[] }[], queries: Query[], lim
           if (s) s[1] = offset[c]; else spans.set(k, [offset[c], offset[c]]);
         }
         const rects: Rect[] = [];
-        for (const [k, [a, b]] of spans) {
-          const it = pg.items[k], len = Math.max(1, it.str.length), pad = Math.max(1, it.height * 0.12);
-          rects.push({ x: it.x + (it.width * a) / len - pad, y: it.y - it.height * 0.08, w: (it.width * (b - a + 1)) / len + 2 * pad, h: it.height * 1.24 });
-        }
+        for (const [k, [a, b]] of spans) rects.push(runBox(pg.items[k], a, b));
         if (rects.length) out.push({ page: pi + 1, kind, text: m[0].replace(/\s+/g, ' '), rects });
-        if (out.length >= limit) return;
+        if (out.length >= limit) return out;
       }
     }
-  });
+  }
   return out;
 }
+
+/**
+ * The box covering characters `a` to `b` of a run. Upright runs are placed by their top edge; a rotated run
+ * (pdf.js reports its angle) starts at its baseline and runs along its angle, so the box is the upright
+ * rectangle around the turned glyphs.
+ */
+export function runBox(it: TextItem, a: number, b: number): Rect {
+  const len = Math.max(1, it.str.length), pad = Math.max(1, it.height * 0.12);
+  const angle = it.angle ?? 0;
+  if (!angle) return { x: it.x + (it.width * a) / len - pad, y: it.y - it.height * 0.08, w: (it.width * (b - a + 1)) / len + 2 * pad, h: it.height * 1.24 };
+  // Along the text and towards the top of the letters, in page coordinates with y pointing down.
+  const ux = Math.cos(angle), uy = Math.sin(angle), vx = Math.sin(angle), vy = -Math.cos(angle);
+  const s0 = (it.width * a) / len - pad, s1 = (it.width * (b + 1)) / len + pad;
+  const t0 = -it.height * 0.16, t1 = it.height * 1.08;
+  const xs: number[] = [], ys: number[] = [];
+  for (const s of [s0, s1]) for (const t of [t0, t1]) { xs.push(it.x + s * ux + t * vx); ys.push(it.y + s * uy + t * vy); }
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/** The device search caps the list at this many matches and says so. */
+export const DEVICE_LIMIT = 5000;
 
 export interface Found extends FindResult { engine: 'backend' | 'device' }
 /** Find text on the backend when it is running (exact letter positions), otherwise on this device. */
@@ -115,7 +141,8 @@ export async function findText(bytes: Uint8Array, queries: Query[], engine: Engi
   try {
     const pages: { items: TextItem[] }[] = [];
     for (let i = 1; i <= pdf.numPages; i++) { signal?.throwIfAborted(); pages.push(await J.pageItems(await pdf.getPage(i))); }
-    return { matches: deviceFind(pages, queries), unread_pages: [], truncated: false, engine: 'device' };
+    const matches = deviceFind(pages, queries, DEVICE_LIMIT + 1);
+    return { matches: matches.slice(0, DEVICE_LIMIT), unread_pages: [], truncated: matches.length > DEVICE_LIMIT, engine: 'device' };
   } finally { await J.closePdf(pdf); }
 }
 

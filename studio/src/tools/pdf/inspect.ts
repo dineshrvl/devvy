@@ -235,7 +235,7 @@ export default defineTool({
         notes: [
           'JPEG pictures are saved as their original data, with no quality loss. Everything else is saved as PNG.',
           'An embedded image is the raw picture, not what you see on the page: it may be rotated, uncropped or split into strips, and text or drawings laid over it are not part of it.',
-          'If no embedded image can be saved, including when the PDF has none, the pages are rendered as PNG at the chosen resolution instead.',
+          'If no embedded image can be saved, including when the PDF has none, the pages are rendered as PNG at the chosen resolution instead, up to the first 300 pages.',
           'Pictures narrower or shorter than the minimum size are skipped. Set it to 0 to keep everything.',
           'Password-protected PDFs must be unlocked first (Unlock in PDF Security and Size).',
         ],
@@ -270,12 +270,14 @@ export default defineTool({
           } else if (ctx.opt.how === 'extract') saved = 'Skipped (small)';
           rows.push([`${img.ref.objectNumber} ${img.ref.generationNumber}`, img.width, img.height, img.colorSpace.name, img.bpc, img.filters.join(', ') || 'None', img.hasAlpha ? 'Yes' : 'No', formatBytes(img.bytes), saved]);
         }
-        let rendered = false;
+        let rendered = false, capped = 0;
         if (!files.length) {
           const J = await import('./_pdfjs');
           const view = await J.openPdf(f);
           const scale = Math.min(600, Math.max(36, Number(ctx.opt.dpi) || 150)) / 72;
-          for (let i = 1; i <= view.numPages; i++) {
+          const { MAX_PAGE_PICTURES } = await import('./_limits');
+          capped = view.numPages > MAX_PAGE_PICTURES ? view.numPages : 0;
+          for (let i = 1; i <= Math.min(view.numPages, MAX_PAGE_PICTURES); i++) {
             ctx.signal.throwIfAborted();
             files.push({ blob: await canvasBlob(await J.renderPage(await view.getPage(i), scale), 'png'), filename: `${base}-page-${String(i).padStart(3, '0')}.png` });
           }
@@ -284,6 +286,7 @@ export default defineTool({
         }
         return { kind: 'multi', parts: [
           { title: rendered ? 'Page pictures' : `Images (${files.length})`, output: { kind: 'files', files } },
+          ...(capped ? [{ title: 'Note', output: { kind: 'kv' as const, rows: [{ label: 'Pages rendered', value: `The first ${files.length} of ${capped.toLocaleString('en-US')}`, hint: 'Pictures of more pages than this would not fit in the memory of a browser tab. Split the PDF and render each part.' }] } }] : []),
           { title: 'Embedded images', output: { kind: 'table', columns: ['Object', 'Width', 'Height', 'Colour space', 'Bits', 'Compression', 'Transparency', 'Stored size', 'Saved as'], rows, filename: 'images.csv' } },
         ] };
       } },

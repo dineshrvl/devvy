@@ -136,5 +136,12 @@ describe('cron builder helpers', () => {
     expect(() => convertFlavour('0 0 13 * 5', 'quartz')).toThrow(/either/);
     // The converted schedule runs at the same times.
     expect(runs(convertFlavour('30 8 * * 1-5', 'quartz'), 6)).toEqual(runs('30 8 * * 1-5', 6));
+    // Unix Sunday is 0 or 7: a range ending on 7 is not collapsed to one day.
+    expect(convertFlavour('0 9 * * 0-7', 'quartz')).toBe('0 0 9 ? * 1-7');
+    expect(convertFlavour('0 9 * * 5-7', 'quartz')).toBe('0 0 9 ? * 6-7,1');
+    expect(convertFlavour('0 9 * * 6-7', 'aws')).toBe('0 9 ? * 7,1 *');
+    expect(convertFlavour('0 9 * * 1-7/2', 'quartz')).toBe('0 0 9 ? * 1,2,4,6');
+    for (const e of ['0 9 * * 0-7', '0 9 * * 5-7', '0 9 * * 6-7', '0 9 * * 1-7/2', '0 9 * * 7'])
+      expect(runs(convertFlavour(e, 'quartz'), 9), e).toEqual(runs(e, 9));
   });
 });

@@ -5,6 +5,7 @@
 import { Cron } from 'croner';
 import cronstrue from 'cronstrue';
 import { isReference, isSecretField, scrubSecrets } from '@/lib/connections';
+import { authHeaders } from '@/observe/transport';
 
 /* ------------------------------------------------------------------------------------------ */
 /* Text and time                                                                               */
@@ -595,7 +596,7 @@ export type FieldKind = 'text' | 'secret' | 'number' | 'select' | 'url';
 export interface ConnField { id: string; label: string; kind: FieldKind; placeholder?: string; hint?: string; choices?: string[]; def?: string | number }
 export interface ConnCategory { id: string; name: string; key: string; icon: string; single?: boolean; usedBy: string; about: string; fields: ConnField[] }
 
-const TOKEN: ConnField = { id: 'token', label: 'Token', kind: 'secret', placeholder: 'Bearer token, or {{variable}}', hint: 'Sent as Authorization: Bearer <token>. Leave empty when the endpoint needs none.' };
+const TOKEN: ConnField = { id: 'token', label: 'Token', kind: 'secret', placeholder: 'Bearer token, or {{variable}}', hint: 'Sent as Authorization: Bearer <token>. Write "Basic ...", "ApiKey ..." or "Token ..." to send that scheme as written, or user:password for basic auth. Leave empty when the endpoint needs none.' };
 
 /** Every connection type. Keys and field ids are the ones devvy v1 wrote, so stored connections keep working. */
 export const CONNECTION_CATEGORIES: ConnCategory[] = [
@@ -719,7 +720,8 @@ export function parseHeadersJson(text: string | Record<string, unknown>): { ok: 
 
 export interface ConnTestRequest { url: string; headers: Record<string, string>; what: string }
 const trimUrl = (u: unknown) => String(u ?? '').trim().replace(/\/+$/, '');
-const bearer = (token: unknown): Record<string, string> => (String(token ?? '').trim() ? { Authorization: `Bearer ${String(token).trim()}` } : {});
+/** The token field is read the way the screens that use the connection read it: "Bearer x", "Basic x", "ApiKey x", "user:password" or a bare token. */
+const bearer = (token: unknown): Record<string, string> => authHeaders(String(token ?? ''));
 
 /**
  * The read-only GET that checks a connection (values already resolved). Null when the type has
@@ -741,7 +743,7 @@ export function connectionTestRequest(categoryId: string, item: Record<string, a
       const fmt = item.requestFormat ?? item.provider;
       if (fmt === 'ollama') return { url: `${api}/tags`, headers: {}, what: 'installed models' };
       if (fmt === 'anthropic') return String(item.apiKey ?? '').trim() ? { url: `${api}/models`, headers: { 'x-api-key': String(item.apiKey).trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, what: 'model list' } : null;
-      if (fmt === 'openai') return { url: `${api}/models`, headers: bearer(item.apiKey), what: 'model list' };
+      if (fmt === 'openai') return { url: `${api}/models`, headers: String(item.apiKey ?? '').trim() ? { Authorization: `Bearer ${String(item.apiKey).trim()}` } : {}, what: 'model list' };
       return null;
     }
     default: return null;

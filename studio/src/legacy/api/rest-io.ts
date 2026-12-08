@@ -452,8 +452,15 @@ export function authRefsOf(secrets: Partial<Secrets>): Partial<Secrets> {
 const COLLECTION_VARS_KEY = 'devvy:rest:collection-vars';
 const memoryVars: Record<string, string> = {};
 const SECRET_VAR_NAME = /(token|secret|password|passwd|api[-_]?key|apikey|authorization|credential|cookie|session|signature|private)/i;
+/** Whole words that mark a credential, matched as a word of the name so that "monkey" or "author" are not caught. */
+const SECRET_VAR_WORD = new Set(['key', 'keys', 'auth', 'bearer', 'pwd', 'pass', 'creds', 'jwt']);
 /** Variables with names that look like credentials are kept in memory only, like other secrets. */
-export const isSecretVarName = (name: string) => SECRET_VAR_NAME.test(name ?? '');
+export const isSecretVarName = (name: string) => {
+  const n = String(name ?? '');
+  if (SECRET_VAR_NAME.test(n)) return true;
+  // "apiKey" -> api key, "x-api-key" -> x api key, "AUTH_HEADER" -> auth header
+  return n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).some((w) => SECRET_VAR_WORD.has(w));
+};
 export function loadCollectionVars(): Record<string, string> {
   const stored = read<any>(COLLECTION_VARS_KEY, {});
   return { ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}), ...memoryVars };

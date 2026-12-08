@@ -4,7 +4,7 @@ import { Badge, Button, Icon, IconButton, Segmented, Select, TextInput } from '~
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
 import {
-  convertFlavour, deviceZone, explainCron, fieldBounds, fieldShape, FIELD_LABEL, FLAVOUR_NAME, formatIn, LAYOUT, parseCron, setField, shapeToField, sundayIsOne, untilText,
+  convertFlavour, deviceZone, posixProblem, explainCron, fieldBounds, fieldShape, FIELD_LABEL, FLAVOUR_NAME, formatIn, LAYOUT, parseCron, setField, shapeToField, sundayIsOne, untilText,
   type CronInfo, type FieldKey, type FieldShape, type Flavour,
 } from './_cron';
 
@@ -152,7 +152,7 @@ export default function CronView(_: ToolViewProps) {
   const applyPreset = (p: string) => set({ expr: active === 'seconds' ? `0 ${p}` : p });
   const gap = info && info.next.length > 1 ? info.next[1].getTime() - info.next[0].getTime() : 0;
   const snippets = info ? [
-    ...(info.flavour === 'unix' ? [['crontab', `${info.expression} /path/to/command`], ['GitHub Actions', `on:\n  schedule:\n    - cron: '${info.expression}'`], ['Kubernetes CronJob', `spec:\n  schedule: "${info.expression}"${zone !== 'UTC' ? `\n  timeZone: "${zone}"` : ''}`]] : []),
+    ...(info.flavour === 'unix' && !posixProblem(info.expression) ? [['crontab', `${info.expression} /path/to/command`], ['GitHub Actions', `on:\n  schedule:\n    - cron: '${info.expression}'`], ['Kubernetes CronJob', `spec:\n  schedule: "${info.expression}"${zone !== 'UTC' ? `\n  timeZone: "${zone}"` : ''}`]] : []),
     ...(info.flavour === 'seconds' ? [['Spring @Scheduled', `@Scheduled(cron = "${info.expression}"${zone ? `, zone = "${zone}"` : ''})`], ['node-cron', `cron.schedule('${info.expression}', task${zone ? `, { timezone: '${zone}' }` : ''});`]] : []),
     ...(info.flavour === 'quartz' ? [['Quartz', `CronScheduleBuilder.cronSchedule("${info.expression}").inTimeZone(TimeZone.getTimeZone("${zone}"))`], ['Spring @Scheduled', `@Scheduled(cron = "${info.expression}", zone = "${zone}")`]] : []),
     ...(info.flavour === 'aws' ? [['EventBridge', `cron(${info.expression})`], ['AWS CLI', `aws events put-rule --name my-rule --schedule-expression "cron(${info.expression})"`]] : []),
@@ -259,6 +259,9 @@ export default function CronView(_: ToolViewProps) {
                   ))}
                 </div>
 
+                {info.flavour === 'unix' && posixProblem(info.expression) && (
+                  <div role="note" data-testid="cron-posix-note" className="rounded-lg border border-line px-3 py-2 text-xs text-fg-muted">No GitHub Actions, crontab or Kubernetes snippet: {posixProblem(info.expression)}</div>
+                )}
                 {snippets.length > 0 && (
                   <div className="overflow-hidden rounded-lg border border-line">
                     <div className="flex h-8 items-center border-b border-line bg-panel px-3"><span className="eyebrow">Use it in</span></div>

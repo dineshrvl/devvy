@@ -169,6 +169,25 @@ describe('views', () => {
     expect(el.textContent).toContain('Working day starts');
     expect(el.textContent).toContain('Skip weekends');
   });
+  it('sounds the countdown when a background tab is woken after the date, even minutes late', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2030, 0, 1, 11, 59, 50));
+    const shown: string[] = [];
+    vi.stubGlobal('Notification', Object.assign(function (this: any, title: string) { shown.push(title); }, { permission: 'granted' }));
+    localStorage.setItem('devvy:clocks:target', JSON.stringify({ title: 'Launch', when: '2030-01-01T12:00' }));
+    localStorage.setItem('devvy:clocks:notify', 'true');
+    localStorage.setItem('devvy:clocks:sound', 'false');
+    try {
+      mount(<ClocksView tabId="t" fullscreen={false} entry="countdown-timer" />);
+      expect(shown).toEqual([]);
+      // A background tab's timers barely run: the clock moves on by two minutes and the page is shown again.
+      vi.setSystemTime(new Date(2030, 0, 1, 12, 2, 0));
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(shown).toEqual(['Launch: it is time']);
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(shown).toHaveLength(1);
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
   it('explains when notifications cannot be used', async () => {
     vi.stubGlobal('Notification', undefined);
     const el = mount(<ClocksView tabId="t" fullscreen={false} entry="timer" />);

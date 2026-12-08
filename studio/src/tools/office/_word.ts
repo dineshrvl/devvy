@@ -291,7 +291,9 @@ export async function docxText(pkg: Pkg, o: TextOptions = {}): Promise<string> {
   const story = async (path: string, rootName: string, label: string) => {
     const d = await pkg.xml(path);
     if (!d) return;
-    const lines = plainText(d.documentElement.localName === rootName ? d.documentElement : d.documentElement, o);
+    // The story's own element (w:hdr or w:ftr); when the part wraps it, as a markup-compatibility block does, the first one.
+    const root = d.documentElement.localName === rootName ? d.documentElement : els(d, W, rootName)[0] ?? d.documentElement;
+    const lines = plainText(root, o);
     if (lines.some((l) => l.trim())) sections.push(`[${label}]\n${lines.join('\n').trim()}`);
   };
   if (o.headers) for (const p of pkg.paths(/^word\/header[^/]*\.xml$/)) await story(p, 'hdr', 'Header');
