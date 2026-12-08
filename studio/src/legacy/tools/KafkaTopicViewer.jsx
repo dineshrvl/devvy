@@ -5,7 +5,7 @@ import {
   Segmented, Select, Switch, TextInput, Toolbar, cn, downloadText, formatBytes,
 } from '@/kit';
 import { CONNECTION_KEYS } from '@/lib/connections';
-import { KafkaRest, filterMessages, pretty, produceConfirmation, toCsv, toJson, toNdjson } from '@/observe/kafka';
+import { KafkaRest, filterMessages, newestFirst, pretty, produceConfirmation, toCsv, toJson, toNdjson } from '@/observe/kafka';
 import { ConfirmProvider, useConfirm } from '@/devops/ui';
 import { ConnectionSelect, EndpointProblem, MissingConnVars, NotConfigured, useConnection, useTabData, ViaBadge } from '@/observe/ui';
 
@@ -143,6 +143,8 @@ function KafkaTopicViewerInner({ tab, setTabs }) {
   };
 
   const shown = useMemo(() => filterMessages(messages, { text: data.search, in: data.searchIn ?? 'any', jsonPath: data.jsonPath }), [messages, data.search, data.searchIn, data.jsonPath]);
+  // Newest first across partitions (by timestamp where the proxy sends one), at most SHOW rows.
+  const listed = useMemo(() => newestFirst(shown).slice(0, SHOW), [shown]);
   const visibleTopics = useMemo(() => (topics ?? []).filter((t) => (showInternal || !t.internal) && t.name.toLowerCase().includes(topicFilter.toLowerCase())), [topics, topicFilter, showInternal]);
   const hasTime = messages.some((m) => m.timestamp !== undefined);
   const totalMessages = detail ? detail.partitions.reduce((n, p) => n + Math.max(0, (p.end ?? 0) - (p.beginning ?? 0)), 0) : null;
@@ -255,7 +257,7 @@ function KafkaTopicViewerInner({ tab, setTabs }) {
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {shown.slice(-SHOW).reverse().map((m) => {
+                                  {listed.map((m) => {
                                     const id = `${m.partition}:${m.offset}`;
                                     return (
                                       <tr key={id} onClick={() => setPicked(m)} className={cn('cursor-pointer border-b border-line align-top', picked && `${picked.partition}:${picked.offset}` === id ? 'bg-accent/10' : 'hover:bg-hover')}>

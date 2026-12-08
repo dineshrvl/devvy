@@ -87,6 +87,17 @@ export function filterMessages(messages: KafkaMessage[], f: MessageFilter): Kafk
   });
 }
 
+/**
+ * Messages for the list, newest first. Batches arrive partition by partition, so arrival order is not time order:
+ * messages with a timestamp are ordered by it across partitions; ties, and proxies that send no timestamps, keep
+ * the arrival order (latest arrival first).
+ */
+export function newestFirst(messages: KafkaMessage[]): KafkaMessage[] {
+  return messages.map((m, i) => ({ m, i }))
+    .sort((a, b) => ((b.m.timestamp ?? -Infinity) - (a.m.timestamp ?? -Infinity)) || b.i - a.i)
+    .map((x) => x.m);
+}
+
 const exportRow = (m: KafkaMessage) => ({
   topic: m.topic, partition: m.partition, offset: m.offset,
   ...(m.timestamp !== undefined ? { timestamp: new Date(m.timestamp).toISOString() } : {}),
