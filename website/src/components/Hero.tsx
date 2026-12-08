@@ -53,12 +53,10 @@ export function Hero() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · macOS · Linux · VS Code
           </a>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
-            Your data never leaves your machine. <span className="text-accent">Your workbench does the rest.</span>
+            Your data never leaves <span className="text-accent">your machine.</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            Files, API calls, secrets and automations are handled on your own computer, in the desktop app or your
-            code editor. Chain steps into workflows and run them on a schedule, all locally. No account, and nothing
-            you work on is kept on our servers.
+          <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
+            Files, APIs and workflows, handled on your own computer. No account, nothing on our servers.
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
