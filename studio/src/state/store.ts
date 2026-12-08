@@ -9,6 +9,7 @@ import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, t
 import { hostInstance, hostTool, inHost, isSingleToolView } from '~/platform/host';
 import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
 import { cleanAccess, defaultAccess, type AccessState } from '~/access/policy';
+import { setActiveToolLookup } from '~/platform/files';
 
 export interface ModeValues { input: Record<string, string>; opt: OptValues }
 export interface Tab {
@@ -389,3 +390,6 @@ export const tabFiles = {
   subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
 };
 const EMPTY: Record<string, File[]> = {};
+
+// "Open in a full window" opens the tool on screen (platform/files.ts cannot import this store: it is in the first download).
+setActiveToolLookup(() => { const { tabs, activeTabId } = useStore.getState(); const t = tabs.find((x) => x.id === activeTabId); return t ? (t.entry ?? t.toolId) : undefined; });

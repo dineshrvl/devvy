@@ -25,6 +25,7 @@ fi
 (cd "$root/studio" && \
   VITE_HOSTED=1 VITE_SITE_URL="$SITE_URL" VITE_BACKEND_URL="$APP_URL" \
   VITE_SUPABASE_URL="${SUPABASE_URL:-}" VITE_SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" npx vite build)
+(cd "$root/studio" && node scripts/perf/budget.mjs dist)  # the same load budget the extension publish checks
 cp -r "$root/studio/dist" "$out/app"
 rm -f "$out/site/_headers" "$out/app/_headers"   # Cloudflare's format; Caddy sets the headers instead
 echo "Built: $(du -sh "$out/site" | cut -f1) website, $(du -sh "$out/app" | cut -f1) app in $out"
