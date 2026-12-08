@@ -6,8 +6,10 @@
  *   system keychain), one source of truth shared by the desktop app and the VS Code extension;
  * - VS Code with no engine running: the editor's secret storage (also the system keychain). Once the
  *   engine is up (platform/persist.ts connects), its values move into the engine's store;
- * - the web app: no keychain. Values stay in this browser's storage as before, unless the visitor
- *   chooses to keep them in memory only (`setMemoryOnly`); the Variables page says so.
+ * - the web app paired with Devvy on this computer (platform/localEngine.ts): that engine's store,
+ *   like the desktop app, once the pairing is confirmed (`engineReachable`);
+ * - the web app without a paired engine: no keychain. Values stay in this browser's storage as before,
+ *   unless the visitor chooses to keep them in memory only (`setMemoryOnly`); the Variables page says so.
  *
  * At start (main.tsx, before the app loads) the values are read into memory (core/secretValues.ts),
  * so tools see them from the first render. If that takes longer, a {{secret}} counts as missing until
@@ -28,6 +30,7 @@ import {
 } from '~/core/secretValues';
 import { engineSecrets, hostSecrets, type SecureBackend } from '~/platform/secureStore';
 import { onPersistConnected, persistConnected, requestCompact } from '~/platform/persist';
+import { localEngineActive, useLocalEngine } from '~/platform/localEngine';
 
 export interface EnvStore {
   getState(): { envs: Environment[] };
@@ -74,10 +77,24 @@ const errText = (e: unknown) => (e as Error)?.message || String(e);
 export const newSid = () => `v.${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('')}`;
 const newRev = () => (lastRev = Math.max(Date.now(), lastRev + 1));
 
+/**
+ * The engine's store can be used: saved data reached it (desktop app, VS Code), or this web page is
+ * paired with Devvy on this computer (the web app keeps no saved data in the engine, so persistence
+ * never connects there).
+ */
+export const engineReachable = (): boolean => persistConnected() || localEngineActive();
+
+/** Told when the engine becomes reachable either way. */
+export function onEngineReachable(f: () => void): () => void {
+  const offPersist = onPersistConnected(f);
+  const offPaired = useLocalEngine.subscribe((s, prev) => { if (s.status === 'connected' && prev.status !== 'connected') f(); });
+  return () => { offPersist(); offPaired(); };
+}
+
 function defaults(): Required<SecretsOptions> {
   return {
     hosted: false, inHost: false, engine: engineSecrets, host: hostSecrets,
-    engineUp: persistConnected, onEngineUp: onPersistConnected, compact: requestCompact, flushDelayMs: 300,
+    engineUp: engineReachable, onEngineUp: onEngineReachable, compact: requestCompact, flushDelayMs: 300,
   };
 }
 cfg = defaults();

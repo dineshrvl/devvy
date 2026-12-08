@@ -274,3 +274,19 @@ describe('on the web app (no keychain)', () => {
     expect(saved()).toContain(SECRET);
   });
 });
+
+describe('the web app paired with Devvy on this computer', () => {
+  it('uses the engine store once the pairing is connected', async () => {
+    const { engineReachable, onEngineReachable } = await import('./secrets');
+    const { useLocalEngine } = await import('~/platform/localEngine');
+    const seen = vi.fn();
+    const off = onEngineReachable(seen);
+    useLocalEngine.getState().set({ status: 'checking' });
+    expect(engineReachable()).toBe(false);
+    useLocalEngine.getState().set({ status: 'connected', port: 47700 });
+    expect(engineReachable()).toBe(true);
+    expect(seen).toHaveBeenCalledTimes(1);
+    off();
+    useLocalEngine.getState().set({ status: 'off', port: null });
+  });
+});
