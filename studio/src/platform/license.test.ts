@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Mode, Tool } from '~/core/types';
-import { DEFAULT_FEATURES, can, needsPro, planOf, unlocked, type LicenceStatus } from './license';
+import { DEFAULT_FEATURES, POLICY_VERSION, can, needsPro, planOf, unlocked, type LicenceStatus } from './license';
 
 const policy = JSON.parse(readFileSync(resolve(__dirname, '../../../backend/licensing/policy.json'), 'utf8'));
 const status = (over: Partial<LicenceStatus>): LicenceStatus => ({
@@ -50,5 +50,15 @@ describe('plans', () => {
     expect(planOf(s)).toBe('enterprise');
     expect(can(s, 'batch')).toBe(true);
     expect(can(s, 'mcp')).toBe(true);
+  });
+});
+
+describe('a policy from an older engine', () => {
+  it('matches the version in policy.json', () => { expect(POLICY_VERSION).toBe(policy.version); });
+  it('does not lock tools: every tool is free since version 6', () => {
+    const tool = { id: 'grpc-tester', category: 'api' } as Tool;
+    const old = { version: 5, categories: ['api'], tools: ['grpc-tester'], modes: [], all_backend_modes: true };
+    expect(needsPro(old, tool)).toBe(false);
+    expect(needsPro({ ...old, version: 7 }, tool)).toBe(true);
   });
 });

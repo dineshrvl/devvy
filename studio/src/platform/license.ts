@@ -59,8 +59,16 @@ export const useLicence = create<LicenceState>((set) => ({
 }));
 
 /** Whether a screen, or one tool inside it, is Pro under the current policy. */
+/**
+ * The policy version this app was built with (backend/licensing/policy.json). From version 6 on no
+ * tool is paid; an older engine still on the machine (an old desktop app) sends a policy that locked
+ * whole categories. Its tool locks are ignored: a tool is never more locked than this app says.
+ */
+export const POLICY_VERSION = 7;
+const FIRST_ALL_FREE = 6;
+
 export function needsPro(policy: LicencePolicy | undefined, tool: Tool, mode?: Mode): boolean {
-  if (!policy) return false;
+  if (!policy || (policy.version ?? 0) < FIRST_ALL_FREE) return false;
   if (policy.categories.includes(tool.category) || policy.tools.includes(tool.id)) return true;
   if (mode) return policy.modes.includes(mode.id) || (policy.all_backend_modes && mode.runsOn === 'backend');
   return false;
