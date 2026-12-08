@@ -17,7 +17,7 @@ function Field({ spec, value, onChange, wide }: { spec: OptionSpec; value: any; 
   if (spec.kind === 'toggle') {
     return (
       <div className={cn('flex items-start justify-between gap-3', wide && 'sm:col-span-2')}>
-        <label htmlFor={id} className="cursor-pointer select-none">
+        <label htmlFor={id} className="min-w-0 cursor-pointer select-none break-words">
           <div className="text-xs text-fg">{spec.label}</div>
           {spec.help && <div className="text-2xs text-fg-subtle">{spec.help}</div>}
         </label>
@@ -29,8 +29,9 @@ function Field({ spec, value, onChange, wide }: { spec: OptionSpec; value: any; 
   return (
     <div className={cn('min-w-0', span)}>
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="truncate text-xs text-fg-muted">{spec.label}</label>
-        {spec.kind === 'range' && <span className="font-mono text-2xs text-fg">{value}{spec.unit ?? ''}</span>}
+        {/* A long label wraps (at spaces, or anywhere in a long word) rather than being cut off. */}
+        <label htmlFor={id} className="min-w-0 break-words text-xs text-fg-muted [overflow-wrap:anywhere]">{spec.label}</label>
+        {spec.kind === 'range' && <span className="shrink-0 font-mono text-2xs text-fg">{value}{spec.unit ?? ''}</span>}
       </div>
       {spec.kind === 'text' && (spec.multiline
         ? <textarea id={id} value={value ?? ''} placeholder={spec.placeholder} spellCheck={false} rows={3}
