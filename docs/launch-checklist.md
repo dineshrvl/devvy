@@ -34,7 +34,7 @@ Status as of 8 December 2026. **Owner** marks what only you can do.
      Update release. **Tell me**: I switch the website's macOS entry from "Coming soon" to the
      download, and add the engine zip to the extension's manifest.
    - Unsigned: the first open needs right-click → Open (see [testing-desktop.md](testing-desktop.md)).
-5. **Open VSX (Cursor, Windsurf, VSCodium).** Wait for the namespace claim you filed at
+5. **Open VSX (Cursor, Windsurf, VSCodium).** Wait for the namespace claim you filed at (done: published 2.0.263420311)
    github.com/EclipseFdn/open-vsx.org to be approved. **Tell me**: I mark it listed on the website and
    Cursor users get updates automatically. Until then, install the .vsix by hand.
 6. **Search engines.** Add thedevvy.com to Google Search Console and Bing Webmaster Tools (DNS TXT
@@ -95,7 +95,7 @@ The first audience can start without 3–7 if they get free use or free Pro keys
 |---|---|---|---|
 | 9 | Google, Microsoft and Dropbox sign-in apps | **Owner**, then me | You register the apps (the privacy page URL is ready: thedevvy.com/privacy.html); I wire in the IDs. Until then, Cloud files and Sheets sync can't sign in |
 | 10 | Code signing | **Owner**, then me | Windows certificate (about $70–300/year) removes SmartScreen. Apple Developer ID ($99/year) removes the Gatekeeper warning and allows notarisation |
-| 11 | Publish the extension to the VS Code Marketplace and Open VSX | Done / waiting | Live on the Marketplace (publisher Devvy); Open VSX waits for the namespace claim (to-do 5) |
+| 11 | Publish the extension to the VS Code Marketplace and Open VSX | Done / waiting | Live on the Marketplace (publisher Devvy); Open VSX waits for the namespace claim (to-do 5) | (done: published 2.0.263420311)
 | 12 | Engine extras on first use: ffmpeg, Tesseract, LibreOffice, background-removal model | Me | Today the media, OCR and Office tools need these installed separately |
 | 13 | macOS builds in CI | Me, once 2 is done | Today the .dmg is built on your Mac |
 | 14 | Auto-update of the desktop app (signed updates) | Me | Today the app shows "update available" with a link |
