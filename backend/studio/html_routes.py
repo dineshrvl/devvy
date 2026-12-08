@@ -12,9 +12,11 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+
+from . import outbound
 
 router = APIRouter(prefix="/html")
 
@@ -64,8 +66,17 @@ async def engine():
     return {"available": find_browser() is not None}
 
 
+def network_allowed(scope: Optional[dict]) -> bool:
+    """Whether the document may fetch from the network while it renders. Off on the public server
+    and for paired websites (a document could otherwise load pages from the user's own network,
+    outbound.py), and wherever STUDIO_HTML_NETWORK=0."""
+    if os.environ.get("STUDIO_HTML_NETWORK", "1") == "0":
+        return False
+    return not outbound.restricted(scope)
+
+
 @router.post("/to-pdf")
-async def to_pdf(req: HtmlToPdf):
+async def to_pdf(req: HtmlToPdf, request: Request):
     browser = find_browser()
     if not browser:
         raise HTTPException(501, "No browser engine found on the backend. Install Google Chrome or Chromium, or set CHROME_PATH.")
@@ -99,9 +110,10 @@ async def to_pdf(req: HtmlToPdf):
             f"--user-data-dir={Path(work) / 'profile'}",
             f"--print-to-pdf={out}",
         ]
-        if os.environ.get("STUDIO_HTML_NETWORK", "1") == "0":
-            # Hosted deployments: stop documents from fetching anything over the network.
-            args.append("--host-resolver-rules=MAP * ~NOTFOUND")
+        if not network_allowed(request.scope):
+            # No name resolves, and everything else (addresses written as numbers, localhost) goes to a
+            # proxy that does not exist, so the document cannot fetch anything over the network.
+            args += ["--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=127.0.0.1:1", "--proxy-bypass-list=<-loopback>"]
         if os.environ.get("STUDIO_CHROME_NO_SANDBOX") == "1":
             args.append("--no-sandbox")
         args.append(src.as_uri())

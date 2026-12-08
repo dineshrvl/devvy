@@ -160,3 +160,16 @@ def test_one_matrix_product_for_the_pdf_tools():
     from studio import ocr_routes, pdf_routes
     assert ocr_routes._mul is pdf_routes._mul
     assert ocr_routes.text_layer_matrix((0, 0, 612, 792), 0, 1224, 1584) == (0.5, 0, 0, 0.5, 0, 0)
+
+
+def test_html_to_pdf_renders_offline_for_restricted_callers(monkeypatch):
+    from studio import html_routes
+    monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
+    monkeypatch.delenv("STUDIO_HTML_NETWORK", raising=False)
+    assert html_routes.network_allowed({"devvy_auth": "key"})
+    assert not html_routes.network_allowed({"devvy_auth": "pair"})
+    monkeypatch.setenv("STUDIO_HTML_NETWORK", "0")
+    assert not html_routes.network_allowed({"devvy_auth": "key"})
+    monkeypatch.delenv("STUDIO_HTML_NETWORK")
+    monkeypatch.setenv("DEVVY_PUBLIC", "1")
+    assert not html_routes.network_allowed({})
