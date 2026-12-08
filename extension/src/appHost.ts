@@ -61,9 +61,9 @@ export class AppHost implements vscode.Disposable {
   private page(appRoot: vscode.Uri): string {
     indexHtmlCache ??= require('node:fs').readFileSync(path.join(appRoot.fsPath, 'index.html'), 'utf8') as string;
     const s = settings();
-    // The engine in use (its address and key), else the configured address as before.
+    // The engine in use (its address and key), else the configured address (never an old engine there).
     const conn = engine().current;
-    this.pageBackend = { url: conn?.url ?? s.backendUrl, key: conn?.key };
+    this.pageBackend = { url: engine().pageBackendUrl(), key: conn?.key };
     return buildPage({
       indexHtml: indexHtmlCache,
       appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),

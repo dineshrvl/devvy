@@ -74,7 +74,7 @@ export async function runText(context: vscode.ExtensionContext, slug: string, te
   const core = loadCore();
   // The engine in use (with its key), else the configured address as before.
   const conn = engine().current;
-  core.setBackendUrl(conn?.url ?? settings().backendUrl, conn?.key);
+  core.setBackendUrl(engine().pageBackendUrl(), conn?.key);
   const r = await core.run({ slug, text });
   if (r.ok) return r.output;
   if (r.idle) return { idle: r.error };

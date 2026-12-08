@@ -129,6 +129,101 @@ export async function healthy(url: string, timeoutMs = 1500, f: typeof fetch = f
   try { return (await f(`${url}/api/`, { signal: AbortSignal.timeout(timeoutMs) })).ok; } catch { return false; }
 }
 
+/**
+ * The lowest health-check `api` level a backend at a known address must report to be used
+ * (backend/server.py ENGINE_API). Older backends, such as the one the removed Devvy desktop app
+ * left running on 127.0.0.1:8001, answer the health check without it and run an old policy.
+ */
+export const MIN_ENGINE_API = 2;
+
+export interface Probe { ok: boolean; engine?: string; version?: string; api?: number }
+
+/** GET <url>/api/ (no key): whether it answers, and which engine it says it is. */
+export async function probe(url: string, timeoutMs = 1500, f: typeof fetch = fetch): Promise<Probe> {
+  try {
+    const r = await f(`${url}/api/`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) return { ok: false };
+    let j: Record<string, unknown> = {};
+    try { j = await r.json() as Record<string, unknown>; } catch { /* not JSON: an unknown server */ }
+    return {
+      ok: true,
+      engine: typeof j.engine === 'string' ? j.engine : undefined,
+      version: typeof j.version === 'string' ? j.version : undefined,
+      api: typeof j.api === 'number' ? j.api : undefined,
+    };
+  } catch { return { ok: false }; }
+}
+
+/** A Devvy engine of this generation (not an old or foreign backend that happens to answer). */
+export const isCurrentEngine = (p: Probe): boolean => p.ok && p.engine === 'devvy' && (p.api ?? 0) >= MIN_ENGINE_API;
+
+/**
+ * Proxy variables for the engine process: the ones already in the environment win; else VS Code's
+ * http.proxy (and http.noProxy). Loopback is always left out, so the engine never sends its own
+ * calls to 127.0.0.1 through a proxy. Native gRPC, the HTTP client and downloads in the engine
+ * read these (backend/studio/grpc_proxy.py).
+ */
+export function proxyEnv(env: NodeJS.ProcessEnv, httpProxy?: string, noProxy: string[] = []): Record<string, string> {
+  const out: Record<string, string> = {};
+  const has = (n: string) => !!(env[n] || env[n.toUpperCase()]);
+  const proxy = (httpProxy || '').trim();
+  if (proxy && !has('https_proxy') && !has('http_proxy') && !has('grpc_proxy')) {
+    out.HTTPS_PROXY = out.https_proxy = out.HTTP_PROXY = out.http_proxy = proxy;
+  }
+  if (proxy || has('https_proxy') || has('http_proxy') || has('grpc_proxy')) {
+    const current = env.NO_PROXY || env.no_proxy || '';
+    const list = [...current.split(','), ...noProxy, 'localhost', '127.0.0.1', '::1'].map((s) => s.trim()).filter(Boolean);
+    out.NO_PROXY = out.no_proxy = [...new Set(list)].join(',');
+  }
+  return out;
+}
+
+/** The last lines a process printed, for error messages. */
+export class Tail {
+  private lines: string[] = [];
+  constructor(private readonly max = 15) {}
+  push(text: string) { for (const l of text.split(/\r?\n/)) if (l.trim()) { this.lines.push(l.trim()); if (this.lines.length > this.max) this.lines.shift(); } }
+  text(n = 4): string { return this.lines.slice(-n).join(' | ').slice(0, 600); }
+}
+
+/**
+ * Rename a folder, retrying for a while: on Windows an antivirus scan of freshly unpacked files
+ * makes a rename fail with EPERM, EBUSY or EACCES for a few seconds. Falls back to copying.
+ */
+export async function moveDir(from: string, to: string, tries = 20, waitMs = 500): Promise<void> {
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(from, to); return; } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (!['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY', 'EXDEV'].includes(code ?? '')) throw e;
+      if (i >= tries) {
+        fs.cpSync(from, to, { recursive: true });
+        try { fs.rmSync(from, { recursive: true, force: true }); } catch { /* left for the next clean-up */ }
+        return;
+      }
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+}
+
+/** A plain reason a network request failed ("fetch failed" says nothing). */
+export function networkReason(e: unknown): string {
+  const err = e as Error & { cause?: { code?: string; message?: string } };
+  const code = err?.cause?.code ?? (err as NodeJS.ErrnoException)?.code;
+  const known: Record<string, string> = {
+    ENOTFOUND: 'the name could not be looked up (no internet, or a proxy is needed: set VS Code\'s http.proxy)',
+    EAI_AGAIN: 'the name could not be looked up (no internet, or a proxy is needed: set VS Code\'s http.proxy)',
+    ECONNREFUSED: 'the connection was refused',
+    ECONNRESET: 'the connection was cut (a firewall or proxy may block it)',
+    ETIMEDOUT: 'the connection timed out (a proxy may be needed: set VS Code\'s http.proxy)',
+    UND_ERR_CONNECT_TIMEOUT: 'the connection timed out (a proxy may be needed: set VS Code\'s http.proxy)',
+    SELF_SIGNED_CERT_IN_CHAIN: 'a proxy or firewall replaced the site\'s certificate (your network inspects HTTPS)',
+    UNABLE_TO_GET_ISSUER_CERT_LOCALLY: 'a proxy or firewall replaced the site\'s certificate (your network inspects HTTPS)',
+    UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'a proxy or firewall replaced the site\'s certificate (your network inspects HTTPS)',
+  };
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'no answer in time';
+  return (code && known[code]) || err?.cause?.message || err?.message || String(e);
+}
+
 /** A port nobody is listening on, on 127.0.0.1. */
 export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -192,7 +287,29 @@ export async function verifySha256(file: string, expected: string): Promise<void
 }
 
 /** Download to `dest`, hashing as it goes. Calls onProgress(bytes, total). Returns the sha256. */
-export async function download(url: string, dest: string, onProgress?: (done: number, total?: number) => void, signal?: AbortSignal, f: typeof fetch = fetch): Promise<string> {
+export async function download(url: string, dest: string, onProgress?: (done: number, total?: number) => void, signal?: AbortSignal, f: typeof fetch = fetch, stallMs = 60_000): Promise<string> {
+  // Stopped when the caller cancels, or when no data arrives for stallMs (a proxy that holds the connection).
+  const ctl = new AbortController();
+  let stalled = false;
+  const onAbort = () => ctl.abort();
+  signal?.addEventListener('abort', onAbort);
+  let timer: NodeJS.Timeout | undefined;
+  const kick = () => { clearTimeout(timer); timer = setTimeout(() => { stalled = true; ctl.abort(); }, stallMs); };
+  kick();
+  try {
+    return await downloadWith(url, dest, onProgress, ctl.signal, f, kick);
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    if (stalled) throw new Error(`The engine download stopped: no data for ${Math.round(stallMs / 1000)} seconds (${new URL(url).host}). Check the connection or proxy, then try again.`);
+    if ((e as Error).message.startsWith('The engine download') || (e as Error).message.startsWith('Could not save')) throw e;
+    throw new Error(`The engine download from ${new URL(url).host} failed: ${networkReason(e)}.`);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+async function downloadWith(url: string, dest: string, onProgress: ((done: number, total?: number) => void) | undefined, signal: AbortSignal, f: typeof fetch, kick: () => void): Promise<string> {
   const r = await f(url, { signal, redirect: 'follow' });
   if (!r.ok || !r.body) throw new Error(`The engine download failed (${r.status} ${r.statusText}).`);
   const total = Number(r.headers.get('content-length')) || undefined;
@@ -206,6 +323,7 @@ export async function download(url: string, dest: string, onProgress?: (done: nu
     for (;;) {
       const { done: end, value } = await reader.read();
       if (end) break;
+      kick();
       h.update(value);
       done += value.byteLength;
       if (!out.write(value)) await new Promise<void>((res) => out.once('drain', () => res()));

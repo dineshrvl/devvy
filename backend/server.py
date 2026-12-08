@@ -52,9 +52,19 @@ async def require_desktop_token(credentials: HTTPAuthorizationCredentials = Depe
     return {'id': 'desktop-user'}
 
 
+# Who answers the health check: the VS Code extension and the desktop app use a backend at a known
+# address only when it says it is a Devvy engine of this generation (an older engine, such as the
+# one the removed desktop app left on port 8001, answers without "engine" and is not adopted).
+ENGINE_API = 2
+try:
+    _VERSION = json.loads((ROOT_DIR / "version.json").read_text())["version"]
+except Exception:
+    _VERSION = "0"
+
+
 @api_router.get("/")
 async def root():
-    return {"message": "Developer Productivity Suite API"}
+    return {"message": "Developer Productivity Suite API", "engine": "devvy", "version": _VERSION, "api": ENGINE_API}
 
 
 # Collections (/api/collections, /api/folders, /api/saved-items), desktop engine only
@@ -163,7 +173,9 @@ async def grpc_call(request: GrpcCallRequest, current_user: dict = Depends(requi
         request_message = json_format.ParseDict(request.request, request_message_class())
         
         # Create gRPC channel and make the call
-        channel = grpc.insecure_channel(request.server_url)
+        # The proxy, as the gRPC Tester's native calls choose it (studio/grpc_proxy.py).
+        from studio import grpc_proxy
+        channel = grpc.insecure_channel(request.server_url, options=grpc_proxy.channel_options(grpc_proxy.choose(request.server_url)))
         
         # Prepare metadata
         metadata_list = [(k, v) for k, v in request.metadata.items()]
