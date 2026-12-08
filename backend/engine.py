@@ -6,7 +6,9 @@ The user never starts it. The app that needs it does:
 
     devvy-engine --port 0 --owner desktop --parent-pid 1234     (key in DEVVY_ENGINE_KEY)
 
-- Listens on 127.0.0.1 only, on the given port (0 picks a free one).
+- Listens on 127.0.0.1 only, on the given port (0 picks a free one), and also on a fixed discovery
+  port (the first free of 47700-47702, --pair-port) where the Devvy web app can find it and ask to
+  pair (pairing.py: nothing is granted until the user allows it in the desktop app or VS Code).
 - Every request needs the key (see engine_guard.py). The caller passes it in DEVVY_ENGINE_KEY, so it
   never shows in the process list; without one the engine makes its own.
 - Writes <data dir>/engine.json {url, port, key, pid, version, owner}, readable only by the user, so
@@ -106,6 +108,37 @@ def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+PAIR_PORTS = (47700, 47701, 47702)  # same as pairing.PAIR_PORTS (not imported: it loads FastAPI)
+
+
+def listen(port: int) -> socket.socket | None:
+    """A listening socket on 127.0.0.1:port, or None when the port is taken."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if os.name == "nt":
+            s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR), 1)
+        else:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port))
+        s.listen(128)
+        return s
+    except OSError:
+        s.close()
+        return None
+
+
+def pair_socket(choice: int) -> socket.socket | None:
+    """The fixed discovery port the Devvy web app looks for (docs/guide/web-app-local.md): the first
+    free one of PAIR_PORTS, or `choice` when given; none with choice 0 or DEVVY_PAIR=0."""
+    if choice == 0 or os.environ.get("DEVVY_PAIR") == "0":
+        return None
+    for port in ([choice] if choice > 0 else PAIR_PORTS):
+        s = listen(port)
+        if s:
+            return s
+    return None
 
 
 def write_info(info: dict) -> None:
@@ -228,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--remote", action="store_true",
                     help="serve as a remote workflow runner (Docker): token in DEVVY_RUNNER_TOKEN, see docs/workflows-scheduling.md")
     ap.add_argument("--host", default="0.0.0.0", help="with --remote: address to listen on")
+    ap.add_argument("--pair-port", type=int, default=-1,
+                    help="fixed port where the Devvy web app finds this engine (default: first free of 47700-47702; 0: none)")
     args = ap.parse_args(argv)
 
     if args.version:
@@ -260,8 +295,18 @@ def main(argv: list[str] | None = None) -> int:
 
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False, lifespan="on")
     server = uvicorn.Server(config)
+    # The app's own port, and the fixed discovery port for paired web pages (pairing.py): same engine, same guard.
+    main_sock = listen(port)
+    if main_sock is None:
+        print(f"Port {port} on 127.0.0.1 is in use.", file=sys.stderr)
+        return 1
+    sockets = [main_sock]
+    pair = pair_socket(args.pair_port)
+    if pair:
+        sockets.append(pair)
     info = {"url": f"http://127.0.0.1:{port}", "port": port, "key": key, "pid": os.getpid(),
-            "version": version(), "owner": args.owner, "started": int(time.time())}
+            "version": version(), "owner": args.owner, "started": int(time.time()),
+            "pair_port": pair.getsockname()[1] if pair else None}
 
     orig_startup = server.startup
 
@@ -274,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.parent_pid:
         threading.Thread(target=watch_parent, args=(args.parent_pid, lambda: setattr(server, "should_exit", True)), daemon=True).start()
     try:
-        server.run()
+        server.run(sockets=sockets)
     finally:
         remove_info(os.getpid())
     return 0

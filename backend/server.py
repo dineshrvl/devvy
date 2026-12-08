@@ -834,5 +834,13 @@ except Exception as e:
 # Usage stats (/api/hit, /api/stats) and the daily GitHub collector, on the public server only; see stats/__init__.py
 if public_guard.enabled() or os.environ.get('DEVVY_STATS') == '1': from stats import router as stats_router; api_router.include_router(stats_router)
 
+# Pairing (/api/pair/*): the Devvy web app may use this engine once the user allows it in the
+# desktop app or VS Code; local engine only, never public mode or a remote runner. See pairing.py.
+import pairing
+if pairing.enabled() and not public_guard.enabled():
+    api_router.include_router(pairing.router)
+    # Outermost, so CORS for the allowlisted web app covers every answer (guard and licence included).
+    app.add_middleware(pairing.PairCors)
+
 # Include the router AFTER all routes are defined
 app.include_router(api_router)
