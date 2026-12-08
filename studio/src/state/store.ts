@@ -191,7 +191,9 @@ export const useStore = create<State>()(
         (window as unknown as { devvyTrack?: (ev: string, p?: Record<string, string>) => void }).devvyTrack?.('open-tool', { tool: e.tool.id });
         const { tabs, recents } = get();
         // A tool's own editor tab leaves the shared recent list to the full app (the editor keeps its own).
-        const nextRecents = single ? recents : [slug, ...recents.filter((r) => r !== slug)].slice(0, 30);
+        // Another name for the same screen (an alias such as "CSV studio" for CSV Studio) replaces its older entry too.
+        const sameScreen = (r: string) => { const x = findEntry(r); return !!x && x.tool.id === e.tool.id && x.mode?.id === e.mode?.id; };
+        const nextRecents = single ? recents : [slug, ...recents.filter((r) => r !== slug && !sameScreen(r))].slice(0, 30);
         const existing = !opts?.newTab && tabs.find((t) => t.toolId === e.tool.id);
         if (existing) {
           set({
