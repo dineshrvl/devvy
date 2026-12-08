@@ -40,6 +40,21 @@ def executes() -> bool:
     return engine_guard.enabled() and not public_guard.enabled()
 
 
+def needs_pro(schedule: Dict[str, Any], trigger: Optional[str] = None) -> bool:
+    """The one Pro rule for schedules (feature `batch`), used when a schedule is saved and when it runs.
+
+    Runs that start by themselves (schedule, catch-up, interval, webhook) need Pro, whatever the
+    schedule runs: a workflow or a plain command. "Run now" (trigger "manual") is free. Saving
+    (trigger None) needs Pro only for an enabled schedule, because an enabled schedule runs by
+    itself; a disabled one can be kept and run by hand.
+    """
+    if trigger == "manual":
+        return False
+    if trigger is None:
+        return bool(schedule.get("enabled", True))
+    return True
+
+
 def has_pro() -> bool:
     """Feature `batch` (schedules are Pro). A remote runner is gated in the app before a push."""
     if remote_mode():
@@ -97,7 +112,7 @@ class Scheduler:
 
     def start_run(self, s: Dict[str, Any], trigger: str, inputs: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Start a run in the background. Returns its record (status running, or why it did not start)."""
-        if trigger != "manual" and not self.pro():
+        if needs_pro(s, trigger) and not self.pro():
             return self._record(s, trigger, "skipped", error=PRO_NEEDED, summary=PRO_NEEDED)
         if s["id"] in self.running:
             return self._record(s, trigger, "skipped", error="The previous run is still going.", summary="Skipped: still running")
