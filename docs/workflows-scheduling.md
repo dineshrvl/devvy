@@ -54,10 +54,15 @@ How steps run without the app:
   `--engine`); without an engine they fail with "Backend not connected".
 - **API request steps** go through the engine's HTTP proxy when there is an engine, otherwise
   straight from Node (then "Check TLS certificates: off" has no effect).
-- **JavaScript steps** run in a fresh `node:vm` context with only `input`, `options`, `vars` and
-  `console`: no `require`, `process`, network or `eval`. The time limit applies. (`node:vm` is not a
-  security boundary like the app's sandboxed iframe: run only workflows you trust, which is also what
-  the app asks of imported workflows.)
+- **JavaScript steps** run in their own worker thread, started with an empty environment and a
+  memory limit, inside a fresh `node:vm` context. The context holds only `input`, `options` and
+  `vars` (copied in as JSON, so they are plain data) and `console` (`log`, `info`, `warn`, `error`,
+  as in the app). There is no `require`, `process`, timers, network, `eval` or `new Function`, and
+  the `DEVVY_SECRET_*` variables are not in the worker's environment. The result comes back as JSON
+  (a string stays text). The time limit applies; a step that waits on a promise that never settles
+  fails. This is a best-effort isolation of plain JavaScript, not a hardened sandbox like a separate
+  OS process or container: still run only workflows you trust, which is also what the app asks of
+  imported workflows.
 - **Python, shell, SSH and AI steps** call the engine, like in the app.
 - **Output steps** that download or save a file write it to `--out`.
 - **Saved API request steps** need the API client's saved requests, which live in the app: they do
@@ -218,8 +223,9 @@ runner for those.
 - `backend/tests/test_scheduling.py`: persistence, next runs and time zones, missed runs and the
   grace window, one run at a time, history cap, webhook tokens, the Pro gate, nothing running
   without a key, the scheduler never starting in public mode, the public guard, the remote guard.
-- `studio/src/runner/runner.test.ts`: arguments and inputs, variables, `node:vm`, a value, API
-  request (mocked), JavaScript and output chain, exit codes.
+- `studio/src/runner/runner.test.ts`: arguments and inputs, variables, the JavaScript step sandbox
+  (console, results, time limit, cancelling, and that no value reaches Node's `process`), a value,
+  API request (mocked), JavaScript and output chain, exit codes.
 - `studio/src/workflows/ui/schedule.test.tsx`: trigger forms, payload, exports, the panel and its
   cron preview. `studio/src/tools/devvy/devops-screens.test.tsx`: the Cron Manager with workflow schedules.
 - `studio/src-tauri/src/tray.rs`: settings and status parsing.
