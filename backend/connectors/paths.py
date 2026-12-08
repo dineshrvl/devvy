@@ -1,6 +1,7 @@
 """Where connection data lives: the app data directory, same convention as the rest of the app."""
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -29,16 +30,29 @@ def connect_dir() -> Path:
 
 
 def write_private(path: Path, data: bytes) -> None:
-    """Write a file atomically, readable only by the current user."""
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    """Write a file atomically, readable only by the current user.
+
+    The data goes to a new temporary file with a unique name in the same folder (created
+    exclusively, mode 0600, so no other file or link is reused), is flushed to disk, and then
+    replaces `path`."""
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
     try:
+        try:
+            os.fchmod(fd, 0o600)
+        except (AttributeError, OSError):  # Windows: no fchmod; the file is private to the user's profile
+            pass
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-    except Exception:
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
         try:
             os.unlink(tmp)
         except OSError:
             pass
         raise
-    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass

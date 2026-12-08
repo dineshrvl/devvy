@@ -156,6 +156,7 @@ class FakeCloud:
             assert "Authorization" not in request.headers, "pre-authorised URLs must not receive the access token"
             return self._ms_side(request)
         if host == "upload.googleapis.test":
+            assert "Authorization" not in request.headers, "pre-authorised URLs must not receive the access token"
             return self._g_resumable(request)
         if not self._user(request):
             if host.endswith("dropboxapi.com"):
