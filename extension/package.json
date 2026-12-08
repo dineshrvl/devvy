@@ -28,7 +28,8 @@
       { "command": "devvy.removeFavorite", "title": "Remove from Favorites", "category": "Devvy", "icon": "$(star-full)" },
       { "command": "devvy.clearRecent", "title": "Clear Recent Tools", "category": "Devvy", "icon": "$(clear-all)" },
       { "command": "devvy.openSettings", "title": "Settings", "category": "Devvy", "icon": "$(gear)" },
-      { "command": "devvy.openVariables", "title": "Environments and Variables", "category": "Devvy", "icon": "$(symbol-variable)" },
+      { "command": "devvy.openVariables", "title": "Settings: Environments and Variables", "category": "Devvy", "icon": "$(symbol-variable)" },
+      { "command": "devvy.openConnections", "title": "Settings: Connections", "category": "Devvy", "icon": "$(plug)" },
       { "command": "devvy.runOnSelection", "title": "Run Tool on Selection…", "category": "Devvy", "icon": "$(play)" },
       { "command": "devvy.runLast", "title": "Run Last Tool Again", "category": "Devvy", "enablement": "devvy.hasLastTool" },
       { "command": "devvy.openSelectionInStudio", "title": "Open Selection in a Tool…", "category": "Devvy" },
@@ -58,7 +59,6 @@
       ],
       "view/title": [
         { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },
-        { "command": "devvy.openVariables", "when": "view == devvy.tools", "group": "1_pages@1" },
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
         { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" }
       ],

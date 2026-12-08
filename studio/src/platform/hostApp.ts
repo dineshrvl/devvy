@@ -2,6 +2,7 @@
  * What the app does when the editor extension asks: open a tool (optionally with a file or text),
  * run a tool and return its result, and follow the editor theme. See platform/host.ts.
  */
+import { create } from 'zustand';
 import { applySharedState, entryRouter, sharedStateWrites, useStore } from '~/state/store';
 import { findEntry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
@@ -9,10 +10,26 @@ import { toPlain } from '~/core/plain';
 import { api } from './api';
 import { hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
 
-/** The page a tool tab shows instead of a tool ('@settings', '@variables'), if any. */
-export function hostPage(): 'settings' | 'variables' | undefined {
-  const t = hostTool();
-  return t === '@settings' ? 'settings' : t === '@variables' ? 'variables' : undefined;
+export type SettingsSection = 'general' | 'variables' | 'connections' | 'cloud';
+const SECTIONS: SettingsSection[] = ['general', 'variables', 'connections', 'cloud'];
+
+/** The section of Settings a slug opens: '@settings', '@settings/variables' and so on ('@variables' from older tabs). */
+export function settingsSectionOf(slug: string | undefined): SettingsSection | undefined {
+  if (slug === '@variables') return 'variables';
+  if (!slug?.startsWith('@settings')) return undefined;
+  const s = slug.split('/')[1] as SettingsSection | undefined;
+  return s && SECTIONS.includes(s) ? s : 'general';
+}
+
+/** The section Settings shows in this tab; the editor switches it when another section is asked for. */
+export const useSettingsSection = create<{ section: SettingsSection; set: (s: SettingsSection) => void }>((set) => ({
+  section: settingsSectionOf(hostTool()) ?? 'general',
+  set: (section) => set({ section }),
+}));
+
+/** The page a tool tab shows instead of a tool: Settings, with variables, connections and cloud accounts as its sections. */
+export function hostPage(): 'settings' | undefined {
+  return settingsSectionOf(hostTool()) ? 'settings' : undefined;
 }
 
 /** The screen this tool tab is for. */
@@ -41,6 +58,8 @@ export function initToolView() {
 }
 
 function open(msg: OpenMessage) {
+  const section = settingsSectionOf(msg.slug);
+  if (section) { useSettingsSection.getState().set(section); return; }
   const st = useStore.getState();
   const entry = findEntry(msg.slug);
   if (!entry) { console.warn(`[devvy] no tool called ${msg.slug}`); return; }

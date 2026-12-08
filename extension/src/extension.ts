@@ -59,7 +59,8 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.removeFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, false) : undefined; });
   cmd('devvy.clearRecent', () => tree.clearRecent());
   cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
-  cmd('devvy.openVariables', () => ToolPanel.open(context, '@variables'));
+  cmd('devvy.openVariables', () => ToolPanel.open(context, '@settings/variables'));
+  cmd('devvy.openConnections', () => ToolPanel.open(context, '@settings/connections'));
 
   cmd('devvy.runOnSelection', (arg?: unknown) => runOnSelection(context, typeof arg === 'string' ? arg : treeSlug(arg)));
   cmd('devvy.runLast', () => runLast(context));

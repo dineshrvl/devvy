@@ -11,6 +11,7 @@ import { buildPage, makeNonce } from './html';
 import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
 import { engine } from './engine';
 import { settings } from './settings';
+import { SETTINGS_SECTIONS } from './browse';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -244,9 +245,10 @@ export class AppHost implements vscode.Disposable {
         return { ok: true };
       }
       case 'openPanel': {
-        const page = params.panel === 'settings' ? 'devvy.openSettings' : params.panel === 'variables' ? 'devvy.openVariables' : undefined;
-        if (!page) throw new Error('No such page.');
-        await vscode.commands.executeCommand(page);
+        // Settings, or one of its sections ('variables', 'connections', 'cloud').
+        const panel = String(params.panel ?? '');
+        if (panel !== 'settings' && !(SETTINGS_SECTIONS as readonly string[]).includes(panel)) throw new Error('No such page.');
+        await vscode.commands.executeCommand('devvy.openTool', panel === 'settings' ? '@settings' : `@settings/${panel}`);
         return { ok: true };
       }
       default:

@@ -12,7 +12,7 @@ import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import { AppHost } from './appHost';
 import { loadCore } from './core';
-import { iconFile, tabTarget, type TabTarget } from './browse';
+import { iconFile, pageSlug, tabTarget, type TabTarget } from './browse';
 
 export interface OpenOptions {
   /** Text for the mode's first input. */
@@ -49,6 +49,7 @@ export class ToolPanel {
 
   /** Open a tool (or a page) in its tab, creating the tab if needed. Undefined for an unknown slug. */
   static open(context: vscode.ExtensionContext, slug: string, opts: OpenOptions = {}): ToolPanel | undefined {
+    slug = pageSlug(slug);
     const target = tabTarget(loadCore().entries(), slug);
     if (!target) { void vscode.window.showErrorMessage(`Devvy has no tool called "${slug}".`); return undefined; }
     const column = opts.toSide || opts.background ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active;
@@ -72,11 +73,12 @@ export class ToolPanel {
 
   /** After a restart, VS Code hands back a tool tab that was open. */
   static revive(panel: vscode.WebviewPanel, context: vscode.ExtensionContext, state: unknown) {
-    const slug = (state as { tool?: unknown } | undefined)?.tool;
-    const target = typeof slug === 'string' ? tabTarget(loadCore().entries(), slug) : undefined;
+    const saved = (state as { tool?: unknown } | undefined)?.tool;
+    const slug = typeof saved === 'string' ? pageSlug(saved) : undefined;
+    const target = slug ? tabTarget(loadCore().entries(), slug) : undefined;
     // A tab of a tool that is gone, or a second tab of one already open: close it.
     if (!target || ToolPanel.open_.has(target.key)) { panel.dispose(); return; }
-    new ToolPanel(target.key, panel, context, slug as string, target);
+    new ToolPanel(target.key, panel, context, slug!, target);
   }
 }
 

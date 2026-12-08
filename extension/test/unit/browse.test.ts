@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iconFile, pushRecent, screenEntry, setFavorite, tabTarget, toolContext } from '../../src/browse';
+import { IN_SETTINGS, iconFile, pageSlug, pushRecent, screenEntry, setFavorite, tabTarget, toolContext } from '../../src/browse';
 import { bootstrapScript } from '../../src/html';
 import type { EntryInfo } from '../../src/core';
 
@@ -17,10 +17,21 @@ describe('tool tabs', () => {
   it('falls back to a plain icon for an older core', () => {
     expect(tabTarget(entries, 'base64')).toMatchObject({ icon: 'Box', hue: 160 });
   });
-  it('knows the settings and variables pages, and nothing else', () => {
+  it('opens variables, connections and cloud accounts as sections of the one Settings tab', () => {
     expect(tabTarget(entries, '@settings')?.title).toBe('Devvy Settings');
-    expect(tabTarget(entries, '@variables')?.key).toBe('@variables');
+    for (const s of ['@settings/variables', '@settings/connections', '@settings/cloud', '@variables', 'devvy-connections', 'cloud-connections']) {
+      expect(tabTarget(entries, s)?.key).toBe('@settings');
+    }
+    expect(pageSlug('devvy-connections')).toBe('@settings/connections');
+    expect(pageSlug('@variables')).toBe('@settings/variables');
+    expect(pageSlug('json-tools')).toBe('json-tools');
+    expect(tabTarget(entries, '@settings/nope')).toBeUndefined();
     expect(tabTarget(entries, 'nope')).toBeUndefined();
+  });
+  it('leaves the settings screens out of the tool browser', () => {
+    const conn = { slug: 'devvy-connections', name: 'Connections', tool: 'devvy-connections', toolName: 'Connections', category: 'devops', description: '' };
+    expect(IN_SETTINGS(conn)).toBe(true);
+    expect(IN_SETTINGS(entries[0])).toBe(false);
   });
   it('names icon files the way the build writes them', () => {
     expect(iconFile('Braces', 200, 'dark')).toBe('Braces-200-dark.svg');

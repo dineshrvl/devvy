@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import { loadCore, type CategoryInfo, type EntryInfo } from './core';
-import { FAVORITES_KEY, RECENT_OPENED_KEY, pushRecent, screenEntry, setFavorite, toolContext } from './browse';
+import { FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, pushRecent, screenEntry, setFavorite, toolContext } from './browse';
 import { treeIcon } from './toolPanel';
 
 /** Categories for a core without categories() (the names the app uses). */
@@ -53,7 +53,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     const core = loadCore();
     this.textSlugs = new Set(core.textModes().map((m) => m.id));
     // One row per screen: entries whose slug is the tool's own id.
-    this.tools = core.entries().filter((e) => e.slug === e.tool);
+    this.tools = core.entries().filter((e) => e.slug === e.tool && !IN_SETTINGS(e));
     this.cats = core.categories?.() ?? Object.entries(CATEGORY_NAMES).map(([id, name]) => ({ id, name, icon: '', hue: 0 }));
     return this.tools;
   }

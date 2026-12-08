@@ -63,12 +63,13 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     <Row title="Backend" hint={<span className="font-mono">{BACKEND_URL}</span>}>
       <span className="flex items-center gap-1.5 text-xs text-fg-muted"><span className={`h-2 w-2 rounded-full ${s.backendUp ? 'bg-ok' : 'bg-fg-subtle'}`} />{s.backendUp ? 'Connected' : 'Offline'}<RestartEngine className="ml-1 text-xs" /></span>
     </Row>
-    <Row title="Environments and variables" hint="Used as {{name}} in any tool.">
-      <Button onClick={() => (single ? void request('openPanel', { panel: 'variables' }).catch(() => undefined) : s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true }))}><Icon name="Variable" size={13} />Open</Button>
-    </Row>
-    <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
+    {/* In an editor tab these are sections of the Settings page itself (shell/SingleTool). */}
+    {!single && <Row title="Environments and variables" hint="Used as {{name}} in any tool.">
+      <Button onClick={() => s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true })}><Icon name="Variable" size={13} />Open</Button>
+    </Row>}
+    {!single && <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
       <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
-    </Row>
+    </Row>}
     {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
       <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
     </Row>}

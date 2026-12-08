@@ -3,6 +3,7 @@
  * system, the app's variables and the same handling of secrets and backend state.
  * Import from '@/kit' in src/legacy.
  */
+import { isSingleToolView, request } from '~/platform/host';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { activeVars, useMonacoTheme, useStore } from '~/state/store';
 import { resolveTemplate, type Variable } from '~/core/variables';
@@ -153,7 +154,11 @@ export function useVars() {
 }
 
 /** Open the app's Variables pane (where {{name}} values and secret variables are defined). */
-export function openVariables() { useStore.getState().set({ pane: 'variables', sidebarOpen: true }); }
+export function openVariables() {
+  // In an editor tab there is no side panel: the editor opens Settings at its Variables section.
+  if (isSingleToolView()) { void request('openPanel', { panel: 'variables' }).catch(() => undefined); return; }
+  useStore.getState().set({ pane: 'variables', sidebarOpen: true });
+}
 /** Open another screen by its id, for example 'devvy-connections'. */
 export function openScreen(id: string) { useStore.getState().openEntry(id); }
 

@@ -65,11 +65,26 @@ describe('one tool in an editor tab (VS Code tool tabs)', () => {
     expect(posted.some((m) => m.type === 'request' && m.method === 'openTool' && (m.params as { slug: string }).slug === 'base64')).toBe(true);
   });
 
-  it('shows the settings page', async () => {
+  it('shows Settings with variables, connections and cloud accounts as its sections', async () => {
     await startToolTab('@settings');
-    expect(host.textContent).toMatch(/Settings/);
-    expect(host.textContent).toMatch(/Environments and variables/);
+    const nav = host.querySelector('nav[aria-label="Settings"]')!;
+    expect([...nav.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['General', 'Variables', 'Connections', 'Cloud accounts']);
+    expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('General');
     expect(host.textContent).not.toMatch(/Reset workspace/);
+    expect(host.textContent).not.toMatch(/Environments and variables/);
+  });
+
+  it('opens on the section asked for, and switches when the editor asks for another', async () => {
+    await startToolTab('@settings/variables');
+    const current = () => host.querySelector('nav[aria-label="Settings"] [aria-current="page"]')?.textContent;
+    expect(current()).toBe('Variables');
+    await act(async () => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'open', slug: '@settings/cloud' } })); await new Promise((r) => setTimeout(r, 20)); });
+    expect(current()).toBe('Cloud accounts');
+  });
+
+  it('opens the variables section for a tab saved as the older variables page', async () => {
+    await startToolTab('@variables');
+    expect(host.querySelector('nav[aria-label="Settings"] [aria-current="page"]')?.textContent).toBe('Variables');
   });
 
   it('sends a change to the shared state to the other tabs, and takes theirs', async () => {

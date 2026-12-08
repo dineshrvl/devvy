@@ -9,19 +9,38 @@ export const FAVORITES_KEY = 'devvy.favoriteTools';
 export const RECENT_OPENED_KEY = 'devvy.recentlyOpenedTools';
 export const RECENT_MAX = 10;
 
-/** Pages that open in a tab of their own like a tool: the app's settings, and its environments. */
+/**
+ * Settings opens in a tab of its own like a tool. Variables, connections and cloud accounts are
+ * sections of it (`@settings/<section>`), not tools: they configure the tools rather than being one.
+ */
 export const PAGES: Record<string, { title: string; icon: string; hue: number }> = {
   '@settings': { title: 'Devvy Settings', icon: 'Settings', hue: 215 },
-  '@variables': { title: 'Devvy Variables', icon: 'Variable', hue: 200 },
 };
+export const SETTINGS_SECTIONS = ['variables', 'connections', 'cloud'] as const;
+/** Slugs that open a section of Settings: the app's own screens for them, and older page names. */
+const SETTINGS_ALIASES: Record<string, string> = {
+  '@variables': '@settings/variables',
+  'devvy-connections': '@settings/connections',
+  'cloud-connections': '@settings/cloud',
+};
+/** Tools listed in Settings instead of in the tool browser. */
+export const IN_SETTINGS = (e: EntryInfo) => e.tool === 'devvy-connections' || e.slug === 'cloud-connections';
+
+/** The slug to open: a settings section for the slugs that belong in Settings, otherwise `slug` as given. */
+export function pageSlug(slug: string): string {
+  return SETTINGS_ALIASES[slug] ?? slug;
+}
 
 /** A tool tab: which screen (or page) it is for, its title and icon. One tab per screen. */
 export interface TabTarget { key: string; title: string; icon: string; hue: number }
 
 /** The tab a slug (a screen, one of its modes or an alias, or a page) opens in. */
 export function tabTarget(entries: readonly EntryInfo[], slug: string): TabTarget | undefined {
-  const page = PAGES[slug];
-  if (page) return { key: slug, title: page.title, icon: page.icon, hue: page.hue };
+  slug = pageSlug(slug);
+  const [base, section] = slug.split('/');
+  if (base === '@settings' && section && !(SETTINGS_SECTIONS as readonly string[]).includes(section)) return undefined;
+  const page = PAGES[base];
+  if (page) return { key: base, title: page.title, icon: page.icon, hue: page.hue };
   const e = entries.find((x) => x.slug === slug);
   if (!e) return undefined;
   return { key: e.tool, title: e.toolName, icon: e.icon ?? 'Box', hue: e.hue ?? 160 };
