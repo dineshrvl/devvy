@@ -15,6 +15,7 @@
  * `cloud` set writes back to that cloud file. If the file changed in the cloud since it was opened,
  * `saveFile` does not overwrite it: the user is asked, and null is returned if they cancel.
  */
+import { toast } from 'sonner';
 import { download } from '~/lib/util';
 import type { CloudLocation } from '~/connect/types';
 import { inHost, request as hostRequest, type HostFile } from './host';
@@ -41,6 +42,18 @@ const inCrossOriginFrame = (): boolean => {
 const hasFsAccess = (): boolean => typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window && !inCrossOriginFrame();
 /** The browser refused the picker (a cross-site frame, a policy): fall back to upload and download. */
 const isRefused = (e: unknown) => ['SecurityError', 'NotAllowedError'].includes((e as Error)?.name);
+/**
+ * Save could not ask where to write, so the file was downloaded instead: say so, and offer to open
+ * the app in its own window, where Save writes back to the file. Work is not carried over to the
+ * new window (the browser keeps a framed page's storage apart), hence the copy downloaded first.
+ */
+function suggestOwnWindow(name: string) {
+  toast.info(`Saved a copy of ${name} to your downloads.`, {
+    description: 'This page is shown inside another site, so the browser will not open its Save window here. Open Devvy in its own window to save files in place.',
+    duration: 15000,
+    action: { label: 'Open in its own window', onClick: () => { window.open(window.location.href, '_blank', 'noopener'); } },
+  });
+}
 
 /** What Save can do here, so tools can label the button honestly. */
 export function saveSupport(): 'in-place' | 'download' {
@@ -150,6 +163,7 @@ export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob 
     await writeFile(path, bytes);
     return { name: baseName(path), path, handle: path, writable: true };
   }
+  let refused = false;
   if (hasFsAccess()) {
     try {
       const handle = await (window as any).showSaveFilePicker({ suggestedName, types: types.length ? pickerTypes(types) : undefined });
@@ -157,9 +171,10 @@ export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob 
       await w.write(bytes);
       await w.close();
       return { name: handle.name, handle, writable: true };
-    } catch (e) { if (isAbort(e)) return null; if (!isRefused(e)) throw e; }
+    } catch (e) { if (isAbort(e)) return null; if (!isRefused(e)) throw e; refused = true; }
   }
   download(new Blob([bytes as BlobPart], { type: mimeFor(suggestedName, types) }), suggestedName);
+  if (refused || inCrossOriginFrame()) suggestOwnWindow(suggestedName);
   return { name: suggestedName, writable: false };
 }
 

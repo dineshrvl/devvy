@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import { saveFileAs } from './files';
+
+vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
 
 afterEach(() => { delete (window as any).showSaveFilePicker; delete (window as any).showOpenFilePicker; vi.restoreAllMocks(); });
 
@@ -14,6 +17,11 @@ describe('saveFileAs when the browser refuses the picker', () => {
     const ref = await saveFileAs('book.xlsx', new Uint8Array([1, 2, 3]));
     expect(ref).toEqual({ name: 'book.xlsx', writable: false });
     expect(click).toHaveBeenCalled();
+    const [msg, opts] = vi.mocked(toast.info).mock.calls[0] as [string, any];
+    expect(msg).toContain('book.xlsx');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    opts.action.onClick();
+    expect(open).toHaveBeenCalledWith(window.location.href, '_blank', 'noopener');
   });
 
   it('still reports other errors', async () => {
