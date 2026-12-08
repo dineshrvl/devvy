@@ -1,6 +1,7 @@
 import { defineTool, type HelpDoc, type Mode, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { manyFiles, oneFile, rename } from '~/tools/_shared/files';
 import { MM, PAGE_SIZES, pagesOrAll, SIZE_CHOICES } from './_pages';
+import { NeedsAppError, withoutPage } from '~/platform/page';
 
 const pdf = { id: 'file', kind: 'file' as const, accept: '.pdf,application/pdf', label: 'PDF' };
 const pagesOpt: OptionSpec = { id: 'pages', label: 'Pages', kind: 'text', placeholder: 'All pages', help: 'Leave empty for every page, or list pages such as 1-3, 7, 10-.' };
@@ -550,6 +551,7 @@ export default defineTool({
         if (!html.trim()) throw new Error('This document has no content to convert.');
         if (ctx.opt.engine !== 'device') {
           const { htmlToPdf } = await import('~/tools/_shared/pdf-export');
+          if (withoutPage()) throw new NeedsAppError('Making HTML safe needs a web page.');
           const { default: DOMPurify } = await import('dompurify');
           const page = `<!doctype html><html><head><meta charset="utf-8"><style>${D.DOC_CSS}</style></head><body><div class="devvy-doc">${DOMPurify.sanitize(html)}</div></body></html>`;
           const blob = await htmlToPdf(ctx.api, page, { pageSize: (['A3', 'A4', 'A5', 'Letter', 'Legal', 'Tabloid'].includes(ctx.opt.size) ? ctx.opt.size : 'A4'), marginMm: Number(ctx.opt.margin) || 20 }, ctx.signal).catch((e) => { if ((e as Error)?.name === 'AbortError') throw e; return null; });

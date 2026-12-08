@@ -2,6 +2,7 @@ import { defineTool, type KvRow } from '~/core/types';
 import UAParser from 'ua-parser-js';
 import { text } from '~/tools/_shared/files';
 import { htmlToPdf, type HtmlPdfOptions } from '~/tools/_shared/pdf-export';
+import { NeedsAppError, withoutPage } from '~/platform/page';
 
 export interface UaInfo {
   browser: string; browserVersion: string; engine: string; engineVersion: string; os: string; osVersion: string;
@@ -246,6 +247,8 @@ const HTML_SAMPLE = `<!doctype html>
 
 /** Scripts, event handlers and remote frames are removed before anything is rendered. */
 export async function sanitizeHtml(html: string): Promise<string> {
+  // The sanitiser needs a page; without one (scheduled runs) say so instead of failing oddly.
+  if (withoutPage()) throw new NeedsAppError('Making HTML safe needs a web page.');
   const DOMPurify = (await import('dompurify')).default;
   return DOMPurify.sanitize(html, { WHOLE_DOCUMENT: true, ADD_TAGS: ['style', 'link'], ADD_ATTR: ['target'], FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'], FORCE_BODY: false });
 }

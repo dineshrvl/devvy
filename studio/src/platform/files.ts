@@ -135,7 +135,12 @@ export async function saveFile(ref: FileRef | null | undefined, data: Uint8Array
   const bytes = await toBytes(data);
   if (isDesktop()) {
     const { writeFile } = await import('@tauri-apps/plugin-fs');
-    await writeFile(ref.handle as string, bytes);
+    try {
+      await writeFile(ref.handle as string, bytes);
+    } catch (e) {
+      if (!isScopeError(e)) throw e;
+      return pickAgainToSave(ref, bytes, types);
+    }
     return ref;
   }
   const handle = ref.handle as any;
@@ -148,6 +153,49 @@ export async function saveFile(ref: FileRef | null | undefined, data: Uint8Array
   return ref;
 }
 
+/**
+ * The desktop app may only read and write files the user picked in its open and save dialogs. The
+ * picks are remembered across restarts (the persisted-scope plugin in src-tauri), but a pick can
+ * still be missing: one made before that existed, the remembered list removed, or the file moved.
+ * The file-system plugin then refuses with "forbidden path ... not allowed on the scope".
+ */
+export const isScopeError = (e: unknown): boolean =>
+  /forbidden path|not allowed on the scope|not allowed by the scope/i.test(String((e as Error)?.message ?? e));
+
+/**
+ * Save could not write to a file picked in an earlier session: instead of an error, offer
+ * "Pick the file again", which opens the Save window at that file (picking it grants access again)
+ * and writes there. Resolves to the new ref, or null if the user lets the notice go or cancels.
+ */
+function pickAgainToSave(ref: FileRef, bytes: Uint8Array, types: FileType[]): Promise<FileRef | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (r: FileRef | null) => { if (!settled) { settled = true; resolve(r); } };
+    toast.info(`Devvy needs your OK again to save ${ref.name}.`, {
+      description: 'The app can only change files you picked in it. Pick the file again to save to it.',
+      duration: 30000,
+      action: {
+        label: 'Pick the file again',
+        onClick: () => {
+          settled = true;
+          desktopSaveAs(ref.path ?? (ref.handle as string) ?? ref.name, bytes, types).then(resolve, (e) => { toast.error(`Could not save ${ref.name}: ${(e as Error)?.message ?? e}`); resolve(null); });
+        },
+      },
+      onDismiss: () => done(null),
+      onAutoClose: () => done(null),
+    });
+  });
+}
+
+async function desktopSaveAs(defaultPath: string, bytes: Uint8Array, types: FileType[]): Promise<FileRef | null> {
+  const { save } = await import('@tauri-apps/plugin-dialog');
+  const { writeFile } = await import('@tauri-apps/plugin-fs');
+  const path = await save({ defaultPath, filters: types.map((t) => ({ name: t.description, extensions: t.extensions })) });
+  if (!path) return null;
+  await writeFile(path, bytes);
+  return { name: baseName(path), path, handle: path, writable: true };
+}
+
 /** Ask where to save, then write. Returns the new ref, or null if the user cancelled. */
 export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob | string, types: FileType[] = []): Promise<FileRef | null> {
   const bytes = await toBytes(data);
@@ -155,14 +203,7 @@ export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob 
     const f = await hostRequest<{ id: string; name: string } | null>('saveAs', { suggestedName, bytes, types });
     return f ? { name: f.name, handle: { host: f.id }, writable: true } : null;
   }
-  if (isDesktop()) {
-    const { save } = await import('@tauri-apps/plugin-dialog');
-    const { writeFile } = await import('@tauri-apps/plugin-fs');
-    const path = await save({ defaultPath: suggestedName, filters: types.map((t) => ({ name: t.description, extensions: t.extensions })) });
-    if (!path) return null;
-    await writeFile(path, bytes);
-    return { name: baseName(path), path, handle: path, writable: true };
-  }
+  if (isDesktop()) return desktopSaveAs(suggestedName, bytes, types);
   let refused = false;
   if (hasFsAccess()) {
     try {

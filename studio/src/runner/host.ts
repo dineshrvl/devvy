@@ -16,9 +16,13 @@ import { sendViaBackend } from '~/workflows/steps/http';
 import type { Catalog, EngineHost, HttpRequest, HttpResponse } from '~/workflows/steps';
 import { findMode } from '~/workflows/findMode';
 import { runCodeInVm } from './sandbox';
+import { installNodeDom } from '~/platform/nodeDom';
 import type { Workflow } from '~/workflows/model';
 
 export { findMode, runCodeInVm };
+
+// Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
+installNodeDom();
 
 export const SECRET_PREFIX = 'DEVVY_SECRET_';
 export const VAR_PREFIX = 'DEVVY_VAR_';

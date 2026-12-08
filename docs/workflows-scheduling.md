@@ -8,8 +8,9 @@ Workflows run in the app when you press Run. They can also run on their own:
 - **Anywhere with Node.js**, by exporting the workflow and running `node runner.mjs`: GitHub Actions,
   a crontab line on a Linux server, or by hand.
 
-Scheduling is part of Pro (feature `batch`: "Run a tool or workflow on a whole folder, watch folders
-and schedules"). Running a workflow by hand, and "Run now" on a schedule, stay free.
+Automatic runs need Pro (feature `batch`: "Run a tool or workflow on a whole folder, watch folders
+and schedules"): anything that starts by itself (a schedule, an interval, a catch-up, a webhook).
+Running a workflow by hand, and **Run now** on a schedule, stay free. See [Pro](#pro) for the exact rule.
 
 ## Pieces
 
@@ -160,11 +161,20 @@ Follow-up: **Start at login** (tauri-plugin-autostart) is not in this build; the
 
 ### Pro
 
-- Creating, updating or turning on a **workflow** schedule or any **webhook / interval** trigger needs
-  feature `batch` (402 `pro_required` otherwise). Plain command jobs are stored as before.
-- Every **automatic** run (schedule, catch-up, webhook) checks the licence when it fires; without Pro
-  it is recorded as skipped. **Run now** is free.
-- A remote runner has no licence of its own: the app checks Pro before it saves a schedule there.
+One rule, `needs_pro` in `backend/scheduling/scheduler.py`, used both when a schedule is saved and
+when it runs. It is the same for every kind of schedule (a workflow or a plain command) and every
+trigger (cron, interval, webhook):
+
+| What | Needs Pro (feature `batch`)? |
+| --- | --- |
+| **Run now** (`POST /api/cron/<id>/run`, trigger `manual`) | No. Free, on any schedule, switched on or off. |
+| Running a workflow by hand in the app, or with `node runner.mjs` | No. |
+| An **automatic** run: schedule, interval, catch-up after a missed run, webhook | Yes. Checked when it fires; without Pro the run is recorded as `skipped` with "Scheduled runs are part of Devvy Studio Pro". |
+| Saving a schedule that is **switched on** (create, update, or turning it on with toggle) | Yes, because it would run by itself: 402 `pro_required` otherwise. |
+| Saving a schedule that is **switched off** | No. It can be kept and run with Run now. |
+
+- A remote runner has no licence of its own: it treats every run as allowed, and the app checks Pro
+  before it saves a schedule there.
 
 ## Webhooks
 

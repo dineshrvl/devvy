@@ -48,14 +48,30 @@ export function htmlEncode(s: string, o: EntityOptions = {}): string {
 
 let scratch: HTMLTextAreaElement | null = null;
 const entityCache = new Map<string, string>();
+const BASIC_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '\u00a9', reg: '\u00ae', trade: '\u2122', hellip: '\u2026', mdash: '\u2014', ndash: '\u2013', euro: '\u20ac' };
+/**
+ * Without a page (workflow runs in Node: the command-line runner, scheduled runs): numeric
+ * references and the common named ones; any other name is left as written.
+ */
+function decodeWithoutDom(m: string): string {
+  const body = m.replace(/^&/, '').replace(/;$/, '');
+  if (body[0] === '#') {
+    const n = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+    return Number.isFinite(n) && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+  }
+  return BASIC_ENTITIES[body] ?? BASIC_ENTITIES[body.toLowerCase()] ?? m;
+}
 /** Decode named and numeric character references using the browser's own entity table. */
 export function htmlDecode(s: string): string {
   return s.replace(/&(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});?/gi, (m) => {
     let v = entityCache.get(m);
     if (v === undefined) {
-      scratch ??= document.createElement('textarea');
-      scratch.innerHTML = m;
-      v = scratch.value;
+      if (typeof document === 'undefined') v = decodeWithoutDom(m);
+      else {
+        scratch ??= document.createElement('textarea');
+        scratch.innerHTML = m;
+        v = scratch.value;
+      }
       entityCache.set(m, v);
     }
     return v;
