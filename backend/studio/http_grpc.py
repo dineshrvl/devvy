@@ -30,6 +30,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import OrderedDict
 from typing import Any, Dict, Iterator, List, Optional, Tuple
@@ -296,6 +297,41 @@ def _safe_name(name: str) -> str:
     return n if n.endswith(".proto") else n + ".proto"
 
 
+_protoc_lock = threading.Lock()
+
+
+def _protoc_in_process(args: List[str]) -> Tuple[int, str]:
+    """grpc_tools.protoc inside this process. Used by the frozen engine, where sys.executable is the
+    engine itself and cannot run `-m grpc_tools.protoc`. protoc writes its errors to file descriptor 2,
+    which is pointed at a temporary file while it runs (one compile at a time)."""
+    try:
+        from grpc_tools import protoc
+    except ImportError:
+        return 1, "No module named grpc_tools"
+    with _protoc_lock, tempfile.TemporaryFile() as err:
+        sys.stderr.flush()
+        saved = os.dup(2)
+        os.dup2(err.fileno(), 2)
+        try:
+            code = protoc.main(["grpc_tools.protoc", *args])
+        finally:
+            os.dup2(saved, 2)
+            os.close(saved)
+        err.seek(0)
+        return int(code or 0), err.read().decode("utf-8", "replace")
+
+
+def _protoc(args: List[str]) -> Tuple[int, str]:
+    """Run protoc with `args`: (exit code, error text)."""
+    if getattr(sys, "frozen", False):
+        return _protoc_in_process(args)
+    try:
+        r = subprocess.run([sys.executable, "-m", "grpc_tools.protoc", *args], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise _bad("Compiling the .proto file took longer than 60 seconds.")
+    return r.returncode, (r.stderr or r.stdout)
+
+
 def _compile(files: List[ProtoFileIn]) -> bytes:
     """Compile .proto text into a serialised FileDescriptorSet (imports included)."""
     if not files:
@@ -327,16 +363,12 @@ def _compile(files: List[ProtoFileIn]) -> bytes:
             with open(full, "w", encoding="utf-8") as fh:
                 fh.write(content)
         out = os.path.join(tmp, "__descriptors.pb")
-        cmd = [sys.executable, "-m", "grpc_tools.protoc", f"-I{tmp}", f"-I{_wkt_include()}",
-               "--include_imports", f"--descriptor_set_out={out}", *placed.keys()]
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-        except subprocess.TimeoutExpired:
-            raise _bad("Compiling the .proto file took longer than 60 seconds.")
-        if r.returncode != 0:
-            if "No module named" in r.stderr:
+        code, errors = _protoc([f"-I{tmp}", f"-I{_wkt_include()}", "--include_imports",
+                                f"--descriptor_set_out={out}", *placed.keys()])
+        if code != 0:
+            if "No module named" in errors:
                 raise _bad("The backend's Python environment does not have grpcio-tools, which compiles .proto files.", 501)
-            text = (r.stderr or r.stdout).replace(tmp + os.sep, "").strip()
+            text = errors.replace(tmp + os.sep, "").strip()
             raise _bad(f"The .proto file could not be compiled:\n{text}")
         with open(out, "rb") as fh:
             data = fh.read()
