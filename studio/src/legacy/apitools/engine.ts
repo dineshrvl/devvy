@@ -58,6 +58,26 @@ export const onVarsChange = (fn: () => void) => { listeners.add(fn); return () =
 export const runtimeEnvVars = (envId: string | null) => runtimeEnv.get(envId ?? 'default') ?? {};
 export function clearRuntimeVars(envId: string | null) { runtimeEnv.delete(envId ?? 'default'); listeners.forEach((f) => f()); }
 
+/** Environments (other than the active one) that define every one of these names. */
+export function envsDefining(names: string[]): { id: string; name: string }[] {
+  const s = useStore.getState();
+  return s.envs.filter((e) => e.id !== s.activeEnvId && names.every((n) => e.vars.some((v) => v.key === n)))
+    .map((e) => ({ id: e.id, name: e.name }));
+}
+
+/** Why a request with undefined {{variables}} was not sent, and what to do about it. */
+export function missingVarsMessage(names: string[]): string {
+  const list = names.map((n) => `{{${n}}}`).join(', ');
+  const s = useStore.getState();
+  const active = s.envs.find((e) => e.id === s.activeEnvId)?.name;
+  const where = active ? ` in the environment "${active}"` : '';
+  const other = envsDefining(names);
+  const fix = other.length
+    ? `The environment "${other[0].name}" defines ${names.length > 1 ? 'them' : 'it'}: choose it in the environment menu.`
+    : `Add ${names.length > 1 ? 'them' : 'it'} to the environment (Variables), or replace ${names.length > 1 ? 'them' : 'it'} with a value.`;
+  return `Not sent: ${list} ${names.length > 1 ? 'are' : 'is'} not defined${where}. ${fix}`;
+}
+
 /** The variables a request sees right now: collection, active environment, and what scripts set this session. */
 export function currentVars(extra: Record<string, string> = {}): RunVars {
   const s = useStore.getState();
@@ -119,6 +139,8 @@ export interface StepResult {
   /** The variables after this step (for the next one in a run). */
   vars: RunVars;
   nextRequest?: string | null; skipped: boolean; elapsed: number;
+  /** {{variables}} that are not defined: the request was not sent. */
+  missing?: string[];
   /** What the Extract tab's rules found (also in `changes.environment`). */
   extracted?: Extraction[];
   /** A token the engine fetched for this step (the caller may keep it in memory). */
@@ -227,7 +249,8 @@ export async function executeRequest(state: RequestState, secretsIn: Secrets, va
     }
     built = { ...built, method: override.method || built.method, url: override.url || built.url, headers, ...(override.body !== null && !built.multipart && !built.bytes ? { body: override.body } : {}) };
   }
-  if (built.missing.length) logs.push(`warn: not defined: ${built.missing.map((m) => `{{${m}}}`).join(', ')}`);
+  // A request still holding {{name}} would go to the wrong place (or nowhere): do not send it.
+  if (built.missing.length) return done({ method: built.method, url: built.url, error: missingVarsMessage(built.missing), missing: built.missing });
 
   // 4. Send.
   let res: ResponseData;

@@ -10,6 +10,7 @@ import { send } from '@/api/rest-send';
 import { authRefsOf, isSecretVarName, loadCollectionVars, saveCollection, saveCollectionVars, type SavedRequest } from '@/api/rest-io';
 import { parseDataFile, runCollection, toHtmlReport, toJUnit, toJsonReport } from '@/api/rest-runner';
 import { commitVars, currentVars, executeGrpc, executeItem, executeRequest, listSavedRequests, mergeVars, sendSavedRequest, type RunVars } from '@/apitools/engine';
+import { useStore } from '~/state/store';
 
 const te = new TextEncoder();
 const res = (status: number, body: unknown, headers: [string, string][] = [['content-type', 'application/json']]): ResponseData => {
@@ -219,6 +220,21 @@ describe('engine', () => {
     expect(r2.error).toMatch(/Pre-request script/);
     const r3 = await executeRequest(state({ url: '' }), emptySecrets(), vars(), {});
     expect(r3.error).toBe('Enter a URL.');
+  });
+  it('does not send a request with undefined {{variables}}, and names an environment that defines them', async () => {
+    useStore.setState({ envs: [{ id: 'default', name: 'Default', vars: [] }, { id: 'pet', name: 'Petstore', vars: [{ key: 'baseUrl', value: 'https://pets.test' }] }], activeEnvId: 'default' });
+    const sent: Built[] = [];
+    const r = await executeRequest(state({ url: 'https://{{baseUrl}}/pets/{{petId}}' }), emptySecrets(), vars({ petId: '7' }), { send: async (b) => { sent.push(b); return res(200, {}); } });
+    expect(sent).toHaveLength(0);
+    expect(r.response).toBeNull();
+    expect(r.missing).toEqual(['baseUrl']);
+    expect(r.error).toBe('Not sent: {{baseUrl}} is not defined in the environment "Default". The environment "Petstore" defines it: choose it in the environment menu.');
+    // The preview keeps the name as written (the URL parser would lowercase the host and encode the braces).
+    expect(r.url).toBe('https://{{baseUrl}}/pets/7');
+    expect(buildRequest(state({ url: '{{baseUrl}}/a b' }), emptySecrets(), []).url).toBe('https://{{baseUrl}}/a b');
+    const r2 = await executeRequest(state({ url: 'https://a.test', headers: [{ id: 'h', key: 'X-A', value: '{{nope}}', enabled: true }] }), emptySecrets(), vars(), { send: async (b) => { sent.push(b); return res(200, {}); } });
+    expect(sent).toHaveLength(0);
+    expect(r2.error).toMatch(/^Not sent: \{\{nope\}\} is not defined in the environment "Default"\. Add it to the environment/);
   });
   it('fetches a client-credentials token once per run and reuses it', async () => {
     const s = state({ url: 'https://a.test/x', authType: 'oauth2', authMeta: { ...defaultState().authMeta, tokenUrl: 'https://id.test/t', clientId: 'app', grant: 'client_credentials' } });

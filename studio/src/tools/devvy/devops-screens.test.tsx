@@ -296,6 +296,18 @@ describe('Shell Script Executor', () => {
     expect(text()).toContain('The script and the processes it started were ended');
     expect(text()).not.toContain('exit -9');
   });
+  it('names undefined {{variables}} and offers the environment that defines them', async () => {
+    localStorage.setItem('devvy:legacy:t-shell5', JSON.stringify({ tabId: 't-shell5', id: 'shell-executor', name: 'Shell', data: { script: 'curl {{host}}' } }));
+    await mount('shell-executor', 't-shell5');
+    // The module registry may have been reset by an earlier test: use the store the screen sees.
+    const store = (await import('~/state/store')).useStore;
+    await act(async () => { store.setState({ envs: [{ id: 'default', name: 'Default', vars: [] }, { id: 'stage', name: 'Staging', vars: [{ key: 'host', value: 'stage.test' }] }], activeEnvId: 'default' }); });
+    await click(button('Run'));
+    expect(ax.post).not.toHaveBeenCalled();
+    expect(text()).toContain('Not defined in the active environment');
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Switch to Staging'));
+    expect(store.getState().activeEnvId).toBe('stage');
+  });
   it('asks before running a destructive-looking script', async () => {
     localStorage.setItem('devvy:legacy:t-shell3', JSON.stringify({ tabId: 't-shell3', id: 'shell-executor', name: 'Shell', data: { script: 'rm -rf /' } }));
     await mount('shell-executor', 't-shell3');
