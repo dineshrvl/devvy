@@ -9,7 +9,7 @@ import { engineDownHint } from '~/platform/host';
 import {
   CONTENT_KINDS, DEFAULT_HOSTED_EXPIRY, EXAMPLE, HOSTED_EXPIRY, LIMITS, METHODS,
   bodyWarning, curlFor, draftProblems, exampleUrl, expiryFromChoice, findEndpoint, headersToText, hosted, isPast, loadHosted, local,
-  newEndpoint, saveHosted, takePendingEndpoint, textToHeaders, timeLeft,
+  newEndpoint, pathError, saveHosted, takePendingEndpoint, textToHeaders, timeLeft,
   type ContentKind, type HostedMock, type LocalMock, type MockDraft, type MockEndpoint, type MockMethod, type Where,
 } from './_mockApi';
 
@@ -154,6 +154,8 @@ export default function MockApiView(_: ToolViewProps) {
   const savedLocal = edit?.key?.startsWith('local:') ? locals.find((m) => `local:${m.id}` === edit.key) : undefined;
   const savedShared = edit?.key?.startsWith('hosted:') ? shared.find((m) => `hosted:${m.id}` === edit.key) : undefined;
   const base = savedLocal ? local.base(savedLocal) : savedShared ? savedShared.url : '';
+  // The endpoint the address example and the curl command use: the first one with a path that can be called.
+  const sampleEp = edit?.draft.endpoints.find((ep) => !pathError(ep.path));
   const problems = useMemo(() => (edit ? draftProblems(edit.draft, edit.where) : []), [edit]);
 
   const select = (key: string) => {
@@ -295,11 +297,11 @@ export default function MockApiView(_: ToolViewProps) {
                   <div className="flex items-center gap-1.5">
                     <code className="min-w-0 flex-1 break-all font-mono text-xs text-fg" data-testid="mock-base">{base}</code>
                     <IconButton label="Copy address" icon="Copy" onClick={() => copyText(base)} />
-                    {edit.draft.endpoints[0] && <IconButton label="Copy a curl command for the first endpoint" icon="Terminal" onClick={() => copyText(curlFor(exampleUrl(base, edit.draft.endpoints[0]), edit.draft.endpoints[0]))} />}
+                    {sampleEp && <IconButton label="Copy a curl command for the first endpoint" icon="Terminal" onClick={() => copyText(curlFor(exampleUrl(base, sampleEp), sampleEp))} />}
                   </div>
                   <div className="mt-1 text-2xs text-fg-subtle">
                     Add an endpoint path, for example{' '}
-                    <span className="font-mono">{edit.draft.endpoints[0] ? exampleUrl(base, edit.draft.endpoints[0]) : `${base}/hello`}</span>.
+                    <span className="font-mono">{sampleEp ? exampleUrl(base, sampleEp) : `${base}/hello`}</span>.
                     {edit.where === 'local' ? ' Only this computer can reach it; the port can change when the app restarts.' : ` ${timeLeft(savedShared?.expires_at ?? null, now)}.`}
                   </div>
                 </div>
