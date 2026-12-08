@@ -23,6 +23,12 @@ const session = new Map();
 
 /** On the public web app the server does not make native gRPC calls for visitors: they come from the user's own computer. */
 const WEB_NATIVE = 'Native gRPC and server reflection connect from your own computer, so they work in the desktop app, the VS Code extension, or this website once it is connected to Devvy on this computer. Or choose gRPC-Web or Connect, which call the server straight from your browser (the server must allow calls from web pages).';
+/**
+ * The older native route (/api/grpc/call, used only by a backend that has not been restarted since an update) still
+ * checks this fixed token (backend/server.py require_desktop_token). It is not a secret and not a sign-in: every Devvy
+ * backend accepts the same value, and the route is never served on the public web server.
+ */
+const LEGACY_GRPC_ROUTE_TOKEN = 'desktop-token';
 const sessionOf = (tabId) => { if (!session.has(tabId)) session.set(tabId, { result: null, schema: null, callId: null }); return session.get(tabId); };
 
 const TRANSPORTS = [
@@ -299,8 +305,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
     try {
       res = await fetch(`${BACKEND_URL}/api/grpc/call`, {
         method: 'POST', signal,
-        // The route sits behind the v1 sign-in check; the desktop backend accepts the desktop token.
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer desktop-token' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LEGACY_GRPC_ROUTE_TOKEN}` },
         body: JSON.stringify({ server_url: nativeTarget(resolved.server), service: svc.name, method: mth.name, request: body, metadata: Object.fromEntries(resolved.metadata), proto_content: proto }),
       });
     } catch (e) { if (e?.name === 'AbortError') throw e; mem.result = { offline: true }; return; }
@@ -313,7 +318,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
       const status = legacyError(detail);
       if (status) mem.result = done(status);
       else if (/'protoc'|protoc.*No such file|No such file.*protoc/i.test(detail)) mem.result = { restart: true, noCompiler: true, detail };
-      else if (res.status === 401 || res.status === 403) mem.result = { failure: `The backend refused the call (${detail}). The older route is behind the v1 sign-in check. ${RESTART_HINT}` };
+      else if (res.status === 401 || res.status === 403) mem.result = { failure: `The backend refused the call (${detail}). The older route checks a fixed token that this backend did not accept. ${RESTART_HINT}` };
       else mem.result = { failure: detail.replace(/^Error making gRPC call:\s*/, '') };
     }
   };
@@ -368,7 +373,10 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
             onMessage: (m, error) => { live.items.push({ dir: 'in', index: live.items.length, atMs: performance.now() - t0, data: m, error }); refresh(); } });
         };
         let out;
-        try { out = await run(backend.up === false ? 'browser' : 'backend'); } catch (e) {
+        // On the web app (not connected to Devvy on this computer) gRPC-Web and Connect calls go straight from the
+        // browser: the public server never relays requests, so the message and the .proto are not sent to it.
+        try { out = await run(HOSTED || backend.up === false ? 'browser' : 'backend'); } catch (e) {
+          if (HOSTED) throw e;
           if (e instanceof BackendDown) out = await run('browser');
           else if (e instanceof NeedsRestart) {
             // A backend that has not been restarted only has the route that returns the whole response at once.

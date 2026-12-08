@@ -2,8 +2,27 @@
 import { BACKEND_URL } from '@/lib/http';
 import { getHeader, type Built, type ResponseData } from './rest-model';
 import { digestAuthorization, parseDigestChallenge } from './rest-auth';
+import { HOSTED_REFUSAL } from '~/core/locality';
+import { HOSTED } from '~/platform/hosted';
+import { localEngineActive } from '~/platform/localEngine';
 
-export class ProxyUnavailable extends Error {}
+/**
+ * The backend did not send the request. `refused`: it answered but has no request proxy here (404/405), which is
+ * what Devvy's public web server always answers (backend/public_guard.py never serves it); otherwise it was not reached.
+ */
+export class ProxyUnavailable extends Error {
+  constructor(readonly refused = false) { super(refused ? 'The backend does not send requests here.' : 'The Devvy backend is not running.'); }
+}
+
+/** True on the web app when it is not connected to Devvy on this computer: its server never relays requests. */
+const webServerOnly = () => HOSTED && !localEngineActive();
+
+/** Why a request needs the backend's proxy and could not have it, in words. */
+export function proxyRefusal(refused: boolean): string {
+  if (refused && webServerOnly()) return `${HOSTED_REFUSAL} Set the engine to Browser in the Settings tab to send it from this page instead.`;
+  if (refused) return `The Devvy backend at ${BACKEND_URL} has no request proxy (it answered 404). Restart or update it, or set the engine to Browser in the Settings tab.`;
+  return `The Devvy backend is not running at ${BACKEND_URL}. Start it, or set the engine to Browser in the Settings tab.`;
+}
 export interface SendOptions { timeout: number; follow: boolean; verifyTls: boolean; signal?: AbortSignal; /** Cookie jar id (one per environment); backend only. */ cookieJar?: string; sendCookies?: boolean; http2?: boolean }
 
 export function toBase64(bytes: Uint8Array): string {
@@ -37,15 +56,22 @@ export async function proxyPayload(b: Built, o: SendOptions): Promise<Record<str
   return payload;
 }
 
+/** Why engine Automatic sent a request from the browser. */
+export function browserFallbackNote(fallback?: 'offline' | 'refused'): string {
+  if (fallback === 'refused' && webServerOnly()) return 'Sent from the browser: the request proxy runs only in the desktop app or with Devvy on your computer, and Devvy\'s web server does not relay requests.';
+  if (fallback === 'refused') return 'Sent from the browser because this Devvy backend has no request proxy (restart or update it).';
+  return 'Sent from the browser because the Devvy backend is not running.';
+}
+
 export async function sendViaProxy(b: Built, o: SendOptions): Promise<ResponseData> {
   let res: Response;
   try {
     res = await fetch(`${BACKEND_URL}/api/studio/http/send`, { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await proxyPayload(b, o)) });
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
-    throw new ProxyUnavailable();
+    throw new ProxyUnavailable(false);
   }
-  if (res.status === 404 || res.status === 405) throw new ProxyUnavailable();
+  if (res.status === 404 || res.status === 405) throw new ProxyUnavailable(true);
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try { const j = await res.json(); if (j?.detail) detail = typeof j.detail === 'string' ? j.detail : j.detail.map?.((d: any) => d.msg).join('; ') ?? JSON.stringify(j.detail); } catch { /* not json */ }
@@ -96,8 +122,8 @@ export async function send(b: Built, engine: 'auto' | 'proxy' | 'browser', o: Se
   try { return await sendViaProxy(signed, o); }
   catch (e) {
     if (!(e instanceof ProxyUnavailable)) throw e;
-    if (engine === 'proxy') throw new Error(`The Devvy backend is not running at ${BACKEND_URL}. Start it, or set the engine to Browser in the Settings tab.`);
-    return sendViaBrowser(signed, o);
+    if (engine === 'proxy') throw new Error(proxyRefusal(e.refused));
+    return { ...(await sendViaBrowser(signed, o)), fallback: e.refused ? 'refused' : 'offline' };
   }
 }
 
