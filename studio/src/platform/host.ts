@@ -313,3 +313,10 @@ export function startHost(handlers: HostHandlers) {
   handlers.theme(editorTheme());
   post({ type: 'ready' });
 }
+
+/** What to do when the local engine (backend) cannot be reached, worded for where the app runs. */
+export function engineDownHint(): string {
+  if (inHost()) return 'The Devvy engine is not running. Open the Command Palette and run "Devvy: Set up the engine" (or "Devvy: Engine status" to see why it stopped).';
+  if (typeof window !== 'undefined' && (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__) return 'The Devvy engine is not running. Restart Devvy Studio; if it still does not start, open Settings > Backend.';
+  return 'The Devvy backend is not running. Install the free desktop app or the VS Code extension, which start it for you.';
+}

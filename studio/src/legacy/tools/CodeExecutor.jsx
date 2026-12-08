@@ -8,6 +8,7 @@ import { CONNECTION_KEYS, resolveConnection } from '@/lib/connections';
 import { BROWSER_LANGUAGES, LANGUAGES, detectHost, languageById, localCommand, parseAnsi, probeLocal, runInBrowser, runLocal, runRemote, stripAnsi } from '@/apitools/runner';
 import { explain } from '@/observe/transport';
 import { useWebOnly } from '~/platform/localEngine';
+import { engineDownHint } from '~/platform/host';
 import { MissingConnVars, useConnection, useTabData } from '@/observe/ui';
 
 async function postBackend(path, body, signal) {
@@ -90,7 +91,7 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
       : HOSTED ? `JavaScript, TypeScript, Python, Ruby, Lua and R run here in the browser. ${language.name} runs in the free desktop app or VS Code, or on a Piston or Judge0 host you add in Connections.`
       : `JavaScript, TypeScript, Python, Ruby, Lua and R run inside the app. Choose "This computer" or a host to run ${language.name}.`;
     if (engine === 'local') {
-      if (backend.up === false) return `The Devvy backend is not running (${BACKEND_URL}), so nothing can be started on this computer.`;
+      if (backend.up === false) return `${engineDownHint()} Until then, nothing can be started on this computer.`;
       if (local === null) return 'Checking which interpreters are installed...';
       if (!localCommand(language, local)) return language.local?.length ? `${language.name} needs ${language.local.map((c) => c.needs).join(' or ')} on this computer's PATH, and none was found.${language.id === 'bash' && /Win/i.test(navigator.platform || navigator.userAgent) ? ' On Windows, install Git for Windows (it includes Git Bash), or pick PowerShell.' : ''}` : `${language.name} has no local command set up. Use a Piston or Judge0 host.`;
       return null;

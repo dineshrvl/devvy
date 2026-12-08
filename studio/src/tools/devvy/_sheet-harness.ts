@@ -32,12 +32,36 @@ function fakeCanvas() {
 
 let loaded = false;
 /**
- * The engine leaves timers behind (redraws, recalculation). Let those timers run out while the test page still exists, so none fires after the file's environment is torn down.
+ * The engine leaves timers behind (redraws, recalculation, some that re-arm themselves). Every timer
+ * started once the engine is loaded is noted; when the file's tests are done, those still pending get
+ * a moment to finish and are then cancelled, so none fires after the file's test page is torn down.
+ * (Waiting a fixed time was not enough on a busy machine.)
  */
+const pending = { timeouts: new Set<unknown>(), intervals: new Set<unknown>() };
+let restoreTimers: (() => void) | undefined;
+function trackTimers() {
+  const g = globalThis as any;
+  const { setTimeout: st, setInterval: si, clearTimeout: ct, clearInterval: ci } = g;
+  g.setTimeout = (fn: any, ms?: number, ...args: any[]) => {
+    const h = st((...a: any[]) => { pending.timeouts.delete(h); return typeof fn === 'function' ? fn(...a) : undefined; }, ms, ...args);
+    pending.timeouts.add(h);
+    return h;
+  };
+  g.setInterval = (...a: any[]) => { const h = si(...a); pending.intervals.add(h); return h; };
+  g.clearTimeout = (h: any) => { pending.timeouts.delete(h); return ct(h); };
+  g.clearInterval = (h: any) => { pending.intervals.delete(h); return ci(h); };
+  restoreTimers = () => {
+    for (const h of pending.timeouts) ct(h as any);
+    for (const h of pending.intervals) ci(h as any);
+    pending.timeouts.clear(); pending.intervals.clear();
+    Object.assign(g, { setTimeout: st, setInterval: si, clearTimeout: ct, clearInterval: ci });
+  };
+}
 afterAll(async () => {
   if (!loaded) return;
-  await wait(2000);
-}, 30_000); // a busy machine can take longer than the default 10 s to get through those timers
+  await wait(300);
+  restoreTimers?.();
+}, 30_000);
 /** Load the engine's two scripts from the package into the jsdom window (once per test file). */
 export function loadEngineForTests(): boolean {
   if (loaded) return true;
@@ -54,6 +78,7 @@ export function loadEngineForTests(): boolean {
   }
   (0, eval)(readFileSync(`${dist}plugins/js/plugin.js`, 'utf8'));
   const source = readFileSync(`${dist}luckysheet.umd.js`, 'utf8');
+  trackTimers();
   (0, eval)(patchEngineSource(source) ?? source);
   loaded = true;
   return true;

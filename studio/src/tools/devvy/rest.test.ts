@@ -103,11 +103,11 @@ describe('secrets', () => {
     expect(back.url).toContain('access_token=s3cr3t');
   });
   it('moves v1 auth data out of the stored tab', () => {
-    const { state: s, legacySecrets } = fromTabData({ method: 'post', url: 'https://a.test', authType: 'basic', authData: { token: '', username: 'ada', password: 'pw', apiKey: '' }, bodyContent: '{}', headers: [{ key: 'A', value: '1', enabled: true }] });
-    expect(legacySecrets).toMatchObject({ password: 'pw' });
+    const { state: s, legacySecrets } = fromTabData({ method: 'post', url: 'https://a.test', authType: 'basic', authData: { token: '', username: 'ada', password: 'Secret-Pass-9x', apiKey: '' }, bodyContent: '{}', headers: [{ key: 'A', value: '1', enabled: true }] });
+    expect(legacySecrets).toMatchObject({ password: 'Secret-Pass-9x' });
     expect(s.authMeta.username).toBe('ada');
     expect(s.method).toBe('POST');
-    expect(JSON.stringify(toTabData(s))).not.toContain('pw');
+    expect(JSON.stringify(toTabData(s))).not.toContain('Secret-Pass-9x');
     expect(toTabData(s)).not.toHaveProperty('authData');
     expect(fromTabData({}).legacySecrets).toBeNull();
   });
