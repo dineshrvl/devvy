@@ -8,6 +8,7 @@
   "private": true,
   "icon": "media/icon.png",
   "homepage": "https://thedevvy.com",
+  "qna": "https://discord.gg/N4AWwxfkE",
   "bugs": { "url": "https://github.com/dineshrvl/devvy/issues", "email": "admin@thedevvy.com" },
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },

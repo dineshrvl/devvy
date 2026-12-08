@@ -52,7 +52,7 @@ export function redirectPages(): { path: string; html: string }[] {
 
 export const site = { url: SITE.url, appUrl: SITE.appUrl, generated: TOOLS.generated };
 
-const ORG = { '@type': 'Organization', '@id': `${SITE.url}/#org`, name: SITE.name, url: `${SITE.url}/`, logo: `${SITE.url}/logo.png`, email: SITE.email, sameAs: [SITE.github] };
+const ORG = { '@type': 'Organization', '@id': `${SITE.url}/#org`, name: SITE.name, url: `${SITE.url}/`, logo: `${SITE.url}/logo.png`, email: SITE.email, sameAs: [SITE.github, SITE.discord] };
 const PRODUCT = { '@type': 'SoftwareApplication', '@id': `${SITE.url}/#app`, name: SITE.name, url: `${SITE.url}/` };
 
 export const HOME = {

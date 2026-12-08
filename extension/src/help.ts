@@ -10,7 +10,7 @@ export const LINKS = {
   repo: 'https://github.com/dineshrvl/devvy',
   issues: 'https://github.com/dineshrvl/devvy/issues',
   /** The community Discord invite. Empty: the Discord entry is not shown. */
-  discord: '',
+  discord: 'https://discord.gg/N4AWwxfkE',
   email: 'admin@thedevvy.com',
 };
 

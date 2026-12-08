@@ -6,7 +6,7 @@ import { UpdatesForm } from './UpdatesForm';
 
 /** One row: what is not in the top menu, plus the few legal links. */
 const LINKS: [string, string][] = [
-  ['Request a tool', '/request/'], ['Contact', '/contact/'], ['Report a bug', `${SITE.github}/issues`], ['Sponsor ❤️', '/pricing/#sponsor'],
+  ['Request a tool', '/request/'], ['Contact', '/contact/'], ['Report a bug', `${SITE.github}/issues`], ['Discord', SITE.discord], ['Sponsor ❤️', '/pricing/#sponsor'],
   ['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['Privacy', '/privacy.html'], ['Terms', '/terms.html'],
 ];
 

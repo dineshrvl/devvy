@@ -16,6 +16,8 @@ export const SITE = {
   /** PLACEHOLDER: the hosted app (the studio build with VITE_HOSTED=1) on the app. subdomain (VITE_APP_URL overrides it). */
   appUrl: trim(env.VITE_APP_URL || 'https://app.thedevvy.com'),
   github: 'https://github.com/dineshrvl/devvy',
+  /** The community Discord: questions, ideas, help from other users. */
+  discord: 'https://discord.gg/N4AWwxfkE',
   /** PLACEHOLDER: support / sales address. */
   email: 'admin@thedevvy.com',
   /** Free email updates about new tools (backend/licensing/updates.py). */

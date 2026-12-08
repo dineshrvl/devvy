@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bug, Building2, CheckCircle2, HelpCircle, Lightbulb, Mail, Send } from 'lucide-react';
+import { ArrowRight, Bug, Building2, CheckCircle2, HelpCircle, Lightbulb, Mail, MessagesSquare, Send } from 'lucide-react';
 import { SITE } from '../config';
 import { PageSection, SectionHead, cn } from './ui';
 
@@ -102,6 +102,7 @@ const OTHER = [
   { icon: Lightbulb, title: 'Request a tool', body: 'Missing a tool? Tell us what it should do. It goes to the public roadmap.', href: '/request/', cta: 'Request a tool' },
   { icon: Building2, title: 'Enterprise', body: 'Custom tools, SSO, self-hosting. One yearly quote by company size.', href: '/enterprise/', cta: 'What it includes' },
   { icon: Bug, title: 'Found a bug?', body: 'Report it on GitHub, where you can follow the fix.', href: `${SITE.github}/issues`, cta: 'Open an issue' },
+  { icon: MessagesSquare, title: 'Ask on Discord', body: 'Questions, ideas and help from other Devvy users.', href: SITE.discord, cta: 'Join the Discord' },
   { icon: HelpCircle, title: 'Quick question?', body: 'Pricing, privacy, offline use and the extension.', href: '/faq/', cta: 'Read the FAQ' },
 ];
 

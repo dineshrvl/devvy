@@ -117,6 +117,7 @@ Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [publi
 ## Get help, report a bug
 
 - **In VS Code:** run **Devvy: Get Help / Report an Issue** (also in the Devvy view's `…` menu). "Report a bug" opens a GitHub issue with your Devvy and VS Code versions filled in.
+- **Questions and ideas:** [Discord](https://discord.gg/N4AWwxfkE)
 - **Bugs and tool requests:** [GitHub issues](https://github.com/dineshrvl/devvy/issues)
 - **Email:** admin@thedevvy.com
 
@@ -126,6 +127,7 @@ Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [publi
 - Pricing: [thedevvy.com/#pricing](https://thedevvy.com/#pricing)
 - Web app, no install: [app.thedevvy.com](https://app.thedevvy.com)
 - Source and issues: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy)
+- Community: [Discord](https://discord.gg/N4AWwxfkE)
 
 ## Licence
 

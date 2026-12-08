@@ -20,7 +20,7 @@
 ---
 
 > Questions, Enterprise quotes or custom tools: [admin@thedevvy.com](mailto:admin@thedevvy.com) or the [contact form](https://thedevvy.com/contact/).
-> Bugs and ideas: [GitHub issues](https://github.com/dineshrvl/devvy/issues).
+> Bugs and ideas: [GitHub issues](https://github.com/dineshrvl/devvy/issues). Questions and chat: [Discord](https://discord.gg/N4AWwxfkE).
 
 > **Status: in development.** The app runs and is extensively tested, but it has
 > not had its first release yet. See [PROGRESS.md](PROGRESS.md) for exactly what
