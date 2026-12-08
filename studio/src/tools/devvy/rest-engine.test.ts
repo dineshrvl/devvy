@@ -7,7 +7,7 @@ import {
 } from '@/api/rest-auth';
 import { inlineExec, runScript, wrapScript, type ScriptContext } from '@/api/rest-scripts';
 import { send } from '@/api/rest-send';
-import { authRefsOf, loadCollectionVars, saveCollection, saveCollectionVars, type SavedRequest } from '@/api/rest-io';
+import { authRefsOf, isSecretVarName, loadCollectionVars, saveCollection, saveCollectionVars, type SavedRequest } from '@/api/rest-io';
 import { parseDataFile, runCollection, toHtmlReport, toJUnit, toJsonReport } from '@/api/rest-runner';
 import { commitVars, currentVars, executeGrpc, executeItem, executeRequest, listSavedRequests, mergeVars, sendSavedRequest, type RunVars } from '@/apitools/engine';
 
@@ -260,6 +260,12 @@ describe('engine', () => {
     expect(loadCollectionVars()).toEqual({ page: '2', api_token: 'X' });
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/"S"|X"/);
     expect(localStorage.getItem('devvy:rest:collection-vars')).toBe('{"page":"2"}');
+    saveCollectionVars({});
+    // A bare "key" and the other usual credential names stay off disk too; ordinary words that contain them do not.
+    for (const n of ['key', 'KEY', 'apiKey', 'x-api-key', 'auth', 'AUTH_HEADER', 'bearer', 'credential', 'pwd', 'db_pwd', 'stripe.key']) expect(isSecretVarName(n), n).toBe(true);
+    for (const n of ['monkey', 'keyword', 'author', 'page', 'baseUrl', 'userId']) expect(isSecretVarName(n), n).toBe(false);
+    saveCollectionVars({ key: 'K', page: '3' });
+    expect(localStorage.getItem('devvy:rest:collection-vars')).toBe('{"page":"3"}');
     saveCollectionVars({});
     expect(authRefsOf({ token: '{{t}}', password: 'literal', clientSecret: ' {{a}}{{b}} ' })).toEqual({ token: '{{t}}', clientSecret: '{{a}}{{b}}' });
     expect(mergeVars({ environment: { a: 'e' }, collection: { a: 'c', b: 'c' }, data: { b: 1 }, locals: {} })).toEqual([{ key: 'a', value: 'e' }, { key: 'b', value: '1' }]);
