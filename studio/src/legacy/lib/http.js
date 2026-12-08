@@ -4,7 +4,9 @@
 import axios from 'axios';
 import { engineAuthHeader } from '~/platform/engine';
 
-export const BACKEND_URL = globalThis.__DEVVY_ENGINE__?.url ?? globalThis.__DEVVY_HOST__?.backendUrl ?? process.env.REACT_APP_BACKEND_URL;
+// __DEVVY_BACKEND_URL__ before the build's default: the hosted web app sets it (platform/hosted.ts) so an
+// unpaired page never calls a backend on the visitor's computer (platform/localEngine.ts pairs first).
+export const BACKEND_URL = globalThis.__DEVVY_ENGINE__?.url ?? globalThis.__DEVVY_HOST__?.backendUrl ?? globalThis.__DEVVY_BACKEND_URL__ ?? process.env.REACT_APP_BACKEND_URL;
 
 let installed = false;
 export function installBackendBase() {
