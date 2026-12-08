@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Download, Globe, Heart, Monitor, Puzzle } from 'lucide-react';
+import { ArrowRight, CloudOff, Download, Globe, Heart, KeyRound, Monitor, Puzzle, ShieldCheck, UserX } from 'lucide-react';
 import { DOWNLOADS, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Hero } from './Hero';
@@ -9,7 +9,7 @@ import { FaqList, HOME_FAQ } from './Faq';
 import { Band, Container, SectionHead } from './ui';
 
 /** The feature areas highlighted on the home page (all of them are on /features/). */
-const HIGHLIGHTS = ['sheetvue', 'pdf', 'api', 'workflows'];
+const HIGHLIGHTS = ['workflows', 'api', 'sheetvue', 'pdf'];
 
 const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: string; cta: ReactNode }[] = [
   {
@@ -31,11 +31,42 @@ const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: stri
   },
 ];
 
+/** Right under the hero: privacy is the reason to pick Devvy, so it is said plainly, with the one exception spelled out. */
+const PRIVACY = [
+  { icon: ShieldCheck, title: 'Processed on your computer', body: 'The desktop app and the editor extension do all their work on your own machine: files, requests, conversions and workflows.' },
+  { icon: CloudOff, title: 'Nothing kept on our servers', body: 'No cloud copy of your files, collections, variables or workflows. Your saved work lives in a local database on your computer.' },
+  { icon: KeyRound, title: 'Secrets stay put', body: 'API keys and passwords are used where you are and never sent to Devvy. Cloud sign-ins go to the system keychain.' },
+  { icon: UserX, title: 'No account, no tracking of your work', body: 'No signup. We count page visits without cookies; we never see what you paste, open or run.' },
+];
+
+function Privacy() {
+  return (
+    <Band inner="py-14 sm:py-16">
+      <SectionHead as="h2" eyebrow="Private by design" title="Built so your data has nowhere to go" center className="max-w-3xl">
+        Developer tools see API keys, customer files and production data. With Devvy, none of it has to leave your computer.
+      </SectionHead>
+      <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {PRIVACY.map(({ icon: I, title, body }) => (
+          <li key={title} className="card p-5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"><I size={17} /></span>
+            <div className="mt-3 text-sm font-semibold text-fg">{title}</div>
+            <p className="mt-1 text-[13px] leading-5 text-fg-muted">{body}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-5 text-fg-subtle">
+        In the web app, most tools run inside your browser tab. The heavy ones (PDF, Office, media, OCR) send the file to our server
+        to be processed and do not keep it. To keep every file on your computer, use the <a href="/download/" className="text-accent hover:underline">desktop app or the extension</a>.
+      </p>
+    </Band>
+  );
+}
+
 function Highlights() {
   return (
     <Band inner="py-14 sm:py-16">
-      <SectionHead as="h2" eyebrow="What you get" title="The tools you open ten times a day, in one place" center className="max-w-3xl">
-        Formatters and converters for the quick jobs, and full editors for the big ones. Each one below is a working sketch of the real screen.
+      <SectionHead as="h2" eyebrow="What sets it apart" title="Automate, test APIs and work on real files, privately" center className="max-w-3xl">
+        Each one below is a working sketch of the real screen.
       </SectionHead>
       <div className="mt-12 space-y-16 sm:mt-14">
         {HIGHLIGHTS.map((id, i) => (
@@ -122,6 +153,7 @@ export function Home() {
   return (
     <>
       <Hero />
+      <Privacy />
       <Highlights />
       <Everywhere />
       <PricingTeaser />

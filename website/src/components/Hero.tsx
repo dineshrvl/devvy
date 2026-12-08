@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Workflow, WifiOff } from 'lucide-react';
 import { SITE } from '../config';
 import { TOOLS, TOOLS_COUNT, categoryName } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
@@ -7,10 +7,10 @@ import { Container, cn } from './ui';
 
 /** Proof points under the replica, each a way onward. */
 const PROOF = [
-  { icon: Lock, title: 'Runs in your browser', body: 'Files never leave your device.', href: '/features/#privacy' },
-  { icon: Search, title: 'Browse every tool', body: 'JSON, regex, PDF, images, APIs and more.', href: '/tools/' },
-  { icon: Sparkles, title: 'Free for life, no account', body: 'Every tool, unlimited. Pro for power users.', href: '/pricing/' },
-  { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, macOS, Linux; works offline.', href: '/download/' },
+  { icon: Lock, title: 'Your data stays with you', body: 'Nothing you work on is stored on our servers.', href: '/features/#privacy' },
+  { icon: Workflow, title: 'Workflows that run locally', body: 'Chain APIs, code, AI and SSH. Schedule them.', href: '/features/#workflows' },
+  { icon: WifiOff, title: 'No account, works offline', body: 'Free for life. Open source, so you can check.', href: '/pricing/' },
+  { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, macOS, Linux, VS Code and Cursor.', href: '/download/' },
 ];
 
 /** Under the replica: what the selected tab's tool is and does, and a way to run it for real, in a window over this page (try.ts). */
@@ -53,17 +53,18 @@ export function Hero() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · macOS · Linux · VS Code
           </a>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
-            {TOOLS_COUNT} free tools and counting. <span className="text-accent">One workbench.</span>
+            Your data never leaves your machine. <span className="text-accent">Your workbench does the rest.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            JSON and regex tools, PDF editing, a real spreadsheet, an API client and workflows, in one private window
-            that works like your code editor. On the web, desktop and in VS Code.
+            Files, API calls, secrets and automations are handled on your own computer, in the desktop app or your
+            code editor. Chain steps into workflows and run them on a schedule, all locally. No account, and nothing
+            you work on is kept on our servers.
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
             <a href="/download/" className="btn-ghost w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Download</a>
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Free for life. No signup, and your files never leave your device.</p>
+          <p className="mt-4 text-xs text-fg-subtle">Free for life. {TOOLS_COUNT} tools and counting. Open source under the AGPL.</p>
         </div>
 
         <div className="mx-auto mt-12 max-w-6xl">
