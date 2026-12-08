@@ -21,6 +21,13 @@ command -v brew >/dev/null || { echo "Homebrew is needed: https://brew.sh (one c
 say "Tools"
 command -v python3.13 >/dev/null || brew install python@3.13
 command -v node >/dev/null || brew install node@22
+# pikepdf (PDF tools) ships wheels only for recent macOS; on older versions pip builds it from
+# source, which needs the qpdf library and its headers.
+brew list qpdf >/dev/null 2>&1 || brew install qpdf
+command -v pkg-config >/dev/null || brew install pkg-config
+BREW=$(brew --prefix)
+export CPATH="$BREW/include${CPATH:+:$CPATH}" LIBRARY_PATH="$BREW/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+export PKG_CONFIG_PATH="$BREW/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 if ! command -v cargo >/dev/null; then
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
   . "$HOME/.cargo/env"
