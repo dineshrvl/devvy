@@ -49,7 +49,7 @@ export function SpecPane({ value, onChange, state, editorTheme }) {
 
   return (
     <Pane title="Specification"
-      head={state.parsed ? <><Badge tone="accent">{state.parsed.version === '2.0' ? 'Swagger 2.0' : `OpenAPI ${state.parsed.version}`}</Badge><span className="truncate text-2xs text-fg-subtle">{state.parsed.title} {state.parsed.apiVersion}, {state.ops.length} operation{state.ops.length === 1 ? '' : 's'}</span></>
+      head={state.parsed ? <span className="flex min-w-0 items-center gap-2 overflow-hidden" data-testid="spec-version"><span className="shrink-0 whitespace-nowrap"><Badge tone="accent">{state.parsed.version === '2.0' ? 'Swagger 2.0' : `OpenAPI ${state.parsed.version}`}</Badge></span><span className="truncate text-2xs text-fg-subtle">{state.parsed.title} {state.parsed.apiVersion}, {state.ops.length} operation{state.ops.length === 1 ? '' : 's'}</span></span>
         : state.error ? <Badge tone="warn">not valid</Badge> : null}
       right={<>
         <IconButton label="Open a file" icon="FolderOpen" onClick={() => fileRef.current?.click()} />

@@ -168,4 +168,10 @@ describe('REST API Tester screen', () => {
     await click(button('HTTP'));
     expect(q('[data-testid="send-button"]')).toBeTruthy();
   });
+  it('wraps the collection header so import, export and run stay reachable in a narrow sidebar', async () => {
+    await mount({ ...defaultState(), url: 'https://a.test/x' });
+    const head = q('[data-testid="rest-sidebar-head"]')!;
+    expect(head.className).toContain('flex-wrap');
+    expect(head.querySelector('[aria-label^="Import a file"]')).toBeTruthy();
+  });
 });

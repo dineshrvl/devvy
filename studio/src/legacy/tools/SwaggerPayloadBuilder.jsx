@@ -109,7 +109,9 @@ function SwaggerPayloadBuilder({ tab, setTabs, editorTheme }) {
             </> : view === 'curl' ? <><CopyButton text={curl} /><DownloadButton text={`${curl}\n`} filename={`${op.id}.sh`} /></>
               : view === 'response' ? <><CopyButton text={response?.text ?? ''} disabled={!response} /><DownloadButton text={response?.text ?? ''} filename={`${op.id}-response.json`} disabled={!response} /></>
               : <CopyButton text={() => JSON.stringify(op.parameters.map((p) => ({ name: p.name, in: p.in, required: p.required, value: paramValue(spec, p, opts) })), null, 2)} disabled={!op.parameters.length} />}>
-              <Segmented value={view} onChange={setView} items={[{ value: 'body', label: 'Body' }, { value: 'params', label: `Parameters (${op.parameters.length})` }, { value: 'curl', label: 'cURL' }, { value: 'response', label: 'Response example' }]} />
+              <div className="scroll-thin min-w-0 flex-1 overflow-x-auto" data-testid="swagger-views">
+                <Segmented value={view} onChange={setView} items={[{ value: 'body', label: 'Body' }, { value: 'params', label: `Parameters (${op.parameters.length})` }, { value: 'curl', label: 'cURL' }, { value: 'response', label: 'Response example' }]} />
+              </div>
             </PaneHead>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-3 py-1.5 text-xs">
               <span className="min-w-0 truncate font-mono"><span className={cn('font-semibold', METHOD_CLASS[op.method])}>{op.method}</span> <span className="text-fg">{op.path}</span></span>

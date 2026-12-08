@@ -153,4 +153,10 @@ describe('JSON Studio view', () => {
     expect(JSON.parse(result())).toEqual(['Dune', 'Emma']);
     expect(el.querySelector('[aria-label="Cheat sheet"]')!.textContent).toContain('$sum');
   });
+  it('keeps every JSON pane button in a header that wraps in a narrow editor tab', async () => {
+    const el = await mount('json-viewer');
+    const head = el.querySelector('[data-testid="json-pane-head"]')!;
+    expect(head.className).toContain('flex-wrap');
+    for (const label of ['Format', 'Open a file', 'Load sample', 'Copy JSON', 'Download JSON', 'Clear']) expect(button(head as HTMLElement, label)).toBeTruthy();
+  });
 });

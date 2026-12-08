@@ -4,7 +4,7 @@ import { Empty, Icon, IconButton, Segmented, TextInput, cn, downloadText } from 
 import { ConfirmDialog } from '@/lib/docfile';
 import { rid, statusTone } from './rest-model';
 import { useStore } from '~/state/store';
-import { exportOpenApi, exportPostman, importAny, toYaml } from './rest-import';
+import { exportOpenApi, exportPostman, groupImported, importAny, toYaml } from './rest-import';
 
 const METHOD_TONE = { GET: 'text-ok', POST: 'text-warn', PUT: 'text-info', PATCH: 'text-info', DELETE: 'text-danger', GRPC: 'text-accent', WS: 'text-accent', SSE: 'text-accent' };
 const FORMAT_NAME = { openapi3: 'OpenAPI 3', swagger2: 'Swagger 2', 'postman-collection': 'Postman collection', 'postman-environment': 'Postman environment', insomnia: 'Insomnia export', har: 'HAR file', curl: 'cURL', 'devvy-http': 'HTTP Client export' };
@@ -83,9 +83,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
       const made = [];
       if (got.collection.requests.length || got.collection.folders.length) {
         // Keep what was imported together under its own name.
-        const root = { id: rid(), name: got.name };
-        const folders = [root, ...got.collection.folders.map((f) => ({ ...f, name: `${got.name} / ${f.name}` }))];
-        const requests = got.collection.requests.map((r) => ({ ...r, folderId: r.folderId ?? root.id, ...(got.authRefs?.[r.id] && Object.keys(got.authRefs[r.id]).length ? { authRefs: got.authRefs[r.id] } : {}) }));
+        const { folders, requests } = groupImported(got);
         onCollection({ folders: [...collection.folders, ...folders], requests: [...collection.requests, ...requests] });
         made.push(`${requests.length} request${requests.length === 1 ? '' : 's'}`);
       }
@@ -132,7 +130,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
       <ConfirmDialog open={!!asking} title={asking ? `Delete the folder "${asking.folder.name}"?` : ''} confirmLabel="Delete folder"
         body={asking ? `Its ${asking.inside} request${asking.inside > 1 ? 's are' : ' is'} deleted with it.` : ''}
         onCancel={() => setAsking(null)} onConfirm={() => { const a = asking; setAsking(null); if (a) dropFolder(a.folder); }} />
-      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-line px-2">
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-0.5" data-testid="rest-sidebar-head">
         <Segmented className="max-w-full flex-wrap" value={tab} onChange={setTab} items={[{ value: 'collection', label: `Collection ${collection.requests.length}` }, { value: 'history', label: `History ${history.length}` }]} />
         <div className="ml-auto flex items-center">
           {tab === 'collection' ? (

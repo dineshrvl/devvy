@@ -783,6 +783,22 @@ function importDevvyHttp(doc: any, filename?: string): ImportResult {
  * Read a file from another API tool. The format is detected from the content.
  * Literal secret values (tokens, passwords, cookies, API keys) are never kept: they are dropped and counted in `secrets`.
  */
+/**
+ * What an import adds to the collection: its folders named "<import name> / <folder>", and a folder
+ * of the import's own name for the requests outside any folder. That folder is only made when such
+ * requests exist, so an OpenAPI import (one folder per tag) leaves no empty folder behind.
+ */
+export function groupImported(got: Pick<ImportResult, 'name' | 'collection' | 'authRefs'>): LocalCollection {
+  const loose = got.collection.requests.some((r) => !r.folderId);
+  const root = loose ? { id: rid(), name: got.name } : null;
+  const folders = [...(root ? [root] : []), ...got.collection.folders.map((f) => ({ ...f, name: `${got.name} / ${f.name}` }))];
+  const requests = got.collection.requests.map((r) => ({
+    ...r, folderId: r.folderId ?? root?.id ?? null,
+    ...(got.authRefs?.[r.id] && Object.keys(got.authRefs[r.id]).length ? { authRefs: got.authRefs[r.id] } : {}),
+  }));
+  return { folders, requests };
+}
+
 export function importAny(text: string, filename?: string, options: ImportOptions = {}): ImportResult {
   if (!(text ?? '').trim()) throw new Error('The file is empty.');
   const format = detectFormat(text, filename);
