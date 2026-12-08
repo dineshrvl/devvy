@@ -123,6 +123,8 @@ export interface LiveResult {
   legacy?: boolean;
   /** Set when messages could only be shown once the stream ended, with the reason. */
   buffered?: string;
+  /** The error details the server sent (google.rpc.Status in grpc-status-details-bin), as protobuf JSON. */
+  details?: Record<string, unknown>[];
 }
 export const emptyLive = (patch: Partial<LiveResult> = {}): LiveResult =>
   ({ live: true, message: '', messages: [], items: [], headers: [], trailers: [], outbox: [], sent: 0, halfClosed: false, interactive: false, ...patch });
@@ -148,10 +150,35 @@ export function applyEvent(r: LiveResult, e: any): LiveResult {
     case 'end':
       r.live = false; r.code = Number(e.code); r.codeName = e.code_name ?? GRPC_CODES[r.code] ?? `CODE_${r.code}`; r.message = e.message ?? '';
       r.trailers = pairs(e.trailers); r.elapsed = e.elapsed_ms; r.halfClosed = true;
+      r.details = Array.isArray(e.details) ? e.details.filter((d: unknown) => !!d && typeof d === 'object') : undefined;
       break;
     default: break;
   }
   return r;
+}
+
+/**
+ * Error details as lines to read: google.rpc.BadRequest field violations, ErrorInfo, Help links and so on
+ * in words; other types as their JSON.
+ */
+export function detailLines(details: Record<string, unknown>[] | undefined): string[] {
+  const out: string[] = [];
+  for (const d of details ?? []) {
+    const type = String(d['@type'] ?? '').split('/').pop() ?? '';
+    const { '@type': _t, ...rest } = d as Record<string, any>;
+    const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+    if (type === 'google.rpc.BadRequest') for (const v of list(rest.fieldViolations)) out.push(`${v.field ?? ''}: ${v.description ?? v.reason ?? ''}`.trim());
+    else if (type === 'google.rpc.PreconditionFailure' || type === 'google.rpc.QuotaFailure') for (const v of list(rest.violations)) out.push([v.type, v.subject].filter(Boolean).join(' ') + (v.description ? `: ${v.description}` : ''));
+    else if (type === 'google.rpc.ErrorInfo') out.push(`Reason ${rest.reason ?? ''}${rest.domain ? ` (${rest.domain})` : ''}${rest.metadata && Object.keys(rest.metadata).length ? ` ${JSON.stringify(rest.metadata)}` : ''}`);
+    else if (type === 'google.rpc.RetryInfo') out.push(`Retry after ${rest.retryDelay ?? ''}`);
+    else if (type === 'google.rpc.LocalizedMessage') out.push(String(rest.message ?? ''));
+    else if (type === 'google.rpc.Help') for (const l of list(rest.links)) out.push(`${l.description ?? 'Help'}: ${l.url ?? ''}`);
+    else if (type === 'google.rpc.DebugInfo') out.push([rest.detail, ...list(rest.stackEntries)].filter(Boolean).join('\n'));
+    else if (type === 'google.rpc.RequestInfo') out.push(`Request ${rest.requestId ?? ''}${rest.servingData ? ` (${rest.servingData})` : ''}`);
+    else if (type === 'google.rpc.ResourceInfo') out.push(`${rest.resourceType ?? 'Resource'} ${rest.resourceName ?? ''}${rest.description ? `: ${rest.description}` : ''}`);
+    else out.push(`${type || 'Detail'} ${JSON.stringify(rest)}`);
+  }
+  return out.filter((l) => l.trim());
 }
 
 /** Mark a call the user stopped: what arrived stays, the status says it was cancelled here. */

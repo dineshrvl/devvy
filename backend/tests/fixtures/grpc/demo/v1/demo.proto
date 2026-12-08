@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+// The service of the gRPC test server (backend/tests/grpc_demo_server.py), used by the backend
+// tests and the gRPC Tester end-to-end test (studio/scripts/e2e/grpc.mjs).
+package demo.v1;
+
+import "demo/common/common.proto";
+import "google/protobuf/any.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+service Demo {
+  // Answers with what it was sent. `fail` asks for an error status, `sleep_ms` for a slow answer,
+  // `pad_bytes` for a large reply.
+  rpc Echo (EchoRequest) returns (EchoReply);
+  // `n` replies, `delay_ms` apart.
+  rpc Count (CountRequest) returns (stream EchoReply);
+  // Reads every request, then answers once.
+  rpc Sum (stream EchoRequest) returns (SumReply);
+  // One reply per request.
+  rpc Chat (stream EchoRequest) returns (stream EchoReply);
+}
+
+message EchoRequest {
+  string text = 1;
+  demo.common.Color color = 2;
+  repeated string tags = 3;
+  map<string, int32> counts = 4;
+  oneof choice {
+    string alpha = 5;
+    int64 beta = 6;
+  }
+  google.protobuf.Timestamp when = 7;
+  google.protobuf.Struct extra = 8;
+  google.protobuf.Any any = 9;
+  // NOT_FOUND, INVALID_ARGUMENT (with google.rpc.BadRequest details) or UNAVAILABLE.
+  string fail = 10;
+  int32 sleep_ms = 11;
+  int32 pad_bytes = 12;
+  demo.common.Meta meta = 13;
+}
+
+message EchoReply {
+  string text = 1;
+  EchoRequest echoed = 2;
+  // The request metadata the server received (keys starting with x-).
+  map<string, string> metadata = 3;
+  int32 index = 4;
+  string padding = 5;
+}
+
+message CountRequest {
+  int32 n = 1;
+  int32 delay_ms = 2;
+}
+
+message SumReply {
+  int32 count = 1;
+  repeated string texts = 2;
+}

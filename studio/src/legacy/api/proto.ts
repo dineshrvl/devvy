@@ -26,6 +26,10 @@ message DoubleValue { double value = 1; } message FloatValue { float value = 1; 
 message Int64Value { int64 value = 1; } message UInt64Value { uint64 value = 1; }
 message Int32Value { int32 value = 1; } message UInt32Value { uint32 value = 1; }
 message BoolValue { bool value = 1; } message StringValue { string value = 1; } message BytesValue { bytes value = 1; }
+message Struct { map<string, Value> fields = 1; }
+message Value { oneof kind { NullValue null_value = 1; double number_value = 2; string string_value = 3; bool bool_value = 4; Struct struct_value = 5; ListValue list_value = 6; } }
+message ListValue { repeated Value values = 1; }
+enum NullValue { NULL_VALUE = 0; }
 `;
 
 function tokenize(src: string): string[] {

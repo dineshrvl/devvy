@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package demo.common;
+
+import "google/protobuf/timestamp.proto";
+
+enum Color {
+  COLOR_UNSPECIFIED = 0;
+  RED = 1;
+  GREEN = 2;
+}
+
+message Meta {
+  string request_id = 1;
+  google.protobuf.Timestamp at = 2;
+}

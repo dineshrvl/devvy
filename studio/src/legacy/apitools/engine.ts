@@ -32,7 +32,7 @@ import { readTokens, tokenRequestFor, tokenStatus } from '@/api/rest-auth';
 import { runExtraction, type Extraction } from '@/api/rest-extract';
 import { applyChanges, runScript, type Exec, type ScriptContext, type ScriptRequest } from '@/api/rest-scripts';
 import { jarIdFor } from '@/api/rest-cookies';
-import { nativeCall, tlsPayload, requestMessages, emptyLive, applyEvent } from '@/api/grpc-native';
+import { nativeCall, tlsPayload, requestMessages, emptyLive, applyEvent, detailLines } from '@/api/grpc-native';
 
 /* ---------------------------------------- variables ---------------------------------------- */
 
@@ -319,7 +319,8 @@ export async function executeGrpc(p: GrpcPayload, varsIn: RunVars, o: StepOption
       status: live.code ?? 2, statusText: live.codeName ?? 'UNKNOWN', headers: [...live.headers, ...live.trailers, ['content-type', 'application/json'], ...(live.message ? [['grpc-message', live.message] as [string, string]] : [])],
       body: te.encode(body), elapsed: live.elapsed ?? Date.now() - t0, size: body.length, via: 'proxy', url: `${target}/${p.service}/${p.method}`,
     };
-    tests.push({ id: 'grpc-status', label: 'gRPC status is OK', pass: res.status === 0, actual: `${res.status} ${res.statusText}${live.message ? `: ${live.message}` : ''}`, source: 'check' });
+    const why = detailLines(live.details);
+    tests.push({ id: 'grpc-status', label: 'gRPC status is OK', pass: res.status === 0, actual: `${res.status} ${res.statusText}${live.message ? `: ${live.message}` : ''}${why.length ? ` (${why.join('; ')})` : ''}`, source: 'check' });
     if (p.postScript?.trim()) {
       const out = await runScript(p.postScript, {
         event: 'test', request: { method: 'GRPC', url: res.url, headers: [], body: r(p.requestData) }, environment: vars.environment, collection: vars.collection, data: vars.data, locals: vars.locals,

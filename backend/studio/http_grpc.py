@@ -303,6 +303,102 @@ def _hint(code_name: str, message: str, route: str) -> str:
     return f"{message} (connected {route}. {tip})".strip()
 
 
+# ----------------------------------------------------------------------------- error details (google.rpc.Status)
+
+def _rpc_pool():
+    """The google.rpc error detail types (google/rpc/error_details.proto), built here because the
+    backend does not ship googleapis-common-protos. Servers put them in grpc-status-details-bin."""
+    from google.protobuf import duration_pb2
+    T = FieldDescriptor
+    fdp = descriptor_pb2.FileDescriptorProto(name="google/rpc/error_details.proto", package="google.rpc", syntax="proto3",
+                                             dependency=["google/protobuf/duration.proto"])
+
+    def msg(parent, name, *fields):
+        m = parent.add(name=name)
+        for number, (fname, ftype, *rest) in enumerate(fields, 1):
+            f = m.field.add(name=fname, number=number, type=ftype,
+                            label=T.LABEL_REPEATED if "repeated" in rest else T.LABEL_OPTIONAL)
+            type_name = next((r for r in rest if r != "repeated"), None)
+            if type_name:
+                f.type_name = type_name
+        return m
+
+    S, M = T.TYPE_STRING, T.TYPE_MESSAGE
+    info = msg(fdp.message_type, "ErrorInfo", ("reason", S), ("domain", S), ("metadata", M, "repeated", ".google.rpc.ErrorInfo.MetadataEntry"))
+    entry = msg(info.nested_type, "MetadataEntry", ("key", S), ("value", S))
+    entry.options.map_entry = True
+    msg(fdp.message_type, "RetryInfo", ("retry_delay", M, ".google.protobuf.Duration"))
+    msg(fdp.message_type, "DebugInfo", ("stack_entries", S, "repeated"), ("detail", S))
+    q = msg(fdp.message_type, "QuotaFailure", ("violations", M, "repeated", ".google.rpc.QuotaFailure.Violation"))
+    msg(q.nested_type, "Violation", ("subject", S), ("description", S))
+    p = msg(fdp.message_type, "PreconditionFailure", ("violations", M, "repeated", ".google.rpc.PreconditionFailure.Violation"))
+    msg(p.nested_type, "Violation", ("type", S), ("subject", S), ("description", S))
+    b = msg(fdp.message_type, "BadRequest", ("field_violations", M, "repeated", ".google.rpc.BadRequest.FieldViolation"))
+    msg(b.nested_type, "FieldViolation", ("field", S), ("description", S), ("reason", S), ("localized_message", M, ".google.rpc.LocalizedMessage"))
+    msg(fdp.message_type, "RequestInfo", ("request_id", S), ("serving_data", S))
+    msg(fdp.message_type, "ResourceInfo", ("resource_type", S), ("resource_name", S), ("owner", S), ("description", S))
+    h = msg(fdp.message_type, "Help", ("links", M, "repeated", ".google.rpc.Help.Link"))
+    msg(h.nested_type, "Link", ("description", S), ("url", S))
+    msg(fdp.message_type, "LocalizedMessage", ("locale", S), ("message", S))
+    pool = descriptor_pool.DescriptorPool()
+    dur = descriptor_pb2.FileDescriptorProto()
+    duration_pb2.DESCRIPTOR.CopyToProto(dur)
+    pool.Add(dur)
+    pool.Add(fdp)
+    return pool
+
+
+_RPC_POOL = None
+
+
+def _status_details(trailers, pool) -> List[Dict[str, Any]]:
+    """The details of a google.rpc.Status in the grpc-status-details-bin trailer, as protobuf JSON
+    ({"@type": ..., fields}). Types the call's own descriptors or google.rpc define are decoded;
+    others are given as {"@type", "value" (base64)}."""
+    global _RPC_POOL
+    raw = next((v for k, v in (trailers or ()) if k == "grpc-status-details-bin"), None)
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        try:
+            raw = _b64(raw)
+        except (binascii.Error, ValueError):
+            return []
+    out: List[Dict[str, Any]] = []
+    try:
+        for number, wire, value in _fields(bytes(raw)):
+            if number != 3 or wire != 2:
+                continue
+            type_url, payload = "", b""
+            for n, w, v in _fields(value):
+                if n == 1 and w == 2:
+                    type_url = v.decode("utf-8", "replace")
+                elif n == 2 and w == 2:
+                    payload = v
+            name = type_url.rsplit("/", 1)[-1]
+            decoded = None
+            if name.startswith("google.rpc.") and _RPC_POOL is None:
+                with contextlib.suppress(Exception):
+                    _RPC_POOL = _rpc_pool()
+            for p in (pool, _RPC_POOL):
+                if p is None:
+                    continue
+                try:
+                    cls = message_factory.GetMessageClass(p.FindMessageTypeByName(name))
+                except KeyError:
+                    continue
+                with contextlib.suppress(Exception):
+                    m = cls()
+                    m.ParseFromString(payload)
+                    decoded = json_format.MessageToDict(m, descriptor_pool=p)
+                if decoded is not None:
+                    break
+            out.append({"@type": type_url, **decoded} if decoded is not None else {"@type": type_url, "value": base64.b64encode(payload).decode()})
+    except ValueError:
+        return out
+    return out
+
+
 def _status(e: grpc.aio.AioRpcError, route: str = "") -> Dict[str, Any]:
     code = e.code()
     return {"code": code.value[0], "code_name": code.name, "message": _hint(code.name, e.details() or "", route)}
@@ -535,10 +631,17 @@ def _schema(pool, file_names: List[str], only_services: Optional[List[str]] = No
 
 _REFLECTION_SERVICES = ["grpc.reflection.v1.ServerReflection", "grpc.reflection.v1alpha.ServerReflection"]
 _BY_FILENAME, _BY_SYMBOL, _LIST = 3, 4, 7
+_REFLECT_TRIES = 6
 
 
 class _ReflectionError(Exception):
     pass
+
+
+class _EndedEarly(Exception):
+    """The call failed in the client before any answer: grpcio reports INTERNAL ("Internal error from Core")
+    when the server ends the stream (for example UNIMPLEMENTED for a reflection version it does not have)
+    while the first request is still being sent. The real status is lost, so ask again."""
 
 
 def _read_reflection(raw: bytes) -> Dict[str, Any]:
@@ -579,7 +682,12 @@ async def _reflect_with(channel, service: str, metadata, timeout: float):
             except ValueError as e:
                 raise _ReflectionError(f"The reflection answer could not be read ({e}).")
 
-        listed = await ask(_LIST, "*")
+        try:
+            listed = await ask(_LIST, "*")
+        except grpc.aio.AioRpcError as e:
+            if e.code() == grpc.StatusCode.INTERNAL:
+                raise _EndedEarly() from e
+            raise
         if "error" in listed:
             raise _ReflectionError(f"The server refused to list its services: {listed['error']['message'] or listed['error']['code']}.")
         names: List[str] = listed.get("services", [])
@@ -649,7 +757,18 @@ async def reflect(req: ReflectRequest, request: Request):
         version = ""
         for i, service in enumerate(_REFLECTION_SERVICES):
             try:
-                result = await _reflect_with(channel, service, metadata, req.timeout)
+                for attempt in range(_REFLECT_TRIES):
+                    try:
+                        result = await _reflect_with(channel, service, metadata, req.timeout)
+                        break
+                    except _EndedEarly as early:
+                        if attempt + 1 == _REFLECT_TRIES:
+                            raise early.__cause__
+                        # Once it happens it tends to happen again right away: wait a little, on a new channel.
+                        with contextlib.suppress(Exception):
+                            await channel.close()
+                        await asyncio.sleep(0.05 * (attempt + 1))
+                        channel = _open(args)
                 version = service.split(".")[2]
                 break
             except grpc.aio.AioRpcError as e:
@@ -835,8 +954,13 @@ async def call(req: CallRequest, request: Request):
                     code = await rpc.code()
                     details = await rpc.details()
                     trailers = await rpc.trailing_metadata()
-                    await events.put({"type": "end", "code": code.value[0], "code_name": code.name, "message": _hint(code.name, details or problem or "", route),
-                                      "trailers": _metadata_out(trailers), "received": received, "elapsed_ms": ms()})
+                    end = {"type": "end", "code": code.value[0], "code_name": code.name, "message": _hint(code.name, details or problem or "", route),
+                           "trailers": _metadata_out(trailers), "received": received, "elapsed_ms": ms()}
+                    if code != grpc.StatusCode.OK:
+                        status_details = _status_details(trailers, pool)
+                        if status_details:
+                            end["details"] = status_details
+                    await events.put(end)
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:

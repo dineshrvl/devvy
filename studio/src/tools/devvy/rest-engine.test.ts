@@ -239,6 +239,13 @@ describe('engine', () => {
     expect(r.error).toBe('');
     expect(r.tests.map((t) => t.pass)).toEqual([true, true]);
   });
+  it('a failed gRPC item says why, with the error details the server sent', async () => {
+    const r = await executeGrpc({ serverUrl: 'localhost:50051', source: 'proto', protoContent: 'syntax = "proto3";', service: 'pkg.Greeter', method: 'SayHello', requestData: '{}' },
+      vars({}), { exec: inlineExec, call: async (_call, o) => {
+        o.onEvent({ type: 'end', code: 3, code_name: 'INVALID_ARGUMENT', message: 'bad', trailers: [], details: [{ '@type': 'type.googleapis.com/google.rpc.BadRequest', fieldViolations: [{ field: 'name', description: 'required' }] }] });
+      } });
+    expect(r.tests[0]).toMatchObject({ pass: false, actual: '3 INVALID_ARGUMENT: bad (name: required)' });
+  });
   it('sends a saved request by id for other features, with variables in and results out', async () => {
     const item: SavedRequest = { id: 'r1', folderId: 'f1', name: 'Ping', request: state({ name: 'Ping', url: 'https://a.test/ping/{{n}}', tests: [{ id: 't', type: 'status', target: '', expected: '2xx', enabled: true }] }) };
     saveCollection({ folders: [{ id: 'f1', name: 'F' }], requests: [item] });
