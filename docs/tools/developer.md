@@ -1845,7 +1845,7 @@ Combines many small images into one image file (a sprite sheet), and writes the 
 - The sheet cannot be larger than 16,384 pixels on either side.
 - For 2x (retina) artwork, turn on "Images are 2x" so the CSS shows each icon at half its pixel size.
 - Two files with the same name get -2, -3 added to the class name.
-- The JSON is a plain map of name to x, y, width and height. It is not in the exact format of TexturePacker or any particular game engine.
+- The JSON has a "meta" object (the sheet file name, its size as w and h, and the scale: 2 for 2x artwork) and a "frames" object mapping each name to its x, y, w and h in pixels on the sheet. It is close to, but not exactly, the TexturePacker or any particular game engine format.
 
 Input:
 
