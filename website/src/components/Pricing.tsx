@@ -22,8 +22,8 @@ function Price({ price, cadence, was, offer }: { price: string; cadence: string;
 }
 
 export function PlanCard({ p }: { p: Plan }) {
-  // Until monthly checkout is wired, open Pro on the one-time Founder licence, which can be bought now.
-  const [billing, setBilling] = useState<Billing>(p.oneTime && !CHECKOUT.proMonthly && CHECKOUT.founderButtonId ? 'once' : 'monthly');
+  // Pro opens on the monthly price; the one-time Founder licence is one click away.
+  const [billing, setBilling] = useState<Billing>('monthly');
   const once = billing === 'once' && p.oneTime;
   return (
     <div className={cn('relative flex flex-col rounded-2xl border bg-panel px-5 pb-5 pt-4', p.highlight ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent))]' : 'border-line')}>
@@ -31,7 +31,7 @@ export function PlanCard({ p }: { p: Plan }) {
       {p.id === 'free' && <span className="absolute -top-3 left-5 inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5 text-2xs font-semibold text-fg"><Heart size={10} className="text-danger" />Built and offered with love</span>}
       <div className="flex items-center justify-between gap-3">
         <div className="font-mono text-sm font-semibold text-fg">{p.name}</div>
-        {p.oneTime && CHECKOUT.proMonthly && (
+        {p.oneTime && (
           <div className="flex rounded-md border border-line bg-canvas p-0.5 text-2xs font-medium" role="group" aria-label="Pro billing">
             {([['monthly', 'Monthly'], ['once', 'One-time']] as [Billing, string][]).map(([v, l]) => (
               <button key={v} type="button" aria-pressed={billing === v} onClick={() => setBilling(v)}
@@ -145,7 +145,7 @@ export function Pricing() {
         <div className="mx-auto mt-6 flex max-w-6xl flex-col items-center justify-between gap-3 text-xs text-fg-muted lg:flex-row">
           <span className="flex items-center gap-2 text-center lg:text-left">
             <HardDrive size={14} className="shrink-0 text-accent" />
-            <span><span className="font-semibold text-fg">Everything runs on your machine, in every plan.</span> Your files are never sent to us.</span>
+            <span><span className="font-semibold text-fg">Your data stays yours, in every plan.</span> Nothing you work on is kept on our servers.</span>
           </span>
           <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <a href="#compare" className="inline-flex items-center gap-1 hover:text-fg"><Table2 size={13} />Compare plans</a>

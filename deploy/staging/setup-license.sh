@@ -55,6 +55,21 @@ fi
 have RZP_FOUNDER_PAGE_ID || put RZP_FOUNDER_PAGE_ID pl_U90ut6fXpF80Ra
 have RZP_COFFEE_PAGE_ID || put RZP_COFFEE_PAGE_ID pl_U90bGan0lYkxY0
 
+# Pro monthly: the Subscription plan (Razorpay → Subscriptions → Plans → Create plan, every 1 month, $5).
+echo
+echo "Pro monthly subscription (Razorpay → Subscriptions → Plans). The plan id looks like plan_..."
+ask RZP_PRO_PLAN_ID "Plan id (plan_...)"
+
+# Email: subscribers get their licence key by email (Razorpay's subscription page does not return to
+# the website), and every buyer gets a copy. Any SMTP service works (Zoho Mail, Google Workspace, Brevo...).
+echo
+echo "Email for licence keys (SMTP). Port 465 = TLS, 587 = STARTTLS."
+have SMTP_HOST || { read -rp "  SMTP host (e.g. smtp.zoho.in): " v; [ -n "$v" ] && put SMTP_HOST "$v" || echo "    (skipped)"; }
+have SMTP_PORT || { read -rp "  SMTP port [465]: " v; put SMTP_PORT "${v:-465}"; }
+have SMTP_USER || { read -rp "  SMTP user (e.g. admin@thedevvy.com): " v; [ -n "$v" ] && put SMTP_USER "$v" || echo "    (skipped)"; }
+ask SMTP_PASSWORD "SMTP password or app password"
+have SMTP_FROM || { read -rp "  From [Devvy Studio <admin@thedevvy.com>]: " v; put SMTP_FROM "${v:-Devvy Studio <admin@thedevvy.com>}"; }
+
 # The signing key, admin token and encryption key are made by the licence server itself
 # (backend/licensing/selfkeys.py) and kept in its data volume: nothing to do here.
 
