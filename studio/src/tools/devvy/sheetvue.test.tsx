@@ -260,7 +260,8 @@ describe('SheetVue', () => {
     openFile.mockResolvedValueOnce(opened('numbers.xlsx', xlsxBytes()));
     await click(button(m.host, 'Open'));
     await edit((sheets) => { cellOf(sheets[0], 0, 0).v = 99; });
-    await wait(1350);
+    // written a moment after the edit: wait for it rather than a fixed time
+    await vi.waitFor(async () => { expect(cellOf((await getDraft<any>(draftId('sheet', 'A')))?.payload?.sheets?.[0] ?? { celldata: [] }, 0, 0)?.v).toBe(99); }, { timeout: 10_000, interval: 200 });
     const draft = await getDraft<any>(draftId('sheet', 'A'));
     expect(draft).toMatchObject({ name: 'numbers.xlsx', dirty: true, format: 'xlsx', ref: { name: 'numbers.xlsx', writable: true } });
     expect(cellOf(draft!.payload.sheets[0], 0, 0).v).toBe(99);
@@ -393,8 +394,10 @@ describe('SheetVue', () => {
       expect(last().series[0].data).toEqual([99, 15, 15, 12]);
       expect(host.querySelector('[data-testid=doc-dirty]')).not.toBeNull();
       // the draft holds it
-      await wait(1400);
-      expect(((await getDraft(draftId('sheet', 'A')))!.payload as any).sheets[0].dvCharts[0].title).toBe('Sales by month');
+      // (it is written a moment after the edit: wait for it, not for a fixed time, so a busy machine passes too)
+      await vi.waitFor(async () => {
+        expect(((await getDraft(draftId('sheet', 'A')))?.payload as any)?.sheets?.[0]?.dvCharts?.[0]?.title).toBe('Sales by month');
+      }, { timeout: 10_000, interval: 200 });
       // and so does the saved file
       await click(host.querySelector('[data-testid=sheet-save]'));
       const files2 = unzipSync(saveFile.mock.calls[0][1] as Uint8Array);
