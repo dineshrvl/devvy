@@ -23,7 +23,12 @@ const csvCell = (v: string | number) => { const s = String(v); return /[",\n\r]/
 export async function toPlain(o: Output): Promise<PlainOutput> {
   switch (o.kind) {
     case 'code': return { kind: 'text', value: o.value, language: o.language, filename: o.filename };
-    case 'kv': return { kind: 'text', value: o.rows.map((r) => `${r.label}: ${r.value}`).join('\n') };
+    case 'kv': {
+      // A label that appears more than once (sample and population standard deviation) keeps its hint, so the lines can be told apart.
+      const seen = new Map<string, number>();
+      for (const r of o.rows) seen.set(r.label, (seen.get(r.label) ?? 0) + 1);
+      return { kind: 'text', value: o.rows.map((r) => `${r.label}${r.hint && (seen.get(r.label) ?? 0) > 1 ? ` (${r.hint})` : ''}: ${r.value}`).join('\n') };
+    }
     case 'table': return { kind: 'text', value: [o.columns, ...o.rows].map((r) => r.map(csvCell).join(',')).join('\n'), language: 'csv', filename: o.filename };
     case 'html': return { kind: 'text', value: o.source ?? o.html, language: 'html', filename: o.filename };
     case 'image':
