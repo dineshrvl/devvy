@@ -1,6 +1,6 @@
 # Audio & Video
 
-9 screens, 42 tools. [Back to the index](README.md)
+9 screens, 51 tools. [Back to the index](README.md)
 
 - [Audio Analyser](#audio-analyser)
 - [Audio Cutter](#audio-cutter)
@@ -10,7 +10,7 @@
 - [Sound Generators](#sound-generators)
 - [Subtitles](#subtitles)
 - [Video Tools](#video-tools)
-- [Video Trim & Crop](#video-trim-crop)
+- [Video Trim & Crop](#video-trim--crop)
 
 ## Audio Analyser
 
@@ -18,7 +18,7 @@ Inspect an audio file (codec, tags, cover art, levels and EBU R128 loudness) and
 
 ### Inspector
 
-Search name: `audio-inspector` · runs on the device · updates as you type
+Search name: `audio-inspector` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Reports what is inside an audio file: length, channels, sample rate, peak and average level, clipping, loudness, and (with the backend) codec, bitrate, tags and cover art. Use it to check a file before publishing it or to find out why it sounds wrong.
 
@@ -128,7 +128,7 @@ Change volume, normalise loudness, reverse, change speed, pitch and tempo, and c
 
 ### Volume
 
-Search name: `audio-volume` · runs on the device · updates as you type
+Search name: `audio-volume` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Makes a whole audio file louder or quieter by a fixed number of decibels (dB, the unit for sound level). Use it when a recording is too quiet or too loud throughout.
 
@@ -165,7 +165,7 @@ Input:
 
 ### Normalise
 
-Search name: `normalize-audio` · runs on the device · press Run
+Search name: `normalize-audio` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Brings a file to a standard loudness so it plays at the same level as other material, or raises it until its loudest peak reaches a chosen level. Use it before publishing music or a podcast, or to even out files recorded at different levels.
 
@@ -203,7 +203,7 @@ Input:
 
 ### Reverse
 
-Search name: `reverse-audio` · runs on the device · updates as you type
+Search name: `reverse-audio` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Plays an audio file backwards, from the last sample to the first. Used for sound effects and for checking recordings for reversed speech.
 
@@ -223,7 +223,7 @@ Input:
 
 ### Stereo to mono
 
-Search name: `stereo-to-mono` · runs on the device · updates as you type
+Search name: `stereo-to-mono` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turns a stereo file (separate left and right channels) into mono (one channel). Use it for voice recordings, for a file where only one side has sound, or to halve the size of a WAV.
 
@@ -246,7 +246,7 @@ Input:
 
 ### Speed (tape style)
 
-Search name: `audio-speed` · runs on the device · updates as you type
+Search name: `audio-speed` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Plays audio faster or slower the way a tape or record does: the pitch goes up when it is faster and down when it is slower. Use it for "sped up" and "slowed" versions of a song.
 
@@ -277,7 +277,7 @@ Input:
 
 ### Convert format
 
-Search name: `audio-converter` · runs on the device · press Run
+Search name: `audio-converter` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Converts an audio file to MP3, M4A (AAC), Opus, OGG Vorbis, FLAC or WAV, and can pull the sound out of a video file. Use it when a device or app will not play the format you have, or to make a smaller file.
 
@@ -310,7 +310,7 @@ Input:
 
 ### Pitch (keep length)
 
-Search name: `audio-pitch` · runs on the backend · press Run
+Search name: `audio-pitch` · runs on the Devvy engine · press Run
 
 Raises or lowers the pitch of audio without making it longer or shorter. Use it to move a song into a different key, or to correct a recording that plays slightly sharp or flat.
 
@@ -343,7 +343,7 @@ Input:
 
 ### Tempo (keep pitch)
 
-Search name: `audio-tempo` · runs on the backend · press Run
+Search name: `audio-tempo` · runs on the Devvy engine · press Run
 
 Makes audio faster or slower without changing its pitch. Use it to fit music to a different tempo, to slow a passage down for practice or transcription, or to shorten a spoken recording.
 
@@ -441,7 +441,7 @@ Make binaural beats, telephone dial tones and frequency sweeps on this device. S
 
 ### Binaural beats
 
-Search name: `binaural-beats` · runs on the device · updates as you type
+Search name: `binaural-beats` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Makes a stereo file with a steady tone in the left ear and a slightly higher tone in the right. Through headphones the brain hears the difference as a slow pulsing, called a binaural beat. People use these for relaxation, sleep and focus sessions.
 
@@ -477,7 +477,7 @@ out: Left ear 200 Hz, right ear 210 Hz, beat heard 10 Hz; file binaural-200hz-10
 
 ### DTMF dial tones
 
-Search name: `dtmf-generator` · runs on the device · updates as you type
+Search name: `dtmf-generator` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Makes the tones a telephone keypad sends when you press its keys. DTMF (dual-tone multi-frequency) plays two fixed pitches at once for each key, which is how phone systems recognise what was dialled. Use it to test phone menus, voicemail systems and decoders, or as a sound effect.
 
@@ -509,7 +509,7 @@ File name dtmf-15hash.wav
 
 ### Frequency sweep
 
-Search name: `frequency-sweep` · runs on the device · updates as you type
+Search name: `frequency-sweep` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Makes a pure tone that glides smoothly from one pitch to another. Use it to test speakers and headphones for rattles and gaps, to find the range of your own hearing, or to measure how a room responds.
 
@@ -615,7 +615,7 @@ Input:
 
 ### Burn subtitles into video
 
-Search name: `burn-subtitles` · runs on the device · press Run
+Search name: `burn-subtitles` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Draws the subtitles onto the picture itself, so they are always visible and work everywhere, including social media and players with no subtitle support. The video is re-encoded.
 
@@ -652,7 +652,7 @@ Input:
 
 ### Add a subtitle track
 
-Search name: `mux-subtitles` · runs on the device · press Run
+Search name: `mux-subtitles` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Adds subtitles to a video file as their own track. The picture and sound are not touched, so there is no quality loss and it finishes in seconds. The viewer turns the subtitles on in the player's subtitle menu.
 
@@ -689,7 +689,7 @@ Convert, compress, resize, rotate and speed up video, remove or extract its soun
 
 ### Convert format
 
-Search name: `video-converter` · runs on the device · press Run
+Search name: `video-converter` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Changes a video into a different file type so it plays where you need it, for example a phone recording in MOV into MP4 for a website, or an MKV into something a television accepts. Presets cover the common targets.
 
@@ -729,7 +729,7 @@ Input:
 
 ### Compress
 
-Search name: `video-compress` · runs on the device · press Run
+Search name: `video-compress` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Makes a video file smaller, either by choosing how good it should look or by naming the size it must fit under. Use it to get a video under an email, chat or upload limit, or to save disk space.
 
@@ -767,7 +767,7 @@ Input:
 
 ### Resize
 
-Search name: `video-resize` · runs on the device · press Run
+Search name: `video-resize` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Changes the pixel dimensions of a video, for example 4K down to 1080p. Use it to make a smaller file or to match the resolution a platform or screen asks for.
 
@@ -791,7 +791,7 @@ Input:
 
 ### Rotate / flip
 
-Search name: `video-rotate` · runs on the device · press Run
+Search name: `video-rotate` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Turns a video that plays sideways or upside down, or mirrors it. Typical use: a phone video that was recorded in the wrong orientation.
 
@@ -811,7 +811,7 @@ Input:
 
 ### Speed
 
-Search name: `video-speed` · runs on the device · press Run
+Search name: `video-speed` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Plays a video faster or slower: a time-lapse from a long recording, or slow motion from a short one. Voices and music keep their normal pitch.
 
@@ -834,7 +834,7 @@ Input:
 
 ### Remove sound
 
-Search name: `mute-video` · runs on the device · press Run
+Search name: `mute-video` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Removes all sound from a video and leaves the picture exactly as it was. Use it before sharing a clip with unwanted background noise or conversation.
 
@@ -852,7 +852,7 @@ Input:
 
 ### Extract audio
 
-Search name: `extract-audio` · runs on the device · press Run
+Search name: `extract-audio` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Saves the sound of a video as an audio file, for example the music from a concert clip or the speech from a recorded meeting.
 
@@ -874,7 +874,7 @@ Input:
 
 ### Video to GIF
 
-Search name: `video-to-gif` · runs on the device · press Run
+Search name: `video-to-gif` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Turns part of a video into an animated image that plays by itself with no sound, for chat messages, documentation and bug reports. GIF works everywhere; animated WebP is much smaller and sharper where it is supported.
 
@@ -914,7 +914,7 @@ Input:
 
 ### Images to GIF
 
-Search name: `gif-maker-media` · runs on the backend · press Run
+Search name: `gif-maker-media` · runs on the Devvy engine · press Run
 
 Builds an animation from a set of still pictures, shown one after another like a slideshow or flip book. Use it for stop-motion, step-by-step screenshots or a simple product slideshow.
 
@@ -941,7 +941,7 @@ Input:
 
 ### Extract frames
 
-Search name: `video-frames` · runs on the backend · press Run
+Search name: `video-frames` · runs on the Devvy engine · press Run
 
 Saves still pictures from a video at a regular interval, for example one every second. Use it to pull screenshots from a recording or to collect images from footage.
 
@@ -963,7 +963,7 @@ Input:
 
 ### Thumbnails
 
-Search name: `video-thumbnails` · runs on the backend · press Run
+Search name: `video-thumbnails` · runs on the Devvy engine · press Run
 
 Takes frames spread evenly across the whole video and gives them as one contact sheet (a grid of small pictures in a single image) or as separate images. Use it to preview what is in a video without playing it, or to pick a cover image.
 
@@ -986,7 +986,7 @@ Input:
 
 ### Inspector
 
-Search name: `video-inspector` · runs on the backend · press Run
+Search name: `video-inspector` · runs on the Devvy engine · press Run
 
 Shows the technical details of a video or audio file: file type, length, resolution, frame rate, how the picture and sound are compressed, data rates, tags and chapters. Use it to find out why a file will not play somewhere, or to check an export.
 

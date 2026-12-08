@@ -1,6 +1,6 @@
 # Developer
 
-23 screens, 107 tools. [Back to the index](README.md)
+23 screens, 129 tools. [Back to the index](README.md)
 
 - [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
@@ -10,9 +10,9 @@
 - [CSS Units and Layout](#css-units-and-layout)
 - [Developer Reference](#developer-reference)
 - [Diff](#diff)
-- [Encode & Decode](#encode-decode)
+- [Encode & Decode](#encode--decode)
 - [Git Helpers](#git-helpers)
-- [HTML, CSS & JavaScript](#html-css-javascript)
+- [HTML, CSS & JavaScript](#html-css--javascript)
 - [HTML, CSS, JS, TypeScript and React Playground](#html-css-js-typescript-and-react-playground)
 - [HTTP Request Code](#http-request-code)
 - [ID and String Generators](#id-and-string-generators)
@@ -20,7 +20,7 @@
 - [Keyboard Tester](#keyboard-tester)
 - [Mock Data](#mock-data)
 - [Network Calculators](#network-calculators)
-- [Number Bases & Characters](#number-bases-characters)
+- [Number Bases & Characters](#number-bases--characters)
 - [Regex](#regex)
 - [Semantic Versions](#semantic-versions)
 - [Timestamps](#timestamps)
@@ -28,15 +28,16 @@
 
 ## AI Assistant
 
-Shows whether an AI provider is configured in Connections and how to set one. This build does not send messages to a model yet.
+Shows whether an AI provider is configured in Connections and how to set one. Chatting here is not available yet: to send prompts to a model with your own key, use the AI prompt step in Workflows.
 
-A status screen for the AI provider (the service that runs a language model, such as OpenAI, Anthropic, Azure OpenAI or a local Ollama server). It shows whether one is set up in Connections and explains how to set one. It cannot chat yet.
+A status screen for the AI provider (the service that runs a language model, such as OpenAI, Anthropic, Azure OpenAI or a local Ollama server). It shows whether one is set up in Connections and explains how to set one. It cannot chat yet; the AI prompt step in Workflows is the place to send a prompt to a model with your own key.
 
 1. Choose Open Connections (LLM / AI).
 2. Pick a provider and a model, then enter its API key. For a local server such as Ollama, or another OpenAI-compatible endpoint, enter the API URL instead of a key.
 3. Return here: the screen shows the provider, the model and whether a key is set.
 
-- The message box and the Send button are disabled in this build. Nothing you type is sent to any model or to the backend.
+- The message box and the Send button are disabled: chatting on this screen is not available yet. Nothing you type is sent to any model or to the backend.
+- To use a model now, add an AI prompt step to a workflow. It sends the prompt to the provider (Anthropic, OpenAI, an OpenAI-compatible server or Ollama) with your own key, read from a secret variable.
 - The API key itself is never shown here, only whether one is set and whether it comes from a variable.
 - A key typed directly into Connections stays in memory for the session only. To keep it between sessions, store it in a secret variable and enter it as {{name}}.
 
@@ -87,7 +88,7 @@ Input:
 
 ### HTML to PDF
 
-Search name: `html-to-pdf` · runs on the device · press Run
+Search name: `html-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Turns an HTML document into a PDF file. With the Devvy backend running, a real browser engine prints it, giving the same result as "Save as PDF" in Chrome. Without the backend, the page is drawn on this device and each PDF page is a picture.
 

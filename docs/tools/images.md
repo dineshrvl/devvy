@@ -1,6 +1,6 @@
 # Images
 
-17 screens, 78 tools. [Back to the index](README.md)
+17 screens, 95 tools. [Back to the index](README.md)
 
 - [Batch Images](#batch-images)
 - [Caption and Metadata](#caption-and-metadata)
@@ -63,7 +63,7 @@ Add a caption bar above or below an image, and strip EXIF, GPS and other metadat
 
 ### Add caption
 
-Search name: `add-caption` · runs on the device · updates as you type
+Search name: `add-caption` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Add a strip of colour above or below an image with a line or two of text in it. The picture itself is not covered, so nothing is hidden. Use it for credits, figure captions and labelled screenshots.
 
@@ -97,7 +97,7 @@ Input:
 
 ### Remove metadata
 
-Search name: `remove-metadata` · runs on the device · updates as you type
+Search name: `remove-metadata` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Remove the hidden information stored inside an image before you share it: GPS location, date and time, camera and phone model, editing software, comments and embedded captions.
 
@@ -130,7 +130,7 @@ Make one colour transparent, key out a green screen and lift signatures off pape
 
 ### Remove white background
 
-Search name: `remove-white-background` · runs on the device · updates as you type
+Search name: `remove-white-background` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Make one colour transparent, white by default. Use it for logos, icons, product shots and scans that sit on a plain, evenly coloured background.
 
@@ -159,7 +159,7 @@ Input:
 
 ### Green screen
 
-Search name: `green-screen-remover` · runs on the device · updates as you type
+Search name: `green-screen-remover` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Remove a green or blue studio screen from behind a subject (chroma key). It matches on colour tone and ignores brightness, so shadows and uneven lighting on the screen are removed too.
 
@@ -191,7 +191,7 @@ Input:
 
 ### Signature extractor
 
-Search name: `signature-extractor` · runs on the device · updates as you type
+Search name: `signature-extractor` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turn a photo or scan of a signature on paper into ink on a transparent background, ready to place on a PDF or document.
 
@@ -228,7 +228,7 @@ Join several images into one, stitch screenshots, or cut one image into a grid o
 
 ### Combine
 
-Search name: `image-combine` · runs on the device · updates as you type
+Search name: `image-combine` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Join several images into one picture: side by side, stacked, or in a grid. Use it for before-and-after pairs, contact sheets and simple collages.
 
@@ -269,7 +269,7 @@ Input:
 
 ### Stitch horizontally
 
-Search name: `screenshot-stitch-horizontal` · runs on the device · updates as you type
+Search name: `screenshot-stitch-horizontal` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Join screenshots left to right into one wide image, with no gap by default. Use it to show several screens of an app in one picture.
 
@@ -303,7 +303,7 @@ Input:
 
 ### Stitch vertically
 
-Search name: `screenshot-stitch-vertical` · runs on the device · updates as you type
+Search name: `screenshot-stitch-vertical` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Join screenshots top to bottom into one long image, with no gap by default. Use it to rebuild a long page or chat from several screen captures.
 
@@ -330,7 +330,7 @@ Input:
 
 ### Split into grid
 
-Search name: `image-split` · runs on the device · updates as you type
+Search name: `image-split` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Cut one image into a grid of equal pieces and get each piece as its own file. Use it for multi-post grids on social media, map tiles and sprite sheets.
 
@@ -398,7 +398,7 @@ Build an animated GIF from images, or take an animated GIF, WebP or PNG apart in
 
 ### Images to GIF
 
-Search name: `gif-maker` · runs on the device · updates as you type
+Search name: `gif-maker` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turn a set of still images into one animated GIF that plays them in order, like a flip book. Use it for short demos, slideshows and stop-motion.
 
@@ -440,7 +440,7 @@ Input:
 
 ### Animation to frames
 
-Search name: `gif-frames` · runs on the device · updates as you type
+Search name: `gif-frames` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Take an animated GIF, WebP, PNG or AVIF apart and get every frame as a separate PNG, together with how long each frame is shown. Use it to pick one frame out of an animation or to edit frames and rebuild it.
 
@@ -486,7 +486,7 @@ Also found by searching for: Compare images (`image-compare`).
 
 Make image files smaller with the Squoosh encoders, on this device: MozJPEG for JPG, OxiPNG and a colour palette for PNG, libwebp (lossy, near-lossless, lossless), libavif for AVIF and libjxl for JPEG XL. Compare the result with the original under a slider. Quality or target file size, metadata removal, colour profile kept or converted to sRGB. The backend adds animations, GIF and lossless JPG re-packing.
 
-Make an image file smaller, and check the result against the original under a slider before you download it. Use Compress image to shrink a file for email or an upload limit, and Optimize image for web to prepare pictures for a website. The file is encoded on this device and is not uploaded, except for the few jobs listed below that need the backend.
+Make an image file smaller, and check the result against the original under a slider before you download it. Use Compress image to shrink a file for email or an upload limit, and Optimize image for web to prepare pictures for a website. The file is encoded on this device and is not uploaded, except for the few jobs listed below that need the backend. With Encoder set to This device only, nothing is ever uploaded.
 
 1. Drop, choose or paste an image. Compression starts at once and runs again each time you change a setting.
 2. Choose the format under Save as, or leave Keep original.
@@ -513,7 +513,7 @@ Make an image file smaller, and check the result against the original under a sl
 - Colour profiles: a file with an embedded profile other than sRGB (for example Display P3 from a phone, or Adobe RGB from a camera) shows a Colour profile group. Keep the profile leaves the colour values alone and stores the profile in the result. Convert to sRGB changes the colours to the standard every screen assumes. Limits: the conversion is done by the browser as it opens the file, at 8 bits per channel, and colours outside sRGB are clipped; a profile can be kept in JPG, PNG and WebP results only, so AVIF and JPEG XL results are always converted; CMYK files are always converted; and keeping needs a browser that can open a picture without converting its colours. The app tests for that and, where it is missing, converts to sRGB and says so in a note.
 - Which encoder wrote the result is shown at the bottom right. If a bundled encoder cannot be loaded, the browser's own encoder is used instead and a note says so; that file is larger. JPEG XL has no such fallback, and AVIF only in some browsers.
 - Device or backend: with Encoder set to Device, backend if needed, the file is sent to the Devvy backend only for what this device cannot do: keeping every frame of an animated GIF, WebP or PNG, re-compressing GIF, keeping metadata when Remove metadata is off, and Re-pack only for JPG. The backend writes with Pillow and then passes JPG through MozJPEG and PNG through OxiPNG without loss.
-- Backend offline, or Encoder set to This device only: every format is still encoded here. A GIF is returned unchanged, an animated WebP or PNG keeps only its first frame, metadata is always removed, Re-pack only returns the original, and TIFF and HEIC files cannot be opened. A note under Encoder explains any of these when it happens.
+- Backend offline, or Encoder set to This device only: every format is still encoded here. A GIF is returned unchanged, an animated WebP or PNG keeps only its first frame, metadata is always removed, Re-pack only returns the original, and TIFF and HEIC files are refused with a message unless this browser can open them itself (they are never sent to the backend under This device only). A note under Encoder explains any of these when it happens.
 - JPEG XL results cannot be shown by most browsers, so the preview of a JPEG XL result is decoded by this app's own decoder. What you see is the real result.
 
 Also found by searching for: Compress image (`image-compress`), Optimize image for web (`image-optimizer`).
@@ -533,7 +533,7 @@ Convert between PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP and ICO, and open 
 
 ### Any format
 
-Search name: `image-convert` · runs on the device · updates as you type
+Search name: `image-convert` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Change an image from one file format to another. It opens PNG, JPG, WebP, AVIF, JPEG XL, GIF, BMP, SVG, TIFF and HEIC (the format iPhones use) and saves PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP or ICO. Use it when a site or program will not accept the format you have.
 
@@ -582,7 +582,7 @@ Input:
 
 ### PNG to JPG
 
-Search name: `png-to-jpg` · runs on the device · updates as you type
+Search name: `png-to-jpg` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a PNG as a JPG, which is much smaller for photos and accepted almost everywhere. Use it when an upload form rejects PNG or the file is too large.
 
@@ -608,7 +608,7 @@ Input:
 
 ### JPG to PNG
 
-Search name: `jpg-to-png` · runs on the device · updates as you type
+Search name: `jpg-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a JPG as a PNG. PNG is lossless, so the picture will not degrade further when edited and saved again. Use it before repeated editing, or when a program requires PNG.
 
@@ -630,7 +630,7 @@ Input:
 
 ### PNG to WebP
 
-Search name: `png-to-webp` · runs on the device · updates as you type
+Search name: `png-to-webp` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a PNG as WebP, a newer format that is usually much smaller and still supports transparency. Use it to speed up web pages.
 
@@ -654,7 +654,7 @@ Input:
 
 ### JPG to WebP
 
-Search name: `jpg-to-webp` · runs on the device · updates as you type
+Search name: `jpg-to-webp` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a JPG as WebP, which is usually smaller than JPG at the same visual quality. Use it to speed up web pages.
 
@@ -678,7 +678,7 @@ Input:
 
 ### WebP to PNG
 
-Search name: `webp-to-png` · runs on the device · updates as you type
+Search name: `webp-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a WebP image as PNG, which every image program can open. Use it when a WebP downloaded from the web will not open or upload elsewhere.
 
@@ -700,7 +700,7 @@ Input:
 
 ### WebP to JPG
 
-Search name: `webp-to-jpg` · runs on the device · updates as you type
+Search name: `webp-to-jpg` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a WebP image as JPG, which opens everywhere. Use it when a program or site does not accept WebP.
 
@@ -724,11 +724,12 @@ Input:
 
 ### AVIF to PNG
 
-Search name: `avif-to-png` · runs on the device · updates as you type
+Search name: `avif-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save an AVIF image as PNG, which every image program can open. Use it when an AVIF downloaded from the web will not open or upload elsewhere.
 
-- The AVIF is opened on this device and is not uploaded: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.
+- The AVIF is opened on this device: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.
+- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
 - Transparency is kept. The PNG is usually many times larger than the AVIF.
 - Encoder: the PNG is written on this device by OxiPNG, a lossless optimiser. It tries different ways to pack the same pixels and keeps the smallest, so the picture is exact. PNG packing effort trades time for a few percent.
 - An animated AVIF gives its first frame.
@@ -745,11 +746,12 @@ Input:
 
 ### AVIF to JPG
 
-Search name: `avif-to-jpg` · runs on the device · updates as you type
+Search name: `avif-to-jpg` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save an AVIF image as JPG, which opens everywhere. Use it when a program or site does not accept AVIF.
 
-- The AVIF is opened on this device and is not uploaded: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.
+- The AVIF is opened on this device: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.
+- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
 - Encoder: the JPG is written on this device by MozJPEG, the encoder Squoosh uses. It is smaller than a browser or camera JPG at the same quality. Progressive JPG, Colour detail and Extra size search are its settings; the defaults suit photos.
 - JPG has no transparency. See-through areas are filled with the background colour you choose.
 
@@ -768,7 +770,7 @@ Input:
 
 ### BMP to PNG
 
-Search name: `bmp-to-png` · runs on the device · updates as you type
+Search name: `bmp-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Save a BMP (Windows bitmap) as PNG. Both are lossless, so the picture is identical, but the PNG is far smaller and opens in more places.
 
@@ -787,7 +789,7 @@ Input:
 
 ### GIF to PNG
 
-Search name: `gif-to-png` · runs on the device · updates as you type
+Search name: `gif-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turn a GIF into PNG: every frame as its own file, the first frame only, or one animated PNG that keeps the motion. Use it to pull a still out of a GIF or to move an animation to a format with full colour and smooth transparency.
 
@@ -808,7 +810,7 @@ Input:
 
 ### Image to ICO
 
-Search name: `image-to-ico` · runs on the device · updates as you type
+Search name: `image-to-ico` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Make an ICO file from an image. An ICO holds the same picture at several sizes in one file and is used for website favicons (the small icon in a browser tab) and Windows program icons.
 
@@ -849,7 +851,7 @@ Colour filters, blur, sharpen, edge and stylised effects. Runs on the device and
 
 ### Filters
 
-Search name: `image-filters` · runs on the device · updates as you type
+Search name: `image-filters` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Give a photo a ready-made look such as Vivid, Warm, Noir or Vintage, then fine-tune brightness, contrast, saturation and warmth. Use it for a quick colour treatment without opening the full Photo Editor.
 
@@ -877,7 +879,7 @@ Input:
 
 ### Effects
 
-Search name: `image-effects` · runs on the device · updates as you type
+Search name: `image-effects` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Twelve stylised effects with one strength slider: pencil sketch, emboss, edges, neon edges, pixelate, posterize, solarize, halftone, film grain, vignette, soft glow and thermal. Use it to try effects quickly.
 
@@ -897,7 +899,7 @@ Input:
 
 ### Grayscale
 
-Search name: `grayscale-image` · runs on the device · updates as you type
+Search name: `grayscale-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Remove colour and leave shades of grey. Brightness is weighted the way the eye sees it (green counts most, blue least), so the result looks natural rather than flat.
 
@@ -915,7 +917,7 @@ Input:
 
 ### Sepia
 
-Search name: `sepia-filter` · runs on the device · updates as you type
+Search name: `sepia-filter` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Give the image the warm brown tone of an old photograph. Lower the amount for a subtler tint.
 
@@ -930,7 +932,7 @@ Input:
 
 ### Invert
 
-Search name: `invert-image` · runs on the device · updates as you type
+Search name: `invert-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Swap every colour for its opposite, like a photographic negative: black becomes white, blue becomes yellow. Useful for turning a dark screenshot light, or for viewing scanned film negatives.
 
@@ -948,7 +950,7 @@ Input:
 
 ### Blur
 
-Search name: `blur-image` · runs on the device · updates as you type
+Search name: `blur-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Soften the whole image with a Gaussian blur, the smooth blur that looks like an out-of-focus lens. Use it for backgrounds, or to hide fine detail.
 
@@ -966,7 +968,7 @@ Input:
 
 ### Sharpen
 
-Search name: `sharpen-image` · runs on the device · updates as you type
+Search name: `sharpen-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Make edges and fine detail crisper. Unsharp mask compares the image with a blurred copy of itself and strengthens the differences, which suits photos. The 3x3 kernel looks only at each pixel's immediate neighbours and gives a harder result that suits screenshots and line art.
 
@@ -986,7 +988,7 @@ Input:
 
 ### Emboss
 
-Search name: `emboss-image` · runs on the device · updates as you type
+Search name: `emboss-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turn the image into a raised relief, as if pressed into grey metal or paper and lit from one side. Flat areas become mid-grey and edges become highlights and shadows.
 
@@ -1006,7 +1008,7 @@ Input:
 
 ### Edge detection
 
-Search name: `edge-detection` · runs on the device · updates as you type
+Search name: `edge-detection` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Draw only the outlines in an image: bright lines where brightness changes sharply, black elsewhere. Use it to make line art from a photo or to check where an image has real detail.
 
@@ -1028,7 +1030,7 @@ Input:
 
 ### Posterize
 
-Search name: `posterize-image` · runs on the device · updates as you type
+Search name: `posterize-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Reduce the number of shades in the image so smooth gradients become flat bands of colour, like a screen-printed poster.
 
@@ -1045,7 +1047,7 @@ Input:
 
 ### Solarize
 
-Search name: `solarize-image` · runs on the device · updates as you type
+Search name: `solarize-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Invert only the bright parts of the image and leave the dark parts alone. This imitates a darkroom effect where over-exposed areas flip to dark, giving a surreal, partly negative look.
 
@@ -1060,7 +1062,7 @@ Input:
 
 ### Threshold
 
-Search name: `threshold-image` · runs on the device · updates as you type
+Search name: `threshold-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Reduce the image to two colours: every pixel brighter than a chosen level becomes the light colour and the rest become the dark colour. Use it to clean up scans of text, signatures and line drawings.
 
@@ -1082,7 +1084,7 @@ Input:
 
 ### Pixelate
 
-Search name: `image-pixelate` · runs on the device · updates as you type
+Search name: `image-pixelate` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Replace the image with large square blocks, each filled with the average colour of the pixels it covers. Use it for a mosaic look or to make a face or detail unrecognisable.
 
@@ -1101,7 +1103,7 @@ Input:
 
 ### Hue shift
 
-Search name: `hue-shift` · runs on the device · updates as you type
+Search name: `hue-shift` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Rotate every colour around the colour wheel by the same angle, so reds become greens, greens become blues and so on. Use it to recolour an icon or illustration without redrawing it.
 
@@ -1121,7 +1123,7 @@ Input:
 
 ### Gamma
 
-Search name: `gamma-correction` · runs on the device · updates as you type
+Search name: `gamma-correction` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Brighten or darken the mid-tones while pure black and pure white stay where they are. Use it when a photo looks too dark or washed out overall but brightness would clip the highlights or shadows.
 
@@ -1145,7 +1147,7 @@ Input:
 
 ### Colorize
 
-Search name: `colorize-image` · runs on the device · updates as you type
+Search name: `colorize-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Tint the whole image with one colour while keeping its light and shade. Dark areas go towards black, mid-tones take the chosen colour and highlights go towards white.
 
@@ -1164,7 +1166,7 @@ Input:
 
 ### Duotone
 
-Search name: `duotone-generator` · runs on the device · updates as you type
+Search name: `duotone-generator` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Redraw the image using only two colours: one for the shadows and one for the highlights, with a smooth blend between them. This is the bold two-colour look used on posters and album covers.
 
@@ -1184,7 +1186,7 @@ Input:
 
 ### Halftone
 
-Search name: `halftone-generator` · runs on the device · updates as you type
+Search name: `halftone-generator` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Redraw the image as a pattern of dots whose size follows how dark the picture is, the way newspapers and comics print photographs with one ink.
 
@@ -1208,7 +1210,7 @@ Input:
 
 ### Film grain
 
-Search name: `film-grain` · runs on the device · updates as you type
+Search name: `film-grain` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Add fine random speckle like the grain of photographic film. It gives digital photos texture and helps hide banding in smooth gradients.
 
@@ -1228,7 +1230,7 @@ Input:
 
 ### Vignette
 
-Search name: `vignette-effect` · runs on the device · updates as you type
+Search name: `vignette-effect` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Darken (or tint) the corners and edges so the eye is drawn to the centre of the picture.
 
@@ -1249,7 +1251,7 @@ Input:
 
 ### Photo to sketch
 
-Search name: `photo-to-sketch` · runs on the device · updates as you type
+Search name: `photo-to-sketch` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turn a photo into something that looks like a pencil drawing: dark lines along edges on white paper.
 
@@ -1270,7 +1272,7 @@ Input:
 
 ### Colour blindness simulator
 
-Search name: `image-color-blindness` · runs on the device · updates as you type
+Search name: `image-color-blindness` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Show roughly how the image looks to someone with a colour vision deficiency (colour blindness). Use it to check that charts, maps and interface designs do not rely on colours that some people cannot tell apart.
 
@@ -1300,7 +1302,7 @@ Put a screenshot inside a browser, desktop window, phone or laptop frame on a cl
 
 ### Browser window
 
-Search name: `browser-mockup` · runs on the device · updates as you type
+Search name: `browser-mockup` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Put a screenshot of a web page inside a browser window with three round buttons and an address bar, on a coloured background. Use it to present a website in a slide, post or portfolio.
 
@@ -1324,7 +1326,7 @@ Input:
 
 ### macOS window
 
-Search name: `macos-window-frame` · runs on the device · updates as you type
+Search name: `macos-window-frame` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Put a screenshot inside a macOS-style window with the red, yellow and green buttons and an optional title. Use it to present an app or a code screenshot.
 
@@ -1348,7 +1350,7 @@ Input:
 
 ### Windows window
 
-Search name: `windows-window-frame` · runs on the device · updates as you type
+Search name: `windows-window-frame` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Put a screenshot inside a Windows-style window with a title on the left and minimise, maximise and close buttons on the right.
 
@@ -1372,7 +1374,7 @@ Input:
 
 ### Phone
 
-Search name: `phone-mockup` · runs on the device · updates as you type
+Search name: `phone-mockup` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Put a portrait screenshot inside the body of a modern phone with rounded screen corners and a camera cut-out. Use it to present a mobile app or a mobile web page.
 
@@ -1395,7 +1397,7 @@ Input:
 
 ### Laptop
 
-Search name: `laptop-mockup` · runs on the device · updates as you type
+Search name: `laptop-mockup` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Put a screenshot on the screen of a laptop, with the lid, camera and base drawn around it. Use it to present a desktop app or website.
 
@@ -1506,7 +1508,7 @@ Resize with presets, fit modes and a choice of filter; rotate, flip, round and f
 
 ### Resize
 
-Search name: `image-resize` · runs on the device · updates as you type
+Search name: `image-resize` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Change how many pixels an image has: to an exact width and height, a percentage, a longest side or a common preset such as Full HD or an Instagram square. Use it to make a file small enough to upload or the exact size a website asks for.
 
@@ -1550,7 +1552,7 @@ Input:
 
 ### Circle crop
 
-Search name: `circle-crop` · runs on the device · updates as you type
+Search name: `circle-crop` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Cut a circle out of an image and make everything outside it transparent. Use it for avatars and profile pictures.
 
@@ -1579,7 +1581,7 @@ Input:
 
 ### Rounded corners
 
-Search name: `rounded-corners` · runs on the device · updates as you type
+Search name: `rounded-corners` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Round the four corners of an image, leaving them transparent or filling them with a colour. Use it for app icons, thumbnails and screenshots.
 
@@ -1599,7 +1601,7 @@ Input:
 
 ### Rotate
 
-Search name: `image-rotate` · runs on the device · updates as you type
+Search name: `image-rotate` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Turn an image by a quarter turn, a half turn or any angle. Use it to fix a sideways photo or to level a slightly tilted one.
 
@@ -1633,7 +1635,7 @@ Input:
 
 ### Flip
 
-Search name: `image-flip` · runs on the device · updates as you type
+Search name: `image-flip` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Mirror an image left to right, top to bottom, or both. Use it to undo a mirrored selfie or scan.
 
@@ -1651,7 +1653,7 @@ Input:
 
 ### Free transform
 
-Search name: `image-transform` · runs on the device · updates as you type
+Search name: `image-transform` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Stretch, slant, rotate and mirror an image in one step. Use it for effects such as a slanted banner, or to squash or widen a picture without keeping its proportions.
 
@@ -1679,7 +1681,7 @@ Input:
 
 ### Border
 
-Search name: `image-border` · runs on the device · updates as you type
+Search name: `image-border` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Add a border around an image: a plain coloured band, a band with a thin inner line, or an instant-print style frame with a deeper strip at the bottom.
 
@@ -1709,7 +1711,7 @@ Input:
 
 ### Dimensions
 
-Search name: `image-dimensions` · runs on the device · updates as you type
+Search name: `image-dimensions` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Show the size of an image: width and height in pixels, aspect ratio, megapixels, file size and how large it would print. Use it to check whether a picture is big enough before printing or uploading.
 
@@ -1751,7 +1753,7 @@ Input:
 
 ### Viewer
 
-Search name: `image-viewer` · runs on the device · updates as you type
+Search name: `image-viewer` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Open an image to inspect it. Look at the red, green or blue channel on its own, see which parts are transparent, and check how the image sits on a white, black, grey or magenta backdrop.
 

@@ -1,6 +1,6 @@
 # Social
 
-2 screens, 16 tools. [Back to the index](README.md)
+2 screens, 18 tools. [Back to the index](README.md)
 
 - [Social Images](#social-images)
 - [Social Text](#social-text)

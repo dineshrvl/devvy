@@ -16,14 +16,15 @@
 
 Run code with stdin, arguments and a time limit, and read stdout, stderr and the exit code. JavaScript runs inside the app; 15 languages run on this computer through the backend when their interpreter or compiler is installed; a Piston or Judge0 host from Connections runs whatever it has.
 
-Runs a short program and shows what it printed, without setting up a project. Choose where it runs: inside the app (JavaScript only), on this computer through the backend, or on a code execution server you have added in Connections.
+Runs a short program and shows what it printed, without setting up a project. Choose where it runs: inside the app (JavaScript, TypeScript, Python, Ruby, Lua and R), on this computer through the backend, or on a code execution server you have added in Connections.
 
 1. Choose where to run in the first list: This app, This computer, or a host from Connections.
 2. Choose the language. Languages the chosen place cannot run are marked "not available here".
 3. Write the code. Under Input, add standard input, command line arguments and (for This computer) environment variables.
 4. Set a time limit and choose Run, or press Ctrl/Cmd+Enter in the editor. The output shows stdout, stderr, the exit code (0 means success) and the time taken.
 
-- This app: needs nothing. JavaScript runs in a Web Worker with the browser's JavaScript and network access, but no files and no Node.js modules. Read input with readline(); arguments are in the array args.
+- This app: needs nothing. JavaScript runs in a Web Worker with the browser's JavaScript and network access, but no files and no Node.js modules. Read input with readline(); arguments are in the array args. TypeScript runs the same way once its types are removed (they are not checked).
+- Python, Ruby, Lua and R also run inside the app, compiled to WebAssembly (Pyodide, ruby.wasm, wasmoon and webR) and downloaded from a CDN the first time; the browser keeps them. Python installs packages such as numpy and pandas when they are imported. Other languages (Go, Rust, C, C++, Java and the rest) run on this computer in the desktop app or VS Code, or on a Piston or Judge0 host.
 - This computer: needs the Devvy backend running (by default at http://127.0.0.1:8001) and the language's command on the PATH of that machine: python3 or python; node, deno or bun; deno, bun, tsx or node for TypeScript; bash (on Windows: Git Bash, from Git for Windows); pwsh or powershell; go; rustc; cc; c++; java; ruby; php; perl; swift; lua; Rscript. The screen checks which are installed. Kotlin and C# run on a host only.
 - This computer runs the code as your user with full access to your files and network. Only run code you trust. Other tools keep working while it runs; the time limit ends a program that runs too long.
 - A host: add its API URL under Code execution hosts in Connections. It must be a Piston or Judge0 server (two open-source code-running services); the screen detects which and lists the languages it has. Your code, input and arguments are sent to that host.
@@ -53,17 +54,17 @@ The one place where you enter the addresses and credentials of the outside servi
 
 ## Cron Manager
 
-Write and check cron schedules: live validation, a plain-language description, the next run times in any time zone and presets. Keeps a list of job definitions and exports them as a crontab file. Jobs are stored, not executed: install the exported crontab to run them.
+Write and check cron schedules: live validation, a plain-language description, the next run times in any time zone and presets. Keeps a list of jobs, which the Devvy engine runs on schedule on this computer (desktop app and VS Code) and keeps across restarts. Exports them as a crontab file to run them elsewhere.
 
-Helps you write cron schedules and keep a list of jobs. Cron is the Unix scheduler; a cron expression such as "*/5 * * * *" says when a command should run. The screen checks the expression, says in words what it means, shows the next run times and exports the list as a crontab file. It does not run anything.
+Helps you write cron schedules and keep a list of jobs. Cron is the Unix scheduler; a cron expression such as "*/5 * * * *" says when a command should run. The screen checks the expression, says in words what it means and shows the next run times. With the Devvy engine (desktop app, VS Code) the jobs are saved by the engine and run on schedule; the list can also be exported as a crontab file.
 
 1. Choose New job and give it a name.
 2. Type the schedule, or pick one from Presets. The boxes under it show each field, and Next runs lists the next 8 times in the time zone chosen in the toolbar.
 3. Enter the command the job should run, then choose Create job.
-4. When the list is ready, copy or download it as crontab (top right) and install it on the machine that should run the jobs with crontab -e.
+4. With the Devvy engine the job runs on schedule while Devvy is running; Run now starts it at once. To run the jobs on another machine instead, copy or download the list as crontab (top right) and install it there with crontab -e.
 
-- Nothing is executed from here. "Next run" is when the schedule would fire, not a promise that the command runs. The time zone only changes how times are displayed; a real crontab runs in the time zone of its machine.
-- What must be running: nothing. Every job is kept in this tab. If the Devvy backend is running, jobs are also sent to it, but it holds them in memory only (they are gone when it restarts) and has no scheduler. Jobs made while it was off are marked "this tab only" and can be sent later.
+- "Next run" is when the schedule fires. The time zone in the toolbar only changes how times are displayed; a crontab installed elsewhere runs in the time zone of its machine.
+- Where jobs are kept and run: the Devvy engine (desktop app, VS Code, or this website connected to Devvy on this computer) saves them in its SQLite database, so they survive restarts, and its scheduler runs them while Devvy is running: commands in a shell, workflows with Node.js. A run missed while the computer was off or asleep is made up once if it is within the grace window (an hour by default), otherwise it is recorded as missed. Automatic runs are part of Pro; Run now is free. A backend that does not run schedules keeps the definitions only, and the screen says so. Without a backend, jobs are kept in this tab, marked "this tab only", and can be sent later.
 - Five fields are minute, hour, day of month, month, day of week. Supported: * (any), lists with commas, ranges with -, steps with /, names such as MON or JAN, and @hourly, @daily, @weekly, @monthly, @yearly.
 - Six fields (seconds first) and the Quartz extensions L, W, # and ? are understood and described, but standard crontab does not accept them, so such jobs are exported as comments.
 - Disabled jobs are exported commented out.

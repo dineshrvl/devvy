@@ -1,6 +1,6 @@
 # Design
 
-6 screens, 34 tools. [Back to the index](README.md)
+6 screens, 40 tools. [Back to the index](README.md)
 
 - [Backgrounds and Textures](#backgrounds-and-textures)
 - [Colour Palettes](#colour-palettes)

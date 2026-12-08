@@ -1,6 +1,6 @@
 # Files
 
-6 screens, 17 tools. [Back to the index](README.md)
+6 screens, 23 tools. [Back to the index](README.md)
 
 - [Archives (ZIP, 7z, RAR, TAR)](#archives-zip-7z-rar-tar)
 - [Batch Tools](#batch-tools)

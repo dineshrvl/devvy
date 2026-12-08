@@ -1,6 +1,6 @@
 # Workflows
 
-1 screens, 1 tools. [Back to the index](README.md)
+1 screens, 2 tools. [Back to the index](README.md)
 
 - [Workflows](#workflows)
 
