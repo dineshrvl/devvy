@@ -755,7 +755,7 @@ export function describeTestStatus(status: number, what: string): { ok: boolean;
   if (status >= 200 && status < 300) return { ok: true, text: `Connected: the ${what} request answered with HTTP ${status}.` };
   if (status === 401) return { ok: false, text: 'The server answered, but rejected the token or key (HTTP 401).' };
   if (status === 403) return { ok: false, text: 'The server answered, but this token is not allowed to read this (HTTP 403).' };
-  if (status === 404) return { ok: false, text: 'The server answered, but the address was not found (HTTP 404). Check the URL, owner and name.' };
+  if (status === 404) return { ok: false, text: `The server answered, but the address was not found (HTTP 404). Check the URL${what === 'repository details' ? ', owner and name' : ' and that it points at the right service'}.` };
   return { ok: false, text: `The server answered with HTTP ${status}.` };
 }
 
