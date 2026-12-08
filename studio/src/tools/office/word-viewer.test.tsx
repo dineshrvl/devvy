@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as Tooltip from '@radix-ui/react-tooltip';
@@ -90,7 +90,7 @@ describe('screens', () => {
     expect(host.textContent).toContain('Open template (.docx)');
     expect(button(/DOCX per record/).disabled).toBe(true);
     await act(async () => { button(/^Sample$/).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-    await settle();
+    await vi.waitFor(async () => { await settle(1); expect(host.textContent).toContain('1 of 3'); }, { timeout: 15_000, interval: 100 });
     expect(host.textContent).toContain('sample-letter.docx');
     expect(host.textContent).toContain('5 rows, 10 columns');
     expect(host.textContent).toContain('{first_name}');
