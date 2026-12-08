@@ -185,7 +185,7 @@ export default function MailMergeView(_: ToolViewProps) {
                 const auto = provided.has(f.split('.')[0]) && !mapping[f];
                 return (
                   <div key={f} className="flex items-center gap-2">
-                    <code className="w-[42%] shrink-0 truncate text-xs text-fg" title={f}>{`{${f}}`}</code>
+                    <code className="w-[42%] shrink-0 truncate text-xs text-fg" title={f}>{`${info.delimiters?.start ?? '{'}${f}${info.delimiters?.end ?? '}'}`}</code>
                     {groupBy && (f === 'rows' || f === 'count') ? <span className="text-2xs text-fg-subtle">from grouping</span>
                       : f.includes('.') ? <span className="text-2xs text-fg-subtle">nested value in the data</span>
                         : <Select className="min-w-0 flex-1" value={mapping[f] ?? ''} onChange={(v) => setMapping((m) => ({ ...m, [f]: v }))} choices={auto ? [{ value: '', label: `${f} (same name)` }, ...columnChoices.slice(1)] : columnChoices} />}
