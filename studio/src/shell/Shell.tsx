@@ -10,6 +10,8 @@ import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
 import { desktopOnly } from '~/core/reach';
 import { HOSTED } from '~/platform/hosted';
+import { useLocalEngine } from '~/platform/localEngine';
+import { LocalEngineChip } from './LocalEngine';
 import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
@@ -313,12 +315,15 @@ function PlanChip() {
 
 export function StatusBar() {
   const s = useStore();
+  const local = useLocalEngine((x) => x.status === 'connected');
   const tab = s.tabs.find((t) => t.id === s.activeTabId);
   const e = tab ? findEntry(tab.modeId ?? tab.toolId) ?? findEntry(tab.toolId) : undefined;
   const env = s.envs.find((x) => x.id === s.activeEnvId);
   const runsOnBackend = e?.mode?.runsOn === 'backend' || e?.tool.needsBackend;
   const desktop = !!e && runsOnBackend && desktopOnly(e.tool);
   const optionalBackend = !runsOnBackend && (e?.mode?.usesBackendWhenAvailable || e?.tool.usesBackendWhenAvailable);
+  // The web app paired with Devvy on this computer: tools run there, as in the desktop app.
+  const web = HOSTED && !local;
   return (
     <footer className="flex h-6 shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-line bg-canvas px-3 text-2xs text-fg-subtle">
       <span className="flex shrink-0 items-center gap-1.5">
@@ -326,7 +331,8 @@ export function StatusBar() {
         Backend {s.backendUp ? 'connected' : s.backendUp === false ? 'offline' : 'checking'}
       </span>
       <RestartEngine />
-      {e && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (HOSTED ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (HOSTED ? 'Runs free in the desktop app or VS Code' : 'Runs on your computer, through your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
+      <LocalEngineChip />
+      {e && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex"><Icon name={runsOnBackend ? 'Server' : 'Lock'} size={11} />{desktop ? (web ? 'Desktop app and VS Code only: free there' : 'Runs on your computer, through your Devvy backend') : runsOnBackend ? (web ? 'Runs free in the desktop app or VS Code' : 'Runs on your computer, through your Devvy backend') : optionalBackend ? 'Runs on this device, or on your Devvy backend when it is running' : 'Runs on this device, nothing uploaded'}</span>}
       <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span className="hidden shrink-0 lg:inline">{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />

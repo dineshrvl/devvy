@@ -9,6 +9,7 @@ import { blockedById } from '~/access/runtime';
 import type { Mode, Tool } from '~/core/types';
 import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
+import { localEngineActive } from '~/platform/localEngine';
 import { can, useLicence } from '~/platform/license';
 import * as files from '~/platform/files';
 import { activeVars, useStore } from '~/state/store';
@@ -48,7 +49,7 @@ export const appCatalog: Catalog = {
 async function http(req: HttpRequest, signal: AbortSignal): Promise<HttpResponse> {
   try {
     // The hosted web app's server does not proxy requests (public_guard.py): go direct.
-    if (HOSTED) throw new BackendDown();
+    if (HOSTED && !localEngineActive()) throw new BackendDown();
     return await sendViaBackend(appHost(), req, signal);
   } catch (e) {
     if (!(e instanceof BackendDown)) throw e;
@@ -58,7 +59,7 @@ async function http(req: HttpRequest, signal: AbortSignal): Promise<HttpResponse
       res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body, redirect: req.followRedirects ? 'follow' : 'manual', signal });
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') throw err;
-      if (HOSTED) throw new Error('On the web app requests go straight from your browser, and this server did not allow it (it may not accept requests from web pages). Use the desktop app to send it.');
+      if (HOSTED) throw new Error('On the web app requests go straight from your browser, and this server did not allow it (it may not accept requests from web pages). Use Devvy on this computer (status bar), or the desktop app, to send it.');
       throw new Error('The backend is not running and the browser could not reach the server directly (it may not allow requests from web pages). Start the backend to send this request.');
     }
     const body = await res.text();
@@ -84,7 +85,7 @@ export function appHost(): EngineHost {
     http,
     sendSavedRequest: async (input) => (await loadApiEngine()).sendSavedRequest(input),
     saveFile,
-    hosted: HOSTED,
+    hosted: HOSTED && !localEngineActive(),
     can: (feature) => can(useLicence.getState().status, feature),
   };
 }

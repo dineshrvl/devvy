@@ -9,6 +9,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import type { Mode, Tool } from '~/core/types';
 import { Button, Icon, IconButton, TextInput } from '~/components/ui';
 import { desktopOnly } from '~/core/reach';
+import { ConnectLocalButton, LocalEngineDialog } from './LocalEngine';
 import {
   DOWNLOAD_URL, HOSTED, accountsAvailable, dismissNudge, signInWithEmail, signInWithGoogle, signOut, useAccount,
 } from '~/platform/hosted';
@@ -99,6 +100,7 @@ export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-fg hover:brightness-110"><Icon name="Download" size={13} />Get the desktop app</a>
         </div>
+        <div className="mt-3 text-xs leading-5 text-fg-muted">Already have Devvy? <ConnectLocalButton label="Use Devvy on this computer" /> from this page.</div>
         {accountsAvailable && (
           <div className="mt-4 border-t border-line pt-4">
             <div className="mb-2 text-xs leading-5 text-fg-muted">Want to try it first? Sign in for a few free runs on our servers (your file is uploaded for those runs).</div>
@@ -126,6 +128,7 @@ function DesktopOnlyGate({ what }: { what: string }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className={btnPrimary}><Icon name="Download" size={13} />Get the desktop app or VS Code extension</a>
         </div>
+        <div className="mt-3 text-xs leading-5 text-fg-muted">Already have Devvy? <ConnectLocalButton label="Use Devvy on this computer" /> from this page.</div>
       </div>
     </div>
   );
@@ -192,5 +195,5 @@ function Nudge() {
 /** Mounted beside the app in hosted builds (main.tsx). */
 export function HostedChrome() {
   if (!HOSTED) return null;
-  return <Tooltip.Provider delayDuration={350}><AccountDialog /><Nudge /></Tooltip.Provider>;
+  return <Tooltip.Provider delayDuration={350}><AccountDialog /><Nudge /><LocalEngineDialog /></Tooltip.Provider>;
 }

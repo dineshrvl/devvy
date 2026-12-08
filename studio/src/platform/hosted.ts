@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import type { Mode, Tool } from '~/core/types';
 import { desktopOnly, needsBackend } from '~/core/reach';
+import { useLocalEngine } from './localEngine';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
@@ -23,15 +24,18 @@ export const accountsAvailable = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 /**
  * The hosted backend (VITE_BACKEND_URL), or '' when there is none. A public page must never probe
- * the visitor's own machine (browsers ask permission for local network access), so a loopback
- * address counts as none. This runs when the module is first imported: main.tsx imports it first,
+ * the visitor's own machine on its own (browsers ask permission for local network access), so a
+ * loopback address counts as none. The visitor can choose to use Devvy on their computer instead:
+ * platform/localEngine.ts, after they allow it in the desktop app or VS Code. This runs when the module is first imported: main.tsx imports it first,
  * before platform/api reads the backend address.
  */
 const HOSTED_BACKEND = (() => {
   const url = (env.VITE_BACKEND_URL ?? '').replace(/\/+$/, '');
   return url && !/\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url) ? url : '';
 })();
-if (HOSTED && !HOSTED_BACKEND) (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = 'https://backend.invalid';
+/** Where hosted tools go when they do not use the engine on this computer (platform/localEngine.ts). */
+export const hostedBackendUrl = (): string => HOSTED_BACKEND || 'https://backend.invalid';
+if (HOSTED && !HOSTED_BACKEND) (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = hostedBackendUrl();
 
 /** Where the "Download the desktop app" links go. */
 export const SITE_URL = (env.VITE_SITE_URL ?? 'https://thedevvy.com').replace(/\/+$/, '');
@@ -109,7 +113,9 @@ export function runsOnServer(tool: Tool, mode?: Mode): boolean {
  */
 export function useNeedsAccount(tool: Tool, mode?: Mode): boolean {
   const user = useAccount((s) => s.user);
-  return HOSTED && runsOnServer(tool, mode) && (!user || desktopOnly(tool));
+  // Paired with Devvy on this computer (platform/localEngine.ts): every tool runs there.
+  const local = useLocalEngine((s) => s.status === 'connected');
+  return HOSTED && !local && runsOnServer(tool, mode) && (!user || desktopOnly(tool));
 }
 
 // ---------------------------------------------------------------------------------------------

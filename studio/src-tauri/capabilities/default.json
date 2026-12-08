@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default permissions, plus native open/save dialogs and reading and writing the files the user picks.",
+  "description": "Default permissions, plus native open/save dialogs and reading and writing the files the user picks, and the native Allow/Deny question when a website asks to use Devvy on this computer (bringing the window forward for it).",
   "windows": [
     "main"
   ],
@@ -10,6 +10,10 @@
     "dialog:default",
     "dialog:allow-open",
     "dialog:allow-save",
+    "dialog:allow-ask",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
     "fs:default",
     {
       "identifier": "fs:allow-read-file",
