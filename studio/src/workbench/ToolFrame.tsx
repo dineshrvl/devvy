@@ -20,8 +20,12 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [active]);
-  const fav = useStore((s) => s.favorites.includes(favSlug));
-  const toggleFavorite = useStore((s) => s.toggleFavorite);
+  // Starred as this mode, or as the whole tool (the VS Code sidebar stars tools): unstarring takes out both.
+  const fav = useStore((s) => s.favorites.includes(favSlug) || s.favorites.includes(tool.id));
+  const toggleFavorite = (slug: string) => {
+    const { favorites, set: put } = useStore.getState();
+    put({ favorites: fav ? favorites.filter((f) => f !== slug && f !== tool.id) : [...favorites, slug] });
+  };
   const fullscreen = useStore((s) => s.fullscreen);
   const set = useStore((s) => s.set);
   const cat = CATEGORIES.find((c) => c.id === tool.category);
@@ -45,6 +49,8 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         <div className="flex shrink-0 items-center gap-1">
           {actions}
           {isToolView() && <EditorTabActions />}
+          {isToolView() && <IconButton label="Full screen (maximise this editor; again to restore)" icon="Maximize2"
+            onClick={() => { void request('fullscreen', {}).catch(() => undefined); }} />}
           {!isSingleToolView() && <IconButton label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'} keys={fullscreen ? 'Esc' : '⌘⇧F'} icon={fullscreen ? 'Minimize2' : 'Maximize2'}
             onClick={() => set({ fullscreen: !fullscreen })} />}
         </div>

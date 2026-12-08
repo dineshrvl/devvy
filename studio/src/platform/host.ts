@@ -30,6 +30,10 @@ export interface HostConfig {
   engineKey?: string;
   /** Follow the editor theme ('auto') or force one. */
   theme?: 'auto' | 'light' | 'dark';
+  /** For 'tool': a second (third…) tab of the same tool, which keeps its state apart ('2', '3'…). */
+  instance?: string;
+  /** For a duplicated tool tab: the tab it starts from (`TabSeed`, platform/hostApp.ts). */
+  seed?: unknown;
 }
 
 /** A file the host read for the app. `id` is the host's handle for writing it back. */
@@ -53,6 +57,11 @@ export const isToolView = (): boolean => hostConfig()?.view === 'tool';
 export const isSingleToolView = (): boolean => isDocumentView() || isToolView();
 /** The slug or page a tool tab shows. */
 export const hostTool = (): string | undefined => (isToolView() ? hostConfig()?.tool : undefined);
+/** Which tab of its tool this is, for a duplicated tool tab ('' for the first). */
+export const hostInstance = (): string => {
+  const i = isToolView() ? hostConfig()?.instance : undefined;
+  return typeof i === 'string' && /^[\w-]{1,20}$/.test(i) ? i : '';
+};
 
 let vscode: VsCodeApi | null = null;
 function channel(): VsCodeApi {
@@ -201,6 +210,14 @@ export interface HostHandlers {
   theme(theme: 'light' | 'dark'): void;
   /** What every window shares changed in another editor tab (state/panelStorage.ts). */
   shared?(name: string, value: string): void;
+  /** The favourites changed in the editor (its sidebar or another tab). */
+  favorites?(list: string[]): void;
+  /** The API Client's collection changed in another tab. */
+  collection?(collection: unknown): void;
+  /** Open a saved request of the collection in this tab. */
+  openSaved?(id: string): void;
+  /** This tab's state, for a copy of it in a new tab (Duplicate Tab). */
+  snapshot?(): unknown;
 }
 
 let started = false;
@@ -265,6 +282,15 @@ export function startHost(handlers: HostHandlers) {
       }
       case 'theme': handlers.theme(msg.theme === 'light' ? 'light' : 'dark'); return;
       case 'shared': if (typeof msg.name === 'string' && typeof msg.value === 'string') handlers.shared?.(msg.name, msg.value); return;
+      case 'favorites': if (Array.isArray(msg.list)) handlers.favorites?.(msg.list.filter((x: unknown) => typeof x === 'string')); return;
+      case 'collection': handlers.collection?.(msg.collection); return;
+      case 'openSaved': if (typeof msg.id === 'string') handlers.openSaved?.(msg.id); return;
+      case 'snapshot': {
+        let seed: unknown = null;
+        try { seed = handlers.snapshot?.() ?? null; } catch { seed = null; }
+        post({ type: 'snapshotResult', id: msg.id, seed });
+        return;
+      }
       case 'selfTest': { void selfTest().then((result) => post({ type: 'selfTestResult', id: msg.id, result })); return; }
       case 'probe': {
         // For the extension's tests and the "Devvy: Inspect" command: what is on screen, optionally after a key press.

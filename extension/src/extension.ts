@@ -8,12 +8,15 @@ import { StudioPanel } from './panel';
 import { openSelectionInStudio, runLast, runOnSelection } from './selection';
 import { ToolsTree, type Node } from './tree';
 import { ToolPanel } from './toolPanel';
-import { screenEntry } from './browse';
+import { favoriteEntry, screenEntry } from './browse';
 import { AppHost } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
 import { listPaired, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
+import { SyncHub } from './sync';
+import { CollectionsTree } from './collectionsTree';
+import { registerTabCommands } from './tabCommands';
 
 export function activate(context: vscode.ExtensionContext) {
   setCoreRoot(context.extensionPath);
@@ -53,6 +56,14 @@ export function activate(context: vscode.ExtensionContext) {
   AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
   ToolPanel.onDidOpen = (key) => { void tree.opened(key); };
   context.subscriptions.push(vscode.window.createTreeView('devvy.tools', { treeDataProvider: tree, showCollapseAll: true }));
+  // Favourites and the API Client's collection, in step between the sidebar and every Devvy tab (sync.ts).
+  const hub = new SyncHub(context.globalState, (msg, except) => AppHost.broadcast(msg, except));
+  AppHost.sync = hub;
+  context.subscriptions.push(tree.useHub(hub));
+  const collections = new CollectionsTree(hub);
+  context.subscriptions.push(vscode.window.createTreeView('devvy.collections', { treeDataProvider: collections }));
+  // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
+  registerTabCommands(context, hub);
 
   const cmd = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
@@ -70,7 +81,7 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.searchTools', () => openTool(undefined));
   cmd('devvy.openToolToSide', (arg?: unknown) => openTool(arg, true));
   cmd('devvy.addFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, true) : undefined; });
-  cmd('devvy.removeFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, false) : undefined; });
+  cmd('devvy.removeFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, false, treeSlug(arg)) : undefined; });
   cmd('devvy.clearRecent', () => tree.clearRecent());
   cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
   cmd('devvy.openVariables', () => ToolPanel.open(context, '@settings/variables'));
@@ -150,6 +161,8 @@ export function activate(context: vscode.ExtensionContext) {
     /** The tool tab for a slug, if open. */
     tool: (slug: string) => ToolPanel.find(slug)?.host,
     toolTabs: () => ToolPanel.all().map((t) => ({ key: t.key, title: t.panel.title })),
+    /** Favourites and the collection as the sidebar has them. */
+    sync: () => hub,
     tree: () => tree,
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
     engine: () => engine,
@@ -179,7 +192,7 @@ function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | 
   const item = (e: (typeof entries)[number]): ToolPick => ({
     label: e.name, description: e.name === e.toolName ? e.category : `${e.toolName} · ${e.category}`, detail: e.description, slug: e.slug, buttons: [side],
   });
-  const pinned = (ids: string[]) => ids.map((id) => screenEntry(entries, id)).filter((e): e is (typeof entries)[number] => !!e).map(item);
+  const pinned = (ids: string[]) => ids.map((id) => favoriteEntry(entries, id)).filter((e): e is (typeof entries)[number] => !!e).map(item);
   const favs = pinned(tree.favorites), recent = pinned(tree.recent.filter((r) => !tree.favorites.includes(r)));
   const items: ToolPick[] = [
     ...(favs.length ? [{ label: 'Favorites', kind: vscode.QuickPickItemKind.Separator }, ...favs] : []),

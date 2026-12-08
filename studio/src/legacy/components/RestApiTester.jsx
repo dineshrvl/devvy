@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTemplate } from '~/core/variables';
 import { useStore } from '~/state/store';
+import { isToolView, request as hostRequest } from '~/platform/host';
+import { REST_HANDOFF, takeRestHandoff } from '~/platform/hostSync';
 import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
@@ -197,6 +199,11 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
   /* ---- collection, history, cURL ---- */
   const changeCollection = (next) => { setCollection(next); if (!saveCollection(next)) toast.error('The collection could not be stored: browser storage is full.'); };
   const open = (request, saved) => {
+    if (saved?.kind === 'grpc' && isToolView()) {
+      // In a VS Code tool tab the gRPC Tester is another editor tab (another page): the editor opens the step there.
+      void hostRequest('openCollectionItem', { id: saved.id }).catch(() => toast.error('The gRPC Tester could not be opened.'));
+      return;
+    }
     if (saved?.kind === 'grpc') {
       // gRPC items are edited in the gRPC Tester; hand the saved settings over and open it.
       try { sessionStorage.setItem(GRPC_HANDOFF, JSON.stringify({ id: saved.id, name: saved.name, payload: saved.payload })); } catch { /* ignore */ }
@@ -222,6 +229,19 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
     mem.response = null; mem.error = ''; mem.tests = []; mem.logs = []; mem.files = {};
     if (request.authType && request.authType !== 'none' && !Object.keys(refs).length) toast('Secret values are not stored with requests. Enter them again in the Auth tab, or use {{variables}}.', { duration: 5000 });
   };
+  // A saved request opened from the editor's sidebar (VS Code, platform/hostSync.ts): on mount, or at once when open.
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    const take = () => {
+      const id = takeRestHandoff();
+      const saved = id && loadCollection().requests.find((r) => r.id === id);
+      if (saved) { setCollection(loadCollection()); openRef.current(saved.request, saved); }
+    };
+    take();
+    window.addEventListener(REST_HANDOFF, take);
+    return () => window.removeEventListener(REST_HANDOFF, take);
+  }, []);
   const save = (asNew) => {
     const rt = kind === 'realtime';
     const name = state.name.trim() || (rt ? `${realtime.mode === 'ws' ? 'WebSocket' : 'SSE'} ${realtime.url.replace(/^[a-z]+:\/\//, '').split('?')[0] || 'connection'}` : `${state.method} ${state.url.replace(/^https?:\/\//, '').split('?')[0] || 'request'}`);

@@ -6,7 +6,7 @@ import type { Environment } from '~/core/variables';
 import { forStorage, withSecretValues } from '~/core/secretValues';
 import { cleanFocus, type FunctionId } from '~/core/functions';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
-import { hostTool, inHost, isSingleToolView } from '~/platform/host';
+import { hostInstance, hostTool, inHost, isSingleToolView } from '~/platform/host';
 import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
 import { cleanAccess, defaultAccess, type AccessState } from '~/access/policy';
 
@@ -143,10 +143,16 @@ const STORE_NAME = 'devvy-studio-v2';
 /** Told when what every window shares changes here (inside an editor only: platform/hostApp.ts sends it to the other tabs). */
 export const sharedStateWrites: { send?: (name: string, value: string) => void } = {};
 const hostStorage = inHost() ? notifyingStorage(
-  single ? splitStorage(localStore, hostTool() ? panelTabsKey(toolIdOf(hostTool()!)) : null) : localStore,
+  single ? splitStorage(localStore, hostTool() ? panelTabsKey(toolIdOf(hostTool()!), hostInstance()) : null) : localStore,
   (name, value) => sharedStateWrites.send?.(name, value),
 ) : undefined;
 const safeStorage = createJSONStorage(() => hostStorage?.storage ?? localStore);
+
+/**
+ * Above zero while state from another editor tab is being taken in. What changes then came from that
+ * tab, so it is not sent on again as a change made here (platform/hostSync.ts).
+ */
+export const sharedApplying = { depth: 0 };
 
 /** Take what every window shares from another editor tab, keeping this tab's own tabs. */
 export async function applySharedState(name: string, value: string): Promise<void> {
@@ -154,8 +160,11 @@ export async function applySharedState(name: string, value: string): Promise<voi
   const merged = withShared(hostStorage.storage.getItem(name) as string | null, value);
   if (!merged) return;
   hostStorage.seen(name, merged);
-  await hostStorage.storage.setItem(name, merged);
-  await useStore.persist.rehydrate();
+  sharedApplying.depth++;
+  try {
+    await hostStorage.storage.setItem(name, merged);
+    await useStore.persist.rehydrate();
+  } finally { sharedApplying.depth--; }
 }
 
 /**

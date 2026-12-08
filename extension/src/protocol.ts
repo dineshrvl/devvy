@@ -17,6 +17,12 @@ export interface HostConfig {
   /** The local engine's key, sent only to backendUrl (studio/src/platform/engine.ts). */
   engineKey?: string;
   theme?: 'auto' | 'light' | 'dark';
+  /** For 'tool': a second (third…) tab of the same tool ('2', '3'…), which keeps its state apart. */
+  instance?: string;
+  /** For 'tool': the name the user gave the tab (Rename Tab), kept in the webview's state for reloads. */
+  title?: string;
+  /** For a duplicated tool tab: the tab it starts from, as the source tab's page gave it (snapshot). */
+  seed?: unknown;
 }
 
 export type PlainOutput =
@@ -34,19 +40,36 @@ export interface ProbeMsg { type: 'probe'; id: string; key?: string; ctrl?: bool
 export interface SelfTestMsg { type: 'selfTest'; id: string }
 /** Both ways: the saved state every Devvy view shares changed in one of them (studio/src/state/panelStorage.ts). */
 export interface SharedMsg { type: 'shared'; name: string; value: string }
-export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg;
+/** The favourites (tool, screen or mode slugs) changed in the sidebar or another tab (sync.ts). */
+export interface FavoritesMsg { type: 'favorites'; list: string[] }
+/** The API Client's collection changed in another tab (sync.ts). */
+export interface CollectionMsg { type: 'collection'; collection: unknown }
+/** Open a saved request of the collection (sent with the collection, so a new tab has it). */
+export interface OpenSavedMsg { type: 'openSaved'; id: string; collection: unknown }
+/** Ask the page for its tab, to start a duplicate from (answered with snapshotResult). */
+export interface SnapshotMsg { type: 'snapshot'; id: string }
+/** Read by the page's bootstrap (html.ts): keep these in the webview's state, for reloads. */
+export interface TabStateMsg { type: 'tabState'; title: string | null }
+export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg;
 
 // ---- app → extension ----
 // 'secrets': secret variable values kept in VS Code's SecretStorage while no engine runs (secretVars.ts).
 export interface ReadyMsg { type: 'ready' }
-export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets'; params: Record<string, unknown> }
+// 'favorites', 'collection': the page's copy (sync.ts); 'openCollectionItem': a saved request to open in its tab;
+// 'fullscreen': maximise the editor group the tab is in.
+export interface RequestMsg {
+  type: 'request'; id: string;
+  method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen';
+  params: Record<string, unknown>;
+}
 export interface RunResultMsg {
   type: 'runResult'; id: string; ok: boolean; error?: string;
   result?: { output?: PlainOutput; ms?: number; idle?: string };
 }
 export interface ProbeResultMsg { type: 'probeResult'; id: string; text: string; errors?: string[] }
 export interface SelfTestResultMsg { type: 'selfTestResult'; id: string; result: Record<string, string> }
-export type FromApp = ReadyMsg | RequestMsg | RunResultMsg | ProbeResultMsg | SelfTestResultMsg | SharedMsg;
+export interface SnapshotResultMsg { type: 'snapshotResult'; id: string; seed: unknown }
+export type FromApp = ReadyMsg | RequestMsg | RunResultMsg | ProbeResultMsg | SelfTestResultMsg | SharedMsg | SnapshotResultMsg;
 
 export interface FileTypeFilter { description: string; extensions: string[] }
 
@@ -55,7 +78,7 @@ export function isFromApp(m: unknown): m is FromApp {
   const t = (m as { type?: unknown }).type;
   if (t === 'ready') return true;
   if (t === 'request') return typeof (m as RequestMsg).id === 'string' && typeof (m as RequestMsg).method === 'string';
-  if (t === 'runResult' || t === 'probeResult' || t === 'selfTestResult') return typeof (m as RunResultMsg).id === 'string';
+  if (t === 'runResult' || t === 'probeResult' || t === 'selfTestResult' || t === 'snapshotResult') return typeof (m as RunResultMsg).id === 'string';
   if (t === 'shared') return typeof (m as SharedMsg).name === 'string' && typeof (m as SharedMsg).value === 'string' && (m as SharedMsg).value.length < 5_000_000;
   return false;
 }

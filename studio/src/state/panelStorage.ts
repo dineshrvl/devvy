@@ -11,8 +11,8 @@
  */
 import type { StateStorage } from 'zustand/middleware';
 
-/** The key a tool tab keeps its own tab under. */
-export const panelTabsKey = (tool: string) => `devvy:panel:tabs:${tool}`;
+/** The key a tool tab keeps its own tab under; a second tab of the same tool (`instance`) has its own. */
+export const panelTabsKey = (tool: string, instance = '') => `devvy:panel:tabs:${tool}${instance ? `~${instance}` : ''}`;
 
 interface Persisted { state?: Record<string, unknown>; version?: number }
 const parse = (v: string | null): Persisted | null => {

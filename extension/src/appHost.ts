@@ -14,6 +14,7 @@ import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
 import { handleSecrets } from './secretVars';
+import type { SyncHub } from './sync';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -24,6 +25,13 @@ const liveHosts = new Set<AppHost>();
 export class AppHost implements vscode.Disposable {
   /** Told when the app sends the active role's tool access rule (extension.ts keeps it, access.ts). */
   static onToolAccess: ((rule: ToolAccessRule) => void) | undefined;
+  /** Favourites and the API Client's collection, shared with the sidebar (sync.ts; set by extension.ts). */
+  static sync: SyncHub | undefined;
+
+  /** Send a message to every open Devvy view but `except`. */
+  static broadcast(msg: ToApp, except?: unknown) {
+    for (const h of liveHosts) if (h !== except) h.send(msg);
+  }
 
   private ready = false;
   private queue: ToApp[] = [];
@@ -50,6 +58,8 @@ export class AppHost implements vscode.Disposable {
     private readonly saveFolder: () => vscode.Uri | undefined,
     /** For a tool tab: the slug it opens, or a page ('@settings', '@variables'). */
     private readonly tool?: string,
+    /** More for the page's config, read each time the page is built (a tool tab's instance, name, seed). */
+    private readonly extra?: () => Partial<HostConfig>,
   ) {
     const appRoot = this.appRoot = vscode.Uri.joinPath(context.extensionUri, 'media', 'app');
     webview.options = { enableScripts: true, localResourceRoots: [appRoot] };
@@ -69,7 +79,7 @@ export class AppHost implements vscode.Disposable {
       appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),
       cspSource: this.webview.cspSource,
       nonce: makeNonce(),
-      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme },
+      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme, ...(this.extra?.() ?? {}) },
       // The full app and tool tabs keep their state across reloads and restarts; a document editor reopens its file.
       persist: this.view !== 'document',
     });
@@ -141,6 +151,17 @@ export class AppHost implements vscode.Disposable {
   }
 
   private readonly selfTests = new Map<string, (r: Record<string, string>) => void>();
+  private readonly snapshots = new Map<string, (seed: unknown) => void>();
+
+  /** The page's tab as a starting point for a copy (Duplicate Tab); null when it has none to give. */
+  snapshot(timeoutMs = 5000): Promise<unknown> {
+    const id = `snap${++this.seq}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.snapshots.delete(id); resolve(null); }, timeoutMs);
+      this.snapshots.set(id, (seed) => { clearTimeout(timer); resolve(seed); });
+      this.send({ type: 'snapshot', id });
+    });
+  }
 
   /** Ask the app to check workers, file loading and WebAssembly in this webview. */
   selfTest(): Promise<Record<string, string>> {
@@ -165,6 +186,12 @@ export class AppHost implements vscode.Disposable {
     if (msg.type === 'shared') {
       // Variables, favourites, theme…: each view keeps its own copy, so pass the change on.
       for (const h of liveHosts) if (h !== this) h.send({ type: 'shared', name: msg.name, value: msg.value });
+      return;
+    }
+    if (msg.type === 'snapshotResult') {
+      const p = this.snapshots.get(msg.id);
+      this.snapshots.delete(msg.id);
+      p?.(msg.seed);
       return;
     }
     if (msg.type === 'selfTestResult') {
@@ -263,6 +290,25 @@ export class AppHost implements vscode.Disposable {
         await vscode.commands.executeCommand('devvy.openTool', panel === 'settings' ? '@settings' : `@settings/${panel}`);
         return { ok: true };
       }
+      case 'favorites': {
+        // The page's favourites (studio/src/platform/hostSync.ts): the list it should have is the answer.
+        if (!AppHost.sync) return { list: params.list };
+        return { list: await AppHost.sync.favoritesFromApp(params, this) };
+      }
+      case 'collection': {
+        if (!AppHost.sync) return { collection: params.collection };
+        return { collection: await AppHost.sync.collectionFromApp(params, this) };
+      }
+      case 'openCollectionItem': {
+        // A saved request opened from another screen (a gRPC step in the API Client): open it in its own tab.
+        const id = String(params.id ?? '');
+        await vscode.commands.executeCommand('devvy.openCollectionItem', id);
+        return { ok: true };
+      }
+      case 'fullscreen':
+        // The tool's full screen button: the tab's editor group fills the window (again: back).
+        await vscode.commands.executeCommand('devvy.toggleFullScreen');
+        return { ok: true };
       case 'secrets':
         // Secret variable values while no engine runs: VS Code's SecretStorage (the system keychain).
         return handleSecrets(this.context.secrets, params);
