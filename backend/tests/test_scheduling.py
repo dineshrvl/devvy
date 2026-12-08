@@ -47,9 +47,10 @@ def job(**kw):
 def test_next_runs_cron_interval_and_time_zones():
     t = datetime(2026, 3, 7, 17, 0, tzinfo=timezone.utc)
     assert timing.next_run("cron", t, expression="0 9 * * *", tz="UTC") == datetime(2026, 3, 8, 9, 0, tzinfo=timezone.utc)
-    # 9:00 in New York across the DST change (8 March 2026): 14:00 UTC, then 13:00 UTC.
-    ny = timing.next_runs("cron", t, 2, expression="0 9 * * *", tz="America/New_York")
-    assert [d.hour for d in ny] == [13, 13] or [d.hour for d in ny] == [14, 13]
+    # 9:00 in New York across the DST change (8 March 2026): 14:00 UTC (EST), then 13:00 UTC (EDT).
+    before = datetime(2026, 3, 7, 12, 0, tzinfo=timezone.utc)
+    ny = timing.next_runs("cron", before, 2, expression="0 9 * * *", tz="America/New_York")
+    assert ny == [datetime(2026, 3, 7, 14, 0, tzinfo=timezone.utc), datetime(2026, 3, 8, 13, 0, tzinfo=timezone.utc)]
     assert timing.next_run("interval", t, interval_minutes=90) == t + timedelta(minutes=90)
     assert timing.next_run("webhook", t) is None
     assert timing.next_run("cron", t, expression="*/30 * * * * *") == t + timedelta(seconds=30)  # seconds first
@@ -119,8 +120,31 @@ def test_workflow_schedules_and_webhooks_need_pro(env):
     r = c.post("/api/cron/create", json={"name": "Report", "workflow": WF, "expression": "0 9 * * *", "enabled": False})
     assert r.status_code == 200
     assert c.patch(f"/api/cron/{r.json()['id']}/toggle").status_code == 402
-    # Plain command jobs are stored as before.
-    assert c.post("/api/cron/create", json=job()).status_code == 200
+    # The same rule for plain command jobs: enabled, they run by themselves, so they need Pro too ...
+    assert c.post("/api/cron/create", json=job()).status_code == 402
+    # ... and can be kept switched off and run by hand.
+    off = c.post("/api/cron/create", json=job(enabled=False))
+    assert off.status_code == 200
+    assert c.post(f"/api/cron/{off.json()['id']}/run").status_code != 402
+
+
+def test_one_pro_rule_for_saving_and_running():
+    for kind in ({"kind": "command", "trigger": "cron"}, {"kind": "workflow", "trigger": "interval"}, {"kind": "command", "trigger": "webhook"}):
+        s = {**kind, "enabled": True}
+        assert scheduler.needs_pro(s) and scheduler.needs_pro(s, "schedule") and scheduler.needs_pro(s, "webhook")
+        assert not scheduler.needs_pro(s, "manual")
+        assert not scheduler.needs_pro({**s, "enabled": False})
+
+
+def test_patch_schedule_updates_the_modified_time(env):
+    c = env["client"]
+    sid = c.post("/api/cron/create", json=job()).json()["id"]
+    read = lambda: store._q(lambda con: con.execute("SELECT updated FROM devvy_schedules WHERE id = ?", (sid,)).fetchone()[0])
+    before = read()
+    import time as _t
+    _t.sleep(0.01)
+    store.patch_schedule(sid, lastStatus="done")
+    assert read() > before
 
 
 def test_automatic_runs_need_pro_but_run_now_is_free(env):

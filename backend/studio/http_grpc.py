@@ -30,17 +30,20 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import OrderedDict
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import grpc
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from google.protobuf import descriptor_pb2, descriptor_pool, json_format, message_factory
 from google.protobuf.descriptor import FieldDescriptor
 from pydantic import BaseModel, Field
+
+from . import outbound
 
 grpc_router = APIRouter(prefix="/grpc")
 
@@ -205,6 +208,25 @@ def _channel_args(target: str, tls: TlsOptions):
     return address, credentials, options
 
 
+async def _guarded(args, scope) -> tuple:
+    """For callers limited to public addresses (outbound.py): connect to the checked address of
+    the server, keeping its name as the authority and for TLS, and ignore proxy settings."""
+    if not outbound.restricted(scope):
+        return args
+    address, credentials, options = args
+    if address.lower().startswith(("unix:", "dns:", "ipv4:", "ipv6:")):
+        raise _bad("Enter the server as host:port.")
+    host, port = outbound.split_host_port(address)
+    addrs = await outbound.resolve_checked(host, port)
+    ip = addrs[0]
+    pinned = f"[{ip}]:{port}" if ":" in ip else f"{ip}:{port}"
+    authority = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+    options = list(options) + [("grpc.default_authority", authority), ("grpc.enable_http_proxy", 0)]
+    if credentials is not None and not any(k == "grpc.ssl_target_name_override" for k, _ in options):
+        options.append(("grpc.ssl_target_name_override", host))
+    return pinned, credentials, options
+
+
 def _open(args) -> grpc.aio.Channel:
     address, credentials, options = args
     if credentials is None:
@@ -275,6 +297,41 @@ def _safe_name(name: str) -> str:
     return n if n.endswith(".proto") else n + ".proto"
 
 
+_protoc_lock = threading.Lock()
+
+
+def _protoc_in_process(args: List[str]) -> Tuple[int, str]:
+    """grpc_tools.protoc inside this process. Used by the frozen engine, where sys.executable is the
+    engine itself and cannot run `-m grpc_tools.protoc`. protoc writes its errors to file descriptor 2,
+    which is pointed at a temporary file while it runs (one compile at a time)."""
+    try:
+        from grpc_tools import protoc
+    except ImportError:
+        return 1, "No module named grpc_tools"
+    with _protoc_lock, tempfile.TemporaryFile() as err:
+        sys.stderr.flush()
+        saved = os.dup(2)
+        os.dup2(err.fileno(), 2)
+        try:
+            code = protoc.main(["grpc_tools.protoc", *args])
+        finally:
+            os.dup2(saved, 2)
+            os.close(saved)
+        err.seek(0)
+        return int(code or 0), err.read().decode("utf-8", "replace")
+
+
+def _protoc(args: List[str]) -> Tuple[int, str]:
+    """Run protoc with `args`: (exit code, error text)."""
+    if getattr(sys, "frozen", False):
+        return _protoc_in_process(args)
+    try:
+        r = subprocess.run([sys.executable, "-m", "grpc_tools.protoc", *args], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise _bad("Compiling the .proto file took longer than 60 seconds.")
+    return r.returncode, (r.stderr or r.stdout)
+
+
 def _compile(files: List[ProtoFileIn]) -> bytes:
     """Compile .proto text into a serialised FileDescriptorSet (imports included)."""
     if not files:
@@ -306,16 +363,12 @@ def _compile(files: List[ProtoFileIn]) -> bytes:
             with open(full, "w", encoding="utf-8") as fh:
                 fh.write(content)
         out = os.path.join(tmp, "__descriptors.pb")
-        cmd = [sys.executable, "-m", "grpc_tools.protoc", f"-I{tmp}", f"-I{_wkt_include()}",
-               "--include_imports", f"--descriptor_set_out={out}", *placed.keys()]
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-        except subprocess.TimeoutExpired:
-            raise _bad("Compiling the .proto file took longer than 60 seconds.")
-        if r.returncode != 0:
-            if "No module named" in r.stderr:
+        code, errors = _protoc([f"-I{tmp}", f"-I{_wkt_include()}", "--include_imports",
+                                f"--descriptor_set_out={out}", *placed.keys()])
+        if code != 0:
+            if "No module named" in errors:
                 raise _bad("The backend's Python environment does not have grpcio-tools, which compiles .proto files.", 501)
-            text = (r.stderr or r.stdout).replace(tmp + os.sep, "").strip()
+            text = errors.replace(tmp + os.sep, "").strip()
             raise _bad(f"The .proto file could not be compiled:\n{text}")
         with open(out, "rb") as fh:
             data = fh.read()
@@ -556,9 +609,9 @@ async def engine():
 
 
 @grpc_router.post("/reflect")
-async def reflect(req: ReflectRequest):
+async def reflect(req: ReflectRequest, request: Request):
     """Ask the server which services it has and return their full description."""
-    args = _channel_args(req.target, req.tls)
+    args = await _guarded(_channel_args(req.target, req.tls), request.scope)
     metadata = _metadata_in(req.metadata)
     channel = _open(args)
     try:
@@ -669,7 +722,7 @@ def _line(**event) -> bytes:
 
 
 @grpc_router.post("/call")
-async def call(req: CallRequest):
+async def call(req: CallRequest, request: Request):
     """Make a gRPC call. Everything is checked first; then events are streamed, one JSON object per line:
     start, sent (a request message was written), half_closed (the request side was closed), headers,
     message (one per reply, as it arrives), end (status, trailers)."""
@@ -681,7 +734,8 @@ async def call(req: CallRequest):
         raise _bad(f"{method.name} takes exactly one request message; {len(req.messages)} were sent.")
     payloads = [_encode(in_cls, pool, m, i if method.client_streaming else None) for i, m in enumerate(req.messages)]
     metadata = _metadata_in(req.metadata)
-    args = _channel_args(req.target, req.tls)
+    shown = _clean_target(req.target)
+    args = await _guarded(_channel_args(req.target, req.tls), request.scope)
     interactive = bool(req.interactive and method.client_streaming and req.call_id)
     if interactive and req.call_id in _SESSIONS:
         raise _bad("A call with this id is already open.", 409)
@@ -702,7 +756,7 @@ async def call(req: CallRequest):
         rpc = None
         tasks: List[asyncio.Task] = []
         try:
-            yield _line(type="start", kind=kind, path=path, target=args[0], tls=args[1] is not None, interactive=interactive)
+            yield _line(type="start", kind=kind, path=path, target=shown, tls=args[1] is not None, interactive=interactive)
             channel = _open(args)
             rpc = channel.stream_stream(path)(metadata=metadata, timeout=req.timeout)
             events: asyncio.Queue = asyncio.Queue()
@@ -805,11 +859,11 @@ async def call_end(call_id: str):
 
 # ----------------------------------------------------------------------------- gRPC-Web and Connect, streamed
 
-_SKIP = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding"}
+_SKIP = outbound.SKIP_REQUEST_HEADERS
 
 
 @grpc_router.post("/web")
-async def web(req: WebRequest):
+async def web(req: WebRequest, request: Request):
     """Send a gRPC-Web or Connect request and pass the response body on as it arrives, so a
     server stream is shown message by message. Events: head (status, headers), chunk (base64), end or error."""
     if not re.match(r"^https?://", req.url, flags=re.I):
@@ -819,12 +873,16 @@ async def web(req: WebRequest):
     except (binascii.Error, ValueError):
         raise _bad("The request body is not base64.")
     headers = [(str(k), str(v)) for k, v in (h for h in req.headers if len(h) == 2) if str(k).lower() not in _SKIP]
+    restrict = outbound.restricted(request.scope)
+    if restrict:
+        await outbound.check_url(req.url)
 
     async def run():
         t0 = time.perf_counter()
         try:
             timeout = httpx.Timeout(req.timeout + 5, connect=min(30.0, req.timeout))
-            async with httpx.AsyncClient(verify=req.verify_tls, timeout=timeout, follow_redirects=False) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False,
+                                         **outbound.client_kwargs(restrict, verify=req.verify_tls)) as client:
                 async with client.stream("POST", req.url, headers=headers, content=body) as r:
                     yield _line(type="head", status=r.status_code, http_version=r.http_version,
                                 headers=[[k, v] for k, v in r.headers.multi_items()])
@@ -836,5 +894,7 @@ async def web(req: WebRequest):
             yield _line(type="error", message=f"No answer within {req.timeout:g} seconds.")
         except httpx.HTTPError as e:
             yield _line(type="error", message=f"The request failed: {e or type(e).__name__}")
+        except HTTPException as e:
+            yield _line(type="error", message=str(e.detail))
 
     return StreamingResponse(run(), media_type=_NDJSON, headers=_STREAM_HEADERS)

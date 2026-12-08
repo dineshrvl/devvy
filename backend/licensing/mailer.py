@@ -30,6 +30,9 @@ def send(to: str, subject: str, body: str, reply_to: str = "") -> bool:
     password = os.environ.get("SMTP_PASSWORD", "")
     sender = os.environ["SMTP_FROM"]
     name, addr = parseaddr(sender)
+    # Header values are one line: text from a form (a name, a company) must not break the message.
+    subject = " ".join(str(subject).split())
+    reply_to = " ".join(str(reply_to or "").split())
     msg = EmailMessage()
     msg["From"] = formataddr((name, addr)) if name else addr
     msg["To"] = to

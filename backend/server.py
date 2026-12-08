@@ -272,7 +272,8 @@ async def execute_script(request: ScriptExecuteRequest):
         os.chmod(script_path, 0o755)
         
         # Prepare environment
-        env = os.environ.copy()
+        from studio.exec_routes import without_engine_credentials
+        env = without_engine_credentials(dict(os.environ))
         if request.env:
             env.update(request.env)
         

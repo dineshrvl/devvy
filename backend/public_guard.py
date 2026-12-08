@@ -32,12 +32,12 @@ Enable them only once they run in a sandbox with nothing secret readable.
 """
 from __future__ import annotations
 
-import ipaddress
 import json
 import os
 import time
-from collections import defaultdict, deque
-from typing import Callable, Deque, Dict, Iterable, Optional
+from typing import Callable, Iterable, Optional
+
+from ratelimit import Limiter, client_ip  # noqa: F401  (client_ip is used by stats/router.py)
 
 DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
 # Usage stats (see stats/__init__.py). Exact paths only: nothing under them is reachable.
@@ -76,7 +76,7 @@ class PublicGuard:
         self.per_hour = uploads_per_hour if uploads_per_hour is not None else _int_env("DEVVY_PUBLIC_UPLOADS_PER_HOUR", 60)
         self.trust_proxy = trust_proxy if trust_proxy is not None else os.environ.get("DEVVY_TRUST_PROXY") == "1"
         self.clock = clock
-        self.hits: Dict[str, Deque[float]] = defaultdict(deque)
+        self.limiter = Limiter(max(1, self.per_hour), 3600, max_keys=50_000, clock=clock)
 
     # ---- policy ----
 
@@ -96,17 +96,7 @@ class PublicGuard:
         """Seconds to wait if `who` has used up the hour's uploads, else None (and the upload is counted)."""
         if self.per_hour <= 0:
             return None
-        now = self.clock()
-        q = self.hits[who]
-        while q and now - q[0] >= 3600:
-            q.popleft()
-        if len(q) >= self.per_hour:
-            return int(3600 - (now - q[0])) + 1
-        q.append(now)
-        if len(self.hits) > 50_000:  # forget idle clients so memory stays bounded
-            for k in [k for k, v in self.hits.items() if not v or now - v[-1] >= 3600]:
-                del self.hits[k]
-        return None
+        return self.limiter.hit(who)
 
     # ---- ASGI ----
 
@@ -154,23 +144,6 @@ class PublicGuard:
         return await self.app(scope, receive, send)
 
 
-def client_ip(scope, trust_proxy: bool) -> str:
-    """The visitor's address. Behind our proxies (trust_proxy), from X-Forwarded-For."""
-    if trust_proxy:
-        for name, value in scope.get("headers") or []:
-            if name == b"x-forwarded-for":
-                # Each proxy appends the address it saw. Our proxies have private addresses, so the
-                # last public entry is the visitor; entries before it are whatever the visitor sent.
-                parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
-                for part in reversed(parts):
-                    if not _private(part):
-                        return part
-                if parts:
-                    return parts[0]
-    peer = scope.get("client")
-    return peer[0] if peer else "unknown"
-
-
 def _content_length(scope) -> Optional[int]:
     for name, value in scope.get("headers") or []:
         if name == b"content-length":
@@ -179,14 +152,6 @@ def _content_length(scope) -> Optional[int]:
             except ValueError:
                 return -1
     return None
-
-
-def _private(addr: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(addr)
-    except ValueError:
-        return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
 def _capped(receive, limit: int):

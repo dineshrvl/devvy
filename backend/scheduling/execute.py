@@ -134,8 +134,9 @@ def _workdir() -> str:
 
 async def run_command(schedule: Dict[str, Any], extra_env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     timeout_s = float(schedule.get("timeoutMinutes") or 0) * 60 or DEFAULT_TIMEOUT_S
-    env = {**os.environ, **(extra_env or {})}
-    env.pop("DEVVY_ENGINE_KEY", None)  # a shell command never needs the engine's key
+    from studio.exec_routes import without_engine_credentials
+    # A shell command never needs the engine's key or the runner's token.
+    env = {**without_engine_credentials(dict(os.environ)), **(extra_env or {})}
     code, out, err, timed_out = await _run_process(None, schedule.get("command", ""), env, _workdir(), timeout_s)
     log = _cap(out + (("\n" if out and err else "") + err if err else ""))
     if timed_out:

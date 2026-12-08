@@ -185,6 +185,46 @@ def test_strict_refuses_unknown_servers(client, tmp_path):
     assert not (tmp_path / "ssh" / "known_hosts").exists()
 
 
+def test_strict_accepts_servers_in_the_users_known_hosts_when_devvys_file_exists(client, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    # A line that cannot be parsed first: it must not hide the rest of the file.
+    (home / ".ssh" / "known_hosts").write_text("@cert-authority *.corp ssh-rsa AAAA\nbroken-line\n"
+                                                 "[srv.example]:2222 ssh-ed25519 AAAAC3Nza\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    kh = tmp_path / "ssh" / "known_hosts"
+    kh.parent.mkdir(parents=True)
+    kh.write_text("other.example ssh-ed25519 AAAAOTHER\n")
+    SSHClient.behaviour = {"unknown_host": True}
+    r = client.post("/api/studio/ssh/exec", json={**BASE, "knownHosts": "strict", "command": "id"})
+    assert r.status_code == 200, r.text
+    assert kh.read_text() == "other.example ssh-ed25519 AAAAOTHER\n"  # strict never writes
+
+
+def test_a_different_key_in_known_hosts_is_refused_in_every_mode(client, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".ssh" / "known_hosts").write_text("[srv.example]:2222 ssh-ed25519 AAAADIFFERENT\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    SSHClient.behaviour = {"unknown_host": True}
+    for mode in ("strict", "accept-new"):
+        r = client.post("/api/studio/ssh/exec", json={**BASE, "knownHosts": mode, "command": "id"})
+        assert r.status_code == 400 and "has changed" in r.json()["detail"]
+    assert not (tmp_path / "ssh" / "known_hosts").exists()
+
+
+def test_hashed_and_wildcard_known_hosts_entries():
+    import base64, hashlib, hmac
+    salt = b"0123456789abcdefghij"
+    digest = hmac.new(salt, b"db.internal", hashlib.sha1).digest()
+    hashed = f"|1|{base64.b64encode(salt).decode()}|{base64.b64encode(digest).decode()}"
+    assert ssh_routes._host_matches(hashed, "db.internal") and not ssh_routes._host_matches(hashed, "db.other")
+    assert ssh_routes._host_matches("*.example,!bad.example", "a.example")
+    assert not ssh_routes._host_matches("*.example,!bad.example", "bad.example")
+
+
 def test_changed_host_key_and_login_errors(client):
     SSHClient.behaviour = {"raise": BadHostKeyException("changed")}
     r = client.post("/api/studio/ssh/exec", json={**BASE, "command": "id"})

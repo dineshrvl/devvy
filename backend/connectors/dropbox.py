@@ -203,6 +203,8 @@ class DropboxConnector(Connector):
             raise
 
     async def create_folder(self, parent_id: Optional[str], name: str) -> RemoteFile:
+        if "/" in name or "\\" in name:
+            raise BadRequest("Dropbox folder names cannot contain / or \\.")
         parent = await self._path_of(parent_id)
         data = await self._rpc("files/create_folder_v2", {"path": f"{parent}/{name}", "autorename": False}, idempotent=False)
         return to_remote({".tag": "folder", **data.get("metadata", {})})

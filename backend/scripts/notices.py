@@ -18,7 +18,90 @@ ALLOWED = {
     "psycopg2-binary": "LGPL with exceptions: may be used by and distributed with a program under any licence.",
     "psycopg2": "LGPL with exceptions: may be used by and distributed with a program under any licence.",
 }
-BLOCK = re.compile(r"\b(AGPL|GPL|LGPL|SSPL)\b", re.I)
+# The GPL family and SSPL, as SPDX ids (GPL-3.0-only, LGPL-2.1+, AGPL-3.0), short names in
+# classifiers (GPLv3, LGPLv2+) and spelled out ("GNU General Public License v3 (GPLv3)",
+# "GNU Lesser General Public License", "GNU Affero ...", "Server Side Public License").
+BLOCK = re.compile(
+    r"\b(?:A|L)?GPL(?:v?\d[\w.+-]*)?\b"
+    r"|\bGNU\s+(?:Affero\s+|Lesser\s+|Library\s+)?General\s+Public\s+License"
+    r"|\bSSPL\b|Server\s+Side\s+Public\s+License",
+    re.I)
+# Licences that let the program be distributed on its own terms. A dual licence is accepted
+# only when one of its choices is one of these.
+PERMISSIVE = re.compile(
+    r"\b(?:MIT|X11|ISC|BSD|0BSD|Apache|Python|PSF|Zlib|Unlicense|CC0|Public\s+Domain|MPL|Mozilla|HPND|BSL-1\.0|Boost|"
+    r"Historical\s+Permission)\b", re.I)
+
+
+def copyleft(lic: str) -> bool:
+    return bool(BLOCK.search(lic or ""))
+
+
+def _parse(lic: str):
+    """A licence as a tree: ("OR", [...]), ("AND", [...]) or a leaf string.
+
+    Several License classifiers (joined with "; " by licence_of) are alternatives: packages list
+    each licence they are offered under. Otherwise the text is read as an SPDX expression
+    (operators AND and OR in capitals; parentheses group). Anything else is one leaf."""
+    if ";" in lic:
+        return ("OR", [p.strip() for p in lic.split(";") if p.strip()])
+    tokens = re.findall(r"\(|\)|[^\s()]+", lic)
+    if not any(t in ("AND", "OR") for t in tokens):
+        return lic.strip()
+    pos = 0
+
+    def expr(op="OR"):
+        nonlocal pos
+        inner = (lambda: expr("AND")) if op == "OR" else atom
+        parts = [inner()]
+        while pos < len(tokens) and tokens[pos] == op:
+            pos += 1
+            parts.append(inner())
+        return parts[0] if len(parts) == 1 else (op, parts)
+
+    def atom():
+        nonlocal pos
+        if pos < len(tokens) and tokens[pos] == "(":
+            pos += 1
+            node = expr()
+            if pos < len(tokens) and tokens[pos] == ")":
+                pos += 1
+            return node
+        words = []
+        while pos < len(tokens) and tokens[pos] not in ("AND", "OR", "(", ")"):
+            words.append(tokens[pos])
+            pos += 1
+        return " ".join(words)
+
+    return expr()
+
+
+def _text(node) -> str:
+    return node if isinstance(node, str) else " ".join(_text(p) for p in node[1])
+
+
+def _permissive(node) -> bool:
+    if isinstance(node, str):
+        return bool(PERMISSIVE.search(node)) and not copyleft(node)
+    op, parts = node
+    return all(_permissive(p) for p in parts) if op == "AND" else any(_permissive(p) for p in parts)
+
+
+def _ok(node) -> bool:
+    if not copyleft(_text(node)):
+        return True
+    if isinstance(node, str):
+        return False
+    op, parts = node
+    if op == "AND":
+        return all(_ok(p) for p in parts)
+    # A choice that includes a copyleft licence: fine only through a permissive side, never blindly.
+    return any(_permissive(p) for p in parts)
+
+
+def acceptable(lic: str) -> bool:
+    """Not copyleft, or offered under a choice that is permissive (with nothing copyleft required alongside)."""
+    return _ok(_parse(lic or ""))
 
 
 def licence_of(dist) -> str:
@@ -51,7 +134,7 @@ def main() -> int:
             continue
         lic = licence_of(dist)
         note = ALLOWED.get(name.lower(), "")
-        if BLOCK.search(lic) and not note and " OR " not in lic.upper():
+        if not note and not acceptable(lic):
             blocked.append(f"{name} {dist.version}: {lic}")
         rows.append({"name": name, "version": dist.version, "licence": lic,
                      "url": dist.metadata.get("Home-page") or "", "note": note, "text": licence_text(dist)})

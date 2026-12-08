@@ -85,7 +85,7 @@ def patch_schedule(sid: str, **patch) -> Optional[Dict[str, Any]]:
         if not row:
             return None
         s = {**json.loads(row[0]), **patch}
-        c.execute("UPDATE devvy_schedules SET body = ? WHERE id = ?", (json.dumps(s), sid))
+        c.execute("UPDATE devvy_schedules SET body = ?, updated = ? WHERE id = ?", (json.dumps(s), time.time(), sid))
         return s
     return _q(fn)
 

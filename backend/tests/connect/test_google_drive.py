@@ -109,6 +109,26 @@ async def test_resumable_upload_recovers_from_a_server_error(drive, cloud, env):
     assert any(u for m, u in cloud.requests if m == "PUT") and env.sleeps        # backed off before resuming
 
 
+async def test_resumable_upload_gives_up_when_google_stops_taking_data(drive, cloud):
+    from connectors.base import ConnectorError
+    drive.resumable_threshold, drive.chunk_size = 1024, 256 * 1024
+    data = b"q" * (600 * 1024)
+    # Every chunk is answered 308 with no Range: nothing is ever stored.
+    for _ in range(50):
+        cloud.fail.append((lambda r: r.method == "PUT" and r.url.host == "upload.googleapis.test", httpx.Response(308)))
+    with pytest.raises(ConnectorError):
+        await drive.upload(None, "big.bin", data)
+    puts = [u for m, u in cloud.requests if m == "PUT" and "upload.googleapis.test" in u]
+    assert len(puts) <= drive.max_resumes + 2
+
+
+async def test_resumable_upload_does_not_send_the_token_to_the_upload_address(drive, cloud):
+    drive.resumable_threshold, drive.chunk_size = 1024, 256 * 1024
+    data = b"t" * (300 * 1024)
+    f = await drive.upload(None, "big.bin", data)       # the fake refuses requests with Authorization there
+    assert cloud.g_files[f.id]["content"] == data
+
+
 async def test_update_detects_a_remote_change_instead_of_overwriting(drive, cloud):
     fid = cloud.g_add("a.txt", b"one")
     rev = (await drive.get(fid)).revision

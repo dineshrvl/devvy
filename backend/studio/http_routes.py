@@ -62,8 +62,10 @@ from typing import Dict, List, Optional, Tuple, Union
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
+
+from . import outbound
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/http")
@@ -75,7 +77,7 @@ _BLOCKED_METHODS = {"CONNECT"}
 _MAX_BODY = 25 * 1024 * 1024  # response bodies above this are cut off
 _MAX_UPLOAD = 100 * 1024 * 1024  # request bodies above this are refused
 # Headers the proxy must set itself; forwarding the browser's values would corrupt the request.
-_SKIP_REQUEST_HEADERS = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding"}
+_SKIP_REQUEST_HEADERS = outbound.SKIP_REQUEST_HEADERS
 
 _MAX_JARS = 64
 _MAX_COOKIES = 600  # per jar
@@ -615,7 +617,7 @@ async def engine():
 
 
 @router.post("/send")
-async def send(req: SendRequest):
+async def send(req: SendRequest, http_request: Request):
     method = req.method.strip().upper()
     if method in _BLOCKED_METHODS or (method not in _METHODS and not _METHOD_TOKEN.match(method)):
         raise HTTPException(status_code=400, detail=f"Unsupported method: {req.method}")
@@ -676,12 +678,17 @@ async def send(req: SendRequest):
         notes.append(_H2_NOTE)
     proxy = _proxy_setting(req.proxy)
     verify = _tls_setting(req)
+    # The public server and paired websites may only reach public addresses (outbound.py).
+    restrict = outbound.restricted(http_request.scope)
+    if restrict:
+        await outbound.check_url(url)
 
     started = time.perf_counter()
     resp: Optional[httpx.Response] = None
     try:
         try:
-            client = httpx.AsyncClient(timeout=req.timeout, follow_redirects=False, verify=verify, http2=use_h2, proxy=proxy)
+            client = httpx.AsyncClient(timeout=req.timeout, follow_redirects=False,
+                                       **outbound.client_kwargs(restrict, verify=verify, http2=use_h2, proxy=proxy))
         except ValueError as e:
             raise HTTPException(status_code=400, detail=f"The proxy URL is not valid: {e}")
         async with client:
@@ -716,6 +723,8 @@ async def send(req: SendRequest):
                     break
                 if len(chain) >= req.max_redirects:
                     raise httpx.TooManyRedirects("Exceeded maximum allowed redirects.", request=request)
+                if restrict and proxy:
+                    await outbound.check_url(str(nxt.url))  # through a proxy, the proxy connects: check each hop here
                 # Drain the redirect's (small) body so the connection can be reused for the next hop.
                 drained = 0
                 async for chunk in resp.aiter_raw():

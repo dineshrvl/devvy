@@ -8,7 +8,7 @@ for pkg in ("studio", "connectors", "licensing", "services", "scheduling", "mock
     ours += collect_submodules(pkg)
 
 hidden = ours + [
-    "server", "collections_routes", "public_guard", "engine_guard",
+    "server", "collections_routes", "public_guard", "engine_guard", "ratelimit",
     "croniter",
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",
     "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on",

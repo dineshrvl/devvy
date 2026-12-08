@@ -107,15 +107,13 @@ def _clean(body: ScheduleBody) -> Dict[str, Any]:
     return d
 
 
-def _needs_pro(d: Dict[str, Any]) -> bool:
-    """Workflow schedules and webhooks are Pro (feature `batch`). Plain command jobs stay as before."""
-    return d.get("enabled", True) and (d["kind"] == "workflow" or d["trigger"] != "cron")
-
-
 def _pro_or_402(d: Dict[str, Any]) -> Optional[JSONResponse]:
-    if _needs_pro(d) and not scheduler.has_pro():
+    """Saving an enabled schedule needs Pro: the same rule the scheduler applies when it runs (scheduler.needs_pro)."""
+    if scheduler.needs_pro(d) and not scheduler.has_pro():
+        what = "Scheduled workflows" if d.get("kind") == "workflow" else "Scheduled runs"
         return JSONResponse(status_code=402, content={
-            "detail": "Scheduled workflows are part of Devvy Studio Pro. Activate a licence in Settings. Running a workflow by hand stays free.",
+            "detail": f"{what} are part of Devvy Studio Pro. Activate a licence in Settings. "
+                      "Running by hand (Run now) stays free, and a schedule can be saved switched off.",
             "code": "pro_required", "plan": "pro", "feature": "batch"})
     return None
 

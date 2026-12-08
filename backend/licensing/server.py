@@ -20,12 +20,15 @@ from typing import Optional
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
+from ratelimit import Limiter, request_ip
+
 from . import keys, policy, tokens
 
 router = APIRouter(prefix="/licensing", tags=["licensing"])
 
 _lock = threading.Lock()
-_attempts: dict = {}
+# Guessing limits per bucket (an address or an e-mail). Bounded memory; see ratelimit.py.
+_attempts = Limiter(limit=20, window=600, max_keys=20_000)
 
 
 def _db_path() -> str:
@@ -118,14 +121,13 @@ def _log(con, license_id: Optional[str], kind: str, detail: str = "") -> None:
 
 def _throttle(bucket: str, limit: int, window: int) -> None:
     """Slow down guessing: at most `limit` tries per `window` seconds per bucket."""
-    now = time.time()
-    hits = [t for t in _attempts.get(bucket, []) if now - t < window]
-    if len(hits) >= limit:
+    if _attempts.hit(bucket, limit, window) is not None:
         raise HTTPException(429, "Too many attempts. Wait a few minutes and try again.")
-    hits.append(now)
-    _attempts[bucket] = hits
-    if len(_attempts) > 20000:
-        _attempts.clear()
+
+
+def caller(request: Request) -> str:
+    """The caller's address (the last public X-Forwarded-For entry behind our proxy)."""
+    return request_ip(request)
 
 
 def _activation_token(lic, device_id: str, activated_at: str) -> str:
@@ -135,7 +137,13 @@ def _activation_token(lic, device_id: str, activated_at: str) -> str:
         "name": lic["name"], "email": lic["email"], "key_hint": lic["key_hint"],
         "max_devices": lic["max_devices"], "issued_at": lic["issued_at"],
         "support_until": lic["support_until"], "device": device_id, "activated_at": activated_at,
+        # Subscription or one-time purchase, and when a subscription's paid period ends, for the app to show.
+        "kind": lic["kind"] or "one_time", "expires_at": lic["expires_at"],
     }, private, kid)
+
+
+def _licence_terms(lic) -> dict:
+    return {"kind": lic["kind"] or "one_time", "expires_at": lic["expires_at"], "support_until": lic["support_until"]}
 
 
 def _policy_token() -> Optional[str]:
@@ -207,7 +215,7 @@ class ActivateReq(BaseModel):
 
 @router.post("/activate")
 async def activate(req: ActivateReq, request: Request):
-    _throttle(f"ip:{request.client.host if request.client else '?'}", 20, 600)
+    _throttle(f"ip:{caller(request)}", 20, 600)
     with _db() as con:
         lic = _find(con, req.key)
         if lic["revoked_at"]:
@@ -230,7 +238,7 @@ async def activate(req: ActivateReq, request: Request):
             activated_at = now
             _log(con, lic["id"], "activated", f"{req.device_name} {req.device_id[:8]}")
         token = _activation_token(lic, req.device_id, activated_at)
-    return {"token": token, "policy": _policy_token()}
+    return {"token": token, "policy": _policy_token(), **_licence_terms(lic)}
 
 
 class TokenReq(BaseModel):
@@ -244,7 +252,7 @@ def _active_row(con, payload):
 
 @router.post("/refresh")
 async def refresh(req: TokenReq, request: Request):
-    _throttle(f"ip:{request.client.host if request.client else '?'}", 60, 600)
+    _throttle(f"ip:{caller(request)}", 60, 600)
     try:
         payload = tokens.verify(req.token)
     except tokens.TokenError as e:
@@ -261,7 +269,8 @@ async def refresh(req: TokenReq, request: Request):
             # new charge extends it (the next refresh then answers revoked: false again).
             return {"revoked": True, "expired": True, "expires_at": lic["expires_at"]}
         con.execute("UPDATE activations SET last_seen_at=? WHERE id=?", (_now(), act["id"]))
-        return {"revoked": False, "token": _activation_token(lic, act["device_id"], act["activated_at"]), "policy": _policy_token()}
+        return {"revoked": False, "token": _activation_token(lic, act["device_id"], act["activated_at"]), "policy": _policy_token(),
+                **_licence_terms(lic)}
 
 
 @router.post("/deactivate")
@@ -289,7 +298,7 @@ class ReleaseReq(KeyReq):
 @router.post("/devices")
 async def devices(req: KeyReq, request: Request):
     """Lets a customer see where their licence is active (for example after losing a laptop)."""
-    _throttle(f"ip:{request.client.host if request.client else '?'}", 20, 600)
+    _throttle(f"ip:{caller(request)}", 20, 600)
     with _db() as con:
         lic = _find(con, req.key)
         rows = con.execute("SELECT device_id, device_name, activated_at, last_seen_at FROM activations WHERE license_id=? AND released_at IS NULL", (lic["id"],)).fetchall()
@@ -301,7 +310,7 @@ async def devices(req: KeyReq, request: Request):
 @router.post("/release")
 async def release(req: ReleaseReq, request: Request):
     """Release a device remotely with the key. The device loses Pro the next time it is online."""
-    _throttle(f"ip:{request.client.host if request.client else '?'}", 10, 600)
+    _throttle(f"ip:{caller(request)}", 10, 600)
     with _db() as con:
         lic = _find(con, req.key)
         rows = con.execute("SELECT id, device_id, device_name FROM activations WHERE license_id=? AND released_at IS NULL", (lic["id"],)).fetchall()

@@ -13,6 +13,9 @@ services:
     image: devvy-backend:staging
     restart: unless-stopped
     environment:
+      # Public mode (backend/public_guard.py): only the file tools are served. Set here, not in
+      # the image, because the licence service below runs from the same image.
+      DEVVY_PUBLIC: "1"
       # The app calls the backend on its own address, so only that origin needs allowing.
       CORS_ORIGINS: ${CORS_ORIGINS:-https://${APP_HOST:-app.thedevvy.com}}
       DEVVY_PUBLIC_ALLOW: ${DEVVY_PUBLIC_ALLOW:-media,pdf,office,ocr,image}

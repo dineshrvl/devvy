@@ -67,9 +67,27 @@ def clamp_timeout(t: Optional[float]) -> float:
     return min(v, MAX_TIMEOUT)
 
 
+# The engine's own credentials: a program the user runs never needs them.
+_ENGINE_SECRETS = {"DEVVY_ENGINE_KEY", "DEVVY_RUNNER_TOKEN"}
+_SECRET_WORDS = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PRIVATE|CREDENTIAL", re.I)
+
+
+def is_engine_credential(name: str) -> bool:
+    """DEVVY_ENGINE_KEY, DEVVY_RUNNER_TOKEN and any other DEVVY_* key, token or password of the engine.
+    DEVVY_SECRET_<NAME> are the user's own secret variables, meant for their steps, and are kept."""
+    upper = name.upper()
+    if upper in _ENGINE_SECRETS:
+        return True
+    return upper.startswith("DEVVY_") and not upper.startswith("DEVVY_SECRET_") and bool(_SECRET_WORDS.search(upper[6:]))
+
+
+def without_engine_credentials(env: Dict[str, str]) -> Dict[str, str]:
+    return {k: v for k, v in env.items() if not is_engine_credential(k)}
+
+
 def child_env(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """The engine's environment without its key, plus UTF-8 output and the given variables."""
-    env = {k: v for k, v in os.environ.items() if k != "DEVVY_ENGINE_KEY"}
+    """The engine's environment without its credentials, plus UTF-8 output and the given variables."""
+    env = without_engine_credentials(dict(os.environ))
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
     env.pop("PYTHONHOME", None)  # set inside a frozen app; would break the user's own Python

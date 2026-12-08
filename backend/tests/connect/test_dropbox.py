@@ -56,6 +56,13 @@ async def test_upload_new_never_overwrites(dbx, cloud):
         await dbx.upload(None, "a/b.txt", b"x")
 
 
+async def test_folder_names_with_path_separators_are_refused(dbx, cloud):
+    for bad in ("a/b", "a\\b", "../x"):
+        with pytest.raises(BadRequest):
+            await dbx.create_folder(None, bad)
+    assert not any(m == "POST" and "create_folder" in u for m, u in cloud.requests)
+
+
 async def test_update_with_rev_reports_a_conflict(dbx, cloud):
     fid = cloud.d_add("/a.txt", b"one")
     rev = (await dbx.get(fid)).revision

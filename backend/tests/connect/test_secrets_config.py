@@ -105,3 +105,23 @@ def test_dropbox_needs_no_secret(tmp_path):
     d = cfg.require("dropbox")
     assert d.client_secret is None and "files.content.write" in d.scopes and "sharing.write" not in d.scopes
     assert SERVICE
+
+
+def test_private_files_are_written_atomically_through_a_new_temporary_file(tmp_path):
+    import os
+    import sys
+    from connectors.paths import write_private
+    target = tmp_path / "secrets.enc"
+    # A file or link waiting at the old fixed temporary name is neither followed nor reused.
+    decoy = tmp_path / "elsewhere"
+    decoy.write_bytes(b"keep")
+    try:
+        os.symlink(decoy, tmp_path / "secrets.enc.tmp")
+    except (OSError, AttributeError, NotImplementedError):
+        pass
+    write_private(target, b"one")
+    write_private(target, b"two")
+    assert target.read_bytes() == b"two" and decoy.read_bytes() == b"keep"
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".secrets.enc")] == []
+    if sys.platform != "win32":
+        assert (target.stat().st_mode & 0o777) == 0o600

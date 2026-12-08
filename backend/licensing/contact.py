@@ -9,11 +9,12 @@ import hashlib
 import logging
 import os
 import time
-from collections import defaultdict, deque
 from typing import Optional
 
 from fastapi import Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
+
+from ratelimit import Limiter
 
 from . import mailer, server
 
@@ -25,7 +26,8 @@ _SCHEMA = """
         id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, topic TEXT, name TEXT, email TEXT,
         company TEXT, size TEXT, message TEXT, emailed INTEGER DEFAULT 0);
 """
-_recent: dict = defaultdict(deque)
+# Messages per address per hour. Bounded memory; see ratelimit.py.
+_recent = Limiter(limit=5, window=3600, max_keys=20_000, clock=time.time)
 TOPICS = ("enterprise", "custom-tools", "pro", "support", "other")
 SIZES = ("", "1-50", "51-250", "251-1000", "1000+")
 
@@ -43,21 +45,14 @@ class ContactReq(BaseModel):
 
 def _limited(ip: str, per_hour: int = 5) -> bool:
     key = hashlib.sha256(ip.encode()).hexdigest()
-    q, now = _recent[key], time.time()
-    while q and now - q[0] > 3600:
-        q.popleft()
-    if len(q) >= per_hour:
-        return True
-    q.append(now)
-    return False
+    return _recent.hit(key, per_hour, 3600) is not None
 
 
 @router.post("/contact")
 async def contact(r: ContactReq, request: Request):
     if r.website or r.elapsed_ms and r.elapsed_ms < 2500:
         return {"ok": True}  # a bot: say thanks, keep nothing
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
-    if _limited(ip):
+    if _limited(server.caller(request)):
         raise HTTPException(429, "Too many messages from here. Write to admin@thedevvy.com instead.")
     topic = r.topic if r.topic in TOPICS else "other"
     size = r.size if r.size in SIZES else ""

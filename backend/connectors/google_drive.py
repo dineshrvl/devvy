@@ -170,11 +170,27 @@ class GoogleDriveConnector(Connector):
         session_uri = start.headers.get("Location")
         if not session_uri:
             raise ConnectorError("Google did not start the upload.")
-        offset, resumes = 0, 0
+        if not session_uri.lower().startswith("https://"):
+            raise ConnectorError("Google answered with an upload address that is not https.")
+        # The session URI is pre-authorised: it carries its own upload id, so the access token is not sent.
+        offset, resumes, stalls = 0, 0, 0
+
+        def advance(resp: httpx.Response) -> int:
+            """The next offset from a 308. No Range means nothing has arrived yet. Fails when the
+            upload stops moving forward, so a server answering 308 forever cannot keep us here."""
+            nonlocal stalls
+            nxt = self._next_offset(resp)
+            if nxt > total:
+                raise ConnectorError("Google reported more data than was sent. Try the upload again.")
+            stalls = stalls + 1 if nxt <= offset else 0
+            if stalls > self.max_resumes:
+                raise ConnectorError("Google stopped accepting the upload. Try again.")
+            return nxt
+
         while True:
             end = min(offset + self.chunk_size, total)
             try:
-                resp = await self.session.request("PUT", session_uri, content=data[offset:end], idempotent=False,
+                resp = await self.session.request("PUT", session_uri, auth=False, content=data[offset:end], idempotent=False,
                                                   headers={"Content-Range": f"bytes {offset}-{end - 1}/{total}"})
                 status = resp.status_code
             except ConnectorError:
@@ -182,17 +198,20 @@ class GoogleDriveConnector(Connector):
             if status in (200, 201):
                 return to_remote(resp.json())
             if status == 308:
-                offset = self._next_offset(resp)
+                offset = advance(resp)
                 continue
             if status in (500, 502, 503, 504) and resumes < self.max_resumes:
                 # Ask how much arrived, then carry on from there.
                 resumes += 1
                 await self.session._sleep(self.session._delay(resumes, None))
-                probe = await self.session.request("PUT", session_uri, headers={"Content-Range": f"bytes */{total}"}, idempotent=True)
+                probe = await self.session.request("PUT", session_uri, auth=False, headers={"Content-Range": f"bytes */{total}"},
+                                                   idempotent=True)
                 if probe.status_code in (200, 201):
                     return to_remote(probe.json())
                 if probe.status_code == 308:
                     offset = self._next_offset(probe)
+                    if offset > total:
+                        raise ConnectorError("Google reported more data than was sent. Try the upload again.")
                     continue
                 raise self._error(probe)
             if status == 404:
@@ -201,7 +220,9 @@ class GoogleDriveConnector(Connector):
 
     @staticmethod
     def _next_offset(resp: httpx.Response) -> int:
-        m = re.match(r"bytes=0-(\d+)", resp.headers.get("Range", ""))
+        """Where to continue after a 308: the end of the Range Google holds, or 0 when it sent none
+        (nothing has been stored yet, as Google documents)."""
+        m = re.match(r"bytes=0-(\d+)$", resp.headers.get("Range", "").strip())
         return int(m.group(1)) + 1 if m else 0
 
     async def upload(self, parent_id: Optional[str], name: str, data: bytes, mime: Optional[str] = None) -> RemoteFile:

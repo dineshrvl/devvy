@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 # Devvy backend for a public server: the file tools only (see public_guard.py).
+# Public mode is switched on by the deployment (DEVVY_PUBLIC=1 in deploy/staging/compose.yml), not here:
+# the licence service runs from this image too. scripts/docker_start.sh refuses to start without it set.
 # Build from the backend folder:  docker build -t devvy-backend backend
 # Versions are pinned: the base image here, Python packages in requirements.lock. Upgrade on purpose.
 FROM python:3.11.18-slim-bookworm
@@ -32,7 +34,6 @@ USER devvy
 ENV APP_MODE=web \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
-    DEVVY_PUBLIC=1 \
     DEVVY_TRUST_PROXY=1 \
     DEVVY_DATA_DIR=/data \
     U2NET_HOME=/data/models \

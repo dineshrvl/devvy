@@ -91,6 +91,9 @@ def evaluate(token: Optional[str] = None) -> dict:
             "id": p.get("lid"), "plan": p.get("plan"), "name": p.get("name"), "email": p.get("email"),
             "key_hint": p.get("key_hint"), "max_devices": p.get("max_devices"),
             "activated_at": p.get("activated_at"), "support_until": p.get("support_until"),
+            # "subscription" or "one_time"; None for an activation made before the server sent it
+            # (it arrives with the next refresh). expires_at: end of a subscription's paid period.
+            "kind": p.get("kind"), "expires_at": p.get("expires_at"),
         },
     }
     if _state().get("revoked"):

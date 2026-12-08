@@ -112,20 +112,21 @@ def test_server_wires_guard(monkeypatch, tmp_path):
     import importlib, sys
     sys.modules.pop("server", None)
     try:
+        # No skip: if server.py cannot be imported, the wiring is untested, and that is a failure.
         server = importlib.import_module("server")
-    except Exception as e:  # server.py needs optional packages; the unit tests above still cover the guard
-        import pytest
-        pytest.skip(f"server.py not importable here: {e}")
-    c = TestClient(server.app)
-    assert c.get("/docs").status_code == 404
-    assert c.post("/api/execute-script", json={}).status_code == 404
-    assert c.get("/api/").status_code == 200
-    assert c.get("/api/studio/capabilities").status_code == 200
-    # Usage stats are mounted and reachable; reading them needs the token.
-    assert c.get("/api/stats").status_code in (401, 503)
-    assert c.get("/api/hit.gif").status_code == 200
-    assert c.get("/api/stats/anything").status_code == 404
-    sys.modules.pop("server", None)
+        c = TestClient(server.app)
+        assert c.get("/docs").status_code == 404
+        assert c.post("/api/execute-script", json={}).status_code == 404
+        assert c.get("/api/").status_code == 200
+        assert c.get("/api/studio/capabilities").status_code == 200
+        # Usage stats are mounted and reachable; reading them needs the token.
+        assert c.get("/api/stats").status_code in (401, 503)
+        assert c.get("/api/hit.gif").status_code == 200
+        assert c.get("/api/stats/anything").status_code == 404
+        # Code, remote access and the request proxy are not served.
+        assert c.post("/api/studio/http/send", json={"url": "http://127.0.0.1/"}).status_code == 404
+    finally:
+        sys.modules.pop("server", None)
 
 
 def test_code_and_remote_areas_are_never_public():

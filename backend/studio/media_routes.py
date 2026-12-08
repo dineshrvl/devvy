@@ -119,7 +119,7 @@ def _tool(name: str) -> str:
 
 def _scrub(line: str) -> str:
     """Hide temp paths in error text shown to the user."""
-    return re.sub(r"/\S*devvy-media-\w+/", "", line)[:400]
+    return re.sub(r"\S*devvy-(?:media|ocr)-\w+[/\\]", "", line)[:400]
 
 
 def _fail_text(stderr: str, code: int) -> str:

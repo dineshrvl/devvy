@@ -11,24 +11,23 @@ import subprocess
 import tempfile
 from typing import List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions as Perm
 from pypdf.errors import PdfReadError
 
-router = APIRouter(prefix="/pdf")
+from .uploads import length_guard, read_capped
 
 _MAX_BYTES = 300 * 1024 * 1024
+_TOO_LARGE = "This PDF is larger than 300 MB."
+# The PDF plus small extras (a certificate, a signature picture, trusted roots).
+router = APIRouter(prefix="/pdf", dependencies=[Depends(length_guard(_MAX_BYTES + 16 * 1024 * 1024, _TOO_LARGE))])
 
 
 async def _read(file: UploadFile) -> bytes:
-    data = await file.read()
-    if not data:
-        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
-    if len(data) > _MAX_BYTES:
-        raise HTTPException(status_code=413, detail="This PDF is larger than 300 MB.")
-    return data
+    """The uploaded PDF, read in chunks: refused as soon as it passes the limit, never read whole first."""
+    return await read_capped(file, _MAX_BYTES, _TOO_LARGE, empty="The uploaded file is empty.")
 
 
 def _open(data: bytes, password: str = "") -> PdfReader:
@@ -1819,6 +1818,33 @@ def _cert_summary(cert) -> dict:
     return out
 
 
+def _timestamper(url: str, restrict: bool):
+    """An RFC 3161 client. Restricted callers (outbound.py) reach only public addresses: the
+    connection goes through a checked lookup and redirects are not followed."""
+    from pyhanko.sign import timestamps
+    if not restrict:
+        return timestamps.HTTPTimeStamper(url, timeout=20)
+
+    class CheckedTimeStamper(timestamps.HTTPTimeStamper):
+        async def async_request_tsa_response(self, req):
+            import aiohttp
+            from asn1crypto import tsp
+            from . import outbound
+            try:
+                async with aiohttp.ClientSession(connector=outbound.safe_connector()) as session:
+                    async with session.post(self.url, headers=await self.async_request_headers(), data=req.dump(),
+                                            allow_redirects=False, raise_for_status=True,
+                                            timeout=aiohttp.ClientTimeout(total=self.timeout)) as resp:
+                        body = await resp.read()
+                        if resp.headers.get("Content-Type") != "application/timestamp-reply":
+                            raise timestamps.TimestampRequestError("The timestamp server did not send a timestamp reply.")
+            except (aiohttp.ClientError, OSError) as e:
+                raise timestamps.TimestampRequestError("Error while contacting timestamp service") from e
+            return tsp.TimeStampResp.load(body)
+
+    return CheckedTimeStamper(url, timeout=20)
+
+
 def _sign(data: bytes, p12: bytes, cert_password: str, pdf_password: str, meta: dict, box, image: Optional[bytes]) -> tuple:
     import datetime
     from pyhanko import stamp
@@ -1876,7 +1902,7 @@ def _sign(data: bytes, p12: bytes, cert_password: str, pdf_password: str, meta: 
                 raise HTTPException(status_code=400, detail="The signature picture could not be read. Use a PNG or JPEG.")
         style = stamp.TextStampStyle(stamp_text="\n".join(lines), background=background, background_opacity=1.0 if background else 0.6,
                                      border_width=1, timestamp_format="%Y-%m-%d %H:%M:%S %Z")
-    timestamper = timestamps.HTTPTimeStamper(meta["timestamp_url"], timeout=20) if meta.get("timestamp_url") else None
+    timestamper = _timestamper(meta["timestamp_url"], meta.get("restrict", True)) if meta.get("timestamp_url") else None
     display = meta.get("name") or None
     signature_meta = signers.PdfSignatureMetadata(
         field_name=field_name, md_algorithm="sha256", reason=meta.get("reason") or None, location=meta.get("location") or None,
@@ -1901,6 +1927,7 @@ def _sign(data: bytes, p12: bytes, cert_password: str, pdf_password: str, meta: 
 
 @router.post("/sign")
 async def sign_with_certificate(
+    request: Request,
     file: UploadFile = File(...),
     certificate: UploadFile = File(...),
     cert_password: str = Form(""),
@@ -1927,8 +1954,8 @@ async def sign_with_certificate(
     used in memory for this request only and are not stored or logged.
     """
     data = await _read(file)
-    p12 = await certificate.read()
-    if not p12 or len(p12) > _CERT_MAX_BYTES:
+    p12 = await read_capped(certificate, _CERT_MAX_BYTES, "Choose a .p12 or .pfx certificate file (at most 2 MB).")
+    if not p12:
         raise HTTPException(status_code=400, detail="Choose a .p12 or .pfx certificate file (at most 2 MB).")
     url = timestamp_url.strip()
     if url and not re.fullmatch(r"https?://[^\s]{4,300}", url):
@@ -1938,10 +1965,14 @@ async def sign_with_certificate(
             raise HTTPException(status_code=400, detail=f"The {label} is too long (limit 300 characters).")
     picture = None
     if image is not None and visible:
-        picture = await image.read()
-        if len(picture) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="The signature picture is larger than 10 MB.")
-    meta = {"name": name.strip(), "reason": reason.strip(), "location": location.strip(), "contact": contact.strip(), "timestamp_url": url}
+        picture = await read_capped(image, 10 * 1024 * 1024, "The signature picture is larger than 10 MB.")
+    # On the public server and for paired websites the timestamp server must be a public address.
+    from . import outbound
+    restrict = outbound.restricted(request.scope)
+    if url and restrict:
+        await outbound.check_url(url)
+    meta = {"name": name.strip(), "reason": reason.strip(), "location": location.strip(), "contact": contact.strip(),
+            "timestamp_url": url, "restrict": restrict}
     box = (page, (x, y, w, h)) if visible else None
     out, info = await asyncio.to_thread(_sign, data, p12, cert_password, password, meta, box, picture or None)
     headers = {"X-Signature-Info": json.dumps(info, separators=(",", ":"), ensure_ascii=True),
@@ -2082,9 +2113,7 @@ async def verify_signatures(
     data = await _read(file)
     blobs = []
     for up in trust_roots or []:
-        blob = await up.read()
-        if len(blob) > _CERT_MAX_BYTES:
-            raise HTTPException(status_code=413, detail="A trusted certificate file is too large.")
+        blob = await read_capped(up, _CERT_MAX_BYTES, "A trusted certificate file is too large.")
         if blob:
             blobs.append(blob)
     return await asyncio.to_thread(_verify, data, password, blobs, use_system_trust)

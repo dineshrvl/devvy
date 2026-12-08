@@ -32,3 +32,29 @@ def test_contact_form_drops_bots_and_limits_floods(tmp_path, monkeypatch):
     codes = [c.post("/api/licensing/contact", json=MSG).status_code for _ in range(6)]
     assert codes[:5] == [200] * 5 and codes[5] == 429
     assert c.post("/api/licensing/contact", json={**MSG, "email": "nope"}).status_code == 422
+
+
+def test_line_breaks_in_the_form_do_not_break_the_email(tmp_path, monkeypatch):
+    c, contact = _client(tmp_path, monkeypatch)
+    monkeypatch.setenv("SMTP_HOST", "smtp.example")
+    monkeypatch.setenv("SMTP_FROM", "Devvy <noreply@example.com>")
+    monkeypatch.setenv("SMTP_STARTTLS", "0")
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def send_message(self, msg):
+            sent.append(msg)
+    from licensing import mailer
+    monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    r = c.post("/api/licensing/contact", json={**MSG, "company": "Acme\r\nBcc: victim@example.com"})
+    assert r.status_code == 200
+    assert len(sent) == 1 and "\n" not in sent[0]["Subject"] and sent[0]["Bcc"] is None
