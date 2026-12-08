@@ -4,7 +4,7 @@
  * are read with a v2 consumer instance in the binary format, which is removed again afterwards.
  */
 import { JSONPath } from 'jsonpath-plus';
-import { authHeaders, baseUrl, EndpointError, send, sendJson, type Transport } from './transport';
+import { authHeaders, baseUrl, EndpointError, send, sendJson, TRUNCATED_NOTE, type Transport } from './transport';
 
 const V2 = 'application/vnd.kafka.v2+json';
 const V2_BINARY = 'application/vnd.kafka.binary.v2+json';
@@ -234,6 +234,7 @@ export class KafkaRest {
         if (!o.tail && (count >= o.limit || atEnd() || idle >= 3)) break;
         const res = await send({ url: `${this.api}${base}/records?timeout=${o.tail ? 2000 : 1000}&max_bytes=1048576`, headers: { ...this.headers, Accept: V2_BINARY }, signal: o.signal, timeoutMs: 20_000 }, this.transport);
         if (res.status < 200 || res.status >= 300) throw new EndpointError('http', `HTTP ${res.status}: ${res.text.slice(0, 300)}`, `${this.api}${base}/records`, { status: res.status, via: res.via });
+        if (res.truncated) throw new EndpointError('http', TRUNCATED_NOTE, `${this.api}${base}/records`, { status: res.status, via: res.via });
         const records: any[] = res.text ? JSON.parse(res.text) : [];
         if (!records.length) { idle++; continue; }
         idle = 0;

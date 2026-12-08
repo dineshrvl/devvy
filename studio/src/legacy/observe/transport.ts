@@ -14,7 +14,12 @@ export interface HttpRes {
   status: number; headers: Record<string, string>; text: string;
   /** Which path carried the request. */
   via: 'backend' | 'browser'; ms: number;
+  /** True when the local proxy cut the body short at its size limit, so `text` is incomplete. */
+  truncated?: boolean;
 }
+/** The local proxy's limit on a response body. */
+export const PROXY_BODY_LIMIT_MB = 25;
+export const TRUNCATED_NOTE = `The response was larger than ${PROXY_BODY_LIMIT_MB} MB, so the local proxy cut it short and only the first ${PROXY_BODY_LIMIT_MB} MB were received.`;
 export type ErrorKind = 'unreachable' | 'blocked' | 'timeout' | 'http' | 'config';
 
 export class EndpointError extends Error {
@@ -85,7 +90,7 @@ async function viaBackend(req: HttpReq, f: FetchLike, backend: string): Promise<
   const j = await res.json();
   const headers: Record<string, string> = {};
   for (const [k, v] of (j.headers ?? []) as [string, string][]) headers[k.toLowerCase()] = v;
-  return { status: j.status, headers, text: j.body ? unb64(j.body) : '', via: 'backend', ms: Date.now() - started };
+  return { status: j.status, headers, text: j.body ? unb64(j.body) : '', via: 'backend', ms: Date.now() - started, ...(j.truncated ? { truncated: true } : {}) };
 }
 
 async function viaBrowser(req: HttpReq, f: FetchLike): Promise<HttpRes> {
@@ -127,6 +132,7 @@ export async function sendJson<T = any>(req: HttpReq, t: Transport = {}): Promis
       ?? data?.errors?.[0]?.message ?? data?.detail ?? res.text.slice(0, 300);
     throw new EndpointError('http', `HTTP ${res.status}${msg ? `: ${msg}` : ''}`, req.url, { status: res.status, via: res.via, body: res.text.slice(0, 2000) });
   }
+  if (res.truncated) throw new EndpointError('http', `${TRUNCATED_NOTE} It cannot be read as JSON; ask for less (a smaller page or a narrower query).`, req.url, { status: res.status, via: res.via });
   if (data === null && res.text.trim()) throw new EndpointError('http', 'The endpoint answered, but not with JSON. Check that the URL points at the API and not at a web page.', req.url, { status: res.status, via: res.via, body: res.text.slice(0, 2000) });
   return { data: data as T, res };
 }

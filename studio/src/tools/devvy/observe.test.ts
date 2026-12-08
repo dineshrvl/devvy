@@ -51,6 +51,18 @@ describe('transport', () => {
     expect(explain(e2, 'Elasticsearch').steps[0]).toMatch(/credentials/);
     await expect(send({ url: 'kafka:9092' })).rejects.toMatchObject({ kind: 'config' });
   });
+
+  it('passes on that the proxy cut a large body short, and does not read it as JSON', async () => {
+    const cut = vi.fn(async () => json({ status: 200, headers: [], body: b64('[{"a":1},{"a"'), truncated: true }));
+    const r = await send({ url: 'http://es:9200/_search' }, { fetch: cut, backendUrl: 'http://b' });
+    expect(r.truncated).toBe(true);
+    const e = await sendJson({ url: 'http://es:9200/_search' }, { fetch: cut, backendUrl: 'http://b' }).catch((x) => x);
+    expect(e).toBeInstanceOf(EndpointError);
+    expect(e.message).toMatch(/larger than 25 MB.*cut it short/);
+    expect(explain(e, 'Elasticsearch').detail).toMatch(/cut it short/);
+    const whole = await send({ url: 'http://es:9200/' }, { fetch: vi.fn(async () => proxied({ ok: 1 })), backendUrl: 'http://b' });
+    expect(whole.truncated).toBeUndefined();
+  });
 });
 
 describe('kafka', () => {
