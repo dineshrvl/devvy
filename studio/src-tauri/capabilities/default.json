@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default permissions, plus native open/save dialogs and reading and writing the files the user picks, and the native Allow/Deny question when a website asks to use Devvy on this computer (bringing the window forward for it).",
+  "description": "Default permissions, plus native open/save dialogs and reading and writing only the files the user picks in them (the dialog plugin adds each picked path to the file-system scope), and the native Allow/Deny question when a website asks to use Devvy on this computer (bringing the window forward for it).",
   "windows": [
     "main"
   ],
@@ -15,21 +15,7 @@
     "core:window:allow-unminimize",
     "core:window:allow-set-focus",
     "fs:default",
-    {
-      "identifier": "fs:allow-read-file",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-write-file",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    }
+    "fs:allow-read-file",
+    "fs:allow-write-file"
   ]
 }
