@@ -196,6 +196,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'markdown-pdf', name: 'Markdown to HTML to PDF',
     description: 'Markdown -> HTML page -> PDF document -> download.',
+    needs: 'The HTML is printed by the backend when it runs; without it the PDF is drawn on this device, with each page as a picture.',
     build: () => ({
       steps: [
         input('markdown', 'Markdown', at(0), 'text', '# Release notes\n\n- Faster start\n- **New**: workflows\n\n| Area | Change |\n|---|---|\n| CSV | Cleaner |\n'),
