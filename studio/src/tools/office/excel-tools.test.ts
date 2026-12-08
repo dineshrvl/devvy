@@ -172,6 +172,10 @@ describe('edits inside the package', () => {
     expect(kvOf(out, 'Comment authors replaced')).toBe('1');
     expect((await readXlsx(res.blob)).Sheets.A.A1.v).toBe('x');
   });
+  it('reports a properties part it cannot read instead of calling it cleared', async () => {
+    const f = await patch(makeXlsx({ A: [['x']] }, 'm.xlsx', (wb) => { wb.Props = { Author: 'Ada L' }; }), (z) => { z.file('docProps/core.xml', '<cp:coreProperties><dc:creator>Ada L</dc:creator'); });
+    await expect(run(tool, 'xlsx-properties', { file: [f] }, { action: 'remove' })).rejects.toThrow(/docProps\/core\.xml in this file is not valid XML.*not changed/);
+  });
   it('rejects a file that is not a workbook', async () => {
     await expect(run(tool, 'xlsx-unprotect', { file: [asFile('hello', 'x.xlsx')] })).rejects.toThrow(/could not be read/);
   });
