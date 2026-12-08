@@ -91,3 +91,25 @@ it('keeps the open table and its file when a dropped file cannot be read', async
   expect(host.textContent).toContain('8 rows · 6 columns');
   expect(host.textContent).not.toContain('empty.csv');
 });
+
+it('refuses a dropped binary file and keeps the open table', async () => {
+  const { looksBinary } = await import('./_csv');
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  expect(looksBinary(png)).toBe(true);
+  expect(looksBinary(new TextEncoder().encode('a,b\n1,"x\ty"\r\n'))).toBe(false);
+  expect(looksBinary(new Uint8Array([0xff, 0xfe, 0x61, 0, 0x2c, 0]))).toBe(false); // UTF-16 text
+  const { toast } = await import('sonner');
+  const err = vi.spyOn(toast, 'error');
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => root!.render(createElement(Tooltip.Provider, null, createElement(CsvStudioView, { tabId: 't', fullscreen: false }))));
+  click(button(/^Sample$/));
+  await settle();
+  const ev = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(ev, 'dataTransfer', { value: { files: [new File([png], 'photo.png', { type: 'image/png' })], types: ['Files'] } });
+  act(() => { host.querySelector('[role="grid"]')!.dispatchEvent(ev); });
+  await settle();
+  expect(host.textContent).toContain('8 rows · 6 columns');
+  expect(err).toHaveBeenCalledWith(expect.stringContaining('This looks like a binary file, not CSV/TSV text'));
+});
