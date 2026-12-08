@@ -13,11 +13,13 @@ import { AppHost } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
 import { listPaired, revokePaired, startPrompter } from './pairPrompt';
+import { registerHelp } from './help';
 
 export function activate(context: vscode.ExtensionContext) {
   setCoreRoot(context.extensionPath);
   const engine = new EngineManager(context.globalStorageUri.fsPath);
   setEngineManager(engine);
+  registerHelp(context);
   activeEngine = engine;
   context.subscriptions.push(engine);
   void engine.whenDiscovered();

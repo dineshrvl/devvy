@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Website and guides
+    url: https://thedevvy.com
+    about: How each tool works, downloads, pricing.
+  - name: Email
+    url: mailto:admin@thedevvy.com
+    about: Licences, payments and anything private. Pro requests get priority.

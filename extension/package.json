@@ -7,6 +7,8 @@
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "icon": "media/icon.png",
+  "homepage": "https://thedevvy.com",
+  "bugs": { "url": "https://github.com/dineshrvl/devvy/issues", "email": "admin@thedevvy.com" },
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Other", "Formatters", "Data Science", "Visualization"],
@@ -28,6 +30,8 @@
       { "command": "devvy.removeFavorite", "title": "Remove from Favorites", "category": "Devvy", "icon": "$(star-full)" },
       { "command": "devvy.clearRecent", "title": "Clear Recent Tools", "category": "Devvy", "icon": "$(clear-all)" },
       { "command": "devvy.openSettings", "title": "Settings", "category": "Devvy", "icon": "$(gear)" },
+      { "command": "devvy.help", "title": "Get Help / Report an Issue", "category": "Devvy", "icon": "$(question)" },
+      { "command": "devvy.reportIssue", "title": "Report a Bug on GitHub", "category": "Devvy", "icon": "$(bug)" },
       { "command": "devvy.openVariables", "title": "Settings: Environments and Variables", "category": "Devvy", "icon": "$(symbol-variable)" },
       { "command": "devvy.openConnections", "title": "Settings: Connections", "category": "Devvy", "icon": "$(plug)" },
       { "command": "devvy.openMyTools", "title": "Settings: My Tools", "category": "Devvy", "icon": "$(tools)" },
@@ -63,7 +67,8 @@
       "view/title": [
         { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
-        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" }
+        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" },
+        { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" }
       ],
       "view/item/context": [
         { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "inline@1" },

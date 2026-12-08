@@ -35,7 +35,7 @@ exports.run = async function run() {
 
   await test('commands are registered', async () => {
     const all = await vscode.commands.getCommands(true);
-    for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus', 'devvy.searchTools', 'devvy.openToolToSide', 'devvy.addFavorite', 'devvy.removeFavorite', 'devvy.openSettings', 'devvy.openVariables'])assert.ok(all.includes(c), c);
+    for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus', 'devvy.searchTools', 'devvy.openToolToSide', 'devvy.addFavorite', 'devvy.removeFavorite', 'devvy.openSettings', 'devvy.openVariables', 'devvy.help', 'devvy.reportIssue'])assert.ok(all.includes(c), c);
   });
 
   await test('headless core lists tools', async () => {

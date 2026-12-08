@@ -114,6 +114,12 @@ Tools run on your computer. Nothing is sent anywhere unless a tool says it uses 
 
 Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools come to Pro first as early access, then to everyone, Free included, a few weeks later.
 
+## Get help, report a bug
+
+- **In VS Code:** run **Devvy: Get Help / Report an Issue** (also in the Devvy view's `…` menu). "Report a bug" opens a GitHub issue with your Devvy and VS Code versions filled in.
+- **Bugs and tool requests:** [GitHub issues](https://github.com/dineshrvl/devvy/issues)
+- **Email:** admin@thedevvy.com
+
 ## Links
 
 - Website: [thedevvy.com](https://thedevvy.com)
