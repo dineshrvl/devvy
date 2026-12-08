@@ -11,6 +11,7 @@ import { emptyRow, fmtMs, isReference, isSensitiveName, rid } from '@/api/rest-m
 import { send } from '@/api/rest-send';
 import { loadCollection, saveCollection } from '@/api/rest-io';
 import { defaultState } from '@/api/rest-model';
+import { HOSTED } from '~/platform/hosted';
 import { GRPC_CODES, WEB_NO_REQUEST_STREAM, buildCall, missingTypes, nativeTarget, parseProto, readConnect, readGrpcWeb, skeleton, unresolvedImports } from '@/api/proto';
 import {
   BackendDown, KIND_LABEL, NeedsRestart, RESTART_HINT, applyEvent, cancelLive, emptyLive, engineState, kindOf, metadataProblem, nativeCall, nativeEnd, nativeSend,
@@ -18,6 +19,9 @@ import {
 } from '@/api/grpc-native';
 
 const session = new Map();
+
+/** On the public web app the server does not make native gRPC calls for visitors: they come from the user's own computer. */
+const WEB_NATIVE = 'Native gRPC and server reflection connect from your own computer, so they work in the desktop app and the VS Code extension, not on this website. Here, choose gRPC-Web or Connect, which call the server straight from your browser (the server must allow calls from web pages).';
 const sessionOf = (tabId) => { if (!session.has(tabId)) session.set(tabId, { result: null, schema: null, callId: null }); return session.get(tabId); };
 
 const TRANSPORTS = [
@@ -268,6 +272,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
   /* ---- reflection ---- */
   const loadReflection = async () => {
     if (reflecting) return;
+    if (HOSTED) { setReflectError(WEB_NATIVE); return; }
     if (!resolved.server) { setReflectError('Enter the server address first.'); return; }
     const problem = tlsProblem(tlsSettings) || metadataProblem(resolved.metadata, true);
     if (problem) { setReflectError(problem); return; }
@@ -316,6 +321,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
     if (!parsed.file || !svc || !mth) return fail(parsed.error || (source === 'reflection' ? 'Load the services from the server first (Definition tab), then choose a service and a method.' : 'Load a .proto file and choose a service and a method first.'));
     if (!resolved.server) return fail('Enter the server address.');
     if (blocked) return fail(blocked);
+    if (native && HOSTED) return fail(WEB_NATIVE);
     let msgs;
     try { msgs = requestMessages(resolved.message, mth.clientStreaming); } catch (e) { return fail(e.message); }
     const problem = metadataProblem(resolved.metadata, native) || (native ? tlsProblem(tlsSettings) : '');
@@ -446,7 +452,14 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
             <button type="button" className="underline" onClick={() => { setTransport('native'); persist({ transport: 'native' }); }}>Switch to native gRPC</button>
           </Note>
         )}
-        {native && engine === false && (
+        {native && HOSTED && (
+          <Note tone="warn">
+            {WEB_NATIVE}{' '}
+            <button type="button" className="underline" onClick={() => { setTransport('grpc-web'); persist({ transport: 'grpc-web' }); }}>Switch to gRPC-Web</button>
+            {' · '}<a className="underline" href="https://thedevvy.com/download/" target="_blank" rel="noreferrer">Get the desktop app</a>
+          </Note>
+        )}
+        {native && !HOSTED && engine === false && (
           <Note tone="warn">
             This backend was started before the current gRPC features were added. Restart the Devvy backend to load them: reflection, streaming calls, TLS, a deadline, and response headers and trailers.
             Until then only unary calls on a plaintext channel work, through the older route (30 second deadline, one .proto file, needs the protoc compiler).
@@ -538,7 +551,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
                         using the address, the TLS settings and the metadata of this tab. The result also works with the gRPC-Web transport.
                       </div>
                       {reflectError && <Note tone="danger">{reflectError}</Note>}
-                      {engine === false && !reflectError && <Note tone="warn">{RESTART_HINT}</Note>}
+                      {engine === false && !reflectError && !HOSTED && <Note tone="warn">{RESTART_HINT}</Note>}
                       {schema && (
                         <>
                           <div className="text-fg-muted">
