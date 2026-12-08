@@ -186,6 +186,16 @@ describe('csv chart', () => {
     expect(pie.series[0].data).toEqual([{ name: 'Engineering', value: 388000 }, { name: 'Research', value: 240750 }, { name: 'Operations', value: 203200 }]);
     expect(buildChartOption(t, { type: 'line', x: 0, ys: [1], title: 'Revenue', dark: true }).title.text).toBe('Revenue');
   });
+  it('groups a scatter chart into the eight most common values and Other', () => {
+    // Twelve groups: g0 has 12 rows, g1 11, and so on down to g11 with 1.
+    const rows: string[][] = [];
+    for (let g = 0; g < 12; g++) for (let k = 0; k < 12 - g; k++) rows.push([`g${g}`, String(k), String(g * 10 + k)]);
+    const sc = buildChartOption({ columns: ['group', 'x', 'y'], rows }, { type: 'scatter', x: 1, ys: [2], group: 0 });
+    expect(sc.series.map((x: any) => x.name)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'Other']);
+    // Other holds every point of the four smallest groups: 4 + 3 + 2 + 1.
+    expect(sc.series[8].data).toHaveLength(10);
+    expect(sc.series.reduce((n: number, x: any) => n + x.data.length, 0)).toBe(rows.length);
+  });
   it('splits one column into a series per value of another', () => {
     const g = categorySeries(sample, { x: 2, ys: [3], group: 1, aggregate: 'sum' });
     expect(g.categories).toEqual(['Engineering', 'Research', 'Operations']);
