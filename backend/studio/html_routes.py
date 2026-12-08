@@ -93,7 +93,12 @@ async def to_pdf(req: HtmlToPdf, request: Request):
     head = ""
     if "<meta charset" not in html.lower():
         head += '<meta charset="utf-8">'
-    if not req.javascript:
+    if outbound.restricted(request.scope):
+        # Public server or a paired website: the document may embed only what it carries itself
+        # (inline styles, data: images and fonts). No files from this computer, no network, no scripts.
+        head += ("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; "
+                 "style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:\">")
+    elif not req.javascript:
         # Scripts in the document are blocked by policy. (Turning the script engine off
         # altogether also disables the browser's own print pipeline.)
         head += "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">"
