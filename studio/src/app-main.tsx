@@ -12,6 +12,8 @@ import { HOSTED, startHosted } from './platform/hosted';
 import { inHost, request } from './platform/host';
 import { whenEngineDown } from './platform/engine';
 import { followEngine } from './platform/desktopEngine';
+import { startDesktopPrompter } from './platform/pairPrompt';
+import { isDesktop } from './platform/files';
 import { startPersistenceNotices } from './platform/persistNotices';
 import { initToolView } from './platform/hostApp';
 import { connectSecretsToStore } from './state/secrets';
@@ -36,6 +38,8 @@ window.addEventListener('vite:preloadError', (e) => {
 // In VS Code, a tool that needs the engine sets it up or starts it (the panel reloads once it is up).
 if (inHost()) whenEngineDown(() => { void request('ensureEngine').catch(() => undefined); });
 followEngine();
+// A website asking to use Devvy on this computer (backend/pairing.py): the desktop app asks the user.
+if (isDesktop()) startDesktopPrompter();
 startPersistenceNotices();
 // Secret variable values: filled in from the keychain, plain ones from older versions moved there, changes saved.
 connectSecretsToStore(useStore);

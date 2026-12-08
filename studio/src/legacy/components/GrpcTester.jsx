@@ -11,7 +11,8 @@ import { emptyRow, fmtMs, isReference, isSensitiveName, rid } from '@/api/rest-m
 import { send } from '@/api/rest-send';
 import { loadCollection, saveCollection } from '@/api/rest-io';
 import { defaultState } from '@/api/rest-model';
-import { HOSTED } from '~/platform/hosted';
+import { useWebOnly } from '~/platform/localEngine';
+import { ConnectLocalButton } from '~/shell/LocalEngine';
 import { GRPC_CODES, WEB_NO_REQUEST_STREAM, buildCall, missingTypes, nativeTarget, parseProto, readConnect, readGrpcWeb, skeleton, unresolvedImports } from '@/api/proto';
 import {
   BackendDown, KIND_LABEL, NeedsRestart, RESTART_HINT, applyEvent, cancelLive, emptyLive, engineState, kindOf, metadataProblem, nativeCall, nativeEnd, nativeSend,
@@ -21,7 +22,7 @@ import {
 const session = new Map();
 
 /** On the public web app the server does not make native gRPC calls for visitors: they come from the user's own computer. */
-const WEB_NATIVE = 'Native gRPC and server reflection connect from your own computer, so they work in the desktop app and the VS Code extension, not on this website. Here, choose gRPC-Web or Connect, which call the server straight from your browser (the server must allow calls from web pages).';
+const WEB_NATIVE = 'Native gRPC and server reflection connect from your own computer, so they work in the desktop app, the VS Code extension, or this website once it is connected to Devvy on this computer. Or choose gRPC-Web or Connect, which call the server straight from your browser (the server must allow calls from web pages).';
 const sessionOf = (tabId) => { if (!session.has(tabId)) session.set(tabId, { result: null, schema: null, callId: null }); return session.get(tabId); };
 
 const TRANSPORTS = [
@@ -140,6 +141,8 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
   const autoMessage = useRef(!d.requestData || d.requestData.trim() === '{}');
   const clientKey = secrets.clientKey ?? '';
   const native = transport === 'native';
+  // On the web app, native gRPC needs Devvy on this computer (platform/localEngine.ts).
+  const HOSTED = useWebOnly();
 
   /** Redraw at most once per frame while a stream is arriving. */
   const refresh = useCallback(() => {
@@ -455,7 +458,8 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
         {native && HOSTED && (
           <Note tone="warn">
             {WEB_NATIVE}{' '}
-            <button type="button" className="underline" onClick={() => { setTransport('grpc-web'); persist({ transport: 'grpc-web' }); }}>Switch to gRPC-Web</button>
+            <ConnectLocalButton />
+            {' · '}<button type="button" className="underline" onClick={() => { setTransport('grpc-web'); persist({ transport: 'grpc-web' }); }}>Switch to gRPC-Web</button>
             {' · '}<a className="underline" href="https://thedevvy.com/download/" target="_blank" rel="noreferrer">Get the desktop app</a>
           </Note>
         )}

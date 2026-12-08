@@ -7,7 +7,7 @@ import {
 import { CONNECTION_KEYS, resolveConnection } from '@/lib/connections';
 import { BROWSER_LANGUAGES, LANGUAGES, detectHost, languageById, localCommand, parseAnsi, probeLocal, runInBrowser, runLocal, runRemote, stripAnsi } from '@/apitools/runner';
 import { explain } from '@/observe/transport';
-import { HOSTED } from '~/platform/hosted';
+import { useWebOnly } from '~/platform/localEngine';
 import { MissingConnVars, useConnection, useTabData } from '@/observe/ui';
 
 async function postBackend(path, body, signal) {
@@ -46,6 +46,8 @@ function CodeExecutor({ tab, setTabs, editorTheme }) {
   const [input, setInput] = useState('stdin');
   const abortRef = useRef(null);
   const runRef = useRef(null);
+  // The web app, unless it is connected to Devvy on this computer (platform/localEngine.ts).
+  const HOSTED = useWebOnly();
 
   const language = languageById(data.language ?? 'javascript');
   const code = data.codes?.[language.id] ?? language.template;

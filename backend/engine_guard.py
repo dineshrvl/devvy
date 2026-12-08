@@ -17,6 +17,12 @@ own programs and pages can call them: each mock's id is 20 random hex characters
 on 127.0.0.1 (the Host check still applies), and they return only what the user typed into the mock.
 Without DEVVY_ENGINE_KEY (development, Docker, tests) the guard is off.
 
+Paired websites (pairing.py, docs/guide/web-app-local.md): instead of the key, a request may carry
+a pairing token in X-Devvy-Pair. It is accepted only when the request's Origin is the origin the
+user approved it for, and never for the pairing admin routes (/api/pair/admin/*). The first pairing
+steps (/api/pair/hello, /api/pair/request, /api/pair/status/<id>) need neither: pairing.py checks
+the Origin against its allowlist and rate-limits them. The Host check above still applies to all.
+
 Remote runner (DEVVY_ENGINE_REMOTE=1, set by `devvy-engine --remote`, docs/workflows-scheduling.md):
 the engine is reached over the network, so the Host check is off, but the key (DEVVY_RUNNER_TOKEN,
 in X-Devvy-Key or Authorization: Bearer) is required on every request, the health check included.
@@ -30,11 +36,14 @@ import logging
 import os
 from typing import Optional
 
+import pairing
+
 HEADER = b"x-devvy-key"
 OPEN_PATHS = {"/api", "/api/"}
 HOOKS_PREFIX = "/api/hooks/"
 MOCK_PREFIX = "/api/studio/mock/"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+PAIR_STATUS_PREFIX = "/api/pair/status/"
 
 
 def enabled() -> bool:
@@ -57,6 +66,18 @@ def _is_mock(path: str) -> bool:
     return len(mock_id) == 20 and all(c in "0123456789abcdef" for c in mock_id)
 
 
+def _is_pair_open(path: str, method: str) -> bool:
+    """The pairing steps a website takes before it has a token (pairing.py checks Origin and rate)."""
+    if method == "GET" and path == "/api/pair/hello":
+        return True
+    if method == "POST" and path == "/api/pair/request":
+        return True
+    if method == "GET" and path.startswith(PAIR_STATUS_PREFIX):
+        rid = path[len(PAIR_STATUS_PREFIX):]
+        return 0 < len(rid) <= 64 and all(c.isalnum() or c in "-_" for c in rid)
+    return False
+
+
 def remote() -> bool:
     return os.environ.get("DEVVY_ENGINE_REMOTE") == "1"
 
@@ -71,9 +92,11 @@ def _host_ok(raw: Optional[str]) -> bool:
 class EngineGuard:
     """ASGI middleware. Handles HTTP and WebSocket scopes."""
 
-    def __init__(self, app, key: Optional[str] = None, remote_mode: Optional[bool] = None):
+    def __init__(self, app, key: Optional[str] = None, remote_mode: Optional[bool] = None, pairing_on: Optional[bool] = None):
         self.app = app
         self.remote = remote() if remote_mode is None else remote_mode
+        # Paired websites (pairing.py): never on a remote runner.
+        self.pairing = (pairing.enabled() if pairing_on is None else pairing_on) and not self.remote
         self.key = (key if key is not None else os.environ.get("DEVVY_ENGINE_KEY", "")).encode()
         # DEVVY_ENGINE_TRACE=1: log each accepted request too (paths only), for support.
         self.trace = os.environ.get("DEVVY_ENGINE_TRACE") == "1"
@@ -93,6 +116,8 @@ class EngineGuard:
             return await self.app(scope, receive, send)  # the route checks the webhook's own token
         if scope["type"] == "http" and not self.remote and _is_mock(path):
             return await self.app(scope, receive, send)  # a local mock: its random id is the secret
+        if self.pairing and scope["type"] == "http" and _is_pair_open(path, method):
+            return await self.app(scope, receive, send)  # pairing.py checks the Origin and limits these
         given = headers.get(HEADER, b"")
         if not given and self.remote:
             auth = headers.get(b"authorization", b"")
@@ -102,19 +127,34 @@ class EngineGuard:
             # Browsers cannot set headers on a WebSocket: the key may come as ?key=.
             from urllib.parse import parse_qs
             given = (parse_qs(scope.get("query_string", b"").decode()).get("key") or [""])[0].encode()
-        if not self.key or not hmac.compare_digest(given, self.key):
+        if self.key and given and hmac.compare_digest(given, self.key):
+            scope["devvy_auth"] = "key"
+        elif self.pairing and scope["type"] == "http" and headers.get(pairing.TOKEN_HEADER):
+            # A website the user paired with this engine (pairing.py): only from the origin it was issued to.
+            token = headers[pairing.TOKEN_HEADER].decode("latin-1")
+            origin = headers.get(b"origin", b"").decode("latin-1") or None
+            verdict, entry = pairing.check_token(token, origin)
+            if verdict == "unknown":
+                return await self._refuse(scope, send, 401, "This website is not connected to Devvy on this computer (any more).", "pair_invalid")
+            if verdict != "ok":
+                return await self._refuse(scope, send, 403, "This connection was made for another website.", "pair_origin_mismatch")
+            if path == pairing.ADMIN_PREFIX or path.startswith(pairing.ADMIN_PREFIX + "/"):
+                return await self._refuse(scope, send, 403, "Connected websites cannot manage connections.", "pair_admin_only")
+            scope["devvy_auth"] = "pair"
+            scope["devvy_pair"] = {k: v for k, v in (entry or {}).items() if k != "hash"}
+        else:
             return await self._refuse(scope, send, 401, "This request did not come from a Devvy app.")
         if self.trace:
             logging.getLogger("devvy.engine").warning("ok %s %s", scope.get("method", "WS"), scope.get("path", ""))
         return await self.app(scope, receive, send)
 
-    async def _refuse(self, scope, send, status: int, detail: str):
+    async def _refuse(self, scope, send, status: int, detail: str, code: Optional[str] = None):
         # In the engine's log, so "the app gets 401" can be told apart from "nothing arrived".
         logging.getLogger("devvy.engine").warning("refused %s %s: %s", scope.get("method", "WS"), scope.get("path", ""), detail)
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
-        body = json.dumps({"detail": detail, "code": "engine_key_required" if status == 401 else "bad_host"}).encode()
+        body = json.dumps({"detail": detail, "code": code or ("engine_key_required" if status == 401 else "bad_host")}).encode()
         origin = next((v for k, v in scope.get("headers", []) if k.lower() == b"origin"), None)
         headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
         if origin:

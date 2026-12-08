@@ -109,3 +109,5 @@ backend/dist-linux/
 backend/dist-win/
 backend/.venv-build/
 studio/src-tauri/engine/devvy-engine/
+# Symlinked node_modules (agent worktrees): a link, which node_modules/ does not match
+node_modules

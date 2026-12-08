@@ -74,6 +74,11 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
     before the page loads.
   - VS Code webviews get `__DEVVY_HOST__.backendUrl` and `.engineKey`.
   - The extension host (Node) calls `setBackendUrl(url, key)` from the headless core.
+- **Paired websites:** the hosted web app can use the engine after the user allows it in the
+  desktop app or VS Code. It finds the engine on a fixed discovery port (first free of
+  47700-47702) and sends a per-browser token in `X-Devvy-Pair` instead of the key, accepted only
+  from the origin it was issued to. See [Use Devvy on this computer](guide/web-app-local.md) and
+  `backend/pairing.py`.
 
 ## Who starts it
 

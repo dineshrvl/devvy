@@ -16,6 +16,8 @@ type G = { __DEVVY_ENGINE__?: EngineInfo; __DEVVY_HOST__?: { backendUrl?: string
 const g = globalThis as G;
 
 export const KEY_HEADER = 'X-Devvy-Key';
+/** A website paired with the engine (backend/pairing.py) sends its token here instead of the key. */
+export const PAIR_HEADER = 'X-Devvy-Pair';
 
 /** The engine the host gave us, or undefined (web, dev server, no engine). */
 export function engineInfo(): EngineInfo | undefined {
@@ -27,7 +29,7 @@ export function engineInfo(): EngineInfo | undefined {
 
 const originOf = (url: string): string => { try { return new URL(url).origin; } catch { return ''; } };
 
-let installed: { origin: string; key: string } | null = null;
+let installed: { origin: string; key: string; header: string } | null = null;
 let onDown: (() => void) | null = null;
 let lastDown = 0;
 
@@ -54,7 +56,7 @@ function wrapFetch(): void {
     let res: Promise<Response>;
     if (target && origin === target.origin) {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      headers.set(KEY_HEADER, target.key);
+      headers.set(target.header, target.key);
       res = base(input, { ...init, headers });
     } else {
       res = base(input, init);
@@ -71,8 +73,22 @@ function wrapFetch(): void {
 
 /** Add the key to every fetch sent to the engine. Safe to call again with a new engine. */
 export function installEngineKey(info: EngineInfo | undefined = engineInfo()): void {
-  installed = info?.key ? { origin: originOf(info.url), key: info.key } : null;
+  installed = info?.key ? { origin: originOf(info.url), key: info.key, header: KEY_HEADER } : null;
   if (installed) wrapFetch();
+}
+
+/**
+ * The hosted web app paired with the engine on this computer (platform/localEngine.ts): its token
+ * goes on every request to that engine, and nowhere else. null takes it off.
+ */
+export function installPairToken(url: string | null, token?: string): void {
+  installed = url && token ? { origin: originOf(url), key: token, header: PAIR_HEADER } : null;
+  if (installed) wrapFetch();
+}
+
+/** The header the engine at `url` needs ([name, value]), for clients that do not use fetch (axios). */
+export function engineAuthHeader(url: string): [string, string] | null {
+  return installed && originOf(url) === installed.origin ? [installed.header, installed.key] : null;
 }
 
 /** Point the app at an engine after start (the extension host, or a restarted engine on a new port). */

@@ -80,6 +80,7 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Open Selection in a Tool…** | Opens a tool in its tab with the selection (or the whole file) as its input, so you can change options and see the result there. |
 | **Devvy: Open with Devvy** | Opens a spreadsheet, CSV, PDF, Word or PowerPoint file in Devvy's editor. |
 | **Devvy: Backend Status** | Shows your plan and whether the heavy tools are available. |
+| **Devvy: Connected Websites…** | Websites you allowed to use Devvy on this computer (the Devvy web app); choose one to disconnect it. |
 | **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |
 | **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
 | **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |
@@ -99,6 +100,8 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 Most tools run entirely on your computer. Media conversion (FFmpeg), OCR, LaTeX, Office to PDF, background removal, PDF compression and a few network tools need the Devvy backend, which also runs on your computer. These heavy tools are free: set up the engine (free, one click) to run them.
 
 The status bar shows your plan and whether the backend is running; click it (or run **Devvy: Backend Status**) for details. The first time you use a heavy tool, the extension offers to set up the engine (or run **Devvy: Set up the engine**); it then starts and stops it with VS Code. To use a backend you run yourself (see the [repository](https://github.com/dineshrvl/devvy)), point `devvy.backendUrl` at it.
+
+The Devvy web app (app.thedevvy.com) can use the engine too, once you allow it: when it asks, and the desktop app is not running, VS Code shows the website and a code to compare with the page, with **Allow** and **Deny**. See [Use Devvy on this computer](https://github.com/dineshrvl/devvy/blob/main/docs/guide/web-app-local.md).
 
 ## Privacy
 

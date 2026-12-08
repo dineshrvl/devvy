@@ -35,6 +35,7 @@ lay the JSON out neatly.
 | [Examples](examples.md) | 14 walkthroughs with exact inputs and the results to expect: JWTs, JSON, CSV, regex, diffs, checksums, PDFs, images, OCR, video, API requests and your own tool. |
 | [Workflows](workflows.md) | Chaining tools, API calls, code and AI on a canvas. Each example template, step by step. Secrets, and running on a schedule. |
 | [Mock APIs](mock-api.md) | Fake APIs to build and test against: on your computer, or as a shareable link that expires. Paths, templates, and making a mock from a response. |
+| [Use Devvy on this computer](web-app-local.md) | Letting the web app use the desktop app or the extension on your computer: connecting, disconnecting, which browsers work, and how it is kept safe. |
 | [VS Code](vscode.md) | Running tools on your selection, opening spreadsheets and PDFs in Devvy's editors, and the engine for heavy tools. |
 | [Troubleshooting](troubleshooting.md) | What to do when something gets in your way, and how to report a bug. |
 | [Custom tools](custom-tools.md) | The Tool Builder's three kinds (script, HTTP service, web app), where your tools are stored, and the devvy-tool file format with examples. |
