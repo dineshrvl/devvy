@@ -34,25 +34,45 @@ is not a device feature, a timeout): such a mode would break a user's scheduled 
 
 | | Count |
 | --- | --- |
-| Workflow-ready | 379 (of which 16 run on the engine) |
-| Not ready: needs-device | 160 |
+| Workflow-ready | 417 (of which 16 run on the engine) |
+| Not ready: needs-device | 122 |
 | Not ready: viewer-only (screens without modes) | 81 |
 | Not ready: needs-person | 0 |
 
+`CONTRACT_REPORT=<file> npx vitest run src/workflows/contract.test.ts` writes every verdict and these
+counts to a file.
+
+## XML and HTML without a page
+
+The runner and the headless API call `installNodeDom()` (`studio/src/platform/nodeDom.ts`): a
+`DOMParser` and `XMLSerializer` for XML built on `@xmldom/xmldom`, strict like a browser (a file that is
+not well-formed XML gives a `<parsererror>` document), plus the newer DOM methods the tools use
+(`children`, `remove`, `append`, `before`, `replaceWith`, iteration over node lists, and
+`querySelector`/`closest`/`matches` for simple selectors: tags with `ns\:` prefixes, `*`, `[attr]`,
+`[attr="v"]`, `.class`, `#id`, descendant and `>`). With it the Word, PowerPoint, Excel and SVG tools
+run in scheduled and command-line runs as they do in the app.
+
+HTML is not parsed there (xmldom is not an HTML parser and would get it wrong quietly). A step that
+parses or sanitises HTML says so plainly instead of crashing: "This step needs the Devvy app: it runs
+when the workflow runs in the app, not in scheduled or command-line runs" (`NeedsAppError` in
+`studio/src/platform/page.ts`). Those steps are counted as needs-device: `markdown-to-html`,
+`markdown-to-pdf`, `html-to-pdf`, `docx-to-pdf`, `html-table-to-xlsx`, `markdown-to-docx`,
+`html-to-docx`, `text-to-docx`, `word-to-pdf-office`, `docx-to-images`, `code-to-image`.
+`strip-html-tags` and `text-cleaner` work without a page: their result is plain text, so tags are
+removed by pattern there.
+
 Fixed while auditing: **HTML decode** used the page to decode entities and crashed in Node; it now
-decodes numeric and common named entities without a page.
+decodes numeric and common named entities without a page. The Office, SVG and HTML-to-text tools
+above crashed in scheduled runs with "DOMParser is not defined".
 
 ## Next steps
 
-- **Office tools in Node.** About 45 Word, PowerPoint and Excel modes (and `svg-*`, `strip-html-tags`,
-  `text-cleaner`) are `needs-device` only because they parse XML with the page's `DOMParser`. Giving the
-  runner an XML DOM (for example `@xmldom/xmldom`, already a dependency, where the code uses no
-  `querySelector`) would make them ready for scheduled runs. This is the largest gain.
-- **Markdown/HTML sanitising in Node.** `markdown-to-html`, `markdown-to-pdf`, `html-to-pdf` and
-  `docx-to-pdf` stop at `DOMPurify.sanitize is not a function` without a page. They should either
-  sanitise without a page or say plainly that they need the app.
+- **HTML in Node.** The HTML steps listed above could run in scheduled runs with a real HTML parser
+  and sanitiser in the runner (for example a small DOM such as linkedom, bundled into the runner only).
+- **Canvas and media in Node.** Most of the remaining needs-device modes draw or decode images, audio
+  or video. Some could use the engine (backend) when it is there, as several image tools already do.
 - **Declare readiness on the mode** (and show it in the step picker), instead of deriving it from a run,
-  so a scheduled workflow can warn before it runs a `needs-device` step.
+  so a scheduled workflow can warn before it runs a needs-device step.
 - **Run file modes through the headless API.** `studio/src/headless/index.ts` runs text modes only;
   the catalogue test uses the same runner function (`runMode`) directly for file modes.
 - **File references and multi-output ports**: the bigger redesign, not started.

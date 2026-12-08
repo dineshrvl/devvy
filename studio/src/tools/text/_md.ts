@@ -1,4 +1,5 @@
 import { MERMAID_CSS } from './_mermaid';
+import { NeedsAppError, withoutPage } from '~/platform/page';
 /** Markdown helpers shared by the Markdown modes and the Markdown editor. Heavy libraries load on first use. */
 
 export interface MdOptions {
@@ -121,6 +122,8 @@ export async function mdToHtml(md: string, o: MdOptions = {}): Promise<string> {
     html += `<section class="footnotes">\n<hr>\n<ol>\n${items}\n</ol>\n</section>\n`;
   }
   if (o.sanitize !== false) {
+    // The sanitiser needs a page; without one (scheduled runs) say so instead of failing oddly.
+    if (withoutPage()) throw new NeedsAppError('Making HTML safe needs a web page.');
     const DOMPurify = (await import('dompurify')).default;
     html = DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, ADD_ATTR: ['target'] });
   }

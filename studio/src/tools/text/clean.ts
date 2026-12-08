@@ -1,5 +1,7 @@
 import { defineTool } from '~/core/types';
 import { fmt, text } from '~/tools/_shared/files';
+import { withoutPage } from '~/platform/page';
+import { htmlDecode } from '~/tools/developer/encoders';
 
 const SAMPLE = `<p>Hello   "world" &amp; welcome -- it's a  <b>test</b>...</p>
 
@@ -30,15 +32,33 @@ export function toStraight(s: string, o: { dashes?: boolean; ellipsis?: boolean 
 const BLOCK = 'address,article,aside,blockquote,dd,div,dl,dt,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,table,tr,ul';
 /** Plain text from HTML: tags removed, entities decoded, scripts and styles dropped. */
 export function stripHtml(html: string, keepBreaks = true): string {
+  const t = (withoutPage() ? stripHtmlWithoutPage(html) : stripHtmlWithPage(html)).replace(/\u00A0/g, ' ');
+  return keepBreaks
+    ? t.split('\n').map((l) => l.replace(/[ \t]+$/g, '').replace(/^[ \t]+/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+    : t.replace(/\s+/g, ' ').trim();
+}
+
+function stripHtmlWithPage(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script,style,noscript,template,head').forEach((n) => n.remove());
   doc.querySelectorAll('br').forEach((n) => n.replaceWith(doc.createTextNode('\n')));
   doc.querySelectorAll('td,th').forEach((n) => n.append(doc.createTextNode('\t')));
   doc.querySelectorAll(BLOCK).forEach((n) => { n.before(doc.createTextNode('\n')); n.after(doc.createTextNode('\n')); });
-  const t = (doc.body?.textContent ?? '').replace(/\u00A0/g, ' ');
-  return keepBreaks
-    ? t.split('\n').map((l) => l.replace(/[ \t]+$/g, '').replace(/^[ \t]+/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim()
-    : t.replace(/\s+/g, ' ').trim();
+  return doc.body?.textContent ?? '';
+}
+/**
+ * The same without a page (scheduled and command-line runs): the result is plain text, never
+ * rendered, so removing tags by pattern is safe here.
+ */
+function stripHtmlWithoutPage(html: string): string {
+  const block = BLOCK.split(',').join('|');
+  return htmlDecode(html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|noscript|template|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<br\b[^>]*>/gi, '\n')
+    .replace(/<\/(td|th)\s*>/gi, '\t$&')
+    .replace(new RegExp(`</?(${block})\\b[^>]*>`, 'gi'), '\n')
+    .replace(/<[^>]*>/g, ''));
 }
 
 export interface CleanOptions {

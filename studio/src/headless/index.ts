@@ -11,6 +11,10 @@ import { CATEGORIES, type Mode, type Output, type Tool } from '~/core/types';
 import { api } from '~/platform/api';
 import { toPlain, plainText, type PlainOutput } from '~/core/plain';
 import { findMode } from '~/workflows/findMode';
+import { installNodeDom } from '~/platform/nodeDom';
+
+// Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
+installNodeDom();
 
 export { toPlain, plainText, type PlainOutput };
 

@@ -15,7 +15,11 @@ import { allTools } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
 import type { InputSpec, Mode, Output } from '~/core/types';
 import { api } from '~/platform/api';
+import { installNodeDom } from '~/platform/nodeDom';
 import { sampleInputs } from './contract.samples';
+
+// What the runner and the headless API install: XML (Office files, SVG) works without a page.
+installNodeDom();
 
 export type IoKind = 'none' | 'text' | 'json' | 'number' | 'table' | 'file' | 'files';
 
@@ -43,8 +47,8 @@ export function outputKind(o: Output): IoKind {
 
 /** Errors that mean "this needs the app on a device", not a bug. */
 const NEEDS_DEVICE = [
-  /\b(document|window|DOMParser|Image|OffscreenCanvas|createImageBitmap) is not defined/,
-  /DOMPurify\.sanitize is not a function/, // DOMPurify without a page: needs the app (see docs/workflows-contract.md, next steps)
+  /needs the Devvy app: it runs when the workflow runs in the app/, // NeedsAppError (platform/page.ts): HTML parsing and sanitising
+  /\b(document|window|Image|OffscreenCanvas|createImageBitmap) is not defined/,
   /could not be read as an image|file could not be decoded/i,
   /Web Audio API is not available/, /WebCodecs|cannot decode the video|cannot draw on video|cannot be encoded on this device/i,
   /This browser cannot/,
@@ -69,8 +73,8 @@ async function classify(): Promise<Verdict[]> {
       if ('output' in r && r.output) out.push({ ...base, ready: true, reason: 'ready', output: outputKind(r.output) });
       else if (!r.error) out.push({ ...base, ready: true, reason: 'ready (sample needs a setting)' });
       else if (NEEDS_DEVICE.some((re) => re.test(r.error!))) out.push({ ...base, ready: false, reason: 'needs-device' });
-      else if (/TypeError|is not defined|is not a function|Cannot read propert|undefined|timed out/.test(r.error)) out.push({ ...base, ready: false, reason: `crash: ${r.error.split('\n')[0].slice(0, 120)}` });
-      else out.push({ ...base, ready: true, reason: 'ready (sample turned down with a message)' });
+      else if (/TypeError|is not defined|is not a function|is not iterable|is not a constructor|Cannot (read|set) propert|undefined|timed out/.test(r.error)) out.push({ ...base, ready: false, reason: `crash: ${r.error.split('\n')[0].slice(0, 120)}` });
+      else out.push({ ...base, ready: true, reason: `ready (sample turned down: ${r.error.split('\n')[0].slice(0, 100)})` });
     }
   }
   return out;
@@ -87,7 +91,8 @@ describe('workflow catalogue', () => {
       needsDevice: count((v) => v.reason === 'needs-device'), viewerOnly: count((v) => v.reason === 'viewer-only'),
       backend: count((v) => v.reason.startsWith('ready (needs the engine')),
     };
-    if (process.env.CONTRACT_REPORT) console.log(JSON.stringify(summary));
+    // CONTRACT_REPORT=<file>: write every verdict and the counts there (for docs/workflows-contract.md).
+    if (process.env.CONTRACT_REPORT) (await import('node:fs')).writeFileSync(process.env.CONTRACT_REPORT, JSON.stringify({ summary, all }, null, 1));
     // Text tools are the core of workflows: most must stay ready.
     expect(summary.ready).toBeGreaterThan(350);
   }, 600_000);
