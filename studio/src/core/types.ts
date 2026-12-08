@@ -7,7 +7,7 @@ export type Category =
 
 export type InputSpec =
   | { id: string; kind: 'code'; label?: string; language?: string; placeholder?: string; sample?: string }
-  | { id: string; kind: 'file'; label?: string; accept?: string; multiple?: boolean; hint?: string };
+  | { id: string; kind: 'file'; label?: string; accept?: string; multiple?: boolean; hint?: string; /** Shown instead of "wrong type" when a dropped file is refused. */ reject?: string };
 
 export type OptValues = Record<string, any>;
 

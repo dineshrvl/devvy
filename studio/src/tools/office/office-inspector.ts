@@ -2,6 +2,8 @@ import { defineTool, Idle } from '~/core/types';
 import { formatBytes } from '~/lib/util';
 import { ACCEPT } from './_ooxml';
 
+const NOT_OFFICE = 'This is not a Word, Excel or PowerPoint file. Choose a .docx, .xlsx or .pptx file, or one of their template or macro versions.';
+
 const KINDS = { docx: 'Word document', xlsx: 'Excel workbook', pptx: 'PowerPoint presentation' } as const;
 
 export default defineTool({
@@ -11,7 +13,7 @@ export default defineTool({
   modes: [
     { id: 'office-file-inspector', name: 'Inspect an Office file', description: 'Parts, sizes, properties, fonts, embedded files, macros and external links of a Word, Excel or PowerPoint file.',
       keywords: ['macro check', 'why is my file so large', 'what fonts does this document use', 'hidden content', 'ooxml', 'zip contents'],
-      inputs: [{ id: 'file', kind: 'file', accept: ACCEPT.office + ',.dotx,.dotm,.xltx,.xltm,.potx,.potm,.ppsx,.ppsm', label: 'Word, Excel or PowerPoint file' }],
+      inputs: [{ id: 'file', kind: 'file', accept: ACCEPT.office + ',.dotx,.dotm,.xltx,.xltm,.potx,.potm,.ppsx,.ppsm', label: 'Word, Excel or PowerPoint file', reject: NOT_OFFICE }],
       help: {
         summary: 'A modern Office file is a zip package of many small parts. This shows what the package holds, without opening it in Office: useful to check a file from someone else before opening it, to find out why a file is large, or to see what a file reveals about its author.',
         steps: [
@@ -32,9 +34,10 @@ export default defineTool({
         const f = ctx.files.file?.[0];
         if (!f) throw new Idle('Choose an Office file to inspect');
         const [O, I] = await Promise.all([import('./_ooxml'), import('./_inspect')]);
-        const zip = await O.openPackage(f);
+        // A password-protected or old binary (.doc) file keeps its own message; anything else is simply not an Office file.
+        const zip = await O.openPackage(f).catch((e: Error) => { throw new Error(/password|older binary/.test(e.message) ? e.message : NOT_OFFICE); });
         const r = await I.inspectPackage(zip, f.name);
-        if (!r.kind) throw new Error('This zip file is not a Word, Excel or PowerPoint file: it has no main document part.');
+        if (!r.kind) throw new Error(NOT_OFFICE);
         const p = r.props;
         const prop = (label: string, value: string) => ({ label, value: value || '-' });
         return { kind: 'multi', parts: [

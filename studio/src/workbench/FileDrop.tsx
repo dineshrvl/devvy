@@ -20,7 +20,7 @@ export function FileDrop({ spec, tool, mode, files, onFiles, active }: { spec: F
 
   const take = (list: File[]) => {
     const ok = list.filter((f) => accepts(f, spec.accept));
-    setRejected(ok.length < list.length ? `${list.length - ok.length} file(s) skipped: wrong type` : '');
+    setRejected(ok.length < list.length ? (spec.reject && !ok.length ? spec.reject : `${list.length - ok.length} file(s) skipped: wrong type`) : '');
     if (!ok.length) return;
     onFiles(spec.multiple ? [...files, ...ok] : [ok[0]]);
   };
