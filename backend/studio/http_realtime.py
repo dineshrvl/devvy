@@ -42,9 +42,11 @@ from urllib.parse import urlsplit
 
 import aiohttp
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+
+from . import outbound
 
 realtime_router = APIRouter(prefix="/realtime")
 
@@ -258,13 +260,16 @@ async def engine() -> dict:
 
 
 @realtime_router.post("/ws/open")
-async def ws_open(req: WsOpenRequest) -> dict:
+async def ws_open(req: WsOpenRequest, request: Request) -> dict:
     url = _ws_url(req.url)
+    restrict = outbound.restricted(request.scope)
+    if restrict:
+        await outbound.check_url(url)
     if len(_SESSIONS) >= _MAX_SESSIONS:
         raise HTTPException(status_code=429, detail=f"{_MAX_SESSIONS} WebSocket connections are already open through the backend. Disconnect one first.")
     headers = {k: v for k, v in req.headers.items() if k.strip() and k.strip().lower() not in _WS_SKIP_HEADERS}
     protocols = [p.strip() for p in req.subprotocols if p and p.strip()]
-    http = aiohttp.ClientSession()
+    http = aiohttp.ClientSession(connector=outbound.safe_connector()) if restrict else aiohttp.ClientSession()
     try:
         ws = await asyncio.wait_for(
             http.ws_connect(
@@ -488,11 +493,14 @@ class SseRequest(BaseModel):
 
 
 @realtime_router.post("/sse")
-async def sse(req: SseRequest) -> StreamingResponse:
+async def sse(req: SseRequest, request: Request) -> StreamingResponse:
     url = (req.url or "").strip()
     parts = urlsplit(url)
     if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
         raise HTTPException(status_code=400, detail="Enter an address that starts with http:// or https://.")
+    restrict = outbound.restricted(request.scope)
+    if restrict:
+        await outbound.check_url(url)
     method = (req.method or "GET").strip().upper()
     if not method.isalpha() or method == "CONNECT":
         raise HTTPException(status_code=400, detail=f"{req.method!r} is not a usable HTTP method.")
@@ -509,7 +517,8 @@ async def sse(req: SseRequest) -> StreamingResponse:
     async def stream() -> AsyncIterator[bytes]:
         timeout = httpx.Timeout(connect=req.timeout, read=None, write=req.timeout, pool=req.timeout)
         try:
-            async with httpx.AsyncClient(verify=req.verify_tls, timeout=timeout, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True,
+                                         **outbound.client_kwargs(restrict, verify=req.verify_tls)) as client:
                 send = client.send(client.build_request(method, url, headers=headers, content=body), stream=True)
                 try:
                     resp = await asyncio.wait_for(send, timeout=req.timeout)
@@ -565,6 +574,8 @@ async def sse(req: SseRequest) -> StreamingResponse:
                     await resp.aclose()
         except (asyncio.CancelledError, GeneratorExit):
             raise
+        except HTTPException as exc:
+            yield _line({"type": "error", "at": _now_ms(), "message": str(exc.detail)})
         except Exception as exc:
             yield _line({"type": "error", "at": _now_ms(), "message": _plain_error(exc, url)})
 

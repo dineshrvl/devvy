@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from typing import List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions as Perm
@@ -1819,6 +1819,33 @@ def _cert_summary(cert) -> dict:
     return out
 
 
+def _timestamper(url: str, restrict: bool):
+    """An RFC 3161 client. Restricted callers (outbound.py) reach only public addresses: the
+    connection goes through a checked lookup and redirects are not followed."""
+    from pyhanko.sign import timestamps
+    if not restrict:
+        return timestamps.HTTPTimeStamper(url, timeout=20)
+
+    class CheckedTimeStamper(timestamps.HTTPTimeStamper):
+        async def async_request_tsa_response(self, req):
+            import aiohttp
+            from asn1crypto import tsp
+            from . import outbound
+            try:
+                async with aiohttp.ClientSession(connector=outbound.safe_connector()) as session:
+                    async with session.post(self.url, headers=await self.async_request_headers(), data=req.dump(),
+                                            allow_redirects=False, raise_for_status=True,
+                                            timeout=aiohttp.ClientTimeout(total=self.timeout)) as resp:
+                        body = await resp.read()
+                        if resp.headers.get("Content-Type") != "application/timestamp-reply":
+                            raise timestamps.TimestampRequestError("The timestamp server did not send a timestamp reply.")
+            except (aiohttp.ClientError, OSError) as e:
+                raise timestamps.TimestampRequestError("Error while contacting timestamp service") from e
+            return tsp.TimeStampResp.load(body)
+
+    return CheckedTimeStamper(url, timeout=20)
+
+
 def _sign(data: bytes, p12: bytes, cert_password: str, pdf_password: str, meta: dict, box, image: Optional[bytes]) -> tuple:
     import datetime
     from pyhanko import stamp
@@ -1876,7 +1903,7 @@ def _sign(data: bytes, p12: bytes, cert_password: str, pdf_password: str, meta: 
                 raise HTTPException(status_code=400, detail="The signature picture could not be read. Use a PNG or JPEG.")
         style = stamp.TextStampStyle(stamp_text="\n".join(lines), background=background, background_opacity=1.0 if background else 0.6,
                                      border_width=1, timestamp_format="%Y-%m-%d %H:%M:%S %Z")
-    timestamper = timestamps.HTTPTimeStamper(meta["timestamp_url"], timeout=20) if meta.get("timestamp_url") else None
+    timestamper = _timestamper(meta["timestamp_url"], meta.get("restrict", True)) if meta.get("timestamp_url") else None
     display = meta.get("name") or None
     signature_meta = signers.PdfSignatureMetadata(
         field_name=field_name, md_algorithm="sha256", reason=meta.get("reason") or None, location=meta.get("location") or None,
@@ -1901,6 +1928,7 @@ def _sign(data: bytes, p12: bytes, cert_password: str, pdf_password: str, meta: 
 
 @router.post("/sign")
 async def sign_with_certificate(
+    request: Request,
     file: UploadFile = File(...),
     certificate: UploadFile = File(...),
     cert_password: str = Form(""),
@@ -1941,7 +1969,13 @@ async def sign_with_certificate(
         picture = await image.read()
         if len(picture) > 10 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="The signature picture is larger than 10 MB.")
-    meta = {"name": name.strip(), "reason": reason.strip(), "location": location.strip(), "contact": contact.strip(), "timestamp_url": url}
+    # On the public server and for paired websites the timestamp server must be a public address.
+    from . import outbound
+    restrict = outbound.restricted(request.scope)
+    if url and restrict:
+        await outbound.check_url(url)
+    meta = {"name": name.strip(), "reason": reason.strip(), "location": location.strip(), "contact": contact.strip(),
+            "timestamp_url": url, "restrict": restrict}
     box = (page, (x, y, w, h)) if visible else None
     out, info = await asyncio.to_thread(_sign, data, p12, cert_password, password, meta, box, picture or None)
     headers = {"X-Signature-Info": json.dumps(info, separators=(",", ":"), ensure_ascii=True),
