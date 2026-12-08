@@ -14,6 +14,7 @@ import { INTERPRETERS, buildScript, envObject, formatDuration, mergeEnvSecrets, 
 const HISTORY = new Map();
 const HISTORY_LIMIT = 30;
 const BACKEND_TIMEOUT_S = 300;
+const newRunId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 function ShellExecutorInner({ tab, setTabs, editorTheme }) {
   const confirm = useConfirm();
@@ -79,7 +80,8 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
     const v = resolved.value;
     const since = Date.now();
     const controller = new AbortController();
-    abortRef.current = controller;
+    const runId = newRunId();
+    abortRef.current = { controller, runId };
     setRunning({ since }); setElapsed(0);
     const base = { id: since, startedAt: new Date(since).toISOString(), interpreter, script, workingDir: v.workingDir };
     try {
@@ -87,16 +89,18 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
         script: buildScript(v.script, interpreter, v.stdin),
         workingDir: v.workingDir || null,
         env: Object.keys(v.env).length ? v.env : null,
+        runId,
       }, { signal: controller.signal, timeout: (BACKEND_TIMEOUT_S + 15) * 1000 });
       if (!alive.current) return;
       const d = r?.data ?? {};
       const { stdout, stderr } = splitOutput(typeof d.output === 'string' ? d.output : '');
-      record({ ...base, stdout, stderr, exitCode: typeof d.exitCode === 'number' ? d.exitCode : null, seconds: typeof d.executionTime === 'number' ? d.executionTime : (Date.now() - since) / 1000 });
+      record({ ...base, stdout, stderr, exitCode: d.stopped ? null : typeof d.exitCode === 'number' ? d.exitCode : null, seconds: typeof d.executionTime === 'number' ? d.executionTime : (Date.now() - since) / 1000,
+        ...(d.stopped ? { note: 'Stopped. The script and the processes it started were ended.' } : {}) });
     } catch (e) {
       if (!alive.current) return;
       const seconds = (Date.now() - since) / 1000;
       if (axios.isCancel?.(e) || e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError') {
-        record({ ...base, stdout: '', stderr: '', exitCode: null, seconds, note: 'Stopped waiting. The backend has no stop route, so the process may still be running on this machine until it ends or reaches the 5 minute limit.' });
+        record({ ...base, stdout: '', stderr: '', exitCode: null, seconds, note: 'Stopped waiting. This backend could not stop the script, so it may still be running on this machine until it ends or reaches the 5 minute limit. Update Devvy to get a working Stop.' });
       } else if (isUnreachable(e)) {
         void backend.check();
         record({ ...base, stdout: '', stderr: '', exitCode: null, seconds, error: `The Devvy backend at ${BACKEND_URL} did not answer.` });
@@ -111,7 +115,18 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
       if (alive.current) setRunning(null);
     }
   };
-  const stop = () => abortRef.current?.abort();
+  // Stop ends the script on the backend (and what it started); the run's own request then answers with
+  // what it printed so far. A backend without the stop route only lets us stop waiting.
+  const stop = async () => {
+    const cur = abortRef.current;
+    if (!cur || cur.stopping) return;
+    cur.stopping = true;
+    try {
+      const r = await axios.post('/api/execute-script/stop', { runId: cur.runId }, { timeout: 10000 });
+      if (r?.data?.stopped) return;
+    } catch { /* older backend: fall through */ }
+    cur.controller.abort();
+  };
 
   // Ctrl/Cmd+Enter runs, from anywhere in the screen including the editor.
   const runRef = useRef(run);
@@ -170,7 +185,7 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
         <Button variant="ghost" onClick={() => setSaveName('')} disabled={!script.trim()}><Icon name="Bookmark" size={13} />Save</Button>
       </>}>
         {running
-          ? <Button variant="danger" onClick={stop}><Icon name="Square" size={12} />Stop waiting</Button>
+          ? <Button variant="danger" onClick={stop}><Icon name="Square" size={12} />Stop</Button>
           : <Button variant="primary" onClick={run} disabled={!script.trim() || offline}><Icon name="Play" size={12} />Run</Button>}
         <Select className="w-32" value={interpreter} onChange={changeInterpreter} choices={INTERPRETERS.map((i) => ({ value: i.value, label: i.label }))} />
         <div className="flex min-w-[180px] max-w-md flex-1 items-center gap-1.5">

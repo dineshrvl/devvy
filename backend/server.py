@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from typing import Optional, Dict
 import json
 import subprocess
+import threading
 import tempfile
 import io
 
@@ -259,11 +260,23 @@ class ScriptExecuteRequest(BaseModel):
     script: str
     workingDir: Optional[str] = None
     env: Optional[Dict[str, str]] = None
+    # A random id the app picks for this run, so Stop can end it (POST /api/execute-script/stop).
+    runId: Optional[str] = None
 
 class ScriptExecuteResponse(BaseModel):
     output: str
     exitCode: int
     executionTime: float
+    stopped: bool = False
+
+class ScriptStopRequest(BaseModel):
+    runId: str
+
+# Scripts running now, by the run id their request gave: only these can be stopped, and only by that id.
+_SCRIPT_RUNS: Dict[str, "subprocess.Popen"] = {}
+_SCRIPT_STOPPED: set = set()
+_SCRIPT_RUNS_LOCK = threading.Lock()
+SCRIPT_TIMEOUT_S = 300
 
 @api_router.post("/execute-script", response_model=ScriptExecuteResponse)
 def execute_script(request: ScriptExecuteRequest):
@@ -271,61 +284,83 @@ def execute_script(request: ScriptExecuteRequest):
     Execute a shell script and return output
     Security: Runs in isolated process with timeout
     A plain def: FastAPI runs it in a worker thread, so a script that runs for minutes does not stop
-    the backend answering every other tool meanwhile.
+    the backend answering every other tool meanwhile. The script runs in its own process group, so
+    Stop (and the time limit) end it together with everything it started.
     """
     import time
+    from studio.exec_routes import _kill_tree, refuse_public, without_engine_credentials
+    refuse_public()
     start_time = time.time()
-    
+    run_id = (request.runId or "").strip()[:100] or None
+    if run_id:
+        with _SCRIPT_RUNS_LOCK:
+            if run_id in _SCRIPT_RUNS:
+                raise HTTPException(status_code=409, detail="A script with this run id is already running.")
+
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.sh', delete=False) as f:
+        f.write(request.script)
+        script_path = f.name
     try:
-        # Create temporary script file
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.sh', delete=False) as f:
-            f.write(request.script)
-            script_path = f.name
-        
-        # Make script executable
         os.chmod(script_path, 0o755)
-        
-        # Prepare environment
-        from studio.exec_routes import without_engine_credentials
         env = without_engine_credentials(dict(os.environ))
         if request.env:
             env.update(request.env)
-        
-        # Execute script with timeout
+        kw = {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)} if os.name == "nt" else {"start_new_session": True}
         try:
-            result = subprocess.run(
+            p = subprocess.Popen(
                 ['/bin/bash', script_path],
                 cwd=request.workingDir if request.workingDir else None,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=300  # 5 minute timeout
+                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw,
             )
-            
-            output = result.stdout
-            if result.stderr:
-                output += f"\n--- STDERR ---\n{result.stderr}"
-            
-            execution_time = time.time() - start_time
-            
-            return ScriptExecuteResponse(
-                output=output,
-                exitCode=result.returncode,
-                executionTime=execution_time
-            )
-            
-        except subprocess.TimeoutExpired:
-            raise HTTPException(status_code=408, detail="Script execution timed out (5 minutes)")
-        finally:
-            # Clean up temp file
+        except (FileNotFoundError, NotADirectoryError) as e:
+            raise HTTPException(status_code=500, detail=str(e))
+        if run_id:
+            with _SCRIPT_RUNS_LOCK:
+                _SCRIPT_RUNS[run_id] = p
+        try:
             try:
-                os.unlink(script_path)
-            except:
-                pass
-                
+                stdout, stderr = p.communicate(timeout=SCRIPT_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                _kill_tree(p)
+                p.communicate()
+                raise HTTPException(status_code=408, detail="Script execution timed out (5 minutes)")
+        finally:
+            if run_id:
+                with _SCRIPT_RUNS_LOCK:
+                    _SCRIPT_RUNS.pop(run_id, None)
+                    stopped = run_id in _SCRIPT_STOPPED
+                    _SCRIPT_STOPPED.discard(run_id)
+            else:
+                stopped = False
+
+        output = stdout
+        if stderr:
+            output += f"\n--- STDERR ---\n{stderr}"
+        return ScriptExecuteResponse(output=output, exitCode=p.returncode, executionTime=time.time() - start_time, stopped=stopped)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Script execution error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        try:
+            os.unlink(script_path)
+        except OSError:
+            pass
+
+
+@api_router.post("/execute-script/stop")
+def stop_script(request: ScriptStopRequest):
+    """Stop a script started by /execute-script with this run id, and everything it started."""
+    from studio.exec_routes import _kill_tree, refuse_public
+    refuse_public()
+    with _SCRIPT_RUNS_LOCK:
+        p = _SCRIPT_RUNS.get(request.runId)
+        if p is None:
+            return {"stopped": False}
+        _SCRIPT_STOPPED.add(request.runId)
+    _kill_tree(p)
+    return {"stopped": True}
 
 
 # ========== AWS S3 VISUALIZER ==========
