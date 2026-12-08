@@ -629,6 +629,10 @@ async def send(req: SendRequest, http_request: Request):
         raise HTTPException(status_code=400, detail="The URL has no host.")
 
     headers = {k: v for k, v in req.headers.items() if k.strip() and k.strip().lower() not in _SKIP_REQUEST_HEADERS}
+    for k in list(headers):
+        if not k.isascii():
+            raise HTTPException(status_code=400, detail=f'The header name "{k}" has characters that cannot be sent in a header. '
+                                                        "Use letters, digits and - only.")
     content = None
     files = None
     sent_bytes = 0
@@ -692,6 +696,8 @@ async def send(req: SendRequest, http_request: Request):
         except ValueError as e:
             raise HTTPException(status_code=400, detail=f"The proxy URL is not valid: {e}")
         async with client:
+            # httpx encodes header values as ASCII only: send other text as UTF-8 bytes, as curl does.
+            headers = {k: (v.encode("utf-8") if isinstance(v, str) and not v.isascii() else v) for k, v in headers.items()}
             request = client.build_request(method, url, headers=headers, content=content, files=files)
             origin_host = _host(request.url.host)
             chain: List[dict] = []
