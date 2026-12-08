@@ -18,6 +18,7 @@ export default defineTool({
       'Fill form from JSON: Import values reads a JSON file such as {"Name": "Ada Lovelace", "Subscribe": true, "Country": "India"} and puts each value into the field with that name. Export values saves the names and current values of every field in the same shape, which is also the way to find out what the fields are called.',
       'Flatten turns the fields into ordinary page content so the answers can no longer be changed in a PDF reader. It cannot be undone, so a flattened file is always saved as a new file ending in -flattened.',
       'Without Flatten, Save writes back to the file you opened where the browser or desktop app allows it; otherwise a copy ending in -filled is saved.',
+      'PDFs of up to 3,000 pages can be opened here.',
       'Required fields that are still empty are listed above the pages. They do not stop you saving.',
       'Read-only fields, buttons and signature fields are listed but cannot be changed here. To sign a signature field, use Sign with certificate in PDF Security and Size.',
       'Calculations and checks written in JavaScript inside the form are not run, so a total that the form would normally work out is not updated.',

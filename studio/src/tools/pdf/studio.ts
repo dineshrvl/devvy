@@ -30,6 +30,7 @@ export default defineTool({
       'Present PDF: Present (P) shows one page at a time full screen. The arrow keys, Space or a click move forward, a click on the left third goes back, and Esc leaves. When the screen is opened through Present PDF, the show starts as soon as a file is chosen.',
       'After saving, the text, drawings, highlights and signatures you added are part of the page and cannot be edited again. Bookmarks are not kept in the saved file, form fields stop being fillable, and layers that were switched off may become visible unless you remove them.',
       'Nothing is saved automatically. Undo (Ctrl or Cmd+Z) goes back up to 100 steps, and opening another file discards unsaved changes.',
+      'PDFs of up to 3,000 pages can be opened here; split a longer one first with the PDF Organizer.',
       'Press ? for the full list of keyboard shortcuts.',
     ],
   },

@@ -5,6 +5,7 @@ import { cn, copyBlob, download } from '~/lib/util';
 import { FILE_TYPES, saveFileAs } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import * as J from './_pdfjs';
+import { pageSizes as pageSizes_ } from './_limits';
 import { MM } from './_pages';
 import { isBackendDown, pdfBackend, type PageRect } from './_backend';
 import { changedValues, type FieldInfo, type FieldValue, type FormValues } from './_forms';
@@ -446,8 +447,9 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const pdf = await J.openPdf(bytes);
-      const pageSizes: Size[] = [];
-      for (let i = 1; i <= pdf.numPages; i++) { const vp = (await pdf.getPage(i)).getViewport({ scale: 1 }); pageSizes.push({ w: vp.width, h: vp.height }); }
+      let pageSizes: Size[];
+      try { pageSizes = await pageSizes_(pdf, 'PDF Studio', (d, n) => setBusy(`Opening: page ${d.toLocaleString('en-US')} of ${n.toLocaleString('en-US')}`)); }
+      catch (e) { void J.closePdf(pdf); throw e; }
       let fields: FieldInfo[] = [];
       try { const [P, F] = await Promise.all([import('./_pdf'), import('./_forms')]); fields = F.listFields(await P.loadDoc(bytes)); } catch { /* a PDF whose form cannot be read is still viewable */ }
       if (docRef.current) void J.closePdf(docRef.current.pdf);

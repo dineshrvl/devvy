@@ -53,18 +53,28 @@ export function SlideFrame({ deck, index, width, className }: { deck: DeckView; 
   const host = useRef<HTMLDivElement>(null);
   const el = deck.rendered?.pages[index];
   const height = (width * deck.px.h) / deck.px.w;
+  // A slide is copied into the page only once it scrolls near the view, so a deck of hundreds of slides
+  // does not hold a copy of every slide in every thumbnail at once.
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     const h = host.current;
-    if (!h || !el) return;
+    if (seen || !h || !el) return;
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: '600px' });
+    io.observe(h);
+    return () => io.disconnect();
+  }, [seen, el]);
+  useEffect(() => {
+    const h = host.current;
+    if (!h || !el || !seen) return;
     const copy = el.cloneNode(true) as HTMLElement;
     copy.style.margin = '0'; copy.style.position = 'absolute'; copy.style.left = '0'; copy.style.top = '0'; copy.style.transformOrigin = '0 0';
     h.replaceChildren(copy);
     return () => { h.replaceChildren(); };
-  }, [el]);
+  }, [el, seen]);
   useEffect(() => {
     const copy = host.current?.firstElementChild as HTMLElement | null;
     if (copy) copy.style.transform = `scale(${width / deck.px.w})`;
-  }, [el, width, deck.px.w]);
+  }, [el, seen, width, deck.px.w]);
   if (!el) {
     const s = deck.slides[index];
     return (
