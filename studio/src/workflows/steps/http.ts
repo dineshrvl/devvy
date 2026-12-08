@@ -126,7 +126,7 @@ export const savedRequestStep: StepKind = {
   kind: 'saved-request', label: 'Saved API request', group: 'api', icon: 'BookmarkCheck',
   description: 'Sends a request saved in the API Client, with its own auth, pre-request and post-response scripts and checks. Variables you set here are laid over the environment for this call.',
   settings: (_step, cat) => [
-    { id: 'request', label: 'Request', kind: 'select', choices: (cat.savedRequests?.() ?? []).map((r) => ({ value: r.id, label: `${r.method} ${r.name}${r.collectionName ? ` (${r.collectionName})` : ''}` })), help: 'Requests saved in the API Client. Save one there first if the list is empty.' },
+    { id: 'request', label: 'Request', kind: 'select', choices: (cat.savedRequests?.() ?? []).map((r) => ({ value: r.id, label: `${r.method} ${r.name}${r.collectionName ? ` (${r.collectionName})` : ''}` })), help: cat.savedRequestsStatus?.() ?? 'Requests saved in the API Client. Save one there first if the list is empty.' },
     { id: 'variables', label: 'Variables for this call', kind: 'textarea', placeholder: 'userId={{inputs.user}}\ntoken={{env.API_TOKEN}}', help: 'One name=value per line. The saved request reads them as {{name}}.' },
     { id: 'commit', label: 'Keep variables its scripts set', kind: 'toggle', default: false },
     { id: 'failOnError', label: 'Fail when a check fails or there is no response', kind: 'toggle', default: true },

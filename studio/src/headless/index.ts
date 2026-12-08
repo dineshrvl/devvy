@@ -5,11 +5,12 @@
  * Built for Node by `npm run build:headless` (vite.headless.config.ts) into one CommonJS file.
  */
 import { setEngine } from '~/platform/engine';
-import { allEntries, allTools, findEntry, searchEntries, type Entry } from '~/core/registry';
+import { allEntries, allTools, searchEntries, type Entry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
 import { CATEGORIES, type Mode, type Output, type Tool } from '~/core/types';
 import { api } from '~/platform/api';
 import { toPlain, plainText, type PlainOutput } from '~/core/plain';
+import { findMode } from '~/workflows/findMode';
 
 export { toPlain, plainText, type PlainOutput };
 
@@ -67,12 +68,7 @@ export function entries(): { slug: string; name: string; tool: string; toolName:
   });
 }
 
-export function findMode(slug: string): { tool: Tool; mode: Mode } | undefined {
-  const e = findEntry(slug);
-  if (!e) return undefined;
-  const mode = e.mode ?? e.tool.modes?.find((m) => m.id === slug) ?? (e.tool.modes?.length === 1 ? e.tool.modes[0] : undefined);
-  return mode ? { tool: e.tool, mode } : undefined;
-}
+export { findMode };
 
 export interface RunRequest { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }
 export type RunReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };
