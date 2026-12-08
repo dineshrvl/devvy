@@ -204,7 +204,14 @@ export default defineTool({
           'The PDF and the passwords you type are sent to your Devvy backend, which does the work. There is no on-device version: if the backend is not running, the tool stops with "Backend not connected".',
         ],
       },
-      run: async (ctx) => post(ctx, 'unlock', oneFile(ctx), { password: ctx.opt.password ?? '' }, '-unlocked') },
+      run: async (ctx) => {
+        const f = oneFile(ctx), password = String(ctx.opt.password ?? '');
+        // A wrong password is an expected outcome: check it here so it never shows up as a failed request.
+        const check = await (await import('./_pdfjs')).passwordCheck(f, password);
+        if (check === 'wrong') throw new Error('That password is not correct.');
+        if (check === 'needed') throw new Error('This PDF is password protected. Enter its current password.');
+        return post(ctx, 'unlock', f, { password }, '-unlocked');
+      } },
 
     { id: 'pdf-restrict', name: 'Restrict', description: 'Let anyone open the PDF but limit printing, copying and editing.', keywords: ['permissions', 'no print', 'no copy'], runsOn: 'backend',
       inputs: [pdf],

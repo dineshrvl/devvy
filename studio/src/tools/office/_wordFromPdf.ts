@@ -6,15 +6,21 @@
 export interface Item { str: string; x: number; y: number; width: number; height: number; bold?: boolean; italic?: boolean; angle?: number }
 export interface Span { text: string; bold?: boolean; italic?: boolean }
 export type Block =
-  | { kind: 'heading'; level: number; spans: Span[]; y: number }
-  | { kind: 'para'; spans: Span[]; y: number; align?: 'center' | 'right' }
-  | { kind: 'list'; ordered: boolean; level: number; spans: Span[]; y: number }
+  | { kind: 'heading'; level: number; spans: Span[]; y: number; rtl?: true }
+  | { kind: 'para'; spans: Span[]; y: number; align?: 'center' | 'right'; rtl?: true }
+  | { kind: 'list'; ordered: boolean; level: number; spans: Span[]; y: number; rtl?: true }
   | { kind: 'table'; rows: string[][]; y: number }
   | { kind: 'image'; src: string; width: number; height: number; y: number }
   | { kind: 'pagebreak'; y: number };
 
-interface Cell { x: number; x2: number; items: Item[] }
-interface Line { y: number; size: number; x: number; x2: number; cells: Cell[]; bottom: number }
+interface Cell { x: number; x2: number; items: Item[]; rtl?: boolean }
+interface Line { y: number; size: number; x: number; x2: number; cells: Cell[]; bottom: number; rtl?: boolean }
+
+const RTL_CHARS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/g, LTR_CHARS = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]/g;
+/** Mostly Hebrew, Arabic or another right-to-left script. */
+export const isRtl = (s: string) => (s.match(RTL_CHARS)?.length ?? 0) > (s.match(LTR_CHARS)?.length ?? 0);
+// Arabic presentation forms (the shaped glyphs some PDFs store) back to ordinary letters, so the text can be searched and edited.
+const unshape = (s: string) => s.replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]+/g, (m) => m.normalize('NFKC'));
 
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 
@@ -39,18 +45,25 @@ export function toLines(items: Item[]): Line[] {
       if (last && it.x - last.x2 <= size * 1.6) { last.items.push(it); last.x2 = Math.max(last.x2, it.x + it.width); }
       else cells.push({ x: it.x, x2: it.x + it.width, items: [it] });
     }
-    const y = Math.min(...row.map((i) => i.y));
-    return { y, size, x: cells[0].x, x2: cells[cells.length - 1].x2, cells, bottom: Math.max(...row.map((i) => i.y + i.height)) };
+    const y = Math.min(...row.map((i) => i.y)), x = cells[0].x, x2 = cells[cells.length - 1].x2;
+    // pdf.js gives each run in reading order but places runs left to right, so a right-to-left line (often one
+    // glyph per run in Arabic) reads backwards. Put its runs and cells back into reading order.
+    if (isRtl(row.map((i) => i.str).join(''))) {
+      for (const c of cells) { c.items.reverse(); c.items = c.items.map((i) => ({ ...i, str: unshape(i.str) })); c.rtl = true; }
+      cells.reverse();
+      return { y, size, x, x2, cells, bottom: Math.max(...row.map((i) => i.y + i.height)), rtl: true };
+    }
+    return { y, size, x, x2, cells, bottom: Math.max(...row.map((i) => i.y + i.height)) };
   });
 }
 
-function spansOf(items: Item[]): Span[] {
+function spansOf(items: Item[], rtl = false): Span[] {
   const out: Span[] = [];
   let prev: Item | null = null;
   for (const it of items) {
     let text = it.str;
     if (prev) {
-      const gap = it.x - (prev.x + prev.width);
+      const gap = rtl ? prev.x - (it.x + it.width) : it.x - (prev.x + prev.width);
       if (gap > Math.max(prev.height, it.height) * 0.15 && !/\s$/.test(prev.str) && !/^\s/.test(text)) text = ` ${text}`;
     }
     const last = out[out.length - 1];
@@ -61,7 +74,7 @@ function spansOf(items: Item[]): Span[] {
   return out;
 }
 const textOfSpans = (s: Span[]) => s.map((x) => x.text).join('');
-const cellText = (c: Cell) => textOfSpans(spansOf(c.items)).replace(/\s+/g, ' ').trim();
+const cellText = (c: Cell) => textOfSpans(spansOf(c.items, c.rtl)).replace(/\s+/g, ' ').trim();
 
 /** Columns of a run of lines: bands of x that some cell covers, separated by white space no cell crosses. */
 export function columnBands(lines: Line[]): [number, number][] {
@@ -132,7 +145,7 @@ export function layoutLines(lines: Line[], pageWidth: number, o: LayoutOptions):
   const flush = () => {
     if (!para) return;
     const first = para.lines[0];
-    const spans = spansOf(para.items);
+    const spans = spansOf(para.items, first.rtl), rtl = first.rtl ? true as const : undefined;
     const text = textOfSpans(spans).replace(/\s+/g, ' ').trim();
     const size = first.size;
     para = null;
@@ -142,7 +155,7 @@ export function layoutLines(lines: Line[], pageWidth: number, o: LayoutOptions):
     let level = size >= body * 1.6 ? 1 : size >= body * 1.3 ? 2 : size >= body * 1.12 ? 3 : 0;
     if (!level && allBold && single && text.length < 90 && !/[.,;:]$/.test(text) && size >= body * 0.98) level = 4;
     if (level && text.length > 200) level = 0;
-    if (level) { blocks.push({ kind: 'heading', level, spans: spans.map((s) => ({ ...s, bold: undefined })), y: first.y }); return; }
+    if (level) { blocks.push({ kind: 'heading', level, spans: spans.map((s) => ({ ...s, bold: undefined })), y: first.y, rtl }); return; }
     const b = BULLET.exec(text), n = b ? null : NUMBER.exec(text);
     if (b || n) {
       const cut = (b ?? n)![0].length;
@@ -157,13 +170,14 @@ export function layoutLines(lines: Line[], pageWidth: number, o: LayoutOptions):
         if (t) rest.push({ ...s, text: t });
       }
       if (rest.length) rest[0] = { ...rest[0], text: rest[0].text.replace(/^\s+/, '') };
-      const level2 = Math.max(0, Math.min(4, Math.round((first.x - left) / 18) - (first.x - left > 30 ? 1 : 0)));
-      blocks.push({ kind: 'list', ordered: !!n, level: level2, spans: rest, y: first.y });
+      const inset = rtl ? right - first.x2 : first.x - left;
+      const level2 = Math.max(0, Math.min(4, Math.round(inset / 18) - (inset > 30 ? 1 : 0)));
+      blocks.push({ kind: 'list', ordered: !!n, level: level2, spans: rest, y: first.y, rtl });
       return;
     }
     const centre = (first.x + first.x2) / 2, mid = (left + right) / 2;
     const align = para === null && single && Math.abs(centre - mid) < 6 && first.x - left > 24 ? 'center' as const : undefined;
-    blocks.push({ kind: 'para', spans, y: first.y, align: align });
+    blocks.push({ kind: 'para', spans, y: first.y, align: align, rtl });
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -197,17 +211,18 @@ export function layoutLines(lines: Line[], pageWidth: number, o: LayoutOptions):
       const prev = para.lines[para.lines.length - 1];
       const gap = l.y - prev.y;
       const sameSize = Math.abs(l.size - prev.size) <= Math.max(0.6, prev.size * 0.06);
-      const full = prev.x2 >= (colRight.get(prev) ?? right) - Math.max(textWidth * 0.18, prev.size * 3);
+      // A right-to-left line is full when it reaches the left edge, and its lines start at the right.
+      const full = prev.rtl ? prev.x <= left + Math.max(textWidth * 0.18, prev.size * 3) : prev.x2 >= (colRight.get(prev) ?? right) - Math.max(textWidth * 0.18, prev.size * 3);
       const isHeading = prev.size >= body * 1.12;
       const marker = BULLET.test(lineText) || NUMBER.test(lineText);
-      const aligned = Math.abs(l.x - prev.x) < prev.size * 3 || l.x > prev.x;
+      const aligned = prev.rtl ? Math.abs(l.x2 - prev.x2) < prev.size * 3 || l.x2 < prev.x2 : Math.abs(l.x - prev.x) < prev.size * 3 || l.x > prev.x;
       if (gap > 0 && gap <= prev.size * 1.55 && sameSize && !marker && (full || isHeading || para.lines.length > 1 && l.x - para.lines[1].x < 2 && full) && (aligned || para.lines.length === 1)) {
         const lastItem = para.items[para.items.length - 1];
         // A word broken with a hyphen at the end of a line is put back together.
         if (/[\p{L}]-$/u.test(lastItem.str) && /^\p{Ll}/u.test(items[0].str)) para.items[para.items.length - 1] = { ...lastItem, str: lastItem.str.slice(0, -1), width: lastItem.width };
         else if (!/\s$/.test(lastItem.str)) para.items.push({ ...items[0], str: ' ', x: lastItem.x + lastItem.width, width: 0, bold: lastItem.bold, italic: lastItem.italic });
         // Positions restart on a new line, so mark the join to stop gap detection across lines.
-        para.items.push(...items.map((it, k) => (k === 0 ? { ...it, x: -1e6 } : it)));
+        para.items.push(...items.map((it, k) => (k === 0 ? { ...it, x: prev.rtl ? 1e6 : -1e6 } : it)));
         para.lines.push(l);
         continue;
       }
@@ -232,14 +247,30 @@ export function bodySizeOf(pages: Item[][]): number {
 export function repeatedEdges(pages: { lines: Line[]; height: number }[]): Set<Line> {
   const out = new Set<Line>();
   if (pages.length < 3) return out;
-  const seen = new Map<string, Line[]>();
-  for (const p of pages) for (const l of p.lines) {
-    const top = l.y < p.height * 0.09, bottom = l.bottom > p.height * 0.92;
-    if (!top && !bottom) continue;
-    const key = `${top ? 't' : 'b'}|${l.cells.map(cellText).join(' ').replace(/\d+/g, '#').toLowerCase()}`;
-    (seen.get(key) ?? seen.set(key, []).get(key)!).push(l);
+  const need = Math.max(2, Math.ceil(pages.length * 0.5));
+  const seen = new Map<string, { l: Line; text: string; margin: boolean }[]>();
+  for (const p of pages) {
+    const body = median(p.lines.map((l) => l.size));
+    for (const l of p.lines) {
+      const top = l.y < p.height * 0.09, bottom = l.bottom > p.height * 0.92;
+      if (!top && !bottom) continue;
+      const text = l.cells.map(cellText).join(' ').toLowerCase();
+      // Running headers whose text changes from page to page (page numbers) sit in the outer margin and are not heading-sized.
+      const margin = (l.y < p.height * 0.06 || l.bottom > p.height * 0.94) && l.size <= body * 1.12;
+      const key = `${top ? 't' : 'b'}|${text.replace(/\d+/g, '#')}`;
+      (seen.get(key) ?? seen.set(key, []).get(key)!).push({ l, text, margin });
+    }
   }
-  for (const ls of seen.values()) if (ls.length >= Math.max(2, Math.ceil(pages.length * 0.5))) ls.forEach((l) => out.add(l));
+  for (const ls of seen.values()) {
+    if (ls.length < need) continue;
+    const exact = new Map<string, number>();
+    for (const x of ls) exact.set(x.text, (exact.get(x.text) ?? 0) + 1);
+    // The same text on most pages is a running header wherever it sits near the edge. A line that only matches
+    // after its numbers are ignored ("Page 2 heading") is dropped only when it is in the outer margin.
+    if (exact.size === 1) { ls.forEach((x) => out.add(x.l)); continue; }
+    const inMargin = ls.filter((x) => x.margin);
+    if (inMargin.length >= need) inMargin.forEach((x) => out.add(x.l));
+  }
   return out;
 }
 
@@ -262,13 +293,13 @@ export function blocksToHtml(blocks: Block[]): string {
       close(depth);
       if (stack.length === depth && stack[depth - 1] !== tag) close(depth - 1);
       if (stack.length === depth) cur += '</li><li>';
-      else { cur += `<${tag}><li>`; stack.push(tag); }
+      else { cur += `<${tag}${b.rtl ? ' dir="rtl"' : ''}><li>`; stack.push(tag); }
       cur += spanHtml(b.spans);
       continue;
     }
     end();
-    if (b.kind === 'heading') out.push(`<h${b.level}>${spanHtml(b.spans)}</h${b.level}>`);
-    else if (b.kind === 'para') out.push(`<p${b.align ? ` style="text-align:${b.align}"` : ''}>${spanHtml(b.spans)}</p>`);
+    if (b.kind === 'heading') out.push(`<h${b.level}${b.rtl ? ' dir="rtl"' : ''}>${spanHtml(b.spans)}</h${b.level}>`);
+    else if (b.kind === 'para') out.push(`<p${b.rtl ? ' dir="rtl"' : ''}${b.align && !(b.rtl && b.align === 'right') ? ` style="text-align:${b.align}"` : ''}>${spanHtml(b.spans)}</p>`);
     else if (b.kind === 'table') out.push(`<table>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`);
     else if (b.kind === 'image') out.push(`<p><img src="${b.src}" width="${Math.round(b.width)}" height="${Math.round(b.height)}"></p>`);
     else out.push('<hr class="page-break">');

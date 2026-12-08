@@ -4,7 +4,7 @@ import { Badge, Button, Empty, Icon, IconButton, Select, Switch, TextInput } fro
 import { cn, copyText, download, formatBytes } from '~/lib/util';
 import { DocFileBar, readClipboard, useDebounced, useDocFile, usePersisted } from '~/tools/text/_kit';
 import { FILE_TYPES } from '~/platform/files';
-import { columnStats, CSV_SAMPLE, delimiterName, toCsv, type ColumnType, type Table } from './_csv';
+import { columnStats, CSV_SAMPLE, delimiterName, looksBinary, NOT_TEXT, toCsv, type ColumnType, type Table } from './_csv';
 import { parseCsvAsync } from './_parse';
 import {
   applyOp, columnMap, computeView, countMatches, detectTypes, EXPORTS, exportTable, filterOps, filterReady, findNext, freshName, isStructural, needsValue,
@@ -74,6 +74,10 @@ export default function CsvStudioView(_: ToolViewProps) {
     abort.current = ac;
     setError(''); setLoading({ progress: 0, rows: 0 });
     try {
+      if (typeof source !== 'string' && looksBinary(new Uint8Array(await source.slice(0, 1024).arrayBuffer()))) {
+        if (strict) throw new Error(NOT_TEXT);
+        setError(NOT_TEXT); return;
+      }
       const p = await parseCsvAsync(source, { header: withHeader, signal: ac.signal, onProgress: (progress, rows) => setLoading({ progress, rows }) });
       if (ac.signal.aborted) { if (strict) throw new Error('Opening was cancelled.'); return; }
       if (!p.columns.length) { setLoading(null); if (strict) throw new Error('That file has no rows.'); setError('That file has no rows.'); return; }

@@ -86,7 +86,7 @@ async function loadPic(src: string, signal?: AbortSignal): Promise<Pic | null> {
 }
 
 interface Style { bold?: boolean; italics?: boolean; strike?: boolean; underline?: boolean; code?: boolean; sup?: boolean; sub?: boolean; link?: string; color?: string; highlight?: boolean }
-interface Env { list?: { ref: 'ul' | 'ol'; level: number; instance: number }; indent: number; quote: boolean; align?: 'left' | 'center' | 'right' | 'both'; cell?: boolean; head?: boolean }
+interface Env { list?: { ref: 'ul' | 'ol'; level: number; instance: number }; indent: number; quote: boolean; align?: 'left' | 'center' | 'right' | 'both'; cell?: boolean; head?: boolean; rtl?: boolean }
 
 const BLOCKS = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'UL', 'OL', 'LI', 'TABLE', 'BLOCKQUOTE', 'PRE', 'HR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'FOOTER', 'MAIN', 'FIGURE', 'FIGCAPTION', 'DL', 'DT', 'DD', 'ASIDE', 'NAV', 'DETAILS', 'SUMMARY', 'ADDRESS', 'FORM', 'FIELDSET', 'CENTER']);
 const hexColor = (v: string | null | undefined): string | undefined => {
@@ -196,6 +196,7 @@ export async function htmlToDocx(html: string, opts: BuildOptions = {}, signal?:
       border: env.quote ? { left: { style: D.BorderStyle.SINGLE, size: 12, color: 'BFBFBF', space: 8 } } : undefined,
       alignment: env.align ? ({ left: D.AlignmentType.LEFT, center: D.AlignmentType.CENTER, right: D.AlignmentType.RIGHT, both: D.AlignmentType.JUSTIFIED } as const)[env.align] : undefined,
       spacing: env.cell ? { before: 40, after: 40 } : undefined,
+      bidirectional: env.rtl || undefined,
       ...extra,
     });
   };
@@ -276,7 +277,8 @@ export async function htmlToDocx(html: string, opts: BuildOptions = {}, signal?:
     const tag = el.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE') return;
     if (breaksBefore(el)) sink.push(new D.Paragraph({ children: [new D.PageBreak()] }));
-    const local: Env = { ...env, align: alignOf(el, env) };
+    const dir = (el.getAttribute('dir') ?? '').toLowerCase();
+    const local: Env = { ...env, align: alignOf(el, env), rtl: dir === 'rtl' ? true : dir === 'ltr' ? false : env.rtl };
     const h = /^H([1-6])$/.exec(tag);
     if (h) {
       const kids = inlineOf(el, s);

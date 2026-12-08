@@ -12,6 +12,8 @@ interface Contents { folders: Folder[]; items: SavedItem[] }
 /** Where a new folder or saved tab goes. */
 interface Target { collectionId: string; folderId: string | null }
 type Draft = (Target & { kind: 'folder' | 'save'; name: string }) | null;
+/** A collection, folder or saved item whose name is being edited in place. */
+type Renaming = { kind: 'collection' | 'folder' | 'item'; id: string; name: string } | null;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
@@ -32,6 +34,7 @@ export function CollectionsPane() {
   const [newName, setNewName] = useState('');
   const [draft, setDraft] = useState<Draft>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Renaming>(null);
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -127,6 +130,21 @@ export function CollectionsPane() {
     toast.success(`Deleted "${it.name}"`);
   });
 
+  const submitRename = (r: NonNullable<Renaming>, collectionId: string) => act('Could not rename', async () => {
+    const name = r.name.trim();
+    if (!name) return;
+    const st = need();
+    if (r.kind === 'collection') { await st.renameCollection(r.id, name); await refresh(); }
+    else if (r.kind === 'folder') { await st.renameFolder(r.id, name); await loadContents(collectionId); }
+    else {
+      // Read the item itself so its saved contents are written back unchanged.
+      const it = await st.getItem(r.id);
+      await st.updateItem(it.id, { name, description: it.description ?? '', tool_id: it.tool_id, tool_data: it.tool_data ?? {}, collection_id: it.collection_id, folder_id: it.folder_id });
+      await loadContents(collectionId);
+    }
+    setRenaming(null);
+  });
+
   const submitDraft = () => act(draft?.kind === 'save' ? 'Could not save tab' : 'Could not create folder', async () => {
     if (!draft) return;
     const name = draft.name.trim();
@@ -206,6 +224,20 @@ export function CollectionsPane() {
     </form>
   );
 
+  /** The name field that takes the place of a row while it is renamed. */
+  const renameRow = (kind: NonNullable<Renaming>['kind'], id: string, collectionId: string) => renaming && renaming.kind === kind && renaming.id === id && (
+    <form className="flex h-7 items-center gap-1 pl-1 pr-1" onSubmit={(e) => { e.preventDefault(); void submitRename(renaming, collectionId); }}>
+      <TextInput autoFocus value={renaming.name} aria-label={`New ${kind === 'item' ? 'saved item' : kind} name`} className="h-6"
+        onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(null); }} />
+      <Button type="submit" variant="primary" className="h-6 px-2" disabled={!renaming.name.trim()}>Rename</Button>
+      <IconButton label="Cancel" icon="X" size={13} className="h-6 w-6" onClick={() => setRenaming(null)} />
+    </form>
+  );
+  const renameButton = (kind: NonNullable<Renaming>['kind'], id: string, name: string) => (
+    <IconButton label={`Rename ${kind === 'item' ? 'saved item' : kind}`} icon="Pencil" size={13} className="h-6 w-6" onClick={() => { setConfirming(null); setRenaming({ kind, id, name }); }} />
+  );
+
   const confirmRow = (id: string, label: string, onYes: () => void) => confirming === id && (
     <div className="mb-1 ml-2 mr-1 flex items-center gap-1 rounded-md border border-danger/30 bg-danger/5 px-2 py-1 text-2xs text-fg-muted">
       <span className="min-w-0 flex-1">{label}</span>
@@ -214,8 +246,9 @@ export function CollectionsPane() {
     </div>
   );
 
-  const rowActions = (t: Target, deleteId: string, deleteLabel: string) => (
+  const rowActions = (t: Target, deleteId: string, deleteLabel: string, rename: ReactNode) => (
     <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+      {rename}
       <IconButton label={saveHint} icon="BookmarkPlus" size={13} className="h-6 w-6" disabled={!savable}
         onClick={() => { expand(t.collectionId, t.folderId); setDraft({ ...t, kind: 'save', name: activeName }); }} />
       <IconButton label="New folder" icon="FolderPlus" size={13} className="h-6 w-6"
@@ -230,7 +263,7 @@ export function CollectionsPane() {
     const isOpenHere = !!activeSavedItem && activeSavedItem === it.id;
     return (
       <div key={it.id}>
-        <div className={cn('group flex h-7 items-center rounded-md pl-2 pr-1 text-xs transition-colors',
+        {renameRow('item', it.id, it.collection_id) || <div className={cn('group flex h-7 items-center rounded-md pl-2 pr-1 text-xs transition-colors',
           isOpenHere ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg', !tool && 'opacity-60')}>
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => void openItem(it)}
             title={tool ? `Open in ${tool.name}` : `Saved from ${it.tool_id}, which is not available in this version`}>
@@ -241,9 +274,10 @@ export function CollectionsPane() {
           <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
             {isOpenHere && activeTab && <IconButton label="Update with the tab's current contents" icon="Save" size={13} className="h-6 w-6"
               onClick={() => void updateItem(it, activeTab.id)} />}
+            {renameButton('item', it.id, it.name)}
             <IconButton label="Delete saved item" icon="Trash2" size={13} className="h-6 w-6 hover:!text-danger" onClick={() => setConfirming(it.id)} />
           </span>
-        </div>
+        </div>}
         {confirmRow(it.id, `Delete "${it.name}"?`, () => void deleteItem(it))}
       </div>
     );
@@ -261,14 +295,14 @@ export function CollectionsPane() {
           const isOpen = open.has(f.id);
           return (
             <div key={f.id}>
-              <div className="group flex h-7 items-center rounded-md pl-1 pr-1 text-xs text-fg-muted transition-colors hover:bg-raised hover:text-fg">
+              {renameRow('folder', f.id, c.id) || <div className="group flex h-7 items-center rounded-md pl-1 pr-1 text-xs text-fg-muted transition-colors hover:bg-raised hover:text-fg">
                 <button type="button" aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => toggle(f.id, c.id)}>
                   <Icon name="ChevronRight" size={12} className={cn('shrink-0 text-fg-subtle transition-transform', isOpen && 'rotate-90')} />
                   <Icon name={isOpen ? 'FolderOpen' : 'Folder'} size={13} className="shrink-0 text-fg-subtle" />
                   <span className="truncate">{f.name}</span>
                 </button>
-                {rowActions({ collectionId: c.id, folderId: f.id }, f.id, 'Delete folder')}
-              </div>
+                {rowActions({ collectionId: c.id, folderId: f.id }, f.id, 'Delete folder', renameButton('folder', f.id, f.name))}
+              </div>}
               {confirmRow(f.id, `Delete "${f.name}" and everything in it?`, () => void deleteFolder(f))}
               {isOpen && <div className="mb-1 ml-[11px] border-l border-line pl-1">{renderLevel(c, data, f.id, new Set(seen).add(f.id))}</div>}
             </div>
@@ -312,15 +346,15 @@ export function CollectionsPane() {
           const data = contents[c.id];
           return (
             <div key={c.id} className="mb-0.5">
-              <div className="group flex h-8 items-center rounded-md pl-1.5 pr-1 text-xs font-medium text-fg hover:bg-raised">
+              {renameRow('collection', c.id, c.id) || <div className="group flex h-8 items-center rounded-md pl-1.5 pr-1 text-xs font-medium text-fg hover:bg-raised">
                 <button type="button" aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => toggle(c.id)} title={c.description || c.name}>
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent"><Icon name="Bookmark" size={12} strokeWidth={2} /></span>
                   <span className="truncate">{c.name}</span>
                 </button>
-                {rowActions({ collectionId: c.id, folderId: null }, c.id, 'Delete collection')}
+                {rowActions({ collectionId: c.id, folderId: null }, c.id, 'Delete collection', renameButton('collection', c.id, c.name))}
                 {data && <span className="ml-1 font-mono text-[10px] font-normal text-fg-subtle group-focus-within:hidden group-hover:hidden">{data.items.length}</span>}
                 <Icon name="ChevronRight" size={13} className={cn('ml-1 shrink-0 text-fg-subtle transition-transform', isOpen && 'rotate-90')} />
-              </div>
+              </div>}
               {confirmRow(c.id, `Delete "${c.name}" with its folders and saved items?`, () => void deleteCollection(c))}
               {isOpen && (
                 <div className="mb-1.5 ml-[13px] border-l border-line pl-1">

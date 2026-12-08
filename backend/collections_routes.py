@@ -40,6 +40,10 @@ class FolderCreate(BaseModel):
     parent_folder_id: Optional[str] = None
 
 
+class Rename(BaseModel):
+    name: str
+
+
 class SavedItemCreate(BaseModel):
     name: str
     description: str = ""
@@ -176,6 +180,21 @@ async def delete_collection(collection_id: str, user: str = Depends(desktop_user
     return {"message": "Collection deleted"}
 
 
+@router.put("/collections/{collection_id}/name")
+async def rename_collection(collection_id: str, body: Rename, user: str = Depends(desktop_user)):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="A collection needs a name")
+
+    def run(con):
+        n = con.execute("UPDATE collections SET name = ? WHERE id = ? AND user_id = ?", (name, collection_id, user)).rowcount
+        return _one(con, "SELECT * FROM collections WHERE id = ?", (collection_id,)) if n else None
+    col = _q(run)
+    if not col:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    return col
+
+
 @router.post("/folders/create")
 async def create_folder(body: FolderCreate, user: str = Depends(desktop_user)):
     fid = str(uuid.uuid4())
@@ -206,6 +225,21 @@ async def delete_folder(folder_id: str, user: str = Depends(desktop_user)):
     if not _q(run):
         raise HTTPException(status_code=404, detail="Folder not found")
     return {"message": "Folder deleted"}
+
+
+@router.put("/folders/{folder_id}/name")
+async def rename_folder(folder_id: str, body: Rename, user: str = Depends(desktop_user)):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="A folder needs a name")
+
+    def run(con):
+        n = con.execute("UPDATE folders SET name = ? WHERE id = ? AND user_id = ?", (name, folder_id, user)).rowcount
+        return _one(con, "SELECT * FROM folders WHERE id = ?", (folder_id,)) if n else None
+    f = _q(run)
+    if not f:
+        raise HTTPException(status_code=404, detail="Folder not found")
+    return f
 
 
 @router.post("/saved-items/create")

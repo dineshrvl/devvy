@@ -32,10 +32,12 @@ export interface CollectionsStore {
   listCollections(): Promise<Collection[]>;
   createCollection(input: CollectionInput): Promise<Collection>;
   deleteCollection(id: string): Promise<void>;
+  renameCollection(id: string, name: string): Promise<Collection>;
   listFolders(collectionId: string): Promise<Folder[]>;
   createFolder(input: FolderInput): Promise<Folder>;
   /** Removes the folder, its sub-folders and every item in them. */
   deleteFolder(id: string): Promise<void>;
+  renameFolder(id: string, name: string): Promise<Folder>;
   listItems(collectionId: string): Promise<SavedItem[]>;
   getItem(id: string): Promise<SavedItem>;
   createItem(input: SavedItemInput): Promise<SavedItem>;
@@ -150,6 +152,11 @@ export function createLocalStore(backend: LocalBackend): LocalStore {
       await backend.del('folders', (await foldersOf(id)).map((f) => f.id));
       await backend.del('collections', [id]);
     },
+    async renameCollection(id, name) {
+      const c = { ...(await must<Collection>('collections', id, 'Collection')), name };
+      await backend.put('collections', c);
+      return c;
+    },
     listFolders: foldersOf,
     async createFolder({ collection_id, name, parent_folder_id }) {
       await checkPlace(collection_id, parent_folder_id ?? null);
@@ -168,6 +175,11 @@ export function createLocalStore(backend: LocalBackend): LocalStore {
       }
       await backend.del('items', (await itemsOf(root.collection_id)).filter((i) => i.folder_id && gone.has(i.folder_id)).map((i) => i.id));
       await backend.del('folders', [...gone]);
+    },
+    async renameFolder(id, name) {
+      const f = { ...(await must<Folder>('folders', id, 'Folder')), name };
+      await backend.put('folders', f);
+      return f;
     },
     listItems: itemsOf,
     getItem: (id) => must<SavedItem>('items', id, 'Saved item'),
@@ -216,9 +228,11 @@ export const backendStore: CollectionsStore = {
   async listCollections() { return (await api.json<{ collections?: Collection[] }>('GET', '/collections/list')).collections ?? []; },
   createCollection: ({ name, description }) => api.json<Collection>('POST', '/collections/create', { name, description: description ?? '' }),
   async deleteCollection(id) { await api.json('DELETE', `/collections/${id}`); },
+  renameCollection: (id, name) => api.json<Collection>('PUT', `/collections/${id}/name`, { name }),
   async listFolders(collectionId) { return (await api.json<{ folders?: Folder[] }>('GET', `/folders/list/${collectionId}`)).folders ?? []; },
   createFolder: (input) => api.json<Folder>('POST', '/folders/create', input),
   async deleteFolder(id) { await api.json('DELETE', `/folders/${id}`); },
+  renameFolder: (id, name) => api.json<Folder>('PUT', `/folders/${id}/name`, { name }),
   async listItems(collectionId) { return (await api.json<{ items?: SavedItem[] }>('GET', `/saved-items/list/${collectionId}`)).items ?? []; },
   getItem: (id) => api.json<SavedItem>('GET', `/saved-items/${id}`),
   createItem: (input) => api.json<SavedItem>('POST', '/saved-items/create', { description: '', ...input }),

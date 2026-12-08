@@ -130,6 +130,9 @@ export async function convertFile(ctx: Pick<RunContext, 'opt' | 'signal'>, f: Fi
   return { blob: r.blob, rows };
 }
 
+// iPhone photos: Image Converter takes them, so the JPG modes do too (convertFile sends HEIC to the backend).
+export const HEIC_ACCEPT = 'image/heic,image/heif,.heic,.heif,.hif';
+
 function convert(id: string, name: string, description: string, accept: string, fixed?: string, keywords?: string[]): Mode {
   return {
     id, name, description, keywords,
@@ -286,9 +289,9 @@ export default defineTool({
   modes: withHelp([
     convert('image-convert', 'Any format', `Open PNG, JPG, WebP, AVIF, JPEG XL, GIF, BMP, SVG, TIFF or HEIC and save it as PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP or ICO. ${first} ${ENGINES}`, IMAGE_ACCEPT, undefined, ['heic', 'svg', 'tiff', 'avif', 'jxl', 'jpeg xl', 'iphone photo']),
     convert('png-to-jpg', 'PNG to JPG', 'Transparent areas are filled with the background colour you choose.', 'image/png,.png', 'jpg', ['jpeg']),
-    convert('jpg-to-png', 'JPG to PNG', 'Lossless PNG copy of a JPEG.', 'image/jpeg,.jpg,.jpeg', 'png', ['jpeg']),
+    convert('jpg-to-png', 'JPG to PNG', 'Lossless PNG copy of a JPEG. iPhone HEIC photos are accepted too, decoded by the backend.', `image/jpeg,.jpg,.jpeg,${HEIC_ACCEPT}`, 'png', ['jpeg', 'heic']),
     convert('png-to-webp', 'PNG to WebP', 'Smaller WebP file that keeps transparency. An animated PNG becomes an animated WebP when the backend is running.', 'image/png,image/apng,.png,.apng', 'webp'),
-    convert('jpg-to-webp', 'JPG to WebP', 'WebP is usually smaller than JPEG at the same visual quality.', 'image/jpeg,.jpg,.jpeg', 'webp', ['jpeg']),
+    convert('jpg-to-webp', 'JPG to WebP', 'WebP is usually smaller than JPEG at the same visual quality. iPhone HEIC photos are accepted too, decoded by the backend.', `image/jpeg,.jpg,.jpeg,${HEIC_ACCEPT}`, 'webp', ['jpeg', 'heic']),
     convert('webp-to-png', 'WebP to PNG', 'Lossless PNG copy of a WebP image. An animated WebP becomes an animated PNG (APNG) when the backend is running; otherwise the first frame is saved.', 'image/webp,.webp', 'png'),
     convert('webp-to-jpg', 'WebP to JPG', 'JPEG copy of a WebP image. JPEG holds one picture, so an animated WebP gives its first frame.', 'image/webp,.webp', 'jpg', ['jpeg']),
     convert('avif-to-png', 'AVIF to PNG', 'Lossless PNG copy of an AVIF image.', 'image/avif,.avif', 'png'),

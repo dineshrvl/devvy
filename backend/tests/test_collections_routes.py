@@ -77,3 +77,17 @@ def test_reads_collections_saved_by_earlier_versions(env):
     assert c.get("/api/folders/list/c1").json()["folders"][0]["created_at"] == "2025-03-01T10:20:31"
     items = c.get("/api/saved-items/list/c1").json()["items"]
     assert items[0]["tool_data"] == {"a": [1, 2]} and "data" not in items[0]
+
+
+def test_rename_collection_and_folder(env):
+    c, _ = env
+    col = c.post("/api/collections/create", json={"name": "API", "description": "d"}).json()
+    f = c.post("/api/folders/create", json={"name": "top", "collection_id": col["id"], "parent_folder_id": None}).json()
+    r = c.put(f"/api/collections/{col['id']}/name", json={"name": "  Payments  "})
+    assert r.status_code == 200 and r.json()["name"] == "Payments" and r.json()["description"] == "d"
+    assert c.get("/api/collections/list").json()["collections"][0]["name"] == "Payments"
+    assert c.put(f"/api/folders/{f['id']}/name", json={"name": "Refunds"}).json()["name"] == "Refunds"
+    assert c.get(f"/api/folders/list/{col['id']}").json()["folders"][0]["name"] == "Refunds"
+    assert c.put(f"/api/folders/{f['id']}/name", json={"name": " "}).status_code == 400
+    assert c.put("/api/collections/nope/name", json={"name": "x"}).status_code == 404
+    assert c.put("/api/folders/nope/name", json={"name": "x"}).status_code == 404

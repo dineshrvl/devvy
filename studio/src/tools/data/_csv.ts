@@ -35,6 +35,19 @@ export function buildParsed(data: string[][], delimiter: string, errors: Parsed[
 }
 
 /** Parse CSV text into a header and rows of strings. Rows are padded to the header width; uneven rows are reported in `ragged`. */
+export const NOT_TEXT = 'This looks like a binary file, not CSV/TSV text. Choose a .csv, .tsv or .txt file.';
+/** True when the start of a file is not text: a NUL byte, or many control characters (images, archives, spreadsheets). */
+export function looksBinary(head: Uint8Array): boolean {
+  const b = head.subarray(0, 1024);
+  if ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff)) return false; // UTF-16 text
+  let control = 0;
+  for (const c of b) {
+    if (c === 0) return true;
+    if ((c < 0x20 && c !== 9 && c !== 10 && c !== 13 && c !== 12) || c === 0x7f) control++;
+  }
+  return b.length > 0 && control / b.length > 0.1;
+}
+
 export function parseCsv(text: string, o: ParseOptions = {}): Parsed {
   const delimiter = o.delimiter && o.delimiter !== 'auto' ? DELIMITERS[o.delimiter] ?? o.delimiter : '';
   const res = Papa.parse<string[]>(text.replace(/^\uFEFF/, '').replace(/\r?\n$/, ''), { delimiter, skipEmptyLines: o.keepEmptyRows ? false : 'greedy', header: false });

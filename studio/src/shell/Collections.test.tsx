@@ -77,4 +77,45 @@ describe('CollectionsPane without a backend', () => {
     expect(host.textContent).not.toContain('Loading…');
     expect(host.querySelector('input[aria-label="Folder name"]')).not.toBeNull();
   });
+
+  it('renames a collection, a folder and a saved item, and keeps the new names', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    const { useStore } = await import('~/state/store');
+    const { CollectionsPane } = await import('./Collections');
+    const { localStore } = await import('~/collections/store');
+    useStore.getState().set({ backendUp: false });
+    const st = localStore();
+    const col = await st.createCollection({ name: 'Alpha' });
+    const folder = await st.createFolder({ collection_id: col.id, name: 'Drafts', parent_folder_id: null });
+    await st.createItem({ name: 'Get users', tool_id: 'rest', tool_data: { url: 'https://x' }, collection_id: col.id, folder_id: null });
+    const mount = async () => {
+      host = document.createElement('div'); document.body.appendChild(host);
+      root = createRoot(host);
+      await act(async () => { root!.render(<Tooltip.Provider><CollectionsPane /></Tooltip.Provider>); });
+      await settle();
+    };
+    const rowOf = (text: string) => [...host.querySelectorAll('div.group')].find((d) => d.textContent?.includes(text))!;
+    const rename = async (text: string, label: string, to: string) => {
+      await act(async () => { rowOf(text).querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click(); });
+      const input = host.querySelector<HTMLInputElement>('input[aria-label^="New "]')!;
+      expect(input.value).toBe(text);
+      await act(async () => { typeInto(input, to); });
+      await act(async () => { input.form!.requestSubmit(); });
+      await settle();
+    };
+    await mount();
+    await rename('Alpha', 'Rename collection', 'Omega');
+    await act(async () => { [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Omega'))!.click(); });
+    await settle();
+    await rename('Drafts', 'Rename folder', 'Final');
+    await rename('Get users', 'Rename saved item', 'List users');
+    // Stored, not only shown: a fresh pane reads the new names.
+    act(() => root?.unmount()); host.remove();
+    await mount();
+    expect(host.textContent).toContain('Omega');
+    expect(host.textContent).not.toContain('Alpha');
+    expect((await st.listFolders(col.id)).find((f) => f.id === folder.id)?.name).toBe('Final');
+    const items = await st.listItems(col.id);
+    expect(items.map((i) => [i.name, i.tool_data])).toEqual([['List users', { url: 'https://x' }]]);
+  });
 });
