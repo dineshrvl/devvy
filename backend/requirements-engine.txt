@@ -24,6 +24,8 @@ httpx[http2]>=0.27
 socksio>=1.0
 # Studio tool routes (/api/studio/*). Versions are the ones the desktop build ships (THIRD_PARTY_PYTHON.json).
 pillow>=13.0.0
+# HEIC/HEIF photos (studio/image_routes.py _open); without it the engine needs sips, ffmpeg or heif-convert.
+pillow-heif>=1.9.0
 pikepdf>=10.13.0
 pypdf>=7.2.0
 pyhanko>=0.38.2
