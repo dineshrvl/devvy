@@ -192,8 +192,11 @@ export function OutputPane({ title = 'Output', client, result, error, busy, lang
         <IconButton label="Copy" icon="Copy" disabled={!has} onClick={copy} />
         <IconButton label={`Download ${filename}`} icon="Download" disabled={!has} onClick={save} />
       </>}>
-        {busy && <span className="text-2xs text-fg-subtle">Working...</span>}
-        {head}
+        {/* Scrolls in a narrow tab instead of running under the Copy and Download buttons. */}
+        <div className="scroll-thin flex min-w-0 flex-1 items-center gap-2 overflow-x-auto" data-testid="output-head">
+          {busy && <span className="shrink-0 text-2xs text-fg-subtle">Working...</span>}
+          {head}
+        </div>
       </PaneHead>
       {has && result!.truncated && (
         <div className="shrink-0 border-b border-line bg-raised px-3 py-1 text-2xs text-fg-muted">
