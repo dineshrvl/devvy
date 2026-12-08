@@ -13,6 +13,7 @@ import { ToolPanel } from './toolPanel';
 import { plainFiles, plainText, type PlainOutput } from './protocol';
 import { settings, type ResultAction } from './settings';
 import { ACCESS_KEY, allowedOnly, blockedText, roleAllows, type ToolAccessRule } from './access';
+import { textModeFor } from './browse';
 
 const accessRule = (context: vscode.ExtensionContext) => context.globalState.get<ToolAccessRule>(ACCESS_KEY);
 
@@ -115,8 +116,15 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   const editor = vscode.window.activeTextEditor;
   if (!editor) { void vscode.window.showInformationMessage('Open a file and select some text to run a Devvy tool on it.'); return undefined; }
   let mode: TextMode | undefined;
-  if (slug) mode = loadCore().textModes().find((m) => m.id === slug);
-  else mode = await pickTool(context);
+  if (slug) {
+    const found = textModeFor(loadCore().textModes(), slug);
+    if (Array.isArray(found)) {
+      // A screen (the tool browser's rows) with several text modes: ask which one.
+      const pick = await vscode.window.showQuickPick(found.map((m) => ({ label: m.name, description: m.description, mode: m })), { placeHolder: 'Run which tool on the selection?', matchOnDescription: true });
+      if (!pick) return undefined;
+      mode = pick.mode;
+    } else mode = found;
+  } else mode = await pickTool(context);
   if (!mode) { if (slug) void vscode.window.showErrorMessage(`Devvy has no text tool called "${slug}".`); return undefined; }
   const rule = accessRule(context);
   if (rule && !roleAllows(rule, mode)) { void vscode.window.showWarningMessage(`${mode.name}: ${blockedText(rule)}`); return undefined; }

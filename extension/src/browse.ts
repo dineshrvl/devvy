@@ -3,7 +3,7 @@
  * opened tools (kept in the extension's global state), and each tool's icon file. Kept free of the
  * `vscode` module so it can be tested on its own.
  */
-import type { EntryInfo } from './core';
+import type { EntryInfo, TextMode } from './core';
 
 export const FAVORITES_KEY = 'devvy.favoriteTools';
 export const RECENT_OPENED_KEY = 'devvy.recentlyOpenedTools';
@@ -74,4 +74,15 @@ export const iconFile = (icon: string, hue: number, theme: 'light' | 'dark') => 
 /** A tree row's context value: what its menus offer (package.json, view/item/context). */
 export function toolContext(o: { text: boolean; fav: boolean }): string {
   return ['devvyTool', o.text ? 'text' : '', o.fav ? 'fav' : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * The text mode Run on selection uses for a slug: the mode itself, or for a screen (the tool
+ * browser's rows) its only text mode, or the list to choose from when it has several.
+ */
+export function textModeFor(modes: TextMode[], slug: string): TextMode | TextMode[] | undefined {
+  const exact = modes.find((m) => m.id === slug);
+  if (exact) return exact;
+  const of = modes.filter((m) => m.tool === slug);
+  return of.length === 1 ? of[0] : of.length ? of : undefined;
 }

@@ -112,14 +112,12 @@ export class EngineManager implements vscode.Disposable {
       }
     }
     if (!interactive) return undefined;
-    // The download size from the release manifest when it answers quickly; kept for setup().
-    const manifest = await fetchManifest(3000).catch(() => undefined);
-    let size: number | undefined;
-    try { size = pickAsset(manifest).asset.size; } catch { /* unknown: say about 100 MB */ }
+    // Nothing is fetched before the user agrees (the release manifest is read by setup()), so the
+    // size shown is the usual one.
     const pick = await vscode.window.showInformationMessage(
-      `Devvy needs its engine for this tool (${sizeLabel(size)}, runs only on this computer). Set it up?`, 'Set up', 'Not now');
+      `Devvy needs its engine for this tool (${sizeLabel(undefined)}, runs only on this computer). Set it up?`, 'Set up', 'Not now');
     if (pick !== 'Set up') return undefined;
-    return this.setup(manifest);
+    return this.setup();
   }
 
   /**
