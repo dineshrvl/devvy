@@ -93,8 +93,8 @@ Then open the signed file with **Settings > Tool access > Import policy**. A sig
   `devvy-studio-toolpolicy-v1.`, so a tool pack or licence signature can never pass as a policy);
 - sets the roles, which cannot be edited on the device; the roles are read from the signed token again
   at every start, so editing the stored roles has no effect;
-- fixes the active role, unless the signed policy comes with an admin lock, in which case whoever has
-  the PIN can switch between the policy's roles;
+- fixes the active role to the one it names, also read from the token at every start (to use another
+  role, sign a policy edition for it);
 - is replaced only by a **newer version** of the same policy id, signed with the same key;
 - can be taken off with the admin PIN when it came with a lock; without a lock it stays until a newer
   edition replaces it (or the device's storage is cleared, see the lock note above).

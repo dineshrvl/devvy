@@ -185,7 +185,7 @@ describe('signed company policy', () => {
     expect(await recheckSigned()).toBe('ok');
     expect(activeRole(useStore.getState().access).mode).toBe('block');
   });
-  it('with a lock in the policy, the PIN switches roles and can remove it', async () => {
+  it('with a lock in the policy, the role stays fixed and the PIN can remove the policy', async () => {
     const k = await keypair();
     usePacks.setState({ orgKeys: { 'acme-1': k.pub } });
     useLicence.setState({ status: status('enterprise') });
@@ -194,7 +194,11 @@ describe('signed company policy', () => {
     expect(() => setActiveRole('it')).toThrow(AccessLocked);
     await expect(setPin('0000')).rejects.toThrow(AccessLocked);
     await unlock('1357');
-    setActiveRole('it');
+    expect(() => setActiveRole('it')).toThrow(/fixes the role/);
+    // A role switched in storage is put back from the token at start.
+    useStore.setState({ access: { ...useStore.getState().access, activeRole: 'it' } });
+    expect(await recheckSigned()).toBe('ok');
+    expect(useStore.getState().access.activeRole).toBe('staff');
     await expect(setPin('0000')).rejects.toThrow(/came with your company/);
     removeSignedPolicy();
     expect(useStore.getState().access.signed).toBeUndefined();
