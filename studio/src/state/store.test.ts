@@ -28,3 +28,15 @@ describe('secret option values', () => {
     expect(useStore.getState().tabs.find((t) => t.id === tab.id)!.values[modeId].opt.key).toBe('hmac-signing-key');
   });
 });
+
+describe('recent tools', () => {
+  it('lists a screen once, whichever of its names opened it', () => {
+    useStore.setState({ recents: [], tabs: [], activeTabId: null });
+    const s = useStore.getState();
+    s.openEntry('csv-studio'); // the alias "CSV studio"
+    s.openEntry('jwt-decoder');
+    s.openEntry('jwt-generator');
+    s.openEntry('csv-grid'); // CSV Studio itself
+    expect(useStore.getState().recents).toEqual(['csv-grid', 'jwt-generator', 'jwt-decoder']);
+  });
+});

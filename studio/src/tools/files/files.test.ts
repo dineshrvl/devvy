@@ -108,6 +108,16 @@ describe('zip', () => {
     expect(await (await opened.extract(null, { password: 'pw' }))[0].blob.text()).toBe('legacy');
     await opened.close();
   });
+  it('names the file and says what to do when an added file can no longer be read', async () => {
+    // What the browser gives for a picked file that was deleted or changed on disk after it was added.
+    class GoneBlob extends Blob {
+      override stream(): ReturnType<Blob['stream']> { return new ReadableStream({ pull(c) { c.error(new TypeError('network error')); } }); }
+      override async arrayBuffer(): Promise<ArrayBuffer> { throw new DOMException('The requested file could not be read', 'NotReadableError'); }
+      override slice(): Blob { return new GoneBlob(['gone']); }
+    }
+    await expect(packZip([{ path: 'ok.txt', data: new Blob(['fine']) }, { path: 'docs/notes.txt', data: new GoneBlob(['gone']) }]))
+      .rejects.toThrow(/"docs\/notes\.txt" could not be read\. It may have been moved, changed or deleted/);
+  });
   it('streams files from blobs, keeps folder structure and empty folders, and reports progress', async () => {
     const seen: number[] = [];
     const blob = await packZip([{ path: 'site/index.html', data: new Blob(['<h1>hi</h1>']), modified: Date.UTC(2026, 2, 5) }, { path: 'site/img/logo.svg', data: new Blob(['<svg/>']) }],

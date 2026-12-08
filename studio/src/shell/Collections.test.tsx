@@ -48,4 +48,33 @@ describe('CollectionsPane without a backend', () => {
     expect(host.textContent).toContain('Scratch');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('loads a closed collection when "New folder" is pressed on it, instead of showing "Loading…" for ever', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    const { useStore } = await import('~/state/store');
+    const { CollectionsPane } = await import('./Collections');
+    useStore.getState().set({ backendUp: false });
+    const mount = async () => {
+      host = document.createElement('div'); document.body.appendChild(host);
+      root = createRoot(host);
+      await act(async () => { root!.render(<Tooltip.Provider><CollectionsPane /></Tooltip.Provider>); });
+      await settle();
+    };
+    await mount();
+    const newBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('New collection'))!;
+    await act(async () => { newBtn.click(); });
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Collection name"]')!;
+    await act(async () => { typeInto(input, 'Later'); });
+    await act(async () => { input.form!.requestSubmit(); });
+    await settle();
+    // Next visit: the collection is listed but closed, its contents not loaded yet.
+    act(() => root?.unmount()); host.remove();
+    await mount();
+    expect(host.textContent).toContain('Later');
+    const folderBtn = host.querySelector<HTMLButtonElement>('button[aria-label="New folder"]')!;
+    await act(async () => { folderBtn.click(); });
+    await settle();
+    expect(host.textContent).not.toContain('Loading…');
+    expect(host.querySelector('input[aria-label="Folder name"]')).not.toBeNull();
+  });
 });

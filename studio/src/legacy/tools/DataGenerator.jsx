@@ -37,7 +37,7 @@ function saveTemplates(list) {
 const cleanFields = (fields) => fields.map(({ id, name, type, opts, nullPct }) => ({ id, name, type, opts, nullPct }));
 
 function Labeled({ label, children, className }) {
-  return <label className={cn('flex max-w-full items-center gap-1.5 text-xs text-fg-muted [&>input]:min-w-0', className)}><span className="whitespace-nowrap">{label}</span>{children}</label>;
+  return <label className={cn('flex max-w-full items-center gap-1.5 text-xs text-fg-muted [&>*:last-child]:min-w-0', className)}><span className="whitespace-nowrap">{label}</span>{children}</label>;
 }
 
 function FieldRow({ field, index, count, onChange, onRemove, onMove, onDuplicate }) {
@@ -49,7 +49,8 @@ function FieldRow({ field, index, count, onChange, onRemove, onMove, onDuplicate
         onChange={(e) => onChange({ ...field, name: e.target.value })} />
       <Select className="w-48" value={type.id} choices={TYPE_CHOICES}
         onChange={(v) => onChange({ ...field, type: v, opts: defaultOpts(v) })} />
-      <div className="flex max-w-full flex-1 flex-wrap items-center gap-1.5">
+      {/* At least 20rem wide, so in a narrow pane the options move to a line of their own instead of running under "Null %". */}
+      {type.opts.length > 0 && <div data-role="field-options" className="flex min-w-[min(100%,20rem)] flex-1 flex-wrap items-center gap-1.5">
         {type.opts.map((o) => (
           <Labeled key={o.id} label={o.label}>
             {o.kind === 'select'
@@ -59,7 +60,7 @@ function FieldRow({ field, index, count, onChange, onRemove, onMove, onDuplicate
                   className={cn(o.kind === 'number' ? 'w-20' : o.id === 'template' || o.id === 'formula' || o.id === 'values' || o.id === 'pattern' ? 'w-64 font-mono' : 'w-28')} />}
           </Labeled>
         ))}
-      </div>
+      </div>}
       <Labeled label="Null %">
         <TextInput type="number" min="0" max="100" value={field.nullPct ?? 0} className="w-14"
           onChange={(e) => onChange({ ...field, nullPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />

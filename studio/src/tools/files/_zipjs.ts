@@ -29,6 +29,8 @@ export interface PackOptions {
 const MIN_DATE = new Date(1980, 0, 1).getTime(), MAX_DATE = new Date(2099, 11, 31).getTime();
 // Checked with isView, not instanceof: typed arrays made in another realm (a worker, an iframe) are still bytes.
 const isBytes = (d: Blob | Uint8Array): d is Uint8Array => ArrayBuffer.isView(d);
+/** The errors a browser gives when a picked file can no longer be read. */
+const unreadable = (e: unknown) => { const x = e as Error | undefined; return x?.name === 'NotReadableError' || x?.name === 'NotFoundError' || /network error|could not be read/i.test(x?.message ?? ''); };
 const sizeOf = (d: Blob | Uint8Array) => (isBytes(d) ? d.length : d.size);
 
 async function lib() {
@@ -62,10 +64,18 @@ export async function packZip(items: PackItem[], o: PackOptions = {}): Promise<B
       if (o.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
       const it = items[i], size = sizeOf(it.data);
       const reader = isBytes(it.data) ? new zip.Uint8ArrayReader(it.data) : new zip.BlobReader(it.data);
-      await writer.add(names[i], reader, {
-        lastModDate: new Date(Math.min(MAX_DATE, Math.max(MIN_DATE, it.modified ?? Date.now()))), signal: o.signal,
-        onprogress: async (d: number) => { o.onProgress?.(done + Math.min(d, size), total, names[i]); },
-      });
+      try {
+        await writer.add(names[i], reader, {
+          lastModDate: new Date(Math.min(MAX_DATE, Math.max(MIN_DATE, it.modified ?? Date.now()))), signal: o.signal,
+          onprogress: async (d: number) => { o.onProgress?.(done + Math.min(d, size), total, names[i]); },
+        });
+      } catch (e) {
+        // A file that was moved, changed or deleted after it was added fails with a bare "network error" or NotReadableError.
+        if (!isBytes(it.data) && !o.signal?.aborted && (e as Error)?.name !== 'AbortError' && unreadable(e)) {
+          throw new Error(`"${it.path}" could not be read. It may have been moved, changed or deleted after it was added: remove it or add it again.`);
+        }
+        throw e;
+      }
       done += size;
       o.onProgress?.(done, total, names[i]);
     }
