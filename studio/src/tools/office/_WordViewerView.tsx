@@ -153,7 +153,7 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
     <div className={cn('flex h-full min-h-0 flex-col', over && 'ring-2 ring-inset ring-accent')}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void open(f); }}>
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line bg-panel px-2">
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1">
         <Button onClick={async () => { const f = await openFile([DOCX_TYPE]); if (f) await open(f.file); }}><Icon name="FolderOpen" size={13} />Open</Button>
         {file && <span className="mx-1 min-w-0 max-w-[24ch] truncate text-xs text-fg-muted" title={file.name}>{file.name}</span>}
         <div className="mx-1 h-4 w-px bg-line" />

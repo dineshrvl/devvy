@@ -72,7 +72,7 @@ function JSONPathExtract({ tab, setTabs }) {
               const bad = checks[it.id]; const out = outputs[it.id]; const err = bad?.message ?? out?.error;
               return (
                 <div key={it.id} className={cn('rounded-lg border border-line bg-panel p-2', it.off && 'opacity-60')}>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Switch checked={!it.off} onChange={(v) => patch(it.id, { off: !v })} />
                     <TextInput value={it.name} onChange={(e) => patch(it.id, { name: e.target.value })} placeholder="name" className="w-[110px] shrink-0" aria-label="Output name" />
                     <Select value={it.as} onChange={(v) => patch(it.id, { as: v })} choices={AS} className="w-[112px] shrink-0" />

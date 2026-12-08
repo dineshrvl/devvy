@@ -334,7 +334,7 @@ export default function DocumentsView({ entry }: ToolViewProps) {
                 <Card title="Design">
                   <div className="grid grid-cols-2 gap-2.5">
                     <Field label="Template" className="col-span-2">
-                      <Segmented<Template> value={draft.template} onChange={(template) => patch({ template })} items={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))} />
+                      <Segmented<Template> value={draft.template} onChange={(template) => patch({ template })} items={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))} className="flex-wrap" />
                     </Field>
                     <div className="col-span-2">
                       <div className="mb-1 text-xs text-fg-muted">Accent colour</div>

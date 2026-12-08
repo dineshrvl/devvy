@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
 import { Command } from 'cmdk';
@@ -31,9 +31,12 @@ export function Handle(_: { vertical?: boolean }) {
 export function PaneHead({ title, children, right }: { title: string; children?: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
-      <span className="eyebrow">{title}</span>
-      <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
-      <div className="flex items-center gap-0.5">{right}</div>
+      <span className={cn('eyebrow', title.length > 12 ? 'min-w-0 shrink-[100] truncate' : 'shrink-0')} title={title.length > 12 ? title : undefined}>{title}</span>
+      {/* In a narrow pane a long title gives way first; then what does not fit scrolls sideways instead of spilling out or running under the actions. */}
+      <div className="flex min-w-0 flex-auto items-center gap-2 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
+        {children}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">{right}</div>
+      </div>
     </div>
   );
 }
@@ -192,8 +195,9 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         <Button variant="ghost" onClick={clear}><Icon name="Eraser" size={13} />Clear</Button>
         {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
       </>}>
-      {mode.description && <div className="border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
-      <div className={cn('min-h-0', mode.description ? 'h-[calc(100%-33px)]' : 'h-full')}>
+      <div className="flex h-full min-h-0 flex-col">
+      {mode.description && <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
+      <div className="min-h-0 flex-1">
         <PanelGroup direction="horizontal" autoSaveId={hasInputs ? (hasOptions ? 'wb-3' : 'wb-2') : 'wb-form'}>
           {hasInputs ? (
             <>
@@ -224,6 +228,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
           )}
         </PanelGroup>
       </div>
+      </div>
     </ToolFrame>
   );
 }
@@ -243,12 +248,30 @@ function OpenFile({ onText }: { onText: (t: string) => void }) {
 function ModePicker({ modes, value, onChange }: { modes: Mode[]; value: string; onChange: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const cur = modes.find((m) => m.id === value) ?? modes[0];
-  const compact = modes.length <= 4 && modes.reduce((n, m) => n + m.name.length, 0) <= 44;
-  if (compact) return <Segmented value={cur.id} onChange={onChange} items={modes.map((m) => ({ value: m.id, label: m.name }))} />;
+  const few = modes.length <= 4 && modes.reduce((n, m) => n + m.name.length, 0) <= 44;
+  // Few modes show as tabs, unless the header has no room for them (a narrow editor tab): then the list.
+  const tabs = useRef<HTMLSpanElement>(null);
+  const [need, setNeed] = useState(0);
+  const [room, setRoom] = useState(Infinity);
+  const compact = few && (!need || room >= need);
+  useLayoutEffect(() => {
+    if (compact && tabs.current) setNeed(tabs.current.offsetWidth);
+  }, [compact, modes]);
+  const host = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const el = (tabs.current ?? host.current)?.parentElement;
+    if (!few || !el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setRoom(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [few, compact]);
+  if (compact) return <span ref={tabs} className="inline-flex shrink-0"><Segmented value={cur.id} onChange={onChange} items={modes.map((m) => ({ value: m.id, label: m.name }))} /></span>;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className="flex h-7 max-w-[320px] items-center gap-2 rounded-md border border-line bg-raised pl-2.5 pr-2 text-xs hover:border-line-strong data-[state=open]:border-accent/60">
+        <button ref={host} type="button" className="flex h-7 min-w-0 max-w-[320px] items-center gap-2 rounded-md border border-line bg-raised pl-2.5 pr-2 text-xs hover:border-line-strong data-[state=open]:border-accent/60">
           <span className="truncate font-medium text-fg">{cur.name}</span>
           <span className="shrink-0 rounded bg-panel px-1 font-mono text-[10px] text-fg-subtle">{modes.findIndex((m) => m.id === cur.id) + 1}/{modes.length}</span>
           <Icon name="ChevronsUpDown" size={12} className="shrink-0 text-fg-subtle" />

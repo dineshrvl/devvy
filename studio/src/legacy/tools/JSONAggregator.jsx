@@ -125,10 +125,10 @@ function JSONAggregator({ tab, setTabs }) {
               <PathInput value={spec.key} onChange={(key) => up({ key })} fields={fields} listId="devvy-json-agg-fields" placeholder="id" /></Field>}
             {spec.strategy === 'join' && <>
               <Field label="Key field in the other inputs" hint="Leave empty when it has the same name."><PathInput value={spec.rightKey} onChange={(rightKey) => up({ rightKey })} fields={fields} listId="devvy-json-agg-fields" placeholder="same as above" /></Field>
-              <Field label="Join type"><Segmented value={spec.joinType} onChange={(joinType) => up({ joinType })} items={JOINS} /></Field>
+              <Field label="Join type"><Segmented className="flex-wrap" value={spec.joinType} onChange={(joinType) => up({ joinType })} items={JOINS} /></Field>
             </>}
             {(spec.strategy === 'deep' || spec.strategy === 'shallow' || spec.strategy === 'join') && (
-              <Field label="When values conflict"><Segmented value={spec.prefer} onChange={(prefer) => up({ prefer })} items={[{ value: 'last', label: 'Last input wins' }, { value: 'first', label: 'First input wins' }]} /></Field>
+              <Field label="When values conflict"><Segmented className="flex-wrap" value={spec.prefer} onChange={(prefer) => up({ prefer })} items={[{ value: 'last', label: 'Last input wins' }, { value: 'first', label: 'First input wins' }]} /></Field>
             )}
             {spec.strategy === 'concat' && <label className="flex items-center gap-1.5 text-xs text-fg-muted"><Switch checked={spec.dedupe} onChange={(dedupe) => up({ dedupe })} />Remove duplicate items</label>}
 
