@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Empty, Icon, IconButton, Segmented, TextInput, cn, downloadText } from '@/kit';
 import { ConfirmDialog } from '@/lib/docfile';
 import { rid, statusTone } from './rest-model';
@@ -22,6 +23,47 @@ function Rename({ value, onDone }) {
     <TextInput autoFocus value={v} onChange={(e) => setV(e.target.value)} className="h-6"
       onBlur={() => onDone(v.trim() || value)}
       onKeyDown={(e) => { if (e.key === 'Enter') onDone(v.trim() || value); if (e.key === 'Escape') onDone(value); }} />
+  );
+}
+
+const itemCls = 'flex h-7 cursor-default select-none items-center gap-2 rounded-md px-2 text-xs text-fg outline-none data-[highlighted]:bg-hover';
+/**
+ * A row's actions behind one "More" button, so a narrow sidebar keeps room for the name.
+ * `items` are { label, icon, onSelect, danger } or { label, choices, value, onChoose } for a pick-one list.
+ */
+function RowMenu({ label, items }) {
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger asChild>
+        <button type="button" aria-label={label} title={label}
+          className="hidden h-6 w-6 shrink-0 items-center justify-center rounded text-fg-subtle hover:bg-hover hover:text-fg focus-visible:flex group-hover:flex group-focus-within:flex data-[state=open]:flex">
+          <Icon name="Ellipsis" size={13} />
+        </button>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="end" sideOffset={4} onCloseAutoFocus={(e) => e.preventDefault()}
+          className="z-[90] min-w-[160px] max-w-[260px] rounded-lg bg-raised p-1 shadow-pop animate-in fade-in-0 zoom-in-95">
+          {items.map((it) => it.choices ? (
+            <React.Fragment key={it.label}>
+              <Menu.Separator className="my-1 h-px bg-line" />
+              <Menu.Label className="px-2 py-1 text-2xs text-fg-subtle">{it.label}</Menu.Label>
+              <Menu.RadioGroup value={it.value} onValueChange={it.onChoose}>
+                {it.choices.map((c) => (
+                  <Menu.RadioItem key={c.value} value={c.value} className={cn(itemCls, 'relative pl-7')}>
+                    <Menu.ItemIndicator className="absolute left-2"><Icon name="Check" size={13} className="text-accent" /></Menu.ItemIndicator>
+                    <span className="truncate">{c.label}</span>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </React.Fragment>
+          ) : (
+            <Menu.Item key={it.label} onSelect={it.onSelect} className={cn(itemCls, it.danger && 'text-danger')}>
+              <Icon name={it.icon} size={13} />{it.label}
+            </Menu.Item>
+          ))}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 
@@ -108,18 +150,13 @@ export default function RestSidebar({ collection, onCollection, history, onClear
             <Method m={r.kind === 'grpc' ? 'GRPC' : r.request.method} />
             <span className={cn('truncate', activeId === r.id ? 'text-accent' : 'text-fg')}>{r.name}</span>
           </button>
-          <span className="hidden shrink-0 items-center group-hover:flex">
-            {collection.folders.length > 0 && (
-              <select aria-label="Move to folder" value={r.folderId ?? ''} onChange={(e) => move(r, e.target.value)}
-                className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent text-[10px] text-fg-subtle opacity-70 hover:opacity-100 focus:outline-none" title="Move to folder">
-                <option value="">No folder</option>
-                {collection.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
-            )}
-            <IconButton label="Rename" icon="Pencil" size={12} className="h-6 w-6" onClick={() => setRenaming(r.id)} />
-            <IconButton label="Duplicate" icon="CopyPlus" size={12} className="h-6 w-6" onClick={() => duplicate(r)} />
-            <IconButton label="Delete" icon="Trash2" size={12} className="h-6 w-6" onClick={() => removeRequest(r)} />
-          </span>
+          <RowMenu label={`More actions for ${r.name}`} items={[
+            { label: 'Rename', icon: 'Pencil', onSelect: () => setRenaming(r.id) },
+            { label: 'Duplicate', icon: 'CopyPlus', onSelect: () => duplicate(r) },
+            { label: 'Delete', icon: 'Trash2', danger: true, onSelect: () => removeRequest(r) },
+            ...(collection.folders.length ? [{ label: 'Move to folder', value: r.folderId ?? '', onChoose: (v) => move(r, v),
+              choices: [{ value: '', label: 'No folder' }, ...collection.folders.map((f) => ({ value: f.id, label: f.name }))] }] : []),
+          ]} />
         </>
       )}
     </div>
@@ -188,11 +225,11 @@ export default function RestSidebar({ collection, onCollection, history, onClear
                             <span className="truncate font-medium text-fg">{f.name}</span>
                             <span className="text-2xs text-fg-subtle">{inside.length}</span>
                           </button>
-                          <span className="hidden shrink-0 items-center group-hover:flex">
-                            <IconButton label="Run this folder" icon="Play" size={12} className="h-6 w-6" onClick={() => onRun?.(f.id)} />
-                            <IconButton label="Rename folder" icon="Pencil" size={12} className="h-6 w-6" onClick={() => setRenaming(f.id)} />
-                            <IconButton label="Delete folder" icon="Trash2" size={12} className="h-6 w-6" onClick={() => removeFolder(f)} />
-                          </span>
+                          <RowMenu label={`More actions for ${f.name}`} items={[
+                            { label: 'Run this folder', icon: 'Play', onSelect: () => onRun?.(f.id) },
+                            { label: 'Rename folder', icon: 'Pencil', onSelect: () => setRenaming(f.id) },
+                            { label: 'Delete folder', icon: 'Trash2', danger: true, onSelect: () => removeFolder(f) },
+                          ]} />
                         </>
                       )}
                     </div>
