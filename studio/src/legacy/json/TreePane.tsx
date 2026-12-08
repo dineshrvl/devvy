@@ -69,17 +69,22 @@ export function TreePane({ client, doc, view, onView, selected, onSelect, title 
         <IconButton label="Previous match" keys="Shift+Enter" icon="ArrowUp" disabled={!found.matches.length} onClick={() => go(-1)} />
         <IconButton label="Next match" keys="Enter" icon="ArrowDown" disabled={!found.matches.length} onClick={() => go(1)} />
       </>}>
-        <TextInput value={view.q} onChange={(e) => onView({ q: e.target.value })} placeholder="Search keys and values" className="h-6 max-w-[260px]"
-          onKeyDown={(e) => { if (e.key === 'Enter') go(e.shiftKey ? -1 : 1); }} aria-label="Search the tree" />
-        <Chip label="Aa" title="Match case" on={view.caseSensitive} set={(v) => onView({ caseSensitive: v })} />
-        <Chip label=".*" title="Regular expression" on={view.regex} set={(v) => onView({ regex: v })} />
-        <Chip label="key" title="Search in keys" on={view.keys} set={(v) => onView({ keys: v || !view.values })} />
-        <Chip label="val" title="Search in values" on={view.values} set={(v) => onView({ values: v || !view.keys })} />
-        <span className={cn('truncate text-2xs', error ? 'text-danger' : 'text-fg-subtle')}>
+        <span className={cn('truncate text-2xs', error ? 'text-danger' : 'text-fg-subtle')} title={error || undefined}>
           {error || (view.q ? (found.total ? `${at + 1} of ${found.total.toLocaleString()}${found.total > found.matches.length ? ` (first ${found.matches.length.toLocaleString()} reachable)` : ''}` : 'No matches') : '')}
         </span>
       </PaneHead>
-      <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-line bg-panel px-3">
+      {/* Search and view controls wrap onto more lines in a narrow pane instead of running off its edge. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1">
+        <TextInput value={view.q} onChange={(e) => onView({ q: e.target.value })} placeholder="Search keys and values" className="h-6 min-w-[140px] flex-1 basis-40"
+          onKeyDown={(e) => { if (e.key === 'Enter') go(e.shiftKey ? -1 : 1); }} aria-label="Search the tree" />
+        <div className="flex items-center gap-1">
+          <Chip label="Aa" title="Match case" on={view.caseSensitive} set={(v) => onView({ caseSensitive: v })} />
+          <Chip label=".*" title="Regular expression" on={view.regex} set={(v) => onView({ regex: v })} />
+          <Chip label="key" title="Search in keys" on={view.keys} set={(v) => onView({ keys: v || !view.values })} />
+          <Chip label="val" title="Search in values" on={view.values} set={(v) => onView({ values: v || !view.keys })} />
+        </div>
+      </div>
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-panel px-3 py-1">
         <div className="flex items-center gap-1">
           <Select value={String(view.level)} onChange={(v) => { onView({ level: Number(v) }); tree.current?.expandTo(Number(v)); }} choices={LEVELS} className="h-6 w-[92px]" />
           <IconButton label="Expand to the chosen level" icon="ChevronsUpDown" disabled={!ok} onClick={() => tree.current?.expandTo(view.level)} />

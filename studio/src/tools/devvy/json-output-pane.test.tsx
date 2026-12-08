@@ -38,4 +38,25 @@ describe('JSON tools output pane', () => {
     expect(strip.querySelector('[aria-label="Copy"]')).toBeNull();
     expect(host.querySelector('[aria-label="Copy"]')).toBeTruthy();
   });
+  it('tree pane: the search box, its options and the view switches wrap in their own rows, outside the scrolling header', async () => {
+    const { TreePane, DEFAULT_VIEW } = await import('@/json/TreePane');
+    host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+    const doc = { slot: 'main', text: '', setText: () => {}, big: null, name: '', info: null, loading: false, version: 0, openFile: () => {}, clear: () => {} };
+    await act(async () => {
+      root!.render(createElement(TooltipP.Provider, null, createElement(TreePane as any, {
+        client: null, doc, view: DEFAULT_VIEW, onView: () => {}, selected: null, onSelect: () => {}, title: 'Click a node',
+      })));
+    });
+    const search = host.querySelector('[aria-label="Search the tree"]')!;
+    const searchRow = search.parentElement!;
+    expect(searchRow.className).toContain('flex-wrap');
+    expect(search.className).toContain('min-w-[140px]');
+    expect(searchRow.querySelector('[title="Search in values"]')).toBeTruthy();
+    const only = [...host.querySelectorAll('label')].find((l) => l.textContent === 'Only matches')!;
+    expect(only.parentElement!.className).toContain('flex-wrap');
+    // The pane header itself only holds the match count and the previous / next buttons.
+    const head = host.querySelector('.eyebrow')!.parentElement!;
+    expect(head.contains(search)).toBe(false);
+    expect(head.querySelector('[aria-label="Next match"]')).toBeTruthy();
+  });
 });

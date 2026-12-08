@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Field, Handle, Icon, IconButton, PaneHead, Panel, PanelGroup, Segmented, Select, Switch, TextInput, cn } from '@/kit';
+import { Button, Field, Handle, Icon, IconButton, PaneHead, Panel, PanelGroup, FitTabs, Segmented, Select, Switch, TextInput, cn } from '@/kit';
 import { JsonSource, OutputPane, PathInput, PickMenu, persistable, useFields, useJsonClient, useJsonDoc, usePersist } from '@/json/ui';
 import { checkJsonPath, FORMAT_EXT, OPS, isGroup } from '@/json/core';
 import { isSuperseded } from '@/json/client';
@@ -166,9 +166,11 @@ function JSONFilter({ tab, setTabs }) {
       <Panel defaultSize={34} minSize={20}>
         <OutputPane client={client} result={res} error={ok ? error : ''} busy={busy} filename={`filtered.${ext.ext}`} type={ext.type} language={ext.language}
           head={<>
-            <Segmented value={format} onChange={setFormat} items={FORMATS} />
-            {res && !error && <Badge tone="accent">{res.matched.toLocaleString()} of {res.total.toLocaleString()}</Badge>}
-            {res && !error && res.returned !== res.matched && <span className="whitespace-nowrap text-2xs text-fg-subtle">{res.returned.toLocaleString()} returned</span>}
+            <FitTabs className="min-w-[80px] flex-1" value={format} onChange={setFormat} items={FORMATS} aria-label="Output format" />
+            {/* Looks like a badge but gives way (with an ellipsis) to the format chooser in a narrow pane. */}
+            {res && !error && <span className="min-w-0 truncate rounded border border-accent/20 bg-accent/10 px-1.5 text-[10px] font-medium uppercase leading-4 tracking-wide text-accent"
+              title={`${res.matched.toLocaleString()} of ${res.total.toLocaleString()} items match`}>{res.matched.toLocaleString()} of {res.total.toLocaleString()}</span>}
+            {res && !error && res.returned !== res.matched && <span className="min-w-0 truncate text-2xs text-fg-subtle">{res.returned.toLocaleString()} returned</span>}
           </>} />
       </Panel>
     </PanelGroup>

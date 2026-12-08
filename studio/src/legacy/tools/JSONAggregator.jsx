@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Field, Handle, Icon, IconButton, Note, PaneHead, Panel, PanelGroup, Segmented, Select, Switch, TextInput } from '@/kit';
+import { Badge, Button, Field, Handle, Icon, IconButton, Note, PaneHead, Panel, PanelGroup, FitTabs, Segmented, Select, Switch, TextInput } from '@/kit';
 import { JsonSource, OutputPane, PathInput, persistable, useJsonClient, useJsonDoc, usePersist } from '@/json/ui';
 import { AGG_FNS, FORMAT_EXT } from '@/json/core';
 import { isSuperseded } from '@/json/client';
@@ -182,7 +182,7 @@ function JSONAggregator({ tab, setTabs }) {
       <Handle />
       <Panel defaultSize={38} minSize={20}>
         <OutputPane client={client} result={res} error={error} busy={busy} filename={`combined.${ext.ext}`} type={ext.type} language={ext.language}
-          head={<Segmented value={format} onChange={setFormat} items={FORMATS} />}
+          head={<FitTabs className="min-w-[80px] flex-1" value={format} onChange={setFormat} items={FORMATS} aria-label="Output format" />}
           />
       </Panel>
     </PanelGroup>
