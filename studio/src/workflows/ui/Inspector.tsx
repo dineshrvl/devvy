@@ -33,13 +33,18 @@ export interface InspectorProps {
   onOpenBody?(): void;
 }
 
-function Row({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
+/**
+ * One setting with its label. `group` is for a code editor: inside a <label>, the browser hands every click
+ * in the editor to the label's control and Monaco never receives the typed text, so it gets a named group.
+ */
+function Row({ label, help, children, group }: { label: string; help?: string; children: React.ReactNode; group?: boolean }) {
+  const Tag = group ? 'div' : 'label';
   return (
-    <label className="block space-y-1">
+    <Tag className="block space-y-1" {...(group ? { role: 'group', 'aria-label': label } : {})}>
       <span className="text-2xs font-medium text-fg-muted">{label}</span>
       {children}
       {help && <span className="block text-2xs leading-snug text-fg-subtle">{help}</span>}
-    </label>
+    </Tag>
   );
 }
 
@@ -90,7 +95,7 @@ export function Inspector(p: InspectorProps) {
         control = <ExprField value={asText} onChange={(x) => setSetting(s.id, s.kind === 'number' && x !== '' && !x.includes('{') && !Number.isNaN(Number(x)) ? Number(x) : x)} fields={fields}
           multiline={s.kind === 'textarea'} placeholder={s.placeholder} label={s.label} mono={s.kind !== 'text' || s.id === 'url'} />;
     }
-    return <Row key={s.id} label={s.label} help={s.help}>{control}</Row>;
+    return <Row key={s.id} label={s.label} help={s.help} group={s.kind === 'code'}>{control}</Row>;
   };
 
   const incoming = (port: string) => p.graph.edges.find((e) => e.to.step === step.id && e.to.port === port);

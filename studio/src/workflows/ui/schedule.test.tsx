@@ -141,8 +141,21 @@ describe('Schedule panel', () => {
     useLicence.setState({ status: { plan: 'community', pro: false, enterprise: false, features: [], activated: false } as any });
     await mount();
     expect(text()).toContain('Scheduled workflows are part of Pro');
+    await act(async () => (document.querySelector('[data-testid="schedule-panel"] [role="switch"]') as HTMLElement).click());
+    expect(text()).toContain('Runs on its schedule');
     await act(async () => button('Create schedule').click());
     await settle();
     expect(calls.some((c) => c.path === '/cron/create')).toBe(false);
+  });
+
+  it('on the free plan, a new schedule starts paused so it can be created and run by hand', async () => {
+    useLicence.setState({ status: { plan: 'community', pro: false, enterprise: false, features: [], activated: false } as any });
+    await mount();
+    expect(text()).toContain('Paused: only Run now');
+    await act(async () => button('Create schedule').click());
+    await settle(); await settle();
+    expect(calls.find((c) => c.path === '/cron/create')?.body).toMatchObject({ enabled: false });
+    await act(async () => button('Run now').click());
+    expect(calls.some((c) => c.path === '/cron/new1/run')).toBe(true);
   });
 });

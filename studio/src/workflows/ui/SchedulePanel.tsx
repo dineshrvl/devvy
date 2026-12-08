@@ -69,7 +69,8 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
   const [name, setName] = useState(wf.name);
   const [simple, setSimple] = useState<Simple>(DEFAULTS.daily);
   const [tz, setTz] = useState(deviceZone());
-  const [enabled, setEnabled] = useState(true);
+  // A new schedule starts on only where it can be on: on the free plan it starts paused, so it can be saved and run by hand.
+  const [enabled, setEnabled] = useState(pro);
   const [grace, setGrace] = useState(60);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const inputSteps = wf.steps.filter((s) => s.kind === 'input' && s.settings.type !== 'file' && s.settings.type !== 'files');
@@ -80,7 +81,7 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
     setName(s?.name ?? wf.name);
     setSimple(s ? fromTrigger(s) : DEFAULTS.daily);
     setTz(s?.timezone || deviceZone());
-    setEnabled(s?.enabled ?? true);
+    setEnabled(s?.enabled ?? pro);
     setGrace(s?.graceMinutes ?? 60);
     setInputs(Object.fromEntries(Object.entries(s?.inputs ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])));
   };
