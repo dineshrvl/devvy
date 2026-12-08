@@ -224,37 +224,80 @@ export function scheduleBody(o: {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'workflow';
 
-/** A crontab line for a Linux server with Node.js 20+ and runner.mjs. Crontab runs in the server's time zone. */
+/** `a,b,c` for a list, `*` for every value, or a step from 0 over the whole range (every n-th). */
+function cronList(values: number[], size: number): string {
+  if (values.length === size) return '*';
+  const step = values[1] - values[0];
+  if (values.length > 1 && values[0] === 0 && size % step === 0 && values.length === size / step && values.every((v, i) => v === i * step)) return `*/${step}`;
+  return values.join(',');
+}
+
+/**
+ * Cron expressions that run exactly every `n` minutes, counted from midnight: one expression when
+ * the times fit one (every 15 minutes, every 2 hours), else one per group of minutes past the hour
+ * (every 45 minutes is 0:00, 0:45, 1:30, 2:15, 3:00 and so on: four expressions). Cron cannot repeat
+ * an interval that does not divide a day (it restarts at midnight), so those get an error instead.
+ */
+export function intervalCron(n: number): { expressions: string[] } | { error: string } {
+  if (!Number.isInteger(n) || n < 1) return { error: 'The interval must be a whole number of minutes.' };
+  if (1440 % n !== 0) {
+    return { error: `Every ${n} minutes cannot be written as cron exactly (cron restarts its count at midnight). Pick an interval that divides a day, such as 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480 or 720 minutes, or use a custom cron expression.` };
+  }
+  const byMinute = new Map<number, number[]>();
+  for (let t = 0; t < 1440; t += n) {
+    const m = t % 60, h = Math.floor(t / 60);
+    byMinute.set(m, [...(byMinute.get(m) ?? []), h]);
+  }
+  // Minutes with the same hours share one expression.
+  const byHours = new Map<string, number[]>();
+  for (const [m, hours] of [...byMinute.entries()].sort((a, b) => a[0] - b[0])) {
+    const key = hours.join(',');
+    byHours.set(key, [...(byHours.get(key) ?? []), m]);
+  }
+  return { expressions: [...byHours.entries()].map(([hours, minutes]) => `${cronList(minutes, 60)} ${cronList(hours.split(',').map(Number), 24)} * * *`) };
+}
+
+/** Crontab lines for a Linux server with Node.js 20+ and runner.mjs. Crontab runs in the server's time zone. */
 export function crontabLine(s: Simple, file: string, opts: { runner?: string; log?: string } = {}): string {
   const t = toTrigger(s);
   const runner = opts.runner ?? '/opt/devvy/runner.mjs';
   const log = opts.log ?? `/var/log/devvy-${slug(file.replace(/\.json$/, ''))}.log`;
-  let expr = t.expression;
-  if (t.trigger === 'interval') {
-    const n = t.intervalMinutes ?? 15;
-    expr = n < 60 && 60 % n === 0 ? `*/${n} * * * *` : n % 60 === 0 && n <= 1440 ? `0 */${n / 60} * * *` : `*/${Math.min(59, n)} * * * *`;
-  }
   if (t.trigger === 'webhook') return `# Webhook schedules need the Devvy runner (deploy/runner); crontab only runs on a schedule.`;
-  return `${expr} node ${runner} run /opt/devvy/${file} --json >> ${log} 2>&1`;
+  let exprs = [t.expression];
+  if (t.trigger === 'interval') {
+    const c = intervalCron(t.intervalMinutes ?? 15);
+    if ('error' in c) return `# ${c.error}`;
+    exprs = c.expressions;
+  }
+  return exprs.map((expr) => `${expr} node ${runner} run /opt/devvy/${file} --json >> ${log} 2>&1`).join('\n');
 }
 
 /** A GitHub Actions workflow that runs the workflow file on a schedule (GitHub runs cron in UTC). */
 export function githubActions(o: { name: string; simple: Simple; file: string; vars: Variable[]; secrets: string[] }): string {
   const t = toTrigger(o.simple);
-  let cron = t.expression;
-  if (t.trigger === 'interval') { const n = Math.max(5, t.intervalMinutes ?? 15); cron = n < 60 ? `*/${n} * * * *` : `0 */${Math.max(1, Math.round(n / 60))} * * *`; }
+  let crons = [t.expression];
+  let problem = '';
+  if (t.trigger === 'interval') {
+    const n = t.intervalMinutes ?? 15;
+    const c = intervalCron(n);
+    if ('error' in c) { problem = c.error; crons = []; }
+    else if (n < 5) { problem = `GitHub runs schedules at most every 5 minutes, so every ${n} minute${n === 1 ? '' : 's'} cannot run there. Use a crontab line or the Devvy runner instead.`; crons = []; }
+    else crons = c.expressions;
+  }
   const on = t.trigger === 'webhook'
     ? '  workflow_dispatch:\n  repository_dispatch:\n    types: [devvy-run]'
-    : `  schedule:\n    - cron: "${cron}"\n  workflow_dispatch:`;
+    : crons.length ? `  schedule:\n${crons.map((c) => `    - cron: "${c}"`).join('\n')}\n  workflow_dispatch:` : '  workflow_dispatch:';
+  // Children of `env:` (8 spaces) sit at 10.
   const envLines = [
-    ...o.vars.filter((v) => v.key && !v.secret).map((v) => `      DEVVY_VAR_${v.key}: ${JSON.stringify(v.value)}`),
-    ...o.secrets.map((k) => `      DEVVY_SECRET_${k}: \${{ secrets.${k} }}`),
+    ...o.vars.filter((v) => v.key && !v.secret).map((v) => `          DEVVY_VAR_${v.key}: ${JSON.stringify(v.value)}`),
+    ...o.secrets.map((k) => `          DEVVY_SECRET_${k}: \${{ secrets.${k} }}`),
   ];
   return [
     `# Runs the Devvy workflow "${o.name}" on GitHub Actions.`,
     '# Put runner.mjs (from the Devvy app or `npm run build:runner`) and the workflow file in the',
     '# devvy/ folder of this repository. Add secrets in Settings, Secrets and variables, Actions.',
     `# GitHub runs schedules in UTC and may start them a few minutes late.`,
+    ...(problem ? [`# NOT SCHEDULED: ${problem} This file only runs when started by hand.`] : []),
     `name: Devvy ${o.name.replace(/[\r\n"]/g, ' ')}`,
     'on:',
     on,
@@ -269,7 +312,7 @@ export function githubActions(o: { name: string; simple: Simple; file: string; v
     '          node-version: 20',
     `      - name: Run ${o.name.replace(/[\r\n]/g, ' ')}`,
     `        run: node devvy/runner.mjs run devvy/${o.file} --json --out devvy-output --log devvy-output/run.log`,
-    ...(envLines.length ? ['        env:', ...envLines.map((l) => `  ${l}`)] : []),
+    ...(envLines.length ? ['        env:', ...envLines] : []),
     '      - uses: actions/upload-artifact@v4',
     '        if: always()',
     '        with:',

@@ -204,6 +204,11 @@ In the Schedule panel, **No runner? Export it**:
 - **Crontab line** for a Linux server with Node.js 20+: copies
   `30 2 * * * node /opt/devvy/runner.mjs run /opt/devvy/<file> --json >> /var/log/devvy-<name>.log 2>&1`.
   Crontab uses the server's time zone.
+- An "every N minutes" schedule is written as cron only when it is exact, counted from midnight:
+  `*/15 * * * *`, `0 */2 * * *`, or several lines when the minutes past the hour change (every 90
+  minutes is `0 */3 * * *` and `30 1,4,7,… * * *`). An interval that does not divide a day (such as 7
+  or 100 minutes) cannot repeat in cron: the export says so instead of approximating it. GitHub runs
+  schedules at most every 5 minutes, so shorter intervals are not scheduled there either.
 
 Without an engine, steps that need one (backend tools, Python, shell, SSH, AI) fail; use a remote
 runner for those.
