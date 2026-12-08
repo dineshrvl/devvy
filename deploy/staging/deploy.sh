@@ -77,6 +77,12 @@ if [ -e "$LICENSE_FILE" ] && [ ! -r "$LICENSE_FILE" ]; then
   echo "!! $LICENSE_FILE is not readable by $(id -un): the licence server starts without it. Fix: sudo chown root:$(id -gn) $LICENSE_FILE && sudo chmod 640 $LICENSE_FILE"
   export LICENSE_ENV_FILE=/dev/null
 fi
+# Compose does not notice a change inside an env file: pass a fingerprint of it, so new settings
+# (setup-license.sh) restart the licence server. The fingerprint reveals nothing of the values.
+if [ -r "$LICENSE_FILE" ]; then
+  export LICENSE_ENV_REV=$(sha256sum "$LICENSE_FILE" | cut -c1-16)
+  echo "==> Licence settings: $(grep -cE '^[A-Z_]+=.' "$LICENSE_FILE") set ($(grep -oE '^[A-Z_]+=.' "$LICENSE_FILE" | cut -d= -f1 | tr '\n' ' '))"
+else echo "==> Licence settings: $LICENSE_FILE missing or unreadable"; fi
 docker compose "${ARGS[@]}" up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
 

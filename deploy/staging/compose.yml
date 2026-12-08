@@ -59,6 +59,8 @@ services:
         required: false
     environment:
       DEVVY_LICENSE_DB: /data/licenses.db
+      # A fingerprint of license.env (deploy.sh): when the settings change, the container is recreated to read them.
+      DEVVY_LICENSE_ENV_REV: ${LICENSE_ENV_REV:-none}
       DEVVY_DATA_DIR: /data/client
       HOME: /tmp
       TMPDIR: /tmp
