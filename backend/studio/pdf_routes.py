@@ -11,24 +11,23 @@ import subprocess
 import tempfile
 from typing import List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions as Perm
 from pypdf.errors import PdfReadError
 
-router = APIRouter(prefix="/pdf")
+from .uploads import length_guard, read_capped
 
 _MAX_BYTES = 300 * 1024 * 1024
+_TOO_LARGE = "This PDF is larger than 300 MB."
+# The PDF plus small extras (a certificate, a signature picture, trusted roots).
+router = APIRouter(prefix="/pdf", dependencies=[Depends(length_guard(_MAX_BYTES + 16 * 1024 * 1024, _TOO_LARGE))])
 
 
 async def _read(file: UploadFile) -> bytes:
-    data = await file.read()
-    if not data:
-        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
-    if len(data) > _MAX_BYTES:
-        raise HTTPException(status_code=413, detail="This PDF is larger than 300 MB.")
-    return data
+    """The uploaded PDF, read in chunks: refused as soon as it passes the limit, never read whole first."""
+    return await read_capped(file, _MAX_BYTES, _TOO_LARGE, empty="The uploaded file is empty.")
 
 
 def _open(data: bytes, password: str = "") -> PdfReader:
@@ -1955,8 +1954,8 @@ async def sign_with_certificate(
     used in memory for this request only and are not stored or logged.
     """
     data = await _read(file)
-    p12 = await certificate.read()
-    if not p12 or len(p12) > _CERT_MAX_BYTES:
+    p12 = await read_capped(certificate, _CERT_MAX_BYTES, "Choose a .p12 or .pfx certificate file (at most 2 MB).")
+    if not p12:
         raise HTTPException(status_code=400, detail="Choose a .p12 or .pfx certificate file (at most 2 MB).")
     url = timestamp_url.strip()
     if url and not re.fullmatch(r"https?://[^\s]{4,300}", url):
@@ -1966,9 +1965,7 @@ async def sign_with_certificate(
             raise HTTPException(status_code=400, detail=f"The {label} is too long (limit 300 characters).")
     picture = None
     if image is not None and visible:
-        picture = await image.read()
-        if len(picture) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="The signature picture is larger than 10 MB.")
+        picture = await read_capped(image, 10 * 1024 * 1024, "The signature picture is larger than 10 MB.")
     # On the public server and for paired websites the timestamp server must be a public address.
     from . import outbound
     restrict = outbound.restricted(request.scope)
@@ -2116,9 +2113,7 @@ async def verify_signatures(
     data = await _read(file)
     blobs = []
     for up in trust_roots or []:
-        blob = await up.read()
-        if len(blob) > _CERT_MAX_BYTES:
-            raise HTTPException(status_code=413, detail="A trusted certificate file is too large.")
+        blob = await read_capped(up, _CERT_MAX_BYTES, "A trusted certificate file is too large.")
         if blob:
             blobs.append(blob)
     return await asyncio.to_thread(_verify, data, password, blobs, use_system_trust)

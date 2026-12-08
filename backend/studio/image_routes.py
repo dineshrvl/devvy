@@ -20,17 +20,28 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 from PIL import Image, ImageColor, ImageFilter, ImageOps, ImageSequence, features
 
-router = APIRouter(prefix="/image")
+from .uploads import length_guard, read_capped
 
 _MAX_BYTES = 80 * 1024 * 1024
+_TOO_LARGE = "This image is too large (limit 80 MB)."
 _MAX_PIXELS = 120_000_000
 _MAX_FRAMES = 600
+
+# An image, and for background removal a second one (the new background).
+router = APIRouter(prefix="/image", dependencies=[Depends(length_guard(2 * _MAX_BYTES, _TOO_LARGE))])
+
+
+async def _read(file: UploadFile) -> bytes:
+    """The upload, read in chunks: refused as soon as it passes the limit, never read whole first."""
+    return await read_capped(file, _MAX_BYTES, _TOO_LARGE)
+
+
 
 # name -> (label, approximate download in MB, what it is good at)
 MODELS = {
@@ -161,14 +172,18 @@ def _open(data: bytes, filename: str = "") -> Image.Image:
     if data[:5] in (b"<?xml", b"<svg ") or suffix == ".svg":
         raise HTTPException(415, "SVG files are drawn by the app itself, not the backend.")
     try:
-        img = Image.open(io.BytesIO(data))
-        img.load() if not getattr(img, "is_animated", False) else None
+        img = Image.open(io.BytesIO(data))  # reads the header only
     except HTTPException:
         raise
     except Exception:
         raise HTTPException(415, "This file could not be read as an image.")
+    # The size from the header, before any pixel is decoded.
     if img.width * img.height > _MAX_PIXELS:
         raise HTTPException(413, "This image has too many pixels for the backend (limit 120 megapixels).")
+    try:
+        img.load() if not getattr(img, "is_animated", False) else None
+    except Exception:
+        raise HTTPException(415, "This file could not be read as an image.")
     return img
 
 
@@ -338,8 +353,8 @@ async def remove_background(
         import rembg  # noqa: F401
     except Exception as e:
         raise HTTPException(501, f"Background removal needs the rembg package on the backend. ({e})")
-    data = await file.read()
-    bg_data = await background_file.read() if background_file is not None else None
+    data = await _read(file)
+    bg_data = await _read(background_file) if background_file is not None else None
     return await run_in_threadpool(
         _remove_bg, data, file.filename or "", model, alpha_matting,
         max(1, min(255, foreground_threshold)), max(0, min(254, background_threshold)), max(0, min(40, erode_size)),
@@ -447,7 +462,7 @@ async def optimise(file: UploadFile = File(...), level: int = Form(4), strip: bo
     lost). PNG: OxiPNG at `level` 0 to 6. `strip` removes metadata; the colour profile is always kept. The file
     comes back unchanged when it cannot be made smaller.
     """
-    data = await file.read()
+    data = await _read(file)
     return await run_in_threadpool(_optimise, data, level, strip)
 
 
@@ -715,7 +730,7 @@ async def encode(
         "subsampling": subsampling, "effort": max(0, min(6, effort)), "bg": bg, "ico_sizes": sizes, "tiff": tiff_compression,
         "animation": animation, "repack": repack, "png_level": max(0, min(6, png_level)),
     }
-    data = await file.read()
+    data = await _read(file)
     return await run_in_threadpool(_encode, data, file.filename or "", o)
 
 
@@ -741,7 +756,7 @@ def _decode(data: bytes, name: str, max_side: int) -> Response:
 @router.post("/decode")
 async def decode(file: UploadFile = File(...), max_side: int = Form(0)):
     """Turn an image the browser cannot open (TIFF, HEIC, some AVIF) into a PNG it can. First frame only."""
-    data = await file.read()
+    data = await _read(file)
     return await run_in_threadpool(_decode, data, file.filename or "", max_side)
 
 
@@ -772,5 +787,5 @@ def _frames(data: bytes, name: str, bg: str) -> Response:
 async def frames(file: UploadFile = File(...), background: str = Form("transparent")):
     """Every frame of an animated GIF, WebP, APNG or AVIF (or every page of a TIFF) as PNG files in a ZIP,
     each drawn as it appears on screen, with a frames.json holding the frame times."""
-    data = await file.read()
+    data = await _read(file)
     return await run_in_threadpool(_frames, data, file.filename or "", background)

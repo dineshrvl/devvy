@@ -5,11 +5,23 @@ import tempfile
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
-router = APIRouter(prefix="/ocr")
+from .media_routes import _scrub
+from .uploads import length_guard, read_capped, save_capped
 
 _MAX_BYTES = 40 * 1024 * 1024
+_PDF_MAX_BYTES = 300 * 1024 * 1024
+_PAGES_MAX_BYTES = 600 * 1024 * 1024
+# A PDF and the pictures of its pages, the largest request these routes take.
+router = APIRouter(prefix="/ocr", dependencies=[Depends(length_guard(
+    _PDF_MAX_BYTES + _PAGES_MAX_BYTES, "This upload is too large for text recognition."))])
+
+
+def _failure(err: bytes) -> str:
+    """Tesseract's last error line, without the paths of our temporary files."""
+    lines = [l for l in err.decode("utf-8", "replace").strip().splitlines() if l.strip()]
+    return _scrub(lines[-1]) if lines else "unknown error"
 
 
 async def _run(args, timeout=120):
@@ -347,20 +359,16 @@ async def ocr_image(file: UploadFile = File(...), lang: str = Form("eng"), psm: 
     lang = _check_lang(lang, exe)
     if not 0 <= psm <= 13:
         raise HTTPException(400, "Page segmentation mode must be between 0 and 13.")
-    data = await file.read()
-    if len(data) > _MAX_BYTES:
-        raise HTTPException(413, "This image is too large for text recognition (limit 40 MB).")
     work = tempfile.mkdtemp(prefix="devvy-ocr-")
     try:
         suffix = Path(file.filename or "image.png").suffix.lower() or ".png"
         if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".gif"}:
             suffix = ".png"
         src = Path(work) / f"in{suffix}"
-        src.write_bytes(data)
+        await save_capped(file, src, _MAX_BYTES, "This image is too large for text recognition (limit 40 MB).")
         code, out, err = await _run([exe, str(src), "stdout", *_lang_args(exe), "-l", lang, "--psm", str(psm)])
         if code != 0:
-            msg = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["unknown error"]
-            raise HTTPException(400, f"Text recognition failed: {msg[0]}")
+            raise HTTPException(400, f"Text recognition failed: {_failure(err)}")
         return {"text": out.decode("utf-8", "replace")}
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -374,8 +382,6 @@ import io
 
 from fastapi.responses import Response
 
-_PDF_MAX_BYTES = 300 * 1024 * 1024
-_PAGES_MAX_BYTES = 600 * 1024 * 1024
 _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 _jobs = asyncio.Semaphore(max(1, min(4, (os.cpu_count() or 2) - 1)))
 
@@ -403,6 +409,31 @@ def _page_numbers(spec: str, count: int, total: int) -> List[int]:
     return numbers
 
 
+async def _read_pdf(file: UploadFile) -> bytes:
+    return await read_capped(file, _PDF_MAX_BYTES, "This PDF is larger than 300 MB.", empty="The uploaded file is empty.")
+
+
+def _chosen_pages(spec: str, total: int) -> List[int]:
+    """`pages` as one-based numbers ("1,3,5-7"); empty means every page."""
+    if not spec.strip():
+        return list(range(1, total + 1))
+    out: List[int] = []
+    try:
+        for part in spec.replace(" ", "").split(","):
+            if not part:
+                continue
+            a, _, b = part.partition("-")
+            lo, hi = int(a), int(b or a)
+            if lo > hi:
+                lo, hi = hi, lo
+            out += range(lo, hi + 1)
+    except ValueError:
+        raise HTTPException(400, "Pages must be a list such as 1,3,5-7.")
+    if any(n < 1 or n > total for n in out):
+        raise HTTPException(400, f"Pages must be between 1 and {total}.")
+    return sorted(set(out))
+
+
 def _open_pdf(data: bytes, password: str = ""):
     from pypdf import PdfReader
 
@@ -425,17 +456,29 @@ def _open_pdf(data: bytes, password: str = ""):
 
 
 async def _save_uploads(images: List[UploadFile], work: Path) -> List[Path]:
+    """Copy the page pictures to disk a chunk at a time, enforcing the combined limit while reading."""
     paths, total = [], 0
     for i, up in enumerate(images):
-        blob = await up.read()
-        total += len(blob)
-        if total > _PAGES_MAX_BYTES:
-            raise HTTPException(413, "The page pictures are too large together (limit 600 MB). Use a lower resolution or fewer pages.")
         suffix = Path(up.filename or "page.png").suffix.lower()
         path = work / f"page-{i:05d}{suffix if suffix in _IMAGE_SUFFIXES else '.png'}"
-        path.write_bytes(blob)
+        total += await save_capped(up, path, _PAGES_MAX_BYTES - total,
+                                   "The page pictures are too large together (limit 600 MB). Use a lower resolution or fewer pages.")
         paths.append(path)
     return paths
+
+
+def _scan_dpi(page, path: Path, fallback: int) -> int:
+    """The resolution of a stored page picture: its pixels over the page's size. `fallback` when unknown."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            px = max(im.size)
+        box = page.cropbox
+        inches = max(float(box.width), float(box.height)) / 72.0
+        dpi = round(px / inches) if inches > 0 else fallback
+    except Exception:
+        return fallback
+    return max(50, min(1200, dpi))
 
 
 def _scan_image(page, work: Path, index: int) -> Optional[Path]:
@@ -463,8 +506,7 @@ async def _ocr_text(exe: str, image: Path, lang: str, psm: int, dpi: int) -> str
     async with _jobs:
         code, out, err = await _run([exe, str(image), "stdout", *_lang_args(exe), "-l", lang, "--psm", str(psm), "--dpi", str(dpi)], timeout=240)
     if code != 0:
-        msg = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["unknown error"]
-        raise HTTPException(400, f"Text recognition failed: {msg[0]}")
+        raise HTTPException(400, f"Text recognition failed: {_failure(err)}")
     return out.decode("utf-8", "replace").replace("\f", "").strip()
 
 
@@ -477,12 +519,14 @@ async def ocr_pdf_text(
     psm: int = Form(3),
     dpi: int = Form(200),
     password: str = Form(""),
+    pages: str = Form(""),
 ):
     """Text of a PDF, page by page, reading scanned pages with OCR.
 
-    `images` are pictures of the pages to recognise (rendered by the app), with their one-based
-    numbers in `page_numbers`. Pages without a picture return the text stored in the PDF; when that
-    is empty and the page is a single scanned image, the stored image is recognised instead.
+    `images` are pictures of the pages to recognise (rendered by the app at `dpi`), with their
+    one-based numbers in `page_numbers`; only those pages are returned. Without pictures, the pages
+    in `pages` (for example 1,3,5-7; empty means all) are returned: each with the text stored in the
+    PDF, or, when that is empty and the page is a single scanned image, the stored image recognised.
     """
     exe = _tesseract()
     lang = _check_lang(lang, exe)
@@ -490,12 +534,14 @@ async def ocr_pdf_text(
         raise HTTPException(400, "Page segmentation mode must be between 0 and 13.")
     if not 50 <= dpi <= 1200:
         raise HTTPException(400, "DPI must be between 50 and 1200.")
-    reader = _open_pdf(await file.read(), password)
+    reader = _open_pdf(await _read_pdf(file), password)
     total = len(reader.pages)
     work = Path(tempfile.mkdtemp(prefix="devvy-ocr-"))
     try:
         paths = await _save_uploads(images, work)
         given = dict(zip(_page_numbers(page_numbers, len(paths), total) if paths else [], paths))
+        # Only the pages asked for: the pictured ones, else `pages`.
+        wanted = sorted(given) if given else _chosen_pages(pages, total)
 
         async def one(n: int):
             if n in given:
@@ -510,9 +556,9 @@ async def ocr_pdf_text(
             scan = await asyncio.to_thread(_scan_image, page, work, n)
             if scan is None:
                 return {"page": n, "text": stored, "source": "text" if stored else "none"}
-            return {"page": n, "text": await _ocr_text(exe, scan, lang, psm, 300), "source": "ocr"}
+            return {"page": n, "text": await _ocr_text(exe, scan, lang, psm, _scan_dpi(page, scan, dpi)), "source": "ocr"}
 
-        return {"pages": await asyncio.gather(*[one(n) for n in range(1, total + 1)]), "language": lang}
+        return {"pages": await asyncio.gather(*[one(n) for n in wanted]), "language": lang}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -551,12 +597,13 @@ async def searchable_pdf(
     lang: str = Form("eng"),
     dpi: int = Form(200),
     password: str = Form(""),
+    pages: str = Form(""),
 ):
     """Add an invisible, selectable text layer to scanned pages. The pages themselves are not changed.
 
     `images` are pictures of the pages to recognise, as displayed (rotation applied), rendered at `dpi`,
-    with their one-based numbers in `page_numbers`. Without pictures, every page that is a single
-    scanned image and has no text is recognised from the image stored in the file.
+    with their one-based numbers in `page_numbers`. Without pictures, each page in `pages` (empty
+    means all) that is a single scanned image and has no text is recognised from the image stored in the file.
     """
     from pypdf import PdfReader, PdfWriter
 
@@ -564,7 +611,7 @@ async def searchable_pdf(
     lang = _check_lang(lang, exe)
     if not 50 <= dpi <= 1200:
         raise HTTPException(400, "DPI must be between 50 and 1200.")
-    reader = _open_pdf(await file.read(), password)
+    reader = _open_pdf(await _read_pdf(file), password)
     total = len(reader.pages)
     work = Path(tempfile.mkdtemp(prefix="devvy-ocr-"))
     try:
@@ -573,7 +620,7 @@ async def searchable_pdf(
         if paths:
             jobs = {n: (p, dpi) for n, p in zip(_page_numbers(page_numbers, len(paths), total), paths)}
         else:
-            for n in range(1, total + 1):
+            for n in _chosen_pages(pages, total):
                 page = reader.pages[n - 1]
                 try:
                     has_text = len("".join((page.extract_text() or "").split())) >= 12
@@ -583,7 +630,7 @@ async def searchable_pdf(
                     continue
                 scan = await asyncio.to_thread(_scan_image, page, work, n)
                 if scan is not None:
-                    jobs[n] = (scan, 300)
+                    jobs[n] = (scan, _scan_dpi(page, scan, dpi))
         if not jobs:
             raise HTTPException(422, "No scanned pages were found to recognise. Every page already has text, or holds no picture.")
 
@@ -595,8 +642,7 @@ async def searchable_pdf(
                                            "-c", "textonly_pdf=1", "pdf"], timeout=300)
             out = Path(f"{base}.pdf")
             if code != 0 or not out.exists():
-                msg = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["unknown error"]
-                raise HTTPException(400, f"Text recognition failed on page {n}: {msg[0]}")
+                raise HTTPException(400, f"Text recognition failed on page {n}: {_failure(err)}")
             return n, out
 
         layers = dict(await asyncio.gather(*[layer(n) for n in sorted(jobs)]))
