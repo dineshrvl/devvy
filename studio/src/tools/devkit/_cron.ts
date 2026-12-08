@@ -390,6 +390,44 @@ export function setField(expression: string, flavour: Flavour, key: FieldKey, va
   return out.join(' ');
 }
 
+/**
+ * Why a Unix expression cannot be used where plain POSIX cron is read (GitHub Actions, crontab, Kubernetes),
+ * or null when it can. Those have no L, W or #, so a schedule such as "last day of the month" would be rejected.
+ */
+export function posixProblem(expression: string): string | null {
+  const f = expression.trim().split(/\s+/);
+  if (f.length !== 5) return null;
+  const [, , dom, , dow] = f;
+  const used = [...new Set([...(dom.match(/[LW]/gi) ?? []), ...(dow.match(/[L#]/gi) ?? [])].map((c) => c.toUpperCase()))];
+  if (!used.length) return null;
+  return `This schedule uses ${used.join(' and ')}, which plain cron (GitHub Actions, crontab, Kubernetes) does not understand. Run the job daily or weekly and check the date in the job itself, or use a scheduler that supports it.`;
+}
+
+/**
+ * Day-of-week numbers between Unix (Sunday 0 or 7, Monday 1) and Quartz or AWS (Sunday 1, Monday 2).
+ * A range that ends on Unix Sunday 7 cannot stay one range, so it is split: 5-7 (Friday to Sunday) is 6-7,1.
+ */
+export function renumberDays(dow: string, up: boolean): string {
+  const one = (n: number) => (up ? (n % 7) + 1 : n - 1);
+  return dow.split(',').map((item) => {
+    const m = /^(\d+)(?:-(\d+))?(\/\d+)?(.*)$/.exec(item);
+    if (!m) return item; // names, *, ?, */n keep their meaning
+    const a = Number(m[1]), step = m[3] ?? '', rest = m[4];
+    if (m[2] === undefined) return `${one(a)}${step}${rest}`;
+    const b = Number(m[2]);
+    if (step) {
+      // A stepped range is written out as the days it picks.
+      const k = Number(step.slice(1)) || 1, days = new Set<number>();
+      for (let d = a; d <= b; d += k) days.add(one(d));
+      return [...days].sort((x, y) => x - y).join(',');
+    }
+    if (!up) return `${one(a)}-${one(b)}${rest}`;
+    if (b < 7) return `${one(a)}-${one(b)}${rest}`;
+    if (a === 0) return `1-7${rest}`;
+    return `${one(a) === 7 ? '7' : `${one(a)}-7`},1`;
+  }).join(',');
+}
+
 /** Rewrite an expression in another flavour, keeping its meaning where the target can express it. */
 export function convertFlavour(expression: string, to: Flavour): string {
   const spec = parseCron(expression);
@@ -399,7 +437,7 @@ export function convertFlavour(expression: string, to: Flavour): string {
   let dom = get('dom')!, dow = get('dow')!;
   if (sundayIsOne(from) !== sundayIsOne(to) && !/^[*?]$/.test(dow)) {
     const up = sundayIsOne(to);
-    dow = dow.replace(/([#/]?)(\d+)/g, (all, pre: string, n: string) => (pre ? all : String(up ? (Number(n) % 7) + 1 : Number(n) - 1)));
+    dow = renumberDays(dow, up);
   }
   if (sundayIsOne(to)) {
     if (spec.orDays) throw new Error('This expression sets both day fields, which runs on either. Quartz and AWS cannot express that in one expression; use two schedules.');

@@ -274,6 +274,11 @@ describe('git helpers', () => {
     const long = branchName({ title: 'a very long title that keeps going and going well past any sensible limit for a branch', type: 'feat', maxLength: 40 });
     expect(long.length).toBeLessThanOrEqual(40); expect(long).not.toMatch(/-$/);
     expect(branchName({ title: 'x', user: 'Ada L', type: 'chore' })).toBe('ada-l/chore/x');
+    // A prefix longer than the limit is shortened; the name never exceeds the maximum length.
+    const tight = branchName({ title: 'Update the billing export', user: 'Alexandria Ocasio Smith', type: 'feature', maxLength: 20 });
+    expect(tight.length).toBeLessThanOrEqual(20);
+    expect(tight).toMatch(/update/);
+    for (const maxLength of [8, 12, 20, 30]) expect(branchName({ title: 'Some longer title here', user: 'someone-with-a-long-name', type: 'chore', maxLength }).length, String(maxLength)).toBeLessThanOrEqual(maxLength);
   });
   it('writes conventional commits', () => {
     expect(conventionalCommit({ type: 'feat', scope: 'Auth', subject: 'Add OAuth login.' })).toBe('feat(auth): add OAuth login');

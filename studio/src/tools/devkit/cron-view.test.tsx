@@ -48,6 +48,16 @@ it('the cron view explains an expression, lists runs and edits fields from the b
   await act(async () => { every.click(); }); await settle();
   expect(box.value).toBe('0 0 * LW * ?');
 
+  // Plain cron has no L or #: no GitHub Actions snippet is offered for them, and the screen says why.
+  await type(box, '0 0 L * *'); await settle();
+  expect(host.textContent).not.toContain("cron: '0 0 L * *'");
+  expect(host.querySelector('[data-testid="cron-posix-note"]')?.textContent).toMatch(/uses L, which plain cron \(GitHub Actions/);
+  await type(box, '0 9 * * 1#1'); await settle();
+  expect(host.querySelector('[data-testid="cron-posix-note"]')?.textContent).toMatch(/uses #/);
+  await type(box, '0 9 * * 1'); await settle();
+  expect(host.textContent).toContain("cron: '0 9 * * 1'");
+  expect(host.querySelector('[data-testid="cron-posix-note"]')).toBeNull();
+
   await type(box, '99 * * * *'); await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/Minute: 99 is out of range/);
 });
