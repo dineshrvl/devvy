@@ -215,6 +215,13 @@ describe('Cron Manager', () => {
     expect(text()).toContain('Every 5 minutes');
     expect(text()).toContain('Next runs');
   });
+  it('the Cron Manager help describes the real scheduler: saved in SQLite, kept across restarts', () => {
+    const t = devops.find((x) => x.id === 'cron-manager')!;
+    const text = [t.description, t.help!.summary, ...t.help!.steps!, ...t.help!.notes!].join(' ');
+    expect(text).toContain('SQLite');
+    expect(text).toContain('survive restarts');
+    expect(text).not.toMatch(/memory only|has no scheduler|does not run anything|Nothing is executed/i);
+  });
   it('shows jobs the backend holds', async () => {
     ax.get.mockImplementation(() => ok({ jobs: [{ id: 'j1', name: 'Nightly', expression: '0 2 * * *', command: '/opt/backup.sh', enabled: true, description: null }] }));
     await mount('cron-manager');
