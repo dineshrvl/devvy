@@ -196,7 +196,9 @@ export function compileNode(node: Node, o: CompileOptions = {}): string {
       case 'call': {
         const mine = o.own?.(n.name) ?? false;
         const args = n.args.map((a) => (a.t === 'empty' ? (mine ? 'undefined' : '0') : c(a)));
-        return `luckysheet_function[${JSON.stringify(n.name)}].f(${args.join(',')})`;
+        // A function the engine does not have is #NAME?, as in Excel, rather than a script error.
+        const fn = `luckysheet_function[${JSON.stringify(n.name)}]`;
+        return `(typeof (${fn}||{}).f==='function'?${fn}.f(${args.join(',')}):"#NAME?")`;
       }
       case 'un': return n.op === '%' ? `luckysheet_dv.pct(${c(n.a)})` : n.op === '-' ? `luckysheet_dv.neg(${c(n.a)})` : `luckysheet_dv.pos(${c(n.a)})`;
       case 'bin': return `luckysheet_dv.op(${c(n.a)},${JSON.stringify(n.op)},${c(n.b)})`;
