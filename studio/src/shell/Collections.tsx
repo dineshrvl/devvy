@@ -89,7 +89,11 @@ export function CollectionsPane() {
     }
     setOpen(next);
   };
-  const expand = (...ids: (string | null)[]) => setOpen((o) => { const n = new Set(o); ids.forEach((i) => i && n.add(i)); return n; });
+  /** Opens a collection (and a folder in it), loading the collection's contents if they were never loaded. */
+  const expand = (collectionId: string, folderId?: string | null) => {
+    setOpen((o) => { const n = new Set(o); n.add(collectionId); if (folderId) n.add(folderId); return n; });
+    if (!contents[collectionId]) void act('Could not load collection', () => loadContents(collectionId));
+  };
 
   const createCollection = () => act('Could not create collection', async () => {
     const name = newName.trim();
