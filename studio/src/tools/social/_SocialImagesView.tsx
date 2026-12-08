@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
-import { Badge, Button, Empty, Icon, Segmented, Select, Switch, TextInput, inputCls } from '~/components/ui';
+import { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, inputCls } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyBlob, download, formatBytes } from '~/lib/util';
 import { canvasBlob, loadBitmap, makeCanvas } from '~/tools/_shared/image';
@@ -362,14 +362,17 @@ function Compose({ entry }: { entry?: string }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <PaneHead title="Preview" right={<>
-          <Button variant="ghost" onClick={doUndo} disabled={!hist.past.length} aria-label="Undo" title="Undo (Ctrl/Cmd+Z)"><Icon name="Undo2" size={13} /></Button>
-          <Button variant="ghost" onClick={doRedo} disabled={!hist.future.length} aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" className="mr-1.5"><Icon name="Redo2" size={13} /></Button>
-          <Segmented value={format} onChange={setFormat} items={[{ value: 'png', label: 'PNG' }, { value: 'jpg', label: 'JPG' }, { value: 'webp', label: 'WebP' }]} />
-          <Button onClick={() => run('copy')} disabled={busy} className="ml-1.5"><Icon name="Copy" size={13} />Copy</Button>
+          <IconButton label="Undo" keys="Ctrl/Cmd+Z" icon="Undo2" size={13} onClick={doUndo} disabled={!hist.past.length} />
+          <IconButton label="Redo" keys="Shift+Ctrl/Cmd+Z" icon="Redo2" size={13} onClick={doRedo} disabled={!hist.future.length} />
+          {/* Copy shows its word from 1024 px up; below that the icon (with its tooltip) leaves room for Download. */}
+          <Button onClick={() => run('copy')} disabled={busy} className="ml-1.5" aria-label="Copy" title="Copy the image"><Icon name="Copy" size={13} /><span className="hidden lg:inline">Copy</span></Button>
           <Button variant="primary" onClick={() => run('save')} disabled={busy} className="ml-1"><Icon name="Download" size={13} />Download</Button>
         </>}>
           <Badge>{preset.w} × {preset.h}</Badge>
           <span className="truncate text-2xs text-fg-subtle">{preset.platform === 'Any' ? preset.name : `${preset.platform} ${preset.name.toLowerCase()}`}</span>
+          {/* The format tabs become a dropdown in a narrow pane, so Copy and Download stay in view. */}
+          <FitTabs className="min-w-[72px] flex-1 justify-end" value={format} onChange={setFormat} aria-label="Image format"
+            items={[{ value: 'png', label: 'PNG' }, { value: 'jpg', label: 'JPG' }, { value: 'webp', label: 'WebP' }]} />
         </PaneHead>
         <div className={cn('checker relative min-h-0 flex-1', dragging && 'ring-2 ring-inset ring-accent')}
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
