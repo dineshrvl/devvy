@@ -76,4 +76,9 @@ describe('Swagger Payload Builder: cURL', () => {
     await act(async () => { sw.click(); });
     expect(curl()).toContain("-H 'Authorization: Bearer hunter2'");
   });
+  it('scrolls its view tabs instead of drawing them over the copy and download buttons', () => {
+    const views = host!.querySelector('[data-testid="swagger-views"]')!;
+    expect(views.className).toContain('overflow-x-auto');
+    expect(views.textContent).toContain('Response example');
+  });
 });

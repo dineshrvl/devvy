@@ -130,7 +130,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
       <ConfirmDialog open={!!asking} title={asking ? `Delete the folder "${asking.folder.name}"?` : ''} confirmLabel="Delete folder"
         body={asking ? `Its ${asking.inside} request${asking.inside > 1 ? 's are' : ' is'} deleted with it.` : ''}
         onCancel={() => setAsking(null)} onConfirm={() => { const a = asking; setAsking(null); if (a) dropFolder(a.folder); }} />
-      <div className="flex h-8 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-0.5" data-testid="rest-sidebar-head">
         <Segmented value={tab} onChange={setTab} items={[{ value: 'collection', label: `Collection ${collection.requests.length}` }, { value: 'history', label: `History ${history.length}` }]} />
         <div className="ml-auto flex items-center">
           {tab === 'collection' ? (

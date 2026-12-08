@@ -365,7 +365,10 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
       <PanelGroup direction="horizontal" autoSaveId="devvy-json-studio">
         <Panel defaultSize={42} minSize={18}>
           <div className="flex h-full min-h-0 flex-col">
-            <PaneHead title="JSON" right={<>
+            {/* Not PaneHead: in a narrow editor tab these buttons wrap onto a second row instead of being cut off. */}
+            <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line bg-panel px-3 py-0.5" data-testid="json-pane-head">
+              <span className="eyebrow">JSON</span>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
               <Button variant="ghost" disabled={!has} onClick={() => format(indent)}>Format</Button>
               <Button variant="ghost" disabled={!has} onClick={() => format(0)}>Minify</Button>
               <Button variant="ghost" disabled={!has} onClick={() => ask<Snap>('sortAllKeys', [], (s) => applySnap(s, true))}>Sort keys</Button>
@@ -376,7 +379,8 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
               <IconButton label="Copy JSON" icon="Copy" disabled={text !== null ? !text : !has} onClick={copyAll} />
               <IconButton label="Download JSON" icon="Download" disabled={text !== null ? !text : !has} onClick={downloadAll} />
               <IconButton label="Clear" icon="Eraser" disabled={text === ''} onClick={() => replace('')} />
-            </>} />
+              </div>
+            </div>
             <div className="min-h-0 flex-1" onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); openFile(f); } }}>
               {text !== null
