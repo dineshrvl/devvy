@@ -90,10 +90,12 @@ export function segments(text: string, matches: { index: number; end: number }[]
   return out;
 }
 
-/** The list for the Extract tab: whole matches, or one capture group of each match. */
+/**
+ * The list for the Extract tab: whole matches, or one capture group of each match. There is one line per match,
+ * so the list stays in step with the matches: a group that took no part in a match gives an empty line.
+ */
 export function extract(matches: RegexMatch[], group: string, unique = false): string[] {
-  let list = matches.map((m) => (group === '0' ? m.text : /^\d+$/.test(group) ? m.groups[Number(group) - 1] : m.named[group]))
-    .filter((v): v is string => v !== null && v !== undefined);
+  let list = matches.map((m) => (group === '0' ? m.text : /^\d+$/.test(group) ? m.groups[Number(group) - 1] : m.named[group]) ?? '');
   if (unique) list = [...new Set(list)];
   return list;
 }

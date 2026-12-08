@@ -57,7 +57,9 @@ describe('helpers', () => {
   it('extracts whole matches or a group', () => {
     const { matches } = regexJob({ pattern: '(?<k>\\w)=(\\d)?', flags: 'g', text: 'a=1 b= a=1' });
     expect(extract(matches, '0')).toEqual(['a=1', 'b=', 'a=1']);
-    expect(extract(matches, '2')).toEqual(['1', '1']);
+    // One line per match: "b=" has no digit, so its line is empty rather than missing.
+    expect(extract(matches, '2')).toEqual(['1', '', '1']);
+    expect(extract(matches, '2', true)).toEqual(['1', '']);
     expect(extract(matches, 'k', true)).toEqual(['a', 'b']);
   });
 });
