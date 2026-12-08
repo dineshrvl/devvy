@@ -13,6 +13,7 @@ import { engine } from './engine';
 import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
+import { handleSecrets } from './secretVars';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -262,6 +263,9 @@ export class AppHost implements vscode.Disposable {
         await vscode.commands.executeCommand('devvy.openTool', panel === 'settings' ? '@settings' : `@settings/${panel}`);
         return { ok: true };
       }
+      case 'secrets':
+        // Secret variable values while no engine runs: VS Code's SecretStorage (the system keychain).
+        return handleSecrets(this.context.secrets, params);
       default:
         throw new Error(`Unknown request ${method}`);
     }

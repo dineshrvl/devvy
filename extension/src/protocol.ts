@@ -37,8 +37,9 @@ export interface SharedMsg { type: 'shared'; name: string; value: string }
 export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg;
 
 // ---- app → extension ----
+// 'secrets': secret variable values kept in VS Code's SecretStorage while no engine runs (secretVars.ts).
 export interface ReadyMsg { type: 'ready' }
-export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess'; params: Record<string, unknown> }
+export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets'; params: Record<string, unknown> }
 export interface RunResultMsg {
   type: 'runResult'; id: string; ok: boolean; error?: string;
   result?: { output?: PlainOutput; ms?: number; idle?: string };

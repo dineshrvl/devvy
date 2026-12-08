@@ -14,6 +14,8 @@ import { whenEngineDown } from './platform/engine';
 import { followEngine } from './platform/desktopEngine';
 import { startPersistenceNotices } from './platform/persistNotices';
 import { initToolView } from './platform/hostApp';
+import { connectSecretsToStore } from './state/secrets';
+import { watchConnectionSecrets } from './legacy/lib/connections';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
@@ -35,6 +37,9 @@ window.addEventListener('vite:preloadError', (e) => {
 if (inHost()) whenEngineDown(() => { void request('ensureEngine').catch(() => undefined); });
 followEngine();
 startPersistenceNotices();
+// Secret variable values: filled in from the keychain, plain ones from older versions moved there, changes saved.
+connectSecretsToStore(useStore);
+watchConnectionSecrets();
 syncUserTools();
 // Tool access by role, before the first render so no list shows a turned-off tool.
 installAccess();

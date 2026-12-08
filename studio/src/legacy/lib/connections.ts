@@ -6,11 +6,17 @@
  *  - A secret field that holds a {{variable}} reference is stored as written and resolved from
  *    the app's variables when it is used. This is the way to keep a secret across sessions.
  *  - A secret typed in directly is held in memory until the app closes, unless the user turns
- *    on "Remember secrets on this device" (then it is stored in plain text, as v1 did).
+ *    on "Remember secrets on this device". Then, where there is a secure store (the desktop app,
+ *    the VS Code extension: state/secrets.ts), the saved list still has its secrets blanked and the
+ *    whole list, secrets included, is kept in the system keychain under `conn.<key>`. Where there is
+ *    none (the web app, or no keychain found), it is stored in plain text, as v1 did, and the notice
+ *    says so.
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import { activeVars, useStore } from '~/state/store';
 import { resolveTemplate } from '~/core/variables';
+import { secretValues, subscribeSecretStatus } from '~/core/secretValues';
+import { deleteSecret, onSecretsReady, putSecret, secureAvailable } from '~/state/secrets';
 
 export const CONNECTION_KEYS = {
   llm: 'llm_config', git: 'git_repositories', kafka: 'kafka_configs', filebeat: 'filebeat_configs',
@@ -55,21 +61,63 @@ const listeners = new Set<() => void>();
 let version = 0;
 const emit = () => { version++; listeners.forEach((l) => l()); };
 
+const secureId = (key: string) => `conn.${key}`;
+
 function readStored(key: string): unknown {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined; } catch { return undefined; }
 }
+/** The list as kept in the secure store (secrets included), if it is there. */
+function readSecure(key: string): unknown {
+  const raw = secretValues.get(secureId(key));
+  try { return raw ? JSON.parse(raw) : undefined; } catch { return undefined; }
+}
 function store(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(keepSecrets() ? value : scrubSecrets(value))); } catch { /* quota or private mode */ }
+  const keep = keepSecrets();
+  const secure = keep && secureAvailable();
+  try { localStorage.setItem(key, JSON.stringify(keep && !secure ? value : scrubSecrets(value))); } catch { /* quota or private mode */ }
+  if (secure) {
+    if (hasTypedSecret(value)) putSecret(secureId(key), JSON.stringify(value));
+    else if (secretValues.has(secureId(key))) deleteSecret(secureId(key));
+  }
 }
 
-/** The saved connections for a key, with secrets typed this session included. */
+/** Where remembered connection secrets are kept now: the system keychain, or this device's storage in plain text. */
+export const connectionSecretsSecure = (): boolean => secureAvailable();
+
+/** The saved connections for a key, with secrets typed this session (or kept in the keychain) included. */
 export function readConnections<T = any>(key: string, fallback?: T): T {
   if (memory.has(key)) return memory.get(key) as T;
   const stored = readStored(key);
+  if (keepSecrets()) {
+    const secure = readSecure(key);
+    if (secure !== undefined) { memory.set(key, secure); return secure as T; }
+  }
   if (stored === undefined) return (fallback ?? (key === CONNECTION_KEYS.llm ? {} : [])) as T;
-  // Secrets that v1 (or an earlier build) wrote in plain text: keep them for this session and take them off disk.
-  if (!keepSecrets() && hasTypedSecret(stored)) { memory.set(key, stored); store(key, stored); }
+  // Secrets that v1 (or an earlier build) wrote in plain text: keep them for this session and take
+  // them off disk (into the keychain, when they are to be remembered and there is one).
+  if (hasTypedSecret(stored) && (!keepSecrets() || secureAvailable())) { memory.set(key, stored); store(key, stored); }
   return stored as T;
+}
+
+/**
+ * Remembered connection secrets: once the secure store is loaded, take them from it, and move any
+ * that are still saved in plain text into it. Call once at start (app-main.tsx).
+ */
+export function watchConnectionSecrets(): void {
+  const sweep = () => {
+    if (keepSecrets() && secureAvailable()) {
+      for (const key of Object.values(CONNECTION_KEYS)) {
+        const stored = readStored(key);
+        // Still in plain text (saved before, or while there was no keychain): into the keychain.
+        if (stored !== undefined && hasTypedSecret(stored)) { memory.set(key, stored); store(key, stored); }
+        else if (!memory.has(key)) { const secure = readSecure(key); if (secure !== undefined) memory.set(key, secure); }
+      }
+    }
+    emit();
+  };
+  onSecretsReady(sweep);
+  subscribeSecretStatus(() => emit());
+  sweep();
 }
 
 export function writeConnections(key: string, value: unknown) {
@@ -84,6 +132,8 @@ export function setKeepSecrets(on: boolean) {
   for (const key of Object.values(CONNECTION_KEYS)) {
     const value = memory.has(key) ? memory.get(key) : readStored(key);
     if (value !== undefined) { memory.set(key, value); store(key, value); }
+    // Turned off: what the keychain kept goes too.
+    if (!on && secretValues.has(secureId(key))) deleteSecret(secureId(key));
   }
   emit();
 }

@@ -1,6 +1,7 @@
 import type { ApiClient } from '~/platform/api';
 import { Idle, type Mode, type OptValues, type Output } from './types';
 import { resolveTemplate, type Variable } from './variables';
+import { secretPending, whenSecretsLoaded } from './secretValues';
 
 export interface RunResult { output?: Output; error?: string; idle?: string; ms: number; missing: string[] }
 
@@ -22,6 +23,8 @@ export async function runMode(
   api: ApiClient,
   signal: AbortSignal,
 ): Promise<RunResult> {
+  // Secret values still loading from the keychain: wait a moment for them (then they count as missing).
+  if (vars.some(secretPending)) await whenSecretsLoaded(5000);
   const missing = new Set<string>();
   const input: Record<string, string> = {};
   for (const spec of mode.inputs ?? []) {
