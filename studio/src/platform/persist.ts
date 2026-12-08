@@ -13,7 +13,12 @@
  * install (VS Code after the desktop app, say) picks up what is saved instead of overwriting it with
  * its defaults. Items only this window has are sent.
  *
- * Not used on the public web app (it keeps nothing on the server) or when there is no engine: then the
+ * In VS Code there is a second copy that needs no engine: the extension keeps the same items in a file in
+ * the same data folder (extension/src/userStore.ts), so uninstalling or reinstalling the extension, or
+ * VS Code clearing its own storage, loses nothing. The same rules apply to it (newer wins per item,
+ * on first meeting the file wins), and an item that arrives from one copy is passed on to the other.
+ *
+ * Not used on the public web app (it keeps nothing on the server). With no engine and no editor, the
  * window's own storage is all there is, as before. Credentials typed into a request stay in memory
  * (legacy/tabState). Environment variables are saved like the rest, except the values of secret ones:
  * those go to the system keychain (state/secrets.ts, backend/studio/secrets_routes.py), and only the
@@ -22,6 +27,7 @@
  */
 import { backendUrl } from './api';
 import { HOSTED } from './hosted';
+import { inHost, request } from './host';
 
 export interface StoreItem { ns: string; key: string; value: unknown; updated: number }
 /** Another store (IndexedDB for workflows) that takes part, for the namespaces it owns. */
@@ -50,9 +56,6 @@ let original: { set: Storage['setItem']; remove: Storage['removeItem'] } | null 
 let patched: Storage | null = null;
 let meta: Record<string, number> = {};
 let started = false;
-let connected = false;
-const queue = new Map<string, StoreItem>();
-let timer: ReturnType<typeof setTimeout> | null = null;
 const adapters = new Map<string, Adapter>();
 const listeners = new Set<(changed: StoreItem[]) => void>();
 const connectedListeners = new Set<() => void>();
@@ -65,15 +68,18 @@ const now = () => Date.now();
 function loadMeta() { try { meta = JSON.parse(g.localStorage?.getItem(META) || '{}') || {}; } catch { meta = {}; } }
 function saveMeta() { try { (original?.set ?? g.localStorage!.setItem).call(g.localStorage!, META, JSON.stringify(meta)); } catch { /* full */ } }
 
-/** Note a change and send it soon (if the database is there). */
-export function changed(ns: string, key: string, value: unknown): void {
-  if (!started) return;
-  const t = Math.max(now(), (meta[id(ns, key)] ?? 0) + 1);
-  meta[id(ns, key)] = t;
-  saveMeta();
-  if (!connected) return;  // the first exchange sends whatever is newer
-  queue.set(id(ns, key), { ns, key, value, updated: t });
-  if (!timer) timer = setTimeout(() => { timer = null; void flush(); }, 400);
+/** A copy the window keeps in step with: the engine's database, or the editor's file. */
+interface Remote {
+  name: 'engine' | 'editor';
+  get(): Promise<StoreItem[]>;
+  put(items: StoreItem[]): Promise<void>;
+  /** Marks that the first meeting is done (the remote wins where both have an item until then). */
+  syncedKey: string;
+  connected: boolean;
+  started: boolean;
+  queue: Map<string, StoreItem>;
+  timer: ReturnType<typeof setTimeout> | null;
+  retry: ReturnType<typeof setTimeout> | null;
 }
 
 async function call(method: 'GET' | 'POST', body?: unknown, timeoutMs = 8000, path = ''): Promise<any> {
@@ -86,14 +92,40 @@ async function call(method: 'GET' | 'POST', body?: unknown, timeoutMs = 8000, pa
   return r.json();
 }
 
+const fresh = (name: Remote['name'], syncedKey: string, get: Remote['get'], put: Remote['put']): Remote =>
+  ({ name, get, put, syncedKey, connected: false, started: false, queue: new Map(), timer: null, retry: null });
+
+const engine: Remote = fresh('engine', SYNCED,
+  async () => (await call('GET', undefined, 5000)).items ?? [],
+  async (items) => { for (let i = 0; i < items.length; i += 500) await call('POST', { items: items.slice(i, i + 500) }); });
+const editor: Remote = fresh('editor', `${SYNCED}:editor`,
+  async () => (await request<{ items?: StoreItem[] }>('store', { op: 'get' })).items ?? [],
+  async (items) => { await request('store', { op: 'put', items }); });
+const remotes = [engine, editor];
+
+/** Note a change and send it soon (to each copy that is there). */
+export function changed(ns: string, key: string, value: unknown): void {
+  if (!started) return;
+  const t = Math.max(now(), (meta[id(ns, key)] ?? 0) + 1);
+  meta[id(ns, key)] = t;
+  saveMeta();
+  for (const r of remotes) if (r.connected) enqueue(r, { ns, key, value, updated: t }); // else the first exchange sends whatever is newer
+}
+
+function enqueue(r: Remote, it: StoreItem) {
+  r.queue.set(id(it.ns, it.key), it);
+  if (!r.timer) r.timer = setTimeout(() => { r.timer = null; void flushRemote(r); }, 400);
+}
+
 /**
  * Old copies of replaced values can stay in the database file (SQLite keeps freed pages and its
  * write-ahead log until they are reused). After secret values were taken out of the saved data, ask
- * for the file to be compacted once the change has been sent.
+ * for the file to be compacted once the change has been sent. (The editor's file is rewritten whole
+ * on every change, so it keeps no old copies.)
  */
 export function requestCompact(): void {
   try { (original?.set ?? g.localStorage!.setItem).call(g.localStorage!, COMPACT, '1'); } catch { /* full */ }
-  if (connected && !queue.size) void compactIfAsked();
+  if (engine.connected && !engine.queue.size) void compactIfAsked();
 }
 
 async function compactIfAsked(): Promise<void> {
@@ -104,23 +136,27 @@ async function compactIfAsked(): Promise<void> {
   } catch { /* tried again after the next send */ }
 }
 
-/** Whether the database is reachable now (the first exchange is done and nothing has failed since). */
-export const persistConnected = (): boolean => connected;
-/** Told each time the database becomes reachable (the first exchange, and again after it was away). */
+/** Whether the engine's database is reachable now (the first exchange is done and nothing has failed since). */
+export const persistConnected = (): boolean => engine.connected;
+/** Told each time the engine's database becomes reachable (the first exchange, and again after it was away). */
 export function onPersistConnected(f: () => void): () => void { connectedListeners.add(f); return () => connectedListeners.delete(f); }
 
-/** Send what is waiting. On failure it stays queued and goes with the next change or exchange. */
+/** Send what is waiting, to every copy. On failure it stays queued and goes with the next change or exchange. */
 export async function flush(): Promise<void> {
-  if (!queue.size) return;
-  const items = [...queue.values()];
-  queue.clear();
+  await Promise.all(remotes.filter((r) => r.queue.size).map(flushRemote));
+}
+
+async function flushRemote(r: Remote): Promise<void> {
+  if (!r.queue.size) return;
+  const items = [...r.queue.values()];
+  r.queue.clear();
   try {
-    for (let i = 0; i < items.length; i += 500) await call('POST', { items: items.slice(i, i + 500) });
-    if (!queue.size) await compactIfAsked();
+    await r.put(items);
+    if (r === engine && !r.queue.size) await compactIfAsked();
   } catch {
-    for (const it of items) if (!queue.has(id(it.ns, it.key))) queue.set(id(it.ns, it.key), it);
-    connected = false;
-    scheduleRetry();
+    for (const it of items) if (!r.queue.has(id(it.ns, it.key))) r.queue.set(id(it.ns, it.key), it);
+    r.connected = false;
+    scheduleRetry(r);
   }
 }
 
@@ -153,10 +189,10 @@ function lsList(): { ns: string; key: string; value: unknown }[] {
   return out;
 }
 
-/** One exchange: take the database's newer items, send ours. Returns what changed here. */
-async function exchange(): Promise<StoreItem[]> {
-  const server: StoreItem[] = (await call('GET', undefined, 5000)).items ?? [];
-  const first = g.localStorage?.getItem(SYNCED) !== '1';
+/** One exchange with a copy: take its newer items, send ours. Returns what changed here. */
+async function exchange(r: Remote): Promise<StoreItem[]> {
+  const server: StoreItem[] = await r.get();
+  const first = g.localStorage?.getItem(r.syncedKey) !== '1';
   const onServer = new Map(server.map((s) => [id(s.ns, s.key), s]));
   const applied: StoreItem[] = [];
   for (const s of server) {
@@ -173,7 +209,7 @@ async function exchange(): Promise<StoreItem[]> {
     meta[id(s.ns, s.key)] = s.updated;
     applied.push(s);
   }
-  // Ours that are newer, or that the database does not have.
+  // Ours that are newer, or that this copy does not have.
   const local = [...lsList(), ...(await Promise.all([...adapters.values()].map((a) => a.list().catch(() => [])))).flat()];
   const send: StoreItem[] = [];
   for (const l of local) {
@@ -182,33 +218,36 @@ async function exchange(): Promise<StoreItem[]> {
     const mine = meta[k] ?? 1;
     if (!s || (!first && mine > s.updated)) { meta[k] = mine; send.push({ ...l, updated: mine }); }
   }
-  // Deletions made here while the database was away (no local item, newer than the database's).
+  // Deletions made here while this copy was away (no local item, newer than its own).
   for (const [k, t] of Object.entries(meta)) {
     const [ns, ...rest] = k.split('/');
     const key = rest.join('/');
     const s = onServer.get(k);
     if (s && s.value !== null && t > s.updated && !local.some((l) => l.ns === ns && l.key === key)) send.push({ ns, key, value: null, updated: t });
   }
-  for (const it of send) queue.set(id(it.ns, it.key), it);
+  for (const it of send) r.queue.set(id(it.ns, it.key), it);
   saveMeta();
-  try { original!.set.call(g.localStorage!, SYNCED, '1'); } catch { /* full */ }
-  const was = connected;
-  connected = true;
-  await flush();
-  await compactIfAsked();
-  if (!was) connectedListeners.forEach((f) => { try { f(); } catch { /* a listener's own problem */ } });
+  try { original!.set.call(g.localStorage!, r.syncedKey, '1'); } catch { /* full */ }
+  const was = r.connected;
+  r.connected = true;
+  // What came from this copy goes on to the other one, so both stay whole.
+  for (const o of remotes) if (o !== r && o.connected) for (const it of applied) enqueue(o, it);
+  await flushRemote(r);
+  if (r === engine) {
+    await compactIfAsked();
+    if (!was) connectedListeners.forEach((f) => { try { f(); } catch { /* a listener's own problem */ } });
+  }
   return applied;
 }
 
-let retry: ReturnType<typeof setTimeout> | null = null;
-function scheduleRetry() {
-  if (retry) return;
-  retry = setTimeout(async () => {
-    retry = null;
+function scheduleRetry(r: Remote) {
+  if (r.retry || !r.started) return;
+  r.retry = setTimeout(async () => {
+    r.retry = null;
     try {
-      const applied = await exchange();
+      const applied = await exchange(r);
       if (applied.length) listeners.forEach((f) => f(applied));
-    } catch { scheduleRetry(); }
+    } catch { scheduleRetry(r); }
   }, 15_000);
 }
 
@@ -218,29 +257,41 @@ export function onRemoteChange(f: (changed: StoreItem[]) => void): () => void { 
 /** Let another store take part (workflows). Call before startPersistence settles. */
 export function registerAdapter(nsPrefix: string, a: Adapter): void { adapters.set(nsPrefix, a); }
 
+/** The first exchange with a copy, trying for up to `waitMs`; if it is not there, again every 15 seconds. */
+async function connect(r: Remote, waitMs: number): Promise<void> {
+  r.started = true;
+  const deadline = now() + waitMs;
+  try {
+    for (;;) {
+      try { await exchange(r); return; }
+      catch { if (now() + 300 > deadline) throw new Error(`no ${r.name}`); await new Promise((res) => setTimeout(res, 300)); }
+    }
+  } catch { scheduleRetry(r); }
+}
+
 /**
- * Start: watch writes, then do the first exchange, waiting up to `waitMs` for the engine. If it is not
- * there yet the app starts from the window's copy and the exchange is tried again every 15 seconds.
+ * Start: watch writes, then do the first exchange: with the editor's file first (in VS Code; it is
+ * always there), then with the engine, waiting up to `waitMs` for it. If the engine is not there yet
+ * the app starts from what it has and the exchange is tried again every 15 seconds.
  */
-export async function startPersistence(opts: { waitMs?: number; enabled?: boolean } = {}): Promise<void> {
+export async function startPersistence(opts: { waitMs?: number; enabled?: boolean; editor?: boolean } = {}): Promise<void> {
   if (opts.enabled === false || HOSTED || !g.localStorage) { readyResolve(); return; }
   started = true;
   loadMeta();
   watchLocalStorage();
-  const deadline = now() + (opts.waitMs ?? 1500);
-  try {
-    for (;;) {
-      try { await exchange(); break; }
-      catch { if (now() + 300 > deadline) throw new Error('no engine'); await new Promise((r) => setTimeout(r, 300)); }
-    }
-  } catch { scheduleRetry(); }
+  if (opts.editor ?? inHost()) await connect(editor, 3000);
+  await connect(engine, opts.waitMs ?? 1500);
   readyResolve();
 }
 
 /** Tests: forget everything and undo the patch. */
 export function resetPersistenceForTests(): void {
   if (original && patched) { patched.setItem = original.set; patched.removeItem = original.remove; }
-  original = null; meta = {}; started = false; connected = false; queue.clear(); adapters.clear(); listeners.clear(); connectedListeners.clear();
-  if (timer) clearTimeout(timer); timer = null;
-  if (retry) clearTimeout(retry); retry = null;
+  original = null; meta = {}; started = false; adapters.clear(); listeners.clear(); connectedListeners.clear();
+  for (const r of remotes) {
+    if (r.timer) clearTimeout(r.timer);
+    if (r.retry) clearTimeout(r.retry);
+    Object.assign(r, { connected: false, started: false, timer: null, retry: null });
+    r.queue.clear();
+  }
 }

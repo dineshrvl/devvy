@@ -14,15 +14,24 @@ import { allowedOnly } from './access';
 import { settings } from './settings';
 import { listPaired, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
+import { keepExtensionState, userStore } from './userStore';
+import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
 import { CollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
 
 export function activate(context: vscode.ExtensionContext) {
   setCoreRoot(context.extensionPath);
+  // Favourites and recent tools outlive a reinstall: put back from the data folder if VS Code's state is empty.
+  void keepExtensionState(context, [FAVORITES_KEY, RECENT_OPENED_KEY, 'devvy.recentTools', 'devvy.lastTool']).catch(() => undefined);
   const engine = new EngineManager(context.globalStorageUri.fsPath);
   setEngineManager(engine);
   registerHelp(context);
+  context.subscriptions.push(vscode.commands.registerCommand('devvy.openDataFolder', async () => {
+    const file = vscode.Uri.file(userStore().file);
+    try { await vscode.workspace.fs.stat(file); await vscode.commands.executeCommand('revealFileInOS', file); }
+    catch { await vscode.env.openExternal(vscode.Uri.file(userStore().dir)); }
+  }));
   activeEngine = engine;
   context.subscriptions.push(engine);
   void engine.whenDiscovered();

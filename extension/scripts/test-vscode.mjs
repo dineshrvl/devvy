@@ -26,7 +26,7 @@ try {
     extensionDevelopmentPath: ext,
     extensionTestsPath: path.join(ext, 'test', 'vscode', 'suite.cjs'),
     launchArgs: [fixtures, '--disable-extensions', '--disable-gpu', ...(asRoot ? ['--no-sandbox'] : []), `--user-data-dir=${path.join(work, 'user')}`],
-    extensionTestsEnv: { DEVVY_FIXTURES: fixtures, DEVVY_REPORT: path.join(ext, 'test-results.json'), DEVVY_ONLY: process.env.DEVVY_ONLY ?? '' },
+    extensionTestsEnv: { DEVVY_DATA_DIR: path.join(work, 'devvy-data'), DEVVY_FIXTURES: fixtures, DEVVY_REPORT: path.join(ext, 'test-results.json'), DEVVY_ONLY: process.env.DEVVY_ONLY ?? '' },
   });
   console.log('VS Code tests passed');
 } catch (e) {

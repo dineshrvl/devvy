@@ -184,6 +184,17 @@ exports.run = async function run() {
     return text.slice(0, 120).replace(/\s+/g, ' ');
   });
 
+  await test('saved data is kept in the Devvy data folder (survives an uninstall)', async () => {
+    const file = path.join(process.env.DEVVY_DATA_DIR, 'vscode-saved-data.json');
+    const text = await until('the saved request in the data folder', async () => {
+      if (!fs.existsSync(file)) return false;
+      const t = fs.readFileSync(file, 'utf8');
+      return /Ping smoke service/.test(t) ? t : false;
+    }, 30000);
+    const items = Object.keys(JSON.parse(text).items);
+    return `${items.length} items in ${path.basename(file)}`;
+  });
+
   await test('settings open in a tab of their own', async () => {
     await vscode.commands.executeCommand('devvy.openSettings');
     const host = api.tool('@settings');

@@ -32,6 +32,7 @@
       { "command": "devvy.clearRecent", "title": "Clear Recent Tools", "category": "Devvy", "icon": "$(clear-all)" },
       { "command": "devvy.openSettings", "title": "Settings", "category": "Devvy", "icon": "$(gear)" },
       { "command": "devvy.help", "title": "Get Help / Report an Issue", "category": "Devvy", "icon": "$(question)" },
+      { "command": "devvy.openDataFolder", "title": "Open My Data Folder", "category": "Devvy", "icon": "$(folder-opened)" },
       { "command": "devvy.reportIssue", "title": "Report a Bug on GitHub", "category": "Devvy", "icon": "$(bug)" },
       { "command": "devvy.openVariables", "title": "Settings: Environments and Variables", "category": "Devvy", "icon": "$(symbol-variable)" },
       { "command": "devvy.openConnections", "title": "Settings: Connections", "category": "Devvy", "icon": "$(plug)" },

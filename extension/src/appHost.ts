@@ -5,6 +5,7 @@
  * Files: the app can only write to files the extension handed it (opened in the editor, or chosen
  * by the user in an open or save dialog). Each gets an opaque id; a write to any other id fails.
  */
+import { userStore } from './userStore';
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { buildPage, makeNonce } from './html';
@@ -309,6 +310,10 @@ export class AppHost implements vscode.Disposable {
         // The tool's full screen button: the tab's editor group fills the window (again: back).
         await vscode.commands.executeCommand('devvy.toggleFullScreen');
         return { ok: true };
+      case 'store':
+        // The app's saved data, in a file in the Devvy data folder (userStore.ts): no engine needed,
+        // and it outlives the extension.
+        return userStore().handle(params);
       case 'secrets':
         // Secret variable values while no engine runs: VS Code's SecretStorage (the system keychain).
         return handleSecrets(this.context.secrets, params);
