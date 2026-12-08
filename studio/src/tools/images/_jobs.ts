@@ -19,9 +19,15 @@ const needsCanvas = (j: Job) => j.kind === 'process' || j.kind === 'photo';
 export const workersUsable = (j?: Job) => !broken && typeof Worker !== 'undefined' && (!j || !needsCanvas(j) || hasOffscreen());
 
 /** Workers cannot be used here (blocked, or their code did not load): everything waiting runs on the page instead. */
+export const WORKERS_LOST = 'The background workers for images stopped on this device, so this image was not finished. Try again: it will now run on the page.';
 function giveUp() {
   broken = true;
-  for (const s of slots.splice(0)) { clearTimeout(s.timer); s.worker.terminate(); }
+  for (const s of slots.splice(0)) {
+    // A job already handed to a worker moved its buffers there, so it cannot be run again here: it fails with a reason.
+    const t = s.task;
+    finish(s); clearTimeout(s.timer); s.worker.terminate();
+    t?.reject(new Error(WORKERS_LOST));
+  }
   for (const t of queue.splice(0)) inline(t.job, t.opts).then(t.resolve, t.reject);
 }
 
