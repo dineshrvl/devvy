@@ -87,6 +87,13 @@ export function detectCell(raw: string, o: Detect = { numbers: true, dates: true
 }
 
 // ---- reading -------------------------------------------------------------------------------------
+/** Text of a delimited file: UTF-8 (with or without a byte order mark), UTF-16 with its mark, else Windows-1252 (old Excel exports). */
+export function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder('utf-8').decode(bytes.subarray(3));
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+}
 export interface ParsedText { rows: string[][]; delimiter: string }
 export async function parseDelimited(text: string, delimiter = ''): Promise<ParsedText> {
   const { default: Papa } = await import('papaparse');
@@ -102,14 +109,15 @@ export function textRowsToSheet(X: XLSXT, rows: string[][], detect: Detect | fal
 export async function readBook(X: XLSXT, file: Blob & { name?: string }, opts: { detect?: Detect | false; delimiter?: string } = {}): Promise<WorkBook> {
   const name = file.name ?? '';
   if (TEXT_EXT.test(name) || /^text\//.test(file.type)) {
-    const text = new TextDecoder('utf-8').decode(await bytesOf(file));
+    const text = decodeText(await bytesOf(file));
     const parsed = await parseDelimited(text, opts.delimiter ?? (/\.(tsv|tab)$/i.test(name) ? '\t' : ''));
     const wb = X.utils.book_new();
     X.utils.book_append_sheet(wb, textRowsToSheet(X, parsed.rows, opts.detect ?? {}), sheetName(baseName(name) || 'Sheet1'));
     return wb;
   }
   try {
-    return X.read(await bytesOf(file), { type: 'array', cellNF: true, cellFormula: true, cellDates: false, cellStyles: false, bookVBA: false });
+    const { withAstralCharacters } = await import('~/legacy/sheet/xml-chars');
+    return X.read(withAstralCharacters(await bytesOf(file)), { type: 'array', cellNF: true, cellFormula: true, cellDates: false, cellStyles: false, bookVBA: false });
   } catch (e) {
     const msg = (e as Error)?.message ?? '';
     if (/password/i.test(msg)) throw new Error('This workbook is protected with a file-open password. Remove the password first (Excel Tools, Remove file-open password), then choose it again.');

@@ -16,7 +16,7 @@ export const baseOf = (name: string) => name.replace(/\.[^./\\]+$/, '') || 'Unti
 export const withExt = (name: string, ext: string) => `${baseOf(name)}.${ext}`;
 
 /** How the text of an opened delimited file was written, so Save writes it back the same way. */
-export interface TextInfo { delimiter: string; bom: boolean; newline: '\r\n' | '\n' }
+export interface TextInfo { delimiter: string; bom: boolean; newline: '\r\n' | '\n'; /** The text ended with a line break. */ final?: boolean }
 
 export interface Opened {
   sheets: LSheet[];
@@ -76,7 +76,7 @@ export function openDelimitedText(text: string, name: string, o: DelimitedOption
   if (bytes && ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff))) warnings.push('The file was UTF-16. Save writes it as UTF-8.');
   return {
     sheets: [res.sheet], format, source: ext || 'csv', sourceText: text,
-    text: { delimiter: res.delimiter, bom, newline: /\r\n/.test(text) || !/\n/.test(text) ? '\r\n' : '\n' },
+    text: { delimiter: res.delimiter, bom, newline: /\r\n/.test(text) || !/\n/.test(text) ? '\r\n' : '\n', final: /\n$/.test(text) },
     warnings: [`${res.rows.toLocaleString()} rows, ${res.columns} columns, split on ${delimiterName(res.delimiter)}${o.delimiter ? '' : ' (detected)'}.`, ...warnings],
   };
 }
@@ -101,8 +101,8 @@ export function serializeWorkbook(sheets: LSheet[], format: SheetFormat, o: Seri
   const active = activeSheet(list);
   switch (format) {
     case 'xlsx': return writeXlsx(list, { names: o.names });
-    case 'csv': return writeDelimited(active, { delimiter: o.text && o.text.delimiter !== '\t' ? o.text.delimiter : ',', bom: o.text ? o.text.bom : true, newline: o.text?.newline ?? '\r\n' });
-    case 'tsv': return writeDelimited(active, { delimiter: '\t', bom: o.text?.bom ?? false, newline: o.text?.newline ?? '\r\n' });
+    case 'csv': return writeDelimited(active, { delimiter: o.text && o.text.delimiter !== '\t' ? o.text.delimiter : ',', bom: o.text ? o.text.bom : true, newline: o.text?.newline ?? '\r\n', finalNewline: o.text?.final ?? true });
+    case 'tsv': return writeDelimited(active, { delimiter: '\t', bom: o.text?.bom ?? false, newline: o.text?.newline ?? '\r\n', finalNewline: o.text?.final ?? true });
     case 'json': if (o.json?.full) return workbookToFullJson(list, o.names ?? {}, o.json.indent ?? 0);
       return workbookToJson(list, active, { allSheets: list.filter((s) => !s.hide).length > 1, ...o.json });
     default: throw new Error(`Unknown format ${String(format)}`);

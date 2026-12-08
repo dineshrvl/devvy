@@ -180,7 +180,7 @@ describe('SheetVue', () => {
     await edit((sheets) => { cellOf(sheets[0], 1, 0).v = 'Anna'; cellOf(sheets[0], 1, 0).m = 'Anna'; });
     await click(host.querySelector('[data-testid=sheet-save]'));
     expect(saveFile).toHaveBeenCalledTimes(1);
-    expect(saveFile.mock.calls[0][1]).toBe('name;qty\nAnna;1.50\n"Smith; J";007');
+    expect(saveFile.mock.calls[0][1]).toBe('name;qty\nAnna;1.50\n"Smith; J";007\n'); // the final line break is kept
     expect(saveFile.mock.calls[0][2]).toEqual([files.FILE_TYPES.csv]);
   });
 
@@ -232,8 +232,8 @@ describe('SheetVue', () => {
     await click(button(host, 'Open'));
     for (const id of ['export-csv', 'export-tsv', 'export-json-rows', 'export-xlsx']) { await click(host.querySelector('[data-testid=sheet-export]')); await click(host.querySelector(`[data-testid=${id}]`)); }
     expect(saveFileAs.mock.calls.map((c) => c[0])).toEqual(['t.csv', 't.tsv', 't.json', 't.xlsx']);
-    expect(saveFileAs.mock.calls[0][1]).toBe('﻿a,b\r\n1,"x,y"');
-    expect(saveFileAs.mock.calls[1][1]).toBe('a\tb\r\n1\tx,y');
+    expect(saveFileAs.mock.calls[0][1]).toBe('﻿a,b\r\n1,"x,y"\r\n');
+    expect(saveFileAs.mock.calls[1][1]).toBe('a\tb\r\n1\tx,y\r\n');
     expect(JSON.parse(saveFileAs.mock.calls[2][1] as string)).toEqual([['a', 'b'], [1, 'x,y']]);
     // an export does not change which file the tab saves to
     expect(host.querySelector('[data-testid=doc-name]')!.textContent).toBe('t.csv');

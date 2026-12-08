@@ -10,6 +10,7 @@
  * .ods: the same, plus fonts, fills, alignment and borders read from the file's own styles.
  */
 import { unzipSync, strFromU8 } from 'fflate';
+import { withAstralCharacters } from './xml-chars';
 import { XMLParser } from 'fast-xml-parser';
 import * as XLSX from 'xlsx';
 import { DEFAULT_COLS, DEFAULT_ROWS, excelWidthToPx, isDateFormat, parseRange, parseRef, ptToPx, type LCell, type LSheet, type Workbook } from './model';
@@ -452,12 +453,16 @@ function convertSheet(ws: XLSX.WorkSheet, name: string, order: number, extras: S
     if (key[0] === '!') continue;
     const cell = ws[key] as XLSX.CellObject;
     const note = Array.isArray(cell?.c) && cell.c.length ? cell.c.map((x: any) => String(x?.t ?? '')).join('\n').trim() : '';
-    if (!cell || (((cell.v === undefined && !cell.f) || cell.t === 'z') && !note && !(noStyles && sheetJsFill((cell as any).s)))) continue;
+    // A formula saved without its result (openpyxl and other generators write <v></v>) reads as type 'z': it is still a formula.
+    const noValue = cell ? cell.v === undefined || cell.t === 'z' : true;
+    if (!cell || (noValue && !cell.f && !note && !(noStyles && sheetJsFill((cell as any).s)))) continue;
     const { r, c } = XLSX.utils.decode_cell(key);
     const fmt = typeof cell.z === 'string' ? cell.z : cell.z !== undefined ? XLSX.SSF.get_table()[cell.z as number] ?? 'General' : 'General';
-    const value = cell.v instanceof Date ? (cell.w ?? cell.v.toISOString()) : cell.t === 'e' ? (cell.w ?? '#ERROR!') : cell.v;
-    const blank = (cell.v === undefined && !cell.f) || cell.t === 'z';
-    const entry: LCell = blank ? {} : { v: value as LCell['v'], m: cell.w ?? (value === undefined ? '' : String(value)), ct: { fa: fmt, t: typeOf(cell, fmt) } };
+    const value = noValue ? undefined : cell.v instanceof Date ? (cell.w ?? cell.v.toISOString()) : cell.t === 'e' ? (cell.w ?? '#ERROR!') : cell.v;
+    const blank = noValue && !cell.f;
+    // The grid calculates a formula with no saved result when it loads; until then it shows nothing.
+    const kind = noValue ? (fmt === 'General' || fmt === '@' ? 'g' : isDateFormat(fmt) ? 'd' : 'n') : typeOf(cell, fmt);
+    const entry: LCell = blank ? {} : { v: value as LCell['v'], m: noValue ? '' : cell.w ?? (value === undefined ? '' : String(value)), ct: { fa: fmt, t: kind } };
     if (note) entry.ps = gridComment(note);
     // Formats SheetJS reads no fonts or borders from (.xls): the cell fill is what it exposes.
     if (noStyles) { const bg = sheetJsFill((cell as any).s); if (bg) entry.bg = bg; }
@@ -583,6 +588,7 @@ const hiddenState = (wb: XLSX.WorkBook, i: number) => (wb.Workbook?.Sheets?.[i]?
 /** Read a spreadsheet file (anything SheetJS reads; styles and frozen panes for .xlsx / .xlsm). */
 export function readSpreadsheet(bytes: Uint8Array, fileName = ''): Workbook {
   const warnings: string[] = [];
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && !/\.(ods|fods|numbers)$/i.test(fileName)) bytes = withAstralCharacters(bytes);
   const wb = XLSX.read(bytes, { type: 'array', cellFormula: true, cellNF: true, cellStyles: true, cellDates: false });
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
   const ooxml = isZip && !/\.(ods|fods|numbers)$/i.test(fileName);
