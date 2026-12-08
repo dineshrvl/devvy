@@ -34,7 +34,13 @@ export interface FileRef {
 export interface OpenedFile { ref: FileRef; bytes: Uint8Array; file: File }
 
 export const isDesktop = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-const hasFsAccess = (): boolean => typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
+/** A page shown inside a frame from another site (an embed, a preview pane) may not open the pickers. */
+const inCrossOriginFrame = (): boolean => {
+  try { return window.top !== window && !window.top?.location.href; } catch { return true; }
+};
+const hasFsAccess = (): boolean => typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window && !inCrossOriginFrame();
+/** The browser refused the picker (a cross-site frame, a policy): fall back to upload and download. */
+const isRefused = (e: unknown) => ['SecurityError', 'NotAllowedError'].includes((e as Error)?.name);
 
 /** What Save can do here, so tools can label the button honestly. */
 export function saveSupport(): 'in-place' | 'download' {
@@ -81,7 +87,7 @@ export async function openFile(types: FileType[] = []): Promise<OpenedFile | nul
       const [handle] = await (window as any).showOpenFilePicker({ multiple: false, types: types.length ? pickerTypes(types) : undefined });
       const file: File = await handle.getFile();
       return { ref: { name: file.name, handle, writable: true }, bytes: new Uint8Array(await file.arrayBuffer()), file };
-    } catch (e) { if (isAbort(e)) return null; throw e; }
+    } catch (e) { if (isAbort(e)) return null; if (!isRefused(e)) throw e; }
   }
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -151,7 +157,7 @@ export async function saveFileAs(suggestedName: string, data: Uint8Array | Blob 
       await w.write(bytes);
       await w.close();
       return { name: handle.name, handle, writable: true };
-    } catch (e) { if (isAbort(e)) return null; throw e; }
+    } catch (e) { if (isAbort(e)) return null; if (!isRefused(e)) throw e; }
   }
   download(new Blob([bytes as BlobPart], { type: mimeFor(suggestedName, types) }), suggestedName);
   return { name: suggestedName, writable: false };
