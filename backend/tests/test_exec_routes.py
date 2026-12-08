@@ -215,6 +215,35 @@ def test_frozen_engine_gives_children_their_own_library_path(monkeypatch):
     assert env["CITY"] == "Oslo" and "BAD=NAME" not in env
 
 
+def test_children_never_get_the_engine_credentials(monkeypatch):
+    from studio.exec_routes import child_env
+    monkeypatch.setenv("DEVVY_ENGINE_KEY", "k")
+    monkeypatch.setenv("DEVVY_RUNNER_TOKEN", "t")
+    monkeypatch.setenv("DEVVY_LICENSE_PRIVATE_KEY", "p")
+    monkeypatch.setenv("DEVVY_STATS_TOKEN", "s")
+    monkeypatch.setenv("DEVVY_SECRET_API", "users-own-secret")
+    monkeypatch.setenv("DEVVY_DATA_DIR", "/data")
+    env = child_env()
+    for name in ("DEVVY_ENGINE_KEY", "DEVVY_RUNNER_TOKEN", "DEVVY_LICENSE_PRIVATE_KEY", "DEVVY_STATS_TOKEN"):
+        assert name not in env
+    assert env["DEVVY_SECRET_API"] == "users-own-secret" and env["DEVVY_DATA_DIR"] == "/data"
+
+
+def test_scheduled_commands_never_get_the_engine_credentials(monkeypatch):
+    import asyncio
+    from scheduling import execute
+    monkeypatch.setenv("DEVVY_ENGINE_KEY", "k")
+    monkeypatch.setenv("DEVVY_RUNNER_TOKEN", "t")
+    seen = {}
+
+    async def fake(argv, shell, env, cwd, timeout):
+        seen.update(env)
+        return 0, "", "", False
+    monkeypatch.setattr(execute, "_run_process", fake)
+    asyncio.run(execute.run_command({"command": "env"}))
+    assert "DEVVY_ENGINE_KEY" not in seen and "DEVVY_RUNNER_TOKEN" not in seen
+
+
 # ---- Code Executor: /api/studio/exec/code (Windows, macOS and Linux, no shell script in between)
 
 def test_code_probe_finds_python_and_ignores_odd_names(client):

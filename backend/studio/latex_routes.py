@@ -202,7 +202,8 @@ def run_compile(source: str, engine: Tuple[str, str], files: Optional[List[Tuple
         Path(workdir, "main.tex").write_text(source, encoding="utf-8")
         for fname, data in files or []:
             Path(workdir, fname).write_bytes(data)
-        env = dict(os.environ)
+        from studio.exec_routes import without_engine_credentials
+        env = without_engine_credentials(dict(os.environ))
         # TeX Live: "paranoid" file access. No reading or writing outside the working directory, no dotfiles.
         env.update({"openin_any": "p", "openout_any": "p", "shell_escape": "f", "TEXMFOUTPUT": workdir})
         cmd = build_command(name, path, workdir)
