@@ -119,6 +119,41 @@ export function Segmented<T extends string>({ value, onChange, items, className,
   );
 }
 
+/**
+ * Tabs that become a dropdown when their row has no room for all of them (a narrow editor tab), so no tab is ever
+ * out of reach off the edge. Takes the free width of the row it sits in: give it `min-w-0 flex-1` there.
+ */
+export function FitTabs<T extends string>({ value, onChange, items, className, tabsClassName, 'aria-label': ariaLabel }: {
+  value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; className?: string; tabsClassName?: string; 'aria-label'?: string }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const [need, setNeed] = React.useState(0);
+  const [room, setRoom] = React.useState(Infinity);
+  const labels = items.map((it) => it.label).join('\u0000');
+  const tabs = !need || room >= need;
+  // Measure the tabs' own width whenever they are shown (and again when their labels change).
+  React.useLayoutEffect(() => { setNeed(0); }, [labels]);
+  React.useLayoutEffect(() => {
+    const seg = box.current?.firstElementChild as HTMLElement | null;
+    if (tabs && seg && seg.getAttribute('role') === 'tablist') setNeed(seg.offsetWidth);
+  }, [tabs, labels]);
+  React.useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setRoom(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={box} className={cn('flex min-w-0 items-center', tabs && 'overflow-hidden', className)}>
+      {tabs
+        ? <Segmented value={value} onChange={onChange} items={items} aria-label={ariaLabel} className={cn('shrink-0', tabsClassName)} />
+        : <Select value={value} onChange={(v) => onChange(v as T)} choices={items} className="w-auto max-w-[240px]" />}
+    </div>
+  );
+}
+
 export function Switch({ checked, onChange, id }: { checked: boolean; onChange: (v: boolean) => void; id?: string }) {
   return (
     <SwitchP.Root id={id} checked={checked} onCheckedChange={onChange}

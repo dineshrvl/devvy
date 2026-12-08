@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { zipSync } from 'fflate';
 import type { Output } from '~/core/types';
-import { Button, Icon, IconButton, Segmented } from '~/components/ui';
+import { Button, FitTabs, Icon, IconButton } from '~/components/ui';
 import { cn, copyBlob, copyText, download, downloadText, EXT, formatBytes, toCsv } from '~/lib/util';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
@@ -60,7 +60,7 @@ function KvView({ rows, hero }: { rows: { label: string; value: string; hint?: s
             <span className="eyebrow !text-accent">{head.label}</span>
             <Icon name="Copy" size={13} className="text-accent opacity-0 transition-opacity group-hover:opacity-100" />
           </div>
-          <div className="mt-1 break-all font-mono text-2xl font-semibold tracking-tight text-fg">{head.value}</div>
+          <div className="mt-1 font-mono [overflow-wrap:anywhere] text-2xl font-semibold tracking-tight text-fg">{head.value}</div>
           {head.hint && <div className="mt-1 text-xs text-fg-muted">{head.hint}</div>}
         </button>
       )}
@@ -68,7 +68,7 @@ function KvView({ rows, hero }: { rows: { label: string; value: string; hint?: s
         {list.map((r, i) => (
           <div key={i} className={cn('group flex items-start gap-3 px-3 py-2', i > 0 && 'border-t border-line', 'hover:bg-raised/60')}>
             <div className="w-[38%] min-w-[110px] shrink-0 pt-px text-xs text-fg-muted">{r.label}{r.hint && <div className="text-2xs text-fg-subtle">{r.hint}</div>}</div>
-            <div className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs text-fg">{r.value}</div>
+            <div className="min-w-0 flex-1 whitespace-pre-wrap font-mono [overflow-wrap:anywhere] text-xs text-fg">{r.value}</div>
             <button type="button" aria-label={`Copy ${r.label}`} onClick={() => copyText(r.value)}
               className="rounded p-1 text-fg-subtle opacity-0 hover:bg-hover hover:text-fg focus:opacity-100 group-hover:opacity-100"><Icon name="Copy" size={12} /></button>
           </div>
@@ -164,7 +164,7 @@ function MultiView({ parts }: { parts: { title: string; output: Output }[] }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-line px-2 py-1.5">
-        <div className="min-w-0 flex-1 overflow-x-auto"><Segmented value={String(Math.min(i, parts.length - 1))} onChange={(v) => setI(Number(v))} items={parts.map((p, j) => ({ value: String(j), label: p.title }))} /></div>
+        <FitTabs className="flex-1" value={String(Math.min(i, parts.length - 1))} onChange={(v) => setI(Number(v))} items={parts.map((p, j) => ({ value: String(j), label: p.title }))} />
         {act.copy && <IconButton label="Copy this view" icon="Copy" onClick={act.copy} />}
         {act.save && <IconButton label="Download this view" icon="Download" onClick={act.save} />}
       </div>

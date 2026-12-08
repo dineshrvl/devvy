@@ -9,13 +9,13 @@ import { activeVars, useMonacoTheme, useStore } from '~/state/store';
 import { resolveTemplate, type Variable } from '~/core/variables';
 import { pendingSecretNote } from '~/core/secretValues';
 import { useSecretStatus } from '~/state/useSecretStatus';
-import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
+import { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
 import { PaneHead, Handle } from '~/workbench/Workbench';
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
 import { BACKEND_URL } from '@/lib/http';
 import { KEEP_SECRETS_KEY, SECRET_KEY, type LegacyTab } from './tabState';
 
-export { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
+export { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
 export { cn, copyText, download, downloadText, formatBytes, BACKEND_URL };
 export { Panel, PanelGroup } from '~/components/panels';
 

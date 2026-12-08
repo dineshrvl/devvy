@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
-import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip } from '~/components/ui';
+import { Badge, Button, Empty, FitTabs, Icon, IconButton, Select, Switch, TextInput, Tip } from '~/components/ui';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { FLAGS, LIBRARY, escapeRegex, extract, groupLabels, regexJob, segments, type LibraryEntry, type RegexJobInput, type RegexJobResult } from './_regex';
@@ -229,7 +229,7 @@ export default function RegexView({ entry }: ToolViewProps) {
           <Panel defaultSize={50} minSize={24}>
             <div className="flex h-full min-h-0 flex-col">
               <div className="flex h-8 shrink-0 items-center border-b border-line bg-panel px-2">
-                <div className="min-w-0 flex-1 overflow-x-auto"><Segmented value={tab} onChange={setTab} items={TABS} className="border-0 bg-transparent" /></div>
+                <FitTabs className="flex-1" value={tab} onChange={setTab} items={TABS} tabsClassName="border-0 bg-transparent" />
               </div>
 
               {tab === 'matches' && (
@@ -328,7 +328,7 @@ export default function RegexView({ entry }: ToolViewProps) {
               {tab === 'code' && (
                 <div className="flex min-h-0 flex-1 flex-col">
                   <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-2">
-                    <div className="min-w-0 flex-1 overflow-x-auto"><Segmented value={lang} onChange={setLang} items={FLAVOURS.map((f) => ({ value: f.id, label: f.name }))} className="border-0 bg-transparent" /></div>
+                    <FitTabs className="flex-1" value={lang} onChange={setLang} items={FLAVOURS.map((f) => ({ value: f.id, label: f.name }))} tabsClassName="border-0 bg-transparent" />
                     <IconButton label="Copy code" icon="Copy" disabled={!pattern} onClick={() => copyText(code)} />
                     <IconButton label="Download code" icon="Download" disabled={!pattern} onClick={() => downloadText(code, `regex.${EXT[lang]}`)} />
                   </div>
