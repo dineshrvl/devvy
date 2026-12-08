@@ -4,6 +4,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 import { configurePdfWorker, pdfAssetsUrl } from '~/lib/pdfWorker';
+import { checkPassword } from './_password';
 
 configurePdfWorker(pdfjs, workerUrl);
 
@@ -32,6 +33,10 @@ export async function openPdf(src: Blob | Uint8Array | ArrayBuffer, password?: s
     throw new Error('This file could not be read as a PDF. It may be damaged or not a PDF at all.');
   }
 }
+
+/** Whether a PDF opens with this password: see `checkPassword`. */
+export const passwordCheck = (src: Blob, password: string) =>
+  checkPassword(src, password, (data, pw) => pdfjs.getDocument({ data, password: pw, ...PDFJS_ASSETS }));
 
 /** Render a page to a new canvas. Scale 1 is 72 DPI. */
 export async function renderPage(page: PDFPageProxy, scale: number, background = '#ffffff'): Promise<HTMLCanvasElement> {
