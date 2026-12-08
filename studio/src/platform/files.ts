@@ -49,9 +49,9 @@ const isRefused = (e: unknown) => ['SecurityError', 'NotAllowedError'].includes(
  */
 function suggestOwnWindow(name: string) {
   toast.info(`Saved a copy of ${name} to your downloads.`, {
-    description: 'This page is shown inside another site, so the browser will not open its Save window here. Open Devvy in its own window to save files in place.',
+    description: 'This page is shown inside another site, so the browser will not open its Save window here. Open Devvy in a full window to save files in place.',
     duration: 15000,
-    action: { label: 'Open in its own window', onClick: () => { window.open(window.location.href, '_blank', 'noopener'); } },
+    action: { label: 'Open in a full window ↗', onClick: () => { window.open(window.location.href, '_blank', 'noopener'); } },
   });
 }
 

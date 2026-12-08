@@ -150,3 +150,11 @@ html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 img {
 /* Scrollbars inside the filtered grid take colours that come out right after the flip. */
 html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 .luckysheet-scrollbars { scrollbar-color: #b9b5ad transparent; }
 html.dark .devvy-sheet[data-grid="dark"] #luckysheet-grid-window-1 .luckysheet-scrollbars::-webkit-scrollbar-thumb { background: #b9b5ad !important; background-clip: content-box !important; }
+
+/* ---------- typing in a cell ----------
+ * The in-cell editor sits over the canvas grid, which paints black text on white. It must not
+ * inherit the app's text colour: in the dark theme that is light grey, and the dark-grid filter
+ * above flips it to dark grey on a dark cell. Black on white here comes out right in both themes
+ * (the filter turns it into light text on the dark grid). A cell's own font colour is set on the
+ * spans inside, so it still shows. */
+#luckysheet-input-box, #luckysheet-rich-text-editor { color: #000; background-color: #fff; caret-color: #000; }
