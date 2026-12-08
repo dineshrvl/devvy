@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseJsonLines, parseLenient } from './_jsonLenient';
 import { jmesSearch } from './_jmespath';
-import { CHUNK, JsonEngine, compareJson, parseTyped } from './_jsonEngine';
+import { CHUNK, JsonEngine, callEngine, compareJson, parseTyped, SEARCH_OPEN_LIMIT, searchStatus } from './_jsonEngine';
 
 describe('lenient JSON reader', () => {
   it('reads JSON5 and JSONC', () => {
@@ -190,6 +190,19 @@ describe('JSON Studio engine', () => {
     const s = e2.search('needle');
     expect(s.count).toBe(1);
     expect(e2.pathAt(s.positions[0]).path).toBe(`$[${CHUNK * 2 + 7}].tag`);
+  });
+  it('says when a search finds more than it can step through, and refuses non-public engine calls', () => {
+    const many = Array.from({ length: 1200 }, (_, i) => ({ i, tag: 'needle' }));
+    const { e } = load(JSON.stringify(many));
+    const s = e.search('needle');
+    expect(s.count).toBe(1200);
+    expect(s.positions).toHaveLength(SEARCH_OPEN_LIMIT);
+    expect(searchStatus(s, 0)).toBe('1 of the first 500 · 1,200 found');
+    expect(searchStatus({ count: 3, positions: [1, 4, 9] }, 1)).toBe('2 of 3 found');
+    expect(searchStatus({ count: 0, positions: [] }, 0)).toBe('0 found');
+    // Only the public methods are reachable by name.
+    expect(callEngine(e, 'pathAt', [s.positions[0]])).toMatchObject({ path: '$[0].tag' });
+    for (const m of ['constructor', 'reset', 'rebuild', 'mutate', '__proto__', 'toString', 'hasOwnProperty']) expect(() => callEngine(e, m, []), m).toThrow(/Unknown request/);
   });
   it('queries with JSONPath and JMESPath and can adopt the result', async () => {
     const { e } = load();

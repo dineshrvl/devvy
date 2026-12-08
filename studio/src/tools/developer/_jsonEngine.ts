@@ -29,7 +29,32 @@ export interface Snap {
   text?: string; stats?: JsonStats;
 }
 export interface LoadResult extends Snap { ok: boolean; error?: string; canRepair?: boolean; repairNotes?: string[]; notes: string[]; empty?: boolean }
+/** `positions` are the rows the search opened, to step through; `count` is every hit, which can be more (see SEARCH_OPEN_LIMIT). */
 export interface SearchResult { count: number; positions: number[]; rows: number; version: number }
+/** The search opens the tree down to this many hits; the rest are counted but not opened. */
+export const SEARCH_OPEN_LIMIT = 500;
+/** "3 of 12 found", or "3 of the first 500 · 2,345 found" when not every hit can be stepped through. */
+export function searchStatus(r: Pick<SearchResult, 'count' | 'positions'>, cursor: number): string {
+  const num = (n: number) => n.toLocaleString('en-US');
+  if (!r.positions.length) return `${num(r.count)} found`;
+  if (r.positions.length < r.count) return `${num(cursor + 1)} of the first ${num(r.positions.length)} · ${num(r.count)} found`;
+  return `${num(cursor + 1)} of ${num(r.count)} found`;
+}
+
+/**
+ * The engine methods a caller may use by name, from the worker or on the main thread. Anything else
+ * (private helpers, Object.prototype members such as constructor) is refused.
+ */
+export const ENGINE_METHODS = new Set([
+  'loadBlob', 'load', 'repair', 'window', 'toggle', 'expandAll', 'collapseAll', 'search', 'pathAt', 'valueText', 'edit', 'sortAllKeys', 'undo', 'redo',
+  'format', 'serialize', 'blob', 'textParts', 'textPart', 'applyPart', 'query', 'resultBlob', 'resultText', 'useResult', 'tableOpen', 'tableSort', 'tableRows',
+  'tableCsv', 'tableApplySort',
+]);
+/** Call one public engine method by name. */
+export function callEngine(engine: JsonEngine, method: string, args: unknown[]): unknown {
+  if (!ENGINE_METHODS.has(method)) throw new Error(`Unknown request: ${method}`);
+  return (engine as unknown as Record<string, (...a: unknown[]) => unknown>)[method](...args);
+}
 export interface QueryResult { count: number; text: string; truncated: boolean; chars: number; ms: number }
 export interface TableInfo { ok: boolean; reason?: string; path: string; columns: string[]; total: number; sortable: boolean; columnsCapped?: boolean }
 export interface TablePage { keys: (string | number)[]; cells: string[][] }
@@ -296,7 +321,7 @@ export class JsonEngine {
     return this.snap();
   }
 
-  /** Find keys and values containing the text (case-insensitive) and open the tree down to the first 500 of them. */
+  /** Find keys and values containing the text (case-insensitive) and open the tree down to the first SEARCH_OPEN_LIMIT of them. */
   search(query: string): SearchResult {
     const q = query.trim().toLowerCase();
     this.q = q;
@@ -311,7 +336,7 @@ export class JsonEngine {
         else { let j = 0; for (const key in v) { idx.push(j++); walk(v[key], key); idx.pop(); } }
         anc.pop();
       } else if (String(v).toLowerCase().includes(q)) hit = true;
-      if (hit && ++count <= 500) {
+      if (hit && ++count <= SEARCH_OPEN_LIMIT) {
         for (let a = 0; a < anc.length; a++) {
           this.open.add(anc[a]);
           const at = idx[a];
@@ -322,7 +347,7 @@ export class JsonEngine {
     walk(this.root, null);
     this.rebuild();
     const positions: number[] = [];
-    for (let i = 0; i < this.rows.length && positions.length < 5000; i++) if (this.isHit(this.rows[i], q)) positions.push(i);
+    for (let i = 0; i < this.rows.length && positions.length < SEARCH_OPEN_LIMIT; i++) if (this.isHit(this.rows[i], q)) positions.push(i);
     return { count, positions, rows: this.rows.length, version: this.version };
   }
 

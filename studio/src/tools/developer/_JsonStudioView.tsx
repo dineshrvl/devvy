@@ -5,7 +5,7 @@ import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, TextInput } 
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import type { JsonStats } from './_json';
-import { EDITOR_LIMIT, JsonEngine, type EditOp, type LoadResult, type QueryResult, type RowInfo, type SearchResult, type Snap, type TableInfo, type TablePage } from './_jsonEngine';
+import { callEngine, EDITOR_LIMIT, JsonEngine, searchStatus, type EditOp, type LoadResult, type QueryResult, type RowInfo, type SearchResult, type Snap, type TableInfo, type TablePage } from './_jsonEngine';
 import { QUERY_CHEATS, QUERY_EXAMPLES, QUERY_LANGS, errorPointer, type QueryLang } from './_jsonQuery';
 
 const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
@@ -39,7 +39,7 @@ interface Client { engine: JsonEngine | null; call<T>(method: string, ...args: u
 function createClient(): Client {
   const client: Client = {
     engine: null,
-    call: async (m, ...a) => (client.engine as any)[m](...a),
+    call: async (m, ...a) => callEngine(client.engine!, m, a) as any,
     dispose() { /* nothing to stop */ },
   };
   if (typeof Worker === 'undefined') { client.engine = new JsonEngine(); return client; }
@@ -62,7 +62,7 @@ function createClient(): Client {
       w.terminate();
       client.onBroken?.();
     };
-    client.call = (m, ...a) => (client.engine ? Promise.resolve().then(() => (client.engine as any)[m](...a))
+    client.call = (m, ...a) => (client.engine ? Promise.resolve().then(() => callEngine(client.engine!, m, a) as any)
       : new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); w.postMessage({ id, method: m, args: a }); }));
     client.dispose = () => w.terminate();
   } catch { client.engine = new JsonEngine(); }
@@ -146,7 +146,7 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
     const fail = (e: unknown) => { setBusy(false); setNotice((e as Error)?.message ?? String(e)); };
     if (c.engine) {
       let r: unknown;
-      try { r = (c.engine as any)[method](...args); } catch (e) { fail(e); return; }
+      try { r = callEngine(c.engine, method, args); } catch (e) { fail(e); return; }
       if (r instanceof Promise) r.then(cb, fail); else cb(r as T);
     } else c.call<T>(method, ...args).then(cb, fail);
   }, []);
@@ -434,7 +434,7 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
                     placeholder="Search keys and values" aria-label="Search keys and values" className="h-6 pl-6" />
                 </div>
                 {found && <>
-                  <span className="whitespace-nowrap text-2xs text-fg-subtle">{found.positions.length ? `${num(cursor + 1)} of ` : ''}{num(found.count)} found</span>
+                  <span className="whitespace-nowrap text-2xs text-fg-subtle" title={found.positions.length < found.count ? 'Only the first matches are opened in the tree and can be stepped through. Narrow the search to reach the rest.' : undefined}>{searchStatus(found, cursor)}</span>
                   <IconButton label="Previous match" icon="ChevronUp" className="h-6 w-6" disabled={!found.positions.length} onClick={() => step(-1)} />
                   <IconButton label="Next match" icon="ChevronDown" className="h-6 w-6" disabled={!found.positions.length} onClick={() => step(1)} />
                 </>}
