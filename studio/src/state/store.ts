@@ -148,14 +148,23 @@ const hostStorage = inHost() ? notifyingStorage(
 ) : undefined;
 const safeStorage = createJSONStorage(() => hostStorage?.storage ?? localStore);
 
+/**
+ * Above zero while state from another editor tab is being taken in. What changes then came from that
+ * tab, so it is not sent on again as a change made here (platform/hostSync.ts).
+ */
+export const sharedApplying = { depth: 0 };
+
 /** Take what every window shares from another editor tab, keeping this tab's own tabs. */
 export async function applySharedState(name: string, value: string): Promise<void> {
   if (!hostStorage || name !== STORE_NAME) return;
   const merged = withShared(hostStorage.storage.getItem(name) as string | null, value);
   if (!merged) return;
   hostStorage.seen(name, merged);
-  await hostStorage.storage.setItem(name, merged);
-  await useStore.persist.rehydrate();
+  sharedApplying.depth++;
+  try {
+    await hostStorage.storage.setItem(name, merged);
+    await useStore.persist.rehydrate();
+  } finally { sharedApplying.depth--; }
 }
 
 /**

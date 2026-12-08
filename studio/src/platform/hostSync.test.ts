@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as restIo from '~/legacy/api/rest-io';
 import { defaultState } from '~/legacy/api/rest-model';
 import { GRPC_HANDOFF as GRPC_KEY } from '~/legacy/components/RestApiTester';
-import { useStore, type Tab } from '~/state/store';
+import { sharedApplying, useStore, type Tab } from '~/state/store';
 import { COLLECTION_EVENT, COLLECTION_KEY, GRPC_HANDOFF, REST_HANDOFF, openSavedItem, parseCollection, startHostSync, syncIncoming, takeRestHandoff } from './hostSync';
 import { readSeed, tabSeed } from './hostApp';
 import { panelTabsKey } from '~/state/panelStorage';
@@ -53,6 +53,11 @@ describe('sync with the extension', () => {
     syncIncoming.favorites(['uuid']);
     syncIncoming.collection({ folders: [], requests: [] });
     expect(useStore.getState().favorites).toEqual(['uuid']);
+    expect(calls).toHaveLength(4);
+    // Favourites that arrive with another tab's saved state are not sent on as a change made here.
+    sharedApplying.depth++;
+    useStore.setState({ favorites: ['stale'] });
+    sharedApplying.depth--;
     expect(calls).toHaveLength(4);
   });
 

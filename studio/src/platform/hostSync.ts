@@ -10,7 +10,7 @@
  * Kept free of the legacy API code (rest-io), so the app's first chunk does not load it: the
  * collection's storage key and change event are repeated here (hostSync.test.ts checks they match).
  */
-import { useStore } from '~/state/store';
+import { sharedApplying, useStore } from '~/state/store';
 
 /** legacy/api/rest-io.ts: COLLECTION_KEY and COLLECTION_EVENT. */
 export const COLLECTION_KEY = 'devvy:rest:collection';
@@ -78,6 +78,9 @@ export function startHostSync(t: SyncTransport) {
     .then((r) => { ls.set(SYNCED('favorites'), '1'); applyFavorites(r?.list); }, () => undefined);
   useStore.subscribe((s, prev) => {
     if (s.favorites === prev.favorites) return;
+    // Taken from another tab's saved state: that tab's change already reached the extension (an older
+    // copy arriving late must not be sent back as new).
+    if (sharedApplying.depth > 0) return;
     const json = JSON.stringify(s.favorites);
     if (json === favoritesJson) return;
     favoritesJson = json;
