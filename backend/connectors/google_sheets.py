@@ -365,13 +365,20 @@ class GoogleSheets:
     async def write(self, spreadsheet_id: str, old: Model, new: Model) -> dict:
         """Apply the difference between `old` (what Google holds) and `new`."""
         p = plan(old, new)
+        steps = [(f"{API}/{spreadsheet_id}:batchUpdate", {"requests": batch}) for batch in _batches(p["requests"])]
+        steps += [(f"{API}/{spreadsheet_id}/values:batchUpdate", {"valueInputOption": "USER_ENTERED", "data": p["values"][i:i + 500]})
+                  for i in range(0, len(p["values"]), 500)]
         calls = 0
-        for batch in _batches(p["requests"]):
-            await self._call("POST", f"{API}/{spreadsheet_id}:batchUpdate", json={"requests": batch}, idempotent=False)
-            calls += 1
-        for i in range(0, len(p["values"]), 500):
-            await self._call("POST", f"{API}/{spreadsheet_id}/values:batchUpdate", idempotent=False,
-                             json={"valueInputOption": "USER_ENTERED", "data": p["values"][i:i + 500]})
+        for url, body in steps:
+            try:
+                await self._call("POST", url, json=body, idempotent=False)
+            except ConnectorError as e:
+                # Each call is applied whole or not at all, but a large change takes several: say so when some went through.
+                if calls:
+                    e.message = (f"Only part of the changes reached the Google Sheet ({calls} of {len(steps)} steps) before this error: "
+                                 f"{e.message} Save again to send the rest.")
+                    e.partial = True
+                raise
             calls += 1
         return {"cells": p["cells"], "calls": calls}
 

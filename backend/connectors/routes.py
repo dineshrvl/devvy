@@ -49,6 +49,7 @@ class Services:
         self.sync = SyncEngine(self.oauth, directory=directory, now=now)
         self.open_browser = open_browser or (lambda url: webbrowser.open(url, new=2))
         self.pickers: Dict[str, dict] = {}
+        self.partial_writes: Dict[str, dict] = {}     # Google Sheet id -> a save that only partly arrived
         self.now = now
 
     def client(self) -> httpx.AsyncClient:
@@ -305,7 +306,21 @@ async def upload(account: str = Form(...), name: str = Form(...), parent: Option
 async def update(account: str = Form(...), id: str = Form(...), if_revision: Optional[str] = Form(None), file: UploadFile = File(...),
                  s: Services = Depends(svc)):
     data = await _read_upload(file)
-    return (await s.oauth.connector(account).update(id, data, if_revision or None)).to_dict()
+    conn = s.oauth.connector(account)
+    try:
+        return (await conn.update(id, data, if_revision or None)).to_dict()
+    except Conflict as e:
+        # Not a conflict when the cloud already holds these exact bytes: our own earlier save arrived
+        # but its answer was lost (or a retried upload met the first one). Nothing would be overwritten.
+        if e.current is not None and e.current.size is not None and e.current.size != len(data):
+            raise
+        try:
+            now, meta = await conn.download(id)
+        except ConnectorError:
+            raise e
+        if now != data:
+            raise
+        return meta.to_dict()
 
 
 class FolderBody(BaseModel):
@@ -519,15 +534,51 @@ def _check_model(model: dict) -> dict:
     return model
 
 
+def _only_ours(before: dict, sent: dict, now: dict) -> bool:
+    """True when every sheet and cell of `now` is as it was in `before` or as `sent` made it."""
+    def sheets(m):
+        return {sh["name"]: sh.get("cells", {}) for sh in m.get("sheets", [])}
+    b, s, n = sheets(before), sheets(sent), sheets(now)
+    if any(name not in b and name not in s for name in n):
+        return False
+    for name in set(b) | set(s) | set(n):
+        bc, sc, nc = b.get(name, {}), s.get(name, {}), n.get(name, {})
+        for addr in set(bc) | set(sc) | set(nc):
+            text = bool((sc.get(addr) or {}).get("u"))          # sent as typed text: compare what is shown
+            here, was, ours = ((wbk.content_of(c, text_mode=text), wbk.format_of(c)) for c in (nc.get(addr), bc.get(addr), sc.get(addr)))
+            if here != was and here != ours:
+                return False
+    return True
+
+
 async def _sheet_write(s: Services, conn, file_id: str, target: dict, if_revision: Optional[str]) -> dict:
     sheets = GoogleSheets(conn.session)
     head = await conn.get(file_id)
     if head.native != "gsheet":
         raise BadRequest("This file is not a Google Sheet.")
-    if if_revision and head.revision != if_revision:
-        raise Conflict("The Google Sheet changed since it was last read.", current=head)
     current = await sheets.read(file_id)
-    stats = await sheets.write(file_id, current, target(current) if callable(target) else target)
+    wanted = target(current) if callable(target) else target
+    if if_revision and head.revision != if_revision:
+        # The sheet already holding exactly this content is not a conflict: usually our own earlier
+        # save arrived but its answer was lost on the way back. Nor is the rest of a save of ours that
+        # only partly arrived, as long as every cell is either as it was or as that save sent it.
+        # Anything else would overwrite someone.
+        p = plan(current, wanted)
+        if not (p["requests"] or p["values"]):
+            s.partial_writes.pop(file_id, None)
+            return {"id": file_id, "url": head.web_url, "revision": head.revision, "file": head.to_dict(), "cells": 0, "calls": 0}
+        part = s.partial_writes.get(file_id)
+        if not (part and part["since"] == if_revision and _only_ours(part["before"], part["sent"], current)):
+            raise Conflict("The Google Sheet changed since it was last read.", current=head)
+    try:
+        stats = await sheets.write(file_id, current, wanted)
+    except ConnectorError as e:
+        if getattr(e, "partial", False) and if_revision:
+            prior = s.partial_writes.get(file_id)
+            before = prior["before"] if prior and prior["since"] == if_revision else current
+            s.partial_writes[file_id] = {"since": if_revision, "before": before, "sent": wanted}
+        raise
+    s.partial_writes.pop(file_id, None)
     after = await conn.get(file_id)
     return {"id": file_id, "url": after.web_url, "revision": after.revision, "file": after.to_dict(), **stats}
 
@@ -580,7 +631,9 @@ async def sheets_push(account: str = Form(...), file: UploadFile = File(...), id
         link = {"mode": "gsheet", "format": fmt, "sheet": sheet or None}
         projected = s.sync._project(link, current)
         link["sheet"] = projected["sheets"][0]["name"]
-        return s.sync._replacement(link, data, projected)
+        one = s.sync._replacement(link, data, projected)["sheets"][0]
+        # Only that sheet changes: the spreadsheet's other sheets stay as they are.
+        return {**current, "sheets": [one if sh["name"] == one["name"] else sh for sh in current["sheets"]]}
     return await _sheet_write(s, conn, id, target, if_revision or None)
 
 

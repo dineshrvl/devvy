@@ -453,7 +453,9 @@ class SyncEngine:
         for addr in set(lcells) | set(rsheet.get("cells", {})):
             rcell = rsheet["cells"].get(addr)
             keep = {k: copy.deepcopy(v) for k, v in (rcell or {}).items() if k in ("z", "s")}
-            if wbk.display(lcells.get(addr)) == wbk.display(rcell):
+            same_formula = bool(rcell and rcell.get("f") and addr in lcells
+                                and wbk.norm_formula(str(lcells[addr].get("v") or "")) == wbk.norm_formula(str(rcell["f"])))
+            if same_formula or wbk.display(lcells.get(addr)) == wbk.display(rcell):
                 if rcell:
                     cells[addr] = rcell
             elif addr in lcells:
