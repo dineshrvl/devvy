@@ -1,6 +1,6 @@
 # Business
 
-3 screens, 20 tools. [Back to the index](README.md)
+3 screens, 23 tools. [Back to the index](README.md)
 
 - [Business Calculators](#business-calculators)
 - [Business Documents](#business-documents)

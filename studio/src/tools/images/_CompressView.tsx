@@ -46,7 +46,7 @@ export default function CompressView({ entry }: ToolViewProps) {
     setFile(f); setResult(null); setError(''); setShown(null); setProfile(null);
     fileIcc(f).then((icc) => setProfile(iccInfo(icc))).catch(() => undefined);
     if (SHOWN_BY_BROWSER.test(f.type)) return setShown(f);
-    try { const { canvas } = await canvasOf(f); setShown(await canvasBlob(canvas, 'png')); } catch (e) { setError((e as Error).message); }
+    try { const { canvas } = await canvasOf(f, { deviceOnly: opt.engine === 'device' }); setShown(await canvasBlob(canvas, 'png')); } catch (e) { setError((e as Error).message); }
   };
 
   useEffect(() => {

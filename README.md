@@ -1,7 +1,7 @@
 <h1 align="center">Devvy Studio</h1>
 
 <p align="center">
-  <strong>700+ developer and document tools in one desktop app. Private by default, powerful when you need more.</strong>
+  <strong>850+ developer and document tools in one app: desktop, web and VS Code. Private by default, powerful when you need more.</strong>
 </p>
 
 <p align="center">
@@ -36,7 +36,10 @@ tabs, search across every tool at once, and keep working offline.
 Most tools run entirely on your own machine and nothing is uploaded. Where a
 browser genuinely cannot do the job well — compressing a video, removing a
 photo background with a model, reading text from a scan, compiling LaTeX — a
-local backend does the work, still on your computer.
+local backend does the work, still on your computer. In the web app, those
+tools (and a few others, for some files) use Devvy's server instead, which
+processes the file and does not keep it. Every tool says where its input goes,
+in its help and where you drop a file.
 
 ## User guide
 

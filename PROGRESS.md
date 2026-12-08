@@ -22,7 +22,7 @@ combined runs pass; worth revisiting rather than trusting.
 ## What exists
 
 - **`studio/`** — Vite + React + TypeScript app, Tauri desktop shell.
-  ~700 tools in 150+ screens: every one of the 548 Jellykit catalogue slugs
+  857 tools in 167 screens (`docs/tools/README.md`): every one of the 548 Jellykit catalogue slugs
   (`studio/catalogue/checklist.json`, enforced by `src/core/coverage.test.ts`)
   plus devvy v1's own tools and the new packs below.
 - **`backend/`** — FastAPI. `studio/` routes (media via ffmpeg with a job API,

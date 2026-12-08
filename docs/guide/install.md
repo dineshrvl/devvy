@@ -19,9 +19,14 @@ All three are free. Downloads are on [thedevvy.com](https://thedevvy.com) and on
 Open [app.thedevvy.com](https://app.thedevvy.com). That is all.
 
 - No account, no download. Browser tools read and write files on your own device.
-- Once it has loaded, the browser tools keep working without a connection.
-- A few tools need the Devvy engine on your computer (video and audio, OCR, Office to PDF and
-  similar). In the web app those tools tell you they run free in the desktop app or VS Code.
+- A tab that is already open keeps working without a connection for the browser tools. The web
+  app does not install itself for offline use, so opening it or reloading the page needs a
+  connection. For real offline use, install the desktop app or the VS Code extension.
+- A few tools need the Devvy engine (video and audio, OCR, Office to PDF and similar). In the web
+  app they run free in the desktop app or VS Code, or with Devvy on this computer connected; signed
+  in, some can also run on Devvy's server, which processes the file and does not keep it. A few
+  browser tools can also send some files to that server for a better result. Each tool says
+  where its input goes, under the file drop area and in its help (F1).
 - Your tabs, favourites and variables are kept in your browser's storage for this site. Clearing
   your browser's site data, or using a private window, starts you fresh.
 

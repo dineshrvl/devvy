@@ -3,7 +3,7 @@
 All drafts follow [`positioning.md`](positioning.md) and [`../plans.md`](../plans.md). Before posting:
 
 - Replace every `[PLACEHOLDER]` (one-time price, links, your name and story).
-- Re-check the numbers against `website/src/data/tools.json` (856 tools, 167 screens, 825 in the
+- Re-check the numbers against `website/src/data/tools.json` (857 tools, 167 screens, 826 in the
   browser, 136 text tools in the extension).
 - Post from the maker's own account, say you are the maker, and stay in the comments for the day.
 - Never ask for upvotes anywhere (HN, Product Hunt and Reddit all penalise it).
@@ -21,7 +21,7 @@ Links used below:
 
 **Title** (HN limit 80 characters):
 
-> Show HN: Devvy Studio – 856 dev and document tools in one open-source workbench
+> Show HN: Devvy Studio – 857 dev and document tools in one open-source workbench
 
 Alternative: `Show HN: Devvy – JSON, JWT, PDF, Excel and API tools in one VS Code-style app`
 
@@ -53,10 +53,11 @@ web app needs no account).
 > - A VS Code / Cursor extension: select text, Ctrl+Alt+D, pick one of 136 text tools, and the
 >   result replaces the selection. Excel and PDF files open in Devvy's editors.
 >
-> About the number: "856" is what search can find. Screens have modes (Encode & Decode has Base64,
-> URL, hex...) and each mode counts, plus some alternative names. It's 166 screens.
+> About the number: "857" is what search can find. Screens have modes (Encode & Decode has Base64,
+> URL, hex...) and each mode counts, plus some alternative names. It's 167 screens.
 >
-> Privacy: 825 of the 856 run entirely in the browser; you can watch the network panel. The other
+> Privacy: 626 of the 857 run entirely in the browser; you can watch the network panel. 200 more run
+> there too but can hand some files to the local engine for a better result. The last
 > 31 (video, OCR, Office to PDF, background removal) need a local backend (FastAPI + ffmpeg,
 > Tesseract, LibreOffice) that runs on your own machine.
 >
@@ -91,14 +92,14 @@ HN notes:
 
 **Tagline** (≤ 60 characters):
 
-> 856 dev and document tools in one open-source workbench
+> 857 dev and document tools in one open-source workbench
 
 (55 characters.) Alternative: `JSON, PDF, Excel and API tools in one VS Code-style app` (56).
 
 **Description** (≤ 260 characters):
 
 > Formatters, converters, a real spreadsheet, PDF editing and an API client in one window that works
-> like your editor: tabs, favourites, ⌘K. 825 of 856 tools run in your browser, so files stay on
+> like your editor: tabs, favourites, ⌘K. 626 of 857 tools run entirely in your browser, so files stay on
 > your device. Web, desktop and VS Code. Free and open source.
 
 (About 250 characters; recount after edits.)
@@ -112,11 +113,11 @@ HN notes:
 > Hi Product Hunt! I'm [NAME], the maker of Devvy Studio.
 >
 > Devvy started as my answer to a bookmarks folder full of single-purpose tool sites. Now it's one
-> workbench with 856 tools: JSON, regex, JWT, cron, diff and hash tools for the quick jobs, and full
+> workbench with 857 tools: JSON, regex, JWT, cron, diff and hash tools for the quick jobs, and full
 > screens for the big ones: SheetVue for real Excel files, PDF Studio, an API client and Workflows.
 >
 > A few things I care about:
-> - **Your files stay with you.** 825 of the tools run entirely in your browser. No signup.
+> - **Your files stay with you.** 626 of the tools run entirely in your browser. No signup.
 > - **Where you work.** Web app, desktop app (Windows, macOS, Linux) and a VS Code / Cursor
 >   extension that runs tools on your selection.
 > - **Tools are never finished.** Tell me what's missing with "Request a tool" and vote on the
@@ -130,7 +131,7 @@ HN notes:
 
 **Gallery captions** (5 images, 1270 x 760; see `checklist.md` for sizes):
 
-1. "856 tools, one workbench: tabs, sidebar, favourites and a ⌘K palette that finds the tool and the mode."
+1. "857 tools, one workbench: tabs, sidebar, favourites and a ⌘K palette that finds the tool and the mode."
 2. "SheetVue: open a real .xlsx, edit formulas and charts, save it back as Excel. No upload."
 3. "An API client next to your JSON and JWT tools: REST, GraphQL, gRPC, WebSocket; import from Postman or OpenAPI."
 4. "In VS Code and Cursor: select text, press Ctrl+Alt+D, pick a tool, and the result replaces the selection."
@@ -152,7 +153,7 @@ General Reddit rules for all three:
 Rule check: r/webdev allows self-promotion only in **Showoff Saturday** posts (post on a Saturday,
 with the Showoff Saturday flair). Confirm in the sidebar before posting.
 
-**Title**: `[Showoff Saturday] I made a browser workbench with 856 dev tools (JSON, regex, JWT, cron, CSS, images), most run locally`
+**Title**: `[Showoff Saturday] I made a browser workbench with 857 dev tools (JSON, regex, JWT, cron, CSS, images), most run locally`
 
 **Body**:
 
@@ -170,7 +171,7 @@ with the Showoff Saturday flair). Confirm in the sidebar before posting.
 >   sets, link preview images.
 > - **HTTP**: an API client, curl to fetch/axios conversion, JWT decode and verify.
 >
-> 825 of the 856 tools run entirely in the browser, so pasted data and dropped files stay on your
+> 626 of the 857 tools run entirely in the browser, so pasted data and dropped files stay on your
 > machine; you can check the network tab. No signup: https://app.thedevvy.com
 >
 > It's open source (AGPL): https://github.com/dineshrvl/devvy. There's also a desktop app and a
@@ -204,7 +205,7 @@ transparent. Use the post flair the sub offers for extensions, if any.
 > to the file; .csv/.tsv can be opened with it via "Reopen Editor With…"; PDFs open in a PDF editor
 > (annotate, fill forms, reorder, sign; saves as a new file); .docx and .pptx open read-only.
 >
-> **The full app** (856 tools) opens in an editor tab, and the activity bar lists every tool by
+> **The full app** (857 tools) opens in an editor tab, and the activity bar lists every tool by
 > category. It follows your theme.
 >
 > Works in VS Code, Cursor, Windsurf and VSCodium (published on the Marketplace and Open VSX).
@@ -222,7 +223,7 @@ about self-promotion and new projects (including set days and disclosure require
 current rules before posting; if a weekly self-promotion or new-project thread exists, post there.**
 Only post once a short self-hosting guide exists in the repo (see `checklist.md`).
 
-**Title**: `Devvy Studio: an open-source (AGPL) web workbench of 856 dev and document tools you can host yourself`
+**Title**: `Devvy Studio: an open-source (AGPL) web workbench of 857 dev and document tools you can host yourself`
 
 **Body**:
 
@@ -232,7 +233,7 @@ Only post once a short self-hosting guide exists in the repo (see `checklist.md`
 > hashes, CSV/Excel, PDF, images, an API client) in one editor-style web app. I'm posting here
 > because the web app is a static build, so you can serve it yourself instead of using mine:
 >
-> - **App**: `npm run build:hosted` in `studio/` gives static files; 825 of the 856 tools run
+> - **App**: `npm run build:hosted` in `studio/` gives static files; 626 of the 857 tools run
 >   entirely in the visitor's browser, with no server calls. Any static host or a Caddy/nginx
 >   container works. [LINK TO SELF-HOSTING GUIDE]
 > - **Backend (optional)**: a FastAPI service with a Dockerfile for the heavy tools (ffmpeg,
@@ -256,7 +257,7 @@ Only post once a short self-hosting guide exists in the repo (see `checklist.md`
 Each post is under 280 characters. Attach the image noted in brackets.
 
 1/
-> I built Devvy Studio: 856 developer and document tools in one workbench that works like your
+> I built Devvy Studio: 857 developer and document tools in one workbench that works like your
 > editor. Tabs, sidebar, favourites, ⌘K.
 >
 > Free, open source, and most of it runs in your browser.
@@ -282,7 +283,7 @@ Each post is under 280 characters. Attach the image noted in brackets.
 > [SheetVue screenshot]
 
 4/
-> 825 of the 856 tools run entirely in your browser. Paste a production JWT or drop a customer
+> 626 of the 857 tools run entirely in your browser. Paste a production JWT or drop a customer
 > spreadsheet and it stays on your machine. Check the network tab.
 >
 > The heavy ones (video, OCR, Office to PDF) run on a backend on your own computer, not ours.
@@ -316,13 +317,13 @@ Each post is under 280 characters. Attach the image noted in brackets.
 > format JSON, one to decode a token, one to merge PDFs, one to convert a spreadsheet, and no idea
 > which of them kept a copy of what I pasted in.
 >
-> Devvy Studio puts 856 of those tools into one workbench that works like a code editor: tabs,
+> Devvy Studio puts 857 of those tools into one workbench that works like a code editor: tabs,
 > favourites and a search that finds the tool you mean. Alongside the quick tools are full screens
 > for bigger jobs: a spreadsheet that opens and saves real Excel files, a PDF editor, an API client,
 > and Workflows that chain tools together.
 >
 > Three things I held to:
-> 1. Private by default. 825 of the 856 tools run entirely in the browser, so files stay on your
+> 1. Private by default. 626 of the 857 tools run entirely in the browser, so files stay on your
 >    device.
 > 2. Where people already work: on the web with no signup, as a desktop app for Windows, macOS and
 >    Linux, and inside VS Code and Cursor.
@@ -344,13 +345,13 @@ Each post is under 280 characters. Attach the image noted in brackets.
 
 **Title**: Devvy Studio: more than a toolkit
 
-**Subtitle**: 856 developer and document tools in one workbench, on the web, the desktop and in VS Code.
+**Subtitle**: 857 developer and document tools in one workbench, on the web, the desktop and in VS Code.
 
 Every developer has a bookmarks folder like mine: a JSON formatter, a JWT decoder, a cron
 explainer, a regex tester, a PDF merger, a CSV converter. Each site has its own layout, its own ads
 and its own idea of what happens to the text you paste. None of them talk to each other.
 
-Devvy Studio is my answer to that folder. It is one workbench with 856 tools, and it works like the
+Devvy Studio is my answer to that folder. It is one workbench with 857 tools, and it works like the
 editor you already know: tools open in tabs, a sidebar lists them by category, you star the ones
 you use, and ⌘K (Ctrl+K) finds the tool and the mode you mean. Type "merge pdf", "camel case" or
 "epoch to date" and you land on the right screen with the right option selected.
@@ -371,7 +372,7 @@ tools on a canvas so a monthly chore becomes one click. That is what I mean by m
 
 ### Your files stay with you
 
-825 of the 856 tools run entirely in your browser or in the desktop app. Drop a spreadsheet of
+626 of the 857 tools run entirely in your browser or in the desktop app. Drop a spreadsheet of
 customer data or paste a production token and it does not leave your machine; open the network panel
 and see for yourself. The 31 heavy tools (video conversion, OCR, Office to PDF, background removal)
 use a backend that runs on your own computer, not on ours.

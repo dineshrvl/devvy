@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { InputSpec } from '~/core/types';
+import type { InputSpec, Mode, Tool } from '~/core/types';
+import { useLocality } from '~/core/useLocality';
 import { Icon, Kbd, Button } from '~/components/ui';
 import { cn, formatBytes } from '~/lib/util';
 
@@ -11,7 +12,8 @@ function accepts(file: File, accept?: string) {
     a.startsWith('.') ? file.name.toLowerCase().endsWith(a) : a.endsWith('/*') ? file.type.startsWith(a.slice(0, -1)) : file.type === a);
 }
 
-export function FileDrop({ spec, files, onFiles, active }: { spec: FileSpec; files: File[]; onFiles: (f: File[]) => void; active: boolean }) {
+export function FileDrop({ spec, tool, mode, files, onFiles, active }: { spec: FileSpec; tool: Tool; mode?: Mode; files: File[]; onFiles: (f: File[]) => void; active: boolean }) {
+  const where = useLocality(tool, mode);
   const ref = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [rejected, setRejected] = useState('');
@@ -60,7 +62,7 @@ export function FileDrop({ spec, files, onFiles, active }: { spec: FileSpec; fil
         </div>
         {spec.hint && <div className="text-2xs text-fg-subtle">{spec.hint}</div>}
         {rejected && <div className="text-2xs text-warn">{rejected}</div>}
-        <div className="flex items-center gap-1.5 text-2xs text-fg-subtle"><Icon name="Lock" size={11} /> Files stay on this device</div>
+        <div className={cn('flex items-center gap-1.5 text-2xs', where.leavesComputer ? 'text-fg-muted' : 'text-fg-subtle')}><Icon name={where.icon} size={11} /> {where.files}</div>
       </div>
     );
   }

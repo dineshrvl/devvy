@@ -114,20 +114,20 @@ export default [
   }),
   defineTool({
     id: 'cron-manager', name: 'Cron Manager', category: 'devops', icon: 'CalendarClock', usesBackendWhenAvailable: true,
-    description: 'Write and check cron schedules: live validation, a plain-language description, the next run times in any time zone and presets. Keeps a list of job definitions and exports them as a crontab file. Jobs are stored, not executed: install the exported crontab to run them.',
+    description: 'Write and check cron schedules: live validation, a plain-language description, the next run times in any time zone and presets. Keeps a list of jobs, which the Devvy engine runs on schedule on this computer (desktop app and VS Code) and keeps across restarts. Exports them as a crontab file to run them elsewhere.',
     keywords: ['cron', 'crontab', 'schedule', 'job', 'scheduler', 'next run', 'recurring', 'cron expression', 'crontab guru', 'time zone'],
     view: () => import('./_views/CronManager'),
     help: {
-      summary: 'Helps you write cron schedules and keep a list of jobs. Cron is the Unix scheduler; a cron expression such as "*/5 * * * *" says when a command should run. The screen checks the expression, says in words what it means, shows the next run times and exports the list as a crontab file. It does not run anything.',
+      summary: 'Helps you write cron schedules and keep a list of jobs. Cron is the Unix scheduler; a cron expression such as "*/5 * * * *" says when a command should run. The screen checks the expression, says in words what it means and shows the next run times. With the Devvy engine (desktop app, VS Code) the jobs are saved by the engine and run on schedule; the list can also be exported as a crontab file.',
       steps: [
         'Choose New job and give it a name.',
         'Type the schedule, or pick one from Presets. The boxes under it show each field, and Next runs lists the next 8 times in the time zone chosen in the toolbar.',
         'Enter the command the job should run, then choose Create job.',
-        'When the list is ready, copy or download it as crontab (top right) and install it on the machine that should run the jobs with crontab -e.',
+        'With the Devvy engine the job runs on schedule while Devvy is running; Run now starts it at once. To run the jobs on another machine instead, copy or download the list as crontab (top right) and install it there with crontab -e.',
       ],
       notes: [
-        'Nothing is executed from here. "Next run" is when the schedule would fire, not a promise that the command runs. The time zone only changes how times are displayed; a real crontab runs in the time zone of its machine.',
-        'What must be running: nothing. Every job is kept in this tab. If the Devvy backend is running, jobs are also sent to it, but it holds them in memory only (they are gone when it restarts) and has no scheduler. Jobs made while it was off are marked "this tab only" and can be sent later.',
+        '"Next run" is when the schedule fires. The time zone in the toolbar only changes how times are displayed; a crontab installed elsewhere runs in the time zone of its machine.',
+        'Where jobs are kept and run: the Devvy engine (desktop app, VS Code, or this website connected to Devvy on this computer) saves them in its SQLite database, so they survive restarts, and its scheduler runs them while Devvy is running: commands in a shell, workflows with Node.js. A run missed while the computer was off or asleep is made up once if it is within the grace window (an hour by default), otherwise it is recorded as missed. Automatic runs are part of Pro; Run now is free. A backend that does not run schedules keeps the definitions only, and the screen says so. Without a backend, jobs are kept in this tab, marked "this tab only", and can be sent later.',
         'Five fields are minute, hour, day of month, month, day of week. Supported: * (any), lists with commas, ranges with -, steps with /, names such as MON or JAN, and @hourly, @daily, @weekly, @monthly, @yearly.',
         'Six fields (seconds first) and the Quartz extensions L, W, # and ? are understood and described, but standard crontab does not accept them, so such jobs are exported as comments.',
         'Disabled jobs are exported commented out.',

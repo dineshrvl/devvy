@@ -20,9 +20,9 @@ export function llmStatus(config) {
 }
 
 /**
- * AI Assistant. This build has no connection to a model: the backend's /api/ai/chat route
- * answers with fixed sample text whatever it is asked, so the screen does not send messages to
- * it or show its text as answers. It reports what is configured and where to set it.
+ * AI Assistant. Chatting is not built yet: the screen sends nothing to a model or to the backend (which has no
+ * assistant route). It reports what the LLM / AI connection holds and points to what does use a model today:
+ * the AI prompt step in Workflows (workflows/steps/ai.ts), which calls the provider with the user's own key.
  */
 function AIChat({ embedded = true, isOpen = true }) {
   const [config] = useConnections(CONNECTION_KEYS.llm, {});
@@ -31,7 +31,7 @@ function AIChat({ embedded = true, isOpen = true }) {
 
   const later = (
     <Note className="mt-3">
-      Replies from a model are planned for a later release. Until then this screen sends nothing: the backend's assistant route returns the same fixed sample text for any question, and showing that as an answer would be misleading.
+      Chatting on this screen is not available yet, so nothing you type here is sent anywhere. To send a prompt to a model with your own key today, use the AI prompt step in Workflows: it sends the prompt to Anthropic, OpenAI, an OpenAI-compatible server or Ollama with your key.
     </Note>
   );
 
@@ -39,7 +39,7 @@ function AIChat({ embedded = true, isOpen = true }) {
     <div className={embedded ? 'flex h-full min-h-0 flex-col bg-canvas' : 'flex h-96 flex-col rounded-lg border border-line bg-canvas'}>
       <div className="min-h-0 flex-1 overflow-auto scroll-thin">
         {s.configured ? (
-          <NotConnected icon="Sparkles" title="A provider is set, but the assistant is not connected to it yet" action={<ConnectionsButton label="Open Connections (LLM / AI)" />}>
+          <NotConnected icon="Sparkles" title="A provider is set, but this screen cannot chat yet" action={<ConnectionsButton label="Open Connections (LLM / AI)" />}>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="accent">{s.providerName}</Badge>
               {s.model && <Badge>{s.model}</Badge>}
@@ -60,7 +60,7 @@ function AIChat({ embedded = true, isOpen = true }) {
         )}
       </div>
       <form className="flex shrink-0 items-center gap-2 border-t border-line bg-panel p-2" onSubmit={(e) => e.preventDefault()}>
-        <TextInput disabled placeholder="Sending is off until the assistant is connected to a provider" aria-label="Message" />
+        <TextInput disabled placeholder="Chatting here is not available yet" aria-label="Message" />
         <Button variant="primary" disabled type="submit"><Icon name="Send" size={13} />Send</Button>
       </form>
     </div>

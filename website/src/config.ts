@@ -6,6 +6,9 @@
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 const trim = (u: string) => u.replace(/\/+$/, '');
 
+/** PLACEHOLDER: the licence server (backend/licensing): email updates, the contact form and checkout. */
+const API = 'https://api.thedevvy.com/api/licensing';
+
 export const SITE = {
   name: 'Devvy Studio',
   /** PLACEHOLDER: the apex domain the site is served from (VITE_SITE_URL at build time overrides it). */
@@ -16,7 +19,15 @@ export const SITE = {
   /** PLACEHOLDER: support / sales address. */
   email: 'admin@thedevvy.com',
   /** Free email updates about new tools (backend/licensing/updates.py). */
-  updatesApi: 'https://api.thedevvy.com/api/licensing/updates/subscribe',
+  updatesApi: `${API}/updates/subscribe`,
+  /** The contact form (backend/licensing/contact.py). */
+  contactApi: `${API}/contact`,
+};
+
+/** Third-party scripts the site loads, by host. */
+export const THIRD_PARTY = {
+  /** Razorpay's Payment Button (Pricing and Sponsor). */
+  razorpayButton: 'https://checkout.razorpay.com/v1/payment-button.js',
 };
 
 const RELEASES = 'https://github.com/dineshrvl/devvy/releases/latest';
@@ -102,7 +113,7 @@ export interface Plan {
 export const CHECKOUT = {
   /** Pro monthly: the licence server creates a Razorpay subscription and redirects to it.
    * Set to 'https://api.thedevvy.com/api/licensing/subscribe' once license.env is filled in. */
-  proMonthly: 'https://api.thedevvy.com/api/licensing/subscribe',
+  proMonthly: `${API}/subscribe`,
   /** The Razorpay Payment Page URL for the Founder licence (only used if there is no button id). */
   founder: '',
   /** The Razorpay Payment Button for Pro purchases (the one-time Founder licence). Its id is RZP_FOUNDER_PAGE_ID on the licence server. */

@@ -65,12 +65,51 @@ export const IconButton = React.forwardRef<HTMLButtonElement,
   ));
 IconButton.displayName = 'IconButton';
 
-export function Segmented<T extends string>({ value, onChange, items, className }: {
-  value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; className?: string }) {
+/**
+ * A row of mutually exclusive buttons. `as="radio"` (a choice of value, as in option fields) is a radiogroup;
+ * the default is a tablist (switching between views). Either way one button is in the Tab order and the arrow
+ * keys, Home and End move between them. Give `id` to label the group with <label htmlFor={id}>: the label names
+ * the group, and clicking it focuses the chosen button. Or give `aria-label`.
+ */
+export function Segmented<T extends string>({ value, onChange, items, className, id, as = 'tabs', 'aria-label': ariaLabel }: {
+  value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; className?: string; id?: string;
+  as?: 'tabs' | 'radio'; 'aria-label'?: string }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [labelledBy, setLabelledBy] = React.useState<string | undefined>();
+  const radio = as === 'radio';
+  const current = items.findIndex((it) => it.value === value);
+  const focusable = current >= 0 ? current : 0;
+
+  // <label htmlFor> does not label a div: find the label, name the group by it and let a click on it focus the choice.
+  React.useEffect(() => {
+    if (!id || typeof document === 'undefined') return;
+    const label = [...document.querySelectorAll('label')].find((l) => l.htmlFor === id);
+    if (!label) return;
+    if (!label.id) label.id = `${id}-label`;
+    setLabelledBy(label.id);
+    const onClick = (e: MouseEvent) => {
+      e.preventDefault();
+      ref.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    };
+    label.addEventListener('click', onClick);
+    return () => label.removeEventListener('click', onClick);
+  }, [id]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : step ? (focusable + step + items.length) % items.length : -1;
+    if (to < 0 || !items.length) return;
+    e.preventDefault();
+    onChange(items[to].value);
+    (ref.current?.querySelectorAll<HTMLButtonElement>('button')[to])?.focus();
+  };
+
   return (
-    <div role="tablist" className={cn('inline-flex rounded-md bg-raised p-0.5 border border-line', className)}>
-      {items.map((it) => (
-        <button key={it.value} role="tab" type="button" aria-selected={value === it.value} onClick={() => onChange(it.value)}
+    <div ref={ref} id={id} role={radio ? 'radiogroup' : 'tablist'} aria-label={labelledBy ? undefined : ariaLabel} aria-labelledby={labelledBy}
+      onKeyDown={onKeyDown} className={cn('inline-flex rounded-md bg-raised p-0.5 border border-line', className)}>
+      {items.map((it, i) => (
+        <button key={it.value} role={radio ? 'radio' : 'tab'} type="button" tabIndex={i === focusable ? 0 : -1}
+          {...(radio ? { 'aria-checked': value === it.value } : { 'aria-selected': value === it.value })} onClick={() => onChange(it.value)}
           className={cn('h-6 px-2.5 rounded-[5px] text-xs whitespace-nowrap transition-colors',
             value === it.value ? 'bg-panel text-fg shadow-sm font-medium ring-1 ring-line-strong' : 'text-fg-muted hover:text-fg')}>
           {it.label}

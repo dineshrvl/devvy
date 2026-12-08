@@ -3,7 +3,7 @@ import { ArrowRight, Bug, Building2, CheckCircle2, HelpCircle, Lightbulb, Mail, 
 import { SITE } from '../config';
 import { PageSection, SectionHead, cn } from './ui';
 
-const API = 'https://api.thedevvy.com/api/licensing/contact';
+const API = SITE.contactApi;
 const TOPICS: [string, string][] = [
   ['enterprise', 'Enterprise quote'], ['custom-tools', 'Custom tools for my company'], ['pro', 'Pro or the Founder licence'],
   ['support', 'Help with the app'], ['other', 'Something else'],

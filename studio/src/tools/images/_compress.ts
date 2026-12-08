@@ -1,6 +1,6 @@
 /** Compression logic shared by the compressor screen and the batch screen. */
 import { backendMayBeUp, serverEncode, serverOptimise } from './_backend';
-import { bitmapOf, isHeic, isSvg, isTiff, rasterSvg } from './_canvas';
+import { bitmapOf, bitmapOnDevice, isHeic, isSvg, isTiff, rasterSvg } from './_canvas';
 import { isAnimated, isPng, stripPng } from './_codecs';
 import { canLeaveColours, fileIcc, ICC_TARGETS, iccInfo } from './_icc';
 import { blobOf, processJob, repackJob, type JobOpts } from './_jobs';
@@ -110,13 +110,13 @@ export async function colourPlan(file: Blob, target: string, want: 'keep' | 'srg
 const pngSize = (b: Uint8Array) => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); return { w: v.getUint32(16), h: v.getUint32(20) }; };
 
 /** Run a file job, decoding through the page (and so the backend, for TIFF and HEIC) when the worker cannot open the file. */
-export async function processFile(file: File, job: Omit<ProcessJob, 'source'>, opts: JobOpts = {}): Promise<Processed> {
+export async function processFile(file: File, job: Omit<ProcessJob, 'source'>, opts: JobOpts & { deviceOnly?: boolean } = {}): Promise<Processed> {
   if (isSvg(file)) return processJob({ ...job, source: await createImageBitmap(await rasterSvg(file)) }, opts);
   try { return await processJob({ ...job, source: file }, opts); }
   catch (e) {
     if ((e as Error)?.name !== 'DecodeError') throw e;
     // Opened by the page (or the backend) instead, which converts colours to sRGB: the original profile no longer applies.
-    return processJob({ ...job, source: await bitmapOf(file), convert: 'srgb', out: { ...job.out, icc: null } }, opts);
+    return processJob({ ...job, source: await (opts.deviceOnly ? bitmapOnDevice(file) : bitmapOf(file)), convert: 'srgb', out: { ...job.out, icc: null } }, opts);
   }
 }
 
@@ -128,7 +128,8 @@ export async function compress(file: File, opt: Partial<CompressOpts>, signal?: 
   const animated = !svg && (src === 'gif' || src === 'webp' || src === 'png') && isAnimated(new Uint8Array(await file.arrayBuffer()));
   const lossy = ext === 'jpg' || ext === 'webp' || ext === 'avif';
   const usePalette = ext === 'png' && o.palette && !animated;
-  const dims = async () => { const b = await bitmapOf(file); return { w: b.width, h: b.height }; };
+  const deviceOnly = o.engine === 'device';
+  const dims = async () => { const b = await (deviceOnly ? bitmapOnDevice(file) : bitmapOf(file)); return { w: b.width, h: b.height }; };
   const done = (c: Compressed): Compressed => {
     // Re-encoding an already small file can make it bigger. Hand back the original rather than a worse result.
     const resized = c.width !== c.srcWidth || c.height !== c.srcHeight;
@@ -184,7 +185,7 @@ export async function compress(file: File, opt: Partial<CompressOpts>, signal?: 
   const spec = specFor(ext, o, usePalette), colour = await colourPlan(file, spec.target, o.colour);
   if (colour.note) notes.push(colour.note);
   let r: Processed;
-  try { r = await processFile(file, { convert: colour.convert, geo: { max }, out: { ...spec, icc: colour.icc } }, { signal, onProgress }); }
+  try { r = await processFile(file, { convert: colour.convert, geo: { max }, out: { ...spec, icc: colour.icc } }, { signal, onProgress, deviceOnly }); }
   catch (e) {
     // Last resort for a format this device could not write at all.
     if ((e as Error)?.name === 'AbortError' || !backendOk || ext === 'jxl') throw e;

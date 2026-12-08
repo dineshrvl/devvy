@@ -1,6 +1,6 @@
 # Text
 
-15 screens, 60 tools. [Back to the index](README.md)
+15 screens, 72 tools. [Back to the index](README.md)
 
 - [Case Converter](#case-converter)
 - [Clean and Replace](#clean-and-replace)
@@ -1171,7 +1171,7 @@ Input:
 
 ### Markdown to PDF
 
-Search name: `markdown-to-pdf` · runs on the device · press Run
+Search name: `markdown-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Makes a PDF from a Markdown document, with headings, lists, tables, pictures and coloured code laid out on pages. Use it to share notes or a README with someone who wants a printable file.
 
@@ -1204,7 +1204,7 @@ Input:
 
 ### Text to PDF
 
-Search name: `text-to-pdf` · runs on the device · press Run
+Search name: `text-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Makes a PDF from plain text exactly as typed: line breaks and indentation are kept, long lines wrap to the page, and new pages are added as needed. Use it for notes, logs or a letter with no formatting.
 
@@ -1308,7 +1308,7 @@ Pull the text out of a PDF, including scanned pages through OCR, or turn a pictu
 
 ### PDF to text
 
-Search name: `pdf-to-text` · runs on the device · press Run
+Search name: `pdf-to-text` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Copies the text out of a PDF into plain text you can edit, search or paste elsewhere. Pages that are only pictures, such as scans, are read with OCR (optical character recognition: software that recognises letters in an image).
 

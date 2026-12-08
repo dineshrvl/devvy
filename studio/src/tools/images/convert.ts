@@ -240,11 +240,11 @@ const HELP: Record<string, HelpDoc> = {
   },
   'avif-to-png': {
     summary: 'Save an AVIF image as PNG, which every image program can open. Use it when an AVIF downloaded from the web will not open or upload elsewhere.',
-    notes: ['The AVIF is opened on this device and is not uploaded: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.', 'Transparency is kept. The PNG is usually many times larger than the AVIF.', OXI, 'An animated AVIF gives its first frame.'],
+    notes: ['The AVIF is opened on this device: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.', DEVICE_ONLY, 'Transparency is kept. The PNG is usually many times larger than the AVIF.', OXI, 'An animated AVIF gives its first frame.'],
   },
   'avif-to-jpg': {
     summary: 'Save an AVIF image as JPG, which opens everywhere. Use it when a program or site does not accept AVIF.',
-    notes: ['The AVIF is opened on this device and is not uploaded: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.', MOZ, 'JPG has no transparency. See-through areas are filled with the background colour you choose.'],
+    notes: ['The AVIF is opened on this device: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.', DEVICE_ONLY, MOZ, 'JPG has no transparency. See-through areas are filled with the background colour you choose.'],
   },
   'bmp-to-png': {
     summary: 'Save a BMP (Windows bitmap) as PNG. Both are lossless, so the picture is identical, but the PNG is far smaller and opens in more places.',

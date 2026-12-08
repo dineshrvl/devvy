@@ -6,12 +6,16 @@ import { cn, copyBlob, copyText, download, downloadText, EXT, formatBytes, toCsv
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 
-/** Copy and download actions for an output, shown in the output header. */
+/**
+ * Copy and download actions for an output, shown in the output header. Every kind can be downloaded; text, tables,
+ * pictures and HTML can also be copied. Audio, video and files are downloaded only. A multi-part output has the
+ * actions of the part on show in its own bar (MultiView).
+ */
 export function outputActions(o: Output | undefined): { copy?: () => void; save?: () => void; saveLabel?: string } {
   if (!o) return {};
   switch (o.kind) {
     case 'code': return { copy: () => copyText(o.value), save: () => downloadText(o.value, o.filename ?? `output.${EXT[o.language ?? ''] ?? 'txt'}`) };
-    case 'kv': return { copy: () => copyText(o.rows.map((r) => `${r.label}: ${r.value}`).join('\n')) };
+    case 'kv': { const text = () => o.rows.map((r) => `${r.label}: ${r.value}`).join('\n'); return { copy: () => copyText(text()), save: () => downloadText(text(), 'output.txt') }; }
     case 'table': return { copy: () => copyText(toCsv(o.columns, o.rows), 'Copied as CSV'), save: () => downloadText(toCsv(o.columns, o.rows), o.filename ?? 'table.csv', 'text/csv'), saveLabel: 'CSV' };
     case 'image': return { copy: () => copyBlob(o.blob), save: () => download(o.blob, o.filename) };
     case 'media': return { save: () => download(o.blob, o.filename) };

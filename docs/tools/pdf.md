@@ -1,6 +1,6 @@
 # PDF
 
-10 screens, 73 tools. [Back to the index](README.md)
+10 screens, 83 tools. [Back to the index](README.md)
 
 - [Fill PDF Form](#fill-pdf-form)
 - [OCR Languages](#ocr-languages)
@@ -206,7 +206,7 @@ Input:
 
 ### Word to PDF
 
-Search name: `docx-to-pdf` · runs on the device · updates as you type
+Search name: `docx-to-pdf` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Converts a Word document (.docx) to PDF. The best method available is chosen for you, and the Notes tab says which one was used.
 
@@ -235,7 +235,7 @@ Input:
 
 ### PowerPoint to PDF
 
-Search name: `pptx-to-pdf` · runs on the device · updates as you type
+Search name: `pptx-to-pdf` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Converts a PowerPoint presentation to PDF, one slide per page at the slide size of the deck.
 
@@ -569,7 +569,7 @@ _needs the backend_
 
 ### Make searchable
 
-Search name: `pdf-ocr` · runs on the backend · press Run
+Search name: `pdf-ocr` · runs on the Devvy engine · press Run
 
 Adds an invisible layer of recognised text to scanned pages, so the PDF can be searched and its text selected and copied while looking exactly as before. OCR (optical character recognition) means reading text from a picture.
 
@@ -601,7 +601,7 @@ Input:
 
 ### Extract text with OCR
 
-Search name: `pdf-ocr-text` · runs on the backend · press Run
+Search name: `pdf-ocr-text` · runs on the Devvy engine · press Run
 
 Gives you the text of each page as plain text. Pages with real text are read directly; scanned pages are read with OCR (optical character recognition, reading text from a picture).
 
@@ -1256,7 +1256,7 @@ Password protect, unlock and restrict PDFs, sign them with a certificate and che
 
 ### Protect
 
-Search name: `pdf-protect` · runs on the backend · press Run
+Search name: `pdf-protect` · runs on the Devvy engine · press Run
 
 Encrypts a PDF with AES-256 so that it cannot be opened without the password.
 
@@ -1280,7 +1280,7 @@ Input:
 
 ### Unlock
 
-Search name: `pdf-unlock` · runs on the backend · press Run
+Search name: `pdf-unlock` · runs on the Devvy engine · press Run
 
 Removes the password and any limits on printing, copying or editing, giving an ordinary PDF. You must be able to open the file: this does not find out unknown passwords.
 
@@ -1301,7 +1301,7 @@ Input:
 
 ### Restrict
 
-Search name: `pdf-restrict` · runs on the backend · press Run
+Search name: `pdf-restrict` · runs on the Devvy engine · press Run
 
 Lets anyone open the PDF but switches off chosen actions such as printing, copying text or editing. The owner password is needed to lift the limits later.
 
@@ -1335,7 +1335,7 @@ Input:
 
 ### Change password
 
-Search name: `pdf-change-password` · runs on the backend · press Run
+Search name: `pdf-change-password` · runs on the Devvy engine · press Run
 
 Replaces the password of a protected PDF with a new one.
 
@@ -1356,7 +1356,7 @@ Input:
 
 ### Sign with certificate
 
-Search name: `pdf-sign-certificate` · runs on the backend · press Run
+Search name: `pdf-sign-certificate` · runs on the Devvy engine · press Run
 
 Signs a PDF with a digital certificate. Unlike a drawn signature, this is a cryptographic seal: any PDF reader can check that the file has not been changed since signing and see which certificate signed it. The signature follows the PAdES standard used for electronic signatures in the EU and elsewhere.
 
@@ -1394,7 +1394,7 @@ Input:
 
 ### Verify signatures
 
-Search name: `pdf-verify-signatures` · runs on the backend · press Run
+Search name: `pdf-verify-signatures` · runs on the Devvy engine · press Run
 
 Reads every certificate signature in a PDF and reports, for each one, who signed it, when, whether the document was changed after signing, and whether the signer's identity can be trusted.
 
@@ -1422,7 +1422,7 @@ Input:
 
 ### Create a test certificate
 
-Search name: `pdf-test-certificate` · runs on the backend · press Run
+Search name: `pdf-test-certificate` · runs on the Devvy engine · press Run
 
 Makes a self-signed certificate and private key in one password-protected .p12 file, so you can try Sign with certificate without buying a certificate.
 
@@ -1442,7 +1442,7 @@ Makes a self-signed certificate and private key in one password-protected .p12 f
 
 ### Search and redact
 
-Search name: `pdf-search-redact` · runs on the device · updates as you type
+Search name: `pdf-search-redact` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Finds text throughout a PDF and removes it for good. First it lists every match so that you can review them; when you turn on Apply, each match is covered with a black box and the text underneath is removed from the file itself, not just hidden.
 
@@ -1502,7 +1502,7 @@ Input:
 
 ### Compress
 
-Search name: `pdf-compress` · runs on the device · updates as you type
+Search name: `pdf-compress` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Makes a PDF smaller, mostly by reducing its pictures: each one is scaled down to the chosen resolution for the size it is shown at, and saved again as JPEG. Use it to get a file under an email or upload limit.
 

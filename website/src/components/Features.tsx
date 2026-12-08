@@ -62,7 +62,7 @@ export const featureById = (id: string) => FEATURES.find((f) => f.id === id)!;
 
 const PILLARS = [
   { icon: Lock, title: 'Private by default', body: 'Most tools run on your device. Files are never uploaded unless a tool says so.' },
-  { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection; the web app keeps working once loaded.' },
+  { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection. In the web app an open tab keeps working offline; reloading it needs a connection.' },
   { icon: HardDrive, title: 'Heavy tools on your machine', body: 'Video and audio, OCR, Office to PDF and background removal run on your own computer, in every plan.' },
   { icon: Keyboard, title: 'Search, not menus', body: 'Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode.' },
   { icon: Layers, title: 'One consistent workbench', body: 'Tabs, favourites, recent, collections and {{variables}}, with copy and download on every result.' },
@@ -145,11 +145,11 @@ function PrivacyPanel() {
         <div className="eyebrow font-mono">{'// privacy'}</div>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg sm:text-[28px] sm:leading-tight">Your files stay on your device</h2>
         <p className="mt-3 text-[15px] leading-7 text-fg-muted">
-          Tools run on your device. Files you open are not uploaded, stored or seen by us, and the heavy tools run on your own machine too.
+          Browser tools run on your device: files you open in them are not uploaded, stored or seen by us. In the desktop app and VS Code the heavy tools run on your own machine too.
           Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
         </p>
         <p className="mt-3 text-[15px] leading-7 text-fg-muted">
-          Everything runs on your machine, in every plan: it needs no Devvy server. You can check it in your browser’s network panel.
+          In the desktop app and VS Code everything runs on your machine, in every plan: it needs no Devvy server. In the web app a few tools send a file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file and in its help. You can check it in your browser’s network panel.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <a href="/privacy.html" className="btn-ghost h-9 py-0 text-xs">Privacy policy</a>

@@ -1,13 +1,13 @@
 # Manual test checklist
 
-Generated from the tool registry by `npm run checklist` in `studio/`. 166 screens.
+Generated from the tool registry by `npm run checklist` in `studio/`. 167 screens.
 Automated tests already run every text and option tool with its sample input, so those
 are the least likely to be broken. This list is ordered by what automation cannot reach.
 
 **Before you start:** run the backend (`backend/scripts/dev_backend.sh`) and the app
 (`cd studio && npm run dev`). Press F1 on any tool to see what it should do.
 
-## 1. Screens with their own interface (80)
+## 1. Screens with their own interface (81)
 
 These need a person: dragging, drawing, canvases, editors. Nothing else can check them.
 
@@ -57,18 +57,19 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **HTML, CSS, JS, TypeScript and React Playground** — `5 entry points`
 - [ ] **AI Assistant** — `whole screen`
 
-### Security
-
-- [ ] **TOTP Authenticator Codes** — `2 entry points`
-- [ ] **SSL Certificate Generator** — `whole screen`
-
 ### API
 
+- [ ] **Mock API** — `whole screen`
 - [ ] **API Client** — `3 entry points`
 - [ ] **gRPC Tester** — `whole screen`
 - [ ] **OpenAPI to Test Cases** — `whole screen`
 - [ ] **Swagger Payload Builder** — `whole screen`
 - [ ] **UI Recorder** — `whole screen`
+
+### Security
+
+- [ ] **TOTP Authenticator Codes** — `2 entry points`
+- [ ] **SSL Certificate Generator** — `whole screen`
 
 ### DevOps
 

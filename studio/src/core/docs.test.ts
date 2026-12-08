@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { allTools } from './registry';
-import { CATEGORIES, type HelpDoc, type Mode, type Tool } from './types';
+import { allEntries, allTools } from './registry';
+import { CATEGORIES, type HelpDoc, type Mode, type OptionSpec, type Tool } from './types';
 import { describeDefault, describeInput, describeKind } from '~/workbench/Help';
+import { localityOf, type Locality } from './locality';
+
+/** Where a mode runs, in the reference (the desktop app's view: core/locality.ts; the web app's help says more). */
+const WHERE: Record<Locality, string> = {
+  device: 'runs on the device', 'device-or-engine': 'runs on the device, or on the Devvy engine when it is running', engine: 'runs on the Devvy engine',
+  'device-or-server': 'runs on the device, or on the Devvy engine', server: 'runs on the Devvy engine', 'desktop-only': 'desktop app and VS Code only',
+};
 
 /**
  * The tool reference in docs/tools is generated from the same definitions the app's help
@@ -27,16 +34,22 @@ function helpMd(doc?: HelpDoc): string[] {
   return out;
 }
 
+/** A date default worked out when the app loads (today, now) is written as such, so the reference does not change by the minute. */
+function docDefault(o: OptionSpec): string {
+  if (o.kind === 'date' && typeof o.default === 'string' && o.default && Math.abs(Date.parse(o.default) - Date.now()) < 36 * 3600_000) return o.withTime ? 'now' : 'today';
+  return describeDefault(o);
+}
+
 function modeMd(tool: Tool, mode: Mode, single: boolean): string[] {
   const out: string[] = [];
   if (!single) out.push(`### ${mode.name}`, '');
-  out.push(`Search name: \`${mode.id}\` · ${mode.runsOn === 'backend' ? 'runs on the backend' : 'runs on the device'} · ${(mode.live ?? mode.runsOn !== 'backend') ? 'updates as you type' : 'press Run'}`, '');
+  out.push(`Search name: \`${mode.id}\` · ${WHERE[localityOf(tool, mode, { hosted: false, paired: false })]} · ${(mode.live ?? mode.runsOn !== 'backend') ? 'updates as you type' : 'press Run'}`, '');
   if (mode.description && !mode.help?.summary) out.push(mode.description, '');
   out.push(...helpMd(mode.help));
   if (mode.inputs?.length) out.push('Input:', '', ...mode.inputs.map((i) => `- ${describeInput(i)}`), '');
   if (mode.options?.length) {
     out.push('| Option | What it does | Default |', '|---|---|---|');
-    for (const o of mode.options) out.push(`| ${cell(o.label)} | ${cell(`${o.help ? `${o.help} ` : ''}${describeKind(o)}`)} | ${cell(describeDefault(o))} |`);
+    for (const o of mode.options) out.push(`| ${cell(o.label)} | ${cell(`${o.help ? `${o.help} ` : ''}${describeKind(o)}`)} | ${cell(docDefault(o))} |`);
     out.push('');
   }
   return out;
@@ -53,7 +66,8 @@ export function toolMd(tool: Tool): string[] {
   return out;
 }
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** The anchor GitHub gives a heading: lower case, punctuation dropped, each space a hyphen ("Encode & Decode" is #encode--decode). */
+const slug = (s: string) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 
 describe('tool documentation', () => {
   const tools = allTools().filter((t) => t.category !== 'my-tools' || t.id === 'tool-builder');
@@ -78,7 +92,8 @@ describe('tool documentation', () => {
     for (const c of CATEGORIES) {
       const list = tools.filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name));
       if (!list.length) continue;
-      const n = list.reduce((k, t) => k + Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0)), 0);
+      // Tools are counted as the website and search count them: every screen, mode and alternative name search finds.
+      const n = allEntries().filter((e) => list.includes(e.tool)).length;
       screens += list.length; total += n;
       index.push(`| [${c.name}](${c.id}.md) | ${list.length} | ${n} |`);
       files.set(`${c.id}.md`, [`# ${c.name}`, '', `${list.length} screens, ${n} tools. [Back to the index](README.md)`, '',
@@ -88,11 +103,16 @@ describe('tool documentation', () => {
     files.set('README.md', index.join('\n'));
     expect(files.size).toBeGreaterThan(5);
 
+    const dir = join(process.cwd(), '..', 'docs', 'tools');
     if (process.env.WRITE_DOCS === '1') {
-      const dir = join(process.cwd(), '..', 'docs', 'tools');
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir, { recursive: true });
       for (const [name, text] of files) writeFileSync(join(dir, name), text);
+    } else if (existsSync(dir)) {
+      // The committed reference must be what the definitions generate: a changed tool needs `npm run docs`.
+      const stale = [...files].filter(([name, text]) => !existsSync(join(dir, name)) || readFileSync(join(dir, name), 'utf8') !== text).map(([name]) => name);
+      const extra = readdirSync(dir).filter((name) => name.endsWith('.md') && !files.has(name));
+      expect({ stale, extra }, 'docs/tools is out of date: run `npm run docs` in studio/').toEqual({ stale: [], extra: [] });
     }
   });
 });

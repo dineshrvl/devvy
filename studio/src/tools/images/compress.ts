@@ -10,7 +10,7 @@ export default defineTool({
   description: 'Make image files smaller with the Squoosh encoders, on this device: MozJPEG for JPG, OxiPNG and a colour palette for PNG, libwebp (lossy, near-lossless, lossless), libavif for AVIF and libjxl for JPEG XL. Compare the result with the original under a slider. Quality or target file size, metadata removal, colour profile kept or converted to sRGB. The backend adds animations, GIF and lossless JPG re-packing.',
   keywords: ['compress', 'reduce size', 'shrink', 'optimize', 'tinypng', 'squoosh', 'target size', 'kb', 'avif', 'webp', 'mozjpeg', 'oxipng', 'jpeg xl', 'jxl', 'lossless', 'icc', 'srgb'],
   help: {
-    summary: 'Make an image file smaller, and check the result against the original under a slider before you download it. Use Compress image to shrink a file for email or an upload limit, and Optimize image for web to prepare pictures for a website. The file is encoded on this device and is not uploaded, except for the few jobs listed below that need the backend.',
+    summary: 'Make an image file smaller, and check the result against the original under a slider before you download it. Use Compress image to shrink a file for email or an upload limit, and Optimize image for web to prepare pictures for a website. The file is encoded on this device and is not uploaded, except for the few jobs listed below that need the backend. With Encoder set to This device only, nothing is ever uploaded.',
     steps: [
       'Drop, choose or paste an image. Compression starts at once and runs again each time you change a setting.',
       'Choose the format under Save as, or leave Keep original.',
@@ -34,7 +34,7 @@ export default defineTool({
       COLOUR_LIMITS,
       'Which encoder wrote the result is shown at the bottom right. If a bundled encoder cannot be loaded, the browser\'s own encoder is used instead and a note says so; that file is larger. JPEG XL has no such fallback, and AVIF only in some browsers.',
       'Device or backend: with Encoder set to Device, backend if needed, the file is sent to the Devvy backend only for what this device cannot do: keeping every frame of an animated GIF, WebP or PNG, re-compressing GIF, keeping metadata when Remove metadata is off, and Re-pack only for JPG. The backend writes with Pillow and then passes JPG through MozJPEG and PNG through OxiPNG without loss.',
-      'Backend offline, or Encoder set to This device only: every format is still encoded here. A GIF is returned unchanged, an animated WebP or PNG keeps only its first frame, metadata is always removed, Re-pack only returns the original, and TIFF and HEIC files cannot be opened. A note under Encoder explains any of these when it happens.',
+      'Backend offline, or Encoder set to This device only: every format is still encoded here. A GIF is returned unchanged, an animated WebP or PNG keeps only its first frame, metadata is always removed, Re-pack only returns the original, and TIFF and HEIC files are refused with a message unless this browser can open them itself (they are never sent to the backend under This device only). A note under Encoder explains any of these when it happens.',
       'JPEG XL results cannot be shown by most browsers, so the preview of a JPEG XL result is decoded by this app\'s own decoder. What you see is the real result.',
     ],
   },

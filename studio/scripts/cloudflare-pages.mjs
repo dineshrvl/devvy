@@ -35,4 +35,5 @@ fs.writeFileSync(path.join(dist, '_headers'), `# Cloudflare Pages response heade
 const files = fs.readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
 const big = files.filter((f) => fs.statSync(path.join(f.parentPath ?? f.path, f.name)).size > 25 * 1024 * 1024);
 console.log(`Cloudflare Pages: ${files.length} files (limit 20,000), ${big.length} over the 25 MB per-file limit`);
+if (files.length > 20_000) throw new Error(`Cloudflare Pages takes at most 20,000 files per deploy; this build has ${files.length}.`);
 if (big.length) throw new Error(`Files over 25 MB cannot be served by Pages: ${big.map((f) => f.name).join(', ')}`);

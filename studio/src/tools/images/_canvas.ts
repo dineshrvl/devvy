@@ -8,11 +8,15 @@ export type Src = HTMLCanvasElement | ImageBitmap;
 
 // Live modes re-run on every option change. Decoding once per file keeps a slider drag responsive.
 const bitmaps = new WeakMap<Blob, Promise<ImageBitmap>>();
-export function bitmapOf(file: Blob): Promise<ImageBitmap> {
+export function bitmapOf(file: Blob): Promise<ImageBitmap> { return decodeCached(file, {}); }
+/** Like bitmapOf, but never sends the file to the backend to decode it (TIFF, HEIC): refuses with a message instead. */
+export function bitmapOnDevice(file: Blob): Promise<ImageBitmap> { return decodeCached(file, { deviceOnly: true }); }
+function decodeCached(file: Blob, opts: DecodeOpts): Promise<ImageBitmap> {
   let p = bitmaps.get(file);
-  if (!p) { p = decodeBitmap(file); bitmaps.set(file, p); p.catch(() => bitmaps.delete(file)); }
+  if (!p) { p = decodeBitmap(file, opts); bitmaps.set(file, p); p.catch(() => bitmaps.delete(file)); }
   return p;
 }
+export interface DecodeOpts { deviceOnly?: boolean }
 
 const nameOf = (f: Blob) => String((f as File).name ?? '').toLowerCase();
 export const isSvg = (f: Blob) => f.type === 'image/svg+xml' || nameOf(f).endsWith('.svg');
@@ -56,12 +60,19 @@ export async function rasterSvg(file: Blob, width = 0): Promise<HTMLCanvasElemen
   } finally { URL.revokeObjectURL(url); }
 }
 
+/** Which of the formats with a decoder bundled in the app this file is, by its first bytes. */
+async function bundledKind(file: Blob): Promise<'JPEG XL' | 'AVIF' | 'WebP' | ''> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer()), tag = String.fromCharCode(...head.subarray(4, 12));
+    if ((head[0] === 0xff && head[1] === 0x0a) || tag === 'JXL \r\n\x87\n') return 'JPEG XL';
+    if (/^ftypavi[fs]/.test(tag)) return 'AVIF';
+    return String.fromCharCode(...head.subarray(8, 12)) === 'WEBP' ? 'WebP' : '';
+  } catch { return ''; }
+}
 /** JPEG XL, AVIF and WebP through the decoders bundled with the app (in a worker), for browsers that cannot open them. */
 async function bundledDecode(file: Blob): Promise<ImageBitmap | null> {
   try {
-    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer()), tag = String.fromCharCode(...head.subarray(4, 12));
-    const jxl = (head[0] === 0xff && head[1] === 0x0a) || tag === 'JXL \r\n\x87\n', avif = /^ftypavi[fs]/.test(tag), webp = String.fromCharCode(...head.subarray(8, 12)) === 'WEBP';
-    if (!jxl && !avif && !webp) return null;
+    if (!(await bundledKind(file))) return null;
     const { decodeJob } = await import('./_jobs');
     const p = await decodeJob(new Uint8Array(await file.arrayBuffer()));
     return await createImageBitmap(new ImageData(p.data as any, p.width, p.height));
@@ -71,16 +82,23 @@ async function bundledDecode(file: Blob): Promise<ImageBitmap | null> {
 /**
  * Decode with the browser when it can. SVG is drawn through an image element. JPEG XL (and AVIF where the browser
  * lacks it) is decoded on the device by the bundled decoders; formats neither can open (TIFF, HEIC) are decoded
- * by the backend when it is running.
+ * by the backend when it is running, unless `deviceOnly` is set: then they are refused and nothing is sent.
  */
-export async function decodeBitmap(file: Blob): Promise<ImageBitmap> {
+export async function decodeBitmap(file: Blob, opts: DecodeOpts = {}): Promise<ImageBitmap> {
   if (isSvg(file)) return createImageBitmap(await rasterSvg(file));
   try { return await createImageBitmap(file); }
   catch {
-    const own = await bundledDecode(file);
-    if (own) return own;
+    const decoded = await bundledDecode(file);
+    if (decoded) return decoded;
     if (isJxlFile(file)) throw new Error('This JPEG XL file could not be decoded. It may be damaged.');
+    // JPEG XL, AVIF and WebP have decoders on this device: one they cannot open is damaged, and is not sent anywhere.
+    const own = await bundledKind(file);
+    if (own) throw new Error(`This ${own} file could not be decoded. It may be damaged.`);
     const kind = isHeic(file) ? 'HEIC' : isTiff(file) ? 'TIFF' : '';
+    if (opts.deviceOnly) {
+      if (kind) throw new Error(`This device cannot open ${kind} files by itself, and the setting keeps the file on this device, so it was not sent to the Devvy backend. Choose "Device, backend if needed" to let the backend decode it, or convert the file to JPG or PNG first.`);
+      return loadBitmap(file);
+    }
     const { serverDecode } = await import('./_backend');
     let r = null;
     try { r = await serverDecode(file); } catch (e) { if (kind) throw e; }
@@ -89,8 +107,8 @@ export async function decodeBitmap(file: Blob): Promise<ImageBitmap> {
     return loadBitmap(file);
   }
 }
-export async function canvasOf(file: Blob) {
-  const bmp = await bitmapOf(file);
+export async function canvasOf(file: Blob, opts: DecodeOpts = {}) {
+  const bmp = await decodeCached(file, opts);
   const c = makeCanvas(bmp.width, bmp.height);
   c.ctx.drawImage(bmp, 0, 0);
   return c;

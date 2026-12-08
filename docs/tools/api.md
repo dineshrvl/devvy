@@ -1,6 +1,6 @@
 # API
 
-6 screens, 7 tools. [Back to the index](README.md)
+6 screens, 8 tools. [Back to the index](README.md)
 
 - [API Client](#api-client)
 - [gRPC Tester](#grpc-tester)

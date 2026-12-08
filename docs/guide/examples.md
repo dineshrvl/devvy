@@ -289,7 +289,7 @@ which was used, and why. If nothing seems to happen, see
 
 ## 13. Call an API with environment variables
 
-**Tool:** REST API Tester (search `rest api`) · [reference](../tools/api.md#rest-api-tester)
+**Tool:** REST API Tester (search `rest api`) · [reference](../tools/api.md#api-client)
 
 This uses JSONPlaceholder, a free practice API that needs no key.
 

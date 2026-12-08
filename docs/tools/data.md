@@ -1,6 +1,6 @@
 # Data
 
-19 screens, 56 tools. [Back to the index](README.md)
+19 screens, 65 tools. [Back to the index](README.md)
 
 - [Code Compare](#code-compare)
 - [CSV Chart](#csv-chart)
@@ -20,7 +20,7 @@
 - [Smart JSON Diff](#smart-json-diff)
 - [SQL](#sql)
 - [Statistics](#statistics)
-- [YAML & XML](#yaml-xml)
+- [YAML & XML](#yaml--xml)
 
 ## Code Compare
 

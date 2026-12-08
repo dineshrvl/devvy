@@ -15,7 +15,7 @@ import {
   splitSecrets, syncUrl, toTabData, urlWithParams,
 } from '@/api/rest-model';
 import { CODE_TARGETS, COLLECTION_EVENT, TEST_TYPES, authRefsOf, historyEntry, loadCollection, loadHistory, parseCurl, saveCollection, saveHistory, toCode } from '@/api/rest-io';
-import { send } from '@/api/rest-send';
+import { browserFallbackNote, send } from '@/api/rest-send';
 import { EXTRACT_SOURCES } from '@/api/rest-extract';
 import { migrateHttpClient } from '@/api/rest-migrate';
 import { mockResponse } from '~/tools/devkit/_mockOpen';
@@ -167,7 +167,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
       if (missed.length) toast(`Not extracted: ${missed.map((x) => `{{${x.name}}} (${x.error})`).join('; ')}`, { duration: 6000 });
       mem.response = step.response; mem.tests = step.tests; mem.logs = step.logs; mem.error = step.response ? '' : step.error || (step.skipped ? 'The pre-request script skipped this request.' : '');
       if (step.response) {
-        if (step.response.via === 'browser' && cur.options.engine === 'auto') mem.error = 'Sent from the browser because the Devvy backend is not running. CORS rules apply, and cookies and some headers are hidden.';
+        if (step.response.via === 'browser' && cur.options.engine === 'auto') mem.error = `${browserFallbackNote(step.response.fallback)} CORS rules apply, and cookies and some headers are hidden.`;
         setHistory((h) => saveHistory([historyEntry(cur, step.response), ...h]));
       } else if (step.error && step.error !== 'Cancelled.' && !step.skipped) setHistory((h) => saveHistory([historyEntry(cur, { status: 0, elapsed: 0, size: 0 }), ...h]));
     } catch (e) { fail(e.message); }

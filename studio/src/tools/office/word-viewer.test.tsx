@@ -73,6 +73,9 @@ describe('screens', () => {
     expect(host.textContent).toContain('Open a Word document');
     expect(button(/^Print$/).disabled).toBe(true);
     expect(button(/Export PDF/).disabled).toBe(true);
+    // Export PDF stays on this device unless the user chooses the engine.
+    expect(host.textContent).toContain('PDF on this device');
+    expect(button(/Export PDF/).title).toMatch(/nothing is uploaded/);
     expect(host.querySelector('input[aria-label="Find in document"]')).toBeTruthy();
   });
   it('the viewer refuses a file with the wrong extension', async () => {

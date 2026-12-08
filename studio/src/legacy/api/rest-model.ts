@@ -322,6 +322,8 @@ export interface ResponseData {
   sent?: { method: string; url: string; headers: [string, string][] };
   /** What the cookie jar did (backend only) and other notes from the proxy. */
   cookies?: { jar: string | null; sent: any[]; stored: any[]; rejected: any[] }; notes?: string[];
+  /** Engine Automatic sent it from the browser: the backend was not reached ('offline'), or has no request proxy there ('refused'). */
+  fallback?: 'offline' | 'refused';
 }
 export type BodyKind = 'json' | 'xml' | 'html' | 'text' | 'image' | 'binary' | 'empty';
 export function bodyKind(contentType: string, body: Uint8Array): BodyKind {

@@ -136,15 +136,26 @@ Open **Settings** with the gear icon at the top right, or **Cmd+,**. In it:
 
 ## Privacy: what runs where
 
-The status bar tells you, for the tool in front of you:
+The status bar tells you, for the tool in front of you, and the same words appear under the file
+drop area and in the tool's help (F1):
 
 - **Runs on this device, nothing uploaded**: most tools. The work happens in the app itself. You
   can turn off your Wi-Fi and they keep working.
-- **Runs on your computer, through your Devvy backend**: heavy tools such as video, OCR and
-  Office to PDF. The "backend" is the Devvy engine, a helper program running on your own
-  computer. Your files go to it and come back; they do not leave your machine.
-- **Runs on this device, or on your Devvy backend when it is running**: tools that can do the job
-  either way and pick the better one.
+- **Runs on your computer, through your Devvy engine**: heavy tools such as video, OCR and
+  Office to PDF. The engine is a helper program running on your own computer. Your files go to
+  it and come back; they do not leave your machine.
+- **Runs on this device, or on your Devvy engine when it is running**: tools that can do the job
+  either way and pick the better one. Either way the file stays on your computer.
+
+In the web app without Devvy on this computer connected, the engine is Devvy's server instead, and
+the status bar says so:
+
+- **Runs on Devvy's server: files are processed, not kept**: heavy tools, for a signed-in account.
+- **Runs in your browser; some inputs go to Devvy's server, not kept**: the tools that can do the
+  job either way. To keep every file on your machine, use the desktop app or VS Code, or connect
+  Devvy on this computer ([Use Devvy on this computer](web-app-local.md)).
+- **Desktop app and VS Code only: free there**: tools that work with your own computer and
+  accounts, such as Docker and the shell. They never run on a shared server.
 
 A few tools talk to the internet because that is their job: the API client calls the address you
 give it, cloud tools talk to the account you connect, and OCR can download a language pack when

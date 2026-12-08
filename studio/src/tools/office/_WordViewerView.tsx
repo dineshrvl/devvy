@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { api } from '~/platform/api';
+import { usePlace } from '~/core/useLocality';
 import { openFile, saveFileAs, type FileType } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import { cn, copyText, formatBytes } from '~/lib/util';
@@ -40,6 +41,10 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
   const [hits, setHits] = useState<HTMLElement[]>([]);
   const [hit, setHit] = useState(0);
   const [busy, setBusy] = useState('');
+  // Export PDF stays on this device unless the user picks the engine (or, on the web app, Devvy's server).
+  const [pdfWith, setPdfWith] = useState<'device' | 'engine'>('device');
+  const place = usePlace();
+  const serverName = place.hosted && !place.paired ? 'Devvy\'s server' : 'Devvy engine';
   const [over, setOver] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -122,7 +127,7 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
     setBusy('Converting to PDF');
     try {
       const { docxToPdfBlob } = await import('./_wordPdf');
-      const r = await docxToPdfBlob(file, api, new AbortController().signal);
+      const r = await docxToPdfBlob(file, api, new AbortController().signal, pdfWith === 'engine' ? 'auto' : 'device');
       const saved = await saveFileAs(file.name.replace(/\.[^.]+$/, '.pdf'), r.blob, [PDF_TYPE]);
       if (saved) toast.success(`Saved ${saved.name}`, { description: r.engine });
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(''); }
@@ -168,7 +173,12 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
         <div className="flex-1" />
         {busy && <span className="text-xs text-fg-muted" role="status">{busy}...</span>}
         <Button disabled={!facts || !!busy} onClick={() => void print()}><Icon name="Printer" size={13} />Print</Button>
-        <Button disabled={!facts || !!busy} onClick={() => void exportPdf()}><Icon name="FileDown" size={13} />Export PDF</Button>
+        <label htmlFor="word-viewer-pdf-with" className="sr-only">Make the PDF</label>
+        <Select id="word-viewer-pdf-with" className="w-[170px]" value={pdfWith} onChange={(v) => setPdfWith(v === 'engine' ? 'engine' : 'device')}
+          choices={[{ value: 'device', label: 'PDF on this device' }, { value: 'engine', label: `PDF with ${serverName}` }]} />
+        <Button disabled={!facts || !!busy} onClick={() => void exportPdf()}
+          title={pdfWith === 'engine' ? `Sends the document to ${serverName} for a PDF with selectable text${place.hosted && !place.paired ? ': it is processed there and not kept' : ''}` : 'Made on this device: nothing is uploaded'}>
+          <Icon name="FileDown" size={13} />Export PDF</Button>
       </div>
       <div className="flex min-h-0 flex-1">
         {facts && (

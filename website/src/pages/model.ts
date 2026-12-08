@@ -7,6 +7,7 @@ import pagesData from '../data/tool-pages.json';
 import overridesData from '../../scripts/seo-overrides.json';
 import { TOOLS, type ToolEntry } from '../data/tools';
 import { SITE } from '../config';
+import { whereText } from '../data/where';
 
 export interface HelpDoc {
   summary?: string;
@@ -89,10 +90,7 @@ function titleFor(t: ToolEntry, seoName: string): string {
   return seoName.length <= 65 ? seoName : cut(seoName, 65);
 }
 
-const where = (t: ToolEntry) =>
-  t.needsBackend && t.desktopOnly ? ' Free in the desktop app and VS Code.'
-    : t.needsBackend ? ' Free, runs on your own machine.'
-      : ' Runs in your browser, no upload.';
+const where = (t: ToolEntry) => whereText(t).meta;
 
 function descriptionFor(t: ToolEntry, help: HelpDoc | null): string {
   const o = OVERRIDES[t.slug]?.description;

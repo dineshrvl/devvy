@@ -1,6 +1,6 @@
 # Sheets & Office
 
-17 screens, 97 tools. [Back to the index](README.md)
+17 screens, 113 tools. [Back to the index](README.md)
 
 - [Cloud Files](#cloud-files)
 - [Excel Convert](#excel-convert)
@@ -274,7 +274,7 @@ Input:
 
 ### Excel to PDF
 
-Search name: `xlsx-to-pdf` · runs on the device · press Run
+Search name: `xlsx-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Makes a PDF of the chosen sheets. Each sheet starts on a new page as a table of the values as they are displayed, and the Summary tab says which method was used.
 
@@ -752,7 +752,7 @@ Input:
 
 ### Remove file-open password
 
-Search name: `office-remove-open-password` · runs on the backend · press Run
+Search name: `office-remove-open-password` · runs on the Devvy engine · press Run
 
 Takes a workbook, document or presentation that asks for a password when opened and saves a copy that opens without one. You must know the password: the file is truly encrypted and cannot be opened without it.
 
@@ -965,7 +965,7 @@ Input:
 
 ### PowerPoint to PDF (best available)
 
-Search name: `pptx-to-pdf-office` · runs on the device · press Run
+Search name: `pptx-to-pdf-office` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Converts a .pptx deck to a PDF with one slide per page at the deck's own slide size. The best engine that can be reached is used, and the Summary tab says which one.
 
@@ -1411,7 +1411,7 @@ Input:
 
 ### Compress pictures
 
-Search name: `pptx-compress-images` · runs on the device · press Run
+Search name: `pptx-compress-images` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Makes a .pptx file smaller by reducing its pictures, which are usually most of the file: pictures with more pixels than the slide can show are scaled down and photos are saved again at the chosen JPEG quality. Layout and text are not touched.
 
@@ -1516,7 +1516,7 @@ Convert Word documents to PDF, HTML, Markdown, text and page images, and make Wo
 
 ### Word to PDF
 
-Search name: `word-to-pdf-office` · runs on the device · press Run
+Search name: `word-to-pdf-office` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Converts a Word document (.docx) to PDF. The Summary tab says which method was used, because the method decides how close the PDF is to what Word would print.
 
@@ -1599,7 +1599,7 @@ Input:
 
 ### Word to images
 
-Search name: `docx-to-images` · runs on the device · press Run
+Search name: `docx-to-images` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Turns each page of a Word document into a picture. The document is first converted to PDF (see Word to PDF for how) and each PDF page is then drawn at the resolution you choose.
 
@@ -1730,7 +1730,7 @@ Merge, split, compare and clean Word documents; find and replace; tracked change
 
 ### Merge documents
 
-Search name: `docx-merge` · runs on the device · press Run
+Search name: `docx-merge` · runs on the device, or on the Devvy engine when it is running · press Run
 
 Joins Word documents end to end into one file. Text, styles, numbered and bulleted lists, tables, pictures, charts, footnotes, endnotes, headers and footers are carried across.
 
@@ -2026,12 +2026,12 @@ Input:
 
 Open a DOCX and read it as pages: zoom, search, heading outline, properties, word and page counts, print and export to PDF.
 
-A read-only viewer for Word documents (.docx). The document is drawn on this device with its fonts, colours, tables, pictures, headers, footers and footnotes, laid out as pages. Nothing is uploaded and the file is never changed.
+A read-only viewer for Word documents (.docx). The document is drawn on this device with its fonts, colours, tables, pictures, headers, footers and footnotes, laid out as pages. Viewing, searching and printing happen on this device and the file is never changed. Export PDF also stays on this device unless you choose to make the PDF with the Devvy engine (see the notes).
 
 1. Press Open or drop a .docx file on the screen.
 2. Zoom with the buttons or pick Fit width. Find text with the search box (Ctrl/Cmd+F): Enter goes to the next match, Shift+Enter to the previous one.
 3. Use the Outline tab to jump to a heading. The Properties tab has the word, character and page counts and the document properties; hover a value to copy it.
-4. Print sends the pages to your printer. Export PDF saves a PDF (see the note on quality).
+4. Print sends the pages to your printer. Export PDF saves a PDF, made on this device unless you choose the engine beside the button (see the note on quality).
 
 - Page breaks are approximate. A Word file does not store where pages end: Word works that out from the fonts on each computer. The viewer breaks pages where the author put page or section breaks and where Word last recorded a page end, so a long section with neither is shown as one tall page. "Pages recorded by Word" in Properties is the count Word saved; "Pages shown" is what the viewer drew.
 - Fonts that are not embedded in the document and not installed on this computer are replaced, which changes line breaks slightly.
@@ -2039,7 +2039,7 @@ A read-only viewer for Word documents (.docx). The document is drawn on this dev
 - Search matches text inside one paragraph, even when Word has split it into differently formatted pieces. It does not match across paragraphs.
 - The outline lists paragraphs that use Word's Heading styles (or have an outline level). Text that is only made large and bold is not a heading.
 - Word count follows Word's method (runs of letters and digits; each Chinese, Japanese or Korean character counts as one) for the body, tables and text boxes. Headers, footers and footnotes are not counted, as in Word's default.
-- Export PDF: with the Devvy backend running, the PDF has selectable text and proper page breaks (the rendered document is sent to the backend on this machine for printing). Without it, the PDF is made of page images.
+- Export PDF: the choice beside the button says where the PDF is made. "PDF on this device" (the default) uploads nothing: the PDF is made of page images, so the look is kept but the text cannot be selected. "PDF with Devvy engine" sends the document to the Devvy engine on your computer, which gives selectable text and proper page breaks; if the engine is not running, the PDF is made on this device instead. On the web app without Devvy on your computer this choice reads "PDF with Devvy's server": the document is sent to Devvy's server, processed there and not kept.
 - Only .docx and .docm are supported. Save an older .doc as .docx first. Password-protected files cannot be opened.
 - To change a document use Word Tools (find and replace, watermark, page numbers, merge, split) or Word Convert.
 

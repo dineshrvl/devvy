@@ -29,6 +29,14 @@ beforeAll(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; globalThi
 afterEach(async () => { if (!root) return; await act(async () => { root!.unmount(); }); host.remove(); root = null; });
 
 describe('AI Assistant', () => {
+  it('its catalogue text says what it does and where a model can be used today', () => {
+    const t = others.find((s) => s.id === 'ai-assistant')!;
+    const text = [t.description, t.help!.summary, ...t.help!.notes!].join(' ');
+    expect(text).toContain('not available yet');
+    expect(text).toContain('AI prompt step in Workflows');
+    expect(text).not.toMatch(/sample text|this build/i);
+  });
+
   it('reads the provider connection without exposing the key', () => {
     expect(llmStatus(undefined)).toMatchObject({ configured: false, keyKind: 'none' });
     expect(llmStatus({ provider: 'openai', apiUrl: 'https://api.openai.com/v1', apiKey: '' }).configured).toBe(false);
@@ -41,7 +49,9 @@ describe('AI Assistant', () => {
     await mount();
     expect(host.textContent).toContain('No AI provider key is configured');
     expect(host.textContent).toContain('Open Connections (LLM / AI)');
-    expect(host.textContent).toContain('planned for a later release');
+    expect(host.textContent).toContain('not available yet');
+    expect(host.textContent).toContain('AI prompt step in Workflows');
+    expect(host.textContent).not.toMatch(/sample text|backend's assistant route/);
     expect((host.querySelector('input[aria-label=Message]') as HTMLInputElement).disabled).toBe(true);
     expect([...host.querySelectorAll('button')].find((b) => b.textContent === 'Send')!.disabled).toBe(true);
     expect(post).not.toHaveBeenCalled();
@@ -50,7 +60,7 @@ describe('AI Assistant', () => {
   it('with a key set, still does not present canned replies', async () => {
     writeConnections(CONNECTION_KEYS.llm, { provider: 'anthropic', apiKey: 'sk-secret-value', model: 'claude' });
     await mount();
-    expect(host.textContent).toContain('not connected to it yet');
+    expect(host.textContent).toContain('this screen cannot chat yet');
     expect(host.textContent).toContain('Anthropic');
     expect(host.textContent).not.toContain('sk-secret-value');
     expect(post).not.toHaveBeenCalled();

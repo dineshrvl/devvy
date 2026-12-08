@@ -1,6 +1,6 @@
 # Security
 
-8 screens, 18 tools. [Back to the index](README.md)
+8 screens, 24 tools. [Back to the index](README.md)
 
 - [Hash Generator](#hash-generator)
 - [JWT](#jwt)

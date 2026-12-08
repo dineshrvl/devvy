@@ -13,13 +13,13 @@ import { ToolFrame } from './ToolFrame';
 import { FileDrop } from './FileDrop';
 import { Fields } from './Fields';
 import { OutputView, outputActions } from './OutputView';
+import { LIVE_LIMIT } from './Help';
 import { unlocked, useLicence } from '~/platform/license';
 import { ProLock } from '~/shell/Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from '~/shell/HostedGate';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
-const LIVE_LIMIT = 500_000;
 
 /** A resize handle. It follows its group's direction (groups stack on narrow windows: components/panels). */
 export function Handle(_: { vertical?: boolean }) {
@@ -55,7 +55,8 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
   const hasOptions = (mode.options ?? []).length > 0;
 
   const textSize = codeInputs.reduce((n, i) => n + (input[i.id]?.length ?? 0), 0);
-  const live = (mode.live ?? mode.runsOn !== 'backend') && textSize <= LIVE_LIMIT;
+  const liveMode = mode.live ?? mode.runsOn !== 'backend';
+  const live = liveMode && textSize <= LIVE_LIMIT;
 
   const [result, setResult] = useState<RunResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,7 +127,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       return (
         <div className="flex h-full min-h-0 flex-col">
           <PaneHead title={spec.label ?? 'Input file'} />
-          <FileDrop spec={spec} files={files[spec.id] ?? []} onFiles={(f) => tabFiles.set(fileKey, spec.id, f)} active={active && fileInputs[0]?.id === spec.id} />
+          <FileDrop spec={spec} tool={tool} mode={mode} files={files[spec.id] ?? []} onFiles={(f) => tabFiles.set(fileKey, spec.id, f)} active={active && fileInputs[0]?.id === spec.id} />
         </div>
       );
     }
@@ -177,7 +178,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
           </div>
         ) : result?.output ? <OutputView output={result.output} />
           : <Empty icon={live ? 'Sparkles' : 'Play'} title={result?.idle || (live ? 'Output appears here' : 'Ready to run')}
-              hint={live ? (hasInputs ? 'Results update as you type.' : 'Adjust the values to see results.') : <>Press <b>Run</b> or ⌘↵.</>} />}
+              hint={live ? (hasInputs ? 'Results update as you type.' : 'Adjust the values to see results.') : <>{liveMode && <>Over {LIVE_LIMIT.toLocaleString('en-GB')} characters, results no longer update as you type. </>}Press <b>Run</b> or ⌘↵.</>} />}
       </div>
     </div>
   );
