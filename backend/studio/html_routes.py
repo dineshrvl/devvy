@@ -61,6 +61,25 @@ class HtmlToPdf(BaseModel):
     use_css_page: bool = False
 
 
+def _branded(pdf: bytes) -> bytes:
+    """Chrome stamps its user agent ("HeadlessChrome/...") as Creator and Skia as Producer. Name the app instead."""
+    try:
+        import io
+        import pikepdf
+        with pikepdf.open(io.BytesIO(pdf)) as doc:
+            doc.docinfo[pikepdf.Name.Creator] = "Devvy Studio"
+            doc.docinfo[pikepdf.Name.Producer] = "Devvy Studio"
+            if pikepdf.Name.Metadata in doc.Root:
+                with doc.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False) as meta:
+                    meta["xmp:CreatorTool"] = "Devvy Studio"
+                    meta["pdf:Producer"] = "Devvy Studio"
+            buf = io.BytesIO()
+            doc.save(buf)
+            return buf.getvalue()
+    except Exception:
+        return pdf  # the printed file is still good, only with the browser's name in it
+
+
 @router.get("/engine")
 async def engine():
     return {"available": find_browser() is not None}
@@ -132,6 +151,6 @@ async def to_pdf(req: HtmlToPdf, request: Request):
         if not out.exists() or out.stat().st_size == 0:
             tail = (err or b"").decode("utf-8", "replace").strip().splitlines()[-3:]
             raise HTTPException(500, "The browser engine could not render this document. " + " ".join(tail))
-        return Response(content=out.read_bytes(), media_type="application/pdf")
+        return Response(content=_branded(out.read_bytes()), media_type="application/pdf")
     finally:
         shutil.rmtree(work, ignore_errors=True)
