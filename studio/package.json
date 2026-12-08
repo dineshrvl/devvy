@@ -13,6 +13,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.legacy.json",
     "notices:check": "node scripts/notices.mjs --check",
+    "perf:budget": "node scripts/perf/budget.mjs dist",
     "tauri": "tauri",
     "notices": "node scripts/notices.mjs",
     "audit:prod": "npm audit --omit=dev",

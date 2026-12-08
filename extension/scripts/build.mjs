@@ -50,6 +50,8 @@ if (!extOnly) {
   // The desktop app's Google sign-in page is not used inside the editor.
   fs.rmSync(path.join(app, 'oauth-callback.html'), { force: true });
   renameModuleScripts(path.join(app, 'assets'));
+  // Load-time budget (docs/perf/tool-load.md): the code every tool tab waits for, and the app preload.
+  run(`node scripts/perf/budget.mjs "${app}"`, studio);
   console.log(`app: ${mb(size(app))}`);
 
   const core = path.join(ext, 'dist', 'core');

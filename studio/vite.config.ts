@@ -1,12 +1,53 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+
+/**
+ * main.tsx waits for saved data (and, in VS Code, secret values) before it imports the app itself
+ * (app-main). Fetch the app's code during that wait instead of after it: modulepreload links in
+ * index.html for app-main and the chunks it imports, and a preload for its stylesheet. The browser
+ * downloads and compiles them without running them; the import then finds them ready.
+ */
+function preloadApp(): Plugin {
+  let base = '/';
+  return {
+    name: 'devvy-preload-app',
+    apply: 'build',
+    configResolved(c) { base = c.base === '' || c.base === './' ? './' : c.base; },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return;
+        const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
+        const app = chunks.find((c) => c.facadeModuleId?.endsWith('/src/app-main.tsx'));
+        const entry = chunks.find((c) => c.isEntry && c.dynamicImports.includes(app?.fileName ?? ''));
+        if (!app || !entry) return;
+        const byName = new Map(chunks.map((c) => [c.fileName, c]));
+        const closure = (start: string, into: Set<string>) => {
+          if (into.has(start)) return into;
+          into.add(start);
+          for (const i of byName.get(start)?.imports ?? []) closure(i, into);
+          return into;
+        };
+        const already = closure(entry.fileName, new Set());
+        const js = [...closure(app.fileName, new Set())].filter((f) => !already.has(f));
+        const css = [...js].flatMap((f) => [...(byName.get(f)?.viteMetadata?.importedCss ?? [])]);
+        return [
+          ...js.map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `${base}${f}` }, injectTo: 'head' as const })),
+          ...css.map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'style', crossorigin: true, href: `${base}${f}` }, injectTo: 'head' as const })),
+        ];
+      },
+    },
+  };
+}
 
 // `~/` is the new studio code. `@/` is the carried-over devvy code in src/legacy,
 // which keeps the import paths it was written with.
 export default defineConfig({
-  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ })],
+  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp()],
   resolve: {
     alias: {
       '~': path.resolve(__dirname, 'src'),
