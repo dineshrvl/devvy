@@ -10,6 +10,8 @@ const PRO_POINTS = [
   'Prioritised support, by email',
   'Your tool requests go first, custom tools included',
   'Batch and automation: whole folders, watch folders, schedules (coming soon)',
+  'Tool builder: your own scripts, HTTP service tools and web apps',
+  'Tool access by role, with an admin lock',
   'AI tool authoring with your own AI key (coming soon)',
   'Sync across your devices through your own cloud (coming soon)',
   'Split view, pinned tabs and saved tab sets (coming soon)',

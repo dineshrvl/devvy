@@ -36,7 +36,9 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | New tools in the app, no reinstall | A few weeks after Pro | Early access | Early access |
 | Prioritised support | | ✓ (email) | ✓ (contracted, SLA) |
 | Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
-| Collections, variables, Workflows, tool builder (no AI) | ✓ | ✓ | ✓ |
+| Collections, variables, Workflows | ✓ | ✓ | ✓ |
+| Tool builder (no AI): make, edit and import your own tools (scripts, HTTP service tools, web apps); tools you made keep running on Free | | ✓ | ✓ |
+| Tool access by role on a device, with an admin lock | | ✓ | ✓, plus policies signed with the company key |
 | Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
 | AI steps in workflows, with your own AI key or a local model | | ✓ | ✓ |
 | AI tool authoring with your own AI key | | ✓ | ✓ with review |

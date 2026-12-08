@@ -12,7 +12,9 @@ Devvy Studio Free is not a trial and not a cut-down version. It includes:
 - SheetVue, the API client, gRPC, DevOps, data compare and every other screen;
 - Office and Google Sheets linked to local files (desktop);
 - tabs, favourites, recent tools and search;
-- collections, variables, workflows and the tool builder;
+- collections, variables and workflows;
+- the custom tools you already have (made before, or on a Pro licence): they keep running, and you
+  can export or delete them;
 - the desktop app, the VS Code extension and the web app.
 
 There is no account, no time limit and no usage cap. Use at work is fine. Devvy is open source under
@@ -32,6 +34,10 @@ What Pro adds:
 - prioritised support, by email;
 - your tool requests go first, custom tools included;
 - scheduled workflows (see [Workflows](workflows.md#running-locally-and-on-a-schedule));
+- the tool builder: make, edit and import your own tools, as scripts, fronts for your own HTTP
+  services or web apps of your own (see [Custom tools](custom-tools.md));
+- tool access by role: turn tools off for a role on a device, with an admin lock (see
+  [Tool access](tool-access.md));
 - early builds, a vote on the roadmap, and a Supporter badge.
 
 Coming soon to Pro (buyers get these as they ship):

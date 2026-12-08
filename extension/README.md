@@ -21,6 +21,8 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | New tools: early access in Pro, then free for everyone a few weeks later | Free and Pro |
 | Batch and automation (whole folders, watch folders, schedules), AI tool authoring with your own key, sync across your devices, split view, pinned tabs | Pro, coming soon |
 | Early builds and prioritised tool requests | Pro |
+| Tool builder: your own tools as scripts, fronts for your own HTTP services or web apps of your own (tools you already have keep working on Free) | Pro |
+| Tool access by role: turn tools off for a role, with an admin lock; signed company policies on Enterprise | Pro and Enterprise |
 | Company workspace and your organisation's own tools | Enterprise, early access |
 
 Free is unlimited and free for life: every tool, the heavy ones too. Pro is for people who automate and work across devices, and want to back the project: $5 a month, or $99 once (Founder licence, early-bird price). See [pricing](https://thedevvy.com/#pricing).
@@ -70,6 +72,8 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Open Tool to the Side…** | The same, in the editor group to the side. |
 | **Devvy: Environments and Variables** | The environments and `{{variables}}` tools use, in a tab. |
 | **Devvy: Settings** | Devvy's settings (plan, theme, tool packs), in a tab. |
+| **Devvy: Settings: My Tools** | Your own tools: make one (it opens in the Tool Builder), import, export, delete. Stored on this computer, never on Devvy's servers. |
+| **Devvy: Settings: Tool Access** | Roles, which tools each may use, the active role and the admin lock. A tool turned off for the active role leaves the tool browser, Open Tool and Run Tool on Selection. |
 | **Devvy: Open Devvy Studio** | Opens the full app in an editor tab. |
 | **Devvy: Run Tool on Selection…** | Runs a text tool on the selection (or the whole file). **Ctrl+Alt+D** / **Cmd+Alt+D**. |
 | **Devvy: Run Last Tool Again** | Repeats the last tool. **Ctrl+Alt+Shift+D** / **Cmd+Alt+Shift+D**. |

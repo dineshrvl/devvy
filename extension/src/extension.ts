@@ -9,6 +9,8 @@ import { openSelectionInStudio, runLast, runOnSelection } from './selection';
 import { ToolsTree, type Node } from './tree';
 import { ToolPanel } from './toolPanel';
 import { screenEntry } from './browse';
+import { AppHost } from './appHost';
+import { allowedOnly } from './access';
 import { settings } from './settings';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -37,6 +39,8 @@ export function activate(context: vscode.ExtensionContext) {
     async deserializeWebviewPanel(panel, state) { await engine.whenDiscovered(); ToolPanel.revive(panel, context, state); },
   }));
   const tree = new ToolsTree(context);
+  // Tool access by role: the app sends the active role's rule; the tree, Open Tool and Run on Selection follow it (access.ts).
+  AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
   ToolPanel.onDidOpen = (key) => { void tree.opened(key); };
   context.subscriptions.push(vscode.window.createTreeView('devvy.tools', { treeDataProvider: tree, showCollapseAll: true }));
 
@@ -61,6 +65,8 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
   cmd('devvy.openVariables', () => ToolPanel.open(context, '@settings/variables'));
   cmd('devvy.openConnections', () => ToolPanel.open(context, '@settings/connections'));
+  cmd('devvy.openMyTools', () => ToolPanel.open(context, '@settings/tools'));
+  cmd('devvy.openToolAccess', () => ToolPanel.open(context, '@settings/access'));
 
   cmd('devvy.runOnSelection', (arg?: unknown) => runOnSelection(context, typeof arg === 'string' ? arg : treeSlug(arg)));
   cmd('devvy.runLast', () => runLast(context));
@@ -133,7 +139,8 @@ type ToolPick = vscode.QuickPickItem & { slug?: string };
 
 /** Search every tool, mode and alias: favourites and recent first. Each row can open to the side. */
 function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | undefined> {
-  const entries = loadCore().entries();
+  // Only the tools the active role may use (access.ts).
+  const entries = allowedOnly(tree.access, loadCore().entries());
   const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
   const item = (e: (typeof entries)[number]): ToolPick => ({
     label: e.name, description: e.name === e.toolName ? e.category : `${e.toolName} · ${e.category}`, detail: e.description, slug: e.slug, buttons: [side],

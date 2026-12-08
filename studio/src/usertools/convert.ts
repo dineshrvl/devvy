@@ -1,6 +1,11 @@
 import { Idle, type OptionSpec, type Tool } from '~/core/types';
-import { activeVars, useStore, type UserToolDef } from '~/state/store';
+import { activeVars, useStore, type UserToolDef, type UserToolKind } from '~/state/store';
+import { api, BackendDown } from '~/platform/api';
+import { HOSTED } from '~/platform/hosted';
 import { runUserCode } from './sandbox';
+import { asOutput, buildHttpRequest, mapReply, sendHttp } from './http';
+
+export { exportTools, importTools } from './format';
 
 export const TEMPLATE = `// Your tool. It receives:
 //   input   - the text in the input editor ({{variables}} already filled in)
@@ -15,25 +20,85 @@ return input
   .join('\\n');
 `;
 
-export const newUserTool = (): UserToolDef => ({
-  id: `my-${Math.random().toString(36).slice(2, 8)}`, name: 'Untitled tool', description: '',
-  inputLanguage: 'plaintext', outputLanguage: 'plaintext', options: [], code: TEMPLATE,
-});
+export const TRANSFORM_TEMPLATE = `// Optional. Runs on the reply before it is shown, in the same sandbox as script tools.
+//   response - the reply: parsed JSON, or text (after the response path, if you set one)
+//   input, options, vars - as for a script tool
+// Return what the tool should show.
+return response;
+`;
+
+export const KIND_INFO: Record<UserToolKind, { label: string; icon: string; blurb: string }> = {
+  script: { label: 'Script', icon: 'Code', blurb: 'JavaScript that turns the input into the output. Runs in a sandbox on this device.' },
+  http: { label: 'HTTP service', icon: 'Send', blurb: 'Your own backend does the work: the tool sends the input to your service and shows the reply.' },
+  webapp: { label: 'Web app', icon: 'AppWindow', blurb: 'A standalone tool with its own frontend and backend, shown in its own tab.' },
+};
+
+export const newUserTool = (kind: UserToolKind = 'script'): UserToolDef => {
+  const base: UserToolDef = {
+    id: `my-${Math.random().toString(36).slice(2, 8)}`, kind, name: 'Untitled tool', description: '',
+    inputLanguage: 'plaintext', outputLanguage: 'plaintext', options: [], code: kind === 'script' ? TEMPLATE : '',
+  };
+  // A tool you make yourself may reach the address you typed; an imported one starts without (format.ts).
+  if (kind === 'http') return { ...base, outputLanguage: 'json', allowNetwork: true, http: { method: 'POST', url: 'https://api.example.com/run', headers: [{ name: 'Accept', value: 'application/json' }], body: '{ "text": {{input | json}} }', timeoutSeconds: 30 } };
+  if (kind === 'webapp') return { ...base, allowNetwork: true, webapp: { url: 'https://', bridge: false } };
+  return base;
+};
+
+/** The variables a custom tool gets: secret ones only when it was allowed them. */
+export function toolVars(def: Pick<UserToolDef, 'allowSecrets'>, secrets = def.allowSecrets): Record<string, string> {
+  return Object.fromEntries(activeVars(useStore.getState()).filter((v) => v.key && (secrets || !v.secret)).map((v) => [v.key, v.value]));
+}
+const secretNames = () => new Set(activeVars(useStore.getState()).filter((v) => v.secret).map((v) => v.key));
+
+/** Run an HTTP tool once: build its request, send it (through the backend when it runs), map the reply. */
+export async function runHttpTool(def: UserToolDef, input: string, options: Record<string, unknown>, signal: AbortSignal): Promise<{ text: string; json: boolean; logs: string[]; via: 'backend' | 'direct'; status: number; ms: number }> {
+  if (!def.http) throw new Error('This HTTP tool has no request set up. Open it in the Tool Builder.');
+  if (!def.allowNetwork) throw new Error('This tool may not use the network yet. It was imported: check where it sends your input, then turn on "Network access" for it in the Tool Builder.');
+  const vars = toolVars(def);
+  const req = buildHttpRequest(def.http, { input, options, vars }, secretNames());
+  const viaBackend = !HOSTED && useStore.getState().backendUp !== false;
+  const backendSend = (body: unknown, sig: AbortSignal) => api.json<any>('POST', '/studio/http/send', body, sig);
+  let res;
+  try { res = await sendHttp(req, { viaBackend, backendSend }, signal); }
+  catch (e) {
+    if (!(e instanceof BackendDown)) throw e;
+    res = await sendHttp(req, { viaBackend: false }, signal);
+  }
+  let value = mapReply(res, def.http);
+  let logs: string[] = [];
+  if (def.http.transform?.trim()) {
+    const r = await runUserCode(def.http.transform, { input, options, vars, response: value }, { allowNetwork: false, signal });
+    if (!r.ok) throw new Error(['Post-processing failed: ' + (r.error ?? ''), ...r.logs].join('\n'));
+    logs = r.logs;
+    return { text: r.text ?? '', json: !!r.json, logs, via: res.via, status: res.status, ms: res.ms };
+  }
+  value = value ?? '';
+  return { ...asOutput(value), logs, via: res.via, status: res.status, ms: res.ms };
+}
+
+const webAppView = () => import('./WebAppView');
 
 /** A user tool as a normal screen, so it gets the same workbench, search, tabs and favourites. */
 export function toTool(def: UserToolDef): Tool {
+  const kind = def.kind ?? 'script';
   const options: OptionSpec[] = def.options.map((o) =>
     o.kind === 'toggle' ? { id: o.id, label: o.label, kind: 'toggle', default: o.default === 'true' }
       : o.kind === 'number' ? { id: o.id, label: o.label, kind: 'number', default: Number(o.default ?? 0) }
         : { id: o.id, label: o.label, kind: 'text', default: o.default ?? '' });
+  const base = { id: def.id, name: def.name || 'Untitled tool', description: def.description || 'Your own tool', category: 'my-tools' as const, icon: kind === 'script' ? 'Wrench' : KIND_INFO[kind].icon };
+  if (kind === 'webapp') return { ...base, view: webAppView };
   return {
-    id: def.id, name: def.name || 'Untitled tool', description: def.description || 'Your own tool', category: 'my-tools', icon: 'Wrench',
+    ...base,
     modes: [{
       id: def.id, name: def.name, inputs: [{ id: 'src', kind: 'code', language: def.inputLanguage }], options,
       run: async ({ input, opt, signal }) => {
         if (!input.src && !def.options.length) throw new Idle();
-        const st = useStore.getState();
-        const vars = Object.fromEntries(activeVars(st).filter((v) => v.key && (def.allowSecrets || !v.secret)).map((v) => [v.key, v.value]));
+        if (kind === 'http') {
+          const r = await runHttpTool(def, input.src ?? '', opt, signal);
+          const main = { kind: 'code' as const, value: r.text, language: r.json ? 'json' : def.outputLanguage };
+          return r.logs.length ? { kind: 'multi', parts: [{ title: 'Result', output: main }, { title: `Console (${r.logs.length})`, output: { kind: 'code', value: r.logs.join('\n') } }] } : main;
+        }
+        const vars = toolVars(def);
         const r = await runUserCode(def.code, { input: input.src ?? '', options: opt, vars }, { allowNetwork: def.allowNetwork, signal });
         if (!r.ok) throw new Error([r.error, ...r.logs].filter(Boolean).join('\n'));
         const main = { kind: 'code' as const, value: r.text ?? '', language: r.json ? 'json' : def.outputLanguage };
@@ -41,35 +106,4 @@ export function toTool(def: UserToolDef): Tool {
       },
     }],
   };
-}
-
-const SHARE_KIND = 'devvy-studio-tools';
-
-/** Export never includes the permissions granted on this device. */
-export function exportTools(defs: UserToolDef[]): string {
-  return JSON.stringify({ kind: SHARE_KIND, version: 1, tools: defs.map(({ allowSecrets: _s, allowNetwork: _n, ...rest }) => rest) }, null, 2);
-}
-
-/** Parse a shared file. Imported tools get fresh ids and no permissions. Throws a readable error on bad files. */
-export function importTools(json: string, existingIds: string[] = []): UserToolDef[] {
-  let data: any;
-  try { data = JSON.parse(json); } catch { throw new Error('This file is not valid JSON.'); }
-  if (!data || data.kind !== SHARE_KIND || !Array.isArray(data.tools)) throw new Error('This is not a Devvy Studio tools file.');
-  const taken = new Set(existingIds);
-  const langs = /^[a-z0-9+#-]{1,24}$/i;
-  return data.tools.map((t: any, i: number) => {
-    if (!t || typeof t.code !== 'string' || typeof t.name !== 'string') throw new Error(`Tool ${i + 1} in this file is incomplete.`);
-    if (t.code.length > 200_000) throw new Error(`Tool "${t.name}" is too large to import.`);
-    let id = `my-${Math.random().toString(36).slice(2, 8)}`;
-    while (taken.has(id)) id = `my-${Math.random().toString(36).slice(2, 8)}`;
-    taken.add(id);
-    const options = (Array.isArray(t.options) ? t.options : []).filter((o: any) => o && typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id))
-      .map((o: any) => ({ id: o.id, label: String(o.label ?? o.id).slice(0, 60), kind: ['text', 'number', 'toggle'].includes(o.kind) ? o.kind : 'text', default: o.default === undefined ? undefined : String(o.default).slice(0, 2000) }));
-    return {
-      id, name: t.name.slice(0, 80), description: String(t.description ?? '').slice(0, 300),
-      inputLanguage: langs.test(t.inputLanguage) ? t.inputLanguage : 'plaintext',
-      outputLanguage: langs.test(t.outputLanguage) ? t.outputLanguage : 'plaintext',
-      options, code: t.code,
-    } satisfies UserToolDef;
-  });
 }

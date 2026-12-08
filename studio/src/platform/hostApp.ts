@@ -8,10 +8,11 @@ import { findEntry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
 import { toPlain } from '~/core/plain';
 import { api } from './api';
+import { blockedReason } from '~/access/runtime';
 import { hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
 
-export type SettingsSection = 'general' | 'variables' | 'connections' | 'cloud';
-const SECTIONS: SettingsSection[] = ['general', 'variables', 'connections', 'cloud'];
+export type SettingsSection = 'general' | 'variables' | 'connections' | 'cloud' | 'tools' | 'access';
+const SECTIONS: SettingsSection[] = ['general', 'variables', 'connections', 'cloud', 'tools', 'access'];
 
 /** The section of Settings a slug opens: '@settings', '@settings/variables' and so on ('@variables' from older tabs). */
 export function settingsSectionOf(slug: string | undefined): SettingsSection | undefined {
@@ -90,6 +91,8 @@ async function run(msg: RunMessage) {
   const entry = findEntry(msg.slug);
   const mode = entry?.mode ?? entry?.tool.modes?.find((m) => m.id === msg.slug) ?? (entry?.tool.modes?.length === 1 ? entry.tool.modes[0] : undefined);
   if (!mode) throw new Error(`No tool called "${msg.slug}".`);
+  const off = blockedReason(entry!.tool);
+  if (off) throw new Error(off);
   const first = mode.inputs?.find((i) => i.kind === 'code');
   if (!first) throw new Error(`${mode.name} does not take text.`);
   const r = await runMode(mode, { input: { [first.id]: msg.text }, opt: { ...withDefaults(mode), ...(msg.opt ?? {}) }, files: {} }, [], api, new AbortController().signal);

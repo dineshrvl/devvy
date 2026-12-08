@@ -45,12 +45,16 @@ export const toolStep: StepKind = {
   validate(step, cat) {
     const hit = cat.mode(step.settings.tool);
     if (!hit) return [`The tool "${step.settings.tool ?? ''}" is not available in this app.`];
+    const off = cat.blocked?.(hit.tool.id);
+    if (off) return [`${hit.tool.name}: ${off}`];
     if (hit.tool.view && !hit.tool.modes?.length) return [`"${hit.tool.name}" is an interactive screen and cannot run as a step.`];
     return [];
   },
   async run(ctx) {
     const hit = ctx.host.catalog.mode(ctx.step.settings.tool);
     if (!hit) throw new Error(`The tool "${ctx.step.settings.tool}" is not available.`);
+    const off = ctx.host.catalog.blocked?.(hit.tool.id);
+    if (off) throw new Error(`${hit.tool.name}: ${off}`);
     const { mode } = hit;
     const input: Record<string, string> = {};
     const files: Record<string, File[]> = {};

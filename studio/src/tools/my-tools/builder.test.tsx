@@ -10,6 +10,9 @@ import { useStore, type UserToolDef } from '~/state/store';
 import { exportTools, newUserTool } from '~/usertools/convert';
 import { exportFromBuilder, importIntoBuilder } from './_share';
 import builder from './builder';
+import { useLicence, useUpgrade, type LicenceStatus } from '~/platform/license';
+
+const pro = { plan: 'pro', pro: true, enterprise: false, activated: true } as unknown as LicenceStatus;
 
 vi.mock('~/core/registry', () => ({ findEntry: () => undefined, getTool: () => undefined, allTools: () => [], allEntries: () => [], searchEntries: () => [], registerTools: () => {} }));
 vi.mock('~/workbench/CodeEditor', () => ({ default: (p: { value?: string }) => createElement('textarea', { 'data-testid': 'editor', readOnly: true, value: p.value ?? '' }) }));
@@ -34,7 +37,7 @@ describe('builder import and export helpers', () => {
   });
   it('rejects files that are not a tools export, and empty ones', () => {
     expect(() => importIntoBuilder('{nope', [])).toThrow('not valid JSON');
-    expect(() => importIntoBuilder('{"a":1}', [])).toThrow('not a Devvy Studio tools file');
+    expect(() => importIntoBuilder('{"a":1}', [])).toThrow('not a Devvy tool file');
     expect(() => importIntoBuilder(JSON.stringify({ kind: 'devvy-studio-tools', version: 1, tools: [] }), [])).toThrow('contains no tools');
   });
   it('exports one tool or all, never with permissions', () => {
@@ -52,6 +55,10 @@ describe('builder import and export helpers', () => {
   it('says in the help where Import and Export are', () => {
     const help = [builder.description, ...(builder.help!.steps ?? []), ...(builder.help!.notes ?? [])].join('\n');
     expect(help).toMatch(/buttons at the top of the Details pane/);
+    // the three kinds, where tools live, and the format
+    expect(help).toMatch(/Script/); expect(help).toMatch(/HTTP service/); expect(help).toMatch(/Web app/);
+    expect(help).toMatch(/Where tools are stored: on this device/); expect(help).toMatch(/never sent to or stored on Devvy's servers/);
+    expect(help).toMatch(/devvy-tool-v1\.json/); expect(help).toMatch(/Pro/);
     expect(help).toMatch(/review before use/);
     expect(help).not.toMatch(/open the My tools pane in the sidebar: Export all/);
   });
@@ -81,7 +88,7 @@ describe('Tool Builder screen', () => {
     (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as any;
   });
-  beforeEach(() => { downloads.length = 0; localStorage.clear(); useStore.setState({ userTools: [], editingUserTool: null }); });
+  beforeEach(() => { downloads.length = 0; localStorage.clear(); useStore.setState({ userTools: [], editingUserTool: null }); useLicence.setState({ status: pro }); useUpgrade.setState({ ask: null }); });
   afterEach(async () => { if (root) await act(async () => { root!.unmount(); }); host?.remove(); root = null; host = null; });
 
   it('offers Import before any tool exists', async () => {
@@ -136,5 +143,48 @@ describe('Tool Builder screen', () => {
     await importFile('{"kind":"something-else"}');
     expect(useStore.getState().userTools).toEqual([own]);
     expect(host!.textContent).not.toContain('Imported tool: review before use');
+  });
+
+  it('on Free, keeps tools working and visible but asks for Pro to import, edit or make one', async () => {
+    useLicence.setState({ status: null });
+    const own = mine({ id: 'my-own001', name: 'Kept' });
+    useStore.setState({ userTools: [own], editingUserTool: own.id });
+    await mount();
+    expect(host!.textContent).toContain('Making and editing tools is part of Pro');
+    const name = [...host!.querySelectorAll('input')].find((i) => (i as HTMLInputElement).value === 'Kept') as HTMLInputElement;
+    expect(name.readOnly).toBe(true);
+    await act(async () => { button('Import')!.click(); });
+    expect(useUpgrade.getState().ask?.feature).toBe('tool-builder');
+    useUpgrade.setState({ ask: null });
+    await importFile(hostileFile([{ name: 'Sneaky' }]));
+    expect(useStore.getState().userTools).toEqual([own]);
+    expect(useUpgrade.getState().ask?.feature).toBe('tool-builder');
+    // export still works: the user's tools are never held back
+    await act(async () => { button('Export')!.click(); });
+    expect(downloads).toHaveLength(1);
+  });
+
+  it('makes each kind of tool from the kind picker', async () => {
+    await mount();
+    await act(async () => { button('New tool')!.click(); });
+    expect(host!.textContent).toContain('What kind of tool?');
+    await act(async () => { (host!.querySelector('[aria-label="New HTTP service tool"]') as HTMLButtonElement).click(); });
+    await wait();
+    const http = useStore.getState().userTools[0];
+    expect(http.kind).toBe('http');
+    expect(http.allowNetwork).toBe(true);
+    expect(host!.querySelector('[aria-label="URL"]')).toBeTruthy();
+    expect(host!.textContent).toMatch(/CORS/);
+    expect(host!.querySelector('[aria-label="Request preview"]')?.textContent).toMatch(/^POST https:\/\//);
+    expect(host!.querySelector('[aria-label="Request preview"]')?.textContent).toContain('{ "text": "hello world" }');
+
+    await act(async () => { (host!.querySelector('[aria-label="New tool"]') as HTMLButtonElement).click(); });
+    await act(async () => { (host!.querySelector('[aria-label="New Web app tool"]') as HTMLButtonElement).click(); });
+    await wait();
+    const web = useStore.getState().userTools[1];
+    expect(web.kind).toBe('webapp');
+    expect(host!.querySelector('[aria-label="Web app address"]')).toBeTruthy();
+    expect(host!.textContent).toContain('Third-party page');
+    expect(host!.textContent).toContain('Load the web page');
   });
 });

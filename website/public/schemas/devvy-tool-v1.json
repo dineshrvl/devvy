@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "title": "Devvy custom tool file, format version 1",
+  "description": "A custom tool for Devvy Studio (format \"devvy-tool\"), or several in one file (format \"devvy-tools\"). Made by Export in the Tool Builder and read by Import. Permissions (network, secret variables) are never part of a file, and ids are given on import. Guide: https://github.com/dineshrvl/devvy/blob/main/docs/guide/custom-tools.md",
+  "oneOf": [
+    {
+      "title": "One tool",
+      "allOf": [{ "$ref": "#/$defs/tool" }],
+      "properties": {
+        "$schema": { "type": "string" },
+        "format": { "const": "devvy-tool" },
+        "version": { "const": 1 }
+      },
+      "required": ["format", "version"]
+    },
+    {
+      "title": "A bundle of tools",
+      "type": "object",
+      "properties": {
+        "$schema": { "type": "string" },
+        "$comment": { "type": "string" },
+        "format": { "const": "devvy-tools" },
+        "version": { "const": 1 },
+        "tools": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/tool" } }
+      },
+      "required": ["format", "version", "tools"],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "properties": {
+        "$schema": { "type": "string" },
+        "$comment": { "type": "string" },
+        "format": { "type": "string" },
+        "version": { "type": "integer" },
+        "id": { "type": "string", "description": "Ignored: an imported tool always gets a new id." },
+        "kind": { "enum": ["script", "http", "webapp"], "description": "script: JavaScript in the sandbox. http: your own service does the work. webapp: a standalone tool with its own frontend and backend, shown in a tab." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "inputLanguage": { "$ref": "#/$defs/language" },
+        "outputLanguage": { "$ref": "#/$defs/language" },
+        "options": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/option" } },
+        "script": { "$ref": "#/$defs/script" },
+        "http": { "$ref": "#/$defs/http" },
+        "webapp": { "$ref": "#/$defs/webapp" }
+      },
+      "required": ["kind", "name"],
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "script" } } }, "then": { "required": ["script"] } },
+        { "if": { "properties": { "kind": { "const": "http" } } }, "then": { "required": ["http"] } },
+        { "if": { "properties": { "kind": { "const": "webapp" } } }, "then": { "required": ["webapp"] } }
+      ]
+    },
+    "language": { "type": "string", "pattern": "^[A-Za-z0-9+#-]{1,24}$", "description": "Syntax colouring of the editor, for example plaintext, json, yaml, csv." },
+    "option": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[\\w-]{1,40}$" },
+        "label": { "type": "string", "maxLength": 60 },
+        "kind": { "enum": ["text", "number", "toggle"], "default": "text" },
+        "default": { "type": ["string", "number", "boolean"] }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "script": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 200000, "description": "The body of an async function of (input, options, vars, console). Return a string, or any value to show it as JSON." }
+      },
+      "required": ["code"],
+      "additionalProperties": false
+    },
+    "http": {
+      "type": "object",
+      "description": "Templates may use {{input}}, {{options.id}} and {{variable}}, each optionally followed by | url, | json or | trim.",
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], "default": "GET" },
+        "url": { "type": "string", "minLength": 1, "maxLength": 4000, "pattern": "^(https?://|\\{\\{)" },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": { "name": { "type": "string", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$" }, "value": { "type": "string" } },
+            "required": ["name", "value"],
+            "additionalProperties": false
+          }
+        },
+        "body": { "type": "string", "maxLength": 200000, "description": "Body template, sent with every method but GET and HEAD." },
+        "timeoutSeconds": { "type": "number", "minimum": 1, "maximum": 300, "default": 30 },
+        "responsePath": { "type": "string", "maxLength": 500, "description": "Part of the reply to show, for example data.items[0].name." },
+        "transform": { "type": "string", "maxLength": 200000, "description": "Optional JavaScript run in the sandbox on the reply: gets response, input, options and vars; returns what to show." }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    },
+    "webapp": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "pattern": "^(https://|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])([:/?#]|$))", "description": "https, or http on this computer (localhost, 127.0.0.1)." },
+        "bridge": { "type": "boolean", "default": false, "description": "Exchange devvy:init and devvy:output messages with the page." }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    }
+  }
+}

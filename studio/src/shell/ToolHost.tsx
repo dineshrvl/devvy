@@ -9,6 +9,17 @@ import { unlocked, useLicence } from '~/platform/license';
 import { ProLock } from './Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from './HostedGate';
+import { useBlocked } from '~/access/runtime';
+
+/** What a tool turned off for the active role shows instead of itself (access/policy.ts). */
+export function BlockedTool({ reason, onClose }: { reason: string; onClose?: () => void }) {
+  return (
+    <Empty icon="ShieldOff" title="This tool is turned off" hint={reason}>
+      <div className="mt-1 max-w-xs text-2xs text-fg-subtle">Ask your administrator if you need it. Settings &gt; Tool access shows the policy on this device.</div>
+      {onClose && <Button className="mt-2" onClick={onClose}>Close tab</Button>}
+    </Empty>
+  );
+}
 
 class Boundary extends Component<{ children: ReactNode; onClose: () => void }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -43,6 +54,8 @@ export function ToolHost({ tab, active }: { tab: Tab; active: boolean }) {
   const closeTab = useStore((s) => s.closeTab);
   useStore((s) => s.userTools);
   const tool = getTool(tab.toolId);
+  const blocked = useBlocked(tool);
+  if (blocked) return <div role="alert" className="h-full"><BlockedTool reason={blocked} onClose={() => closeTab(tab.id)} /></div>;
   if (!tool) return <Empty icon="PackageX" title="This tool is no longer available"><Button className="mt-2" onClick={() => closeTab(tab.id)}>Close tab</Button></Empty>;
   return (
     <Boundary onClose={() => closeTab(tab.id)}>

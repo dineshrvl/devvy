@@ -37,6 +37,8 @@ lay the JSON out neatly.
 | [Mock APIs](mock-api.md) | Fake APIs to build and test against: on your computer, or as a shareable link that expires. Paths, templates, and making a mock from a response. |
 | [VS Code](vscode.md) | Running tools on your selection, opening spreadsheets and PDFs in Devvy's editors, and the engine for heavy tools. |
 | [Troubleshooting](troubleshooting.md) | What to do when something gets in your way, and how to report a bug. |
+| [Custom tools](custom-tools.md) | The Tool Builder's three kinds (script, HTTP service, web app), where your tools are stored, and the devvy-tool file format with examples. |
+| [Tool access](tool-access.md) | Turning tools off by role on a device, the admin lock, and signed company policies. |
 | [Pro and licences](pro-and-licences.md) | What Free includes, what Pro adds, activating a key, moving it to another computer, refunds, and Enterprise. |
 
 ## Reference

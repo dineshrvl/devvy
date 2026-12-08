@@ -12,6 +12,9 @@ import { loadCore, needsBrowser, type TextMode } from './core';
 import { ToolPanel } from './toolPanel';
 import { plainFiles, plainText, type PlainOutput } from './protocol';
 import { settings, type ResultAction } from './settings';
+import { ACCESS_KEY, allowedOnly, blockedText, roleAllows, type ToolAccessRule } from './access';
+
+const accessRule = (context: vscode.ExtensionContext) => context.globalState.get<ToolAccessRule>(ACCESS_KEY);
 
 const RECENT_KEY = 'devvy.recentTools';
 const LAST_KEY = 'devvy.lastTool';
@@ -40,7 +43,8 @@ export function belowText(result: string, eol: string): string {
 }
 
 async function pickTool(context: vscode.ExtensionContext): Promise<TextMode | undefined> {
-  const modes = loadCore().textModes();
+  // Only the tools the active role may use (access.ts).
+  const modes = allowedOnly(accessRule(context), loadCore().textModes());
   const recent = context.globalState.get<string[]>(RECENT_KEY, []);
   const byId = new Map(modes.map((m) => [m.id, m]));
   const item = (m: TextMode): vscode.QuickPickItem & { mode: TextMode } => ({
@@ -114,6 +118,8 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   if (slug) mode = loadCore().textModes().find((m) => m.id === slug);
   else mode = await pickTool(context);
   if (!mode) { if (slug) void vscode.window.showErrorMessage(`Devvy has no text tool called "${slug}".`); return undefined; }
+  const rule = accessRule(context);
+  if (rule && !roleAllows(rule, mode)) { void vscode.window.showWarningMessage(`${mode.name}: ${blockedText(rule)}`); return undefined; }
   await remember(context, mode.id);
   // Find the engine, or start or set it up (free, one prompt). Heavy tools are free; only a Pro
   // feature (batch, AI authoring) gets 402 from the engine, and offerPro below explains.

@@ -239,6 +239,10 @@ def test_plans_free_pro_enterprise(env):
     assert view["features"]["batch"]["plan"] == "pro" and view["features"]["mcp"]["plan"] == "enterprise"
     assert "mcp" not in pol.features_for("pro") and "batch" in pol.features_for("enterprise")
     assert pol.features_for("community") == []
+    # The tool builder and tool access by role are Pro (and so Enterprise); custom tools keep running on Free in the app.
+    for f in ("tool-builder", "tool-access"):
+        assert view["features"][f]["plan"] == "pro"
+        assert f in pol.features_for("pro") and f in pol.features_for("enterprise")
 
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "community" and s["features"] == [] and s["enterprise"] is False

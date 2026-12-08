@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { syncUserTools } from './usertools/register';
+import { installAccess } from './access/runtime';
 import { useStore } from './state/store';
 import { openToolFromUrl } from './platform/deeplink';
 import { HostedChrome } from './shell/HostedGate';
@@ -35,6 +36,8 @@ if (inHost()) whenEngineDown(() => { void request('ensureEngine').catch(() => un
 followEngine();
 startPersistenceNotices();
 syncUserTools();
+// Tool access by role, before the first render so no list shows a turned-off tool.
+installAccess();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });
 openToolFromUrl();

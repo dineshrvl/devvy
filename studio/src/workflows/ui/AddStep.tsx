@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
-import { allTools } from '~/core/registry';
+import { listedTools } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { Icon } from '~/components/ui';
 import { HOSTED } from '~/platform/hosted';
@@ -13,7 +13,7 @@ export interface PickedStep { kind: string; tool?: string; name?: string }
 
 export function AddStep({ open, onOpenChange, onPick }: { open: boolean; onOpenChange: (v: boolean) => void; onPick: (p: PickedStep) => void }) {
   const tools = useMemo(() => {
-    const list = allTools();
+    const list = listedTools();
     return CATEGORIES.map((c) => ({
       c,
       modes: list.filter((t) => t.category === c.id && t.modes?.length).flatMap((t) => t.modes!.map((m) => ({ t, m }))).sort((a, b) => a.m.name.localeCompare(b.m.name)),

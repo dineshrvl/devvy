@@ -38,7 +38,7 @@ export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTest
 
 // ---- app → extension ----
 export interface ReadyMsg { type: 'ready' }
-export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel'; params: Record<string, unknown> }
+export interface RequestMsg { type: 'request'; id: string; method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess'; params: Record<string, unknown> }
 export interface RunResultMsg {
   type: 'runResult'; id: string; ok: boolean; error?: string;
   result?: { output?: PlainOutput; ms?: number; idle?: string };

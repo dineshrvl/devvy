@@ -40,6 +40,16 @@ function build() {
   }
 }
 
+/**
+ * Tools to leave out of every list: the ones turned off for the active role (access/runtime.ts).
+ * Lookups (getTool, findEntry) still find them, so a turned-off tool opened anyway can say why.
+ */
+let hidden: ((t: Tool) => boolean) | null = null;
+export function setHiddenFilter(fn: ((t: Tool) => boolean) | null) { hidden = fn; }
+export const isListed = (t: Tool): boolean => !hidden || !hidden(t);
+/** Every tool to show in lists (sidebar, Home, workflow steps). */
+export function listedTools(): Tool[] { return hidden ? allTools().filter(isListed) : allTools(); }
+
 export function allTools(): Tool[] { return extra.length ? [...tools, ...extra] : tools; }
 export function registerTools(list: Tool[]) { extra.length = 0; extra.push(...list); entries = null; bySlug = null; }
 export function getTool(id: string): Tool | undefined { return allTools().find((t) => t.id === id); }
@@ -54,6 +64,7 @@ export function searchEntries(query: string, limit = 50): Entry[] {
   const words = q.split(/\s+/);
   const scored: { e: Entry; s: number }[] = [];
   for (const e of allEntries()) {
+    if (!isListed(e.tool)) continue;
     if (!words.every((w) => e.haystack.includes(w))) continue;
     const name = e.name.toLowerCase();
     let s = 0;

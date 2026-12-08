@@ -33,3 +33,9 @@
 /packs/*
   Cache-Control: public, max-age=300
   Access-Control-Allow-Origin: *
+
+# JSON Schemas of the published file formats (devvy-tool v1, docs/guide/custom-tools.md): editors fetch them from anywhere.
+/schemas/*
+  Content-Type: application/schema+json; charset=utf-8
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
