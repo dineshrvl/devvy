@@ -283,6 +283,8 @@ export interface GrpcPayload {
   protoContent?: string; protoName?: string; protoImports?: { name: string; content: string }[]; descriptorSet?: string;
   service: string; method: string; clientStreaming?: boolean; requestData: string; metadata?: { key: string; value: string; enabled?: boolean }[];
   caCert?: string; serverName?: string; preScript?: string; postScript?: string;
+  /** HTTP proxy for the call (grpc-native.ts NativeCall.proxy). */
+  proxy?: string;
 }
 const te = new TextEncoder();
 /**
@@ -306,7 +308,7 @@ export async function executeGrpc(p: GrpcPayload, varsIn: RunVars, o: StepOption
     if (!hasSchema) throw new Error('The gRPC item has no service definition. Open it in the gRPC Tester and save it again.');
     const live = emptyLive({ outbox: messages });
     await (o.call ?? nativeCall)({
-      target, tls: tlsPayload({ enabled: !!p.tls, caCert: p.caCert, serverName: p.serverName }),
+      target, tls: tlsPayload({ enabled: !!p.tls, caCert: p.caCert, serverName: p.serverName }), proxy: p.proxy ? r(p.proxy).trim() || null : null,
       metadata: (p.metadata ?? []).filter((m) => m.enabled !== false && m.key).map((m) => [r(m.key).trim().toLowerCase(), r(m.value)] as [string, string]),
       service: p.service, method: p.method, messages, timeout: p.timeout ?? 30,
       ...(p.source === 'reflection' ? { descriptor_set: p.descriptorSet } : { proto_files: [{ name: p.protoName || 'service.proto', content: p.protoContent ?? '' }, ...(p.protoImports ?? [])] }),
