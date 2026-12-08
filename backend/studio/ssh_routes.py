@@ -62,6 +62,72 @@ def known_hosts_path() -> Path:
     return data_dir() / "ssh" / "known_hosts"
 
 
+def system_known_hosts_path() -> Path:
+    return Path(os.path.expanduser("~")) / ".ssh" / "known_hosts"
+
+
+class HostKeyChanged(Exception):
+    """A known_hosts file lists this server with a different key (or the key is marked @revoked)."""
+
+
+def _host_matches(field: str, hostname: str) -> bool:
+    """Whether a known_hosts host field (patterns, negations, hashed names) names `hostname`."""
+    import base64
+    import hashlib
+    import re
+    import hmac as _hmac
+    hit = False
+    for pat in field.split(","):
+        neg = pat.startswith("!")
+        pat = pat[1:] if neg else pat
+        if pat.startswith("|1|"):
+            try:
+                _, _, salt, digest = pat.split("|")
+                mac = _hmac.new(base64.b64decode(salt), hostname.encode(), hashlib.sha1).digest()
+                match = _hmac.compare_digest(mac, base64.b64decode(digest))
+            except Exception:
+                match = False
+        else:
+            # Only * and ? are wildcards in known_hosts; [host]:port is literal.
+            rx = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pat.lower())
+            match = re.fullmatch(rx, hostname.lower()) is not None
+        if match and neg:
+            return False
+        hit = hit or match
+    return hit
+
+
+def known_host_verdict(hostname: str, key, files) -> Optional[bool]:
+    """True when a file lists `hostname` with this key, False when it lists it with another key of the
+    same type (or marks this key @revoked), None when none of the files knows it. Each line is read on
+    its own, so one line that cannot be parsed does not hide the rest of the file."""
+    kind, b64 = key.get_name(), key.get_base64()
+    verdict: Optional[bool] = None
+    for path in files:
+        try:
+            lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            parts = line.strip().split()
+            if not parts or parts[0].startswith("#"):
+                continue
+            marker = parts.pop(0) if parts[0].startswith("@") else ""
+            if len(parts) < 3 or marker == "@cert-authority" or not _host_matches(parts[0], hostname):
+                continue
+            if marker == "@revoked":
+                if parts[2] == b64:
+                    return False
+                continue
+            if parts[1] != kind:
+                continue
+            if parts[2] == b64:
+                verdict = True
+            elif verdict is None:
+                verdict = False
+    return verdict
+
+
 class SshTarget(BaseModel):
     host: str
     port: int = 22
@@ -135,12 +201,26 @@ def _connect(t: SshTarget):
         except Exception:
             pass
 
-    class AcceptNew(paramiko.MissingHostKeyPolicy):
+    accept_new = t.knownHosts == "accept-new"
+
+    class KnownHosts(paramiko.MissingHostKeyPolicy):
+        """Asked when paramiko's own lists do not have the server. Both files are read again line by
+        line (~/.ssh/known_hosts and Devvy's own), so a server in ~/.ssh/known_hosts is accepted in
+        strict mode even when Devvy's file exists or a line in either file cannot be parsed."""
+
         def missing_host_key(self, cl, hostname, key):
+            verdict = known_host_verdict(hostname, key, [system_known_hosts_path(), kh])
+            if verdict is False:
+                raise HostKeyChanged(hostname)
+            if verdict is True:
+                cl.get_host_keys().add(hostname, key.get_name(), key)
+                return
+            if not accept_new:
+                return paramiko.RejectPolicy().missing_host_key(cl, hostname, key)
             cl.get_host_keys().add(hostname, key.get_name(), key)
             _remember(hostname, key)
 
-    client.set_missing_host_key_policy(AcceptNew() if t.knownHosts == "accept-new" else paramiko.RejectPolicy())
+    client.set_missing_host_key_policy(KnownHosts())
     kw: Dict[str, Any] = dict(hostname=t.host.strip(), port=int(t.port or 22), username=t.user or None,
                               timeout=timeout, banner_timeout=timeout, auth_timeout=timeout,
                               allow_agent=False, look_for_keys=False)
@@ -168,7 +248,7 @@ def _connect(t: SshTarget):
         kw["look_for_keys"] = True
     try:
         client.connect(**kw)
-    except paramiko.BadHostKeyException:
+    except (paramiko.BadHostKeyException, HostKeyChanged):
         client.close()
         raise HTTPException(400, f"The host key of {t.host} has changed since it was first seen. This can mean someone is "
                                  "intercepting the connection. If the server was reinstalled, remove its line from "
