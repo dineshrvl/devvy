@@ -164,7 +164,7 @@ export default defineTool({
     { id: 'xlsx-compare', name: 'Compare two workbooks', description: 'Cell-level differences per sheet, as a table and as a workbook with the changes highlighted.', keywords: ['diff excel', 'spreadsheet diff', 'what changed', 'compare versions', 'compare csv'],
       inputs: [{ id: 'a', kind: 'file', accept: ACCEPT.sheet, label: 'Original (before)' }, { id: 'b', kind: 'file', accept: ACCEPT.sheet, label: 'Changed (after)' }],
       options: [
-        { id: 'key', label: 'Match rows by column', kind: 'text', default: '', placeholder: 'by position', help: `Leave empty to compare cell by cell in place (A1 with A1). Enter a column that identifies each row, such as an ID, and rows are matched by that value instead, so inserted, deleted or re-sorted rows are reported as such rather than as hundreds of changed cells. ${COLUMN_HELP}` },
+        { id: 'key', label: 'Match rows by column', kind: 'text', secret: false, default: '', placeholder: 'by position', help: `Leave empty to compare cell by cell in place (A1 with A1). Enter a column that identifies each row, such as an ID, and rows are matched by that value instead, so inserted, deleted or re-sorted rows are reported as such rather than as hundreds of changed cells. ${COLUMN_HELP}` },
         { id: 'what', label: 'Compare', kind: 'select', default: 'values', choices: [{ value: 'values', label: 'Values' }, { value: 'formulas', label: 'Formulas where a cell has one, values elsewhere' }] }],
       help: {
         summary: 'Shows what differs between two versions of a workbook. Sheets are paired by name. You get a count per sheet, a table of every differing cell with its old and new value, and a copy of the newer workbook with the differences coloured.',

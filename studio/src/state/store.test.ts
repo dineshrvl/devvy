@@ -8,6 +8,7 @@ describe('secret option values', () => {
   it('knows the marked and the credential-named text options of a mode', () => {
     expect([...secretOptionIds('jwt-inspect')]).toEqual(['key']);
     expect(secretOptionIds('no-such-mode').size).toBe(0);
+    expect(secretOptionIds('xlsx-compare').has('key')).toBe(false); // a column name, not a secret
   });
 
   it('keeps them in memory with the tab but never saves them', async () => {

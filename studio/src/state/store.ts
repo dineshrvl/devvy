@@ -335,7 +335,7 @@ export function secretOptionIds(modeId: string): Set<string> {
     mode = e?.mode ?? e?.tool.modes?.find((m) => m.id === modeId) ?? (e?.tool.modes?.length === 1 ? e.tool.modes[0] : undefined);
   } catch { /* registry not ready */ }
   const out = new Set<string>();
-  for (const o of mode?.options ?? []) if (o.kind === 'text' && (o.secret || SECRET_OPTION.test(o.id))) out.add(o.id);
+  for (const o of mode?.options ?? []) if (o.kind === 'text' && o.secret !== false && (o.secret || SECRET_OPTION.test(o.id))) out.add(o.id);
   return out;
 }
 
