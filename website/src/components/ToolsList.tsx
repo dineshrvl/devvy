@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
 import { SITE } from '../config';
 import { TOOLS, TOOLS_COUNT, categoryName, categoryTools, searchTools, type ToolEntry } from '../data/tools';
+import { WHERE_TEXT, whereOf } from '../data/where';
 import { CAT, catIcon } from './mockups/AppShell';
 import { Container, SectionHead, cn } from './ui';
 
@@ -21,11 +22,10 @@ export function CatChip({ id, size = 20 }: { id: string; size?: number }) {
   );
 }
 
+const WHERE_ICON = { browser: Lock, 'browser-or-engine': Server, heavy: Server, desktop: Monitor } as const;
 function RunsWhere({ t, long }: { t: ToolEntry; long?: boolean }) {
-  if (t.needsBackend && t.desktopOnly) return <span className="inline-flex items-center gap-1 text-info"><Monitor size={11} />{long ? 'Free in the desktop app and VS Code: it works with your own computer and accounts, which a web page cannot reach' : 'Desktop app & VS Code'}</span>;
-  if (t.needsBackend) return <span className="inline-flex items-center gap-1 text-info"><Server size={11} />{long ? 'Heavy tool: free, runs on your own machine in the desktop app or VS Code' : 'Free, on your machine'}</span>;
-  if (long && t.usesBackendWhenAvailable) return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />Runs in your browser; the desktop app can also use its built-in engine for big files</span>;
-  return <span className="inline-flex items-center gap-1 text-accent"><Lock size={11} />{long ? 'Runs in your browser: nothing is uploaded, no signup' : 'In browser'}</span>;
+  const w = whereOf(t), text = WHERE_TEXT[w], I = WHERE_ICON[w];
+  return <span className={cn('inline-flex items-center gap-1', w === 'browser' ? 'text-accent' : 'text-info')}><I size={11} />{long ? text.long : text.short}</span>;
 }
 
 /** Details of one tool, with its other modes. Only "Try it free" leaves the page. */

@@ -5,6 +5,7 @@
 import { allEntries, allTools } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { desktopOnly } from '~/core/reach';
+import { optionalBackend } from '~/core/locality';
 import { FUNCTIONS, functionsOf } from '~/core/functions';
 
 export function websiteTools() {
@@ -18,7 +19,8 @@ export function websiteTools() {
     kind: e.mode ? 'mode' : e.slug === e.tool.id ? 'screen' : 'alias',
     needsBackend: e.mode ? e.mode.runsOn === 'backend' || !!e.tool.needsBackend : !!e.tool.needsBackend,
     desktopOnly: desktopOnly(e.tool),
-    usesBackendWhenAvailable: !!(e.mode?.usesBackendWhenAvailable || e.tool.usesBackendWhenAvailable),
+    // The same rule as the app's help and file drop (studio/src/core/locality.ts): a mode's own flag decides for it.
+    usesBackendWhenAvailable: optionalBackend(e.tool, e.mode),
     keywords: (e.mode?.keywords ?? (e.mode ? [] : e.tool.keywords) ?? []).slice(0, 8),
   }));
 }

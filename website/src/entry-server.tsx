@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import App from './App';
-import { DOWNLOADS, PRICING, SITE } from './config';
+import { DOWNLOADS, PRICING, SITE, isPlaceholderPrice } from './config';
 import { TOOLS, TOOLS_COUNT, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
@@ -60,10 +60,13 @@ export const HOME = {
   description: `${TOOLS_COUNT} free tools for JSON, regex, PDF, spreadsheets, images, APIs and workflows. Open source, private and offline: web, desktop and VS Code.`,
 };
 
+/** A plan's price as structured data wants it ("5" from "$5"), or '' while it is a placeholder: never a made-up number. */
+const priceOf = (p?: string) => (p && !isPlaceholderPrice(p) ? p.replace(/[^0-9.]/g, '') : '');
+
 /** <head> for the home page. */
 export function homeHead(): string {
   const pro = PRICING.plans.find((p) => p.id === 'pro');
-  const proPrice = pro?.price.replace(/[^0-9.]/g, '') || '5';
+  const proPrice = priceOf(pro?.price);
   return head({
     title: HOME.title,
     description: HOME.description,
@@ -87,8 +90,8 @@ export function homeHead(): string {
         featureList: ['JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS_COUNT} tools and counting`],
         offers: [
           { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
-          { '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.',
-            priceSpecification: { '@type': 'UnitPriceSpecification', price: proPrice, priceCurrency: 'USD', unitCode: 'MON', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } } },
+          ...(proPrice ? [{ '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.',
+            priceSpecification: { '@type': 'UnitPriceSpecification', price: proPrice, priceCurrency: 'USD', unitCode: 'MON', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } } }] : []),
         ],
       },
       { '@context': 'https://schema.org', ...ORG },
@@ -123,11 +126,11 @@ export function pageHead(path: string): string {
     ld.push(page('ContactPage', { mainEntity: { ...ORG, contactPoint: { '@type': 'ContactPoint', email: SITE.email, contactType: 'sales and support' } } }));
   } else if (r.id === 'pricing') {
     const pro = PRICING.plans.find((p) => p.id === 'pro');
-    const proPrice = pro?.price.replace(/[^0-9.]/g, '') || '5';
-    const founder = pro?.oneTime?.price.replace(/[^0-9.]/g, '');
+    const proPrice = priceOf(pro?.price);
+    const founder = priceOf(pro?.oneTime?.price);
     ld.push(page('WebPage', { mainEntity: { ...PRODUCT, offers: [
       { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
-      { '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.' },
+      ...(proPrice ? [{ '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.' }] : []),
       ...(founder ? [{ '@type': 'Offer', name: 'Founder licence', price: founder, priceCurrency: 'USD', description: 'Pro, one-time payment with a year of updates.' }] : []),
     ] } }));
   } else {

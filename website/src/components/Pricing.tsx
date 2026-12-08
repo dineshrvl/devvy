@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, HardDrive, Heart, HelpCircle, Minus, Table2 } from 'lucide-react';
-import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, isPlaceholderPrice, type Plan } from '../config';
+import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, THIRD_PARTY, isPlaceholderPrice, type Plan } from '../config';
 import { Band, GithubMark, SectionHead, cn } from './ui';
 import { FaqList, PRICING_FAQ } from './Faq';
 
@@ -198,7 +198,7 @@ export function RazorpayButton({ id, track = 'sponsor' }: { id: string; track?: 
     const f = form.current;
     if (!f || f.querySelector('script')) return;
     const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/payment-button.js';
+    s.src = THIRD_PARTY.razorpayButton;
     s.async = true;
     s.dataset.payment_button_id = id;
     f.appendChild(s);
