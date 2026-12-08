@@ -105,3 +105,12 @@ describe('one tool in an editor tab (VS Code tool tabs)', () => {
     expect(posted.filter((m) => m.type === 'shared')).toHaveLength(1);
   });
 });
+
+describe('settings sections that are tools', () => {
+  it('resolves an alias to its screen, so turning the screen off turns the section off', async () => {
+    const { guardedTool } = await import('./SingleTool');
+    expect(guardedTool('cloud-connections')?.id).toBe('cloud-files');
+    expect(guardedTool('devvy-connections')?.id).toBe('devvy-connections');
+    expect(guardedTool('no-such-tool')).toBeUndefined();
+  });
+});

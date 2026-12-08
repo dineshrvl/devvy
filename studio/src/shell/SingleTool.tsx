@@ -17,7 +17,7 @@ import { SettingsBody } from './Settings';
 import { MyToolsManager } from './MyTools';
 import { AccessSettings } from '~/access/AccessSettings';
 import { useBlocked } from '~/access/runtime';
-import { getTool } from '~/core/registry';
+import { findEntry, getTool } from '~/core/registry';
 import { BlockedTool } from './ToolHost';
 
 const ServiceConnections = lazy(() => import('~/tools/devvy/_views/Connections'));
@@ -32,9 +32,14 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string
   { id: 'access', label: 'Tool access', icon: 'ShieldCheck', hint: 'Turn tools off by role on this device, with an admin lock. Pro and Enterprise.' },
 ];
 
-/** A section that is a tool of its own (Connections, Cloud accounts) is turned off with it. */
+/**
+ * A section that is a tool of its own (Connections, Cloud accounts) is turned off with it. `tool` may
+ * be a screen id or an alias (cloud-connections is an alias of Cloud Files): both resolve to the screen.
+ */
+export const guardedTool = (id: string) => getTool(id) ?? findEntry(id)?.tool;
+
 function Guarded({ tool, children }: { tool: string; children: React.ReactNode }) {
-  const off = useBlocked(getTool(tool));
+  const off = useBlocked(guardedTool(tool));
   return off ? <BlockedTool reason={off} /> : <>{children}</>;
 }
 
