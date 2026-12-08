@@ -134,7 +134,7 @@ export default function ColourPickerView({ entry }: ToolViewProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-2 lg:grid-rows-1">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,auto)_minmax(10rem,1fr)] lg:grid-cols-2 lg:grid-rows-1">
           <div className="flex min-h-0 flex-col border-b border-line lg:border-b-0 lg:border-r">
             <PaneHead title="Values" right={p && <Button onClick={() => copyText([p.hex, p.rgb, p.hsl, p.oklch, p.oklab, p.lab, p.lch, p.p3].join('\n'), 'All formats copied')}><Icon name="Copy" size={13} />Copy all</Button>} />
             <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">

@@ -37,7 +37,7 @@ function saveTemplates(list) {
 const cleanFields = (fields) => fields.map(({ id, name, type, opts, nullPct }) => ({ id, name, type, opts, nullPct }));
 
 function Labeled({ label, children, className }) {
-  return <label className={cn('flex items-center gap-1.5 text-xs text-fg-muted', className)}><span className="whitespace-nowrap">{label}</span>{children}</label>;
+  return <label className={cn('flex max-w-full items-center gap-1.5 text-xs text-fg-muted [&>input]:min-w-0', className)}><span className="whitespace-nowrap">{label}</span>{children}</label>;
 }
 
 function FieldRow({ field, index, count, onChange, onRemove, onMove, onDuplicate }) {
@@ -49,7 +49,7 @@ function FieldRow({ field, index, count, onChange, onRemove, onMove, onDuplicate
         onChange={(e) => onChange({ ...field, name: e.target.value })} />
       <Select className="w-48" value={type.id} choices={TYPE_CHOICES}
         onChange={(v) => onChange({ ...field, type: v, opts: defaultOpts(v) })} />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <div className="flex max-w-full flex-1 flex-wrap items-center gap-1.5">
         {type.opts.map((o) => (
           <Labeled key={o.id} label={o.label}>
             {o.kind === 'select'

@@ -209,7 +209,7 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
               <Handle vertical />
               <Panel defaultSize={38} minSize={15}>
                 <div className="flex h-full min-h-0 flex-col bg-panel">
-                  <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-2">
+                  <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-2">
                     <Segmented value={side} onChange={setSide} items={[
                       { value: 'env', label: `Environment${envRows.filter((r) => r.key).length ? ` ${envRows.filter((r) => r.key).length}` : ''}` },
                       { value: 'stdin', label: stdin ? 'Stdin •' : 'Stdin' },

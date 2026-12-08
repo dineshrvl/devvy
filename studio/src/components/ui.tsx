@@ -169,7 +169,7 @@ export function Kbd({ children }: { children: React.ReactNode }) {
 
 export function Badge({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'accent' | 'warn' | 'info' }) {
   const tones = { muted: 'bg-raised text-fg-muted border-line', accent: 'bg-accent/10 text-accent border-accent/20', warn: 'bg-warn/10 text-warn border-warn/25', info: 'bg-info/10 text-info border-info/25' };
-  return <span className={cn('inline-flex h-[18px] items-center rounded border px-1.5 text-[10px] font-medium uppercase tracking-wide', tones[tone])}>{children}</span>;
+  return <span className={cn('inline-flex h-[18px] shrink-0 items-center whitespace-nowrap rounded border px-1.5 text-[10px] font-medium uppercase tracking-wide', tones[tone])}>{children}</span>;
 }
 
 export function Empty({ icon, title, hint, children }: { icon: string; title: string; hint?: React.ReactNode; children?: React.ReactNode }) {

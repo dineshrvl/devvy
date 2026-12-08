@@ -118,8 +118,8 @@ function ImageView({ blob, filename }: { blob: Blob; filename: string }) {
           onClick={() => setFit(!fit)} className={cn('shadow-lg', fit ? 'max-h-full max-w-full cursor-zoom-in object-contain' : 'max-w-none cursor-zoom-out')} />
       </div>
       <div className="flex items-center gap-3 border-t border-line px-3 py-1.5 text-2xs text-fg-subtle">
-        <span className="truncate font-mono text-fg-muted">{filename}</span><span>{dim}</span><span>{formatBytes(blob.size)}</span>
-        <span className="ml-auto">{fit ? 'Click image for actual size' : 'Click image to fit'}</span>
+        <span className="truncate font-mono text-fg-muted">{filename}</span><span className="shrink-0 whitespace-nowrap">{dim}</span><span className="shrink-0 whitespace-nowrap">{formatBytes(blob.size)}</span>
+        <span className="ml-auto truncate">{fit ? 'Click image for actual size' : 'Click image to fit'}</span>
       </div>
     </div>
   );
