@@ -90,6 +90,26 @@ describe('Fill PDF Form screen', () => {
   });
 });
 
+describe('PDF Studio: text tool', () => {
+  it('opens a text box where the page is clicked and keeps the focus in it', async () => {
+    const View = (await import('./_StudioView')).default;
+    const el = await mount(View, 'pdf-editor');
+    await dropFile(el, asFile(await makePdf(1), 'letter.pdf'));
+    const svg = [...el.querySelectorAll('svg')].find((s) => (s as SVGElement).style.cursor === 'text')!;
+    expect(svg).toBeTruthy();
+    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 50, clientY: 50 });
+    await act(async () => { svg.dispatchEvent(down); });
+    // Cancelling the pointer-down stops the browser from moving the focus to the studio, which would close the new box at once.
+    expect(down.defaultPrevented).toBe(true);
+    const box = el.querySelector('textarea')!;
+    expect(box).toBeTruthy();
+    await type(box, 'Hello');
+    await act(async () => { box.dispatchEvent(new FocusEvent('blur')); box.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+    await settle();
+    expect(el.textContent).toContain('edited');
+  }, 30000);
+});
+
 describe('PDF Studio: form, search and redact, certificate', () => {
   it('opens on the form tool for its alias and lists the fields', async () => {
     const View = (await import('./_StudioView')).default;
