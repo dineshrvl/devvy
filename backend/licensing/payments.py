@@ -508,7 +508,7 @@ def _email_matches(given: str, stored: str) -> bool:
 
 @router.post("/claim")
 async def claim(req: ClaimReq, request: Request, background: BackgroundTasks):
-    server._throttle(f"claim:{request.client.host if request.client else '?'}", 30, 600)
+    server._throttle(f"claim:{server.caller(request)}", 30, 600)
     pid, sid = req.razorpay_payment_id, req.razorpay_subscription_id
     if not pid and not sid:
         raise HTTPException(400, "The payment details are missing from this link.")
@@ -569,7 +569,7 @@ async def claim(req: ClaimReq, request: Request, background: BackgroundTasks):
         key = _open(pend["key_enc"], lic["id"]) if pend and pend["key_enc"] else None
         if key:
             con.execute("UPDATE pending_keys SET key_enc=NULL, claimed_at=? WHERE license_id=?", (server._now(), lic["id"]))
-            server._log(con, lic["id"], "claimed", request.client.host if request.client else "")
+            server._log(con, lic["id"], "claimed", server.caller(request))
             return {"status": "ok", "key": key, **info}
     return {"status": "claimed", **info}
 
@@ -580,7 +580,7 @@ async def claim(req: ClaimReq, request: Request, background: BackgroundTasks):
 async def subscribe(request: Request):
     """One link for the website's Pro monthly button. A Razorpay subscription link made in the
     dashboard can be used by one customer only, so each visit here makes a fresh subscription."""
-    server._throttle(f"subscribe:{request.client.host if request.client else '?'}", 10, 3600)
+    server._throttle(f"subscribe:{server.caller(request)}", 10, 3600)
     rzp = _rzp()
     plans = sorted(_ids("RZP_PRO_PLAN_ID"))
     if not plans or not rzp.api_configured():

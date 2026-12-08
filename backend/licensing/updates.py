@@ -51,8 +51,7 @@ class SubscribeReq(BaseModel):
 async def subscribe(r: SubscribeReq, request: Request):
     if r.website or r.elapsed_ms and r.elapsed_ms < 1500:
         return {"ok": True}  # a bot: say thanks, keep nothing
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
-    if contact._limited("updates:" + ip, 10):
+    if contact._limited("updates:" + server.caller(request), 10):
         raise HTTPException(429, "Too many subscriptions from here. Please try again in an hour.")
     email = str(r.email).strip().lower()
     with server._db() as con:

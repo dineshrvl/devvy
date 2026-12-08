@@ -36,7 +36,6 @@ import re
 import secrets
 import time
 from contextlib import contextmanager
-from collections import defaultdict, deque
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -45,6 +44,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import Field, ValidationError
 
 from mockapi import core
+from ratelimit import Limiter, request_ip
 
 from . import server
 
@@ -72,7 +72,7 @@ _SCHEMA = """
     CREATE INDEX IF NOT EXISTS idx_mocks_owner ON mocks(owner);
 """
 _last_sweep = 0.0
-_hits: dict = defaultdict(deque)
+_hits = Limiter(limit=60, window=60, max_keys=100_000)  # per-bucket limits; bounded memory
 
 
 class MockReq(core.MockDef):
@@ -118,15 +118,7 @@ def _with_cors(request: Request, r: Response) -> Response:
 
 def client_address(request: Request) -> str:
     """The caller's address. Behind our proxies the last public X-Forwarded-For entry is theirs."""
-    import ipaddress
-    for part in reversed([p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]):
-        try:
-            ip = ipaddress.ip_address(part)
-        except ValueError:
-            continue
-        if not (ip.is_private or ip.is_loopback or ip.is_link_local):
-            return part
-    return request.client.host if request.client else "unknown"
+    return request_ip(request)
 
 
 def _owner(request: Request) -> str:
@@ -135,17 +127,7 @@ def _owner(request: Request) -> str:
 
 def _limited(bucket: str, limit: int, window: float) -> Optional[int]:
     """Seconds to wait when `bucket` has used up `limit` in `window`, else None (and this one counts)."""
-    now = time.monotonic()
-    q = _hits[bucket]
-    while q and now - q[0] >= window:
-        q.popleft()
-    if len(q) >= limit:
-        return int(window - (now - q[0])) + 1
-    q.append(now)
-    if len(_hits) > 100_000:
-        for k in [k for k, v in _hits.items() if not v or now - v[-1] >= 3600]:
-            del _hits[k]
-    return None
+    return _hits.hit(bucket, limit, window)
 
 
 def _hash(token: str) -> str:
