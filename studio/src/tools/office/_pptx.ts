@@ -289,6 +289,8 @@ const nextSlideId = (deck: Deck) => Math.max(255, ...deck.slides.map((s) => s.id
 export async function arrangeSlides(deck: Deck, order: number[]): Promise<void> {
   if (!order.length) throw new Error('A presentation needs at least one slide.');
   if (order.some((i) => !Number.isInteger(i) || i < 0 || i >= deck.slides.length)) throw new Error('A slide number is out of range.');
+  // The same slides in the same order: nothing changes, so sections and custom shows are kept.
+  if (order.length === deck.slides.length && order.every((i, k) => i === k)) return;
   const before = deck.slides;
   const used = new Set<number>();
   const next: SlideRef[] = [];
