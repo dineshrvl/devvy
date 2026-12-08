@@ -10,7 +10,7 @@
  *
  * Values travel only to the engine (with its key, platform/engine.ts) or to the extension.
  */
-import { backendUrl } from './api';
+import { BackendDown, backendUrl } from './api';
 import { request } from './host';
 import type { SecureWhere } from '~/core/secretValues';
 
@@ -24,11 +24,17 @@ export interface SecureBackend {
 const engineWhere = (kind: unknown): SecureWhere => (kind === 'keychain' ? 'keychain' : kind === 'encrypted-file' ? 'encrypted-file' : 'memory-only');
 
 async function engineCall(method: 'GET' | 'POST', body?: unknown): Promise<any> {
-  const r = await fetch(`${backendUrl()}/api/studio/secrets`, {
-    method, signal: AbortSignal.timeout(8000),
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let r: Response;
+  try {
+    r = await fetch(`${backendUrl()}/api/studio/secrets`, {
+      method, signal: AbortSignal.timeout(8000),
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // Not reachable (or no answer in time): the same error as every other engine call.
+    throw new BackendDown();
+  }
   if (!r.ok) throw new Error(r.status === 404 ? 'This engine cannot keep secrets (update the app).' : `The engine could not ${method === 'GET' ? 'read' : 'save'} secrets (${r.status}).`);
   return r.json();
 }

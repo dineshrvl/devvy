@@ -24,7 +24,8 @@ export type Node =
 export class ToolsTree implements vscode.TreeDataProvider<Node> {
   private tools: EntryInfo[] | undefined;
   private cats: CategoryInfo[] = [];
-  private textSlugs = new Set<string>();
+  /** Screens with at least one text mode (Run on selection applies to them). */
+  private textTools = new Set<string>();
   private readonly changed = new vscode.EventEmitter<Node | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
 
@@ -61,7 +62,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
   private load() {
     if (this.tools) return this.tools;
     const core = loadCore();
-    this.textSlugs = new Set(core.textModes().map((m) => m.id));
+    this.textTools = new Set(core.textModes().map((m) => m.tool));
     // One row per screen: entries whose slug is the tool's own id.
     this.tools = core.entries().filter((e) => e.slug === e.tool && !IN_SETTINGS(e));
     this.cats = core.categories?.() ?? Object.entries(CATEGORY_NAMES).map(([id, name]) => ({ id, name, icon: '', hue: 0 }));
@@ -69,7 +70,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
   }
 
   private row(entry: EntryInfo, parent: string, favs: Set<string>): Node {
-    return { kind: 'tool', entry, text: this.textSlugs.has(entry.slug), fav: favs.has(entry.tool), parent };
+    return { kind: 'tool', entry, text: this.textTools.has(entry.tool), fav: favs.has(entry.tool), parent };
   }
 
   getChildren(node?: Node): Node[] {

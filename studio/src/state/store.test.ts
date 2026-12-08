@@ -1,0 +1,29 @@
+/** What the app's saved state leaves out: values of secret options (keys, passwords, tokens). */
+import { afterEach, describe, expect, it } from 'vitest';
+import { secretOptionIds, useStore } from './store';
+
+afterEach(() => { localStorage.clear(); });
+
+describe('secret option values', () => {
+  it('knows the marked and the credential-named text options of a mode', () => {
+    expect([...secretOptionIds('jwt-inspect')]).toEqual(['key']);
+    expect(secretOptionIds('no-such-mode').size).toBe(0);
+  });
+
+  it('keeps them in memory with the tab but never saves them', async () => {
+    const s = useStore.getState();
+    s.openEntry('jwt-inspect', { newTab: true });
+    const tab = useStore.getState().tabs.at(-1)!;
+    const modeId = tab.modeId ?? 'jwt-inspect';
+    useStore.getState().patchValues(tab.id, modeId, { input: { src: 'eyJ.x.y' }, opt: { key: 'hmac-signing-key', weak: false } });
+    await new Promise((r) => setTimeout(r, 0));
+    const saved = localStorage.getItem('devvy-studio-v2') ?? '';
+    expect(saved).toContain('eyJ.x.y');
+    expect(saved).not.toContain('hmac-signing-key');
+    expect(JSON.parse(saved).state.tabs.find((t: { id: string }) => t.id === tab.id).values[modeId].opt).toEqual({ weak: false });
+    expect(useStore.getState().tabs.find((t) => t.id === tab.id)!.values[modeId].opt.key).toBe('hmac-signing-key');
+    // Taking saved state back (another window wrote it) keeps the value this window holds.
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().tabs.find((t) => t.id === tab.id)!.values[modeId].opt.key).toBe('hmac-signing-key');
+  });
+});

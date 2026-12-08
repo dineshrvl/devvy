@@ -12,21 +12,30 @@ import { choice, type EngineHost, type HttpRequest, type HttpResponse, type Step
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
-function decodeB64(b64: string): string {
+export function decodeB64(b64: string): string {
   const bin = atob(b64 || '');
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** Send through the backend proxy. */
-export async function sendViaBackend(host: EngineHost, req: HttpRequest, signal: AbortSignal): Promise<HttpResponse> {
+/** What the backend's HTTP proxy (POST /studio/http/send) needs, with redirects and TLS checks as asked. */
+export type ProxySend = (body: Record<string, unknown>, signal: AbortSignal) => Promise<any>;
+export type ProxiedRequest = Pick<HttpRequest, 'method' | 'url' | 'headers' | 'body' | 'timeoutS' | 'followRedirects' | 'verifyTls'>;
+
+/** Send through the backend's HTTP proxy. Shared by API request steps and HTTP tools. */
+export async function sendThroughProxy(send: ProxySend, req: ProxiedRequest, signal: AbortSignal): Promise<HttpResponse> {
   const t0 = Date.now();
-  const r = await host.api.json<any>('POST', '/studio/http/send', {
+  const r = await send({
     method: req.method, url: req.url, headers: req.headers, body: req.body ?? null,
-    timeout: req.timeoutS, follow_redirects: req.followRedirects, verify_tls: req.verifyTls,
+    timeout: req.timeoutS, follow_redirects: req.followRedirects !== false, verify_tls: req.verifyTls !== false,
   }, signal);
   const headers: Record<string, string> = {};
   for (const [k, v] of (r.headers ?? []) as [string, string][]) { const key = k.toLowerCase(); headers[key] = headers[key] ? `${headers[key]}, ${v}` : v; }
   return { status: r.status, statusText: r.status_text ?? '', headers, body: decodeB64(r.body ?? ''), ms: r.elapsed_ms ?? Date.now() - t0, size: r.size ?? 0 };
+}
+
+/** Send through the backend proxy. */
+export function sendViaBackend(host: EngineHost, req: HttpRequest, signal: AbortSignal): Promise<HttpResponse> {
+  return sendThroughProxy((body, sig) => host.api.json<any>('POST', '/studio/http/send', body, sig), req, signal);
 }
 
 const lines = (s: unknown) => String(s ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
@@ -126,7 +135,7 @@ export const savedRequestStep: StepKind = {
   kind: 'saved-request', label: 'Saved API request', group: 'api', icon: 'BookmarkCheck',
   description: 'Sends a request saved in the API Client, with its own auth, pre-request and post-response scripts and checks. Variables you set here are laid over the environment for this call.',
   settings: (_step, cat) => [
-    { id: 'request', label: 'Request', kind: 'select', choices: (cat.savedRequests?.() ?? []).map((r) => ({ value: r.id, label: `${r.method} ${r.name}${r.collectionName ? ` (${r.collectionName})` : ''}` })), help: 'Requests saved in the API Client. Save one there first if the list is empty.' },
+    { id: 'request', label: 'Request', kind: 'select', choices: (cat.savedRequests?.() ?? []).map((r) => ({ value: r.id, label: `${r.method} ${r.name}${r.collectionName ? ` (${r.collectionName})` : ''}` })), help: cat.savedRequestsStatus?.() ?? 'Requests saved in the API Client. Save one there first if the list is empty.' },
     { id: 'variables', label: 'Variables for this call', kind: 'textarea', placeholder: 'userId={{inputs.user}}\ntoken={{env.API_TOKEN}}', help: 'One name=value per line. The saved request reads them as {{name}}.' },
     { id: 'commit', label: 'Keep variables its scripts set', kind: 'toggle', default: false },
     { id: 'failOnError', label: 'Fail when a check fails or there is no response', kind: 'toggle', default: true },

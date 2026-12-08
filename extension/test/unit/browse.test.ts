@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IN_SETTINGS, iconFile, pageSlug, pushRecent, screenEntry, setFavorite, tabTarget, toolContext } from '../../src/browse';
+import { IN_SETTINGS, iconFile, pageSlug, pushRecent, screenEntry, setFavorite, tabTarget, textModeFor, toolContext } from '../../src/browse';
 import { bootstrapScript } from '../../src/html';
 import type { EntryInfo } from '../../src/core';
 
@@ -64,5 +64,16 @@ describe('Devvy view', () => {
     expect(when(fav, plain)).toBe(false);
     expect(when(notFav, textFav)).toBe(false);
     expect(when(fav, textFav) && when(text, textFav)).toBe(true);
+  });
+});
+
+describe('Run on selection from the tool browser', () => {
+  const m = (id: string, tool: string) => ({ id, tool, name: id, toolName: tool, category: 'text', description: '', inputs: [{ id: 'src' }], needsBackend: false });
+  const modes = [m('base64-encode', 'base64'), m('base64-decode', 'base64'), m('slugify', 'slugify')];
+  it('finds a mode by its id, a screen with one text mode, or the choice for a screen with several', () => {
+    expect(textModeFor(modes, 'base64-decode')).toMatchObject({ id: 'base64-decode' });
+    expect(textModeFor(modes, 'slugify')).toMatchObject({ id: 'slugify' });
+    expect((textModeFor(modes, 'base64') as unknown[]).length).toBe(2);
+    expect(textModeFor(modes, 'pdf-merge')).toBeUndefined();
   });
 });

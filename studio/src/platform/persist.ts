@@ -37,8 +37,12 @@ const SYNCED = 'devvy:persist:synced';
 /** Set when values that must leave no trace were replaced: the database file is compacted after the next send. */
 const COMPACT = 'devvy:persist:compact';
 const LS = 'ls';
-/** Window-only keys: this computer's camera and recorder choices, running jobs, the runner's location, an editor tab's own tool state. */
-const SKIP = /^devvy:(persist:|panel:|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-/;
+/**
+ * Window-only keys: this computer's camera and recorder choices, running jobs, the runner's location,
+ * an editor tab's own tool state, and the web app's pairing token for the engine (a credential for this
+ * origin only: it is never copied into the engine's database).
+ */
+const SKIP = /^devvy:(persist:|panel:|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-|^devvy-local-engine$/;
 export const tracked = (key: string) => /^devvy(-|:|\.|_)/.test(key) && !SKIP.test(key);
 
 const g = globalThis as { localStorage?: Storage };

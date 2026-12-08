@@ -152,11 +152,12 @@
     }
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "build:ext": "node scripts/build.mjs --ext-only",
+    "typecheck": "tsc --noEmit -p .",
+    "build": "tsc --noEmit -p . && node scripts/build.mjs",
+    "build:ext": "tsc --noEmit -p . && node scripts/build.mjs --ext-only",
     "test": "vitest run",
     "test:vscode": "node scripts/test-vscode.mjs",
-    "package": "node scripts/build.mjs && vsce package --no-dependencies --out devvy.vsix",
+    "package": "npm run build && vsce package --no-dependencies --out devvy.vsix",
     "publish:vscode": "vsce publish --no-dependencies --packagePath devvy.vsix",
     "publish:openvsx": "ovsx publish devvy.vsix"
   },

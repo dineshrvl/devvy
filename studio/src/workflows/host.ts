@@ -4,9 +4,8 @@
  * a Worker), file saving (download, File System Access, Tauri) and the active environment.
  * A headless runner (command line, MCP server) would provide its own host with the same shape.
  */
-import { findEntry } from '~/core/registry';
 import { blockedById } from '~/access/runtime';
-import type { Mode, Tool } from '~/core/types';
+import { findMode } from './findMode';
 import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
 import { localEngineActive } from '~/platform/localEngine';
@@ -19,31 +18,47 @@ import type { Catalog, EngineHost, HttpRequest, HttpResponse } from './steps';
 import { useWorkflows } from './store';
 import type { Workflow } from './model';
 
-/** Look up a mode by id the way the workbench does (a single-mode screen shares its id). */
-export function findMode(id: string): { mode: Mode; tool: Tool } | undefined {
-  if (!id) return undefined;
-  const e = findEntry(id);
-  if (!e) return undefined;
-  const mode = e.mode ?? e.tool.modes?.find((m) => m.id === id) ?? (e.tool.modes?.length === 1 ? e.tool.modes[0] : undefined);
-  return mode ? { mode, tool: e.tool } : undefined;
-}
+export { findMode };
 
-// The API client's engine is loaded on first use; the list of saved requests is cached for pickers.
+// The API client's engine is loaded once (it is large); until then the pickers list nothing and
+// say it is loading. A failed load is reported in the picker and retried on the next look.
 type ApiEngine = typeof import('@/apitools/engine');
 let apiEngine: Promise<ApiEngine> | null = null;
-const loadApiEngine = () => (apiEngine ??= import('@/apitools/engine'));
-let savedCache: ReturnType<ApiEngine['listSavedRequests']> = [];
+let apiEngineLoaded: ApiEngine | null = null;
+let apiEngineError: string | null = null;
+export function loadApiEngine(): Promise<ApiEngine> {
+  return (apiEngine ??= import('@/apitools/engine').then(
+    (m) => { apiEngineLoaded = m; apiEngineError = null; return m; },
+    (e) => { apiEngine = null; apiEngineError = `Could not load the API Client: ${String((e as Error)?.message ?? e)}`; throw e; },
+  ));
+}
+
+/** The saved requests, once the API client's engine has loaded (resolves with them). */
+export async function savedRequestsLoaded() {
+  await loadApiEngine();
+  return savedRequests();
+}
+
 function savedRequests() {
-  loadApiEngine().then((m) => { savedCache = m.listSavedRequests(); }).catch(() => undefined);
-  return savedCache.filter((r) => r.kind === 'http' || r.kind === 'grpc');
+  if (!apiEngineLoaded) { loadApiEngine().catch(() => undefined); return []; }
+  return apiEngineLoaded.listSavedRequests().filter((r) => r.kind === 'http' || r.kind === 'grpc');
+}
+
+function savedRequestsStatus(): string | null {
+  if (apiEngineLoaded) return null;
+  return apiEngineError ?? 'Loading the saved requests…';
 }
 
 export const appCatalog: Catalog = {
   mode: findMode,
   workflow: (id: string): Workflow | undefined => useWorkflows.getState().list.find((w) => w.id === id),
   savedRequests,
+  savedRequestsStatus,
   blocked: blockedById,
 };
+
+// Start loading as soon as the workflow editor is in use, so the picker is filled when it opens.
+if (typeof window !== 'undefined' && import.meta.env?.MODE !== 'test') loadApiEngine().catch(() => undefined);
 
 /** Send through the backend; when it is not running, try the browser directly (works where the server allows CORS). */
 async function http(req: HttpRequest, signal: AbortSignal): Promise<HttpResponse> {

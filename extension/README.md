@@ -11,7 +11,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | | Plan |
 |---|---|
 | Run 136 text tools on your selection (JSON, Base64, JWT, SQL, YAML, case conversion and more) | Free |
-| SheetVue spreadsheet editor for `.xlsx`, `.xlsm`, `.xls`, `.ods`, saving back to the file; `.csv` and `.tsv` on request | Free |
+| SheetVue spreadsheet editor for `.xlsx`, `.xlsm`, `.xls`, `.ods` (`.xlsx` saves back to the file, the others save as a new `.xlsx`); `.csv` and `.tsv` on request | Free |
 | PDF Studio: view, annotate, fill forms, reorder pages, sign | Free |
 | Word and PowerPoint viewers (read only) | Free |
 | The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
@@ -44,7 +44,8 @@ Nothing selected? The tool runs on the whole file. Each of several selections is
 
 | File | Opens in | Saves back to the file |
 |---|---|---|
-| `.xlsx`, `.xlsm`, `.xls`, `.ods` | SheetVue spreadsheet editor | Yes |
+| `.xlsx` | SheetVue spreadsheet editor | Yes |
+| `.xlsm`, `.xls`, `.ods` | SheetVue spreadsheet editor | Saved as a new `.xlsx`, so the original stays as it is (macros in `.xlsm` are not kept) |
 | `.csv`, `.tsv` | SheetVue, via **Open with Devvy** or **Reopen Editor With…** (they still open as text by default) | Yes |
 | `.pdf` | PDF Studio: view, annotate, fill forms, reorder pages, sign | Edits are saved as a new file |
 | `.docx` | Word viewer | Read only |

@@ -95,6 +95,65 @@ describe('JavaScript steps in node:vm', () => {
     expect(bad).toMatchObject({ ok: false, error: 'nope' });
     const loop = await runCodeInVm('while (true) {}', { input: '', options: {}, vars: {} }, { timeoutMs: 200 });
     expect(loop.ok).toBe(false);
+    const spin = await runCodeInVm('for (;;) await 0;', { input: '', options: {}, vars: {} }, { timeoutMs: 200 });
+    expect(spin.ok).toBe(false);
+  });
+
+  it('has the same console as the app sandbox and returns text or JSON', async () => {
+    const r = await runCodeInVm('console.log("a", {b: 1}); console.info("i"); console.warn("w"); console.error("e"); return options.n + 1;', { input: '', options: { n: 41 }, vars: {} }, {});
+    expect(r).toMatchObject({ ok: true, json: true, text: '42', logs: ['a {"b":1}', 'i', 'warn: w', 'error: e'] });
+    expect(await runCodeInVm('return input.toUpperCase()', { input: 'abc', options: {}, vars: {} }, {})).toMatchObject({ ok: true, json: false, text: 'ABC' });
+    expect(await runCodeInVm('await null; return vars.A', { input: '', options: {}, vars: { A: 'x' } }, {})).toMatchObject({ ok: true, text: 'x' });
+    expect(await runCodeInVm('return new Promise(() => {})', { input: '', options: {}, vars: {} }, {})).toMatchObject({ ok: false });
+  });
+
+  // Every value the code can touch must belong to the context, so no constructor chain leads to
+  // Node's Function (and from there to process, require or the DEVVY_SECRET_* variables).
+  const escapes = [
+    'options.constructor.constructor("return typeof process")()',
+    'vars.constructor.constructor("return typeof process")()',
+    'input.constructor.constructor("return typeof process")()',
+    'console.constructor.constructor("return typeof process")()',
+    'console.log.constructor("return typeof process")()',
+    'globalThis.constructor.constructor("return typeof process")()',
+    'this.constructor.constructor("return typeof process")()',
+    'Object.getPrototypeOf(globalThis).constructor.constructor("return typeof process")()',
+    '(async () => {}).constructor("return typeof process")()',
+    '(() => { try { null.x } catch (e) { return e.constructor.constructor("return typeof process")() } })()',
+    'Object.getOwnPropertyNames(globalThis).map((k) => { try { const v = globalThis[k]; return v && v.constructor && v.constructor.constructor("return typeof process")(); } catch (e) { return "no"; } }).find((x) => x === "object") || "no"',
+  ];
+  for (const nullProtoGlobal of [false, true]) {
+    it(`gives the code no way to Node's process (${nullProtoGlobal ? 'older Node.js global' : 'default global'})`, async () => {
+      for (const expr of escapes) {
+        const r = await runCodeInVm(`try { return String(${expr}); } catch (e) { return "blocked"; }`, { input: 'x', options: { a: { b: [1] } }, vars: { A: '1' } }, { nullProtoGlobal });
+        expect(r.ok, expr).toBe(true);
+        expect(r.text, expr).not.toBe('object');
+      }
+      // Values returned to the runner and errors thrown out of the code are copies, not live objects.
+      const ret = await runCodeInVm('return { get x() { return typeof process; }, toJSON() { return { t: typeof process, r: typeof require }; } }', { input: '', options: {}, vars: {} }, { nullProtoGlobal });
+      expect(JSON.parse(ret.text!)).toEqual({ t: 'undefined', r: 'undefined' });
+      const thrown = await runCodeInVm('throw { message: { toString() { return typeof process; } } }', { input: '', options: {}, vars: {} }, { nullProtoGlobal });
+      expect(thrown.ok).toBe(false);
+      expect(thrown.error).not.toBe('object');
+      const thenable = await runCodeInVm('Promise.prototype.then = function (a) { try { return a.constructor.constructor("return typeof process")(); } catch (e) { return "blocked"; } }; return 1', { input: '', options: {}, vars: {} }, { nullProtoGlobal });
+      expect(thenable.text).not.toBe('object');
+    });
+  }
+
+  it('cannot read the runner environment', async () => {
+    process.env.DEVVY_SECRET_PROBE = 'top-secret';
+    try {
+      const r = await runCodeInVm('return JSON.stringify([typeof process, typeof require, typeof globalThis.process])', { input: '', options: {}, vars: {} }, {});
+      expect(r.text).toBe('["undefined","undefined","undefined"]');
+      expect(r.text).not.toContain('top-secret');
+    } finally { delete process.env.DEVVY_SECRET_PROBE; }
+  });
+
+  it('stops when cancelled', async () => {
+    const ctl = new AbortController();
+    const p = runCodeInVm('while (true) {}', { input: '', options: {}, vars: {} }, { signal: ctl.signal, timeoutMs: 10_000 });
+    setTimeout(() => ctl.abort(), 50);
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 

@@ -7,7 +7,8 @@ import { BrandSection } from './BrandSection';
 import { useBrand } from '~/platform/brand';
 import { ToolPacksSection } from '~/toolpacks/ToolPacksSection';
 import { useStore } from '~/state/store';
-import { BACKEND_URL } from '~/platform/api';
+import { backendUrl } from '~/platform/api';
+import { useLocalEngine } from '~/platform/localEngine';
 import { Button, Icon, IconButton, Kbd, Segmented } from '~/components/ui';
 import { RestartEngine } from './RestartEngine';
 import { ConnectedWebsites, HostedLocalRow } from './LocalEngine';
@@ -76,6 +77,10 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
   const [page, setPage] = useState<'tools' | 'access' | null>(null);
   const userTools = useStore((x) => x.userTools.length);
   const role = activeRole(s.access);
+  // The backend in use now (the desktop app can move the engine, the web app can pair with one).
+  // Read on each render; the engine's state and the pairing status re-render this.
+  useLocalEngine((x) => `${x.status}:${x.port}`);
+  const currentBackend = backendUrl();
   return (<>
     {!onLicences && <Licences open={licences} onOpenChange={setLicences} />}
     <ThemePicker />
@@ -85,7 +90,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <Row title="Clicking a tool" hint="In the side panel. Ctrl/Cmd-click does the other. Duplicate a tab from its menu.">
       <Segmented value={s.toolClick ?? 'new'} onChange={(v) => s.set({ toolClick: v })} items={[{ value: 'new', label: 'New tab' }, { value: 'reuse', label: 'Its open tab' }]} />
     </Row>}
-    <Row title="Backend" hint={<span className="font-mono">{BACKEND_URL}</span>}>
+    <Row title="Backend" hint={<span className="font-mono">{currentBackend}</span>}>
       <span className="flex items-center gap-1.5 text-xs text-fg-muted"><span className={`h-2 w-2 rounded-full ${s.backendUp ? 'bg-ok' : 'bg-fg-subtle'}`} />{s.backendUp ? 'Connected' : 'Offline'}<RestartEngine className="ml-1 text-xs" /></span>
     </Row>
     <HostedLocalRow />

@@ -58,11 +58,11 @@ export function saveRoles(roles: Role[]) {
   useStore.getState().set({ access: { ...a, roles: list, activeRole: list.some((r) => r.id === a.activeRole) ? a.activeRole : list[0].id } });
 }
 
-/** Switch the device's active role. Needs the lock open (a signed policy with no lock fixes the role). */
+/** Switch the device's active role. Needs the lock open and no signed policy (a signed policy fixes the role). */
 export function setActiveRole(id: string) {
   guard();
   const a = useStore.getState().access;
-  if (a.signed && !a.lock) throw new Error('Your company\'s signed policy fixes the role on this device.');
+  if (a.signed) throw new Error('Your company\'s signed policy fixes the role on this device. Only a newer signed policy can change it.');
   if (!a.roles.some((r) => r.id === id)) throw new Error('There is no such role.');
   useStore.getState().set({ access: { ...a, activeRole: id } });
 }
@@ -134,7 +134,7 @@ export function removeSignedPolicy() {
 
 /**
  * At start: check the stored signed policy again with the key it was applied with, and take the
- * roles from the token itself, so roles edited in storage do not count. If it no longer verifies, the
+ * roles and the active role from the token itself, so changes made in storage do not count. If it no longer verifies, the
  * stored roles stay in force and Settings says so.
  */
 export async function recheckSigned(): Promise<'none' | 'ok' | 'invalid'> {
@@ -142,7 +142,8 @@ export async function recheckSigned(): Promise<'none' | 'ok' | 'invalid'> {
   if (!a.signed) return 'none';
   try {
     const v = await verifyPolicyToken(a.signed.token, { [a.signed.kid]: a.signed.key });
-    useStore.getState().set({ access: { roles: v.roles, activeRole: v.roles.some((r) => r.id === a.activeRole) ? a.activeRole : v.activeRole, ...(v.lock ? { lock: v.lock } : a.lock ? { lock: a.lock } : {}), signed: v.meta } });
+    // The active role too comes from the token: a role switched in storage does not count.
+    useStore.getState().set({ access: { roles: v.roles, activeRole: v.activeRole, ...(v.lock ? { lock: v.lock } : a.lock ? { lock: a.lock } : {}), signed: v.meta } });
     return 'ok';
   } catch { return 'invalid'; }
 }

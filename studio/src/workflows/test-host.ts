@@ -1,6 +1,6 @@
 /** A host for tests: real tool modes, an offline backend, and JavaScript run with new Function. */
 import { BackendDown, type ApiClient } from '~/platform/api';
-import { findMode } from './host';
+import { findMode } from './findMode';
 import type { Workflow } from './model';
 import type { EngineHost, HttpRequest, HttpResponse } from './steps';
 

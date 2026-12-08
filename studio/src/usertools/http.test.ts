@@ -25,7 +25,7 @@ describe('templates', () => {
 describe('building the request', () => {
   it('fills the URL, headers and body, and sets a content type for a JSON body', () => {
     const r = buildHttpRequest(spec({ url: '{{baseUrl}}/convert', headers: [{ name: 'Authorization', value: 'Bearer {{token}}' }], body: '{ "text": {{input | json}} }', timeoutSeconds: 12 }), ctx);
-    expect(r).toEqual({ method: 'POST', url: 'https://svc.test/convert', headers: { Authorization: 'Bearer abc', 'Content-Type': 'application/json' }, body: '{ "text": "Hello \\"world\\" & co" }', timeoutS: 12 });
+    expect(r).toEqual({ method: 'POST', url: 'https://svc.test/convert', headers: { Authorization: 'Bearer abc', 'Content-Type': 'application/json' }, body: '{ "text": "Hello \\"world\\" & co" }', timeoutS: 12, followRedirects: true, verifyTls: true });
   });
   it('sends no body with GET, and keeps a content type the user set', () => {
     expect(buildHttpRequest(spec({ method: 'get', body: 'ignored' }), ctx)).toMatchObject({ method: 'GET', body: undefined, headers: {} });
@@ -80,5 +80,20 @@ describe('sending', () => {
     expect(await sendHttp(req, { viaBackend: false, fetch: ok as never }, new AbortController().signal)).toMatchObject({ status: 200, body: 'hi', via: 'direct' });
     const blocked = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
     await expect(sendHttp(req, { viaBackend: false, fetch: blocked as never }, new AbortController().signal)).rejects.toThrow(/CORS/);
+  });
+  it("honours the tool's redirect and TLS settings on both paths", async () => {
+    expect(req).toMatchObject({ followRedirects: true, verifyTls: true });
+    const strict = buildHttpRequest(spec({ followRedirects: false, verifyTls: false }), ctx);
+    expect(strict).toMatchObject({ followRedirects: false, verifyTls: false });
+    const backendSend = vi.fn(async () => ({ status: 302, status_text: 'Found', headers: [['Location', '/x']], body: '', elapsed_ms: 1 }));
+    await sendHttp(strict, { viaBackend: true, backendSend }, new AbortController().signal);
+    expect(backendSend).toHaveBeenCalledWith(expect.objectContaining({ follow_redirects: false, verify_tls: false }), expect.anything());
+    await sendHttp(req, { viaBackend: true, backendSend }, new AbortController().signal);
+    expect(backendSend).toHaveBeenLastCalledWith(expect.objectContaining({ follow_redirects: true, verify_tls: true }), expect.anything());
+    const f = vi.fn(async (_u: string, _init: RequestInit) => new Response('', { status: 200 }));
+    await sendHttp(strict, { viaBackend: false, fetch: f as never }, new AbortController().signal);
+    expect(f.mock.calls[0][1]).toMatchObject({ redirect: 'manual' });
+    await sendHttp(req, { viaBackend: false, fetch: f as never }, new AbortController().signal);
+    expect(f.mock.calls[1][1]).toMatchObject({ redirect: 'follow' });
   });
 });

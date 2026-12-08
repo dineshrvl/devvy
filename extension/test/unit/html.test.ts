@@ -40,6 +40,16 @@ describe('content security policy', () => {
     expect(csp).toContain('worker-src https://res.example blob:');
     expect(csp).toContain("form-action 'none'");
   });
+  it('lets the page reach only the engine, the configured backend and the hosts the app calls itself', () => {
+    const csp = contentSecurityPolicy('https://res.example', 'n', 'https://devvy.corp.example:9000/base');
+    const connect = csp.split('; ').find((d) => d.startsWith('connect-src '))!.split(' ').slice(1);
+    expect(connect).toContain('https://devvy.corp.example:9000');
+    expect(connect).toContain('wss://devvy.corp.example:9000');
+    expect(connect).toContain('http://127.0.0.1:*');
+    expect(connect).toContain('https://api.thedevvy.com');
+    for (const any of ['https:', 'http:', 'ws:', 'wss:']) expect(connect).not.toContain(any);
+    expect(connect.filter((s) => /^(https?|wss?):\/\//.test(s)).every((s) => /^(https?|wss?):\/\/[^/*]+(:\*|:\d+)?$/.test(s))).toBe(true);
+  });
 });
 
 describe('bootstrap', () => {

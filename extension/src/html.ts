@@ -27,21 +27,36 @@ export function makeNonce(): string {
 }
 
 /**
+ * Hosts the app itself calls from the page (everything else goes through the engine's proxy):
+ * licences and shareable mock APIs (studio/src/platform/license.ts, tools/devkit/_mockApi.ts), the
+ * update check (platform/version.ts), exchange rates (tools/utilities/_rates.ts), and the Python,
+ * Ruby, Lua and R runtimes of the API client's script runners (legacy/apitools/runner.ts).
+ */
+export const DIRECT_HOSTS = [
+  'https://api.thedevvy.com', 'https://thedevvy.com',
+  'https://api.frankfurter.dev', 'https://api.frankfurter.app',
+  'https://cdn.jsdelivr.net', 'https://webr.r-wasm.org',
+];
+
+/**
  * The policy. The app runs user code in its playgrounds and formula engine (eval), compiles
- * WebAssembly codecs, starts workers from blobs, its API client calls any URL the user types, and
- * web app tools frame the user's own app, so those are allowed; everything else is limited to the extension's own files.
+ * WebAssembly codecs, starts workers from blobs, and web app tools frame the user's own app, so
+ * those are allowed. Network access is limited to the engine on this computer (any port: it can
+ * move), the configured backend, and the few hosts the app calls directly (DIRECT_HOSTS); requests
+ * the user sends to other addresses go through the engine's HTTP proxy.
  */
 export function contentSecurityPolicy(cspSource: string, nonce: string, backendUrl?: string): string {
-  const backend = backendUrl ? ` ${originOf(backendUrl)}` : '';
+  const origin = backendUrl ? originOf(backendUrl) : '';
+  const backend = origin ? ` ${origin} ${origin.replace(/^http/, 'ws')}` : '';
   return [
     `default-src 'none'`,
-    `script-src ${cspSource} 'nonce-${nonce}' 'unsafe-eval' 'wasm-unsafe-eval' blob:`,
+    `script-src ${cspSource} 'nonce-${nonce}' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://webr.r-wasm.org`,
     `worker-src ${cspSource} blob: data:`,
     `style-src ${cspSource} 'unsafe-inline'`,
     `img-src ${cspSource} data: blob: https: http:`,
     `font-src ${cspSource} data:`,
     `media-src ${cspSource} data: blob:`,
-    `connect-src ${cspSource} data: blob: https: http: ws: wss:${backend}`,
+    `connect-src ${cspSource} data: blob: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*${backend} ${DIRECT_HOSTS.join(' ')}`,
     // https and this computer's http: web app tools (custom tools that show the user's own app in a sandboxed frame).
     `frame-src ${cspSource} blob: data: https: http://localhost:* http://127.0.0.1:*`,
     `child-src ${cspSource} blob: data:`,

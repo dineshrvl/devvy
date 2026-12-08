@@ -99,7 +99,7 @@ export function AccessSettings() {
       <section aria-label="Active role" className="flex items-center justify-between gap-4">
         <div className="min-w-0"><div className="text-xs font-medium text-fg">Active role on this device</div><div className="truncate text-2xs text-fg-subtle">{describeRole(role)}.</div></div>
         <div className="w-48 shrink-0">
-          {feature && open && !(signed && !access.lock)
+          {feature && open && !signed
             ? <Select value={role.id} onChange={(v) => void run(() => setActiveRole(v))} choices={access.roles.map((r) => ({ value: r.id, label: r.name }))} />
             : <div className="flex h-7 items-center justify-end gap-1.5 text-xs text-fg"><Icon name="UserRound" size={13} className="text-fg-subtle" />{role.name}</div>}
         </div>
