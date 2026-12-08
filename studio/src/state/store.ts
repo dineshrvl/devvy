@@ -40,6 +40,10 @@ export interface HttpToolSpec {
   responsePath?: string;
   /** Optional JavaScript run in the sandbox on the reply: (response, input, options, vars) → output. */
   transform?: string;
+  /** Follow 3xx replies. Missing means on. */
+  followRedirects?: boolean;
+  /** Check TLS certificates (only the backend can skip this). Missing means on. */
+  verifyTls?: boolean;
 }
 /** A web app tool: a standalone tool with its own frontend and backend, shown in a sandboxed frame. */
 export interface WebAppToolSpec {

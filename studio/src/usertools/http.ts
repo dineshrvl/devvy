@@ -10,9 +10,16 @@
  */
 import type { HttpToolSpec } from '~/state/store';
 import { HTTP_METHODS } from './format';
+import { sendThroughProxy } from '~/workflows/steps/http';
 
 export interface TemplateContext { input: string; options: Record<string, unknown>; vars: Record<string, string> }
-export interface BuiltRequest { method: string; url: string; headers: Record<string, string>; body?: string; timeoutS: number }
+export interface BuiltRequest {
+  method: string; url: string; headers: Record<string, string>; body?: string; timeoutS: number;
+  /** Follow 3xx replies (default on). */
+  followRedirects: boolean;
+  /** Check the server's TLS certificate (default on). Only the backend can turn this off; a browser always checks. */
+  verifyTls: boolean;
+}
 
 const TOKEN = /\{\{\s*([A-Za-z_][\w.-]*)\s*(?:\|\s*(url|json|trim)\s*)?\}\}/g;
 
@@ -64,7 +71,7 @@ export function buildHttpRequest(spec: HttpToolSpec, ctx: TemplateContext, secre
     headers['Content-Type'] = /^\s*[[{]/.test(body ?? '') ? 'application/json' : 'text/plain; charset=utf-8';
   }
   const timeoutS = Math.min(300, Math.max(1, Number(spec.timeoutSeconds) || 30));
-  return { method, url: u.href, headers, body, timeoutS };
+  return { method, url: u.href, headers, body, timeoutS, followRedirects: spec.followRedirects !== false, verifyTls: spec.verifyTls !== false };
 }
 
 /** Read `a.b[0].c` (an optional leading `$.` or `$` is ignored) from a value. */
@@ -123,27 +130,21 @@ export interface Transport {
   fetch?: typeof fetch;
 }
 
-function decodeB64(b64: string): string {
-  const bin = atob(b64 || '');
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-}
-
 /** Send a built request through the backend proxy, or directly. Says why when a direct call is blocked. */
 export async function sendHttp(req: BuiltRequest, t: Transport, signal: AbortSignal): Promise<HttpReply & { via: 'backend' | 'direct' }> {
-  const t0 = Date.now();
   if (t.viaBackend && t.backendSend) {
-    const r = await t.backendSend({ method: req.method, url: req.url, headers: req.headers, body: req.body ?? null, timeout: req.timeoutS, follow_redirects: true, verify_tls: true }, signal);
-    const headers: Record<string, string> = {};
-    for (const [k, v] of (r.headers ?? []) as [string, string][]) { const key = k.toLowerCase(); headers[key] = headers[key] ? `${headers[key]}, ${v}` : v; }
-    return { status: r.status, statusText: r.status_text ?? '', headers, body: decodeB64(r.body ?? ''), ms: r.elapsed_ms ?? Date.now() - t0, via: 'backend' };
+    const r = await sendThroughProxy(t.backendSend, req, signal);
+    return { status: r.status, statusText: r.statusText, headers: r.headers, body: r.body, ms: r.ms, via: 'backend' };
   }
+  const t0 = Date.now();
   const f = t.fetch ?? fetch;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), req.timeoutS * 1000);
   signal.addEventListener('abort', () => ctl.abort());
   let res: Response;
   try {
-    res = await f(req.url, { method: req.method, headers: req.headers, body: req.body, signal: ctl.signal });
+    // A browser cannot skip TLS checks; redirects it can leave unfollowed (the reply is then opaque).
+    res = await f(req.url, { method: req.method, headers: req.headers, body: req.body, redirect: req.followRedirects === false ? 'manual' : 'follow', signal: ctl.signal });
   } catch (e) {
     if (signal.aborted) throw e;
     if (ctl.signal.aborted) throw new Error(`No reply within ${req.timeoutS} seconds.`);
@@ -151,5 +152,6 @@ export async function sendHttp(req: BuiltRequest, t: Transport, signal: AbortSig
   } finally { clearTimeout(timer); }
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+  if (res.type === 'opaqueredirect') return { status: 302, statusText: 'Redirect (not followed; the browser hides where it points)', headers, body: '', ms: Date.now() - t0, via: 'direct' };
   return { status: res.status, statusText: res.statusText, headers, body: await res.text(), ms: Date.now() - t0, via: 'direct' };
 }
