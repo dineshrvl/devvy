@@ -1,8 +1,11 @@
+import { inHost } from '~/platform/host';
+
 /** Plain-language explanation for a getUserMedia failure. */
-export function cameraError(err: unknown): { title: string; hint: string } {
+export function cameraError(err: unknown, inEditor = inHost()): { title: string; hint: string } {
   const name = (err as { name?: string })?.name ?? '';
   switch (name) {
     case 'NotAllowedError': case 'PermissionDeniedError': case 'SecurityError':
+      if (inEditor) return { title: 'VS Code does not allow the camera', hint: 'Extensions cannot use the camera inside the editor. Take the photo with the Devvy desktop app or in a browser.' };
       return { title: 'Camera access was blocked', hint: 'Allow camera access for this app in the browser or system privacy settings, then press Start camera again.' };
     case 'NotFoundError': case 'DevicesNotFoundError': case 'OverconstrainedError':
       return { title: 'No camera was found', hint: 'Connect a camera, or check that it is switched on and not disabled in system settings.' };

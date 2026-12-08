@@ -5,6 +5,7 @@
  * cannot start.
  */
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
+import { inHost } from '~/platform/host';
 
 export interface ScanHit {
   text: string;
@@ -110,8 +111,9 @@ export async function scanImage(source: Blob): Promise<{ hits: ScanHit[]; width:
 }
 
 /** A plain explanation for a camera that would not start. */
-export function cameraError(e: unknown): string {
+export function cameraError(e: unknown, inEditor = inHost()): string {
   const name = (e as { name?: string })?.name ?? '';
+  if ((name === 'NotAllowedError' || name === 'SecurityError') && inEditor) return 'VS Code does not let extensions use the camera. Read the code from a picture or the clipboard instead, or use the camera in the Devvy desktop app or a browser.';
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'Camera access is blocked. Allow the camera for this app in the address bar or in your system privacy settings, then press Start camera again.';
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'No camera was found on this device. You can still read a code from a picture or the clipboard.';
   if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') return 'The camera is in use by another app or could not be started. Close other apps that use it and try again.';

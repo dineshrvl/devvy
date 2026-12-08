@@ -21,6 +21,33 @@ function useSide(): [Side | null, (f: File | null) => void] {
   return [side, load];
 }
 
+/**
+ * The slider stage is its own component so that it is measured when it first appears: it is only shown once both
+ * images are in, after the view's first render (measuring from the view itself left it at 0 x 0, a blank stage).
+ */
+function SliderStage({ a, b, pos, setPos }: { a: Side; b: Side; pos: number; setPos: (v: number) => void }) {
+  const stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null);
+  const fit = useFit(stage, a.w, a.h, 16);
+  const drag = (e: React.PointerEvent) => {
+    const r = frame.current?.getBoundingClientRect();
+    if (r) setPos(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)));
+  };
+  return (
+    <div ref={stage} className="checker flex h-full items-center justify-center overflow-hidden">
+      <div ref={frame} style={{ width: fit.width, height: fit.height }} className="relative cursor-ew-resize touch-none select-none overflow-hidden shadow-lg"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); }} onPointerMove={(e) => e.buttons === 1 && drag(e)}>
+        <img src={b.url} alt="After" draggable={false} className="absolute inset-0 h-full w-full" />
+        <img src={a.url} alt="Before" draggable={false} className="absolute inset-0 h-full w-full" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
+        <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" style={{ left: `${pos}%` }}>
+          <div className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-md"><Icon name="ChevronsLeftRight" size={14} /></div>
+        </div>
+        <span className={cn('absolute left-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-2xs text-white', pos < 12 && 'opacity-0')}>Before</span>
+        <span className={cn('absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-2xs text-white', pos > 88 && 'opacity-0')}>After</span>
+      </div>
+    </div>
+  );
+}
+
 export default function CompareView(_: ToolViewProps) {
   const [a, setA] = useSide(), [b, setB] = useSide();
   const [mode, setMode] = useState<Mode>('slider');
@@ -29,8 +56,6 @@ export default function CompareView(_: ToolViewProps) {
   const [tol, setTol] = useState(0);
   const [diff, setDiff] = useState<{ canvas: HTMLCanvasElement; share: number } | null>(null);
   const [version, setVersion] = useState(0);
-  const stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null);
-  const fit = useFit(stage, a?.w ?? 0, a?.h ?? 0, 16);
 
   useEffect(() => {
     if (mode !== 'diff' || !a || !b) return;
@@ -47,10 +72,6 @@ export default function CompareView(_: ToolViewProps) {
     return () => { stale = true; };
   }, [mode, a, b, boost, tol]);
 
-  const drag = (e: React.PointerEvent) => {
-    const r = frame.current?.getBoundingClientRect();
-    if (r) setPos(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)));
-  };
   const sameSize = a && b && a.w === b.w && a.h === b.h;
   const info = useMemo(() => (s: Side | null) => (s ? `${s.w} x ${s.h} px, ${formatBytes(s.file.size)}` : ''), []);
   const swap = () => { const fa = a?.file ?? null, fb = b?.file ?? null; setA(fb); setB(fa); };
@@ -84,18 +105,7 @@ export default function CompareView(_: ToolViewProps) {
         {!a || !b || mode === 'side' ? (
           <div className="flex h-full divide-x divide-line">{slot('Before', a, setA)}{slot('After', b, setB)}</div>
         ) : mode === 'slider' ? (
-          <div ref={stage} className="checker flex h-full items-center justify-center overflow-hidden">
-            <div ref={frame} style={{ width: fit.width, height: fit.height }} className="relative cursor-ew-resize touch-none select-none overflow-hidden shadow-lg"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); }} onPointerMove={(e) => e.buttons === 1 && drag(e)}>
-              <img src={b.url} alt="After" draggable={false} className="absolute inset-0 h-full w-full" />
-              <img src={a.url} alt="Before" draggable={false} className="absolute inset-0 h-full w-full" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
-              <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" style={{ left: `${pos}%` }}>
-                <div className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-md"><Icon name="ChevronsLeftRight" size={14} /></div>
-              </div>
-              <span className={cn('absolute left-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-2xs text-white', pos < 12 && 'opacity-0')}>Before</span>
-              <span className={cn('absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-2xs text-white', pos > 88 && 'opacity-0')}>After</span>
-            </div>
-          </div>
+          <SliderStage a={a} b={b} pos={pos} setPos={setPos} />
         ) : (
           <CanvasStage source={diff?.canvas ?? null} version={version} checker={false} className="bg-black" />
         )}

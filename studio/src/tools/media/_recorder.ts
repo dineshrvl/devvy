@@ -1,4 +1,5 @@
 /** Pure helpers for the recorder screen. */
+import { inHost } from '~/platform/host';
 export type RecKind = 'screen' | 'webcam' | 'voice';
 
 export const KIND_BY_SLUG: Record<string, RecKind> = { 'screen-recorder': 'screen', 'webcam-recorder': 'webcam', 'voice-recorder': 'voice' };
@@ -43,11 +44,13 @@ export function missingApi(kind: RecKind, env: { mediaDevices?: { getUserMedia?:
 }
 
 /** A plain-language message for a getUserMedia / getDisplayMedia / MediaRecorder failure. */
-export function explainError(err: unknown, kind: RecKind): string {
+export function explainError(err: unknown, kind: RecKind, inEditor = inHost()): string {
   const name = (err as { name?: string })?.name ?? '';
   const what = SOURCE[kind];
   switch (name) {
     case 'NotAllowedError': case 'PermissionDeniedError': case 'SecurityError':
+      // VS Code's web views never get the camera, microphone or screen, so there is no setting the user could change.
+      if (inEditor) return `VS Code does not let extensions use ${what}, so this cannot record inside the editor. Record with the Devvy desktop app or in a browser; you can then open the file here to trim or convert it.`;
       return kind === 'screen'
         ? 'Screen sharing was cancelled or blocked. Press Start again and pick a screen, window or tab. On macOS, also allow screen recording for this app in System Settings, Privacy & Security.'
         : `Permission to use ${what} was denied. Allow it for this app in the browser's site settings (or in System Settings, Privacy & Security), then press Start again.`;
