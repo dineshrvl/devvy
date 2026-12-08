@@ -10,7 +10,7 @@ import { readSpreadsheet } from '@/sheet/xlsx-read';
 import { followSheetRename, renameSheetInFormula, sheetRef } from '@/sheet/engine';
 import { withAstralCharacters } from '@/sheet/xml-chars';
 import { createGridForTests as create, loadEngineForTests, sheetsNow, wait } from './_sheet-harness';
-import { OPENPYXL_FIXTURE } from './_sheet-openpyxl-fixture';
+import { OPENPYXL_FIXTURE, XLS_FIXTURE } from './_sheet-openpyxl-fixture';
 
 const w = window as any;
 const fixture = () => Uint8Array.from(atob(OPENPYXL_FIXTURE), (c) => c.charCodeAt(0));
@@ -119,6 +119,30 @@ describe('an .xlsx written by openpyxl', () => {
     expect(back.SheetNames[1]).toBe('Renamed Q2');
     expect(back.Sheets.Sales.B8).toMatchObject({ f: "'Renamed Q2'!B2*2", v: 42 });
     expect(back.Sheets.Sales.B9.f).toBe("'Bob''s'!A1+1");
+  }, 30_000);
+});
+
+describe('an old .xls (Excel 97-2003, written by LibreOffice)', () => {
+  it('opens with its values, formats, formulas and sheets, and Save writes a new .xlsx without losing them', async () => {
+    const xls = Uint8Array.from(atob(XLS_FIXTURE), (c) => c.charCodeAt(0));
+    const opened = openWorkbook(xls, 'rich.xls');
+    expect(opened.format).toBeNull();                                       // never written back as .xls
+    expect(opened.warnings.join(' ')).toMatch(/\.xls cannot be written back/);
+    await create(opened.sheets);
+    w.luckysheet.setCellValue(1, 1, 2000, { order: 0 });                   // B2
+    await wait(150);
+    const back = reread(serializeWorkbook(sheetsNow(), 'xlsx', { names: opened.names }) as Uint8Array);
+    expect(back.SheetNames).toEqual(['Sales', 'Q2 Data', "Bob's", 'Hidden']);
+    expect(back.Workbook?.Sheets?.[3]?.Hidden).toBeTruthy();
+    const s = back.Sheets.Sales;
+    expect(s.E2.v).toBe(EMOJI_TEXT);
+    expect(s.E3.v).toBe('00123');
+    expect(s.B2).toMatchObject({ v: 2000 });
+    expect(s.B2.w).toBe('$2,000.00');
+    expect(s.B7).toMatchObject({ f: 'SUM(B2:B5)', v: 2000 - 987.25 + 1000000 });
+    expect(s.B8).toMatchObject({ f: "'Q2 Data'!B2*2", v: 42 });
+    expect(s.B9).toMatchObject({ f: "'Bob''s'!A1+1", v: 42 });
+    expect(s['!merges']).toEqual([{ s: { r: 9, c: 0 }, e: { r: 9, c: 2 } }]);
   }, 30_000);
 });
 
