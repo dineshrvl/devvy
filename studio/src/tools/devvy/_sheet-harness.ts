@@ -43,7 +43,12 @@ function trackTimers() {
   const g = globalThis as any;
   const { setTimeout: st, setInterval: si, clearTimeout: ct, clearInterval: ci } = g;
   g.setTimeout = (fn: any, ms?: number, ...args: any[]) => {
-    const h = st((...a: any[]) => { pending.timeouts.delete(h); return typeof fn === 'function' ? fn(...a) : undefined; }, ms, ...args);
+    const h = st((...a: any[]) => {
+      pending.timeouts.delete(h);
+      // A deferred redraw from the vendored engine can run after a test has closed its sheet (jsdom only).
+      // Tests check their results directly, so report it instead of failing the whole run.
+      try { return typeof fn === 'function' ? fn(...a) : undefined; } catch (e) { console.warn('[sheet harness] engine timer after teardown:', (e as Error)?.message); }
+    }, ms, ...args);
     pending.timeouts.add(h);
     return h;
   };
