@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { allEntries, allTools, findEntry, type Entry } from '~/core/registry';
+import { allEntries, findEntry, isListed, listedTools, type Entry } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { FUNCTIONS, focusLabel, functionsOf, inFocus, type FunctionId } from '~/core/functions';
 import { useStore } from '~/state/store';
@@ -13,7 +13,7 @@ const catOf = (t: Tool) => CATEGORIES.find((c) => c.id === t.category);
 export function Home() {
   const s = useStore();
   const focus = s.focus;
-  const tools = useMemo(() => allTools(), [s.userTools]);
+  const tools = useMemo(() => listedTools(), [s.userTools, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => tools.filter((t) => inFocus(t, focus)), [tools, focus]);
   const perFn = useMemo(() => new Map(FUNCTIONS.map((f) => [f.id, tools.filter((t) => functionsOf(t).includes(f.id)).length])), [tools]);
   const cats = useMemo(() => CATEGORIES.map((c) => {
@@ -21,7 +21,7 @@ export function Home() {
     return { c, screens: list.length, n: list.reduce((k, t) => k + toolCount(t), 0), top: list.slice(0, 3) };
   }).filter((x) => x.screens), [shown]);
   const tray = useMemo(() => [...shown].sort((a, b) => CATEGORIES.findIndex((c) => c.id === a.category) - CATEGORIES.findIndex((c) => c.id === b.category) || a.name.localeCompare(b.name)), [shown]);
-  const quick = [...new Set([...s.favorites, ...s.recents])].map((x) => findEntry(x)).filter(Boolean).slice(0, 8) as Entry[];
+  const quick = [...new Set([...s.favorites, ...s.recents])].map((x) => findEntry(x)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 8);
   const toggle = (f: FunctionId) => s.set({ focus: focus.includes(f) ? focus.filter((x) => x !== f) : [...focus, f], focusAsked: true });
   const firstRun = !s.focusAsked && !focus.length;
 
@@ -32,7 +32,7 @@ export function Home() {
           <Logo size={32} />
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-semibold tracking-tight">Devvy Studio</h1>
-            <p className="text-xs text-fg-muted">{allEntries().length.toLocaleString()} tools in {tools.length} screens. Private by default, backend-powered when you need more.</p>
+            <p className="text-xs text-fg-muted">{allEntries().filter((e) => isListed(e.tool)).length.toLocaleString()} tools in {tools.length} screens. Private by default, backend-powered when you need more.</p>
           </div>
         </div>
         <button type="button" onClick={() => s.set({ paletteOpen: true })}

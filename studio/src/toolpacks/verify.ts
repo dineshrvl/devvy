@@ -136,6 +136,18 @@ function importKey(pub: string): Promise<CryptoKey> {
 }
 
 /**
+ * Whether `sig` is a valid Ed25519 signature by `pub` (base64url raw key) over `context + body`.
+ * Shared with signed tool policies (access/signed.ts), which use the same company key.
+ */
+export async function verifySigned(pub: string, context: string, body: Uint8Array, sig: Uint8Array): Promise<boolean> {
+  const ctx = new TextEncoder().encode(context);
+  const msg = new Uint8Array(ctx.length + body.length);
+  msg.set(ctx); msg.set(body, ctx.length);
+  try { return await crypto.subtle.verify({ name: 'Ed25519' }, await importKey(pub), sig as BufferSource, msg as BufferSource); }
+  catch { return false; }
+}
+
+/**
  * Verify a pack token and return its checked body. Public packs need a Devvy key, org packs a key
  * the user added. Throws PackError on a bad signature, unknown key, wrong type or invalid body.
  * Plan rules are separate (see rules.ts): verification says only who published it.

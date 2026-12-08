@@ -5,6 +5,7 @@
  * A headless runner (command line, MCP server) would provide its own host with the same shape.
  */
 import { findEntry } from '~/core/registry';
+import { blockedById } from '~/access/runtime';
 import type { Mode, Tool } from '~/core/types';
 import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
@@ -40,6 +41,7 @@ export const appCatalog: Catalog = {
   mode: findMode,
   workflow: (id: string): Workflow | undefined => useWorkflows.getState().list.find((w) => w.id === id),
   savedRequests,
+  blocked: blockedById,
 };
 
 /** Send through the backend; when it is not running, try the browser directly (works where the server allows CORS). */

@@ -13,11 +13,32 @@ import { RestartEngine } from './RestartEngine';
 import { THEMES, type ThemeDef } from '~/state/themes';
 import { cn } from '~/lib/util';
 import { isSingleToolView, request } from '~/platform/host';
+import { MyToolsManager } from './MyTools';
+import { AccessSettings } from '~/access/AccessSettings';
+import { activeRole } from '~/access/policy';
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
   ['Toggle sidebar', ['⌘', 'B']], ['Close tab', ['⌥', 'W']], ['Settings', ['⌘', ',']],
 ];
+
+/** A page of Settings in a dialog of its own, over the Settings dialog (My tools, Tool access). */
+export function SettingsPage({ title, open, onOpenChange, children }: { title: string; open: boolean; onOpenChange: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[72] bg-black/40 animate-in fade-in-0" />
+        <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[73] w-[min(680px,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+          <div className="flex h-11 items-center justify-between border-b border-line pl-4 pr-2">
+            <Dialog.Title className="text-[13px] font-semibold">{title}</Dialog.Title>
+            <Dialog.Close asChild><IconButton label="Close" icon="X" /></Dialog.Close>
+          </div>
+          <div className="max-h-[75vh] overflow-auto p-4 scroll-thin">{children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
 
 export function Settings() {
   const s = useStore();
@@ -51,6 +72,9 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
   const single = isSingleToolView();
   const [licences, setLicences] = useState(false);
   const openLicences = onLicences ?? (() => setLicences(true));
+  const [page, setPage] = useState<'tools' | 'access' | null>(null);
+  const userTools = useStore((x) => x.userTools.length);
+  const role = activeRole(s.access);
   return (<>
     {!onLicences && <Licences open={licences} onOpenChange={setLicences} />}
     <ThemePicker />
@@ -70,6 +94,14 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
       <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
     </Row>}
+    {!single && <Row title="My tools" hint={`${userTools ? `${userTools} tool${userTools === 1 ? '' : 's'} of your own` : 'Scripts, your own HTTP services and web apps'}, stored on this device.`}>
+      <Button onClick={() => setPage('tools')}><Icon name="Hammer" size={13} />Manage</Button>
+    </Row>}
+    {!single && <Row title="Tool access" hint={`Active role: ${role.name}${s.access.lock ? ', locked' : ''}. Turn tools off by role (Pro).`}>
+      <Button onClick={() => setPage('access')}><Icon name="ShieldCheck" size={13} />Manage</Button>
+    </Row>}
+    {!single && <SettingsPage title="My tools" open={page === 'tools'} onOpenChange={(v) => setPage(v ? 'tools' : null)}><MyToolsManager variant="settings" /></SettingsPage>}
+    {!single && <SettingsPage title="Tool access" open={page === 'access'} onOpenChange={(v) => setPage(v ? 'access' : null)}><AccessSettings /></SettingsPage>}
     {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
       <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
     </Row>}

@@ -19,13 +19,13 @@ describe('user tools', () => {
     const [got] = importTools(exportTools([def]), [def.id]);
     expect(got.id).not.toBe(def.id);
     expect(got.name).toBe('Shared');
-    expect(got.allowNetwork).toBeUndefined();
-    expect(got.allowSecrets).toBeUndefined();
+    expect(got.allowNetwork).toBe(false);
+    expect(got.allowSecrets).toBe(false);
     expect(got.code).toBe(def.code);
   });
   it('rejects files that are not tool exports, with a readable message', () => {
     expect(() => importTools('{nope')).toThrow('not valid JSON');
-    expect(() => importTools('{"tools":[]}')).toThrow('not a Devvy Studio tools file');
+    expect(() => importTools('{"tools":[]}')).toThrow('not a Devvy tool file');
     expect(() => importTools(JSON.stringify({ kind: 'devvy-studio-tools', version: 1, tools: [{ name: 'x' }] }))).toThrow('incomplete');
   });
   it('drops malformed options instead of failing', () => {

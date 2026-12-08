@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
-import { allEntries, findEntry, searchEntries, type Entry } from '~/core/registry';
+import { findEntry, isListed, searchEntries, type Entry } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { useStore } from '~/state/store';
 import { Icon, Kbd } from '~/components/ui';
@@ -15,8 +15,9 @@ export function Palette() {
   const favorites = useStore((s) => s.favorites);
   const [q, setQ] = useState('');
   useEffect(() => { if (open) setQ(''); }, [open]);
-  const hits = useMemo(() => searchEntries(q, 60), [q]);
-  const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter(Boolean).slice(0, 12) as Entry[], [favorites, recents, open]);
+  const access = useStore((s) => s.access);
+  const hits = useMemo(() => searchEntries(q, 60), [q, access]); // eslint-disable-line react-hooks/exhaustive-deps
+  const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 12), [favorites, recents, open, access]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (slug: string, newTab = false) => { openEntry(slug, { newTab }); set({ paletteOpen: false }); };
   const request = () => { set({ paletteOpen: false }); useRequestTool.getState().show(q); };
   const RequestRow = () => (

@@ -12,6 +12,7 @@ import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type Hos
 import { engine } from './engine';
 import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
+import { readRule, type ToolAccessRule } from './access';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -20,6 +21,9 @@ let indexHtmlCache: string | undefined;
 const liveHosts = new Set<AppHost>();
 
 export class AppHost implements vscode.Disposable {
+  /** Told when the app sends the active role's tool access rule (extension.ts keeps it, access.ts). */
+  static onToolAccess: ((rule: ToolAccessRule) => void) | undefined;
+
   private ready = false;
   private queue: ToApp[] = [];
   private readonly files = new Map<string, vscode.Uri>();
@@ -244,8 +248,15 @@ export class AppHost implements vscode.Disposable {
         await vscode.commands.executeCommand('devvy.openTool', slug);
         return { ok: true };
       }
+      case 'setToolAccess': {
+        // The app's tool access by role changed or it started: filter what the extension lists.
+        const rule = readRule(params);
+        if (!rule) throw new Error('Not a tool access rule.');
+        AppHost.onToolAccess?.(rule);
+        return { ok: true };
+      }
       case 'openPanel': {
-        // Settings, or one of its sections ('variables', 'connections', 'cloud').
+        // Settings, or one of its sections ('variables', 'connections', 'cloud', 'tools', 'access').
         const panel = String(params.panel ?? '');
         if (panel !== 'settings' && !(SETTINGS_SECTIONS as readonly string[]).includes(panel)) throw new Error('No such page.');
         await vscode.commands.executeCommand('devvy.openTool', panel === 'settings' ? '@settings' : `@settings/${panel}`);

@@ -28,8 +28,8 @@ export function makeNonce(): string {
 
 /**
  * The policy. The app runs user code in its playgrounds and formula engine (eval), compiles
- * WebAssembly codecs, starts workers from blobs, and its API client calls any URL the user types,
- * so those are allowed; everything else is limited to the extension's own files.
+ * WebAssembly codecs, starts workers from blobs, its API client calls any URL the user types, and
+ * web app tools frame the user's own app, so those are allowed; everything else is limited to the extension's own files.
  */
 export function contentSecurityPolicy(cspSource: string, nonce: string, backendUrl?: string): string {
   const backend = backendUrl ? ` ${originOf(backendUrl)}` : '';
@@ -42,7 +42,8 @@ export function contentSecurityPolicy(cspSource: string, nonce: string, backendU
     `font-src ${cspSource} data:`,
     `media-src ${cspSource} data: blob:`,
     `connect-src ${cspSource} data: blob: https: http: ws: wss:${backend}`,
-    `frame-src ${cspSource} blob: data:`,
+    // https and this computer's http: web app tools (custom tools that show the user's own app in a sandboxed frame).
+    `frame-src ${cspSource} blob: data: https: http://localhost:* http://127.0.0.1:*`,
     `child-src ${cspSource} blob: data:`,
     `form-action 'none'`,
     `base-uri ${cspSource}`,

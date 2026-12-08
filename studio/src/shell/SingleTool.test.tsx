@@ -68,7 +68,7 @@ describe('one tool in an editor tab (VS Code tool tabs)', () => {
   it('shows Settings with variables, connections and cloud accounts as its sections', async () => {
     await startToolTab('@settings');
     const nav = host.querySelector('nav[aria-label="Settings"]')!;
-    expect([...nav.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['General', 'Variables', 'Connections', 'Cloud accounts']);
+    expect([...nav.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['General', 'Variables', 'Connections', 'Cloud accounts', 'My tools', 'Tool access']);
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('General');
     expect(host.textContent).not.toMatch(/Reset workspace/);
     expect(host.textContent).not.toMatch(/Environments and variables/);

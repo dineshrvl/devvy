@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as ContextMenu from '@radix-ui/react-context-menu';
-import { allEntries, allTools, findEntry, searchEntries, type Entry } from '~/core/registry';
+import { findEntry, isListed, listedTools, searchEntries, type Entry } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { useStore, type Pane, type Tab } from '~/state/store';
 import { Badge, Empty, Icon, IconButton, Kbd, Select, TextInput, Tip } from '~/components/ui';
@@ -135,8 +135,8 @@ function ToolsPane() {
   const s = useStore();
   const [q, setQ] = useState('');
   const follow = s.treeFocus && s.focus.length > 0;
-  const groups = useMemo(() => CATEGORIES.map((c) => ({ c, tools: allTools().filter((t) => t.category === c.id && (!follow || inFocus(t, s.focus))).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [s.userTools, follow, s.focus]);
-  const hits = useMemo(() => searchEntries(q, 80), [q]);
+  const groups = useMemo(() => CATEGORIES.map((c) => ({ c, tools: listedTools().filter((t) => t.category === c.id && (!follow || inFocus(t, s.focus))).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [s.userTools, follow, s.focus, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hits = useMemo(() => searchEntries(q, 80), [q, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="p-2">
@@ -185,7 +185,9 @@ function ToolsPane() {
 }
 
 function SlugList({ slugs, empty }: { slugs: string[]; empty: React.ReactNode }) {
-  const list = slugs.map((sl) => findEntry(sl)).filter(Boolean) as Entry[];
+  useStore((s) => s.access);
+  // Favourites and recents skip tools turned off for the active role (access/runtime.ts).
+  const list = (slugs.map((sl) => findEntry(sl)).filter(Boolean) as Entry[]).filter((e) => isListed(e.tool));
   if (!list.length) return <>{empty}</>;
   return <div className="min-h-0 flex-1 overflow-auto p-2 scroll-thin">{list.map((e) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.slug !== e.tool.id ? e.tool.name : undefined} />)}</div>;
 }

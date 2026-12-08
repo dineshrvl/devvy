@@ -100,6 +100,17 @@ Add company pack key, then import the file or a URL. Org packs verify only again
 (never Devvy's), and are accepted and active only on Enterprise (`custom-tools`). Removing a key
 removes the packs it signed. Org packs are not auto-updated yet: import a newer version.
 
+## Signed tool policies (Enterprise)
+
+The same company key signs **tool policies**: which tools each role may use on a device (Settings >
+Tool access). A signed policy is applied locked and only a newer edition signed with the same key
+replaces it. See [Tool access](guide/tool-access.md) and `backend/scripts/sign_toolpolicy.py`; the
+signature uses its own context, `devvy-studio-toolpolicy-v1.`, so a policy can never pass as a pack.
+
+Custom tools that people make themselves in the Tool Builder use a different, unsigned file format
+(devvy-tool, [Custom tools](guide/custom-tools.md)); a company that wants to give everyone the same
+tools, without each person importing a file, ships them as an org pack instead.
+
 ## Development
 
 `VITE_TOOLPACK_DEV_KEYS='{"kid":"<public key>"}'` adds trusted keys in a dev server (ignored by

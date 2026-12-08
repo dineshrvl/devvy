@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { loadCore, type CategoryInfo, type EntryInfo } from './core';
 import { FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, pushRecent, screenEntry, setFavorite, toolContext } from './browse';
+import { ACCESS_KEY, allowedOnly, roleAllows, type ToolAccessRule } from './access';
 import { treeIcon } from './toolPanel';
 
 /** Categories for a core without categories() (the names the app uses). */
@@ -31,6 +32,15 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
 
   get favorites(): string[] { return this.context.globalState.get<string[]>(FAVORITES_KEY, []); }
   get recent(): string[] { return this.context.globalState.get<string[]>(RECENT_OPENED_KEY, []); }
+  /** The active role's tool access rule, as the app last sent it (access.ts). */
+  get access(): ToolAccessRule | undefined { return this.context.globalState.get<ToolAccessRule>(ACCESS_KEY); }
+
+  /** Keep the rule the app sent and list only what it allows. */
+  async setAccess(rule: ToolAccessRule) {
+    if (JSON.stringify(rule) === JSON.stringify(this.access)) return;
+    await this.context.globalState.update(ACCESS_KEY, rule);
+    this.changed.fire(undefined);
+  }
 
   async setFavorite(tool: string, on: boolean) {
     await this.context.globalState.update(FAVORITES_KEY, setFavorite(this.favorites, tool, on));
@@ -63,7 +73,8 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
   }
 
   getChildren(node?: Node): Node[] {
-    const tools = this.load();
+    const access = this.access;
+    const tools = allowedOnly(access, this.load());
     const favs = new Set(this.favorites);
     if (!node) {
       const counts = new Map<string, number>();
@@ -76,7 +87,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     if (node.kind === 'section') {
       const all = loadCore().entries();
       const ids = node.id === 'favorites' ? this.favorites : this.recent;
-      return ids.map((id) => screenEntry(all, id)).filter((e): e is EntryInfo => !!e).map((e) => this.row(e, node.id, favs));
+      return ids.map((id) => screenEntry(all, id)).filter((e): e is EntryInfo => !!e && roleAllows(access, e)).map((e) => this.row(e, node.id, favs));
     }
     if (node.kind === 'category') {
       return tools.filter((t) => t.category === node.cat.id).sort((a, b) => a.name.localeCompare(b.name)).map((e) => this.row(e, node.cat.id, favs));

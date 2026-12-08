@@ -29,6 +29,8 @@ export interface Catalog {
   workflow(id: string): Workflow | undefined;
   /** Requests saved in the API client, for the Saved API request step. */
   savedRequests?(): { id: string; name: string; method: string; url: string; collectionName: string }[];
+  /** Why a tool is turned off for the device's role (access/runtime.ts), or null. */
+  blocked?(toolId: string): string | null;
 }
 
 /** The API client's answer for a saved request (see src/legacy/apitools/engine.ts, sendSavedRequest). */

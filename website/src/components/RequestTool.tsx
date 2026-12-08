@@ -28,7 +28,7 @@ function readPrefill(): { tool: string; detail: string; plan: PlanId | null; fro
 const WHY = [
   { icon: Lightbulb, text: 'Requirements change and new file formats appear. A toolkit that stops growing goes stale.' },
   { icon: PackageCheck, text: 'So we keep shipping tools. They arrive in the app as signed tool packs, with no reinstall.' },
-  { icon: FileCode2, text: 'Missing one? Tell us what it should do. Or write it yourself with the free tool builder.' },
+  { icon: FileCode2, text: 'Missing one? Tell us what it should do. Or build it yourself with the tool builder in Pro.' },
 ];
 
 const PER_PLAN = [

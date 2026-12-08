@@ -10,18 +10,24 @@ export const RECENT_OPENED_KEY = 'devvy.recentlyOpenedTools';
 export const RECENT_MAX = 10;
 
 /**
- * Settings opens in a tab of its own like a tool. Variables, connections and cloud accounts are
- * sections of it (`@settings/<section>`), not tools: they configure the tools rather than being one.
+ * Settings opens in a tab of its own like a tool. Variables, connections, cloud accounts, your own
+ * tools (My tools) and tool access by role are sections of it (`@settings/<section>`), not tools:
+ * they configure the tools rather than being one. The Tool Builder itself stays a tool, opened in a
+ * tab of its own to edit one tool.
  */
 export const PAGES: Record<string, { title: string; icon: string; hue: number }> = {
   '@settings': { title: 'Devvy Settings', icon: 'Settings', hue: 215 },
 };
-export const SETTINGS_SECTIONS = ['variables', 'connections', 'cloud'] as const;
+export const SETTINGS_SECTIONS = ['variables', 'connections', 'cloud', 'tools', 'access'] as const;
 /** Slugs that open a section of Settings: the app's own screens for them, and older page names. */
 const SETTINGS_ALIASES: Record<string, string> = {
   '@variables': '@settings/variables',
   'devvy-connections': '@settings/connections',
   'cloud-connections': '@settings/cloud',
+  // The list of your own tools is managed in Settings; the Tool Builder (tool-builder) edits one.
+  'my-tools': '@settings/tools',
+  '@my-tools': '@settings/tools',
+  'tool-access': '@settings/access',
 };
 /** Tools listed in Settings instead of in the tool browser. */
 export const IN_SETTINGS = (e: EntryInfo) => e.tool === 'devvy-connections' || e.slug === 'cloud-connections';

@@ -7,6 +7,7 @@ import { cleanFocus, type FunctionId } from '~/core/functions';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
 import { hostTool, inHost, isSingleToolView } from '~/platform/host';
 import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
+import { cleanAccess, defaultAccess, type AccessState } from '~/access/policy';
 
 export interface ModeValues { input: Record<string, string>; opt: OptValues }
 export interface Tab {
@@ -23,11 +24,39 @@ export type Pane = 'tools' | 'favorites' | 'recent' | 'collections' | 'variables
 /** Whether the theme on screen is dark or light (see `activeTheme` for which one). */
 export type Theme = 'dark' | 'light';
 
+/** The three kinds of custom tool. A tool saved before kinds existed is a script. */
+export type UserToolKind = 'script' | 'http' | 'webapp';
+/** An HTTP tool: the logic lives in the user's own service (usertools/http.ts). */
+export interface HttpToolSpec {
+  method: string;
+  /** May use {{input}}, {{options.id}} and environment {{variables}}. */
+  url: string;
+  headers: { name: string; value: string }[];
+  /** Request body template, for methods that send one. */
+  body: string;
+  timeoutSeconds: number;
+  /** A JSON path into the reply to show (for example data.items[0].name); empty shows it all. */
+  responsePath?: string;
+  /** Optional JavaScript run in the sandbox on the reply: (response, input, options, vars) → output. */
+  transform?: string;
+}
+/** A web app tool: a standalone tool with its own frontend and backend, shown in a sandboxed frame. */
+export interface WebAppToolSpec {
+  /** https, or http://localhost / 127.0.0.1. */
+  url: string;
+  /** Send devvy:init to the page and take devvy:output back (docs/guide/custom-tools.md). */
+  bridge: boolean;
+}
 export interface UserToolDef {
   id: string; name: string; description: string;
+  /** Missing on tools saved before kinds existed: those are scripts. */
+  kind?: UserToolKind;
   inputLanguage: string; outputLanguage: string;
   options: { id: string; label: string; kind: 'text' | 'number' | 'toggle'; default?: string }[];
+  /** The script's code (kind script). Empty for the other kinds. */
   code: string;
+  http?: HttpToolSpec;
+  webapp?: WebAppToolSpec;
   /** Permissions the owner granted on this device. Never exported. */
   allowSecrets?: boolean;
   allowNetwork?: boolean;
@@ -61,7 +90,11 @@ interface State {
   userTools: UserToolDef[];
   /** What clicking a tool in the side panel does: open a new tab (default) or go to its open tab. Ctrl/Cmd-click does the other. */
   toolClick: 'new' | 'reuse';
+  /** Tool access by role on this device (access/policy.ts). */
+  access: AccessState;
   // not persisted
+  /** The admin lock of tool access was opened with its PIN in this window. */
+  accessUnlocked: boolean;
   backendUp: boolean | null;
   paletteOpen: boolean;
   settingsOpen: boolean;
@@ -133,7 +166,7 @@ export const useStore = create<State>()(
       envs: [{ id: 'default', name: 'Default', vars: [] }], activeEnvId: 'default',
       theme: 'dark', activeTheme: 'dark', appTheme: 'dark', darkTheme: 'dark', lightTheme: 'light',
       focus: [], focusAsked: false, treeFocus: false,
-      pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new',
+      pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new', access: defaultAccess(), accessUnlocked: false,
       backendUp: null, paletteOpen: false, settingsOpen: false, fullscreen: false, editingUserTool: null,
 
       openEntry(slug, opts) {
@@ -221,6 +254,8 @@ export const useStore = create<State>()(
         theme: s.theme, activeTheme: s.activeTheme, appTheme: s.appTheme, darkTheme: s.darkTheme, lightTheme: s.lightTheme,
         focus: s.focus, focusAsked: s.focusAsked, treeFocus: s.treeFocus,
         pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
+        // Kept so a tool's editor tab (VS Code) opens the builder on the tool Settings asked for.
+        editingUserTool: s.editingUserTool, access: s.access,
       }) as unknown as State,
       merge: (persisted, current) => {
         const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
@@ -241,6 +276,10 @@ export const useStore = create<State>()(
           expanded: Array.isArray(p.expanded) ? p.expanded : current.expanded,
           toolClick: p.toolClick === 'reuse' ? 'reuse' : 'new',
           userTools: Array.isArray(p.userTools) ? p.userTools : [],
+          editingUserTool: typeof p.editingUserTool === 'string' ? p.editingUserTool : null,
+          access: cleanAccess(p.access),
+          // Taking state from another window never opens the lock here.
+          accessUnlocked: current.accessUnlocked && JSON.stringify(cleanAccess(p.access).lock) === JSON.stringify(current.access.lock),
         };
       },
     },

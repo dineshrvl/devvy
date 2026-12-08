@@ -1,0 +1,6 @@
+{
+  "_comment": "Made by backend/scripts/sign_toolpolicy.py with a throwaway key, to check the app verifies Python-signed policies. Regenerate: see backend/tests/test_sign_toolpolicy.py.",
+  "kid": "pytest-fixture",
+  "publicKey": "GCRQvYdOrF1TAT_tqxID5kIgyxutRfY46SpOw36NRH4",
+  "token": "eyJhY3RpdmVSb2xlIjoic3VwcG9ydCIsImlkIjoiYWNtZS10b29scyIsImlzc3VlZCI6IjIwMjYtMTItMDgiLCJraWQiOiJweXRlc3QtZml4dHVyZSIsIm5hbWUiOiJBY21lIHJvbGVzIiwib3JnIjoiQWNtZSIsInJvbGVzIjpbeyJpZCI6ImV2ZXJ5b25lIiwibW9kZSI6ImFsbCIsIm5hbWUiOiJFdmVyeW9uZSJ9LHsiY2F0ZWdvcmllcyI6WyJzZWN1cml0eSJdLCJpZCI6InN1cHBvcnQiLCJtb2RlIjoiYmxvY2siLCJuYW1lIjoiU3VwcG9ydCIsInRvb2xzIjpbImp3dCJdfV0sInR5cCI6InRvb2xwb2xpY3kiLCJ2ZXJzaW9uIjoyfQ.9rkt90NcoxJ7pU5v684sWizZvayPhwPDAQoafZUZvPslxHIbEoNOHmSZk1NzmOK4BgCvo-XqDFlbyR6iqJeyBw"
+}

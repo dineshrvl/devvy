@@ -14,6 +14,11 @@ import { isDocumentView } from '~/platform/host';
 import { ToolHost } from './ToolHost';
 import { VariablesPane } from './Variables';
 import { SettingsBody } from './Settings';
+import { MyToolsManager } from './MyTools';
+import { AccessSettings } from '~/access/AccessSettings';
+import { useBlocked } from '~/access/runtime';
+import { getTool } from '~/core/registry';
+import { BlockedTool } from './ToolHost';
 
 const ServiceConnections = lazy(() => import('~/tools/devvy/_views/Connections'));
 const CloudAccounts = lazy(() => import('~/connect/Connections').then((m) => ({ default: m.ConnectionsPanel })));
@@ -23,7 +28,15 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string
   { id: 'variables', label: 'Variables', icon: 'Variable', hint: 'Write {{name}} in any tool input or text option to use a variable of the active environment.' },
   { id: 'connections', label: 'Connections', icon: 'PlugZap', hint: '' },
   { id: 'cloud', label: 'Cloud accounts', icon: 'Cloud', hint: 'Google Drive and Sheets, OneDrive, SharePoint and Dropbox, to open, save and sync documents.' },
+  { id: 'tools', label: 'My tools', icon: 'Hammer', hint: 'Your own tools: scripts, fronts for your own HTTP services and web apps. Edit one to open it in the Tool Builder.' },
+  { id: 'access', label: 'Tool access', icon: 'ShieldCheck', hint: 'Turn tools off by role on this device, with an admin lock. Pro and Enterprise.' },
 ];
+
+/** A section that is a tool of its own (Connections, Cloud accounts) is turned off with it. */
+function Guarded({ tool, children }: { tool: string; children: React.ReactNode }) {
+  const off = useBlocked(getTool(tool));
+  return off ? <BlockedTool reason={off} /> : <>{children}</>;
+}
 
 function SettingsPage() {
   const { section, set } = useSettingsSection();
@@ -49,8 +62,10 @@ function SettingsPage() {
           <Suspense fallback={<div className="p-5 text-xs text-fg-subtle">Loading…</div>}>
             {section === 'general' && <div className="mx-auto max-w-[640px] space-y-5 p-5"><SettingsBody /></div>}
             {section === 'variables' && <div className="mx-auto flex h-full max-w-[760px] flex-col"><VariablesPane /></div>}
-            {section === 'connections' && <div className="h-full"><ServiceConnections tabId="settings-connections" fullscreen={false} /></div>}
-            {section === 'cloud' && <div className="mx-auto max-w-[760px]"><CloudAccounts /></div>}
+            {section === 'connections' && <Guarded tool="devvy-connections"><div className="h-full"><ServiceConnections tabId="settings-connections" fullscreen={false} /></div></Guarded>}
+            {section === 'cloud' && <Guarded tool="cloud-connections"><div className="mx-auto max-w-[760px]"><CloudAccounts /></div></Guarded>}
+            {section === 'tools' && <div className="mx-auto max-w-[760px] p-5"><MyToolsManager variant="settings" /></div>}
+            {section === 'access' && <div className="mx-auto max-w-[760px] p-5"><AccessSettings /></div>}
           </Suspense>
         </div>
       </main>

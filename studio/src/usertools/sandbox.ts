@@ -6,21 +6,25 @@
  * It cannot reach the app's DOM, storage, variables it was not given, or files.
  * A run that takes too long is terminated.
  */
-export interface SandboxInput { input: string; options: Record<string, unknown>; vars: Record<string, string> }
+export interface SandboxInput {
+  input: string; options: Record<string, unknown>; vars: Record<string, string>;
+  /** An HTTP tool's reply, for its post-processing step (usertools/http.ts). */
+  response?: unknown;
+}
 
 const frameDoc = (allowNetwork: boolean) => `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src ${allowNetwork ? 'https: http:' : "'none'"};">
 </head><body><script>
 const workerSrc = \`
 self.onmessage = async (e) => {
-  const { code, input, options, vars } = e.data;
+  const { code, input, options, vars, response } = e.data;
   const logs = [];
   const fmt = (a) => a.map((x) => { try { return typeof x === 'string' ? x : JSON.stringify(x); } catch { return String(x); } }).join(' ');
   const console = { log: (...a) => logs.push(fmt(a)), info: (...a) => logs.push(fmt(a)), warn: (...a) => logs.push('warn: ' + fmt(a)), error: (...a) => logs.push('error: ' + fmt(a)) };
   try {
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const fn = new AsyncFunction('input', 'options', 'vars', 'console', code);
-    const value = await fn(input, options, vars, console);
+    const fn = new AsyncFunction('input', 'options', 'vars', 'console', 'response', code);
+    const value = await fn(input, options, vars, console, response);
     let out;
     if (typeof value === 'string') out = { text: value, json: false };
     else if (value === undefined) out = { text: '', json: false };

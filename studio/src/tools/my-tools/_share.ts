@@ -1,10 +1,10 @@
 /**
  * Import and export for the Tool Builder. The file format and its rules live in
- * ~/usertools/convert (shared with the sidebar's My tools pane); this adds what the builder
+ * ~/usertools/format (devvy-tool format 1, shared with the sidebar's My tools pane); this adds what the builder
  * needs around them: merging an imported file into the saved tools and naming the download.
  */
 import type { UserToolDef } from '~/state/store';
-import { exportTools, importTools } from '~/usertools/convert';
+import { exportTools, importTools } from '~/usertools/format';
 
 export interface ImportResult {
   /** The full list to save: the existing tools, unchanged, followed by the imported ones. */
