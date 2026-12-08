@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import tool from './excel-tools';
+import { replaceAcrossRuns } from './_excelPkg';
 import { asFile, filesOf, part, run } from './_testkit';
 import { D_2024_03_31, grid, makeXlsx, partText, readXlsx, XLSX } from './_excelTestkit';
 
@@ -105,6 +106,15 @@ describe('data shaping', () => {
 
 describe('edits inside the package', () => {
   const withFormulas = () => makeXlsx({ Calc: [['Item', 'Qty', 'Twice'], ['Acme Ltd.', 2, { t: 'n', v: 4, f: 'B2*2' }], ['Acme Ltd.', 3, { t: 'n', v: 6, f: 'SUM(B2:B3)+1' }]], Other: [['Ltd. is here'], [{ t: 's', v: 'x', f: 'Calc!A2' }]] }, 'calc.xlsx');
+  it('replaces in rich text match by match, so one match across runs does not merge the cell', () => {
+    // "World" is split over runs twice; "Hi" sits inside one run.
+    expect(replaceAcrossRuns(['Hi Wo', 'rld and Wo', 'rld!'], /World/g, 'Earth')).toEqual(['Hi Earth', ' and Earth', '!']);
+    expect(replaceAcrossRuns(['Hi ', 'bold', ' Hi'], /Hi/g, 'Yo')).toEqual(['Yo ', 'bold', ' Yo']);
+    expect(replaceAcrossRuns(['ab', 'cd'], /(b)(c)/g, '$2$1')).toEqual(['acb', 'd']);
+    expect(replaceAcrossRuns(['a', 'b'], /x*/g, '-')).toEqual(['-a', '-b-']);
+    expect(['a', 'b'].join('').replace(/x*/g, '-')).toBe('-a-b-');
+    expect(replaceAcrossRuns(['cost: ', '5'], /\d/g, '$$')).toEqual(['cost: ', '$']);
+  });
   it('find and replace keeps the rest of the file', async () => {
     const out = await run(tool, 'xlsx-find-replace', { file: [withFormulas()] }, { find: 'Ltd\\.?$', replace: 'Limited', regex: true });
     const wb = await book(out);

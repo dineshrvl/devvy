@@ -22,6 +22,36 @@ export function buildPattern(o: ReplaceOpts): RegExp {
   try { return new RegExp(src, o.matchCase ? 'gu' : 'giu'); } catch (e) { throw new Error(`The pattern is not a valid regular expression: ${(e as Error).message}`); }
 }
 /** Replace text in every text cell (shared and inline strings) and, when asked, inside formulas. Returns counts. */
+/** $1, $<name>, $& and $$ in a replacement, as String.replace expands them. */
+const expandMatch = (to: string, m: RegExpExecArray) =>
+  to.replace(/\$(\$|&|(\d{1,2})|<([^>]+)>)/g, (all, a: string, n: string | undefined, name: string | undefined) => (a === '$' ? '$' : a === '&' ? m[0] : n !== undefined ? (+n > 0 && +n < m.length ? m[+n] ?? '' : all) : m.groups?.[name!] ?? ''));
+
+/**
+ * Replace every match of `re` in the text of several runs read as one. Text outside the matches stays in its run;
+ * each replacement goes into the run where its match starts, and the rest of that match is taken out of the following runs.
+ */
+export function replaceAcrossRuns(runs: string[], re: RegExp, rep: string): string[] {
+  const text = runs.join('');
+  const hits: { start: number; end: number; out: string }[] = [];
+  re.lastIndex = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    hits.push({ start: m.index, end: m.index + m[0].length, out: expandMatch(rep, m) });
+    if (!m[0]) re.lastIndex++;
+    if (!re.global) break;
+  }
+  const out = runs.map(() => '');
+  let k = 0, runEnd = runs[0]?.length ?? 0, h = 0;
+  const runAt = (c: number) => { while (k < runs.length - 1 && c >= runEnd) { k++; runEnd += runs[k].length; } return k; };
+  for (let c = 0; c <= text.length; c++) {
+    // Empty matches insert at this position, in the run that holds the next letter (or the last run at the end).
+    while (h < hits.length && hits[h].start === c && hits[h].end === c) { out[runAt(c)] += hits[h].out; h++; }
+    if (c === text.length) break;
+    if (h < hits.length && hits[h].start === c) { out[runAt(c)] += hits[h].out; c = hits[h].end - 1; h++; continue; }
+    out[runAt(c)] += text[c];
+  }
+  return out;
+}
+
 export async function findReplace(zip: Zip, o: ReplaceOpts): Promise<{ strings: number; replacements: number; formulas: number; samples: [string, string][] }> {
   const re = buildPattern(o);
   const rep = o.regex ? o.replace : o.replace.replace(/\$/g, '$$$$');
@@ -38,10 +68,10 @@ export async function findReplace(zip: Zip, o: ReplaceOpts): Promise<{ strings: 
       const set = (t: Element, v: string) => { t.textContent = v; if (/^\s|\s$|\n/.test(v)) t.setAttribute('xml:space', 'preserve'); };
       if (ts.length === 1) set(ts[0], before.replace(re, rep));
       else {
-        // Rich text: replace inside each run so the run formatting stays; a match that spans runs moves into the run where it starts.
-        const perRun = ts.reduce((n, t) => n + ((t.textContent ?? '').match(re)?.length ?? 0), 0);
-        if (perRun === hits) ts.forEach((t) => set(t, (t.textContent ?? '').replace(re, rep)));
-        else { set(ts[0], before.replace(re, rep)); ts.slice(1).forEach((t) => set(t, '')); }
+        // Rich text: each match is replaced on its own, so the run formatting stays. A match that spans runs
+        // moves into the run where it starts; only the runs it covers lose those letters.
+        const next = replaceAcrossRuns(ts.map((t) => t.textContent ?? ''), re, rep);
+        ts.forEach((t, k) => set(t, next[k]));
       }
       strings++; replacements += hits;
       if (samples.length < 50) samples.push([before, ts.map((t) => t.textContent ?? '').join('')]);
