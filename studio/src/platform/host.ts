@@ -70,8 +70,28 @@ export function post(msg: Record<string, unknown>) { channel().postMessage(msg);
 let seq = 0;
 const pending = new Map<string, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 
+/**
+ * Replies are taken from the first request on, not only once the app has started (startHost): the
+ * startup asks the editor for secret values before the app's code is loaded, and the editor answers
+ * at once. A reply with no listener yet would be lost and the start would wait for its time-out.
+ */
+let listening = false;
+function listenForReplies() {
+  if (listening || typeof window === 'undefined') return;
+  listening = true;
+  window.addEventListener('message', (ev: MessageEvent) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== 'object' || msg.type !== 'reply') return;
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    if (msg.ok) p.resolve(msg.result); else p.reject(new Error(msg.error || 'The editor could not do that.'));
+  });
+}
+
 /** Ask the host to do something and wait for its answer. */
 export function request<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  listenForReplies();
   const id = `r${++seq}`;
   return new Promise<T>((resolve, reject) => {
     pending.set(id, { resolve, reject });
@@ -225,6 +245,7 @@ function recordErrors() {
 export function startHost(handlers: HostHandlers) {
   if (!inHost() || started) return;
   started = true;
+  listenForReplies();
   recordErrors();
   interceptDownloads();
 
@@ -232,13 +253,7 @@ export function startHost(handlers: HostHandlers) {
     const msg = ev.data;
     if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
     switch (msg.type) {
-      case 'reply': {
-        const p = pending.get(msg.id);
-        if (!p) return;
-        pending.delete(msg.id);
-        if (msg.ok) p.resolve(msg.result); else p.reject(new Error(msg.error || 'The editor could not do that.'));
-        return;
-      }
+      case 'reply': return;  // listenForReplies
       case 'open': handlers.open(msg as OpenMessage); return;
       case 'run': {
         const m = msg as RunMessage;
