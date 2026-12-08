@@ -37,7 +37,7 @@ let loaded = false;
 afterAll(async () => {
   if (!loaded) return;
   await wait(2000);
-});
+}, 30_000); // a busy machine can take longer than the default 10 s to get through those timers
 /** Load the engine's two scripts from the package into the jsdom window (once per test file). */
 export function loadEngineForTests(): boolean {
   if (loaded) return true;

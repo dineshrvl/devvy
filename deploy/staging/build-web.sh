@@ -19,7 +19,7 @@ cp -r "$root/website/dist" "$out/site"
 if [ "${GATES:-1}" != 0 ]; then
   echo "==> Gates: type check, unit tests, licences (app); type check (VS Code extension)"
   (cd "$root/studio" && npx tsc --noEmit && npx tsc --noEmit -p tsconfig.legacy.json \
-    && npx vitest run --reporter=dot --testTimeout=60000 && node scripts/notices.mjs --check)
+    && PERF_SLACK=4 npx vitest run --reporter=dot --testTimeout=60000 --hookTimeout=60000 && node scripts/notices.mjs --check)
   (cd "$root/extension" && npm ci --no-audit --no-fund && npx tsc --noEmit -p .)
 fi
 (cd "$root/studio" && \

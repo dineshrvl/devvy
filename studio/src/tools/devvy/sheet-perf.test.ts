@@ -41,6 +41,14 @@ function bigSheet(): LSheet {
 
 beforeAll(() => { loadEngineForTests(); }, 60_000);
 
+/**
+ * Time limits catch real slow-downs on a normal machine. The deploy gate runs every test file at
+ * once on a shared machine, so it sets PERF_SLACK to stretch the absolute limits there; the relative
+ * checks (one cost against another) are not stretched.
+ */
+const SLACK = Math.max(1, Number(process.env.PERF_SLACK) || 1);
+const within = (ms: number) => ms * SLACK;
+
 describe('a workbook of 100,000 rows', () => {
   it('is written to .xlsx and read back in seconds', () => {
     const sheet = time('generate', bigSheet);
@@ -49,8 +57,8 @@ describe('a workbook of 100,000 rows', () => {
     const back = time('read .xlsx', () => readSpreadsheet(bytes, 'big.xlsx'));
     expect(back.sheets[0].celldata!.length).toBe(sheet.celldata!.length);
     expect(back.sheets[0].celldata!.find((x) => x.r === ROWS - 1 && x.c === 5)!.v!.v).toBe(`row ${ROWS - 1}`);
-    expect(timings['write .xlsx']).toBeLessThan(30_000);
-    expect(timings['read .xlsx']).toBeLessThan(60_000);
+    expect(timings['write .xlsx']).toBeLessThan(within(30_000));
+    expect(timings['read .xlsx']).toBeLessThan(within(60_000));
   }, 180_000);
 
   it('is built and recalculated by the engine, and SheetVue\'s own work per edit stays in milliseconds', async () => {
@@ -91,7 +99,7 @@ describe('a workbook of 100,000 rows', () => {
     const sheets = time('SheetVue: read the grid, snapshot and fingerprint', () => { const s = readGrid()!; const snap = s.map(snapshotSheet); structureKey(s); return snap; });
     expect(sheets[0].data).toBe(live().data); // the same rows, not a copy
     time('engine getAllSheets(), which SheetVue no longer calls', () => L.getAllSheets());
-    expect(timings['SheetVue: read the grid, snapshot and fingerprint']).toBeLessThan(50);
+    expect(timings['SheetVue: read the grid, snapshot and fingerprint']).toBeLessThan(within(50));
     expect(timings['SheetVue: read the grid, snapshot and fingerprint'] * 20).toBeLessThan(timings['engine getAllSheets(), which SheetVue no longer calls']);
 
     // the status bar on a whole column, a chart over every row, the page cut, a search
@@ -103,9 +111,9 @@ describe('a workbook of 100,000 rows', () => {
     expect(plan.pages.length).toBe(Math.ceil(ROWS / 48));
     const hits = time('find in all sheets', () => findInWorkbook([live()], 'row 99999'));
     expect(hits.map((h) => h.ref)).toEqual(['F100000']);
-    for (const k of ['status bar: sum of a 100,000-row column', 'chart: read 100,000 points', 'print: cut into pages', 'find in all sheets']) expect(timings[k], k).toBeLessThan(3000);
-    expect(timings['engine: type into a cell no formula reads']).toBeLessThan(3000);
-    expect(timings['engine: type into a cell that three whole-column formulas read']).toBeLessThan(10_000);
+    for (const k of ['status bar: sum of a 100,000-row column', 'chart: read 100,000 points', 'print: cut into pages', 'find in all sheets']) expect(timings[k], k).toBeLessThan(within(3000));
+    expect(timings['engine: type into a cell no formula reads']).toBeLessThan(within(3000));
+    expect(timings['engine: type into a cell that three whole-column formulas read']).toBeLessThan(within(10_000));
     console.info(`100,000 rows x ${COLS} columns:\n${Object.entries(timings).map(([k, v]) => `  ${k}: ${v} ms`).join('\n')}`);
     if (process.env.SHEET_PERF_OUT) (await import('node:fs')).writeFileSync(process.env.SHEET_PERF_OUT, JSON.stringify(timings, null, 1));
     await wait(80); // the engine reports the last edit on a timer: let it finish before the grid goes
