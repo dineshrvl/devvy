@@ -47,5 +47,7 @@ export function loadCore(): Core {
 export function needsBrowser(error: string): boolean {
   return /\b(DOMParser|document|window|HTMLCanvasElement|OffscreenCanvas|Image|XMLSerializer|navigator|localStorage) is not defined\b/.test(error)
     || /\.sanitize is not a function/.test(error)
-    || /createElement is not a function/.test(error);
+    || /createElement is not a function/.test(error)
+    // A tool that says outright it needs a page (studio/src/platform/page.ts, NeedsAppError).
+    || /needs the Devvy app/.test(error);
 }

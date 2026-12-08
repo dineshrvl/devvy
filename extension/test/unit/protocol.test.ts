@@ -30,6 +30,7 @@ describe('browser fallback', () => {
   it('detects missing DOM APIs, not input errors', () => {
     expect(needsBrowser('DOMParser is not defined')).toBe(true);
     expect(needsBrowser('(intermediate value).default.sanitize is not a function')).toBe(true);
+    expect(needsBrowser('Markdown to HTML: This step needs the Devvy app: it runs when the workflow runs in the app, not in scheduled or command-line runs.')).toBe(true);
     expect(needsBrowser('Unexpected token } in JSON at position 4')).toBe(false);
   });
 });

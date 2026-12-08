@@ -87,11 +87,10 @@ exports.run = async function run() {
     }
   });
 
-  await test('browser-only tool runs in its tool tab (strip HTML tags)', async () => {
+  await test('strip HTML tags runs in the extension itself (no page needed)', async () => {
     const ed = await selectAllIn('<p>Hello <b>world</b></p>', 'html');
     await vscode.commands.executeCommand('devvy.runOnSelection', 'strip-html-tags');
     assert.strictEqual(ed.document.getText().trim(), 'Hello world');
-    assert.ok(api.tool('strip-html-tags'), 'the tool tab was opened');
   });
 
   await test('browser-only tool: Markdown to HTML (DOMPurify)', async () => {
