@@ -48,7 +48,7 @@ function Field({ spec, value, onChange, wide }: { spec: OptionSpec; value: any; 
           onChange={(e) => onChange(Number(e.target.value))} className="h-7 w-full accent-[rgb(var(--accent))]" />
       )}
       {spec.kind === 'select' && (spec.choices.length <= 3 && spec.choices.every((c) => c.label.length <= 12)
-        ? <Segmented id={id} as="radio" value={String(value)} onChange={onChange} items={spec.choices} className="w-full [&>button]:flex-1" />
+        ? <Segmented id={id} as="radio" value={String(value)} onChange={onChange} items={spec.choices} className="w-full flex-wrap [&>button]:flex-1" />
         : <Select id={id} value={String(value)} onChange={onChange} choices={spec.choices} />)}
       {spec.kind === 'color' && (
         <div className="flex gap-1.5">

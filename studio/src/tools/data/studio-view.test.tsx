@@ -74,3 +74,20 @@ it('opens, edits, sorts, filters and undoes', async () => {
   await settle(4);
   expect(host.querySelectorAll('[role="columnheader"]')).toHaveLength(6);
 });
+
+it('keeps the open table and its file when a dropped file cannot be read', async () => {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => root!.render(createElement(Tooltip.Provider, null, createElement(CsvStudioView, { tabId: 't', fullscreen: false }))));
+  click(button(/^Sample$/));
+  await settle();
+  expect(host.textContent).toContain('8 rows · 6 columns');
+  // An empty file has no rows: the sample stays open and is not now named (and saved) as the empty file.
+  const ev = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(ev, 'dataTransfer', { value: { files: [new File([''], 'empty.csv', { type: 'text/csv' })], types: ['Files'] } });
+  act(() => { host.querySelector('[role="grid"]')!.dispatchEvent(ev); });
+  await settle();
+  expect(host.textContent).toContain('8 rows · 6 columns');
+  expect(host.textContent).not.toContain('empty.csv');
+});

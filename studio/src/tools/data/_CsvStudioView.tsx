@@ -66,21 +66,24 @@ export default function CsvStudioView(_: ToolViewProps) {
   const base = (meta.name || 'data').replace(/\.[^.]+$/, '');
 
   // ---------- opening ----------
-  const open = useCallback(async (source: File | string, name: string, withHeader = header) => {
+  // `strict` (opening a file through the file bar) throws on failure, so the file is not attached and the present
+  // table is not saved over a file that could not be read.
+  const open = useCallback(async (source: File | string, name: string, withHeader = header, strict = false) => {
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
     setError(''); setLoading({ progress: 0, rows: 0 });
     try {
       const p = await parseCsvAsync(source, { header: withHeader, signal: ac.signal, onProgress: (progress, rows) => setLoading({ progress, rows }) });
-      if (ac.signal.aborted) return;
-      if (!p.columns.length) { setError('That file has no rows.'); setLoading(null); return; }
+      if (ac.signal.aborted) { if (strict) throw new Error('Opening was cancelled.'); return; }
+      if (!p.columns.length) { setLoading(null); if (strict) throw new Error('That file has no rows.'); setError('That file has no rows.'); return; }
       table.current = { columns: p.columns, rows: p.rows };
       undo.current = []; redo.current = [];
       setMeta({ name, size: typeof source === 'string' ? source.length : source.size, delimiter: p.delimiter, ragged: p.ragged.length, firstRagged: p.ragged[0]?.row ?? 0, errors: p.errors.length });
       setQuery(''); setFilters([]); setSort([]); setOverrides([]); setPicked(null); setSel(null); setEdit(null); setNote(''); setStatsFor(-1);
       setSavedName(name); setLoaded(true); setViewV((v) => v + 1); setDataV((v) => v + 1);
     } catch (e) {
+      if (strict) throw isAbort(e) ? new Error('Opening was cancelled.') : e;
       if (!isAbort(e)) setError((e as Error).message || 'The file could not be read.');
     } finally {
       if (abort.current === ac) { setLoading(null); abort.current = null; }
@@ -92,7 +95,7 @@ export default function CsvStudioView(_: ToolViewProps) {
     types: DOC_TYPES, version: dataV, suggestedName: meta.name || 'untitled.csv',
     // Written in the file's own separator; a file named .tsv is always tab separated.
     getData: () => serializeTable(table.current, /\.(tsv|tab)$/i.test(docName.current || meta.name) ? '\t' : meta.delimiter || ',', header),
-    onOpen: (file) => open(file, file.name),
+    onOpen: (file) => open(file, file.name, header, true),
   });
   docName.current = doc.ref?.name ?? '';
   // Tables that do not come from a file (sample, pasted text, the restored last table) start clean and unattached.

@@ -118,6 +118,15 @@ describe('data screens', () => {
     expect(stored.data.output).toBeUndefined();
   });
 
+  it('Data Generator gives field options a box of their own width, so they cannot run under "Null %"', async () => {
+    const el = await mount('data-generator', 'gen-layout');
+    const boxes = [...el.querySelectorAll('[data-role="field-options"]')];
+    // The sample has options on some fields (Sequence: start, step, prefix) and none on others (first name).
+    expect(boxes.length).toBeGreaterThan(0);
+    expect(boxes.length).toBeLessThan(el.querySelectorAll('[aria-label="Field name"]').length);
+    for (const b of boxes) { expect(b.className).toContain('min-w-[min(100%,20rem)]'); expect(b.className).not.toContain('min-w-0'); }
+  });
+
   it('Data Compare has no Databases tab and says what it compares', async () => {
     const el = await mount('data-compare');
     expect(el.textContent).toContain('Open two files to compare');

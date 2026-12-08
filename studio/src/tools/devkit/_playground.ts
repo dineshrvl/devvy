@@ -329,7 +329,20 @@ export const REACT_AMBIENT = 'declare const React: any;\ndeclare const ReactDOM:
 /** The file name the compiler sees. TSX is used for JSX too: it accepts JavaScript with JSX, and types when present. */
 export const scriptFile = (lang: PlayLang | undefined, n: number | string): string => `file:///devvy-playground/run-${n}.${isReactLang(lang) ? 'tsx' : 'ts'}`;
 
-export type TsCompile = (source: string, lang?: PlayLang) => Promise<{ js: string; errors: string[] }>;
+/**
+ * The editor sets up its TypeScript service a moment after the first TypeScript model exists, and until then
+ * asks for the worker are refused with the text "TypeScript not registered!". Wait for it rather than fail the run.
+ */
+async function typeScriptWorker(ts: any, waitMs = 10000): Promise<any> {
+  for (const until = Date.now() + waitMs; ;) {
+    try { return await ts.getTypeScriptWorker(); } catch (e) {
+      if (!/not registered/i.test(String(e)) || Date.now() > until) throw e instanceof Error ? e : new Error(String(e));
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+}
+
+export type TsCompile =(source: string, lang?: PlayLang) => Promise<{ js: string; errors: string[] }>;
 let tsSeq = 0;
 let reactTypes = false;
 /**
@@ -348,7 +361,7 @@ export const compileTypeScript: TsCompile = async (source, lang = 'ts') => {
   const uri = monaco.Uri.parse(scriptFile(lang, ++tsSeq));
   const model = monaco.editor.createModel(source, 'typescript', uri);
   try {
-    const worker = await (await ts.getTypeScriptWorker())(uri);
+    const worker = await (await typeScriptWorker(ts))(uri);
     const [emit, syntax] = await Promise.all([worker.getEmitOutput(uri.toString()), worker.getSyntacticDiagnostics(uri.toString())]);
     const errors = (syntax as any[]).map((d) => {
       const pos = typeof d.start === 'number' ? model.getPositionAt(d.start) : null;

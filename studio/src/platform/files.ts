@@ -18,7 +18,6 @@
 import { toast } from 'sonner';
 import { download } from '~/lib/util';
 import type { CloudLocation } from '~/connect/types';
-import { useStore } from '~/state/store';
 import { inHost, request as hostRequest, type HostFile } from './host';
 
 export interface FileType { description: string; extensions: string[]; mime?: string }
@@ -58,11 +57,13 @@ function suggestOwnWindow(name: string) {
 /** This page's address with the tool on screen in it, so the new window opens that tool (the address alone opens the home screen). */
 export function ownWindowUrl(): string {
   const url = new URL(window.location.href);
-  const { tabs, activeTabId } = useStore.getState();
-  const tab = tabs.find((t) => t.id === activeTabId);
-  if (tab) url.searchParams.set('tool', tab.entry ?? tab.toolId);
+  const tool = activeTool();
+  if (tool) url.searchParams.set('tool', tool);
   return url.toString();
 }
+/** The tool on screen. The app store registers this; importing the store here would pull the whole app into the first download. */
+let activeTool: () => string | undefined = () => undefined;
+export function setActiveToolLookup(fn: () => string | undefined): void { activeTool = fn; }
 
 /** What Save can do here, so tools can label the button honestly. */
 export function saveSupport(): 'in-place' | 'download' {

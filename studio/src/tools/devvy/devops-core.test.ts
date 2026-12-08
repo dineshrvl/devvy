@@ -295,6 +295,9 @@ describe('connections', () => {
     expect(connectionTestRequest('llm', { requestFormat: 'azure', apiUrl: 'https://x.openai.azure.com' })).toBeNull();
     expect(describeTestStatus(200, 'topic list').ok).toBe(true);
     expect(describeTestStatus(401, 'x')).toMatchObject({ ok: false });
+    // Only a Git repository has an owner and a name to check.
+    expect(describeTestStatus(404, 'repository details').text).toMatch(/Check the URL, owner and name\./);
+    expect(describeTestStatus(404, 'topic list').text).not.toMatch(/owner/);
   });
   it('parses custom headers and reports secret state', () => {
     expect(parseHeadersJson('')).toEqual({ ok: true, value: {} });

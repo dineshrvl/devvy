@@ -283,7 +283,7 @@ function RepaymentCalculator({ tab, setTabs }) {
             {scenarios.length > 1 && <Segmented value={String(active)} onChange={(v) => setActive(Number(v))} items={[{ value: '0', label: 'Scenario A' }, { value: '1', label: 'Scenario B' }]} />}
           </PaneHead>
           <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-auto p-3">
-            <Field label="Calculate"><Segmented value={f.solveFor} onChange={(solveFor) => up({ solveFor, target: solveFor !== 'payment' && !f.target && s ? String(s.payment) : f.target })} items={SOLVE} className="w-full [&>button]:flex-1" /></Field>
+            <Field label="Calculate"><Segmented value={f.solveFor} onChange={(solveFor) => up({ solveFor, target: solveFor !== 'payment' && !f.target && s ? String(s.payment) : f.target })} items={SOLVE} className="w-full flex-wrap [&>button]:flex-1" /></Field>
             {f.solveFor !== 'payment' && <Field label="Payment you want to make" hint="Per payment period, without fees or extra repayments."><TextInput inputMode="decimal" value={f.target} onChange={(e) => up({ target: e.target.value })} placeholder="1500" /></Field>}
             <div className="grid grid-cols-2 gap-2">
               <Field label={`Loan amount (${currency})`}>
@@ -297,7 +297,7 @@ function RepaymentCalculator({ tab, setTabs }) {
             </div>
             <Field label="Term">
               {f.solveFor === 'term' ? <div className="flex h-7 items-center rounded-md border border-accent/30 bg-accent/5 px-2 font-mono text-xs text-fg">{solved ? `${termText(res.input.periods, f.frequency)} (${res.input.periods} payments)` : '-'}</div>
-                : <div className="flex gap-1.5"><TextInput inputMode="decimal" value={f.term} onChange={(e) => up({ term: e.target.value })} className="w-24 shrink-0" /><Segmented value={f.termUnit} onChange={(termUnit) => up({ termUnit })} items={TERM_UNITS} /></div>}
+                : <div className="flex flex-wrap gap-1.5"><TextInput inputMode="decimal" value={f.term} onChange={(e) => up({ term: e.target.value })} className="w-24 shrink-0" /><Segmented value={f.termUnit} onChange={(termUnit) => up({ termUnit })} items={TERM_UNITS} /></div>}
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Payments"><Select value={f.frequency} onChange={(frequency) => up({ frequency })} choices={FREQS} /></Field>

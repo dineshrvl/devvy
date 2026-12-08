@@ -193,9 +193,10 @@ export default function QrScannerView(_: ToolViewProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PaneHead title="" right={<span className="hidden text-2xs text-fg-subtle sm:block">Reads: {formats}</span>}>
+      <PaneHead title="">
         <Segmented value={source} onChange={setSource} items={[{ value: 'camera', label: 'Camera' }, { value: 'picture', label: 'Picture' }]} />
         <Button variant="ghost" onClick={pasteFromClipboard}><Icon name="ClipboardPaste" size={14} />Paste picture</Button>
+        <span className="ml-auto hidden min-w-0 truncate text-2xs text-fg-subtle sm:block" title={`Reads: ${formats}`}>Reads: {formats}</span>
       </PaneHead>
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:grid-rows-1">
         <div className="flex min-h-0 flex-col border-b border-line lg:border-b-0 lg:border-r">

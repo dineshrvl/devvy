@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  blankDraft, blankItem, columnsFor, computeTotals, DOC_SPECS, money, parseDraft, pdfSafe, pdfText, renderDocHtml, roundTo, sampleDraft, serializeDraft, summaryRows, type Draft,
+  blankDraft, blankItem, cellText, columnsFor, computeTotals, DOC_SPECS, money, parseDraft, pdfSafe, pdfText, renderDocHtml, roundTo, sampleDraft, serializeDraft, summaryRows, type Draft,
 } from './_docs';
 import { buildDocPdf } from './_docPdf';
 
@@ -8,6 +8,18 @@ const invoice = (items: Partial<ReturnType<typeof blankItem>>[], over: Partial<D
   ({ ...blankDraft('invoice-generator', new Date(2026, 0, 15)), items: items.map((i) => blankItem(i)), ...over });
 
 describe('document totals', () => {
+  it('prints a unit price finer than a cent as entered, so quantity times price matches the amount', () => {
+    const d = invoice([{ description: 'API calls', quantity: 10000, rate: 0.0125 }, { description: 'Seat', quantity: 3, rate: 19.99 }]);
+    const t = computeTotals(d);
+    expect(t.total).toBe(184.97);
+    expect(cellText(d, d.items[0], t.lines[0], 'rate')).toBe('$0.0125');
+    expect(cellText(d, d.items[0], t.lines[0], 'amount')).toBe('$125.00');
+    expect(cellText(d, d.items[1], t.lines[1], 'rate')).toBe('$19.99');
+    const yen = invoice([{ quantity: 3, rate: 333.5 }, { quantity: 1, rate: 1200 }], { currency: 'JPY' });
+    expect(cellText(yen, yen.items[0], computeTotals(yen).lines[0], 'rate')).toBe('¥333.5');
+    expect(cellText(yen, yen.items[1], computeTotals(yen).lines[1], 'rate')).toBe('¥1,200');
+    expect(money(0.0125, 'EUR', true)).toBe('EUR 0.01');
+  });
   it('rounds half up without binary drift', () => {
     expect(roundTo(1.005, 2)).toBe(1.01);
     expect(roundTo(2.675, 2)).toBe(2.68);

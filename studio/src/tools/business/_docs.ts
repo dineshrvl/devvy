@@ -377,13 +377,14 @@ const PDF_SAFE = /^[\x20-\x7e\xa0-\xff]*$/;
  * Money in the document's locale, for example ₹1,23,456.00 (en-IN) or 1.234,56 € (de-DE).
  * `plain` writes the currency code instead of a symbol the built-in PDF fonts cannot draw.
  */
-export function money(value: number, currency: string, plain = false, locale = ''): string {
+export function money(value: number, currency: string, plain = false, locale = '', maxDigits?: number): string {
   const digits = currencyDecimals(currency);
+  const most = Math.max(digits, maxDigits ?? digits);
   let out: string;
-  try { out = new Intl.NumberFormat(localeFor(currency, locale), { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(value); }
+  try { out = new Intl.NumberFormat(localeFor(currency, locale), { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: most }).format(value); }
   catch { out = `${currency} ${value.toFixed(digits)}`; }
   if (plain && !PDF_SAFE.test(out)) {
-    const num = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const num = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: most });
     out = `${value < 0 ? '-' : ''}${currency} ${num}`;
   }
   return out;
@@ -584,7 +585,8 @@ export function cellText(d: Draft, it: LineItem, line: LineTotals, key: Column['
     case 'category': return it.category;
     case 'description': return it.description;
     case 'quantity': return qty(n(it.quantity), localeFor(d.currency, d.locale));
-    case 'rate': return money(n(it.rate), d.currency, plain, d.locale);
+    // A unit price can be finer than the currency's smallest unit ($0.0125 a request): show it as entered, up to 6 places.
+    case 'rate': return money(n(it.rate), d.currency, plain, d.locale, 6);
     case 'discount': return n(it.discount) > 0 ? percent(n(it.discount)) : '';
     case 'tax': return n(it.tax) > 0 ? percent(n(it.tax)) : '';
     case 'amount': return money(specOf(d.type).layout === 'expenses' ? line.total : line.net, d.currency, plain, d.locale);
