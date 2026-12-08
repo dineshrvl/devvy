@@ -264,7 +264,8 @@ function MarkdownVisualizer({ tab, setTabs }) {
       </>}>
         <span className="truncate text-2xs text-fg-subtle">Drop a .md file to open it, or an image to insert it</span>
       </PaneHead>
-      <div className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line px-2">
+      {/* Wraps onto a second line in a narrow pane, so every button stays in reach. */}
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-0.5 border-b border-line px-2 py-1" data-testid="md-format-bar">
         <ToolButton label="Bold" keys="Ctrl+B" text="B" onClick={() => wrap('**', 'bold text')} />
         <ToolButton label="Italic" keys="Ctrl+I" icon="Italic" onClick={() => wrap('*', 'italic text')} />
         <ToolButton label="Strikethrough" keys="Ctrl+Shift+X" icon="Strikethrough" onClick={() => wrap('~~', 'text')} />

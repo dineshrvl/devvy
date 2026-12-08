@@ -129,4 +129,12 @@ describe('Markdown Visualizer files', () => {
     const [name, data, types] = vi.mocked(files.saveFileAs).mock.calls[0];
     expect(name).toBe('document.html'); expect(String(data)).toContain('<!DOCTYPE html>'); expect((types as files.FileType[])[0].extensions).toContain('html');
   });
+
+  it('wraps the formatting buttons onto more lines in a narrow pane instead of hiding the last ones off the edge', async () => {
+    await mount('mdf5');
+    const bar = host!.querySelector('[data-testid=md-format-bar]') as HTMLElement;
+    expect(bar.className).toContain('flex-wrap');
+    expect(bar.className).not.toContain('overflow-x-auto');
+    expect(bar.querySelector('[aria-label="Horizontal rule"]')).toBeTruthy();
+  });
 });
