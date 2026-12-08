@@ -123,6 +123,8 @@ export interface WriteDelimitedOptions {
   /** Start with a byte order mark so Excel reads UTF-8 correctly. Default true for CSV. */
   bom?: boolean;
   newline?: '\r\n' | '\n';
+  /** End the last row with a line break too, as Excel does. */
+  finalNewline?: boolean;
 }
 
 /** One sheet as delimited text. Fields are quoted when they contain the delimiter, a quote or a line break. */
@@ -131,15 +133,20 @@ export function writeDelimited(sheet: LSheet, o: WriteDelimitedOptions = {}): st
   const newline = o.newline ?? '\r\n';
   const needsQuote = new RegExp(`["\\r\\n${delimiter === '\t' ? '\\t' : delimiter.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')}]|^\\s|\\s$`);
   const grid = toGrid(sheet, o.values ?? 'text');
-  const out = grid.map((row) => {
+  // Every row gets as many fields as the widest row, as Excel writes it: readers that expect a fixed
+  // number of columns (database imports) refuse rows whose empty last fields were left off.
+  let width = 0;
+  for (const row of grid) {
     let last = row.length - 1;
     while (last >= 0 && (row[last] === null || row[last] === '')) last--;
-    return row.slice(0, last + 1).map((v) => {
-      const s = v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v);
-      return needsQuote.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    }).join(delimiter);
-  }).join(newline);
-  return (o.bom ? '﻿' : '') + out;
+    width = Math.max(width, last + 1);
+  }
+  const out = grid.map((row) => Array.from({ length: width }, (_, c) => {
+    const v = row[c];
+    const s = v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v);
+    return needsQuote.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(delimiter)).join(newline);
+  return (o.bom ? '﻿' : '') + out + (o.finalNewline && out ? newline : '');
 }
 
 export const sheetForText = (sheets: LSheet[]) => activeSheet(sheets);

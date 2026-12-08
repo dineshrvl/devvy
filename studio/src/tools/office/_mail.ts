@@ -27,14 +27,16 @@ export async function readData(file: File, sheet?: string): Promise<Data> {
   if (/\.(xlsx|xlsm|xlsb|xls|ods)$/.test(name)) {
     const XLSX = await import('xlsx');
     let wb: import('xlsx').WorkBook;
-    try { wb = XLSX.read(await bytesOf(file), { type: 'array', cellDates: true }); } catch { throw new Error('The spreadsheet could not be read.'); }
+    const { withAstralCharacters } = await import('~/legacy/sheet/xml-chars');
+    try { wb = XLSX.read(withAstralCharacters(await bytesOf(file)), { type: 'array', cellDates: true }); } catch { throw new Error('The spreadsheet could not be read.'); }
     const use = sheet && wb.SheetNames.includes(sheet) ? sheet : wb.SheetNames[0];
     // Values are taken as displayed in the sheet (dates and currency as formatted), which is what a letter should show.
     const rows = XLSX.utils.sheet_to_json<Row>(wb.Sheets[use], { defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
     return { rows, columns: columnsOf(rows), sheets: wb.SheetNames, sheet: use, note: '' };
   }
   const { default: Papa } = await import('papaparse');
-  const res = Papa.parse<Row>((await file.text()).replace(/^﻿/, ''), { header: true, skipEmptyLines: 'greedy', transformHeader: (h) => h.trim() });
+  const { decodeText } = await import('./_excel');
+  const res = Papa.parse<Row>(decodeText(await bytesOf(file)).replace(/^﻿/, ''), { header: true, skipEmptyLines: 'greedy', transformHeader: (h) => h.trim() });
   if (!res.meta.fields?.length) throw new Error('The data file has no header row. The first row must name the columns.');
   return { rows: res.data, columns: res.meta.fields.filter(Boolean), sheets: [], sheet: '', note: res.errors.length ? `${res.errors.length} row${res.errors.length === 1 ? '' : 's'} had the wrong number of columns.` : '' };
 }

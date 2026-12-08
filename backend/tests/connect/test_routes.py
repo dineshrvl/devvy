@@ -197,8 +197,12 @@ def test_sheets_read_write_and_push(client):
     book["sheets"][0]["cells"]["C1"] = {"f": "=B1*2"}
     w = client.post("/api/connect/sheets/write", json={"account": account, "id": fid, "workbook": book, "if_revision": "v1"}).json()
     assert w["cells"] == 2 and w["revision"] == "v2" and client.cloud.s_values(fid, "Plan") == {"A1": "Item", "B1": 11, "C1": "=B1*2"}
+    again = client.post("/api/connect/sheets/write", json={"account": account, "id": fid, "workbook": book, "if_revision": "v1"})
+    assert again.status_code == 200 and again.json()["cells"] == 0 and again.json()["revision"] == "v2"    # already there: not a conflict
+    book["sheets"][0]["cells"]["B1"] = {"v": 12}
     stale = client.post("/api/connect/sheets/write", json={"account": account, "id": fid, "workbook": book, "if_revision": "v1"})
     assert stale.status_code == 409 and stale.json()["current"]["revision"] == "v2"
+    assert client.cloud.s_values(fid, "Plan")["B1"] == 11
     bad = client.post("/api/connect/sheets/write", json={"account": account, "id": fid, "workbook": {"sheets": [{"name": "X", "cells": {"1A": {}}}]}})
     assert bad.status_code == 400
 
