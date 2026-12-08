@@ -10,7 +10,7 @@ const PROOF = [
   { icon: Lock, title: 'Your data stays with you', body: 'Nothing you work on is stored on our servers.', href: '/features/#privacy' },
   { icon: Workflow, title: 'Workflows that run locally', body: 'Chain APIs, code, AI and SSH. Schedule them.', href: '/features/#workflows' },
   { icon: WifiOff, title: 'No account, works offline', body: 'Free for life. Open source, so you can check.', href: '/pricing/' },
-  { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, macOS, Linux, VS Code and Cursor.', href: '/download/' },
+  { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, Linux, VS Code and Cursor.', href: '/download/' },
 ];
 
 /** Under the replica: what the selected tab's tool is and does, and a way to run it for real, in a window over this page (try.ts). */
@@ -50,7 +50,7 @@ export function Hero() {
       <Container className="relative pb-12 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-4xl text-center">
           <a href="/download/" className="chip mx-auto border-accent/30 bg-accent/10 font-mono text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · macOS · Linux · VS Code
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · Linux · VS Code
           </a>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
             Your data never leaves <span className="text-accent">your machine.</span>

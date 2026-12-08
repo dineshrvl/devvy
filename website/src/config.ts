@@ -33,10 +33,10 @@ export const DOWNLOADS = {
   version: 'v2.0.0', // PLACEHOLDER: current release
   desktop: [
     { os: 'windows', label: 'Windows', detail: '64-bit installer (.exe), Windows 10 and 11', href: `${LATEST}/Devvy-Studio_x64-setup.exe`, size: '' },
-    { os: 'mac-arm', label: 'macOS (Apple Silicon)', detail: 'M1 and later (.dmg)', href: RELEASES, size: '' },
-    { os: 'mac-intel', label: 'macOS (Intel)', detail: 'Intel Macs (.dmg)', href: RELEASES, size: '' },
     { os: 'linux-deb', label: 'Linux (Debian/Ubuntu)', detail: '64-bit package (.deb)', href: `${LATEST}/Devvy-Studio_amd64.deb`, size: '' },
-  ],
+    // No macOS build yet: listed so Mac visitors know, never as a download.
+    { os: 'mac-arm', label: 'macOS', detail: 'Coming soon. On a Mac, use the web app or the VS Code extension meanwhile.', href: '', size: '', soon: true },
+  ] as { os: string; label: string; detail: string; href: string; size: string; soon?: boolean }[],
   extension: {
     vsix: `${LATEST}/devvy.vsix`,
     /** Whether the extension is live on the VS Code Marketplace; until then the site offers the .vsix. */

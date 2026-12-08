@@ -38,6 +38,17 @@ export function Download() {
               {DOWNLOADS.desktop.map((d) => {
                 const I = ICONS[d.os] ?? Monitor;
                 const mine = os === d.os;
+                if (d.soon) return (
+                  <li key={d.os}>
+                    <div className={cn('flex h-full items-center gap-3 rounded-xl border border-dashed px-3.5 py-2.5', mine ? 'border-accent/60' : 'border-line')}>
+                      <I size={18} className="text-fg-subtle" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-fg-muted">{d.label}<span className="ml-2 rounded-full bg-hover px-2 py-0.5 text-2xs font-semibold text-fg-subtle">Coming soon</span></span>
+                        <span className="block text-xs text-fg-subtle">{d.detail}</span>
+                      </span>
+                    </div>
+                  </li>
+                );
                 return (
                   <li key={d.os}>
                     <a href={d.href} data-track="download" data-platform={d.os} data-asset={d.href.split('/').pop()} className={cn('flex h-full items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors', mine ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong hover:bg-hover/50')}>

@@ -19,7 +19,7 @@ const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: stri
   },
   {
     icon: Monitor, title: 'Desktop app', body: 'Works fully offline, and runs the heavy tools (media, OCR, Office to PDF, background removal) on your own computer.',
-    detail: 'Windows, macOS and Linux',
+    detail: 'Windows and Linux; macOS coming soon',
     cta: <a href="/download/" className="btn-ghost h-9 py-0 text-sm"><Download size={14} />Download</a>,
   },
   {
