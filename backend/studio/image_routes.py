@@ -137,17 +137,26 @@ def _heic_to_png(data: bytes, suffix: str) -> bytes:
             if dst.exists() and dst.stat().st_size > 0:
                 return dst.read_bytes()
         raise HTTPException(415, "This HEIC/HEIF file could not be decoded on the backend. It needs macOS (sips), "
-                                 "ffmpeg 7.1 or newer, or the pillow-heif package.")
+                                 "ffmpeg 7.1 or newer, or the pi-heif package.")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _heif_plugin():
+    """The HEIF decoder for Pillow: pi-heif (decode only, LGPL libheif/libde265; what the engine ships),
+    else pillow-heif if the user installed it. pillow-heif's wheels include the GPL x265 encoder, so the engine does not bundle it."""
+    for name in ("pi_heif", "pillow_heif"):
+        try:
+            return __import__(name)
+        except Exception:
+            continue
+    return None
+
+
 def _heic_reader() -> Optional[str]:
-    try:
-        import pillow_heif  # noqa: F401
-        return "pillow-heif"
-    except Exception:
-        pass
+    plugin = _heif_plugin()
+    if plugin is not None:
+        return plugin.__name__.replace("_", "-")
     for exe in ("sips", "ffmpeg", "heif-convert"):
         if shutil.which(exe):
             return exe
@@ -164,9 +173,9 @@ def _open(data: bytes, filename: str = "") -> Image.Image:
     is_heic = suffix in {".heic", ".heif", ".hif"} or (head[4:8] == b"ftyp" and head[8:12] in
                                                       {b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1"})
     if is_heic:
+        plugin = _heif_plugin()
         try:
-            import pillow_heif
-            pillow_heif.register_heif_opener()
+            plugin.register_heif_opener()  # AttributeError when there is no plugin
         except Exception:
             data = _heic_to_png(data, suffix or ".heic")
     if data[:5] in (b"<?xml", b"<svg ") or suffix == ".svg":

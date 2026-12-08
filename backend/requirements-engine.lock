@@ -170,9 +170,9 @@ pillow==13.0.0
     # via
     #   -r requirements-engine.txt
     #   pikepdf
-    #   pillow-heif
+    #   pi-heif
     #   python-pptx
-pillow-heif==1.9.0
+pi-heif==1.4.0
     # via -r requirements-engine.txt
 propcache==0.5.4
     # via

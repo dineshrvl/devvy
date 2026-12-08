@@ -15,7 +15,7 @@ hidden = ours + [
     # Standard library for the Run Python step when the computer has no Python (--run-python)
     "csv", "statistics", "decimal", "fractions", "random", "textwrap", "difflib", "pprint", "heapq",
     "bisect", "calendar", "zoneinfo", "sqlite3", "html.parser", "xml.etree.ElementTree", "urllib.request",
-] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends") + collect_submodules("pillow_heif")
+] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends") + collect_submodules("pi_heif")
 
 datas = [
     ("version.json", "."),
