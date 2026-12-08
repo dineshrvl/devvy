@@ -3,6 +3,7 @@
  * nothing. Shared by the SheetVue test files. Rendering and mouse work need a browser.
  */
 import { readFileSync } from 'node:fs';
+import { afterAll } from 'vitest';
 import { createRequire } from 'node:module';
 import { snapshotSheet, type LSheet } from '@/sheet/model';
 import { readDelimited } from '@/sheet/delimited';
@@ -30,6 +31,13 @@ function fakeCanvas() {
 }
 
 let loaded = false;
+/**
+ * The engine leaves timers behind (redraws, recalculation). Let those timers run out while the test page still exists, so none fires after the file's environment is torn down.
+ */
+afterAll(async () => {
+  if (!loaded) return;
+  await wait(2000);
+});
 /** Load the engine's two scripts from the package into the jsdom window (once per test file). */
 export function loadEngineForTests(): boolean {
   if (loaded) return true;
