@@ -84,6 +84,7 @@ describe('pixel art', () => {
 describe('webcam', () => {
   it('explains each kind of failure', () => {
     expect(cameraError({ name: 'NotAllowedError' }).title).toMatch(/blocked/);
+    expect(cameraError({ name: 'NotAllowedError' }, true).title).toMatch(/VS Code does not allow the camera/);
     expect(cameraError({ name: 'NotFoundError' }).title).toMatch(/No camera/);
     expect(cameraError({ name: 'NotReadableError' }).title).toMatch(/busy/);
     expect(cameraError({ name: 'Unsupported' }).title).toMatch(/not available/);

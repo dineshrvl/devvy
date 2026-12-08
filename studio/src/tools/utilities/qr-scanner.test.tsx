@@ -53,6 +53,7 @@ describe('QR scanner', () => {
   });
   it('explains camera failures in plain words', () => {
     expect(cameraError({ name: 'NotAllowedError' })).toMatch(/blocked/);
+    expect(cameraError({ name: 'NotAllowedError' }, true)).toMatch(/VS Code does not let extensions use the camera.*picture or the clipboard/);
     expect(cameraError({ name: 'NotFoundError' })).toMatch(/No camera/);
     expect(cameraError({ name: 'NotReadableError' })).toMatch(/in use by another app/);
     expect(cameraError({ name: 'NoCameraApi' })).toMatch(/secure \(https\) page or the desktop app/);
@@ -62,6 +63,10 @@ describe('QR scanner', () => {
     const el = mount();
     expect(el.textContent).toContain('Point the camera at a code');
     expect(button(el, 'Paste picture')).toBeTruthy();
+    // The list of formats is long: it is cut short (full text on hover) so it cannot run under the Paste button.
+    const reads = [...el.querySelectorAll('span')].find((s) => s.textContent?.startsWith('Reads:'))!;
+    expect(reads.className).toMatch(/\btruncate\b/); expect(reads.className).toMatch(/max-w-/);
+    expect(reads.title).toMatch(/^Reads: .*QR/);
     await act(async () => { button(el, 'Start camera').click(); await new Promise((r) => setTimeout(r, 10)); });
     expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/cannot use the camera/);
     await act(async () => { button(el, 'Paste picture').click(); await new Promise((r) => setTimeout(r, 10)); });

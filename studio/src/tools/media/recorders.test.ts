@@ -36,6 +36,10 @@ describe('Recorders', () => {
     const err = (name: string) => Object.assign(new Error('x'), { name });
     expect(explainError(err('NotAllowedError'), 'voice')).toMatch(/Permission to use the microphone was denied/);
     expect(explainError(err('NotAllowedError'), 'screen')).toMatch(/cancelled or blocked/);
+    // Inside VS Code there is no permission to grant: say so instead of pointing at browser settings.
+    expect(explainError(err('NotAllowedError'), 'webcam', true)).toMatch(/VS Code does not let extensions use the camera.*desktop app or in a browser/);
+    expect(explainError(err('NotAllowedError'), 'screen', true)).toMatch(/VS Code does not let extensions use the screen/);
+    expect(explainError(err('NotFoundError'), 'voice', true)).toMatch(/No microphone was found/);
     expect(explainError(err('NotFoundError'), 'webcam')).toMatch(/No camera was found/);
     expect(explainError(err('NotReadableError'), 'webcam')).toMatch(/Another app may be using it/);
     expect(explainError(new Error('odd failure'), 'voice')).toBe('Recording could not start: odd failure');
