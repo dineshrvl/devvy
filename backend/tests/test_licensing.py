@@ -271,3 +271,25 @@ def test_plans_free_pro_enterprise(env):
 def test_unknown_plans_cannot_be_issued(env):
     r = env["sc"].post("/api/licensing/admin/issue", json={"name": "X", "email": "x@example.com", "plan": "community"}, headers=env["admin"])
     assert r.status_code == 422
+
+
+def test_activation_says_whether_it_is_a_subscription_and_when_it_ends(env):
+    from datetime import timedelta
+    ends = (date.today() + timedelta(days=30)).isoformat()
+    sub = env["server"].issue_license("Sub Scriber", "s@example.com", kind="subscription", expires_at=ends)
+    raw = env["sc"].post("/api/licensing/activate", json={"key": sub["key"], "device_id": "e" * 32})
+    assert raw.json()["kind"] == "subscription" and raw.json()["expires_at"] == ends
+    refreshed = env["sc"].post("/api/licensing/refresh", json={"token": raw.json()["token"]}).json()
+    assert refreshed["kind"] == "subscription" and refreshed["expires_at"] == ends
+    assert env["tokens"].verify(refreshed["token"])["kind"] == "subscription"
+
+    r = env["cc"].post("/api/license/activate", json={"key": sub["key"]})
+    assert r.status_code == 200
+    licence = r.json()["licence"]
+    assert licence["kind"] == "subscription" and licence["expires_at"] == ends
+    assert env["cc"].get("/api/license/status").json()["licence"]["kind"] == "subscription"
+
+    one = issue(env)
+    env["state"]["device"] = "f" * 32
+    licence = env["cc"].post("/api/license/activate", json={"key": one["key"]}).json()["licence"]
+    assert licence["kind"] == "one_time" and licence["expires_at"] is None

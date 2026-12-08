@@ -137,7 +137,13 @@ def _activation_token(lic, device_id: str, activated_at: str) -> str:
         "name": lic["name"], "email": lic["email"], "key_hint": lic["key_hint"],
         "max_devices": lic["max_devices"], "issued_at": lic["issued_at"],
         "support_until": lic["support_until"], "device": device_id, "activated_at": activated_at,
+        # Subscription or one-time purchase, and when a subscription's paid period ends, for the app to show.
+        "kind": lic["kind"] or "one_time", "expires_at": lic["expires_at"],
     }, private, kid)
+
+
+def _licence_terms(lic) -> dict:
+    return {"kind": lic["kind"] or "one_time", "expires_at": lic["expires_at"], "support_until": lic["support_until"]}
 
 
 def _policy_token() -> Optional[str]:
@@ -232,7 +238,7 @@ async def activate(req: ActivateReq, request: Request):
             activated_at = now
             _log(con, lic["id"], "activated", f"{req.device_name} {req.device_id[:8]}")
         token = _activation_token(lic, req.device_id, activated_at)
-    return {"token": token, "policy": _policy_token()}
+    return {"token": token, "policy": _policy_token(), **_licence_terms(lic)}
 
 
 class TokenReq(BaseModel):
@@ -263,7 +269,8 @@ async def refresh(req: TokenReq, request: Request):
             # new charge extends it (the next refresh then answers revoked: false again).
             return {"revoked": True, "expired": True, "expires_at": lic["expires_at"]}
         con.execute("UPDATE activations SET last_seen_at=? WHERE id=?", (_now(), act["id"]))
-        return {"revoked": False, "token": _activation_token(lic, act["device_id"], act["activated_at"]), "policy": _policy_token()}
+        return {"revoked": False, "token": _activation_token(lic, act["device_id"], act["activated_at"]), "policy": _policy_token(),
+                **_licence_terms(lic)}
 
 
 @router.post("/deactivate")
