@@ -207,7 +207,7 @@ export default function MarkdownView({ entry }: ToolViewProps) {
         {layout === 'split' && <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-muted"><Switch checked={sync} onChange={setSync} />Scroll together</label>}
         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-muted" title="Treat every line break as a new line, as chat apps do"><Switch checked={breaks} onChange={setBreaks} />Line breaks</label>
         <span className="font-mono text-2xs text-fg-subtle">{stats.words.toLocaleString()} words · {stats.characters.toLocaleString()} characters · {md ? md.split('\n').length.toLocaleString() : 0} lines · {duration(stats.words / 230)} read</span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           <Button variant="ghost" onClick={() => replaceAll(MD_SAMPLE)}><Icon name="FlaskConical" size={13} />Sample</Button>
           <Button variant="ghost" onClick={() => replaceAll('')} disabled={!md}><Icon name="FilePlus" size={13} />New</Button>
           <Button onClick={async () => copyText(await fileHtml(), 'HTML copied')} disabled={!html}><Icon name="Copy" size={13} />Copy HTML</Button>
