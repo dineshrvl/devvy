@@ -102,7 +102,7 @@ export interface Plan {
 export const CHECKOUT = {
   /** Pro monthly: the licence server creates a Razorpay subscription and redirects to it.
    * Set to 'https://api.thedevvy.com/api/licensing/subscribe' once license.env is filled in. */
-  proMonthly: '',
+  proMonthly: 'https://api.thedevvy.com/api/licensing/subscribe',
   /** The Razorpay Payment Page URL for the Founder licence (only used if there is no button id). */
   founder: '',
   /** The Razorpay Payment Button for Pro purchases (the one-time Founder licence). Its id is RZP_FOUNDER_PAGE_ID on the licence server. */
