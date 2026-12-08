@@ -260,7 +260,9 @@ export class EngineManager implements vscode.Disposable {
   }
 
   private async startBin(found: Installed): Promise<EngineConn> {
-    this.stopChild();
+    // Let the engine we stop exit first: while it is still shutting down a new one would see it as
+    // "already running" and give up (Restart, Restart engine to update).
+    await this.stopChildAndWait();
     const port = await freePort();
     const key = makeKey();
     const url = `http://127.0.0.1:${port}`;
@@ -577,6 +579,20 @@ export class EngineManager implements vscode.Disposable {
     this.stopping = true;
     this.child = undefined;
     try { c.kill(); } catch { /* already gone */ }
+  }
+
+  /** Stop our engine and wait until it has exited (at most 8 s, then it is killed outright). */
+  private async stopChildAndWait(): Promise<void> {
+    const c = this.child;
+    if (!c) return;
+    const gone = c.exitCode !== null || c.signalCode !== null ? Promise.resolve() : new Promise<void>((r) => c.once('exit', () => r()));
+    this.stopChild();
+    const timeout = new Promise<'late'>((r) => setTimeout(() => r('late'), 8000));
+    if (await Promise.race([gone, timeout]) === 'late') {
+      this.log('the engine did not stop within 8 seconds; ending it');
+      try { c.kill('SIGKILL'); } catch { /* already gone */ }
+      await Promise.race([gone, new Promise((r) => setTimeout(r, 2000))]);
+    }
   }
 
   private disposed = false;

@@ -241,6 +241,63 @@ exports.run = async function run() {
     assert.ok(api.editor(uri));
   });
 
+  // The engine, end to end: downloads the real release (about 100 MB). Run with DEVVY_ENGINE_E2E=1.
+  if (process.env.DEVVY_ENGINE_E2E === '1') {
+    const http = require('node:http');
+    const eng = api.engine();
+    // The removed desktop app's backend: answers /api/ like an engine, but has no identity.
+    const old = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ message: 'Developer Productivity Suite API' })); });
+    const oldUp = await new Promise((res) => { old.once('error', () => res(false)); old.listen(8001, '127.0.0.1', () => res(true)); });
+
+    await test('engine: an old backend on port 8001 is not used', async () => {
+      if (!oldUp) return 'port 8001 busy here: skipped';
+      const found = await eng.discover();
+      assert.ok(!found || !/:8001\b/.test(found.url), `used ${found && found.url}`);
+      assert.ok(eng.oldEngine, 'the old backend is noted');
+      assert.ok(!/:8001\b/.test(eng.pageBackendUrl()), `pages get ${eng.pageBackendUrl()}`);
+      return `pages get ${eng.pageBackendUrl()}`;
+    });
+
+    let conn;
+    await test('engine: Set up the engine downloads, starts and answers', async () => {
+      conn = await vscode.commands.executeCommand('devvy.engine.setup');
+      assert.ok(conn && conn.url, 'setup returned an engine');
+      assert.ok(!/:8001\b/.test(conn.url), `not the old backend: ${conn.url}`);
+      const r = await fetch(`${conn.url}/api/`, { headers: conn.key ? { 'x-devvy-key': conn.key, authorization: `Bearer ${conn.key}` } : {} });
+      assert.ok(r.ok, `GET /api/ ${r.status}`);
+      assert.strictEqual(eng.pageBackendUrl(), conn.url);
+      return `${conn.url} (${conn.source}${conn.version ? `, ${conn.version}` : ''})`;
+    });
+
+    await test('engine: Set up again when it is running says so and keeps it', async () => {
+      const again = await eng.discover();
+      assert.ok(again && conn && again.url === conn.url, `${again && again.url} vs ${conn && conn.url}`);
+    });
+
+    await test('engine: update check finds nothing newer than the build just installed', async () => {
+      const r = await eng.checkForUpdate({ now: true });
+      assert.ok(r === 'none', r);
+      return r;
+    });
+
+    await test('engine: a tool page talks to the engine', async () => {
+      await vscode.commands.executeCommand('devvy.openSettings');
+      const host = api.tool('@settings');
+      await host.whenReady();
+      let text = '';
+      await until('the settings page says Connected', async () => { text = await host.probe(); return /Connected/.test(text); }, 60000)
+        .catch((e) => { throw new Error(`${e.message}; page shows: ${text.slice(0, 300)}`); });
+    });
+
+    await test('engine: restart comes back healthy', async () => {
+      const c = await vscode.commands.executeCommand('devvy.engine.restart');
+      assert.ok(c && c.url, 'restarted');
+      const r = await fetch(`${c.url}/api/`);
+      assert.ok(r.status < 500, `GET /api/ ${r.status}`);
+    });
+    old.close();
+  }
+
   fs.writeFileSync(process.env.DEVVY_REPORT, JSON.stringify(results, null, 2));
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);
