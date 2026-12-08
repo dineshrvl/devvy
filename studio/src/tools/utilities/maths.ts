@@ -199,7 +199,7 @@ export default defineTool({
       run: ({ opt }) => {
         const b = need(opt, 'base', 'the base'), e = need(opt, 'exp', 'the exponent');
         const p = Math.pow(b, e);
-        const real = (v: number) => (b === 0 && !isFinite(v) && !isNaN(v) ? 'Not defined (division by zero)' : finiteText(v, 12));
+        const real = (v: number) => (b === 0 && !isFinite(v) && !isNaN(v) ? 'Not defined (division by zero)' : finiteText(v, 15));
         let exact: string | undefined;
         if (Number.isInteger(b) && Number.isInteger(e) && e >= 0 && Math.abs(b) <= Number.MAX_SAFE_INTEGER && e * Math.log10(Math.abs(b) || 1) < 5000) {
           const v = BigInt(b) ** BigInt(e);

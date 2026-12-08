@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Mode, Output, Tool } from '~/core/types';
-import finance, { amortise, amortisePlan, impliedRate, monthlyPayment, pmiMonths, yearMarks } from './finance';
+import finance, { amortise, amortisePlan, impliedRate, monthlyPayment, pmiMonths, roundedSchedule, yearMarks } from './finance';
 import money, { indiaTax } from './money';
 import units, { convert, GROUPS, showValue } from './units';
 import dates from './dates';
@@ -14,6 +14,24 @@ const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}) => mode(
 const parts = (o: Output) => (o.kind === 'multi' ? o.parts : [{ title: '', output: o }]);
 const kvRows = (o: Output) => { const k = parts(o)[0].output; if (k.kind !== 'kv') throw new Error('not kv'); return k.rows; };
 const row = (o: Output, label: string | RegExp) => kvRows(o).find((r) => (typeof label === 'string' ? r.label === label : label.test(r.label)))!;
+
+describe('loan schedule in cents', () => {
+  it('prints rows where principal plus interest is the payment and the balance ends at zero', () => {
+    const cents = (n: number) => Math.round(n * 100);
+    for (const [p, rate, months, extra] of [[250_000, 6.5, 360, 0], [18_500, 7.9, 60, 0], [123_456.78, 4.25, 240, 150], [10_000, 0, 36, 0]] as const) {
+      const raw = amortisePlan(p, rate, months, { monthly: extra });
+      const rows = roundedSchedule(raw, p);
+      let bal = cents(p);
+      for (const r of rows) {
+        expect(cents(r.principal) + cents(r.interest), `${p} month ${r.month}`).toBe(cents(r.payment));
+        bal -= cents(r.principal);
+        expect(cents(r.balance)).toBe(bal);
+      }
+      expect(rows[rows.length - 1].balance).toBe(0);
+      expect(rows.reduce((t, r) => t + cents(r.interest), 0)).toBe(cents(raw.reduce((t, r) => t + r.interest, 0)));
+    }
+  });
+});
 
 describe('number formats', () => {
   it('groups digits in each style', async () => {
@@ -211,6 +229,12 @@ describe('unit converter', () => {
   });
   it('controls precision and notation', async () => {
     expect(showValue(Math.PI, 4)).toBe('3.142');
+    // Up to 15 significant digits are shown when asked for, not 12.
+    expect(showValue(Math.PI, 15)).toBe('3.14159265358979');
+    expect(showValue(1 / 3, 14)).toBe('0.33333333333333');
+    expect(showValue(0.1 + 0.2, 15)).toBe('0.3');
+    expect(showValue(Math.PI, 14, 'fixed')).toBe('3.14159265358979');
+    expect(showValue(1.23456789012345e-9, 15)).toBe('1.23456789012345e-9');
     expect(showValue(1234.5678, 2, 'fixed')).toBe('1,234.57');
     expect(showValue(1500000, 3, 'sci')).toBe('1.5e6');
     expect(showValue(0.00015, 3, 'eng')).toBe('150e-6');

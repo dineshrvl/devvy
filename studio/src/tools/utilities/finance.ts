@@ -78,6 +78,26 @@ function formatted(mode: Mode): Mode {
     run: (ctx) => { F = { style: styleOf(ctx.opt), cur: String(ctx.opt.cur ?? '').trim().slice(0, 6) }; return mode.run(ctx); } };
 }
 
+/**
+ * The schedule in cents, so every row adds up as printed: principal plus interest is the payment and the
+ * balance falls by the principal. Interest is rounded on its running total, so the rounded rows also add up
+ * to the rounded total; the last row takes whatever cent is left so the balance ends at exactly zero.
+ */
+export function roundedSchedule(rows: ScheduleRow[], principal: number): ScheduleRow[] {
+  let cumI = 0, shownI = 0, bal = r2(principal);
+  return rows.map((x, k) => {
+    cumI += x.interest;
+    const interest = r2(r2(cumI) - shownI);
+    shownI = r2(shownI + interest);
+    const last = k === rows.length - 1 && x.balance < 0.005;
+    let payment = r2(x.payment);
+    let prin = r2(payment - interest);
+    if (last || prin > bal) { prin = bal; payment = r2(prin + interest); }
+    bal = r2(bal - prin);
+    return { month: x.month, payment, interest, principal: prin, balance: bal, extra: r2(x.extra ?? 0) };
+  });
+}
+
 function byYear(rows: ScheduleRow[]): (string | number)[][] {
   const out: (string | number)[][] = [];
   for (let i = 0; i < rows.length; i += 12) {
@@ -125,6 +145,7 @@ function loanOutput(principal: number, rate: number, months: number, pre: Prepay
   const pay = monthlyPayment(principal, rate, months);
   const plain = amortisePlan(principal, rate, months);
   const sched = amortisePlan(principal, rate, months, pre);
+  const shown = roundedSchedule(sched, principal);
   const interest = sched.reduce((s, x) => s + x.interest, 0);
   const baseInterest = plain.reduce((s, x) => s + x.interest, 0);
   const prepaid = sched.reduce((s, x) => s + (x.extra ?? 0), 0);
@@ -141,9 +162,9 @@ function loanOutput(principal: number, rate: number, months: number, pre: Prepay
   ];
   const parts: { title: string; output: Output }[] = [
     { title: 'Summary', output: { kind: 'kv', hero: true, rows: summary } },
-    { title: 'By year', output: { kind: 'table', columns: ['Year', 'Paid', 'Principal', 'Interest', 'Balance'], rows: byYear(sched), filename: 'schedule-by-year.csv' } },
+    { title: 'By year', output: { kind: 'table', columns: ['Year', 'Paid', 'Principal', 'Interest', 'Balance'], rows: byYear(shown), filename: 'schedule-by-year.csv' } },
     { title: 'By month', output: { kind: 'table', columns: ['Month', 'Payment', 'Principal', 'Interest', 'Balance', 'Extra paid', 'Due'],
-      rows: sched.map((x) => [x.month, r2(x.payment), r2(x.principal), r2(x.interest), r2(x.balance), r2(x.extra ?? 0), ym(due(x.month))]), filename: 'schedule-by-month.csv' } },
+      rows: shown.map((x) => [x.month, x.payment, x.principal, x.interest, x.balance, x.extra ?? 0, ym(due(x.month))]), filename: 'schedule-by-month.csv' } },
   ];
   const series = [{ name: prepaid > 0 ? 'Balance with prepayments' : 'Balance', color: CHART_COLORS[0], fill: true, points: [[0, principal], ...sched.map((x) => [x.month / 12, x.balance])] as [number, number][] }];
   if (prepaid > 0) series.push({ name: 'Balance without prepayments', color: CHART_COLORS[1], fill: false, points: [[0, principal], ...plain.map((x) => [x.month / 12, x.balance])] as [number, number][] });

@@ -172,6 +172,9 @@ describe('maths', () => {
     expect(rows(run(maths, 'prime-checker', { n: '600851475143' }))[1].value).toBe('71 × 839 × 1471 × 6857');
     expect(first(run(maths, 'factorial-calculator', { n: 20 }))).toBe('2,432,902,008,176,640,000');
     expect(first(run(maths, 'exponent-calculator', { base: 2, exp: 10 }))).toBe('1,024');
+    // About 15 significant digits, as the notes say.
+    expect(first(run(maths, 'exponent-calculator', { base: 2, exp: 0.5 }))).toBe('1.41421356237310'.replace(/0$/, ''));
+    expect(first(run(maths, 'exponent-calculator', { base: 3, exp: -1 }))).toBe('0.333333333333333');
     expect(first(run(maths, 'logarithm-calculator', { x: 1000, base: '10' }))).toBe('3');
     // The antilog row: finite with the default inputs, and never the word Infinity when it overflows.
     const log = rows(run(maths, 'logarithm-calculator'));
