@@ -87,7 +87,10 @@ export default function ClocksView({ entry }: ToolViewProps) {
 
   // Background tabs slow ordinary timers down. Ask a worker to wake the page at the next moment something ends,
   // and re-check as soon as the tab is shown again.
-  const nextEnd = Math.min(timer.running ? timer.endsAt : Infinity, pomo.cd.running ? pomo.cd.endsAt : Infinity);
+  // The countdown to a date counts too, so its alarm sounds on time in a background tab.
+  const targetTs = useMemo(() => { try { return parseLocal(target.when || nowText()).getTime(); } catch { return NaN; } }, [target.when]);
+  const targetAhead = Number.isFinite(targetTs) && targetTs > Date.now() ? targetTs : Infinity;
+  const nextEnd = Math.min(timer.running ? timer.endsAt : Infinity, pomo.cd.running ? pomo.cd.endsAt : Infinity, targetAhead);
   useEffect(() => {
     if (!Number.isFinite(nextEnd)) return;
     return wakeAt(nextEnd, () => poke((n) => n + 1));
@@ -120,13 +123,17 @@ export default function ClocksView({ entry }: ToolViewProps) {
     tell(pomo.phase === 'work' ? 'Focus session finished' : 'Break finished', `Next: ${PHASE_LABEL[phase].toLowerCase()}, ${Math.round(len / 60000)} min${pomo.auto ? ' (started)' : ''}.`);
   }, [now, due]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Countdown to a date: sound once at the moment it is reached.
-  const targetTs = useMemo(() => { try { return parseLocal(target.when || nowText()).getTime(); } catch { return NaN; } }, [target.when]);
-  const lastNow = useRef(now);
+  // Countdown to a date: sound once when it is reached, also when the tab was in the background and is woken late.
+  // It does not sound for a date that had already passed when the screen was opened.
+  const lastNow = useRef(due);
   useEffect(() => {
-    if (lastNow.current < targetTs && now >= targetTs && now - targetTs < 5000) { if (sound) alarm(); tell(`${target.title || 'Countdown'}: it is time`, new Date(targetTs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })); }
-    lastNow.current = now;
-  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (lastNow.current < targetTs && due >= targetTs) {
+      if (sound) alarm();
+      const late = due - targetTs > 90000;
+      tell(`${target.title || 'Countdown'}: it is time`, `${new Date(targetTs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}${late ? ` (reached while this tab was in the background)` : ''}`);
+    }
+    lastNow.current = due;
+  }, [now, due]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Metronome: clicks are scheduled ahead on the audio clock, so timing does not depend on timer accuracy.
   const cfg = useRef({ bpm, beats, accent });
