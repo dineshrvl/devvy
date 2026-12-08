@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import * as engine from '@/data/tableCompare';
 import dataScreens from './data';
+import { cellType } from '~/tools/data/_csv';
 
 // The engine is plain JavaScript: its inferred types are narrower than what it accepts.
 const { pastedTableFile, changesCsv, compareRows, compareSchemas, dateToText, detectDelimiter, detectKeyColumns, inferSchema, makeTable, readTables, rowsCsv, schemaCsv, tablesFromJson, valueType } = engine as any;
@@ -45,6 +46,14 @@ describe('schema', () => {
     expect(['1', '-2', '1.5', 'true', '2024-01-02', '2024-01-02T03:04:05Z', '01234', 'x', '', 7, 7.5, false].map(valueType))
       .toEqual(['integer', 'integer', 'number', 'boolean', 'date', 'datetime', 'text', 'text', 'empty', 'integer', 'number', 'boolean']);
     expect(dateToText({ y: 2024, m: 1, d: 2, H: 3, M: 4, S: 5 })).toBe('2024-01-02T03:04:05');
+  });
+  it('types text the same way as the CSV tools', () => {
+    const samples = ['007', '-012', '0', '0.5', '12', '1,234', '$1,234.50', 'yes', 'No', 'TRUE', '2024-01-02', '2024-1-2', '31/01/2024', 'Jan 31, 2024', '2024-01-02T03:04', 'x'];
+    const csv = samples.map(cellType);
+    expect(csv).toEqual(['text', 'text', 'integer', 'number', 'integer', 'integer', 'number', 'boolean', 'boolean', 'boolean', 'date', 'date', 'date', 'date', 'date', 'text']);
+    // Data Compare keeps date and time apart; everything else is the same.
+    expect(samples.map(valueType).map((t: any) => (t === 'datetime' ? 'date' : t))).toEqual(csv);
+    expect(valueType('2024-01-02T03:04')).toBe('datetime');
   });
   it('compares two schemas', async () => {
     const l = inferSchema(await load(LEFT, 'l.csv')), r = inferSchema(await load(RIGHT, 'r.csv'));
