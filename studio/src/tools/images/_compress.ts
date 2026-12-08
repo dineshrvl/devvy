@@ -75,6 +75,16 @@ export function keepFormat(file: File): string {
   return s !== 'other' ? s : isHeic(file) || isTiff(file) ? 'jpg' : 'png';
 }
 
+/** A batch result that came out larger than its source (often after a format change, e.g. AVIF to WebP): keep the
+ *  original when it is a web format and the size was not changed, and say so either way. Null when the result is fine. */
+export function largerThanOriginal(file: File, c: Compressed): { keep: boolean; note: string } | null {
+  if (c.unchanged || c.blob.size <= file.size) return null;
+  const resized = c.width !== c.srcWidth || c.height !== c.srcHeight, grew = savedLabel(file.size, c.blob.size);
+  const to = ({ jpg: 'JPG', jxl: 'JPEG XL', webp: 'WebP' } as Record<string, string>)[c.ext] ?? c.ext.toUpperCase();
+  if (!resized && sourceFormat(file) !== 'other') return { keep: true, note: `The ${to} result was larger (${grew}), so the original file is kept.` };
+  return { keep: false, note: `Larger than the original (${grew}).` };
+}
+
 export const savedPercent = (before: number, after: number) => (before > 0 ? (1 - after / before) * 100 : 0);
 export const savedLabel = (before: number, after: number) => { const s = savedPercent(before, after); return `${s >= 0 ? '-' : '+'}${Math.abs(s).toFixed(Math.abs(s) < 10 ? 1 : 0)}%`; };
 

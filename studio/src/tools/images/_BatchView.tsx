@@ -8,7 +8,7 @@ import { rename } from '~/tools/_shared/files';
 import { batchSummary, relativeCrop, runQueue, uniqueNames, type BatchRow, type One } from './_batch';
 import { centred, reshape, type Box } from './_boxes';
 import { bitmapOf, IMAGE_ACCEPT, isImageFile, resizeHQ } from './_canvas';
-import { compress, COMPRESS_DEFAULTS, processFile, savedLabel, type CompressOpts } from './_compress';
+import { compress, COMPRESS_DEFAULTS, largerThanOriginal, processFile, savedLabel, type CompressOpts } from './_compress';
 import { blobOf, parallelJobs } from './_jobs';
 import { TARGETS } from './_encode';
 import { parseAspect } from './_geometry';
@@ -72,7 +72,7 @@ export default function BatchView({ entry }: ToolViewProps) {
   // Every operation decodes, draws and encodes in a worker (see _jobs.ts); the page only keeps the list up to date.
   const one: One = useMemo(() => {
     const encoded = (encoder?: string) => (encoder ? `, ${encoder}` : '');
-    if (op === 'compress') return async (f, signal, onProgress) => { const c = await compress(f, co, signal, onProgress); return { blob: c.blob, filename: rename(f.name, '', c.ext), note: c.note ?? `${c.width} x ${c.height}${c.quality ? `, quality ${c.quality}%` : c.colors ? `, ${c.colors} colours` : ''}${encoded(c.encoder)}` }; };
+    if (op === 'compress') return async (f, signal, onProgress) => { const c = await compress(f, co, signal, onProgress); const big = largerThanOriginal(f, c); if (big?.keep) return { blob: f, filename: f.name, note: big.note }; if (big) c.note = c.note ? `${big.note} ${c.note}` : big.note; return { blob: c.blob, filename: rename(f.name, '', c.ext), note: c.note ?? `${c.width} x ${c.height}${c.quality ? `, quality ${c.quality}%` : c.colors ? `, ${c.colors} colours` : ''}${encoded(c.encoder)}` }; };
     if (op === 'convert') return async (f, signal) => { const r = await convertFile({ opt: { ...cv, s16: true, s32: true, s48: true, s256: true }, signal }, f, cv.target); const row = (l: string) => r.rows.find((x) => x.label === l)?.value; return { blob: r.blob, filename: rename(f.name, '', TARGETS[cv.target].ext), note: row('Note') ?? row('Frames') ?? row('Encoder') ?? row('Engine') }; };
     if (op === 'resize') return async (f, signal, onProgress) => { const r = await resizeFile(f, { ...rs, quality, pad: rs.padFill === 'transparent' ? 'transparent' : rs.padColor }, signal, undefined, onProgress); return { blob: r.blob, filename: r.filename, note: r.note ?? `${r.width} x ${r.height} px${encoded(r.encoder)}` }; };
     const geo = op === 'crop' ? { crop: { frac, aspect } } : { turn: Number(rot.turn) || 0, flip: rot.flip };
