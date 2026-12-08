@@ -144,7 +144,11 @@ exports.run = async function run() {
     const host = api.tool('@settings');
     assert.ok(host);
     await host.whenReady();
-    await until('the settings page', async () => /Environments and variables/.test(await host.probe()), 30000);
+    // The page's sections: General (theme, backend, licence), Variables, Connections, ...
+    let text = '';
+    await until('the settings page', async () => { text = await host.probe(); return /Variables/.test(text) && /Connections/.test(text) && /Backend/.test(text); }, 30000)
+      .catch((e) => { throw new Error(`${e.message}; page shows: ${text.slice(0, 300)}`); });
+    return text.slice(0, 80);
   });
 
   await test('Open Devvy Studio still opens the full app', async () => {
