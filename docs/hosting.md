@@ -21,7 +21,8 @@ The FastAPI backend is a separate, optional service (see the last section).
 Free plan limits that matter here (check Cloudflare's current terms):
 - 500 builds a month: each push to the repository rebuilds both projects.
 - 20,000 files per deploy: the app has about 870.
-- 25 MB per file: the largest is 7 MB. `npm run build:hosted` checks both of these.
+- 25 MB per file: the largest is 7 MB. `npm run build:hosted` checks both of these and stops with an
+  error when either is exceeded.
 
 ## 1. Before the first deploy
 
