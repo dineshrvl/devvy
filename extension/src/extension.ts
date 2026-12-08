@@ -80,7 +80,16 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.runLast', () => runLast(context));
   cmd('devvy.openSelectionInStudio', () => openSelectionInStudio(context));
   cmd('devvy.backendStatus', () => backend.explain());
-  cmd('devvy.engine.setup', async () => (await engine.discover()) ?? engine.setup());
+  cmd('devvy.engine.setup', async () => {
+    // Always answer: an engine already in use is shown, with a way to set it up again.
+    const found = await engine.discover();
+    if (!found) return engine.setup();
+    const where = found.source === 'ours' ? 'started by this VS Code window' : found.source === 'shared' ? `shared with ${found.owner ?? 'another app'}` : found.source === 'manual' ? 'your own backend (devvy.backendUrl)' : 'a backend running at the default address';
+    const pick = await vscode.window.showInformationMessage(`The Devvy engine is already running at ${found.url}${found.version ? ` (version ${found.version})` : ''}, ${where}.`, 'Engine status', ...(found.source === 'ours' ? ['Set up again'] : []));
+    if (pick === 'Engine status') await engine.status();
+    else if (pick === 'Set up again') return engine.setup({ force: true });
+    return found;
+  });
   cmd('devvy.engine.restart', () => engine.restart());
   cmd('devvy.engine.status', () => engine.status());
   cmd('devvy.connectedWebsites', async () => {

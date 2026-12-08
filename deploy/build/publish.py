@@ -68,11 +68,23 @@ if any(n.startswith("devvy-engine-") for n in files):
 if "devvy.vsix" in files:
     lines.append("- devvy.vsix: the VS Code extension")
 notes = f"Devvy Studio {version}, build {run}.\n\n" + "\n".join(lines) + "\n\nSHA256SUMS.txt has every file's checksum."
+# engine.json names this release's own files, not releases/latest/download/...: a manifest read
+# just before the next build is published must still match the zip it downloads (its checksum).
+manifest = out / "engine.json"
+if manifest.exists():
+    m = json.loads(manifest.read_text())
+    for a in m.get("assets", {}).values():
+        a["url"] = a["url"].replace("/releases/latest/download/", f"/releases/download/{tag}/")
+    manifest.write_text(json.dumps(m, indent=2))
+# A draft until every file is uploaded, then published as latest: otherwise "latest" points at a
+# release without its files for the minutes the upload takes (the VS Code extension's engine setup
+# and the website's download links would fail meanwhile).
 rel = call("POST", f"{api}/releases", {"tag_name": tag, "target_commitish": os.environ.get("GITHUB_SHA", "main"),
                                          "name": f"Devvy Studio {version} (build {run})", "body": notes,
-                                         "draft": False, "prerelease": False, "make_latest": "true"})
+                                         "draft": True, "prerelease": False})
 upload = rel["upload_url"].split("{")[0]
 for f in sorted(out.iterdir()):
     print(f"uploading {f.name} ({f.stat().st_size // 1024 // 1024} MB)", flush=True)
     call("POST", f"{upload}?name={f.name}", f.read_bytes(), "application/octet-stream")
+rel = call("PATCH", f"{api}/releases/{rel['id']}", {"draft": False, "make_latest": "true"})
 print(rel["html_url"])

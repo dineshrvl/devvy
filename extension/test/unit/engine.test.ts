@@ -8,7 +8,8 @@ import * as path from 'node:path';
 import {
   KEY_HEADER, binaryPath, checkEntries, checkTree, compareVersions, dataDir, download, engineFetch, engineHeaders, freePort,
   healthy, installedEngine, isLocalUrl, makeKey, parseEngineInfo, parseEngineLine, pickAsset, platformKey, readEngineInfo,
-  sha256Matches, sizeLabel, unsafeEntry, unzipSafely, verifySha256,
+  sha256Matches, sizeLabel, unsafeEntry, unzipSafely, verifySha256, installDirName, pendingEngine, readRecord, updateAction, updateCheckDue,
+  updateNeeded, writeRecord, UPDATE_CHECK_MS, probe, isCurrentEngine, proxyEnv, Tail, moveDir, networkReason,
 } from '../../src/engineUtil';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'devvy-engine-test-'));
@@ -114,9 +115,56 @@ describe('installed engines', () => {
     for (const v of ['2.9.0', '2.10.0']) fs.writeFileSync(binaryPath(d, v, 'linux'), '');
     fs.mkdirSync(path.join(d, 'engine', '.download-3.1.0-x'));
     // 3.0.0 has no binary (half unpacked): skipped.
-    expect(installedEngine(d, 'linux')).toEqual({ version: '2.10.0', bin: binaryPath(d, '2.10.0', 'linux') });
+    expect(installedEngine(d, 'linux')).toEqual({ version: '2.10.0', bin: binaryPath(d, '2.10.0', 'linux'), dir: '2.10.0' });
     expect(binaryPath('/s', '1.0.0', 'win32')).toMatch(/devvy-engine[\\/]devvy-engine\.exe$/);
     expect(compareVersions('2.10.0', '2.9.1')).toBeGreaterThan(0);
+  });
+
+  const A = 'a'.repeat(64), B = 'b'.repeat(64);
+  it('keeps one folder per build and follows current.json and pending.json', () => {
+    const d = tmp();
+    const dirA = installDirName('2.0.0', A), dirB = installDirName('2.0.0', B);
+    expect(dirA).toBe('2.0.0+aaaaaaaaaaaa');
+    for (const dir of ['2.0.0', dirA, dirB]) { fs.mkdirSync(path.dirname(binaryPath(d, dir, 'linux')), { recursive: true }); fs.writeFileSync(binaryPath(d, dir, 'linux'), ''); }
+    writeRecord(d, 'current', { dir: dirA, version: '2.0.0', sha256: A });
+    expect(installedEngine(d, 'linux')).toEqual({ version: '2.0.0', bin: binaryPath(d, dirA, 'linux'), dir: dirA, sha256: A });
+    expect(pendingEngine(d, 'linux')).toBeUndefined();
+    writeRecord(d, 'pending', { dir: dirB, version: '2.0.0', sha256: B });
+    expect(pendingEngine(d, 'linux')?.dir).toBe(dirB);
+    // A pending record whose files are gone counts as nothing.
+    fs.rmSync(path.join(d, 'engine', dirB), { recursive: true });
+    expect(pendingEngine(d, 'linux')).toBeUndefined();
+    writeRecord(d, 'pending', undefined);
+    expect(readRecord(d, 'pending')).toBeUndefined();
+    // Without current.json (an install from before builds were told apart): the folder found, no sha256.
+    writeRecord(d, 'current', undefined);
+    expect(installedEngine(d, 'linux')?.sha256).toBeUndefined();
+  });
+  it('decides when an installed engine is out of date', () => {
+    expect(updateNeeded(undefined, { version: '2.0.0', sha256: A })).toBe(true);
+    // Same version, another build: update. Same build: not.
+    expect(updateNeeded({ version: '2.0.0', sha256: A }, { version: '2.0.0', sha256: B })).toBe(true);
+    expect(updateNeeded({ version: '2.0.0', sha256: A }, { version: '2.0.0', sha256: A.toUpperCase() })).toBe(false);
+    // Installed before builds were told apart (build 11): unknown build, update.
+    expect(updateNeeded({ version: '2.0.0' }, { version: '2.0.0', sha256: A })).toBe(true);
+    expect(updateNeeded({ version: '2.0.0', sha256: A }, { version: '2.1.0', sha256: A })).toBe(true);
+    // Never downgrade, whatever the build.
+    expect(updateNeeded({ version: '2.1.0', sha256: A }, { version: '2.0.0', sha256: B })).toBe(false);
+    expect(updateNeeded({ version: '2.1.0' }, { version: '2.0.0', sha256: B })).toBe(false);
+  });
+  it('checks at most once a day and does not retry a build that failed to start', () => {
+    const now = 1_000_000_000_000;
+    expect(updateCheckDue(undefined, now)).toBe(true);
+    expect(updateCheckDue(now - 60_000, now)).toBe(false);
+    expect(updateCheckDue(now - UPDATE_CHECK_MS, now)).toBe(true);
+    expect(updateCheckDue(now + 60_000, now)).toBe(true); // clock moved back
+    const latest = { version: '2.0.0', sha256: B };
+    expect(updateAction({ installed: { version: '2.0.0', sha256: B }, latest })).toBe('none');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, latest })).toBe('download');
+    expect(updateAction({ installed: { version: '2.0.0' }, latest })).toBe('download');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, pending: { sha256: B }, latest })).toBe('offer');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, pending: { sha256: 'c'.repeat(64) }, latest })).toBe('download');
+    expect(updateAction({ installed: { version: '2.0.0', sha256: A }, latest, failedSha: B })).toBe('none');
   });
 });
 
@@ -169,7 +217,9 @@ describe('talking to the engine', () => {
   beforeAll(async () => {
     server = http.createServer((req, res) => {
       seen[req.url!] = req.headers[KEY_HEADER.toLowerCase()] as string | undefined;
-      if (req.url === '/api/') { res.end('{"ok":true}'); return; }
+      if (req.url === '/api/') { res.end('{"message":"Developer Productivity Suite API"}'); return; }
+      if (req.url === '/new/api/') { res.end('{"message":"Developer Productivity Suite API","engine":"devvy","version":"2.0.0","api":2}'); return; }
+      if (req.url === '/stall') { res.setHeader('content-length', 100); res.write('x'); return; }
       if (req.url === '/zip') { res.setHeader('content-length', payload.length); res.end(payload); return; }
       if (req.url === '/api/license/status') {
         if (seen[req.url] !== 'secret') { res.statusCode = 401; res.end('{"code":"engine_key_required"}'); return; }
@@ -206,10 +256,56 @@ describe('talking to the engine', () => {
     expect(seenProgress.at(-1)).toBe(payload.length);
     await expect(download(`${base}/missing`, dest)).rejects.toThrow(/404/);
   });
+  it('tells a current engine from an old backend at the same address', async () => {
+    // The removed desktop app's backend answers the health check without saying which engine it is.
+    const old = await probe(base);
+    expect(old.ok).toBe(true);
+    expect(isCurrentEngine(old)).toBe(false);
+    const cur = await probe(`${base}/new`);
+    expect(cur).toMatchObject({ ok: true, engine: 'devvy', version: '2.0.0', api: 2 });
+    expect(isCurrentEngine(cur)).toBe(true);
+    expect(isCurrentEngine({ ok: true, engine: 'devvy', api: 1 })).toBe(false);
+    expect((await probe(`http://127.0.0.1:${await freePort()}`, 500)).ok).toBe(false);
+  });
+  it('gives up on a download that stops sending data, with a reason', async () => {
+    const dest = path.join(tmp(), 'e.zip');
+    await expect(download(`${base}/stall`, dest, undefined, undefined, fetch, 300)).rejects.toThrow(/no data for 0 seconds|no data/);
+    await expect(download(`http://127.0.0.1:${await freePort()}/x`, dest)).rejects.toThrow(/failed: .*refused/);
+  });
   it('makes 32-byte base64url keys', () => {
     const k = makeKey();
     expect(k).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(Buffer.from(k, 'base64url')).toHaveLength(32);
     expect(makeKey()).not.toBe(k);
+  });
+});
+
+describe('engine process and files', () => {
+  it('passes VS Code\'s proxy to the engine, never for loopback, and keeps the user\'s own', () => {
+    const e = proxyEnv({}, 'http://proxy.corp:8080', ['*.corp']);
+    expect(e.HTTPS_PROXY).toBe('http://proxy.corp:8080');
+    expect(e.https_proxy).toBe('http://proxy.corp:8080');
+    expect(e.NO_PROXY.split(',')).toEqual(expect.arrayContaining(['*.corp', 'localhost', '127.0.0.1', '::1']));
+    const own = proxyEnv({ HTTPS_PROXY: 'http://mine:1', NO_PROXY: 'internal' }, 'http://vscode:2');
+    expect(own.HTTPS_PROXY).toBeUndefined();
+    expect(own.NO_PROXY.split(',')).toEqual(expect.arrayContaining(['internal', '127.0.0.1']));
+    expect(proxyEnv({}, '')).toEqual({});
+  });
+  it('keeps the last lines the engine printed', () => {
+    const t = new Tail(3);
+    t.push('a\nb\n\nc\nd');
+    expect(t.text()).toBe('b | c | d');
+  });
+  it('moves a folder, waiting while it is busy', async () => {
+    const d = tmp();
+    fs.mkdirSync(path.join(d, 'from'));
+    fs.writeFileSync(path.join(d, 'from', 'f'), 'x');
+    await moveDir(path.join(d, 'from'), path.join(d, 'to'));
+    expect(fs.readFileSync(path.join(d, 'to', 'f'), 'utf8')).toBe('x');
+  });
+  it('explains network failures', () => {
+    const err = Object.assign(new TypeError('fetch failed'), { cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } });
+    expect(networkReason(err)).toMatch(/inspects HTTPS/);
+    expect(networkReason(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))).toMatch(/http\.proxy/);
   });
 });

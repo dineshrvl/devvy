@@ -43,7 +43,7 @@ from google.protobuf import descriptor_pb2, descriptor_pool, json_format, messag
 from google.protobuf.descriptor import FieldDescriptor
 from pydantic import BaseModel, Field
 
-from . import outbound
+from . import grpc_proxy, outbound
 
 grpc_router = APIRouter(prefix="/grpc")
 
@@ -75,6 +75,9 @@ class Target(BaseModel):
     tls: TlsOptions = Field(default_factory=TlsOptions)
     # [key, value] pairs. Values of keys ending in -bin are base64.
     metadata: List[List[str]] = Field(default_factory=list)
+    # HTTP proxy: empty for automatic (environment, then the system proxy), "direct" for none, or
+    # http://[user:pass@]host:port. See grpc_proxy.py.
+    proxy: Optional[str] = Field(default=None, max_length=2048)
 
 
 class ReflectRequest(Target):
@@ -191,10 +194,18 @@ def _pem(text: Optional[str], what: str) -> Optional[bytes]:
     return text.strip().encode() + b"\n"
 
 
-def _channel_args(target: str, tls: TlsOptions):
-    """Validate the address and TLS options; returns what _open needs."""
+def _proxy_choice(target: str, proxy: Optional[str]) -> grpc_proxy.Choice:
+    try:
+        return grpc_proxy.choose(_clean_target(target), proxy)
+    except grpc_proxy.ProxyError as e:
+        raise _bad(str(e))
+
+
+def _channel_args(target: str, tls: TlsOptions, proxy: Optional[str] = None):
+    """Validate the address, proxy and TLS options; returns what _open needs."""
     options = [("grpc.max_receive_message_length", _MAX_MESSAGE), ("grpc.max_send_message_length", _MAX_MESSAGE)]
     address = _clean_target(target)
+    options += grpc_proxy.channel_options(_proxy_choice(target, proxy))
     if not tls.enabled:
         return address, None, options
     ca = _pem(tls.ca_cert, "CA certificate")
@@ -221,7 +232,8 @@ async def _guarded(args, scope) -> tuple:
     ip = addrs[0]
     pinned = f"[{ip}]:{port}" if ":" in ip else f"{ip}:{port}"
     authority = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
-    options = list(options) + [("grpc.default_authority", authority), ("grpc.enable_http_proxy", 0)]
+    options = [o for o in options if o[0] not in ("grpc.http_proxy", "grpc.enable_http_proxy")]
+    options += [("grpc.default_authority", authority), ("grpc.enable_http_proxy", 0)]
     if credentials is not None and not any(k == "grpc.ssl_target_name_override" for k, _ in options):
         options.append(("grpc.ssl_target_name_override", host))
     return pinned, credentials, options
@@ -274,9 +286,26 @@ def _metadata_out(md) -> List[List[str]]:
     return out
 
 
-def _status(e: grpc.aio.AioRpcError) -> Dict[str, Any]:
+def _route(req: "Target", scope) -> str:
+    """How the call reaches the server: directly or through which proxy (grpc_proxy.py)."""
+    if outbound.restricted(scope):
+        return "directly"
+    return grpc_proxy.describe(_proxy_choice(req.target, req.proxy))
+
+
+def _hint(code_name: str, message: str, route: str) -> str:
+    """Add how the call was routed to a connection failure, with what to try."""
+    if code_name not in ("UNAVAILABLE", "DEADLINE_EXCEEDED") or not route:
+        return message
+    tip = ("If the server is only reachable through a proxy, check its address in Options, Network."
+           if route.startswith("through") else
+           "If other apps (a browser, Postman) reach this server through a proxy, set it in Options, Network.")
+    return f"{message} (connected {route}. {tip})".strip()
+
+
+def _status(e: grpc.aio.AioRpcError, route: str = "") -> Dict[str, Any]:
     code = e.code()
-    return {"code": code.value[0], "code_name": code.name, "message": e.details() or ""}
+    return {"code": code.value[0], "code_name": code.name, "message": _hint(code.name, e.details() or "", route)}
 
 
 # ----------------------------------------------------------------------------- .proto text -> descriptor set
@@ -605,13 +634,14 @@ async def engine():
         compiler = False
     return {"available": True, "grpc": grpc.__version__, "proto_compiler": compiler,
             "kinds": ["unary", "server_streaming", "client_streaming", "bidi_streaming"],
-            "features": ["reflection", "metadata", "trailers", "deadline", "tls", "mtls", "interactive_streams", "web_stream"]}
+            "features": ["reflection", "metadata", "trailers", "deadline", "tls", "mtls", "interactive_streams", "web_stream", "proxy"]}
 
 
 @grpc_router.post("/reflect")
 async def reflect(req: ReflectRequest, request: Request):
     """Ask the server which services it has and return their full description."""
-    args = await _guarded(_channel_args(req.target, req.tls), request.scope)
+    args = await _guarded(_channel_args(req.target, req.tls, req.proxy), request.scope)
+    route = _route(req, request.scope)
     metadata = _metadata_in(req.metadata)
     channel = _open(args)
     try:
@@ -629,7 +659,7 @@ async def reflect(req: ReflectRequest, request: Request):
                     raise HTTPException(status_code=502, detail={
                         "code": 12, "code_name": "UNIMPLEMENTED",
                         "message": "This server does not offer server reflection (it must be turned on in the server). Load the .proto file instead."})
-                raise HTTPException(status_code=502, detail=_status(e))
+                raise HTTPException(status_code=502, detail=_status(e, route))
             except _ReflectionError as e:
                 raise HTTPException(status_code=502, detail={"code": 2, "code_name": "UNKNOWN", "message": str(e)})
     finally:
@@ -735,7 +765,8 @@ async def call(req: CallRequest, request: Request):
     payloads = [_encode(in_cls, pool, m, i if method.client_streaming else None) for i, m in enumerate(req.messages)]
     metadata = _metadata_in(req.metadata)
     shown = _clean_target(req.target)
-    args = await _guarded(_channel_args(req.target, req.tls), request.scope)
+    args = await _guarded(_channel_args(req.target, req.tls, req.proxy), request.scope)
+    route = _route(req, request.scope)
     interactive = bool(req.interactive and method.client_streaming and req.call_id)
     if interactive and req.call_id in _SESSIONS:
         raise _bad("A call with this id is already open.", 409)
@@ -756,7 +787,7 @@ async def call(req: CallRequest, request: Request):
         rpc = None
         tasks: List[asyncio.Task] = []
         try:
-            yield _line(type="start", kind=kind, path=path, target=shown, tls=args[1] is not None, interactive=interactive)
+            yield _line(type="start", kind=kind, path=path, target=shown, tls=args[1] is not None, interactive=interactive, route=route)
             channel = _open(args)
             rpc = channel.stream_stream(path)(metadata=metadata, timeout=req.timeout)
             events: asyncio.Queue = asyncio.Queue()
@@ -804,7 +835,7 @@ async def call(req: CallRequest, request: Request):
                     code = await rpc.code()
                     details = await rpc.details()
                     trailers = await rpc.trailing_metadata()
-                    await events.put({"type": "end", "code": code.value[0], "code_name": code.name, "message": details or problem or "",
+                    await events.put({"type": "end", "code": code.value[0], "code_name": code.name, "message": _hint(code.name, details or problem or "", route),
                                       "trailers": _metadata_out(trailers), "received": received, "elapsed_ms": ms()})
                 except asyncio.CancelledError:
                     raise

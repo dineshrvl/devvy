@@ -129,6 +129,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
   const [caCert, setCaCert] = useState(d.caCert || '');
   const [clientCert, setClientCert] = useState(d.clientCert || '');
   const [serverName, setServerName] = useState(d.serverName || '');
+  const [proxy, setProxy] = useState(d.proxy || '');
   const [keepOpen, setKeepOpen] = useState(d.keepOpen === true);
   const [postScript, setPostScript] = useState(d.postScript || '');
   const [savedItem, setSavedItem] = useState(d.collectionItemId || null);
@@ -182,7 +183,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
     const name = existing?.name ?? `${svc.name}/${mth.name}`;
     const payload = {
       serverUrl: server, tls, timeout, source, protoContent: source === 'proto' ? proto : '', protoName, protoImports: source === 'proto' ? imports : [], descriptorSet: source === 'reflection' ? schema?.descriptor_set : undefined,
-      service: svc.fullName, method: mth.name, clientStreaming: !!mth.clientStreaming, requestData: message, caCert, serverName, postScript,
+      service: svc.fullName, method: mth.name, clientStreaming: !!mth.clientStreaming, requestData: message, caCert, serverName, proxy, postScript,
       // Metadata values with sensitive names are not stored; use {{variables}} for them.
       metadata: metadata.filter((r) => r.key).map((r) => ({ key: r.key, value: hides(r) ? '' : r.value, enabled: r.enabled })),
     };
@@ -200,9 +201,9 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
       if (!p) return;
       setTransport('native'); setServer(p.serverUrl || ''); setTls(!!p.tls); setTimeoutSec(Number(p.timeout) > 0 ? Number(p.timeout) : 30);
       setSource(p.source === 'reflection' ? 'reflection' : 'proto'); setProto(p.protoContent || ''); setProtoName(p.protoName || 'service.proto'); setImports(filesOf(p.protoImports));
-      setService(p.service || ''); setMethod(p.method || ''); setMessage(p.requestData || '{}'); setCaCert(p.caCert || ''); setServerName(p.serverName || ''); setPostScript(p.postScript || '');
+      setService(p.service || ''); setMethod(p.method || ''); setMessage(p.requestData || '{}'); setCaCert(p.caCert || ''); setServerName(p.serverName || ''); setProxy(p.proxy || ''); setPostScript(p.postScript || '');
       const rows = rowsOf(p.metadata); setMetadata(rows); setSavedItem(h.id); setSection('message');
-      persist({ transport: 'native', serverUrl: p.serverUrl || '', tls: !!p.tls, timeout: p.timeout, source: p.source, protoContent: p.protoContent || '', protoName: p.protoName, protoImports: p.protoImports, service: p.service, method: p.method, requestData: p.requestData, caCert: p.caCert, serverName: p.serverName, postScript: p.postScript || '', metadata: rows, collectionItemId: h.id });
+      persist({ transport: 'native', serverUrl: p.serverUrl || '', tls: !!p.tls, timeout: p.timeout, source: p.source, protoContent: p.protoContent || '', protoName: p.protoName, protoImports: p.protoImports, service: p.service, method: p.method, requestData: p.requestData, caCert: p.caCert, serverName: p.serverName, proxy: p.proxy || '', postScript: p.postScript || '', metadata: rows, collectionItemId: h.id });
       if (p.source === 'reflection') toast('This step was saved from server reflection: choose "Server reflection" in the Definition tab to load the services again before editing.', { duration: 6000 });
     };
     take();
@@ -288,7 +289,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
     setReflecting(true); setReflectError('');
     try {
       const target = nativeTarget(resolved.server);
-      const got = { ...(await reflect({ target, tls: tlsPayload(tlsSettings), metadata: resolved.metadata, timeout: Math.min(timeout, 60) })), target, loadedAt: Date.now() };
+      const got = { ...(await reflect({ target, tls: tlsPayload(tlsSettings), metadata: resolved.metadata, timeout: Math.min(timeout, 60), proxy: proxy.trim() || null })), target, loadedAt: Date.now() };
       mem.schema = got; setSchema(got); autoMessage.current = true; setEngine(true);
       persist({ schema: JSON.stringify(got).length <= MAX_STORED_SCHEMA ? got : null, source: 'reflection' });
       toast.success(`${got.services.length} ${got.services.length === 1 ? 'service' : 'services'} read from ${target}`);
@@ -351,7 +352,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
         bump((n) => n + 1);
         try {
           await nativeCall({
-            target: nativeTarget(resolved.server), tls: tlsPayload(tlsSettings), metadata: resolved.metadata, service: svc.fullName, method: mth.name, messages: msgs, timeout,
+            target: nativeTarget(resolved.server), tls: tlsPayload(tlsSettings), proxy: proxy.trim() || null, metadata: resolved.metadata, service: svc.fullName, method: mth.name, messages: msgs, timeout,
             message_delay_ms: mth.clientStreaming ? delayMs : 0, interactive, call_id: callId,
             ...(source === 'reflection' ? { descriptor_set: schema.descriptor_set } : { proto_files: [{ name: protoName, content: proto }, ...imports] }),
           }, { signal: ctrl.signal, onEvent: (e) => { applyEvent(live, e); refresh(); } });
@@ -662,6 +663,20 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
                           <div className="text-fg-subtle">Optional. Check the certificate against this name instead of the host in the address, for example when calling an IP address or through a tunnel.</div>
                         </>
                       )}
+                    </div>
+                  )}
+
+                  {native && (
+                    <div className="max-w-xl space-y-3">
+                      <div className="eyebrow">Network</div>
+                      <label className="flex items-center justify-between gap-3 text-fg">
+                        <span>Proxy</span>
+                        <TextInput value={proxy} onChange={(e) => { setProxy(e.target.value); persist({ proxy: e.target.value }); }} placeholder="Automatic" className="w-64 font-mono" />
+                      </label>
+                      <div className="text-fg-subtle">
+                        Empty: automatic, like Postman and your browser: the HTTPS_PROXY (or grpc_proxy) and NO_PROXY settings, else the system proxy. In VS Code, the http.proxy setting is passed on too.
+                        Type http://proxy.example.com:8080 (with user:password@ if the proxy asks for one) to use that proxy, or direct for none. The call goes to the proxy in plain HTTP and asks it to connect to the server, so TLS stays end to end. Local addresses never use a proxy; PAC scripts and proxies that need Windows sign-in (NTLM, Kerberos) are not supported.
+                      </div>
                     </div>
                   )}
 

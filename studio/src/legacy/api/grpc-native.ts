@@ -269,6 +269,8 @@ export async function engineState(): Promise<boolean | null> {
 
 export interface NativeCall {
   target: string; tls: ReturnType<typeof tlsPayload>; metadata: [string, string][];
+  /** HTTP proxy: empty for automatic (environment, then the system proxy), 'direct', or http://host:port. */
+  proxy?: string | null;
   service: string; method: string; messages: unknown[]; timeout: number | null; message_delay_ms?: number;
   proto_files?: { name: string; content: string }[]; descriptor_set?: string;
   interactive?: boolean; call_id?: string;
@@ -292,7 +294,7 @@ export async function nativeEnd(callId: string): Promise<void> {
   if (!res.ok && res.status !== 410) await failed(res);
 }
 /** Ask the server for its services through reflection. */
-export async function reflect(body: { target: string; tls: ReturnType<typeof tlsPayload>; metadata: [string, string][]; timeout?: number }, signal?: AbortSignal): Promise<ReflectedSchema> {
+export async function reflect(body: { target: string; tls: ReturnType<typeof tlsPayload>; metadata: [string, string][]; timeout?: number; proxy?: string | null }, signal?: AbortSignal): Promise<ReflectedSchema> {
   const res = await post('/reflect', body, signal);
   if (!res.ok) await failed(res);
   return res.json();
