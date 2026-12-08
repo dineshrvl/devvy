@@ -5,7 +5,8 @@
  */
 import * as vscode from 'vscode';
 import { loadCore, type CategoryInfo, type EntryInfo } from './core';
-import { FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, pushRecent, screenEntry, setFavorite, toolContext } from './browse';
+import { FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, favoriteEntry, pushRecent, setFavorite, toolContext } from './browse';
+import type { SyncHub } from './sync';
 import { ACCESS_KEY, allowedOnly, roleAllows, type ToolAccessRule } from './access';
 import { treeIcon } from './toolPanel';
 
@@ -29,7 +30,17 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
   private readonly changed = new vscode.EventEmitter<Node | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
 
+  /** Favourites go through the hub, which tells every open Devvy tab (sync.ts). */
+  private hub: SyncHub | undefined;
+
   constructor(private readonly context: vscode.ExtensionContext) {}
+
+  /** Keep the favourites in step with the app in every Devvy tab (the star in each tool's header). */
+  useHub(hub: SyncHub): vscode.Disposable {
+    this.hub = hub;
+    const sub = hub.onDidChange(() => this.changed.fire(undefined));
+    return { dispose: () => sub.dispose() };
+  }
 
   get favorites(): string[] { return this.context.globalState.get<string[]>(FAVORITES_KEY, []); }
   get recent(): string[] { return this.context.globalState.get<string[]>(RECENT_OPENED_KEY, []); }
@@ -43,8 +54,12 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     this.changed.fire(undefined);
   }
 
-  async setFavorite(tool: string, on: boolean) {
-    await this.context.globalState.update(FAVORITES_KEY, setFavorite(this.favorites, tool, on));
+  /** Star or unstar a tool. Unstarring also takes out a mode of it that was starred in the app. */
+  async setFavorite(tool: string, on: boolean, slug?: string) {
+    let next = setFavorite(this.favorites, tool, on);
+    if (!on && slug && slug !== tool) next = setFavorite(next, slug, false);
+    if (this.hub) await this.hub.setFavorites(next);
+    else await this.context.globalState.update(FAVORITES_KEY, next);
     this.changed.fire(undefined);
   }
 
@@ -70,7 +85,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
   }
 
   private row(entry: EntryInfo, parent: string, favs: Set<string>): Node {
-    return { kind: 'tool', entry, text: this.textTools.has(entry.tool), fav: favs.has(entry.tool), parent };
+    return { kind: 'tool', entry, text: this.textTools.has(entry.tool), fav: favs.has(entry.tool) || favs.has(entry.slug), parent };
   }
 
   getChildren(node?: Node): Node[] {
@@ -88,7 +103,9 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     if (node.kind === 'section') {
       const all = loadCore().entries();
       const ids = node.id === 'favorites' ? this.favorites : this.recent;
-      return ids.map((id) => screenEntry(all, id)).filter((e): e is EntryInfo => !!e && roleAllows(access, e)).map((e) => this.row(e, node.id, favs));
+      // A mode starred in the app is listed as that mode; each row once (tree ids must be unique).
+      const rows = ids.map((id) => favoriteEntry(all, id)).filter((e): e is EntryInfo => !!e && roleAllows(access, e));
+      return [...new Map(rows.map((e) => [e.slug, e])).values()].map((e) => this.row(e, node.id, favs));
     }
     if (node.kind === 'category') {
       return tools.filter((t) => t.category === node.cat.id).sort((a, b) => a.name.localeCompare(b.name)).map((e) => this.row(e, node.cat.id, favs));

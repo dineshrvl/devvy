@@ -69,6 +69,9 @@ function originOf(url: string): string {
   try { return new URL(url).origin; } catch { return ''; }
 }
 
+/** A value as JavaScript inside an inline script: `<` escaped, so a name with `</script>` in it stays text. */
+export const js = (v: unknown): string => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
 /**
  * Runs before the app. Keeps the one VS Code API handle (it can be acquired only once), mirrors
  * localStorage into webview state, and lets the app start workers from the extension's files
@@ -76,13 +79,24 @@ function originOf(url: string): string {
  */
 export function bootstrapScript(config: HostConfig, persist: boolean): string {
   return `
-window.__DEVVY_HOST__ = ${JSON.stringify(config)};
+window.__DEVVY_HOST__ = ${js(config)};
 (function () {
   var api = acquireVsCodeApi();
   window.acquireVsCodeApi = function () { return api; };
   ${config.tool ? `
-  // What this tool tab shows, for restoring it after a restart (extension: ToolPanel.revive).
-  try { var st0 = api.getState() || {}; st0.tool = ${JSON.stringify(config.tool)}; api.setState(st0); } catch (e) {}
+  // What this tool tab shows, which of its tabs it is and the name it was given, for restoring it
+  // after a restart (extension: ToolPanel.revive). Renaming it later sends the new name (tabState).
+  try {
+    var st0 = api.getState() || {}; st0.tool = ${js(config.tool)};
+    ${config.instance ? `st0.instance = ${js(config.instance)};` : 'delete st0.instance;'}
+    ${config.title ? `st0.title = ${js(config.title)};` : ''}
+    api.setState(st0);
+  } catch (e) {}
+  window.addEventListener('message', function (ev) {
+    var m = ev.data;
+    if (!m || m.type !== 'tabState') return;
+    try { var st = api.getState() || {}; if (typeof m.title === 'string' && m.title) st.title = m.title; else delete st.title; api.setState(st); } catch (e) {}
+  });
   ` : ''}  ${persist ? `
   try {
     var saved = (api.getState() || {}).storage || {};

@@ -68,6 +68,38 @@ export function setFavorite(list: readonly string[], slug: string, on: boolean):
   return on ? [...rest, slug] : rest;
 }
 
+/** A favourite as the sidebar lists it: a mode starred in the app is listed as that mode, a screen as the screen. */
+export function favoriteEntry(entries: readonly EntryInfo[], id: string): EntryInfo | undefined {
+  return entries.find((e) => e.slug === id) ?? screenEntry(entries, id);
+}
+
+// ---- several tabs of one tool (Duplicate Tab) ----
+
+const INSTANCE = /^[\w-]{1,20}$/;
+
+/** The key of a tool's tab: the tool for its first tab, `tool~2` for the next. */
+export const instanceKey = (tool: string, instance = '') => (instance && INSTANCE.test(instance) ? `${tool}~${instance}` : tool);
+
+/** The tool and instance of a tab key. */
+export function splitInstanceKey(key: string): { tool: string; instance: string } {
+  const i = key.lastIndexOf('~');
+  if (i <= 0) return { tool: key, instance: '' };
+  const instance = key.slice(i + 1);
+  return INSTANCE.test(instance) ? { tool: key.slice(0, i), instance } : { tool: key, instance: '' };
+}
+
+/** The lowest free instance number from 2 up, given the instances open ('' is the first tab). */
+export function nextInstance(taken: readonly string[]): string {
+  for (let n = 2; ; n++) if (!taken.includes(String(n))) return String(n);
+}
+
+/** A tab's title: the name the user gave it, else the tool's name, numbered for a second tab. */
+export function tabTitle(toolTitle: string, custom: string | undefined, instance: string): string {
+  const c = custom?.trim();
+  if (c) return c;
+  return instance ? `${toolTitle} (${instance})` : toolTitle;
+}
+
 /** The icon file for an icon and colour (written by scripts/icons.mjs). */
 export const iconFile = (icon: string, hue: number, theme: 'light' | 'dark') => `${icon}-${hue}-${theme}.svg`;
 

@@ -3,13 +3,43 @@
  * run a tool and return its result, and follow the editor theme. See platform/host.ts.
  */
 import { create } from 'zustand';
-import { applySharedState, entryRouter, sharedStateWrites, useStore } from '~/state/store';
+import { applySharedState, entryRouter, secretOptionIds, sharedStateWrites, useStore, type Tab } from '~/state/store';
 import { findEntry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
 import { toPlain } from '~/core/plain';
 import { api } from './api';
 import { blockedReason } from '~/access/runtime';
-import { hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
+import { hostConfig, hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
+import { openSavedItem, startHostSync, syncIncoming } from './hostSync';
+import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabState';
+
+/** What a duplicated tool tab starts from: a copy of the tab it was made from, under a new id. */
+export interface TabSeed { tab: Tab; legacy: LegacyTab | null }
+
+/**
+ * A copy of `tab` for another editor tab, under `id`: the same mode and values, without secret option
+ * values (they stay in memory with the tab they were typed in), and the legacy screen's state without
+ * its secrets (legacy/tabState.ts).
+ */
+export function tabSeed(tab: Tab, legacy: LegacyTab | null, id: string): TabSeed {
+  const values: Tab['values'] = {};
+  for (const [modeId, v] of Object.entries(tab.values ?? {})) {
+    const secret = secretOptionIds(modeId);
+    values[modeId] = { input: { ...(v.input ?? {}) }, opt: Object.fromEntries(Object.entries(v.opt ?? {}).filter(([k]) => !secret.has(k))) };
+  }
+  return { tab: { ...structuredClone({ ...tab, values: {} }), id, values: structuredClone(values) }, legacy: legacy ? { ...structuredClone(legacy), tabId: id } : null };
+}
+
+/** The seed in this page's config, if it is a tab of `toolId`. */
+export function readSeed(seed: unknown, toolId: string): TabSeed | undefined {
+  const s = seed as Partial<TabSeed> | null | undefined;
+  const t = s?.tab;
+  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || t.toolId !== toolId || !t.values || typeof t.values !== 'object') return undefined;
+  const legacy = s!.legacy && typeof s!.legacy === 'object' && s!.legacy.tabId === t.id ? s!.legacy : null;
+  return { tab: t as Tab, legacy };
+}
+
+const newTabId = () => Math.random().toString(36).slice(2, 10);
 
 export type SettingsSection = 'general' | 'variables' | 'connections' | 'cloud' | 'tools' | 'access';
 const SECTIONS: SettingsSection[] = ['general', 'variables', 'connections', 'cloud', 'tools', 'access'];
@@ -49,6 +79,12 @@ export function initToolView() {
   const own = ownToolId();
   const st = useStore.getState();
   const mine = own ? st.tabs.filter((t) => t.toolId === own).slice(0, 1) : [];
+  // A duplicated tab starts as a copy of the one it was made from (Duplicate Tab in the editor).
+  const seed = own && !mine.length ? readSeed(hostConfig()?.seed, own) : undefined;
+  if (seed) {
+    mine.push(seed.tab);
+    if (seed.legacy) seedLegacyTab(seed.legacy);
+  }
   useStore.setState({ tabs: mine, activeTabId: mine[0]?.id ?? null, fullscreen: false, paletteOpen: false });
   if (own && !mine.length) st.openEntry(hostTool()!, { newTab: true });
   entryRouter.route = (slug, toolId) => {
@@ -108,6 +144,16 @@ export function connectHost() {
     open,
     run,
     shared: (name, value) => { void applySharedState(name, value); },
+    favorites: syncIncoming.favorites,
+    collection: syncIncoming.collection,
+    openSaved: (id) => { openSavedItem(id); },
+    snapshot: () => {
+      const st = useStore.getState();
+      const tab = st.tabs.find((t) => t.id === st.activeTabId) ?? st.tabs[0];
+      return tab ? tabSeed(tab, currentLegacyTab(tab.id), newTabId()) : null;
+    },
     theme: (theme) => { const st = useStore.getState(); if (st.theme !== theme) st.pickTheme(theme === 'light' ? st.lightTheme : st.darkTheme); },
   });
+  // Favourites and the API Client's collection, shown in the editor's sidebar (platform/hostSync.ts).
+  if (inHost() && !isDocumentView()) startHostSync({ request });
 }

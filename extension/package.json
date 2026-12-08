@@ -43,7 +43,14 @@
       { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
-      { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" }
+      { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" },
+      { "command": "devvy.renameTab", "title": "Rename Tab…", "category": "Devvy", "icon": "$(edit)" },
+      { "command": "devvy.duplicateTab", "title": "Duplicate Tab", "category": "Devvy", "icon": "$(copy)" },
+      { "command": "devvy.closeOtherTabs", "title": "Close Other Devvy Tabs", "category": "Devvy", "icon": "$(close-all)" },
+      { "command": "devvy.toggleFullScreen", "title": "Full Screen (Maximise the Devvy Tab)", "category": "Devvy", "icon": "$(screen-full)" },
+      { "command": "devvy.toggleZenMode", "title": "Zen Mode for the Devvy Tab", "category": "Devvy", "icon": "$(zap)" },
+      { "command": "devvy.openCollection", "title": "Open Collection…", "category": "Devvy", "icon": "$(bookmark)" },
+      { "command": "devvy.openCollectionItem", "title": "Open Saved Request", "category": "Devvy" }
     ],
     "keybindings": [
       { "command": "devvy.runOnSelection", "key": "ctrl+alt+d", "mac": "cmd+alt+d", "when": "editorTextFocus" },
@@ -58,12 +65,23 @@
         { "command": "devvy.openWithDevvy", "group": "navigation@20", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
       ],
       "editor/title/context": [
-        { "command": "devvy.openWithDevvy", "group": "3_open@20", "when": "resourceExtname =~ /^\\.(csv|tsv)$/i" }
+        { "command": "devvy.openWithDevvy", "group": "3_open@20", "when": "resourceExtname =~ /^\\.(csv|tsv)$/i" },
+        { "command": "devvy.renameTab", "group": "1_devvy@1", "when": "activeWebviewPanelId == 'devvy.tool'" },
+        { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
+        { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
+      ],
+      "editor/title": [
+        { "command": "devvy.toggleFullScreen", "group": "navigation@90", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.renameTab", "group": "1_devvy@1", "when": "activeWebviewPanelId == 'devvy.tool'" },
+        { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
+        { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.toggleZenMode", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
       ],
       "view/title": [
         { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
-        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" }
+        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" },
+        { "command": "devvy.openCollection", "when": "view == devvy.collections", "group": "navigation@1" }
       ],
       "view/item/context": [
         { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "inline@1" },
@@ -78,6 +96,9 @@
         { "command": "devvy.open", "when": "false" },
         { "command": "devvy.addFavorite", "when": "false" },
         { "command": "devvy.removeFavorite", "when": "false" },
+        { "command": "devvy.openCollectionItem", "when": "false" },
+        { "command": "devvy.renameTab", "when": "activeWebviewPanelId == 'devvy.tool'" },
+        { "command": "devvy.duplicateTab", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.openWithDevvy", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
       ]
     },
@@ -85,10 +106,11 @@
       "activitybar": [{ "id": "devvy", "title": "Devvy", "icon": "media/activity.svg" }]
     },
     "views": {
-      "devvy": [{ "id": "devvy.tools", "name": "Tools" }]
+      "devvy": [{ "id": "devvy.tools", "name": "Tools" }, { "id": "devvy.collections", "name": "Collections" }]
     },
     "viewsWelcome": [
-      { "view": "devvy.tools", "contents": "Loading tools…\n[Open Devvy Studio](command:devvy.openStudio)" }
+      { "view": "devvy.tools", "contents": "Loading tools…\n[Open Devvy Studio](command:devvy.openStudio)" },
+      { "view": "devvy.collections", "contents": "No saved requests yet. Save a request in the API Client, or a gRPC call as a collection step, and it shows here.\n[Open API Client](command:devvy.openTool?%5B%22rest-api-tester%22%5D)" }
     ],
     "customEditors": [
       {

@@ -139,6 +139,51 @@ exports.run = async function run() {
     return `${roots.length} top-level rows, favourite ${id}`;
   });
 
+  await test('favourites starred in the sidebar reach the open tool tabs', async () => {
+    const hub = api.sync();
+    const host = api.tool('json-tools');
+    await host.whenReady();
+    await hub.setFavorites([...hub.favorites.filter((f) => f !== 'base64'), 'base64']);
+    // Every open page answers its start-up sync; the hub keeps the merged list.
+    await until('the favourite kept', async () => hub.favorites.includes('base64'), 5000);
+    const roots = api.tree().getChildren();
+    assert.ok(roots[0].kind === 'section' && roots[0].id === 'favorites');
+    await hub.setFavorites(hub.favorites.filter((f) => f !== 'base64'));
+    return hub.favorites.join(', ') || 'none';
+  });
+
+  await test('rename, duplicate and close the other Devvy tabs', async () => {
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    const base = api.toolTabs().find((t) => t.key === 'json-tools').title;
+    const title = await vscode.commands.executeCommand('devvy.renameTab', 'My JSON');
+    assert.strictEqual(title, 'My JSON');
+    assert.ok(api.toolTabs().some((t) => t.key === 'json-tools' && t.title === 'My JSON'), JSON.stringify(api.toolTabs()));
+    const key = await vscode.commands.executeCommand('devvy.duplicateTab');
+    assert.strictEqual(key, 'json-tools~2');
+    const copy = api.toolTabs().find((t) => t.key === 'json-tools~2');
+    assert.ok(copy && copy.title === 'My JSON (2)', JSON.stringify(api.toolTabs()));
+    await vscode.commands.executeCommand('devvy.toggleFullScreen');
+    await vscode.commands.executeCommand('devvy.toggleFullScreen');
+    await vscode.commands.executeCommand('devvy.closeOtherTabs');
+    assert.deepStrictEqual(api.toolTabs().map((t) => t.key), ['json-tools~2']);
+    await vscode.commands.executeCommand('devvy.renameTab', '');
+    assert.strictEqual(api.toolTabs()[0].title, `${base} (2)`);
+    return api.toolTabs().map((t) => t.title).join(', ');
+  });
+
+  await test('a saved request in the Collections view opens in the API Client', async () => {
+    const hub = api.sync();
+    await hub.collectionFromApp({ collection: { folders: [{ id: 'vf', name: 'Smoke folder' }], requests: [
+      { id: 'vt1', folderId: 'vf', name: 'Ping smoke service', request: { method: 'GET', url: 'http://127.0.0.1:9/ping' } },
+    ] } });
+    const key = await vscode.commands.executeCommand('devvy.openCollectionItem', 'vt1');
+    assert.strictEqual(key, 'rest-api-tester');
+    const host = api.tool('rest-api-tester');
+    await host.whenReady();
+    const text = await until('the saved request in the API Client', async () => { const t = await host.probe(); return /Ping smoke service/.test(t) ? t : false; }, 30000);
+    return text.slice(0, 120).replace(/\s+/g, ' ');
+  });
+
   await test('settings open in a tab of their own', async () => {
     await vscode.commands.executeCommand('devvy.openSettings');
     const host = api.tool('@settings');
