@@ -1,5 +1,6 @@
 /** Helpers shared by the design screens. Pure, no DOM access at import time. */
 import type { Output } from '~/core/types';
+import { pickReadable, relativeLuminance } from '~/tools/_shared/contrast';
 
 export interface Rgb { r: number; g: number; b: number }
 
@@ -44,12 +45,9 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
   return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
 }
 /** WCAG relative luminance, 0..1. */
-export function luminance({ r, g, b }: Rgb): number {
-  const f = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-}
-/** Black or white, whichever reads better on the colour. */
-export const readableOn = (c: Rgb) => (luminance(c) > 0.4 ? '#111111' : '#ffffff');
+export const luminance = (c: Rgb): number => relativeLuminance(c);
+/** Near-black or white, whichever has the higher contrast on the colour. */
+export const readableOn = (c: Rgb) => pickReadable(c, '#111111', '#ffffff');
 
 /** Small deterministic generator (mulberry32) so a "variation" slider always gives the same result. */
 export function rng(seed: number): () => number {

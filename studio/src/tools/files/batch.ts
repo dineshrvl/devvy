@@ -2,6 +2,7 @@ import { defineTool, type OptValues } from '~/core/types';
 import { manyFiles, rename } from '~/tools/_shared/files';
 import { canvasBlob, loadBitmap, makeCanvas } from '~/tools/_shared/image';
 import { formatBytes } from '~/lib/util';
+import { pickReadable } from '~/tools/_shared/contrast';
 import { aborted } from './_bytes';
 import { uniqueNames } from './_zip';
 
@@ -78,7 +79,6 @@ export function targetSize(w: number, h: number, mode: ResizeMode, boxW: number,
 }
 
 const fileDate = (f: File) => { const d = new Date(f.lastModified || Date.now()); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const luminance = (hex: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return 1; const n = parseInt(m[1], 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 const RATIOS: Record<string, number> = { '1:1': 1, '4:3': 3 / 4, '3:2': 2 / 3, '16:9': 9 / 16, '3:4': 4 / 3, '2:3': 3 / 2 };
 const MAX_SIDE = 16384, MAX_AREA = 180_000_000;
 const imageInput = (label: string) => [{ id: 'files', kind: 'file' as const, multiple: true, accept: 'image/*', label }];
@@ -176,7 +176,8 @@ export default defineTool({
           throw new Error(`The sheet would be ${lay.width.toLocaleString()} x ${lay.height.toLocaleString()} px, which is larger than a browser can draw. Use a smaller thumbnail width or more columns.`);
         }
         const bg = /^#[0-9a-f]{6}$/i.test(o.background) ? o.background : '#ffffff';
-        const dark = luminance(bg) < 0.5;
+        // Light text where it has the higher contrast on the background (the title colours below).
+        const dark = pickReadable(bg, '#111827', '#f9fafb') === '#f9fafb';
         const { canvas, ctx: g } = makeCanvas(lay.width, lay.height);
         g.fillStyle = bg; g.fillRect(0, 0, lay.width, lay.height);
         g.textBaseline = 'middle';

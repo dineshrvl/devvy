@@ -1,4 +1,5 @@
 /** Pure logic for the Business Documents screen: document types, drafts, totals, money formatting and the preview markup. */
+import { pickReadable } from '~/tools/_shared/contrast';
 
 export type DocType = 'invoice-generator' | 'proforma-invoice' | 'quote-generator' | 'purchase-order' | 'receipt-generator'
   | 'credit-note' | 'packing-slip' | 'bill-generator' | 'expense-report' | 'invoice-hours';
@@ -645,8 +646,7 @@ export const hexRgb = (hex: string): [number, number, number] => {
 };
 /** Black or white, whichever reads better on the accent colour (WCAG relative luminance). */
 export function onAccent(hex: string): string {
-  const [r, g, b] = hexRgb(hex).map((c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#111827' : '#ffffff';
+  return pickReadable(hexRgb(hex), '#111827', '#ffffff');
 }
 
 /** A QR code as modules, row by row (the shape `qrcode`'s `create().modules` has). */
