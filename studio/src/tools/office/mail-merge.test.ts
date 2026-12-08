@@ -94,6 +94,14 @@ describe('merging', () => {
     expect(await text(await fill(tpl, recs[0]))).toBe('Hello Ada <b> & co, ref .');
     expect(await text(await fill(tpl, recs[0], { missing: 'keep' }))).toBe('Hello Ada <b> & co, ref {ref}.');
   });
+  it('reads templates written with double braces, as many other merge tools write them', async () => {
+    const tpl = await rawDocx(p('Hello {{Name}}, you owe {{Amount}}.') + p('{{#vip}}Thank you!{{/vip}}'));
+    const info = await inspectTemplate(tpl);
+    expect(info.fields.sort()).toEqual(['Amount', 'Name', 'vip']);
+    expect(info.delimiters).toEqual({ start: '{{', end: '}}' });
+    expect(await text(await fill(tpl, { Name: 'Ada', Amount: '10', vip: true }))).toBe('Hello Ada, you owe 10.\nThank you!');
+    expect(await text(await fill(tpl, { Name: 'Ada', vip: false }, { missing: 'keep' }))).toBe('Hello Ada, you owe {{Amount}}.');
+  });
   it('fills a tag that Word split across formatting runs', async () => {
     const tpl = await rawDocx(`<w:p><w:r><w:t xml:space="preserve">Dear {fir</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>st_na</w:t></w:r><w:r><w:t>me}!</w:t></w:r></w:p>`);
     expect(await text(await fill(tpl, { first_name: 'Ada' }))).toBe('Dear Ada!');

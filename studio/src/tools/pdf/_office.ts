@@ -143,6 +143,37 @@ html,body{margin:0;padding:0;background:#fff}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
 }
 
+/** pptx-preview's title for a chart that has none: Chinese for "Chart title". */
+export const CHART_TITLE_PLACEHOLDER = '\u56fe\u8868\u6807\u9898';
+/** Office's default series colours (accent 1 to 6), for series that store no colour of their own. */
+const OFFICE_COLOURS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
+
+/**
+ * Fix two things pptx-preview gets wrong in charts: a chart with no title is drawn with the title
+ * "图表标题", and series that keep their colour in the theme (as many generators write them) get no
+ * colour, so their bars or lines are invisible.
+ */
+export async function tidyCharts(host: HTMLElement, file: Blob): Promise<void> {
+  const els = Array.from(host.querySelectorAll<HTMLElement>('[_echarts_instance_]'));
+  if (!els.length) return;
+  const [echarts, { unzipSync, strFromU8 }] = await Promise.all([import('echarts'), import('fflate')]);
+  // Keep the placeholder only if a chart in the file really uses it as its title.
+  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => /^ppt\/charts\/chart[^/]*\.xml$/.test(f.name) });
+  const titled = Object.values(files).some((b) => strFromU8(b).includes(CHART_TITLE_PLACEHOLDER));
+  for (const el of els) {
+    const chart = echarts.getInstanceByDom(el);
+    if (!chart) continue;
+    const o = chart.getOption() as { title?: { text?: string }[]; color?: unknown[] };
+    const patch: Record<string, unknown> = {};
+    if (!titled && o.title?.some((t) => t.text === CHART_TITLE_PLACEHOLDER)) patch.title = o.title.map((t) => ({ text: t.text === CHART_TITLE_PLACEHOLDER ? '' : t.text }));
+    // An empty colour ("") does not survive in the chart's options: the palette is left empty or with gaps.
+    if (Array.isArray(o.color) && (!o.color.length || o.color.some((c) => !c))) patch.color = o.color.length ? o.color.map((c, i) => c || OFFICE_COLOURS[i % OFFICE_COLOURS.length]) : OFFICE_COLOURS;
+    if (!Object.keys(patch).length) continue;
+    chart.setOption({ ...patch, animation: false });
+    (chart.getZr() as { flush?: () => void }).flush?.();
+  }
+}
+
 /** Render every slide of a .pptx at the deck's own aspect ratio. */
 export async function renderPptx(file: Blob): Promise<Rendered> {
   const P = await import('pptx-preview');
@@ -162,6 +193,7 @@ export async function renderPptx(file: Blob): Promise<Rendered> {
   }
   // The renderer may still be placing text after it reports success.
   await new Promise((r) => setTimeout(r, 30));
+  await tidyCharts(host, file).catch(() => undefined);
   await inlineAssets(host);
   const sizes = pages.map(() => ({ width: deck!.width, height: deck!.height }));
   const scale = (deck.width * PX_PER_PT) / RENDER_W;

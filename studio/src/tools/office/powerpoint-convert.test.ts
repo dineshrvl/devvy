@@ -156,6 +156,10 @@ describe('Images to PowerPoint', () => {
     const fx = (await partText(one.blob, 'ppt/slides/slide1.xml'))!;
     expect(fx).toMatch(/<a:srcRect l="0" r="0" t="2187\d" b="2187\d"\/>/);
     expect(fx).toMatch(/<a:ext cx="1219\d{4}" cy="6858000"\/>/);
+    // The file properties do not name the library that wrote the file.
+    const core = (await partText(one.blob, 'docProps/core.xml'))!;
+    expect(core).not.toContain('PptxGenJS');
+    expect((await partText(one.blob, 'docProps/app.xml'))!).not.toContain('PptxGenJS');
   });
   it('can match the slide to the first picture', async () => {
     const out = await run(tool, 'images-to-pptx', { files: [asFile(wide(), 'w.png', 'image/png')] }, { size: 'match', mode: 'fit' });

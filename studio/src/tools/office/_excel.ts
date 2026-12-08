@@ -115,14 +115,19 @@ export async function readBook(X: XLSXT, file: Blob & { name?: string }, opts: {
     X.utils.book_append_sheet(wb, textRowsToSheet(X, parsed.rows, opts.detect ?? {}), sheetName(baseName(name) || 'Sheet1'));
     return wb;
   }
+  let wb: WorkBook;
+  const { fillMissingResults } = await import('./_excelCalc');
   try {
     const { withAstralCharacters } = await import('~/legacy/sheet/xml-chars');
-    return X.read(withAstralCharacters(await bytesOf(file)), { type: 'array', cellNF: true, cellFormula: true, cellDates: false, cellStyles: false, bookVBA: false });
+    // Stubs keep formulas saved without a result (files written by programs); fillMissingResults works those results out.
+    wb = X.read(withAstralCharacters(await bytesOf(file)), { type: 'array', cellNF: true, cellFormula: true, cellDates: false, cellStyles: false, bookVBA: false, sheetStubs: true });
   } catch (e) {
     const msg = (e as Error)?.message ?? '';
     if (/password/i.test(msg)) throw new Error('This workbook is protected with a file-open password. Remove the password first (Excel Tools, Remove file-open password), then choose it again.');
     throw new Error('This file could not be read as a spreadsheet. Supported: .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv.');
   }
+  fillMissingResults(X, wb);
+  return wb;
 }
 export const firstFile = (files: File[] | undefined): File => { const f = files?.[0]; if (!f) throw new Idle('Choose a file to begin'); return f; };
 

@@ -105,26 +105,38 @@ export function parser(tag: string): { get(scope: unknown, context: { scopePathI
   };
 }
 
-export interface TemplateInfo { fields: string[]; sections: string[]; tags: string[] }
+export interface TemplateInfo { fields: string[]; sections: string[]; tags: string[]; delimiters?: { start: string; end: string } }
 function explain(e: any): Error {
   const list: any[] = e?.properties?.errors ?? (e?.properties ? [e] : []);
   if (!list.length) return e instanceof Error ? e : new Error(String(e));
   const lines = list.slice(0, 8).map((x) => `${x.properties?.explanation ?? x.message}${x.properties?.file ? ` (${String(x.properties.file).replace('word/', '')})` : ''}`);
   return new Error(`The template has ${list.length === 1 ? 'a problem' : `${list.length} problems`}: ${lines.join(' ')}`);
 }
+/**
+ * Placeholders are written {name}; many templates use {{name}} instead (Mustache, Handlebars and other
+ * merge tools). A template whose text has {{...}} and no single-brace placeholder is read with double braces.
+ */
+export function delimitersOf(xmlParts: string[]): { start: string; end: string } {
+  const text = xmlParts.map((x) => x.replace(/<[^>]+>/g, '')).join('\n');
+  const doubled = /\{\{[^{}]+\}\}/.test(text);
+  const single = /(^|[^{])\{[^{}]+\}(?!\})/.test(text);
+  return doubled && !single ? { start: '{{', end: '}}' } : { start: '{', end: '}' };
+}
+
 async function engine(template: Uint8Array, extra: Record<string, unknown> = {}) {
   const [{ default: PizZip }, { default: Docxtemplater }] = await Promise.all([import('pizzip'), import('docxtemplater')]);
   let zip: InstanceType<typeof PizZip>;
   try { zip = new PizZip(template); } catch { throw new Error('The template could not be read as a Word document (.docx).'); }
   if (!zip.file('word/document.xml')) throw new Error('The template is not a Word document (.docx).');
-  try { return new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, parser: parser as never, ...extra }); } catch (e) { throw explain(e); }
+  const delimiters = delimitersOf(zip.file(/^word\/(document|header\d*|footer\d*)\.xml$/).map((f) => f.asText()));
+  try { return { doc: new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, parser: parser as never, delimiters, ...extra }), delimiters }; } catch (e) { throw explain(e); }
 }
 
 /** The data fields a template refers to, and which of them open a section (a loop or a condition). */
 export async function inspectTemplate(template: Uint8Array): Promise<TemplateInfo> {
   const { default: InspectModule } = await import('docxtemplater/js/inspect-module.js');
   const im = new InspectModule();
-  await engine(template, { modules: [im] });
+  const { delimiters } = await engine(template, { modules: [im] });
   const fields = new Set<string>(), sections = new Set<string>(), tags = new Set<string>();
   const walk = (o: Record<string, unknown>) => {
     for (const [tag, inner] of Object.entries(o)) {
@@ -140,7 +152,7 @@ export async function inspectTemplate(template: Uint8Array): Promise<TemplateInf
   // getAllTags reports a section with no inner tags as an empty object, like a plain field; structured tags tell them apart.
   const visit = (parts: any[]) => { for (const p of parts ?? []) { if (p.type === 'placeholder' && p.module === 'loop') { const e = parseTag(p.value); if (e.path !== '.') sections.add(e.path); } if (p.subparsed) visit(p.subparsed); } };
   visit(im.getAllStructuredTags() as any[]);
-  return { fields: [...fields], sections: [...sections], tags: [...tags] };
+  return { fields: [...fields], sections: [...sections], tags: [...tags], delimiters };
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -175,7 +187,9 @@ export function buildRecords(rows: Row[], o: RecordOptions): Row[] {
 export interface FillOptions { missing?: 'blank' | 'keep' }
 /** Fill the template with one record and return the document. */
 export async function fill(template: Uint8Array, record: Row, o: FillOptions = {}): Promise<Uint8Array> {
-  const doc = await engine(template, { nullGetter: (part: { value?: string; module?: string }) => (part.module ? '' : o.missing === 'keep' ? `{${part.value}}` : '') });
+  let keep = (v: string) => `{${v}}`;
+  const { doc, delimiters } = await engine(template, { nullGetter: (part: { value?: string; module?: string }) => (part.module ? '' : o.missing === 'keep' ? keep(part.value ?? '') : '') });
+  keep = (v) => `${delimiters.start}${v}${delimiters.end}`;
   try { doc.render(record); } catch (e) { throw explain(e); }
   return doc.getZip().generate({ type: 'uint8array', compression: 'DEFLATE' });
 }

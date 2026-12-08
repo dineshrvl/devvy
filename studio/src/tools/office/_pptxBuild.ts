@@ -156,7 +156,10 @@ export interface BuildResult { bytes: Uint8Array; slides: number; missingImages:
 async function newDeck() {
   const mod: any = await import('pptxgenjs');
   const Ctor = mod.default?.default ?? mod.default ?? mod;
-  return new Ctor();
+  const deck = new Ctor();
+  // pptxgenjs fills the file properties with its own name, which would show as the author and title in PowerPoint and file managers.
+  deck.author = ''; deck.company = ''; deck.subject = ''; deck.title = '';
+  return deck;
 }
 /**
  * Two repairs to what pptxgenjs writes. It repeats the paragraph properties before every run of a paragraph. Only the first is allowed

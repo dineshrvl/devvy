@@ -620,7 +620,12 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     if (i !== cur) setCur(i);
     const p = point(e, i);
     if (tool === 'select' || tool === 'form') { setSel(null); return; }
-    if (tool === 'text') { setEditor({ page: pg.id, id: null, x: p.x, y: p.y - sizes.text * 0.6, value: '' }); return; }
+    if (tool === 'text') {
+      // Without this the browser, after the pointer goes down, moves focus to the focusable studio root: the new text box blurs at once and closes empty.
+      e.preventDefault();
+      setEditor({ page: pg.id, id: null, x: p.x, y: p.y - sizes.text * 0.6, value: '' });
+      return;
+    }
     if (tool === 'sign') {
       if (!signature) { setPad(true); return; }
       remember();
@@ -1080,11 +1085,11 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
   return (
     <div ref={rootRef} tabIndex={0} onKeyDown={onKey} className="relative flex h-full min-h-0 flex-col bg-panel outline-none" {...dropProps}>
       {fileInput}
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-2">
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-2 py-1">
         <Button onClick={() => fileRef.current?.click()}><Icon name="FolderOpen" size={13} />Open</Button>
         <span className="min-w-0 truncate text-xs text-fg" title={doc.name}>{doc.name}</span>
         <span className="shrink-0 text-2xs text-fg-subtle">{pages.length} page{pages.length === 1 ? '' : 's'}{dirty ? ' · edited' : ''}</span>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
           {busy && <span className="mr-1 flex items-center gap-1 text-2xs text-fg-muted"><Icon name="Loader" size={12} className="animate-spin" />{busy}</span>}
           <div className="relative">
             <TextInput ref={findRef} value={query} placeholder="Find in document" className="w-44 pr-14" onChange={(e) => { setQuery(e.target.value); if (!e.target.value) setHits(null); }}
@@ -1104,8 +1109,8 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
       </div>
 
       {!grid && (
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-2">
-          <Segmented value={tool} onChange={pickTool} items={TOOLS} />
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-2 py-1">
+          <Segmented value={tool} onChange={pickTool} items={TOOLS} className="max-w-full flex-wrap" />
           {colorKey && (
             <label className="flex items-center gap-1 text-2xs text-fg-muted">Colour
               <input type="color" value={selected && 'color' in selected ? selected.color : colors[colorKey]} onChange={(e) => setColor(e.target.value)} className="h-6 w-7 cursor-pointer rounded border border-line bg-raised p-0.5" />
@@ -1119,8 +1124,8 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
             </label>
           )}
           {tool === 'sign' && <Button onClick={() => setPad(true)}><Icon name="PenLine" size={13} />{signature ? 'Change signature' : 'Create signature'}</Button>}
-          <span className="min-w-0 flex-1 truncate text-2xs text-fg-subtle">{HINTS[tool]}</span>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <span className="min-w-[10rem] flex-1 truncate text-2xs text-fg-subtle">{HINTS[tool]}</span>
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <IconButton label="Rotate this page left" keys="⇧R" icon="RotateCcw" onClick={() => rotate(cur, -90)} />
             <IconButton label="Rotate this page right" keys="R" icon="RotateCw" onClick={() => rotate(cur, 90)} />
             <IconButton label="Delete this page" icon="Trash2" className="hover:!text-danger" disabled={pages.length <= 1} onClick={() => remove(cur)} />
