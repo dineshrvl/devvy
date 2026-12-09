@@ -20,8 +20,11 @@ import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from '~/shell/HostedGate';
 import { ReportButton } from '~/components/ReportButton';
 import { noteToolUse } from '~/platform/usage';
+import { bulkKey, canBulk } from '~/core/bulk';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
+// Bulk (core/bulk.ts): its screen, runner and exports load when it is opened.
+const BulkView = lazy(() => import('./bulk/BulkView'));
 
 /** A resize handle. It follows its group's direction (groups stack on narrow windows: components/panels). */
 export function Handle(_: { vertical?: boolean }) {
@@ -59,9 +62,13 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
   const hasInputs = (mode.inputs ?? []).length > 0;
   const hasOptions = (mode.options ?? []).length > 0;
 
+  const bulkable = canBulk(mode);
+  const bulk = bulkable && !!tab.values[bulkKey(mode.id)]?.opt?.on;
+  const setBulk = (on: boolean) => store.patchValues(tab.id, bulkKey(mode.id), { opt: { on } });
+
   const textSize = codeInputs.reduce((n, i) => n + (input[i.id]?.length ?? 0), 0);
   const liveMode = mode.live ?? mode.runsOn !== 'backend';
-  const live = liveMode && textSize <= LIVE_LIMIT;
+  const live = liveMode && textSize <= LIVE_LIMIT && !bulk;
 
   const [result, setResult] = useState<RunResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -199,12 +206,17 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
       actions={<>
         {mode.runsOn === 'backend' && (gated ? <Badge tone="accent">Desktop app</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
-        <SampleAndClear onSample={hasSample ? loadSample : undefined} onClear={clear} />
-        {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
+        {bulkable && <BulkSwitch on={bulk} onChange={setBulk} />}
+        {!bulk && <SampleAndClear onSample={hasSample ? loadSample : undefined} onClear={clear} />}
+        {!live && !bulk && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
       </>}>
       <div className="flex h-full min-h-0 flex-col">
       {mode.description && <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
       <div className="min-h-0 flex-1">
+        {bulk ? (
+          gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} />
+            : <Suspense fallback={<Empty icon="Layers" title="Opening Bulk…" />}><BulkView tool={tool} mode={mode} tab={tab} locked={locked} /></Suspense>
+        ) : (
         <PanelGroup direction="horizontal" autoSaveId={hasInputs ? (hasOptions ? 'wb-3' : 'wb-2') : 'wb-form'}>
           {hasInputs ? (
             <>
@@ -234,6 +246,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
             </>
           )}
         </PanelGroup>
+        )}
       </div>
       </div>
     </ToolFrame>
@@ -250,6 +263,17 @@ function OpenFile({ onText }: { onText: (t: string) => void }) {
     <input ref={ref} type="file" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) onText(await f.text()); e.target.value = ''; }} />
     <IconButton label="Open a file" icon="FolderOpen" onClick={() => ref.current?.click()} />
   </>;
+}
+
+/** One run or Bulk (a row per run from a sheet, or a file per run): the Bulk tab of a mode that can run in bulk. */
+function BulkSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  if (useNarrowHeader()) return <IconButton label={on ? 'Back to one at a time' : 'Run in bulk: a sheet of rows or many files'} icon="Layers" active={on} onClick={() => onChange(!on)} />;
+  return (
+    <span title="Run in bulk: once per row of a sheet or list, or once per file" className="inline-flex">
+      <Segmented value={on ? 'bulk' : 'one'} onChange={(v) => onChange(v === 'bulk')} aria-label="Run once or in bulk"
+        items={[{ value: 'one', label: 'One' }, { value: 'bulk', label: 'Run in bulk' }]} />
+    </span>
+  );
 }
 
 /** Sample and Clear, as icons when the header is narrow. */

@@ -1,5 +1,6 @@
 import type { Mode, Tool } from './types';
 import { inAudience, searchAudiences } from './audiences';
+import { canBulk, toolCanBulk } from './bulk';
 
 const modules = import.meta.glob<{ default: Tool | Tool[] }>(
   ['../tools/*/*.{ts,tsx}', '!../tools/**/*.test.*', '!../tools/**/_*', '!../tools/_*/**'], { eager: true });
@@ -27,12 +28,14 @@ function build() {
     if (!bySlug!.has(e.slug)) bySlug!.set(e.slug, e);
   };
   for (const tool of allTools()) {
+    // "bulk" and "batch" find the screens and modes that run on a whole sheet or folder (core/bulk.ts).
+    const bulk = toolCanBulk(tool) ? ' bulk batch' : '';
     const base = [tool.name, tool.category, ...(tool.keywords ?? [])].join(' ');
-    add({ slug: tool.id, name: tool.name, tool, haystack: `${base} ${tool.description}`.toLowerCase() });
+    add({ slug: tool.id, name: tool.name, tool, haystack: `${base} ${tool.description}${bulk}`.toLowerCase() });
     for (const mode of tool.modes ?? []) {
       if (mode.id === tool.id) { bySlug!.set(mode.id, bySlug!.get(tool.id)!); continue; }
       add({ slug: mode.id, name: mode.name, tool, mode,
-        haystack: [mode.name, mode.id.replace(/-/g, ' '), mode.description ?? '', ...(mode.keywords ?? []), tool.name].join(' ').toLowerCase() });
+        haystack: [mode.name, mode.id.replace(/-/g, ' '), mode.description ?? '', ...(mode.keywords ?? []), tool.name, canBulk(mode) ? 'bulk batch' : ''].join(' ').toLowerCase() });
     }
     for (const a of tool.aliases ?? []) {
       add({ slug: a.id, name: a.name, tool, alias: true,

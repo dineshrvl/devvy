@@ -61,6 +61,28 @@ export interface RunContext {
   signal: AbortSignal;
 }
 
+/**
+ * Bulk mode (workbench/bulk): run a mode once per row of a sheet or list, or once per file, through its own
+ * `run`. Opt-in per mode; `bulk: true` takes every default. Defaults:
+ * - `input`: 'files' when the mode's first input is a file input and it has no code input, 'rows' when it has
+ *   no file input, 'both' when it has a code input and a file input (a code input then reads each file as text).
+ * - `output`: 'files' when each run gives a picture, a PDF or other files (a ZIP), 'text' when it gives text
+ *   or values (new columns in the sheet). Only sets the row limit and what the screen shows first: every run's
+ *   text goes into columns and its files into the ZIP whatever it is.
+ */
+export interface BulkSpec {
+  input?: 'rows' | 'files' | 'both';
+  output?: 'text' | 'files';
+  /** The input or option each row's first column goes into when no column is named after one, and each file goes into. */
+  target?: string;
+  /** Parts or result columns kept by default (by title or label), e.g. ['PNG'] for a code that also comes as SVG and PDF. */
+  keep?: string[];
+  /** Offer "one combined PDF" of the files (PDFs and pictures). Default: when output is 'files'. */
+  combine?: boolean;
+  /** Most rows or files in one batch. Default 50,000 for text, 5,000 for files. */
+  max?: number;
+}
+
 export interface Mode {
   /** Stable slug. Search finds modes individually and opens the parent screen on this mode. */
   id: string;
@@ -75,6 +97,8 @@ export interface Mode {
   /** Set when a device mode also sends its input to the backend if it is running (for a better result). */
   usesBackendWhenAvailable?: boolean;
   help?: HelpDoc;
+  /** Can run in bulk: once per row of a sheet or per file (see BulkSpec). Built-in modes are listed in core/bulk.ts. */
+  bulk?: true | BulkSpec;
   run(ctx: RunContext): Output | Promise<Output>;
 }
 
