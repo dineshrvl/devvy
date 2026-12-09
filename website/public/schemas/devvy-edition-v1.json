@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://thedevvy.com/schemas/devvy-edition-v1.json",
-  "title": "Company edition, version 1",
-  "description": "editions/<id>/edition.json: a company's own build of the app (name, logo, look and feel, menus, its own tools, tools it hides). Everything a company changes lives in its editions/<id>/ folder. Guide: docs/guide/company-edition.md",
+  "title": "Company edition, version 1.1",
+  "description": "editions/<id>/edition.json: a company's own build of the app (name, logo, look and feel, menus, its own tools, tools it hides). Everything a company changes lives in its editions/<id>/ folder. Guide: docs/guide/company-edition.md. Version 1.1 adds functions (two-level grouping: business function, then category); every version 1 file is valid as it is.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -20,6 +20,11 @@
       "type": "array", "minItems": 1, "maxItems": 12,
       "description": "Top-level menu groups in the sidebar, home and search; each holds category ids (built-in or the edition's own) in order. Categories in no group are shown last, under 'More'.",
       "items": { "$ref": "#/$defs/group" }
+    },
+    "functions": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "description": "Version 1.1. Two-level grouping of the tool list: business functions (Engineering, HR, Finance & Ops…), each with categories in order. A mapping, not copies: the same category or tool may appear under several functions. With functions, the tool list, home and search group by function; without, groups are used as before.",
+      "items": { "$ref": "#/$defs/function" }
     },
     "categories": {
       "type": "array", "maxItems": 12,
@@ -105,7 +110,8 @@
       "additionalProperties": false
     }
   },
-  "required": ["id", "name", "logo", "theme", "groups"],
+  "required": ["id", "name", "logo", "theme"],
+  "anyOf": [{ "required": ["groups"] }, { "required": ["functions"] }],
   "additionalProperties": false,
   "$defs": {
     "file": { "type": "string", "pattern": "^[A-Za-z0-9._/-]{1,120}$", "not": { "pattern": "\\.\\." } },
@@ -155,6 +161,30 @@
         "density": { "enum": ["compact", "normal", "comfortable"] }
       },
       "required": ["light", "dark"],
+      "additionalProperties": false
+    },
+    "function": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "icon": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,40}$", "description": "A lucide icon name, e.g. Briefcase." },
+        "description": { "type": "string", "maxLength": 120, "description": "A line on the function's home tile." },
+        "categories": {
+          "type": "array", "minItems": 1, "maxItems": 24,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "$ref": "#/$defs/categoryRef" },
+              "tools": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/toolId" }, "description": "Only these tools, in this order. Leave out for every tool of the category." }
+            },
+            "required": ["id"],
+            "additionalProperties": false
+          }
+        },
+        "pinned": { "type": "array", "uniqueItems": true, "maxItems": 12, "items": { "$ref": "#/$defs/toolId" }, "description": "Tools (or modes) shown first inside the function." }
+      },
+      "required": ["id", "name", "categories"],
       "additionalProperties": false
     },
     "group": {

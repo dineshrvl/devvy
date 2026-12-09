@@ -1,17 +1,18 @@
 /**
  * The Devvy view in the activity bar: a browser for the tools. Favourites and recently opened tools
  * first (kept in the extension's global state), then every tool by category, or by team or industry
- * (devvy.tools.groupBy; toolGroups.ts). With "My team" set (devvy.myTeam, devvy.myIndustry; myTeam.ts) a
+ * (devvy.tools.groupBy; toolGroups.ts). A company edition with business functions shows them as the
+ * first level by default (Function ▸ Category ▸ Tool). With "My team" set (devvy.myTeam, devvy.myIndustry; myTeam.ts) a
  * pinned "For <team>" section with its starter set comes first. Clicking a tool opens it
  * in its own editor tab (toolPanel.ts); right-click opens it to the side or adds it to the favourites.
  */
 import * as vscode from 'vscode';
-import { loadCore, type AudienceInfo, type CategoryInfo, type EntryInfo } from './core';
+import { loadCore, type AudienceInfo, type CategoryInfo, type EntryInfo, type FunctionInfo } from './core';
 import { CATEGORY_NAMES, FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, favoriteEntry, pushRecent, setFavorite, toolContext } from './browse';
 import type { SyncHub } from './sync';
 import { ACCESS_KEY, allowedOnly, roleAllows, type ToolAccessRule } from './access';
 import { treeIcon } from './toolPanel';
-import { cleanGroupBy, groupCodicon, groupTools, topGroups, type GroupBy, type Group } from './toolGroups';
+import { cleanGroupBy, functionGroups, groupCodicon, groupTools, topGroups, type GroupBy, type Group } from './toolGroups';
 import { pinnedEntry, pinnedSlugs, pinnedTitle, sameTeam, type MyTeam } from './myTeam';
 
 
@@ -25,6 +26,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
   private tools: EntryInfo[] | undefined;
   private cats: CategoryInfo[] = [];
   private audiences: AudienceInfo[] | undefined;
+  private functions: FunctionInfo[] = [];
   /** How the folders are made (devvy.tools.groupBy); set by the extension from the setting. */
   groupBy: GroupBy = 'category';
   /** My team and My industry (devvy.myTeam, devvy.myIndustry); set by the extension from the settings. */
@@ -107,6 +109,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     this.tools = core.entries().filter((e) => e.slug === e.tool && !IN_SETTINGS(e));
     this.cats = core.categories?.() ?? Object.entries(CATEGORY_NAMES).map(([id, name]) => ({ id, name, icon: '', hue: 0 }));
     this.audiences = core.audiences?.();
+    this.functions = core.functions?.() ?? [];
     return this.tools;
   }
 
@@ -123,7 +126,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
       if (this.pinned(access).length) sections.push({ kind: 'section', id: 'mine' });
       if (favs.size) sections.push({ kind: 'section', id: 'favorites' });
       if (this.recent.length) sections.push({ kind: 'section', id: 'recent' });
-      const groups = topGroups(this.groupBy, tools, this.cats, this.audiences);
+      const groups = this.groupBy === 'category' && this.functions.length ? functionGroups(this.functions, tools) : topGroups(this.groupBy, tools, this.cats, this.audiences);
       return [...sections, ...groups.map((group): Node => ({ kind: 'category', group, cat: this.cats.find((c) => group.key === `category:${c.id}`), count: group.count }))];
     }
     if (node.kind === 'section' && node.id === 'mine') {
@@ -177,7 +180,9 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
       const item = new vscode.TreeItem(node.group.name, vscode.TreeItemCollapsibleState.Collapsed);
       item.id = node.group.key;
       item.description = String(node.count);
-      item.iconPath = node.cat ? treeIcon(this.context, node.cat.icon, node.cat.hue) ?? vscode.ThemeIcon.Folder : new vscode.ThemeIcon(groupCodicon(node.group.key));
+      item.iconPath = node.cat ? treeIcon(this.context, node.cat.icon, node.cat.hue) ?? vscode.ThemeIcon.Folder
+        : node.group.lucide ? treeIcon(this.context, node.group.icon, node.group.hue) ?? vscode.ThemeIcon.Folder
+        : new vscode.ThemeIcon(groupCodicon(node.group.key));
       item.contextValue = node.cat ? 'devvyCategory' : 'devvyGroup';
       return item;
     }

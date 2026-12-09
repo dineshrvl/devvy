@@ -16,12 +16,13 @@ import { AUDIENCES, engineeringGroupsOf, groupName, inAudience, starterOf } from
 import { categoryInfo, categoryList, edition } from '~/platform/edition';
 import { setEditionCatalogue } from '~/core/registry';
 import { canBulk, toolCanBulk } from '~/core/bulk';
+import { functionTree, installFunctionTerms } from '~/platform/editionFunctions';
 
 // Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
 installNodeDom();
 
 // A company edition's hidden public tools are left out here too (its own tools run in the app).
-if (edition()) setEditionCatalogue([], edition()!.config.hiddenTools ?? [], edition()!.config.toolCategories ?? {});
+if (edition()) { setEditionCatalogue([], edition()!.config.hiddenTools ?? [], edition()!.config.toolCategories ?? {}); installFunctionTerms(); }
 
 export { toPlain, plainText, type PlainOutput };
 
@@ -60,6 +61,18 @@ export function textModes(): HeadlessMode[] {
   const out: HeadlessMode[] = [];
   for (const tool of allTools()) for (const mode of tool.modes ?? []) if (isTextMode(mode)) out.push(describe(tool, mode));
   return out;
+}
+
+/**
+ * A company edition's business functions (edition.json `functions`), resolved: each with its
+ * categories and the screen ids in each, for the VS Code tree's two levels. Empty without them
+ * (the public app, older editions). "More" (more: true) holds the tools mapped to no function.
+ */
+export function functions(): { id: string; name: string; icon: string; more?: boolean; categories: { id: string; name: string; icon: string; hue: number; tools: string[] }[] }[] {
+  return functionTree().map((f) => ({
+    id: f.id, name: f.name, icon: f.icon, ...(f.more ? { more: true } : {}),
+    categories: f.categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon, hue: c.hue, tools: c.tools.map((t) => t.id) })),
+  }));
 }
 
 /** The categories in the app's order, with their names, lucide icons and colours. */

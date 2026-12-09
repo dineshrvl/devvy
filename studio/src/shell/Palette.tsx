@@ -7,6 +7,20 @@ import { Icon, Kbd } from '~/components/ui';
 import { useRequestTool } from './RequestTool';
 import { categoryInfo, categoryLabel, shows } from '~/platform/edition';
 import { BulkBadge, entryCanBulk } from './ToolsPane';
+import { functionsOf, hasFunctions, viaFor } from '~/platform/editionFunctions';
+
+/** A company edition's business functions a result is in, as small badges (the list's own first, at most two and "+n"). */
+export function FunctionBadges({ toolId, current }: { toolId: string; current: string }) {
+  const fns = functionsOf(toolId);
+  if (!fns.length) return null;
+  const ordered = [...fns.filter((f) => f.id === current), ...fns.filter((f) => f.id !== current)];
+  return (
+    <span className="flex shrink-0 items-center gap-1" data-testid="function-badges">
+      {ordered.slice(0, 2).map((f) => <span key={f.id} className="rounded border border-line px-1 text-[10px] leading-4 text-fg-subtle">{f.name}</span>)}
+      {ordered.length > 2 && <span className="text-[10px] text-fg-subtle">+{ordered.length - 2}</span>}
+    </span>
+  );
+}
 
 export function Palette() {
   const open = useStore((s) => s.paletteOpen);
@@ -19,7 +33,13 @@ export function Palette() {
   const access = useStore((s) => s.access);
   const hits = useMemo(() => searchEntries(q, 60), [q, access]); // eslint-disable-line react-hooks/exhaustive-deps
   const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 12), [favorites, recents, open, access]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (slug: string, newTab = false) => { openEntry(slug, { newTab }); set({ paletteOpen: false }); };
+  const current = useStore((s) => s.editionFunction);
+  const byFunction = hasFunctions();
+  const pick = (slug: string, newTab = false) => {
+    const e = findEntry(slug);
+    openEntry(slug, { newTab, via: byFunction && e ? viaFor(e.tool.id, current) : undefined });
+    set({ paletteOpen: false });
+  };
   const request = () => { set({ paletteOpen: false }); useRequestTool.getState().show(q); };
   const RequestRow = () => !shows('requestTool') ? null : (
     <Command.Item value="__request" onSelect={request} className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
@@ -41,7 +61,9 @@ export function Palette() {
         <span className="truncate text-fg">{e.name}</span>
         {inside && <span className="flex shrink-0 items-center gap-1 truncate text-xs text-fg-subtle"><Icon name="CornerDownRight" size={11} />{e.tool.name}</span>}
         {entryCanBulk(e.slug, e.tool) && <BulkBadge className="ml-auto" />}
-        <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{categoryLabel(e.tool.category) ?? cat?.name}</span>
+        {byFunction && functionsOf(e.tool.id).length
+          ? <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0' : 'ml-auto shrink-0'}><FunctionBadges toolId={e.tool.id} current={current} /></span>
+          : <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{categoryLabel(e.tool.category) ?? cat?.name}</span>}
       </Command.Item>
     );
   };

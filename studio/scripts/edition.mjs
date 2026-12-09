@@ -105,6 +105,7 @@ export function loadEdition(id, dir = editionsDir) {
   for (const [t, set] of Object.entries(config.tools ?? {})) if (set.category && !knownCategory(set.category)) errors.push(`tools.${t}.category: no category "${set.category}"`);
   const groupIds = (config.groups ?? []).map((g) => g.id);
   if (new Set(groupIds).size !== groupIds.length) errors.push('groups: two groups have the same id');
+  errors.push(...functionIssues(config, knownCategory));
 
   const tools = [];
   const toolsDir = path.join(root, 'tools');
@@ -131,6 +132,43 @@ export function loadEdition(id, dir = editionsDir) {
     tools,
   };
   return { payload, errors, warnings: placeholders(config) };
+}
+
+/**
+ * The business functions (edition.json `functions`, schema v1.1): a mapping, so a category or a tool
+ * may be in several functions, but within one function each category is listed once, every category
+ * must exist, and no tool the edition hides may be mapped. Whether each tool id exists is checked
+ * against the catalogue in src/platform/editions.test.ts (it needs the app's registry).
+ */
+export function functionIssues(config, knownCategory) {
+  const out = [];
+  const fns = config.functions;
+  if (fns === undefined) return out;
+  if (!Array.isArray(fns) || !fns.length) return ['functions: give at least one function, or leave functions out'];
+  const hidden = new Set(config.hiddenTools ?? []);
+  const ids = new Set();
+  for (const [i, f] of fns.entries()) {
+    const at = `functions.${f?.id ?? i}`;
+    if (!f || typeof f !== 'object') continue;
+    if (f.id === 'more') out.push(`${at}: "more" is kept for the tools in no function; use another id`);
+    if (ids.has(f.id)) out.push(`functions: two functions have the id "${f.id}"`);
+    ids.add(f.id);
+    const cats = Array.isArray(f.categories) ? f.categories : [];
+    if (!cats.length) out.push(`${at}: has no categories`);
+    const seen = new Set();
+    for (const c of cats) {
+      if (!c || typeof c.id !== 'string') continue;
+      if (!knownCategory(c.id)) out.push(`${at}: no category "${c.id}" (built-in, or add it under categories)`);
+      if (seen.has(c.id)) out.push(`${at}: category "${c.id}" is listed twice`);
+      seen.add(c.id);
+      if (Array.isArray(c.tools)) {
+        if (!c.tools.length) out.push(`${at}.${c.id}: tools is empty (leave it out for every tool of the category)`);
+        for (const t of c.tools) if (hidden.has(t)) out.push(`${at}.${c.id}: "${t}" is in hiddenTools`);
+      }
+    }
+    for (const t of f.pinned ?? []) if (hidden.has(t)) out.push(`${at}.pinned: "${t}" is in hiddenTools`);
+  }
+  return out;
 }
 
 /** Values still to fill in: a value starting with TODO, or a host under example.* (edition:check lists them). */

@@ -3,6 +3,10 @@
  * the default; team; industry: core/audiences.ts, as the VS Code Tools view does with
  * devvy.tools.groupBy), and, when "My team" is set, a pinned "For <team>" section on top with its
  * starter set. Grouped by category it lists exactly what it always did.
+ *
+ * A company edition with business functions (edition.json `functions`) shows a function switcher
+ * instead of "Group by": All functions (Function ▸ Category ▸ Tool) or one function (its pinned
+ * tools, then Category ▸ Tool). The choice is remembered; search covers every tool.
  */
 import { useMemo, useState } from 'react';
 import { findEntry, isListed, listedTools, searchEntries, type Entry } from '~/core/registry';
@@ -12,12 +16,13 @@ import {
   type Audience, type GroupBy,
 } from '~/core/audiences';
 import { useStore } from '~/state/store';
-import { Empty, Icon, TextInput } from '~/components/ui';
+import { Empty, Icon, Select, TextInput } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { needsPro, useLicence } from '~/platform/license';
 import { focusLabel, inFocus } from '~/core/functions';
 import { MyTeamMenu, myTeamTitle, setMyTeam } from './MyTeam';
 import { categoryInfo, categoryLabel, categoryList } from '~/platform/edition';
+import { functionsOf, hasFunctions, resolveFunctions, viaFor, type FunctionView } from '~/platform/editionFunctions';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 
 /** Runs in bulk (core/bulk.ts): the mode itself, or for a screen any of its modes. */
@@ -28,7 +33,8 @@ export function BulkBadge({ className }: { className?: string }) {
   return <span title="Can run in bulk: once per row of a sheet, or once per file" className={cn('shrink-0 rounded border border-line px-1 text-[9px] font-medium uppercase leading-[14px] tracking-wide text-fg-subtle', className)}>Bulk</span>;
 }
 
-export function EntryRow({ slug, name, tool, sub, count, indent, hint }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean; hint?: string }) {
+export function EntryRow({ slug, name, tool, sub, count, indent, hint, via }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean; hint?: string;
+  /** The edition business function it is listed under (its page's breadcrumb). */ via?: string }) {
   const openEntry = useStore((s) => s.openEntry);
   const toolClick = useStore((s) => s.toolClick);
   const active = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId); return !!t && (t.entry === slug || (t.toolId === slug)); });
@@ -41,7 +47,7 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint }: { slug:
       active ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
       <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
         title={`${tool.description}\n${toolClick === 'new' ? 'Opens a new tab. Ctrl/Cmd-click: go to its open tab.' : 'Goes to its open tab. Ctrl/Cmd-click: new tab.'}`}
-        onClick={(e) => openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey) })}>
+        onClick={(e) => openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey), via })}>
         {!indent && <Icon name={tool.icon ?? categoryInfo(tool.category)?.icon} size={13} className="shrink-0 text-fg-subtle" />}
         <span className="truncate">{name}</span>
         {sub && <span className="truncate text-2xs text-fg-subtle">{sub}</span>}
@@ -111,7 +117,57 @@ function Folder({ k, name, icon, hue, n, depth = 0, children }: { k: string; nam
   );
 }
 
-const rows = (list: Tool[]) => list.map((t) => <EntryRow key={t.id} slug={t.id} name={t.name} tool={t} count={(t.modes?.length ?? 0) + (t.aliases?.length ?? 0)} />);
+const rows = (list: Tool[], via?: string) => list.map((t) => <EntryRow key={t.id} slug={t.id} name={t.name} tool={t} count={(t.modes?.length ?? 0) + (t.aliases?.length ?? 0)} via={via} />);
+
+/** Pick the function the list shows ('' = all). Opens its first category the first time. */
+export function pickFunction(id: string, fns: FunctionView[]) {
+  const { expanded, set } = useStore.getState();
+  const f = fns.find((x) => x.id === id);
+  const keys = f?.categories.map((c) => `fn:${f.id}/${c.id}`) ?? [];
+  set({ editionFunction: f ? f.id : '', ...(keys.length && !keys.some((k) => expanded.includes(k)) ? { expanded: [...expanded, keys[0]] } : {}) });
+}
+
+/** The function switcher: All functions, or one of them. Takes the place of "Group by" in such an edition. */
+function FunctionSwitch({ fns, value }: { fns: FunctionView[]; value: string }) {
+  return (
+    <div className="mt-1.5" data-testid="function-switch">
+      <Select aria-label="Business function" value={value} onChange={(v) => pickFunction(v, fns)}
+        choices={[{ value: '', label: 'All functions' }, ...fns.map((f) => ({ value: f.id, label: f.name }))]} />
+    </div>
+  );
+}
+
+/** A function's count: each tool once, however many of its categories list it. */
+const fnEntries = (f: FunctionView) => [...new Set(f.categories.flatMap((c) => c.tools))].reduce((k, t) => k + entries(t), 0);
+
+/** One function's categories (Category ▸ Tool), its pinned tools first. */
+function FunctionBody({ f, depth = 0 }: { f: FunctionView; depth?: number }) {
+  return (<>
+    {f.pinned.length > 0 && (
+      <div className="mb-1" data-testid={`fn-pinned-${f.id}`}>
+        {f.pinned.map((slug) => { const e = findEntry(slug)!; return <EntryRow key={slug} slug={slug} name={e.name} tool={e.tool} via={f.id} sub={e.slug !== e.tool.id && e.name !== e.tool.name ? e.tool.name : undefined} />; })}
+      </div>
+    )}
+    {f.categories.map((c) => (
+      <Folder key={c.id} k={`fn:${f.id}/${c.id}`} name={c.name} icon={c.icon} hue={c.hue} depth={depth} n={c.tools.reduce((k, t) => k + entries(t), 0)}>{rows(c.tools, f.id)}</Folder>
+    ))}
+  </>);
+}
+
+/** Function ▸ Category ▸ Tool: every function, as folders. */
+function FunctionTree({ fns }: { fns: FunctionView[] }) {
+  return <>{fns.map((f) => (
+    <Folder key={f.id} k={`fn:${f.id}`} name={f.name} icon={f.icon} n={fnEntries(f)}><FunctionBody f={f} depth={1} /></Folder>
+  ))}</>;
+}
+
+/** A search hit's function badges: the one the list shows first, then "+n". */
+export function functionHint(toolId: string, current: string): string | undefined {
+  const fns = functionsOf(toolId);
+  if (!fns.length) return undefined;
+  const first = fns.find((f) => f.id === current) ?? fns[0];
+  return fns.length > 1 ? `${first.name} +${fns.length - 1}` : first.name;
+}
 
 /** A team's or industry's folder; Engineering lists its sub-groups (backend, frontend…) first, as in VS Code. */
 function AudienceFolder({ a, list }: { a: Audience; list: Tool[] }) {
@@ -181,6 +237,10 @@ export function ToolsPane() {
   const audiences = useMemo(() => s.groupBy === 'category' ? [] : (s.groupBy === 'team' ? TEAMS : INDUSTRIES)
     .map((a) => ({ a, list: shown.filter((t) => inAudience(t, a.id)).sort((x, y) => x.name.localeCompare(y.name)) })).filter((x) => x.list.length), [shown, s.groupBy]);
   const hits = useMemo(() => searchEntries(q, 80), [q, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
+  const byFunction = hasFunctions();
+  const fns = useMemo(() => (byFunction ? resolveFunctions(shown) : []), [byFunction, shown]);
+  // A remembered function that is gone (renamed, or none of its tools allowed) shows them all.
+  const fn = fns.find((f) => f.id === s.editionFunction);
   return (
     <>
       <div className="p-2">
@@ -189,7 +249,7 @@ export function ToolsPane() {
           <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter tools" className="pl-7" aria-label="Filter tools" />
           {q && <button type="button" aria-label="Clear filter" onClick={() => setQ('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-fg-subtle hover:text-fg"><Icon name="X" size={12} /></button>}
         </div>
-        {!q && <GroupBySwitch />}
+        {!q && (byFunction ? <FunctionSwitch fns={fns} value={fn?.id ?? ''} /> : <GroupBySwitch />)}
         {s.focus.length > 0 && !q && (
           <div className="mt-1.5 flex h-6 items-center gap-1 px-1 text-2xs text-fg-subtle">
             <Icon name="Crosshair" size={11} className={follow ? 'text-accent' : ''} />
@@ -202,11 +262,14 @@ export function ToolsPane() {
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 scroll-thin" data-testid="tools-list">
-        {q ? (hits.length ? hits.map((e: Entry) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.mode || e.slug !== e.tool.id ? e.tool.name : undefined} hint={hintOf(e.tool, s.groupBy, s.myTeam, s.myIndustry)} />)
+        {q ? (hits.length ? hits.map((e: Entry) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.mode || e.slug !== e.tool.id ? e.tool.name : undefined}
+          hint={byFunction ? functionHint(e.tool.id, s.editionFunction) ?? categoryInfo(e.tool.category)?.name : hintOf(e.tool, s.groupBy, s.myTeam, s.myIndustry)}
+          via={byFunction ? viaFor(e.tool.id, s.editionFunction) : undefined} />)
           : <Empty icon="SearchX" title="No tools match" hint="Try a shorter or different word." />)
           : <>
             <PinnedSection />
-            {s.groupBy === 'category'
+            {byFunction ? (fn ? <FunctionBody f={fn} /> : <FunctionTree fns={fns} />)
+              : s.groupBy === 'category'
               ? groups.map(({ c, tools }, i) => (
                 <div key={c.id}>
                   {/* A company edition's menu group, above its first category. */}

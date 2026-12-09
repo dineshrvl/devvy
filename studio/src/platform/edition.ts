@@ -18,14 +18,29 @@ export interface EditionGroup { id: string; name: string; icon?: string; categor
 export interface EditionCategory { id: string; name: string; icon?: string; hue?: number }
 export type HomeSection = 'licence' | 'addTool' | 'pinned' | 'recent' | 'groups' | 'links';
 export type Toggle = 'toolBuilder' | 'ai' | 'mcp' | 'workflows' | 'toolPacks' | 'toolAccess' | 'collections' | 'requestTool';
+/**
+ * A business function (edition.json `functions`): the first level of the tool list, above categories.
+ * It maps categories (and optionally a subset of their tools) into it: a category or a tool may be in
+ * several functions, and stays one definition (platform/editionFunctions.ts resolves the mapping).
+ */
+export interface EditionFunction {
+  id: string; name: string; icon?: string; description?: string;
+  /** Categories in order: built-in or the edition's own. `tools` lists only those (in that order); without it, every tool of the category. */
+  categories: { id: string; tools?: string[] }[];
+  /** Tools (or modes) shown first inside the function. */
+  pinned?: string[];
+}
 export interface EditionToolSettings { category?: Category; icon?: string; keywords?: string[]; network?: boolean; secrets?: boolean }
 
-/** editions/<id>/edition.json (schema: website/public/schemas/devvy-edition-v1.json). */
+/** editions/<id>/edition.json (schema: website/public/schemas/devvy-edition-v1.json, version 1.1). */
 export interface EditionConfig {
   id: string; name: string; shortName?: string; tagline?: string; org?: string;
   logo: string; favicon?: string; supportUrl?: string;
   theme: EditionTheme;
-  groups: EditionGroup[];
+  /** Menu groups of categories (one level). Optional when `functions` is given. */
+  groups?: EditionGroup[];
+  /** Two-level grouping: business functions, each with its categories (schema v1.1). */
+  functions?: EditionFunction[];
   /** Categories of the edition's own, besides the built-in ones; groups and tools may use their ids. */
   categories?: EditionCategory[];
   /** Move public tools to another category (built-in or the edition's own), by tool id. */
@@ -129,6 +144,17 @@ export function categoryList(): CategoryView[] {
   for (const c of current.config.categories ?? []) byId.set(c.id, { id: c.id as Category, name: c.name, icon: c.icon ?? 'Folder', hue: c.hue ?? 250 });
   const out: CategoryView[] = [];
   const used = new Set<Category>();
+  // No groups (an edition with functions only): categories in the order the functions first use them.
+  if (!current.config.groups?.length) {
+    const order = [...new Set((current.config.functions ?? []).flatMap((f) => f.categories.map((c) => c.id))), ...CATEGORIES.map((c) => c.id)];
+    for (const id of order) {
+      const c = byId.get(id);
+      if (!c || used.has(id as Category)) continue;
+      used.add(id as Category);
+      out.push({ ...c, name: names[id as Category] ?? c.name });
+    }
+    return out;
+  }
   for (const g of current.config.groups) {
     for (const id of g.categories) {
       const c = byId.get(id);
@@ -159,7 +185,7 @@ export function groupList(): { id: string; name: string; icon?: string; categori
   if (!current) return [];
   const out: { id: string; name: string; icon?: string; categories: CategoryView[] }[] = [];
   for (const c of categoryList()) {
-    const g = c.group!;
+    const g = c.group ?? { id: 'all', name: 'Tools', icon: 'LayoutGrid' };
     let entry = out.find((x) => x.id === g.id);
     if (!entry) { entry = { ...g, categories: [] }; out.push(entry); }
     entry.categories.push(c);

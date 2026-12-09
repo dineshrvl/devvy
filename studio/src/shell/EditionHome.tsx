@@ -15,6 +15,7 @@ import { can, featureInfo, planOf, useLicence } from '~/platform/license';
 import { openExternal } from '~/platform/host';
 import { edition, groupList, licensingOff, logoAsByline, productName, shows, supportLink, type HomeSection } from '~/platform/edition';
 import { KIND_INFO } from '~/usertools/convert';
+import { hasFunctions, resolveFunctions } from '~/platform/editionFunctions';
 import { Byline, Logo } from './Shell';
 import { importToolFile, startNewTool } from './MyTools';
 
@@ -37,7 +38,7 @@ export function EditionHome() {
             <h1 className="flex items-baseline gap-2 text-xl font-semibold tracking-tight">{config.home?.title ?? productName()}
               {logoAsByline() ? <Byline size={16} className="self-center text-xs font-normal" /> : config.tagline && <span className="text-xs font-normal text-fg-subtle">{config.tagline}</span>}</h1>
             {logoAsByline() && config.tagline && <p className="text-xs text-fg-subtle">{config.tagline}</p>}
-            <p className="text-xs text-fg-muted">{config.home?.subtitle ?? `${count.toLocaleString()} tools, in ${groupList().length} groups.`}</p>
+            <p className="text-xs text-fg-muted">{config.home?.subtitle ?? (hasFunctions() ? `${count.toLocaleString()} tools, in ${config.functions!.length} functions.` : `${count.toLocaleString()} tools, in ${groupList().length} groups.`)}</p>
           </div>
         </div>
         <button type="button" onClick={() => s.set({ paletteOpen: true })}
@@ -49,7 +50,7 @@ export function EditionHome() {
           if (x === 'addTool') return <AddTool key={x} />;
           if (x === 'pinned') return <Pinned key={x} slugs={config.pinnedTools ?? []} />;
           if (x === 'recent') return <Recent key={x} />;
-          if (x === 'groups') return <Groups key={x} tools={tools} />;
+          if (x === 'groups') return hasFunctions() ? <Functions key={x} tools={tools} /> : <Groups key={x} tools={tools} />;
           if (x === 'links') return <Links key={x} />;
           return null;
         })}
@@ -203,6 +204,47 @@ function Groups({ tools }: { tools: Tool[] }) {
           </div>
         </section>
       ))}
+    </div>
+  </>);
+}
+
+/**
+ * "Browse" in an edition with business functions: a tile per function with its categories. The
+ * function opens in the tools list (remembered there); a category opens that function with the
+ * category expanded.
+ */
+function Functions({ tools }: { tools: Tool[] }) {
+  const fns = useMemo(() => resolveFunctions(tools), [tools]);
+  const show = (fn: string, cats: string[]) => {
+    const { expanded, set } = useStore.getState();
+    set({ editionFunction: fn, pane: 'tools', sidebarOpen: true, expanded: [...new Set([...expanded, ...cats.map((c) => `fn:${fn}/${c}`)])] });
+  };
+  return (<>
+    <Heading>Browse by function</Heading>
+    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" data-testid="edition-functions">
+      {fns.map((f) => {
+        const n = [...new Set(f.categories.flatMap((c) => c.tools))].reduce((k, t) => k + toolCount(t), 0);
+        return (
+          <section key={f.id} className="rounded-lg border border-line bg-raised/30 p-3.5" aria-label={f.name}>
+            <button type="button" onClick={() => show(f.id, f.categories.slice(0, 1).map((c) => c.id))} className="flex w-full items-center gap-2 text-left">
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent/15 text-accent"><Icon name={f.icon} size={16} /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-fg">{f.name}</span>
+                {f.description && <span className="block truncate text-2xs text-fg-subtle">{f.description}</span>}
+              </span>
+              <span className="ml-auto font-mono text-2xs text-fg-subtle">{n}</span>
+            </button>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {f.categories.map((c) => (
+                <button key={c.id} type="button" onClick={() => show(f.id, [c.id])}
+                  className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-panel px-2 text-2xs text-fg-muted hover:border-line-strong hover:text-fg">
+                  <Icon name={c.icon} size={12} className="text-fg-subtle" />{c.name}<span className="font-mono text-[10px] text-fg-subtle">{c.tools.reduce((k, t) => k + toolCount(t), 0)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   </>);
 }

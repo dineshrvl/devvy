@@ -10,6 +10,7 @@ import type { ShareResultSource } from '~/components/ShareDialog';
 import { isBuiltInTool } from '~/core/registry';
 import { ReportToolProvider } from '~/components/ReportButton';
 import { categoryInfo, hidesDevvy } from '~/platform/edition';
+import { breadcrumb } from '~/platform/editionFunctions';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
 
 // The last error each tool showed, for "Report an issue": toasts and uncaught errors count too.
@@ -17,6 +18,30 @@ captureToolErrors(toast);
 const ReportIssueDialog = lazy(() => import('~/components/ReportIssueDialog'));
 // Share (a tool, Devvy, or a result): its own chunk, loaded on the first click.
 const ShareDialog = lazy(() => import('~/components/ShareDialog'));
+
+/**
+ * The eyebrow above the tool's name: its category, or in a company edition with business functions
+ * "Function › Category" for the function it was opened from (platform/editionFunctions.ts). The
+ * function goes back to that function in the tools list.
+ */
+function Crumbs({ toolId, fallback }: { toolId: string; fallback?: string }) {
+  const via = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId && x.toolId === toolId) ?? s.tabs.find((x) => x.toolId === toolId); return t?.via; });
+  const current = useStore((s) => s.editionFunction);
+  const crumb = breadcrumb(toolId, via, current);
+  if (!crumb) return <div className="eyebrow leading-3">{fallback}</div>;
+  const show = () => {
+    const { expanded, set } = useStore.getState();
+    const key = `fn:${crumb.fn.id}/${crumb.cat.id}`;
+    set({ editionFunction: crumb.fn.id, pane: 'tools', sidebarOpen: true, expanded: expanded.includes(key) ? expanded : [...expanded, key] });
+  };
+  return (
+    <nav aria-label="Breadcrumb" data-testid="tool-breadcrumb" className="eyebrow flex min-w-0 items-center gap-1 leading-3">
+      <button type="button" onClick={show} title={`Show ${crumb.fn.name} in the tools list`} className="truncate hover:text-fg hover:underline">{crumb.fn.name}</button>
+      <span aria-hidden>›</span>
+      <span className="truncate">{crumb.cat.name}</span>
+    </nav>
+  );
+}
 
 const NarrowHeader = createContext(false);
 /** True while the tool's header is narrow (a narrow editor tab or window): its actions should take less room. */
@@ -73,7 +98,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
           <Icon name={tool.icon ?? cat?.icon} size={15} strokeWidth={1.9} />
         </div>
         <div className="min-w-0 shrink">
-          <div className="eyebrow leading-3">{cat?.name}</div>
+          <Crumbs toolId={tool.id} fallback={cat?.name} />
           <h1 className="truncate text-[13px] font-semibold leading-4 text-fg" title={tool.description}>{tool.name}</h1>
         </div>
         <IconButton label={fav ? 'Remove from favourites' : 'Add to favourites'} icon="Star" active={fav}
