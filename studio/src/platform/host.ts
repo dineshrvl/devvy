@@ -301,6 +301,36 @@ export function requestFullScreen(exit = false): Promise<unknown> {
   return request('fullscreen', exit ? { mode: 'exit' } : {});
 }
 
+/**
+ * Whether the editor's window fills the screen. A page in a frame reads the window's outer size, so
+ * this is the editor's own window. Undefined where it cannot be measured.
+ */
+export function windowFillsScreen(w: Pick<Window, 'outerWidth' | 'outerHeight' | 'screen'> = window): boolean | undefined {
+  const { width, height } = w.screen ?? { width: 0, height: 0 };
+  if (!width || !height || !w.outerWidth || !w.outerHeight) return undefined;
+  return Math.abs(w.outerWidth - width) <= 2 && Math.abs(w.outerHeight - height) <= 2;
+}
+
+/**
+ * Tell the editor when its window starts or stops filling the screen, so its full screen mode follows
+ * VS Code's own commands (extension/src/fullScreen.ts `observed`, #36). Returns a function that stops it.
+ */
+export function reportWindowState(w: Window = window): () => void {
+  let last: boolean | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    const full = windowFillsScreen(w);
+    if (full === undefined || full === last) return;
+    last = full;
+    post({ type: 'windowState', fullScreen: full });
+  };
+  // Settle first: a window going full screen resizes in steps.
+  const onResize = () => { clearTimeout(timer); timer = setTimeout(check, 250); };
+  w.addEventListener('resize', onResize);
+  check();
+  return () => { clearTimeout(timer); w.removeEventListener('resize', onResize); };
+}
+
 /** Connect the app to the host. Call once at startup; does nothing outside a host. */
 export function startHost(handlers: HostHandlers) {
   if (!inHost() || started) return;
@@ -308,6 +338,7 @@ export function startHost(handlers: HostHandlers) {
   listenForReplies();
   recordErrors();
   interceptDownloads();
+  if (window.__DEVVY_HOST__?.kind === 'vscode') reportWindowState();
 
   window.addEventListener('message', (ev: MessageEvent) => {
     const msg = ev.data;
