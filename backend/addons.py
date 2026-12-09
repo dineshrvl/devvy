@@ -23,6 +23,20 @@ The checksum is checked whatever the address. Nothing here runs on the public se
 To add an add-on: add an entry to ADDONS with the wheels from https://pypi.org/pypi/<name>/<version>/json
 (file name, url, size and digests.sha256 for each platform), make the tool import it through
 `require()`, and list any standard-library modules it needs in engine.spec.
+
+Three more kinds of entry, for the speech-to-text tools (studio/speech.py):
+- "python": "3.13" marks wheels built for one Python version (cp313), where no abi3 build exists. They
+  are offered only to an engine on that version (the frozen engine is 3.13); elsewhere the add-on is
+  "unavailable" with the reason.
+- "requires": other add-ons installed first, in the same download (whisper.cpp needs numpy). Sizes and
+  progress count them too. A requirement the engine already has (bundled) is skipped.
+- "kind": "model" is a data file, not a wheel: one file for every platform ("any"), downloaded from
+  its "host" (DEVVY_MODEL_MIRROR replaces it), checked the same way and kept as it is, not unpacked.
+  `model_file(name)` is its path once installed.
+
+A download can be stopped: `remove(name)` while it runs cancels it and deletes what was written.
+Wheels that put files under <name>.data/platlib (Windows DLLs) have them moved to the top, as pip
+would, and on Windows the folder is added to the DLL search path when the add-on is activated.
 """
 from __future__ import annotations
 
@@ -71,8 +85,69 @@ ADDONS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# whisper.cpp (MIT) through its Python binding pywhispercpp (MIT), for Auto captions and Auto clips.
+# cp313 wheels: the binding is a pybind11 module, built per Python version. numpy (BSD-3-Clause) is
+# what the binding takes audio in. No wheel for Intel Macs on cp313, so it is unavailable there.
+ADDONS["numpy"] = {
+    "title": "numpy", "version": "2.5.5", "module": "numpy", "licence": "BSD-3-Clause", "python": "3.13",
+    "purpose": "Number arrays, used by the speech-to-text engine.",
+    "wheels": {
+        "linux-x86_64": {"file": "numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", "size": 15713899,
+                         "sha256": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4",
+                         "url": "/packages/40/d6/68dd5a83914bbcaf32b3165993f7955979916708cb0156d1e28231e18803/"},
+        "linux-aarch64": {"file": "numpy-2.5.5-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", "size": 15278148,
+                          "sha256": "ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33",
+                          "url": "/packages/57/06/de83b859944409bb9058bc6110581a3d7fc1f54d6df1222744911d7f6b19/"},
+        "macos-arm64": {"file": "numpy-2.5.5-cp313-cp313-macosx_11_0_arm64.whl", "size": 10744599,
+                        "sha256": "7e71ac4284c700afa654e2d15b1b174166710dca932f24045e5dc92001b5bda0",
+                        "url": "/packages/d4/9a/01a332ebb0899ddb14d782f86ed66d080463e5387a8778029462d1902019/"},
+        "windows-amd64": {"file": "numpy-2.5.5-cp313-cp313-win_amd64.whl", "size": 12573354,
+                          "sha256": "e0608d1585557b68dcb6a70a41654f7536567960afad79d91752d2863b242b68",
+                          "url": "/packages/45/74/bb9161943fb65caf24e4bb04c788f5c7815e6cb78ac595e7f46781033c82/"},
+    },
+}
+ADDONS["whispercpp"] = {
+    "title": "Speech-to-text engine (whisper.cpp)", "version": "1.5.1", "module": "_pywhispercpp", "licence": "MIT",
+    "python": "3.13", "requires": ["numpy"],
+    "purpose": "Turns speech into text on this computer, for Auto captions and Auto clips. Nothing is uploaded.",
+    "wheels": {
+        "linux-x86_64": {"file": "pywhispercpp-1.5.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", "size": 4675987,
+                         "sha256": "3078c551ae2ee638292333eaa982481c1118306971e4bbe376a24fedf759acf1",
+                         "url": "/packages/39/d6/157f5c0b4b35a8671570a93228bb63eb9cc3fa3bd1c35f2e66375f35889c/"},
+        "linux-aarch64": {"file": "pywhispercpp-1.5.1-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", "size": 4179826,
+                          "sha256": "28e0499f88354abbc2c5e60e4e645fe417c43349435f23166b4c115f6f295de1",
+                          "url": "/packages/24/27/a3aa9b10e920f136e34ba554e5acbde9883631998286f84b8e347f79a7ad/"},
+        "macos-arm64": {"file": "pywhispercpp-1.5.1-cp313-cp313-macosx_11_0_arm64.whl", "size": 4180269,
+                        "sha256": "bb91f597d5f03f9a0acd97bc02c8e4aaf22e1499ed4439fb2456ea96ae1564c6",
+                        "url": "/packages/01/ec/e284dcd0f3e837e67d18a70ece751be19cc880d7b63d3932034713fbd941/"},
+        "windows-amd64": {"file": "pywhispercpp-1.5.1-cp313-cp313-win_amd64.whl", "size": 1376108,
+                          "sha256": "d1d31e95972416a089769db2c8db9661c639a1c8be4ecdd97f0712d9e8e77b08",
+                          "url": "/packages/53/f8/8649f3d284c673f431fd8455ba86df039163f6c0e1d71b3de9e2ca57c861/"},
+    },
+}
+
+# Whisper models (OpenAI, MIT) in whisper.cpp's format, 5-bit quantised (q5_1): a third of the size of
+# the full-precision files with almost the same accuracy. Pinned to one revision of the repository.
+_HF = "https://huggingface.co"
+_WHISPER_REV = "/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+for _name, _title, _file, _size, _sha, _about in (
+    ("tiny", "Tiny", "ggml-tiny-q5_1.bin", 32152673, "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7",
+     "Fastest. Good for clear speech in English and other common languages."),
+    ("base", "Base", "ggml-base-q5_1.bin", 59707625, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+     "A good balance: noticeably more accurate than Tiny, about twice as slow."),
+    ("small", "Small", "ggml-small-q5_1.bin", 190085487, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+     "The most accurate here, best for accents, noise and less common languages. About three times slower than Base."),
+):
+    ADDONS[f"whisper-{_name}"] = {
+        "title": f"Whisper {_title} model", "version": "q5_1", "kind": "model", "module": None, "licence": "MIT",
+        "purpose": _about,
+        "wheels": {"any": {"file": _file, "size": _size, "sha256": _sha, "url": _WHISPER_REV, "host": _HF}},
+    }
+
 _lock = threading.RLock()
 _jobs: Dict[str, Dict[str, Any]] = {}   # name -> {state: downloading|failed, done, total, error}
+_cancel: Dict[str, threading.Event] = {}  # name -> set to stop its download
+_dll_dirs: list = []                      # handles from os.add_dll_directory, kept alive
 
 
 class AddonMissing(Exception):
@@ -80,8 +155,8 @@ class AddonMissing(Exception):
 
     def __init__(self, name: str):
         spec = ADDONS[name]
-        w = wheel_for(name)
-        size = f" (about {round(w['size'] / 1_000_000)} MB)" if w else ""
+        total = download_size(name)
+        size = f" (about {round(total / 1_000_000)} MB)" if total else ""
         super().__init__(f"{spec['title']} is downloaded the first time it is used{size}. Choose Download to get it.")
         self.name = name
 
@@ -99,8 +174,48 @@ def platform_key(system: Optional[str] = None, machine: Optional[str] = None) ->
     return f"{system}-{m}"
 
 
+def python_ok(name: str) -> bool:
+    """The add-on's wheels fit the Python this engine runs on (always true for abi3 and pure wheels)."""
+    want = ADDONS[name].get("python")
+    return not want or want == f"{sys.version_info[0]}.{sys.version_info[1]}"
+
+
 def wheel_for(name: str, key: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    return ADDONS[name]["wheels"].get(key or platform_key())
+    """The file for a platform (this computer when `key` is None, which also checks the Python version)."""
+    if key is None and not python_ok(name):
+        return None
+    wheels = ADDONS[name]["wheels"]
+    return wheels.get(key or platform_key()) or wheels.get("any")
+
+
+def requirements(name: str) -> list:
+    """Add-ons to install before this one that this engine does not have yet."""
+    out: list = []
+    for req in ADDONS[name].get("requires", []):
+        out += [r for r in requirements(req) if r not in out]
+        if req not in out and not (installed(req) or bundled(req)):
+            out.append(req)
+    return out
+
+
+def download_size(name: str) -> int:
+    """Bytes to download for this add-on and its missing requirements (0 when it is not available)."""
+    total = 0
+    for n in [*requirements(name), name]:
+        if n == name and installed(n):
+            continue
+        w = wheel_for(n)
+        if not w:
+            return 0
+        total += w["size"]
+    return total
+
+
+def model_file(name: str) -> Optional[Path]:
+    """The downloaded file of a model add-on, or None when it is not installed."""
+    if not installed(name):
+        return None
+    return target(name) / ADDONS[name]["wheels"]["any"]["file"]
 
 
 def root() -> Path:
@@ -126,13 +241,20 @@ def installed(name: str) -> bool:
 
 
 def activate(name: str) -> bool:
-    """Put an installed add-on on sys.path. False when it is not installed."""
+    """Put an installed add-on (and its downloaded requirements) on sys.path. False when it is not installed."""
     if not installed(name):
         return False
+    for req in ADDONS[name].get("requires", []):
+        activate(req)
     p = str(target(name))
     with _lock:
         if p not in sys.path:
             sys.path.insert(0, p)
+            if os.name == "nt" and hasattr(os, "add_dll_directory"):  # the DLLs beside a .pyd
+                try:
+                    _dll_dirs.append(os.add_dll_directory(p))
+                except OSError:
+                    pass
             importlib.invalidate_caches()
     return True
 
@@ -140,11 +262,13 @@ def activate(name: str) -> bool:
 def require(name: str):
     """Import an add-on's module: the engine's own copy when it has one, else the downloaded one."""
     mod = ADDONS[name]["module"]
+    if not mod:
+        raise ValueError(f"{name} is a data file, not a module: use model_file().")
     try:
         return importlib.import_module(mod)
     except ImportError:
         pass
-    if activate(name):
+    if not requirements(name) and activate(name):
         return importlib.import_module(mod)
     raise AddonMissing(name)
 
@@ -152,6 +276,8 @@ def require(name: str):
 def bundled(name: str) -> bool:
     """The engine (or a development environment) has the package itself, not as a downloaded add-on."""
     mod = ADDONS[name]["module"]
+    if not mod:
+        return False
     m = sys.modules.get(mod)
     origin = getattr(getattr(m, "__spec__", None), "origin", None) if m is not None else None
     if origin is None:
@@ -160,25 +286,47 @@ def bundled(name: str) -> bool:
     return bool(origin) and str(root()) not in str(origin)
 
 
+def unavailable_reason(name: str) -> str:
+    """Why this add-on cannot be installed on this engine, or "" when it can."""
+    spec = ADDONS[name]
+    if not python_ok(name):
+        return (f"{spec['title']} is built for Python {spec['python']}, and this engine runs Python "
+                f"{sys.version_info[0]}.{sys.version_info[1]}. Use the engine of the Devvy desktop app.")
+    for n in [*spec.get("requires", []), name]:
+        if not python_ok(n) or not wheel_for(n):
+            return f"{ADDONS[n]['title']} is not available for this computer ({platform_key()})."
+    return ""
+
+
 def status(name: str) -> Dict[str, Any]:
     spec = ADDONS[name]
-    w = wheel_for(name)
     with _lock:
         job = dict(_jobs.get(name) or {})
-    state = "installed" if installed(name) else job.get("state") or ("unavailable" if not w else "not-installed")
+    why = unavailable_reason(name)
+    ready = installed(name) and not requirements(name)
+    state = "installed" if ready else job.get("state") or ("unavailable" if why else "not-installed")
     try:
         if state != "installed" and bundled(name):
             state = "bundled"
     except Exception:
         pass
+    size = None if why else (download_size(name) or wheel_for(name)["size"])
     return {"name": name, "title": spec["title"], "version": spec["version"], "licence": spec["licence"],
-            "purpose": spec["purpose"], "state": state, "size": w["size"] if w else None, "platform": platform_key(),
-            "done": job.get("done", 0), "total": job.get("total", w["size"] if w else 0), "error": job.get("error", "")}
+            "purpose": spec["purpose"], "kind": spec.get("kind", "package"), "state": state, "size": size,
+            "platform": platform_key(), "done": job.get("done", 0), "total": job.get("total", size or 0),
+            "error": job.get("error", "") or why}
 
 
 def _url(w: Dict[str, Any]) -> str:
-    base = (os.environ.get("DEVVY_ADDON_MIRROR") or PYPI).rstrip("/")
+    if w.get("host"):  # a model: its own host, or a mirror of it
+        base = (os.environ.get("DEVVY_MODEL_MIRROR") or w["host"]).rstrip("/")
+    else:
+        base = (os.environ.get("DEVVY_ADDON_MIRROR") or PYPI).rstrip("/")
     return f"{base}{w['url']}{w['file']}"
+
+
+class Cancelled(Exception):
+    """The download was stopped (cancel_install or remove while it ran)."""
 
 
 def _safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
@@ -191,21 +339,45 @@ def _safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
         if dest not in out.parents and out != dest:
             raise ValueError(f"The package contains an unsafe path: {info.filename}")
     zf.extractall(dest)
+    # pip moves <dist>.data/platlib and purelib to the top of site-packages (Windows wheels put DLLs there).
+    for data in dest.glob("*.data"):
+        for sub in ("platlib", "purelib"):
+            src = data / sub
+            if src.is_dir():
+                for item in src.iterdir():
+                    os.replace(item, dest / item.name)
+        shutil.rmtree(data, ignore_errors=True)
 
 
-def install(name: str, progress: Optional[Callable[[int, int], None]] = None, client=None) -> Path:
-    """Download, check and unpack an add-on (blocking). Returns its folder."""
-    import httpx
+def install(name: str, progress: Optional[Callable[[int, int], None]] = None, client=None,
+            cancel: Optional[threading.Event] = None) -> Path:
+    """Download, check and unpack an add-on and its missing requirements (blocking). Returns its folder."""
     if name not in ADDONS:
         raise ValueError(f"Unknown add-on: {name}")
+    why = unavailable_reason(name)
+    if why:
+        raise RuntimeError(why)
+    total, done = download_size(name), 0
+    for req in requirements(name):
+        _install_one(req, (lambda d, t, base=done: progress(base + d, total)) if progress else None, client, cancel)
+        done += wheel_for(req)["size"]
+    if installed(name):
+        return target(name)
+    return _install_one(name, (lambda d, t: progress(done + d, total)) if progress else None, client, cancel)
+
+
+def _install_one(name: str, progress: Optional[Callable[[int, int], None]], client,
+                 cancel: Optional[threading.Event]) -> Path:
+    import httpx
     w = wheel_for(name)
     if not w:
         raise RuntimeError(f"{ADDONS[name]['title']} is not available for this computer ({platform_key()}).")
     if installed(name):
         return target(name)
+    model = ADDONS[name].get("kind") == "model"
     dl = root() / ".download"
     dl.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f"{name}-", suffix=".whl", dir=dl)
+    fd, tmp = tempfile.mkstemp(prefix=f"{name}-", suffix=".part" if model else ".whl", dir=dl)
     h, got = hashlib.sha256(), 0
     try:
         own = client is None
@@ -215,6 +387,8 @@ def install(name: str, progress: Optional[Callable[[int, int], None]] = None, cl
                 if r.status_code != 200:
                     raise RuntimeError(f"The download failed ({r.status_code}). Check the internet connection and try again.")
                 for chunk in r.iter_bytes(1 << 16):
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled()
                     got += len(chunk)
                     if got > w["size"]:
                         raise RuntimeError("The download is larger than expected and was stopped.")
@@ -233,8 +407,11 @@ def install(name: str, progress: Optional[Callable[[int, int], None]] = None, cl
         dest = target(name)
         staging = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=dest.parent if dest.parent.exists() else _mk(dest.parent)))
         try:
-            with zipfile.ZipFile(tmp) as zf:
-                _safe_extract(zf, staging)
+            if model:
+                os.replace(tmp, staging / w["file"])  # the same disk: a rename, not a copy
+            else:
+                with zipfile.ZipFile(tmp) as zf:
+                    _safe_extract(zf, staging)
             (staging / ".ok").write_text(w["sha256"])
             with _lock:
                 if dest.exists():
@@ -265,28 +442,50 @@ def start_install(name: str) -> Dict[str, Any]:
         raise KeyError(name)
     with _lock:
         job = _jobs.get(name)
-        if installed(name) or (job and job.get("state") == "downloading"):
+        if (installed(name) and not requirements(name)) or (job and job.get("state") == "downloading"):
             return status(name)
-        w = wheel_for(name)
-        _jobs[name] = {"state": "downloading", "done": 0, "total": w["size"] if w else 0, "error": ""}
+        stop = _cancel[name] = threading.Event()
+        _jobs[name] = {"state": "downloading", "done": 0, "total": download_size(name), "error": ""}
 
     def prog(done: int, total: int) -> None:
         with _lock:
-            _jobs[name].update(done=done, total=total)
+            if name in _jobs and not stop.is_set():
+                _jobs[name].update(done=done, total=total)
 
     def run() -> None:
         try:
-            install(name, prog)
+            install(name, prog, cancel=stop)
+            with _lock:
+                _jobs.pop(name, None)
+        except Cancelled:
             with _lock:
                 _jobs.pop(name, None)
         except Exception as e:
             with _lock:
                 _jobs[name] = {"state": "failed", "done": 0, "total": 0, "error": str(e)}
+        finally:
+            with _lock:
+                if _cancel.get(name) is stop:
+                    _cancel.pop(name, None)
     threading.Thread(target=run, name=f"devvy-addon-{name}", daemon=True).start()
     return status(name)
 
 
+def cancel_install(name: str) -> bool:
+    """Stop a download in progress. True when one was running."""
+    with _lock:
+        ev = _cancel.get(name)
+        if ev is None:
+            return False
+        ev.set()
+        _jobs.pop(name, None)
+        return True
+
+
 def remove(name: str) -> None:
+    """Delete an add-on (it is downloaded again when needed), stopping its download if one is running.
+    Its requirements stay: another add-on may use them."""
+    cancel_install(name)
     with _lock:
         p = str(target(name))
         if p in sys.path:

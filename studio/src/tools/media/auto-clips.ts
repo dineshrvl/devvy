@@ -1,0 +1,15 @@
+import { defineTool } from '~/core/types';
+
+export default defineTool({
+  id: 'auto-clips', name: 'Auto Clips', category: 'media', icon: 'Scissors',
+  description: 'Find the best 15 to 60 second moments in a long video (podcast, webinar, talk) and export them as vertical, square or wide MP4 clips with captions burned in. Clips are cut on sentence boundaries and scored on this computer from the transcript and loudness: hooks and questions, lively speech, your topics, little silence.',
+  keywords: ['shorts', 'reels', 'tiktok clips', 'tiktok', 'clips', 'highlights', 'podcast clips', 'repurpose', 'clip maker', 'vertical video', '9:16', 'social clips', 'captions', 'subtitles', 'transcribe', 'webinar', 'best moments'],
+  help: {"summary": "Picks short clips worth posting from a long video. The video is transcribed on this computer (as in Auto Captions), then every stretch of the target length that starts and ends on a sentence is scored by simple rules. The best ones are listed with the reasons, you tick the ones you want, adjust them, and export them as MP4 in 9:16, 1:1, 4:5 or 16:9 with captions.", "steps": ["Choose or drop a long video.", "The first time, download the speech engine and a model (see Auto Captions).", "Set the clip length (15 to 60 seconds) and how many clips you want. Optionally type topics to look for, separated by commas.", "Press Find the best clips. Each candidate shows its score, the reasons, its text and a Preview button.", "Tick the clips to export. Change a start or end with the - and + buttons or by typing a time.", "Pick a shape. When the shape crops the picture, the bright frame in the preview is what the clip keeps; move it with the clip's Crop slider.", "Choose a caption style or turn captions off, then press Export and download each clip."], "notes": ["Scoring is done on this computer with simple rules, not AI: clips that open with a question or a hook phrase, have dense and lively speech, mention your topics, have little silence and end on a full sentence score higher. The reasons under each clip say what counted.", "Rank with AI appears only when an Anthropic or OpenAI API key is set in the active environment's variables (as for workflow AI steps). It sends only the candidates' text, never the video, and only when you press it.", "Clips never overlap. If the video is short there may be fewer clips than asked for.", "The transcript is kept with the tab, so finding clips again with a different length or topics does not transcribe again. Choosing a different video starts over.", "Export re-encodes each clip as MP4 (H.264 and AAC). A picture is enlarged at most two times, so a small video gives a smaller vertical clip rather than a blurry one."]},
+  needsBackend: true,
+  savesState: true,
+  view: () => import('./_AutoClipsView'),
+  aliases: [
+    { id: 'shorts-maker', name: 'Make Shorts / Reels from a long video', keywords: ['shorts', 'reels', 'tiktok clips', 'vertical', '9:16', 'repurpose'] },
+    { id: 'podcast-clips', name: 'Podcast clips', keywords: ['podcast', 'highlights', 'audiogram', 'best moments', 'webinar'] },
+  ],
+});

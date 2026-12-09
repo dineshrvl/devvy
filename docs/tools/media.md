@@ -1,11 +1,13 @@
 # Audio & Video
 
-9 screens, 51 tools. [Back to the index](README.md)
+11 screens, 58 tools. [Back to the index](README.md)
 
 - [Audio Analyser](#audio-analyser)
 - [Audio Cutter](#audio-cutter)
 - [Audio Editor](#audio-editor)
 - [Audio Tag Editor](#audio-tag-editor)
+- [Auto Captions](#auto-captions)
+- [Auto Clips](#auto-clips)
 - [Recorders](#recorders)
 - [Sound Generators](#sound-generators)
 - [Subtitles](#subtitles)
@@ -403,6 +405,54 @@ Edits the information stored inside an audio file that players show next to it: 
 - One file at a time. There is no undo after Save; keep a copy of files you care about, or use Save As.
 
 Also found by searching for: ID3 tag editor (`id3-tag-editor`), Add or change cover art (`cover-art-editor`).
+
+## Auto Captions
+
+Transcribe a video or audio file on this computer and get captions: an editable transcript with times, SRT and WebVTT subtitle files, and captions burned into the video in a style you choose (size, position, box, word-by-word highlight). Speech to text runs in the Devvy engine with whisper.cpp; nothing is sent to an online service.
+
+_needs the backend_
+
+Turns speech in a video or audio file into text with times, on this computer. You can correct the text, save it as SRT or WebVTT subtitles or plain text, and burn the captions into the video in a style that suits Reels, Shorts and TikTok. The first time, the speech engine (about 14 to 20 MB) and a speech model (32 to 190 MB) are downloaded once and kept in Devvy's data folder.
+
+1. Choose or drop a video or audio file.
+2. The first time, press Download next to the speech engine and the model. Tiny is the fastest; Small is the most accurate.
+3. Pick the language, or leave it on Detect automatically, and press Transcribe. A long file can take a while; Cancel stops it.
+4. Read the transcript. Click a line's time to jump there in the preview and type to correct the text.
+5. Save the captions as SRT (most video editors and YouTube), WebVTT (web players) or plain text.
+6. For captions inside the picture, choose a style (or change the size, position, colours, box and word highlight) and press Burn captions into the video, then Download.
+
+- Everything runs in the Devvy engine on this computer, so the engine must be running (the desktop app and the VS Code extension start it). The file goes to the engine only, not to any online service.
+- Models: Tiny (32 MB) is quick and good for clear speech; Base (60 MB) is more accurate; Small (190 MB) is the most accurate here but several times slower. All are multilingual.
+- Word highlight colours the word being spoken (Word by word) or fills each word as it is said (Karaoke). Times of single words are estimates and can be a little early or late.
+- Max characters per line and Lines control how captions are split. Lines break at the end of sentences and at pauses where possible.
+- Burning captions re-encodes the video as MP4 (H.264). The sound is copied unchanged where it can be.
+- The speech engine is whisper.cpp (MIT licence) with OpenAI's Whisper models (MIT licence). A downloaded model can be deleted again with Delete this model, under the model choice.
+
+Also found by searching for: Transcribe audio or video (`transcribe-media`), Make subtitles (SRT / VTT) (`subtitle-generator`), Burn captions into video (`burn-captions`).
+
+## Auto Clips
+
+Find the best 15 to 60 second moments in a long video (podcast, webinar, talk) and export them as vertical, square or wide MP4 clips with captions burned in. Clips are cut on sentence boundaries and scored on this computer from the transcript and loudness: hooks and questions, lively speech, your topics, little silence.
+
+_needs the backend_
+
+Picks short clips worth posting from a long video. The video is transcribed on this computer (as in Auto Captions), then every stretch of the target length that starts and ends on a sentence is scored by simple rules. The best ones are listed with the reasons, you tick the ones you want, adjust them, and export them as MP4 in 9:16, 1:1, 4:5 or 16:9 with captions.
+
+1. Choose or drop a long video.
+2. The first time, download the speech engine and a model (see Auto Captions).
+3. Set the clip length (15 to 60 seconds) and how many clips you want. Optionally type topics to look for, separated by commas.
+4. Press Find the best clips. Each candidate shows its score, the reasons, its text and a Preview button.
+5. Tick the clips to export. Change a start or end with the - and + buttons or by typing a time.
+6. Pick a shape. When the shape crops the picture, the bright frame in the preview is what the clip keeps; move it with the clip's Crop slider.
+7. Choose a caption style or turn captions off, then press Export and download each clip.
+
+- Scoring is done on this computer with simple rules, not AI: clips that open with a question or a hook phrase, have dense and lively speech, mention your topics, have little silence and end on a full sentence score higher. The reasons under each clip say what counted.
+- Rank with AI appears only when an Anthropic or OpenAI API key is set in the active environment's variables (as for workflow AI steps). It sends only the candidates' text, never the video, and only when you press it.
+- Clips never overlap. If the video is short there may be fewer clips than asked for.
+- The transcript is kept with the tab, so finding clips again with a different length or topics does not transcribe again. Choosing a different video starts over.
+- Export re-encodes each clip as MP4 (H.264 and AAC). A picture is enlarged at most two times, so a small video gives a smaller vertical clip rather than a blurry one.
+
+Also found by searching for: Make Shorts / Reels from a long video (`shorts-maker`), Podcast clips (`podcast-clips`).
 
 ## Recorders
 

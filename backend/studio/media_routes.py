@@ -1364,6 +1364,169 @@ def op_video_subtitles(r, tmp, srcs, infos, p):
     return _result(out, VIDEO_MIME[ext], mode=mode)
 
 
+# ---------------------------------------------------------------- speech to text: Auto captions and Auto clips
+# The logic is in captions.py (cues, SRT, WebVTT, ASS, crop and ffmpeg arguments), clips.py (scoring) and
+# speech.py (whisper.cpp, an add-on). They are imported when one of these jobs runs, not with this module.
+
+MAX_SEGMENTS = 50_000
+MAX_KEYWORDS = 50
+
+
+def _cancel_event(r) -> Optional[threading.Event]:
+    job = getattr(r, "job", None)
+    return job.cancel if job is not None else None
+
+
+def _transcribe(r, tmp: Path, src: Path, info: dict, p: dict, span=(0.0, 1.0)) -> dict:
+    """Decode the sound with ffmpeg and transcribe it with whisper.cpp. Raises 424 when the engine or the
+    model has not been downloaded, so the app can offer the download."""
+    from . import speech
+    _audio(info)
+    model = _pc(p, "model", "tiny", list(speech.MODELS), "Model")
+    try:
+        language = speech.language_code(p.get("language"))
+        gone = speech.missing(model)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if gone:
+        raise HTTPException(424, str(speech.NotReady(gone)))
+    total = _length(info)
+    lo, hi = span
+    cut = lo + (hi - lo) * 0.06
+    pcm = tmp / "speech.f32"
+    r.run(speech.pcm_args(src, pcm), duration=total, span=(lo, cut), stage="Reading the sound")
+    stop = _cancel_event(r)
+
+    def progress(frac: float, stage: str) -> None:
+        r.tick(cut + (hi - cut) * frac, stage)
+
+    try:
+        tr = speech.transcribe(pcm, model, language, total, progress=progress, cancelled=(stop.is_set if stop else None))
+    except speech.NotReady as e:
+        raise HTTPException(424, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (RuntimeError, OSError) as e:
+        raise HTTPException(500, f"Transcription failed: {e}")
+    finally:
+        pcm.unlink(missing_ok=True)
+    if tr is None:
+        raise _Cancelled()
+    return tr
+
+
+def _segments(p: dict, key: str = "segments") -> list:
+    segs = p.get(key)
+    if not isinstance(segs, list) or not segs:
+        raise HTTPException(400, "Send the transcript to use (its segments).")
+    if len(segs) > MAX_SEGMENTS:
+        raise HTTPException(413, "The transcript is too long.")
+    return segs
+
+
+def _words(segs: list) -> list:
+    from . import captions
+    try:
+        return captions.words_of(segs)
+    except ValueError as e:
+        raise HTTPException(413, str(e))
+
+
+def _need_ass() -> None:
+    if not _has_filter("ass"):
+        raise HTTPException(501, "The ffmpeg on this machine was built without libass, so it cannot draw captions onto video. Install a full ffmpeg build.")
+
+
+def _json_result(tmp: Path, name: str, data: dict, **extra) -> dict:
+    out = tmp / name
+    out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return _result(out, "application/json", **extra)
+
+
+def op_transcribe(r, tmp, srcs, infos, p):
+    """Speech to text: the transcript with word times, and captions as SRT and WebVTT, as one JSON file."""
+    from . import captions
+    tr = _transcribe(r, tmp, srcs[0], infos[0], p, (0.0, 0.98))
+    style = captions.parse_style(p.get("style"))
+    cues = captions.cues_for(captions.words_of(tr["segments"]), style)
+    tr.update(srt=captions.to_srt(cues, style["uppercase"]), vtt=captions.to_vtt(cues, style["uppercase"]),
+              text=captions.to_text(tr["segments"]), cues=len(cues))
+    words = sum(len(s["words"]) for s in tr["segments"])
+    return _json_result(tmp, "transcript.json", tr, language=tr["language"], segments=len(tr["segments"]), words=words)
+
+
+def op_captions_burn(r, tmp, srcs, infos, p):
+    """Draw captions from an (edited) transcript onto the video, in a caption style."""
+    from . import captions
+    info = infos[0]
+    w, h = _dims(_video(info))
+    _need_ass()
+    style = captions.parse_style(p.get("style"))
+    cues = captions.cues_for(_words(_segments(p)), style)
+    if not cues:
+        raise HTTPException(400, "The transcript has no words to show.")
+    ass = tmp / "captions.ass"
+    ass.write_text(captions.to_ass(cues, style, w, h), encoding="utf-8")
+    ext = _container(srcs[0])
+    out = tmp / f"captioned.{ext}"
+    r.run(captions.burn_args(srcs[0], ass, out, _venc(ext, _pi(p, "crf", 20, 0, 51, "CRF"))), duration=_length(info), stage="Drawing the captions")
+    return _result(out, VIDEO_MIME[ext], cues=len(cues), style=style["mode"])
+
+
+def _keywords(p: dict) -> list:
+    raw = p.get("keywords") or []
+    if isinstance(raw, str):
+        raw = re.split(r"[,\n;]+", raw)
+    if not isinstance(raw, list):
+        raise HTTPException(400, "Keywords must be a list of words or phrases.")
+    out = [re.sub(r"\s+", " ", str(k)).strip()[:60] for k in raw]
+    return [k for k in out if k][:MAX_KEYWORDS]
+
+
+def op_clips_find(r, tmp, srcs, infos, p):
+    """Transcribe (or take the transcript sent with the settings) and pick the best short clips."""
+    from . import clips
+    tr = p.get("transcript")
+    if not (isinstance(tr, dict) and isinstance(tr.get("segments"), list)):
+        tr = _transcribe(r, tmp, srcs[0], infos[0], p, (0.0, 0.95))
+    r.tick(0.96, "Scoring the candidates")
+    target = _pf(p, "target", 30, clips.MIN_TARGET, clips.MAX_TARGET, "Clip length")
+    count = _pi(p, "count", 5, 1, 20, "Number of clips")
+    levels = tr.get("levels") if isinstance(tr.get("levels"), list) else None
+    found = clips.find_clips(_words(_segments(tr)), target, count, _keywords(p), levels, float(tr.get("level_hop") or 0.5))
+    return _json_result(tmp, "clips.json", {"transcript": tr, "clips": found, "target": target}, clips=len(found))
+
+
+def op_clip_export(r, tmp, srcs, infos, p):
+    """One clip: cut, cropped to a shape (centre or a chosen position), with the captions drawn on."""
+    from . import captions
+    info = infos[0]
+    sw, sh = _dims(_video(info))
+    total = _length(info)
+    start = _pf(p, "start", 0, 0, 1e6, "Start")
+    end = _pf(p, "end", 0, 0, 1e6, "End")
+    if total:
+        end = min(end, total)
+    if end <= start:
+        raise HTTPException(400, "The clip must end after it starts.")
+    if end - start > 600:
+        raise HTTPException(400, "A clip can be at most 10 minutes long.")
+    aspect = _pc(p, "aspect", "9:16", ["9:16", "1:1", "4:5", "16:9", "source"], "Shape")
+    box = captions.crop_box(sw, sh, aspect, _pf(p, "position", 0.5, 0, 1, "Crop position"))
+    ass = None
+    if _pb(p, "captions", True) and p.get("segments"):
+        style = captions.parse_style(p.get("style"))
+        cues = captions.cues_for(captions.words_between(_words(_segments(p)), start, end), style)
+        if cues:
+            _need_ass()
+            ass = tmp / "clip.ass"
+            ass.write_text(captions.to_ass(cues, style, box["out_w"], box["out_h"]), encoding="utf-8")
+    out = tmp / "clip.mp4"
+    r.run(captions.clip_args(srcs[0], start, end, box, ass, out, _venc("mp4", _pi(p, "crf", 20, 0, 51, "CRF"))),
+          duration=end - start, stage="Exporting the clip")
+    return _result(out, "video/mp4", width=box["out_w"], height=box["out_h"], start=round(start, 3), end=round(end, 3), captions=ass is not None)
+
+
 # ---------------------------------------------------------------- tags
 
 TAG_KEYS = ["title", "artist", "album", "album_artist", "date", "track", "disc", "genre", "composer", "comment"]
@@ -1421,6 +1584,7 @@ OPS: Dict[str, Callable] = {
     "video-crop": op_video_crop, "video-resize": op_video_resize, "video-rotate": op_video_rotate, "video-speed": op_video_speed,
     "video-to-gif": op_video_to_gif, "images-to-gif": op_images_to_gif, "video-frames": op_video_frames, "video-thumbnails": op_video_thumbnails,
     "video-subtitles": op_video_subtitles, "audio-tags": op_audio_tags,
+    "transcribe": op_transcribe, "captions-burn": op_captions_burn, "clips-find": op_clips_find, "clip-export": op_clip_export,
 }
 
 
@@ -1674,7 +1838,7 @@ def capabilities():
     return {**found, "version": version, "max_upload_mb": MAX_UPLOAD_MB, "job_ttl_seconds": JOB_TTL,
             "video_encoders": video_encoders(), "aac_encoder": _aac(),
             "audio_formats": [k for k, ok in audio.items() if ok], "animation_formats": [k for k, ok in anim.items() if ok],
-            "filters": {n: _has_filter(n) for n in ("rubberband", "loudnorm", "ebur128", "subtitles")}, "operations": sorted(OPS)}
+            "filters": {n: _has_filter(n) for n in ("rubberband", "loudnorm", "ebur128", "subtitles", "ass")}, "operations": sorted(OPS)}
 
 
 def _cover(src: Path, info: dict, tmp: Path) -> Optional[str]:

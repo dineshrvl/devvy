@@ -22,7 +22,9 @@ ours = sorted(engine_layers.our_top_names(backend) - {"engine_boot"})
 # Standard library that add-ons (addons.py: packages downloaded on first use, such as DuckDB) import.
 # The base must have them because an add-on brings only its own files.
 ADDON_STDLIB = ["uuid", "decimal", "inspect", "ctypes", "secrets", "string", "dataclasses", "fnmatch", "glob",
-                "struct", "numbers", "ipaddress", "zipfile", "lzma", "bz2"]
+                "struct", "numbers", "ipaddress", "zipfile", "lzma", "bz2",
+                # numpy and whisper.cpp's binding (the speech-to-text add-on, studio/speech.py)
+                "pickle", "sysconfig", "ast", "dis", "tokenize", "textwrap", "platform", "warnings"]
 
 hidden = engine_layers.hidden_imports(backend) + ADDON_STDLIB + [
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",

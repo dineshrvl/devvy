@@ -43,8 +43,8 @@ it('flags the custom screens that convert through the backend', () => {
   expect(by('recorders').usesBackendWhenAvailable).toBe(true);        // trim and convert
   expect(by('video-studio').usesBackendWhenAvailable).toBe(true);     // exports on this device or the backend
   expect(by('audio-tag-editor').usesBackendWhenAvailable).toBe(true); // formats the device cannot tag
-  // No screen in this category needs the backend outright any more: the ones that had no device path have one now.
-  expect(tools.filter((t) => t.needsBackend).map((t) => t.id)).toEqual([]);
+  // Only speech to text needs the engine outright: whisper.cpp runs there, and there is no device version.
+  expect(tools.filter((t) => t.needsBackend).map((t) => t.id).sort()).toEqual(['auto-captions', 'auto-clips']);
   // The modes that still have no device version say so by running on the backend.
   expect(by('video-tools').modes!.filter((m) => m.runsOn === 'backend').map((m) => m.id)).toEqual(['gif-maker-media', 'video-frames', 'video-thumbnails', 'video-inspector']);
 });
