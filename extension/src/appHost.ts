@@ -339,7 +339,8 @@ export class AppHost implements vscode.Disposable {
       }
       case 'openExternal': {
         const url = String(params.url || '');
-        if (!/^https:\/\//i.test(url)) throw new Error('Only https links can be opened.');
+        // https pages, and an email to the Devvy team (the fallback when a form cannot reach the server).
+        if (!/^https:\/\//i.test(url) && !/^mailto:admin@thedevvy\.com(\?|$)/i.test(url)) throw new Error('Only https links can be opened.');
         return openExternalUrl(url);
       }
       case 'openTool': {

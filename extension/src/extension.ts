@@ -21,6 +21,7 @@ import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pair
 import { registerHelp } from './help';
 import { keepExtensionState, userStore, UserStore } from './userStore';
 import { openExternalUrl } from './report';
+import { looksLikeEmail, postForm, toolRequestBody, toolRequestMailto } from './forms';
 import { MyTools, setMyTools } from './myTools';
 import { AppCollections } from './appCollections';
 import { registerAppCollectionCommands, savedToolTarget } from './appCollectionCommands';
@@ -274,10 +275,25 @@ export function activate(context: vscode.ExtensionContext) {
   });
   cmd('devvy.getPro', () => vscode.env.openExternal(vscode.Uri.parse(PRICING_URL)));
   cmd('devvy.requestTool', async () => {
-    const tool = await vscode.window.showInputBox({ title: 'Request a tool', prompt: 'Which tool do you need? The request opens on thedevvy.com to send.', placeHolder: 'For example: CSV to Parquet' });
-    if (!tool?.trim()) return;
-    const q = new URLSearchParams({ tool: tool.trim().slice(0, 120), plan: backend.plan });
-    void openExternalUrl(`${SITE_URL}/?${q.toString()}#request`);
+    // Sent to thedevvy.com only when the user confirms the last step (backend/licensing/tool_requests.py).
+    const started = Date.now();
+    const tool = await vscode.window.showInputBox({ title: 'Request a tool (1/3)', prompt: 'Which tool do you need?', placeHolder: 'For example: CSV to Parquet',
+      validateInput: (v) => (v.trim() && v.trim().length < 2 ? 'A few more letters, please.' : undefined) });
+    if (!tool?.trim() || tool.trim().length < 2) return;
+    const detail = await vscode.window.showInputBox({ title: 'Request a tool (2/3)', prompt: 'What should it do? What goes in, what comes out. (Optional)', placeHolder: 'For example: convert a CSV file to Parquet, keeping column types' });
+    if (detail === undefined) return;
+    const email = await vscode.window.showInputBox({ title: 'Request a tool (3/3)', prompt: "Your email, if you'd like us to tell you when it's ready (optional). It is used only for this request. Press Enter to send.",
+      placeHolder: 'you@example.com', validateInput: (v) => (v.trim() && !looksLikeEmail(v) ? 'That does not look like an email address. Leave it empty to send without one.' : undefined) });
+    if (email === undefined) return;
+    const body = toolRequestBody(tool, detail, email, backend.plan, Date.now() - started);
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Sending your request…' }, () => postForm('requests', body));
+      void vscode.window.showInformationMessage(`Thanks, we got it.${body.notify ? ` We will email ${body.email} when ${body.tool} is ready.` : ''}`);
+    } catch (e) {
+      const pick = await vscode.window.showWarningMessage(`Your request was not sent: ${(e as Error).message}`, 'Send by email instead', 'Open on thedevvy.com');
+      if (pick === 'Send by email instead') void openExternalUrl(toolRequestMailto(body));
+      else if (pick === 'Open on thedevvy.com') void openExternalUrl(`${SITE_URL}/?${new URLSearchParams({ tool: body.tool, plan: backend.plan }).toString()}#request`);
+    }
   });
 
   cmd('devvy.diagnostics', async () => {
