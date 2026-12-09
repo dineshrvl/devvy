@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { getTool } from '~/core/registry';
 import type { Tool } from '~/core/types';
 import { useStore, type Tab } from '~/state/store';
@@ -12,6 +12,7 @@ import { HostedGate } from './HostedGate';
 import { useBlocked } from '~/access/runtime';
 import { ReportButton } from '~/components/ReportButton';
 import { noteToolError } from '~/platform/toolErrors';
+import { noteToolUse } from '~/platform/usage';
 
 /** What a tool turned off for the active role shows instead of itself (access/policy.ts). */
 export function BlockedTool({ reason, onClose }: { reason: string; onClose?: () => void }) {
@@ -43,6 +44,9 @@ function ViewTool({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean
   const fullscreen = useStore((s) => s.fullscreen);
   const licence = useLicence((s) => s.status);
   const gated = useNeedsAccount(tool);
+  const open = !gated && unlocked(licence, tool);
+  // A screen opened and usable counts as a use (opt-in usage counts, platform/usage.ts; off by default).
+  useEffect(() => { if (open) noteToolUse(tool.id); }, [open, tool.id]);
   if (gated) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><HostedGate tool={tool} /></ToolFrame>;
   if (!unlocked(licence, tool)) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><ProLock tool={tool} /></ToolFrame>;
   return (

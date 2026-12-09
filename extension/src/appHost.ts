@@ -45,6 +45,8 @@ export class AppHost implements vscode.Disposable {
   static onWindowState: ((fullScreen: boolean) => void) | undefined;
   /** The page's My team and My industry (myTeam.ts): answered with the values the page should keep. */
   static onMyTeam: ((params: Record<string, unknown>) => Promise<unknown>) | undefined;
+  /** Opt-in anonymous usage counts (usage.ts): tool uses from the page, and its Settings switch. */
+  static usage: { handle(params: Record<string, unknown>): Promise<unknown> } | undefined;
 
   /**
    * Reload every open Devvy view but document editors (which would lose unsaved edits), so each takes
@@ -393,6 +395,10 @@ export class AppHost implements vscode.Disposable {
         // My team and My industry, the same as devvy.myTeam / devvy.myIndustry (myTeam.ts).
         if (!AppHost.onMyTeam) return { team: params.team ?? null, industry: params.industry ?? null };
         return AppHost.onMyTeam(params);
+      case 'usage':
+        // Opt-in usage counts (usage.ts): 'use' counts a built-in tool, 'get'/'set'/'show' are Settings'.
+        if (!AppHost.usage) return { enabled: false, setting: false, telemetryOff: false, pending: null, today: {} };
+        return AppHost.usage.handle(params);
       case 'appCollections':
         // The app's Collections: kept by the extension in the data folder, the same in every view.
         if (!AppHost.appCollections) throw new Error('Collections are not available yet.');

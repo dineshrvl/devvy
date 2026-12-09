@@ -52,6 +52,9 @@ export const isListed = (t: Tool): boolean => !hidden || !hidden(t);
 export function listedTools(): Tool[] { return hidden ? allTools().filter(isListed) : allTools(); }
 
 export function allTools(): Tool[] { return extra.length ? [...tools, ...extra] : tools; }
+/** Tools that ship with Devvy (not your own tools or tool packs): the only ones usage counts may name. */
+let builtIn: Set<string> | null = null;
+export function isBuiltInTool(id: string): boolean { if (!builtIn) builtIn = new Set(tools.map((t) => t.id)); return builtIn.has(id); }
 export function registerTools(list: Tool[]) { extra.length = 0; extra.push(...list); entries = null; bySlug = null; }
 export function getTool(id: string): Tool | undefined { return allTools().find((t) => t.id === id); }
 export function allEntries(): Entry[] { if (!entries) build(); return entries!; }

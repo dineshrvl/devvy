@@ -51,6 +51,8 @@
       { "command": "devvy.engine.stop", "title": "Stop the engine", "category": "Devvy" },
       { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
+      { "command": "devvy.showUsageCounts", "title": "Show What Usage Counts Send", "category": "Devvy" },
+      { "command": "devvy.subscribeUpdates", "title": "Get New-Tool Updates by Email…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
       { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" },
       { "command": "devvy.renameTab", "title": "Rename Tab…", "category": "Devvy", "icon": "$(edit)" },
@@ -320,6 +322,11 @@
           "type": "boolean",
           "default": true,
           "description": "Once, after a few days of use, ask whether you would rate Devvy Studio. Nothing is sent anywhere."
+        },
+        "devvy.usageCounts": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Share anonymous daily usage counts: once a day, which built-in tools you used and how many times, with the date, the app, its version and your OS family. Never file names, contents, paths, inputs, outputs or any ID. Off by default, and never sent while VS Code telemetry is off. Run **Devvy: Show What Usage Counts Send** to see the exact message."
         },
         "devvy.theme": {
           "type": "string",

@@ -1,5 +1,5 @@
 import { APP_VERSION } from '~/platform/version';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Licences } from './Licences';
 import { LicencePanel } from './Licence';
@@ -21,6 +21,9 @@ import { MyTeamFields } from './MyTeam';
 import { AccessSettings } from '~/access/AccessSettings';
 import { activeRole } from '~/access/policy';
 import { askConfirm } from '~/components/ask';
+
+// Usage counts, email updates and the Discord: loaded when Settings opens (keeps app-main small).
+const StayInTouch = lazy(() => import('./StayInTouch'));
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -126,6 +129,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
         <Button onClick={() => { void request('backup', { op: 'import' }); }}><Icon name="Upload" size={13} />Import…</Button>
       </span>
     </Row>}
+    <Suspense fallback={null}><StayInTouch /></Suspense>
     <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
       <Button onClick={openLicences}><Icon name="Scale" size={13} />Open-source licences</Button>
     </Row>

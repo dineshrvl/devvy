@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Toaster } from 'sonner';
 import { UpgradeDialog } from '~/shell/Upgrade';
@@ -24,6 +24,14 @@ import { connectHost } from '~/platform/hostApp';
 import { isDocumentView, isSingleToolView, request } from '~/platform/host';
 import { SingleTool } from '~/shell/SingleTool';
 import { startToolPacks } from '~/toolpacks/store';
+import { maybeSend as sendUsageCounts, useUsageAsk } from '~/platform/usage';
+
+// The one-time usage counts question (desktop and web app): loaded only if it is ever shown.
+const UsageAsk = lazy(() => import('~/shell/UsageAsk'));
+function UsageAskHost() {
+  const open = useUsageAsk((s) => s.open);
+  return open ? <Suspense fallback={null}><UsageAsk /></Suspense> : null;
+}
 
 export default function App() {
   const s = useStore();
@@ -53,6 +61,8 @@ export default function App() {
   useEffect(() => { void useBrand.getState().load(enterprise); }, [enterprise]);
   useEffect(() => { applyBrand(brand); }, [brand]);
   useEffect(() => { startToolPacks(); }, []);
+  // Opt-in usage counts (off by default): yesterday's counts, a little after start, at most once a day.
+  useEffect(() => { const t = setTimeout(() => { void sendUsageCounts(); }, 30_000); return () => clearTimeout(t); }, []);
   // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.
   useEffect(() => { if (isDesktop()) void useUpdate.getState().check(); }, []);
 
@@ -105,6 +115,7 @@ export default function App() {
     <Settings />
     <UpgradeDialog />
     <RequestToolDialog />
+    <UsageAskHost />
     <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
   </>);
   if (isSingleToolView()) {
