@@ -40,6 +40,8 @@ export class ToolPanel {
   private customTitle: string | undefined;
   /** Only for the first page load of a duplicate. */
   private seed: unknown;
+  /** The saved item of the app's Collections this tab was opened from or last saved to, if any. */
+  savedItemId: string | undefined;
 
   private constructor(readonly key: string, readonly panel: vscode.WebviewPanel, private readonly context: vscode.ExtensionContext, readonly slug: string, readonly target: TabTarget, extras: TabExtras = {}) {
     this.tool = target.key;
@@ -104,6 +106,29 @@ export class ToolPanel {
       { enableScripts: true, retainContextWhenHidden: true });
     const tab = new ToolPanel(instanceKey(this.tool, instance), panel, this.context, this.slug, this.target, { instance, title, seed: seed ?? undefined });
     ToolPanel.onDidOpen?.(this.tool);
+    return tab;
+  }
+
+  /**
+   * Open a saved item of the app's Collections (appCollections.ts) in a tab of its tool, with its
+   * saved state: the tab that shows it already, else the tool's first tab if none is open, else
+   * another tab of the tool, so a tab the user is working in is never overwritten. The page builds
+   * the tab from the item (studio/src/platform/hostApp.ts, initToolView).
+   */
+  static openSaved(context: vscode.ExtensionContext, slug: string, item: { id: string; name: string }): ToolPanel | undefined {
+    slug = pageSlug(slug);
+    const target = tabTarget(loadCore().entries(), slug);
+    if (!target) return undefined;
+    const showing = ToolPanel.all().find((p) => p.tool === target.key && p.savedItemId === item.id);
+    if (showing) { showing.panel.reveal(undefined, false); return showing; }
+    const taken = ToolPanel.all().filter((p) => p.tool === target.key).map((p) => p.instance);
+    const instance = taken.length ? nextInstance(taken) : '';
+    const panel = vscode.window.createWebviewPanel(ToolPanel.viewType, target.title,
+      { viewColumn: vscode.ViewColumn.Active, preserveFocus: false },
+      { enableScripts: true, retainContextWhenHidden: true });
+    const tab = new ToolPanel(instanceKey(target.key, instance), panel, context, slug, target, { instance, title: item.name, seed: { savedItem: item } });
+    tab.savedItemId = item.id;
+    ToolPanel.onDidOpen?.(target.key);
     return tab;
   }
 

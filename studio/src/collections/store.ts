@@ -6,11 +6,17 @@
  *
  * Both stores keep the backend's data shapes (backend/collections_routes.py).
  *
+ * In VS Code (and any editor host) the extension keeps them instead, for every Devvy view and its
+ * sidebar alike: the 'editor' store asks it (extension/src/appCollections.ts), which keeps them in a
+ * file in the Devvy data folder, so they need no engine and outlive uninstalling the extension. The
+ * first time a view uses it, what it had on this device or in the engine is handed over once.
+ *
  * TODO(workspace sync): collections saved on this device are not merged into a backend that
  * appears later, nor the other way round. Each store shows its own data. The future workspace
  * server (Enterprise) is where syncing and importing local collections belongs.
  */
 import { api, backendUrl, BackendDown } from '~/platform/api';
+import { inHost, request } from '~/platform/host';
 
 export interface Collection { id: string; name: string; description?: string; created_at?: string }
 export interface Folder { id: string; collection_id: string; name: string; parent_folder_id: string | null; created_at?: string }
@@ -25,7 +31,7 @@ export interface SavedItemInput {
   collection_id: string; folder_id: string | null;
 }
 
-export type StoreKind = 'local' | 'backend';
+export type StoreKind = 'local' | 'backend' | 'editor';
 
 export interface CollectionsStore {
   readonly kind: StoreKind;
@@ -240,6 +246,77 @@ export const backendStore: CollectionsStore = {
   async deleteItem(id) { await api.json('DELETE', `/saved-items/${id}`); },
 };
 
+/* --------------------------------------------------------------- editor ---------------------------------------------------------------- */
+
+const changeListeners = new Set<() => void>();
+/** Told when the collections changed elsewhere (another editor tab, the editor's sidebar). */
+export function onCollectionsChanged(f: () => void): () => void { changeListeners.add(f); return () => { changeListeners.delete(f); }; }
+export function collectionsChanged(): void { changeListeners.forEach((f) => { try { f(); } catch { /* the listener's own problem */ } }); }
+
+/** Set once this view's older collections were handed to the editor (window-only: `devvy:panel:` is never mirrored). */
+export const EDITOR_IMPORTED = 'devvy:panel:collections:imported';
+
+/** Everything in a store, for handing it to another. */
+export async function dumpStore(s: CollectionsStore): Promise<{ collections: Collection[]; folders: Folder[]; items: SavedItem[] }> {
+  const collections = await s.listCollections();
+  const folders: Folder[] = [], items: SavedItem[] = [];
+  for (const c of collections) {
+    const [f, its] = await Promise.all([s.listFolders(c.id), s.listItems(c.id)]);
+    folders.push(...f);
+    // Lists may leave out saved contents: read each item itself.
+    items.push(...await Promise.all(its.map((i) => (i.tool_data === undefined ? s.getItem(i.id) : Promise.resolve(i)))));
+  }
+  return { collections, folders, items };
+}
+
+type Ask = <T>(method: string, params: Record<string, unknown>) => Promise<T>;
+
+/**
+ * The store the editor keeps. `older`: the stores this view used before (this device; the engine when
+ * it serves collections), handed over once.
+ */
+export function createEditorStore(ask: Ask = request, older: () => Promise<CollectionsStore[]> = olderStores): CollectionsStore {
+  const op = <T>(name: string, params: Record<string, unknown> = {}) => ask<T>('appCollections', { op: name, ...params });
+  let handing: Promise<void> | null = null;
+  const handOver = () => handing ??= (async () => {
+    try { if (localStorage.getItem(EDITOR_IMPORTED) === '1') return; } catch { return; }
+    try {
+      for (const s of await older()) {
+        const d = await dumpStore(s);
+        if (d.collections.length) await op('import', d);
+      }
+      try { localStorage.setItem(EDITOR_IMPORTED, '1'); } catch { /* full */ }
+    } catch { handing = null; /* tried again next time */ }
+  })();
+  return {
+    kind: 'editor',
+    async listCollections() { void handOver(); return op<Collection[]>('listCollections'); },
+    createCollection: (input) => op('createCollection', { input }),
+    async deleteCollection(id) { await op('deleteCollection', { id }); },
+    renameCollection: (id, name) => op('renameCollection', { id, name }),
+    listFolders: (id) => op('listFolders', { id }),
+    createFolder: (input) => op('createFolder', { input }),
+    async deleteFolder(id) { await op('deleteFolder', { id }); },
+    renameFolder: (id, name) => op('renameFolder', { id, name }),
+    listItems: (id) => op('listItems', { id }),
+    getItem: (id) => op('getItem', { id }),
+    createItem: (input) => op('createItem', { input }),
+    updateItem: (id, input) => op('updateItem', { id, input }),
+    async deleteItem(id) { await op('deleteItem', { id }); },
+  };
+}
+
+/** What this view kept before the editor did: this device's collections, and the engine's when it serves them. */
+async function olderStores(): Promise<CollectionsStore[]> {
+  const out: CollectionsStore[] = [localStore()];
+  if (await probeBackend() === 'yes') out.push(backendStore);
+  return out;
+}
+
+let editor: CollectionsStore | null = null;
+/** The editor's store, when the app runs in one. */
+export const editorStore = (): CollectionsStore | undefined => (inHost() ? editor ??= createEditorStore() : undefined);
+
 /* -------------------------------------------------------------- selection -------------------------------------------------------------- */
 
 /** 'yes': the backend serves collections. 'no': it answered but does not (404, 401...). 'down': not reachable. */
@@ -258,6 +335,7 @@ export interface StoreSelector {
 
 /**
  * Rules, in order:
+ * 0. In an editor (VS Code): the editor's store, always.
  * 1. A backend that served collections earlier in this session stays in use for that backend URL,
  *    even if a health check fails for a while, so a hiccup never swaps the user's collections for another set.
  * 2. Health still unknown: wait (null).
@@ -267,11 +345,13 @@ export interface StoreSelector {
  */
 export function createStoreSelector(opts: {
   probe?: () => Promise<ProbeResult>; local?: () => CollectionsStore; backend?: CollectionsStore; url?: () => string;
+  editor?: () => CollectionsStore | undefined;
 } = {}): StoreSelector {
   const probe = opts.probe ?? probeBackend;
   const getLocal = opts.local ?? localStore;
   const backend = opts.backend ?? backendStore;
   const url = opts.url ?? backendUrl;
+  const getEditor = opts.editor ?? editorStore;
   const known = new Map<string, ProbeResult>();
   const pending = new Map<string, Promise<ProbeResult>>();
   let last: StoreKind | null = null;
@@ -280,6 +360,8 @@ export function createStoreSelector(opts: {
   return {
     active: () => last,
     async select(backendUp) {
+      const ed = getEditor();
+      if (ed) return answer(ed);
       const u = url();
       if (known.get(u) === 'yes') return answer(backend);
       if (backendUp === null) return answer(null);

@@ -12,6 +12,8 @@ import { blockedReason } from '~/access/runtime';
 import { hostConfig, hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
 import { openSavedItem, startHostSync, syncIncoming } from './hostSync';
 import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabState';
+import { saveBlock, savedItemOf, tabFromItem, tabSaveData } from '~/collections/tabs';
+import { collectionsChanged, type SavedItem } from '~/collections/store';
 
 /** What a duplicated tool tab starts from: a copy of the tab it was made from, under a new id. */
 export interface TabSeed { tab: Tab; legacy: LegacyTab | null }
@@ -40,6 +42,30 @@ export function readSeed(seed: unknown, toolId: string): TabSeed | undefined {
 }
 
 const newTabId = () => Math.random().toString(36).slice(2, 10);
+
+/**
+ * A saved item of the app's Collections that this tool tab was opened for (the editor's Collections
+ * view, extension/src/toolPanel.ts openSaved): the tab it opens as, if it is a tab of `toolId`.
+ */
+export function readSavedItemSeed(seed: unknown, toolId: string): TabSeed | undefined {
+  const item = (seed as { savedItem?: Partial<SavedItem> } | null | undefined)?.savedItem;
+  if (!item || typeof item !== 'object' || typeof item.id !== 'string' || typeof item.tool_id !== 'string') return undefined;
+  const made = tabFromItem({
+    id: item.id, name: typeof item.name === 'string' ? item.name : '', tool_id: item.tool_id, tool_data: item.tool_data ?? {},
+    collection_id: typeof item.collection_id === 'string' ? item.collection_id : '', folder_id: typeof item.folder_id === 'string' ? item.folder_id : null,
+  }, newTabId());
+  return made && made.tab.toolId === toolId ? made : undefined;
+}
+
+/** What the tab in front would save to a collection, for the editor (or why it cannot be saved). */
+export function activeTabData(): { tool_id?: string; tool_data?: Record<string, unknown>; name?: string; savedItemId?: string; reason?: string } {
+  const st = useStore.getState();
+  const tab = st.tabs.find((t) => t.id === st.activeTabId) ?? (isToolView() ? st.tabs[0] : undefined);
+  if (!tab) return { reason: 'Open a tool first.' };
+  const data = tabSaveData(tab);
+  if (!data) return { reason: saveBlock(tab.toolId) ?? 'This tab cannot be saved to a collection.' };
+  return { ...data, name: tab.title ?? findEntry(tab.entry ?? tab.toolId)?.name ?? findEntry(tab.toolId)?.tool.name ?? '', savedItemId: savedItemOf(tab.id) };
+}
 
 export type SettingsSection = 'general' | 'variables' | 'connections' | 'cloud' | 'tools' | 'access';
 const SECTIONS: SettingsSection[] = ['general', 'variables', 'connections', 'cloud', 'tools', 'access'];
@@ -78,9 +104,12 @@ export function initToolView() {
   if (!isToolView()) return;
   const own = ownToolId();
   const st = useStore.getState();
-  const mine = own ? st.tabs.filter((t) => t.toolId === own).slice(0, 1) : [];
+  let mine = own ? st.tabs.filter((t) => t.toolId === own).slice(0, 1) : [];
+  // A tab opened for a saved item of a collection starts from that item, whatever the tab had before.
+  const saved = own ? readSavedItemSeed(hostConfig()?.seed, own) : undefined;
+  if (saved) mine = [];
   // A duplicated tab starts as a copy of the one it was made from (Duplicate Tab in the editor).
-  const seed = own && !mine.length ? readSeed(hostConfig()?.seed, own) : undefined;
+  const seed = saved ?? (own && !mine.length ? readSeed(hostConfig()?.seed, own) : undefined);
   if (seed) {
     mine.push(seed.tab);
     if (seed.legacy) seedLegacyTab(seed.legacy);
@@ -152,6 +181,8 @@ export function connectHost() {
       const tab = st.tabs.find((t) => t.id === st.activeTabId) ?? st.tabs[0];
       return tab ? tabSeed(tab, currentLegacyTab(tab.id), newTabId()) : null;
     },
+    appCollections: () => { collectionsChanged(); },
+    tabData: () => activeTabData(),
     theme: (theme) => { const st = useStore.getState(); if (st.theme !== theme) st.pickTheme(theme === 'light' ? st.lightTheme : st.darkTheme); },
   });
   // Favourites and the API Client's collection, shown in the editor's sidebar (platform/hostSync.ts).

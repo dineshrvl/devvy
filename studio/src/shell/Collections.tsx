@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { collectionsStore, type Collection, type CollectionsStore, type Folder, type LocalStore, type SavedItem } from '~/collections/store';
+import { collectionsStore, onCollectionsChanged, type Collection, type CollectionsStore, type Folder, type LocalStore, type SavedItem } from '~/collections/store';
+import { markSaved, saveBlock, savedItemOf, screenForItem, tabFromItem, tabSaveData } from '~/collections/tabs';
 import { findEntry } from '~/core/registry';
 import { useStore } from '~/state/store';
 import { Button, Empty, Icon, IconButton, TextInput } from '~/components/ui';
 import { cn } from '~/lib/util';
-import { currentLegacyTab, seedLegacyTab } from '~/legacy/tabState';
-import { savableLegacyId, screenForSavedTool } from '~/tools/devvy/_ids';
+import { seedLegacyTab } from '~/legacy/tabState';
 
 interface Contents { folders: Folder[]; items: SavedItem[] }
 /** Where a new folder or saved tab goes. */
@@ -65,7 +65,7 @@ export function CollectionsPane() {
     try {
       const list = await store.listCollections();
       setCollections(list);
-      setPersistent(store.kind === 'backend' || (store as LocalStore).persistent);
+      setPersistent(store.kind !== 'local' || (store as LocalStore).persistent);
       setLoadError(null);
       const still = list.filter((c) => openRef.current.has(c.id));
       await Promise.all(still.map((c) => loadContents(c.id).catch(() => undefined)));
@@ -77,6 +77,8 @@ export function CollectionsPane() {
   }, [store, loadContents]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  // Changes made elsewhere (another editor tab, the editor's sidebar).
+  useEffect(() => onCollectionsChanged(() => { void refresh(); }), [refresh]);
 
   /** Runs a change against the store and reports a failure as a toast, not a crash. */
   const act = async (what: string, fn: () => Promise<void>) => {
@@ -155,12 +157,10 @@ export function CollectionsPane() {
     } else {
       const st = useStore.getState();
       const tab = st.tabs.find((t) => t.id === st.activeTabId);
-      const toolId = tab && savableLegacyId(tab.toolId);
-      if (!tab || !toolId) throw new Error('The active tab cannot be saved to a collection');
-      await need().createItem({
-        name, description: '', tool_id: toolId, tool_data: currentLegacyTab(tab.id)?.data ?? {},
-        collection_id: draft.collectionId, folder_id: draft.folderId,
-      });
+      const data = tab && tabSaveData(tab);
+      if (!tab || !data) throw new Error((tab && saveBlock(tab.toolId)) ?? 'The active tab cannot be saved to a collection');
+      const made = await need().createItem({ name, description: '', ...data, collection_id: draft.collectionId, folder_id: draft.folderId });
+      if (made?.id) markSaved(tab.id, made.id);
       toast.success(`Saved "${name}"`);
     }
     expand(draft.collectionId, draft.folderId);
@@ -169,21 +169,20 @@ export function CollectionsPane() {
   });
 
   const updateItem = (it: SavedItem, tabId: string) => act('Could not update item', async () => {
-    await need().updateItem(it.id, {
-      name: it.name, description: '', tool_id: it.tool_id, tool_data: currentLegacyTab(tabId)?.data ?? {},
-      collection_id: it.collection_id, folder_id: it.folder_id,
-    });
+    const tab = useStore.getState().tabs.find((t) => t.id === tabId);
+    const data = tab && tabSaveData(tab);
+    if (!data) throw new Error('The tab cannot be saved to a collection');
+    await need().updateItem(it.id, { name: it.name, description: '', ...data, collection_id: it.collection_id, folder_id: it.folder_id });
     await loadContents(it.collection_id);
     toast.success(`Updated "${it.name}"`);
   });
 
   const openItem = (it: SavedItem) => act('Could not open item', async () => {
     const st = useStore.getState();
-    const already = st.tabs.find((t) => currentLegacyTab(t.id)?.savedItemId === it.id);
+    const already = st.tabs.find((t) => savedItemOf(t.id) === it.id);
     if (already) { st.activate(already.id); return; }
-    const screen = screenForSavedTool(it.tool_id);
-    const entry = screen ? findEntry(screen) : undefined;
-    if (!screen || !entry) {
+    const screen = screenForItem(it.tool_id);
+    if (!screen || !findEntry(screen)) {
       toast.error(`"${it.name}" was saved from ${it.tool_id}, which this version cannot open yet.`);
       return;
     }
@@ -192,25 +191,26 @@ export function CollectionsPane() {
     st.openEntry(screen, { newTab: true });
     const tabId = useStore.getState().activeTabId;
     if (!tabId) return;
-    seedLegacyTab({
-      tabId, id: it.tool_id, name: entry.tool.name, customName: full.name,
-      data: full.tool_data && typeof full.tool_data === 'object' ? full.tool_data : {},
-      savedItemId: full.id, collectionId: full.collection_id, folderId: full.folder_id,
-    });
-    useStore.getState().renameTab(tabId, full.name);
+    const made = tabFromItem(full, tabId);
+    if (!made) return;
+    if (made.legacy) seedLegacyTab(made.legacy);
+    const { id: _same, ...rest } = made.tab;
+    useStore.setState({ tabs: useStore.getState().tabs.map((t) => (t.id === tabId ? { ...t, ...rest } : t)) });
   });
 
   if (!store) return <div className="p-4 text-xs text-fg-subtle">Loading…</div>;
-  const where = store.kind === 'backend' ? { icon: 'Server', text: 'Saved in the Devvy backend' }
+  const where = store.kind === 'editor' ? { icon: 'HardDrive', text: 'Saved in the Devvy data folder, shared with the VS Code sidebar' }
+    : store.kind === 'backend' ? { icon: 'Server', text: 'Saved in the Devvy backend' }
     : persistent ? { icon: 'HardDrive', text: 'Saved on this device' }
     : { icon: 'TriangleAlert', text: 'This browser blocks storage: collections last until you close the app' };
 
-  const savable = activeTab ? savableLegacyId(activeTab.toolId) : undefined;
+  const blocked = activeTab ? saveBlock(activeTab.toolId) : undefined;
+  const savable = !!activeTab && !blocked;
   const activeName = activeTab ? activeTab.title ?? findEntry(activeTab.toolId)?.name ?? '' : '';
-  const activeSavedItem = activeTab && savable ? currentLegacyTab(activeTab.id)?.savedItemId : undefined;
+  const activeSavedItem = activeTab && savable ? savedItemOf(activeTab.id) : undefined;
   const saveHint = !activeTab ? 'Open a tab to save it here'
     : savable ? `Save "${activeName}" here`
-    : 'Only tabs of the tools carried over from Devvy v1 can be saved for now';
+    : blocked!;
 
   const draftRow = (t: Target) => draft && draft.collectionId === t.collectionId && draft.folderId === t.folderId && (
     <form className="flex items-center gap-1 py-1 pl-2 pr-1" onSubmit={(e) => { e.preventDefault(); void submitDraft(); }}>
@@ -258,7 +258,7 @@ export function CollectionsPane() {
   );
 
   const renderItem = (it: SavedItem) => {
-    const screen = screenForSavedTool(it.tool_id);
+    const screen = screenForItem(it.tool_id);
     const tool = screen ? findEntry(screen)?.tool : undefined;
     const isOpenHere = !!activeSavedItem && activeSavedItem === it.id;
     return (

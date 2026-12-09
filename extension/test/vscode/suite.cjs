@@ -183,6 +183,66 @@ exports.run = async function run() {
     return text.slice(0, 120).replace(/\s+/g, ' ');
   });
 
+  await test('app collections in the Collections view: new collection, folder, rename and delete', async () => {
+    const tree = api.collectionsTree();
+    const app = api.appCollections();
+    const id = await vscode.commands.executeCommand('devvy.newAppCollection', 'Smoke collection');
+    assert.ok(typeof id === 'string', String(id));
+    const node = () => tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === id);
+    assert.ok(node(), JSON.stringify(tree.getChildren().map((n) => n.kind)));
+    assert.ok(tree.getChildren().some((n) => n.kind === 'requests'), 'the API requests are a group of their own');
+    const fid = await vscode.commands.executeCommand('devvy.newAppFolder', node(), 'Smoke folder');
+    assert.ok(tree.getChildren(node()).some((n) => n.kind === 'appFolder' && n.folder.id === fid));
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.renameAppCollectionNode', node(), 'Smoke renamed'), 'Smoke renamed');
+    assert.strictEqual(tree.getTreeItem(node()).label, 'Smoke renamed');
+    const folder = tree.getChildren(node()).find((n) => n.kind === 'appFolder');
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.deleteAppCollectionNode', folder, true), true);
+    assert.ok(!app.data().folders.some((f) => f.id === fid));
+    return `${app.data().collections.length} collection(s)`;
+  });
+
+  await test('a tool tab saved to a collection from the sidebar reopens with its state', async () => {
+    const tree = api.collectionsTree();
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    const host = api.tool('json-formatter');
+    await host.whenReady();
+    host.open({ slug: 'json-formatter', input: '{"smokeSaved":4242}' });
+    await until('the input in the tool', async () => /smokeSaved/.test(await host.probe()), 30000);
+    const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.name === 'Smoke renamed');
+    const itemId = await vscode.commands.executeCommand('devvy.saveTabToCollection', col, 'Saved JSON');
+    assert.ok(typeof itemId === 'string', `saved: ${itemId}`);
+    const item = api.appCollections().getItem(itemId);
+    assert.strictEqual(item.tool_id, 'json-tools');
+    assert.match(JSON.stringify(item.tool_data), /smokeSaved/);
+    const row = tree.getChildren(col).find((n) => n.kind === 'appItem' && n.item.id === itemId);
+    assert.ok(row && tree.getTreeItem(row).command.command === 'devvy.openAppCollectionItem');
+    // The tab it was saved from shows it: opening the item shows that tab.
+    const savedFrom = api.toolTabs().find((t) => t.key.startsWith('json-tools')).key;
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.openAppCollectionItem', itemId), savedFrom);
+    // Once that tab is closed, the item opens in a tab of its own, beside a tab of the tool the user works
+    // in (which is left as it is), under its name and with the saved state.
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    await until('the tool tab closed', async () => !api.toolTabs().some((t) => t.key === savedFrom), 10000);
+    await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
+    const before = api.toolTabs().length;
+    const key = await vscode.commands.executeCommand('devvy.openAppCollectionItem', itemId);
+    assert.ok(/^json-tools~\d+$/.test(key), key);
+    assert.strictEqual(api.toolTabs().length, before + 1);
+    assert.ok(api.toolTabs().some((t) => t.key === key && t.title === 'Saved JSON'), JSON.stringify(api.toolTabs()));
+    const reopened = api.toolTab(key);
+    await reopened.whenReady();
+    const text = await until('the saved state in the new tab', async () => { const t = await reopened.probe(); return /smokeSaved/.test(t) ? t : false; }, 30000);
+    // Opening it again shows that tab instead of another.
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.openAppCollectionItem', itemId), key);
+    assert.strictEqual(api.toolTabs().length, before + 1);
+    const file = path.join(process.env.DEVVY_DATA_DIR, 'vscode-collections', 'vscode-saved-data.json');
+    assert.ok(fs.existsSync(file) && /Saved JSON/.test(fs.readFileSync(file, 'utf8')), 'kept in the data folder');
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.deleteAppCollectionNode', col, true), true);
+    assert.ok(!api.appCollections().data().items.some((i) => i.id === itemId));
+    return text.slice(0, 80).replace(/\s+/g, ' ');
+  });
+
   await test('saved data is kept in the Devvy data folder (survives an uninstall)', async () => {
     const file = path.join(process.env.DEVVY_DATA_DIR, 'vscode-saved-data.json');
     const text = await until('the saved request in the data folder', async () => {

@@ -1,0 +1,106 @@
+/**
+ * What a tab saves to a collection, and the tab a saved item opens as.
+ *
+ * Two kinds of tool tab can be saved:
+ * - Tools carried over from Devvy v1 (tools/devvy/_ids.ts): their screen's own state (legacy/tabState),
+ *   saved under the v1 tool id, so items saved by v1 open here and the other way round.
+ * - Every tool built on the standard workbench (a tool with modes and no screen of its own): the mode
+ *   and the values typed into its inputs and options, the state the tab itself keeps (state/store.ts
+ *   `Tab.values`). Secret option values (keys, passwords, tokens) are left out, as everywhere else they
+ *   leave the tab; files chosen in the tab are kept in memory only and are not saved either.
+ *
+ * Tools with a screen of their own (`Tool.view`) that are not v1 screens keep their state inside that
+ * screen's components, out of reach of the shell, so there is nothing to save for them yet: `saveBlock`
+ * says so. Such a screen would need to hand its state to the shell (as the v1 screens do through
+ * legacy/tabState) to become savable.
+ *
+ * Used by the Collections pane and, in VS Code, by the page answering the extension (platform/hostApp.ts).
+ */
+import { getTool, findEntry } from '~/core/registry';
+import { secretOptionIds, type ModeValues, type Tab } from '~/state/store';
+import { currentLegacyTab, type LegacyTab } from '~/legacy/tabState';
+import { savableLegacyId, screenForSavedTool } from '~/tools/devvy/_ids';
+import type { SavedItem } from './store';
+
+/** The `tool_data` of a workbench tab. */
+export interface WorkbenchTabData { format: 'devvy.tab'; version: 1; modeId?: string; values: Record<string, ModeValues> }
+export const TAB_FORMAT = 'devvy.tab';
+
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Why a tab of this tool cannot be saved to a collection; undefined when it can. */
+export function saveBlock(toolId: string): string | undefined {
+  if (savableLegacyId(toolId)) return undefined;
+  const tool = getTool(toolId);
+  if (!tool) return 'This tab\'s tool is not available.';
+  if (screenForSavedTool(toolId)) return `${tool.name} has nothing to save to a collection.`;
+  if (tool.view || !tool.modes?.length) return `${tool.name} keeps its state inside its own screen, so it cannot be saved to a collection yet.`;
+  return undefined;
+}
+
+/** The values with secret option values left out. */
+function withoutSecretOptions(values: Record<string, ModeValues>): Record<string, ModeValues> {
+  const out: Record<string, ModeValues> = {};
+  for (const [modeId, v] of Object.entries(values ?? {})) {
+    const secret = secretOptionIds(modeId);
+    out[modeId] = { input: { ...(v?.input ?? {}) }, opt: Object.fromEntries(Object.entries(v?.opt ?? {}).filter(([k]) => !secret.has(k))) };
+  }
+  return structuredClone(out);
+}
+
+/** What saving this tab stores: the tool id and its state. Undefined when it cannot be saved (see `saveBlock`). */
+export function tabSaveData(tab: Tab): { tool_id: string; tool_data: Record<string, unknown> } | undefined {
+  const legacy = savableLegacyId(tab.toolId);
+  if (legacy) return { tool_id: legacy, tool_data: currentLegacyTab(tab.id)?.data ?? {} };
+  if (saveBlock(tab.toolId)) return undefined;
+  const data: WorkbenchTabData = { format: TAB_FORMAT, version: 1, modeId: tab.modeId, values: withoutSecretOptions(tab.values) };
+  return { tool_id: tab.toolId, tool_data: data as unknown as Record<string, unknown> };
+}
+
+/** The screen a saved item opens in, if this version has it. */
+export function screenForItem(toolId: string): string | undefined {
+  const legacy = screenForSavedTool(toolId);
+  if (legacy) return legacy;
+  const tool = getTool(toolId);
+  return tool && !tool.view && tool.modes?.length ? tool.id : undefined;
+}
+
+/** Saved items opened in (or saved from) workbench tabs this session, by tab (v1 tabs keep theirs in their state). */
+const savedFrom = new Map<string, string>();
+export function savedItemOf(tabId: string): string | undefined {
+  return currentLegacyTab(tabId)?.savedItemId ?? savedFrom.get(tabId);
+}
+export function markSaved(tabId: string, itemId: string): void { savedFrom.set(tabId, itemId); }
+
+/**
+ * The tab a saved item opens as, under `tabId`, with the v1 screen's state when it is one. Undefined
+ * when this version cannot open it.
+ */
+export function tabFromItem(item: Pick<SavedItem, 'id' | 'name' | 'tool_id' | 'tool_data' | 'collection_id' | 'folder_id'>, tabId: string): { tab: Tab; legacy: LegacyTab | null } | undefined {
+  const legacyScreen = screenForSavedTool(item.tool_id);
+  const data = isObj(item.tool_data) ? item.tool_data : {};
+  if (legacyScreen) {
+    const entry = findEntry(legacyScreen);
+    if (!entry) return undefined;
+    return {
+      tab: { id: tabId, toolId: entry.tool.id, modeId: entry.mode?.id ?? entry.tool.modes?.[0]?.id, entry: legacyScreen, title: item.name, values: {} },
+      legacy: {
+        tabId, id: item.tool_id, name: entry.tool.name, customName: item.name, data,
+        savedItemId: item.id, collectionId: item.collection_id, folderId: item.folder_id,
+      },
+    };
+  }
+  const tool = getTool(item.tool_id);
+  if (!tool || tool.view || !tool.modes?.length) return undefined;
+  const modeId = typeof data.modeId === 'string' && tool.modes.some((m) => m.id === data.modeId) ? data.modeId : tool.modes[0].id;
+  const values: Record<string, ModeValues> = {};
+  if (data.format === TAB_FORMAT && isObj(data.values)) {
+    for (const [k, v] of Object.entries(data.values)) {
+      if (!isObj(v)) continue;
+      const input = Object.fromEntries(Object.entries(isObj(v.input) ? v.input : {}).filter(([, x]) => typeof x === 'string')) as Record<string, string>;
+      values[k] = { input, opt: isObj(v.opt) ? structuredClone(v.opt) : {} };
+    }
+  }
+  savedFrom.set(tabId, item.id);
+  return { tab: { id: tabId, toolId: tool.id, modeId, entry: modeId, title: item.name, values }, legacy: null };
+}

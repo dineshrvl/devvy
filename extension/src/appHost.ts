@@ -16,6 +16,8 @@ import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
 import { handleSecrets } from './secretVars';
 import type { SyncHub } from './sync';
+import type { AppCollections } from './appCollections';
+import type { TabData } from './protocol';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -28,6 +30,8 @@ export class AppHost implements vscode.Disposable {
   static onToolAccess: ((rule: ToolAccessRule) => void) | undefined;
   /** Favourites and the API Client's collection, shared with the sidebar (sync.ts; set by extension.ts). */
   static sync: SyncHub | undefined;
+  /** The app's Collections, kept by the extension (appCollections.ts; set by extension.ts). */
+  static appCollections: AppCollections | undefined;
 
   /** Send a message to every open Devvy view but `except`. */
   static broadcast(msg: ToApp, except?: unknown) {
@@ -164,6 +168,18 @@ export class AppHost implements vscode.Disposable {
     });
   }
 
+  private readonly tabDatas = new Map<string, (data: TabData | null) => void>();
+
+  /** What the page's tab would save to a collection; null when the page did not answer. */
+  tabData(timeoutMs = 5000): Promise<TabData | null> {
+    const id = `tab${++this.seq}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.tabDatas.delete(id); resolve(null); }, timeoutMs);
+      this.tabDatas.set(id, (data) => { clearTimeout(timer); resolve(data); });
+      this.send({ type: 'tabData', id });
+    });
+  }
+
   /** Ask the app to check workers, file loading and WebAssembly in this webview. */
   selfTest(): Promise<Record<string, string>> {
     const id = `self${++this.seq}`;
@@ -193,6 +209,12 @@ export class AppHost implements vscode.Disposable {
       const p = this.snapshots.get(msg.id);
       this.snapshots.delete(msg.id);
       p?.(msg.seed);
+      return;
+    }
+    if (msg.type === 'tabDataResult') {
+      const p = this.tabDatas.get(msg.id);
+      this.tabDatas.delete(msg.id);
+      p?.(msg.data && typeof msg.data === 'object' ? msg.data : null);
       return;
     }
     if (msg.type === 'selfTestResult') {
@@ -310,6 +332,10 @@ export class AppHost implements vscode.Disposable {
         // The tool's full screen button: the tab's editor group fills the window (again: back).
         await vscode.commands.executeCommand('devvy.toggleFullScreen');
         return { ok: true };
+      case 'appCollections':
+        // The app's Collections: kept by the extension in the data folder, the same in every view.
+        if (!AppHost.appCollections) throw new Error('Collections are not available yet.');
+        return AppHost.appCollections.handle(params, this);
       case 'store':
         // The app's saved data, in a file in the Devvy data folder (userStore.ts): no engine needed,
         // and it outlives the extension.

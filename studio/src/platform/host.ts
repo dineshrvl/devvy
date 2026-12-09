@@ -218,6 +218,10 @@ export interface HostHandlers {
   openSaved?(id: string): void;
   /** This tab's state, for a copy of it in a new tab (Duplicate Tab). */
   snapshot?(): unknown;
+  /** The app's Collections changed in another tab or the editor's sidebar (extension/src/appCollections.ts). */
+  appCollections?(): void;
+  /** What this tab would save to a collection, or why it cannot (Save Tab to Collection in the editor). */
+  tabData?(): unknown;
 }
 
 let started = false;
@@ -289,6 +293,13 @@ export function startHost(handlers: HostHandlers) {
         let seed: unknown = null;
         try { seed = handlers.snapshot?.() ?? null; } catch { seed = null; }
         post({ type: 'snapshotResult', id: msg.id, seed });
+        return;
+      }
+      case 'appCollections': handlers.appCollections?.(); return;
+      case 'tabData': {
+        let data: unknown = null;
+        try { data = handlers.tabData?.() ?? null; } catch (e) { data = { reason: (e as Error)?.message || String(e) }; }
+        post({ type: 'tabDataResult', id: msg.id, data });
         return;
       }
       case 'selfTest': { void selfTest().then((result) => post({ type: 'selfTestResult', id: msg.id, result })); return; }

@@ -118,4 +118,43 @@ describe('CollectionsPane without a backend', () => {
     const items = await st.listItems(col.id);
     expect(items.map((i) => [i.name, i.tool_data])).toEqual([['List users', { url: 'https://x' }]]);
   });
+
+  it('saves a tab of a workbench tool (not only v1 tools) and opens it again with its values', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    const { useStore } = await import('~/state/store');
+    const { allTools } = await import('~/core/registry');
+    const { CollectionsPane } = await import('./Collections');
+    const { localStore } = await import('~/collections/store');
+    const tool = allTools().find((t) => !t.view && t.modes?.length)!;
+    const mode = tool.modes![0];
+    useStore.getState().set({ backendUp: false });
+    useStore.setState({ tabs: [{ id: 'wb1', toolId: tool.id, modeId: mode.id, values: { [mode.id]: { input: { x: 'kept text' }, opt: {} } } }], activeTabId: 'wb1' });
+    const st = localStore();
+    const col = await st.createCollection({ name: 'Workbench' });
+    host = document.createElement('div'); document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<Tooltip.Provider><CollectionsPane /></Tooltip.Provider>); });
+    await settle();
+    const row = [...host.querySelectorAll('div.group')].find((d) => d.textContent?.includes('Workbench'))!;
+    const save = row.querySelector<HTMLButtonElement>(`button[aria-label^="Save"]`)!;
+    expect(save.disabled).toBe(false);
+    await act(async () => { save.click(); });
+    await settle();
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Saved item name"]')!;
+    await act(async () => { typeInto(input, 'My saved tab'); });
+    await act(async () => { input.form!.requestSubmit(); });
+    await settle();
+    const [item] = await st.listItems(col.id);
+    expect(item).toMatchObject({ name: 'My saved tab', tool_id: tool.id });
+    expect((item.tool_data as any).values[mode.id].input).toEqual({ x: 'kept text' });
+
+    // Opened from the pane in a new tab: the same values, under the item's name.
+    useStore.setState({ tabs: [], activeTabId: null });
+    const open = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('My saved tab'))!;
+    await act(async () => { open.click(); });
+    await settle();
+    const tab = useStore.getState().tabs.find((t) => t.id === useStore.getState().activeTabId)!;
+    expect(tab).toMatchObject({ toolId: tool.id, title: 'My saved tab' });
+    expect(tab.values[mode.id].input).toEqual({ x: 'kept text' });
+  });
 });

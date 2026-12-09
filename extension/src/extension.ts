@@ -14,7 +14,10 @@ import { allowedOnly } from './access';
 import { settings } from './settings';
 import { listPaired, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
-import { keepExtensionState, userStore } from './userStore';
+import { keepExtensionState, userStore, UserStore } from './userStore';
+import { AppCollections } from './appCollections';
+import { registerAppCollectionCommands, savedToolTarget } from './appCollectionCommands';
+import { treeIcon } from './toolPanel';
 import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
 import { CollectionsTree } from './collectionsTree';
@@ -70,8 +73,20 @@ export function activate(context: vscode.ExtensionContext) {
   const hub = new SyncHub(context.globalState, (msg, except) => AppHost.broadcast(msg, except));
   AppHost.sync = hub;
   context.subscriptions.push(tree.useHub(hub));
-  const collections = new CollectionsTree(hub);
-  context.subscriptions.push(treeView('devvy.collections', { treeDataProvider: collections }));
+  // The app's Collections (saved tabs of any tool): kept by the extension in a file in the Devvy data
+  // folder, shared by every Devvy view and window, with no engine needed (appCollections.ts).
+  const collectionsDir = path.join(userStore().dir, 'vscode-collections');
+  const app = new AppCollections(() => new UserStore(collectionsDir), (except) => AppHost.broadcast({ type: 'appCollections' }, except), new UserStore(collectionsDir).file);
+  AppHost.appCollections = app;
+  context.subscriptions.push(app.watch());
+  const collections = new CollectionsTree(hub, app, (toolId) => {
+    try {
+      const t = savedToolTarget(toolId);
+      return t ? { title: t.target.title, icon: treeIcon(context, t.target.icon, t.target.hue) } : undefined;
+    } catch { return undefined; }
+  });
+  context.subscriptions.push(treeView('devvy.collections', { treeDataProvider: collections, showCollapseAll: true }));
+  registerAppCollectionCommands(context, app, collections);
   // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
   registerTabCommands(context, hub);
 
@@ -171,8 +186,13 @@ export function activate(context: vscode.ExtensionContext) {
     /** The tool tab for a slug, if open. */
     tool: (slug: string) => ToolPanel.find(slug)?.host,
     toolTabs: () => ToolPanel.all().map((t) => ({ key: t.key, title: t.panel.title })),
+    /** The tool tab with this key (a second tab of a tool: 'json-tools~2'), if open. */
+    toolTab: (key: string) => ToolPanel.all().find((t) => t.key === key)?.host,
     /** Favourites and the collection as the sidebar has them. */
     sync: () => hub,
+    /** The app's Collections as the sidebar has them. */
+    appCollections: () => app,
+    collectionsTree: () => collections,
     tree: () => tree,
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
     engine: () => engine,
