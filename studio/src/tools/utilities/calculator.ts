@@ -24,6 +24,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_CalculatorView'),
+  savesState: true,
   aliases: [
     { id: 'scientific-calculator', name: 'Scientific calculator', keywords: ['trig', 'log', 'powers', 'roots'] },
     { id: 'scientific-calculator-pro', name: 'Scientific calculator with history and memory', keywords: ['factorial', 'nCr', 'nPr', 'memory', 'history', 'variables', 'graphing calculator', 'plot function', 'complex numbers', 'matrix calculator'] },

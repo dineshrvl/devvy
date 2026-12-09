@@ -7,6 +7,7 @@ import { useStore } from '~/state/store';
 import { Button, Empty, Icon, IconButton, TextInput } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { seedLegacyTab } from '~/legacy/tabState';
+import { seedScreenState } from '~/state/screenState';
 
 interface Contents { folders: Folder[]; items: SavedItem[] }
 /** Where a new folder or saved tab goes. */
@@ -194,6 +195,7 @@ export function CollectionsPane() {
     const made = tabFromItem(full, tabId);
     if (!made) return;
     if (made.legacy) seedLegacyTab(made.legacy);
+    if (made.screen) seedScreenState(tabId, made.screen);
     const { id: _same, ...rest } = made.tab;
     useStore.setState({ tabs: useStore.getState().tabs.map((t) => (t.id === tabId ? { ...t, ...rest } : t)) });
   });

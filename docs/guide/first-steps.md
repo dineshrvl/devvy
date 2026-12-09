@@ -116,8 +116,10 @@ spreadsheet you set up in SheetVue) and reopen it later.
    the tab's current contents**) saves your changes.
 
 Collections work for the bigger screens carried over from Devvy's first version, such as
-**REST API Tester**, **gRPC Tester**, **SheetVue**, **JSON Compare** and **Data Compare**. For
-other tools, the bookmark icon explains that the tab cannot be saved yet. Collections are saved
+**REST API Tester**, **gRPC Tester**, **SheetVue**, **JSON Compare** and **Data Compare**, for
+every tool on the standard workbench, and for **Mock API**, **Cron Helper**, **Scientific
+Calculator** and **Clocks and Timers**. For other tools, the bookmark icon explains that the tab
+cannot be saved yet. Collections are saved
 on this device.
 
 ## Settings

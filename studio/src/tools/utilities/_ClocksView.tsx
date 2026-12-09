@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
 import { Button, Icon, IconButton, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
@@ -14,14 +15,24 @@ const ENTRY: Record<string, View> = { stopwatch: 'stopwatch', timer: 'timer', 'c
 const VIEWS: { value: View; label: string }[] = [{ value: 'stopwatch', label: 'Stopwatch' }, { value: 'timer', label: 'Timer' }, { value: 'countdown', label: 'Countdown' }, { value: 'pomodoro', label: 'Pomodoro' }, { value: 'world', label: 'World clock' }, { value: 'metronome', label: 'Metronome' }];
 
 const KEY = 'devvy:clocks:';
-function usePersisted<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
+/** A value of the same kind as `initial` (an object is filled in from it), else undefined. */
+function sameKind<T>(initial: T, v: unknown): T | undefined {
+  if (v === null || v === undefined || typeof v !== typeof initial || Array.isArray(v) !== Array.isArray(initial)) return undefined;
+  return initial && typeof initial === 'object' && !Array.isArray(initial) ? { ...initial, ...(v as object) } : v as T;
+}
+/**
+ * A setting kept on this device. `start` (a saved tab's value, see `saved` in ClocksView) is used instead
+ * of the stored value when it has the right kind; `adapt` turns it into the value to use.
+ */
+function usePersisted<T>(key: string, initial: T, start?: unknown, adapt: (saved: T, stored: T) => T = (v) => v): [T, (v: T | ((p: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
+    let stored = initial;
     try {
       const raw = localStorage.getItem(KEY + key);
-      if (raw === null) return initial;
-      const v = JSON.parse(raw);
-      return initial && typeof initial === 'object' && !Array.isArray(initial) ? { ...initial, ...v } : v;
-    } catch { return initial; }
+      if (raw !== null) stored = sameKind(initial, JSON.parse(raw)) ?? initial;
+    } catch { /* keep the default */ }
+    const saved = sameKind(initial, start);
+    return saved === undefined ? stored : adapt(saved, stored);
   });
   useEffect(() => { try { localStorage.setItem(KEY + key, JSON.stringify(value)); } catch { /* storage blocked */ } }, [key, value]);
   return [value, setValue];
@@ -56,27 +67,42 @@ function Bar({ value }: { value: number }) {
 }
 const Stage = ({ children }: { children: React.ReactNode }) => <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-6 p-6">{children}</div>;
 
-export default function ClocksView({ entry }: ToolViewProps) {
-  const [view, setView] = usePersisted<View>('view', 'stopwatch');
-  const [sound, setSound] = usePersisted<boolean>('sound', true);
+export default function ClocksView({ entry, tabId }: ToolViewProps) {
+  // A tab opened from a saved item (or a copy of a tab) starts from its settings. A timer or pomodoro that
+  // is running on this device keeps running: only its length and settings are taken.
+  const [saved] = useState(() => screenStart(tabId) ?? {});
+  const [view, setView] = usePersisted<View>('view', 'stopwatch', VIEWS.some((v) => v.value === saved.view) ? saved.view : undefined);
+  const [sound, setSound] = usePersisted<boolean>('sound', true, saved.sound);
   const [sw, setSw] = usePersisted<Stopwatch>('stopwatch', swNew());
-  const [timer, setTimer] = usePersisted<Countdown>('timer', cdNew(300000));
+  const [timer, setTimer] = usePersisted<Countdown>('timer', cdNew(300000), saved.timer,
+    (s, cur) => (cur.running || !(Number(s.total) > 0) ? cur : cdNew(Math.min(Number(s.total), 100 * 3600000 - 1000))));
   const [timerDone, setTimerDone] = useState(false);
-  const [target, setTarget] = usePersisted<{ title: string; when: string }>('target', { title: 'New Year', when: nextNewYear() });
-  const [pomo, setPomo] = usePersisted<Pomodoro>('pomodoro', { phase: 'work', done: 0, cd: cdNew(25 * 60000), work: 25, short: 5, long: 15, every: 4, auto: false });
-  const [zones, setZones] = usePersisted<string[]>('zones', [...new Set([localZone(), 'UTC', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Asia/Tokyo'])]);
-  const [h12, setH12] = usePersisted<boolean>('h12', false);
-  const [worldTab, setWorldTab] = usePersisted<'clocks' | 'planner'>('worldTab', 'clocks');
-  const [plan, setPlan] = usePersisted<{ date: string; start: number; end: number; weekend: boolean; minutes: number }>('plan', { date: '', start: 9, end: 17, weekend: true, minutes: 60 });
+  const [target, setTarget] = usePersisted<{ title: string; when: string }>('target', { title: 'New Year', when: nextNewYear() }, saved.target);
+  const [pomo, setPomo] = usePersisted<Pomodoro>('pomodoro', { phase: 'work', done: 0, cd: cdNew(25 * 60000), work: 25, short: 5, long: 15, every: 4, auto: false }, saved.pomodoro,
+    (s, cur) => {
+      const next = { ...cur, work: Number(s.work) || cur.work, short: Number(s.short) || cur.short, long: Number(s.long) || cur.long, every: Number(s.every) || cur.every, auto: s.auto === true };
+      return cur.cd.running ? next : { ...next, phase: 'work', done: 0, cd: cdNew(next.work * 60000) };
+    });
+  const [zones, setZones] = usePersisted<string[]>('zones', [...new Set([localZone(), 'UTC', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Asia/Tokyo'])],
+    Array.isArray(saved.zones) ? saved.zones.filter((z): z is string => typeof z === 'string') : undefined);
+  const [h12, setH12] = usePersisted<boolean>('h12', false, saved.h12);
+  const [worldTab, setWorldTab] = usePersisted<'clocks' | 'planner'>('worldTab', 'clocks', saved.worldTab === 'clocks' || saved.worldTab === 'planner' ? saved.worldTab : undefined);
+  const [plan, setPlan] = usePersisted<{ date: string; start: number; end: number; weekend: boolean; minutes: number }>('plan', { date: '', start: 9, end: 17, weekend: true, minutes: 60 }, saved.plan);
   const [pick, setPick] = useState<number | null>(null);
   useEffect(() => { if (entry && ENTRY[entry]) setView(ENTRY[entry]); }, [entry]); // eslint-disable-line react-hooks/exhaustive-deps
   const [query, setQuery] = useState('');
   const [notifyOn, setNotifyOn] = usePersisted<boolean>('notify', false);
   const [perm, setPerm] = useState<NotifyState>(() => notifyState());
-  const [timerLabel, setTimerLabel] = usePersisted<string>('timerLabel', '');
-  const [bpm, setBpm] = usePersisted<number>('bpm', 100);
-  const [beats, setBeats] = usePersisted<number>('beats', 4);
-  const [accent, setAccent] = usePersisted<boolean>('accent', true);
+  const [timerLabel, setTimerLabel] = usePersisted<string>('timerLabel', '', saved.timerLabel);
+  const [bpm, setBpm] = usePersisted<number>('bpm', 100, saved.bpm, (n) => Math.max(20, Math.min(300, n)));
+  const [beats, setBeats] = usePersisted<number>('beats', 4, saved.beats, (n) => Math.max(1, Math.min(12, Math.round(n))));
+  const [accent, setAccent] = usePersisted<boolean>('accent', true, saved.accent);
+  // What a tab saves to a collection: the settings of each clock, not a running stopwatch or the time left.
+  useScreenState(tabId, {
+    view, sound, timer: { total: timer.total }, timerLabel, target,
+    pomodoro: { work: pomo.work, short: pomo.short, long: pomo.long, every: pomo.every, auto: pomo.auto },
+    zones, h12, worldTab, plan, bpm, beats, accent,
+  });
   const [ticking, setTicking] = useState(false);
   const [beat, setBeat] = useState(-1);
   const taps = useRef<number[]>([]);

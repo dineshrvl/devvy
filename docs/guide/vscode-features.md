@@ -46,7 +46,10 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
   shared with the desktop app, which keeps its collections in the engine.
 - **Which tabs can be saved to a collection**: the tools on the standard workbench (their mode, inputs and
   options; secret options such as keys and tokens, and chosen files, are left out) and the screens carried
-  over from Devvy v1. Tools with a screen of their own (Calculator, Clocks, Mock API and others) keep their
-  state inside that screen, so there is nothing for the collection to save yet; saving says so.
+  over from Devvy v1, and these screens of their own: Mock API (the mock being edited, which opens as a
+  new mock), Cron Helper (expression, syntax, time zone), Scientific Calculator (entry line, angle unit,
+  history, variables and graph) and Clocks and Timers (the clock on show and the settings of each clock,
+  not a running stopwatch or the time left). Other tools with a screen of their own keep their state
+  inside that screen, so there is nothing for the collection to save yet; saving says so.
 - **Renaming or duplicating from a tab's right-click menu** acts on the active Devvy tab. VS Code does not
   tell extensions which webview tab was right-clicked. Click the tab first.

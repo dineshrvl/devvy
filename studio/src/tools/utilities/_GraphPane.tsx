@@ -5,6 +5,9 @@ import type { Engine } from './_calcEngine';
 import { DEFAULT_VIEW, fitY, niceStep, panView, roots, sampleCurve, tickLabel, ticks, validView, zoomView, type View } from './_graph';
 
 export interface Curve { id: number; expr: string; on: boolean }
+/** The curves and the part of the plane on show, as a calculator tab saves them. */
+export interface GraphState { curves: Curve[]; view: View }
+const validCurves = (c: unknown): c is Curve[] => Array.isArray(c) && c.length > 0 && c.every((x) => x && typeof x.expr === 'string' && typeof x.id === 'number');
 const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
 const KEY = 'devvy:calculator:';
 const load = <T,>(k: string, fallback: T): T => { try { const v = localStorage.getItem(KEY + k); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } };
@@ -12,12 +15,19 @@ const save = (k: string, v: unknown) => { try { localStorage.setItem(KEY + k, JS
 const sig = (n: number, d = 6) => (Number.isFinite(n) ? String(Number(n.toPrecision(d))) : 'undefined');
 
 /** Graphing tab: plots any number of functions of x with drag to pan, wheel to zoom, a trace readout and roots. */
-export default function GraphPane({ engine, degrees, version }: { engine: Engine; degrees: boolean; version: number }) {
+export default function GraphPane({ engine, degrees, version, start, onState }: {
+  engine: Engine; degrees: boolean; version: number;
+  /** The graph to start from (a saved calculator tab), instead of this device's last one. */
+  start?: Partial<GraphState>;
+  onState?: (s: GraphState) => void;
+}) {
   const [curves, setCurves] = useState<Curve[]>(() => {
+    if (validCurves(start?.curves)) return start.curves.map((c) => ({ ...c, on: c.on !== false }));
     const c = load<Curve[]>('curves', []);
     return Array.isArray(c) && c.length ? c : [{ id: 1, expr: 'sin(x)', on: true }, { id: 2, expr: 'x^2 / 4 - 2', on: true }];
   });
-  const [view, setView] = useState<View>(() => { const v = load<View | null>('view', null); return validView(v) ? v : DEFAULT_VIEW; });
+  const [view, setView] = useState<View>(() => { if (validView(start?.view)) return start.view; const v = load<View | null>('view', null); return validView(v) ? v : DEFAULT_VIEW; });
+  useEffect(() => { onState?.({ curves, view }); }, [curves, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [hover, setHover] = useState<{ px: number; x: number } | null>(null);
   const [equal, setEqual] = useState(false);

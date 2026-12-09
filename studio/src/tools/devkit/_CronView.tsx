@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
 import { Badge, Button, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
@@ -32,9 +33,26 @@ const SYNTAX: [string, string, string][] = [
   ['@daily', 'Shortcut for 0 0 * * *', 'Also @hourly, @weekly, @monthly, @yearly'],
 ];
 
-function load(): { expr: string; flavour: Flavour | 'auto'; tz: string; count: number } {
-  const base = { expr: '*/15 9-17 * * 1-5', flavour: 'auto' as const, tz: '', count: 10 };
-  try { return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return base; }
+type CronState = { expr: string; flavour: Flavour | 'auto'; tz: string; count: number };
+const FLAVOURS = ['auto', 'unix', 'seconds', 'quartz', 'aws'];
+
+/** The fields of a stored or saved state that have the right type. */
+function cleanCronState(raw: unknown): Partial<CronState> {
+  const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const out: Partial<CronState> = {};
+  if (typeof r.expr === 'string') out.expr = r.expr;
+  if (typeof r.flavour === 'string' && FLAVOURS.includes(r.flavour)) out.flavour = r.flavour as CronState['flavour'];
+  if (typeof r.tz === 'string') out.tz = r.tz;
+  if (typeof r.count === 'number' && Number.isFinite(r.count)) out.count = r.count;
+  return out;
+}
+
+/** A tab opened from a saved item starts from it; otherwise from what was last used on this device. */
+function load(tabId: string): CronState {
+  const base: CronState = { expr: '*/15 9-17 * * 1-5', flavour: 'auto', tz: '', count: 10 };
+  const start = screenStart(tabId);
+  if (start) return { ...base, ...cleanCronState(start) };
+  try { return { ...base, ...cleanCronState(JSON.parse(localStorage.getItem(KEY) ?? '{}')) }; } catch { return base; }
 }
 
 function NumberBox({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
@@ -102,8 +120,9 @@ function FieldBuilder({ fieldKey, value, flavour, onChange }: { fieldKey: FieldK
   );
 }
 
-export default function CronView(_: ToolViewProps) {
-  const [state, setState] = useState(load);
+export default function CronView({ tabId }: ToolViewProps) {
+  const [state, setState] = useState(() => load(tabId));
+  useScreenState(tabId, state);
   const [info, setInfo] = useState<CronInfo | null>(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());

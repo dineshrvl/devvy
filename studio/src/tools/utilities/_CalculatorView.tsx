@@ -5,7 +5,8 @@ import { Button, Empty, IconButton, Segmented } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText } from '~/lib/util';
 import { createEngine } from './_calcEngine';
-import GraphPane from './_GraphPane';
+import GraphPane, { type GraphState } from './_GraphPane';
+import { screenStart, useScreenState } from '~/state/screenState';
 
 const EXAMPLES: { group: string; items: [string, string][] }[] = [
   { group: 'Complex numbers', items: [['(2 + 3i) * (1 - i)', 'Multiply'], ['sqrt(-9)', 'Root of a negative'], ['abs(3 + 4i)', 'Modulus'], ['arg(1 + i)', 'Argument, in radians'], ['conj(2 - 5i)', 'Conjugate'], ['e^(i * pi)', "Euler's identity"]] },
@@ -19,6 +20,21 @@ interface HistoryItem { id: number; expr: string; result: string; error?: boolea
 const KEY = 'devvy:calculator:';
 const load = <T,>(k: string, fallback: T): T => { try { const v = localStorage.getItem(KEY + k); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
+
+/** What a tab of the calculator saves to a collection (state/screenState.ts). */
+interface CalcState { expr: string; degrees: boolean; pane: 'calc' | 'graph'; history: HistoryItem[]; vars: { name: string; value: string }[]; graph?: GraphState }
+/** The parts of a saved state that have the right shape. */
+function cleanStart(raw: Record<string, unknown> | undefined): Partial<CalcState> | undefined {
+  if (!raw) return undefined;
+  const out: Partial<CalcState> = {};
+  if (typeof raw.expr === 'string') out.expr = raw.expr;
+  if (typeof raw.degrees === 'boolean') out.degrees = raw.degrees;
+  if (raw.pane === 'calc' || raw.pane === 'graph') out.pane = raw.pane;
+  if (Array.isArray(raw.history)) out.history = raw.history.filter((h): h is HistoryItem => !!h && typeof h.expr === 'string' && typeof h.result === 'string').map((h, i) => ({ ...h, id: typeof h.id === 'number' ? h.id : i }));
+  if (Array.isArray(raw.vars)) out.vars = raw.vars.filter((v): v is CalcState['vars'][number] => !!v && typeof v.name === 'string' && typeof v.value === 'string');
+  if (raw.graph && typeof raw.graph === 'object') out.graph = raw.graph as GraphState;
+  return out;
+}
 
 type Key = { label: string; insert?: string; act?: 'eq' | 'clear' | 'back' | 'mc' | 'mr' | 'm+' | 'm-'; tone?: 'num' | 'op' | 'fn' | 'eq' | 'warn'; tip?: string; span?: number };
 const KEYS: Key[] = [
@@ -39,14 +55,17 @@ const TONES: Record<string, string> = {
   eq: 'bg-accent text-accent-fg hover:brightness-110 text-base font-semibold',
 };
 
-export default function CalculatorView({ entry }: ToolViewProps) {
+export default function CalculatorView({ entry, tabId }: ToolViewProps) {
   const engine = useMemo(() => createEngine(), []);
-  const [expr, setExpr] = useState('');
-  const [degrees, setDegrees] = useState<boolean>(() => load('deg', true));
-  const [history, setHistory] = useState<HistoryItem[]>(() => load('history', []));
+  // A tab opened from a saved item (or a copy of a tab) starts from its state; otherwise from this device's.
+  const [start] = useState(() => cleanStart(screenStart(tabId)));
+  const [expr, setExpr] = useState(() => start?.expr ?? '');
+  const [degrees, setDegrees] = useState<boolean>(() => start?.degrees ?? load('deg', true));
+  const [history, setHistory] = useState<HistoryItem[]>(() => start?.history ?? load('history', []));
   const [error, setError] = useState('');
   const [side, setSide] = useState<'history' | 'vars' | 'examples'>('history');
-  const [pane, setPane] = useState<'calc' | 'graph'>(() => (load<string>('pane', 'calc') === 'graph' ? 'graph' : 'calc'));
+  const [pane, setPane] = useState<'calc' | 'graph'>(() => start?.pane ?? (load<string>('pane', 'calc') === 'graph' ? 'graph' : 'calc'));
+  const [graph, setGraph] = useState<GraphState | undefined>(() => start?.graph);
   const [version, setVersion] = useState(0);
   const [, bumpOnly] = useState(0);
   const bump = (f: (n: number) => number) => { bumpOnly(f); setVersion((n) => n + 1); };
@@ -56,19 +75,21 @@ export default function CalculatorView({ entry }: ToolViewProps) {
 
   // Restore stored variables once, by replaying their saved text through the evaluator.
   useEffect(() => {
-    for (const v of load<{ name: string; value: string }[]>('vars', [])) { try { engine.run(`${v.name} = ${v.value}`, false); } catch { /* skip values that no longer parse */ } }
+    for (const v of start?.vars ?? load<{ name: string; value: string }[]>('vars', [])) { try { engine.run(`${v.name} = ${v.value}`, false); } catch { /* skip values that no longer parse */ } }
     engine.remove('ans');
-    const last = load<HistoryItem[]>('history', []).filter((h) => !h.error).pop();
+    const last = (start?.history ?? load<HistoryItem[]>('history', [])).filter((h) => !h.error).pop();
     if (last) { try { engine.run(last.result, false); } catch { /* not a plain value */ } }
+    if (start?.vars) persistVars();
     bump((n) => n + 1);
-  }, [engine]);
+  }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => save('deg', degrees), [degrees]);
   useEffect(() => save('pane', pane), [pane]);
   useEffect(() => { save('history', history.slice(-200)); listEnd.current?.scrollIntoView({ block: 'end' }); }, [history]);
   const persistVars = () => save('vars', engine.vars().filter((v) => v.name !== 'ans' && v.value !== 'function'));
 
-  const preview = useMemo(() => engine.peek(expr, degrees), [engine, expr, degrees, history]); // eslint-disable-line react-hooks/exhaustive-deps
+  const preview = useMemo(() => engine.peek(expr, degrees), [engine, expr, degrees, history, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const vars = engine.vars();
+  useScreenState(tabId, { expr, degrees, pane, history: history.slice(-200), vars: vars.filter((v) => v.name !== 'ans' && v.value !== 'function'), ...(graph ? { graph } : {}) } satisfies CalcState);
   const memory = vars.find((v) => v.name === 'M');
 
   const insert = (text: string) => {
@@ -143,7 +164,7 @@ export default function CalculatorView({ entry }: ToolViewProps) {
           </>}>
             <Segmented value={pane} onChange={setPane} items={[{ value: 'calc', label: 'Calculator' }, { value: 'graph', label: 'Graph' }]} />
           </PaneHead>
-          {pane === 'graph' ? <div className="min-h-0 flex-1"><GraphPane engine={engine} degrees={degrees} version={version} /></div> : <>
+          {pane === 'graph' ? <div className="min-h-0 flex-1"><GraphPane engine={engine} degrees={degrees} version={version} start={graph} onState={setGraph} /></div> : <>
           <div className="shrink-0 border-b border-line bg-canvas px-4 py-3">
             <input ref={input} autoFocus value={expr} spellCheck={false} autoComplete="off" aria-label="Expression"
               onChange={(e) => { setExpr(e.target.value); setError(''); setRecall(-1); }} onKeyDown={onKeyDown}

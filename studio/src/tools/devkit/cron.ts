@@ -26,5 +26,6 @@ export default defineTool({
   },
   keywords: ['crontab', 'schedule', 'cron expression', 'next run', 'quartz', 'eventbridge', 'cron builder', 'cron generator'],
   view: () => import('./_CronView'),
+  savesState: true,
   aliases: [{ id: 'cron-helper', name: 'Cron expression builder', keywords: ['crontab', 'cron parser', 'cron schedule', 'quartz cron', 'cron generator', 'next run times'] }],
 });
