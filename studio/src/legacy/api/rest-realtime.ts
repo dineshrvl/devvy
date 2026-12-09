@@ -6,10 +6,9 @@
  * (backend/studio/http_realtime.py) so request headers can be set and CORS does not apply.
  * Everything here is free of React; the screen is RestRealtime.jsx.
  */
-import { BACKEND_URL as CONFIGURED_BACKEND } from '@/lib/http';
+import { backendBase } from '@/lib/http';
 import { emptyRow, rid, type Row } from './rest-model';
 
-const BACKEND_URL: string = CONFIGURED_BACKEND ?? '';
 
 /* ------------------------------------------- state ------------------------------------------- */
 
@@ -99,7 +98,7 @@ export interface TransportChoice {
   blocked?: string;
 }
 
-export function chooseTransport(state: Pick<RealtimeState, 'mode' | 'via' | 'headers'>, backendUp: BackendState, backendUrl: string = BACKEND_URL): TransportChoice {
+export function chooseTransport(state: Pick<RealtimeState, 'mode' | 'via' | 'headers'>, backendUp: BackendState, backendUrl: string = backendBase()): TransportChoice {
   const n = enabledHeaders(state).length;
   const ws = state.mode === 'ws';
   const headersWord = n === 1 ? 'the 1 header is' : `the ${n} headers are`;
@@ -687,7 +686,7 @@ export function connect(state: RealtimeState, resolve: (text: string) => string,
     setTimeout: deps.setTimeout ?? ((fn, ms) => globalThis.setTimeout(fn, ms)),
     clearTimeout: deps.clearTimeout ?? ((h) => globalThis.clearTimeout(h)),
     now: deps.now ?? (() => Date.now()),
-    backendUrl: deps.backendUrl ?? BACKEND_URL,
+    backendUrl: deps.backendUrl ?? backendBase(),
   };
   const ws = state.mode === 'ws';
   const maxRetries = Math.max(0, Math.floor(state.maxRetries) || 0);
@@ -903,7 +902,7 @@ export function dropSession(tabId: string): void {
 }
 
 /** Whether the backend relay is there: true, false (backend not running) or 'no-route' (restart needed). */
-export async function probeRelay(fetchFn: RealtimeDeps['fetch'] = (i, n) => globalThis.fetch(i, n), backendUrl: string = BACKEND_URL): Promise<BackendState> {
+export async function probeRelay(fetchFn: RealtimeDeps['fetch'] = (i, n) => globalThis.fetch(i, n), backendUrl: string = backendBase()): Promise<BackendState> {
   try {
     const res = await fetchFn(`${backendUrl}/api/studio/http/realtime/engine`, { signal: AbortSignal.timeout(2500) });
     return res.ok ? true : 'no-route';

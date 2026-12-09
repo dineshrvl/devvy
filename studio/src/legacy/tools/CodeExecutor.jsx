@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
 import {
-  BACKEND_URL, Badge, Button, CopyButton, DownloadButton, Empty, Field, Handle, Icon, Note, Pane, Panel, PanelGroup,
+  backendBase, Badge, Button, CopyButton, DownloadButton, Empty, Field, Handle, Icon, Note, Pane, Panel, PanelGroup,
   Segmented, Select, TextInput, Toolbar, cn, editorOptions, useBackend, ConnectionsButton,
 } from '@/kit';
 import { CONNECTION_KEYS, resolveConnection } from '@/lib/connections';
@@ -12,7 +12,7 @@ import { engineDownHint } from '~/platform/host';
 import { MissingConnVars, useConnection, useTabData } from '@/observe/ui';
 
 async function postBackend(path, body, signal) {
-  const res = await fetch(`${BACKEND_URL}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  const res = await fetch(`${backendBase()}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try { const j = await res.json(); if (typeof j?.detail === 'string') detail = j.detail; } catch { /* not json */ }

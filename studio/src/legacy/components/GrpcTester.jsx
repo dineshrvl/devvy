@@ -3,7 +3,7 @@ import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
   BackendOffline, Badge, Button, Empty, Handle, Icon, IconButton, MissingVars, NotConnected, Note, PaneHead, Panel, PanelGroup, SecretNotice, Segmented, Select, Switch, TextInput,
-  cn, copyText, downloadText, editorOptions, inputCls, readOnlyEditorOptions, useAppTheme, useBackend, useSecrets, useVars, BACKEND_URL,
+  cn, copyText, downloadText, editorOptions, inputCls, readOnlyEditorOptions, useAppTheme, useBackend, useSecrets, useVars, backendBase,
 } from '@/kit';
 import KeyValueTable from '@/api/KeyValueTable';
 import { GrpcPairs, GrpcTimeline } from '@/api/GrpcResponse';
@@ -304,7 +304,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
   const legacyCall = async (body, signal, t0) => {
     let res;
     try {
-      res = await fetch(`${BACKEND_URL}/api/grpc/call`, {
+      res = await fetch(`${backendBase()}/api/grpc/call`, {
         method: 'POST', signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LEGACY_GRPC_ROUTE_TOKEN}` },
         body: JSON.stringify({ server_url: nativeTarget(resolved.server), service: svc.name, method: mth.name, request: body, metadata: Object.fromEntries(resolved.metadata), proto_content: proto }),

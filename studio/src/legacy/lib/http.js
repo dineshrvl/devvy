@@ -3,10 +3,15 @@
 // those requests at the backend explicitly. Absolute URLs are left alone.
 import axios from 'axios';
 import { engineAuthHeader } from '~/platform/engine';
+import { backendUrl } from '~/platform/api';
 
-// __DEVVY_BACKEND_URL__ before the build's default: the hosted web app sets it (platform/hosted.ts) so an
-// unpaired page never calls a backend on the visitor's computer (platform/localEngine.ts pairs first).
-export const BACKEND_URL = globalThis.__DEVVY_ENGINE__?.url ?? globalThis.__DEVVY_HOST__?.backendUrl ?? globalThis.__DEVVY_BACKEND_URL__ ?? process.env.REACT_APP_BACKEND_URL;
+/**
+ * The backend in use now, read at each call: the desktop app can move its engine to another port and
+ * the web app can pair with one after these screens loaded. The hosted web app sets
+ * __DEVVY_BACKEND_URL__ (platform/hosted.ts) so an unpaired page never calls a backend on the visitor's
+ * computer. One accessor for every request and message: platform/api.ts backendUrl.
+ */
+export const backendBase = () => backendUrl();
 
 let installed = false;
 export function installBackendBase() {
@@ -14,7 +19,7 @@ export function installBackendBase() {
   installed = true;
   axios.interceptors.request.use((config) => {
     if (typeof config.url === 'string' && config.url.startsWith('/api/') && !config.baseURL) {
-      config.url = `${globalThis.__DEVVY_BACKEND_URL__ ?? BACKEND_URL}${config.url}`;
+      config.url = `${backendBase()}${config.url}`;
     }
     // axios does not go through fetch: add the engine's key (or a paired website's token) here too.
     const auth = typeof config.url === 'string' ? engineAuthHeader(config.baseURL ? `${config.baseURL}${config.url}` : config.url) : null;

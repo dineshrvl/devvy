@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import Editor from '@monaco-editor/react';
 import {
   Badge, Button, Empty, Field, Handle, Icon, IconButton, Note, Panel, PanelGroup, Segmented, Select, Switch, TextInput,
-  cn, copyText, downloadText, editorOptions, formatBytes, BACKEND_URL,
+  cn, copyText, downloadText, editorOptions, formatBytes, backendBase,
 } from '@/kit';
 import KeyValueTable from './KeyValueTable';
 import { rid } from './rest-model';
@@ -108,7 +108,7 @@ export default function RestRealtime({ state, onChange, resolve, theme, tabId })
   const ws = state.mode === 'ws';
   const live = status.phase === 'connecting' || status.phase === 'open' || status.phase === 'reconnecting';
   const isOpen = status.phase === 'open';
-  const choice = useMemo(() => chooseTransport(state, relay ?? true, BACKEND_URL), [state, relay]);
+  const choice = useMemo(() => chooseTransport(state, relay ?? true, backendBase()), [state, relay]);
   const transport = live && status.transport ? status.transport : choice.transport;
   const reason = live && status.reason ? status.reason : choice.reason;
   const warning = live ? status.warning : choice.warning;

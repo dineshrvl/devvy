@@ -3,10 +3,11 @@
  * metadata, deadline), and gRPC-Web / Connect responses read as they arrive.
  * The backend side is backend/studio/http_grpc.py. Tested in src/tools/devvy/grpc-native.test.ts.
  */
-import { BACKEND_URL } from '@/lib/http';
+import { backendBase } from '@/lib/http';
 import { GRPC_CODES, decodeMessage, readConnect, readGrpcWeb, type GrpcResult, type ProtoField, type ProtoFile, type ProtoMethod } from './proto';
 
-export const GRPC_BASE = `${BACKEND_URL}/api/studio/http/grpc`;
+/** Read per call: the engine can move after the screen loaded (lib/http.js backendBase). */
+export const grpcBase = () => `${backendBase()}/api/studio/http/grpc`;
 /** Shown wherever a new route answers 404 or 405: the backend process is older than the route. */
 export const RESTART_HINT = 'Restart the Devvy backend to load this feature.';
 
@@ -264,7 +265,7 @@ export function concat(parts: Uint8Array[]): Uint8Array {
 async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${GRPC_BASE}${path}`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    res = await fetch(`${grpcBase()}${path}`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     throw new BackendDown();
@@ -288,7 +289,7 @@ async function failed(res: Response): Promise<never> {
 /** Whether the backend has the new gRPC routes: true, false (it needs a restart) or null (not reachable). */
 export async function engineState(): Promise<boolean | null> {
   try {
-    const res = await fetch(`${GRPC_BASE}/engine`, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`${grpcBase()}/engine`, { signal: AbortSignal.timeout(2500) });
     if (res.status === 404 || res.status === 405) return false;
     return res.ok ? true : null;
   } catch { return null; }

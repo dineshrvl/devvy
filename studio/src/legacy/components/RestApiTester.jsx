@@ -7,7 +7,7 @@ import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
   Badge, Button, Field, Handle, Icon, IconButton, MissingVars, Note, Panel, PanelGroup, Segmented, Select, Switch, TextInput,
-  cn, copyText, downloadText, editorOptions, formatBytes, openScreen, readOnlyEditorOptions, useAppTheme, useBackend, useVars, BACKEND_URL,
+  cn, copyText, downloadText, editorOptions, formatBytes, openScreen, readOnlyEditorOptions, useAppTheme, useBackend, useVars, backendBase,
 } from '@/kit';
 import KeyValueTable from '@/api/KeyValueTable';
 import RestSidebar from '@/api/RestSidebar';
@@ -501,7 +501,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                       <div className="scroll-thin h-full space-y-3 overflow-auto p-3">
                         <div className="grid max-w-2xl grid-cols-2 gap-x-6 gap-y-3">
                           <Field label="Send with" className="col-span-2" hint={
-                            backend.up === false ? `The backend at ${BACKEND_URL} is not running, so Automatic sends from the browser: CORS rules apply and cookies are hidden.`
+                            backend.up === false ? `The backend at ${backendBase()} is not running, so Automatic sends from the browser: CORS rules apply and cookies are hidden.`
                               : 'Automatic uses the Devvy backend, which is not bound by CORS and shows cookies, redirects, timing and TLS details. It falls back to the browser when the backend is off.'}>
                             <Segmented value={state.options.engine} onChange={(v) => setOption({ engine: v })} className="self-start"
                               items={[{ value: 'auto', label: 'Automatic' }, { value: 'proxy', label: 'Backend' }, { value: 'browser', label: 'Browser' }]} />
@@ -517,7 +517,7 @@ export default function RestApiTester({ tab, setTabs, editorTheme }) {
                         <div className="max-w-2xl text-2xs text-fg-subtle">The cookie jar belongs to the environment "{envName || 'Default'}": cookies a response sets are sent with later matching requests. Turn it off to send this request without stored cookies and without storing new ones. <button type="button" className="underline" onClick={() => setOverlay('cookies')}>Open the Cookies manager</button>. HTTP/2 is used only when the backend has the h2 package; the Timeline shows the protocol that was used.</div>
                         {persistVars && <Note tone="warn" className="max-w-2xl">Values that scripts set are written to the environment on this device in plain text, like other variables. Names that look like credentials are marked secret, which hides them on screen but does not encrypt them.</Note>}
                         {!state.options.verifyTls && <Note tone="warn" className="max-w-2xl">Certificates are not checked: self-signed, expired and wrong-host certificates are accepted. Use this for test servers only.</Note>}
-                        <div className="max-w-2xl text-2xs text-fg-subtle">Backend: {backend.up === null ? 'checking' : backend.up ? 'running' : 'not running'} at <span className="font-mono">{BACKEND_URL}</span>. Requests to private addresses work through the backend because it runs on this computer.</div>
+                        <div className="max-w-2xl text-2xs text-fg-subtle">Backend: {backend.up === null ? 'checking' : backend.up ? 'running' : 'not running'} at <span className="font-mono">{backendBase()}</span>. Requests to private addresses work through the backend because it runs on this computer.</div>
                       </div>
                     )}
 

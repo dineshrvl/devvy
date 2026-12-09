@@ -4,7 +4,7 @@ import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
   Badge, Button, CopyButton, DownloadButton, Empty, Handle, Icon, IconButton, MissingVars, Note, PaneHead, Panel, PanelGroup, SecretInput, SecretNotice,
-  Segmented, Select, Switch, TextInput, Toolbar, cn, editorOptions, errorText, inputCls, isUnreachable, useBackend, useSecrets, useVars, BACKEND_URL,
+  Segmented, Select, Switch, TextInput, Toolbar, cn, editorOptions, errorText, inputCls, isUnreachable, useBackend, useSecrets, useVars, backendBase,
 } from '@/kit';
 import { isReference, isSecretField } from '@/lib/connections';
 import { ConfirmProvider, LogView, Modal, Spinner, useConfirm } from '@/devops/ui';
@@ -103,7 +103,7 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
         record({ ...base, stdout: '', stderr: '', exitCode: null, seconds, note: 'Stopped waiting. This backend could not stop the script, so it may still be running on this machine until it ends or reaches the 5 minute limit. Update Devvy to get a working Stop.' });
       } else if (isUnreachable(e)) {
         void backend.check();
-        record({ ...base, stdout: '', stderr: '', exitCode: null, seconds, error: `The Devvy backend at ${BACKEND_URL} did not answer.` });
+        record({ ...base, stdout: '', stderr: '', exitCode: null, seconds, error: `The Devvy backend at ${backendBase()} did not answer.` });
       } else {
         const status = e?.response?.status;
         const msg = errorText(e);
@@ -197,7 +197,7 @@ function ShellExecutorInner({ tab, setTabs, editorTheme }) {
 
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-line bg-panel px-3 py-1.5 empty:hidden">
         {offline
-          ? <Note tone="warn">The Devvy backend at <code className="font-mono">{BACKEND_URL}</code> is not running, so scripts cannot be run. You can still edit. <button type="button" className="underline" onClick={() => backend.check()}>Try again</button></Note>
+          ? <Note tone="warn">The Devvy backend at <code className="font-mono">{backendBase()}</code> is not running, so scripts cannot be run. You can still edit. <button type="button" className="underline" onClick={() => backend.check()}>Try again</button></Note>
           : <Note tone="warn" icon="ShieldExclamationPoint">Scripts run on this machine, as the user that started the Devvy backend, with no sandbox. They are stopped after 5 minutes. Only run scripts you understand.</Note>}
         {risks.length > 0 && <Note tone="danger">This script {risks.join('; ')}. You will be asked to confirm before it runs.</Note>}
         <MissingVars names={missing} />
