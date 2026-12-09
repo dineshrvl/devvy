@@ -440,7 +440,8 @@ function FilesPicker({ files, accept, onAdd, onClear }: { files: File[]; accept?
   const [over, setOver] = useState(false);
   const fromHost = async (folder: boolean) => {
     const list = await request<HostFile[] | null>('openFiles', { folder }).catch((e) => { toast.error((e as Error).message); return null; });
-    if (list?.length) onAdd(list.map((f) => fromHostFile(f).file));
+    // A folder's files keep their path inside it, for {folder} in the file names.
+    if (list?.length) onAdd(list.map((f) => { const file = fromHostFile(f).file; const p = (f as HostFile & { path?: string }).path; if (p) Object.defineProperty(file, 'webkitRelativePath', { value: p }); return file; }));
   };
   const total = files.reduce((n, f) => n + f.size, 0);
   return (

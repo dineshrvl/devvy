@@ -68,4 +68,11 @@ describe('the Bulk screen', () => {
     expect(again.modeId).toBe('gstin-validator');
     expect(again.values[bulkKey('gstin-validator')].opt.on).toBe(true);
   });
+
+  it('opens in Bulk from a link: ?tool=<slug>&bulk=1', async () => {
+    const { openToolFromUrl } = await import('~/platform/deeplink');
+    expect(openToolFromUrl({ search: '?tool=qr-generator&bulk=1', pathname: '/', hash: '' })).toBe('qr-generator');
+    const tab = useStore.getState().tabs.find((t) => t.id === useStore.getState().activeTabId)!;
+    expect(tab.values[bulkKey('qr-generator')].opt.on).toBe(true);
+  });
 });

@@ -9,6 +9,7 @@ import { optionalBackend } from '~/core/locality';
 import { FUNCTIONS, functionsOf } from '~/core/functions';
 import { TEMPLATES } from '~/workflows/templates';
 import { AUDIENCES, ROLE_REDIRECTS, groupName, inAudience, industriesOf, teamsOf } from '~/core/audiences';
+import { canBulk, toolCanBulk } from '~/core/bulk';
 
 export function websiteTools() {
   return allEntries().map((e) => ({
@@ -24,6 +25,8 @@ export function websiteTools() {
     // The same rule as the app's help and file drop (studio/src/core/locality.ts): a mode's own flag decides for it.
     usesBackendWhenAvailable: optionalBackend(e.tool, e.mode),
     keywords: (e.mode?.keywords ?? (e.mode ? [] : e.tool.keywords) ?? []).slice(0, 8),
+    // Runs in bulk: once per row of a sheet or per file (studio/src/core/bulk.ts). A screen: any of its modes.
+    bulk: e.mode ? canBulk(e.mode) : toolCanBulk(e.tool),
   }));
 }
 

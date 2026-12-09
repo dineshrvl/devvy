@@ -14,6 +14,8 @@ export interface EntryInfo {
   slug: string; name: string; tool: string; toolName: string; category: string; description: string;
   /** The screen's lucide icon name and its category's hue (older cores have neither). */
   icon?: string; hue?: number;
+  /** Runs in bulk (studio/src/core/bulk.ts): Run a Tool in Bulk… lists these. Older cores have none. */
+  bulk?: boolean;
 }
 export interface CategoryInfo { id: string; name: string; icon: string; hue: number }
 /** A team or industry (studio/src/core/audiences.ts) and the screens in it. Engineering has sub-groups. */

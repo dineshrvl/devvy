@@ -27,6 +27,8 @@ export interface OpenOptions {
   background?: boolean;
   /** Open in the editor group to the side. */
   toSide?: boolean;
+  /** Open the tool in Bulk: once per row of a sheet, or per file (Run a Tool in Bulk…). */
+  bulk?: boolean;
 }
 
 /** A second (third…) tab of a tool, and what it is called and starts from. */
@@ -161,13 +163,13 @@ export class ToolPanel {
       else if (!opts.background) tab.panel.reveal(undefined, false);
       // Another mode of the tool, or text for it: the page switches its one tab. (Not for a tool run
       // in the background for Run Tool on Selection, which leaves the tab as the user left it.)
-      if (!opts.background && (slug !== target.key || opts.input !== undefined)) tab.host.open({ slug, input: opts.input });
+      if (!opts.background && (slug !== target.key || opts.input !== undefined || opts.bulk)) tab.host.open({ slug, input: opts.input, ...(opts.bulk ? { bulk: true } : {}) });
     } else {
       const panel = vscode.window.createWebviewPanel(ToolPanel.viewType, target.title,
         { viewColumn: column, preserveFocus: !!opts.background },
         { enableScripts: true, retainContextWhenHidden: true });
       tab = new ToolPanel(target.key, panel, context, slug, target);
-      if (opts.input !== undefined) tab.host.open({ slug, input: opts.input });
+      if (opts.input !== undefined || opts.bulk) tab.host.open({ slug, input: opts.input, ...(opts.bulk ? { bulk: true } : {}) });
     }
     ToolPanel.onDidOpen?.(target.key);
     return tab;

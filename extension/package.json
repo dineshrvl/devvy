@@ -27,6 +27,7 @@
       { "command": "devvy.searchTools", "title": "Search Tools…", "category": "Devvy", "icon": "$(search)" },
       { "command": "devvy.open", "title": "Open", "category": "Devvy" },
       { "command": "devvy.openToolToSide", "title": "Open Tool to the Side…", "category": "Devvy", "icon": "$(split-horizontal)" },
+      { "command": "devvy.runToolInBulk", "title": "Run a Tool in Bulk…", "category": "Devvy", "icon": "$(layers)" },
       { "command": "devvy.addFavorite", "title": "Add to Favorites", "category": "Devvy", "icon": "$(star-empty)" },
       { "command": "devvy.removeFavorite", "title": "Remove from Favorites", "category": "Devvy", "icon": "$(star-full)" },
       { "command": "devvy.clearRecent", "title": "Clear Recent Tools", "category": "Devvy", "icon": "$(clear-all)" },

@@ -194,6 +194,12 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.open', (arg?: unknown) => openTool(arg));
   cmd('devvy.searchTools', () => openTool(undefined));
   cmd('devvy.openToolToSide', (arg?: unknown) => openTool(arg, true));
+  // Run a Tool in Bulk…: pick one of the tools that run once per row of a sheet or per file, and open it in Bulk.
+  cmd('devvy.runToolInBulk', async (arg?: unknown) => {
+    const slug = typeof arg === 'string' ? arg : treeSlug(arg);
+    const picked = slug ? { slug, toSide: false } : await pickTool(tree, { bulk: true });
+    return picked ? ToolPanel.open(context, picked.slug, { toSide: picked.toSide, bulk: true }) : undefined;
+  });
   cmd('devvy.addFavorite', async (arg?: unknown) => {
     // No tool given (the walkthrough's button): pick one.
     if (arg === undefined) { const picked = await pickTool(tree); arg = picked?.slug; }
@@ -410,9 +416,9 @@ function treeTool(arg: unknown): string | undefined {
 type ToolPick = vscode.QuickPickItem & { slug?: string };
 
 /** Search every tool, mode and alias: favourites and recent first. Each row can open to the side. */
-function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | undefined> {
-  // Only the tools the active role may use (access.ts).
-  const entries = allowedOnly(tree.access, loadCore().entries());
+function pickTool(tree: ToolsTree, o: { bulk?: boolean } = {}): Promise<{ slug: string; toSide: boolean } | undefined> {
+  // Only the tools the active role may use (access.ts); for Run a Tool in Bulk…, only those that run in bulk.
+  const entries = allowedOnly(tree.access, loadCore().entries()).filter((e) => !o.bulk || e.bulk);
   const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
   const cats = loadCore().categories?.();
   const item = (e: (typeof entries)[number]): ToolPick => ({
@@ -432,7 +438,7 @@ function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | 
       const now = !!v.trim();
       if (now !== filtering) { filtering = now; qp.items = itemsFor(v); }
     });
-    qp.placeholder = `Search ${entries.length} Devvy tools`;
+    qp.placeholder = o.bulk ? `Run in bulk, on a sheet of rows or a folder of files: search ${entries.length} Devvy tools` : `Search ${entries.length} Devvy tools`;
     qp.matchOnDescription = true;
     qp.matchOnDetail = true;
     let done = false;

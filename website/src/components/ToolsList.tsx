@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Check, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Layers, Link2, Lock, Monitor, Search, Server, X } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS, TOOLS_COUNT, categoryName, categoryTools, searchTools, type ToolEntry } from '../data/tools';
+import { HAS_BULK, TOOLS, TOOLS_COUNT, categoryName, categoryTools, searchTools, type ToolEntry } from '../data/tools';
 import { WHERE_TEXT, whereOf } from '../data/where';
 import { CAT, catIcon } from './mockups/AppShell';
 import { Container, SectionHead, cn } from './ui';
@@ -23,6 +23,11 @@ export function CatChip({ id, size = 20 }: { id: string; size?: number }) {
 }
 
 const WHERE_ICON = { browser: Lock, 'browser-or-engine': Server, heavy: Server, desktop: Monitor } as const;
+/** The "Bulk" mark: the tool runs once per row of a sheet, or once per file. */
+export function BulkBadge({ className }: { className?: string }) {
+  return <span title="Runs in bulk: once per row of a spreadsheet, or once per file in a folder" className={cn('inline-flex shrink-0 items-center rounded border border-line px-1 text-[9.5px] font-semibold uppercase leading-4 tracking-wide text-fg-subtle', className)}>Bulk</span>;
+}
+
 function RunsWhere({ t, long }: { t: ToolEntry; long?: boolean }) {
   const w = whereOf(t), text = WHERE_TEXT[w], I = WHERE_ICON[w];
   return <span className={cn('inline-flex items-center gap-1', w === 'browser' ? 'text-accent' : 'text-info')}><I size={11} />{long ? text.long : text.short}</span>;
@@ -68,6 +73,7 @@ function ToolModal({ slug, onPick, onClose }: { slug: string; onPick: (slug: str
           </div>
           <p className="mt-4 text-sm leading-6 text-fg-muted">{t.description}</p>
           <div className="mt-4 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"><RunsWhere t={t} long /></div>
+          {t.bulk && <div className="mt-2 flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-fg-muted"><Layers size={12} className="text-accent" />Runs in bulk: once per row of a spreadsheet, or once per file in a folder, with the results in one sheet or ZIP.</div>}
           {siblings.length > 1 && (
             <div className="mt-5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{siblings.length} modes in {t.toolName}</div>
@@ -101,6 +107,7 @@ export function ToolsList() {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [where, setWhere] = useState<Where>('all');
+  const [bulkOnly, setBulkOnly] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -123,8 +130,9 @@ export function ToolsList() {
     let l = TOOLS.tools;
     if (cat !== 'all') l = l.filter((t) => t.category === cat);
     if (where !== 'all') l = l.filter((t) => (where === 'browser' ? !t.needsBackend : where === 'desktop' ? t.needsBackend && t.desktopOnly : t.needsBackend && !t.desktopOnly));
+    if (bulkOnly) l = l.filter((t) => t.bulk);
     return searchTools(l, q);
-  }, [q, cat, where]);
+  }, [q, cat, where, bulkOnly]);
   const reset = (fn: () => void) => { fn(); setShown(PAGE); };
 
   return (
@@ -145,6 +153,12 @@ export function ToolsList() {
                 aria-label="Search tools" className="h-full min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-subtle focus:outline-none" />
               {q && <button type="button" aria-label="Clear search" onClick={() => reset(() => setQ(''))} className="text-fg-subtle hover:text-fg"><X size={13} /></button>}
             </label>
+            {HAS_BULK && (
+              <button type="button" aria-pressed={bulkOnly} onClick={() => reset(() => setBulkOnly(!bulkOnly))} title="Only tools that run on a whole spreadsheet or folder"
+                className={cn('flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-2xs font-medium', bulkOnly ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-panel text-fg-muted hover:text-fg')}>
+                <Layers size={12} />Bulk tools
+              </button>
+            )}
             <div className="flex rounded-md border border-line bg-panel p-0.5 text-2xs font-medium" role="group" aria-label="Where it runs">
               {([['all', 'All'], ['browser', 'In browser'], ['desktop', 'Desktop app'], ['backend', 'Heavy tools']] as [Where, string][]).map(([v, l]) => (
                 <button key={v} type="button" aria-pressed={where === v} onClick={() => reset(() => setWhere(v))}
@@ -188,14 +202,15 @@ export function ToolsList() {
                         <span className="w-44 shrink-0 truncate font-medium text-fg sm:w-52">{t.name}</span>
                         <span className="hidden w-36 shrink-0 truncate text-fg-subtle lg:block">{t.toolName !== t.name ? t.toolName : categoryName(t.category)}</span>
                         <span className="hidden min-w-0 flex-1 truncate text-fg-muted sm:block">{t.description}</span>
-                        <span className="ml-auto shrink-0 text-2xs"><RunsWhere t={t} /></span>
+                        {t.bulk && <BulkBadge className="ml-auto" />}
+                        <span className={cn('shrink-0 text-2xs', !t.bulk && 'ml-auto')}><RunsWhere t={t} /></span>
                       </a>
                     </li>
                   );
                 })}
                 {list.length === 0 && (
                   <li className="p-10 text-center text-xs text-fg-muted">
-                    Nothing matches “{q}”. <button type="button" className="text-accent hover:underline" onClick={() => reset(() => { setQ(''); setCat('all'); setWhere('all'); })}>Show every tool</button>
+                    Nothing matches “{q}”. <button type="button" className="text-accent hover:underline" onClick={() => reset(() => { setQ(''); setCat('all'); setWhere('all'); setBulkOnly(false); })}>Show every tool</button>
                   </li>
                 )}
                 {list.length > shown && (

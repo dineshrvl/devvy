@@ -49,6 +49,7 @@ try {
     browser: tools.filter((t) => !t.needsBackend).length,
     backend: tools.filter((t) => t.needsBackend && !t.desktopOnly).length,
     desktop: tools.filter((t) => t.needsBackend && t.desktopOnly).length,
+    bulk: tools.filter((t) => t.bulk).length,
     categories,
     functions: mod.functions(),
     audiences: mod.audienceList(),

@@ -13,6 +13,7 @@ import { toPlain, plainText, type PlainOutput } from '~/core/plain';
 import { findMode } from '~/workflows/findMode';
 import { installNodeDom } from '~/platform/nodeDom';
 import { AUDIENCES, engineeringGroupsOf, groupName, inAudience, starterOf } from '~/core/audiences';
+import { canBulk, toolCanBulk } from '~/core/bulk';
 
 // Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
 installNodeDom();
@@ -65,11 +66,13 @@ export function categories(): { id: string; name: string; icon: string; hue: num
  * Every searchable entry (screens, modes and aliases), for opening the app on one. `icon` is the
  * screen's lucide icon name (its category's when it has none) and `hue` its category's colour.
  */
-export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number }[] {
+export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number; bulk: boolean }[] {
   return allEntries().map((e: Entry) => {
     const cat = CATEGORIES.find((c) => c.id === e.tool.category);
     return { slug: e.slug, name: e.name, tool: e.tool.id, toolName: e.tool.name, category: e.tool.category, description: e.mode?.description ?? e.tool.description,
-      icon: e.tool.icon ?? cat?.icon ?? 'Box', hue: cat?.hue ?? 160 };
+      icon: e.tool.icon ?? cat?.icon ?? 'Box', hue: cat?.hue ?? 160,
+      // Runs in bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…" lists these.
+      bulk: e.mode ? canBulk(e.mode) : toolCanBulk(e.tool) };
   });
 }
 

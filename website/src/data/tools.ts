@@ -13,6 +13,8 @@ export interface ToolEntry {
   desktopOnly?: boolean;
   usesBackendWhenAvailable: boolean;
   keywords: string[];
+  /** Runs in bulk: once per row of a sheet or per file. Missing in data generated before Bulk. */
+  bulk?: boolean;
 }
 
 export interface AudienceSummary { kind: 'team' | 'industry'; id: string; name: string; icon: string; pain: string; screens: number }
@@ -27,6 +29,8 @@ export interface ToolData {
   browser: number;
   backend: number;
   desktop: number;
+  /** Tools that run in bulk. Missing in data generated before Bulk. */
+  bulk?: number;
   categories: { id: string; name: string; count: number }[];
   /** Who tools are for (studio/src/core/functions.ts); a screen can be in several. Per-screen ids are in tool-pages.json. */
   functions: { id: string; name: string; blurb: string; audience: string; screens: number }[];
@@ -45,6 +49,10 @@ export const TOOLS: ToolData = { ...raw, tools: [...raw.tools].sort((a, b) => ra
 export const TEAMS = TOOLS.audiences.filter((a) => a.kind === 'team');
 export const INDUSTRIES = TOOLS.audiences.filter((a) => a.kind === 'industry');
 /** The count for headlines and descriptions: rounded down to the nearest 50, "850+", so it stays true as tools are added. */
+/** True once the data says which tools run in bulk (scripts/tools.mjs, after Bulk shipped). */
+export const HAS_BULK = TOOLS.tools.some((t) => t.bulk);
+/** The tools that run in bulk, as a phrase for headlines. */
+export const BULK_COUNT = `${Math.floor(TOOLS.tools.filter((t) => t.bulk).length / 50) * 50}+`;
 export const TOOLS_COUNT = `${Math.floor(TOOLS.total / 50) * 50}+`;
 export const categoryName = (id: string) => TOOLS.categories.find((c) => c.id === id)?.name ?? id;
 
@@ -55,7 +63,7 @@ export function searchTools(list: ToolEntry[], query: string): ToolEntry[] {
   const words = q.split(/\s+/);
   const scored: { t: ToolEntry; s: number }[] = [];
   for (const t of list) {
-    const hay = `${t.name} ${t.toolName} ${t.slug.replace(/-/g, ' ')} ${t.description} ${t.category} ${t.keywords.join(' ')}`.toLowerCase();
+    const hay = `${t.name} ${t.toolName} ${t.slug.replace(/-/g, ' ')} ${t.description} ${t.category} ${t.keywords.join(' ')}${t.bulk ? ' bulk batch' : ''}`.toLowerCase();
     if (!words.every((w) => hay.includes(w))) continue;
     const name = t.name.toLowerCase();
     let s = 0;

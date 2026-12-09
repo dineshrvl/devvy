@@ -6,6 +6,7 @@ import { CATEGORIES } from '~/core/types';
 import { useStore } from '~/state/store';
 import { Icon, Kbd } from '~/components/ui';
 import { useRequestTool } from './RequestTool';
+import { BulkBadge, entryCanBulk } from './ToolsPane';
 
 export function Palette() {
   const open = useStore((s) => s.paletteOpen);
@@ -39,7 +40,8 @@ export function Palette() {
         </span>
         <span className="truncate text-fg">{e.name}</span>
         {inside && <span className="flex shrink-0 items-center gap-1 truncate text-xs text-fg-subtle"><Icon name="CornerDownRight" size={11} />{e.tool.name}</span>}
-        <span className="ml-auto shrink-0 text-2xs text-fg-subtle">{cat?.name}</span>
+        {entryCanBulk(e.slug, e.tool) && <BulkBadge className="ml-auto" />}
+        <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{cat?.name}</span>
       </Command.Item>
     );
   };

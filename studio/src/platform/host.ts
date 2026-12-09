@@ -220,6 +220,8 @@ export interface OpenMessage {
   opt?: Record<string, unknown>;
   /** A saved workflow to open (with the slug 'workflows'). */
   workflow?: string;
+  /** Open the tool in Bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…". */
+  bulk?: boolean;
 }
 export interface RunMessage { type: 'run'; id: string; slug: string; text: string; opt?: Record<string, unknown> }
 
