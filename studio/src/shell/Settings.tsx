@@ -14,7 +14,7 @@ import { RestartEngine } from './RestartEngine';
 import { ConnectedWebsites, HostedLocalRow } from './LocalEngine';
 import { THEMES, type ThemeDef } from '~/state/themes';
 import { cn } from '~/lib/util';
-import { isSingleToolView, request } from '~/platform/host';
+import { inHost, isSingleToolView, request } from '~/platform/host';
 import { MyToolsManager } from './MyTools';
 import { AccessSettings } from '~/access/AccessSettings';
 import { activeRole } from '~/access/policy';
@@ -113,6 +113,12 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <SettingsPage title="Tool access" open={page === 'access'} onOpenChange={(v) => setPage(v ? 'access' : null)}><AccessSettings /></SettingsPage>}
     {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
       <Button variant="danger" onClick={() => { void askConfirm({ title: 'Close all tabs and clear recent tools?', body: 'Favourites, variables and your tools are kept.', confirmLabel: 'Reset workspace', danger: true }).then((ok) => { if (ok) s.set({ tabs: [], activeTabId: null, recents: [] }); }); }}>Reset workspace</Button>
+    </Row>}
+    {inHost() && <Row title="Export and import" hint="All your Devvy data in one file: collections, favourites, recent tools, variables, settings, My Tools and each tool's state. Import adds it to what is here.">
+      <span className="flex gap-1.5">
+        <Button onClick={() => { void request('backup', { op: 'export' }); }}><Icon name="Download" size={13} />Export…</Button>
+        <Button onClick={() => { void request('backup', { op: 'import' }); }}><Icon name="Upload" size={13} />Import…</Button>
+      </span>
     </Row>}
     <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
       <Button onClick={openLicences}><Icon name="Scale" size={13} />Open-source licences</Button>

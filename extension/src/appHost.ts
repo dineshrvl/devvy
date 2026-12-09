@@ -38,6 +38,16 @@ export class AppHost implements vscode.Disposable {
   /** The full screen mode Devvy is in (tabCommands.ts), told to each page when it starts. */
   static fullScreen: FullScreenMode = 'off';
 
+  /**
+   * Reload every open Devvy view but document editors (which would lose unsaved edits), so each takes
+   * the saved data again (after Import, backup.ts). Returns how many were reloaded.
+   */
+  static reloadAll(): number {
+    let n = 0;
+    for (const h of liveHosts) if (h.view !== 'document') { h.reload(); n++; }
+    return n;
+  }
+
   /** Send a message to every open Devvy view but `except`. */
   static broadcast(msg: ToApp, except?: unknown) {
     for (const h of liveHosts) if (h !== except) h.send(msg);
@@ -340,6 +350,11 @@ export class AppHost implements vscode.Disposable {
         // The tool's full screen button (tabCommands.ts, fullScreen.ts): no mode asks how; 'exit' leaves it.
         const mode = await vscode.commands.executeCommand('devvy.fullScreen', typeof params.mode === 'string' ? params.mode : undefined);
         return { ok: true, mode };
+      }
+      case 'backup': {
+        // Settings' Export and Import buttons (backupCommands.ts): the editor asks where.
+        await vscode.commands.executeCommand(params.op === 'import' ? 'devvy.importData' : 'devvy.exportData');
+        return { ok: true };
       }
       case 'appCollections':
         // The app's Collections: kept by the extension in the data folder, the same in every view.

@@ -26,6 +26,7 @@ import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
 import { ApiCollectionsTree, AppCollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
+import { registerBackupCommands } from './backupCommands';
 import { treeView } from './views';
 import { Welcome } from './welcome';
 import { AiTools } from './aiTools';
@@ -118,6 +119,8 @@ export function activate(context: vscode.ExtensionContext) {
   registerAppCollectionCommands(context, app, appTree);
   // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
   registerTabCommands(context, hub);
+  // Export My Data… and Import My Data… (backupCommands.ts).
+  registerBackupCommands(context, { hub, app, refresh: () => { tree.refresh(); appTree.refresh(); apiTree.refresh(); } });
 
   const cmd = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
@@ -253,6 +256,9 @@ export function activate(context: vscode.ExtensionContext) {
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
     engine: () => engine,
     welcome: () => welcome,
+    /** The app's saved data (userStore.ts) and a VS Code global state value. */
+    userStore: () => userStore(),
+    globalState: (key: string) => context.globalState.get(key),
   };
 }
 

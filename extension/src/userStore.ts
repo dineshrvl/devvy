@@ -107,6 +107,7 @@ export async function keepExtensionState(context: vscode.ExtensionContext, keys:
     await store.put(keys.filter((k) => context.globalState.get(k) !== undefined).map((k) => ({ ns: STATE_NS, key: k, value: context.globalState.get(k), updated: t })));
   };
   await store.put(keys.filter((k) => context.globalState.get(k) !== undefined && !saved.has(k)).map((k) => ({ ns: STATE_NS, key: k, value: context.globalState.get(k), updated: Date.now() })));
-  const timer = setInterval(() => { void copy().catch(() => undefined); }, 20_000);
+  // Often, and cheap when nothing changed: VS Code may not get to save its own copy if it is closed hard.
+  const timer = setInterval(() => { void copy().catch(() => undefined); }, 2_000);
   context.subscriptions.push({ dispose: () => { clearInterval(timer); void copy().catch(() => undefined); } });
 }

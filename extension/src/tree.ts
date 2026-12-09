@@ -69,6 +69,9 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     this.changed.fire(undefined);
   }
 
+  /** Read the favourites, recent tools and tool access again (after Import, backup.ts). */
+  refresh() { this.changed.fire(undefined); }
+
   async clearRecent() {
     await this.context.globalState.update(RECENT_OPENED_KEY, []);
     this.changed.fire(undefined);

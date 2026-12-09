@@ -28,7 +28,9 @@ describe('saved data on this computer', () => {
     expect(tracked('devvy:persist:meta')).toBe(false);
     // The web app's pairing token is a credential for its origin: never copied to the engine's database.
     expect(tracked('devvy-local-engine')).toBe(false);
-    expect(tracked('devvy:panel:tabs:json-formatter')).toBe(false);
+    // A VS Code tool tab's own state: kept (in the editor's file only, persist.editor.test.ts).
+    expect(tracked('devvy:panel:tabs:json-formatter')).toBe(true);
+    expect(tracked('devvy:panel:synced:favorites')).toBe(false);
     expect(tracked('something-else')).toBe(false);
   });
 

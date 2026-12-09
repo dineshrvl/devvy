@@ -524,7 +524,7 @@ exports.run = async function run() {
     await host.whenReady();
     // The page's sections: General (theme, backend, licence), Variables, Connections, ...
     let text = '';
-    await until('the settings page', async () => { text = await host.probe(); return /Variables/.test(text) && /Connections/.test(text) && /Backend/.test(text); }, 30000)
+    await until('the settings page', async () => { text = await host.probe(); return /Variables/.test(text) && /Connections/.test(text) && /Backend/.test(text) && /Export and import/.test(text); }, 30000)
       .catch((e) => { throw new Error(`${e.message}; page shows: ${text.slice(0, 300)}`); });
     return text.slice(0, 80);
   });

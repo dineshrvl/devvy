@@ -69,6 +69,8 @@
       { "command": "devvy.saveTabToCollection", "title": "Save Tab to Collection…", "category": "Devvy", "icon": "$(bookmark)" },
       { "command": "devvy.getStarted", "title": "Get Started", "category": "Devvy", "icon": "$(rocket)" },
       { "command": "devvy.whatsNew", "title": "What's New", "category": "Devvy", "icon": "$(megaphone)" },
+      { "command": "devvy.exportData", "title": "Export My Data…", "category": "Devvy", "icon": "$(export)" },
+      { "command": "devvy.importData", "title": "Import My Data…", "category": "Devvy", "icon": "$(cloud-download)" },
       { "command": "devvy.ai.connect", "title": "Connect AI Assistants…", "category": "Devvy", "icon": "$(sparkle)" },
       { "command": "devvy.ai.undoConnect", "title": "Undo Connecting AI Assistants", "category": "Devvy" },
       { "command": "devvy.ai.allowTools", "title": "Choose Which AI Tools May Reach the Network or Run Code…", "category": "Devvy" }
@@ -161,6 +163,8 @@
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
         { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" },
       { "command": "devvy.getStarted", "when": "view == devvy.tools", "group": "3_help@2" },
+      { "command": "devvy.exportData", "when": "view == devvy.tools", "group": "2_data@1" },
+      { "command": "devvy.importData", "when": "view == devvy.tools", "group": "2_data@2" },
       { "command": "devvy.whatsNew", "when": "view == devvy.tools", "group": "3_help@3" },
         { "command": "devvy.newAppCollection", "when": "view == devvy.appCollections", "group": "navigation@1" },
         { "command": "devvy.refreshCollections", "when": "view == devvy.appCollections", "group": "navigation@2" },

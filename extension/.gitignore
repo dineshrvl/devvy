@@ -6,4 +6,4 @@ media/icons/
 *.vsix
 LICENSE
 THIRD_PARTY_NOTICES.md
-test-results.json
+test-results*.json
