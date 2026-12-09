@@ -19,6 +19,7 @@ import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
 import { CollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
+import { treeView } from './views';
 
 export function activate(context: vscode.ExtensionContext) {
   setCoreRoot(context.extensionPath);
@@ -64,13 +65,13 @@ export function activate(context: vscode.ExtensionContext) {
   // Tool access by role: the app sends the active role's rule; the tree, Open Tool and Run on Selection follow it (access.ts).
   AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
   ToolPanel.onDidOpen = (key) => { void tree.opened(key); };
-  context.subscriptions.push(vscode.window.createTreeView('devvy.tools', { treeDataProvider: tree, showCollapseAll: true }));
+  context.subscriptions.push(treeView('devvy.tools', { treeDataProvider: tree, showCollapseAll: true }));
   // Favourites and the API Client's collection, in step between the sidebar and every Devvy tab (sync.ts).
   const hub = new SyncHub(context.globalState, (msg, except) => AppHost.broadcast(msg, except));
   AppHost.sync = hub;
   context.subscriptions.push(tree.useHub(hub));
   const collections = new CollectionsTree(hub);
-  context.subscriptions.push(vscode.window.createTreeView('devvy.collections', { treeDataProvider: collections }));
+  context.subscriptions.push(treeView('devvy.collections', { treeDataProvider: collections }));
   // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
   registerTabCommands(context, hub);
 
