@@ -48,7 +48,7 @@ export default function OfficeBatchView(_: ToolViewProps) {
   return (
     <div className={cn('flex h-full min-h-0 flex-col text-xs', over && 'ring-2 ring-inset ring-accent')} {...drop}>
       {picker}
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-2">
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-2 py-1">
         <Button onClick={() => input.current?.click()} disabled={running}><Icon name="Plus" size={13} />Add files</Button>
         {running ? <Button variant="danger" onClick={() => job.current?.abort()}>Stop</Button> : <Button variant="primary" onClick={start} disabled={!pending}><Icon name="Play" size={13} />Convert {items.filter((i) => i.status === 'queued' || i.status === 'failed').length || ''} to PDF</Button>}
         <Button onClick={downloadAll} disabled={!done.length || running}><Icon name="Download" size={13} />{done.length > 1 ? `Download ${done.length} PDFs (zip)` : 'Download PDF'}</Button>
