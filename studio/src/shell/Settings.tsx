@@ -12,6 +12,7 @@ import { useLocalEngine } from '~/platform/localEngine';
 import { Button, Icon, IconButton, Kbd, Segmented } from '~/components/ui';
 import { RestartEngine } from './RestartEngine';
 import { ConnectedWebsites, HostedLocalRow } from './LocalEngine';
+import { EngineSection } from './EngineSection';
 import { THEMES, type ThemeDef } from '~/state/themes';
 import { cn } from '~/lib/util';
 import { isSingleToolView, request } from '~/platform/host';
@@ -93,6 +94,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     <Row title="Backend" hint={<span className="font-mono">{currentBackend}</span>}>
       <span className="flex items-center gap-1.5 text-xs text-fg-muted"><span className={`h-2 w-2 rounded-full ${s.backendUp ? 'bg-ok' : 'bg-fg-subtle'}`} />{s.backendUp ? 'Connected' : 'Offline'}<RestartEngine className="ml-1 text-xs" /></span>
     </Row>
+    <EngineSection />
     <HostedLocalRow />
     <ConnectedWebsites />
     {/* In an editor tab these are sections of the Settings page itself (shell/SingleTool). */}
