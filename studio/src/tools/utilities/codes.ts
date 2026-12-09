@@ -4,6 +4,8 @@ import { need } from './_util';
 import { contrastRatio, relativeLuminance } from '~/tools/_shared/contrast';
 import { RMQR_SIZES, bwipError, bwipOptions, choicesFor, gs1Rows, svgSize, symbology } from './_bwip';
 import { checkUpce, code39Check, code93Checks, gs1CheckDigit, msiChecks, upcaToUpce } from './_barcode';
+import { CODE_TYPES, LABEL_TEMPLATES, MM, SAMPLE_LABELS, buildItems, customTemplate, labelSheet } from './_labels';
+import { columnKey, readTable, templateFields } from '~/tools/_shared/rows';
 import { emailPayload, eventPayload, geoPayload, qrShapes, qrSvg, smsPayload, telPayload, upiPayload, urlPayload, type DotStyle, type EyeStyle, type FrameStyle, type QrStyle, type Shape } from './_qr';
 
 export { gs1CheckDigit };
@@ -482,8 +484,8 @@ function upcNotes(code: string): KvRow[] {
 
 export default defineTool({
   id: 'codes', name: 'QR and Barcodes', category: 'utilities', icon: 'QrCode',
-  description: 'Make styled QR codes for links, Wi-Fi, contacts, email, SMS, calls, locations, calendar events and UPI payments, and retail and stock barcodes with their check digits, as PNG, SVG and PDF. Everything is made on this device.',
-  keywords: ['qr', 'barcode', 'code', 'logo qr', 'upi qr'],
+  description: 'Make styled QR codes for links, Wi-Fi, contacts, email, SMS, calls, locations, calendar events and UPI payments, retail and stock barcodes with their check digits, and print-ready label sheets of codes from a list, as PNG, SVG and PDF. Everything is made on this device.',
+  keywords: ['qr', 'barcode', 'code', 'logo qr', 'upi qr', 'labels', 'barcode generator free', 'gs1 barcode', 'ean 13 generator'],
   modes: [
     { id: 'qr-generator', name: 'QR code',
       help: {
@@ -697,6 +699,96 @@ export default defineTool({
         { id: 'height', label: 'Bar height', kind: 'number', default: 100, min: 20, max: 1200, step: 5, unit: 'px', showIf: isType('identcode', 'leitcode') },
         ...symbolLook],
       run: ({ opt }) => symbolOutput(String(opt.type), String(opt.value ?? '').trim(), opt) },
+
+    { id: 'barcode-labels', name: 'Label sheet from a list', live: false,
+      description: 'Barcodes or QR codes with text, one label per row of a CSV or Excel list, laid out on Avery and A4 label sheets, thermal roll sizes or your own grid, as a print-ready PDF.',
+      keywords: ['bulk barcode generator', 'bulk qr code generator', 'barcode labels', 'print barcode labels from excel', 'avery 5160 template', 'avery l7160', 'label sheet', 'address labels from excel', 'mailing labels', 'asset tag qr code generator', 'asset tags', 'thermal label', '50x25', '4x6 label', 'sticker sheet', 'csv to barcode', 'excel to qr'],
+      help: {
+        summary: 'Turns a list into a sheet of labels to print: each row becomes a label with a barcode or QR code and a few lines of text, placed exactly on an Avery or A4 label sheet, a thermal roll label or a grid you measure yourself. Use it for stock and shelf labels, asset tags, QR stickers and address labels.',
+        steps: [
+          'Add a CSV, Excel or JSON file, or paste CSV with a header row. Press Sample to see one.',
+          'Choose the label sheet. Thermal sizes make one label per page, for label printers such as Zebra, TSC or Brother.',
+          'Choose the code type and say what goes in it, such as {sku} or https://example.com/asset/{id}. Leave it empty to use the first column.',
+          'Write the text lines, one per line, such as {name} and Price {price}. Leave it empty to print the other columns.',
+          'Press Run and download the PDF. Print it at 100 % (Actual size), never Fit to page, so the labels line up.',
+        ],
+        example: { input: 'sku,name\nSKU-10001,Blue mug\nSKU-10002,Green mug', output: 'A PDF with two labels on the first L7160 sheet: a QR code holding SKU-10001 next to the text "Blue mug", and the same for SKU-10002.' },
+        notes: [
+          'Placeholders name a column in curly braces: {name}. Capitals, spaces and punctuation in column names are ignored, so {employee id} finds "Employee_ID". {n} is the row number. Filters change a value: {name|upper}, {code|first:6}, {date|date:DD-MM-YYYY}.',
+          'Copies prints each row several times. Copies from a column takes the count from that column instead, for example a quantity.',
+          'Labels already used on the first sheet: the number of positions to leave blank at the top left, so a partly used sheet can go back in the printer. Positions are counted along each row.',
+          'Codes are drawn as vector shapes, so they stay sharp on any printer. Linear barcodes stretch to the label width; keep them wide enough for your scanner (about 0.25 mm per bar or more). A value a code cannot hold, such as letters in an EAN-13, is listed under Problems and that label is left without a code.',
+          'Text shrinks to fit the label, down to 4 pt. Characters the built-in fonts do not have print as question marks.',
+          'Check the first sheet on plain paper held against a label sheet before printing a whole batch. Printers differ by a millimetre or so; the custom grid lets you adjust the margins.',
+          'Everything is made on this device; the list is not uploaded.',
+        ],
+      },
+      inputs: [
+        { id: 'data', kind: 'file', accept: '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,.json', label: 'List (CSV, Excel or JSON)', hint: 'One label per row. The first row names the columns.' },
+        { id: 'src', kind: 'code', language: 'csv', label: 'Or paste CSV', sample: SAMPLE_LABELS, placeholder: 'sku,name\nSKU-1,Blue mug' },
+      ],
+      options: [
+        { id: 'template', label: 'Label sheet', kind: 'select', default: 'avery-l7160', choices: [...LABEL_TEMPLATES.map((t) => ({ value: t.id, label: t.label })), { value: 'custom', label: 'Custom grid (measure your sheet)' }] },
+        { id: 'page', label: 'Page size', kind: 'select', default: 'a4', choices: [{ value: 'a4', label: 'A4' }, { value: 'letter', label: 'US Letter' }, { value: 'a5', label: 'A5' }, { value: 'legal', label: 'US Legal' }, { value: 'custom', label: 'Custom' }], showIf: (o) => o.template === 'custom' },
+        { id: 'pageW', label: 'Page width', kind: 'number', default: 210, min: 10, unit: 'mm', showIf: (o) => o.template === 'custom' && o.page === 'custom' },
+        { id: 'pageH', label: 'Page height', kind: 'number', default: 297, min: 10, unit: 'mm', showIf: (o) => o.template === 'custom' && o.page === 'custom' },
+        { id: 'cols', label: 'Labels across', kind: 'number', default: 3, min: 1, max: 20, step: 1, showIf: (o) => o.template === 'custom' },
+        { id: 'rows', label: 'Labels down', kind: 'number', default: 8, min: 1, max: 40, step: 1, showIf: (o) => o.template === 'custom' },
+        { id: 'w', label: 'Label width', kind: 'number', default: 70, min: 5, step: 0.1, unit: 'mm', showIf: (o) => o.template === 'custom' },
+        { id: 'h', label: 'Label height', kind: 'number', default: 37, min: 5, step: 0.1, unit: 'mm', showIf: (o) => o.template === 'custom' },
+        { id: 'top', label: 'Top margin', kind: 'number', default: 0.5, min: 0, step: 0.1, unit: 'mm', showIf: (o) => o.template === 'custom' },
+        { id: 'left', label: 'Left margin', kind: 'number', default: 0, min: 0, step: 0.1, unit: 'mm', showIf: (o) => o.template === 'custom' },
+        { id: 'gapX', label: 'Gap between columns', kind: 'number', default: 0, min: 0, step: 0.1, unit: 'mm', showIf: (o) => o.template === 'custom' },
+        { id: 'gapY', label: 'Gap between rows', kind: 'number', default: 0, min: 0, step: 0.1, unit: 'mm', showIf: (o) => o.template === 'custom' },
+        { id: 'type', label: 'Code', kind: 'select', default: 'qrcode', choices: CODE_TYPES.map(({ value, label }) => ({ value, label })) },
+        { id: 'code', label: 'Code value', kind: 'text', default: '', placeholder: '{sku}  (empty: the first column)', help: 'Columns in curly braces. Text around them is kept, for example https://example.com/asset/{id}.', showIf: (o) => o.type !== 'none' },
+        { id: 'text', label: 'Text lines', kind: 'text', multiline: true, default: '', placeholder: '{name}\nPrice {price}', help: 'One line per line. Empty: the other columns, up to three.' },
+        { id: 'humanText', label: 'Print the value under the bars', kind: 'toggle', default: true, showIf: (o) => !['qrcode', 'datamatrix', 'none'].includes(o.type) },
+        { id: 'layout', label: 'Code position', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Automatic' }, { value: 'side', label: 'Code on the left, text on the right' }, { value: 'stack', label: 'Code on top, text below' }], showIf: (o) => o.type !== 'none' },
+        { id: 'fontSize', label: 'Text size', kind: 'number', default: 10, min: 4, max: 72, step: 0.5, unit: 'pt', help: 'The largest size; longer text is made smaller to fit.' },
+        { id: 'align', label: 'Text alignment', kind: 'select', default: 'center', choices: [{ value: 'center', label: 'Centred' }, { value: 'left', label: 'Left' }] },
+        { id: 'bold', label: 'Bold text', kind: 'toggle', default: false },
+        { id: 'copies', label: 'Copies of each row', kind: 'number', default: 1, min: 1, max: 1000, step: 1 },
+        { id: 'copiesColumn', label: 'Copies from a column', kind: 'text', default: '', placeholder: 'qty  (optional)', help: 'The name of a column holding how many labels each row needs. Overrides Copies.' },
+        { id: 'skip', label: 'Labels already used on the first sheet', kind: 'number', default: 0, min: 0, step: 1 },
+        { id: 'pad', label: 'Inner margin', kind: 'number', default: 2, min: 0, max: 20, step: 0.5, unit: 'mm', help: 'Blank space kept inside each label edge.' },
+        { id: 'outline', label: 'Draw label outlines', kind: 'toggle', default: false, help: 'Thin grey borders: useful on a test print on plain paper, and as cut lines.' },
+      ],
+      run: async (ctx) => {
+        const file = ctx.files.data?.[0];
+        const pasted = (ctx.input.src ?? '').trim();
+        if (!file && !pasted) throw new Idle('Add a list, or paste CSV with a header row');
+        const table = await readTable(file ?? pasted);
+        if (!table.rows.length) throw new Error('The list has no rows below the header row.');
+        const o = ctx.opt;
+        const template = o.template === 'custom'
+          ? customTemplate({ page: String(o.page ?? 'a4'), pageW: Number(o.pageW), pageH: Number(o.pageH), cols: Number(o.cols) || 1, rows: Number(o.rows) || 1, w: Number(o.w) || 70, h: Number(o.h) || 37, top: Number(o.top) || 0, left: Number(o.left) || 0, gapX: Number(o.gapX) || 0, gapY: Number(o.gapY) || 0 })
+          : LABEL_TEMPLATES.find((t) => t.id === o.template) ?? LABEL_TEMPLATES[0];
+        const type = String(o.type ?? 'qrcode');
+        const codeTpl = type === 'none' ? '' : String(o.code ?? '').trim() || `{${table.columns[0]}}`;
+        const used = new Set(templateFields(codeTpl).map(columnKey));
+        const textTpl = String(o.text ?? '').trim() || table.columns.filter((c) => !used.has(columnKey(c))).slice(0, 3).map((c) => `{${c}}`).join('\n');
+        const copiesColumn = String(o.copiesColumn ?? '').trim();
+        const items = buildItems(table.rows, { code: codeTpl, text: textTpl, copies: Number(o.copies) || 1, copiesColumn: copiesColumn || undefined });
+        if (!items.length) throw new Error('Every row has 0 copies, so there is nothing to print.');
+        const r = await labelSheet(items, { template, type, layout: (['side', 'stack'].includes(o.layout) ? o.layout : 'auto'), fontSize: Number(o.fontSize) || 10, padMm: Number(o.pad ?? 2),
+          align: o.align === 'left' ? 'left' : 'center', bold: !!o.bold, outline: !!o.outline, humanText: o.humanText !== false, skip: Number(o.skip) || 0 }, ctx.signal);
+        const rows: KvRow[] = [
+          { label: 'Labels', value: String(r.labels), hint: `From ${table.rows.length} row${table.rows.length === 1 ? '' : 's'}` },
+          { label: template.thermal ? 'Pages (one label each)' : 'Sheets', value: String(r.pages) },
+          { label: 'Label sheet', value: template.label, hint: template.thermal ? undefined : `${template.cols * template.rows} per sheet, each ${(template.w / MM).toFixed(1)} x ${(template.h / MM).toFixed(1)} mm` },
+          { label: 'Code value', value: codeTpl || 'None' },
+          { label: 'Text lines', value: textTpl.replace(/\n/g, ' / ') || 'None' },
+          { label: 'Printing', value: 'Print at 100 % (Actual size), not Fit to page.' },
+        ];
+        if (table.note) rows.push({ label: 'Data', value: table.note });
+        const parts: { title: string; output: Output }[] = [
+          { title: 'PDF', output: { kind: 'files', files: [{ blob: new Blob([r.pdf as BlobPart], { type: 'application/pdf' }), filename: `labels-${template.id}.pdf` }] } },
+          { title: 'Summary', output: { kind: 'kv', hero: true, rows } },
+        ];
+        if (r.failed.length) parts.push({ title: `Problems (${r.failed.length})`, output: { kind: 'table', columns: ['Label', 'Value', 'Why the code was left out'], rows: r.failed.map((f) => [f.index + 1, f.value, f.error]) } });
+        return { kind: 'multi', parts };
+      } },
 
     { id: 'ean-barcode', name: 'EAN barcode',
       help: {

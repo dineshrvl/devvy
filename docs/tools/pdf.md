@@ -1,6 +1,6 @@
 # PDF
 
-10 screens, 83 tools. [Back to the index](README.md)
+10 screens, 87 tools. [Back to the index](README.md)
 
 - [Fill PDF Form](#fill-pdf-form)
 - [OCR Languages](#ocr-languages)
@@ -634,7 +634,7 @@ Input:
 
 ## PDF Organise
 
-Merge, split, extract, delete, reorder, rotate and impose PDF pages.
+Merge, split (by pages, by the text on them or by file size), extract, delete, reorder, rotate and impose PDF pages.
 
 ### Merge
 
@@ -686,6 +686,69 @@ Input:
 | Split | One of: Every page into its own file, Every N pages, By ranges | Every page into its own file |
 | Pages per file | Number, from 1 | 2 |
 | Ranges, one file each | Commas separate files. 7- means page 7 to the end. Text. Accepts {{variables}}. | 1-2, 3- |
+
+### Split by text
+
+Search name: `pdf-split-text` · runs on the device · press Run
+
+Cuts a PDF that holds many documents one after another, such as a month of payslips, Form 16 certificates or a batch of invoices, into one PDF each, and names every file from text on its pages: the employee ID, PAN or invoice number. All files download together as a ZIP.
+
+1. Add the PDF. With the defaults (every page) the Page text tab shows what was read from each page; use it to pick the words to look for.
+2. Choose how files start: at each page with a phrase such as "Payslip for the month", whenever a value such as the employee ID changes (for documents of several pages), or every N pages.
+3. In Name each file from, type the label printed before the value, such as Employee ID:, or a regular expression such as PAN:\s*([A-Z]{5}\d{4}[A-Z]).
+4. Optionally set the file name, such as payslip-{value}-march, then press Run and download all files as a ZIP.
+
+Example:
+
+```
+in:  6 pages: pages 1-2 say "Employee ID: 1001", pages 3-4 "Employee ID: 1002", pages 5-6 "Employee ID: 1003". Start a new file whenever the name value changes; Name each file from: Employee ID:
+out: 1001.pdf (pages 1-2), 1002.pdf (pages 3-4), 1003.pdf (pages 5-6)
+```
+
+- Only text that is really in the PDF can be read. A scanned PDF (pictures of pages) has none: run OCR on it first (PDF OCR), then split the result.
+- With "At each page containing a phrase", pages before the first match (a cover page) go into the first file.
+- With "Whenever the name value changes", a page where the value is not found stays with the file before it, so continuation pages are kept together.
+- A file whose value is not found is named no-match and its number. Two files with the same value get -2, -3 added. Characters that cannot be in a file name are replaced.
+- To protect each file with its own password afterwards, use Protect each file from a list in PDF Security and Size.
+- Bookmarks are not carried into the files, and form fields may stop being fillable. The PDF stays on this device.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Start a new file | One of: At each page containing a phrase, Whenever the name value changes, Every N pages | Every N pages |
+| Phrase that starts a file | A page that contains this starts a new file; the pages after it belong to it until the next such page. Text. Accepts {{variables}}. |  |
+| The phrase is | One of: Plain text, A regular expression | Plain text |
+| Pages per file | Number, from 1 | 1 |
+| Name each file from | The label printed before the value, such as Employee ID: or Invoice No, takes the rest of that line. A regular expression takes its first group in brackets: Employee ID: (\d+). Text. Accepts {{variables}}. |  |
+| File name | {value} is the text found, {n} the file number, {page} its first page and {file} the original file name. Empty: {value} when a name pattern is set, otherwise {file}-{n}. Text. Accepts {{variables}}. |  |
+| Match capitals exactly | On or off | Off |
+
+### Split by size
+
+Search name: `pdf-split-size` · runs on the device · press Run
+
+Cuts a large PDF into consecutive parts, each as many pages as fit under the size you set. Use it when a court, tax or job portal, or an email system, refuses files above a limit.
+
+1. Add the PDF.
+2. Set the largest size a part may have, such as 10 MB.
+3. Press Run and download the parts. They are numbered in page order: -part-1, -part-2 and so on.
+
+- Each part is measured as it is saved, so the sizes shown are the real file sizes. MB here is 1,024 x 1,024 bytes, as portals and Windows count it.
+- Fonts and pictures used on several pages are stored once in each part that needs them, so the parts together can be larger than the original.
+- A single page larger than the limit cannot be split further: it becomes a part of its own and is flagged. Make it smaller first with Compress to a size in PDF Security and Size.
+- Bookmarks are not carried into the parts. The PDF stays on this device.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Largest part | Number, from 0.05 | 10 |
+| Unit | One of: MB, KB | MB |
 
 ### Extract pages
 
@@ -1253,7 +1316,7 @@ Input:
 
 ## PDF Security and Size
 
-Password protect, unlock and restrict PDFs, sign them with a certificate and check signatures, search and redact text, strip metadata and make files smaller.
+Password protect (one file or a batch, each with its own password), unlock and restrict PDFs, sign them with a certificate and check signatures, search and redact text, strip metadata and make files smaller, down to a size you choose.
 
 ### Protect
 
@@ -1537,6 +1600,72 @@ Input:
 | Compress with | Best available uses the backend when it is running and this device otherwise. The file never leaves your machine unless your backend is hosted elsewhere. One of: Best available, Devvy backend, This device only | Best available |
 | Also convert lossless pictures to JPEG | Big savings for scans and photos. Turn off to keep screenshots and line art pixel-exact. On or off | On |
 | Drop unused data (also drops bookmarks and form fields) | On or off | Off |
+
+### Compress to a size
+
+Search name: `pdf-compress-target` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Shrinks a PDF to fit under a size limit, such as the 1 MB, 500 KB or 200 KB that government, exam, visa and job portals ask for. It tries picture settings from gentle to strong and gives you the best-looking file that fits.
+
+1. Add the PDF.
+2. Enter the limit, such as 1 MB or 200 KB.
+3. Press Run. The Result tab shows the size reached, the setting used and how many tries it took. Download the file ending in -under-1MB (or your limit).
+
+- It reuses Compress: each try scales pictures down to a resolution (150 DPI down to 40 DPI) and saves them as JPEG at a lower quality. A binary search over the steps finds the gentlest one that fits in a few tries.
+- Only pictures can be squeezed this way. A PDF that is mostly text, fonts or vector drawings may not get much smaller; if the limit cannot be reached you still get the smallest file found, with a note. Split by size in PDF Organise can then cut it into parts under the limit.
+- MB and KB are counted as portals and Windows count them: 1 KB is 1,024 bytes and 1 MB is 1,024 KB.
+- On the Devvy backend every picture type is handled; on this device only JPEG and plain lossless pictures are re-encoded, so the backend usually gets further. The Result tab names the engine.
+- Password-protected PDFs must be unlocked first.
+
+Input:
+
+- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Make it smaller than | Number, from 0.01 | 1 |
+| Unit | One of: MB, KB | MB |
+| Allow grayscale pictures if needed | When colour pictures at the lowest quality are still too big, try them in grayscale too. On or off | Off |
+| Remove metadata (title, author, XMP, thumbnails) | On or off | On |
+| Compress with | Best available uses the backend when it is running and this device otherwise. One of: Best available, Devvy backend, This device only | Best available |
+
+### Protect each file from a list
+
+Search name: `pdf-protect-bulk` · runs on the Devvy engine · press Run
+
+Locks a batch of PDFs, such as payslips or Form 16 certificates, so that each one opens only with its own password, made from that person's row in a list: their PAN, date of birth, employee ID or a mix. Encryption is AES-256.
+
+1. Add the PDFs and the list (CSV, Excel or JSON), or paste the list. Press Sample to see one.
+2. Choose how files are matched to rows: by a column holding the file name or an ID that appears in it, or simply in order.
+3. Write the password pattern, such as {pan|upper} or {dob|date:DDMMYYYY}, or {name|upper|first:4}{dob|date:DDMM} for the common "first four letters of the name and day and month of birth".
+4. Press Run. Check the Report tab, then download all files as a ZIP. Each file keeps its name.
+
+Example:
+
+```
+in:  File 1001.pdf, row: file=1001.pdf, dob=1990-03-12. Password: {dob|date:DDMMYYYY}
+out: 1001.pdf, which opens with 12031990
+```
+
+- Dates are read from 1990-03-12, 12/03/1990, 12-03-1990, 12.03.1990, 12 Mar 1990 and Excel dates. Dates with slashes or dashes are read day first; a date such as 03/25/1990, which cannot be day first, is read month first.
+- A file that matches no row, or more than one, is not protected and is listed in the Report with the reason. A row that makes an empty password is refused.
+- Files that are already password protected are refused; unlock them first.
+- pdf-lib, which does the other PDF work on this device, cannot encrypt. The PDFs, the list values used and the passwords are sent to your Devvy backend, which encrypts each file with pypdf (AES-256) and keeps nothing. If the backend is not running, the tool stops with "Backend not connected".
+- Very old PDF readers do not support AES-256. A forgotten password cannot be recovered, so keep the list.
+
+Input:
+
+- PDFs: one or more files (.pdf, application/pdf). Drop, browse or paste.
+- List (CSV, Excel or JSON): one file (.csv, .tsv, .txt, .xlsx, .xlsm, .xls, .ods, .json). Drop, browse or paste.
+- Or paste the list as CSV: text (csv). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Match files to rows | One of: By a column holding the file name or ID, In order (first file, first row) | By a column holding the file name or ID |
+| Column with the file name or ID | A value may be the whole file name (1001.pdf or 1001) or a word in it: 1001 finds payslip-1001-march.pdf. Text. Accepts {{variables}}. |  |
+| Password | Columns in curly braces, with filters: {dob\|date:DDMMYYYY}, {name\|upper\|first:4}{dob\|date:DDMM}. Filters after a bar change the value: upper, lower, title, trim, nospace, digits, first:4, last:4, date:DDMMYYYY (also DD-MM-YYYY, YYYYMMDD, DDMM, DD MMM YYYY). Text. Accepts {{variables}}. |  |
+| Owner password | A second password that also opens the files and allows the protection to be changed. Each file's own password is used when empty. Not saved with the tab. Text. Accepts {{variables}}. |  |
+| Show the passwords in the report | Off: each password is shown as its first and last character, so you can check it was made without it being on screen. On or off | Off |
 
 ## PDF Studio
 

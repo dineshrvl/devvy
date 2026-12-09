@@ -1,6 +1,6 @@
 # Utilities
 
-15 screens, 101 tools. [Back to the index](README.md)
+15 screens, 102 tools. [Back to the index](README.md)
 
 - [Body and Fitness](#body-and-fitness)
 - [Clocks and Timers](#clocks-and-timers)
@@ -1578,7 +1578,7 @@ Pixel density 108.79 PPI
 
 ## QR and Barcodes
 
-Make styled QR codes for links, Wi-Fi, contacts, email, SMS, calls, locations, calendar events and UPI payments, and retail and stock barcodes with their check digits, as PNG, SVG and PDF. Everything is made on this device.
+Make styled QR codes for links, Wi-Fi, contacts, email, SMS, calls, locations, calendar events and UPI payments, retail and stock barcodes with their check digits, and print-ready label sheets of codes from a list, as PNG, SVG and PDF. Everything is made on this device.
 
 ### QR code
 
@@ -1913,6 +1913,68 @@ out: A POSTNET symbol for ZIP+4 01234-5678 with its check digit added
 | Code colour | Colour | #000000 |
 | Background | Colour | #ffffff |
 | Transparent background | On or off | Off |
+
+### Label sheet from a list
+
+Search name: `barcode-labels` · runs on the device · press Run
+
+Turns a list into a sheet of labels to print: each row becomes a label with a barcode or QR code and a few lines of text, placed exactly on an Avery or A4 label sheet, a thermal roll label or a grid you measure yourself. Use it for stock and shelf labels, asset tags, QR stickers and address labels.
+
+1. Add a CSV, Excel or JSON file, or paste CSV with a header row. Press Sample to see one.
+2. Choose the label sheet. Thermal sizes make one label per page, for label printers such as Zebra, TSC or Brother.
+3. Choose the code type and say what goes in it, such as {sku} or https://example.com/asset/{id}. Leave it empty to use the first column.
+4. Write the text lines, one per line, such as {name} and Price {price}. Leave it empty to print the other columns.
+5. Press Run and download the PDF. Print it at 100 % (Actual size), never Fit to page, so the labels line up.
+
+Example:
+
+```
+in:  sku,name
+SKU-10001,Blue mug
+SKU-10002,Green mug
+out: A PDF with two labels on the first L7160 sheet: a QR code holding SKU-10001 next to the text "Blue mug", and the same for SKU-10002.
+```
+
+- Placeholders name a column in curly braces: {name}. Capitals, spaces and punctuation in column names are ignored, so {employee id} finds "Employee_ID". {n} is the row number. Filters change a value: {name|upper}, {code|first:6}, {date|date:DD-MM-YYYY}.
+- Copies prints each row several times. Copies from a column takes the count from that column instead, for example a quantity.
+- Labels already used on the first sheet: the number of positions to leave blank at the top left, so a partly used sheet can go back in the printer. Positions are counted along each row.
+- Codes are drawn as vector shapes, so they stay sharp on any printer. Linear barcodes stretch to the label width; keep them wide enough for your scanner (about 0.25 mm per bar or more). A value a code cannot hold, such as letters in an EAN-13, is listed under Problems and that label is left without a code.
+- Text shrinks to fit the label, down to 4 pt. Characters the built-in fonts do not have print as question marks.
+- Check the first sheet on plain paper held against a label sheet before printing a whole batch. Printers differ by a millimetre or so; the custom grid lets you adjust the margins.
+- Everything is made on this device; the list is not uploaded.
+
+Input:
+
+- List (CSV, Excel or JSON): one file (.csv, .tsv, .txt, .xlsx, .xlsm, .xls, .ods, .json). Drop, browse or paste.
+- Or paste CSV: text (csv). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Label sheet | One of: Avery 5160 / 8160 (Letter, 30 per sheet, 2 5/8 x 1 in), Avery 5161 (Letter, 20 per sheet, 4 x 1 in), Avery 5163 / 8163 (Letter, 10 per sheet, 4 x 2 in), Avery 5164 (Letter, 6 per sheet, 4 x 3 1/3 in), Avery 5167 (Letter, 80 per sheet, 1 3/4 x 1/2 in), Avery 22806 (Letter, 12 per sheet, 2 x 2 in squares), Avery L7160 (A4, 21 per sheet, 63.5 x 38.1 mm), Avery L7161 (A4, 18 per sheet, 63.5 x 46.6 mm), Avery L7163 (A4, 14 per sheet, 99.1 x 38.1 mm), Avery L7165 (A4, 8 per sheet, 99.1 x 67.7 mm), Avery L7173 (A4, 10 per sheet, 99.1 x 57 mm), Avery L7651 (A4, 65 per sheet, 38.1 x 21.2 mm), A4, 24 per sheet (3 x 8, 70 x 37 mm, no margins), A4, 40 per sheet (4 x 10, 52.5 x 29.7 mm, no margins), A4, 65 per sheet (5 x 13, 38 x 21 mm), Thermal roll, 50 x 25 mm, Thermal roll, 38 x 25 mm, Thermal roll, 40 x 30 mm, Thermal roll, 57 x 32 mm, Thermal roll, 100 x 50 mm, Thermal roll, 2 x 1 in, Thermal shipping label, 4 x 6 in, Thermal shipping label, 100 x 150 mm, Custom grid (measure your sheet) | Avery L7160 (A4, 21 per sheet, 63.5 x 38.1 mm) |
+| Page size | One of: A4, US Letter, A5, US Legal, Custom | A4 |
+| Page width | Number, from 10 (mm) | 210 mm |
+| Page height | Number, from 10 (mm) | 297 mm |
+| Labels across | Number, from 1 to 20 | 3 |
+| Labels down | Number, from 1 to 40 | 8 |
+| Label width | Number, from 5 (mm) | 70 mm |
+| Label height | Number, from 5 (mm) | 37 mm |
+| Top margin | Number, from 0 (mm) | 0.5 mm |
+| Left margin | Number, from 0 (mm) | 0 mm |
+| Gap between columns | Number, from 0 (mm) | 0 mm |
+| Gap between rows | Number, from 0 (mm) | 0 mm |
+| Code | One of: QR code, Code 128 (any text, stock and asset tags), EAN-13 (retail), UPC-A (retail, US), Code 39, ITF-14 (cartons), GS1-128, Data Matrix, None (text only, address labels) | QR code |
+| Code value | Columns in curly braces. Text around them is kept, for example https://example.com/asset/{id}. Text. Accepts {{variables}}. |  |
+| Text lines | One line per line. Empty: the other columns, up to three. Text. Accepts {{variables}}. |  |
+| Print the value under the bars | On or off | On |
+| Code position | One of: Automatic, Code on the left, text on the right, Code on top, text below | Automatic |
+| Text size | The largest size; longer text is made smaller to fit. Number, from 4 to 72 (pt) | 10 pt |
+| Text alignment | One of: Centred, Left | Centred |
+| Bold text | On or off | Off |
+| Copies of each row | Number, from 1 to 1000 | 1 |
+| Copies from a column | The name of a column holding how many labels each row needs. Overrides Copies. Text. Accepts {{variables}}. |  |
+| Labels already used on the first sheet | Number, from 0 | 0 |
+| Inner margin | Blank space kept inside each label edge. Number, from 0 to 20 (mm) | 2 mm |
+| Draw label outlines | Thin grey borders: useful on a test print on plain paper, and as cut lines. On or off | Off |
 
 ### EAN barcode
 

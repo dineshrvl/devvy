@@ -1,5 +1,6 @@
 import { defineTool, Idle, type KvRow, type Output, type RunContext } from '~/core/types';
-import { oneFile, rename } from '~/tools/_shared/files';
+import { manyFiles, oneFile, rename } from '~/tools/_shared/files';
+import { cell, columnKey, fillRow, FILTER_HELP, readTable } from '~/tools/_shared/rows';
 import { formatBytes } from '~/lib/util';
 import { BackendDown, type ApiClient } from '~/platform/api';
 import { COMPRESS_PRESETS, drawnSize, MM, parsePageSpec } from './_pages';
@@ -160,7 +161,7 @@ export async function stripMetadata(doc: import('pdf-lib').PDFDocument, deep: bo
 
 export default defineTool({
   id: 'pdf-security', name: 'PDF Security and Size', category: 'pdf', icon: 'FileLock2',
-  description: 'Password protect, unlock and restrict PDFs, sign them with a certificate and check signatures, search and redact text, strip metadata and make files smaller.',
+  description: 'Password protect (one file or a batch, each with its own password), unlock and restrict PDFs, sign them with a certificate and check signatures, search and redact text, strip metadata and make files smaller, down to a size you choose.',
   keywords: ['pdf', 'password', 'encrypt', 'decrypt', 'permissions', 'compress', 'privacy', 'signature', 'certificate', 'redact'],
   modes: [
     { id: 'pdf-protect', name: 'Protect', description: 'Require a password to open a PDF (AES-256).', keywords: ['encrypt', 'password', 'lock'], runsOn: 'backend',
@@ -616,6 +617,157 @@ export default defineTool({
         return result(P.toBlob(out), { value: 'This device' }, [{ label: 'Pictures re-encoded', value: `${replaced} of ${considered} candidates`,
           hint: sizes ? undefined : 'Picture sizes on the page could not be read, so each picture was treated as filling a page.' },
           ...(ctx.opt.linearize ? [{ label: 'Fast web view', value: 'No', hint: 'Linearising is done on the Devvy backend, which was not used for this file.' }] : [])]);
+      } },
+
+    { id: 'pdf-compress-target', name: 'Compress to a size', usesBackendWhenAvailable: true, live: false,
+      description: 'Make a PDF smaller than a size you choose, such as under 1 MB or 200 KB for an upload portal: stronger settings are tried until the file fits, keeping the best quality that does.',
+      keywords: ['compress pdf to 1mb', 'compress pdf to 100kb', 'compress pdf to 200kb', 'compress pdf to 2mb', 'compress pdf under', 'reduce pdf size to', 'target size', 'portal upload', 'kb', 'mb'],
+      inputs: [pdf],
+      options: [
+        { id: 'target', label: 'Make it smaller than', kind: 'number', default: 1, min: 0.01, step: 0.1 },
+        { id: 'unit', label: 'Unit', kind: 'select', default: 'mb', choices: [{ value: 'mb', label: 'MB' }, { value: 'kb', label: 'KB' }] },
+        { id: 'grayscale', label: 'Allow grayscale pictures if needed', kind: 'toggle', default: false, help: 'When colour pictures at the lowest quality are still too big, try them in grayscale too.' },
+        { id: 'strip', label: 'Remove metadata (title, author, XMP, thumbnails)', kind: 'toggle', default: true },
+        { id: 'engine', label: 'Compress with', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Best available' }, { value: 'backend', label: 'Devvy backend' }, { value: 'device', label: 'This device only' }],
+          help: 'Best available uses the backend when it is running and this device otherwise.' },
+      ],
+      help: {
+        summary: 'Shrinks a PDF to fit under a size limit, such as the 1 MB, 500 KB or 200 KB that government, exam, visa and job portals ask for. It tries picture settings from gentle to strong and gives you the best-looking file that fits.',
+        steps: ['Add the PDF.', 'Enter the limit, such as 1 MB or 200 KB.', 'Press Run. The Result tab shows the size reached, the setting used and how many tries it took. Download the file ending in -under-1MB (or your limit).'],
+        notes: [
+          'It reuses Compress: each try scales pictures down to a resolution (150 DPI down to 40 DPI) and saves them as JPEG at a lower quality. A binary search over the steps finds the gentlest one that fits in a few tries.',
+          'Only pictures can be squeezed this way. A PDF that is mostly text, fonts or vector drawings may not get much smaller; if the limit cannot be reached you still get the smallest file found, with a note. Split by size in PDF Organise can then cut it into parts under the limit.',
+          'MB and KB are counted as portals and Windows count them: 1 KB is 1,024 bytes and 1 MB is 1,024 KB.',
+          'On the Devvy backend every picture type is handled; on this device only JPEG and plain lossless pictures are re-encoded, so the backend usually gets further. The Result tab names the engine.',
+          'Password-protected PDFs must be unlocked first.',
+        ],
+      },
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        const { LADDER, searchLadder, withGrayscale } = await import('./_bulk');
+        const unit = ctx.opt.unit === 'kb' ? 'kb' : 'mb';
+        const amount = Number(ctx.opt.target) || 0;
+        const target = Math.round(amount * (unit === 'kb' ? 1024 : 1024 * 1024));
+        if (target < 1024) throw new Idle('Enter the size the PDF must be under');
+        const label = `${amount}${unit === 'kb' ? 'KB' : 'MB'}`;
+        if (f.size <= target) return { kind: 'kv', hero: true, rows: [{ label: 'Already under the limit', value: formatBytes(f.size), hint: `The PDF is already smaller than ${label}; nothing was changed.` }] };
+        const steps = ctx.opt.grayscale ? withGrayscale() : LADDER;
+        let engine = ctx.opt.engine === 'device' ? 'device' : ctx.opt.engine === 'backend' ? 'backend' : 'auto';
+        let device: { bytes: Uint8Array; sizes: DrawnSizes | null } | null = null;
+        const attempt = async (i: number) => {
+          const s = steps[i];
+          if (engine !== 'device') {
+            const form = new FormData();
+            form.append('file', f); form.append('preset', 'ebook'); form.append('dpi', String(s.dpi)); form.append('quality', String(s.quality));
+            form.append('grayscale', String(!!s.grayscale)); form.append('strip_metadata', String(!!ctx.opt.strip));
+            try {
+              const r = await backendCompress.post(ctx.api, form, ctx.signal);
+              engine = 'backend';
+              const blob = r.blob.size < f.size ? r.blob : f;
+              return { size: blob.size, blob, by: engineLabel(r.engine) };
+            } catch (e) {
+              if ((e as Error)?.name === 'AbortError' || engine === 'backend' || !/backend not connected|no backend/i.test((e as Error).message)) throw e;
+              engine = 'device';
+            }
+          }
+          const P = await import('./_pdf');
+          if (!device) { const bytes = await P.readBytes(f); device = { bytes, sizes: await drawnSizes(bytes, ctx.signal).catch((e) => { if ((e as Error)?.name === 'AbortError') throw e; return null; }) }; }
+          const doc = await P.loadDoc(device.bytes);
+          await recompressImages(doc, { dpi: s.dpi, quality: s.quality, lossless: true, grayscale: !!s.grayscale }, device.sizes, ctx.signal);
+          if (ctx.opt.strip) await stripMetadata(doc, true);
+          const blob = P.toBlob(await doc.save({ useObjectStreams: true }));
+          return { size: blob.size, blob, by: { value: 'This device' } as { value: string; hint?: string } };
+        };
+        const r = await searchLadder(steps.length, target, attempt, ctx.signal);
+        const s = steps[r.index];
+        const rows: KvRow[] = [
+          r.reached ? { label: 'Size', value: formatBytes(r.best.size), hint: `Under ${label}, from ${formatBytes(f.size)}` }
+            : { label: 'Could not reach the limit', value: formatBytes(r.best.size), hint: `The smallest file found is still over ${label}. Allow grayscale, remove pages, or use Split by size in PDF Organise to cut it into parts under ${label}.` },
+          { label: 'Setting used', value: `${s.dpi} DPI, JPEG quality ${s.quality}${s.grayscale ? ', grayscale' : ''}`, hint: r.index === 0 ? 'The gentlest setting was enough.' : undefined },
+          { label: 'Tries', value: String(r.tries) },
+          { label: 'Compressed with', ...r.best.by },
+        ];
+        if (r.best.size >= f.size) return { kind: 'kv', hero: true, rows: [{ label: 'Could not make it smaller', value: formatBytes(f.size), hint: 'No setting made this PDF smaller. It is probably mostly text, fonts or drawings rather than pictures. Split by size in PDF Organise can cut it into parts.' }, rows[3]] };
+        return { kind: 'multi', parts: [
+          { title: 'PDF', output: { kind: 'files', files: [{ blob: r.best.blob, filename: rename(f.name, r.reached ? `-under-${label}` : '-compressed', 'pdf') }] } },
+          { title: 'Result', output: { kind: 'kv', hero: true, rows } },
+        ] };
+      } },
+
+    { id: 'pdf-protect-bulk', name: 'Protect each file from a list', runsOn: 'backend',
+      description: 'Password-protect many PDFs at once, each with its own password made from a row of a CSV or Excel list, such as the employee PAN or date of birth (AES-256).',
+      keywords: ['password protect multiple pdf', 'bulk pdf password', 'different password for each pdf', 'payslip password', 'pan password', 'date of birth password', 'ddmmyyyy', 'batch encrypt pdf', 'aes-256', 'form 16 password'],
+      inputs: [
+        { id: 'files', kind: 'file', accept: '.pdf,application/pdf', multiple: true, label: 'PDFs', hint: 'For example the files from Split by text' },
+        { id: 'list', kind: 'file', accept: '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,.json', label: 'List (CSV, Excel or JSON)', hint: 'One row per file, with the values the passwords are made from' },
+        { id: 'src', kind: 'code', language: 'csv', label: 'Or paste the list as CSV', sample: 'file,employee_id,name,pan,dob\n1001.pdf,1001,Asha Rao,ABCPR1234K,1990-03-12\n1002.pdf,1002,Vikram Shah,BCDPS2345L,14/07/1988' },
+      ],
+      options: [
+        { id: 'by', label: 'Match files to rows', kind: 'select', default: 'name', choices: [{ value: 'name', label: 'By a column holding the file name or ID' }, { value: 'order', label: 'In order (first file, first row)' }] },
+        { id: 'column', label: 'Column with the file name or ID', kind: 'text', default: '', placeholder: 'file  (empty: found for you)', showIf: (o) => o.by !== 'order',
+          help: 'A value may be the whole file name (1001.pdf or 1001) or a word in it: 1001 finds payslip-1001-march.pdf.' },
+        { id: 'password', label: 'Password', kind: 'text', default: '', placeholder: '{pan|upper}', help: `Columns in curly braces, with filters: {dob|date:DDMMYYYY}, {name|upper|first:4}{dob|date:DDMM}. ${FILTER_HELP}` },
+        { id: 'owner', label: 'Owner password', kind: 'text', secret: true, placeholder: 'Optional, the same for every file', help: 'A second password that also opens the files and allows the protection to be changed. Each file\'s own password is used when empty. Not saved with the tab.' },
+        { id: 'show', label: 'Show the passwords in the report', kind: 'toggle', default: false, help: 'Off: each password is shown as its first and last character, so you can check it was made without it being on screen.' },
+      ],
+      help: {
+        summary: 'Locks a batch of PDFs, such as payslips or Form 16 certificates, so that each one opens only with its own password, made from that person\'s row in a list: their PAN, date of birth, employee ID or a mix. Encryption is AES-256.',
+        steps: [
+          'Add the PDFs and the list (CSV, Excel or JSON), or paste the list. Press Sample to see one.',
+          'Choose how files are matched to rows: by a column holding the file name or an ID that appears in it, or simply in order.',
+          'Write the password pattern, such as {pan|upper} or {dob|date:DDMMYYYY}, or {name|upper|first:4}{dob|date:DDMM} for the common "first four letters of the name and day and month of birth".',
+          'Press Run. Check the Report tab, then download all files as a ZIP. Each file keeps its name.',
+        ],
+        example: { input: 'File 1001.pdf, row: file=1001.pdf, dob=1990-03-12. Password: {dob|date:DDMMYYYY}', output: '1001.pdf, which opens with 12031990' },
+        notes: [
+          'Dates are read from 1990-03-12, 12/03/1990, 12-03-1990, 12.03.1990, 12 Mar 1990 and Excel dates. Dates with slashes or dashes are read day first; a date such as 03/25/1990, which cannot be day first, is read month first.',
+          'A file that matches no row, or more than one, is not protected and is listed in the Report with the reason. A row that makes an empty password is refused.',
+          'Files that are already password protected are refused; unlock them first.',
+          'pdf-lib, which does the other PDF work on this device, cannot encrypt. The PDFs, the list values used and the passwords are sent to your Devvy backend, which encrypts each file with pypdf (AES-256) and keeps nothing. If the backend is not running, the tool stops with "Backend not connected".',
+          'Very old PDF readers do not support AES-256. A forgotten password cannot be recovered, so keep the list.',
+        ],
+      },
+      run: async (ctx) => {
+        const pdfs = manyFiles(ctx, 'files');
+        const listFile = ctx.files.list?.[0];
+        const pasted = (ctx.input.src ?? '').trim();
+        if (!listFile && !pasted) throw new Idle('Add the list the passwords are made from');
+        const tpl = String(ctx.opt.password ?? '').trim();
+        if (!tpl) throw new Idle('Enter the password pattern, such as {pan|upper}');
+        const { guessFileColumn, matchFiles, mask } = await import('./_bulk');
+        const table = await readTable(listFile ?? pasted);
+        if (!table.rows.length) throw new Error('The list has no rows below the header row.');
+        const by = ctx.opt.by === 'order' ? 'order' : 'name';
+        const column = by === 'name' ? String(ctx.opt.column ?? '').trim() || guessFileColumn(table.columns, table.rows) : undefined;
+        if (by === 'name' && !column) throw new Error(`Say which column holds the file name or ID. Columns: ${table.columns.join(', ')}.`);
+        if (column && !table.columns.some((c) => columnKey(c) === columnKey(column))) throw new Error(`There is no column named "${column}". Columns: ${table.columns.join(', ')}.`);
+        // Passwords are made for every file before anything is sent, so a mistake in the pattern stops the run early.
+        const plan = matchFiles(pdfs.map((p) => p.name), table.rows, { by, column: column ?? undefined }).map((m, i) => {
+          if (!m.row) return { ...m, pdf: pdfs[i], password: '', why: m.why };
+          const password = fillRow(tpl, m.row, m.index + 1);
+          return { ...m, pdf: pdfs[i], password, why: password ? undefined : 'The password pattern gave an empty password for this row' };
+        });
+        const files: { blob: Blob; filename: string }[] = [];
+        const report: (string | number)[][] = [];
+        for (const p of plan) {
+          ctx.signal.throwIfAborted();
+          const rowLabel = p.row ? (column ? `${cell(p.row, column) ?? ''}` : `Row ${p.index + 1}`) : '';
+          if (!p.row || !p.password) { report.push([p.file, rowLabel, '', p.why ?? '']); continue; }
+          const form = new FormData();
+          form.append('file', p.pdf); form.append('user_password', p.password); form.append('owner_password', String(ctx.opt.owner ?? '') || p.password);
+          try {
+            files.push({ blob: await ctx.api.blob('/studio/pdf/protect', form, ctx.signal), filename: p.file });
+            report.push([p.file, rowLabel, ctx.opt.show ? p.password : mask(p.password), 'Protected']);
+          } catch (e) {
+            if ((e as Error)?.name === 'AbortError' || /backend not connected|no backend/i.test((e as Error).message)) throw e;
+            report.push([p.file, rowLabel, '', (e as Error).message]);
+          }
+        }
+        const failed = report.length - files.length;
+        return { kind: 'multi', parts: [
+          { title: `Protected (${files.length})`, output: files.length ? { kind: 'files', files } : { kind: 'kv', rows: [{ label: 'Protected', value: '0', hint: 'No file could be protected. See the Report tab.' }] } },
+          { title: failed ? `Report (${failed} not protected)` : 'Report', output: { kind: 'table', filename: 'protect-report.csv', columns: ['File', column ? `Matched ${column}` : 'Matched row', 'Password', 'Result'], rows: report } },
+        ] };
       } },
   ],
 });
