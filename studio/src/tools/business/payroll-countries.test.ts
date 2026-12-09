@@ -5,6 +5,7 @@ import payroll from './payroll';
 import { ENGINE_BY_CODE } from './_payrollEngines';
 import { gpssa } from '~/tools/_shared/regions/payroll-ae';
 import { cpfYear, sgTax } from '~/tools/_shared/regions/payroll-sg';
+import { personalAllowance, ukEmployeeNi, ukIncomeTax } from '~/tools/_shared/regions/payroll-gb';
 
 const takeHome = (region: string, opt: Record<string, unknown> = {}) => {
   const m = payroll.modes!.find((x) => x.id === 'take-home-pay')!;
@@ -46,5 +47,28 @@ describe('Singapore', () => {
     expect(line(r, 'Income tax')).toBeCloseTo(2048, 6);
     expect(r.net).toBeCloseTo(60352, 6);
     expect(row(takeHome('SG'), 'Take-home pay per month')).toBe('S$4,629');
+  });
+});
+
+describe('United Kingdom 2026-27', () => {
+  it('uses HMRC bands, NI thresholds and the allowance taper', () => {
+    expect(ukIncomeTax(50270).tax).toBeCloseTo(7540, 6);
+    expect(ukEmployeeNi(50270)).toBeCloseTo(3016, 6);
+    expect(ukEmployeeNi(60270)).toBeCloseTo(3216, 6);
+    expect(personalAllowance(110000)).toBe(7570);
+    expect(personalAllowance(125140)).toBe(0);
+    // £125,140: no allowance, 37,700 at 20% + 87,440 at 40%
+    expect(ukIncomeTax(125140).tax).toBeCloseTo(7540 + 34976, 6);
+    // Scotland: 3,967 × 19% + 12,989 × 20% + 14,136 × 21% + (40,000 − 12,570 − 31,092 < 0) ...
+    expect(ukIncomeTax(40000, true).tax).toBeCloseTo(3967 * 0.19 + 12989 * 0.2 + (27430 - 16956) * 0.21, 6);
+  });
+  it('works out take-home pay with pension and student loan', () => {
+    const r = engine('GB', {});
+    expect(r.net).toBeCloseTo(40000 - 1600 - 5486 - 2194.4, 6);
+    const loan = engine('GB', { gb_loan: '2', gb_pension: 0 });
+    expect(line(loan, 'Student loan Plan 2')).toBeCloseTo((40000 - 29385) * 0.09, 6);
+    const ss = engine('GB', { gb_pmethod: 'sacrifice' });
+    expect(line(ss, 'National Insurance')).toBeCloseTo((38000 - 12570) * 0.08, 6);
+    expect(row(takeHome('GB'), 'Take-home pay per month')).toBe('£2,560');
   });
 });

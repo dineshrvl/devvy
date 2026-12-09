@@ -3,7 +3,8 @@ import type { PayrollEngine } from '~/tools/_shared/regions/payroll';
 import { INDIA_ENGINE } from '~/tools/_shared/regions/payroll-in';
 import { UAE_ENGINE } from '~/tools/_shared/regions/payroll-ae';
 import { SINGAPORE_ENGINE } from '~/tools/_shared/regions/payroll-sg';
+import { UK_ENGINE } from '~/tools/_shared/regions/payroll-gb';
 
-export const ENGINES: PayrollEngine[] = [INDIA_ENGINE, UAE_ENGINE, SINGAPORE_ENGINE];
+export const ENGINES: PayrollEngine[] = [INDIA_ENGINE, UK_ENGINE, UAE_ENGINE, SINGAPORE_ENGINE];
 export const ENGINE_BY_CODE: Record<string, PayrollEngine> = Object.fromEntries(ENGINES.map((e) => [e.code, e]));
 export const PAY_REGIONS = ENGINES.map((e) => e.code);
