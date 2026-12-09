@@ -232,8 +232,9 @@ import engine_guard
 if engine_guard.enabled():
     app.add_middleware(engine_guard.EngineGuard)
 
+# Local mocks being called have their own CORS setting (engine_guard.MockAwareCORS).
 app.add_middleware(
-    CORSMiddleware,
+    engine_guard.MockAwareCORS,
     allow_credentials=True,
     allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],

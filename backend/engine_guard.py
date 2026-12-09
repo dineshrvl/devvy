@@ -38,6 +38,8 @@ import logging
 import os
 from typing import Optional
 
+from starlette.middleware.cors import CORSMiddleware
+
 import pairing
 
 HEADER = b"x-devvy-key"
@@ -90,6 +92,16 @@ def _host_ok(raw: Optional[str]) -> bool:
         return False
     host = raw.rsplit(":", 1)[0] if not raw.endswith("]") else raw
     return host.lower() in LOCAL_HOSTS
+
+
+class MockAwareCORS(CORSMiddleware):
+    """The engine's CORS rules, except for local mocks being called: each mock has its own CORS setting
+    (studio/mock_routes.py answers their preflights and adds the headers when it is on)."""
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and _is_mock(scope.get("path", "")):
+            return await self.app(scope, receive, send)
+        return await super().__call__(scope, receive, send)
 
 
 class EngineGuard:

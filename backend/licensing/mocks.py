@@ -3,17 +3,24 @@
 Free, with no account: whoever creates a mock gets a manage token, shown once, and needs it to
 read, change or delete the mock. Only a SHA-256 hash of the token is stored.
 
-POST   /api/licensing/mocks          {name, endpoints, expires_in_minutes}  -> {id, url, token, expires_at, ...}
+POST   /api/licensing/mocks          {name, routes, env, settings, expires_in_minutes}  -> {id, url, token, expires_at, ...}
 GET    /api/licensing/mocks/{id}     Authorization: Bearer <token>          -> the definition
 PUT    /api/licensing/mocks/{id}     the same body as POST (expires_in_minutes optional: keeps the expiry)
 DELETE /api/licensing/mocks/{id}
 ANY    /mock/{id}/{path}             the mock itself (definitions, matching and templates: mockapi/core.py)
 
+Definitions are version 2 (routes with several responses and rules, variables, settings), kept as
+JSON in the `endpoints` column. Version 1 bodies ({name, endpoints}) are still accepted and rows
+kept as version 1 still answer; every answer lists `endpoints` too, for older versions of the app.
+Nothing about the calls is kept: there is no request log here (the screen logs its own Try it calls).
+Shareable mocks always answer CORS, whatever their CORS setting.
+
 Every mock expires: 10 minutes to 30 days after it is created or last given a new expiry, 7 days by
 default. Expired mocks answer 404 and are deleted when someone calls them and by a sweep that runs
 at most once a minute when mocks are created or called.
 
-Limits (mockapi.core.HOSTED): 20 endpoints, 64 KB per response body, 256 KB per mock, 3 s delay.
+Limits (mockapi.core.HOSTED): 20 routes, 10 responses per route, 64 KB per response body, 256 KB per
+mock, 3 s delay, 30 variables, 5 rules with a regular expression (of the simplest kind).
 Per address: 10 new mocks an hour, 25 live mocks, 120 changes an hour, 300 calls a minute. Per
 mock: 120 calls a minute. At most MAX_LIVE mocks in all. The counters are in memory, which is right
 for the single worker this server runs with (deploy/staging/compose.yml).
@@ -87,19 +94,11 @@ def open_cors(path: str) -> bool:
 
 
 def _cors(request: Request) -> dict:
-    asked = request.headers.get("access-control-request-headers", "")
-    allow = ", ".join(h.strip() for h in asked.split(",") if re.fullmatch(r"[A-Za-z0-9-]{1,64}", h.strip()))[:1000]
-    return {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
-        "access-control-allow-headers": allow or "Content-Type, Authorization",
-        "access-control-expose-headers": "*",
-        "access-control-max-age": "600",
-    }
+    return core.cors_headers(request)
 
 
 def _preflight(request: Request) -> bool:
-    return request.method == "OPTIONS" and "access-control-request-method" in request.headers
+    return core.is_preflight(request)
 
 
 def _json(request: Request, data, status: int = 200, extra: Optional[dict] = None) -> JSONResponse:
@@ -213,8 +212,16 @@ def _owned(con, request: Request, mock_id: str):
     return row, None
 
 
+def _def(row) -> core.MockDef:
+    """The kept definition: a version 1 list of endpoints or a version 2 dict (mockapi/core.py)."""
+    return core.load_def(row["name"], json.loads(row["endpoints"]))
+
+
 def _view(request: Request, row, token: Optional[str] = None) -> dict:
-    out = {"id": row["id"], "name": row["name"], "endpoints": json.loads(row["endpoints"]),
+    d = _def(row)
+    stored = d.stored()
+    out = {"id": row["id"], "name": row["name"], "version": core.VERSION, "routes": stored["routes"], "env": stored["env"],
+           "settings": stored["settings"], "endpoints": core.legacy_endpoints(d.routes),
            "url": f"{_base(request)}/mock/{row['id']}", "created_at": _iso(row["created_at"]),
            "updated_at": _iso(row["updated_at"]), "expires_at": _iso(row["expires_at"])}
     if token:
@@ -255,7 +262,7 @@ async def create_mock(request: Request):
             return _err(request, 503, "Shareable mocks are full right now. Try again later, or use a mock on this computer.")
         mock_id = secrets.token_hex(8)
         con.execute("INSERT INTO mocks VALUES (?,?,?,?,?,?,?,?)",
-                    (mock_id, _hash(token), req.name, json.dumps([e.model_dump() for e in req.endpoints]),
+                    (mock_id, _hash(token), req.name, json.dumps(req.stored()),
                      now, now, now + minutes * 60, owner))
         row = con.execute("SELECT * FROM mocks WHERE id=?", (mock_id,)).fetchone()
     return _json(request, _view(request, row, token), 201)
@@ -286,7 +293,8 @@ async def update_mock(mock_id: str, request: Request):
             return bad
         expires = now + req.expires_in_minutes * 60 if req.expires_in_minutes else row["expires_at"]
         con.execute("UPDATE mocks SET name=?, endpoints=?, updated_at=?, expires_at=? WHERE id=?",
-                    (req.name, json.dumps([e.model_dump() for e in req.endpoints]), now, expires, mock_id))
+                    (req.name, json.dumps(req.stored()), now, expires, mock_id))
+        core.reset_turns(mock_id)
         row = con.execute("SELECT * FROM mocks WHERE id=?", (mock_id,)).fetchone()
     return _json(request, _view(request, row))
 
@@ -301,6 +309,7 @@ async def delete_mock(mock_id: str, request: Request):
         if bad:
             return bad
         con.execute("DELETE FROM mocks WHERE id=?", (mock_id,))
+    core.reset_turns(mock_id)
     return _json(request, {"ok": True})
 
 
@@ -323,11 +332,15 @@ async def serve_mock(mock_id: str, request: Request, path: str = ""):
         return _with_cors(request, core.json_reply(404, "No such mock."))
     with _con() as con:
         _sweep(con)
-        row = con.execute("SELECT endpoints, expires_at FROM mocks WHERE id=?", (mock_id,)).fetchone()
+        row = con.execute("SELECT name, endpoints, expires_at FROM mocks WHERE id=?", (mock_id,)).fetchone()
         if row is not None and row["expires_at"] <= time.time():
             con.execute("DELETE FROM mocks WHERE id=?", (mock_id,))
             row = None
     if row is None:
         return _with_cors(request, core.json_reply(404, "No such mock. It may have expired."))
-    endpoints = [core.Endpoint.model_validate(e) for e in json.loads(row["endpoints"])]
-    return _with_cors(request, await core.serve(request, endpoints, path, core.HOSTED))
+    try:
+        d = _def(row)
+    except (ValidationError, ValueError):
+        return _with_cors(request, core.json_reply(404, "No such mock."))
+    r, _ = await core.respond(request, d, path, core.HOSTED, state_key=mock_id)
+    return _with_cors(request, r)
