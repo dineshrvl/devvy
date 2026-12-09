@@ -3,14 +3,14 @@ import { TeamsWaitlist } from './TeamsWaitlist';
 import { cn } from './ui';
 
 /**
- * "Share and publish" on /features/, with the mobile apps teaser. None of this has shipped yet: every
- * item says "coming soon". The architecture and what the site may claim: docs/design/publish-and-mobile.md.
+ * "Share and publish" on /features/, with the mobile apps teaser. Share links (L0) have shipped; the
+ * rest says "coming soon". The architecture and what the site may claim: docs/design/publish-and-mobile.md.
  */
 const TIERS: { icon: typeof Link2; plan: string; title: string; items: string[]; highlight?: boolean }[] = [
   {
     icon: Link2, plan: 'Free', title: 'Share without uploading',
     items: [
-      'Share links: the tool and your input travel inside the link, nothing is stored on our servers',
+      'Share links, available now: the tool and your input travel inside the link, nothing is stored on our servers',
       'Small end-to-end encrypted links for files: encrypted on your device, the key stays in the link, we keep only data we cannot read, for up to 7 days',
       'Build docs sites, mock API sites, dashboards and forms, and save them as a folder or zip',
       'Every tool, offline and unlimited, as today',
@@ -48,7 +48,7 @@ export function SharePublishPanel() {
           Tools run on your computer and work offline; your files and data never leave it unless you choose to share or publish.
           When you do, links carry the data themselves or are encrypted before they leave your device, and publishing goes to hosting you own.
         </p>
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-0.5 text-2xs font-semibold text-warn">Coming soon: none of this is available yet</p>
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-0.5 text-2xs font-semibold text-warn">Share links are available now; the rest is coming soon</p>
       </div>
       <ul className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
         {TIERS.map(({ icon: I, plan, title, items, highlight }) => (
@@ -90,7 +90,36 @@ export function MobileTeaser({ className }: { className?: string }) {
           The same workbench on your phone. Most tools will run on the phone itself, offline; the heavy ones (video, OCR, Office) through Devvy on your own computer.
           Until then, you can open the free web app in your phone’s browser.
         </p>
+        <MobilePilot />
       </div>
     </div>
+  );
+}
+
+const pilotField = 'h-9 w-full rounded-md border border-line-strong bg-canvas px-3 text-sm text-fg placeholder:text-fg-subtle';
+
+/** Mobile pilot waitlist: early builds for the first customers. Sent by waitlist.ts (topic "mobile-pilot"). */
+function MobilePilot() {
+  return (
+    <details className="group mt-3 max-w-xl">
+      <summary className="btn-ghost inline-flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden"><Smartphone size={15} />Join the mobile pilot</summary>
+      <form data-waitlist="mobile" data-topic="mobile-pilot" className="card mt-3 space-y-2.5 p-4">
+        <div className="text-sm font-semibold text-fg">Try the apps first</div>
+        <p className="text-xs leading-5 text-fg-muted">We are picking a small group of pilot customers for the first iPhone and Android builds. Tell us what you would use it for.</p>
+        <input type="email" name="email" required maxLength={200} autoComplete="email" placeholder="Email" aria-label="Email" className={pilotField} />
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <select name="platform" aria-label="Your phone" defaultValue="both" className={pilotField}>
+            <option value="iphone">iPhone</option>
+            <option value="android">Android</option>
+            <option value="both">Both</option>
+          </select>
+          <input type="text" name="company" maxLength={160} autoComplete="organization" placeholder="Company (optional)" aria-label="Company" className={pilotField} />
+        </div>
+        <textarea name="message" maxLength={1000} rows={2} placeholder="What would you do with Devvy on your phone? (optional)" aria-label="What would you use it for" className={cn(pilotField, 'h-auto py-2')} />
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+        <button type="submit" className="btn-primary h-9 px-4 text-sm">Join the pilot</button>
+        <p data-waitlist-note className="text-2xs leading-4 text-fg-subtle">We use these details only to invite you to the pilot and to reply to you. Nothing is sent until you press Join the pilot.</p>
+      </form>
+    </details>
   );
 }

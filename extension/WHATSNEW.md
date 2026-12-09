@@ -14,6 +14,13 @@ Newest first. Each section is one update of the extension.
 - **For example:** QR codes and barcodes from a product sheet, 10,000 GSTINs or IBANs checked, EMIs for every loan, a folder of photos resized, 200 PDFs compressed, Word files turned into PDFs. Search **bulk** to see them all.
 - **Run Devvy: Run a Tool in Bulk…** to pick a tool and open it straight in Bulk. Everything runs on your computer.
 
+## 2026-12-09.8 — Share tools and results to WhatsApp, Slack, Teams, email and more
+
+- **Share a tool or Devvy.** Click **Share** in any tool's header, run **Devvy: Share…**, or right-click a tool in the Tools view. Send its page to WhatsApp, email, Slack, Teams, Discord, Telegram, LinkedIn, X or Reddit, copy the link, or show a QR code. With My team set, Share Devvy links to your team's page.
+- **Share a result.** You see exactly what goes out and can edit it. A small result goes in the message. A larger one can go as a link that opens the tool with the same input on the other person's device. The data travels in the link itself, never on our server.
+- **A warning before you share secrets.** If a result looks like it holds keys, tokens, emails or card numbers, Devvy says so and can redact them first.
+- **Plain links, no tracking.** Nothing is sent until you choose where to share. A shared link fills in the tool but never runs it by itself.
+
 ## 2026-12-09.7 — New-tool updates by email, and optional anonymous usage counts
 
 - **Get new-tool updates by email.** Run **Devvy: Get New-Tool Updates by Email…** (also in Get Help and in the app's Settings). Nothing is sent until you enter your address, and every email has a one-click unsubscribe link. Questions? Join the Devvy Discord.

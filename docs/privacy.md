@@ -58,6 +58,19 @@ time with your go-ahead (`backend/addons.py`), and the forms below.
   for the rate limit and never stored. Shown on the stats dashboard under "Tools used in the apps
   (opt-in)".
 
+## Share (nothing is sent by Devvy)
+
+Share (a tool's header, the app's top bar, "Devvy: Share…" in VS Code; `studio/src/components/ShareDialog.tsx`,
+`studio/src/platform/share.ts`) sends nothing itself. It opens the share page the user picks (WhatsApp,
+Teams, Telegram, LinkedIn, X, Reddit), a `mailto:` link, or copies the message (Slack, Discord). The
+links are plain: no `utm_` or other tracking parameters. A result is read only when "A result" is
+chosen, and the preview shows exactly what goes out. A result shared as a link carries the tool's
+input, compressed, in the URL fragment of `app.thedevvy.com/open#d=…` (`platform/shareLink.ts`):
+browsers never send the fragment, so the server never sees it, and nothing is stored. Opening one
+checks the size and the tool, fills in the input and never runs it by itself. In VS Code, links open
+through the extension only for those share sites, `mailto:` and `slack://open` (`extension/src/share.ts`).
+The only count is "share" in the optional usage counts above (that the dialog opened, nothing else).
+
 ## Forms (sent only when you press the button)
 
 | Form | Where | Endpoint |

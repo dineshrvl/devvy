@@ -46,6 +46,13 @@ export const useUsageAsk = create<{ open: boolean; set(open: boolean): void }>((
 /** A built-in tool was used (opened screen, or a run that gave a result). Your own tools are never counted. */
 export function noteToolUse(tool: string): void {
   if (!isBuiltInTool(tool)) return;
+  count(tool);
+}
+
+/** The Share dialog was opened: counted as the tool "share" (only that it opened; never what or where). */
+export function noteShareOpened(): void { count('share'); }
+
+function count(tool: string): void {
   if (inHost()) { void request('usage', { op: 'use', tool }).catch(() => undefined); return; }
   const v = load();
   const s = v.s ?? {};

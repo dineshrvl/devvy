@@ -13,6 +13,7 @@ import { buildPage, makeNonce } from './html';
 import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
 import { engine } from './engine';
 import { editorInfo, openExternalUrl } from './report';
+import { openShareUrl } from './share';
 import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
@@ -360,6 +361,10 @@ export class AppHost implements vscode.Disposable {
         // https pages, and an email to the Devvy team (the fallback when a form cannot reach the server).
         if (!/^https:\/\//i.test(url) && !/^mailto:admin@thedevvy\.com(\?|$)/i.test(url)) throw new Error('Only https links can be opened.');
         return openExternalUrl(url);
+      }
+      case 'openShare': {
+        // Share (studio/src/components/ShareDialog.tsx): only the share sites, mailto: and slack://open.
+        return openShareUrl(params.url);
       }
       case 'openTool': {
         // A tool linked to another one: it opens in an editor tab of its own.

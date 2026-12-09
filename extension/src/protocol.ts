@@ -72,7 +72,9 @@ export interface TabDataMsg { type: 'tabData'; id: string }
 export interface FullScreenMsg { type: 'fullscreen'; mode: 'off' | 'tab' | 'window' | 'zen' }
 /** devvy.myTeam / devvy.myIndustry changed (myTeam.ts): the page's My team follows. */
 export interface MyTeamMsg { type: 'myTeam'; team: string | null; industry: string | null }
-export type ToApp = MyTeamMsg | FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
+/** "Devvy: Share…" on this tab (share.ts): open the tool's Share dialog. */
+export interface ShareMsg { type: 'share' }
+export type ToApp = ShareMsg | MyTeamMsg | FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
 
 // ---- app → extension ----
 // 'secrets': secret variable values kept in VS Code's SecretStorage while no engine runs (secretVars.ts).
@@ -82,7 +84,7 @@ export interface ReadyMsg { type: 'ready' }
 // 'fullscreen': full screen ({mode}: 'tab', 'window', 'zen', 'exit'; none: ask how, or leave it); 'appCollections': the app's Collections (appCollections.ts).
 export interface RequestMsg {
   type: 'request'; id: string;
-  method: 'openDialog' | 'openFiles' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam';
+  method: 'openDialog' | 'openFiles' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam' | 'openShare';
   params: Record<string, unknown>;
 }
 export interface RunResultMsg {

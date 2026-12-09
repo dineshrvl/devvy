@@ -34,7 +34,8 @@ _SCHEMA = """
 """
 # Messages per address per hour. Bounded memory; see ratelimit.py.
 _recent = Limiter(limit=5, window=3600, max_keys=20_000, clock=time.time)
-TOPICS = ("enterprise", "custom-tools", "pro", "support", "other", "teams-waitlist")
+TOPICS = ("enterprise", "custom-tools", "pro", "support", "other", "teams-waitlist", "mobile-pilot")
+PLATFORMS = ("iphone", "android", "both")
 SIZES = ("", "1-10", "11-50", "1-50", "51-250", "251-1000", "1000+")
 _AUDIENCE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 
@@ -48,13 +49,20 @@ class ContactReq(BaseModel):
     message: str = Field(default="", max_length=5000)
     team: str = Field(default="", max_length=40)      # teams waitlist: My team / My industry ids
     industry: str = Field(default="", max_length=40)
-    source: str = Field(default="", max_length=20)    # teams waitlist: web, vscode, desktop, website
+    source: str = Field(default="", max_length=20)    # waitlists: web, vscode, desktop, website
+    platform: str = Field(default="", max_length=10)  # mobile pilot: iphone, android, both
     website: str = Field(default="", max_length=200)   # hidden field: people leave it empty
     elapsed_ms: int = Field(default=0, ge=0)          # time the form was open
 
     @model_validator(mode="after")
     def _required(self):
-        if self.topic == "teams-waitlist":
+        if self.topic == "mobile-pilot":
+            if self.platform and self.platform not in PLATFORMS:
+                raise ValueError("Pick iPhone, Android or both.")
+            for v in (self.team, self.industry):
+                if v and not _AUDIENCE.match(v):
+                    raise ValueError("Unknown team or industry.")
+        elif self.topic == "teams-waitlist":
             if not self.company.strip():
                 raise ValueError("Say which company the team is at.")
             for v in (self.team, self.industry):
@@ -82,9 +90,11 @@ async def contact(r: ContactReq, request: Request):
     topic = r.topic if r.topic in TOPICS else "other"
     size = r.size if r.size in SIZES else ""
     message = r.message.strip()
-    if topic == "teams-waitlist":
+    if topic in ("teams-waitlist", "mobile-pilot"):
         source = r.source.strip().lower() if r.source.strip().lower() in ("web", "website", "vscode", "desktop") else "website"
-        lines = [f"Teams waitlist (from {source})."]
+        lines = [f"{'Teams waitlist' if topic == 'teams-waitlist' else 'Mobile apps pilot'} (from {source})."]
+        if topic == "mobile-pilot":
+            lines.append(f"Phone: {r.platform if r.platform in PLATFORMS else 'not said'}")
         if r.team:
             lines.append(f"Team: {r.team}")
         if r.industry:

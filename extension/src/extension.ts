@@ -20,6 +20,7 @@ import { settings } from './settings';
 import { applyBackendUrl } from './configChange';
 import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
+import { registerShare } from './share';
 import { keepExtensionState, userStore, UserStore } from './userStore';
 import { openExternalUrl } from './report';
 import { looksLikeEmail, postForm, toolRequestBody, toolRequestMailto } from './forms';
@@ -190,6 +191,28 @@ export function activate(context: vscode.ExtensionContext) {
     const picked = await pickTool(tree);
     return picked ? ToolPanel.open(context, picked.slug, { toSide: toSide || picked.toSide }) : undefined;
   };
+  // Share a tool, Devvy, or (in a tool tab) a result (share.ts).
+  const toolInfo = (id: string | undefined) => {
+    if (!id) return undefined;
+    const e = loadCore().entries().find((x) => x.tool === id);
+    return e ? { id, name: e.toolName } : undefined;
+  };
+  registerShare(context, {
+    askActiveTab: () => {
+      const host = ToolPanel.active()?.host ?? (StudioPanel.current?.panel.active ? StudioPanel.current.host : undefined);
+      if (!host) return false;
+      host.send({ type: 'share' });
+      return true;
+    },
+    toolOf: (arg) => toolInfo(treeTool(arg)),
+    pickTool: async () => { const p = await pickTool(tree); return toolInfo(p ? treeTool(p.slug) : undefined); },
+    team: () => {
+      const t = readMyTeam().team;
+      const a = t ? tree.audienceList?.find((x) => x.kind === 'team' && x.id === t) : undefined;
+      return t ? { id: t, name: a?.name ?? t } : undefined;
+    },
+    noteOpened: () => { void AppHost.usage?.handle({ op: 'use', tool: 'share' }).catch(() => undefined); },
+  });
   cmd('devvy.openTool', (arg?: unknown) => openTool(arg));
   cmd('devvy.open', (arg?: unknown) => openTool(arg));
   cmd('devvy.searchTools', () => openTool(undefined));

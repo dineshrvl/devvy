@@ -52,6 +52,7 @@
       { "command": "devvy.engine.stop", "title": "Stop the engine", "category": "Devvy" },
       { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
+      { "command": "devvy.share", "title": "Share…", "category": "Devvy", "icon": "$(live-share)" },
       { "command": "devvy.showUsageCounts", "title": "Show What Usage Counts Send", "category": "Devvy" },
       { "command": "devvy.subscribeUpdates", "title": "Get New-Tool Updates by Email…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
@@ -161,7 +162,8 @@
         { "command": "devvy.renameTab", "group": "1_devvy@1", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
-        { "command": "devvy.saveTabToCollection", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
+        { "command": "devvy.saveTabToCollection", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.share", "group": "1_devvy@6", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
       ],
       "editor/title": [
         { "command": "devvy.toggleFullScreen", "group": "navigation@90", "when": "(activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio') && !devvy.fullScreen" },
@@ -183,6 +185,7 @@
       { "command": "devvy.exportData", "when": "view == devvy.tools", "group": "2_data@1" },
       { "command": "devvy.importData", "when": "view == devvy.tools", "group": "2_data@2" },
       { "command": "devvy.whatsNew", "when": "view == devvy.tools", "group": "3_help@3" },
+      { "command": "devvy.share", "when": "view == devvy.tools", "group": "3_help@4" },
         { "command": "devvy.newAppCollection", "when": "view == devvy.appCollections", "group": "navigation@1" },
         { "command": "devvy.refreshCollections", "when": "view == devvy.appCollections", "group": "navigation@2" },
         { "command": "devvy.saveTabToCollection", "when": "view == devvy.appCollections", "group": "1_save@1" },
@@ -196,6 +199,7 @@
         { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "navigation@3" },
         { "command": "devvy.addFavorite", "when": "view == devvy.tools && viewItem =~ /^devvyTool(?!.*\\bfav\\b)/", "group": "2_favorites@1" },
         { "command": "devvy.removeFavorite", "when": "view == devvy.tools && viewItem =~ /\\bfav\\b/", "group": "2_favorites@1" },
+        { "command": "devvy.share", "when": "view == devvy.tools && viewItem =~ /^devvyTool/", "group": "3_share@1" },
         { "command": "devvy.newAppFolder", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "inline@1" },
         { "command": "devvy.saveTabToCollection", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "1_edit@1" },
         { "command": "devvy.newAppFolder", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "1_edit@2" },
