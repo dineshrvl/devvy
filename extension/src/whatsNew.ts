@@ -10,7 +10,7 @@ export interface WhatsNewSection {
   body: string;
 }
 
-const HEADING = /^##\s+(\d{4}-\d{2}-\d{2})\s*[—–-]+\s*(.+?)\s*$/;
+const HEADING = /^##\s+(\d{4}-\d{2}-\d{2}(?:\.[2-9])?)\s*[—–-]+\s*(.+?)\s*$/;
 
 /** The dated sections of WHATSNEW.md, newest first. Other headings and text are ignored. */
 export function parseWhatsNew(text: string): WhatsNewSection[] {
@@ -32,7 +32,9 @@ export function parseWhatsNew(text: string): WhatsNewSection[] {
   return out.filter((s) => !seen.has(s.date) && seen.add(s.date)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
-function validDate(d: string): boolean {
+// A second release on one day is "YYYY-MM-DD.2" (up to .9): it sorts after that day's first section.
+function validDate(key: string): boolean {
+  const d = key.slice(0, 10);
   const t = Date.parse(`${d}T00:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
 }
@@ -59,7 +61,7 @@ export function whatsNewAction(o: { sections: WhatsNewSection[]; seen: string | 
 /** The markdown shown after an update: the new sections and a link to the full list. */
 export function renderWhatsNew(sections: WhatsNewSection[], fullListLink: string): string {
   const parts = ['# What\'s new in Devvy Studio', ''];
-  for (const s of sections) parts.push(`## ${s.title}`, '', `*${s.date}*`, '', s.body, '');
+  for (const s of sections) parts.push(`## ${s.title}`, '', `*${s.date.slice(0, 10)}*`, '', s.body, '');
   parts.push('---', '', `[Everything that changed, from the start](${fullListLink})`, '');
   return parts.join('\n');
 }

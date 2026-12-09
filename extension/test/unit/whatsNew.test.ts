@@ -101,3 +101,16 @@ describe('renderWhatsNew', () => {
     expect(md).toContain('](file:///x/WHATSNEW.md)');
   });
 });
+
+describe('a second release on one day', () => {
+  const two = '## 2026-12-09.2 — Second\n\n- b\n- c\n\n## 2026-12-09 — First\n\n- a\n- d\n';
+  it('is newer than that day\'s first section, so people who saw the first still get it', () => {
+    const s = parseWhatsNew(two);
+    expect(s.map((x) => x.date)).toEqual(['2026-12-09.2', '2026-12-09']);
+    expect(sectionsNewerThan(s, '2026-12-09').map((x) => x.title)).toEqual(['Second']);
+  });
+  it('shows only the date', () => {
+    expect(renderWhatsNew(parseWhatsNew(two))).toContain('*2026-12-09*');
+    expect(renderWhatsNew(parseWhatsNew(two))).not.toContain('.2*');
+  });
+});
