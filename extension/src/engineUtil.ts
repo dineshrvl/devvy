@@ -37,6 +37,26 @@ export function platformKey(platform: NodeJS.Platform = process.platform, arch: 
   return undefined;
 }
 
+/** A platform as people know it: "Intel Macs", "Windows on x64". */
+export function platformLabel(key: PlatformKey | undefined, platform: NodeJS.Platform = process.platform, arch: string = process.arch): string {
+  switch (key) {
+    case 'macos-arm64': return 'Macs with Apple silicon';
+    case 'macos-x64': return 'Intel Macs';
+    case 'windows-x64': return 'Windows';
+    case 'linux-x64': return 'Linux on x64';
+  }
+  const os = platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : platform === 'linux' ? 'Linux' : platform;
+  return `${os} on ${arch}`;
+}
+
+/** The release has no engine for this computer: not a network or download problem. */
+export class NoEngineBuild extends Error {
+  constructor(label: string) {
+    super(`The Devvy engine is not available for ${label} yet.`);
+    this.name = 'NoEngineBuild';
+  }
+}
+
 export const binaryName = (platform: NodeJS.Platform = process.platform) => (platform === 'win32' ? 'devvy-engine.exe' : 'devvy-engine');
 
 /** `<storage>/engine/<version>/devvy-engine/devvy-engine[.exe]` */
@@ -340,11 +360,11 @@ export function parseEngineLine(line: string): { ready?: boolean; already_runnin
 /** The asset for this computer from the release manifest. Throws a message a person can read. */
 export function pickAsset(manifest: unknown, platform: NodeJS.Platform = process.platform, arch: string = process.arch): { version: string; platform: PlatformKey; asset: EngineAsset } {
   const key = platformKey(platform, arch);
-  if (!key) throw new Error(`There is no Devvy engine for ${platform} on ${arch} yet.`);
+  if (!key) throw new NoEngineBuild(platformLabel(undefined, platform, arch));
   const m = manifest as Partial<EngineManifest> | undefined;
   if (!m || typeof m.version !== 'string' || !VERSION_RE.test(m.version) || !m.assets || typeof m.assets !== 'object') throw new Error('The engine release list could not be read.');
   const a = (m.assets as Record<string, unknown>)[key] as Partial<EngineAsset> | undefined;
-  if (!a) throw new Error(`Engine ${m.version} has no download for ${key} yet.`);
+  if (!a) throw new NoEngineBuild(platformLabel(key));
   if (typeof a.url !== 'string' || !/^https:\/\//i.test(a.url)) throw new Error('The engine download address is not https.');
   if (typeof a.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(a.sha256)) throw new Error('The engine download has no valid checksum.');
   return { version: m.version, platform: key, asset: { url: a.url, sha256: a.sha256.toLowerCase(), size: typeof a.size === 'number' ? a.size : undefined } };

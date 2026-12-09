@@ -404,9 +404,12 @@ export class EngineManager implements vscode.Disposable {
       const err = e as Error;
       if (err.name === 'AbortError') { this.log('setup cancelled'); return undefined; }
       this.log(`setup failed: ${err.message}`);
-      const noBuild = /There is no Devvy engine for|has no download for/.test(err.message);
-      const actions = noBuild ? ['Use my own backend', 'Open download page', 'Show log'] : ['Try again', 'Show log', 'Open download page'];
-      void vscode.window.showErrorMessage(`Devvy engine setup failed: ${err.message}`, ...actions).then((pick) => {
+      const noBuild = err.name === 'NoEngineBuild';
+      const actions = noBuild ? ['Use my own backend', 'Show log'] : ['Try again', 'Show log', 'Open download page'];
+      const text = noBuild
+        ? `${err.message} Tools that run in the editor still work; tools that need the engine say so instead of running. Check again later: setup will find it once it is released.`
+        : `Devvy engine setup failed: ${err.message}`;
+      void (noBuild ? vscode.window.showWarningMessage(text, ...actions) : vscode.window.showErrorMessage(text, ...actions)).then((pick) => {
         if (pick === 'Show log') this.output.show();
         else if (pick === 'Try again') void this.setup({ force: true });
         else if (pick === 'Open download page') void vscode.env.openExternal(vscode.Uri.parse(RELEASES_URL));

@@ -44,8 +44,12 @@ describe('platform and release asset', () => {
   it('refuses http downloads, bad checksums, missing platforms and bad manifests', () => {
     expect(() => pickAsset(manifest, 'win32', 'x64')).toThrow(/https/);
     expect(() => pickAsset(manifest, 'darwin', 'x64')).toThrow(/checksum/);
-    expect(() => pickAsset({ version: '2.0.0', assets: {} }, 'linux', 'x64')).toThrow(/no download for linux-x64/);
-    expect(() => pickAsset(manifest, 'linux', 'arm64')).toThrow(/no Devvy engine/);
+    expect(() => pickAsset({ version: '2.0.0', assets: {} }, 'darwin', 'x64')).toThrow('The Devvy engine is not available for Intel Macs yet.');
+    expect(() => pickAsset({ version: '2.0.0', assets: {} }, 'darwin', 'arm64')).toThrow(/Apple silicon/);
+    expect(() => pickAsset(manifest, 'freebsd' as NodeJS.Platform, 'x64')).toThrow('The Devvy engine is not available for freebsd on x64 yet.');
+    try { pickAsset({ version: '2.0.0', assets: {} }, 'linux', 'x64'); } catch (e) { expect((e as Error).name).toBe('NoEngineBuild'); }
+    expect(() => pickAsset({ version: '2.0.0', assets: {} }, 'linux', 'x64')).toThrow("The Devvy engine is not available for Linux on x64 yet.");
+    expect(() => pickAsset(manifest, 'linux', 'arm64')).toThrow('The Devvy engine is not available for Linux on arm64 yet.');
     expect(() => pickAsset(undefined, 'linux', 'x64')).toThrow(/could not be read/);
     expect(() => pickAsset({ version: '../x', assets: manifest.assets }, 'linux', 'x64')).toThrow(/could not be read/);
   });
