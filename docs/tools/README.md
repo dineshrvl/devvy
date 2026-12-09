@@ -8,7 +8,7 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | Category | Screens | Tools |
 |---|---|---|
 | [Developer](developer.md) | 24 | 130 |
-| [Data](data.md) | 21 | 69 |
+| [Data](data.md) | 22 | 78 |
 | [Text](text.md) | 15 | 74 |
 | [API](api.md) | 7 | 11 |
 | [DevOps](devops.md) | 9 | 9 |
@@ -20,9 +20,9 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Files](files.md) | 6 | 23 |
 | [Design](design.md) | 6 | 40 |
 | [Utilities](utilities.md) | 15 | 103 |
-| [Business](business.md) | 10 | 66 |
+| [Business](business.md) | 11 | 67 |
 | [Social](social.md) | 2 | 18 |
 | [Workflows](workflows.md) | 1 | 2 |
 | [My Tools](my-tools.md) | 1 | 1 |
 
-186 screens, 950 tools in total.
+188 screens, 960 tools in total.

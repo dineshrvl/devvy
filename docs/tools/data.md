@@ -1,6 +1,6 @@
 # Data
 
-21 screens, 69 tools. [Back to the index](README.md)
+22 screens, 78 tools. [Back to the index](README.md)
 
 - [Anonymise Columns](#anonymise-columns)
 - [Code Compare](#code-compare)
@@ -19,6 +19,7 @@
 - [JSON Path Finder](#json-path-finder)
 - [JSON Studio](#json-studio)
 - [JSON Tree View](#json-tree-view)
+- [Reconcile & Match](#reconcile--match)
 - [Smart JSON Diff](#smart-json-diff)
 - [SQL](#sql)
 - [Statistics](#statistics)
@@ -1312,6 +1313,465 @@ Shows a JSON document as a tree you can open and close branch by branch. Use it 
 - Expanding to a level opens at most 3,000 containers at once; open the rest as you go. Search lists at most 5,000 matches.
 - A file over 2 MB is not put in the editor: only its beginning is shown as text, but the whole file is in the tree.
 - "Sort keys" changes the order shown, not the document.
+
+## Reconcile & Match
+
+Reconcile a bank statement with the books, a vendor statement with the ledger, GSTR-2B with the purchase register or a stock count with the system, with amount tolerance, a date window, many-to-one matching and a review queue. Also fuzzy matching of two lists and fuzzy dedupe.
+
+### Bank reconciliation
+
+Search name: `bank-reconciliation` · runs on the device · updates as you type
+
+Matches the lines of a bank statement with your cash book or general ledger export by amount and date, allowing a few days for clearing. It shows what matched, what is only on the statement (fees, interest, direct debits to record), what is only in the books (outstanding cheques, deposits in transit), and the adjusted balances.
+
+1. Paste or choose the bank statement and the books export (CSV or Excel). Columns are found from their names: Date, Amount, or Debit and Credit, Description.
+2. Set the date window (3 days by default) and, if amounts can differ, a tolerance.
+3. Enter the opening balances for the closing and adjusted balances.
+4. Review the Suggested tab (lines that add up to one deposit or payment), accept or reject by number, then download the workbook.
+
+Example:
+
+```
+in:  Bank: 08/03 deposit 750.00 · Books: 07/03 cheque 500.00 and 07/03 cheque 250.00
+out: Suggestion 1: 2 lines of B add up to 1 of A
+```
+
+- Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.
+- Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.
+- Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.
+- Suggestions (similar keys, small amount differences, several lines adding up to one) are never matched until you accept them: type their numbers, or "all", into Accept suggestions. The download follows your decisions.
+- Large files are matched in a background thread, so the page stays responsive. Everything runs on this device; nothing is uploaded.
+- The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.
+
+Input:
+
+- Bank (CSV): text (csv). Type, paste, drop a file or open one.
+- Books (CSV): text (csv). Type, paste, drop a file or open one.
+- Or the bank file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or the books file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in Bank | Empty: found from the column names. Several columns: separate them with commas (GSTIN, Invoice number). "-" for none. Text. Accepts {{variables}}. |  |
+| Key column in Books | Empty: found from the column names. Give the same number of columns as in Bank. Text. Accepts {{variables}}. |  |
+| Amount column in Bank | Empty: found from the column names. Add or subtract columns with spaces around + and -: "Credit - Debit" or "IGST + CGST + SGST". Text. Accepts {{variables}}. |  |
+| Amount column in Books | Empty: found from the column names. Debit and credit columns are found too, as credit minus debit. Text. Accepts {{variables}}. |  |
+| Amounts may differ by | Rounding, bank charges or FX differences. In the currency of the files. Number, from 0 | 0 |
+| or by a percentage | The larger of the two tolerances applies. Number, from 0 to 100 (%) | 0 % |
+| Compare dates | On or off | On |
+| Dates may differ by | Clearing delays: a cheque written on the 28th may reach the bank on the 2nd. Number, from 0 to 366 (days) | 3 days |
+| Date column in Bank | Text. Accepts {{variables}}. |  |
+| Date column in Books | Text. Accepts {{variables}}. |  |
+| Signs | Money in is + on a bank statement but often a debit in the books. Detect tries both and keeps the one that matches more rows. One of: Detect, Same in both files, Opposite: Books has the reverse sign, Ignore signs (compare sizes) | Detect |
+| Also match rows without a matching key on amount and date | For rows whose key is empty on one side, such as payments with no invoice number. Without key columns, rows are always matched this way. On or off | On |
+| Lines that may add up to one | Finds 2 up to this many lines on one side whose total equals one line on the other (a deposit of several cheques, one payment for several invoices), within the date window. 0 turns it off. Offered as suggestions. Number, from 0 to 8 | 3 |
+| Add up rows with the same key first | For settlement lines per order, an invoice per tax rate, or stock counted in several bins. On or off | Off |
+| Keys | One of: Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42), Exact, ignoring case and spaces | Exact, ignoring case and spaces |
+| Suggest pairs with similar keys from | Typos and different prefixes or years ("RR/23-24/0451" and "451"). 0 turns it off. Slider from 0 to 100 % similar | 0 % similar |
+| Suggest pairs whose amounts differ by up to | Bank fees taken from a transfer, short payments. 0 turns it off. Number, from 0 | 0 |
+| Accept suggestions | Numbers from the Suggested tab. Accepted pairs move to Matched. Text. Accepts {{variables}}. |  |
+| Reject suggestions | Rejected pairs go back to the unmatched lists. Text. Accepts {{variables}}. |  |
+| Description column in Bank | Used to choose between rows with the same amount. "-" for none. Text. Accepts {{variables}}. |  |
+| Description column in Books | Text. Accepts {{variables}}. |  |
+| Bank opening balance | For the closing and adjusted balances in the summary. Text. Accepts {{variables}}. |  |
+| Books opening balance | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | ISO dates (2024-03-31) and dates with month names are always read correctly. One of: Detect, Day first (31/03/2024), Month first (03/31/2024), Year first (24/03/31) | Detect |
+| Lines above the header in Bank | Bank exports often start with the account name and period. Number, from 0 to 100 | 0 |
+| Lines above the header in Books | Number, from 0 to 100 | 0 |
+| Sheet in Excel file Bank | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file Books | Text. Accepts {{variables}}. |  |
+
+### Vendor or customer statement
+
+Search name: `vendor-statement-reconciliation` · runs on the device · updates as you type
+
+Matches the lines of a supplier (or customer) statement with your ledger by document number, after dropping prefixes, punctuation and leading zeros, so "INV-00101" matches "101". Amounts within the tolerance are matched; the same invoice with a different amount is listed under Differences, the disputes to raise.
+
+1. Paste or choose the statement and your ledger export.
+2. Check the key columns found (invoice or document number) and the tolerance (1.00 by default).
+3. Payments without an invoice number are matched on amount; payments covering several invoices are suggested.
+4. Read Differences and the two "Only in" tabs: invoices you have not booked, or the supplier has not.
+
+Example:
+
+```
+in:  Statement: INV-00103 2310.00 · Ledger: 0103 2130.00
+out: Differences: same key, amount differs, 180.00
+```
+
+- Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.
+- Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.
+- Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.
+- Suggestions (similar keys, small amount differences, several lines adding up to one) are never matched until you accept them: type their numbers, or "all", into Accept suggestions. The download follows your decisions.
+- Large files are matched in a background thread, so the page stays responsive. Everything runs on this device; nothing is uploaded.
+- The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.
+
+Input:
+
+- Statement (CSV): text (csv). Type, paste, drop a file or open one.
+- Ledger (CSV): text (csv). Type, paste, drop a file or open one.
+- Or the statement file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or the ledger file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in Statement | Empty: found from the column names. Several columns: separate them with commas (GSTIN, Invoice number). "-" for none. Text. Accepts {{variables}}. |  |
+| Key column in Ledger | Empty: found from the column names. Give the same number of columns as in Statement. Text. Accepts {{variables}}. |  |
+| Amount column in Statement | Empty: found from the column names. Add or subtract columns with spaces around + and -: "Credit - Debit" or "IGST + CGST + SGST". Text. Accepts {{variables}}. |  |
+| Amount column in Ledger | Empty: found from the column names. Debit and credit columns are found too, as credit minus debit. Text. Accepts {{variables}}. |  |
+| Amounts may differ by | Rounding, bank charges or FX differences. In the currency of the files. Number, from 0 | 1 |
+| or by a percentage | The larger of the two tolerances applies. Number, from 0 to 100 (%) | 0 % |
+| Compare dates | On or off | Off |
+| Dates may differ by | Clearing delays: a cheque written on the 28th may reach the bank on the 2nd. Number, from 0 to 366 (days) | 7 days |
+| Date column in Statement | Text. Accepts {{variables}}. |  |
+| Date column in Ledger | Text. Accepts {{variables}}. |  |
+| Signs | Money in is + on a bank statement but often a debit in the books. Detect tries both and keeps the one that matches more rows. One of: Detect, Same in both files, Opposite: Ledger has the reverse sign, Ignore signs (compare sizes) | Detect |
+| Also match rows without a matching key on amount and date | For rows whose key is empty on one side, such as payments with no invoice number. Without key columns, rows are always matched this way. On or off | On |
+| Lines that may add up to one | Finds 2 up to this many lines on one side whose total equals one line on the other (a deposit of several cheques, one payment for several invoices), within the date window. 0 turns it off. Offered as suggestions. Number, from 0 to 8 | 3 |
+| Add up rows with the same key first | For settlement lines per order, an invoice per tax rate, or stock counted in several bins. On or off | Off |
+| Keys | One of: Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42), Exact, ignoring case and spaces | Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42) |
+| Suggest pairs with similar keys from | Typos and different prefixes or years ("RR/23-24/0451" and "451"). 0 turns it off. Slider from 0 to 100 % similar | 85 % similar |
+| Suggest pairs whose amounts differ by up to | Bank fees taken from a transfer, short payments. 0 turns it off. Number, from 0 | 0 |
+| Accept suggestions | Numbers from the Suggested tab. Accepted pairs move to Matched. Text. Accepts {{variables}}. |  |
+| Reject suggestions | Rejected pairs go back to the unmatched lists. Text. Accepts {{variables}}. |  |
+| Description column in Statement | Used to choose between rows with the same amount. "-" for none. Text. Accepts {{variables}}. |  |
+| Description column in Ledger | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | ISO dates (2024-03-31) and dates with month names are always read correctly. One of: Detect, Day first (31/03/2024), Month first (03/31/2024), Year first (24/03/31) | Detect |
+| Lines above the header in Statement | Bank exports often start with the account name and period. Number, from 0 to 100 | 0 |
+| Lines above the header in Ledger | Number, from 0 to 100 | 0 |
+| Sheet in Excel file Statement | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file Ledger | Text. Accepts {{variables}}. |  |
+
+### GSTR-2B vs purchase register (India)
+
+Search name: `gstr-2b-reconciliation` · runs on the device · updates as you type
+
+Matches the GSTR-2B download (or 2A) with your purchase register by supplier GSTIN and invoice number, comparing the tax (IGST + CGST + SGST). Invoices only in your register are input tax credit at risk until the supplier files them; invoices only in 2B are missing from your books.
+
+1. Download GSTR-2B as Excel from the GST portal, open the B2B sheet and choose it here (set the sheet and the lines above the header, as the portal file has title rows).
+2. Choose your purchase register. GSTIN, invoice number and tax columns are found from their names; name them if not.
+3. Invoice numbers are compared without prefixes, punctuation and leading zeros; similar numbers ("RR/23-24/0451" and "451") are suggested.
+4. Register lines of one invoice (one per tax rate) are added up first. Download the workbook with matched, differences and the two "only in" lists.
+
+Example:
+
+```
+in:  2B: 07AAGFF2194N1Z1 FK0099812 tax 450.00 · Register: same GSTIN and bill, IGST 405
+out: Differences: 45.00
+```
+
+- A regional preset of the same engine as the other reconciliations: it only sets the columns and tolerances.
+- Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.
+- Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.
+- Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.
+- Suggestions (similar keys, small amount differences, several lines adding up to one) are never matched until you accept them: type their numbers, or "all", into Accept suggestions. The download follows your decisions.
+- Large files are matched in a background thread, so the page stays responsive. Everything runs on this device; nothing is uploaded.
+- The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.
+
+Input:
+
+- GSTR-2B (CSV): text (csv). Type, paste, drop a file or open one.
+- Register (CSV): text (csv). Type, paste, drop a file or open one.
+- Or the gstr-2b file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or the register file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in GSTR-2B | Empty: found from the column names. Several columns: separate them with commas (GSTIN, Invoice number). "-" for none. Text. Accepts {{variables}}. |  |
+| Key column in Register | Empty: found from the column names. Give the same number of columns as in GSTR-2B. Text. Accepts {{variables}}. |  |
+| Amount column in GSTR-2B | Empty: found from the column names. Add or subtract columns with spaces around + and -: "Credit - Debit" or "IGST + CGST + SGST". Text. Accepts {{variables}}. |  |
+| Amount column in Register | Empty: found from the column names. Debit and credit columns are found too, as credit minus debit. Text. Accepts {{variables}}. |  |
+| Amounts may differ by | Rounding, bank charges or FX differences. In the currency of the files. Number, from 0 | 1 |
+| or by a percentage | The larger of the two tolerances applies. Number, from 0 to 100 (%) | 0 % |
+| Compare dates | On or off | Off |
+| Dates may differ by | Clearing delays: a cheque written on the 28th may reach the bank on the 2nd. Number, from 0 to 366 (days) | 3 days |
+| Date column in GSTR-2B | Text. Accepts {{variables}}. |  |
+| Date column in Register | Text. Accepts {{variables}}. |  |
+| Signs | Money in is + on a bank statement but often a debit in the books. Detect tries both and keeps the one that matches more rows. One of: Detect, Same in both files, Opposite: Register has the reverse sign, Ignore signs (compare sizes) | Same in both files |
+| Also match rows without a matching key on amount and date | For rows whose key is empty on one side, such as payments with no invoice number. Without key columns, rows are always matched this way. On or off | Off |
+| Lines that may add up to one | Finds 2 up to this many lines on one side whose total equals one line on the other (a deposit of several cheques, one payment for several invoices), within the date window. 0 turns it off. Offered as suggestions. Number, from 0 to 8 | 0 |
+| Add up rows with the same key first | For settlement lines per order, an invoice per tax rate, or stock counted in several bins. On or off | On |
+| Keys | One of: Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42), Exact, ignoring case and spaces | Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42) |
+| Suggest pairs with similar keys from | Typos and different prefixes or years ("RR/23-24/0451" and "451"). 0 turns it off. Slider from 0 to 100 % similar | 85 % similar |
+| Suggest pairs whose amounts differ by up to | Bank fees taken from a transfer, short payments. 0 turns it off. Number, from 0 | 0 |
+| Accept suggestions | Numbers from the Suggested tab. Accepted pairs move to Matched. Text. Accepts {{variables}}. |  |
+| Reject suggestions | Rejected pairs go back to the unmatched lists. Text. Accepts {{variables}}. |  |
+| Description column in GSTR-2B | Used to choose between rows with the same amount. "-" for none. Text. Accepts {{variables}}. |  |
+| Description column in Register | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | ISO dates (2024-03-31) and dates with month names are always read correctly. One of: Detect, Day first (31/03/2024), Month first (03/31/2024), Year first (24/03/31) | Detect |
+| Lines above the header in GSTR-2B | Bank exports often start with the account name and period. Number, from 0 to 100 | 0 |
+| Lines above the header in Register | Number, from 0 to 100 | 0 |
+| Sheet in Excel file GSTR-2B | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file Register | Text. Accepts {{variables}}. |  |
+
+### Stock count vs system
+
+Search name: `stock-count-reconciliation` · runs on the device · updates as you type
+
+Adds up the counted quantity per SKU (from several bins or count sheets) and compares it with the quantity on hand in the system. Variances, items not counted and items counted but not in the system each get their own tab.
+
+1. Paste or choose the count sheet and the system export.
+2. Check the SKU and quantity columns found.
+3. Set a tolerance in units if small differences are acceptable.
+4. Download the workbook; Variances shows count minus system.
+
+Example:
+
+```
+in:  Count: A-100 24 (B1) + 6 (B7) · System: A-100 30
+out: Matched
+```
+
+- Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.
+- Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.
+- Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.
+- Suggestions (similar keys, small amount differences, several lines adding up to one) are never matched until you accept them: type their numbers, or "all", into Accept suggestions. The download follows your decisions.
+- Large files are matched in a background thread, so the page stays responsive. Everything runs on this device; nothing is uploaded.
+- The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.
+
+Input:
+
+- Count (CSV): text (csv). Type, paste, drop a file or open one.
+- System (CSV): text (csv). Type, paste, drop a file or open one.
+- Or the count file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or the system file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in Count | Empty: found from the column names. Several columns: separate them with commas (GSTIN, Invoice number). "-" for none. Text. Accepts {{variables}}. |  |
+| Key column in System | Empty: found from the column names. Give the same number of columns as in Count. Text. Accepts {{variables}}. |  |
+| Quantity column in Count | Empty: found from the column names. Add or subtract columns with spaces around + and -: "Credit - Debit" or "IGST + CGST + SGST". Text. Accepts {{variables}}. |  |
+| Quantity column in System | Empty: found from the column names. Debit and credit columns are found too, as credit minus debit. Text. Accepts {{variables}}. |  |
+| Amounts may differ by | Rounding, bank charges or FX differences. In the currency of the files. Number, from 0 (units) | 0 units |
+| or by a percentage | The larger of the two tolerances applies. Number, from 0 to 100 (%) | 0 % |
+| Compare dates | On or off | Off |
+| Dates may differ by | Clearing delays: a cheque written on the 28th may reach the bank on the 2nd. Number, from 0 to 366 (days) | 0 days |
+| Date column in Count | Text. Accepts {{variables}}. |  |
+| Date column in System | Text. Accepts {{variables}}. |  |
+| Signs | Money in is + on a bank statement but often a debit in the books. Detect tries both and keeps the one that matches more rows. One of: Detect, Same in both files, Opposite: System has the reverse sign, Ignore signs (compare sizes) | Same in both files |
+| Also match rows without a matching key on amount and date | For rows whose key is empty on one side, such as payments with no invoice number. Without key columns, rows are always matched this way. On or off | Off |
+| Lines that may add up to one | Finds 2 up to this many lines on one side whose total equals one line on the other (a deposit of several cheques, one payment for several invoices), within the date window. 0 turns it off. Offered as suggestions. Number, from 0 to 8 | 0 |
+| Add up rows with the same key first | For settlement lines per order, an invoice per tax rate, or stock counted in several bins. On or off | On |
+| Keys | One of: Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42), Exact, ignoring case and spaces | Exact, ignoring case and spaces |
+| Suggest pairs with similar keys from | Typos and different prefixes or years ("RR/23-24/0451" and "451"). 0 turns it off. Slider from 0 to 100 % similar | 0 % similar |
+| Suggest pairs whose amounts differ by up to | Bank fees taken from a transfer, short payments. 0 turns it off. Number, from 0 (units) | 0 units |
+| Accept suggestions | Numbers from the Suggested tab. Accepted pairs move to Matched. Text. Accepts {{variables}}. |  |
+| Reject suggestions | Rejected pairs go back to the unmatched lists. Text. Accepts {{variables}}. |  |
+| Description column in Count | Used to choose between rows with the same amount. "-" for none. Text. Accepts {{variables}}. |  |
+| Description column in System | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | ISO dates (2024-03-31) and dates with month names are always read correctly. One of: Detect, Day first (31/03/2024), Month first (03/31/2024), Year first (24/03/31) | Detect |
+| Lines above the header in Count | Bank exports often start with the account name and period. Number, from 0 to 100 | 0 |
+| Lines above the header in System | Number, from 0 to 100 | 0 |
+| Sheet in Excel file Count | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file System | Text. Accepts {{variables}}. |  |
+
+### Marketplace settlement vs orders
+
+Search name: `marketplace-settlement-reconciliation` · runs on the device · updates as you type
+
+Adds up the settlement lines of each order (principal, commission, fees) and compares the net with your order total. Orders never paid out, payouts with no order, and the fee taken from each order are listed.
+
+1. Paste or choose the settlement report and your order export.
+2. Check the order ID and amount columns found.
+3. Set a percentage tolerance for expected fees, or keep 0 to see every fee under Differences.
+4. Download the workbook.
+
+Example:
+
+```
+in:  Settlement 402-111: 59.99 - 9.00 - 3.50 · Order 402-111: 59.99
+out: Differences: -12.50
+```
+
+- Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.
+- Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.
+- Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.
+- Suggestions (similar keys, small amount differences, several lines adding up to one) are never matched until you accept them: type their numbers, or "all", into Accept suggestions. The download follows your decisions.
+- Large files are matched in a background thread, so the page stays responsive. Everything runs on this device; nothing is uploaded.
+- The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.
+
+Input:
+
+- Settlement (CSV): text (csv). Type, paste, drop a file or open one.
+- Orders (CSV): text (csv). Type, paste, drop a file or open one.
+- Or the settlement file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or the orders file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in Settlement | Empty: found from the column names. Several columns: separate them with commas (GSTIN, Invoice number). "-" for none. Text. Accepts {{variables}}. |  |
+| Key column in Orders | Empty: found from the column names. Give the same number of columns as in Settlement. Text. Accepts {{variables}}. |  |
+| Amount column in Settlement | Empty: found from the column names. Add or subtract columns with spaces around + and -: "Credit - Debit" or "IGST + CGST + SGST". Text. Accepts {{variables}}. |  |
+| Amount column in Orders | Empty: found from the column names. Debit and credit columns are found too, as credit minus debit. Text. Accepts {{variables}}. |  |
+| Amounts may differ by | Rounding, bank charges or FX differences. In the currency of the files. Number, from 0 | 0 |
+| or by a percentage | The larger of the two tolerances applies. Number, from 0 to 100 (%) | 0 % |
+| Compare dates | On or off | Off |
+| Dates may differ by | Clearing delays: a cheque written on the 28th may reach the bank on the 2nd. Number, from 0 to 366 (days) | 7 days |
+| Date column in Settlement | Text. Accepts {{variables}}. |  |
+| Date column in Orders | Text. Accepts {{variables}}. |  |
+| Signs | Money in is + on a bank statement but often a debit in the books. Detect tries both and keeps the one that matches more rows. One of: Detect, Same in both files, Opposite: Orders has the reverse sign, Ignore signs (compare sizes) | Same in both files |
+| Also match rows without a matching key on amount and date | For rows whose key is empty on one side, such as payments with no invoice number. Without key columns, rows are always matched this way. On or off | Off |
+| Lines that may add up to one | Finds 2 up to this many lines on one side whose total equals one line on the other (a deposit of several cheques, one payment for several invoices), within the date window. 0 turns it off. Offered as suggestions. Number, from 0 to 8 | 0 |
+| Add up rows with the same key first | For settlement lines per order, an invoice per tax rate, or stock counted in several bins. On or off | On |
+| Keys | One of: Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42), Exact, ignoring case and spaces | Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42) |
+| Suggest pairs with similar keys from | Typos and different prefixes or years ("RR/23-24/0451" and "451"). 0 turns it off. Slider from 0 to 100 % similar | 0 % similar |
+| Suggest pairs whose amounts differ by up to | Bank fees taken from a transfer, short payments. 0 turns it off. Number, from 0 | 0 |
+| Accept suggestions | Numbers from the Suggested tab. Accepted pairs move to Matched. Text. Accepts {{variables}}. |  |
+| Reject suggestions | Rejected pairs go back to the unmatched lists. Text. Accepts {{variables}}. |  |
+| Description column in Settlement | Used to choose between rows with the same amount. "-" for none. Text. Accepts {{variables}}. |  |
+| Description column in Orders | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | ISO dates (2024-03-31) and dates with month names are always read correctly. One of: Detect, Day first (31/03/2024), Month first (03/31/2024), Year first (24/03/31) | Detect |
+| Lines above the header in Settlement | Bank exports often start with the account name and period. Number, from 0 to 100 | 0 |
+| Lines above the header in Orders | Number, from 0 to 100 | 0 |
+| Sheet in Excel file Settlement | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file Orders | Text. Accepts {{variables}}. |  |
+
+### Reconcile two tables
+
+Search name: `reconcile-tables` · runs on the device · updates as you type
+
+The general form of the reconcile engine: rows are paired on a key column (when there is one), then on amount within a tolerance and date within a window. Several rows that add up to one can be suggested. Every outcome gets its own tab and its own sheet in the download.
+
+1. Paste or choose the two files.
+2. Name the key, amount and date columns, or let them be found from the names.
+3. Set the tolerance and the date window.
+4. Review suggestions, then download.
+
+Example:
+
+```
+in:  A: 1002 99.90 · B: 1002 99.00
+out: Differences: same key, amount differs, 0.90
+```
+
+- Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.
+- Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.
+- Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.
+- Suggestions (similar keys, small amount differences, several lines adding up to one) are never matched until you accept them: type their numbers, or "all", into Accept suggestions. The download follows your decisions.
+- Large files are matched in a background thread, so the page stays responsive. Everything runs on this device; nothing is uploaded.
+- The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.
+
+Input:
+
+- A (CSV): text (csv). Type, paste, drop a file or open one.
+- B (CSV): text (csv). Type, paste, drop a file or open one.
+- Or the a file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or the b file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in A | Empty: found from the column names. Several columns: separate them with commas (GSTIN, Invoice number). "-" for none. Text. Accepts {{variables}}. |  |
+| Key column in B | Empty: found from the column names. Give the same number of columns as in A. Text. Accepts {{variables}}. |  |
+| Amount column in A | Empty: found from the column names. Add or subtract columns with spaces around + and -: "Credit - Debit" or "IGST + CGST + SGST". Text. Accepts {{variables}}. |  |
+| Amount column in B | Empty: found from the column names. Debit and credit columns are found too, as credit minus debit. Text. Accepts {{variables}}. |  |
+| Amounts may differ by | Rounding, bank charges or FX differences. In the currency of the files. Number, from 0 | 0 |
+| or by a percentage | The larger of the two tolerances applies. Number, from 0 to 100 (%) | 0 % |
+| Compare dates | On or off | On |
+| Dates may differ by | Clearing delays: a cheque written on the 28th may reach the bank on the 2nd. Number, from 0 to 366 (days) | 3 days |
+| Date column in A | Text. Accepts {{variables}}. |  |
+| Date column in B | Text. Accepts {{variables}}. |  |
+| Signs | Money in is + on a bank statement but often a debit in the books. Detect tries both and keeps the one that matches more rows. One of: Detect, Same in both files, Opposite: B has the reverse sign, Ignore signs (compare sizes) | Detect |
+| Also match rows without a matching key on amount and date | For rows whose key is empty on one side, such as payments with no invoice number. Without key columns, rows are always matched this way. On or off | On |
+| Lines that may add up to one | Finds 2 up to this many lines on one side whose total equals one line on the other (a deposit of several cheques, one payment for several invoices), within the date window. 0 turns it off. Offered as suggestions. Number, from 0 to 8 | 0 |
+| Add up rows with the same key first | For settlement lines per order, an invoice per tax rate, or stock counted in several bins. On or off | Off |
+| Keys | One of: Document numbers: ignore prefixes, punctuation and leading zeros (INV-00042 = 42), Exact, ignoring case and spaces | Exact, ignoring case and spaces |
+| Suggest pairs with similar keys from | Typos and different prefixes or years ("RR/23-24/0451" and "451"). 0 turns it off. Slider from 0 to 100 % similar | 90 % similar |
+| Suggest pairs whose amounts differ by up to | Bank fees taken from a transfer, short payments. 0 turns it off. Number, from 0 | 0 |
+| Accept suggestions | Numbers from the Suggested tab. Accepted pairs move to Matched. Text. Accepts {{variables}}. |  |
+| Reject suggestions | Rejected pairs go back to the unmatched lists. Text. Accepts {{variables}}. |  |
+| Description column in A | Used to choose between rows with the same amount. "-" for none. Text. Accepts {{variables}}. |  |
+| Description column in B | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | ISO dates (2024-03-31) and dates with month names are always read correctly. One of: Detect, Day first (31/03/2024), Month first (03/31/2024), Year first (24/03/31) | Detect |
+| Lines above the header in A | Bank exports often start with the account name and period. Number, from 0 to 100 | 0 |
+| Lines above the header in B | Number, from 0 to 100 | 0 |
+| Sheet in Excel file A | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file B | Text. Accepts {{variables}}. |  |
+
+### Fuzzy match two lists
+
+Search name: `fuzzy-match` · runs on the device · updates as you type
+
+Pairs the rows of two lists whose names are the same or nearly the same: "Acme Inc." and "ACME INC", "Umbrella Corp" and "Umbrela Corporation". Exact matches after normalising are paired at once; similar ones are suggested with a score for you to accept or reject.
+
+1. Paste or choose list A and list B (CSV or Excel).
+2. Name the column to compare in each. Several columns (first name, last name) are joined with a space.
+3. Set the lowest similarity to suggest. 85 catches typos and abbreviations; lower finds more but with more wrong pairs.
+4. Read the Suggested tab, then type the numbers to accept or reject, or "all". Download the workbook, or list A with its matches.
+
+Example:
+
+```
+in:  A: Umbrella Corp · B: Umbrela Corporation
+out: Suggestion 1, score 94 (with legal suffixes ignored)
+```
+
+- Normalising: case, accents, punctuation and word order are ignored ("Wayne Enterprises" = "Enterprises Wayne"); with "Ignore legal suffixes", Inc, Ltd, LLC, GmbH, Pvt and the like are dropped too.
+- The score is a token-sort similarity from 0 to 100: 100 minus the edit distance as a share of the longer text, after sorting the words.
+- Candidates are found through shared three-letter pieces, so 100,000 rows on each side are matched without comparing every pair. Large files run in a background thread.
+- Each row of B is used once unless you turn that off; then B works as a lookup table, as VLOOKUP does.
+
+Input:
+
+- List A (CSV): text (csv). Type, paste, drop a file or open one.
+- List B (CSV): text (csv). Type, paste, drop a file or open one.
+- Or file A: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+- Or file B: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Column to compare in A | Name or number from 1. Several: separate with commas; they are joined with a space. Text. Accepts {{variables}}. | company |
+| Column to compare in B | Text. Accepts {{variables}}. | name |
+| Suggest pairs from | Slider from 50 to 100 % similar | 85 % similar |
+| Ignore legal suffixes (Inc, Ltd, GmbH) | On or off | On |
+| Use each row of B once | On or off | On |
+| Accept suggestions scoring at least | 100 accepts none on its own: you review them all. Number, from 50 to 100 | 100 |
+| Accept suggestions | Text. Accepts {{variables}}. |  |
+| Reject suggestions | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file A | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file B | Text. Accepts {{variables}}. |  |
+
+### Fuzzy dedupe and cluster
+
+Search name: `fuzzy-dedupe` · runs on the device · updates as you type
+
+Groups the spellings in a column that are probably the same thing into clusters, each with a representative (the most common spelling), and adds a cluster number to every row. Nothing is merged until you choose: review the clusters, keep apart the ones that are wrong, then download.
+
+1. Paste a CSV or choose a CSV or Excel file, and name the column (or columns) to compare.
+2. Choose a method. Similarity finds typos and abbreviations; Fingerprint only groups values that differ in case, punctuation or word order.
+3. Read the Clusters tab. Type the numbers of clusters that are not duplicates into "Keep apart".
+4. Download the rows with Cluster, Cluster size and Representative columns, or turn on "Replace with the representative".
+
+Example:
+
+```
+in:  Acme Inc. · ACME Inc · Acme Incorporated · Initech · Inittech
+out: Cluster 1: Acme Inc. (3 spellings), cluster 2: Initech (2)
+```
+
+- Methods, as in OpenRefine: Fingerprint (key collision: case, accents, punctuation, word order and repeated words ignored), N-gram (letter pairs: also catches spacing such as "Mc Donald"), Phonetic (Soundex of each word: "Smith" and "Smyth") and Similarity (fingerprint, then token-sort similarity at or above the threshold).
+- Clusters are built transitively: if A is like B and B like C, all three are one cluster. The Similarity column shows how close each spelling is to the representative, so a loose chain stands out.
+- For 100,000 rows only the distinct spellings are compared, through shared three-letter pieces, in a background thread.
+
+Input:
+
+- CSV: text (csv). Type, paste, drop a file or open one.
+- Or a CSV or Excel file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Column to compare | Name or number from 1. Several (name, city): separate with commas; they are joined with a space. Text. Accepts {{variables}}. | company |
+| Method | One of: Similarity (typos and abbreviations), Fingerprint (case, punctuation, word order), N-gram (spacing and small typos), Phonetic (sounds alike) | Similarity (typos and abbreviations) |
+| Similar from | Slider from 50 to 100 % | 85 % |
+| Ignore legal suffixes (Inc, Ltd, GmbH) | On or off | On |
+| Keep apart | Clusters that are not duplicates after all. Their spellings get numbers of their own (3.1, 3.2). Text. Accepts {{variables}}. |  |
+| Replace with the representative | Writes the representative into the compared column instead of adding a column. Only with one compared column. On or off | Off |
+| Sheet in an Excel file | Text. Accepts {{variables}}. |  |
 
 ## Smart JSON Diff
 
