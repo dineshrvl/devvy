@@ -1,0 +1,143 @@
+import { defineTool, type OptionSpec, type RunContext } from '~/core/types';
+
+const run = (name: 'runBdp' | 'runTcpThroughput' | 'runWindow' | 'runDelay' | 'runTransfer' | 'runOverhead' | 'runFragmentation') =>
+  async (ctx: RunContext) => (await import('./_linkRun'))[name](ctx);
+
+const RATE_CHOICES = [{ value: 'bps', label: 'bit/s' }, { value: 'kbps', label: 'kbit/s' }, { value: 'mbps', label: 'Mbit/s' }, { value: 'gbps', label: 'Gbit/s' }];
+const rate = (def: number, unit = 'mbps', id = 'rate', label = 'Link rate'): OptionSpec[] => [
+  { id, label, kind: 'number', default: def, min: 0 },
+  { id: `${id}Unit`, label: 'Rate unit', kind: 'select', default: unit, choices: RATE_CHOICES },
+];
+const rtt = (def: number): OptionSpec => ({ id: 'rtt', label: 'Round-trip time', kind: 'number', default: def, min: 0, unit: 'ms' });
+
+// Stack presets are listed here (small) so the option list does not load the run module.
+const PRESETS = [
+  ['tcp4', 'TCP / IPv4 / Ethernet'], ['tcp4ts', 'TCP with timestamps / IPv4 / Ethernet'], ['tcp6', 'TCP / IPv6 / Ethernet'], ['udp4vlan', 'UDP / IPv4 / VLAN / Ethernet'],
+  ['gtpu', 'GTP-U tunnel (4G S1-U, S5)'], ['gtpu5g', 'GTP-U tunnel (5G N3) with PDU session container'], ['vxlan', 'VXLAN'], ['ipsec', 'IPsec tunnel, AES-GCM'],
+  ['ipsecnat', 'IPsec tunnel with NAT traversal'], ['ipseccbc', 'IPsec tunnel, AES-CBC + SHA-1'], ['gre', 'GRE'], ['wireguard', 'WireGuard'], ['mpls', 'MPLS L3VPN (two labels)'],
+  ['pppoe', 'PPPoE'], ['custom', 'Custom'],
+].map(([value, label]) => ({ value, label }));
+
+export default defineTool({
+  id: 'link-calculators', name: 'Link & Transport Calculators', category: 'devops', icon: 'Cable',
+  description: 'Bandwidth-delay product, TCP throughput (window, link and loss limits), window sizing, delay budgets, transfer times, protocol overhead per stack and IP fragmentation.',
+  keywords: ['network', 'networking', 'tcp', 'throughput', 'latency', 'bandwidth', 'rtt', 'mtu', 'mss', 'overhead', 'satellite', 'wan'],
+  help: {
+    summary: 'Calculators for sizing links and predicting what TCP and UDP will get out of them. Every formula is cited in the result hints and in the notes of each mode.',
+    notes: ['Rates are in bits per second with decimal prefixes (1 Mbit/s = 1,000,000 bit/s). Sizes in bytes; kB and MB are decimal, KiB and MiB binary.',
+      'For plain unit conversion between bit/s and byte/s use the Data rate mode of the Unit Converter.'],
+  },
+  modes: [
+    { id: 'bandwidth-delay-product', name: 'Bandwidth-delay product',
+      description: 'How much data is in flight on a link, and the TCP window needed to fill it.',
+      help: {
+        summary: 'The bandwidth-delay product (BDP) is the amount of data a link holds in flight: rate × round-trip time. A TCP window (and the socket buffers behind it) smaller than the BDP cannot fill the link. It also gives the window scale shift needed (RFC 7323).',
+        example: { input: '44.21 Mbit/s (T3), 25 ms', output: 'BDP: 1,105,250 bits = 138,156 bytes', note: 'RFC 6349 Table 3.3.1.' },
+        notes: ['BDP = RTT × bottleneck bandwidth; minimum window = BDP / 8 (RFC 6349 3.3.1).', 'Use the round trip including queuing delay under load if you know it, not only the idle ping time.'],
+      },
+      keywords: ['bdp', 'tcp window', 'long fat network', 'lfn', 'window scaling', 'buffer size'],
+      options: [...rate(1000), rtt(40)],
+      run: run('runBdp') },
+    { id: 'tcp-throughput', name: 'TCP throughput',
+      description: 'Expected TCP throughput from link rate, RTT, window, MSS and loss: the smallest of the link, window and loss limits.',
+      help: {
+        summary: 'Predicts the throughput of one TCP connection as the smallest of three limits: the link (full-size segments after header overhead, RFC 6349 4.1.1), the window (window × 8 / RTT) and packet loss. Loss is shown with two published models: Mathis et al. 1997 (congestion avoidance only) and Padhye et al. 1998 (adds retransmission timeouts).',
+        example: { input: '100 Mbit/s Ethernet, MTU 1500, no loss, large window', output: 'Link limit: 94.9 Mbit/s (8,127 frames/s × 1,460 bytes)', note: 'RFC 6349 4.1.1.' },
+        notes: [
+          'Mathis: BW = (MSS / RTT) × C / √p, with C = √(3/2) ≈ 1.22, or √(3/4) ≈ 0.87 with delayed ACKs. It models Reno-style congestion avoidance with random loss; it overestimates when timeouts are common.',
+          'Padhye (PFTK) adds timeouts: B = min(Wmax/RTT, 1 / (RTT√(2bp/3) + T0·min(1, 3√(3bp/8))·p·(1 + 32p²))).',
+          'Both models describe loss-based Reno/NewReno. CUBIC is faster on high-BDP paths at low loss, and BBR does not react to random loss the same way, so treat the loss limits as conservative for those.',
+          'The link limit counts 38 bytes of Ethernet per frame (header, FCS, preamble, gap); choose No layer 2 for a link that is rated at layer 3.',
+        ],
+      },
+      keywords: ['mathis', 'padhye', 'tcp model', 'loss throughput', 'single stream', 'satellite tcp', 'goodput'],
+      options: [...rate(100), rtt(50),
+        { id: 'loss', label: 'Packet loss', kind: 'number', default: 0.1, min: 0, max: 100, step: 0.01, unit: '%' },
+        { id: 'mtu', label: 'MTU', kind: 'number', default: 1500, min: 68, unit: 'bytes' },
+        { id: 'window', label: 'Receive window', kind: 'number', default: 4, min: 0 },
+        { id: 'windowUnit', label: 'Window unit', kind: 'select', default: 'mib', choices: [{ value: 'b', label: 'bytes' }, { value: 'kib', label: 'KiB' }, { value: 'mib', label: 'MiB' }, { value: 'kb', label: 'kB' }, { value: 'mb', label: 'MB' }] },
+        { id: 'ip', label: 'IP version', kind: 'select', default: 'ipv4', choices: [{ value: 'ipv4', label: 'IPv4' }, { value: 'ipv6', label: 'IPv6' }] },
+        { id: 'timestamps', label: 'TCP timestamps (12 more bytes per segment)', kind: 'toggle', default: false },
+        { id: 'delayedAck', label: 'Delayed ACKs (b = 2)', kind: 'toggle', default: false },
+        { id: 'rto', label: 'Retransmission timeout T0', kind: 'number', default: 1000, min: 1, unit: 'ms', help: 'RFC 6298 sets a minimum of 1 s; Linux uses 200 ms.' },
+        { id: 'l2', label: 'Layer 2', kind: 'select', default: 'eth', choices: [{ value: 'eth', label: 'Ethernet (38 bytes per frame on the wire)' }, { value: 'none', label: 'No layer 2 (rate is at layer 3)' }] }],
+      run: run('runTcpThroughput') },
+    { id: 'tcp-window-size', name: 'Window for a target rate',
+      description: 'The TCP window and buffer size needed to reach a target rate over a given RTT.',
+      help: {
+        summary: 'Works out the TCP window (and so the socket buffer) one connection needs to reach a target rate at a given round-trip time, the window scale shift, and the highest loss rate at which a Reno-style connection could still reach it (Mathis).',
+        example: { input: '100 Mbit/s target, 600 ms (geostationary satellite)', output: 'Window needed: 7.5 MB' },
+        notes: ['Window = rate × RTT / 8 (RFC 6349 3.3.1).', 'Both ends must allow the window: the receiver advertises it, the sender needs as much send buffer.'],
+      },
+      keywords: ['rwnd', 'socket buffer', 'tcp_rmem', 'window scale', 'buffer tuning'],
+      options: [...rate(100, 'mbps', 'target', 'Target rate'), rtt(600), { id: 'mss', label: 'MSS', kind: 'number', default: 1460, min: 1, unit: 'bytes' }],
+      run: run('runWindow') },
+    { id: 'network-delay', name: 'Delay budget',
+      description: 'Serialisation, propagation, queuing and processing delay of a packet over a path.',
+      help: {
+        summary: 'Adds up the parts of one-way delay: serialisation (putting the bits on each link), propagation (distance at the speed of the medium), queuing (bytes waiting ahead) and processing per hop.',
+        example: { input: '1500 bytes, 10 Mbit/s, 1000 km of fibre', output: 'Serialisation 1.2 ms, propagation 4.9 ms' },
+        notes: ['Serialisation = size × 8 / rate; propagation = distance / (velocity factor × c); queuing = bytes ahead × 8 / rate.', 'Each link is store-and-forward, so serialisation is counted once per link. All links are taken at the same rate.', 'Light in standard single-mode fibre travels at about c / 1.468, close to 4.9 µs per km.'],
+      },
+      keywords: ['latency', 'serialization delay', 'propagation delay', 'queuing delay', 'one way delay', 'fiber latency'],
+      options: [{ id: 'size', label: 'Packet size', kind: 'number', default: 1500, min: 1, unit: 'bytes' }, ...rate(10),
+        { id: 'distance', label: 'Distance', kind: 'number', default: 1000, min: 0, unit: 'km' },
+        { id: 'medium', label: 'Medium', kind: 'select', default: 'fibre', choices: [{ value: 'fibre', label: 'Optical fibre (c / 1.468)' }, { value: 'copper', label: 'Twisted pair (0.64 c)' }, { value: 'coax', label: 'Coax (0.66 c)' }, { value: 'radio', label: 'Radio or free space (c)' }, { value: 'custom', label: 'Custom velocity factor' }] },
+        { id: 'vf', label: 'Velocity factor', kind: 'number', default: 0.67, min: 0.01, max: 1, step: 0.01, showIf: (o) => o.medium === 'custom' },
+        { id: 'queue', label: 'Bytes queued ahead', kind: 'number', default: 0, min: 0, unit: 'bytes' },
+        { id: 'hops', label: 'Links (store-and-forward)', kind: 'number', default: 1, min: 1, step: 1 },
+        { id: 'proc', label: 'Processing per hop', kind: 'number', default: 0, min: 0, unit: 'µs' }],
+      run: run('runDelay') },
+    { id: 'transfer-time', name: 'Transfer time',
+      description: 'How long a file takes over a link, with protocol efficiency, connection set-up and TCP slow start.',
+      help: {
+        summary: 'Estimates how long a file takes to transfer: the time at the steady rate (link rate × protocol efficiency, or the window limit), plus connection set-up round trips and TCP slow start from an initial window of 10 segments. It assumes no loss.',
+        example: { input: '100 MB at 94.9 Mbit/s goodput', output: 'About 8.4 s at the steady rate', note: 'RFC 6349 4.1.2 uses the same "ideal transfer time".' },
+        notes: ['Efficiency is the share of the link rate that carries your data. Full-size TCP/IPv4 over Ethernet is 94.9 % (1460 / 1538); work out other stacks with Protocol overhead.', 'Slow start adds about log2(BDP / initial window) round trips; on long paths it dominates small transfers.', 'Loss slows TCP further; use TCP throughput for a loss-limited rate and put it in as the link rate with 100 % efficiency.'],
+      },
+      keywords: ['download time', 'upload time', 'file transfer', 'how long', 'data transfer time'],
+      options: [{ id: 'size', label: 'File size', kind: 'number', default: 1, min: 0 },
+        { id: 'sizeUnit', label: 'Size unit', kind: 'select', default: 'gb', choices: [{ value: 'b', label: 'bytes' }, { value: 'kb', label: 'kB' }, { value: 'mb', label: 'MB' }, { value: 'gb', label: 'GB' }, { value: 'tb', label: 'TB' }, { value: 'kib', label: 'KiB' }, { value: 'mib', label: 'MiB' }, { value: 'gib', label: 'GiB' }, { value: 'tib', label: 'TiB' }] },
+        ...rate(100), rtt(50),
+        { id: 'efficiency', label: 'Protocol efficiency', kind: 'number', default: 94.9, min: 1, max: 100, step: 0.1, unit: '%' },
+        { id: 'window', label: 'Window limit (0 for none)', kind: 'number', default: 0, min: 0, unit: 'KiB' },
+        { id: 'setup', label: 'Connection set-up', kind: 'select', default: 'tls13', choices: [{ value: 'none', label: 'None (already connected)' }, { value: 'tcp', label: 'TCP handshake (1 RTT)' }, { value: 'tls13', label: 'TCP + TLS 1.3 (2 RTT)' }, { value: 'tls12', label: 'TCP + TLS 1.2 (3 RTT)' }] }],
+      run: run('runTransfer') },
+    { id: 'protocol-overhead', name: 'Protocol overhead and MTU',
+      description: 'Header overhead of a protocol stack (Ethernet, VLAN, MPLS, IPv4, IPv6, UDP, TCP, GRE, IPsec, VXLAN, GTP-U, WireGuard): MSS, tunnel MTU, efficiency and goodput.',
+      help: {
+        summary: 'Builds a packet through a stack of protocols, outermost first, and shows what each layer adds, the largest payload (the MSS to clamp to) that fits the link MTU, the tunnel MTU, and the efficiency and goodput at full size and for a payload size you choose. IPsec and WireGuard padding is worked out per packet.',
+        steps: ['Pick a preset, or Custom and type the layers outermost first: eth vlan ipv4 udp gtpu ipv4 tcp.', 'Set the MTU of the outer link (1500 for standard Ethernet) and its rate.', 'Read the largest payload (MSS), the inner MTU and the efficiency.'],
+        example: { input: 'eth ipv4 udp vxlan ethi ipv4 tcp, MTU 1500', output: 'Largest payload: 1410 bytes; inner MTU 1450 (VXLAN adds 50 bytes, RFC 7348)' },
+        notes: [
+          'Layers: eth, vlan, qinq, mpls, pppoe, ipv4, ipv6, udp, tcp, tcpts, gre, grekey, vxlan, ethi (inner Ethernet without FCS), gtpu, gtpu5g, esp-gcm, esp-cbc-sha1, esp-cbc-sha256, wireguard.',
+          'The MTU counts from the first layer inside the Ethernet header: VLAN tags make the frame longer, MPLS labels and PPPoE eat into the 1500 bytes.',
+          'IPsec tunnel mode is "ipv4 esp-gcm ipv4": put the outer IP header in the stack yourself. Add "udp" before ESP for NAT traversal (RFC 3948).',
+          'IP options, IPv6 extension headers and TCP options other than timestamps are not counted.',
+        ],
+      },
+      keywords: ['encapsulation overhead', 'mss clamping', 'tunnel mtu', 'gtp-u overhead', 'vxlan overhead', 'ipsec overhead', 'esp overhead', 'header overhead', 'goodput', 'efficiency', 'wireguard mtu'],
+      options: [{ id: 'preset', label: 'Stack', kind: 'select', default: 'gtpu', choices: PRESETS },
+        { id: 'stack', label: 'Layers, outermost first', kind: 'text', default: 'eth vlan ipv4 udp gtpu ipv4 tcp', showIf: (o) => o.preset === 'custom' },
+        { id: 'mtu', label: 'Link MTU', kind: 'number', default: 1500, min: 68, unit: 'bytes' },
+        ...rate(1, 'gbps'),
+        { id: 'payload', label: 'Also show for payload size', kind: 'number', default: 200, min: 0, unit: 'bytes' },
+        { id: 'wire', label: 'Count Ethernet preamble and gap (20 bytes)', kind: 'toggle', default: true }],
+      run: run('runOverhead') },
+    { id: 'ip-fragmentation', name: 'IP fragmentation',
+      description: 'How an IPv4 or IPv6 packet is split into fragments for a smaller MTU: offsets, sizes and flags.',
+      help: {
+        summary: 'Splits a packet into the fragments a router (IPv4) or the sender (IPv6) would make for a smaller MTU, with the fragment offset in 8-byte units, each length and the More Fragments flag.',
+        example: { input: 'IPv4, 4000-byte packet (20-byte header), MTU 1500', output: '3 fragments: 1500 (offset 0), 1500 (offset 185), 1040 (offset 370)' },
+        notes: ['Every fragment but the last carries a multiple of 8 data bytes (RFC 791 3.2; RFC 8200 4.5).', 'IPv4 with Don\'t Fragment set is dropped and the sender is told the next-hop MTU (RFC 1191).', 'IPv6 fragments carry an 8-byte Fragment header; routers never fragment IPv6.', 'IPv4 options are assumed to be copied into every fragment.'],
+      },
+      keywords: ['fragment offset', 'mtu', 'df bit', 'path mtu', 'fragmentation needed', 'packet too big'],
+      options: [{ id: 'ip', label: 'IP version', kind: 'select', default: 'ipv4', choices: [{ value: 'ipv4', label: 'IPv4' }, { value: 'ipv6', label: 'IPv6' }] },
+        { id: 'length', label: 'Packet total length', kind: 'number', default: 4000, min: 21, unit: 'bytes' },
+        { id: 'mtu', label: 'MTU', kind: 'number', default: 1500, min: 68, unit: 'bytes' },
+        { id: 'ihl', label: 'IPv4 header length', kind: 'number', default: 20, min: 20, max: 60, step: 4, unit: 'bytes', showIf: (o) => o.ip !== 'ipv6' },
+        { id: 'ext', label: 'Unfragmentable extension headers', kind: 'number', default: 0, min: 0, step: 8, unit: 'bytes', showIf: (o) => o.ip === 'ipv6' },
+        { id: 'df', label: 'Don\'t Fragment set', kind: 'toggle', default: false, showIf: (o) => o.ip !== 'ipv6' }],
+      run: run('runFragmentation') },
+  ],
+});

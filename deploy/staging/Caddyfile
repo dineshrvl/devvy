@@ -63,6 +63,7 @@
 	redir /tools/for/backend/ /teams/engineering/#backend permanent
 	redir /tools/for/frontend/ /teams/engineering/#frontend permanent
 	redir /tools/for/devops/ /teams/engineering/#devops permanent
+	redir /tools/for/network/ /teams/engineering/#network permanent
 	redir /tools/for/qa/ /teams/engineering/#qa permanent
 	redir /tools/for/security/ /teams/engineering/#security permanent
 	redir /tools/for/data/ /teams/data-analytics/ permanent

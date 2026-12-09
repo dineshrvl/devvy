@@ -63,7 +63,7 @@ export interface Audience {
 const T = (a: Omit<Audience, 'kind'>): Audience => ({ kind: 'team', ...a });
 const I = (a: Omit<Audience, 'kind'>): Audience => ({ kind: 'industry', ...a });
 
-export const ENGINEERING_GROUPS: FunctionId[] = ['backend', 'frontend', 'devops', 'qa', 'data', 'security'];
+export const ENGINEERING_GROUPS: FunctionId[] = ['backend', 'frontend', 'devops', 'network', 'qa', 'data', 'security'];
 
 export const TEAMS: Audience[] = [
   T({
@@ -209,7 +209,7 @@ export const TEAMS: Audience[] = [
     pain: 'Admins juggle subnets, certificates, passwords and full disks, often on machines that cannot reach the internet.',
     terms: ['it', 'it admin', 'sysadmin', 'sysadmins', 'admin', 'administrator', 'system administrator', 'network', 'networking', 'infrastructure', 'msp'],
     jobs: [
-      { outcome: 'Plan subnets and convert IP ranges', tools: ['subnet-calculator', 'cidr-splitter', 'ip-range-to-cidr', 'ipv6-calculator'] },
+      { outcome: 'Plan subnets and convert IP ranges', tools: ['subnet-calculator', 'vlsm-planner', 'cidr-aggregate', 'cidr-splitter', 'ip-range-to-cidr', 'ipv6-calculator'] },
       { outcome: 'Generate strong passwords, SSH keys, 2FA secrets and Wi-Fi QR codes', tools: ['password-generator', 'ssh-key-generator', 'totp', 'wifi-qr'] },
       { outcome: 'Make a certificate for an internal service and verify a download’s checksum', tools: ['ssl-cert-generator', 'file-hash'] },
       { outcome: 'Trace a suspicious email and open .eml or .msg files safely', tools: ['email-header-analyzer', 'eml-viewer'] },
@@ -524,6 +524,7 @@ const EXTRA: Record<string, AudienceId[]> = {
   'shell-executor': ['it-admin'],
   'cron-manager': ['it-admin'],
   'docker-ui': ['it-admin'],
+  'network-diagnostics': ['it-admin'], 'network-test-results': ['it-admin'], 'pcap-viewer': ['it-admin'], 'packet-tools': ['it-admin'], 'link-calculators': ['it-admin'],
   'database-studio': ['data-analytics'],
   'rest-api-tester': ['data-analytics'],
 };
@@ -638,6 +639,7 @@ export const ROLE_REDIRECTS: Record<FunctionId, string> = {
   backend: '/teams/engineering/#backend',
   frontend: '/teams/engineering/#frontend',
   devops: '/teams/engineering/#devops',
+  network: '/teams/engineering/#network',
   qa: '/teams/engineering/#qa',
   security: '/teams/engineering/#security',
   data: '/teams/data-analytics/',

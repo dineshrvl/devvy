@@ -1,6 +1,6 @@
 # Developer
 
-24 screens, 130 tools. [Back to the index](README.md)
+24 screens, 137 tools. [Back to the index](README.md)
 
 - [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
@@ -2031,7 +2031,7 @@ Input:
 
 ## Network Calculators
 
-IPv4 and IPv6 subnets, CIDR splitting, address ranges, address formats and file permissions.
+IPv4 and IPv6 subnets, VLSM plans, CIDR lists (merge, exclude, overlap, lookup), EUI-64, address formats and file permissions.
 
 ### Subnet
 
@@ -2080,7 +2080,7 @@ out: 10.0.0.0/24
 ```
 
 - Subnet counts are powers of two. Asking for 5 subnets gives 8; asking for 100 hosts gives subnets of 126.
-- All subnets are the same size. Mixed sizes (VLSM) are not calculated: split again on one of the results.
+- All subnets are the same size. For subnets of different sizes use the VLSM planner.
 - The table lists at most the first 4,096 subnets. The Summary gives the true total.
 
 | Option | What it does | Default |
@@ -2163,6 +2163,162 @@ Two of the rows.
 | Option | What it does | Default |
 |---|---|---|
 | Address and prefix | Without a prefix, /64 is used. Text. Accepts {{variables}}. | 2001:db8:85a3::8a2e:370:7334/64 |
+
+### VLSM planner
+
+Search name: `vlsm-planner` · runs on the device · updates as you type
+
+Plans variable-length subnets (VLSM): give a network and the hosts each subnet needs, and it allocates the smallest block that fits each one, largest first, so every block lands on its natural boundary and no space is wasted between them.
+
+1. Enter the network to divide, for example 10.10.0.0/22.
+2. List one subnet per line: a name and the number of hosts it needs.
+3. Read the plan; the Free space tab lists what is left as prefixes.
+
+Example:
+
+```
+in:  192.168.10.0/24
+LAN-A 100
+LAN-B 50
+LAN-C 20
+WAN-1 2
+out: LAN-A 192.168.10.0/25
+LAN-B 192.168.10.128/26
+LAN-C 192.168.10.192/27
+WAN-1 192.168.10.224/31
+```
+
+- Each block holds the hosts plus the network and broadcast addresses (RFC 950), rounded up to a power of two: 100 hosts need a /25 (126 usable).
+- A subnet of 2 hosts gets a /31 point-to-point block (RFC 3021) unless you turn that off; it then gets a /30.
+- Sorting largest first is the standard VLSM method: with power-of-two sizes it never leaves gaps that a later, larger block would need.
+- IPv4 only. IPv6 subnets are normally /64 each; use Split CIDR.
+
+Input:
+
+- Subnets: name and hosts per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Network to divide | Text. Accepts {{variables}}. | 10.20.0.0/24 |
+| Use /31 for 2-host links (RFC 3021) | On or off | On |
+
+### Merge CIDR list
+
+Search name: `cidr-aggregate` · runs on the device · updates as you type
+
+Takes a list of prefixes, single addresses and ranges, IPv4 and IPv6 mixed, and returns the shortest list of prefixes that covers exactly the same addresses: duplicates and prefixes inside others are dropped, and neighbours are joined (route summarisation, aggregation). It also gives the single supernet that would cover them all.
+
+Example:
+
+```
+in:  10.0.0.0/24
+10.0.1.0/24
+10.0.2.0/23
+10.0.1.128/25
+out: 10.0.0.0/22
+```
+
+- The result covers exactly the input, never more. The supernet row is the one prefix that covers everything, and says how many extra addresses that would include.
+- Accepts 10.0.0.0/8, 10.0.0.0 255.0.0.0, a bare address (a /32 or /128), a range 10.0.0.5-10.0.0.9, and several entries per line separated by commas or spaces. # starts a comment.
+- An entry with host bits set (10.0.0.5/24) is read as its network (10.0.0.0/24) and listed under Notes.
+
+Input:
+
+- Prefixes, addresses or ranges: text. Type, paste, drop a file or open one.
+
+### Exclude from CIDR list
+
+Search name: `cidr-exclude` · runs on the device · updates as you type
+
+Subtracts one list of prefixes from another and returns what remains as the fewest prefixes. Use it to write "everything except" rules: an allowlist minus a few blocks, or a VPN route list that leaves out the local networks.
+
+Example:
+
+```
+in:  0.0.0.0/0 minus 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+out: 0.0.0.0/5
+8.0.0.0/7
+11.0.0.0/8
+... (the rest of IPv4 as prefixes)
+```
+
+- Works for IPv4 and IPv6; each family is handled on its own.
+- The same entry forms as Merge CIDR list are accepted.
+
+Input:
+
+- Start from: text. Type, paste, drop a file or open one.
+- Take out: text. Type, paste, drop a file or open one.
+
+### Overlap check
+
+Search name: `cidr-overlap-check` · runs on the device · updates as you type
+
+Checks a list of prefixes or ranges (for example the subnets of several sites, VPCs or VPN peers) for conflicts: duplicates, one prefix inside another, and ranges that partly overlap. Each conflicting pair is listed with its line numbers and how many addresses they share.
+
+- Turn on "Also list adjacent prefixes" to see neighbours that could be merged into one prefix.
+- Prefixes cannot partly overlap; ranges can.
+- Stops after 10,000 pairs.
+
+Input:
+
+- Prefixes or ranges: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Also list adjacent prefixes | On or off | Off |
+
+### Address in prefix list
+
+Search name: `cidr-lookup` · runs on the device · updates as you type
+
+Looks up each address (or range) in a list of prefixes and gives the most specific prefix that contains it, as a router picks a route (longest-prefix match), plus how many prefixes contain it. Use it to check which firewall object, site or route an address belongs to.
+
+- Addresses that no prefix contains are listed on their own tab.
+- IPv4 and IPv6 both work.
+
+Input:
+
+- Prefix list: text. Type, paste, drop a file or open one.
+- Addresses to look up: text. Type, paste, drop a file or open one.
+
+### EUI-64
+
+Search name: `ipv6-eui64` · runs on the device · updates as you type
+
+Builds the modified EUI-64 interface identifier that IPv6 stateless autoconfiguration (SLAAC) makes from a MAC address: FF:FE is inserted in the middle and the universal/local bit is inverted (RFC 4291 Appendix A). Gives the link-local address, the SLAAC address in a /64 and the solicited-node multicast group. Enter an IPv6 address instead to get the MAC back.
+
+Example:
+
+```
+in:  34-56-78-9A-BC-DE with 2001:db8:1::/64
+out: Interface identifier: 3656:78ff:fe9a:bcde
+SLAAC address: 2001:db8:1:0:3656:78ff:fe9a:bcde
+```
+
+- Many systems now use random or stable-private identifiers (RFC 7217, RFC 8981) instead of EUI-64, so an address may not reveal a MAC.
+
+| Option | What it does | Default |
+|---|---|---|
+| MAC address (or an IPv6 address to reverse) | Text. Accepts {{variables}}. | 34-56-78-9A-BC-DE |
+| IPv6 /64 prefix | Leave empty for the link-local address only. Text. Accepts {{variables}}. | 2001:db8:1::/64 |
+
+### Address list
+
+Search name: `ip-address-list` · runs on the device · updates as you type
+
+Reads a list of IPv4 and IPv6 addresses and writes each in its shortest form (RFC 5952 for IPv6), its full form, its reverse DNS (PTR) name and what kind of address it is. Use it to clean up address lists, compare logs that write IPv6 differently, or prepare PTR records.
+
+- A prefix length after an address is ignored here.
+- The List tab gives one column as plain text; choose which with "List gives".
+
+Input:
+
+- Addresses, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| List gives | One of: Reverse DNS names, Shortest form, Full form | Reverse DNS names |
 
 ### chmod
 

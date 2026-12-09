@@ -49,8 +49,9 @@ STATS_MAX_BYTES = 4096
 # (secret variable values in the keychain of this computer, studio/secrets_routes.py) and
 # mock (local mock APIs: they would let anyone host content on the app's own address) and db
 # (Database Studio, studio/db_routes.py: it connects to databases and keeps their passwords) and
-# addons (packages the engine downloads on first use, addons.py).
-NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons")
+# addons (packages the engine downloads on first use, addons.py) and net (ping, traceroute, DNS,
+# port and TLS checks from this computer, studio/net_routes.py).
+NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net")
 WRITE_METHODS = {"POST", "PUT", "PATCH"}
 
 
