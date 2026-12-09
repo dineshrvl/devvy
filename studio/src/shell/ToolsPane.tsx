@@ -15,7 +15,9 @@ import {
   INDUSTRIES, TEAMS, audienceDef, engineeringGroupsOf, groupName, inAudience, industriesOf, pinnedOf, teamsOf,
   type Audience, type GroupBy,
 } from '~/core/audiences';
-import { useStore } from '~/state/store';
+import { tabStudio, useStore } from '~/state/store';
+import { groupIntoStudios, placeOf, studiosByCategory, type StudioView } from '~/core/nav';
+import { currentSection, sectionTarget } from './StudioBar';
 import { Empty, Icon, Select, TextInput } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { needsPro, useLicence } from '~/platform/license';
@@ -33,8 +35,9 @@ export function BulkBadge({ className }: { className?: string }) {
   return <span title="Can run in bulk: once per row of a sheet, or once per file" className={cn('shrink-0 rounded border border-line px-1 text-[9px] font-medium uppercase leading-[14px] tracking-wide text-fg-subtle', className)}>Bulk</span>;
 }
 
-export function EntryRow({ slug, name, tool, sub, count, indent, hint, via }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean; hint?: string;
-  /** The edition business function it is listed under (its page's breadcrumb). */ via?: string }) {
+export function EntryRow({ slug, name, tool, sub, count, indent, hint, via, onOpen }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean; hint?: string;
+  /** The edition business function it is listed under (its page's breadcrumb). */ via?: string;
+  /** Called after it opened (a search hit: show where it lives in the list). */ onOpen?: () => void }) {
   const openEntry = useStore((s) => s.openEntry);
   const toolClick = useStore((s) => s.toolClick);
   const active = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId); return !!t && (t.entry === slug || (t.toolId === slug)); });
@@ -47,7 +50,7 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint, via }: { 
       active ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
       <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
         title={`${tool.description}\n${toolClick === 'new' ? 'Opens a new tab. Ctrl/Cmd-click: go to its open tab.' : 'Goes to its open tab. Ctrl/Cmd-click: new tab.'}`}
-        onClick={(e) => openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey), via })}>
+        onClick={(e) => { openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey), via }); onOpen?.(); }}>
         {!indent && <Icon name={tool.icon ?? categoryInfo(tool.category)?.icon} size={13} className="shrink-0 text-fg-subtle" />}
         <span className="truncate">{name}</span>
         {sub && <span className="truncate text-2xs text-fg-subtle">{sub}</span>}
@@ -119,6 +122,95 @@ function Folder({ k, name, icon, hue, n, depth = 0, children }: { k: string; nam
 
 const rows = (list: Tool[], via?: string) => list.map((t) => <EntryRow key={t.id} slug={t.id} name={t.name} tool={t} count={(t.modes?.length ?? 0) + (t.aliases?.length ?? 0)} via={via} />);
 
+/** "Studio › Section" for a slug: where it lives in the list (core/nav.ts). */
+export function crumbText(slug: string): string | undefined {
+  const p = placeOf(slug);
+  return p ? (p.studio.sections.length > 1 && p.section.name !== p.studio.name ? `${p.studio.name} › ${p.section.name}` : p.studio.name) : undefined;
+}
+
+/** Show where a slug lives in the list: open its category (or function and category) and its studio. */
+export function revealInPane(slug: string, via?: string) {
+  const p = placeOf(slug);
+  if (!p) return;
+  const { expanded, set, groupBy } = useStore.getState();
+  const keys = [`studio:${p.studio.id}`];
+  if (hasFunctions()) {
+    const tool = findEntry(slug)?.tool;
+    const fn = via ?? (tool ? viaFor(tool.id) : undefined);
+    if (fn) keys.push(`fn:${fn}`, ...(tool ? [`fn:${fn}/${tool.category}`] : []));
+  } else if (groupBy === 'category') keys.push(p.studio.category);
+  set({ expanded: [...expanded, ...keys.filter((k) => !expanded.includes(k))] });
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => document.querySelector(`[data-studio-row="${p.studio.id}"]`)?.scrollIntoView?.({ block: 'nearest' }));
+}
+
+/**
+ * Open a studio (no section: go to its open tab, or open it at its first section) or one of its
+ * sections. In the studio's own tab a section switches the screen in place; elsewhere it follows the
+ * click setting (a new tab, or the studio's open tab).
+ */
+export function openStudio(sv: StudioView, sectionId: string | undefined, newTab: boolean, via?: string) {
+  const st = useStore.getState();
+  const id = sv.studio.id;
+  const active = st.tabs.find((t) => t.id === st.activeTabId);
+  const inIt = !!active && tabStudio(active) === id;
+  if (!sectionId) {
+    if (inIt && !newTab) return;
+    const existing = st.tabs.find((t) => tabStudio(t) === id);
+    if (existing && !newTab) { st.activate(existing.id); return; }
+    const sec = sv.sections[0];
+    st.openEntry(sec.items[0].slug, { studio: id, section: sec.id, newTab: true, via });
+    return;
+  }
+  const sec = sv.sections.find((x) => x.id === sectionId) ?? sv.sections[0];
+  st.openEntry(inIt ? sectionTarget(active!, sec) : sec.items[0].slug, { studio: id, section: sec.id, newTab: newTab && !inIt, via });
+}
+
+/** A studio in the list: its name opens it, the chevron shows its sections. A studio of one screen shows as that screen. */
+export function StudioRow({ sv, via }: { sv: StudioView; via?: string }) {
+  const k = `studio:${sv.studio.id}`;
+  const open = useStore((s) => s.expanded.includes(k));
+  const toggle = useStore((s) => s.toggleExpanded);
+  const toolClick = useStore((s) => s.toolClick);
+  const activeTab = useStore((s) => s.tabs.find((t) => t.id === s.activeTabId));
+  if (sv.single) return <EntryRow slug={sv.single.slug} name={sv.single.slug === sv.single.tool.id ? sv.single.tool.name : sv.single.name} tool={sv.single.tool} via={via} />;
+  const here = !!activeTab && tabStudio(activeTab) === sv.studio.id;
+  const onSec = here ? currentSection(activeTab!, sv).id : undefined;
+  const newTab = (e: React.MouseEvent) => (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey);
+  return (
+    <div data-studio-row={sv.studio.id}>
+      <div className={cn('group flex h-7 items-center rounded-md pl-2 pr-1 text-xs transition-colors', here ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" title={`${sv.studio.description}\nCtrl/Cmd-click: another tab.`}
+          onClick={(e) => openStudio(sv, undefined, e.metaKey || e.ctrlKey, via)}>
+          <Icon name={sv.studio.icon} size={13} className="shrink-0 text-fg-subtle" />
+          <span className="truncate">{sv.studio.name}</span>
+        </button>
+        <button type="button" onClick={() => toggle(k)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sections of ${sv.studio.name}`}
+          className="flex h-5 shrink-0 items-center gap-1 rounded px-0.5 text-fg-subtle hover:bg-hover hover:text-fg">
+          <span className="font-mono text-[10px]">{sv.sections.length}</span>
+          <Icon name="ChevronRight" size={12} className={cn('transition-transform', open && 'rotate-90')} />
+        </button>
+      </div>
+      {open && (
+        <div className="mb-0.5 ml-[15px] border-l border-line pl-1" role="group" aria-label={`${sv.studio.name} sections`}>
+          {sv.sections.map((x) => (
+            <button key={x.id} type="button" data-section-row={x.id} onClick={(e) => openStudio(sv, x.id, newTab(e), via)}
+              className={cn('flex h-6 w-full items-center rounded-md px-2 text-left text-2xs transition-colors', onSec === x.id ? 'bg-accent/10 font-medium text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
+              <span className="truncate">{x.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A list of screens as studio rows (each screen's own studio), then the screens no studio owns. */
+function studioRows(list: Tool[], via?: string) {
+  const g = groupIntoStudios(list);
+  return <>{g.studios.map((v) => <StudioRow key={v.studio.id} sv={v} via={via} />)}{rows(g.loose, via)}</>;
+}
+const studioCount = (list: Tool[]) => { const g = groupIntoStudios(list); return g.studios.length + g.loose.length; };
+
 /** Pick the function the list shows ('' = all). Opens its first category the first time. */
 export function pickFunction(id: string, fns: FunctionView[]) {
   const { expanded, set } = useStore.getState();
@@ -138,7 +230,7 @@ function FunctionSwitch({ fns, value }: { fns: FunctionView[]; value: string }) 
 }
 
 /** A function's count: each tool once, however many of its categories list it. */
-const fnEntries = (f: FunctionView) => [...new Set(f.categories.flatMap((c) => c.tools))].reduce((k, t) => k + entries(t), 0);
+const fnEntries = (f: FunctionView) => studioCount([...new Set(f.categories.flatMap((c) => c.tools))]);
 
 /** One function's categories (Category ▸ Tool), its pinned tools first. */
 function FunctionBody({ f, depth = 0 }: { f: FunctionView; depth?: number }) {
@@ -149,7 +241,7 @@ function FunctionBody({ f, depth = 0 }: { f: FunctionView; depth?: number }) {
       </div>
     )}
     {f.categories.map((c) => (
-      <Folder key={c.id} k={`fn:${f.id}/${c.id}`} name={c.name} icon={c.icon} hue={c.hue} depth={depth} n={c.tools.reduce((k, t) => k + entries(t), 0)}>{rows(c.tools, f.id)}</Folder>
+      <Folder key={c.id} k={`fn:${f.id}/${c.id}`} name={c.name} icon={c.icon} hue={c.hue} depth={depth} n={studioCount(c.tools)}>{studioRows(c.tools, f.id)}</Folder>
     ))}
   </>);
 }
@@ -175,11 +267,11 @@ function AudienceFolder({ a, list }: { a: Audience; list: Tool[] }) {
   const subs = a.groups?.map((g) => ({ g, list: list.filter((t) => engineeringGroupsOf(t).includes(g)) })).filter((x) => x.list.length) ?? [];
   const inSubs = new Set(subs.flatMap((x) => x.list));
   return (
-    <Folder k={key} name={a.name} icon={a.icon} n={list.reduce((k, t) => k + entries(t), 0)}>
+    <Folder k={key} name={a.name} icon={a.icon} n={studioCount(list)}>
       {subs.map(({ g, list: sl }) => (
-        <Folder key={g} k={`${key}/${g}`} name={groupName(g)} n={sl.reduce((k, t) => k + entries(t), 0)} depth={1}>{rows(sl)}</Folder>
+        <Folder key={g} k={`${key}/${g}`} name={groupName(g)} n={studioCount(sl)} depth={1}>{studioRows(sl)}</Folder>
       ))}
-      {rows(list.filter((t) => !inSubs.has(t)))}
+      {studioRows(list.filter((t) => !inSubs.has(t)))}
     </Folder>
   );
 }
@@ -233,7 +325,7 @@ export function ToolsPane() {
   const [q, setQ] = useState('');
   const follow = s.treeFocus && s.focus.length > 0;
   const shown = useMemo(() => listedTools().filter((t) => !follow || inFocus(t, s.focus)), [s.userTools, follow, s.focus, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => categoryList().map((c) => ({ c, tools: shown.filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [shown]);
+  const groups = useMemo(() => { const by = studiosByCategory(shown); return categoryList().map((c) => ({ c, g: by.get(c.id) })).filter((x) => x.g && (x.g.studios.length || x.g.loose.length)).map((x) => ({ c: x.c, g: x.g! })); }, [shown]);
   const audiences = useMemo(() => s.groupBy === 'category' ? [] : (s.groupBy === 'team' ? TEAMS : INDUSTRIES)
     .map((a) => ({ a, list: shown.filter((t) => inAudience(t, a.id)).sort((x, y) => x.name.localeCompare(y.name)) })).filter((x) => x.list.length), [shown, s.groupBy]);
   const hits = useMemo(() => searchEntries(q, 80), [q, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,7 +354,8 @@ export function ToolsPane() {
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 scroll-thin" data-testid="tools-list">
-        {q ? (hits.length ? hits.map((e: Entry) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.mode || e.slug !== e.tool.id ? e.tool.name : undefined}
+        {q ? (hits.length ? hits.map((e: Entry) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={crumbText(e.slug) ?? (e.mode || e.slug !== e.tool.id ? e.tool.name : undefined)}
+          onOpen={() => { setQ(''); revealInPane(e.slug, byFunction ? viaFor(e.tool.id, s.editionFunction) : undefined); }}
           hint={byFunction ? functionHint(e.tool.id, s.editionFunction) ?? categoryInfo(e.tool.category)?.name : hintOf(e.tool, s.groupBy, s.myTeam, s.myIndustry)}
           via={byFunction ? viaFor(e.tool.id, s.editionFunction) : undefined} />)
           : <Empty icon="SearchX" title="No tools match" hint="Try a shorter or different word." />)
@@ -270,11 +363,13 @@ export function ToolsPane() {
             <PinnedSection />
             {byFunction ? (fn ? <FunctionBody f={fn} /> : <FunctionTree fns={fns} />)
               : s.groupBy === 'category'
-              ? groups.map(({ c, tools }, i) => (
+              ? groups.map(({ c, g }, i) => (
                 <div key={c.id}>
                   {/* A company edition's menu group, above its first category. */}
                   {c.group && c.group.id !== groups[i - 1]?.c.group?.id && <div className="eyebrow flex items-center gap-1.5 px-1.5 pb-1 pt-2.5"><Icon name={c.group.icon ?? 'Folder'} size={11} />{c.group.name}</div>}
-                  <Folder k={c.id} name={c.name} icon={c.icon} hue={c.hue} n={tools.reduce((k, t) => k + entries(t), 0)}>{rows(tools)}</Folder>
+                  <Folder k={c.id} name={c.name} icon={c.icon} hue={c.hue} n={g.studios.length + g.loose.length}>
+                    {g.studios.map((v) => <StudioRow key={v.studio.id} sv={v} />)}{rows(g.loose)}
+                  </Folder>
                 </div>
               ))
               : audiences.map(({ a, list }) => <AudienceFolder key={a.id} a={a} list={list} />)}

@@ -13,7 +13,7 @@
  * and are left out of everything that leaves it, as with v1 screens and secret options of the workbench.
  */
 import { useEffect } from 'react';
-import { useStore } from './store';
+import { stateKeys, useStore } from './store';
 
 export type ScreenState = Record<string, unknown>;
 export const SCREEN_SECRET_KEY = '__secret';
@@ -39,7 +39,7 @@ function sweep() {
   sweeping = true;
   useStore.subscribe((s, prev) => {
     if (s.tabs === prev.tabs) return;
-    const open = new Set(s.tabs.map((t) => t.id));
+    const open = new Set(s.tabs.flatMap(stateKeys));
     for (const m of [live, seeds]) for (const id of [...m.keys()]) if (!open.has(id)) m.delete(id);
   });
 }

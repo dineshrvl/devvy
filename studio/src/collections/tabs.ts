@@ -18,7 +18,7 @@
  * Used by the Collections pane and, in VS Code, by the page answering the extension (platform/hostApp.ts).
  */
 import { getTool, findEntry } from '~/core/registry';
-import { secretOptionIds, type ModeValues, type Tab } from '~/state/store';
+import { secretOptionIds, stateKey, type ModeValues, type Tab } from '~/state/store';
 import { currentLegacyTab, type LegacyTab } from '~/legacy/tabState';
 import { savableLegacyId, screenForSavedTool } from '~/tools/devvy/_ids';
 import { currentScreenState, type ScreenState } from '~/state/screenState';
@@ -63,10 +63,10 @@ function withoutSecretOptions(values: Record<string, ModeValues>): Record<string
 /** What saving this tab stores: the tool id and its state. Undefined when it cannot be saved (see `saveBlock`). */
 export function tabSaveData(tab: Tab): { tool_id: string; tool_data: Record<string, unknown> } | undefined {
   const legacy = savableLegacyId(tab.toolId);
-  if (legacy) return { tool_id: legacy, tool_data: currentLegacyTab(tab.id)?.data ?? {} };
+  if (legacy) return { tool_id: legacy, tool_data: currentLegacyTab(stateKey(tab))?.data ?? {} };
   if (saveBlock(tab.toolId)) return undefined;
   if (getTool(tab.toolId)?.view) {
-    const data: ScreenTabData = { format: SCREEN_FORMAT, version: 1, state: currentScreenState(tab.id) ?? {} };
+    const data: ScreenTabData = { format: SCREEN_FORMAT, version: 1, state: currentScreenState(stateKey(tab)) ?? {} };
     return { tool_id: tab.toolId, tool_data: data as unknown as Record<string, unknown> };
   }
   const data: WorkbenchTabData = { format: TAB_FORMAT, version: 1, modeId: tab.modeId, values: withoutSecretOptions(tab.values) };

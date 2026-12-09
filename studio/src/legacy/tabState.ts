@@ -2,7 +2,7 @@
  * Per-tab state of carried-over devvy v1 tools. Kept apart from the Adapter so the shell
  * (Collections pane) can read and seed it without loading the legacy tool code.
  */
-import { useStore } from '~/state/store';
+import { stateKeys, useStore } from '~/state/store';
 
 /** The tab object a devvy v1 tool works with. */
 export interface LegacyTab {
@@ -96,6 +96,6 @@ export function startLegacySweep() {
     } catch { /* storage unavailable */ }
     for (const id of [...live.keys()]) if (!open.has(id)) live.delete(id);
   };
-  sweep(new Set(useStore.getState().tabs.map((t) => t.id)));
-  useStore.subscribe((s, prev) => { if (s.tabs !== prev.tabs) sweep(new Set(s.tabs.map((t) => t.id))); });
+  sweep(new Set(useStore.getState().tabs.flatMap(stateKeys)));
+  useStore.subscribe((s, prev) => { if (s.tabs !== prev.tabs) sweep(new Set(s.tabs.flatMap(stateKeys))); });
 }

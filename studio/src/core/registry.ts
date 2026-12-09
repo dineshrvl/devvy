@@ -110,7 +110,8 @@ export function searchEntries(query: string, limit = 50): Entry[] {
     if (!words.every((w) => e.haystack.includes(w))) continue;
     const name = e.name.toLowerCase();
     let s = 0;
-    if (name === q) s += 100;
+    // An exact name: a mode first (it is the precise thing asked for), then a screen.
+    if (name === q) s += e.mode ? 110 : 100;
     else if (name.startsWith(q)) s += 60;
     else if (name.includes(q)) s += 40;
     // An alias's slug is only its name again, so it earns no extra points for it.

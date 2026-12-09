@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
-import { findEntry } from '~/core/registry';
+import { findEntry, type Entry } from '~/core/registry';
+import { placeOf } from '~/core/nav';
 import type { Mode, OptValues } from '~/core/types';
 import type { Environment } from '~/core/variables';
 import { forStorage, withSecretValues } from '~/core/secretValues';
@@ -24,6 +25,26 @@ export interface Tab {
   via?: string;
   /** values per mode id */
   values: Record<string, ModeValues>;
+  /**
+   * The studio the tab shows (core/nav.ts) and its section. One tab per studio: switching section
+   * switches the screen in this tab. Missing on tabs made elsewhere: derived from the entry (tabStudio).
+   */
+  studio?: string;
+  section?: string;
+  /** The key the screen on show keeps its own state under (screenState, v1 tab state). Missing: the tab id. */
+  key?: string;
+  /** The other screens opened in this studio tab, by tool id: where each was and its state key, for coming back. */
+  others?: Record<string, { modeId?: string; entry?: string; key: string; section?: string }>;
+}
+
+/** The key a tab's screen keeps its own state under. */
+export const stateKey = (t: Pick<Tab, 'id' | 'key'>): string => t.key ?? t.id;
+/** Every state key a tab holds (the screen on show and the others in its studio). */
+export const stateKeys = (t: Tab): string[] => [t.id, ...(t.key ? [t.key] : []), ...Object.values(t.others ?? {}).map((o) => o.key)];
+/** The studio a tab shows: its own, or the one its entry opens in. */
+export function tabStudio(t: Pick<Tab, 'studio' | 'entry' | 'toolId'>): string | undefined {
+  if (t.studio) return t.studio;
+  try { return placeOf(t.entry ?? t.toolId)?.studio.id; } catch { return undefined; }
 }
 export type Pane = 'tools' | 'favorites' | 'recent' | 'collections' | 'variables' | 'my-tools' | 'workflows';
 /** Whether the theme on screen is dark or light (see `activeTheme` for which one). */
@@ -140,7 +161,11 @@ interface State {
   editingUserTool: string | null;
 
   /** `via`: the edition business function it was picked in (kept on the tab for its breadcrumb). */
-  openEntry(slug: string, opts?: { newTab?: boolean; via?: string }): void;
+  /**
+   * Open a screen, mode or alias in its studio (core/nav.ts placeOf). `studio`/`section`: the place
+   * asked for (a section picked in a studio); `newTab`: another tab even if the studio has one.
+   */
+  openEntry(slug: string, opts?: { newTab?: boolean; via?: string; studio?: string; section?: string }): void;
   closeTab(id: string): void;
   closeOthers(id: string): void;
   activate(id: string): void;
@@ -229,6 +254,19 @@ export const useStore = create<State>()(
         // Another name for the same screen (an alias such as "CSV studio" for CSV Studio) replaces its older entry too.
         const sameScreen = (r: string) => { const x = findEntry(r); return !!x && x.tool.id === e.tool.id && x.mode?.id === e.mode?.id; };
         const nextRecents = single ? recents : [slug, ...recents.filter((r) => r !== slug && !sameScreen(r))].slice(0, 30);
+        const place = placeOf(slug, { studio: opts?.studio, section: opts?.section });
+        if (place) {
+          const sid = place.studio.id;
+          const active = tabs.find((t) => t.id === get().activeTabId);
+          const target = !opts?.newTab ? (active && tabStudio(active) === sid ? active : tabs.find((t) => tabStudio(t) === sid)) : undefined;
+          if (target) {
+            set({ tabs: tabs.map((t) => (t.id === target.id ? switchTo(t, e, slug, sid, place.section.id, opts?.via) : t)), activeTabId: target.id, recents: nextRecents });
+            return;
+          }
+          const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, studio: sid, section: place.section.id, ...(opts?.via ? { via: opts.via } : {}), values: {} };
+          set({ tabs: [...tabs, tab], activeTabId: tab.id, recents: nextRecents });
+          return;
+        }
         const existing = !opts?.newTab && tabs.find((t) => t.toolId === e.tool.id);
         if (existing) {
           set({
@@ -253,7 +291,9 @@ export const useStore = create<State>()(
         const { tabs } = get();
         const i = tabs.findIndex((t) => t.id === id);
         if (i < 0) return;
-        const copy: Tab = { ...structuredClone(tabs[i]), id: uid() };
+        // The copy shows the same screen; the studio's other screens and their state stay with the original.
+        const { key: _key, others: _others, ...rest } = structuredClone(tabs[i]);
+        const copy: Tab = { ...rest, id: uid() };
         set({ tabs: [...tabs.slice(0, i + 1), copy, ...tabs.slice(i + 1)], activeTabId: copy.id });
       },
       moveTab(from, to) {
@@ -361,6 +401,22 @@ export function movedTab(t: Tab): Tab {
   return { ...t, toolId: e.tool.id, modeId: e.tool.modes?.[0]?.id, entry, values: {} };
 }
 function safeFind(slug: string) { try { return findEntry(slug); } catch { return undefined; } }
+
+/**
+ * A studio tab switched to another place: the same screen changes mode; another screen takes the tab,
+ * and the one on show is kept under `others` (its mode, entry, section and state key) for coming back.
+ * A function declaration: used by the store as it is created.
+ */
+function switchTo(t: Tab, e: Entry, slug: string, studio: string, section: string, via?: string): Tab {
+  const extra = via ? { via } : {};
+  if (t.toolId === e.tool.id) return { ...t, ...extra, studio, section, modeId: e.mode?.id ?? t.modeId, entry: slug };
+  const others = { ...(t.others ?? {}) };
+  others[t.toolId] = { modeId: t.modeId, entry: t.entry, key: t.key ?? t.id, section: t.section };
+  const back = others[e.tool.id];
+  delete others[e.tool.id];
+  return { ...t, ...extra, studio, section, toolId: e.tool.id, modeId: e.mode?.id ?? back?.modeId ?? e.tool.modes?.[0]?.id, entry: slug,
+    key: back?.key ?? `${t.id}~${Math.random().toString(36).slice(2, 8)}`, others };
+}
 
 /** The screen a slug belongs to (a function declaration: used while the store is created). */
 function toolIdOf(slug: string): string {

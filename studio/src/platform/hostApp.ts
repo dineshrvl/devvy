@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { setBulkOn } from '~/state/bulkTab';
-import { applySharedState, entryRouter, secretOptionIds, sharedStateWrites, useStore, type Tab } from '~/state/store';
+import { applySharedState, entryRouter, secretOptionIds, sharedStateWrites, stateKey, useStore, type Tab } from '~/state/store';
 import { findEntry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
 import { toPlain } from '~/core/plain';
@@ -34,7 +34,7 @@ export function tabSeed(tab: Tab, legacy: LegacyTab | null, id: string, screen?:
     const secret = secretOptionIds(modeId);
     values[modeId] = { input: { ...(v.input ?? {}) }, opt: Object.fromEntries(Object.entries(v.opt ?? {}).filter(([k]) => !secret.has(k))) };
   }
-  return { tab: { ...structuredClone({ ...tab, values: {} }), id, values: structuredClone(values) }, legacy: legacy ? { ...structuredClone(legacy), tabId: id } : null, ...(screen ? { screen: structuredClone(screen) } : {}) };
+  return { tab: { ...structuredClone({ ...tab, values: {}, key: undefined, others: undefined }), id, values: structuredClone(values) }, legacy: legacy ? { ...structuredClone(legacy), tabId: id } : null, ...(screen ? { screen: structuredClone(screen) } : {}) };
 }
 
 /** The seed in this page's config, if it is a tab of `toolId`. */
@@ -204,7 +204,7 @@ export function connectHost() {
     snapshot: () => {
       const st = useStore.getState();
       const tab = st.tabs.find((t) => t.id === st.activeTabId) ?? st.tabs[0];
-      return tab ? tabSeed(tab, currentLegacyTab(tab.id), newTabId(), currentScreenState(tab.id)) : null;
+      return tab ? tabSeed(tab, currentLegacyTab(stateKey(tab)), newTabId(), currentScreenState(stateKey(tab))) : null;
     },
     appCollections: () => { collectionsChanged(); },
     tabData: () => activeTabData(),

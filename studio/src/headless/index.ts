@@ -17,6 +17,7 @@ import { categoryInfo, categoryList, edition } from '~/platform/edition';
 import { setEditionCatalogue } from '~/core/registry';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 import { functionTree, installFunctionTerms } from '~/platform/editionFunctions';
+import { STUDIOS, studioCategories, studioView } from '~/core/nav';
 
 // Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
 installNodeDom();
@@ -131,4 +132,33 @@ export function audiences(): { kind: 'team' | 'industry'; id: string; name: stri
     starter: starterOf(a),
     ...(a.groups ? { groups: a.groups.map((g) => ({ id: g, name: groupName(g), tools: tools.filter((t) => engineeringGroupsOf(t).includes(g)).map((t) => t.id) })) } : {}),
   }));
+}
+
+export interface NavStudioInfo {
+  id: string; name: string; icon: string; description: string;
+  /** The categories it is listed under (its own and `also`). */
+  categories: string[];
+  /** The screens it owns (their home studio). */
+  tools: string[];
+  /** The one slug to show instead of the studio (a studio of one screen). */
+  single?: string;
+  sections: { id: string; name: string; items: { slug: string; name: string; tool: string }[] }[];
+}
+
+/**
+ * The studios (core/nav.ts) over the catalogue, for the VS Code tree's Category ▸ Studio ▸ Section.
+ */
+export function nav(): NavStudioInfo[] {
+  const out: NavStudioInfo[] = [];
+  const ids = new Set(allTools().map((t) => t.id));
+  for (const s of STUDIOS) {
+    const v = studioView(s, () => true);
+    if (!v) continue;
+    out.push({
+      id: s.id, name: s.name, icon: s.icon, description: s.description, categories: studioCategories(v),
+      tools: s.tools.filter((t) => ids.has(t)), ...(v.single ? { single: v.single.slug } : {}),
+      sections: v.sections.map((x) => ({ id: x.id, name: x.name, items: x.items.map((i) => ({ slug: i.slug, name: i.name, tool: i.tool.id })) })),
+    });
+  }
+  return out;
 }

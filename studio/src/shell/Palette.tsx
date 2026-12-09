@@ -6,7 +6,8 @@ import { useStore } from '~/state/store';
 import { Icon, Kbd } from '~/components/ui';
 import { useRequestTool } from './RequestTool';
 import { categoryInfo, categoryLabel, shows } from '~/platform/edition';
-import { BulkBadge, entryCanBulk } from './ToolsPane';
+import { BulkBadge, entryCanBulk, openStudio, revealInPane } from './ToolsPane';
+import { placeOf, searchStudios, type StudioView } from '~/core/nav';
 import { functionsOf, hasFunctions, viaFor } from '~/platform/editionFunctions';
 
 /** A company edition's business functions a result is in, as small badges (the list's own first, at most two and "+n"). */
@@ -32,12 +33,16 @@ export function Palette() {
   useEffect(() => { if (open) setQ(''); }, [open]);
   const access = useStore((s) => s.access);
   const hits = useMemo(() => searchEntries(q, 60), [q, access]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Studios come after every screen and mode (a studio named like one of its screens is that screen).
+  const studios = useMemo(() => searchStudios(q).filter((v) => !v.single && !hits.some((e) => !e.mode && e.name === v.studio.name)).slice(0, 5), [q, hits]); // eslint-disable-line react-hooks/exhaustive-deps
   const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 12), [favorites, recents, open, access]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = useStore((s) => s.editionFunction);
   const byFunction = hasFunctions();
   const pick = (slug: string, newTab = false) => {
     const e = findEntry(slug);
-    openEntry(slug, { newTab, via: byFunction && e ? viaFor(e.tool.id, current) : undefined });
+    const via = byFunction && e ? viaFor(e.tool.id, current) : undefined;
+    openEntry(slug, { newTab, via });
+    revealInPane(slug, via);
     set({ paletteOpen: false });
   };
   const request = () => { set({ paletteOpen: false }); useRequestTool.getState().show(q); };
@@ -49,9 +54,27 @@ export function Palette() {
     </Command.Item>
   );
 
+  const StudioHit = ({ v }: { v: StudioView }) => {
+    const cat = categoryInfo(v.studio.category);
+    return (
+      <Command.Item value={`studio:${v.studio.id}`} onSelect={() => { openStudio(v, undefined, false); set({ paletteOpen: false }); }}
+        className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ background: `hsl(${cat?.hue ?? 160} 70% 50% / 0.14)`, color: `hsl(${cat?.hue ?? 160} 75% 62%)` }}>
+          <Icon name={v.studio.icon} size={13} strokeWidth={2} />
+        </span>
+        <span className="truncate text-fg">{v.studio.name}</span>
+        <span className="shrink-0 rounded border border-line px-1 text-[10px] leading-4 text-fg-subtle">Studio</span>
+        <span className="ml-auto shrink-0 text-2xs text-fg-subtle">{categoryLabel(v.studio.category) ?? cat?.name}</span>
+      </Command.Item>
+    );
+  };
+
   const Row = ({ e }: { e: Entry }) => {
-    const cat = categoryInfo(e.tool.category);
+    const p = placeOf(e.slug);
+    const cat = categoryInfo(p?.studio.category ?? e.tool.category);
     const inside = e.slug !== e.tool.id;
+    // Where it lives: Category › Studio › Section (the studio and section it opens in).
+    const where = p ? [p.studio.name, ...(p.studio.sections.length > 1 && p.section.name !== p.studio.name ? [p.section.name] : [])] : inside ? [e.tool.name] : [];
     return (
       <Command.Item value={e.slug} onSelect={() => pick(e.slug)}
         className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
@@ -59,11 +82,11 @@ export function Palette() {
           <Icon name={e.tool.icon ?? cat?.icon} size={13} strokeWidth={2} />
         </span>
         <span className="truncate text-fg">{e.name}</span>
-        {inside && <span className="flex shrink-0 items-center gap-1 truncate text-xs text-fg-subtle"><Icon name="CornerDownRight" size={11} />{e.tool.name}</span>}
+        {where.length > 0 && <span data-testid="result-crumb" className="flex min-w-0 shrink items-center gap-1 truncate text-xs text-fg-subtle"><Icon name="CornerDownRight" size={11} className="shrink-0" /><span className="truncate">{where.join(' › ')}</span></span>}
         {entryCanBulk(e.slug, e.tool) && <BulkBadge className="ml-auto" />}
         {byFunction && functionsOf(e.tool.id).length
           ? <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0' : 'ml-auto shrink-0'}><FunctionBadges toolId={e.tool.id} current={current} /></span>
-          : <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{categoryLabel(e.tool.category) ?? cat?.name}</span>}
+          : <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{categoryLabel(p?.studio.category ?? e.tool.category) ?? cat?.name}</span>}
       </Command.Item>
     );
   };
@@ -84,8 +107,9 @@ export function Palette() {
             </div>
             <Command.List className="max-h-[52vh] overflow-auto p-1.5 scroll-thin">
               {q ? (<>
-                {!hits.length && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool matches “{q}”. Ask for it:</div>}
+                {!hits.length && !studios.length && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool matches “{q}”. Ask for it:</div>}
                 {hits.map((e) => <Row key={e.slug} e={e} />)}
+                {studios.map((v) => <StudioHit key={v.studio.id} v={v} />)}
                 <RequestRow />
               </>) : starters.length ? (
                 <Command.Group heading="Favourites and recent" className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5">

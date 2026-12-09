@@ -3,7 +3,8 @@ import { toast } from 'sonner';
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import { findEntry, isListed, type Entry } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
-import { useStore, type Pane, type Tab } from '~/state/store';
+import { tabStudio, useStore, type Pane, type Tab } from '~/state/store';
+import { studioById, studioView } from '~/core/nav';
 import { Badge, Empty, Icon, IconButton, Kbd, Select, Tip } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { FREE_PITCH, PLAN_NAMES, planOf, useLicence, useUpgrade } from '~/platform/license';
@@ -17,7 +18,7 @@ import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
-import { EntryRow, ToolsPane } from './ToolsPane';
+import { crumbText, EntryRow, ToolsPane } from './ToolsPane';
 import { narrowNow, useNarrow } from '~/components/panels';
 import { edition, hidesDevvy, logoAsByline, productName, shortName, shows } from '~/platform/edition';
 
@@ -140,7 +141,7 @@ function SlugList({ slugs, empty }: { slugs: string[]; empty: React.ReactNode })
   // Favourites and recents skip tools turned off for the active role (access/runtime.ts).
   const list = (slugs.map((sl) => findEntry(sl)).filter(Boolean) as Entry[]).filter((e) => isListed(e.tool));
   if (!list.length) return <>{empty}</>;
-  return <div className="min-h-0 flex-1 overflow-auto p-2 scroll-thin">{list.map((e) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.slug !== e.tool.id ? e.tool.name : undefined} />)}</div>;
+  return <div className="min-h-0 flex-1 overflow-auto p-2 scroll-thin">{list.map((e) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={crumbText(e.slug) ?? (e.slug !== e.tool.id ? e.tool.name : undefined)} />)}</div>;
 }
 
 export function ContentPane({ variables, myTools, collections }: { variables: React.ReactNode; myTools: React.ReactNode; collections: React.ReactNode }) {
@@ -176,6 +177,13 @@ export function ContentPane({ variables, myTools, collections }: { variables: Re
   );
 }
 
+/** A studio tab is named after its studio (one tab per studio), unless the studio is one screen. */
+function studioLabel(t: Tab): string | undefined {
+  const s = studioById(tabStudio(t));
+  const v = s && studioView(s);
+  return v && !v.single ? s.name : undefined;
+}
+
 export function TabBar() {
   const s = useStore();
   /** Close every tab on one side of this one; this one becomes active if the active tab was closed. */
@@ -190,7 +198,7 @@ export function TabBar() {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { strip.current?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [s.activeTabId]);
   if (!s.tabs.length) return null;
-  const label = (t: Tab) => { const e = t.entry ? findEntry(t.entry) : undefined; return t.title ?? (e && e.tool.id === t.toolId ? e.tool.name : findEntry(t.toolId)?.name) ?? t.toolId; };
+  const label = (t: Tab) => { const e = t.entry ? findEntry(t.entry) : undefined; return t.title ?? studioLabel(t) ?? (e && e.tool.id === t.toolId ? e.tool.name : findEntry(t.toolId)?.name) ?? t.toolId; };
   return (
     <div className="flex h-9 shrink-0 items-stretch border-b border-line bg-canvas">
       <div ref={strip} className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
