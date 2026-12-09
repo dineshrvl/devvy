@@ -1,0 +1,60 @@
+/**
+ * Puts an HTML document the app made (a playground page, a converted PDF, a LaTeX preview, a user
+ * tool's runner) in a sandboxed `srcdoc` frame with its scripts running, also inside an editor
+ * extension's webview. See also components/SandboxFrame.tsx.
+ *
+ * A srcdoc frame (like a blob: or data: one) inherits the content security policy of the page that
+ * made it. The webview's policy (extension/src/html.ts) runs only scripts that carry the page's
+ * nonce, so there the document's inline scripts would be blocked. Before it goes in the frame, each
+ * of its scripts is given the page's nonce, and its inline event handlers (onclick="…", which no
+ * nonce can allow) are turned into listeners by a small script that also handles ones added later.
+ * The webview's policy is unchanged, and the frame keeps its `sandbox` (never `allow-same-origin`):
+ * the document still has an origin of its own and cannot reach the app, the webview's API, its
+ * storage or files. Knowing the nonce lets it run scripts only in its own frame. Scripts and styles
+ * from hosts the webview does not allow stay blocked there.
+ */
+
+/** The nonce the page's own scripts carry (the extension's webview), or '' where there is none. */
+export function pageNonce(): string {
+  if (typeof document === 'undefined' || !(window as { __DEVVY_HOST__?: unknown }).__DEVVY_HOST__) return '';
+  const s = document.querySelector<HTMLScriptElement>('script[nonce]');
+  return s?.nonce || s?.getAttribute('nonce') || '';
+}
+
+/** Turns inline event handlers (moved to data-devvy-on… attributes, or added later) into listeners. */
+const HANDLER_SHIM = `(function(){
+function bind(el){if(!el||el.nodeType!==1||!el.attributes)return;for(var i=el.attributes.length-1;i>=0;i--){var a=el.attributes[i],n=a.name,ev=n.indexOf('data-devvy-on')===0?n.slice(13):/^on[a-z]+$/.test(n)?n.slice(2):'';if(!ev)continue;el.removeAttribute(n);try{(function(f){el.addEventListener(ev,function(e){if(f.call(this,e)===false)e.preventDefault();});})(new Function('event',a.value));}catch(err){console.error(err);}}}
+function all(root){bind(root);if(root.querySelectorAll){var l=root.querySelectorAll('*');for(var j=0;j<l.length;j++)bind(l[j]);}}
+new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==='attributes')bind(m.target);else for(var k=0;k<m.addedNodes.length;k++)all(m.addedNodes[k]);});}).observe(document,{childList:true,subtree:true,attributes:true});
+document.addEventListener('DOMContentLoaded',function(){all(document.documentElement);});
+})();`;
+
+/** The document ready for a frame under the webview's policy: its scripts carry `nonce`, its handlers become listeners. */
+export function withNonce(html: string, nonce: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const s of Array.from(doc.querySelectorAll('script'))) s.setAttribute('nonce', nonce);
+  for (const el of Array.from(doc.querySelectorAll('*'))) {
+    for (const a of Array.from(el.attributes)) {
+      if (!/^on[a-z]+$/i.test(a.name)) continue;
+      el.removeAttribute(a.name);
+      el.setAttribute(`data-devvy-on${a.name.slice(2).toLowerCase()}`, a.value);
+    }
+  }
+  const shim = doc.createElement('script');
+  shim.setAttribute('nonce', nonce);
+  shim.textContent = HANDLER_SHIM;
+  doc.head.insertBefore(shim, doc.head.firstChild);
+  const doctype = doc.doctype ? `<!DOCTYPE ${doc.doctype.name}>` : '';
+  return doctype + doc.documentElement.outerHTML;
+}
+
+/** `html` as a frame's srcdoc should be here: unchanged, or with the nonce where the page has one. */
+export function frameDocument(html: string): string {
+  const nonce = pageNonce();
+  return nonce && html ? withNonce(html, nonce) : html;
+}
+
+/** Show `html` in a sandboxed frame. */
+export function setFrameHtml(frame: HTMLIFrameElement, html: string): void {
+  frame.srcdoc = frameDocument(html);
+}

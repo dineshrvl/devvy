@@ -282,6 +282,19 @@ exports.run = async function run() {
     assert.deepStrictEqual(bad, [], 'worker or policy errors');
   });
 
+  await test('JavaScript Playground runs its preview and shows its console line', async () => {
+    await vscode.commands.executeCommand('devvy.openTool', 'javascript-playground');
+    const host = api.tool('javascript-playground');
+    assert.ok(host, 'tool tab');
+    await host.whenReady();
+    // The sample logs "Ready { time: … }" from inside the sandboxed preview frame, which needs the frame's scripts to run.
+    const text = await until('the preview\'s console line', async () => { const t = await host.probe(); return /Ready\s*\{\s*time/.test(t) ? t : false; }, 45000)
+      .catch((e) => { throw new Error(`${e.message}; errors: ${JSON.stringify(host.lastErrors)}`); });
+    const bad = host.lastErrors.filter((e) => /Content Security Policy|base URI/i.test(e));
+    assert.deepStrictEqual(bad, [], 'policy errors');
+    return (text.match(/Ready\s*\{[^}\n]*\}?/) || [''])[0];
+  });
+
   await test('no page errors in any Devvy view', async () => {
     const hosts = [api.panel(), api.tool('json-formatter'), api.tool('@settings'), ...['people.xlsx', 'cities.csv', 'report.pdf', 'charter.docx', 'launch.pptx'].map((f) => api.editor(vscode.Uri.file(path.join(fixtures, f))))].filter(Boolean);
     const all = [];

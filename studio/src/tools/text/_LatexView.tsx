@@ -16,6 +16,7 @@ import { DocFileBar, FileButton, readClipboard, useDebounced, useDocFile, usePer
 import { renderLatex, type Rendered } from './_latexjs';
 import { LATEX_SAMPLE, latexPreview } from './_latex';
 import { PROSE_CSS } from './_md';
+import { SandboxFrame } from '~/components/SandboxFrame';
 
 // Basic colouring for LaTeX source. Monaco has no built-in LaTeX grammar.
 if (!monaco.languages.getLanguages().some((l) => l.id === 'latex')) {
@@ -261,7 +262,7 @@ export default function LatexView(_: ToolViewProps) {
             <div className="h-full overflow-auto bg-panel scroll-thin">
               {simple?.html ? <div className="dv-prose" dangerouslySetInnerHTML={{ __html: simple.html }} /> : <Empty icon="Sigma" title="Nothing to show" hint="Fix the line above, or compile with the Full TeX engine." />}
             </div>
-          ) : shell ? <iframe ref={frame} title="LaTeX preview" sandbox="allow-scripts" srcDoc={shell} className="h-full w-full border-0 bg-white" />
+          ) : shell ? <SandboxFrame ref={frame} title="LaTeX preview" sandbox="allow-scripts" html={shell} className="h-full w-full border-0 bg-white" />
           : <div className="h-full bg-panel"><Empty icon="LoaderCircle" title="Loading the preview engine" hint="Fonts and styles are loaded once." /></div>}
       </div>
     </div>
