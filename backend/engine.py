@@ -31,7 +31,9 @@ import threading
 import time
 from pathlib import Path
 
-HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+# Our code and its data files (version.json): backend/ from a checkout, devvy-engine/app/ in the
+# packaged engine (engine_boot.py, docs/engine.md "Layers").
+HERE = Path(__file__).resolve().parent
 
 
 def data_dir() -> Path:

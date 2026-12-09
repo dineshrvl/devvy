@@ -3,6 +3,7 @@
 
     python scripts/engine_smoke.py dist/devvy-engine/devvy-engine[.exe]
 """
+import ast
 import json
 import os
 import secrets
@@ -13,6 +14,20 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+PROBE = """import boto3
+c = boto3.client("s3", region_name="us-east-1", aws_access_key_id="x", aws_secret_access_key="y")
+print(c.generate_presigned_url("get_object", Params={"Bucket": "b", "Key": "k"}, ExpiresIn=60))
+"""
+
+
+def studio_modules() -> list:
+    """studio/__init__.py's _MODULES: every tool module the engine must load."""
+    tree = ast.parse((Path(__file__).resolve().parent.parent / "studio" / "__init__.py").read_text())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "_MODULES":
+            return ast.literal_eval(node.value)
+    return []
 
 
 def get(url, key=None, host=None):
@@ -66,6 +81,15 @@ def main(binary: str) -> int:
         status, body = get(f"{url}/api/cron/status", key=key)
         check("schedules: the scheduler runs in the engine", status == 200 and json.loads(body)["executes"] is True)
         check("schedules need the key", get(f"{url}/api/cron/list")[0] == 401)
+        status, body = get(f"{url}/api/studio/capabilities", key=key)
+        loaded = json.loads(body).get("modules", []) if status == 200 else []
+        missing = [m for m in studio_modules() if m not in loaded]
+        check("every tool module loads" + (f" (missing: {', '.join(missing)})" if missing else ""),
+              status == 200 and not missing)
+        probe = data / "probe.py"
+        probe.write_text(PROBE)
+        out = subprocess.run([binary, "--run-python", str(probe)], env=env, capture_output=True, text=True, timeout=120)
+        check("--run-python runs a file with the engine's Python (an S3 client)", out.stdout.startswith("https://"))
         out = subprocess.run([binary, "--owner", "smoke"], env=env, capture_output=True, text=True, timeout=60)
         check("a second start finds the running engine", out.returncode == 3 and "already_running" in out.stdout)
         check("--version", subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=60).stdout.strip() != "")

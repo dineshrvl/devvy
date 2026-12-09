@@ -80,7 +80,7 @@ jobs:
         uses: actions/cache@v4.2.3
         with:
           path: backend/dist/devvy-engine
-          key: engine-${{ matrix.platform }}-${{ hashFiles('backend/requirements-engine.lock', 'backend/engine.spec', 'backend/*.py', 'backend/version.json', 'backend/studio/**', 'backend/connectors/**', 'backend/licensing/**', 'backend/services/**', 'backend/scheduling/**', 'backend/scripts/engine_smoke.py') }}
+          key: engine-${{ matrix.platform }}-${{ hashFiles('backend/requirements-engine.lock', 'backend/engine.spec', 'backend/*.py', 'backend/version.json', 'backend/studio/**', 'backend/connectors/**', 'backend/licensing/**', 'backend/services/**', 'backend/scheduling/**', 'backend/mockapi/**', 'backend/stats/**', 'backend/pyi_hooks/**', 'backend/scripts/engine_layers.py', 'backend/scripts/engine_smoke.py') }}
 
       - name: Python
         if: steps.engine.outputs.cache-hit != 'true' && matrix.family != 'linux'

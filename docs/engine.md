@@ -29,6 +29,39 @@ It powers the tools that a web page can't run:
   scheduled workflows with it and Node.js (docs/workflows-scheduling.md). `devvy-engine --remote`
   serves the engine as a remote workflow runner behind a token (deploy/runner).
 
+### Layers
+
+```
+devvy-engine/
+  devvy-engine[.exe]   the base: Python and every package, frozen by PyInstaller
+  _internal/           the base's libraries and data
+  app/                 the app layer: our code (backend/*.py, studio/, connectors/, licensing/,
+                       services/, scheduling/, mockapi/, stats/), version.json and the licensing
+                       JSON files, as .py files with compiled __pycache__ (hash-checked .pyc)
+  runner.mjs
+```
+
+- **The base** is `backend/engine_boot.py` and everything our code imports, with our own
+  modules left out. The boot script puts `app/` first on the import path and runs `engine.py`.
+  Our files find their data next to themselves (`Path(__file__)`), in `app/` as in a checkout.
+- **The base's key** (`python scripts/engine_layers.py key`) is `requirements-engine.lock`,
+  `engine.spec`, `engine_boot.py`, `scripts/engine_layers.py`, `pyi_hooks/`, and the sorted list
+  of modules our shipped code imports that are not ours (every `import x.y` and
+  `from x.y import z`, read from the source, wherever it is). The list is also the base's
+  hidden imports, so a module is in the base because our code names it, not because PyInstaller
+  followed it. A code-only change keeps the key; a new import changes it.
+- **Building:** `pyinstaller engine.spec` builds both layers in one go (CI, `build-mac.sh`) and
+  writes `dist/devvy-engine.base.json` (the key, and the submodules of imported packages that
+  the base does not hold). `deploy/build/desktop.sh` keeps a built base per key and only runs
+  `scripts/engine_layers.py assemble`, a copy, while the key is unchanged; `assemble --base`
+  refuses (exit 3, so the base is rebuilt) when the code now does `from x import y` for a
+  submodule `x.y` the base lacks.
+- **Imports by a variable name** (`__import__(name)`) cannot be read from the source: their
+  modules are listed in `engine_layers.DYNAMIC`, and `tests/test_engine_layers.py` fails when a new
+  one appears. `scripts/engine_smoke.py` checks every tool module loads in the built engine.
+- **boto3/botocore** carry only the S3 data (`backend/pyi_hooks`): the engine makes S3 clients
+  only, with the keys the user gives. A new AWS service needs its data added there.
+
 ## Starting it (the contract)
 
 ```
