@@ -15,6 +15,8 @@ checked by the route (scheduling/routes.py), so a script on this computer can st
 Local mock APIs (/api/studio/mock/<id>/..., studio/mock_routes.py) need no key either, so the user's
 own programs and pages can call them: each mock's id is 20 random hex characters, they only answer
 on 127.0.0.1 (the Host check still applies), and they return only what the user typed into the mock.
+AI tools (POST /mcp, mcp_server.py) need the key too; there it may also come as Authorization: Bearer,
+which MCP clients send. mcp_server.py refuses web pages and paired websites there even with it.
 Without DEVVY_ENGINE_KEY (development, Docker, tests) the guard is off.
 
 Paired websites (pairing.py, docs/guide/web-app-local.md): instead of the key, a request may carry
@@ -44,6 +46,7 @@ HOOKS_PREFIX = "/api/hooks/"
 MOCK_PREFIX = "/api/studio/mock/"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 PAIR_STATUS_PREFIX = "/api/pair/status/"
+MCP_PATH = "/mcp"
 
 
 def enabled() -> bool:
@@ -119,7 +122,8 @@ class EngineGuard:
         if self.pairing and scope["type"] == "http" and _is_pair_open(path, method):
             return await self.app(scope, receive, send)  # pairing.py checks the Origin and limits these
         given = headers.get(HEADER, b"")
-        if not given and self.remote:
+        if not given and (self.remote or path == MCP_PATH):
+            # A remote runner, and the AI tools endpoint (mcp_server.py), also take Authorization: Bearer.
             auth = headers.get(b"authorization", b"")
             if auth[:7].lower() == b"bearer ":
                 given = auth[7:].strip()

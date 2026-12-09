@@ -894,3 +894,8 @@ if pairing.enabled() and not public_guard.enabled():
 
 # Include the router AFTER all routes are defined
 app.include_router(api_router)
+
+# Devvy's tools for AI assistants (POST /mcp, MCP over Streamable HTTP): local engine only, never in
+# public mode or on a remote runner. See mcp_server.py and docs/guide/ai-assistants.md.
+import mcp_server
+mcp_server.install(app)

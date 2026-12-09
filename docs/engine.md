@@ -92,7 +92,13 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
 - **Shutdown:** `--parent-pid` makes the engine exit when that process exits. If the owner dies,
   the other app sees the engine go away (its health check fails) and starts its own.
 - **Other commands:** `devvy-engine --info` prints the live engine.json, and `--version` prints the
-  version.
+  version. `devvy-engine --mcp-stdio` serves Devvy's tools to an AI assistant over MCP's stdio
+  transport (`backend/mcp_bridge.py`): it passes each message to the running engine's `/mcp`,
+  reading its address and key from engine.json, and starts an engine (`--owner mcp`) when none runs.
+- **AI tools:** `POST /mcp` is an MCP server (Streamable HTTP, JSON replies, `backend/mcp_server.py`)
+  behind the same key (also accepted as `Authorization: Bearer` on this path). Web pages and paired
+  websites are refused there; it is not mounted in public mode or on a remote runner. See
+  [AI assistants](guide/ai-assistants.md).
 
 ## Talking to it
 
