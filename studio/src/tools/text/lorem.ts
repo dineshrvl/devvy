@@ -11,7 +11,7 @@ const WORDS = ('lorem ipsum dolor sit amet consectetur adipiscing elit sed do ei
   'voluptates repudiandae recusandae itaque earum hic tenetur sapiente delectus reiciendis voluptatibus maiores alias perferendis doloribus asperiores repellat').split(' ');
 const OPENING = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit';
 
-export interface LoremOptions { unit: 'paragraphs' | 'sentences' | 'words' | 'list'; count: number; classic?: boolean; random?: () => number }
+export interface LoremOptions { unit: 'paragraphs' | 'sentences' | 'words' | 'characters' | 'list'; count: number; classic?: boolean; random?: () => number }
 
 export function lorem(o: LoremOptions): string[] {
   const rnd = o.random ?? Math.random;
@@ -25,7 +25,15 @@ export function lorem(o: LoremOptions): string[] {
     const s = w.map((x, i) => (i === comma ? `${x},` : x)).join(' ');
     return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
   };
-  const count = Math.max(1, Math.min(Math.floor(o.count) || 1, o.unit === 'words' ? 20000 : 500));
+  const count = Math.max(1, Math.min(Math.floor(o.count) || 1, o.unit === 'words' ? 20000 : o.unit === 'characters' ? 100000 : 500));
+  if (o.unit === 'characters') {
+    // Whole sentences until long enough, then cut to the exact length, ending with a full stop.
+    let t = o.classic ? `${OPENING}.` : '';
+    while (t.length < count) t += (t ? ' ' : '') + sentence();
+    if (t.length === count || count === 1) return [t.slice(0, count)];
+    // A cut just after a space or comma would end in " ." or ",."; finish the word with a letter instead.
+    return [`${t.slice(0, count - 1).replace(/[\s,]$/, 'a')}.`];
+  }
   if (o.unit === 'words') {
     const w: string[] = o.classic ? OPENING.replace(/,/g, '').toLowerCase().split(' ').slice(0, count) : [];
     while (w.length < count) w.push(word());
@@ -59,16 +67,18 @@ export default defineTool({
   modes: [
     { id: 'lorem-ipsum', name: 'Lorem ipsum',
       help: {
-        summary: 'Makes placeholder text: nonsense Latin words used to fill a page design before the real writing exists. Choose paragraphs, sentences, single words or list items.',
+        summary: 'Makes placeholder text: nonsense Latin words used to fill a page design before the real writing exists. Choose paragraphs, sentences, single words, an exact number of characters or list items.',
+        example: { input: 'Make: Sentences, How many: 1', output: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.', note: 'With "Start with Lorem ipsum" on, the first sentence is always the classic one.' },
         notes: [
           'The text is random and changes each time an option changes. Enter a seed to get the same text again.',
-          'The most you can make is 500 paragraphs, sentences or list items, or 20,000 words. Larger counts are cut to these limits.',
+          'Characters makes text of exactly that many characters, spaces included, ending with a full stop: handy for testing a field\'s length limit. The last word may be cut short.',
+          'The most you can make is 500 paragraphs, sentences or list items, 20,000 words or 100,000 characters. Larger counts are cut to these limits.',
           'HTML wraps each paragraph in <p> tags and puts list items in a <ul> list. Markdown adds a "- " in front of list items; paragraphs, sentences and words look the same as plain text.',
           'Sentences have 6 to 16 words and paragraphs have 4 to 7 sentences.',
         ] },
       options: [
-        { id: 'unit', label: 'Make', kind: 'select', default: 'paragraphs', choices: [{ value: 'paragraphs', label: 'Paragraphs' }, { value: 'sentences', label: 'Sentences' }, { value: 'words', label: 'Words' }, { value: 'list', label: 'List items' }] },
-        { id: 'count', label: 'How many', kind: 'number', default: 3, min: 1, max: 20000, step: 1 },
+        { id: 'unit', label: 'Make', kind: 'select', default: 'paragraphs', choices: [{ value: 'paragraphs', label: 'Paragraphs' }, { value: 'sentences', label: 'Sentences' }, { value: 'words', label: 'Words' }, { value: 'characters', label: 'Characters (exact length)' }, { value: 'list', label: 'List items' }] },
+        { id: 'count', label: 'How many', kind: 'number', default: 3, min: 1, max: 100000, step: 1 },
         { id: 'format', label: 'Format', kind: 'select', default: 'text', choices: [{ value: 'text', label: 'Plain text' }, { value: 'html', label: 'HTML' }, { value: 'markdown', label: 'Markdown' }] },
         { id: 'classic', label: 'Start with "Lorem ipsum dolor sit amet"', kind: 'toggle', default: true },
         { id: 'seed', label: 'Seed', kind: 'text', placeholder: 'Leave empty for new text each time', help: 'The same seed always gives the same text.' },

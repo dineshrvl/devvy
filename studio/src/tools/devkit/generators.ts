@@ -188,6 +188,7 @@ export default defineTool({
     { id: 'nanoid-generator', name: 'Nano ID',
       help: {
         summary: 'Generates Nano IDs: short random identifiers that are safe to put in URLs. At the default 21 characters they are about as collision-proof as a UUID but much shorter.',
+        example: { output: '8UkvZZk7C8PHrom1gG8I7\nQVWvLO6j_eJwXv8cTbR5I', note: 'Random each time: 21 characters from A-Z a-z 0-9 _ -, 126 bits each.' },
         steps: [
           'Choose the length and how many.',
           'Pick an alphabet, or type your own characters.',
@@ -228,6 +229,7 @@ export default defineTool({
     { id: 'random-string', name: 'Random string',
       help: {
         summary: 'Generates random strings from the kinds of characters you choose. Use it for tokens, API keys, test data or passwords. The randomness comes from the browser\'s cryptographic generator, so the output is suitable for secrets.',
+        example: { output: 'tNwEnhUVUSgU9mR5E5uFSckC\nK2K33D6RPG4mcx1Xr9EQi3MD', note: 'Random each time: 24 letters and digits, about 143 bits each.' },
         steps: [
           'Set the length and how many strings.',
           'Turn the character sets on or off, or type the exact characters to use.',

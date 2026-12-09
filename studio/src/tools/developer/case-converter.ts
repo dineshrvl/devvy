@@ -147,12 +147,14 @@ export default defineTool({
     { id: 'lowercase', name: 'lowercase',
       help: {
         summary: 'Changes every letter to lower case. Digits, punctuation and line breaks are left as they are.',
+        example: { input: 'Hello World, NASA', output: 'hello world, nasa' },
       },
       keywords: ['lower case', 'small letters'], inputs: input(PROSE),
       run: ({ input: i }) => ({ kind: 'code', value: text(i.src).toLowerCase() }) },
     { id: 'uppercase', name: 'UPPERCASE',
       help: {
         summary: 'Changes every letter to upper case. Digits, punctuation and line breaks are left as they are.',
+        example: { input: 'Hello World, nasa', output: 'HELLO WORLD, NASA' },
         notes: [
           'Some letters grow when upper-cased: the German "ß" becomes "SS".',
         ],

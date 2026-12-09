@@ -145,6 +145,7 @@ export default defineTool({
     { id: 'jwt-decoder', name: 'Decode',
       help: {
         summary: 'A JWT (JSON Web Token) is the long three-part string, separated by dots, that many sites and APIs use to prove who you are after sign-in. This decodes one so you can read what it claims (who it is for, when it expires) and, if you supply the key, checks whether its signature is genuine.',
+        example: { input: 'The sample token (signed with the sample secret)', output: 'Status     Valid, expires 2100-01-01\nSignature  Not checked (add a secret or public key)\nAlgorithm  HS256\nSubject    1234567890', note: 'Enter the sample secret shown under the Secret option to see "Signature is valid".' },
         steps: [
           'Paste the token. A leading "Bearer " and any line breaks are ignored.',
           'Read Summary for the expiry status, algorithm and standard claims. Payload and Header show the full JSON.',
@@ -197,6 +198,7 @@ export default defineTool({
     { id: 'jwt-generator', name: 'Sign',
       help: {
         summary: 'Creates a signed JWT (JSON Web Token) from a JSON payload, for testing an API or a login flow.',
+        example: { input: '{"sub": "1234567890", "name": "Ada Lovelace", "role": "admin"}  with HS256 and a secret', output: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIi...\nExpiry  Valid, expires in 59m 59s', note: 'iat and exp are added from the options; the Authorization header is shown ready to copy.' },
         steps: [
           'Write the payload as a JSON object, for example {"sub": "123", "role": "admin"}.',
           'Choose the algorithm. HS256 uses one shared secret. The RS, PS, ES and EdDSA families need a private key, which you can make in Key and Secret Generators.',
