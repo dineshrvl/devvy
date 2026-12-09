@@ -1,12 +1,13 @@
 # Utilities
 
-15 screens, 103 tools. [Back to the index](README.md)
+16 screens, 106 tools. [Back to the index](README.md)
 
 - [Body and Fitness](#body-and-fitness)
 - [Clocks and Timers](#clocks-and-timers)
 - [Currency Converter](#currency-converter)
 - [Dates and Time](#dates-and-time)
 - [Everyday Money](#everyday-money)
+- [GPA and CGPA](#gpa-and-cgpa)
 - [Loans and Interest](#loans-and-interest)
 - [Maths](#maths)
 - [Percentages and Ratios](#percentages-and-ratios)
@@ -896,6 +897,63 @@ Cost per year 493.09
 | Standby power | Drawn during the hours it is not in use. Number, from 0 (W) | 0 W |
 | Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
 | Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
+
+## GPA and CGPA
+
+Grade point average from grades and credits on the 4.0 or 10-point scale, and CGPA to percentage (CBSE, VTU, × 10) and back.
+
+### GPA calculator
+
+Search name: `gpa-calculator` · runs on the device · updates as you type
+
+GPA = Σ(grade points × credits) ÷ Σ credits. Enter one course per line with its grade and credits; letters (A-, B+) are turned into points on the chosen scale, or type the points.
+
+Example:
+
+```
+in:  Calculus, A, 4 · Physics, B+, 4 · English, A-, 3 · Chemistry lab, B, 1
+out: GPA 3.61 over 12 credits
+```
+
+(4.0×4 + 3.3×4 + 3.7×3 + 3.0×1) ÷ 12 = 43.3 ÷ 12.
+
+- 4.0 scale: A and A+ 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0, C- 1.7, D+ 1.3, D 1.0, D- 0.7, F 0. Some colleges count A+ as 4.3: type 4.3 as the grade.
+- 10-point scale (UGC choice-based credit system): O 10, A+ 9, A 8, B+ 7, B 6, C 5, P 4, F 0.
+- Add earlier credits and GPA to get the cumulative GPA (CGPA).
+
+Input:
+
+- Courses: name, grade, credits: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Scale | One of: 4.0 (US letter grades), 10-point (India CBCS) | 4.0 (US letter grades) |
+| Credits already completed | Number, from 0 | 0 |
+| GPA on those credits | Number, from 0 | 0 |
+
+### CGPA to percentage
+
+Search name: `cgpa-to-percentage` · runs on the device · updates as you type
+
+Converts with the formula your board or university publishes. Each preset names whose rule it is; if yours is not listed, use your own multiplier and offset.
+
+Example:
+
+```
+in:  CGPA 8.6, CBSE
+out: 81.70%
+```
+
+- There is no single national formula: universities publish their own. Use the one on your marksheet or in your regulations.
+- Converting to a US 4.0 GPA by proportion is only a rough guide.
+
+| Option | What it does | Default |
+|---|---|---|
+| Convert | One of: CGPA to percentage, Percentage to CGPA | CGPA to percentage |
+| Value | The CGPA, or the percentage when converting back. Number, from 0 | 8.6 |
+| Rule | One of: CBSE (class 10, CCE grading): CGPA × 9.5, VTU: (CGPA − 0.75) × 10, CGPA × 10 (Anna University and others), 10-point CGPA to 4.0 GPA: CGPA ÷ 10 × 4 (rough), My own: (CGPA − offset) × multiplier | CBSE (class 10, CCE grading): CGPA × 9.5 |
+| Multiplier | Number | 10 |
+| Offset | Number | 0 |
 
 ## Loans and Interest
 
