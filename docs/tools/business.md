@@ -841,7 +841,7 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 
 | Option | What it does | Default |
 |---|---|---|
-| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United Arab Emirates | Automatic (last used, or from your language settings) |
+| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United Arab Emirates, Singapore | Automatic (last used, or from your language settings) |
 | CTC (cost to company) | Everything the employer spends on you in a year: salary, employer PF, gratuity and any bonus. Number, from 0 (₹/yr) | 1200000 ₹/yr |
 | Income tax regime | One of: New regime (FY 2026-27), Old regime (FY 2026-27) | New regime (FY 2026-27) |
 | Basic pay | Under the Code on Wages, basic + DA should be at least half of total pay, so 50% is now the common choice. Number, from 1 to 100 (% of CTC) | 50 % of CTC |
@@ -863,6 +863,11 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 | Pension law | One of: Joined from 31 October 2023 (11% employee), Insured before then (5% employee) | Joined from 31 October 2023 (11% employee) |
 | Contribution salary per month (if different) | The salary GPSSA contributions are worked out on, as registered with GPSSA (set each January in the private sector). Left empty, basic plus allowances is used. Number, from 0 (AED) |  |
 | Years of service so far | For the end-of-service gratuity accrual: 21 days of basic pay a year for the first five years, 30 days after. Number, from 0 | 2 |
+| Monthly salary (ordinary wages) | Number, from 0 (S$) | 6000 S$ |
+| Bonus for the year (additional wages) | Number, from 0 (S$) | 6000 S$ |
+| CPF | One of: Citizen, or PR from the third year, Foreigner (no CPF) | Citizen, or PR from the third year |
+| Age | One of: 55 and below, Above 55 to 60, Above 60 to 65, Above 65 to 70, Above 70 | 55 and below |
+| Other tax reliefs for the year | Spouse, child, parent, SRS and other reliefs. The total of all reliefs is capped at $80,000. Number, from 0 (S$) | 0 S$ |
 
 ### Gratuity and end-of-service pay
 

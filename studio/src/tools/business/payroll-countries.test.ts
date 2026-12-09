@@ -4,6 +4,7 @@ import type { Output } from '~/core/types';
 import payroll from './payroll';
 import { ENGINE_BY_CODE } from './_payrollEngines';
 import { gpssa } from '~/tools/_shared/regions/payroll-ae';
+import { cpfYear, sgTax } from '~/tools/_shared/regions/payroll-sg';
 
 const takeHome = (region: string, opt: Record<string, unknown> = {}) => {
   const m = payroll.modes!.find((x) => x.id === 'take-home-pay')!;
@@ -29,5 +30,21 @@ describe('UAE', () => {
     const r = engine('AE', { ae_national: true });
     expect(r.net).toBe((25000 - 2750) * 12);
     expect(line(r, 'End-of-service gratuity accrual')).toBe(15000 / 30 * 21);
+  });
+});
+
+describe('Singapore', () => {
+  it('applies CPF ceilings and IRAS resident rates', () => {
+    expect(sgTax(1000000)).toBeCloseTo(199150, 6);
+    expect(sgTax(80000)).toBeCloseTo(3350, 6);
+    const c = cpfYear(10000, 50000, '55');
+    expect(c.ow).toBe(96000); // capped at $8,000 a month
+    expect(c.aw).toBe(6000); // $102,000 − $96,000
+    const r = engine('SG', {});
+    expect(line(r, 'CPF, employee')).toBe(15600);
+    expect(line(r, 'CPF, employer')).toBe(13260);
+    expect(line(r, 'Income tax')).toBeCloseTo(2048, 6);
+    expect(r.net).toBeCloseTo(60352, 6);
+    expect(row(takeHome('SG'), 'Take-home pay per month')).toBe('S$4,629');
   });
 });
