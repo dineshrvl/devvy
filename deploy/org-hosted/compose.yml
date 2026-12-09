@@ -1,0 +1,54 @@
+# An organisation's own Devvy: the web app and the backend on one host, which is also the
+# organisation's tool catalog (backend/catalog_server.py). Every employee's desktop app subscribes to
+# https://$DEVVY_HOST (Settings > Tool catalogs) and gets new and updated tools by itself; tool
+# repositories publish to it from CI (`devvy-tool publish --to https://$DEVVY_HOST`).
+#
+# Deployed by the organisation's CI/CD from its own repository (see ci-deploy.yml and README.md):
+#   docker compose -f deploy/org-hosted/compose.yml --env-file /etc/devvy/org.env up -d --build
+# /etc/devvy/org.env holds DEVVY_HOST and the three catalog secrets (never commit it):
+#   DEVVY_CATALOG_PRIVATE_KEY, DEVVY_CATALOG_KEY_ID   from `devvy-tool keygen acme-1`
+#   DEVVY_CATALOG_PUBLISH_TOKEN                       a long random string; CI sends it as a Bearer token
+name: devvy-org
+
+services:
+  backend:
+    build: ../../backend
+    restart: unless-stopped
+    environment:
+      # Public mode (backend/public_guard.py): reachable from the network, so no programs, no shell,
+      # no Docker and no tool host. The catalog paths are allowed because DEVVY_CATALOG_DIR is set.
+      DEVVY_PUBLIC: "1"
+      DEVVY_PUBLIC_ALLOW: ${DEVVY_PUBLIC_ALLOW:-pdf,office,image}
+      CORS_ORIGINS: https://${DEVVY_HOST:?set DEVVY_HOST}
+      DEVVY_CATALOG_DIR: /data/catalog
+      DEVVY_CATALOG_NAME: ${DEVVY_CATALOG_NAME:-Company tools}
+      DEVVY_CATALOG_ORG: ${DEVVY_CATALOG_ORG:-}
+      DEVVY_CATALOG_KEY_ID: ${DEVVY_CATALOG_KEY_ID:?set DEVVY_CATALOG_KEY_ID}
+      DEVVY_CATALOG_PRIVATE_KEY: ${DEVVY_CATALOG_PRIVATE_KEY:?set DEVVY_CATALOG_PRIVATE_KEY}
+      DEVVY_CATALOG_PUBLISH_TOKEN: ${DEVVY_CATALOG_PUBLISH_TOKEN:?set DEVVY_CATALOG_PUBLISH_TOKEN}
+    volumes:
+      - catalog:/data/catalog
+    expose: ["8000"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: ${BACKEND_MEMORY:-2g}
+
+  web:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on: [backend]
+    environment:
+      DEVVY_HOST: ${DEVVY_HOST}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The hosted web app, built by ci-deploy.yml (VITE_HOSTED=1, VITE_BACKEND_URL=https://$DEVVY_HOST).
+      - ./web/app:/srv/app:ro
+      - caddy_data:/data
+
+volumes:
+  catalog:
+  caddy_data:
