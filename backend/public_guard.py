@@ -7,8 +7,8 @@ of that may be reachable, so public mode is an allowlist: only the file-processi
 the hosted app needs are served, and every other path answers 404, whatever is added later.
 
 Also in public mode:
-- usage stats (stats/): /api/hit and /api/hit.gif (counting) and /api/stats, /api/stats.csv
-  (reading, token only), exactly these paths; their bodies are limited to STATS_MAX_BYTES and
+- usage stats (stats/): /api/hit and /api/hit.gif (counting), /api/usage (opt-in usage counts
+  from the apps) and /api/stats, /api/stats.csv (reading, token only), exactly these paths; their bodies are limited to STATS_MAX_BYTES and
   they do not use up the upload allowance (stats/router.py limits hits per client itself),
 - a request body limit (Content-Length is required for uploads),
 - a per-client limit on uploads (POST, PUT, PATCH) per hour,
@@ -41,7 +41,7 @@ from ratelimit import Limiter, client_ip  # noqa: F401  (client_ip is used by st
 
 DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
 # Usage stats (see stats/__init__.py). Exact paths only: nothing under them is reachable.
-STATS_PATHS = frozenset({"/api/hit", "/api/hit.gif", "/api/stats", "/api/stats.csv"})
+STATS_PATHS = frozenset({"/api/hit", "/api/hit.gif", "/api/usage", "/api/stats", "/api/stats.csv"})
 STATS_MAX_BYTES = 4096
 # Areas that run code or reach other machines for the caller. Never served publicly, even if
 # DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy),

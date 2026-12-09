@@ -11,7 +11,8 @@ Everything is counted by our own backend. There are no third-party scripts and n
 | Browser script (under 1.5 KB) | `website/public/s.js`, served at `/s.js` on both the website and the app |
 | Dashboard | `website/public/stats.html` (`noindex`, also sent with `X-Robots-Tag: noindex`) |
 | Storage | `/data/stats.db` (SQLite) on the backend's `data` volume, so it survives redeploys |
-| Public-mode rules | `backend/public_guard.py`: these 4 exact paths only, 4 KB bodies, and hits do not use up the upload allowance |
+| Public-mode rules | `backend/public_guard.py`: these 5 exact paths only (`/api/hit`, `/api/hit.gif`, `/api/usage`, `/api/stats`, `/api/stats.csv`), 4 KB bodies, and they do not use up the upload allowance |
+| Opt-in usage counts from the apps | `backend/stats/usage.py` (`POST /api/usage`), table `usage`; see [privacy.md](privacy.md) |
 
 ## What is counted, and what is not
 
@@ -95,6 +96,7 @@ In `studio/src/state/store.ts`, in `openEntry(slug, opts)`, add this right after
 | `DEVVY_STATS_COLLECT` | no | `1` or `0` turns the daily collector on or off (default: on in public mode). |
 | `DEVVY_STATS_DB` | no | Database file (default `$DEVVY_DATA_DIR/stats.db`, which is `/data/stats.db` in the container). |
 | `DEVVY_STATS_HITS_PER_MIN` | no | Hits per address per minute (default 60). |
+| `DEVVY_STATS_USAGE_PER_MIN` | no | Usage-count batches per address per minute (default 6). |
 | `DEVVY_STATS_OWN_HOSTS` | no | Hosts never listed as referrers (compose sets the site, www. and app hosts). |
 
 ### The GitHub token
@@ -128,6 +130,7 @@ What GitHub cannot tell us: who downloaded the "Download ZIP" source archive (Gi
 
 - `POST /api/hit`: body (JSON, sent as `text/plain` by `sendBeacon`, max 2 KB): `{"site":"web","path":"/download","referrer":"reddit.com","screen":"desktop","event":"download","props":{"platform":"windows","asset":"Devvy-Studio_x64-setup.exe"}}`. Always answers 204.
 - `GET /api/hit.gif?s=web&p=/path&r=ref&e=event&platform=...`: the same, for pages without JavaScript.
+- `POST /api/usage`: opt-in anonymous usage counts from the VS Code extension, the desktop app and the web app, at most once a day per app, only after the user turned them on (off by default; never while VS Code telemetry is off). Body (text/plain JSON, max 4 KB): `{"v":1,"product":"vscode|desktop|web","version":"2.3.1","os":"windows|macos|linux|other","counts":{"2026-12-08":{"json-formatter":3}}}`. Strict: no other keys, tool ids `^[a-z0-9][a-z0-9-]{1,47}$`, counts 1 to 10,000, days from the last 3 (UTC), at most 150 tools. Answers 204 (stored), 400 (refused), 413 (too large) or 429 (more than `DEVVY_STATS_USAGE_PER_MIN`, default 6, per address per minute). Only daily totals per day, app, tool, version and OS family are stored; the address is never stored. The dashboard shows them under **Tools used in the apps (opt-in)**, split by app, and the CSV has them as `usage` rows.
 - `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` (default: the last 30 days; at most 2 years) with `Authorization: Bearer <DEVVY_STATS_TOKEN>`: everything the dashboard shows, as JSON.
 - `GET /api/stats.csv?from=&to=`: every stored row in the range: `table,day,site_or_source,dimension_or_metric,key,value`.
 
