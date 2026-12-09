@@ -216,7 +216,7 @@ export function TabBar() {
                   className={cn('group relative flex min-w-[120px] max-w-[200px] cursor-default select-none items-center gap-2 border-r border-line pl-3 pr-1.5 text-xs',
                     on ? 'bg-panel text-fg' : 'text-fg-muted hover:bg-panel/60 hover:text-fg')}>
                   {on && <span className="absolute inset-x-0 top-0 h-[2px] bg-accent" />}
-                  <Icon name={tool?.icon ?? CATEGORIES.find((c) => c.id === tool?.category)?.icon} size={13} className={cn('shrink-0', on ? 'text-accent' : 'text-fg-subtle')} />
+                  <Icon name={(studioLabel(t) ? studioById(tabStudio(t))?.icon : undefined) ?? tool?.icon ?? CATEGORIES.find((c) => c.id === tool?.category)?.icon} size={13} className={cn('shrink-0', on ? 'text-accent' : 'text-fg-subtle')} />
                   {editing === t.id ? (
                     <input autoFocus defaultValue={label(t)} onFocus={(e) => e.target.select()}
                       onBlur={(e) => { s.renameTab(t.id, e.target.value); setEditing(null); }}

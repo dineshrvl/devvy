@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { allTools, findEntry } from './registry';
-import { STUDIOS, navProblems, placeOf, studioView, crumbOf, groupIntoStudios, studiosByCategory, searchStudios } from './nav';
+import { STUDIOS, ownerOf, navProblems, placeOf, studioView, crumbOf, groupIntoStudios, studiosByCategory, searchStudios } from './nav';
 import { CATEGORIES } from './types';
 
 describe('navigation model (studios)', () => {
@@ -67,5 +69,38 @@ describe('navigation model (studios)', () => {
 
   it('finds studios by name', () => {
     expect(searchStudios('converters')[0].studio.id).toBe('converters');
+  });
+});
+
+/**
+ * The map in docs/navigation.md, between its markers: every studio with its sections and items.
+ * `npm run docs` (WRITE_DOCS=1) rewrites it; otherwise it is checked to be current.
+ */
+describe('docs/navigation.md', () => {
+  it('lists every studio, section and item as the model has them', () => {
+    const file = resolve(process.cwd(), '../docs/navigation.md');
+    const lines: string[] = [];
+    const cats = new Map(CATEGORIES.map((c) => [c.id, c.name]));
+    for (const c of CATEGORIES) {
+      const list = STUDIOS.filter((x) => x.category === c.id);
+      if (!list.length) continue;
+      lines.push(`### ${c.name}`, '');
+      for (const st of list) {
+        const also = st.also?.length ? ` (also under ${st.also.map((a) => cats.get(a)).join(', ')})` : '';
+        lines.push(`**${st.name}** \`${st.id}\`${also}: ${st.description}`, '');
+        lines.push(`Owns: ${st.tools.map((t) => `\`${t}\``).join(', ')}`, '');
+        lines.push('| Section | Items |', '|---|---|');
+        for (const sec of st.sections) lines.push(`| ${sec.name} (\`${sec.id}\`) | ${sec.items.map((i) => `${i.name ?? findEntry(i.slug)?.name ?? i.slug} \`${i.slug}\``).join(', ')} |`);
+        lines.push('');
+      }
+    }
+    const map = lines.join('\n');
+    const doc = readFileSync(file, 'utf8');
+    const start = '<!-- nav-map:start -->';
+    const end = '<!-- nav-map:end -->';
+    const next = `${doc.slice(0, doc.indexOf(start) + start.length)}\n\n${map}\n${doc.slice(doc.indexOf(end))}`;
+    if (process.env.WRITE_DOCS) writeFileSync(file, next);
+    else expect(doc, 'docs/navigation.md is out of date: run npm run docs').toBe(next);
+    expect(ownerOf('json-tools')?.id).toBe('json');
   });
 });

@@ -17,7 +17,7 @@
     "tauri": "tauri",
     "notices": "node scripts/notices.mjs",
     "audit:prod": "npm audit --omit=dev",
-    "docs": "WRITE_DOCS=1 vitest run src/core/docs.test.ts",
+    "docs": "WRITE_DOCS=1 vitest run src/core/docs.test.ts src/core/nav.test.ts",
     "checklist": "WRITE_DOCS=1 vitest run src/core/checklist.test.ts",
     "edition:check": "node scripts/edition-check.mjs && vitest run src/platform/editions.test.ts",
     "edition:tauri": "node scripts/edition-tauri.mjs"
