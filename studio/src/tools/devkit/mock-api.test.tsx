@@ -203,4 +203,28 @@ describe('mock api screen', () => {
     const paths = [...el.querySelectorAll('input[aria-label="Path"]')].map((i) => (i as HTMLInputElement).value);
     expect(paths).toEqual(['/from/client']);
   });
+
+  it('deletes a local mock in a VS Code webview, where window.confirm is blocked (#16)', async () => {
+    useStore.setState({ backendUp: true });
+    // VS Code webviews are sandboxed without allow-modals: confirm() returns false at once and shows nothing.
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    let mocks = [{ id: '0123456789abcdef0123', name: 'Shop', enabled: true, expires_at: null, expired: false, path: '/api/studio/mock/0123456789abcdef0123', created_at: '', updated_at: '', endpoints: [newEndpoint()] }];
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      const m = init?.method ?? 'GET';
+      calls.push(`${m} ${url.replace(/^.*?\/api/, '/api')}`);
+      if (m === 'DELETE') { mocks = []; return new Response('{"ok": true}', { status: 200 }); }
+      return new Response(JSON.stringify({ mocks }), { status: 200 });
+    }));
+    const el = await mount();
+    expect(el.querySelectorAll('[data-testid="mock-item"]').length).toBe(1);
+    await act(async () => { (el.querySelector('[data-testid="mock-item"]') as HTMLButtonElement).click(); });
+    await act(async () => { button(el, 'Delete').click(); });
+    // The screen asks in the page itself, then deletes.
+    await act(async () => { button(el, 'Delete mock').click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(calls).toContain('DELETE /api/studio/mock/_manage/mocks/0123456789abcdef0123');
+    expect(el.querySelectorAll('[data-testid="mock-item"]').length).toBe(0);
+    confirmSpy.mockRestore();
+  });
 });

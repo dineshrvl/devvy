@@ -40,6 +40,7 @@ ID_RE = re.compile(r"^[0-9a-f]{20}$")
 MAX_MOCKS = 200
 _lock = threading.Lock()
 _cache: Dict[str, Dict[str, dict]] = {}
+_stamps: Dict[str, object] = {}  # the file's mtime, size and inode when it was read
 
 
 def refuse_public() -> None:
@@ -58,15 +59,29 @@ def _file() -> Path:
     return d / "mocks.json"
 
 
+def _stamp(path: Path):
+    try:
+        st = path.stat()
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
 def _load() -> Dict[str, dict]:
+    """The mocks on disk. Read again whenever the file changed: the desktop app and the VS Code
+    extension can each run an engine on the same data folder, and a mock one of them deleted must
+    stop answering in the other (and must not be written back by it)."""
     path = _file()
     key = str(path)
-    if key not in _cache:
+    stamp = _stamp(path)
+    cached = _cache.get(key)
+    if cached is None or _stamps.get(key) != stamp:
         try:
             data = json.loads(path.read_text("utf-8"))
             _cache[key] = {m["id"]: m for m in data.get("mocks", []) if isinstance(m, dict) and ID_RE.match(str(m.get("id", "")))}
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, AttributeError):
             _cache[key] = {}
+        _stamps[key] = stamp
     return _cache[key]
 
 
@@ -77,6 +92,7 @@ def _save(mocks: Dict[str, dict]) -> None:
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"version": 1, "mocks": list(mocks.values())}, f)
     os.replace(tmp, path)
+    _stamps[str(path)] = _stamp(path)
 
 
 def _now() -> datetime:

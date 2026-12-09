@@ -158,6 +158,8 @@ export default function MockApiView({ tabId }: ToolViewProps) {
   // What a tab saves to a collection: the mock being edited (its definition; where it runs is set again on Create).
   useScreenState(tabId, edit ? { mock: { name: edit.draft.name, where: edit.where, enabled: edit.enabled, endpoints: edit.draft.endpoints } } : {});
   const [busy, setBusy] = useState(false);
+  // Asked in the page: VS Code webviews block window.confirm (it returns false and shows nothing).
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [now, setNow] = useState(() => Date.now());
@@ -188,7 +190,7 @@ export default function MockApiView({ tabId }: ToolViewProps) {
   const problems = useMemo(() => (edit ? draftProblems(edit.draft, edit.where) : []), [edit]);
 
   const select = (key: string) => {
-    setError(''); setMsg(''); setOpen(-1);
+    setError(''); setMsg(''); setOpen(-1); setAsking(false);
     if (key.startsWith('local:')) {
       const m = locals.find((x) => `local:${x.id}` === key);
       if (m) setEdit({ key, where: 'local', draft: { name: m.name, endpoints: m.endpoints }, enabled: m.enabled, expiry: 'keep' });
@@ -237,8 +239,7 @@ export default function MockApiView({ tabId }: ToolViewProps) {
 
   const remove = async () => {
     if (!edit?.key) return;
-    if (!window.confirm(`Delete "${edit.draft.name}"? Its address stops working.`)) return;
-    setBusy(true); setError('');
+    setAsking(false); setBusy(true); setError('');
     try {
       if (savedLocal) { await local.remove(savedLocal.id); await refreshLocal(); }
       if (savedShared) {
@@ -307,13 +308,20 @@ export default function MockApiView({ tabId }: ToolViewProps) {
                   <label className="flex h-7 items-center gap-2 text-xs text-fg-muted"><Switch checked={edit.enabled} onChange={(v) => setEdit({ ...edit, enabled: v })} />Turned on</label>
                 )}
                 <div className="ml-auto flex gap-1.5">
-                  {edit.key && <Button variant="danger" onClick={remove} disabled={busy}><Icon name="Trash2" size={13} />Delete</Button>}
+                  {edit.key && !asking && <Button variant="danger" onClick={() => setAsking(true)} disabled={busy}><Icon name="Trash2" size={13} />Delete</Button>}
                   <Button variant="primary" onClick={save} disabled={busy || problems.length > 0 || (edit.where === 'local' && !localAvailable)} data-testid="mock-save">
                     <Icon name={edit.key ? 'Save' : edit.where === 'hosted' ? 'Link' : 'Plus'} size={13} />{edit.key ? 'Save' : edit.where === 'hosted' ? 'Publish' : 'Create'}
                   </Button>
                 </div>
               </div>
 
+              {asking && edit.key && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/[0.07] px-3 py-2 text-xs" role="alertdialog" aria-label="Delete this mock">
+                  <span className="min-w-0 flex-1 text-fg">Delete "{edit.draft.name}"? Its address stops working.</span>
+                  <Button variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+                  <Button variant="danger" onClick={remove} disabled={busy}><Icon name="Trash2" size={13} />Delete mock</Button>
+                </div>
+              )}
               {edit.where === 'local' && HOSTED && <Note tone="warn">Mocks on this computer need the Devvy desktop app or the VS Code extension. On the web, use a shareable link.</Note>}
               {edit.where === 'local' && !HOSTED && backendUp === false && <Note tone="warn">Mocks on this computer are served by the Devvy engine. {engineDownHint()} Or use a shareable link.
                 <div className="mt-1"><ReportButton error={`The Devvy engine is not running. ${engineDownHint()}`} /></div></Note>}
