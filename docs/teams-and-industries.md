@@ -49,7 +49,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 ### Marketing & Content
 
-`marketing` · icon `Megaphone` · 42 screens · page `/teams/marketing/`
+`marketing` · icon `Megaphone` · 44 screens · page `/teams/marketing/`
 
 > Every post needs the right size, the right link and the right length, and the tools for each are scattered across ad-filled sites.
 
@@ -64,22 +64,22 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 ### Sales
 
-`sales` · icon `Handshake` · 19 screens · page `/teams/sales/`
+`sales` · icon `Handshake` · 26 screens · page `/teams/sales/`
 
 > Quotes, proposals and lead lists get rebuilt by hand for every deal.
 
 - **Send a branded quote or invoice as a PDF**: Business Documents (`business-documents`)
-- **Price a deal: margin, markup, discount and commission**: Business Calculators: Profit margin (`profit-margin`), Business Calculators: Markup (`markup-calculator`), Everyday Money: Discount (`discount-calculator`), Business Calculators: Commission (`commission-calculator`)
-- **Clean and de-duplicate a lead list before importing it**: CSV Tools: Clean (`csv-cleaner`), CSV Tools: Duplicates (`csv-duplicates`), Extract from Text: Email addresses (`extract-emails`); workflow template "Extract, de-duplicate and sort email addresses" (`emails-unique`)
+- **Price a deal: margin, markup, discount, commission and sales tax**: Business Calculators: Profit margin (`profit-margin`), Business Calculators: Markup (`markup-calculator`), Everyday Money: Discount (`discount-calculator`), Business Calculators: Commission (`commission-calculator`), Everyday Money: VAT / GST / Sales tax (`vat-calculator`)
+- **Clean and de-duplicate a lead list before importing it**: Contact List Cleaner: Clean a contact list (`contact-list-cleaner`), Contact List Cleaner: Phone numbers to E.164 (`phone-to-e164`), Contact List Cleaner: Email list checker (`email-list-checker`), CSV Tools: Clean (`csv-cleaner`), CSV Tools: Duplicates (`csv-duplicates`), Extract from Text: Email addresses (`extract-emails`); workflow template "Extract, de-duplicate and sort email addresses" (`emails-unique`)
 - **Get a contract signed and sent back as a PDF**: PDF Studio (`pdf-workspace`), Fill PDF Form (`pdf-form-filler`), Colour Key and Signature: Signature extractor (`signature-extractor`)
 - **Tailor a deck: merge, reorder and convert slides**: PowerPoint Tools (`powerpoint-tools`), Slide Organiser (`powerpoint-slides`), PowerPoint Convert (`powerpoint-convert`)
-- **Quote in the customer’s currency and time zone**: Currency Converter: Convert currency (`currency-converter`), Dates and Time: Time zones (`timezone-converter`)
-- **Share your contact details as a QR code**: QR and Barcodes: Contact QR code (`vcard-qr`)
+- **Quote in the customer’s currency and time zone**: Currency Converter (`currency-converter`), Dates and Time: Time zones (`timezone-converter`)
+- **Share your contact details: email signature and QR code**: Email Signature Generator (`email-signature-generator`), QR and Barcodes: Contact QR code (`vcard-qr`)
 - **Sync deals and contacts with your CRM**: planned. No CRM connector (Salesforce, HubSpot) yet.
 
 ### Customer Support
 
-`support` · icon `Headset` · 18 screens · page `/teams/support/`
+`support` · icon `Headset` · 19 screens · page `/teams/support/`
 
 > Customers send screenshots, logs and odd files; you need to read them, redact them and reply fast.
 
@@ -89,27 +89,27 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Record a short screen video that shows the fix**: Recorders (`recorders`)
 - **Read a pasted log or JSON error**: JSON Studio (`json-explorer`), JSON Formatter (`json-tools`), Line Tools (`line-tools`)
 - **Answer customers across time zones**: Dates and Time: Time zones (`timezone-converter`), Clocks and Timers (`clocks`)
-- **Find patterns in a ticket export**: CSV Studio (`csv-grid`), CSV Chart (`csv-charts`), Excel Tools: Pivot (summarise) (`xlsx-pivot`)
+- **Find patterns in a ticket export and score CSAT, NPS and effort**: Survey Scores (NPS, CSAT, CES): Customer satisfaction (CSAT) (`csat-calculator`), Survey Scores (NPS, CSAT, CES): Net Promoter Score (NPS) (`nps-calculator`), Survey Scores (NPS, CSAT, CES): Customer Effort Score (CES) (`ces-calculator`), CSV Studio (`csv-grid`), CSV Chart (`csv-charts`), Excel Tools: Pivot (summarise) (`xlsx-pivot`)
 - **Keep a shared library of reply snippets**: planned. No snippets or canned-replies tool yet.
 
 ### HR & People
 
-`hr` · icon `Users` · 13 screens · page `/teams/hr/`
+`hr` · icon `Users` · 16 screens · page `/teams/hr/`
 
 > Offer letters, payslips and ID documents are among the most sensitive files in a company, and they end up in random online converters.
 
 - **Send offer letters and certificates from one template and a spreadsheet**: Mail Merge (`mail-merge`), Word Tools (`word-tools`)
-- **Fill, sign and password-protect employee forms**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`), PDF Security and Size: Protect (`pdf-protect`)
+- **Fill, sign and password-protect employee forms, and strip hidden author details**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`), PDF Security and Size: Protect (`pdf-protect`), Word Tools: Remove personal metadata (`docx-remove-metadata`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`)
 - **Redact CVs for blind screening**: PDF Security and Size: Search and redact (`pdf-search-redact`), Clean and Replace: Redact private details (`text-redactor`)
-- **Work out pay, notice periods and working days**: Everyday Money: Salary (`salary-calculator`), Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`), Dates and Time: Age (`age-calculator`)
+- **Work out take-home pay, gratuity, final settlement and notice periods**: Salary and Payroll: Take-home pay (`take-home-pay`), Salary and Payroll: Gratuity and end-of-service pay (`gratuity-calculator`), Salary and Payroll: Full and final settlement (`full-final-settlement`), Salary and Payroll: Pro-rata salary (`pro-rata-salary`), Salary and Payroll: HRA exemption (India) (`hra-exemption`), Everyday Money: Salary (`salary-calculator`), Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`)
 - **Schedule interviews across time zones**: Dates and Time: Time zones (`timezone-converter`), Clocks and Timers (`clocks`)
 - **Draw an org chart as text you can keep up to date**: Mermaid Diagram (`mermaid-studio`)
-- **Strip hidden author details before documents go out**: Word Tools: Remove personal metadata (`docx-remove-metadata`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`)
+- **Score an employee survey (eNPS) by team**: Survey Scores (NPS, CSAT, CES): Employee NPS (eNPS) (`employee-nps`), CSV Chart (`csv-charts`)
 - **Generate payslips from a payroll sheet**: planned. Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned.
 
 ### Finance & Accounting
 
-`finance` · icon `Receipt` · 18 screens · page `/teams/finance/`
+`finance` · icon `Receipt` · 25 screens · page `/teams/finance/`
 
 > Month-end means retyping PDF statements, chasing formula errors and comparing two versions of the same workbook.
 
@@ -117,29 +117,29 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Reconcile two exports and see every changed row**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`)
 - **Audit a workbook’s formulas, links and hidden sheets**: Excel Tools: List formulas, names, links and hidden parts (`xlsx-audit`), Office File Inspector (`office-inspector`)
 - **Summarise a ledger with pivots and charts**: SheetVue (`sheet-vue`), Excel Tools: Pivot (summarise) (`xlsx-pivot`), CSV Chart (`csv-charts`)
-- **Invoice with GST or VAT and a payment QR code**: Business Documents (`business-documents`), Everyday Money: VAT / sales tax (`vat-calculator`)
+- **Invoice with GST or VAT, check GSTINs and work out TDS**: Business Documents (`business-documents`), Everyday Money: VAT / GST / Sales tax (`vat-calculator`), Everyday Money: Invoice tax (several lines) (`tax-invoice-calculator`), TDS Calculator (India): TDS on a payment (`tds-calculator`), Bank and Tax ID Validator: GSTIN (India) (`gstin-validator`), Bank and Tax ID Validator: HSN / SAC code lookup (`hsn-sac-lookup`)
 - **Model loans, interest and returns**: Loans and Interest: Loan (`loan-calculator`), Loans and Interest: Compound interest (`compound-interest`), Loans and Interest: CAGR (`cagr-calculator`), Loans and Interest: ROI (`roi-calculator`)
-- **Write amounts in words and convert currencies**: Maths: Amount in words (`amount-in-words`), Currency Converter: Convert currency (`currency-converter`)
+- **Check bank details, write amounts in words and convert currencies**: Bank and Tax ID Validator: IBAN (`iban-validator`), Bank and Tax ID Validator: IFSC (India) (`ifsc-validator`), Maths: Amount in words (`amount-in-words`), Currency Converter (`currency-converter`)
 - **Build depreciation schedules**: planned. No depreciation calculator (straight-line, declining balance) yet.
 
 ### Operations & Supply chain
 
-`operations` · icon `Boxes` · 14 screens · page `/teams/operations/`
+`operations` · icon `Boxes` · 15 screens · page `/teams/operations/`
 
 > Labels, stock sheets and supplier paperwork are done by hand because the right small tool is missing.
 
 - **Print barcodes and GS1 labels for stock and shipments**: QR and Barcodes: Barcode (`barcode-generator`), QR and Barcodes: GS1 barcode (`gs1-barcode`), QR and Barcodes: EAN barcode (`ean-barcode`)
 - **Scan a barcode or QR code with the camera**: QR Scanner (`qr-reader`)
 - **Raise purchase orders and packing slips**: Business Documents (`business-documents`)
-- **Convert units and compare cost per unit**: Unit Converter: Any unit (`unit-converter`), Everyday Money: Unit price (`unit-price`), Unit Converter: Weight (`weight-converter`)
+- **Convert units, compare cost per unit and work out shipping weight and CBM**: Unit Converter: Any unit (`unit-converter`), Everyday Money: Unit price (`unit-price`), Unit Converter: Weight (`weight-converter`), Inventory and Shipping Calculators: Volumetric and chargeable weight (`volumetric-weight`), Inventory and Shipping Calculators: CBM and container load (`cbm-calculator`)
 - **Combine, clean and pivot stock and order sheets**: Excel Tools: Combine sheets into one (`xlsx-combine-sheets`), Excel Tools: Remove duplicate rows (`xlsx-remove-duplicates`), Excel Tools: Pivot (summarise) (`xlsx-pivot`), CSV Tools (`csv-tools`)
 - **Plan around working days and lead times**: Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`), Dates and Time: Date difference (`date-difference`)
 - **Automate a repeating file job without code**: Workflows (`workflows`); workflow template "Filter and sort CSV rows" (`csv-filter-sort`)
-- **Work out reorder points and safety stock**: planned. No inventory calculator yet.
+- **Work out reorder points, safety stock and order quantities**: Inventory and Shipping Calculators: Reorder point (`reorder-point`), Inventory and Shipping Calculators: Safety stock (`safety-stock`), Inventory and Shipping Calculators: Economic order quantity (EOQ) (`eoq-calculator`)
 
 ### Legal & Compliance
 
-`legal` · icon `Scale` · 20 screens · page `/teams/legal/` · sensitive
+`legal` · icon `Scale` · 21 screens · page `/teams/legal/` · sensitive
 
 > Privileged documents should never touch a stranger’s server, yet redacting, comparing and stamping them usually means an upload.
 
@@ -245,22 +245,22 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 ### Retail & E-commerce
 
-`retail-ecommerce` · icon `ShoppingCart` · 13 screens · page `/industries/retail-ecommerce/`
+`retail-ecommerce` · icon `ShoppingCart` · 14 screens · page `/industries/retail-ecommerce/`
 
 > Product photos, price changes and feeds pile up, and each goes through a different paid app.
 
-- **Product photos: remove the background, resize and compress in bulk**: Remove Background (`background-remover`), Batch Images (`image-batch`), Image Compressor (`image-compressor`)
-- **Price products: margin, markup, discounts and VAT**: Business Calculators: Profit margin (`profit-margin`), Business Calculators: Markup (`markup-calculator`), Everyday Money: Discount (`discount-calculator`), Everyday Money: VAT / sales tax (`vat-calculator`)
+- **Product photos: remove the background, resize, compress and size for social posts**: Remove Background (`background-remover`), Batch Images (`image-batch`), Image Compressor (`image-compressor`), Social Images (`social-images`)
+- **Price products: margin, markup, discounts and VAT**: Business Calculators: Profit margin (`profit-margin`), Business Calculators: Markup (`markup-calculator`), Everyday Money: Discount (`discount-calculator`), Everyday Money: VAT / GST / Sales tax (`vat-calculator`)
 - **Make EAN and UPC barcodes**: QR and Barcodes: EAN barcode (`ean-barcode`), QR and Barcodes: UPC barcode (`upc-barcode`)
 - **Clean a product feed before you upload it**: CSV Tools: Clean (`csv-cleaner`), CSV Tools: Duplicates (`csv-duplicates`), CSV Tools: Validate (`csv-validator`)
 - **Measure campaigns: ROAS, conversion rate and tagged links**: Marketing Calculators: ROAS (`roas-calculator`), Marketing Calculators: Conversion rate (`conversion-rate`), URL Tools: UTM builder (`utm-builder`)
-- **Post images sized for each social network**: Social Images (`social-images`)
-- **Invoices, receipts and packing slips**: Business Documents (`business-documents`)
+- **Plan stock: reorder points, safety stock and order quantities**: Inventory and Shipping Calculators: Reorder point (`reorder-point`), Inventory and Shipping Calculators: Safety stock (`safety-stock`), Inventory and Shipping Calculators: Economic order quantity (EOQ) (`eoq-calculator`)
+- **Invoices, receipts and packing slips, and parcel shipping weight**: Business Documents (`business-documents`), Inventory and Shipping Calculators: Volumetric and chargeable weight (`volumetric-weight`)
 - **Validate a Shopify or Google Merchant feed**: planned. CSV Tools checks the structure; a validator with each marketplace’s rules is planned.
 
 ### Logistics
 
-`logistics` · icon `Truck` · 10 screens · page `/industries/logistics/`
+`logistics` · icon `Truck` · 11 screens · page `/industries/logistics/`
 
 > Shipments run on labels, time zones and spreadsheets passed between carriers.
 
@@ -271,11 +271,11 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Print packing slips and address labels from a list**: Business Documents (`business-documents`), Mail Merge (`mail-merge`)
 - **Estimate fuel costs for a route**: Everyday Money: Fuel cost (`fuel-cost-calculator`)
 - **Merge and clean carrier rate sheets**: Excel Tools (`excel-tools`), CSV Tools (`csv-tools`)
-- **Volumetric weight and pallet load calculator**: planned. No volumetric or pallet calculator yet.
+- **Work out volumetric weight, CBM and container load**: Inventory and Shipping Calculators: Volumetric and chargeable weight (`volumetric-weight`), Inventory and Shipping Calculators: CBM and container load (`cbm-calculator`)
 
 ### Banking & Finance
 
-`banking-finance` · icon `Landmark` · 9 screens · page `/industries/banking-finance/` · sensitive
+`banking-finance` · icon `Landmark` · 10 screens · page `/industries/banking-finance/` · sensitive
 
 > Client statements and models are confidential, and auditors ask where every file went.
 
@@ -285,8 +285,8 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Reconcile two exports**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`)
 - **Sign, verify and password-protect documents**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`), PDF Security and Size: Protect (`pdf-protect`)
 - **Encrypt files and check their hashes**: File Encryption (`file-encryption`), Hash Generator: File checksum (`file-hash`)
-- **Convert currencies**: Currency Converter: Convert currency (`currency-converter`)
-- **Validate IBAN, SWIFT/BIC and card numbers**: planned. No account or card number validator yet.
+- **Convert currencies**: Currency Converter (`currency-converter`)
+- **Validate IBAN, SWIFT/BIC, routing numbers and tax IDs**: Bank and Tax ID Validator: IBAN (`iban-validator`), Bank and Tax ID Validator: BIC / SWIFT code (`bic-validator`), Bank and Tax ID Validator: US routing number (ABA) (`aba-routing`), Bank and Tax ID Validator: UK sort code (`uk-sort-code`), Bank and Tax ID Validator: EU VAT number (`eu-vat-number`)
 
 ### Education
 
@@ -305,7 +305,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 ### Media & Creators
 
-`media-creators` · icon `Clapperboard` · 14 screens · page `/industries/media-creators/`
+`media-creators` · icon `Clapperboard` · 16 screens · page `/industries/media-creators/`
 
 > Creators pay for five subscriptions to trim, convert, caption and resize, and upload raw footage to each.
 
@@ -376,7 +376,6 @@ Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on
 | Customer Support | Keep a shared library of reply snippets | No snippets or canned-replies tool yet. |
 | HR & People | Generate payslips from a payroll sheet | Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned. |
 | Finance & Accounting | Build depreciation schedules | No depreciation calculator (straight-line, declining balance) yet. |
-| Operations & Supply chain | Work out reorder points and safety stock | No inventory calculator yet. |
 | Legal & Compliance | Extract key dates and parties from a contract | No contract clause or date extractor yet. |
 | IT & Admin | Bulk-create users for your directory | No Active Directory or Google Workspace import builder yet; CSV Tools can prepare the file. |
 | Data & Analytics | Dashboards that refresh on a schedule | Workflows can already run on a schedule; a dashboard view of their results is planned. |
@@ -386,8 +385,6 @@ Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on
 | Manufacturing | SPC control charts (X-bar and R) | No control-chart tool yet; Statistics and CSV Chart cover the basics. |
 | Manufacturing | View CAD files (STEP, DXF) | No CAD viewer yet. |
 | Retail & E-commerce | Validate a Shopify or Google Merchant feed | CSV Tools checks the structure; a validator with each marketplace’s rules is planned. |
-| Logistics | Volumetric weight and pallet load calculator | No volumetric or pallet calculator yet. |
-| Banking & Finance | Validate IBAN, SWIFT/BIC and card numbers | No account or card number validator yet. |
 | Education | Quizzes and flashcards | No quiz or flashcard maker yet. |
 | Real estate | Rental yield and cap rate | ROI Calculator covers simple returns; a property calculator is planned. |
 | Real estate | Measure a floor plan | No floor-plan measuring tool yet. |

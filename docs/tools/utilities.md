@@ -1,6 +1,6 @@
 # Utilities
 
-15 screens, 102 tools. [Back to the index](README.md)
+15 screens, 103 tools. [Back to the index](README.md)
 
 - [Body and Fitness](#body-and-fitness)
 - [Clocks and Timers](#clocks-and-timers)
@@ -461,7 +461,7 @@ Converts a date and time from one time zone to another and lists the same moment
 
 ## Everyday Money
 
-Tips, bill splitting, discounts, tax, pay rates with take-home pay (flat rate or Indian income tax regimes) and running costs. Amounts in international or Indian grouping.
+Tips, bill splitting, discounts, VAT, GST and sales tax for many countries, pay rates with take-home pay (flat rate or Indian income tax regimes) and running costs. Amounts in international or Indian grouping.
 
 ### Tip
 
@@ -554,31 +554,174 @@ You save 30.00
 | Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
 | Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
 
-### VAT / sales tax
+### VAT / GST / Sales tax
 
 Search name: `vat-calculator` · runs on the device · updates as you type
 
-Adds VAT, GST or sales tax to a price, or works out how much tax is inside a price that already includes it. Adding: tax = amount × rate. Removing: price before tax = amount ÷ (1 + rate).
+Adds VAT, GST or sales tax to a price, takes it out of a price that includes it, or works back from the tax amount. The rates of India, the EU-27, the UK, Switzerland, Norway, Canada (GST, HST and provincial tax), the US states, Australia, New Zealand, Singapore and 14 more countries are built in, each with its source and the date it was checked. Adding: tax = amount × rate. Removing (reverse): price before tax = amount ÷ (1 + rate).
 
-1. Enter the amount and the tax rate.
-2. Set "The amount is" to Before tax to add tax, or With tax to take it out.
+1. Pick the region. It starts on the one you used last, or the one in your browser's language settings, and is remembered for next time.
+2. Pick the rate (or the state or province). Choose "Another rate" to type any rate.
+3. Set "The amount is" to Before tax to add tax, With tax to take it out (reverse calculation), or The tax to find both prices from a tax amount.
+4. For India, choose whether the supply is within one state (CGST + SGST) or between states (IGST).
 
 Example:
 
 ```
-in:  Amount 120, tax rate 20 %, the amount is: With tax
-out: Price before tax 100.00
-Tax included 20.00
+in:  India, 18%, amount 1180 with tax, within the state
+out: Price before tax 1,000.00
+Tax included 180.00
+CGST (9%) 90.00
+SGST (9%) 90.00
 ```
 
-- Taking 20 % off a price that includes 20 % tax gives the wrong answer (96, not 100). That is why removing tax divides by 1.2 instead.
-- Tax rates are not built in. Enter the rate that applies to your country and product.
+- Taking 20% off a price that includes 20% tax gives the wrong answer (96, not 100). That is why removing tax divides by 1.2 instead.
+- US: only the state rate is built in. Counties and cities add their own sales tax, so local rates vary: choose "Enter the full rate" and type the rate for the address.
+- Canada: provincial sales tax (PST, RST, QST) is worked out on the price before GST, and the combined rate is shown split into its parts.
+- Brazil is simplified: its taxes stack and vary by state and product, so pick one tax at a time.
+- The rate for a product depends on how it is classified (HSN code in India, commodity code in the EU). The built-in list is the headline rates only.
 
 | Option | What it does | Default |
 |---|---|---|
 | Amount | Number, from 0 | 100 |
+| The amount is | One of: Before tax (add tax), With tax (take tax out), The tax (find the prices) | Before tax (add tax) |
+| Region | Starts on the region you picked last time, or the one in your browser's language settings. Your choice is remembered for the other regional calculators. One of: Automatic (last used, or from your language settings), India, United States, United Kingdom, Germany, France, Canada, Australia, Austria, Belgium, Brazil, Bulgaria, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, Greece, Hungary, Indonesia, Ireland, Italy, Japan, Latvia, Lithuania, Luxembourg, Malaysia, Malta, Mexico, Netherlands, New Zealand, Norway, Philippines, Poland, Portugal, Romania, Saudi Arabia, Singapore, Slovakia, Slovenia, South Africa, South Korea, Spain, Sweden, Switzerland, Thailand, United Arab Emirates, Vietnam | Automatic (last used, or from your language settings) |
+| GST rate | One of: 18% Standard, 5% Merit, 40% Special (luxury and sin goods), 3% Gold, silver and jewellery, 0.25% Rough precious stones, 0% Nil, Another rate (enter it) | 18% Standard |
+| VAT rate | One of: 20% Standard, 5% Reduced, 0% Zero, Another rate (enter it) | 20% Standard |
+| Mehrwertsteuer (VAT) rate | One of: 19% Standard, 7% Reduced, Another rate (enter it) | 19% Standard |
+| TVA (VAT) rate | One of: 20% Standard, 5.5% Reduced, 10% Reduced, 2.1% Super-reduced, Another rate (enter it) | 20% Standard |
+| GST rate | One of: 10% Standard, 0% GST-free, Another rate (enter it) | 10% Standard |
+| USt (VAT) rate | One of: 20% Standard, 10% Reduced, 13% Reduced, Another rate (enter it) | 20% Standard |
+| TVA / BTW (VAT) rate | One of: 21% Standard, 6% Reduced, 12% Reduced, Another rate (enter it) | 21% Standard |
+| Indirect taxes (simplified) rate | One of: 18% ICMS, a typical state rate, 9.25% PIS + COFINS, non-cumulative, 3.65% PIS + COFINS, cumulative, 5% ISS, a typical municipal rate, Another rate (enter it) | 18% ICMS, a typical state rate |
+| ДДС (VAT) rate | One of: 20% Standard, 9% Reduced, Another rate (enter it) | 20% Standard |
+| PDV (VAT) rate | One of: 25% Standard, 5% Reduced, 13% Reduced, Another rate (enter it) | 25% Standard |
+| ΦΠΑ (VAT) rate | One of: 19% Standard, 5% Reduced, 9% Reduced, 3% Super-reduced, Another rate (enter it) | 19% Standard |
+| DPH (VAT) rate | One of: 21% Standard, 12% Reduced, 0% Zero, Another rate (enter it) | 21% Standard |
+| Moms (VAT) rate | One of: 25% Standard, 0% Zero, Another rate (enter it) | 25% Standard |
+| Käibemaks (VAT) rate | One of: 24% Standard, 9% Reduced, Another rate (enter it) | 24% Standard |
+| ALV (VAT) rate | One of: 25.5% Standard, 10% Reduced, 13.5% Reduced, Another rate (enter it) | 25.5% Standard |
+| ΦΠΑ (VAT) rate | One of: 24% Standard, 6% Reduced, 13% Reduced, 17% Reduced, 4% Super-reduced, Another rate (enter it) | 24% Standard |
+| ÁFA (VAT) rate | One of: 27% Standard, 5% Reduced, 18% Reduced, Another rate (enter it) | 27% Standard |
+| PPN (VAT) rate | One of: 11% Effective rate on most goods and services (12% × 11/12), 12% Luxury goods, Another rate (enter it) | 11% Effective rate on most goods and services (12% × 11/12) |
+| VAT rate | One of: 23% Standard, 9% Reduced, 13.5% Reduced, Another rate (enter it) | 23% Standard |
+| IVA (VAT) rate | One of: 22% Standard, 5% Reduced, 10% Reduced, 4% Super-reduced, Another rate (enter it) | 22% Standard |
+| Consumption tax rate | One of: 10% Standard, 8% Reduced (food, newspapers), Another rate (enter it) | 10% Standard |
+| PVN (VAT) rate | One of: 21% Standard, 5% Reduced, 12% Reduced, Another rate (enter it) | 21% Standard |
+| PVM (VAT) rate | One of: 21% Standard, 5% Reduced, 12% Reduced, Another rate (enter it) | 21% Standard |
+| TVA (VAT) rate | One of: 17% Standard, 8% Reduced, 3% Super-reduced, 14% Parking, Another rate (enter it) | 17% Standard |
+| SST rate | One of: 10% Sales tax, standard, 5% Sales tax, reduced, 8% Service tax, 6% Service tax, reduced (food and beverage, telecoms, parking, logistics), Another rate (enter it) | 10% Sales tax, standard |
+| VAT rate | One of: 18% Standard, 5% Reduced, 7% Reduced, 12% Parking, Another rate (enter it) | 18% Standard |
+| IVA (VAT) rate | One of: 16% General, 8% Northern and southern border region, 0% Zero, Another rate (enter it) | 16% General |
+| BTW (VAT) rate | One of: 21% Standard, 9% Reduced, Another rate (enter it) | 21% Standard |
+| GST rate | One of: 15% Standard, 0% Zero-rated, Another rate (enter it) | 15% Standard |
+| MVA (VAT) rate | One of: 25% General, 15% Food, 12% Low, 0% Zero, Another rate (enter it) | 25% General |
+| VAT rate | One of: 12% Standard, 0% Zero, Another rate (enter it) | 12% Standard |
+| VAT (podatek VAT) rate | One of: 23% Standard, 5% Reduced, 8% Reduced, Another rate (enter it) | 23% Standard |
+| IVA (VAT) rate | One of: 23% Standard, 6% Reduced, 13% Reduced, Another rate (enter it) | 23% Standard |
+| TVA (VAT) rate | One of: 21% Standard, 11% Reduced, Another rate (enter it) | 21% Standard |
+| VAT rate | One of: 15% Standard, 0% Zero, Another rate (enter it) | 15% Standard |
+| GST rate | One of: 9% Standard, 0% Zero-rated, Another rate (enter it) | 9% Standard |
+| DPH (VAT) rate | One of: 23% Standard, 5% Reduced, 19% Reduced, Another rate (enter it) | 23% Standard |
+| DDV (VAT) rate | One of: 22% Standard, 5% Reduced, 9.5% Reduced, Another rate (enter it) | 22% Standard |
+| VAT rate | One of: 15% Standard, 0% Zero, Another rate (enter it) | 15% Standard |
+| VAT rate | One of: 10% Standard, 0% Zero, Another rate (enter it) | 10% Standard |
+| IVA (VAT) rate | One of: 21% Standard, 10% Reduced, 4% Super-reduced, Another rate (enter it) | 21% Standard |
+| Moms (VAT) rate | One of: 25% Standard, 6% Reduced, 12% Reduced, Another rate (enter it) | 25% Standard |
+| MWST / TVA (VAT) rate | One of: 8.1% Normal, 3.8% Accommodation, 2.6% Reduced, Another rate (enter it) | 8.1% Normal |
+| VAT rate | One of: 7% Standard (reduced from 10% until 30 September 2027), 0% Zero, Another rate (enter it) | 7% Standard (reduced from 10% until 30 September 2027) |
+| VAT rate | One of: 5% Standard, 0% Zero, Another rate (enter it) | 5% Standard |
+| VAT rate | One of: 10% Standard, 8% Temporary reduced rate (until 31 December 2026), 5% Reduced, 0% Zero, Another rate (enter it) | 10% Standard |
+| State | One of: Alabama: 4%, Alaska: 0%, Arizona: 5.6%, Arkansas: 6.5%, California: 7.25%, Colorado: 2.9%, Connecticut: 6.35%, Delaware: 0%, District of Columbia: 6%, Florida: 6%, Georgia: 4%, Hawaii: 4%, Idaho: 6%, Illinois: 6.25%, Indiana: 7%, Iowa: 6%, Kansas: 6.5%, Kentucky: 6%, Louisiana: 5%, Maine: 5.5%, Maryland: 6%, Massachusetts: 6.25%, Michigan: 6%, Minnesota: 6.875%, Mississippi: 7%, Missouri: 4.225%, Montana: 0%, Nebraska: 5.5%, Nevada: 6.85%, New Hampshire: 0%, New Jersey: 6.625%, New Mexico: 4.875%, New York: 4%, North Carolina: 4.75%, North Dakota: 5%, Ohio: 5.75%, Oklahoma: 4.5%, Oregon: 0%, Pennsylvania: 6%, Rhode Island: 7%, South Carolina: 6%, South Dakota: 4.2%, Tennessee: 7%, Texas: 6.25%, Utah: 6.1%, Vermont: 6%, Virginia: 5.3%, Washington: 6.5%, West Virginia: 6%, Wisconsin: 5%, Wyoming: 4%, Enter the full rate, with local tax | California: 7.25% |
+| Province or territory | One of: Alberta: 5% GST, British Columbia: 12% GST + PST, Manitoba: 12% GST + RST, New Brunswick: 15% HST, Newfoundland and Labrador: 15% HST, Northwest Territories: 5% GST, Nova Scotia: 14% HST, Nunavut: 5% GST, Ontario: 13% HST, Prince Edward Island: 15% HST, Quebec: 14.975% GST + QST, Saskatchewan: 11% GST + PST, Yukon: 5% GST, Another rate (enter it) | Ontario: 13% HST |
 | Tax rate | Number, from 0 (%) | 20 % |
-| The amount is | One of: Before tax, With tax | Before tax |
+| Supply | Within one state, GST is split into CGST and SGST. Between states, and on imports, it is IGST. One of: Within the state (CGST + SGST), Between states (IGST), Within a union territory (CGST + UTGST) | Within the state (CGST + SGST) |
+| Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
+| Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
+
+### Invoice tax (several lines)
+
+Search name: `tax-invoice-calculator` · runs on the device · updates as you type
+
+Works out the tax on an invoice with several lines, each with its own rate, and the summary by rate that a tax invoice needs. For India it splits each line into CGST and SGST, or IGST, as on a GST invoice.
+
+1. Write one line per item: description, quantity, unit price, tax rate, and optionally a discount in percent. Separate with commas, or paste from a spreadsheet (tabs).
+2. Leave the rate out to use the rate chosen in the options.
+3. Turn on "Prices include tax" when the unit prices already include tax.
+
+Example:
+
+```
+in:  Laptop, 1, 50000, 18
+Books, 10, 250, 0
+Gold coin, 1, 10000, 3
+(India, within the state)
+out: Taxable value 62,500.00
+GST 9,300.00
+Invoice total 71,800.00
+```
+
+- Tax is worked out on each line and rounded to two decimals per line, which is how most invoicing software does it. Totals add up the rounded lines.
+- Amounts are in one currency. The rate-wise summary is the table an Indian GST invoice and a VAT invoice show at the bottom.
+
+Input:
+
+- Lines: description, quantity, unit price, rate %, discount %: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Prices include tax | On or off | Off |
+| Region | Starts on the region you picked last time, or the one in your browser's language settings. Your choice is remembered for the other regional calculators. One of: Automatic (last used, or from your language settings), India, United States, United Kingdom, Germany, France, Canada, Australia, Austria, Belgium, Brazil, Bulgaria, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, Greece, Hungary, Indonesia, Ireland, Italy, Japan, Latvia, Lithuania, Luxembourg, Malaysia, Malta, Mexico, Netherlands, New Zealand, Norway, Philippines, Poland, Portugal, Romania, Saudi Arabia, Singapore, Slovakia, Slovenia, South Africa, South Korea, Spain, Sweden, Switzerland, Thailand, United Arab Emirates, Vietnam | Automatic (last used, or from your language settings) |
+| GST rate | One of: 18% Standard, 5% Merit, 40% Special (luxury and sin goods), 3% Gold, silver and jewellery, 0.25% Rough precious stones, 0% Nil, Another rate (enter it) | 18% Standard |
+| VAT rate | One of: 20% Standard, 5% Reduced, 0% Zero, Another rate (enter it) | 20% Standard |
+| Mehrwertsteuer (VAT) rate | One of: 19% Standard, 7% Reduced, Another rate (enter it) | 19% Standard |
+| TVA (VAT) rate | One of: 20% Standard, 5.5% Reduced, 10% Reduced, 2.1% Super-reduced, Another rate (enter it) | 20% Standard |
+| GST rate | One of: 10% Standard, 0% GST-free, Another rate (enter it) | 10% Standard |
+| USt (VAT) rate | One of: 20% Standard, 10% Reduced, 13% Reduced, Another rate (enter it) | 20% Standard |
+| TVA / BTW (VAT) rate | One of: 21% Standard, 6% Reduced, 12% Reduced, Another rate (enter it) | 21% Standard |
+| Indirect taxes (simplified) rate | One of: 18% ICMS, a typical state rate, 9.25% PIS + COFINS, non-cumulative, 3.65% PIS + COFINS, cumulative, 5% ISS, a typical municipal rate, Another rate (enter it) | 18% ICMS, a typical state rate |
+| ДДС (VAT) rate | One of: 20% Standard, 9% Reduced, Another rate (enter it) | 20% Standard |
+| PDV (VAT) rate | One of: 25% Standard, 5% Reduced, 13% Reduced, Another rate (enter it) | 25% Standard |
+| ΦΠΑ (VAT) rate | One of: 19% Standard, 5% Reduced, 9% Reduced, 3% Super-reduced, Another rate (enter it) | 19% Standard |
+| DPH (VAT) rate | One of: 21% Standard, 12% Reduced, 0% Zero, Another rate (enter it) | 21% Standard |
+| Moms (VAT) rate | One of: 25% Standard, 0% Zero, Another rate (enter it) | 25% Standard |
+| Käibemaks (VAT) rate | One of: 24% Standard, 9% Reduced, Another rate (enter it) | 24% Standard |
+| ALV (VAT) rate | One of: 25.5% Standard, 10% Reduced, 13.5% Reduced, Another rate (enter it) | 25.5% Standard |
+| ΦΠΑ (VAT) rate | One of: 24% Standard, 6% Reduced, 13% Reduced, 17% Reduced, 4% Super-reduced, Another rate (enter it) | 24% Standard |
+| ÁFA (VAT) rate | One of: 27% Standard, 5% Reduced, 18% Reduced, Another rate (enter it) | 27% Standard |
+| PPN (VAT) rate | One of: 11% Effective rate on most goods and services (12% × 11/12), 12% Luxury goods, Another rate (enter it) | 11% Effective rate on most goods and services (12% × 11/12) |
+| VAT rate | One of: 23% Standard, 9% Reduced, 13.5% Reduced, Another rate (enter it) | 23% Standard |
+| IVA (VAT) rate | One of: 22% Standard, 5% Reduced, 10% Reduced, 4% Super-reduced, Another rate (enter it) | 22% Standard |
+| Consumption tax rate | One of: 10% Standard, 8% Reduced (food, newspapers), Another rate (enter it) | 10% Standard |
+| PVN (VAT) rate | One of: 21% Standard, 5% Reduced, 12% Reduced, Another rate (enter it) | 21% Standard |
+| PVM (VAT) rate | One of: 21% Standard, 5% Reduced, 12% Reduced, Another rate (enter it) | 21% Standard |
+| TVA (VAT) rate | One of: 17% Standard, 8% Reduced, 3% Super-reduced, 14% Parking, Another rate (enter it) | 17% Standard |
+| SST rate | One of: 10% Sales tax, standard, 5% Sales tax, reduced, 8% Service tax, 6% Service tax, reduced (food and beverage, telecoms, parking, logistics), Another rate (enter it) | 10% Sales tax, standard |
+| VAT rate | One of: 18% Standard, 5% Reduced, 7% Reduced, 12% Parking, Another rate (enter it) | 18% Standard |
+| IVA (VAT) rate | One of: 16% General, 8% Northern and southern border region, 0% Zero, Another rate (enter it) | 16% General |
+| BTW (VAT) rate | One of: 21% Standard, 9% Reduced, Another rate (enter it) | 21% Standard |
+| GST rate | One of: 15% Standard, 0% Zero-rated, Another rate (enter it) | 15% Standard |
+| MVA (VAT) rate | One of: 25% General, 15% Food, 12% Low, 0% Zero, Another rate (enter it) | 25% General |
+| VAT rate | One of: 12% Standard, 0% Zero, Another rate (enter it) | 12% Standard |
+| VAT (podatek VAT) rate | One of: 23% Standard, 5% Reduced, 8% Reduced, Another rate (enter it) | 23% Standard |
+| IVA (VAT) rate | One of: 23% Standard, 6% Reduced, 13% Reduced, Another rate (enter it) | 23% Standard |
+| TVA (VAT) rate | One of: 21% Standard, 11% Reduced, Another rate (enter it) | 21% Standard |
+| VAT rate | One of: 15% Standard, 0% Zero, Another rate (enter it) | 15% Standard |
+| GST rate | One of: 9% Standard, 0% Zero-rated, Another rate (enter it) | 9% Standard |
+| DPH (VAT) rate | One of: 23% Standard, 5% Reduced, 19% Reduced, Another rate (enter it) | 23% Standard |
+| DDV (VAT) rate | One of: 22% Standard, 5% Reduced, 9.5% Reduced, Another rate (enter it) | 22% Standard |
+| VAT rate | One of: 15% Standard, 0% Zero, Another rate (enter it) | 15% Standard |
+| VAT rate | One of: 10% Standard, 0% Zero, Another rate (enter it) | 10% Standard |
+| IVA (VAT) rate | One of: 21% Standard, 10% Reduced, 4% Super-reduced, Another rate (enter it) | 21% Standard |
+| Moms (VAT) rate | One of: 25% Standard, 6% Reduced, 12% Reduced, Another rate (enter it) | 25% Standard |
+| MWST / TVA (VAT) rate | One of: 8.1% Normal, 3.8% Accommodation, 2.6% Reduced, Another rate (enter it) | 8.1% Normal |
+| VAT rate | One of: 7% Standard (reduced from 10% until 30 September 2027), 0% Zero, Another rate (enter it) | 7% Standard (reduced from 10% until 30 September 2027) |
+| VAT rate | One of: 5% Standard, 0% Zero, Another rate (enter it) | 5% Standard |
+| VAT rate | One of: 10% Standard, 8% Temporary reduced rate (until 31 December 2026), 5% Reduced, 0% Zero, Another rate (enter it) | 10% Standard |
+| State | One of: Alabama: 4%, Alaska: 0%, Arizona: 5.6%, Arkansas: 6.5%, California: 7.25%, Colorado: 2.9%, Connecticut: 6.35%, Delaware: 0%, District of Columbia: 6%, Florida: 6%, Georgia: 4%, Hawaii: 4%, Idaho: 6%, Illinois: 6.25%, Indiana: 7%, Iowa: 6%, Kansas: 6.5%, Kentucky: 6%, Louisiana: 5%, Maine: 5.5%, Maryland: 6%, Massachusetts: 6.25%, Michigan: 6%, Minnesota: 6.875%, Mississippi: 7%, Missouri: 4.225%, Montana: 0%, Nebraska: 5.5%, Nevada: 6.85%, New Hampshire: 0%, New Jersey: 6.625%, New Mexico: 4.875%, New York: 4%, North Carolina: 4.75%, North Dakota: 5%, Ohio: 5.75%, Oklahoma: 4.5%, Oregon: 0%, Pennsylvania: 6%, Rhode Island: 7%, South Carolina: 6%, South Dakota: 4.2%, Tennessee: 7%, Texas: 6.25%, Utah: 6.1%, Vermont: 6%, Virginia: 5.3%, Washington: 6.5%, West Virginia: 6%, Wisconsin: 5%, Wyoming: 4%, Enter the full rate, with local tax | California: 7.25% |
+| Province or territory | One of: Alberta: 5% GST, British Columbia: 12% GST + PST, Manitoba: 12% GST + RST, New Brunswick: 15% HST, Newfoundland and Labrador: 15% HST, Northwest Territories: 5% GST, Nova Scotia: 14% HST, Nunavut: 5% GST, Ontario: 13% HST, Prince Edward Island: 15% HST, Quebec: 14.975% GST + QST, Saskatchewan: 11% GST + PST, Yukon: 5% GST, Another rate (enter it) | Ontario: 13% HST |
+| Tax rate | Number, from 0 (%) | 20 % |
+| Supply | Within one state, GST is split into CGST and SGST. Between states, and on imports, it is IGST. One of: Within the state (CGST + SGST), Between states (IGST), Within a union territory (CGST + UTGST) | Within the state (CGST + SGST) |
 | Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
 | Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
 

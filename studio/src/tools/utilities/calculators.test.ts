@@ -9,7 +9,8 @@ import units, { convert } from './units';
 import dates from './dates';
 import health, { bmi, bmiBand, bmr, riegel } from './health';
 
-const ctx = (mode: Mode, opt: Record<string, unknown> = {}) => ({ input: {}, files: {}, opt: { ...withDefaults(mode), ...opt }, api: {} as any, signal: new AbortController().signal });
+/** Options at their defaults, and any text input filled with its sample. */
+const ctx = (mode: Mode, opt: Record<string, unknown> = {}) => ({ input: Object.fromEntries((mode.inputs ?? []).map((i) => [i.id, i.kind === 'code' ? i.sample ?? '' : ''])), files: {}, opt: { ...withDefaults(mode), ...opt }, api: {} as any, signal: new AbortController().signal });
 const mode = (tool: Tool, id: string) => tool.modes!.find((m) => m.id === id)!;
 const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}) => mode(tool, id).run(ctx(mode(tool, id), opt)) as Output;
 /** Rows of a kv output, or of the first part of a multi output. */
@@ -97,7 +98,7 @@ describe('everyday money', () => {
   it('computes tip, discount and VAT', async () => {
     expect(first(run(money, 'tip-calculator', { bill: 80, pct: 15, people: 2 }))).toBe('92.00');
     expect(first(run(money, 'discount-calculator', { price: 200, pct: 20, pct2: 10 }))).toBe('144.00');
-    expect(first(run(money, 'vat-calculator', { amount: 120, rate: 20, dir: 'gross' }))).toBe('100.00');
+    expect(first(run(money, 'vat-calculator', { region: 'GB', amount: 120, dir: 'gross' }))).toBe('100.00');
   });
   it('treats the freelance profit margin as a share of the price, not a mark-up', async () => {
     // Cost 70,000 / 0.75 + 8,000 = 101,333.33. A 10 % margin: 101,333.33 / 0.9 = 112,592.59 (a mark-up would give 111,466.67).

@@ -34,7 +34,9 @@ export type Output =
   | { kind: 'media'; blob: Blob; filename: string; type: 'audio' | 'video' }
   | { kind: 'files'; files: { blob: Blob; filename: string }[] }
   /** Rendered in a sandboxed frame. `source` is what Copy and Download give. */
-  | { kind: 'html'; html: string; source?: string; filename?: string }
+  | { kind: 'html'; html: string; source?: string; filename?: string;
+      /** Copy puts `source` on the clipboard as rich text (HTML) instead of as code, for pasting into an email editor. */
+      richCopy?: boolean }
   | { kind: 'multi'; parts: { title: string; output: Output }[] };
 
 /** Documentation shown in the tool's help panel (the info icon) and written to docs/tools in the repo. */

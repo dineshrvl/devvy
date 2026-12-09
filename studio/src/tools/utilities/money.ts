@@ -1,6 +1,7 @@
 import { defineTool, Idle, type KvRow, type Mode } from '~/core/types';
 import { kv, need, nonNeg, positive, sig } from './_util';
 import { formatNumber, formatOptions, scaleWords, styleOf, type NumberStyle } from './_format';
+import { salesTaxModes } from './_salesTaxModes';
 
 let F: { style: NumberStyle; cur: string } = { style: 'intl', cur: '' };
 /** Money in the number format and currency symbol chosen for the mode that is running. */
@@ -11,66 +12,9 @@ function formatted(mode: Mode): Mode {
     run: (ctx) => { F = { style: styleOf(ctx.opt), cur: String(ctx.opt.cur ?? '').trim().slice(0, 6) }; return mode.run(ctx); } };
 }
 
-// ---- Indian income tax on salary ----------------------------------------------------------------
-// Rates for FY 2026-27 (tax year 2026-27 under the Income-tax Act, 2025), resident individual under 60.
-// Budget 2026 (1 February 2026) left the slabs, standard deduction, rebate and cess of FY 2025-26 unchanged.
-// Checked 6 December 2026 against Business Today's FY 2026-27 slab tables (1 Feb and 1 Apr 2026) and
-// Bajaj Finserv's "Income Tax Changes for FY 2026-27". Re-check after each Union Budget.
-export const INDIA_TAX = {
-  year: 'FY 2026-27',
-  cess: 0.04,
-  new: { standardDeduction: 75000, rebateLimit: 1200000, slabs: [[400000, 0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15], [2000000, 0.20], [2400000, 0.25], [Infinity, 0.30]] as [number, number][],
-    surcharge: [[5000000, 0], [10000000, 0.10], [20000000, 0.15], [Infinity, 0.25]] as [number, number][] },
-  old: { standardDeduction: 50000, rebateLimit: 500000, slabs: [[250000, 0], [500000, 0.05], [1000000, 0.20], [Infinity, 0.30]] as [number, number][],
-    surcharge: [[5000000, 0], [10000000, 0.10], [20000000, 0.15], [50000000, 0.25], [Infinity, 0.37]] as [number, number][] },
-};
-
-function slabTax(income: number, slabs: [number, number][]): number {
-  let tax = 0, floor = 0;
-  for (const [top, rate] of slabs) {
-    if (income <= floor) break;
-    tax += (Math.min(income, top) - floor) * rate;
-    floor = top;
-  }
-  return tax;
-}
-
-export interface IndiaTax { taxable: number; standardDeduction: number; slab: number; rebate: number; surcharge: number; cess: number; total: number }
-/**
- * Income tax on a yearly salary in India. `deductions` are the old-regime deductions and exemptions
- * (80C, 80D, HRA, home-loan interest and so on) beyond the standard deduction; the new regime ignores them.
- * Includes the section 87A rebate with marginal relief just above the new-regime limit, surcharge with
- * marginal relief at each threshold, and 4 % health and education cess.
- */
-export function indiaTax(gross: number, regime: 'new' | 'old', deductions = 0): IndiaTax {
-  const r = INDIA_TAX[regime];
-  const standardDeduction = Math.min(r.standardDeduction, gross);
-  const taxable = Math.max(0, gross - standardDeduction - (regime === 'old' ? deductions : 0));
-  const slab = slabTax(taxable, r.slabs);
-  let afterRebate = slab;
-  if (taxable <= r.rebateLimit) afterRebate = 0;
-  // New regime: just above the limit, the tax cannot be more than the income above the limit.
-  else if (regime === 'new') afterRebate = Math.min(slab, taxable - r.rebateLimit);
-  const taxWithSurcharge = (income: number, base: number) => {
-    let floor = 0;
-    for (const [top, rate] of r.surcharge) {
-      if (income <= top) {
-        const plain = base * (1 + rate);
-        if (!rate) return plain;
-        // Marginal relief: tax plus surcharge cannot exceed the tax at the threshold (with its surcharge) plus the income above it.
-        const prevRate = r.surcharge[r.surcharge.findIndex((x) => x[0] === floor)]?.[1] ?? 0;
-        const atFloor: number = slabTax(floor, r.slabs) * (1 + prevRate);
-        return Math.min(plain, atFloor + (income - floor));
-      }
-      floor = top;
-    }
-    return base;
-  };
-  const withSurcharge = taxWithSurcharge(taxable, afterRebate);
-  const surcharge = withSurcharge - afterRebate;
-  const cess = withSurcharge * INDIA_TAX.cess;
-  return { taxable, standardDeduction, slab, rebate: slab - afterRebate, surcharge, cess, total: withSurcharge + cess };
-}
+// Indian income tax on salary: the slabs and the engine live in the dated India data file.
+export { INDIA_TAX, indiaTax, type IndiaTax } from '~/tools/_shared/regions/india';
+import { INDIA_TAX, indiaTax } from '~/tools/_shared/regions/india';
 
 /** Split a total by weights so the rounded shares add up exactly to the total (largest remainder). */
 export function splitByWeights(total: number, weights: number[]): number[] {
@@ -129,7 +73,7 @@ export function freelanceRevenue(cost: number, marginPct: number): number {
 
 export default defineTool({
   id: 'everyday-money', name: 'Everyday Money', category: 'utilities', icon: 'Wallet',
-  description: 'Tips, bill splitting, discounts, tax, pay rates with take-home pay (flat rate or Indian income tax regimes) and running costs. Amounts in international or Indian grouping.',
+  description: 'Tips, bill splitting, discounts, VAT, GST and sales tax for many countries, pay rates with take-home pay (flat rate or Indian income tax regimes) and running costs. Amounts in international or Indian grouping.',
   keywords: ['money', 'shopping', 'bill', 'cost'],
   modes: ([
     { id: 'tip-calculator', name: 'Tip',
@@ -220,32 +164,7 @@ export default defineTool({
           { label: 'Combined discount', value: price ? `${money((1 - sale / price) * 100)} %` : '-' }, { label: 'Tax', value: money(tax * qty) }]);
       } },
 
-    { id: 'vat-calculator', name: 'VAT / sales tax',
-      help: {
-        summary: 'Adds VAT, GST or sales tax to a price, or works out how much tax is inside a price that already includes it. Adding: tax = amount × rate. Removing: price before tax = amount ÷ (1 + rate).',
-        steps: [
-          'Enter the amount and the tax rate.',
-          'Set "The amount is" to Before tax to add tax, or With tax to take it out.',
-        ],
-        example: { input: 'Amount 120, tax rate 20 %, the amount is: With tax', output: 'Price before tax 100.00\nTax included 20.00' },
-        notes: [
-          'Taking 20 % off a price that includes 20 % tax gives the wrong answer (96, not 100). That is why removing tax divides by 1.2 instead.',
-          'Tax rates are not built in. Enter the rate that applies to your country and product.',
-        ],
-      },
-      description: 'Add tax to a net price or take it out of a gross price.', keywords: ['gst', 'tax', 'net', 'gross'],
-      options: [
-        { id: 'amount', label: 'Amount', kind: 'number', default: 100, min: 0 },
-        { id: 'rate', label: 'Tax rate', kind: 'number', default: 20, min: 0, step: 0.5, unit: '%' },
-        { id: 'dir', label: 'The amount is', kind: 'select', default: 'net', choices: [{ value: 'net', label: 'Before tax' }, { value: 'gross', label: 'With tax' }] },
-      ],
-      run: ({ opt }) => {
-        const a = nonNeg(opt, 'amount', 'the amount'), r = nonNeg(opt, 'rate', 'the tax rate') / 100;
-        const net = opt.dir === 'gross' ? a / (1 + r) : a, tax = net * r;
-        return kv(opt.dir === 'gross'
-          ? [{ label: 'Price before tax', value: money(net) }, { label: 'Tax included', value: money(tax) }, { label: 'Price with tax', value: money(net + tax) }]
-          : [{ label: 'Price with tax', value: money(net + tax) }, { label: 'Tax added', value: money(tax) }, { label: 'Price before tax', value: money(net) }]);
-      } },
+    ...salesTaxModes(money),
 
     { id: 'unit-price', name: 'Unit price',
       help: {
