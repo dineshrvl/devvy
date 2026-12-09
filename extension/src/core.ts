@@ -33,6 +33,15 @@ export interface FunctionInfo {
   id: string; name: string; icon: string; more?: boolean;
   categories: { id: string; name: string; icon: string; hue: number; tools: string[] }[];
 }
+/**
+ * A studio (studio/src/core/nav.ts): the Tools view lists studios instead of every screen, with
+ * their sections as children. `categories`: where it is listed; `tools`: the screens it owns;
+ * `single`: the one slug to show instead of a studio of one screen.
+ */
+export interface NavStudioInfo {
+  id: string; name: string; icon: string; description: string; categories: string[]; tools: string[]; single?: string;
+  sections: { id: string; name: string; items: { slug: string; name: string; tool: string }[] }[];
+}
 export type CoreReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };
 
 export interface Core {
@@ -43,6 +52,8 @@ export interface Core {
   audiences?(): AudienceInfo[];
   /** Business functions of a company edition (empty in the public app; older cores have none). */
   functions?(): FunctionInfo[];
+  /** The studios (older cores have none: the tree then lists every screen). */
+  nav?(): NavStudioInfo[];
   run(req: { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }): Promise<CoreReply>;
   /** The backend for backend tools, with the local engine's key when it has one. */
   setBackendUrl(url: string, key?: string): void;

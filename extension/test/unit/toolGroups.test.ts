@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AudienceInfo, CategoryInfo, EntryInfo, FunctionInfo } from '../../src/core';
+import type { AudienceInfo, CategoryInfo, EntryInfo, FunctionInfo, NavStudioInfo } from '../../src/core';
 
 // A minimal `vscode` for the Tools view: tree items, theme icons and an event emitter.
 vi.mock('vscode', () => {
@@ -37,7 +37,7 @@ const core = { entries: () => ENTRIES, textModes: () => [{ tool: 'base64' }], ca
 vi.mock('../../src/core', () => ({ loadCore: () => core }));
 
 import { ToolsTree, type Node } from '../../src/tree';
-import { cleanGroupBy, functionGroups, groupCodicon, groupTools, topGroups } from '../../src/toolGroups';
+import { cleanGroupBy, functionGroups, groupCodicon, groupTools, studiosIn, topGroups } from '../../src/toolGroups';
 import { PINNED_MAX, cleanMyTeam, pinnedSlugs, resolveMyTeam } from '../../src/myTeam';
 
 function context(state: Record<string, unknown> = {}) {
@@ -242,5 +242,55 @@ describe('business functions of a company edition (Function ▸ Category ▸ Too
     const tree = new ToolsTree(context());
     tree.setGroupBy('team');
     expect(render(tree).filter((l) => !l.startsWith(' ')).map((l) => l.split(' | ')[0])).toEqual(['team:engineering', 'team:hr']);
+  }));
+});
+
+describe('Tools view: studios (Category ▸ Studio ▸ Section)', () => {
+  const NAV: NavStudioInfo[] = [
+    { id: 'json', name: 'JSON Studio', icon: 'Braces', description: 'JSON.', categories: ['data'], tools: ['json-tools'],
+      sections: [{ id: 'format', name: 'Format', items: [{ slug: 'json-tools', name: 'JSON Formatter', tool: 'json-tools' }] },
+        { id: 'convert', name: 'Convert', items: [{ slug: 'csv-tools', name: 'CSV Tools', tool: 'csv-tools' }, { slug: 'json-formatter', name: 'Format JSON', tool: 'json-tools' }] }] },
+    { id: 'csv', name: 'CSV Studio', icon: 'Sheet', description: 'CSV.', categories: ['data'], tools: ['csv-tools'],
+      sections: [{ id: 'tools', name: 'Tools', items: [{ slug: 'csv-tools', name: 'CSV Tools', tool: 'csv-tools' }] }] },
+    { id: 'encode', name: 'Encode', icon: 'Binary', description: 'Enc.', categories: ['developer'], tools: ['base64', 'regex-studio'],
+      sections: [{ id: 'b64', name: 'Base64', items: [{ slug: 'base64', name: 'Base64', tool: 'base64' }] }, { id: 'regex', name: 'Regex', items: [{ slug: 'regex-studio', name: 'Regex', tool: 'regex-studio' }] }] },
+    { id: 'pdf', name: 'PDF Studio', icon: 'FileText', description: 'PDF.', categories: ['pdf'], tools: ['pdf-organise'],
+      sections: [{ id: 'organise', name: 'Organise', items: [{ slug: 'pdf-organise', name: 'PDF Organise', tool: 'pdf-organise' }] }] },
+  ];
+  const withNav = (fn: () => void) => { (core as { nav?: () => NavStudioInfo[] }).nav = () => NAV; try { fn(); } finally { delete (core as { nav?: unknown }).nav; } };
+
+  it('groups a folder into studios, keeping only the sections whose screens are shown', () => {
+    const shown = new Set(['json-tools', 'csv-tools', 'base64']);
+    const r = studiosIn(['json-tools', 'csv-tools', 'mine'], NAV, shown, 'data');
+    expect(r.studios.map((s) => s.id)).toEqual(['csv', 'json']);
+    expect(r.loose).toEqual(['mine']);
+    // Hidden screens never appear; a studio left with one item shows as it.
+    const enc = studiosIn(['base64'], NAV, shown).studios[0];
+    expect(enc.sections.map((s) => s.id)).toEqual(['b64']);
+    expect(enc.single).toBe('base64');
+    expect(studiosIn(['csv-tools'], NAV, new Set(['csv-tools'])).studios[0].single).toBe('csv-tools');
+  });
+
+  it('lists studios under categories, sections under studios and items under a section of several', () => withNav(() => {
+    const tree = new ToolsTree(context());
+    const shown = render(tree);
+    const ids = shown.map((l) => l.trim().split(' | ')[0]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(shown).toContain('category:data | Data | 2 | {"icon":"Braces","hue":200} | devvyCategory');
+    expect(shown).toContain('  data/studio:json | JSON Studio | 2 | {"icon":"Braces","hue":200} | devvyStudio');
+    expect(shown.some((l) => l.startsWith('    data/studio:json/convert | Convert | 2 '))).toBe(true);
+    expect(shown.some((l) => l.startsWith('      data/studio:json/convert/json-formatter | Format JSON '))).toBe(true);
+    // A studio of one screen shows as that screen; a screen no studio owns stays a screen row.
+    expect(shown.some((l) => l.startsWith('  pdf/pdf-organise | PDF Organise'))).toBe(true);
+    expect(shown.some((l) => l.startsWith('  business/mail-merge | Mail Merge'))).toBe(true);
+    const sec = tree.getChildren({ kind: 'studio', studio: NAV[0], parent: 'data' })[0];
+    expect((tree.getTreeItem(sec) as { command?: { arguments: string[] } }).command?.arguments).toEqual(['json-tools']);
+  }));
+
+  it('groups a team by the studios owning its screens', () => withNav(() => {
+    const tree = new ToolsTree(context());
+    tree.setGroupBy('team');
+    const shown = render(tree);
+    expect(shown.some((l) => l.includes('/studio:encode | Encode'))).toBe(true);
   }));
 });

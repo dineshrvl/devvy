@@ -3,7 +3,7 @@
  * industry (devvy.tools.groupBy; studio/src/core/audiences.ts). Kept free of the `vscode` module so
  * the tree's shape can be tested on its own (test/unit/toolGroups.test.ts).
  */
-import type { AudienceInfo, CategoryInfo, EntryInfo, FunctionInfo } from './core';
+import type { AudienceInfo, CategoryInfo, EntryInfo, FunctionInfo, NavStudioInfo } from './core';
 
 export type GroupBy = 'category' | 'team' | 'industry';
 export const GROUP_BY: { id: GroupBy; label: string; detail: string }[] = [
@@ -86,4 +86,31 @@ export const groupCodicon = (key: string) => (key.startsWith('function:') ? (key
 export function groupTools(g: Group, tools: EntryInfo[]): EntryInfo[] {
   const ids = new Set(g.tools);
   return tools.filter((t) => ids.has(t.tool)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * A folder's screens as studios (studio/src/core/nav.ts), over the screens shown (tool access):
+ * a category folder lists the studios listed under that category; a team, industry or function
+ * folder lists the studios that own its screens. Each studio keeps only the sections and items whose
+ * screens are shown; one left with a single item shows as that item. Screens no studio owns (your
+ * own tools, a company's) stay as screen rows (`loose`).
+ */
+export function studiosIn(tools: string[], studios: NavStudioInfo[], shown: Set<string>, category?: string): { studios: NavStudioInfo[]; loose: string[] } {
+  const visible = (s: NavStudioInfo): NavStudioInfo | undefined => {
+    const sections = s.sections.map((x) => ({ ...x, items: x.items.filter((i) => shown.has(i.tool)) })).filter((x) => x.items.length);
+    if (!sections.length) return undefined;
+    const items = sections.flatMap((x) => x.items);
+    const one = items.length === 1 || (sections.length === 1 && new Set(items.map((i) => i.tool)).size === 1 && items.every((i) => i.slug === i.tool));
+    return { ...s, sections, ...(one ? { single: items[0].slug } : { single: undefined }) };
+  };
+  const owner = new Map<string, NavStudioInfo>();
+  for (const s of studios) for (const t of s.tools) if (!owner.has(t)) owner.set(t, s);
+  const picked = new Map<string, NavStudioInfo>();
+  if (category) {
+    for (const s of studios) if (s.categories.includes(category)) { const v = visible(s); if (v) picked.set(s.id, v); }
+  } else {
+    for (const t of tools) { const s = owner.get(t); if (s && !picked.has(s.id)) { const v = visible(s); if (v) picked.set(s.id, v); } }
+  }
+  const loose = tools.filter((t) => !owner.has(t) || (!category && !picked.has(owner.get(t)!.id)));
+  return { studios: [...picked.values()].sort((a, b) => a.name.localeCompare(b.name)), loose };
 }
