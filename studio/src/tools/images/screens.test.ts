@@ -12,7 +12,8 @@ it('covers all 78 slugs, each exactly once, and nothing else', () => {
   expect(slugs).toHaveLength(78);
   expect(slugs.filter((s) => !ids.includes(s))).toEqual([]);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
-  expect(ids.filter((id) => !slugs.includes(id))).toEqual([]);
+  // Aliases of screens added after the catalogue was partitioned.
+  expect(ids.filter((id) => !slugs.includes(id))).toEqual(['visa-photo', 'id-photo']);
 });
 
 it('keeps screen ids apart from every catalogue slug', () => {

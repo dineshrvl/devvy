@@ -40,7 +40,7 @@ const sheetSize = (name: string, landscape: boolean): [number, number] => {
 
 export default defineTool({
   id: 'pdf-organise', name: 'PDF Organise', category: 'pdf', icon: 'Files',
-  description: 'Merge, split, extract, delete, reorder, rotate and impose PDF pages.',
+  description: 'Merge, split (by pages, by the text on them or by file size), extract, delete, reorder, rotate and impose PDF pages.',
   keywords: ['pdf', 'pages', 'combine', 'join'],
   modes: [
     { id: 'pdf-merge', name: 'Merge', description: 'Join several PDFs into one, in order.', keywords: ['combine', 'join', 'concatenate'],
@@ -103,6 +103,120 @@ export default defineTool({
           files.push(await P.pdfFile(await P.pick(doc, g), rename(f.name, suffix, 'pdf')));
         }
         return { kind: 'files', files };
+      } },
+
+    { id: 'pdf-split-text', name: 'Split by text', live: false,
+      description: 'Split a combined PDF (payslips, Form 16, invoices, statements) into one file per person or document, starting a new file where a phrase appears or a number changes, and name each file from text on its page.',
+      keywords: ['split pdf by text', 'split payslips pdf', 'split form 16', 'split invoices', 'split pdf and rename', 'rename pdf from content', 'split by employee', 'burst pdf', 'split by keyword', 'regex', 'employee id', 'invoice number', 'zip'],
+      inputs: [pdf],
+      options: [
+        { id: 'how', label: 'Start a new file', kind: 'select', default: 'every', choices: [
+          { value: 'match', label: 'At each page containing a phrase' },
+          { value: 'change', label: 'Whenever the name value changes' },
+          { value: 'every', label: 'Every N pages' }] },
+        { id: 'start', label: 'Phrase that starts a file', kind: 'text', default: '', placeholder: 'Payslip for the month of', showIf: (o) => o.how === 'match', help: 'A page that contains this starts a new file; the pages after it belong to it until the next such page.' },
+        { id: 'kind', label: 'The phrase is', kind: 'select', default: 'contains', choices: [{ value: 'contains', label: 'Plain text' }, { value: 'regex', label: 'A regular expression' }], showIf: (o) => o.how === 'match' },
+        { id: 'every', label: 'Pages per file', kind: 'number', default: 1, min: 1, step: 1, showIf: (o) => o.how === 'every' },
+        { id: 'name', label: 'Name each file from', kind: 'text', default: '', placeholder: 'Employee ID: (\\d+)', help: 'The label printed before the value, such as Employee ID: or Invoice No, takes the rest of that line. A regular expression takes its first group in brackets: Employee ID: (\\d+).' },
+        { id: 'fileName', label: 'File name', kind: 'text', default: '', placeholder: 'payslip-{value}', help: '{value} is the text found, {n} the file number, {page} its first page and {file} the original file name. Empty: {value} when a name pattern is set, otherwise {file}-{n}.' },
+        { id: 'matchCase', label: 'Match capitals exactly', kind: 'toggle', default: false },
+      ],
+      help: {
+        summary: 'Cuts a PDF that holds many documents one after another, such as a month of payslips, Form 16 certificates or a batch of invoices, into one PDF each, and names every file from text on its pages: the employee ID, PAN or invoice number. All files download together as a ZIP.',
+        steps: [
+          'Add the PDF. With the defaults (every page) the Page text tab shows what was read from each page; use it to pick the words to look for.',
+          'Choose how files start: at each page with a phrase such as "Payslip for the month", whenever a value such as the employee ID changes (for documents of several pages), or every N pages.',
+          'In Name each file from, type the label printed before the value, such as Employee ID:, or a regular expression such as PAN:\\s*([A-Z]{5}\\d{4}[A-Z]).',
+          'Optionally set the file name, such as payslip-{value}-march, then press Run and download all files as a ZIP.',
+        ],
+        example: { input: '6 pages: pages 1-2 say "Employee ID: 1001", pages 3-4 "Employee ID: 1002", pages 5-6 "Employee ID: 1003". Start a new file whenever the name value changes; Name each file from: Employee ID:', output: '1001.pdf (pages 1-2), 1002.pdf (pages 3-4), 1003.pdf (pages 5-6)' },
+        notes: [
+          'Only text that is really in the PDF can be read. A scanned PDF (pictures of pages) has none: run OCR on it first (PDF OCR), then split the result.',
+          'With "At each page containing a phrase", pages before the first match (a cover page) go into the first file.',
+          'With "Whenever the name value changes", a page where the value is not found stays with the file before it, so continuation pages are kept together.',
+          'A file whose value is not found is named no-match and its number. Two files with the same value get -2, -3 added. Characters that cannot be in a file name are replaced.',
+          'To protect each file with its own password afterwards, use Protect each file from a list in PDF Security and Size.',
+          'Bookmarks are not carried into the files, and form fields may stop being fillable. The PDF stays on this device.',
+        ],
+      },
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        const P = await import('./_pdf');
+        const J = await import('./_pdfjs');
+        const { planTextSplit, matcher } = await import('./_textSplit');
+        const doc = await P.loadDoc(f);
+        const view = await J.openPdf(f);
+        let texts: string[];
+        try { texts = await J.allText(view, ctx.signal); } finally { await J.closePdf(view); }
+        const how = (['match', 'change', 'every'].includes(ctx.opt.how) ? ctx.opt.how : 'every') as 'match' | 'change' | 'every';
+        if (how === 'match' && !String(ctx.opt.start ?? '').trim()) throw new Idle('Enter the phrase that starts each new file');
+        if (how === 'change' && !String(ctx.opt.name ?? '').trim()) throw new Idle('Enter what to read from each page in Name each file from');
+        const plan = planTextSplit(texts, {
+          how, every: Number(ctx.opt.every) || 1, name: String(ctx.opt.name ?? ''), matchCase: !!ctx.opt.matchCase,
+          start: how === 'match' ? matcher(String(ctx.opt.start), ctx.opt.kind === 'regex' ? 'regex' : 'contains', !!ctx.opt.matchCase) : undefined,
+          fileName: String(ctx.opt.fileName ?? ''), original: f.name,
+        });
+        const files = [];
+        for (const p of plan.files) { ctx.signal.throwIfAborted(); files.push(await P.pdfFile(await P.pick(doc, p.pages), p.filename)); }
+        const noValue = String(ctx.opt.name ?? '').trim() ? plan.files.filter((p) => !p.value).length : 0;
+        const notes: Output[] = [];
+        if (plan.blankPages === texts.length) notes.push({ kind: 'kv', rows: [{ label: 'No text found', value: 'None of the pages has text that can be read', hint: 'This looks like a scanned PDF. Run PDF OCR on it first, then split the result.' }] });
+        return { kind: 'multi', parts: [
+          { title: `Files (${files.length})`, output: { kind: 'files', files } },
+          { title: 'Summary', output: { kind: 'table', filename: 'split-summary.csv', columns: ['File', 'Pages', 'Value found'], rows: plan.files.map((p) => [p.filename, groupLabel(p.pages), p.value ?? (String(ctx.opt.name ?? '').trim() ? 'not found' : '')]) } },
+          ...(noValue ? [{ title: 'Check', output: { kind: 'kv' as const, rows: [{ label: 'Files without a value', value: String(noValue), hint: 'The naming pattern was not found on their pages; they are named no-match. Compare the pattern with the Page text tab.' }] } }] : []),
+          ...notes.map((n) => ({ title: 'Note', output: n })),
+          { title: 'Page text', output: { kind: 'table', columns: ['Page', 'Text read from the page'], rows: texts.map((t, i) => [i + 1, t.replace(/\s+/g, ' ').slice(0, 400) || '(no text)']) } },
+        ] };
+      } },
+
+    { id: 'pdf-split-size', name: 'Split by size', live: false,
+      description: 'Split a PDF into parts that are each under a size limit, such as 10 MB for an e-filing portal or 25 MB for email.',
+      keywords: ['split pdf by size', 'split pdf under 10mb', 'split large pdf', 'e-filing', 'portal upload limit', 'email attachment limit', 'mb', 'chunks'],
+      inputs: [pdf],
+      options: [
+        { id: 'max', label: 'Largest part', kind: 'number', default: 10, min: 0.05, step: 0.5 },
+        { id: 'unit', label: 'Unit', kind: 'select', default: 'mb', choices: [{ value: 'mb', label: 'MB' }, { value: 'kb', label: 'KB' }] },
+      ],
+      help: {
+        summary: 'Cuts a large PDF into consecutive parts, each as many pages as fit under the size you set. Use it when a court, tax or job portal, or an email system, refuses files above a limit.',
+        steps: ['Add the PDF.', 'Set the largest size a part may have, such as 10 MB.', 'Press Run and download the parts. They are numbered in page order: -part-1, -part-2 and so on.'],
+        notes: [
+          'Each part is measured as it is saved, so the sizes shown are the real file sizes. MB here is 1,024 x 1,024 bytes, as portals and Windows count it.',
+          'Fonts and pictures used on several pages are stored once in each part that needs them, so the parts together can be larger than the original.',
+          'A single page larger than the limit cannot be split further: it becomes a part of its own and is flagged. Make it smaller first with Compress to a size in PDF Security and Size.',
+          'Bookmarks are not carried into the parts. The PDF stays on this device.',
+        ],
+      },
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        const P = await import('./_pdf');
+        const { planBySize, toBytes } = await import('./_textSplit');
+        const { formatBytes } = await import('~/lib/util');
+        const limit = toBytes(Number(ctx.opt.max) || 0, ctx.opt.unit === 'kb' ? 'kb' : 'mb');
+        if (limit < 1024) throw new Idle('Enter the largest size a part may have');
+        if (f.size <= limit) return { kind: 'kv', hero: true, rows: [{ label: 'Already under the limit', value: formatBytes(f.size), hint: `The whole PDF is under ${formatBytes(limit)}, so there is nothing to split.` }] };
+        const doc = await P.loadDoc(f);
+        const total = doc.getPageCount();
+        const made = new Map<string, Uint8Array>();
+        const size = async (s: number, e: number) => {
+          const key = `${s}-${e}`;
+          let b = made.get(key);
+          if (!b) { b = await (await P.pick(doc, Array.from({ length: e - s }, (_, k) => s + k))).save({ useObjectStreams: true }); made.set(key, b); }
+          return b.length;
+        };
+        const { parts, oversize } = await planBySize(total, limit, size, ctx.signal);
+        const files: { blob: Blob; filename: string }[] = [];
+        for (let k = 0; k < parts.length; k++) {
+          const [s, e] = parts[k];
+          await size(s, e);
+          files.push({ blob: P.toBlob(made.get(`${s}-${e}`)!), filename: rename(f.name, `-part-${k + 1}`, 'pdf') });
+        }
+        const rows = parts.map(([s, e], k) => [files[k].filename, groupLabel(Array.from({ length: e - s }, (_, i) => s + i)), formatBytes(files[k].blob.size), oversize.includes(s) ? 'One page over the limit' : '']);
+        return { kind: 'multi', parts: [
+          { title: `Parts (${files.length})`, output: { kind: 'files', files } },
+          { title: 'Summary', output: { kind: 'table', filename: 'parts.csv', columns: ['File', 'Pages', 'Size', 'Note'], rows } },
+        ] };
       } },
 
     { id: 'pdf-extract', name: 'Extract pages', description: 'Save chosen pages as a new PDF.',

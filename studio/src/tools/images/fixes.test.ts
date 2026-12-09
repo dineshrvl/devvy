@@ -15,8 +15,8 @@ describe('backend disclosure', () => {
   it('flags every custom screen that opens image files, and only those', () => {
     const flagged = tools.filter((t) => t.view && t.usesBackendWhenAvailable).map((t) => t.id).sort();
     expect(flagged).toEqual(['background-remover', 'image-batch', 'image-compare-view', 'image-compressor', 'image-markup', 'photo-editor-view', 'screenshot-beautifier']);
-    // The pixel art editor and the webcam screen never read a file through the decoder.
-    expect(tools.filter((t) => t.view && !t.usesBackendWhenAvailable).map((t) => t.id).sort()).toEqual(['pixel-art-editor', 'webcam-camera']);
+    // The pixel art editor and the webcam screen never read a file through the decoder; the passport photo maker opens JPEG and PNG in the browser only.
+    expect(tools.filter((t) => t.view && !t.usesBackendWhenAvailable).map((t) => t.id).sort()).toEqual(['passport-photo', 'pixel-art-editor', 'webcam-camera']);
   });
 });
 

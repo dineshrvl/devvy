@@ -12,17 +12,17 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Text](text.md) | 15 | 72 |
 | [API](api.md) | 6 | 8 |
 | [DevOps](devops.md) | 9 | 9 |
-| [Sheets & Office](office.md) | 17 | 113 |
+| [Sheets & Office](office.md) | 18 | 115 |
 | [Security](security.md) | 8 | 24 |
-| [Images](images.md) | 17 | 95 |
-| [PDF](pdf.md) | 10 | 83 |
+| [Images](images.md) | 18 | 98 |
+| [PDF](pdf.md) | 10 | 87 |
 | [Audio & Video](media.md) | 11 | 58 |
 | [Files](files.md) | 6 | 23 |
 | [Design](design.md) | 6 | 40 |
-| [Utilities](utilities.md) | 15 | 101 |
+| [Utilities](utilities.md) | 15 | 102 |
 | [Business](business.md) | 3 | 23 |
 | [Social](social.md) | 2 | 18 |
 | [Workflows](workflows.md) | 1 | 2 |
 | [My Tools](my-tools.md) | 1 | 1 |
 
-170 screens, 865 tools in total.
+172 screens, 875 tools in total.
