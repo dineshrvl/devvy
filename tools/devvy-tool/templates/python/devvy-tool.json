@@ -1,0 +1,23 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v2.json",
+  "manifestVersion": 2,
+  "id": "checksum",
+  "name": "Checksum",
+  "version": "1.0.0",
+  "description": "Hash text with MD5, SHA-1, SHA-256 or SHA-512. A Python HTTP service (standard library only).",
+  "category": "security",
+  "icon": "Hash",
+  "keywords": ["hash", "sha256", "md5", "digest"],
+  "owner": { "name": "Example Team", "team": "Platform" },
+  "audiences": { "teams": ["Engineering"] },
+  "inputs": [{ "id": "text", "label": "Text", "kind": "code", "sample": "hello" }],
+  "options": [{
+    "id": "algorithm", "label": "Algorithm", "kind": "select", "default": "sha256",
+    "choices": [{ "value": "md5", "label": "MD5" }, { "value": "sha1", "label": "SHA-1" }, { "value": "sha256", "label": "SHA-256" }, { "value": "sha512", "label": "SHA-512" }]
+  }],
+  "outputs": [{ "id": "digest", "label": "Digest", "kind": "text" }],
+  "bulk": { "supported": true, "maxItems": 1000 },
+  "frontend": { "type": "form" },
+  "backend": { "type": "http", "start": ["python3", "backend/server.py"], "startWindows": ["python", "backend/server.py"], "timeoutSeconds": 30 },
+  "runtimes": ["python>=3.9"]
+}

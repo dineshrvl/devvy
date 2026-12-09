@@ -1,0 +1,27 @@
+# The devvy-tool CLI, its templates and their contract tests (Python, Node, Java, Go, command, form
+# and web app backends), whenever they change.
+name: devvy-tool CLI
+on:
+  pull_request:
+    paths: [tools/devvy-tool/**, .github/workflows/devvy-tool-cli.yml]
+  push:
+    branches: [main]
+    paths: [tools/devvy-tool/**, .github/workflows/devvy-tool-cli.yml]
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: node --test tools/devvy-tool/test/*.test.mjs
+        env: { DEVVY_TOOL_REQUIRE_ALL: '1' }

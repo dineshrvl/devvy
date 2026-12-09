@@ -1,0 +1,9 @@
+:root { --bg: #ffffff; --fg: #111827; --muted: #6b7280; --accent: #2563eb; --line: #e5e7eb; }
+body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+main { padding: 16px; max-width: 520px; }
+h1 { font-size: 16px; margin: 0 0 12px; }
+.row { display: flex; gap: 16px; }
+label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.sample { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 18px; }
+.result { font-size: 20px; font-weight: 600; color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; }

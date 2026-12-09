@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Contrast checker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Contrast checker</h1>
+    <div class="row">
+      <label>Text <input id="fg" type="color" value="#1f2937"></label>
+      <label>Background <input id="bg" type="color" value="#ffffff"></label>
+    </div>
+    <p id="sample" class="sample">The quick brown fox jumps over the lazy dog.</p>
+    <p id="result" class="result" aria-live="polite">…</p>
+    <p class="hint">Runs in Devvy through the bridge API. Opened on its own, it says so.</p>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

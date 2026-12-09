@@ -1,0 +1,10 @@
+{
+  "cases": [
+    { "name": "SHA-256 of hello", "inputs": { "text": "hello" }, "options": { "algorithm": "sha256" },
+      "expect": { "outputs": { "digest": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" } } },
+    { "name": "MD5 of hello", "inputs": { "text": "hello" }, "options": { "algorithm": "md5" },
+      "expect": { "outputs": { "digest": "5d41402abc4b2a76b9719d911017c592" } } },
+    { "name": "An unknown algorithm is an error", "inputs": { "text": "hello" }, "options": { "algorithm": "crc0" },
+      "expect": { "error": true } }
+  ]
+}

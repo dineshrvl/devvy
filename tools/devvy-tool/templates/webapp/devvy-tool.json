@@ -1,0 +1,19 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v2.json",
+  "manifestVersion": 2,
+  "id": "contrast-check",
+  "name": "Contrast checker",
+  "version": "1.0.0",
+  "description": "Check the contrast of two colours against WCAG. A web app of its own (vanilla TypeScript) in a sandboxed frame, talking to Devvy through the bridge API.",
+  "category": "design",
+  "icon": "Contrast",
+  "keywords": ["wcag", "contrast", "accessibility", "colour"],
+  "owner": { "name": "Example Team" },
+  "inputs": [
+    { "id": "foreground", "label": "Text colour", "kind": "text", "sample": "#1f2937" },
+    { "id": "background", "label": "Background colour", "kind": "text", "sample": "#ffffff" }
+  ],
+  "outputs": [{ "id": "ratio", "label": "Contrast ratio", "kind": "text" }, { "id": "grades", "label": "WCAG", "kind": "kv" }],
+  "frontend": { "type": "webapp", "entry": "frontend/index.html" },
+  "backend": { "type": "none", "script": "backend/main.js" }
+}
