@@ -4,6 +4,7 @@
  */
 import * as vscode from 'vscode';
 import * as os from 'node:os';
+import { openExternalUrl } from './report';
 
 export const LINKS = {
   website: 'https://thedevvy.com',
@@ -30,7 +31,8 @@ export function registerHelp(context: vscode.ExtensionContext) {
     app: vscode.env.appName,
     platform: `${os.platform()} ${os.arch()}`,
   });
-  const open = (url: string) => vscode.env.openExternal(vscode.Uri.parse(url));
+  // As given: Uri.parse would re-encode the prefilled issue text (report.ts).
+  const open = (url: string) => openExternalUrl(url);
   context.subscriptions.push(
     vscode.commands.registerCommand('devvy.reportIssue', () => open(bugReportUrl(info(), 'bug'))),
     vscode.commands.registerCommand('devvy.help', async () => {

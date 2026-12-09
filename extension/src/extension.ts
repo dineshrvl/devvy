@@ -18,6 +18,7 @@ import { applyBackendUrl } from './configChange';
 import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
 import { keepExtensionState, userStore, UserStore } from './userStore';
+import { openExternalUrl } from './report';
 import { MyTools, setMyTools } from './myTools';
 import { AppCollections } from './appCollections';
 import { registerAppCollectionCommands, savedToolTarget } from './appCollectionCommands';
@@ -193,7 +194,7 @@ export function activate(context: vscode.ExtensionContext) {
     const tool = await vscode.window.showInputBox({ title: 'Request a tool', prompt: 'Which tool do you need? The request opens on thedevvy.com to send.', placeHolder: 'For example: CSV to Parquet' });
     if (!tool?.trim()) return;
     const q = new URLSearchParams({ tool: tool.trim().slice(0, 120), plan: backend.plan });
-    void vscode.env.openExternal(vscode.Uri.parse(`${SITE_URL}/?${q.toString()}#request`));
+    void openExternalUrl(`${SITE_URL}/?${q.toString()}#request`);
   });
 
   cmd('devvy.diagnostics', async () => {
