@@ -3,6 +3,7 @@
  * keeps for the user, to move to another computer or profile, or keep as a backup.
  */
 import * as vscode from 'vscode';
+import { writeSetting } from './safeSettings';
 import * as path from 'node:path';
 import { buildExport, describeExport, engineSecrets, EXPORTED_SETTINGS, mergeIds, mergeSecrets, parseExport, stamped } from './backup';
 import { engineFetch } from './engineUtil';
@@ -113,8 +114,7 @@ export function registerBackupCommands(context: vscode.ExtensionContext, deps: D
         await deps.hub.collectionFromApp({ collection: merged });
       }
       if (st[ACCESS_KEY] !== undefined && g.get(ACCESS_KEY) === undefined) await g.update(ACCESS_KEY, st[ACCESS_KEY]);
-      const config = vscode.workspace.getConfiguration('devvy');
-      for (const [k, v] of Object.entries(data.settings)) await config.update(k, v, vscode.ConfigurationTarget.Global);
+      for (const [k, v] of Object.entries(data.settings)) await writeSetting('devvy', k, v);
       if (data.secrets) await handleSecrets(context.secrets, { op: 'write', put: data.secrets });
       deps.refresh();
       const reloaded = AppHost.reloadAll();
