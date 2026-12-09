@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import type { Mode, Tool } from '~/core/types';
 import { backendUrl } from './api';
+import { licensingOff } from './edition';
 
 export type Plan = 'community' | 'pro' | 'enterprise';
 export interface FeatureInfo { plan: Plan; name: string; detail: string }
@@ -49,13 +50,26 @@ async function call(path: string, init?: RequestInit): Promise<LicenceStatus> {
 }
 const post = (path: string, body?: unknown) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
 
-export const useLicence = create<LicenceState>((set) => ({
+/**
+ * A company edition built without licensing (edition.json "licensing": false): Enterprise with every
+ * feature, fixed at build time. Its engine is launched unlocked too (DEVVY_EDITION_UNLOCKED), and the
+ * app never asks it, or the licence server, about a licence.
+ */
+function unlockedStatus(): LicenceStatus {
+  return {
+    plan: 'enterprise', pro: true, enterprise: true, features: Object.keys(DEFAULT_FEATURES), activated: true, reason: '',
+    device: { id: '', name: '' }, build: { version: '', released: '' },
+    policy: { version: POLICY_VERSION, categories: [], tools: [], modes: [], all_backend_modes: false, features: DEFAULT_FEATURES },
+  };
+}
+
+export const useLicence = create<LicenceState>((set, get) => ({
   status: null,
   busy: false,
-  async load() { try { set({ status: await call('/status') }); } catch { /* backend offline: keep what we have */ } },
-  async activate(key) { set({ busy: true }); try { const s = await post('/activate', { key }); set({ status: s }); return s; } finally { set({ busy: false }); } },
-  async deactivate() { set({ busy: true }); try { const s = await post('/deactivate'); set({ status: s }); return s; } finally { set({ busy: false }); } },
-  async refresh() { set({ busy: true }); try { const s = await post('/refresh'); set({ status: s }); return s; } finally { set({ busy: false }); } },
+  async load() { if (licensingOff()) { set({ status: unlockedStatus() }); return; } try { set({ status: await call('/status') }); } catch { /* backend offline: keep what we have */ } },
+  async activate(key) { if (licensingOff()) return get().status!; set({ busy: true }); try { const s = await post('/activate', { key }); set({ status: s }); return s; } finally { set({ busy: false }); } },
+  async deactivate() { if (licensingOff()) return get().status!; set({ busy: true }); try { const s = await post('/deactivate'); set({ status: s }); return s; } finally { set({ busy: false }); } },
+  async refresh() { if (licensingOff()) return get().status!; set({ busy: true }); try { const s = await post('/refresh'); set({ status: s }); return s; } finally { set({ busy: false }); } },
 }));
 
 /** Whether a screen, or one tool inside it, is Pro under the current policy. */
@@ -68,7 +82,7 @@ export const POLICY_VERSION = 7;
 const FIRST_ALL_FREE = 6;
 
 export function needsPro(policy: LicencePolicy | undefined, tool: Tool, mode?: Mode): boolean {
-  if (!policy || (policy.version ?? 0) < FIRST_ALL_FREE) return false;
+  if (licensingOff() || !policy || (policy.version ?? 0) < FIRST_ALL_FREE) return false;
   if (policy.categories.includes(tool.category) || policy.tools.includes(tool.id)) return true;
   if (mode) return policy.modes.includes(mode.id) || (policy.all_backend_modes && mode.runsOn === 'backend');
   return false;
@@ -121,10 +135,11 @@ export const featureInfo = (status: LicenceStatus | null, feature: string): Feat
 
 /** The plan this device is on. */
 export const planOf = (status: LicenceStatus | null): Plan =>
-  status?.enterprise ? 'enterprise' : status?.pro ? (status.plan === 'enterprise' ? 'enterprise' : 'pro') : 'community';
+  licensingOff() ? 'enterprise' : status?.enterprise ? 'enterprise' : status?.pro ? (status.plan === 'enterprise' ? 'enterprise' : 'pro') : 'community';
 
 /** Whether this device may use a paid feature. Unknown features are free. */
 export function can(status: LicenceStatus | null, feature: string): boolean {
+  if (licensingOff()) return true;
   const f = featureInfo(status, feature);
   if (!f) return true;
   if (status?.features?.includes(feature)) return true;
@@ -147,3 +162,6 @@ export function requireFeature(feature: string): boolean {
   useUpgrade.getState().open({ feature });
   return false;
 }
+
+// An edition without licensing starts as Enterprise (after DEFAULT_FEATURES and POLICY_VERSION exist).
+if (licensingOff()) useLicence.setState({ status: unlockedStatus() });

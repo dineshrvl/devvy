@@ -32,6 +32,8 @@ function UsageAskHost() {
   const open = useUsageAsk((s) => s.open);
   return open ? <Suspense fallback={null}><UsageAsk /></Suspense> : null;
 }
+import { edition, editionCatalog, editionUpdateUrl, hidesDevvy } from '~/platform/edition';
+import { EditionHome, EditionOnboarding } from '~/shell/EditionHome';
 
 export default function App() {
   const s = useStore();
@@ -65,6 +67,8 @@ export default function App() {
   useEffect(() => {
     let has = false;
     try { const v = localStorage.getItem('devvy-tool-catalogs'); has = !!v && v !== '[]'; } catch { /* storage blocked */ }
+    // A company edition with its own catalog (edition.json catalogUrl) is always subscribed.
+    if (editionCatalog()) has = true;
     if (!has) return;
     const t = setTimeout(() => { void import('~/usertools/pkg/catalog').then((m) => m.startCatalogs()); }, 5_000);
     return () => clearTimeout(t);
@@ -72,7 +76,8 @@ export default function App() {
   // Opt-in usage counts (off by default): yesterday's counts, a little after start, at most once a day.
   useEffect(() => { const t = setTimeout(() => { void sendUsageCounts(); }, 30_000); return () => clearTimeout(t); }, []);
   // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.
-  useEffect(() => { if (isDesktop()) void useUpdate.getState().check(); }, []);
+  // A company edition checks its own update server instead (edition.json updateUrl), or none at all.
+  useEffect(() => { if (isDesktop() && (!hidesDevvy() || editionUpdateUrl())) void useUpdate.getState().check(); }, []);
 
   useEffect(() => {
     let stop = false;
@@ -123,7 +128,8 @@ export default function App() {
     <Settings />
     <UpgradeDialog />
     <RequestToolDialog />
-    <UsageAskHost />
+    {!hidesDevvy() && <UsageAskHost />}
+    {edition() && <EditionOnboarding />}
     <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />
   </>);
   if (isSingleToolView()) {
@@ -146,7 +152,7 @@ export default function App() {
           <main className="flex min-w-0 flex-1 flex-col">
             {!full && <TabBar />}
             <div className="relative min-h-0 flex-1">
-              {!s.tabs.length && <Home />}
+              {!s.tabs.length && (edition() ? <EditionHome /> : <Home />)}
               {s.tabs.filter((t) => visited.current.has(t.id)).map((t) => (
                 <div key={t.id} className={cn('absolute inset-0', t.id !== s.activeTabId && 'hidden')}>
                   <ToolHost tab={t} active={t.id === s.activeTabId} />

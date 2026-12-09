@@ -379,6 +379,7 @@
     "test": "vitest run",
     "test:vscode": "node scripts/test-vscode.mjs",
     "package": "npm run build && vsce package --no-dependencies --out devvy.vsix",
+    "package:edition": "node scripts/edition-vsix.mjs",
     "publish:vscode": "vsce publish --no-dependencies --packagePath devvy.vsix",
     "publish:openvsx": "ovsx publish devvy.vsix"
   },

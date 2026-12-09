@@ -9,7 +9,7 @@ import { can, useLicence, useUpgrade } from '~/platform/license';
 import { useStore } from '~/state/store';
 import { askConfirm } from '~/components/ask';
 import { usePacks } from '~/toolpacks/store';
-import { catalogsAllowed, checkAll, installFromCatalog, plan, setAuto, subscribe, unsubscribe, useCatalogs, type Subscription } from './catalog';
+import { catalogKeys, catalogsAllowed, checkAll, installFromCatalog, plan, setAuto, subscribe, unsubscribe, useCatalogs, type Subscription } from './catalog';
 
 function Sub({ sub }: { sub: Subscription }) {
   const userTools = useStore((s) => s.userTools);
@@ -29,7 +29,7 @@ function Sub({ sub }: { sub: Subscription }) {
           <div className="truncate font-mono text-2xs text-fg-subtle">{sub.url}</div>
         </div>
         <label className="flex items-center gap-1.5 text-2xs text-fg-muted" title="Install every tool the catalog adds, not only updates">New tools<Switch checked={sub.auto} onChange={(v) => setAuto(sub.url, v)} /></label>
-        <IconButton label="Unsubscribe" icon="X" onClick={() => { void askConfirm({ title: 'Unsubscribe from this catalog?', body: 'Tools already installed from it stay; they stop getting updates.', confirmLabel: 'Unsubscribe' }).then((ok) => { if (ok) unsubscribe(sub.url); }); }} />
+        {sub.managed ? <Badge>Built in</Badge> : <IconButton label="Unsubscribe" icon="X" onClick={() => { void askConfirm({ title: 'Unsubscribe from this catalog?', body: 'Tools already installed from it stay; they stop getting updates.', confirmLabel: 'Unsubscribe' }).then((ok) => { if (ok) unsubscribe(sub.url); }); }} />}
       </div>
       {sub.error && <div className="mt-1 text-2xs text-danger">{sub.error}</div>}
       {p && (
@@ -56,7 +56,8 @@ export default function CatalogSection() {
   const { subs, busy, status } = useCatalogs();
   const enterprise = can(useLicence((s) => s.status), 'custom-tools');
   const openUpgrade = useUpgrade((s) => s.open);
-  const hasKeys = Object.keys(usePacks((s) => s.orgKeys)).length > 0;
+  usePacks((s) => s.orgKeys);
+  const hasKeys = Object.keys(catalogKeys()).length > 0;
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const add = async () => {

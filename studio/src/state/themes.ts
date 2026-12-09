@@ -3,6 +3,8 @@
  * defaults in `.dark` and `:root`) and declares whether it is dark or light, so the `dark` class, editors, charts and
  * code highlighting follow. Swatches and editor colours here match the CSS.
  */
+import { editionThemeColours } from '~/platform/edition';
+
 export type ThemeId = 'dark' | 'light' | 'midnight' | 'ember' | 'graphite' | 'contrast' | 'paper' | 'contrast-light';
 /** What the user picked: a theme, or follow the system's light/dark setting. */
 export type ThemeChoice = ThemeId | 'system';
@@ -50,6 +52,12 @@ export const THEMES: ThemeDef[] = [
   { id: 'contrast-light', name: 'High contrast light', dark: false, blurb: 'White, bold edges', monacoBase: 'hc-light',
     swatch: { canvas: '#ffffff', panel: '#ffffff', raised: '#f0f0f0', line: '#282828', fg: '#000000', muted: '#404040', accent: '#00546e' },
     editor: { 'editor.background': '#ffffff', 'editor.foreground': '#000000', 'editor.lineHighlightBackground': '#f0f0f0', 'editorLineNumber.foreground': '#838383', 'editorLineNumber.activeForeground': '#1c1c1c', 'editor.selectionBackground': '#00546e33', 'editorCursor.foreground': '#00546e', 'editorIndentGuide.background1': '#e0e0e0', 'editorWidget.background': '#f0f0f0', 'editorWidget.border': '#282828', 'scrollbarSlider.background': '#28282880', 'scrollbarSlider.hoverBackground': '#40404080', 'editorGutter.background': '#ffffff', 'editorStickyScroll.background': '#ffffff' } },];
+
+// A company edition (platform/edition.ts) recolours the default Dark and Light themes.
+for (const t of THEMES) {
+  const c = (t.id === 'dark' || t.id === 'light') ? editionThemeColours(t.dark) : null;
+  if (c) { Object.assign(t.swatch, c.swatch); Object.assign(t.editor, c.editor); t.blurb = t.dark ? 'The default dark look' : 'The default light look'; }
+}
 
 export const themeDef = (id: string | undefined): ThemeDef | undefined => THEMES.find((t) => t.id === id);
 export const isThemeChoice = (v: unknown): v is ThemeChoice => v === 'system' || THEMES.some((t) => t.id === v);

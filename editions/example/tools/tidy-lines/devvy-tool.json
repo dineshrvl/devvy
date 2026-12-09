@@ -1,0 +1,14 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "format": "devvy-tool",
+  "version": 1,
+  "kind": "script",
+  "name": "Tidy Lines",
+  "description": "Trim every line, drop empty ones and duplicates, and sort if you like. An example edition tool whose code lives in script.js.",
+  "inputLanguage": "plaintext",
+  "outputLanguage": "plaintext",
+  "options": [
+    { "id": "sort", "label": "Sort A to Z", "kind": "toggle", "default": "false" },
+    { "id": "dedupe", "label": "Remove duplicates", "kind": "toggle", "default": "true" }
+  ]
+}

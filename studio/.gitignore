@@ -6,3 +6,6 @@ src-tauri/gen
 dist-headless/
 dist-runner/
 .wrangler/
+# Company edition desktop builds (scripts/edition-tauri.mjs)
+src-tauri/tauri.edition.conf.json
+src-tauri/icons-edition/

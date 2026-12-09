@@ -6,7 +6,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { allTools } from '~/core/registry';
-import { CATEGORIES, type Tool } from '~/core/types';
+import type { Tool } from '~/core/types';
+import { categoryList } from '~/platform/edition';
 import { useStore } from '~/state/store';
 import { Badge, Button, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { cn, downloadText } from '~/lib/util';
@@ -146,7 +147,7 @@ export function RoleEditor({ role, onChange }: { role: Role; onChange: (p: Parti
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string[]>([]);
   const tools = useMemo(() => allTools(), []);
-  const byCat = useMemo(() => CATEGORIES.map((c) => ({ c, tools: tools.filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [tools]);
+  const byCat = useMemo(() => categoryList().map((c) => ({ c, tools: tools.filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [tools]);
   const needle = q.trim().toLowerCase();
   const match = (t: Tool) => !needle || t.name.toLowerCase().includes(needle) || t.id.includes(needle);
   const toggle = (list: 'categories' | 'tools', id: string, on: boolean) => onChange({ [list]: on ? [...role[list], id] : role[list].filter((x) => x !== id) });

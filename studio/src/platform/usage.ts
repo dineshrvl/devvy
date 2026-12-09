@@ -17,6 +17,7 @@ import {
 import { inHost, request } from './host';
 import { isDesktop } from './files';
 import { APP_VERSION } from './version';
+import { hidesDevvy } from './edition';
 
 const KEY = 'devvy.usageCounts';
 interface Saved { on?: boolean; s?: UsageState }
@@ -53,6 +54,8 @@ export function noteToolUse(tool: string): void {
 export function noteShareOpened(): void { count('share'); }
 
 function count(tool: string): void {
+  // A company edition never counts, asks or sends: the counts go to the public product's server.
+  if (hidesDevvy()) return;
   if (inHost()) { void request('usage', { op: 'use', tool }).catch(() => undefined); return; }
   const v = load();
   const s = v.s ?? {};
@@ -72,7 +75,7 @@ export function answerAsk(yes: boolean): void {
 let sending = false;
 /** Send the days that ended, at most once a day; dropped if it fails (offline), never queued. */
 export async function maybeSend(now = new Date()): Promise<'sent' | 'failed' | 'skipped'> {
-  if (inHost() || sending) return 'skipped';
+  if (inHost() || sending || hidesDevvy()) return 'skipped';
   const v = load();
   const s = v.s ?? {};
   if (!shouldSend(s, { enabled: enabled(v), allowed: !privacySignal() }, now)) return 'skipped';

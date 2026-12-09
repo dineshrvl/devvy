@@ -9,6 +9,7 @@
  */
 import { create } from 'zustand';
 import { devvyKeys, unb64u, type KeySet } from '~/toolpacks/verify';
+import { productName } from './edition';
 
 export const BRAND_CONTEXT = 'devvy-studio-brand-v1.';
 const KEY = 'devvy.brand';
@@ -86,7 +87,7 @@ export const useBrand = create<BrandState>((set) => ({
 
 /** Apply the brand to the page: title, accent colour. Returns the name to show. */
 export function applyBrand(brand: Brand | null): string {
-  const name = brand?.name ?? 'Devvy Studio';
+  const name = brand?.name ?? productName();
   if (typeof document !== 'undefined') {
     document.title = name;
     const root = document.documentElement.style;

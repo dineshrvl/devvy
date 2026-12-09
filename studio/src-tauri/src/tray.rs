@@ -124,11 +124,12 @@ pub fn install(app: &AppHandle, visible: bool) -> tauri::Result<()> {
   if app.tray_by_id(TRAY_ID).is_some() {
     return set_visible(app, visible);
   }
-  let open = MenuItem::with_id(app, "open", "Open Devvy Studio", true, None::<&str>)?;
+  let product = app.config().product_name.clone().unwrap_or_else(|| "Devvy Studio".to_string());
+  let open = MenuItem::with_id(app, "open", format!("Open {product}"), true, None::<&str>)?;
   let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
   let menu = Menu::with_items(app, &[&open, &quit])?;
   let mut b = TrayIconBuilder::with_id(TRAY_ID)
-    .tooltip("Devvy Studio: scheduled workflows keep running")
+    .tooltip(format!("{product}: scheduled workflows keep running"))
     .menu(&menu)
     .show_menu_on_left_click(false)
     .on_menu_event(|app, e| match e.id.as_ref() {

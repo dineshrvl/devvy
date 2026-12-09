@@ -1,5 +1,6 @@
 mod engine;
 mod tray;
+mod updater;
 
 use std::sync::Arc;
 
@@ -15,9 +16,13 @@ pub fn run() {
     .plugin(tauri_plugin_persisted_scope::init())
     .invoke_handler(tauri::generate_handler![
       engine::engine_connection, engine::engine_status, engine::engine_restart, engine::engine_stop,
-      tray::background_settings, tray::set_background_settings
+      tray::background_settings, tray::set_background_settings,
+      updater::edition_update_check, updater::edition_update_install
     ])
     .setup(|app| {
+      // A company edition's own update server (src/updater.rs); its endpoint and key are in the config.
+      #[cfg(feature = "updater")]
+      app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
@@ -31,8 +36,10 @@ pub fn run() {
       let engine = Arc::new(engine::Engine::new(engine::data_dir(), app.path().resource_dir().ok()));
       engine.start();
 
+      // The window is named after the product: a company edition's build sets it (tauri.edition.conf.json).
+      let title = app.config().product_name.clone().unwrap_or_else(|| "Devvy Studio".to_string());
       let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Devvy Studio")
+        .title(title)
         .inner_size(1400.0, 900.0)
         .min_inner_size(1000.0, 600.0)
         .resizable(true)

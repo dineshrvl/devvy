@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { startEditionUpdates } from './editionUpdate';
 import { checkWindowKnowsSettings, flushPendingSettings, initSafeSettings, readSetting, writeSetting } from './safeSettings';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -46,6 +47,8 @@ import { IdleStopper } from './idleStop';
 export function activate(context: vscode.ExtensionContext) {
   // Before anything writes to it: an empty global state means a fresh install (welcome.ts).
   const welcome = new Welcome(context, context.globalState.keys());
+  // A company edition's own VSIX updates from its hosted instance (nothing in the public extension).
+  startEditionUpdates(context);
   setCoreRoot(context.extensionPath);
   // Favourites and recent tools outlive a reinstall: put back from the data folder if VS Code's state is empty.
   void keepExtensionState(context, [FAVORITES_KEY, RECENT_OPENED_KEY, 'devvy.recentTools', 'devvy.lastTool']).catch(() => undefined);

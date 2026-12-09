@@ -21,6 +21,7 @@ import { MyTeamFields } from './MyTeam';
 import { AccessSettings } from '~/access/AccessSettings';
 import { activeRole } from '~/access/policy';
 import { askConfirm } from '~/components/ask';
+import { edition, hidesDevvy, licensingOff, productName, shortName, shows } from '~/platform/edition';
 
 // Usage counts, email updates and the Discord: loaded when Settings opens (keeps app-main small).
 const StayInTouch = lazy(() => import('./StayInTouch'));
@@ -92,10 +93,10 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
   return (<>
     {!onLicences && <Licences open={licences} onOpenChange={setLicences} />}
     <ThemePicker />
-    <LicencePanel />
-    <ToolPacksSection />
+    {!licensingOff() && <LicencePanel />}
+    {shows('toolPacks') && <ToolPacksSection />}
     <Suspense fallback={null}><ToolCatalogsSection /></Suspense>
-    <BrandSection />
+    {!edition() && <BrandSection />}
     <Row title="My team" hint="Its tools are pinned at the top of the tool list.">
       <MyTeamFields />
     </Row>
@@ -115,10 +116,10 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
       <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
     </Row>}
-    {!single && <Row title="My tools" hint={`${userTools ? `${userTools} tool${userTools === 1 ? '' : 's'} of your own` : 'Scripts, your own HTTP services and web apps'}, stored on this device.`}>
+    {!single && shows('toolBuilder') && <Row title="My tools" hint={`${userTools ? `${userTools} tool${userTools === 1 ? '' : 's'} of your own` : 'Scripts, your own HTTP services and web apps'}, stored on this device.`}>
       <Button onClick={() => setPage('tools')}><Icon name="Hammer" size={13} />Manage</Button>
     </Row>}
-    {!single && <Row title="Tool access" hint={`Active role: ${role.name}${s.access.lock ? ', locked' : ''}. Turn tools off by role (Pro).`}>
+    {!single && shows('toolAccess') && <Row title="Tool access" hint={`Active role: ${role.name}${s.access.lock ? ', locked' : ''}. Turn tools off by role (Pro).`}>
       <Button onClick={() => setPage('access')}><Icon name="ShieldCheck" size={13} />Manage</Button>
     </Row>}
     {!single && <SettingsPage title="My tools" open={page === 'tools'} onOpenChange={(v) => setPage(v ? 'tools' : null)}><MyToolsManager variant="settings" /></SettingsPage>}
@@ -126,14 +127,15 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
       <Button variant="danger" onClick={() => { void askConfirm({ title: 'Close all tabs and clear recent tools?', body: 'Favourites, variables and your tools are kept.', confirmLabel: 'Reset workspace', danger: true }).then((ok) => { if (ok) s.set({ tabs: [], activeTabId: null, recents: [] }); }); }}>Reset workspace</Button>
     </Row>}
-    {inHost() && <Row title="Export and import" hint="All your Devvy data in one file: collections, favourites, recent tools, variables, settings, My Tools and each tool's state. Import adds it to what is here.">
+    {inHost() && <Row title="Export and import" hint={`All your ${shortName()} data in one file: collections, favourites, recent tools, variables, settings, My Tools and each tool's state. Import adds it to what is here.`}>
       <span className="flex gap-1.5">
         <Button onClick={() => { void request('backup', { op: 'export' }); }}><Icon name="Download" size={13} />Export…</Button>
         <Button onClick={() => { void request('backup', { op: 'import' }); }}><Icon name="Upload" size={13} />Import…</Button>
       </span>
     </Row>}
-    <Suspense fallback={null}><StayInTouch /></Suspense>
-    <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
+    {/* Usage counts, email updates and the Discord are the public product's; a company edition has none. */}
+    {!hidesDevvy() && <Suspense fallback={null}><StayInTouch /></Suspense>}
+    <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : edition() ? `${productName()}${edition()!.config.org ? ` for ${edition()!.config.org}` : ''}` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
       <Button onClick={openLicences}><Icon name="Scale" size={13} />Open-source licences</Button>
     </Row>
     {!single && <div>

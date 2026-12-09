@@ -293,3 +293,39 @@ def test_activation_says_whether_it_is_a_subscription_and_when_it_ends(env):
     env["state"]["device"] = "f" * 32
     licence = env["cc"].post("/api/license/activate", json={"key": one["key"]}).json()["licence"]
     assert licence["kind"] == "one_time" and licence["expires_at"] is None
+
+
+def test_edition_without_licensing_is_enterprise_and_never_calls_the_licence_server(env, monkeypatch):
+    calls = []
+
+    async def no_server(*a, **k):
+        calls.append(a)
+        raise AssertionError("an edition without licensing must not call the licence server")
+    monkeypatch.setattr(env["client"], "_post", no_server)
+    monkeypatch.setenv("DEVVY_EDITION_UNLOCKED", "1")
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "enterprise" and s["pro"] is True and s["enterprise"] is True and s["edition"] is True
+    assert set(env["policy"].features_for("enterprise")) <= set(s["features"]) and "mcp" in s["features"] and "batch" in s["features"]
+    # Every paid route answers, Pro and Enterprise
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200
+    assert env["cc"].get("/api/workspaces/list").status_code == 200
+    # No activation, release or refresh: nothing reaches the licence server
+    assert env["cc"].post("/api/license/activate", json={"key": "DVY-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA"}).status_code == 409
+    assert env["cc"].post("/api/license/deactivate").status_code == 409
+    assert env["cc"].post("/api/license/refresh").status_code == 200
+    assert calls == []
+    # Scheduled workflows (Pro) run too
+    from scheduling import scheduler
+    monkeypatch.setattr(scheduler, "remote_mode", lambda: False)
+    assert scheduler.has_pro() is True
+
+
+def test_edition_unlock_is_only_the_exact_launch_switch(env, monkeypatch):
+    for value in ("", "0", "true", "yes", "1 "):
+        monkeypatch.setenv("DEVVY_EDITION_UNLOCKED", value)
+        assert env["client"].evaluate()["plan"] == "community", value
+    monkeypatch.delenv("DEVVY_EDITION_UNLOCKED", raising=False)
+    # A request cannot turn it on: no header, query or body is read for it.
+    r = env["cc"].get("/api/license/status?DEVVY_EDITION_UNLOCKED=1", headers={"DEVVY_EDITION_UNLOCKED": "1"})
+    assert r.json()["plan"] == "community"
+    assert env["cc"].post("/api/studio/batch/run").status_code == 402

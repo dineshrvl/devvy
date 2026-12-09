@@ -17,9 +17,31 @@ import { openExternal } from '~/platform/host';
 import { importIntoBuilder } from '~/tools/my-tools/_share';
 import { NEW_TOOL, STORAGE_NOTE } from '~/tools/my-tools/_BuilderView';
 import { askConfirm } from '~/components/ask';
+import { hidesDevvy } from '~/platform/edition';
 
 export const TOOL_PACKS_DOCS_URL = 'https://github.com/dineshrvl/devvy/blob/main/docs/tool-packs.md';
 const fileName = (name: string) => `${name.replace(/\W+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'tool'}.devvy.json`;
+
+/** Open the Tool Builder on a new tool of a kind, or on its kind picker. Needs the tool-builder feature. */
+export function startNewTool(kind?: UserToolKind) {
+  if (!requireFeature('tool-builder')) return;
+  const s = useStore.getState();
+  const edit = (id: string) => { s.set({ editingUserTool: id, settingsOpen: false }); s.openEntry('tool-builder'); };
+  if (!kind) { edit(NEW_TOOL); return; }
+  const t = newUserTool(kind); s.saveUserTools([...s.userTools, t]); edit(t.id);
+}
+
+/** Import a devvy-tool file into My tools and open the first tool for review. */
+export async function importToolFile(f?: File) {
+  if (!f || !requireFeature('tool-builder')) return;
+  const s = useStore.getState();
+  try {
+    const r = importIntoBuilder(await f.text(), s.userTools);
+    s.saveUserTools(r.tools);
+    toast.success(`Imported ${r.added.length} tool${r.added.length === 1 ? '' : 's'} with no permissions. Review each one in the Tool Builder before running it.`);
+    if (r.reviewId) { s.set({ editingUserTool: r.reviewId, settingsOpen: false }); s.openEntry('tool-builder'); }
+  } catch (e) { toast.error((e as Error).message); }
+}
 
 export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'settings' }) {
   const s = useStore();
@@ -86,7 +108,7 @@ export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'setti
       </div>
       <div className={cn('text-2xs leading-4 text-fg-subtle', settings ? 'pt-3' : 'border-t border-line p-2')}>
         {settings ? <>{STORAGE_NOTE} <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(TOOL_PACKS_DOCS_URL)}>About company tool packs</button>.</>
-          : 'Stored on this device, never on Devvy\'s servers. Scripts run sandboxed: no network, files or secret variables unless you allow it per tool.'}
+          : `Stored on this device, never on ${hidesDevvy() ? 'a server' : 'Devvy\'s servers'}. Scripts run sandboxed: no network, files or secret variables unless you allow it per tool.`}
       </div>
     </div>
   );

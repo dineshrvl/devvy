@@ -539,3 +539,18 @@ export async function unzipSafely(zip: string, dir: string, platform: NodeJS.Pla
     ? 'Devvy could not unpack the engine: install "unzip" (for example: sudo apt install unzip), then run "Devvy: Set up the engine" again.'
     : `Devvy could not unpack the engine: no unzip tool worked (tried ${tried.join(', ')}).`);
 }
+
+/** Set by scripts/build.mjs: true for a company edition built without licensing. */
+declare const __EDITION_UNLOCKED__: boolean | undefined;
+export const EDITION_UNLOCKED = typeof __EDITION_UNLOCKED__ === 'boolean' && __EDITION_UNLOCKED__;
+
+/**
+ * The engine's environment: its key, and for an edition built without licensing the switch that
+ * makes it treat every caller as Enterprise (DEVVY_EDITION_UNLOCKED). Any other build never passes
+ * the switch on, even when VS Code was started with it.
+ */
+export function engineEnv(env: NodeJS.ProcessEnv, key: string, unlocked: boolean = EDITION_UNLOCKED): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env, DEVVY_ENGINE_KEY: key };
+  if (unlocked) out.DEVVY_EDITION_UNLOCKED = '1'; else delete out.DEVVY_EDITION_UNLOCKED;
+  return out;
+}

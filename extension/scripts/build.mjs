@@ -71,6 +71,14 @@ await esbuild.build({
   outfile: path.join(ext, 'dist', 'extension.js'),
   bundle: true, platform: 'node', format: 'cjs', target: 'node18',
   external: ['vscode'], sourcemap: false, minify: false, logLevel: 'info',
+  // A company edition (VITE_EDITION=<id>, editions/<id>/) names the app panel after itself.
+  // An edition built without licensing ("licensing": false) starts its engine unlocked (DEVVY_EDITION_UNLOCKED).
+  define: await (async () => {
+    const ed = process.env.VITE_EDITION ? (await import('../../studio/scripts/edition.mjs')).selectedEdition().config : null;
+    // An edition with its own update server (updateUrl) takes the engine and its own updates from there (src/editionUpdate.ts).
+    const releases = ed?.updateUrl ? `${new URL(ed.updateUrl).origin}/releases` : '';
+    return { __PRODUCT_NAME__: JSON.stringify(ed?.name ?? 'Devvy Studio'), __EDITION_UNLOCKED__: JSON.stringify(ed?.licensing === false), __EDITION_RELEASES__: JSON.stringify(releases) };
+  })(),
 });
 
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(ext, '..', f), path.join(ext, f));

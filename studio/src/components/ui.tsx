@@ -4,11 +4,15 @@ import * as SwitchP from '@radix-ui/react-switch';
 import * as SelectP from '@radix-ui/react-select';
 import { icons, Check, ChevronDown, type LucideProps } from 'lucide-react';
 import { cn } from '~/lib/util';
+import { editionIcon } from '~/platform/iconSet';
 
 const ICONS = icons as Record<string, React.ComponentType<LucideProps>>;
 const ICON_ALIAS: Record<string, string> = { History: 'RotateCcwClock', Fingerprint: 'FingerprintPattern', TerminalSquare: 'SquareTerminal', Code2: 'CodeXml' };
 /** Look an icon up by name, tolerating names from older lucide releases. */
 export function resolveIcon(name?: string): React.ComponentType<LucideProps> {
+  // A company edition with its own icon set (edition.json "icons") draws from it first; lucide otherwise.
+  const own = editionIcon(name ?? 'Box');
+  if (own) return own;
   if (!name) return ICONS.Box;
   return ICONS[name] ?? ICONS[ICON_ALIAS[name] ?? ''] ?? ICONS[name.replace('Alert', 'ExclamationPoint')] ?? ICONS[name.replace(/2$/, '')] ?? ICONS.Box;
 }

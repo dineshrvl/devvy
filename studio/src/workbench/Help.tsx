@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { CATEGORIES, type HelpDoc, type InputSpec, type Mode, type OptionSpec, type Tool } from '~/core/types';
+import { categoryInfo } from '~/platform/edition';
+import { type HelpDoc, type InputSpec, type Mode, type OptionSpec, type Tool } from '~/core/types';
 import { Badge, Icon, IconButton, Kbd } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { useLocality } from '~/core/useLocality';
@@ -66,7 +67,7 @@ const H = ({ children }: { children: React.ReactNode }) => <h3 className="eyebro
 /** The help panel behind every tool's info icon. Built from the tool's own definition, so it cannot drift. */
 export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
   tool: Tool; mode?: Mode; open: boolean; onOpenChange: (v: boolean) => void; onPickMode?: (id: string) => void }) {
-  const cat = CATEGORIES.find((c) => c.id === tool.category);
+  const cat = categoryInfo(tool.category);
   const modes = tool.modes ?? [];
   const where = useLocality(tool, mode);
   const live = mode ? (mode.live ?? mode.runsOn !== 'backend') : false;

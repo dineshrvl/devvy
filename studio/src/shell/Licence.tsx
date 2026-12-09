@@ -5,6 +5,7 @@ import { useStore } from '~/state/store';
 import { Badge, Button, Icon, TextInput } from '~/components/ui';
 import type { Tool } from '~/core/types';
 import { askConfirm } from '~/components/ask';
+import { hidesDevvy, productName, shortName } from '~/platform/edition';
 
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 
@@ -37,16 +38,16 @@ export function LicencePanel() {
       <div className="flex items-center gap-2.5 border-b border-line px-3 py-2.5">
         <Icon name={status?.pro ? 'BadgeCheck' : 'KeyRound'} size={16} className={status?.pro ? 'text-accent' : 'text-fg-subtle'} />
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-fg">Devvy Studio {PLAN_NAMES[plan]}</div>
+          <div className="text-xs font-medium text-fg">{hidesDevvy() ? `${productName()} licence` : `Devvy Studio ${PLAN_NAMES[plan]}`}</div>
           <div className="truncate text-2xs text-fg-subtle">
-            {status?.pro ? `Licensed to ${lic?.name} · ${lic?.email}` : `${FREE_PITCH} Pro adds automation, AI tool authoring and sync across devices.`}
+            {status?.pro ? `Licensed to ${lic?.name} · ${lic?.email}` : hidesDevvy() ? 'Enter the company licence key to turn on every feature.' : `${FREE_PITCH} Pro adds automation, AI tool authoring and sync across devices.`}
           </div>
         </div>
-        {plan === 'community' && <Button onClick={() => openUpgrade({ plan: 'pro' })}><Icon name="Sparkles" size={13} />About Pro</Button>}
+        {plan === 'community' && !hidesDevvy() && <Button onClick={() => openUpgrade({ plan: 'pro' })}><Icon name="Sparkles" size={13} />About Pro</Button>}
         <Badge tone={status?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[plan]}</Badge>
       </div>
 
-      {backendUp === false && <div className="px-3 py-2.5 text-xs text-warn">The Devvy backend is not running, so the licence cannot be checked or activated.</div>}
+      {backendUp === false && <div className="px-3 py-2.5 text-xs text-warn">The {shortName()} backend is not running, so the licence cannot be checked or activated.</div>}
 
       {lic && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-line px-3 py-2.5 text-xs">
@@ -68,7 +69,7 @@ export function LicencePanel() {
       )}
 
       {!lic ? (
-        <form className="space-y-2 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); if (key.length >= 29) run(() => activate(key), 'Pro activated on this device'); }}>
+        <form className="space-y-2 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); if (key.length >= 29) run(() => activate(key), hidesDevvy() ? 'Licence activated on this device' : 'Pro activated on this device'); }}>
           <label htmlFor="licence-key" className="block text-xs text-fg-muted">Have a licence key? Activation needs the internet once; after that Pro works offline.</label>
           <div className="flex gap-2">
             <TextInput id="licence-key" value={key} onChange={(e) => setKey(tidyKey(e.target.value))} placeholder="DVY-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" className="font-mono tracking-wide" autoComplete="off" />

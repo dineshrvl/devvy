@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import { findEntry, isListed, searchEntries, type Entry } from '~/core/registry';
-import { CATEGORIES } from '~/core/types';
 import { useStore } from '~/state/store';
 import { Icon, Kbd } from '~/components/ui';
 import { useRequestTool } from './RequestTool';
+import { categoryInfo, categoryLabel, shows } from '~/platform/edition';
 import { BulkBadge, entryCanBulk } from './ToolsPane';
 
 export function Palette() {
@@ -21,7 +21,7 @@ export function Palette() {
   const starters = useMemo(() => [...new Set([...favorites, ...recents])].map((s) => findEntry(s)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 12), [favorites, recents, open, access]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (slug: string, newTab = false) => { openEntry(slug, { newTab }); set({ paletteOpen: false }); };
   const request = () => { set({ paletteOpen: false }); useRequestTool.getState().show(q); };
-  const RequestRow = () => (
+  const RequestRow = () => !shows('requestTool') ? null : (
     <Command.Item value="__request" onSelect={request} className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/12 text-accent"><Icon name="Lightbulb" size={13} strokeWidth={2} /></span>
       <span className="truncate text-fg">{q ? <>Request “{q}”</> : 'Request a tool'}</span>
@@ -30,7 +30,7 @@ export function Palette() {
   );
 
   const Row = ({ e }: { e: Entry }) => {
-    const cat = CATEGORIES.find((c) => c.id === e.tool.category);
+    const cat = categoryInfo(e.tool.category);
     const inside = e.slug !== e.tool.id;
     return (
       <Command.Item value={e.slug} onSelect={() => pick(e.slug)}
@@ -41,7 +41,7 @@ export function Palette() {
         <span className="truncate text-fg">{e.name}</span>
         {inside && <span className="flex shrink-0 items-center gap-1 truncate text-xs text-fg-subtle"><Icon name="CornerDownRight" size={11} />{e.tool.name}</span>}
         {entryCanBulk(e.slug, e.tool) && <BulkBadge className="ml-auto" />}
-        <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{cat?.name}</span>
+        <span className={entryCanBulk(e.slug, e.tool) ? 'shrink-0 text-2xs text-fg-subtle' : 'ml-auto shrink-0 text-2xs text-fg-subtle'}>{categoryLabel(e.tool.category) ?? cat?.name}</span>
       </Command.Item>
     );
   };

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "format": "devvy-tool",
+  "version": 1,
+  "kind": "http",
+  "name": "Service Status",
+  "description": "Ask the team's status service about a service. An example HTTP edition tool: replace the address with your own.",
+  "inputLanguage": "plaintext",
+  "outputLanguage": "json",
+  "http": {
+    "method": "GET",
+    "url": "https://status.example.com/api/services/{{input | url}}",
+    "headers": [{ "name": "Accept", "value": "application/json" }],
+    "timeoutSeconds": 15
+  }
+}

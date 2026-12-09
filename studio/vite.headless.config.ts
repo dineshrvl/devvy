@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import path from 'node:path';
+import { editionPlugin } from './scripts/edition.mjs';
 
 // The registry and runner bundled for Node: one CommonJS file, every dependency inlined, no React screens.
 // Used by the VS Code extension; see src/headless/index.ts.
@@ -34,7 +35,7 @@ const staticJsonRequires = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [dropViews(), staticJsonRequires(), process.env.HEADLESS_SIZES ? {
+  plugins: [dropViews(), staticJsonRequires(), editionPlugin(), process.env.HEADLESS_SIZES ? {
     name: 'sizes', generateBundle(_o, b) {
       const pk: Record<string, number> = {};
       for (const c of Object.values(b)) if (c.type === 'chunk') for (const [id, m] of Object.entries(c.modules)) {

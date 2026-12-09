@@ -3,6 +3,10 @@ import * as vscode from 'vscode';
 import { AppHost } from './appHost';
 import type { OpenMsg } from './protocol';
 
+/** The product name: a company edition's (set by scripts/build.mjs with VITE_EDITION), or the public one. */
+declare const __PRODUCT_NAME__: string | undefined;
+const PRODUCT_NAME = typeof __PRODUCT_NAME__ === 'string' ? __PRODUCT_NAME__ : 'Devvy Studio';
+
 export class StudioPanel {
   static current: StudioPanel | undefined;
   static readonly viewType = 'devvy.studio';
@@ -21,7 +25,7 @@ export class StudioPanel {
       if (!opts.background) StudioPanel.current.panel.reveal(undefined, false);
       return StudioPanel.current;
     }
-    const panel = vscode.window.createWebviewPanel(StudioPanel.viewType, 'Devvy Studio',
+    const panel = vscode.window.createWebviewPanel(StudioPanel.viewType, PRODUCT_NAME,
       { viewColumn: opts.background ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, preserveFocus: !!opts.background },
       { enableScripts: true, retainContextWhenHidden: true });
     StudioPanel.current = new StudioPanel(panel, context);

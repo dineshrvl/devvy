@@ -7,16 +7,21 @@
 import { setEngine } from '~/platform/engine';
 import { allEntries, allTools, searchEntries, type Entry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
-import { CATEGORIES, type Mode, type Output, type Tool } from '~/core/types';
+import type { Mode, Output, Tool } from '~/core/types';
 import { api } from '~/platform/api';
 import { toPlain, plainText, type PlainOutput } from '~/core/plain';
 import { findMode } from '~/workflows/findMode';
 import { installNodeDom } from '~/platform/nodeDom';
 import { AUDIENCES, engineeringGroupsOf, groupName, inAudience, starterOf } from '~/core/audiences';
+import { categoryInfo, categoryList, edition } from '~/platform/edition';
+import { setEditionCatalogue } from '~/core/registry';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 
 // Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
 installNodeDom();
+
+// A company edition's hidden public tools are left out here too (its own tools run in the app).
+if (edition()) setEditionCatalogue([], edition()!.config.hiddenTools ?? [], edition()!.config.toolCategories ?? {});
 
 export { toPlain, plainText, type PlainOutput };
 
@@ -59,7 +64,7 @@ export function textModes(): HeadlessMode[] {
 
 /** The categories in the app's order, with their names, lucide icons and colours. */
 export function categories(): { id: string; name: string; icon: string; hue: number }[] {
-  return CATEGORIES.map((c) => ({ id: c.id, name: c.name, icon: c.icon, hue: c.hue }));
+  return categoryList().map((c) => ({ id: c.id, name: c.name, icon: c.icon, hue: c.hue }));
 }
 
 /**
@@ -68,7 +73,7 @@ export function categories(): { id: string; name: string; icon: string; hue: num
  */
 export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number; bulk: boolean }[] {
   return allEntries().map((e: Entry) => {
-    const cat = CATEGORIES.find((c) => c.id === e.tool.category);
+    const cat = categoryInfo(e.tool.category);
     return { slug: e.slug, name: e.name, tool: e.tool.id, toolName: e.tool.name, category: e.tool.category, description: e.mode?.description ?? e.tool.description,
       icon: e.tool.icon ?? cat?.icon ?? 'Box', hue: cat?.hue ?? 160,
       // Runs in bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…" lists these.

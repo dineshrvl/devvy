@@ -18,6 +18,7 @@ import { startPersistenceNotices } from './platform/persistNotices';
 import { initToolView } from './platform/hostApp';
 import { connectSecretsToStore } from './state/secrets';
 import { watchConnectionSecrets } from './legacy/lib/connections';
+import { startEdition } from './platform/editionStart';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
@@ -44,6 +45,8 @@ startPersistenceNotices();
 // Secret variable values: filled in from the keychain, plain ones from older versions moved there, changes saved.
 connectSecretsToStore(useStore);
 watchConnectionSecrets();
+// A company edition (VITE_EDITION): its tools, hidden tools, look and title. Nothing in the public app.
+startEdition();
 syncUserTools();
 // Tool access by role, before the first render so no list shows a turned-off tool.
 installAccess();

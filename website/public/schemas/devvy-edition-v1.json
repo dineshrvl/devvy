@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thedevvy.com/schemas/devvy-edition-v1.json",
+  "title": "Company edition, version 1",
+  "description": "editions/<id>/edition.json: a company's own build of the app (name, logo, look and feel, menus, its own tools, tools it hides). Everything a company changes lives in its editions/<id>/ folder. Guide: docs/guide/company-edition.md",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$", "description": "Must equal the folder name; selected with VITE_EDITION=<id>." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Product name: window and document title, top bar, home." },
+    "shortName": { "type": "string", "minLength": 1, "maxLength": 20, "description": "Short name for tight places (command categories, status bar)." },
+    "tagline": { "type": "string", "maxLength": 60, "description": "A line shown under or beside the name, e.g. the company that runs it." },
+    "org": { "type": "string", "maxLength": 80, "description": "The organisation the edition is for." },
+    "logo": { "$ref": "#/$defs/file", "description": "SVG or PNG in the edition folder." },
+    "favicon": { "$ref": "#/$defs/file" },
+    "supportUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Where 'Request a tool' and help go instead of the public website." },
+    "theme": { "$ref": "#/$defs/theme" },
+    "groups": {
+      "type": "array", "minItems": 1, "maxItems": 12,
+      "description": "Top-level menu groups in the sidebar, home and search; each holds category ids (built-in or the edition's own) in order. Categories in no group are shown last, under 'More'.",
+      "items": { "$ref": "#/$defs/group" }
+    },
+    "categories": {
+      "type": "array", "maxItems": 12,
+      "description": "Categories of the edition's own besides the built-in ones (e.g. Networking, HR). Groups, toolCategories and the edition's tools may use their ids.",
+      "items": { "$ref": "#/$defs/ownCategory" }
+    },
+    "toolCategories": {
+      "type": "object", "description": "Move public tools to another category (built-in or the edition's own), by tool id, e.g. { \"rf-link\": \"networking\" }.",
+      "propertyNames": { "$ref": "#/$defs/toolId" },
+      "additionalProperties": { "$ref": "#/$defs/categoryRef" }
+    },
+    "categoryNames": {
+      "type": "object", "description": "Rename categories by id.",
+      "propertyNames": { "$ref": "#/$defs/category" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 40 }
+    },
+    "hiddenTools": { "type": "array", "items": { "$ref": "#/$defs/toolId" }, "uniqueItems": true, "description": "Public tool ids to leave out entirely (catalogue, search, sidebar, deep links)." },
+    "pinnedTools": { "type": "array", "items": { "$ref": "#/$defs/toolId" }, "uniqueItems": true, "maxItems": 24, "description": "Tools (or modes) shown first on the home screen." },
+    "home": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 80 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "sections": { "type": "array", "uniqueItems": true, "items": { "enum": ["licence", "addTool", "pinned", "recent", "groups", "links"] } },
+        "links": { "type": "array", "maxItems": 8, "items": { "type": "object", "properties": { "label": { "type": "string", "minLength": 1, "maxLength": 40 }, "url": { "type": "string", "pattern": "^https://[^\\s]+$" } }, "required": ["label", "url"], "additionalProperties": false } }
+      },
+      "additionalProperties": false
+    },
+    "icons": { "enum": ["lucide", "tabler"], "description": "The icon set: lucide (the public app's, default) or tabler (Tabler Icons, MIT). Icons with no match in the set are drawn from lucide." },
+    "logoAs": { "enum": ["mark", "byline"], "description": "mark (default): the logo is drawn before the app's name. byline: the name is text only, and the logo appears as the company's mark in a \"by <logo> <org>\" line beside it (needs org)." },
+    "licensing": { "type": "boolean", "description": "false: an edition with no licensing at all. The app is Enterprise with every feature, never shows licence screens or prompts and never contacts the licence server; its engine is launched with DEVVY_EDITION_UNLOCKED=1 by the edition's desktop and VS Code builds (set it yourself for a server deploy). Default true: features come from the company's licence key." },
+    "catalogUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "The company's tool catalog: its hosted instance (https://tools.example.com) or its catalog.json. Every app of the edition is subscribed to it, so new and updated tools arrive with no set-up." },
+    "catalogKey": { "type": "string", "pattern": "^([A-Za-z0-9_.-]{1,64}:[A-Za-z0-9_-]{43}|TODO[^\\s]*)$", "description": "The catalog's public key, kid:publicKey (devvy-tool keygen), so the apps can check its signature. A value starting with TODO means not set yet (edition:check warns)." },
+    "updateUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Where the desktop app checks for updates: a Tauri updater latest.json on the company's own server. With updatePubkey, `npm run edition:tauri` builds the in-app updater in." },
+    "updatePubkey": { "type": "string", "pattern": "^([A-Za-z0-9+/=]{40,600}|TODO[^\\s]*)$", "description": "The Tauri updater public key (npx tauri signer generate) that updates are checked with. A value starting with TODO means not set yet." },
+    "plan": { "const": "enterprise", "description": "The plan the edition is built for. The entitlement still comes from the company's licence key." },
+    "features": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" }, "description": "Paid features (licence feature names) the onboarding lists as included in the company licence." },
+    "toggles": {
+      "type": "object",
+      "description": "Parts of the app to show or hide. All default to true except requestTool (shown only with a supportUrl).",
+      "properties": {
+        "toolBuilder": { "type": "boolean" }, "ai": { "type": "boolean" }, "mcp": { "type": "boolean" },
+        "workflows": { "type": "boolean" }, "toolPacks": { "type": "boolean" }, "toolAccess": { "type": "boolean" },
+        "collections": { "type": "boolean" }, "requestTool": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "tools": {
+      "type": "object",
+      "description": "Settings for the edition's own tools (folders in tools/), by folder name.",
+      "propertyNames": { "$ref": "#/$defs/toolId" },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "category": { "$ref": "#/$defs/categoryRef" },
+          "icon": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,40}$", "description": "A lucide icon name, e.g. Wrench." },
+          "keywords": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 20 },
+          "network": { "type": "boolean", "description": "May use the network. Default: true for http and webapp tools, false for scripts." },
+          "secrets": { "type": "boolean", "description": "May read secret variables. Default false." }
+        },
+        "additionalProperties": false
+      }
+    },
+    "desktop": {
+      "type": "object",
+      "properties": {
+        "productName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "identifier": { "type": "string", "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+){2,}$" },
+        "publisher": { "type": "string", "maxLength": 60 },
+        "icons": { "type": "array", "items": { "$ref": "#/$defs/file" }, "description": "Installer icons (png, icns, ico) in the edition folder; made with `npx tauri icon <logo.png>`." }
+      },
+      "additionalProperties": false
+    },
+    "extension": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,49}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "publisher": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,49}$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "icon": { "$ref": "#/$defs/file", "description": "A 128x128 PNG." }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["id", "name", "logo", "theme", "groups"],
+  "additionalProperties": false,
+  "$defs": {
+    "file": { "type": "string", "pattern": "^[A-Za-z0-9._/-]{1,120}$", "not": { "pattern": "\\.\\." } },
+    "toolId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "categoryRef": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$", "description": "A built-in category id or one of the edition's own (categories)." },
+    "ownCategory": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "icon": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,40}$" },
+        "hue": { "type": "number", "minimum": 0, "maximum": 360 }
+      },
+      "required": ["id", "name"],
+      "additionalProperties": false
+    },
+    "category": { "enum": ["developer", "data", "text", "security", "images", "pdf", "media", "files", "design", "utilities", "business", "social", "api", "devops", "office", "workflows", "my-tools"] },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "palette": {
+      "type": "object",
+      "description": "The app's colour variables (studio/src/index.css) as #rrggbb.",
+      "properties": {
+        "canvas": { "$ref": "#/$defs/color" }, "panel": { "$ref": "#/$defs/color" }, "raised": { "$ref": "#/$defs/color" }, "hover": { "$ref": "#/$defs/color" },
+        "line": { "$ref": "#/$defs/color" }, "line-strong": { "$ref": "#/$defs/color" },
+        "fg": { "$ref": "#/$defs/color" }, "fg-muted": { "$ref": "#/$defs/color" }, "fg-subtle": { "$ref": "#/$defs/color" },
+        "accent": { "$ref": "#/$defs/color" }, "accent-fg": { "$ref": "#/$defs/color" },
+        "ok": { "$ref": "#/$defs/color" }, "warn": { "$ref": "#/$defs/color" }, "danger": { "$ref": "#/$defs/color" }, "info": { "$ref": "#/$defs/color" }
+      },
+      "required": ["canvas", "panel", "raised", "hover", "line", "line-strong", "fg", "fg-muted", "fg-subtle", "accent", "accent-fg"],
+      "additionalProperties": false
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "light": { "$ref": "#/$defs/palette" },
+        "dark": { "$ref": "#/$defs/palette" },
+        "defaultMode": { "enum": ["light", "dark"] },
+        "font": { "type": "string", "maxLength": 200, "pattern": "^[^;{}<>]+$", "description": "CSS font-family list." },
+        "fontFile": {
+          "description": "Optional woff2 in the edition folder, registered under the first family in font: one variable font, or one file per weight (\"400\": \"fonts/x-400.woff2\"). Bundled into the app; nothing is fetched at run time.",
+          "oneOf": [
+            { "$ref": "#/$defs/file" },
+            { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^[1-9]00$" }, "additionalProperties": { "$ref": "#/$defs/file" } }
+          ]
+        },
+        "radius": { "type": "number", "minimum": 0, "maximum": 20, "description": "Corner radius in px (default 8)." },
+        "density": { "enum": ["compact", "normal", "comfortable"] }
+      },
+      "required": ["light", "dark"],
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "icon": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,40}$" },
+        "categories": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/categoryRef" } }
+      },
+      "required": ["id", "name", "categories"],
+      "additionalProperties": false
+    }
+  }
+}

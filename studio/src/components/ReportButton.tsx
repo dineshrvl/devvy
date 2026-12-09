@@ -8,6 +8,7 @@ import { hostConfig, inHost, openExternal } from '~/platform/host';
 import { APP_VERSION } from '~/platform/version';
 import { reportUrl, type ReportWhere } from '~/platform/report';
 import { noteToolError } from '~/platform/toolErrors';
+import { hidesDevvy } from '~/platform/edition';
 
 interface ReportTool { id: string; name: string }
 const ToolContext = createContext<ReportTool | null>(null);
@@ -57,6 +58,8 @@ export function ReportButton({ error, tool, className }: { error: string; tool?:
   // Kept for "Report an issue" (by the screen's id: a mode's error belongs to its screen).
   const errorOf = onScreen?.id ?? t?.id;
   useEffect(() => { noteToolError(errorOf, error); }, [errorOf, error]);
+  // A company edition never sends its people to the public issue tracker.
+  if (hidesDevvy()) return null;
   return (
     <Button variant="ghost" className={className}
       title="Opens a new GitHub issue in your browser with this error filled in (no inputs or files). You check it before you submit; nothing is sent until then."

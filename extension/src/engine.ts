@@ -27,8 +27,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { SITE_URL } from './backend';
+import { EDITION_RELEASES } from './editionUpdate';
 import {
-  DEFAULT_BACKEND_URL, MIN_ENGINE_API, Tail, binaryPath, dataDir, download, freePort, healthy, installedEngine, isCurrentEngine, makeKey,
+  DEFAULT_BACKEND_URL, MIN_ENGINE_API, Tail, binaryPath, dataDir, download, engineEnv, freePort, healthy, installedEngine, isCurrentEngine, makeKey,
   moveDir, networkReason, parseEngineLine, pickAsset, probe, proxyEnv, readEngineInfo, sizeLabel, unzipSafely, verifySha256, type EngineInfo,
   installDirName, pendingEngine, readRecord, readUpdateState, updateAction, updateCheckDue, writeRecord, writeUpdateState,
   type EngineAsset, type Installed,
@@ -38,7 +39,8 @@ import { fetchEngineStats, memoryLine, statsLines } from './runtimeStats';
 import { aiUsageLine, readAiUsage } from './aiConfig';
 import { REPORT_ACTION, openReport } from './report';
 
-export const MANIFEST_URL = `${SITE_URL}/releases/engine.json`;
+// A company edition with its own update server lists its engine there (editionUpdate.ts).
+export const MANIFEST_URL = EDITION_RELEASES ? `${EDITION_RELEASES}/engine/engine.json` : `${SITE_URL}/releases/engine.json`;
 /** Where a person can download the engine themselves (shown when setting it up fails). */
 export const RELEASES_URL = 'https://github.com/dineshrvl/devvy/releases/latest';
 /**
@@ -284,7 +286,7 @@ export class EngineManager implements vscode.Disposable {
     try {
       child = spawn(found.bin, ['--port', String(port), '--owner', 'vscode', '--parent-pid', String(process.pid)], {
         cwd: path.dirname(found.bin),
-        env: { ...process.env, ...proxy, DEVVY_ENGINE_KEY: key },
+        env: engineEnv({ ...process.env, ...proxy }, key),
         windowsHide: true,
         detached: false,
         stdio: ['ignore', 'pipe', 'pipe'],

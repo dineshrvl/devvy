@@ -14,6 +14,8 @@ import { useStore } from '~/state/store';
 import { can, useLicence } from '~/platform/license';
 import { compareVersions, unb64u, verifySigned, type KeySet } from '~/toolpacks/verify';
 import { usePacks } from '~/toolpacks/store';
+import { parseOrgKey } from '~/toolpacks/verify';
+import { editionCatalog } from '~/platform/edition';
 import { addFromZip } from './install';
 
 export const CATALOG_CONTEXT = 'devvy-studio-toolcatalog-v1.';
@@ -23,7 +25,7 @@ const EVERY_MS = 6 * 3600_000;
 
 export interface CatalogTool { id: string; name: string; version: string; description?: string; category?: string; icon?: string; frontend?: string; backend?: string; owner?: string; url: string; sha256: string; size?: number; released?: string }
 export interface CatalogBody { typ: 'toolcatalog'; kid: string; id: string; name: string; org?: string; updated?: string; tools: CatalogTool[] }
-export interface Subscription { url: string; name?: string; auto: boolean; lastCheck?: number; error?: string; tools?: CatalogTool[] }
+export interface Subscription { url: string; name?: string; auto: boolean; lastCheck?: number; error?: string; tools?: CatalogTool[]; /** The edition's own catalog: always subscribed. */ managed?: boolean }
 
 export class CatalogError extends Error {}
 
@@ -87,9 +89,34 @@ export function plan(sub: Pick<Subscription, 'url'>, body: Pick<CatalogBody, 'to
   return { install, update, current };
 }
 
+/**
+ * The keys catalogs are checked with: the company keys added in Settings > Tool packs, and a company
+ * edition's own catalog key (edition.json catalogKey), so its apps need no set-up.
+ */
+export function catalogKeys(): KeySet {
+  const keys: KeySet = { ...usePacks.getState().orgKeys };
+  const ed = editionCatalog();
+  if (ed?.key) { try { const { kid, key } = parseOrgKey(ed.key); if (!Object.prototype.hasOwnProperty.call(keys, kid)) keys[kid] = key; } catch { /* a placeholder key: the check says so */ } }
+  return keys;
+}
+
+/** A company edition's catalog (edition.json catalogUrl), subscribed in every app of the edition. */
+export function managedSubscription(): Subscription | null {
+  const ed = editionCatalog();
+  if (!ed) return null;
+  try { return { url: catalogUrl(ed.url), name: ed.name, auto: true, managed: true }; } catch { return null; }
+}
+
 interface CatalogState { subs: Subscription[]; busy: boolean; status: string }
 const load = (): Subscription[] => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter((s) => s && typeof s.url === 'string') : []; } catch { return []; }
+  let subs: Subscription[] = [];
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); subs = Array.isArray(v) ? v.filter((s) => s && typeof s.url === 'string') : []; } catch { /* storage blocked */ }
+  const managed = managedSubscription();
+  if (managed) {
+    const have = subs.find((s) => s.url === managed.url);
+    subs = have ? subs.map((s) => (s.url === managed.url ? { ...s, managed: true } : s)) : [managed, ...subs];
+  }
+  return subs;
 };
 export const useCatalogs = create<CatalogState>(() => ({ subs: load(), busy: false, status: '' }));
 const save = (subs: Subscription[]) => {
@@ -118,7 +145,7 @@ export async function checkCatalog(sub: Subscription, opts: { apply?: boolean; f
   const result = { installed: [] as string[], updated: [] as string[], failed: [] as string[] };
   let next: Subscription;
   try {
-    const body = await verifyCatalog(await fetchJson(sub.url, fetcher), usePacks.getState().orgKeys);
+    const body = await verifyCatalog(await fetchJson(sub.url, fetcher), catalogKeys());
     next = { ...sub, name: body.name, tools: body.tools, lastCheck: Date.now(), error: undefined };
     if (opts.apply) {
       const p = plan(sub, body);
@@ -137,13 +164,13 @@ export async function checkCatalog(sub: Subscription, opts: { apply?: boolean; f
 export async function subscribe(input: string, auto = true, fetcher: typeof fetch = fetch): Promise<Subscription> {
   if (!catalogsAllowed()) throw new CatalogError('Company tool catalogs are part of Enterprise.');
   const url = catalogUrl(input);
-  const body = await verifyCatalog(await fetchJson(url, fetcher), usePacks.getState().orgKeys);
+  const body = await verifyCatalog(await fetchJson(url, fetcher), catalogKeys());
   const sub: Subscription = { url, name: body.name, auto, lastCheck: 0, tools: body.tools };
   save([...useCatalogs.getState().subs.filter((s) => s.url !== url), sub]);
   return sub;
 }
 
-export function unsubscribe(url: string) { save(useCatalogs.getState().subs.filter((s) => s.url !== url)); }
+export function unsubscribe(url: string) { save(useCatalogs.getState().subs.filter((s) => s.url !== url || s.managed)); }
 export function setAuto(url: string, auto: boolean) { save(useCatalogs.getState().subs.map((s) => (s.url === url ? { ...s, auto } : s))); }
 
 /** Check every subscription now and apply what changed. Returns a one-line summary. */
@@ -175,4 +202,4 @@ export function startCatalogs() {
   if (due) void checkAll().catch(() => { /* never break start-up */ });
 }
 
-export const hasSubscriptions = () => { try { return !!localStorage.getItem(KEY) && localStorage.getItem(KEY) !== '[]'; } catch { return false; } };
+export const hasSubscriptions = () => { if (editionCatalog()) return true; try { return !!localStorage.getItem(KEY) && localStorage.getItem(KEY) !== '[]'; } catch { return false; } };

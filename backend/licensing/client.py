@@ -66,6 +66,17 @@ def _save_state(**patch) -> None:
     (data_dir() / _STATE).write_text(json.dumps(s), encoding="utf-8")
 
 
+UNLOCK_ENV = "DEVVY_EDITION_UNLOCKED"
+
+
+def edition_unlocked() -> bool:
+    """A company edition built without licensing (edition.json "licensing": false, see
+    docs/guide/company-edition.md): its launcher starts this engine with DEVVY_EDITION_UNLOCKED=1 and
+    every caller is treated as Enterprise, with every feature. Only the process environment, fixed when
+    the engine is launched, turns it on: no request, setting or file can."""
+    return os.environ.get(UNLOCK_ENV) == "1"
+
+
 def evaluate(token: Optional[str] = None) -> dict:
     """Decide what this device is entitled to. Never raises and never uses the network."""
     token = _read_token() if token is None else token
@@ -75,6 +86,9 @@ def evaluate(token: Optional[str] = None) -> dict:
         "device": {"id": device_id()[:8], "name": device_name()},
         "build": build, "policy": policy.public_view(),
     }
+    if edition_unlocked():
+        return {**base, "plan": "enterprise", "pro": True, "enterprise": True, "edition": True,
+                "features": policy.features_for("enterprise")}
     if not token:
         return base
     try:
@@ -139,7 +153,7 @@ async def _post(path: str, body: dict, timeout: float = 20) -> dict:
 async def refresh_if_due(force: bool = False) -> None:
     """Quiet check for revocation or a renewed support period. Offline is fine."""
     token = _read_token()
-    if not token:
+    if not token or edition_unlocked():
         return
     if not force and time.time() - float(_state().get("refreshed_at", 0)) < _REFRESH_EVERY:
         return
@@ -163,6 +177,12 @@ async def refresh_if_due(force: bool = False) -> None:
             pass
 
 
+def _no_licensing() -> None:
+    """An edition without licensing never talks to the licence server."""
+    if edition_unlocked():
+        raise HTTPException(409, "This edition has no licensing: every feature is already on.")
+
+
 class ActivateBody(BaseModel):
     key: str = Field(max_length=80)
 
@@ -175,6 +195,7 @@ async def status():
 
 @router.post("/activate")
 async def activate(body: ActivateBody):
+    _no_licensing()
     if not keys.is_well_formed(body.key):
         raise HTTPException(400, "That key is not valid. Check it for typos; keys look like DVY-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.")
     try:
@@ -204,6 +225,7 @@ async def activate(body: ActivateBody):
 @router.post("/deactivate")
 async def deactivate():
     """Release this device so the licence can be used on another one."""
+    _no_licensing()
     token = _read_token()
     if not token:
         return evaluate()

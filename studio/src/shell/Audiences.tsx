@@ -11,6 +11,7 @@ import { useStore } from '~/state/store';
 import { Icon } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { useRequestTool } from './RequestTool';
+import { shows } from '~/platform/edition';
 
 const catOf = (t: Tool) => CATEGORIES.find((c) => c.id === t.category);
 
@@ -74,7 +75,7 @@ function JobCard({ job, onOpen, onTemplate }: { job: Job; onOpen(slug: string): 
           <span className="rounded-full bg-raised px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-fg-subtle">Coming soon</span>
         </div>
         {job.note && <p className="mt-1 text-2xs text-fg-subtle">{job.note}</p>}
-        <button type="button" onClick={() => useRequestTool.getState().show(job.outcome)} className="mt-1.5 text-2xs font-medium text-accent hover:underline">Request this tool</button>
+        {shows('requestTool') && <button type="button" onClick={() => useRequestTool.getState().show(job.outcome)} className="mt-1.5 text-2xs font-medium text-accent hover:underline">Request this tool</button>}
       </li>
     );
   }

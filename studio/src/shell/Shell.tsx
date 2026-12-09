@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import { findEntry, isListed, type Entry } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
@@ -18,8 +19,11 @@ import { openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
 import { EntryRow, ToolsPane } from './ToolsPane';
 import { narrowNow, useNarrow } from '~/components/panels';
+import { edition, hidesDevvy, logoAsByline, productName, shortName, shows } from '~/platform/edition';
 
 export function Logo({ size = 22 }: { size?: number }) {
+  const ed = edition();
+  if (ed?.logo) return <img src={ed.logo} alt="" width={size} height={size} style={{ width: size, height: size }} className="shrink-0 object-contain" />;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
       <rect width="24" height="24" rx="6" fill="#0F1B1F" />
@@ -27,6 +31,17 @@ export function Logo({ size = 22 }: { size?: number }) {
       <path d="M12.05 5.7v11.6" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" />
       <path d="M15.5 17.6l3.1-11.2" stroke="#22D3EE" strokeWidth="2.3" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** "by <mark> <org>": the company's mark beside an edition's name (edition logoAs: 'byline'). */
+export function Byline({ size = 14, className }: { size?: number; className?: string }) {
+  const ed = edition();
+  if (!ed?.config.org) return null;
+  return (
+    <span className={cn('flex shrink-0 items-center gap-1 text-fg-subtle', className)}>
+      by{ed.logo && <img src={ed.logo} alt="" width={size} height={size} style={{ width: size, height: size }} className="object-contain" />}<span className="font-medium text-fg-muted">{ed.config.org}</span>
+    </span>
   );
 }
 
@@ -48,9 +63,11 @@ export function TopBar() {
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3" data-tauri-drag-region>
       <div className="flex shrink-0 items-center gap-2 md:w-[292px]">
-        {brand?.logo ? <img src={brand.logo} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-contain" /> : <Logo />}
-        <span className="truncate text-[13px] font-semibold tracking-tight">{brand?.name ?? 'Devvy Studio'}</span>
-        <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Plan and licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[planOf(licence)]}</Badge></button>
+        {brand?.logo ? <img src={brand.logo} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-contain" /> : !logoAsByline() && <Logo />}
+        <span className="truncate text-[13px] font-semibold tracking-tight">{brand?.name ?? productName()}</span>
+        {!brand && logoAsByline() && <Byline className="text-2xs" />}
+        {!brand && !logoAsByline() && edition()?.config.tagline && <span className="hidden truncate text-2xs text-fg-subtle lg:inline">{edition()!.config.tagline}</span>}
+        {!hidesDevvy() && <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Plan and licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[planOf(licence)]}</Badge></button>}
       </div>
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
         className="mx-auto flex h-7 w-full min-w-0 max-w-[460px] items-center gap-2 whitespace-nowrap rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
@@ -65,7 +82,7 @@ export function TopBar() {
         <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
         <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} />
         <IconButton label="Settings" icon="Settings" onClick={() => s.set({ settingsOpen: true })} />
-        <ShareDevvy />
+        {!hidesDevvy() && <ShareDevvy />}
         <AccountButton />
       </div>
     </div>
@@ -86,7 +103,7 @@ export function IconPane() {
   const s = useStore();
   return (
     <nav className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-canvas py-2" aria-label="Sections">
-      {RAIL.map((r) => {
+      {RAIL.filter((r) => (r.id !== 'workflows' || shows('workflows')) && (r.id !== 'my-tools' || shows('toolBuilder')) && (r.id !== 'collections' || shows('collections'))).map((r) => {
         const on = s.pane === r.id && s.sidebarOpen;
         return (
           <Tip key={r.id} label={r.label} side="right">
@@ -222,12 +239,19 @@ export function TabBar() {
 
 /** A newer release exists: open its download page, or hide the notice for this version. */
 function UpdateChip() {
-  const { available, dismissed, dismiss } = useUpdate();
+  const { available, dismissed, dismiss, install } = useUpdate();
+  const [installing, setInstalling] = useState(false);
   if (!available || dismissed === available.version) return null;
+  // An edition's desktop app installs from the company's server and restarts; otherwise open the download.
+  const go = () => {
+    if (!available.install) { void openExternal(available.url); return; }
+    setInstalling(true);
+    void install().catch((e) => { setInstalling(false); toast.error(`The update did not install: ${(e as Error)?.message ?? e}`); });
+  };
   return (
     <span className="flex items-center gap-1 text-accent">
-      <button type="button" onClick={() => void openExternal(available.url)} className="flex items-center gap-1 rounded px-1 hover:bg-hover" title={available.notes || `Devvy Studio ${available.version} is available`}>
-        <Icon name="ArrowUpCircle" size={11} />Update to {available.version}
+      <button type="button" disabled={installing} onClick={go} className="flex items-center gap-1 rounded px-1 hover:bg-hover" title={available.notes || `${productName()} ${available.version} is available`}>
+        <Icon name={installing ? 'Loader2' : 'ArrowUpCircle'} size={11} className={installing ? 'animate-spin' : undefined} />{installing ? `Installing ${available.version}…` : available.install ? `Install ${available.version}` : `Update to ${available.version}`}
       </button>
       <button type="button" onClick={dismiss} aria-label="Hide this update notice" className="rounded px-0.5 text-fg-subtle hover:bg-hover hover:text-fg"><Icon name="X" size={10} /></button>
     </span>
@@ -239,11 +263,14 @@ function PlanChip() {
   const plan = planOf(useLicence((x) => x.status));
   const open = useUpgrade((x) => x.open);
   const brand = useBrand((x) => x.brand);
-  if (brand?.hideDevvy) return null;
+  if (brand?.hideDevvy || hidesDevvy()) return null;
   return plan === 'community'
     ? <button type="button" title={FREE_PITCH} onClick={() => open({ plan: 'pro' })} className="flex items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg"><Icon name="Sparkles" size={11} className="text-accent" />Free</button>
     : <span className="flex items-center gap-1 text-accent"><Icon name="BadgeCheck" size={11} />{PLAN_NAMES[plan]}</span>;
 }
+
+/** Status-line text names the app: a company edition shows its own name. */
+const named = (text: string) => text.replace(/\bDevvy\b/g, shortName());
 
 export function StatusBar() {
   const s = useStore();
@@ -261,7 +288,7 @@ export function StatusBar() {
       </span>
       <RestartEngine />
       <LocalEngineChip />
-      {where && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex" title={where.sentence}><Icon name={where.icon} size={11} />{where.status}</span>}
+      {where && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex" title={named(where.sentence)}><Icon name={where.icon} size={11} />{named(where.status)}</span>}
       <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span className="hidden shrink-0 lg:inline">{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>
       <UpdateChip />

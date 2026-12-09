@@ -4,6 +4,7 @@ import { ENTERPRISE_URL, PRICING_URL } from '~/platform/hosted';
 import { FREE_PITCH, PLAN_NAMES, PRO_PITCH, featureInfo, planOf, useLicence, useUpgrade, type Plan } from '~/platform/license';
 import { openExternal } from '~/platform/host';
 import { useStore } from '~/state/store';
+import { edition, licensingOff, productName, supportLink } from '~/platform/edition';
 
 const PRO_POINTS = [
   'Early access to new tools, weeks before Free',
@@ -39,6 +40,33 @@ export function UpgradeDialog() {
   const title = subject ? `${subject} is part of ${PLAN_NAMES[plan]}` : `Get more with ${PLAN_NAMES[plan]}`;
   const points = enterprise ? ENTERPRISE_POINTS : PRO_POINTS;
   const go = (url: string) => { void openExternal(url); close(); };
+
+  // An edition without licensing has every feature: there is never anything to unlock.
+  if (licensingOff()) return null;
+  // A company edition: no plans or prices, only the company licence and its own support.
+  if (edition()) {
+    const support = supportLink();
+    return (
+      <Dialog.Root open={!!ask} onOpenChange={(v) => { if (!v) close(); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-[2px] animate-in fade-in-0" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] w-[min(440px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-line bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+            <div className="px-5 pb-4 pt-5">
+              <Dialog.Title className="flex items-center gap-2 text-[15px] font-semibold text-fg"><Icon name="KeyRound" size={16} className="text-accent" />{subject ? `${subject} needs the company licence` : 'This needs the company licence'}</Dialog.Title>
+              <Dialog.Description className="mt-1.5 text-xs leading-5 text-fg-muted">
+                {info?.detail ? `${info.detail} ` : ''}It is included in your {productName()} licence: enter the company licence key once on this device{support ? ', or ask support for one' : ''}.
+              </Dialog.Description>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line bg-raised/40 px-5 py-3">
+              <Button variant="primary" size="md" onClick={() => { close(); set({ settingsOpen: true }); }}><Icon name="KeyRound" size={14} />Enter licence</Button>
+              {support && <Button size="md" onClick={() => go(support)}>Contact support<Icon name="ArrowUpRight" size={14} /></Button>}
+              <Dialog.Close asChild><button type="button" className="ml-auto text-xs text-fg-subtle hover:text-fg">Not now</button></Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    );
+  }
 
   return (
     <Dialog.Root open={!!ask} onOpenChange={(v) => { if (!v) close(); }}>

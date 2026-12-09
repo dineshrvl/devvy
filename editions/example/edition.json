@@ -1,0 +1,56 @@
+{
+  "$schema": "../../website/public/schemas/devvy-edition-v1.json",
+  "$comment": "Template for a company edition. Copy this folder to editions/<your-id>/, change the id to match, and see docs/guide/company-edition.md.",
+  "id": "example",
+  "name": "Toolbox",
+  "shortName": "Toolbox",
+  "tagline": "Internal tools",
+  "org": "Example Org",
+  "logo": "logo.svg",
+  "favicon": "logo.svg",
+  "supportUrl": "https://intranet.example.com/toolbox/help",
+  "theme": {
+    "defaultMode": "light",
+    "font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+    "radius": 6,
+    "density": "normal",
+    "light": {
+      "canvas": "#f4f6f5", "panel": "#ffffff", "raised": "#eef2f0", "hover": "#e3e9e6",
+      "line": "#dde4e0", "line-strong": "#c3cdc8",
+      "fg": "#17221d", "fg-muted": "#4b5a53", "fg-subtle": "#7d8b84",
+      "accent": "#2f6f4f", "accent-fg": "#ffffff",
+      "ok": "#1f7a45", "warn": "#a16207", "danger": "#b42318", "info": "#2557a7"
+    },
+    "dark": {
+      "canvas": "#0f1412", "panel": "#141a17", "raised": "#1b2420", "hover": "#232e29",
+      "line": "#26312c", "line-strong": "#384740",
+      "fg": "#e5ece8", "fg-muted": "#a3b1aa", "fg-subtle": "#6f7d76",
+      "accent": "#5fbf8a", "accent-fg": "#07140d",
+      "ok": "#4ade80", "warn": "#facc15", "danger": "#f87171", "info": "#7aa7f0"
+    }
+  },
+  "groups": [
+    { "id": "engineering", "name": "Engineering", "icon": "Code2", "categories": ["developer", "data", "api", "devops", "security", "workflows"] },
+    { "id": "office", "name": "Office Utils", "icon": "Briefcase", "categories": ["office", "pdf", "text", "files", "business"] },
+    { "id": "everyday", "name": "Everyday use", "icon": "Sun", "categories": ["utilities", "images", "media", "design", "social", "my-tools"] }
+  ],
+  "categoryNames": { "office": "Spreadsheets" },
+  "hiddenTools": ["fancy-text"],
+  "pinnedTools": ["tidy-lines", "json-formatter", "case-converter", "line-tools"],
+  "home": {
+    "title": "Toolbox",
+    "subtitle": "Every tool the team uses, in one place. Private by default.",
+    "sections": ["licence", "addTool", "pinned", "recent", "groups", "links"],
+    "links": [{ "label": "Team handbook", "url": "https://intranet.example.com/handbook" }]
+  },
+  "licensing": true,
+  "plan": "enterprise",
+  "features": ["tool-builder", "tool-access", "custom-tools", "workflow-ai", "ai-authoring", "mcp"],
+  "toggles": { "toolBuilder": true, "ai": true, "mcp": true, "workflows": true, "toolPacks": false, "toolAccess": true, "collections": true, "requestTool": true },
+  "tools": {
+    "tidy-lines": { "category": "text", "icon": "ListChecks", "keywords": ["trim", "dedupe"] },
+    "status-check": { "category": "devops", "icon": "Activity", "network": true }
+  },
+  "desktop": { "productName": "Toolbox", "identifier": "com.example.toolbox", "publisher": "Example Org" },
+  "extension": { "name": "toolbox", "displayName": "Toolbox", "publisher": "example-org", "description": "The team's internal tools inside the editor." }
+}

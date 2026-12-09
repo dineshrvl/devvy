@@ -18,7 +18,9 @@
     "notices": "node scripts/notices.mjs",
     "audit:prod": "npm audit --omit=dev",
     "docs": "WRITE_DOCS=1 vitest run src/core/docs.test.ts",
-    "checklist": "WRITE_DOCS=1 vitest run src/core/checklist.test.ts"
+    "checklist": "WRITE_DOCS=1 vitest run src/core/checklist.test.ts",
+    "edition:check": "node scripts/edition-check.mjs && vitest run src/platform/editions.test.ts",
+    "edition:tauri": "node scripts/edition-tauri.mjs"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
@@ -63,6 +65,7 @@
     "@radix-ui/react-toggle-group": "^1.2.2",
     "@radix-ui/react-tooltip": "^1.4.2",
     "@supabase/supabase-js": "^2.120.0",
+    "@tabler/icons-react": "^3.56.0",
     "@tauri-apps/api": "2.8.0",
     "@tauri-apps/plugin-dialog": "2.4.2",
     "@tauri-apps/plugin-fs": "2.4.4",

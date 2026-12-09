@@ -4,6 +4,7 @@
  * details, trust, the live test panel (health, manifest, token, contract cases; or the sandbox's
  * cases for a client-side tool), a sample run, and how to publish it to the team. Loaded lazily.
  */
+import { shortName } from '~/platform/edition';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { Output } from '~/core/types';
@@ -69,7 +70,7 @@ export function PackageAdd({ onAdded, onCancel, canBuild }: { onAdded: (id: stri
       <h2 className="text-[15px] font-semibold text-fg">Add a tool</h2>
       <p className="mt-1 text-xs text-fg-muted">
         A tool with a <code className="font-mono">devvy-tool.json</code>: a form or a web app of its own, and a backend in any language (Python, Java, Node, Go, .NET…) as a command, an HTTP service or a container.
-        Start one with <code className="font-mono">node tools/devvy-tool/devvy-tool.mjs init python my-tool</code> (from the Devvy repository). <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(ONBOARD_DOCS_URL)}>How to onboard a tool</button>
+        Start one with <code className="font-mono">node tools/devvy-tool/devvy-tool.mjs init python my-tool</code> (from the {shortName()} repository). <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(ONBOARD_DOCS_URL)}>How to onboard a tool</button>
       </p>
       {HOSTED && <p role="note" className="mt-2 rounded-lg border border-line bg-raised/40 p-2 text-2xs text-fg-muted">In the web app you can add client-side tools and tools that call a remote https service. Tools that run a program, a container or a service on your computer need the desktop app or the editor extension.</p>}
       <Segmented className="mt-4" aria-label="Where the tool is" value={src} onChange={(v) => { setSrc(v); setError(null); }} items={items} />

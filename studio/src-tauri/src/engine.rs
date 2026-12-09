@@ -312,6 +312,14 @@ fn spawn(bin: &Path, port: u16, key: &str, data_dir: &Path) -> io::Result<Child>
     // The key goes in the environment, never in the arguments (the process list shows those).
     .env(KEY_ENV, key)
     .stdin(Stdio::null());
+  // A company edition built without licensing (DEVVY_EDITION_UNLOCKED=1 when the app is compiled,
+  // docs/guide/company-edition.md) starts its engine unlocked. Fixed at build time: any other build
+  // never passes the switch on, even if it is set in the environment the app was started from.
+  if option_env!("DEVVY_EDITION_UNLOCKED") == Some("1") {
+    cmd.env("DEVVY_EDITION_UNLOCKED", "1");
+  } else {
+    cmd.env_remove("DEVVY_EDITION_UNLOCKED");
+  }
   if let Some(dir) = bin.parent() {
     cmd.current_dir(dir);
   }

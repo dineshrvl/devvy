@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import { findEntry, isListed, listedTools, searchEntries, type Entry } from '~/core/registry';
-import { CATEGORIES, type Tool } from '~/core/types';
+import type { Tool } from '~/core/types';
 import {
   INDUSTRIES, TEAMS, audienceDef, engineeringGroupsOf, groupName, inAudience, industriesOf, pinnedOf, teamsOf,
   type Audience, type GroupBy,
@@ -17,6 +17,7 @@ import { cn } from '~/lib/util';
 import { needsPro, useLicence } from '~/platform/license';
 import { focusLabel, inFocus } from '~/core/functions';
 import { MyTeamMenu, myTeamTitle, setMyTeam } from './MyTeam';
+import { categoryInfo, categoryLabel, categoryList } from '~/platform/edition';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 
 /** Runs in bulk (core/bulk.ts): the mode itself, or for a screen any of its modes. */
@@ -41,7 +42,7 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint }: { slug:
       <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
         title={`${tool.description}\n${toolClick === 'new' ? 'Opens a new tab. Ctrl/Cmd-click: go to its open tab.' : 'Goes to its open tab. Ctrl/Cmd-click: new tab.'}`}
         onClick={(e) => openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey) })}>
-        {!indent && <Icon name={tool.icon ?? CATEGORIES.find((c) => c.id === tool.category)?.icon} size={13} className="shrink-0 text-fg-subtle" />}
+        {!indent && <Icon name={tool.icon ?? categoryInfo(tool.category)?.icon} size={13} className="shrink-0 text-fg-subtle" />}
         <span className="truncate">{name}</span>
         {sub && <span className="truncate text-2xs text-fg-subtle">{sub}</span>}
       </button>
@@ -168,7 +169,7 @@ function PinnedSection() {
 function hintOf(t: Tool, by: GroupBy, team: string | null, industry: string | null): string | undefined {
   if (by === 'team') { const ids = teamsOf(t); const id = team && ids.includes(team as never) ? team : ids[0]; if (id) return audienceDef(id)?.name; }
   if (by === 'industry') { const ids = industriesOf(t); const id = industry && ids.includes(industry as never) ? industry : ids[0]; if (id) return audienceDef(id)?.name; }
-  return CATEGORIES.find((c) => c.id === t.category)?.name;
+  return categoryLabel(t.category) ?? categoryInfo(t.category)?.name;
 }
 
 export function ToolsPane() {
@@ -176,7 +177,7 @@ export function ToolsPane() {
   const [q, setQ] = useState('');
   const follow = s.treeFocus && s.focus.length > 0;
   const shown = useMemo(() => listedTools().filter((t) => !follow || inFocus(t, s.focus)), [s.userTools, follow, s.focus, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => CATEGORIES.map((c) => ({ c, tools: shown.filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [shown]);
+  const groups = useMemo(() => categoryList().map((c) => ({ c, tools: shown.filter((t) => t.category === c.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [shown]);
   const audiences = useMemo(() => s.groupBy === 'category' ? [] : (s.groupBy === 'team' ? TEAMS : INDUSTRIES)
     .map((a) => ({ a, list: shown.filter((t) => inAudience(t, a.id)).sort((x, y) => x.name.localeCompare(y.name)) })).filter((x) => x.list.length), [shown, s.groupBy]);
   const hits = useMemo(() => searchEntries(q, 80), [q, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,8 +207,12 @@ export function ToolsPane() {
           : <>
             <PinnedSection />
             {s.groupBy === 'category'
-              ? groups.map(({ c, tools }) => (
-                <Folder key={c.id} k={c.id} name={c.name} icon={c.icon} hue={c.hue} n={tools.reduce((k, t) => k + entries(t), 0)}>{rows(tools)}</Folder>
+              ? groups.map(({ c, tools }, i) => (
+                <div key={c.id}>
+                  {/* A company edition's menu group, above its first category. */}
+                  {c.group && c.group.id !== groups[i - 1]?.c.group?.id && <div className="eyebrow flex items-center gap-1.5 px-1.5 pb-1 pt-2.5"><Icon name={c.group.icon ?? 'Folder'} size={11} />{c.group.name}</div>}
+                  <Folder k={c.id} name={c.name} icon={c.icon} hue={c.hue} n={tools.reduce((k, t) => k + entries(t), 0)}>{rows(tools)}</Folder>
+                </div>
               ))
               : audiences.map(({ a, list }) => <AudienceFolder key={a.id} a={a} list={list} />)}
           </>}

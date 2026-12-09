@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { CATEGORIES, type Mode, type Tool } from '~/core/types';
+import type { Mode, Tool } from '~/core/types';
 import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
@@ -9,6 +9,7 @@ import { isSingleToolView, isToolView, onShareRequest, request, requestFullScree
 import type { ShareResultSource } from '~/components/ShareDialog';
 import { isBuiltInTool } from '~/core/registry';
 import { ReportToolProvider } from '~/components/ReportButton';
+import { categoryInfo, hidesDevvy } from '~/platform/edition';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
 
 // The last error each tool showed, for "Report an issue": toasts and uncaught errors count too.
@@ -34,7 +35,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
   // Your own tools have no page to link to and cannot open from a link: Share offers Devvy for them.
   const builtIn = isBuiltInTool(tool.id);
   // The editor's "Devvy: Share…" while this tool is in front.
-  useEffect(() => (active ? onShareRequest(() => setShare(true)) : undefined), [active]);
+  useEffect(() => (active && !hidesDevvy() ? onShareRequest(() => setShare(true)) : undefined), [active]);
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => { if (active) setToolOnScreen(tool.id); }, [active, tool.id]);
   const licence = useLicence((s) => s.status);
@@ -53,7 +54,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
   };
   const fullscreen = useStore((s) => s.fullscreen);
   const set = useStore((s) => s.set);
-  const cat = CATEGORIES.find((c) => c.id === tool.category);
+  const cat = categoryInfo(tool.category);
   const head = useRef<HTMLElement>(null);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -78,7 +79,8 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         <IconButton label={fav ? 'Remove from favourites' : 'Add to favourites'} icon="Star" active={fav}
           onClick={() => toggleFavorite(favSlug)} className={fav ? '[&_svg]:fill-current !text-warn !bg-transparent' : ''} />
         <IconButton label="About this tool" keys="F1" icon="Info" active={help} onClick={() => setHelp(true)} />
-        <IconButton label="Share this tool or a result" icon="Share2" active={share} onClick={() => setShare(true)} data-share-button />
+        {/* Share links point at the public website and app: a company edition has neither. */}
+        {!hidesDevvy() && <IconButton label="Share this tool or a result" icon="Share2" active={share} onClick={() => setShare(true)} data-share-button />}
         {pro && <Badge tone={licence?.pro ? 'accent' : 'warn'}>{licence?.pro ? 'Pro' : 'Pro · locked'}</Badge>}
         {tool.needsBackend && !narrow && <Badge tone="info">Backend</Badge>}
         <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
@@ -92,10 +94,11 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
       </header>
       <div ref={area} className="min-h-0 flex-1">{children}</div>
       {/* Its own row under the tool, so it never covers the tool's controls; not in print. */}
-      <div data-report-link className="flex h-5 shrink-0 items-center justify-end overflow-hidden px-2 print:hidden">
+      {/* A company edition has no public issue tracker to report to. */}
+      {!hidesDevvy() && <div data-report-link className="flex h-5 shrink-0 items-center justify-end overflow-hidden px-2 print:hidden">
         <button type="button" onClick={() => setReport(true)} title="Tell us what went wrong in this tool. Opens a GitHub issue for you to check; nothing is sent automatically."
           className="truncate rounded px-1 text-[10.5px] leading-4 text-fg-subtle hover:text-fg hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent">Report an issue</button>
-      </div>
+      </div>}
       {report && <Suspense fallback={null}><ReportIssueDialog tool={{ id: tool.id, name: tool.name }} area={area} open={report} onOpenChange={setReport} /></Suspense>}
       {share && <Suspense fallback={null}><ShareDialog tool={builtIn ? { id: tool.id, name: tool.name } : undefined} getResult={builtIn ? shareResult : undefined} open={share} onOpenChange={setShare} /></Suspense>}
       <HelpPanel tool={tool} mode={mode} open={help} onOpenChange={setHelp} onPickMode={onPickMode} />
