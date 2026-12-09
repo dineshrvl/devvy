@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { beforeAll } from 'vitest';
 import {
   REACT_AMBIENT, REACT_IMPORT_MAP, REACT_SAMPLE, buildDocument, decodeShare, encodeShare, exportDocument, isReactLang, normalizeCode, reactRuntime, readExported, scriptFile, type PlayCode,
@@ -10,8 +9,10 @@ import tool from './playground';
 // The TypeScript compiler that Monaco bundles: the very one the playground compiles with in the app.
 let ts: any;
 beforeAll(async () => {
-  const file = pathToFileURL(resolve('node_modules/monaco-editor/esm/vs/languages/features/typescript/lib/typescriptServices.js')).href;
-  ts = (await import(/* @vite-ignore */ file)).typescript;
+  // Loaded by Node itself, found through the package's exports. A path under ./node_modules breaks
+  // when node_modules is a symlink (a second git worktree): Vite resolves it to the real path, which
+  // is outside the project, and the jsdom environment refuses to load it.
+  ts = createRequire(import.meta.url)('monaco-editor/languages/features/typescript/lib/typescriptServices.js').typescript;
 }, 60000);
 /** The same transform the editor's worker applies: a .tsx file, classic "react" JSX. */
 const compile = (src: string) => ts.transpileModule(src, { fileName: 'run.tsx', compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 }, reportDiagnostics: true });
