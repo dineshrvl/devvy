@@ -1,6 +1,6 @@
 # Audio & Video
 
-11 screens, 58 tools. [Back to the index](README.md)
+12 screens, 64 tools. [Back to the index](README.md)
 
 - [Audio Analyser](#audio-analyser)
 - [Audio Cutter](#audio-cutter)
@@ -9,6 +9,7 @@
 - [Auto Captions](#auto-captions)
 - [Auto Clips](#auto-clips)
 - [Recorders](#recorders)
+- [Social Video](#social-video)
 - [Sound Generators](#sound-generators)
 - [Subtitles](#subtitles)
 - [Video Tools](#video-tools)
@@ -484,6 +485,142 @@ Three recorders on one screen. Screen records a display, a window or a browser t
 - Your choices on this screen are remembered on this device.
 
 Also found by searching for: Screen recorder (`screen-recorder`), Webcam recorder (`webcam-recorder`), Voice recorder (`voice-recorder`).
+
+## Social Video
+
+Get a video ready to post: add a logo or text watermark (to many videos at once), join clips into one video, reframe to 9:16, 1:1 or 4:5 with bars or a blurred background, and check a video against the published upload limits of YouTube, Shorts, Instagram, TikTok, LinkedIn, X, Facebook, WhatsApp Status and Snapchat, with a one-click fix. Edits run with ffmpeg on the Devvy backend on this machine.
+
+Everyday edits before posting a video: brand it with a watermark, put clips together, change its shape for vertical or square feeds, and find out before uploading whether a platform will take it.
+
+- Watermark, Join, Reframe and Fix upload the video to the Devvy backend on this machine, which runs ffmpeg; nothing goes to any other server. Check for a platform reads the video on this device when it can, and asks the backend's ffprobe for formats this device cannot read.
+- The platform limits are as of 2026-12-09, taken from each platform's own help pages; the Sources tab of a check links them. Where a platform does not publish a number it is not checked.
+
+### Watermark
+
+Search name: `video-watermark` · runs on the Devvy engine · press Run
+
+Put a logo or a line of text on a video: nine positions with a margin and fine offsets, opacity, size relative to the width, optional fade in and out. Add several videos to watermark them all the same way.
+
+1. Add one or more videos.
+2. Choose Logo image and add a PNG, or choose Text and type it.
+3. Pick a position, then set the margin, size and opacity.
+4. Press Run. Several videos give a list of files to download.
+
+- The video is re-encoded (H.264 and AAC in MP4 and MOV, VP9 and Opus in WebM) because the watermark becomes part of the picture. The file type is kept for MP4, MOV, MKV and WebM; others become MP4.
+- Text is drawn by ffmpeg with the default sans-serif font of the machine the backend runs on.
+- Sent to the Devvy backend on this machine and processed with ffmpeg. Progress and a Cancel button appear while it works.
+
+Input:
+
+- Videos: one or more files (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
+- Logo image: one file (image/png, image/webp, image/jpeg, image/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Watermark | One of: Logo image, Text | Logo image |
+| Text | Text. Accepts {{variables}}. |  |
+| Position | One of: Top left, Top centre, Top right, Middle left, Centre, Middle right, Bottom left, Bottom centre, Bottom right | Bottom right |
+| Margin | Gap from the edge, as a share of the shorter side, so it looks the same on vertical and wide videos. Not used for a centred mark. Slider from 0 to 20 % | 3 % |
+| Move right | Fine adjustment, as a share of the width. Negative moves left. Number, from -50 to 50 (%) | 0 % |
+| Move down | Fine adjustment, as a share of the height. Negative moves up. Number, from -50 to 50 (%) | 0 % |
+| Logo width | The logo keeps its shape. The same setting gives the same look on 720p and 4K. Slider from 2 to 60 % of the video | 15 % of the video |
+| Text size | Slider from 2 to 20 % of the height | 5 % of the height |
+| Text colour | Colour | #ffffff |
+| Shadow behind the text | On or off | On |
+| Dark box behind the text | On or off | Off |
+| Opacity | Slider from 5 to 100 % | 80 % |
+| Fade in | Number, from 0 to 10 (s) | 0 s |
+| Fade out | Fades the watermark out over the last seconds of the video. Number, from 0 to 10 (s) | 0 s |
+
+### Join videos
+
+Search name: `video-join` · runs on the Devvy engine · press Run
+
+Put clips one after another into one video, in the order listed. Clips that match (same codec, size, frame rate and sound) are joined by copying, with no quality loss; mixed clips are re-encoded to one size and frame rate, with bars, a blurred background or a crop. Optional crossfade.
+
+1. Add the clips in the order they should play.
+2. Leave Method on Automatic.
+3. If the clips differ, pick the size, how to fit other shapes and the frame rate.
+4. Press Run.
+
+- A clip without sound gets silence, so the sound stays in step.
+- Re-encoding writes MP4 with H.264 and AAC. Copying keeps the first clip's file type.
+- Up to 50 clips. Sent to the Devvy backend on this machine and processed with ffmpeg. Progress and a Cancel button appear while it works.
+
+Input:
+
+- Videos, in order: one or more files (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Method | Copying is instant and lossless but needs every clip to have the same codec, size, frame rate and sound format. Automatic says why it re-encoded. One of: Automatic (copy when the clips match), Copy only, never re-encode, Always re-encode | Automatic (copy when the clips match) |
+| Size | Used when re-encoding. One of: Same as the first clip, 9:16 vertical (1080 x 1920), 1:1 square (1080 x 1080), 4:5 portrait (1080 x 1350), 16:9 wide (1920 x 1080), 16:9 wide (1280 x 720), 9:16 vertical (720 x 1280), 16:9 4K (3840 x 2160) | Same as the first clip |
+| Fit | How a picture of another shape is fitted: bars keep the whole picture, a blurred copy fills the bars with the video itself, crop fills the frame and cuts the edges off. One of: Add bars (letterbox), Blurred copy behind, Fill and crop the edges | Add bars (letterbox) |
+| Bar colour | Colour | #000000 |
+| Frame rate | One of: Same as the first clip, 24 fps, 25 fps, 30 fps, 60 fps | Same as the first clip |
+| Crossfade | Blends picture and sound between clips. Needs re-encoding, and shortens the result by this much at each join. Slider from 0 to 3 s | 0 s |
+
+### Reframe
+
+Search name: `video-reframe` · runs on the Devvy engine · press Run
+
+Change a video's shape to 9:16, 1:1, 4:5 or 16:9 without losing any of the picture: bars in a colour, or a blurred copy of the video behind it. Or fill and crop.
+
+- Video Trim & Crop crops only; this keeps the whole frame.
+- The result is MP4 with H.264 and AAC.
+- Sent to the Devvy backend on this machine and processed with ffmpeg. Progress and a Cancel button appear while it works.
+
+Input:
+
+- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Shape | One of: 9:16 vertical (1080 x 1920), 1:1 square (1080 x 1080), 4:5 portrait (1080 x 1350), 16:9 wide (1920 x 1080), 16:9 wide (1280 x 720), 9:16 vertical (720 x 1280), 16:9 4K (3840 x 2160) | 9:16 vertical (1080 x 1920) |
+| Fit | How a picture of another shape is fitted: bars keep the whole picture, a blurred copy fills the bars with the video itself, crop fills the frame and cuts the edges off. One of: Add bars (letterbox), Blurred copy behind, Fill and crop the edges | Blurred copy behind |
+| Bar colour | Colour | #000000 |
+
+### Check for a platform
+
+Search name: `platform-check` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Check a video against the published upload limits of social platforms: length, file size, shape, resolution, frame rate, bitrate, file type and codecs. Shows what is off and what a fix would change.
+
+1. Drop a video.
+2. Leave All platforms for a summary table, or pick one platform for every check with the reason.
+3. To fix it, switch to Fix for a platform.
+
+- Limit means the platform refuses or cuts a video outside it; Recommended means it uploads but may look worse or be cropped.
+- Limits as of 2026-12-09, from each platform's own help pages, listed on the Sources tab. Where a platform does not publish a number (for example TikTok's file size), it is not checked.
+- Bitrate is the overall rate of the file (picture and sound).
+
+Input:
+
+- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Platform | One of: All platforms (summary), YouTube, YouTube Shorts, Instagram Reels, Instagram Feed, Instagram Stories, TikTok, LinkedIn, X (Twitter), Facebook Feed, WhatsApp Status, Snapchat (web upload) | All platforms (summary) |
+
+### Fix for a platform
+
+Search name: `platform-fix` · runs on the Devvy engine · press Run
+
+One click to make a video fit a platform: reframe to its shape (bars, blur or crop), cut it to the longest allowed length, cap the frame rate, compress to the size limit, and save as MP4 (H.264 and AAC). Checks the result again.
+
+- Length is cut from the end. A video shorter than a platform's minimum cannot be made longer; join another clip to it.
+- When nothing is off, nothing is encoded.
+- Sent to the Devvy backend on this machine and processed with ffmpeg. Progress and a Cancel button appear while it works.
+
+Input:
+
+- Video file: one file (video/*, .mkv, .mov, .avi, .webm, .flv, .wmv, .m4v, .ts, .mts, .3gp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Platform | One of: YouTube, YouTube Shorts, Instagram Reels, Instagram Feed, Instagram Stories, TikTok, LinkedIn, X (Twitter), Facebook Feed, WhatsApp Status, Snapchat (web upload) | Instagram Reels |
+| Fit | How a picture of another shape is fitted: bars keep the whole picture, a blurred copy fills the bars with the video itself, crop fills the frame and cuts the edges off. One of: Add bars (letterbox), Blurred copy behind, Fill and crop the edges | Blurred copy behind |
+| Bar colour | Colour | #000000 |
 
 ## Sound Generators
 

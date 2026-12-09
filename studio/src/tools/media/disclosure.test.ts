@@ -13,6 +13,7 @@ it('says so on every device mode that uploads when the backend is running', () =
     'audio-converter',                                                            // on this device when it can, otherwise uploaded
     'video-converter', 'video-compress', 'video-resize', 'video-rotate', 'video-speed', 'mute-video', 'extract-audio', 'video-to-gif',   // Engine: this device or the backend
     'burn-subtitles', 'mux-subtitles',                                            // Engine: this device or the backend
+    'platform-check',                                                             // read here when it can, otherwise by the backend's ffprobe
   ].sort());
   // These only work on this device: they never call the backend.
   const plain = tools.flatMap((t) => (t.modes ?? []).filter((m) => m.runsOn !== 'backend' && !m.usesBackendWhenAvailable).map((m) => m.id)).sort();
