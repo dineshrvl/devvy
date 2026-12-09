@@ -1,0 +1,663 @@
+import type { Category, Tool } from './types';
+import { FUNCTIONS, functionsOf, type FunctionId } from './functions';
+
+/**
+ * Teams and industries: who Devvy is for, on top of the tool catalogue. Categories say what a tool
+ * works on; functions (functions.ts) are the developer-leaning focus on Home; audiences say which
+ * business team or industry a tool helps, and with which jobs. Nothing here changes a tool's
+ * category, id or URL: it is a layer for browsing (Home, the VS Code tree, the website's
+ * /teams/ and /industries/ pages) and for search ("hr", "hospital", "factory").
+ *
+ * Each audience has jobs to be done: an outcome in plain words, the existing tool or mode ids that
+ * do it, and optionally a workflow template (workflows/templates.ts). A job with no tool yet is
+ * `planned`, with a short note: those are the gap list (docs/teams-and-industries.md).
+ *
+ * A tool's audiences, per kind, are:
+ *   1. ONLY[id], when set: exactly these;
+ *   2. otherwise its category's defaults + KEYWORD rules on its name, id and mode ids + EXTRA[id]
+ *      + every audience whose jobs list the tool (or one of its modes).
+ * Engineering is the exception: its members are the tools in its sub-groups, the developer
+ * functions of functions.ts (backend, frontend, devops, qa, data, security).
+ */
+export type TeamId =
+  | 'engineering' | 'product-design' | 'marketing' | 'sales' | 'support' | 'hr' | 'finance'
+  | 'operations' | 'legal' | 'it-admin' | 'data-analytics' | 'everyone';
+export type IndustryId =
+  | 'software-saas' | 'healthcare' | 'manufacturing' | 'retail-ecommerce' | 'logistics' | 'banking-finance'
+  | 'education' | 'media-creators' | 'real-estate' | 'legal-services' | 'government-nonprofit';
+export type AudienceKind = 'team' | 'industry';
+export type AudienceId = TeamId | IndustryId;
+
+export interface Job {
+  /** The outcome, as the person would say it: "Send offer letters from a spreadsheet". */
+  outcome: string;
+  /** Existing screen or mode ids that do it, best first. Empty for a planned job. */
+  tools: string[];
+  /** A workflow template that does the whole job (workflows/templates.ts). */
+  workflow?: string;
+  /** No tool does this yet: shown as "Coming soon" with a "Request this tool" link. */
+  planned?: boolean;
+  /** For a planned job: what is missing, and what helps meanwhile. */
+  note?: string;
+}
+
+export interface Audience {
+  kind: AudienceKind;
+  id: AudienceId;
+  name: string;
+  /** lucide-react icon name. */
+  icon: string;
+  /** One line: the problem this team or industry has today. */
+  pain: string;
+  /** "HR and people teams": used in "Tools for …". */
+  audience: string;
+  /** Other words people search with ("hr", "hospital", "factory"). Lowercase. */
+  terms: string[];
+  jobs: Job[];
+  /** Stronger privacy wording on the website (patient, client or account data). */
+  sensitive?: boolean;
+  /** Engineering's sub-groups: functions from functions.ts. */
+  groups?: FunctionId[];
+}
+
+const T = (a: Omit<Audience, 'kind'>): Audience => ({ kind: 'team', ...a });
+const I = (a: Omit<Audience, 'kind'>): Audience => ({ kind: 'industry', ...a });
+
+export const ENGINEERING_GROUPS: FunctionId[] = ['backend', 'frontend', 'devops', 'qa', 'data', 'security'];
+
+export const TEAMS: Audience[] = [
+  T({
+    id: 'engineering', name: 'Engineering', icon: 'CodeXml', audience: 'engineering teams',
+    pain: 'Small chores (formatting a payload, decoding a token, testing an endpoint) eat the day and pull you out of flow.',
+    terms: ['engineer', 'engineers', 'developer', 'developers', 'dev', 'devs', 'software engineer', 'programmer', 'coding'],
+    groups: ENGINEERING_GROUPS,
+    jobs: [
+      { outcome: 'Format, validate and convert API payloads', tools: ['json-tools', 'json-explorer', 'json-convert', 'yaml-xml'], workflow: 'json-typescript' },
+      { outcome: 'Send, save and test API requests without a cloud account', tools: ['rest-api-tester', 'grpc-tester', 'openapi-to-tests', 'mock-api'] },
+      { outcome: 'Decode and check tokens, hashes and encodings', tools: ['jwt-tools', 'encoders', 'hashing'], workflow: 'jwt-expiry' },
+      { outcome: 'Ship front-end assets: minify code, compress images, make favicons', tools: ['web-code', 'image-compressor', 'favicon-generator', 'svg-optimizer'] },
+      { outcome: 'Run containers, cron jobs and scripts from one place', tools: ['docker-ui', 'cron-studio', 'shell-executor', 'code-executor'], workflow: 'ssh-health' },
+      { outcome: 'Generate realistic test data and diff the results', tools: ['data-generator', 'mock-data', 'diff-tool', 'smart-json-diff'] },
+      { outcome: 'Check a project’s dependencies for licences and known vulnerabilities', tools: [], planned: true,
+        note: 'No dependency scanner yet. The "Check a GitHub project" workflow covers repository health only.' },
+    ],
+  }),
+  T({
+    id: 'product-design', name: 'Product & Design', icon: 'PenTool', audience: 'product managers and designers',
+    pain: 'Design assets and product docs bounce between five web tools, each wanting an upload and an account.',
+    terms: ['product', 'product manager', 'pm', 'designer', 'designers', 'design', 'ux', 'ui', 'prototype', 'prototyping'],
+    jobs: [
+      { outcome: 'Build accessible colour palettes and check contrast', tools: ['colour-palettes', 'contrast-checker', 'color-blindness-simulator', 'colour-picker'] },
+      { outcome: 'Turn screenshots into polished visuals for specs and launches', tools: ['screenshot-beautifier', 'device-mockups', 'image-markup'] },
+      { outcome: 'Sketch flows and diagrams as text that lives next to the spec', tools: ['mermaid-studio', 'markdown-studio'] },
+      { outcome: 'Prepare icons, SVGs and favicons for handoff', tools: ['svg-studio', 'favicon-generator', 'app-icon-generator'] },
+      { outcome: 'Set type scales and spacing developers can copy', tools: ['type-layout', 'css-generators', 'css-units'] },
+      { outcome: 'Record a walkthrough or a bug to show the team', tools: ['recorders', 'image-compare-view'] },
+      { outcome: 'Open Figma or Sketch files offline', tools: [], planned: true, note: 'No Figma or Sketch file reader yet.' },
+    ],
+  }),
+  T({
+    id: 'marketing', name: 'Marketing & Content', icon: 'Megaphone', audience: 'marketing and content teams',
+    pain: 'Every post needs the right size, the right link and the right length, and the tools for each are scattered across ad-filled sites.',
+    terms: ['marketing', 'marketer', 'marketers', 'content', 'seo', 'social media', 'campaign', 'campaigns', 'copywriter', 'copywriting', 'brand', 'growth'],
+    jobs: [
+      { outcome: 'Make post images and banners at each network’s exact size', tools: ['social-images', 'og-image-maker', 'image-transformer'] },
+      { outcome: 'Track campaigns with clean, tagged links and QR codes', tools: ['utm-builder', 'url-cleaner', 'qr-generator'] },
+      { outcome: 'Fit copy to the limit: count characters, split threads, check reading time', tools: ['social-character-counter', 'thread-splitter', 'word-counter', 'reading-time'] },
+      { outcome: 'Compress and convert images so pages load fast', tools: ['image-compressor', 'image-converter', 'image-batch'], workflow: 'images-zip' },
+      { outcome: 'Cut, caption and compress video for social', tools: ['video-studio', 'video-tools', 'subtitle-tools', 'video-to-gif'] },
+      { outcome: 'Work out ad performance: CTR, CPC, CPM and ROAS', tools: ['marketing-calculators'] },
+      { outcome: 'Send personalised letters and certificates from a spreadsheet', tools: ['mail-merge'] },
+      { outcome: 'Schedule posts to social networks', tools: [], planned: true, note: 'Devvy does not post for you yet: there is no social scheduler.' },
+    ],
+  }),
+  T({
+    id: 'sales', name: 'Sales', icon: 'Handshake', audience: 'sales teams',
+    pain: 'Quotes, proposals and lead lists get rebuilt by hand for every deal.',
+    terms: ['sales', 'seller', 'salesperson', 'account executive', 'sdr', 'bdr', 'crm', 'lead', 'leads', 'deal', 'deals', 'quote', 'quotes', 'proposal'],
+    jobs: [
+      { outcome: 'Send a branded quote or invoice as a PDF', tools: ['business-documents'] },
+      { outcome: 'Price a deal: margin, markup, discount and commission', tools: ['profit-margin', 'markup-calculator', 'discount-calculator', 'commission-calculator'] },
+      { outcome: 'Clean and de-duplicate a lead list before importing it', tools: ['csv-cleaner', 'csv-duplicates', 'extract-emails'], workflow: 'emails-unique' },
+      { outcome: 'Get a contract signed and sent back as a PDF', tools: ['pdf-workspace', 'pdf-form-filler', 'signature-extractor'] },
+      { outcome: 'Tailor a deck: merge, reorder and convert slides', tools: ['powerpoint-tools', 'powerpoint-slides', 'powerpoint-convert'] },
+      { outcome: 'Quote in the customer’s currency and time zone', tools: ['currency-converter', 'timezone-converter'] },
+      { outcome: 'Share your contact details as a QR code', tools: ['vcard-qr'] },
+      { outcome: 'Sync deals and contacts with your CRM', tools: [], planned: true, note: 'No CRM connector (Salesforce, HubSpot) yet.' },
+    ],
+  }),
+  T({
+    id: 'support', name: 'Customer Support', icon: 'Headset', audience: 'customer support teams',
+    pain: 'Customers send screenshots, logs and odd files; you need to read them, redact them and reply fast.',
+    terms: ['support', 'customer support', 'customer service', 'helpdesk', 'help desk', 'ticket', 'tickets', 'customer success', 'cx'],
+    jobs: [
+      { outcome: 'Annotate and redact screenshots before sharing them', tools: ['image-markup', 'screenshot-beautifier'] },
+      { outcome: 'Remove personal data from text or a PDF before it goes into a ticket', tools: ['text-redactor', 'pdf-search-redact'] },
+      { outcome: 'Open whatever a customer attached: archives, unknown files, Office documents', tools: ['zip-tools', 'file-inspection', 'word-viewer', 'excel-viewer'] },
+      { outcome: 'Record a short screen video that shows the fix', tools: ['recorders'] },
+      { outcome: 'Read a pasted log or JSON error', tools: ['json-explorer', 'json-tools', 'line-tools'] },
+      { outcome: 'Answer customers across time zones', tools: ['timezone-converter', 'clocks'] },
+      { outcome: 'Find patterns in a ticket export', tools: ['csv-grid', 'csv-charts', 'xlsx-pivot'] },
+      { outcome: 'Keep a shared library of reply snippets', tools: [], planned: true, note: 'No snippets or canned-replies tool yet.' },
+    ],
+  }),
+  T({
+    id: 'hr', name: 'HR & People', icon: 'Users', audience: 'HR and people teams',
+    pain: 'Offer letters, payslips and ID documents are among the most sensitive files in a company, and they end up in random online converters.',
+    terms: ['hr', 'human resources', 'people', 'people ops', 'people team', 'recruiting', 'recruiter', 'recruitment', 'hiring', 'talent', 'onboarding', 'employee', 'employees'],
+    jobs: [
+      { outcome: 'Send offer letters and certificates from one template and a spreadsheet', tools: ['mail-merge', 'word-tools'] },
+      { outcome: 'Fill, sign and password-protect employee forms', tools: ['pdf-form-filler', 'pdf-workspace', 'pdf-protect'] },
+      { outcome: 'Redact CVs for blind screening', tools: ['pdf-search-redact', 'text-redactor'] },
+      { outcome: 'Work out pay, notice periods and working days', tools: ['salary-calculator', 'working-days', 'add-days', 'age-calculator'] },
+      { outcome: 'Schedule interviews across time zones', tools: ['timezone-converter', 'clocks'] },
+      { outcome: 'Draw an org chart as text you can keep up to date', tools: ['mermaid-studio'] },
+      { outcome: 'Strip hidden author details before documents go out', tools: ['docx-remove-metadata', 'pdf-remove-metadata'] },
+      { outcome: 'Generate payslips from a payroll sheet', tools: [], planned: true,
+        note: 'Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned.' },
+    ],
+  }),
+  T({
+    id: 'finance', name: 'Finance & Accounting', icon: 'Receipt', audience: 'finance and accounting teams',
+    pain: 'Month-end means retyping PDF statements, chasing formula errors and comparing two versions of the same workbook.',
+    terms: ['finance', 'accounting', 'accountant', 'accountants', 'bookkeeping', 'bookkeeper', 'cfo', 'controller', 'audit', 'auditor', 'tax', 'invoicing', 'fp&a'],
+    jobs: [
+      { outcome: 'Pull tables out of PDF statements into Excel', tools: ['pdf-to-excel', 'pdf-ocr'] },
+      { outcome: 'Reconcile two exports and see every changed row', tools: ['data-compare', 'xlsx-compare'] },
+      { outcome: 'Audit a workbook’s formulas, links and hidden sheets', tools: ['xlsx-audit', 'office-inspector'] },
+      { outcome: 'Summarise a ledger with pivots and charts', tools: ['sheet-vue', 'xlsx-pivot', 'csv-charts'] },
+      { outcome: 'Invoice with GST or VAT and a payment QR code', tools: ['business-documents', 'vat-calculator'] },
+      { outcome: 'Model loans, interest and returns', tools: ['loan-calculator', 'compound-interest', 'cagr-calculator', 'roi-calculator'] },
+      { outcome: 'Write amounts in words and convert currencies', tools: ['amount-in-words', 'currency-converter'] },
+      { outcome: 'Build depreciation schedules', tools: [], planned: true, note: 'No depreciation calculator (straight-line, declining balance) yet.' },
+    ],
+  }),
+  T({
+    id: 'operations', name: 'Operations & Supply chain', icon: 'Boxes', audience: 'operations and supply chain teams',
+    pain: 'Labels, stock sheets and supplier paperwork are done by hand because the right small tool is missing.',
+    terms: ['operations', 'ops', 'supply chain', 'procurement', 'purchasing', 'inventory', 'stock', 'fulfilment', 'fulfillment', 'warehouse'],
+    jobs: [
+      { outcome: 'Print barcodes and GS1 labels for stock and shipments', tools: ['barcode-generator', 'gs1-barcode', 'ean-barcode'] },
+      { outcome: 'Scan a barcode or QR code with the camera', tools: ['qr-reader'] },
+      { outcome: 'Raise purchase orders and packing slips', tools: ['business-documents'] },
+      { outcome: 'Convert units and compare cost per unit', tools: ['unit-converter', 'unit-price', 'weight-converter'] },
+      { outcome: 'Combine, clean and pivot stock and order sheets', tools: ['xlsx-combine-sheets', 'xlsx-remove-duplicates', 'xlsx-pivot', 'csv-tools'] },
+      { outcome: 'Plan around working days and lead times', tools: ['working-days', 'add-days', 'date-difference'] },
+      { outcome: 'Automate a repeating file job without code', tools: ['workflows'], workflow: 'csv-filter-sort' },
+      { outcome: 'Work out reorder points and safety stock', tools: [], planned: true, note: 'No inventory calculator yet.' },
+    ],
+  }),
+  T({
+    id: 'legal', name: 'Legal & Compliance', icon: 'Scale', audience: 'legal and compliance teams', sensitive: true,
+    pain: 'Privileged documents should never touch a stranger’s server, yet redacting, comparing and stamping them usually means an upload.',
+    terms: ['legal', 'lawyer', 'lawyers', 'counsel', 'in-house counsel', 'paralegal', 'compliance', 'gdpr', 'contract', 'contracts', 'regulatory', 'privacy'],
+    jobs: [
+      { outcome: 'Redact names, numbers and patterns from a PDF, for real', tools: ['pdf-search-redact', 'pdf-workspace'] },
+      { outcome: 'Compare two drafts of a contract', tools: ['docx-compare', 'pdf-compare', 'text-compare'] },
+      { outcome: 'Clean a document before it goes out: changes, comments and metadata', tools: ['docx-accept-changes', 'docx-remove-comments', 'docx-remove-metadata', 'pdf-remove-metadata'] },
+      { outcome: 'Bates-number and stamp a production set', tools: ['pdf-bates', 'pdf-header-footer', 'pdf-merge'] },
+      { outcome: 'Sign with a certificate and verify signatures', tools: ['pdf-sign-certificate', 'pdf-verify-signatures'] },
+      { outcome: 'Prove a file has not changed since you sent it', tools: ['file-hash'], workflow: 'hash-files' },
+      { outcome: 'Count deadlines in calendar or working days', tools: ['add-days', 'working-days'] },
+      { outcome: 'Extract key dates and parties from a contract', tools: [], planned: true, note: 'No contract clause or date extractor yet.' },
+    ],
+  }),
+  T({
+    id: 'it-admin', name: 'IT & Admin', icon: 'Server', audience: 'IT and system administrators',
+    pain: 'Admins juggle subnets, certificates, passwords and full disks, often on machines that cannot reach the internet.',
+    terms: ['it', 'it admin', 'sysadmin', 'sysadmins', 'admin', 'administrator', 'system administrator', 'network', 'networking', 'infrastructure', 'msp'],
+    jobs: [
+      { outcome: 'Plan subnets and convert IP ranges', tools: ['subnet-calculator', 'cidr-splitter', 'ip-range-to-cidr', 'ipv6-calculator'] },
+      { outcome: 'Generate strong passwords, SSH keys and 2FA secrets', tools: ['password-generator', 'ssh-key-generator', 'totp'] },
+      { outcome: 'Make a certificate for an internal service', tools: ['ssl-cert-generator'] },
+      { outcome: 'Find what fills a disk and remove duplicate files', tools: ['folder-analysis', 'duplicate-files'] },
+      { outcome: 'Verify a download’s checksum', tools: ['file-hash'] },
+      { outcome: 'Run and schedule maintenance scripts', tools: ['shell-executor', 'cron-manager', 'cron-studio'], workflow: 'ssh-health' },
+      { outcome: 'Share Wi-Fi access with a QR code', tools: ['wifi-qr'] },
+      { outcome: 'Bulk-create users for your directory', tools: [], planned: true,
+        note: 'No Active Directory or Google Workspace import builder yet; CSV Tools can prepare the file.' },
+    ],
+  }),
+  T({
+    id: 'data-analytics', name: 'Data & Analytics', icon: 'ChartColumn', audience: 'data and analytics teams',
+    pain: 'Analysts spend more time cleaning and converting data than analysing it.',
+    terms: ['data', 'analyst', 'analysts', 'analytics', 'bi', 'business intelligence', 'reporting', 'data science', 'data scientist'],
+    jobs: [
+      { outcome: 'Open a huge CSV and filter it on your laptop', tools: ['csv-grid', 'csv-tools'], workflow: 'csv-filter-sort' },
+      { outcome: 'Query databases and export the results', tools: ['database-studio', 'sql-tools'] },
+      { outcome: 'Chart a dataset in seconds', tools: ['csv-charts', 'sheet-vue'] },
+      { outcome: 'Convert between CSV, JSON, Excel and SQL', tools: ['csv-to-json', 'json-to-csv', 'xlsx-to-csv', 'json-convert'], workflow: 'csv-clean-json' },
+      { outcome: 'Describe a column: mean, median, spread and percentiles', tools: ['data-statistics'] },
+      { outcome: 'Pull data from an API into a table', tools: ['rest-api-tester'], workflow: 'api-to-csv' },
+      { outcome: 'Compare two datasets row by row', tools: ['data-compare', 'json-compare'] },
+      { outcome: 'Dashboards that refresh on a schedule', tools: [], planned: true,
+        note: 'Workflows can already run on a schedule; a dashboard view of their results is planned.' },
+    ],
+  }),
+  T({
+    id: 'everyone', name: 'Everyone', icon: 'Sparkles', audience: 'everyone at work',
+    pain: 'Everyday file chores (shrinking a PDF, converting a photo, counting days) send people to ad-filled sites that keep a copy.',
+    terms: ['everyone', 'everyday', 'office', 'anyone', 'general', 'staff', 'admin assistant'],
+    jobs: [
+      { outcome: 'Merge, split and compress PDFs', tools: ['pdf-merge', 'pdf-split', 'pdf-compress'] },
+      { outcome: 'Turn Word, Excel and PowerPoint files into PDFs', tools: ['docx-to-pdf', 'xlsx-to-pdf', 'pptx-to-pdf', 'office-to-pdf-batch'] },
+      { outcome: 'Shrink and convert photos, or remove the background', tools: ['image-compressor', 'image-converter', 'background-remover'] },
+      { outcome: 'Open and make ZIP files', tools: ['zip-tools'] },
+      { outcome: 'Convert units, currencies and time zones', tools: ['unit-converter', 'currency-converter', 'timezone-converter'] },
+      { outcome: 'Make a QR code for a link or the Wi-Fi', tools: ['qr-generator', 'wifi-qr'] },
+      { outcome: 'Count words and clean up pasted text', tools: ['word-counter', 'text-cleaner', 'case-converter'] },
+      { outcome: 'Timers, pomodoro and a world clock', tools: ['clocks'] },
+    ],
+  }),
+];
+
+export const INDUSTRIES: Audience[] = [
+  I({
+    id: 'software-saas', name: 'Software & SaaS', icon: 'Cloud', audience: 'software and SaaS companies',
+    pain: 'Engineering, support and growth all need small tools, and none of them should put customer data into a third-party upload.',
+    terms: ['software', 'saas', 'startup', 'startups', 'tech', 'technology', 'b2b', 'software company'],
+    jobs: [
+      { outcome: 'Debug an API request end to end', tools: ['rest-api-tester', 'jwt-tools', 'json-explorer'] },
+      { outcome: 'Stand up a mock API for a demo or a front end', tools: ['mock-api', 'data-generator'] },
+      { outcome: 'Turn an OpenAPI spec into test cases', tools: ['openapi-to-tests', 'swagger-payload-builder'] },
+      { outcome: 'Make release assets: commit messages, social cards, screenshots', tools: ['conventional-commit', 'og-image-maker', 'screenshot-beautifier'] },
+      { outcome: 'Answer tickets with redacted logs and screenshots', tools: ['image-markup', 'text-redactor'] },
+      { outcome: 'Track a signup funnel from an export', tools: ['csv-charts', 'conversion-rate', 'percentage-change'] },
+      { outcome: 'Uptime checks and a status page', tools: [], planned: true, note: 'No uptime monitor yet; a scheduled workflow can call a health endpoint meanwhile.' },
+    ],
+  }),
+  I({
+    id: 'healthcare', name: 'Healthcare', icon: 'HeartPulse', audience: 'clinics, hospitals and healthcare teams', sensitive: true,
+    pain: 'Patient information cannot go to free online converters, yet clinics still need to fill forms, scan records and share files.',
+    terms: ['healthcare', 'health', 'hospital', 'hospitals', 'clinic', 'clinics', 'clinical', 'medical', 'patient', 'patients', 'doctor', 'doctors', 'nurse', 'nurses', 'pharmacy', 'hipaa', 'care'],
+    jobs: [
+      { outcome: 'Redact patient details before a document is shared', tools: ['pdf-search-redact', 'text-redactor', 'image-markup'] },
+      { outcome: 'Make scanned records searchable', tools: ['pdf-ocr', 'pdf-ocr-text'] },
+      { outcome: 'Fill and sign intake and consent forms', tools: ['pdf-form-filler', 'pdf-workspace'] },
+      { outcome: 'Remove hidden metadata and location from photos and files', tools: ['exif-remover', 'pdf-remove-metadata', 'docx-remove-metadata'] },
+      { outcome: 'Encrypt a file before it is emailed', tools: ['file-encryption', 'pdf-protect'] },
+      { outcome: 'Convert units and work out ages, BMI and intervals', tools: ['unit-converter', 'age-calculator', 'bmi-calculator', 'date-difference'] },
+      { outcome: 'Read HL7 and FHIR messages', tools: [], planned: true, note: 'No HL7 v2 viewer yet. FHIR resources are JSON and open in JSON Studio today.' },
+      { outcome: 'Open DICOM images', tools: [], planned: true, note: 'No DICOM viewer yet.' },
+    ],
+  }),
+  I({
+    id: 'manufacturing', name: 'Manufacturing', icon: 'Factory', audience: 'manufacturers and plant teams',
+    pain: 'Shop-floor paperwork, labels and quality numbers live in spreadsheets, on PCs that are often offline.',
+    terms: ['manufacturing', 'manufacturer', 'manufacturers', 'factory', 'factories', 'plant', 'production', 'shop floor', 'industrial', 'assembly', 'oem'],
+    jobs: [
+      { outcome: 'Print and scan barcodes and GS1 labels for parts and pallets', tools: ['gs1-barcode', 'barcode-generator', 'barcode-2d', 'qr-reader'] },
+      { outcome: 'Convert engineering units: torque, pressure, length', tools: ['unit-converter', 'length-converter'] },
+      { outcome: 'Check a batch: mean, standard deviation, percentiles', tools: ['statistics-calculator', 'standard-deviation', 'percentile-calculator'] },
+      { outcome: 'Chart line output and defects from a CSV', tools: ['csv-charts', 'sheet-vue'] },
+      { outcome: 'Mark up and caption photos of defects', tools: ['image-markup', 'add-caption'] },
+      { outcome: 'Stamp revision and date on work instructions', tools: ['pdf-header-footer', 'pdf-watermark', 'pdf-add-date'] },
+      { outcome: 'SPC control charts (X-bar and R)', tools: [], planned: true, note: 'No control-chart tool yet; Statistics and CSV Chart cover the basics.' },
+      { outcome: 'View CAD files (STEP, DXF)', tools: [], planned: true, note: 'No CAD viewer yet.' },
+    ],
+  }),
+  I({
+    id: 'retail-ecommerce', name: 'Retail & E-commerce', icon: 'ShoppingCart', audience: 'retailers and online shops',
+    pain: 'Product photos, price changes and feeds pile up, and each goes through a different paid app.',
+    terms: ['retail', 'retailer', 'retailers', 'ecommerce', 'e-commerce', 'shop', 'shops', 'store', 'stores', 'shopify', 'amazon', 'merchant', 'online shop'],
+    jobs: [
+      { outcome: 'Product photos: remove the background, resize and compress in bulk', tools: ['background-remover', 'image-batch', 'image-compressor'] },
+      { outcome: 'Price products: margin, markup, discounts and VAT', tools: ['profit-margin', 'markup-calculator', 'discount-calculator', 'vat-calculator'] },
+      { outcome: 'Make EAN and UPC barcodes', tools: ['ean-barcode', 'upc-barcode'] },
+      { outcome: 'Clean a product feed before you upload it', tools: ['csv-cleaner', 'csv-duplicates', 'csv-validator'] },
+      { outcome: 'Measure campaigns: ROAS, conversion rate and tagged links', tools: ['roas-calculator', 'conversion-rate', 'utm-builder'] },
+      { outcome: 'Post images sized for each social network', tools: ['social-images'] },
+      { outcome: 'Invoices, receipts and packing slips', tools: ['business-documents'] },
+      { outcome: 'Validate a Shopify or Google Merchant feed', tools: [], planned: true,
+        note: 'CSV Tools checks the structure; a validator with each marketplace’s rules is planned.' },
+    ],
+  }),
+  I({
+    id: 'logistics', name: 'Logistics', icon: 'Truck', audience: 'logistics and transport teams',
+    pain: 'Shipments run on labels, time zones and spreadsheets passed between carriers.',
+    terms: ['logistics', 'shipping', 'shipment', 'shipments', 'freight', 'transport', 'carrier', 'courier', 'delivery', 'deliveries', '3pl', 'fleet'],
+    jobs: [
+      { outcome: 'Make SSCC and GS1-128 shipping labels', tools: ['gs1-barcode', 'barcode-generator'] },
+      { outcome: 'Scan labels with a camera', tools: ['qr-reader'] },
+      { outcome: 'Convert weights, volumes and distances', tools: ['weight-converter', 'volume-converter', 'length-converter'] },
+      { outcome: 'Work out transit days and delivery dates across time zones', tools: ['working-days', 'add-days', 'timezone-converter'] },
+      { outcome: 'Print packing slips and address labels from a list', tools: ['business-documents', 'mail-merge'] },
+      { outcome: 'Estimate fuel costs for a route', tools: ['fuel-cost-calculator'] },
+      { outcome: 'Merge and clean carrier rate sheets', tools: ['excel-tools', 'csv-tools'] },
+      { outcome: 'Volumetric weight and pallet load calculator', tools: [], planned: true, note: 'No volumetric or pallet calculator yet.' },
+    ],
+  }),
+  I({
+    id: 'banking-finance', name: 'Banking & Finance', icon: 'Landmark', audience: 'banks, lenders and financial firms', sensitive: true,
+    pain: 'Client statements and models are confidential, and auditors ask where every file went.',
+    terms: ['bank', 'banks', 'banking', 'lender', 'lenders', 'lending', 'fintech', 'financial services', 'investment', 'wealth', 'insurance', 'credit'],
+    jobs: [
+      { outcome: 'Loan, EMI and mortgage schedules', tools: ['loan-calculator', 'emi-calculator', 'mortgage-calculator'] },
+      { outcome: 'Compound interest, CAGR, SIP and inflation', tools: ['compound-interest', 'cagr-calculator', 'sip-calculator', 'inflation-calculator'] },
+      { outcome: 'Turn PDF statements into spreadsheets', tools: ['pdf-to-excel'] },
+      { outcome: 'Reconcile two exports', tools: ['data-compare', 'xlsx-compare'] },
+      { outcome: 'Sign, verify and password-protect documents', tools: ['pdf-sign-certificate', 'pdf-verify-signatures', 'pdf-protect'] },
+      { outcome: 'Encrypt files and check their hashes', tools: ['file-encryption', 'file-hash'] },
+      { outcome: 'Convert currencies', tools: ['currency-converter'] },
+      { outcome: 'Validate IBAN, SWIFT/BIC and card numbers', tools: [], planned: true, note: 'No account or card number validator yet.' },
+    ],
+  }),
+  I({
+    id: 'education', name: 'Education', icon: 'GraduationCap', audience: 'schools, universities and educators',
+    pain: 'Teachers make worksheets, certificates and grades on school laptops that block installs and uploads.',
+    terms: ['education', 'school', 'schools', 'teacher', 'teachers', 'teaching', 'university', 'universities', 'college', 'student', 'students', 'classroom', 'lecturer', 'edtech', 'academic'],
+    jobs: [
+      { outcome: 'Write papers and worksheets in LaTeX or Markdown', tools: ['latex-studio', 'markdown-studio'] },
+      { outcome: 'Print certificates for a whole class', tools: ['mail-merge'] },
+      { outcome: 'Work out grades and weighted averages', tools: ['weighted-average', 'percentage-calculator'] },
+      { outcome: 'Maths helpers: fractions, quadratics, primes', tools: ['fraction-calculator', 'quadratic-solver', 'prime-checker', 'calculator'] },
+      { outcome: 'Pick a random student or roll dice', tools: ['random-picker', 'dice-roller'] },
+      { outcome: 'Classroom timers and pomodoro', tools: ['clocks'] },
+      { outcome: 'Record a lesson and add subtitles', tools: ['recorders', 'subtitle-tools'] },
+      { outcome: 'Quizzes and flashcards', tools: [], planned: true, note: 'No quiz or flashcard maker yet.' },
+    ],
+  }),
+  I({
+    id: 'media-creators', name: 'Media & Creators', icon: 'Clapperboard', audience: 'creators, studios and media teams',
+    pain: 'Creators pay for five subscriptions to trim, convert, caption and resize, and upload raw footage to each.',
+    terms: ['media', 'creator', 'creators', 'youtuber', 'youtube', 'podcast', 'podcasts', 'podcaster', 'studio', 'publisher', 'publishing', 'journalist', 'influencer', 'streamer'],
+    jobs: [
+      { outcome: 'Trim, compress and convert video', tools: ['video-studio', 'video-tools'] },
+      { outcome: 'Burn in or convert subtitles', tools: ['subtitle-tools'] },
+      { outcome: 'Cut and clean up audio', tools: ['audio-studio', 'audio-edit', 'normalize-audio'] },
+      { outcome: 'Thumbnails and post images at each platform’s size', tools: ['social-images', 'video-thumbnails'] },
+      { outcome: 'Record your screen and webcam', tools: ['recorders'] },
+      { outcome: 'Tag music and podcast files', tools: ['audio-tag-editor'] },
+      { outcome: 'Make GIFs from clips', tools: ['video-to-gif', 'gif-tools'] },
+      { outcome: 'Transcribe audio to text', tools: [], planned: true, note: 'No speech-to-text yet.' },
+    ],
+  }),
+  I({
+    id: 'real-estate', name: 'Real estate', icon: 'House', audience: 'agents, brokers and property managers',
+    pain: 'Listings, contracts and ID documents move between agents, buyers and lenders as email attachments.',
+    terms: ['real estate', 'realtor', 'realtors', 'property', 'properties', 'estate agent', 'broker', 'brokers', 'landlord', 'landlords', 'letting', 'housing'],
+    jobs: [
+      { outcome: 'Mortgage and loan repayments for a buyer', tools: ['mortgage-calculator', 'loan-calculator'] },
+      { outcome: 'Convert areas: square feet, square metres, acres', tools: ['area-converter'] },
+      { outcome: 'Listing photos: resize, compress and remove location data', tools: ['image-batch', 'exif-remover'] },
+      { outcome: 'Fill and sign offers and leases', tools: ['pdf-form-filler', 'pdf-workspace'] },
+      { outcome: 'Merge disclosures into one PDF small enough to email', tools: ['pdf-merge', 'pdf-compress'] },
+      { outcome: 'A QR code on the sign that opens the listing', tools: ['qr-generator'] },
+      { outcome: 'Rental yield and cap rate', tools: [], planned: true, note: 'ROI Calculator covers simple returns; a property calculator is planned.' },
+      { outcome: 'Measure a floor plan', tools: [], planned: true, note: 'No floor-plan measuring tool yet.' },
+    ],
+  }),
+  I({
+    id: 'legal-services', name: 'Legal services', icon: 'Gavel', audience: 'law firms and legal service providers', sensitive: true,
+    pain: 'Client confidentiality rules out online PDF tools, yet every matter needs redaction, comparison and numbering.',
+    terms: ['law firm', 'law firms', 'lawyer', 'lawyers', 'attorney', 'attorneys', 'solicitor', 'solicitors', 'barrister', 'litigation', 'ediscovery', 'e-discovery', 'legal services', 'notary'],
+    jobs: [
+      { outcome: 'Bates-number a production', tools: ['pdf-bates', 'pdf-merge'] },
+      { outcome: 'Redact privileged text from PDFs', tools: ['pdf-search-redact'] },
+      { outcome: 'Compare drafts', tools: ['docx-compare', 'pdf-compare'] },
+      { outcome: 'Make scanned exhibits searchable', tools: ['pdf-ocr'] },
+      { outcome: 'Strip changes, comments and metadata before documents go out', tools: ['docx-accept-changes', 'docx-remove-metadata', 'pdf-remove-metadata'] },
+      { outcome: 'Sign and verify with certificates', tools: ['pdf-sign-certificate', 'pdf-verify-signatures'] },
+      { outcome: 'Fill engagement letters from a client list', tools: ['mail-merge'] },
+      { outcome: 'Track time and bill it', tools: [], planned: true, note: 'Business Documents makes the invoice; a time tracker is planned.' },
+    ],
+  }),
+  I({
+    id: 'government-nonprofit', name: 'Government & Non-profit', icon: 'Building', audience: 'public bodies and non-profits',
+    pain: 'Public bodies and charities handle sensitive records on tight budgets and locked-down PCs.',
+    terms: ['government', 'public sector', 'council', 'municipal', 'agency', 'non-profit', 'nonprofit', 'charity', 'charities', 'ngo', 'foundation', 'foi', 'foia'],
+    jobs: [
+      { outcome: 'Redact records before a freedom-of-information release', tools: ['pdf-search-redact', 'text-redactor'] },
+      { outcome: 'Check colour contrast for accessibility', tools: ['contrast-checker', 'color-blindness-simulator'] },
+      { outcome: 'Make scanned archives searchable', tools: ['pdf-ocr'] },
+      { outcome: 'Thank-you letters and donation receipts from a spreadsheet', tools: ['mail-merge', 'business-documents'] },
+      { outcome: 'Fill and sign forms', tools: ['pdf-form-filler', 'pdf-workspace'] },
+      { outcome: 'Report numbers with charts', tools: ['csv-charts', 'sheet-vue'] },
+      { outcome: 'Encrypt files before sharing them', tools: ['file-encryption'] },
+      { outcome: 'Check that a PDF is accessible (tags, reading order)', tools: [], planned: true, note: 'No accessible-PDF checker yet.' },
+    ],
+  }),
+];
+
+export const AUDIENCES: Audience[] = [...TEAMS, ...INDUSTRIES];
+const TEAM_IDS = TEAMS.map((t) => t.id as TeamId);
+const INDUSTRY_IDS = INDUSTRIES.map((t) => t.id as IndustryId);
+
+/** Default teams for every screen in a category (Engineering comes from functions, see above). */
+const TEAM_BY_CATEGORY: Record<Category, TeamId[]> = {
+  developer: [], api: [], devops: [], security: ['it-admin'],
+  data: ['data-analytics'],
+  text: [],
+  office: ['everyone'],
+  images: ['marketing', 'product-design'],
+  pdf: ['everyone'],
+  media: ['marketing'],
+  files: ['it-admin', 'everyone'],
+  design: ['product-design'],
+  utilities: ['everyone'],
+  business: ['finance', 'sales'],
+  social: ['marketing'],
+  workflows: ['operations', 'data-analytics', 'it-admin'],
+  'my-tools': TEAM_IDS,
+};
+
+const INDUSTRY_BY_CATEGORY: Record<Category, IndustryId[]> = {
+  developer: ['software-saas'], api: ['software-saas'], devops: ['software-saas'], data: [], security: [],
+  text: [], office: [], images: [], pdf: [], media: ['media-creators'], files: [], design: [], utilities: [],
+  business: [], social: ['media-creators'], workflows: [], 'my-tools': INDUSTRY_IDS,
+};
+
+/** Whole words in a tool's name, id or mode ids that add a team or industry. */
+const TEAM_KEYWORDS: [RegExp, TeamId][] = [
+  [/\b(xlsx|excel|spreadsheet|pivot|ledger)\b/, 'finance'],
+  [/\b(xlsx|excel|csv|spreadsheet|sheet|sheets)\b/, 'data-analytics'],
+  [/\b(docx|word)\b/, 'legal'],
+  [/\b(pptx|powerpoint|slides?)\b/, 'sales'],
+  [/\b(redact|redaction|bates|signatures?|certificate)\b/, 'legal'],
+  [/\b(barcode|gs1|ean|upc)\b/, 'operations'],
+  [/\b(password|passphrase|ssh|subnet|cidr|ip|chmod|totp)\b/, 'it-admin'],
+  [/\b(loan|interest|cagr|vat|invoice|currency)\b/, 'finance'],
+];
+const INDUSTRY_KEYWORDS: [RegExp, IndustryId][] = [
+  [/\b(barcode|gs1|ean|upc)\b/, 'retail-ecommerce'],
+  [/\b(gs1|barcode|sscc)\b/, 'logistics'],
+  [/\b(gs1|barcode)\b/, 'manufacturing'],
+  [/\b(loan|mortgage|emi|cagr|sip|compound|interest|inflation)\b/, 'banking-finance'],
+  [/\b(mortgage|area)\b/, 'real-estate'],
+  [/\b(latex|fraction|quadratic|prime)\b/, 'education'],
+  [/\b(bates|redact)\b/, 'legal-services'],
+  [/\b(video|audio|subtitles?|gif)\b/, 'media-creators'],
+];
+
+/** Teams and industries added to a screen on top of the defaults (tools no job lists, mostly). */
+const EXTRA: Record<string, AudienceId[]> = {
+  'pdf-security': ['legal', 'hr', 'healthcare', 'legal-services', 'banking-finance'],
+  'pdf-layout': ['legal', 'legal-services'],
+  'pdf-inspect': ['legal'],
+  'pdf-organise': ['legal', 'legal-services', 'real-estate'],
+  'pdf-ocr-tools': ['finance', 'legal', 'healthcare', 'legal-services', 'government-nonprofit'],
+  'pdf-form-filler': ['hr', 'sales', 'healthcare', 'real-estate', 'government-nonprofit'],
+  'pdf-workspace': ['legal', 'sales', 'hr'],
+  'pdf-to-excel': ['data-analytics'],
+  'word-tools': ['hr'],
+  'word-convert': ['hr', 'legal'],
+  'mail-merge': ['hr', 'sales', 'operations'],
+  'business-documents': ['operations', 'retail-ecommerce', 'logistics'],
+  'sheet-vue': ['finance', 'operations', 'data-analytics'],
+  'excel-tools': ['operations', 'data-analytics'],
+  'csv-tools': ['operations', 'sales', 'retail-ecommerce'],
+  'csv-grid': ['support', 'operations'],
+  'csv-charts': ['finance', 'marketing', 'product-design'],
+  'google-sheets': ['finance', 'operations', 'marketing'],
+  'cloud-files': ['everyone', 'it-admin'],
+  'everyday-money': ['finance', 'hr', 'sales'],
+  'dates-time': ['hr', 'operations', 'support'],
+  codes: ['marketing', 'operations', 'retail-ecommerce', 'logistics'],
+  'qr-reader': ['operations', 'retail-ecommerce', 'logistics', 'manufacturing'],
+  units: ['operations', 'manufacturing', 'logistics'],
+  'image-markup': ['support', 'healthcare'],
+  'screenshot-beautifier': ['support'],
+  recorders: ['support', 'product-design', 'education', 'media-creators'],
+  'url-tools': ['marketing'],
+  'text-statistics': ['marketing', 'everyone'], 'case-converter': ['marketing', 'everyone'], 'clean-replace': ['marketing', 'support'], 'fancy-text': ['marketing'],
+  'markdown-tools': ['marketing'], 'text-extractors': ['marketing', 'sales'], 'line-tools': ['data-analytics'],
+  'marketing-calculators': ['retail-ecommerce'],
+  'business-calculators': ['retail-ecommerce'],
+  'photo-metadata': ['legal', 'healthcare', 'real-estate'],
+  'file-encryption': ['legal', 'hr', 'healthcare', 'banking-finance', 'legal-services', 'government-nonprofit'],
+  hashing: ['legal'],
+  'folder-analysis': ['it-admin'],
+  'text-compare': ['legal'],
+  'data-compare': ['finance', 'banking-finance'],
+  'mermaid-studio': ['product-design', 'hr'],
+  'markdown-studio': ['product-design', 'education'],
+  'latex-studio': ['education'],
+  'random-tools': ['education'],
+  clocks: ['support', 'education'],
+  'colour-tools': ['product-design', 'government-nonprofit'],
+  'image-batch': ['retail-ecommerce', 'real-estate'],
+  'background-remover': ['retail-ecommerce'],
+  'social-images': ['retail-ecommerce'],
+  'shell-executor': ['it-admin'],
+  'cron-manager': ['it-admin'],
+  'docker-ui': ['it-admin'],
+  'database-studio': ['data-analytics'],
+  'rest-api-tester': ['data-analytics'],
+};
+
+/** Screens whose audiences of a kind are exactly these (none so far; kept for parity with functions.ts). */
+const ONLY: Record<string, AudienceId[]> = {};
+
+const isTeam = (id: string): id is TeamId => (TEAM_IDS as string[]).includes(id);
+const isIndustry = (id: string): id is IndustryId => (INDUSTRY_IDS as string[]).includes(id);
+
+/** Every audience whose jobs name the screen (by its id or one of its modes' ids). */
+let jobIndex: Map<string, Set<AudienceId>> | null = null;
+function jobsByTool(): Map<string, Set<AudienceId>> {
+  if (jobIndex) return jobIndex;
+  jobIndex = new Map();
+  for (const a of AUDIENCES) for (const j of a.jobs) for (const id of j.tools) {
+    const set = jobIndex.get(id) ?? new Set();
+    set.add(a.id);
+    jobIndex.set(id, set);
+  }
+  return jobIndex;
+}
+
+const cache = new WeakMap<Tool, { teams: TeamId[]; industries: IndustryId[] }>();
+
+function compute(tool: Tool) {
+  const hit = cache.get(tool);
+  if (hit) return hit;
+  const words = [tool.name, tool.id.replace(/-/g, ' '), ...(tool.modes ?? []).map((m) => m.id.replace(/-/g, ' '))].join(' ').toLowerCase();
+  const teams = new Set<TeamId>();
+  const industries = new Set<IndustryId>();
+  const only = ONLY[tool.id];
+  if (only) {
+    for (const a of only) { if (isTeam(a)) teams.add(a); else if (isIndustry(a)) industries.add(a); }
+  } else {
+    for (const t of TEAM_BY_CATEGORY[tool.category] ?? []) teams.add(t);
+    for (const i of INDUSTRY_BY_CATEGORY[tool.category] ?? []) industries.add(i);
+    for (const [re, t] of TEAM_KEYWORDS) if (re.test(words)) teams.add(t);
+    for (const [re, i] of INDUSTRY_KEYWORDS) if (re.test(words)) industries.add(i);
+    for (const a of EXTRA[tool.id] ?? []) { if (isTeam(a)) teams.add(a); else if (isIndustry(a)) industries.add(a); }
+    const byJob = jobsByTool();
+    for (const id of [tool.id, ...(tool.modes ?? []).map((m) => m.id)]) {
+      for (const a of byJob.get(id) ?? []) { if (isTeam(a)) teams.add(a); else if (isIndustry(a)) industries.add(a); }
+    }
+    if (engineeringGroupsOf(tool).length) teams.add('engineering');
+  }
+  const out = { teams: TEAM_IDS.filter((t) => teams.has(t)), industries: INDUSTRY_IDS.filter((i) => industries.has(i)) };
+  cache.set(tool, out);
+  return out;
+}
+
+/** The Engineering sub-groups (developer functions) a screen is in. */
+export const engineeringGroupsOf = (tool: Tool): FunctionId[] => functionsOf(tool).filter((f) => ENGINEERING_GROUPS.includes(f));
+/** The business teams a screen helps (may be empty). */
+export const teamsOf = (tool: Tool): TeamId[] => compute(tool).teams;
+/** The industries a screen helps (may be empty). */
+export const industriesOf = (tool: Tool): IndustryId[] => compute(tool).industries;
+/** Teams and industries of a screen. */
+export const audiencesOf = (tool: Tool): AudienceId[] => [...teamsOf(tool), ...industriesOf(tool)];
+
+export const audienceDef = (id: string): Audience | undefined => AUDIENCES.find((a) => a.id === id);
+export const groupName = (f: FunctionId) => FUNCTIONS.find((x) => x.id === f)?.name ?? f;
+
+/** Is a screen in this team or industry? */
+export const inAudience = (tool: Tool, id: string) => (audiencesOf(tool) as string[]).includes(id);
+
+/** Jobs with a tool, and jobs still planned (the gap list). */
+export const realJobs = (a: Audience) => a.jobs.filter((j) => !j.planned && j.tools.length);
+export const plannedJobs = (a: Audience) => a.jobs.filter((j) => j.planned);
+
+/**
+ * The old "tools by role" pages (/tools/for/<function>/ on the website) and where each one lives now.
+ * Engineering's sub-groups keep their own anchor on the Engineering page.
+ */
+export const ROLE_REDIRECTS: Record<FunctionId, string> = {
+  backend: '/teams/engineering/#backend',
+  frontend: '/teams/engineering/#frontend',
+  devops: '/teams/engineering/#devops',
+  qa: '/teams/engineering/#qa',
+  security: '/teams/engineering/#security',
+  data: '/teams/data-analytics/',
+  office: '/teams/everyone/',
+  design: '/teams/product-design/',
+  business: '/teams/finance/',
+  writing: '/teams/marketing/',
+  everyday: '/teams/everyone/',
+};
+
+// ---- Search ---------------------------------------------------------------------------------
+
+const tokens = (s: string) => s.toLowerCase().match(/[a-z0-9&]+/g) ?? [];
+/** A query word matches a word of the text when equal, without a plural "s", or (4+ letters) when the text word starts with it. */
+const wordHit = (w: string, text: Set<string>) => {
+  if (text.has(w)) return true;
+  if (w.length >= 4 && w.endsWith('s') && text.has(w.slice(0, -1))) return true;
+  if (w.length < 4) return false;
+  for (const t of text) if (t.startsWith(w)) return true;
+  return false;
+};
+
+let nameIndex: { a: Audience; words: Set<string>; phrases: string[] }[] | null = null;
+let jobWords: { a: Audience; j: Job; words: Set<string> }[] | null = null;
+
+function indexes() {
+  if (!nameIndex) {
+    nameIndex = AUDIENCES.map((a) => ({
+      a,
+      words: new Set([...tokens(a.name), ...tokens(a.id.replace(/-/g, ' ')), ...tokens(a.audience), ...a.terms.flatMap(tokens)]),
+      phrases: [a.name.toLowerCase(), a.audience.toLowerCase(), ...a.terms],
+    }));
+    jobWords = AUDIENCES.flatMap((a) => a.jobs.filter((j) => !j.planned).map((j) => ({ a, j, words: new Set(tokens(j.outcome)) })));
+  }
+  return { nameIndex: nameIndex!, jobWords: jobWords! };
+}
+
+export interface AudienceHits {
+  /** Audiences whose name, audience phrase or search terms match every query word. */
+  audiences: Audience[];
+  /** Tool or mode ids named by matching jobs (in a matching audience's jobs, or a job whose text matches). */
+  jobTools: string[];
+}
+
+/**
+ * What a search query finds through teams and industries: "hr" finds HR & People, "hospital"
+ * Healthcare, "factory" Manufacturing. Whole words only, so short queries do not match inside
+ * other words. Registry search ranks these below direct name matches.
+ */
+export function searchAudiences(query: string): AudienceHits {
+  const q = query.trim().toLowerCase();
+  const words = tokens(q);
+  if (!words.length) return { audiences: [], jobTools: [] };
+  const { nameIndex: names, jobWords: jobs } = indexes();
+  const audiences = names.filter((n) => n.phrases.includes(q) || words.every((w) => wordHit(w, n.words))).map((n) => n.a);
+  const jobTools = new Set<string>();
+  for (const { j, words: jw } of jobs) if (words.every((w) => wordHit(w, jw))) for (const id of j.tools) jobTools.add(id);
+  return { audiences, jobTools: [...jobTools] };
+}
+
+/** For tests and docs: the raw override tables. */
+export const AUDIENCE_TABLES = { TEAM_BY_CATEGORY, INDUSTRY_BY_CATEGORY, TEAM_KEYWORDS, INDUSTRY_KEYWORDS, EXTRA, ONLY };

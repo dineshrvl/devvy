@@ -15,6 +15,11 @@ export interface ToolEntry {
   keywords: string[];
 }
 
+export interface AudienceSummary { kind: 'team' | 'industry'; id: string; name: string; icon: string; pain: string; screens: number }
+
+/** A team's page is /teams/<id>/, an industry's /industries/<id>/. */
+export const audiencePath = (a: { kind: string; id: string }) => `/${a.kind === 'team' ? 'teams' : 'industries'}/${a.id}/`;
+
 export interface ToolData {
   generated: string;
   total: number;
@@ -25,6 +30,8 @@ export interface ToolData {
   categories: { id: string; name: string; count: number }[];
   /** Who tools are for (studio/src/core/functions.ts); a screen can be in several. Per-screen ids are in tool-pages.json. */
   functions: { id: string; name: string; blurb: string; audience: string; screens: number }[];
+  /** Business teams and industries (studio/src/core/audiences.ts), for menus and chips. Their jobs are in audiences.json. */
+  audiences: AudienceSummary[];
   tools: ToolEntry[];
 }
 
@@ -35,6 +42,8 @@ const FEATURED = ['json-tools', 'sheet-vue', 'pdf-studio', 'rest-api-tester', 'w
 const raw = data as ToolData;
 const rank = (slug: string) => { const i = FEATURED.indexOf(slug); return i < 0 ? FEATURED.length : i; };
 export const TOOLS: ToolData = { ...raw, tools: [...raw.tools].sort((a, b) => rank(a.slug) - rank(b.slug)) };
+export const TEAMS = TOOLS.audiences.filter((a) => a.kind === 'team');
+export const INDUSTRIES = TOOLS.audiences.filter((a) => a.kind === 'industry');
 /** The count for headlines and descriptions: rounded down to the nearest 50, "850+", so it stays true as tools are added. */
 export const TOOLS_COUNT = `${Math.floor(TOOLS.total / 50) * 50}+`;
 export const categoryName = (id: string) => TOOLS.categories.find((c) => c.id === id)?.name ?? id;

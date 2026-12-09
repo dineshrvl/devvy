@@ -9,6 +9,7 @@ import { editorFor, registerEditors, openEditors, EDITORS } from './editors';
 import { StudioPanel } from './panel';
 import { openSelectionInStudio, runLast, runOnSelection } from './selection';
 import { ToolsTree, type Node } from './tree';
+import { GROUP_BY, cleanGroupBy } from './toolGroups';
 import { ToolPanel } from './toolPanel';
 import { favoriteEntry, pickRows, screenEntry } from './browse';
 import { AppHost, openViews } from './appHost';
@@ -98,6 +99,7 @@ export function activate(context: vscode.ExtensionContext) {
     async deserializeWebviewPanel(panel, state) { await engine.whenDiscovered(); ToolPanel.revive(panel, context, state); },
   }));
   const tree = new ToolsTree(context);
+  tree.setGroupBy(vscode.workspace.getConfiguration('devvy').get('tools.groupBy'));
   // Tool access by role: the app sends the active role's rule; the tree, Open Tool and Run on Selection follow it (access.ts).
   AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
   ToolPanel.onDidOpen = (key) => { void tree.opened(key); welcome.noteUse(); };
@@ -170,6 +172,17 @@ export function activate(context: vscode.ExtensionContext) {
   });
   cmd('devvy.removeFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, false, treeSlug(arg)) : undefined; });
   cmd('devvy.clearRecent', () => tree.clearRecent());
+  // The Tools view's title button: group by category, team or industry (the devvy.tools.groupBy setting).
+  cmd('devvy.tools.groupBy', async (to?: unknown) => {
+    let pick: string | undefined = typeof to === 'string' ? to : undefined;
+    if (!pick) {
+      const items = GROUP_BY.map((g) => ({ label: g.label, detail: g.detail, id: g.id, picked: g.id === tree.groupBy, description: g.id === tree.groupBy ? '(current)' : '' }));
+      pick = (await vscode.window.showQuickPick(items, { title: 'Group the Devvy tools by' }))?.id;
+    }
+    if (!pick) return;
+    await vscode.workspace.getConfiguration('devvy').update('tools.groupBy', cleanGroupBy(pick), vscode.ConfigurationTarget.Global);
+    tree.setGroupBy(pick);
+  });
   cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
   cmd('devvy.openVariables', () => ToolPanel.open(context, '@settings/variables'));
   cmd('devvy.openConnections', () => ToolPanel.open(context, '@settings/connections'));
@@ -257,6 +270,7 @@ export function activate(context: vscode.ExtensionContext) {
     else if (e.affectsConfiguration('devvy.checkBackend')) backend.start();
     // Open views follow devvy.theme at once (studio/src/platform/host.ts).
     if (e.affectsConfiguration('devvy.theme')) AppHost.broadcast({ type: 'theme', setting: settings().theme });
+    if (e.affectsConfiguration('devvy.tools.groupBy')) tree.setGroupBy(vscode.workspace.getConfiguration('devvy').get('tools.groupBy'));
   }));
 
   void vscode.commands.executeCommand('setContext', 'devvy.hasLastTool', !!context.globalState.get('devvy.lastTool'));

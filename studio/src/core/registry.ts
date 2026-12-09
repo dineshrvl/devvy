@@ -1,4 +1,5 @@
 import type { Mode, Tool } from './types';
+import { inAudience, searchAudiences } from './audiences';
 
 const modules = import.meta.glob<{ default: Tool | Tool[] }>(
   ['../tools/*/*.{ts,tsx}', '!../tools/**/*.test.*', '!../tools/**/_*', '!../tools/_*/**'], { eager: true });
@@ -57,12 +58,21 @@ export function allEntries(): Entry[] { if (!entries) build(); return entries!; 
 /** Resolve any slug (screen id, mode id or alias) to its entry. */
 export function findEntry(slug: string): Entry | undefined { if (!bySlug) build(); return bySlug!.get(slug); }
 
-/** Ranked search over every screen, mode and alias. */
+/**
+ * Ranked search over every screen, mode and alias.
+ *
+ * Results come in tiers, each ranked as before within itself:
+ *   1. entries whose name or slug matches the query (unchanged, so existing results keep their place);
+ *   2. screens of a team or industry the query names ("hr", "hospital", "factory": core/audiences.ts);
+ *   3. the other direct matches (the query is only in the description or keywords);
+ *   4. tools of jobs whose outcome matches the query ("payslip", "offer letters").
+ */
 export function searchEntries(query: string, limit = 50): Entry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const words = q.split(/\s+/);
-  const scored: { e: Entry; s: number }[] = [];
+  const scored: { e: Entry; s: number; tier: number; rank: number }[] = [];
+  const direct = new Set<Entry>();
   for (const e of allEntries()) {
     if (!isListed(e.tool)) continue;
     if (!words.every((w) => e.haystack.includes(w))) continue;
@@ -74,9 +84,32 @@ export function searchEntries(query: string, limit = 50): Entry[] {
     // An alias's slug is only its name again, so it earns no extra points for it.
     if (!e.alias && e.slug.replace(/-/g, ' ').includes(q)) s += 15;
     if (!e.mode && e.slug === e.tool.id) s += 5;
-    scored.push({ e, s: s - name.length / 100 });
+    direct.add(e);
+    scored.push({ e, s: s - name.length / 100, tier: s >= 15 ? 1 : 3, rank: 0 });
   }
-  scored.sort((a, b) => b.s - a.s || Number(!!a.e.alias) - Number(!!b.e.alias));
+  const hits = searchAudiences(q);
+  if (hits.audiences.length || hits.jobTools.length) {
+    // Each found entry's best tier, and its place within it: tools named in the jobs first, in job order.
+    const promote = new Map<Entry, { tier: number; rank: number }>();
+    const add = (e: Entry | undefined, tier: number, rank: number) => {
+      // Your own tools are in every team; they are not what a team search is looking for.
+      if (!e || !isListed(e.tool) || e.tool.category === 'my-tools') return;
+      const was = promote.get(e);
+      if (!was || tier < was.tier || (tier === was.tier && rank < was.rank)) promote.set(e, { tier, rank });
+    };
+    for (const a of hits.audiences) {
+      a.jobs.flatMap((j) => j.tools).forEach((id, i) => add(findEntry(findEntry(id)?.tool.id ?? id), 2, i));
+      for (const t of allTools()) if (inAudience(t, a.id)) add(findEntry(t.id), 2, 1000);
+    }
+    hits.jobTools.forEach((id, i) => add(findEntry(id), 4, i));
+    for (const x of scored) {
+      const p = promote.get(x.e);
+      if (p && p.tier < x.tier) { x.tier = p.tier; x.rank = p.rank; }
+      promote.delete(x.e);
+    }
+    for (const [e, p] of promote) if (!direct.has(e)) scored.push({ e, s: (e.mode ? 0 : 5) - e.name.length / 100, ...p });
+  }
+  scored.sort((a, b) => a.tier - b.tier || a.rank - b.rank || b.s - a.s || Number(!!a.e.alias) - Number(!!b.e.alias));
   // A screen and its aliases open the same thing: list it once, under the name that matched best.
   const seen = new Set<string>();
   const out: Entry[] = [];

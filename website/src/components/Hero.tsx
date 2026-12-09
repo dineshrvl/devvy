@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Workflow, WifiOff } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS, TOOLS_COUNT, categoryName } from '../data/tools';
+import { TOOLS, categoryName } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
 import { Container, cn } from './ui';
 
@@ -53,16 +53,16 @@ export function Hero() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" /><span className="font-semibold">New</span> The AI in your editor can use Devvy’s tools<ArrowRight size={11} />
           </a>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
-            Your data never leaves <span className="text-accent">your machine.</span>
+            The tool platform for <span className="text-accent">every team.</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            Files, APIs and workflows, handled on your own computer. No account, nothing on our servers.
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
+            Offer letters, contract redlines, product photos, month-end reconciliations and API tests: the jobs every team does, done on your own computer. Your data never leaves your machine.
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
             <a href="/download/" className="btn-ghost w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Download</a>
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Free for life. {TOOLS_COUNT} tools and counting. Open source under the AGPL.</p>
+          <p className="mt-4 text-xs text-fg-subtle">Free for life, no account. Open source under the AGPL. <a href="/teams/" className="text-accent hover:underline">Find your team</a></p>
         </div>
 
         <div className="mx-auto mt-12 max-w-6xl">
