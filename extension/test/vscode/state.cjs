@@ -53,9 +53,9 @@ exports.run = async function run() {
   // Everything the user keeps, as the extension sees it. `restored` tells whether VS Code reopened the tool tab.
   const checkAll = async () => {
     await test('favourites and recent tools are kept', async () => {
-      assert.ok(hub.favorites.includes('base64'), JSON.stringify(hub.favorites));
+      assert.ok(hub.favorites.includes('base64'), `favourites: ${JSON.stringify(hub.favorites)}`);
       const recent = api.globalState('devvy.recentlyOpenedTools') || [];
-      assert.ok(recent.includes('json-formatter') || recent.includes('json-tools'), JSON.stringify(recent));
+      assert.ok(recent.includes('json-formatter') || recent.includes('json-tools'), `recent: ${JSON.stringify(recent)}`);
       return `favourites ${hub.favorites.join(',')}; recent ${recent.join(',')}`;
     });
     await test('the app collection and its saved tab are kept', async () => {
