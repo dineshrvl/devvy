@@ -23,8 +23,8 @@ Settings (environment variables):
     DEVVY_TRUST_PROXY=1                  take the client address from X-Forwarded-For
                                          (set when a reverse proxy such as Caddy is in front)
 
-Code and remote access (exec, ssh, http), the app's saved data and secret variables (store, secrets)
-and local mock APIs (mock) are never served, whatever
+Code and remote access (exec, ssh, http), the app's saved data and secret variables (store, secrets),
+local mock APIs (mock), Database Studio (db) and add-on downloads (addons) are never served, whatever
 DEVVY_PUBLIC_ALLOW says. Shareable mocks are served by the licence server (licensing/mocks.py).
 HTML to PDF (html) and LaTeX (latex) are not allowed by default: both let a document read
 files on the server (Chrome loads local file:// pages; TeX can \\input any readable file).
@@ -47,8 +47,10 @@ STATS_MAX_BYTES = 4096
 # DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy),
 # store (the app's saved data on this computer: the public server keeps no one's data), secrets
 # (secret variable values in the keychain of this computer, studio/secrets_routes.py) and
-# mock (local mock APIs: they would let anyone host content on the app's own address).
-NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock")
+# mock (local mock APIs: they would let anyone host content on the app's own address) and db
+# (Database Studio, studio/db_routes.py: it connects to databases and keeps their passwords) and
+# addons (packages the engine downloads on first use, addons.py).
+NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons")
 WRITE_METHODS = {"POST", "PUT", "PATCH"}
 
 
