@@ -80,6 +80,13 @@ export function resolveIncoming<T>(stored: T | undefined, incoming: T, p: SyncPa
 
 export class SyncHub {
   private readonly listeners = new Set<() => void>();
+  /**
+   * What this hub wrote last, by key. VS Code's globalState can briefly hand back an older value after
+   * quick successive writes of one key (the write of the one before echoes back from storage), so a
+   * value written here is read from here for a while: two saves in a row (an AI assistant's) never
+   * build on the older copy.
+   */
+  private readonly recent = new Map<string, { value: unknown; at: number }>();
 
   constructor(
     private readonly memento: Memento,
@@ -92,32 +99,66 @@ export class SyncHub {
     return { dispose: () => { this.listeners.delete(fn); } };
   }
 
-  get favorites(): string[] { return strings(this.memento.get(FAVORITES_KEY)) ?? []; }
-  get collection(): ApiCollection { return cleanCollection(this.memento.get(COLLECTION_STATE_KEY)); }
+  private read(key: string): unknown {
+    const r = this.recent.get(key);
+    return r && Date.now() - r.at < 10_000 ? r.value : this.memento.get(key);
+  }
+
+  private async write(key: string, value: unknown) {
+    this.recent.set(key, { value, at: Date.now() });
+    await this.memento.update(key, value);
+  }
+
+  get favorites(): string[] { return strings(this.read(FAVORITES_KEY)) ?? []; }
+  get collection(): ApiCollection { return cleanCollection(this.read(COLLECTION_STATE_KEY)); }
 
   /** A page sent its favourites: the list it should have is returned (and the others are told). */
   async favoritesFromApp(params: Record<string, unknown>, source?: unknown): Promise<string[]> {
     const incoming = strings(params.list) ?? [];
-    const next = resolveIncoming(strings(this.memento.get(FAVORITES_KEY)), incoming, params as SyncParams, mergeLists);
+    const next = resolveIncoming(strings(this.read(FAVORITES_KEY)), incoming, params as SyncParams, mergeLists);
     await this.setFavorites(next, source);
     return next;
   }
 
   /** The favourites changed (in the sidebar, or a page: `source`, which is not told). */
   async setFavorites(list: string[], source?: unknown) {
-    if (same(list, this.memento.get(FAVORITES_KEY))) return;
-    await this.memento.update(FAVORITES_KEY, list);
+    if (same(list, this.read(FAVORITES_KEY))) return;
+    await this.write(FAVORITES_KEY, list);
     this.broadcast({ type: 'favorites', list }, source);
     this.changed();
   }
 
   /** A page sent its collection: the collection it should have is returned (and the others are told). */
   async collectionFromApp(params: Record<string, unknown>, source?: unknown): Promise<ApiCollection> {
-    const raw = this.memento.get(COLLECTION_STATE_KEY);
+    const raw = this.read(COLLECTION_STATE_KEY);
     const next = resolveIncoming(raw === undefined ? undefined : cleanCollection(raw), cleanCollection(params.collection), params as SyncParams, mergeCollections);
     if (!same(next, raw)) {
-      await this.memento.update(COLLECTION_STATE_KEY, next);
+      await this.write(COLLECTION_STATE_KEY, next);
       this.broadcast({ type: 'collection', collection: next }, source);
+      this.changed();
+    }
+    return next;
+  }
+
+  /**
+   * Records changed by the editor's AI (aiRecords.ts): each folder or request by id, null to remove it.
+   * Kept like a change from a page, and passed to every page and the sidebar.
+   */
+  async putRecords(ops: { kind: 'folder' | 'request'; id: string; value: unknown }[]): Promise<ApiCollection> {
+    const c = this.collection;
+    const folders = [...c.folders];
+    const requests = [...c.requests];
+    for (const op of ops) {
+      const list = (op.kind === 'folder' ? folders : requests) as { id: string }[];
+      const i = list.findIndex((x) => x.id === op.id);
+      if (op.value === null || op.value === undefined) { if (i >= 0) list.splice(i, 1); continue; }
+      const v = { ...(op.value as Record<string, unknown>), id: op.id } as { id: string };
+      if (i >= 0) list[i] = v; else list.push(v);
+    }
+    const next = cleanCollection({ folders, requests });
+    if (!same(next, this.read(COLLECTION_STATE_KEY))) {
+      await this.write(COLLECTION_STATE_KEY, next);
+      this.broadcast({ type: 'collection', collection: next });
       this.changed();
     }
     return next;

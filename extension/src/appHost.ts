@@ -34,6 +34,8 @@ export class AppHost implements vscode.Disposable {
   static sync: SyncHub | undefined;
   /** The app's Collections, kept by the extension (appCollections.ts; set by extension.ts). */
   static appCollections: AppCollections | undefined;
+  /** The app's saved state as AI tools change it (aiRecords.ts): told of each view's changes. */
+  static appState: { noteShared(name: string, value: string): void } | undefined;
 
   /** Send a message to every open Devvy view but `except`. */
   static broadcast(msg: ToApp, except?: unknown) {
@@ -207,6 +209,7 @@ export class AppHost implements vscode.Disposable {
       for (const h of liveHosts) if (h !== this) h.send({ type: 'shared', name: msg.name, value: msg.value });
       // My Tools among them: the sidebar names and opens saved items of the user's own tools (myTools.ts).
       myTools()?.noteShared(msg.name, msg.value);
+      AppHost.appState?.noteShared(msg.name, msg.value);
       return;
     }
     if (msg.type === 'snapshotResult') {

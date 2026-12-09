@@ -8,32 +8,56 @@
  * - Other editors (Cursor, Windsurf, Antigravity, Claude Desktop, Claude Code): the command
  *   "Devvy: Connect AI assistants..." shows the exact entry and file for each, writes it only after
  *   the user confirms, and can undo it (aiConfig.ts).
- * - The settings devvy.ai.enabled and devvy.ai.allowedTools are written to <data dir>/ai-tools.json,
- *   which the engine reads on every call.
+ * - The settings devvy.ai.enabled, devvy.ai.allowedTools and devvy.ai.write are written to
+ *   <data dir>/ai-tools.json, which the engine reads on every call. "Devvy: Let AI Make Changes…"
+ *   sets the last two from one list.
+ * - The AI's changes and tabs (issue #32): the extension answers the engine's requests (aiHost.ts),
+ *   and "Devvy: Undo the AI's Last Change" undoes the AI's changes (devvy_undo_last).
  *
  * No language model tools (contributes.languageModelTools) as well: in VS Code the MCP server already
  * offers every tool to the agent, and VS Code's own guidance is to use MCP when there is a server;
- * registering both would list each tool twice in the tool picker.
+ * registering both would list each tool twice in the tool picker. The same goes for the tools that
+ * open tabs: they are MCP tools, and the engine hands them to the extension (aiHost.ts).
  */
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import {
-  NotPlainJson, OPT_IN_TOOLS, apply, entryFor, launcherPath, plan, preview, targets, undo, writeAiSettings, writeLauncher,
+  NotPlainJson, OPT_IN_TOOLS, WRITE_AREAS, apply, entryFor, launcherPath, plan, preview, targets, undo, writeAiSettings, writeLauncher,
   type Plan, type Target, type UndoRecord,
 } from './aiConfig';
 import type { EngineConn, EngineManager } from './engine';
 import { dataDir } from './engineUtil';
+import { AiHost } from './aiHost';
+import type { Owners } from './aiRecords';
 
 export const PROVIDER_ID = 'devvy.tools';
 const UNDO_KEY = 'devvy.ai.undo';
 
-export interface AiPrefs { enabled: boolean; allowedTools: string[] }
+export interface AiPrefs { enabled: boolean; allowedTools: string[]; write: string[] }
+
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 export function aiPrefs(): AiPrefs {
   const c = vscode.workspace.getConfiguration('devvy.ai');
-  const allowed = c.get<unknown>('allowedTools');
-  return { enabled: c.get('enabled') !== false, allowedTools: Array.isArray(allowed) ? allowed.filter((x): x is string => typeof x === 'string') : [] };
+  return { enabled: c.get('enabled') !== false, allowedTools: strings(c.get<unknown>('allowedTools')), write: strings(c.get<unknown>('write')) };
 }
+
+/** What each choice in "Let AI Make Changes..." means. */
+export const AREA_INFO: Record<string, string> = {
+  requests: 'API Collections: saved API requests and their folders',
+  variables: 'Environments and variables (never secret values: only empty secrets you fill in)',
+  mocks: 'Mock APIs',
+  collections: 'Collections: saved tool tabs and their folders',
+  workflows: 'Workflows (marked for your review)',
+  my_tools: 'My tools (Tool Builder)',
+};
+export const TOOL_INFO: Record<string, string> = {
+  devvy_run_request: 'Run your saved API requests (reaches the network)',
+  devvy_http_request: 'Send HTTP requests to any address (reaches the network)',
+  devvy_run_workflow: 'Run your saved workflows (their steps may run code or shell commands and reach the network)',
+};
+
+export const ALLOW_COMMAND = 'Devvy: Let AI Make Changes…';
 
 /** True when this VS Code can take an MCP server definition provider. */
 export function canRegisterMcp(): boolean {
@@ -46,7 +70,10 @@ export function definitionFor(conn: EngineConn | undefined): unknown {
   const Http = (vscode as any).McpHttpServerDefinition;
   const url = conn ? `${conn.url.replace(/\/+$/, '')}/mcp` : 'http://127.0.0.1:9/mcp';
   const headers: Record<string, string> = conn?.key ? { 'X-Devvy-Key': conn.key } : {};
-  return new Http('Devvy', vscode.Uri.parse(url), headers, conn?.version ?? undefined);
+  // A new version when the allowed tools change, so VS Code reads the tool list again.
+  const allowed = [...aiPrefs().allowedTools].sort().map((t) => t.replace(/^devvy_/, '').replace(/\W/g, '')).join('.');
+  const version = conn?.version ? `${conn.version}${allowed ? `+${allowed}` : ''}` : (allowed || undefined);
+  return new Http('Devvy', vscode.Uri.parse(url), headers, version);
 }
 
 export class AiTools implements vscode.Disposable {
@@ -63,12 +90,66 @@ export class AiTools implements vscode.Disposable {
       if (!e.affectsConfiguration('devvy.ai')) return;
       this.syncSettings();
       this.changed.fire();
+      this.host?.kick();
     }));
     this.disposables.push(engine.onDidChange(() => { this.refreshLauncher(); this.changed.fire(); }));
     this.registerProvider();
     this.disposables.push(vscode.commands.registerCommand('devvy.ai.connect', () => this.connect()));
     this.disposables.push(vscode.commands.registerCommand('devvy.ai.undoConnect', () => this.undoLast()));
     this.disposables.push(vscode.commands.registerCommand('devvy.ai.allowTools', () => this.chooseAllowed()));
+    this.disposables.push(vscode.commands.registerCommand('devvy.ai.allowChanges', () => this.chooseAllowed()));
+    this.disposables.push(vscode.commands.registerCommand('devvy.ai.undoLast', () => this.undoAi()));
+  }
+
+  /** Answers the engine's requests for tabs and changes (aiHost.ts). Started once the owners exist (extension.ts). */
+  host: AiHost | undefined;
+  startHost(owners: Owners): AiHost {
+    this.host = new AiHost(this.context, this.engine, owners, () => aiPrefs().enabled);
+    this.disposables.push(this.host);
+    this.host.start();
+    return this.host;
+  }
+
+  /** Call one of the engine's AI tools the way an editor does (for the undo command). */
+  async callTool(name: string, args: Record<string, unknown>): Promise<{ isError: boolean; text: string; data?: any }> {
+    const conn = this.engine.current ?? await this.engine.ensure({ interactive: true });
+    if (!conn?.key) throw new Error('The Devvy engine is not running.');
+    const r = await fetch(`${conn.url.replace(/\/+$/, '')}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Devvy-Key': conn.key },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const j = await r.json() as any;
+    if (j.error) throw new Error(j.error.message);
+    return { isError: !!j.result?.isError, text: j.result?.content?.[0]?.text ?? '', data: j.result?.structuredContent };
+  }
+
+  /** "Devvy: Undo the AI's Last Change": shows what would be undone, asks, then undoes it. */
+  async undoAi(count = 1, ask = true): Promise<unknown> {
+    try {
+      const preview = await this.callTool('devvy_undo_last', { count, preview: true });
+      const items: { summary: string }[] = preview.data?.would_undo ?? [];
+      if (preview.isError || !items.length) {
+        void vscode.window.showInformationMessage(preview.isError ? preview.text : 'AI assistants have made no changes to undo.');
+        return preview.data;
+      }
+      if (ask) {
+        const ok = await vscode.window.showWarningMessage(`Undo ${items.length === 1 ? 'this change' : 'these changes'} made by an AI assistant?`,
+          { modal: true, detail: items.map((i) => `- ${i.summary}`).join('\n') }, 'Undo');
+        if (ok !== 'Undo') return undefined;
+      }
+      const done = await this.callTool('devvy_undo_last', { count });
+      const d = done.data ?? {};
+      const lines = [
+        ...(d.undone ?? []).map((x: any) => `Undone: ${x.summary}.`),
+        ...(d.not_undone ?? []).map((x: any) => `Not undone: ${x.summary} (${x.reason}).`),
+      ];
+      void vscode.window.showInformationMessage(done.isError ? done.text : lines.join(' ') || 'Nothing was undone.');
+      return d;
+    } catch (e) {
+      void vscode.window.showErrorMessage(`Could not undo the AI's change: ${(e as Error).message}`);
+      return undefined;
+    }
   }
 
   dispose() { for (const d of this.disposables.splice(0)) d.dispose(); }
@@ -76,7 +157,7 @@ export class AiTools implements vscode.Disposable {
   /** devvy.ai.* to <data dir>/ai-tools.json. */
   private syncSettings() {
     const p = aiPrefs();
-    try { writeAiSettings(dataDir(), { enabled: p.enabled, allow: p.allowedTools }); }
+    try { writeAiSettings(dataDir(), { enabled: p.enabled, allow: p.allowedTools, write: p.write }); }
     catch (e) { this.engine.output.appendLine(`Could not save the AI tool settings: ${(e as Error).message}`); }
   }
 
@@ -159,7 +240,7 @@ export class AiTools implements vscode.Disposable {
       ...todo.map((x) => `${x.t.label}: ${x.p.action === 'replace' ? 'replace the "devvy" entry in' : 'add to'} ${x.p.existed ? '' : 'a new file '}${x.p.file}\n${preview(x.t.key, x.entry)}`),
       ...(already.length ? [`Already connected: ${already.join(', ')}.`] : []),
       ...problems,
-      'Only the "devvy" entry is written; everything else in each file stays as it is. The entry starts Devvy\'s engine as an MCP server. It holds no key: the engine key is read when it runs. Network and workflow tools stay off until you allow them (Devvy: Choose which AI tools may reach the network or run code).',
+      'Only the "devvy" entry is written; everything else in each file stays as it is. The entry starts Devvy\'s engine as an MCP server. It holds no key: the engine key is read when it runs. Changes and tools that reach the network stay off until you allow them (Devvy: Let AI Make Changes…).',
     ].join('\n\n');
     const ok = await vscode.window.showWarningMessage(`Connect ${todo.map((x) => x.t.label).join(', ')} to Devvy?`, { modal: true, detail }, 'Connect');
     if (ok !== 'Connect') return;
@@ -189,17 +270,26 @@ export class AiTools implements vscode.Disposable {
     void vscode.window.showInformationMessage(`Undone. ${lines.join(' ')}`);
   }
 
+  /**
+   * "Devvy: Let AI Make Changes…": one list of what AI assistants may change (devvy.ai.write) and
+   * which tools that reach the network or run code they may use (devvy.ai.allowedTools).
+   */
   private async chooseAllowed() {
-    const now = new Set(aiPrefs().allowedTools);
-    const info: Record<string, string> = {
-      devvy_http_request: 'Send HTTP requests to any address (reaches the network)',
-      devvy_run_workflow: 'Run your saved workflows (their steps may run code or shell commands and reach the network)',
-    };
-    const picks = await vscode.window.showQuickPick(OPT_IN_TOOLS.map((id) => ({ label: id, detail: info[id], picked: now.has(id) })), {
-      canPickMany: true, title: 'AI tools that reach the network or run code', placeHolder: 'Allowed tools still ask you before each use in most editors', ignoreFocusOut: true,
+    const p = aiPrefs();
+    type Pick = vscode.QuickPickItem & { area?: string; tool?: string };
+    const items: Pick[] = [
+      { label: 'May change', kind: vscode.QuickPickItemKind.Separator },
+      ...WRITE_AREAS.map((a) => ({ label: AREA_INFO[a] ?? a, description: a, picked: p.write.includes(a), area: a })),
+      { label: 'May reach the network or run code', kind: vscode.QuickPickItemKind.Separator },
+      ...OPT_IN_TOOLS.map((t) => ({ label: TOOL_INFO[t] ?? t, description: t, picked: p.allowedTools.includes(t), tool: t })),
+    ];
+    const picks = await vscode.window.showQuickPick(items, {
+      canPickMany: true, title: 'Let AI assistants make changes in Devvy', ignoreFocusOut: true,
+      placeHolder: "Ticked means allowed. Every change can be undone (Devvy: Undo the AI's Last Change); deletes ask first.",
     });
     if (!picks) return;
-    await vscode.workspace.getConfiguration('devvy.ai').update('allowedTools', picks.map((p) => p.label), vscode.ConfigurationTarget.Global);
+    const c = vscode.workspace.getConfiguration('devvy.ai');
+    await c.update('write', picks.filter((x) => x.area).map((x) => x.area), vscode.ConfigurationTarget.Global);
+    await c.update('allowedTools', picks.filter((x) => x.tool).map((x) => x.tool), vscode.ConfigurationTarget.Global);
   }
 }
-

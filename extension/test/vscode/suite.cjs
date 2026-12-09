@@ -106,17 +106,21 @@ exports.run = async function run() {
   const mcpSupported = typeof (vscode.lm && vscode.lm.registerMcpServerDefinitionProvider) === 'function';
   await test('AI assistants: commands, the settings file and the MCP provider', async () => {
     const all = await vscode.commands.getCommands(true);
-    for (const c of ['devvy.ai.connect', 'devvy.ai.undoConnect', 'devvy.ai.allowTools']) assert.ok(all.includes(c), c);
+    for (const c of ['devvy.ai.connect', 'devvy.ai.undoConnect', 'devvy.ai.allowTools', 'devvy.ai.allowChanges', 'devvy.ai.undoLast']) assert.ok(all.includes(c), c);
     assert.deepStrictEqual(ext.packageJSON.contributes.mcpServerDefinitionProviders, [{ id: 'devvy.tools', label: 'Devvy' }]);
     const file = path.join(process.env.DEVVY_DATA_DIR, 'ai-tools.json');
     const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
     await until('ai-tools.json', () => fs.existsSync(file), 10000);
-    assert.deepStrictEqual(read(), { enabled: true, allow: [] });
+    assert.deepStrictEqual(read(), { enabled: true, allow: [], write: [] });
     const cfg = () => vscode.workspace.getConfiguration('devvy.ai');
     await cfg().update('allowedTools', ['devvy_http_request'], vscode.ConfigurationTarget.Global);
     await until('the allowed tool written for the engine', () => read().allow.includes('devvy_http_request'), 10000);
     await cfg().update('allowedTools', undefined, vscode.ConfigurationTarget.Global);
     await until('back to nothing allowed', () => read().allow.length === 0, 10000);
+    await cfg().update('write', ['requests', 'nonsense'], vscode.ConfigurationTarget.Global);
+    await until('the write area written for the engine', () => JSON.stringify(read().write) === '["requests"]', 10000);
+    await cfg().update('write', undefined, vscode.ConfigurationTarget.Global);
+    await until('read-only again', () => read().write.length === 0, 10000);
     assert.strictEqual(api.ai().registered, mcpSupported, 'the provider is registered exactly when VS Code has the API');
     if (mcpSupported) {
       const [def] = api.ai().definitions();
@@ -160,6 +164,114 @@ exports.run = async function run() {
       assert.strictEqual((await rpc({ jsonrpc: '2.0', id: 4, method: 'ping' }, {})).status, 401, 'no key, no tools');
       return `${init.result.protocolVersion}, ${names.length} tools`;
     } finally {
+      child.kill();
+      await until('the engine to stop', async () => !(await api.engine().discover()), 30000).catch(() => undefined);
+    }
+  });
+
+  // Issue #32: AI tools that open tabs and change the user's data, through the engine's channel to the
+  // extension (backend/ai_host.py, src/aiHost.ts).
+  await test('AI assistants: the demo: requests, environment, mock, run, open in a tab, undo', async () => {
+    const engineScript = path.resolve(ext.extensionPath, '..', 'backend', 'engine.py');
+    if (!fs.existsSync(engineScript)) return 'skipped: no backend checkout next to the extension';
+    const { spawn } = require('node:child_process');
+    const env = { ...process.env, DEVVY_PAIR: '0' };
+    delete env.DEVVY_ENGINE_KEY;
+    const child = spawn(process.env.DEVVY_PYTHON || 'python3', [engineScript, '--port', '0', '--owner', 'test'], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+    const cfg = () => vscode.workspace.getConfiguration('devvy.ai');
+    try {
+      let out = '';
+      child.stdout.on('data', (b) => { out += b; });
+      await until('the engine to start', () => /"ready": true/.test(out), 60000);
+      const conn = await api.engine().discover();
+      assert.ok(conn && conn.key, 'the extension found the engine');
+      let id = 10;
+      const call = async (name, args) => {
+        const r = await fetch(`${conn.url}/mcp`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Devvy-Key': conn.key },
+          body: JSON.stringify({ jsonrpc: '2.0', id: id++, method: 'tools/call', params: { name, arguments: args } }),
+        });
+        return (await r.json()).result;
+      };
+
+      const ok = async (name, args) => {
+        const r = await call(name, args);
+        if (r.isError) throw new Error(`${name}: ${r.content[0].text}`);
+        return r.structuredContent;
+      };
+      await until('the extension to take the engine\'s requests', async () => (await ok('devvy_engine_status', {})).editor?.connected, 60000)
+        .catch(async () => { throw new Error(JSON.stringify(await ok('devvy_engine_status', {}))); });
+
+      // The demo of issue #32, as an AI assistant would do it (docs/guide/ai-assistants.md, "Try it").
+      // Read-only by default: a refused write names the command and the setting in one line.
+      const refused = await call('devvy_request_save', { kind: 'folder', name: 'Orders' });
+      assert.strictEqual(refused.isError, true);
+      assert.match(refused.content[0].text, /^[^\n]*Let AI Make Changes[^\n]*devvy\.ai\.write[^\n]*$/);
+      await cfg().update('write', ['requests', 'variables', 'mocks'], vscode.ConfigurationTarget.Global);
+      await cfg().update('allowedTools', ['devvy_run_request'], vscode.ConfigurationTarget.Global);
+      const hub = api.sync();
+      const before = hub.collection.requests.length;
+
+      // 1. "Create an API collection 'Orders' with GET /orders and POST /orders against {{baseUrl}}, and an
+      //    environment 'local' with baseUrl=http://localhost:4000": in the API Collections view at once.
+      const folder = (await until('the first change allowed', () => ok('devvy_request_save', { kind: 'folder', name: 'Orders' }), 15000)).folder;
+      const get = (await ok('devvy_request_save', { name: 'GET /orders', method: 'GET', url: '{{baseUrl}}/orders', folder_id: folder.id })).request;
+      await ok('devvy_request_save', { name: 'POST /orders', method: 'POST', url: '{{baseUrl}}/orders', folder_id: folder.id, body_type: 'json', body: '{"items": [{"sku": "A1"}]}' });
+      await ok('devvy_variable_set', { environment: 'local', key: 'baseUrl', value: 'http://localhost:4000', create_environment: true });
+      assert.strictEqual(hub.collection.requests.length, before + 2, JSON.stringify(hub.collection.requests.map((r) => r.name)));
+      assert.ok(hub.collection.folders.some((f) => f.id === folder.id && f.name === 'Orders'));
+      const tree = api.apiCollectionsTree();
+      const row = tree.getChildren().find((n) => n.kind === 'folder' && n.group.folder?.id === folder.id);
+      assert.ok(row, 'the folder in the API Collections view');
+      assert.deepStrictEqual(tree.getChildren(row).map((n) => n.request.name).sort(), ['GET /orders', 'POST /orders']);
+      const vars = await ok('devvy_variables', {});
+      assert.match(JSON.stringify(vars), /localhost:4000/);
+
+      // 2. "Create a mock for it returning 3 sample orders, and a 400 when the body has no items".
+      const orders = JSON.stringify([1, 2, 3].map((i) => ({ id: i, item: `Order ${i}` })));
+      let mock;
+      try {
+        mock = await ok('devvy_mock_create', { name: 'Orders', routes: [
+          { method: 'GET', path: '/orders', responses: [{ status: 200, body: orders, default: true }] },
+          { method: 'POST', path: '/orders', responses: [
+            { status: 400, body: '{"error": "items are required"}', rules: [{ target: 'body', key: 'items', op: 'missing' }] },
+            { status: 201, body: '{"id": 4}', default: true }] }] });
+      } catch (e) {
+        // An engine whose Mock API has no response rules yet: the same mock without the 400.
+        assert.match(e.message, /no response rules/);
+        mock = await ok('devvy_mock_create', { name: 'Orders', endpoints: [{ method: 'GET', path: '/orders', body: orders }, { method: 'POST', path: '/orders', status: 201, body: '{"id": 4}' }] });
+      }
+
+      // 3. "Run GET /orders against the mock" (allowed above: devvy.ai.allowedTools).
+      const ran = await ok('devvy_run_request', { id: get.id, variables: { baseUrl: mock.url } });
+      assert.strictEqual(ran.status, 200, JSON.stringify(ran));
+      assert.strictEqual(JSON.parse(ran.body).length, 3);
+
+      // 4. "Open the JSON formatter with that response": a Devvy tab with the input filled in.
+      const opened = (await ok('devvy_open_tool', { tool: 'json-formatter', input: ran.body })).opened;
+      const host = api.tool('json-formatter');
+      assert.ok(host, `a tool tab opened: ${JSON.stringify(opened)}`);
+      await host.whenReady();
+      // (The editor shows spaces as non-breaking ones: \s matches both.)
+      await until('the response in the tool', async () => /"item":\s*"Order\s3"/.test(await host.probe()), 30000);
+
+      // 5. "Undo the last change" (Devvy: Undo the AI's Last Change): the mock goes.
+      const undone = await api.ai().undo(1);
+      assert.deepStrictEqual(undone.undone.map((u) => u.summary), ['Created mock API "Orders"'], JSON.stringify(undone));
+      assert.deepStrictEqual((await ok('devvy_mock_list', {})).mocks, []);
+      // And the rest, newest first: the variable, both requests and the folder.
+      const rest = await api.ai().undo(4);
+      assert.strictEqual(rest.undone.length, 4, JSON.stringify(rest));
+      assert.strictEqual(hub.collection.requests.length, before);
+      assert.ok(!hub.collection.folders.some((f) => f.id === folder.id));
+      assert.doesNotMatch(JSON.stringify(await ok('devvy_variables', {})), /localhost:4000/);
+      // Still so once every open view has saved its state again (none puts back the copy from before).
+      await sleep(3000);
+      assert.doesNotMatch(JSON.stringify(await ok('devvy_variables', {})), /localhost:4000/);
+      return `${mock.routes ? 'mock with rules' : 'mock'}; opened ${opened.tab}; undid 5 changes`;
+    } finally {
+      await cfg().update('write', undefined, vscode.ConfigurationTarget.Global);
+      await cfg().update('allowedTools', undefined, vscode.ConfigurationTarget.Global);
       child.kill();
       await until('the engine to stop', async () => !(await api.engine().discover()), 30000).catch(() => undefined);
     }

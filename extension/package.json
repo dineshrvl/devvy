@@ -68,7 +68,9 @@
       { "command": "devvy.whatsNew", "title": "What's New", "category": "Devvy", "icon": "$(megaphone)" },
       { "command": "devvy.ai.connect", "title": "Connect AI Assistants…", "category": "Devvy", "icon": "$(sparkle)" },
       { "command": "devvy.ai.undoConnect", "title": "Undo Connecting AI Assistants", "category": "Devvy" },
-      { "command": "devvy.ai.allowTools", "title": "Choose Which AI Tools May Reach the Network or Run Code…", "category": "Devvy" }
+      { "command": "devvy.ai.allowTools", "title": "Choose Which AI Tools May Reach the Network or Run Code…", "category": "Devvy" },
+      { "command": "devvy.ai.allowChanges", "title": "Let AI Make Changes…", "category": "Devvy", "icon": "$(sparkle)" },
+      { "command": "devvy.ai.undoLast", "title": "Undo the AI's Last Change", "category": "Devvy", "icon": "$(discard)" }
     ],
     "mcpServerDefinitionProviders": [
       { "id": "devvy.tools", "label": "Devvy" }
@@ -279,10 +281,21 @@
         },
         "devvy.ai.allowedTools": {
           "type": "array",
-          "items": { "type": "string", "enum": ["devvy_http_request", "devvy_run_workflow"], "enumDescriptions": ["Send HTTP requests to any address", "Run saved workflows (their steps may run code or shell commands and reach the network)"] },
+          "items": { "type": "string", "enum": ["devvy_http_request", "devvy_run_workflow", "devvy_run_request"], "enumDescriptions": ["Send HTTP requests to any address", "Run saved workflows (their steps may run code or shell commands and reach the network)", "Run saved API requests (reaches the network)"] },
           "uniqueItems": true,
           "default": [],
-          "markdownDescription": "Devvy tools that reach the network or run code, which AI assistants may use. Off unless listed here. The other tools work on this computer only and never reach the network. See [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md)."
+          "markdownDescription": "Devvy tools that reach the network or run code, which AI assistants may use. Off unless listed here. The other tools work on this computer only and never reach the network. Set both lists at once with **Devvy: Let AI Make Changes…**. See [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md)."
+        },
+        "devvy.ai.write": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["requests", "variables", "mocks", "collections", "workflows", "my_tools"],
+            "enumDescriptions": ["API Collections: saved API requests and their folders", "Environments and variables (never secret values: only empty secrets you fill in)", "Mock APIs", "Collections: saved tool tabs and their folders", "Workflows (marked for your review)", "My tools (Tool Builder)"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "What AI assistants may change in Devvy. Read-only unless listed here. Every change can be undone with **Devvy: Undo the AI's Last Change**, deletes need the AI to confirm, and secret values are never shown to the AI. Set it with **Devvy: Let AI Make Changes…**."
         }
       }
     }

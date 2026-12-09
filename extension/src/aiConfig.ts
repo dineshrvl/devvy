@@ -19,7 +19,10 @@ import * as path from 'node:path';
 
 export const ENTRY = 'devvy';
 /** Tools that reach the network or run code: off until the user allows them (backend OPT_IN). */
-export const OPT_IN_TOOLS = ['devvy_http_request', 'devvy_run_workflow'] as const;
+export const OPT_IN_TOOLS = ['devvy_http_request', 'devvy_run_workflow', 'devvy_run_request'] as const;
+/** Parts of the user's data AI tools may change, each off until allowed (backend WRITE_AREAS, devvy.ai.write). */
+export const WRITE_AREAS = ['collections', 'requests', 'variables', 'workflows', 'mocks', 'my_tools'] as const;
+export type WriteArea = (typeof WRITE_AREAS)[number];
 
 export type TargetId = 'cursor' | 'windsurf' | 'antigravity' | 'claude-desktop' | 'claude-code';
 
@@ -91,13 +94,15 @@ export function entryFor(target: Pick<Target, 'typed'>, launcher: string, platfo
 
 // ---------------------------------------------------------------- the user's choices for the engine
 
-export interface AiSettings { enabled: boolean; allow: string[] }
+export interface AiSettings { enabled: boolean; allow: string[]; write?: string[] }
 
 /** <data dir>/ai-tools.json, read by the engine on every call. */
 export const settingsFile = (dataDir: string) => path.join(dataDir, 'ai-tools.json');
 
 export function writeAiSettings(dataDir: string, s: AiSettings): boolean {
-  const body = `${JSON.stringify({ enabled: s.enabled, allow: [...new Set(s.allow.filter((t) => (OPT_IN_TOOLS as readonly string[]).includes(t)))].sort() }, null, 2)}\n`;
+  const allow = [...new Set(s.allow.filter((t) => (OPT_IN_TOOLS as readonly string[]).includes(t)))].sort();
+  const write = [...new Set((s.write ?? []).filter((t) => (WRITE_AREAS as readonly string[]).includes(t)))].sort();
+  const body = `${JSON.stringify({ enabled: s.enabled, allow, write }, null, 2)}\n`;
   const file = settingsFile(dataDir);
   try { if (fs.readFileSync(file, 'utf8') === body) return false; } catch { /* first time */ }
   fs.mkdirSync(dataDir, { recursive: true });

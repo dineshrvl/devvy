@@ -117,19 +117,26 @@ def _poll_blocking(client_id: str, focused: bool, editor: str, wait: float) -> L
         now = time.time()
         c = _clients.get(client_id)
         if not c:
-            c = _clients[client_id] = {"id": client_id, "queue": [], "seen": now, "focused": False, "focused_at": 0.0}
+            c = _clients[client_id] = {"id": client_id, "queue": [], "seen": now, "focused": False, "focused_at": 0.0, "poll": 0}
             # Clients gone for a long time are forgotten.
             for k in [k for k, v in _clients.items() if now - v["seen"] > 3600]:
                 _clients.pop(k, None)
         c.update(seen=now, focused=focused, editor=editor[:60])
         if focused:
             c["focused_at"] = now
-        while not c["queue"]:
+        # A newer poll from the same window replaces this one: the window gave up on it (it aborts its
+        # poll when the engine or its settings change), so jobs handed to it would be lost.
+        c["poll"] += 1
+        mine = c["poll"]
+        _cv.notify_all()
+        while not c["queue"] and c["poll"] == mine:
             left = deadline - time.time()
             if left <= 0:
                 break
             _cv.wait(min(left, 1.0))
             c["seen"] = time.time()
+        if c["poll"] != mine:
+            return []
         jobs, c["queue"][:] = list(c["queue"]), []
         c["seen"] = time.time()
         return jobs

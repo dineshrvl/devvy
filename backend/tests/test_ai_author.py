@@ -464,6 +464,35 @@ def test_the_host_channel_is_for_the_extension_only(env):
     assert c.post("/api/ai/host/reply", json={"client": "abcdefgh12", "id": "nope", "ok": True}, headers=HDR).status_code == 404
 
 
+def test_a_newer_poll_replaces_an_abandoned_one():
+    # The extension aborts its poll when the engine or its settings change, and polls again at once.
+    # A job must go to the new poll, not to the abandoned one whose answer nobody reads.
+    ai_host.reset_for_tests()
+    got = {}
+    old = threading.Thread(target=lambda: got.setdefault("old", ai_host._poll_blocking("window-123", True, "Code", 5)))
+    old.start()
+    time.sleep(0.2)
+    new = threading.Thread(target=lambda: got.setdefault("new", ai_host._poll_blocking("window-123", True, "Code", 5)))
+    new.start()
+    old.join(3)
+    assert got.get("old") == [], "the older poll returns at once, with nothing"
+    caller = threading.Thread(target=lambda: got.setdefault("call", _call_quietly()))
+    caller.start()
+    new.join(3)
+    assert [j["action"] for j in got["new"]] == ["status"]
+    assert ai_host._reply("window-123", got["new"][0]["id"], True, {"fine": True}, None)
+    caller.join(3)
+    assert got["call"] == {"fine": True}
+    ai_host.reset_for_tests()
+
+
+def _call_quietly():
+    try:
+        return ai_host._call_blocking("status", {}, 3)
+    except Exception as e:  # pragma: no cover - shown by the assert
+        return repr(e)
+
+
 def test_run_saved_request_is_opt_in_and_never_fills_secrets(env, host):
     c, tmp = env
     host.records("variables")[("env", "e1")] = {"id": "e1", "name": "local", "active": True}

@@ -1,12 +1,32 @@
 # AI assistants: let the AI in your editor use Devvy's tools
 
 AI agents in your editor can call Devvy's tools: format and convert data, turn a Word file into a
-PDF, read a PDF, convert an image, create a mock API, or run one of your workflows. Devvy offers
-its tools through **MCP** (the Model Context Protocol), which VS Code (Copilot agent mode), Cursor,
-Windsurf, Antigravity, Claude Desktop and Claude Code all understand.
+PDF, read a PDF, convert an image, create a mock API, or run one of your workflows. When you allow
+it, they can also build things in Devvy for you (saved API requests, environments, mocks,
+workflows, your own tools) and open them in Devvy tabs in VS Code. Devvy offers its tools through
+**MCP** (the Model Context Protocol), which VS Code (Copilot agent mode), Cursor, Windsurf,
+Antigravity, Claude Desktop and Claude Code all understand.
 
 Everything runs on your own computer, in Devvy's engine. You need the engine set up once: in VS
 Code run **Devvy: Set up the engine** (the desktop app has it already).
+
+## Try it
+
+In VS Code, open the Chat view in agent mode (or Cursor or Claude Code, connected as below, with VS
+Code open). Run **Devvy: Let AI Make Changes…** once and tick *API Collections*, *Environments and
+variables*, *Mock APIs* and *Run your saved API requests*. Then ask, one at a time:
+
+1. *Create an API collection "Orders" with GET /orders and POST /orders against {{baseUrl}}, and an
+   environment "local" with baseUrl=http://localhost:4000.*
+   The folder and both requests appear in the **API Collections** view as they are saved.
+2. *Create a mock for it returning 3 sample orders, and a 400 when the body has no items.*
+3. *Run GET /orders against the mock.*
+4. *Open the JSON formatter with that response.* A Devvy tab opens with the response in it.
+5. *Undo the last change.* (Or run **Devvy: Undo the AI's Last Change** yourself.)
+
+Without step zero, the first change is refused with one line telling the AI (and you) which
+command to run and what to tick. The 400 rule in step 2 needs a Devvy engine whose Mock API has
+response rules; with an older one the tool says so, and the AI can make the mock without it.
 
 ## Connect your editor
 
@@ -78,10 +98,38 @@ Good to know:
 | `devvy_convert_document` | Word, PowerPoint, Excel or OpenDocument to PDF (LibreOffice). | read-only |
 | `devvy_pdf_text` | The text of a PDF, page by page. | read-only |
 | `devvy_image_convert` | Convert, compress or resize an image (PNG, JPEG, WebP, AVIF, GIF; reads HEIC too). | read-only |
-| `devvy_mock_list`, `devvy_mock_create`, `devvy_mock_delete` | Your local [mock APIs](mock-api.md). | delete is marked destructive |
-| `devvy_collections` | Your saved Collections, with passwords, tokens, keys and cookies hidden. | read-only |
+| `devvy_mock_list` | Your local [mock APIs](mock-api.md). | read-only |
+| `devvy_collections`, `devvy_requests`, `devvy_variables`, `devvy_workflows`, `devvy_my_tools` | Read your Collections, saved API requests, environments, workflows and My tools. Passwords, tokens, keys, cookies and secret variable values are never shown. | read-only |
 | `devvy_http_request` | Sends an HTTP request from your computer. | **off** until you allow it |
+| `devvy_run_request` | Sends one of your saved API requests, with your environment's variables (never secret ones). | **off** until you allow it |
 | `devvy_run_workflow` | Runs one of your saved [workflows](workflows.md), or lists them. | **off** until you allow it |
+| `devvy_engine_status` | The engine's version and whether VS Code is connected to it. | read-only |
+
+### Building things in Devvy
+
+Each of these is **off until you allow its area** (see [Safety](#safety)), and every change can be
+undone.
+
+| Tool | What it does | Area |
+|---|---|---|
+| `devvy_request_save`, `devvy_request_delete` | Saved API requests and their folders, as the API Client keeps them ({{variables}} for credentials; no scripts). | API Collections (`requests`) |
+| `devvy_variable_set`, `devvy_variable_delete` | Environments and plain variables. For a credential the AI can only add an **empty secret** for you to fill in. | Environments (`variables`) |
+| `devvy_mock_create`, `devvy_mock_update`, `devvy_mock_delete` | Mock APIs: endpoints, or routes with response rules when your engine has them. | Mock APIs (`mocks`) |
+| `devvy_collection_save`, `devvy_collection_delete` | Collections: collections, folders and saved tool tabs. | Collections (`collections`) |
+| `devvy_workflow_save`, `devvy_workflow_delete` | Workflows, checked against the workflow format (known step kinds, connected steps, no loops) and marked for your review. | Workflows (`workflows`) |
+| `devvy_my_tool_save`, `devvy_my_tool_delete` | Your own tools (Tool Builder): script, HTTP and web-app tools. Their permissions (secrets, network) stay yours to give. | My tools (`my_tools`) |
+| `devvy_undo_last` | Undoes the AI's last change (or the last few), newest first. | always on |
+
+### Showing things in VS Code
+
+| Tool | What it does |
+|---|---|
+| `devvy_open_tool` | Opens a Devvy tool in a VS Code tab with its inputs and options filled in (it does not run it). |
+| `devvy_open_saved` | Opens a saved Collections item, a saved API request or a workflow in its Devvy tab. |
+| `devvy_show_result` | Shows text in a new editor tab, a file Devvy's tools made, or text in a Devvy tool. |
+
+These need VS Code open with the Devvy extension: the AI in Cursor or Claude Code opens the tabs in
+the VS Code window you used last.
 
 "Read-only" tools only read the files you name and write new files into Devvy's output folder
 (`<data folder>/ai-output/`, cleared after a week). Each tool tells the editor whether it is
@@ -95,10 +143,33 @@ Some catalogue tools are not offered: picture, video and design tools that need 
 - **Your computer only.** The tools are served by the engine on `127.0.0.1` and need the engine
   key. Web pages are refused even with the key, and so are websites you connected with
   [Use Devvy on this computer](web-app-local.md). The public Devvy server never offers them.
-- **Off until you allow:** tools that reach the network or run code. Run **Devvy: Choose Which AI
-  Tools May Reach the Network or Run Code…**, or set `devvy.ai.allowedTools` in VS Code's settings
-  (`devvy_http_request`, `devvy_run_workflow`). Your editor still asks before each use unless you
-  tell it not to.
+- **Read-only until you allow changes.** Run **Devvy: Let AI Make Changes…**: one list where you
+  tick what AI assistants may change (API Collections, environments and variables, mock APIs,
+  Collections, workflows, My tools: the setting `devvy.ai.write`) and which tools that reach the
+  network or run code they may use (`devvy_http_request`, `devvy_run_request`,
+  `devvy_run_workflow`: the setting `devvy.ai.allowedTools`). A refused change says, in one line,
+  which command to run and what to tick. Your editor still asks before each use unless you tell it
+  not to.
+- **Every change can be undone.** Each change is kept in a short undo list
+  (`<data folder>/ai-undo.json`, the last 50). **Devvy: Undo the AI's Last Change** shows what it
+  will undo and asks first; the AI can also call `devvy_undo_last`. A record you changed yourself
+  since is left as it is, and the undo says so.
+- **Deletes ask.** Delete tools are marked destructive, so editors ask you, and they only run with
+  `confirm: true`.
+- **Changes go where the app keeps them.** With VS Code open, changes go through the Devvy
+  extension, the same way the Devvy views save them, so every open view and the sidebar update at
+  once. Without VS Code, the engine changes only what it keeps itself (Collections, workflows,
+  mocks); saved API requests, variables and My tools then wait for VS Code, rather than being
+  written behind the app's back.
+- **How the engine reaches VS Code.** The extension asks the engine for work (a long-held request
+  to `/api/ai/host/poll` with the engine key) and posts each answer back. Nothing listens in the
+  extension, web pages and Devvy's own views are refused, and the tools are listed once: as MCP
+  tools, not again as VS Code language model tools.
+- **Secrets stay yours.** Secret variable values are never shown to the AI or set by it: it can only
+  add an empty secret for you to fill in, and cannot change or remove one that holds a value. Your
+  own tools' and workflows' permissions to use secrets or the network are never shown or changed.
+- **Checked.** Every argument is checked against the tool's schema, and workflows against the
+  workflow format, before anything is written.
 - **Catalogue tools have no network.** `devvy_run_tool` runs tools with no internet access and no
   access to Devvy's shell, code, SSH, request proxy, saved data or secrets; with Node.js 20 or later
   it also cannot start programs or write outside its output folder.
@@ -118,3 +189,8 @@ Some catalogue tools are not offered: picture, video and design tools that need 
   its catalogue tools with it.
 - **The editor shows the server but no tools**: restart the editor after connecting. In Cursor,
   the MCP log is in the Output panel (MCP Logs).
+- **"VS Code with the Devvy extension is not open"**: the tools that open tabs, and changes to
+  saved API requests, variables and My tools, need a VS Code window with Devvy open, using the same
+  engine.
+- **A newly allowed tool does not show**: VS Code reads the tool list again by itself; other
+  editors are told the list changed, and some need their MCP servers reloaded.

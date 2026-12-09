@@ -222,9 +222,17 @@ class EngineOwner(Owner):
         def go(con):
             t = float(updated or _ms())
             for op in ops:
-                cur = con.execute("SELECT updated FROM devvy_app_store WHERE ns = 'wf.workflows' AND key = ?", (op["id"],)).fetchone()
+                cur = con.execute("SELECT updated, value FROM devvy_app_store WHERE ns = 'wf.workflows' AND key = ?", (op["id"],)).fetchone()
                 stamp = max(t, (cur[0] + 1) if cur else 0)
-                text = None if op["value"] is None else json.dumps(op["value"], separators=(",", ":"))
+                value = op["value"]
+                if value is not None and "allowSecrets" not in value and cur and cur[1]:
+                    # The user's own grant stays (VS Code's copy leaves it out of what the AI reads).
+                    try:
+                        if json.loads(cur[1]).get("allowSecrets") is True:
+                            value = {**value, "allowSecrets": True}
+                    except (ValueError, AttributeError):
+                        pass
+                text = None if value is None else json.dumps(value, separators=(",", ":"))
                 con.execute("""INSERT INTO devvy_app_store (ns, key, value, updated, deleted) VALUES ('wf.workflows', ?, ?, ?, ?)
                                ON CONFLICT(ns, key) DO UPDATE SET value=excluded.value, updated=excluded.updated, deleted=excluded.deleted""",
                             (op["id"], text, stamp, 1 if text is None else 0))
@@ -340,8 +348,8 @@ _journal_lock = asyncio.Lock()
 async def change(tool_name: str, area: str, summary: str, ops: List[Op]) -> Dict[str, Any]:
     """Write `ops` through the area's owner and record an undo entry. Returns {records, undo_id}."""
     if area not in M.read_settings()["write"]:
-        raise ToolFailure(f'The user has not allowed AI assistants to change {AREAS[area]}. In VS Code they can add "{area}" to the '
-                          f"setting devvy.ai.write (Devvy: Choose What AI Assistants May Change...).")
+        raise ToolFailure(f'Changing {AREAS[area]} is off until the user allows it: in VS Code run "{M.ALLOW_COMMAND}" and tick "{area}" '
+                          f"(setting devvy.ai.write).")
     for op in ops:
         if op["value"] is not None:
             _size(op["value"], f"The {op['kind']}")

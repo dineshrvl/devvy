@@ -240,6 +240,14 @@ async function exchange(r: Remote): Promise<StoreItem[]> {
   return applied;
 }
 
+/**
+ * Take the editor's newer items now: it says its file changed (an AI tool wrote workflows there,
+ * extension/src/aiRecords.ts). Returns what changed here; nothing when the editor is not connected.
+ */
+export async function pullEditor(): Promise<StoreItem[]> {
+  return editor.connected ? exchange(editor) : [];
+}
+
 function scheduleRetry(r: Remote) {
   if (r.retry || !r.started) return;
   r.retry = setTimeout(async () => {
