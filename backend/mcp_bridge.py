@@ -8,6 +8,10 @@ from engine.json at run time, every time the engine changes, so the editors' set
 When no engine runs, it starts one for as long as it lives (`--owner mcp --parent-pid <this>`); the
 desktop app and VS Code then use that engine, as they do each other's.
 
+When the user changes which AI tools are allowed (<data dir>/ai-tools.json), it tells the editor
+(notifications/tools/list_changed, and listChanged in its initialize answer), so a tool the user just
+allowed appears without restarting the editor.
+
 Standard library only: this runs before (and without) the server's packages are imported.
 """
 from __future__ import annotations
@@ -34,7 +38,7 @@ def log(msg: str) -> None:
 
 class Bridge:
     def __init__(self, engine_cmd: List[str], read_info: Callable[[], Optional[dict]], answers: Callable[[str], bool],
-                 out=None, start_engine: bool = True):
+                 out=None, start_engine: bool = True, settings_file: Optional[str] = None):
         self.engine_cmd = engine_cmd
         self.read_info = read_info
         self.answers = answers
@@ -44,6 +48,8 @@ class Bridge:
         self.child: Optional[subprocess.Popen] = None
         self.lock = threading.Lock()       # finding or starting the engine
         self.write_lock = threading.Lock()  # one line at a time on stdout
+        self.settings_file = settings_file
+        self.initialized = False
 
     # ---- the engine ----
 
@@ -127,6 +133,11 @@ class Bridge:
         except ValueError:
             reply = None
         if isinstance(reply, (dict, list)) and (status == 200 or "jsonrpc" in (reply if isinstance(reply, dict) else {})):
+            if self.settings_file and isinstance(msg, dict) and msg.get("method") == "initialize" and isinstance(reply, dict):
+                tools = ((reply.get("result") or {}).get("capabilities") or {}).get("tools")
+                if isinstance(tools, dict):
+                    tools["listChanged"] = True
+                    self.initialized = True
             return self.write(reply)
         if id_ is not None:
             detail = reply.get("detail") if isinstance(reply, dict) else None
@@ -138,8 +149,28 @@ class Bridge:
             self.out.write(data)
             self.out.flush()
 
+    def _stamp(self):
+        try:
+            st = os.stat(self.settings_file)
+            return (st.st_mtime_ns, st.st_size)
+        except (OSError, TypeError):
+            return None
+
+    def watch_settings(self, every: float = 2.0, stop: Optional[threading.Event] = None) -> None:
+        """Tell the editor when the allowed tools change (ai-tools.json is rewritten by the apps)."""
+        last = self._stamp()
+        stop = stop or threading.Event()
+        while not stop.wait(every):
+            now = self._stamp()
+            if now != last:
+                last = now
+                if self.initialized:
+                    self.write({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+
     def serve(self, stdin=None) -> int:
         stdin = stdin or sys.stdin.buffer
+        if self.settings_file:
+            threading.Thread(target=self.watch_settings, daemon=True).start()
         threads = []
         for line in iter(stdin.readline, b""):
             line = line.strip()
@@ -157,5 +188,5 @@ class Bridge:
         return 0
 
 
-def main(engine_cmd: List[str], read_info, answers) -> int:
-    return Bridge(engine_cmd, read_info, answers).serve()
+def main(engine_cmd: List[str], read_info, answers, settings_file: Optional[str] = None) -> int:
+    return Bridge(engine_cmd, read_info, answers, settings_file=settings_file).serve()

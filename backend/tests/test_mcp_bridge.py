@@ -85,3 +85,25 @@ def test_bridge_reports_a_missing_engine_as_a_json_rpc_error():
     assert replies[0]["id"] == 7 and "not running" in replies[0]["error"]["message"]
     assert replies[1]["error"]["code"] == -32700
     assert len(replies) == 2
+
+
+def test_bridge_tells_the_editor_when_the_allowed_tools_change(tmp_path):
+    import threading
+    out = _Out()
+    settings = tmp_path / "ai-tools.json"
+    settings.write_text('{"allow": []}')
+    b = mcp_bridge.Bridge([], read_info=lambda: {"url": "http://127.0.0.1:9", "key": "k"}, answers=lambda u: True, out=out,
+                          start_engine=False, settings_file=str(settings))
+    init = {"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {"tools": {"listChanged": False}}}}
+    b.post = lambda body, info: (200, json.dumps(init).encode())
+    b.handle(b'{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}')
+    assert json.loads(out.data.splitlines()[0])["result"]["capabilities"]["tools"]["listChanged"] is True
+    stop = threading.Event()
+    threading.Thread(target=b.watch_settings, args=(0.05, stop), daemon=True).start()
+    time.sleep(0.2)
+    settings.write_text('{"allow": ["devvy_run_request"], "write": ["requests"]}')
+    deadline = time.time() + 5
+    while b"list_changed" not in out.data and time.time() < deadline:
+        time.sleep(0.05)
+    stop.set()
+    assert json.loads(out.data.splitlines()[-1]) == {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}

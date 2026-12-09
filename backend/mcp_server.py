@@ -66,7 +66,12 @@ OUTPUT_KEEP_S = 7 * 24 * 3600
 OPT_IN: Dict[str, str] = {
     "devvy_http_request": "sends HTTP requests to any address",
     "devvy_run_workflow": "runs a saved workflow, whose steps may run code or shell commands and reach the network",
+    "devvy_run_request": "sends one of the user's saved API requests",
 }
+# Areas of the user's data AI tools may change, each off until allowed (devvy.ai.write; ai_author.py).
+WRITE_AREAS = ("collections", "requests", "variables", "workflows", "mocks", "my_tools")
+# What the user runs in VS Code to allow them (extension/src/aiTools.ts).
+ALLOW_COMMAND = "Devvy: Let AI Make Changes…"
 
 _SECRET_KEY = re.compile(r"pass(word|phrase)?|secret|token|api[-_]?key|apikey|^auth$|authoriz|cookie|private[-_]?key|credential|session|signature|client[-_]?cert", re.I)
 _BEARER = re.compile(r"\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{6,}", re.I)
@@ -94,7 +99,8 @@ def settings_path() -> Path:
 
 
 def read_settings() -> Dict[str, Any]:
-    """{"enabled": bool, "allow": [tool names]}: missing or unreadable means on, nothing opted in."""
+    """{"enabled": bool, "allow": [tool names], "write": [areas]}: missing or unreadable means on,
+    nothing opted in, nothing writable."""
     try:
         raw = json.loads(settings_path().read_text("utf-8"))
     except (OSError, ValueError):
@@ -102,7 +108,9 @@ def read_settings() -> Dict[str, Any]:
     if not isinstance(raw, dict):
         raw = {}
     allow = raw.get("allow") if isinstance(raw.get("allow"), list) else []
-    return {"enabled": raw.get("enabled") is not False, "allow": sorted({a for a in allow if isinstance(a, str) and a in OPT_IN})}
+    write = raw.get("write") if isinstance(raw.get("write"), list) else []
+    return {"enabled": raw.get("enabled") is not False, "allow": sorted({a for a in allow if isinstance(a, str) and a in OPT_IN}),
+            "write": sorted({w for w in write if isinstance(w, str) and w in WRITE_AREAS})}
 
 
 def tool_allowed(name: str, settings: Optional[Dict[str, Any]] = None) -> bool:
@@ -324,7 +332,9 @@ TOOLS: Dict[str, Dict[str, Any]] = {}
 
 
 def tool(name: str, title: str, description: str, schema: Dict[str, Any], *, read_only: bool = False,
-         destructive: bool = False, open_world: bool = False, idempotent: bool = False):
+         destructive: bool = False, open_world: bool = False, idempotent: bool = False, area: Optional[str] = None):
+    """`area`: the part of the user's data the tool changes, off until allowed (WRITE_AREAS). Tools whose
+    description says so through ai_author._area_note get it from there."""
     def wrap(fn: Handler) -> Handler:
         TOOLS[name] = {
             "name": name, "title": title, "description": description,
@@ -332,9 +342,15 @@ def tool(name: str, title: str, description: str, schema: Dict[str, Any], *, rea
             "annotations": {"title": title, "readOnlyHint": read_only, "destructiveHint": destructive,
                             "idempotentHint": idempotent, "openWorldHint": open_world},
             "handler": fn,
+            "area": area or _area_of(description),
         }
         return fn
     return wrap
+
+
+def _area_of(description: str) -> Optional[str]:
+    m = re.search(r'off until the user allows "([a-z_]+)" in devvy\.ai\.write', description)
+    return m.group(1) if m else None
 
 
 def _str(maxlen: int = MAX_TEXT, **kw) -> Dict[str, Any]:
@@ -489,7 +505,10 @@ def _mock_view(m: Dict[str, Any]) -> Dict[str, Any]:
     base = os.environ.get("DEVVY_ENGINE_URL", "http://127.0.0.1:<engine port>")
     return {"id": m["id"], "name": m.get("name"), "enabled": m.get("enabled"), "expired": m.get("expired"),
             "expires_at": m.get("expires_at"), "url": f"{base}{m.get('path')}",
-            "endpoints": [{k: e.get(k) for k in ("method", "path", "status", "content_type", "delay_ms", "note")} for e in m.get("endpoints", [])]}
+            "endpoints": [{k: e.get(k) for k in ("method", "path", "status", "content_type", "delay_ms", "note")} for e in m.get("endpoints", [])],
+            **({"routes": [{"method": r.get("method"), "path": r.get("path"), "mode": r.get("mode"),
+                            "responses": [{k: x.get(k) for k in ("status", "default", "logic", "rules")} for x in r.get("responses", [])]}
+                           for r in m["routes"]]} if m.get("routes") else {})}
 
 
 ENDPOINT_SCHEMA = {"type": "object", "additionalProperties": False, "properties": {
@@ -503,6 +522,25 @@ ENDPOINT_SCHEMA = {"type": "object", "additionalProperties": False, "properties"
     "note": _str(200),
 }, "required": ["path"]}
 
+# A route with several responses chosen by rules, for engines whose Mock API has them (mockapi/core.py
+# version 2). Checked here for shape only; the Mock API checks the rest and says what is wrong.
+RULE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["target", "op"], "properties": {
+    "target": {"type": "string", "enum": ["query", "header", "cookie", "param", "body", "method"]},
+    "key": _str(200, description="Name, or for body a JSON path such as items or items[0].id."),
+    "op": {"type": "string", "enum": ["equals", "not_equals", "contains", "regex", "exists", "missing"]},
+    "value": _str(1000)}}
+ROUTE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["path", "responses"], "properties": {
+    "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "ANY"], "default": "GET"},
+    "path": _str(300), "enabled": {"type": "boolean"}, "note": _str(200),
+    "mode": {"type": "string", "enum": ["rules", "sequential", "random"], "default": "rules"},
+    "responses": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "object", "additionalProperties": False, "properties": {
+        "name": _str(120), "status": {"type": "integer", "minimum": 200, "maximum": 599},
+        "content_type": {"type": "string", "enum": ["json", "text", "xml"]}, "headers": {"type": "object", "additionalProperties": _str(2000)},
+        "body": _str(1024 * 1024), "delay_ms": {"type": "integer", "minimum": 0, "maximum": 30000},
+        "default": {"type": "boolean", "description": "Answers when no other response's rules match."},
+        "logic": {"type": "string", "enum": ["and", "or"]}, "rules": {"type": "array", "maxItems": 20, "items": RULE_SCHEMA}}}},
+}}
+
 
 @tool("devvy_mock_list", "List mock APIs",
       "List the local mock APIs in Devvy (fake HTTP endpoints served on this computer), with each "
@@ -515,28 +553,37 @@ async def mock_list(a: Dict[str, Any]) -> Any:
 @tool("devvy_mock_create", "Create a mock API",
       "Create a local mock API: fake HTTP endpoints that answer on this computer (127.0.0.1 only) with "
       "the status and body you give, so an app can be built or tested before the real API exists. "
-      "Returns the mock's base URL; call <url><endpoint path>. It shows in Devvy's Mock API screen.",
+      "Returns the mock's base URL; call <url><endpoint path>. It shows in Devvy's Mock API screen. Give `endpoints` "
+      "(one response each), or `routes` when the engine's Mock API has response rules (for example a 400 when the body "
+      "has no items): each route {method, path, mode, responses: [{status, body, default, logic, rules: [{target, key, "
+      "op, value}]}]}. Undo with devvy_undo_last.",
       {"properties": {
           "name": _str(120, description="A name for the mock."),
           "endpoints": {"type": "array", "items": ENDPOINT_SCHEMA, "minItems": 1, "maxItems": 50},
+          "routes": {"type": "array", "items": ROUTE_SCHEMA, "minItems": 1, "maxItems": 50},
           "expires_in_hours": {"type": "number", "minimum": 0, "maximum": 8760, "description": "Stop answering after this long (default: never)."},
-      }, "required": ["name", "endpoints"]})
+      }, "required": ["name"]}, area="mocks")
 async def mock_create(a: Dict[str, Any]) -> Any:
-    body: Dict[str, Any] = {"name": a["name"], "endpoints": a["endpoints"], "enabled": True}
+    import ai_author
+    if not a.get("endpoints") and not a.get("routes"):
+        raise ToolFailure("Give endpoints (or routes).")
+    body: Dict[str, Any] = {"name": a["name"], "enabled": True, **{k: a[k] for k in ("endpoints", "routes") if a.get(k)}}
     if a.get("expires_in_hours"):
         from datetime import datetime, timedelta, timezone
         body["expires_at"] = (datetime.now(timezone.utc) + timedelta(hours=float(a["expires_in_hours"]))).isoformat()
-    r = await engine_call("POST", "/api/studio/mock/_manage/mocks", json=body)
-    return _mock_view(r.json())
+    return await ai_author.mock_create_recorded(body)
 
 
 @tool("devvy_mock_delete", "Delete a mock API",
-      "Delete one local mock API by its id (from devvy_mock_list). Programs calling it then get 404.",
-      {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{20}$"}}, "required": ["id"]},
-      destructive=True, idempotent=True)
+      "Delete one local mock API by its id (from devvy_mock_list). Programs calling it then get 404. Needs confirm: true.",
+      {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{20}$"},
+                      "confirm": {"type": "boolean", "description": "Must be true: the user agreed to delete it."}},
+       "required": ["id", "confirm"]}, destructive=True, idempotent=True, area="mocks")
 async def mock_delete(a: Dict[str, Any]) -> Any:
-    await engine_call("DELETE", f"/api/studio/mock/_manage/mocks/{a['id']}")
-    return {"deleted": a["id"]}
+    import ai_author
+    if a.get("confirm") is not True:
+        raise ToolFailure("Deleting needs confirm: true. Ask the user first, then call again with confirm: true.")
+    return await ai_author.mock_delete_recorded(a["id"])
 
 
 @tool("devvy_collections", "Read saved Collections",
@@ -546,18 +593,9 @@ async def mock_delete(a: Dict[str, Any]) -> Any:
       "cookies are hidden.",
       {"properties": {"collection_id": _str(100, pattern=ID_PATTERN), "item_id": _str(100, pattern=ID_PATTERN)}}, read_only=True, idempotent=True)
 async def collections(a: Dict[str, Any]) -> Any:
-    if a.get("item_id"):
-        r = await engine_call("GET", f"/api/saved-items/{a['item_id']}")
-        return redact(r.json())
-    if a.get("collection_id"):
-        cid = a["collection_id"]
-        folders = (await engine_call("GET", f"/api/folders/list/{cid}")).json().get("folders", [])
-        items = (await engine_call("GET", f"/api/saved-items/list/{cid}")).json()
-        items = items.get("items", items.get("saved_items", [])) if isinstance(items, dict) else items
-        return {"folders": [{k: f.get(k) for k in ("id", "name", "parent_folder_id")} for f in folders],
-                "items": [{k: i.get(k) for k in ("id", "name", "tool_id", "folder_id", "description")} for i in items]}
-    r = await engine_call("GET", "/api/collections/list")
-    return {"collections": [{k: c.get(k) for k in ("id", "name", "description", "created_at")} for c in r.json().get("collections", [])]}
+    # What the user sees: VS Code's Collections view when the extension is connected, else the engine's.
+    import ai_author
+    return await ai_author.read_collections(a)
 
 
 @tool("devvy_http_request", "Send an HTTP request",
@@ -667,6 +705,10 @@ def check(schema: Dict[str, Any], value: Any, where: str = "arguments") -> None:
     """The subset of JSON Schema the tools above use: type, enum, required, properties,
     additionalProperties, items, min/max, minLength/maxLength, minItems/maxItems, pattern."""
     t = schema.get("type")
+    if isinstance(t, list):  # ["string", "null"]: null, or the first type
+        if value is None and "null" in t:
+            return
+        t = next(x for x in t if x != "null")
     if t:
         py = _TYPES[t]
         if isinstance(value, bool) and t in ("integer", "number"):
@@ -697,6 +739,8 @@ def check(schema: Dict[str, Any], value: Any, where: str = "arguments") -> None:
                 check(schema["items"], v, f"{where}[{i}]")
     if isinstance(value, dict):
         props = schema.get("properties", {})
+        if len(value) > schema.get("maxProperties", 1000):
+            raise ToolFailure(f"{where} has too many entries (at most {schema.get('maxProperties', 1000)}).")
         for k in schema.get("required", []):
             if k not in value:
                 raise ToolFailure(f"{where}.{k} is required." if where != "arguments" else f'"{k}" is required.')
@@ -734,13 +778,16 @@ def _version() -> str:
 INSTRUCTIONS = (
     "Devvy's developer and office tools, running on this computer. Use devvy_list_tools to find a tool "
     "(formatters, converters, encoders, CSV/JSON/Excel/Word/PDF tools...) and devvy_run_tool to run it. "
-    "File arguments are absolute paths; files Devvy makes are saved in its output folder and returned as paths."
+    "File arguments are absolute paths; files Devvy makes are saved in its output folder and returned as paths. "
+    "Where the user allowed it you can also change their Devvy data (saved API requests, environments and variables, "
+    "collections, workflows, mock APIs, My tools), open Devvy tabs in VS Code (devvy_open_tool, devvy_show_result) and "
+    "undo your changes (devvy_undo_last). Never ask for or write secret values: add an empty secret variable for the user to fill in."
 )
 
 
 def listed_tools(settings: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     s = settings or read_settings()
-    return [{k: v for k, v in t.items() if k != "handler"} for name, t in TOOLS.items() if tool_allowed(name, s)]
+    return [{k: v for k, v in t.items() if k not in ("handler", "area")} for name, t in TOOLS.items() if tool_allowed(name, s)]
 
 
 async def call_tool(name: str, args: Any) -> Dict[str, Any]:
@@ -752,8 +799,10 @@ async def call_tool(name: str, args: Any) -> Dict[str, Any]:
     if not s["enabled"]:
         return _tool_error("Devvy's AI tools are turned off. Turn them on in Devvy's settings (devvy.ai.enabled).")
     if not tool_allowed(name, s):
-        return _tool_error(f"{name} {OPT_IN[name]}, so it is off until the user allows it: in VS Code, add it to the "
-                           f"setting devvy.ai.allowedTools (Devvy: Connect AI assistants...).")
+        return _tool_error(f'{name} {OPT_IN[name]}, so it is off until the user allows it: in VS Code run "{ALLOW_COMMAND}" (setting devvy.ai.allowedTools).')
+    area = t.get("area")
+    if area and area not in s["write"]:
+        return _tool_error(f'Changing {area.replace("_", " ")} is off until the user allows it: in VS Code run "{ALLOW_COMMAND}" and tick "{area}" (setting devvy.ai.write).')
     if args is None:
         args = {}
     try:
@@ -856,5 +905,12 @@ def install(app: FastAPI, target: Any = None) -> bool:
     if not enabled_here():
         return False
     _state["app"] = target or app
+    _state.setdefault("started", time.time())
     app.add_api_route(PATH, _endpoint, methods=["POST", "GET", "DELETE"], include_in_schema=False)
+    import ai_host
+    ai_host.install(app)
     return True
+
+
+# Part 2: authoring and control (issue #32, ai_author.py). Registers its tools into TOOLS.
+import ai_author  # noqa: E402,F401
