@@ -100,7 +100,7 @@ describe('edition shell', () => {
     const heads = [...el.querySelectorAll('.eyebrow')].map((x) => x.textContent);
     expect(heads).toEqual(['Tools']);
     expect(el.textContent).toContain('Sheets & Office');
-    expect(el.textContent).toContain('Fancy Text');
+    expect(el.textContent).toContain('Text Studio'); // Fancy Text and friends, under their studio
     expect(el.textContent).not.toContain('Tidy Lines');
   });
 

@@ -11,6 +11,7 @@ import { findEntry, listedTools } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { ENGINEERING_GROUPS, INDUSTRIES, PINNED_MAX, TEAMS, engineeringGroupsOf, groupName, inAudience, pinnedOf, starterOf, audienceDef } from '~/core/audiences';
 import { useStore } from '~/state/store';
+import { groupIntoStudios, studiosByCategory, type StudioView } from '~/core/nav';
 import { ToolsPane } from './ToolsPane';
 
 let root: Root | null = null, host: HTMLDivElement;
@@ -31,6 +32,7 @@ function rows(): string[] {
   const out: string[] = [];
   const walk = (el: Element, depth: number) => {
     for (const c of el.children) {
+      if (c.matches('[data-studio-row]')) { out.push(`${'  '.repeat(depth)}${c.querySelector('button span.truncate')?.textContent}`); continue; }
       const head = c.querySelector(':scope > button[aria-expanded]');
       if (head) {
         out.push(`${'  '.repeat(depth)}${head.getAttribute('aria-expanded') === 'true' ? 'v' : '>'} ${head.querySelector('span.text-left')?.textContent} ${head.querySelector('.font-mono')?.textContent}`);
@@ -43,22 +45,27 @@ function rows(): string[] {
   walk(host.querySelector('[data-testid="tools-list"]')!, 0);
   return out;
 }
-const n = (list: Tool[]) => list.reduce((k, t) => k + Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0)), 0);
 const byName = (a: Tool, b: Tool) => a.name.localeCompare(b.name);
-/** The list as it was drawn before teams and industries: category folders in order, Developer open. */
+/** A row's name: the studio's, or the one screen's when the studio shows a single screen. */
+const rowName = (v: StudioView) => v.single ? (v.single.slug === v.single.tool.id ? v.single.tool.name : v.single.name) : v.studio.name;
+/** The rows a list of screens shows: each screen's studio (by name), then screens no studio owns. */
+const studioNames = (list: Tool[]) => { const g = groupIntoStudios(list); return [...g.studios.map(rowName), ...g.loose.map((t) => t.name)]; };
+const n = (list: Tool[]) => studioNames(list).length;
+/** The list by category: category folders in order, each listing its studios, then loose screens. */
 function legacy(open: string[]): string[] {
   const out: string[] = [];
+  const by = studiosByCategory(listedTools());
   for (const c of CATEGORIES) {
-    const list = listedTools().filter((t) => t.category === c.id).sort(byName);
-    if (!list.length) continue;
-    out.push(`${open.includes(c.id) ? 'v' : '>'} ${c.name} ${n(list)}`);
-    if (open.includes(c.id)) for (const t of list) out.push(`  ${t.name}`);
+    const g = by.get(c.id);
+    if (!g || !(g.studios.length + g.loose.length)) continue;
+    out.push(`${open.includes(c.id) ? 'v' : '>'} ${c.name} ${g.studios.length + g.loose.length}`);
+    if (open.includes(c.id)) for (const name of [...g.studios.map(rowName), ...g.loose.map((t) => t.name)]) out.push(`  ${name}`);
   }
   return out;
 }
 
 describe('Tools list, grouped by category (the default)', () => {
-  it('lists exactly what it did before, folder by folder and row by row', async () => {
+  it('lists categories, then studios, folder by folder and row by row', async () => {
     await mount();
     expect(useStore.getState().groupBy).toBe('category');
     expect(rows()).toEqual(legacy(['developer']));
@@ -87,11 +94,11 @@ describe('Tools list, grouped by team or industry', () => {
     expect(shown.filter((l) => /^ {2}[>v] /.test(l)).map((l) => l.trim().replace(/ \d+$/, '').slice(2)).slice(0, subs.length)).toEqual(subs.map(groupName));
     const backend = eng.filter((t) => engineeringGroupsOf(t).includes('backend')).sort(byName);
     expect(shown[1]).toBe(`  v Backend & APIs ${n(backend)}`);
-    expect(shown.slice(2, 2 + backend.length)).toEqual(backend.map((t) => `    ${t.name}`));
+    expect(shown.slice(2, 2 + n(backend))).toEqual(studioNames(backend).map((x) => `    ${x}`));
     const hr = listedTools().filter((t) => inAudience(t, 'hr')).sort(byName);
     const at = shown.indexOf(`v HR & People ${n(hr)}`);
     expect(at).toBeGreaterThan(0);
-    expect(shown.slice(at + 1, at + 1 + hr.length)).toEqual(hr.map((t) => `  ${t.name}`));
+    expect(shown.slice(at + 1, at + 1 + n(hr))).toEqual(studioNames(hr).map((x) => `  ${x}`));
   });
 
   it('by industry, and the choice is one click on the switch', async () => {

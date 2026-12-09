@@ -1,6 +1,6 @@
 /**
  * Two-level grouping in a company edition (edition.json `functions`, editions/example): the tools
- * list's function switcher and Function ▸ Category ▸ Tool tree, one definition shown under several
+ * list's function switcher and Function ▸ Category ▸ Studio tree, one definition shown under several
  * functions, the remembered function, search with function badges, and the breadcrumb on the
  * tool's page.
  */
@@ -13,7 +13,8 @@ import { getTool, setEditionCatalogue } from '~/core/registry';
 import { setEditionForTests, type EditionPayload } from '~/platform/edition';
 import { installEditionTools } from '~/platform/editionTools';
 import { functionTree } from '~/platform/editionFunctions';
-import { useStore } from '~/state/store';
+import { tabStudio, useStore } from '~/state/store';
+import { groupIntoStudios, ownerOf } from '~/core/nav';
 import { ToolFrame } from '~/workbench/ToolFrame';
 import { ToolsPane, pickFunction } from './ToolsPane';
 import { FunctionBadges } from './Palette';
@@ -42,6 +43,8 @@ const list = () => host.querySelector('[data-testid="tools-list"]')!;
 /** Folder headers' names, in order. */
 const folders = (el: Element = list()) => [...el.querySelectorAll('button[aria-expanded] span.text-left')].map((x) => x.textContent);
 const toolRows = (name: string) => [...list().querySelectorAll('.group button span.truncate')].filter((x) => x.textContent === name);
+/** The row a screen shows as: its studio's, or its own name when its studio shows that one screen. */
+const rowOf = (id: string) => { const v = groupIntoStudios([getTool(id)!]).studios[0]; return v.single ? v.single.tool.name : v.studio.name; };
 const folder = (name: string, el: Element = list()) => [...el.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) => b.querySelector('span.text-left')?.textContent === name)!;
 
 describe('tools list with business functions', () => {
@@ -56,15 +59,18 @@ describe('tools list with business functions', () => {
   it('lists one tool under two functions: two rows, one definition', async () => {
     useStore.setState({ expanded: ['fn:engineering', 'fn:engineering/developer', 'fn:networking', 'fn:networking/developer'] });
     await render(<ToolsPane />);
-    const name = getTool('network-calc')!.name;
+    const name = rowOf('network-calc');
     expect(toolRows(name)).toHaveLength(2);
     expect(functionTree().filter((f) => f.categories.some((c) => c.tools.includes(getTool('network-calc')!)))).toHaveLength(2);
     // Opening it from Networking keeps that on its tab.
     act(() => (toolRows(name)[1].closest('button') as HTMLButtonElement).click());
+    const studio = ownerOf('network-calc')!.id;
     const tab = useStore.getState().tabs.at(-1)!;
-    expect(tab).toMatchObject({ toolId: 'network-calc', via: 'networking' });
+    expect(tabStudio(tab)).toBe(studio);
+    expect(tab).toMatchObject({ via: 'networking' });
     act(() => (toolRows(name)[0].closest('button') as HTMLButtonElement).click());
-    expect(useStore.getState().tabs.at(-1)).toMatchObject({ toolId: 'network-calc', via: 'engineering' });
+    expect(tabStudio(useStore.getState().tabs.at(-1)!)).toBe(studio);
+    expect(useStore.getState().tabs.at(-1)).toMatchObject({ via: 'engineering' });
   });
 
   it('switches to one function (pinned first, then its categories) and remembers it', async () => {
@@ -75,7 +81,7 @@ describe('tools list with business functions', () => {
     expect(useStore.getState().expanded).toContain('fn:people/office');
     expect(folders()).toEqual(['Spreadsheets', 'PDF', 'Business']);
     expect(host.querySelector('[data-testid="fn-pinned-people"]')!.textContent).toContain(getTool('payroll')!.name);
-    expect(toolRows(getTool('word-tools')!.name)).toHaveLength(1);
+    expect(toolRows(rowOf('word-tools'))).toHaveLength(1);
     // Saved with the rest of the app's state.
     expect(JSON.parse(localStorage.getItem('devvy-studio-v2')!).state.editionFunction).toBe('people');
     act(() => folder('PDF').click());

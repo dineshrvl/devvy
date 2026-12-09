@@ -154,9 +154,13 @@ export function openStudio(sv: StudioView, sectionId: string | undefined, newTab
   const active = st.tabs.find((t) => t.id === st.activeTabId);
   const inIt = !!active && tabStudio(active) === id;
   if (!sectionId) {
-    if (inIt && !newTab) return;
-    const existing = st.tabs.find((t) => tabStudio(t) === id);
-    if (existing && !newTab) { st.activate(existing.id); return; }
+    const existing = inIt ? active : st.tabs.find((t) => tabStudio(t) === id);
+    if (existing && !newTab) {
+      // The same tab, now opened from this function (an edition's breadcrumb follows it).
+      if (via && existing.via !== via) useStore.setState({ tabs: st.tabs.map((t) => (t.id === existing.id ? { ...t, via } : t)) });
+      if (!inIt) st.activate(existing.id);
+      return;
+    }
     const sec = sv.sections[0];
     st.openEntry(sec.items[0].slug, { studio: id, section: sec.id, newTab: true, via });
     return;
