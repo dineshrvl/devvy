@@ -366,10 +366,10 @@ def test_a_client_can_choose_its_own_opt_in_tools(env):
 
 def test_settings_file_is_forgiving(env):
     _, tmp = env
-    assert mcp_server.read_settings() == {"enabled": True, "allow": [], "write": []}
+    assert mcp_server.read_settings() == {"enabled": True, "allow": [], "write": [], "inline_limit_kb": 8}
     (tmp / "data").mkdir(exist_ok=True)
     (tmp / "data" / "ai-tools.json").write_text("[not json")
-    assert mcp_server.read_settings() == {"enabled": True, "allow": [], "write": []}
+    assert mcp_server.read_settings() == {"enabled": True, "allow": [], "write": [], "inline_limit_kb": 8}
     (tmp / "data" / "ai-tools.json").write_text('{"allow": "devvy_http_request"}')
     assert mcp_server.read_settings()["allow"] == []
 
@@ -426,7 +426,7 @@ def test_in_process_calls_carry_the_engine_key(monkeypatch, tmp_path):
     mcp_server.install(app)
     c = TestClient(app, base_url="http://127.0.0.1:5000")
     res, data = call(c, "devvy_mock_list")
-    assert not res["isError"] and data == {"mocks": []}
+    assert not res["isError"] and data == {"mocks": [], "tokens_saved_estimate": 0}
     monkeypatch.setenv("DEVVY_ENGINE_KEY", "another")  # the tools' own calls are refused with a wrong key
     res, text = call(c, "devvy_mock_list")
     assert res["isError"] and "did not come from a Devvy app" in text

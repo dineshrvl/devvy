@@ -1190,11 +1190,19 @@ async def _ui(action: str, params: Dict[str, Any]) -> Any:
 @tool("devvy_open_tool", "Open a Devvy tool in a tab",
       "Open a Devvy tool in a tab in VS Code for the user, with its inputs and options filled in (it is not run). "
       "`tool` is a tool id from devvy_list_tools (or a screen such as rest-api-tester, workflows, mock-api). `input` "
-      "fills the first text input; `inputs` fills text inputs by id.",
-      {"properties": {"tool": _str(120, pattern=TOOL_SLUG), "input": _str(), "inputs": {"type": "object", "additionalProperties": _str(), "maxProperties": 20},
+      "fills the first text input, or `input_path` with a text file's contents (such as a path a Devvy tool returned); "
+      "`inputs` fills text inputs by id.",
+      {"properties": {"tool": _str(120, pattern=TOOL_SLUG), "input": _str(), "input_path": _str(4096),
+                      "inputs": {"type": "object", "additionalProperties": _str(), "maxProperties": 20},
                       "options": {"type": "object", "maxProperties": 50}}, "required": ["tool"]})
 async def open_tool(a: Dict[str, Any]) -> Any:
-    r = await _ui("ui.openTool", {k: a[k] for k in ("tool", "input", "inputs", "options") if k in a})
+    import ai_output
+    params = {k: a[k] for k in ("tool", "input", "inputs", "options") if k in a}
+    if a.get("input_path"):
+        if a.get("input"):
+            raise ToolFailure("Give `input` or `input_path`, not both.")
+        params["input"] = ai_output.read_text(a["input_path"], "input file")
+    r = await _ui("ui.openTool", params)
     return {"opened": r}
 
 

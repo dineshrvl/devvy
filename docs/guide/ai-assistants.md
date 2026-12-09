@@ -8,7 +8,17 @@ workflows, your own tools) and open them in Devvy tabs in VS Code. Devvy offers 
 Antigravity, Claude Desktop and Claude Code all understand.
 
 Everything runs on your own computer, in Devvy's engine. You need the engine set up once: in VS
-Code run **Devvy: Set up the engine** (the desktop app has it already).
+Code run **Devvy: Set up the engine** (the desktop app has it already). In claude.ai on the web and
+Claude's mobile apps, the [hosted connector](#claudeai-desktop-and-mobile-the-hosted-connector)
+offers Devvy's text tools without installing anything.
+
+### Why tools, if the AI can do it?
+
+- Big files never enter the chat, so you save tokens and the context stays clean.
+- Exact, tested results every time.
+- What it makes is saved in Devvy and keeps working after the chat: collections, mocks, workflows.
+- Scheduled workflows run with no AI and no tokens.
+- Your data stays on your computer.
 
 ## Try it
 
@@ -146,17 +156,39 @@ the [latest release](https://github.com/dineshrvl/devvy/releases/latest) (or bui
 **Customize > Skills > Add > Upload skill** (skills need code execution on, in **Settings >
 Capabilities**). The skills only guide Claude: Devvy's tools themselves
 run on your computer, so in claude.ai on the web they help only where the Devvy tools are
-connected (Claude Desktop with the extension). A hosted Devvy connector for claude.ai on the web and
-mobile is planned, not available yet.
+connected: Claude Desktop with the extension, or the hosted connector below for the text tools.
+
+### claude.ai, Desktop and mobile: the hosted connector
+
+Devvy's text tools (formatters, converters, validators, encoders and decoders, hashes, JWT,
+timestamps, case and line tools…) also run on Devvy's server, for Claude on the web and on your phone, with nothing
+to install. In claude.ai open **Settings > Connectors > Add custom connector**, name it *Devvy* and
+enter the URL:
+
+```
+https://mcp.thedevvy.com/mcp
+```
+
+No sign-in is needed. Claude then has three read-only tools: `devvy_list_tools` (find a tool),
+`devvy_run_tool` (run it on text) and `devvy_status`. Ask, for example: *Use Devvy to convert this
+JSON to CSV*, *Format this SQL with Devvy*, *Decode this JWT with Devvy*.
+
+What it does not do: tools that take files (Office, PDF, images), your saved data (collections,
+requests, mocks, workflows) and anything that reaches the network stay with Devvy on your computer.
+Each call takes at most 1 MB of text and returns at most 150,000 characters, and a conversation can
+make 60 calls a minute and 1,000 a day. The text you send and the results are not stored or
+logged ([privacy](https://thedevvy.com/privacy.html)). Use Claude Desktop with the Devvy extension
+when you want everything to stay on your computer.
 
 ## The tools
 
 | Tool | What it does | Asks first? |
 |---|---|---|
 | `devvy_list_tools` | Searches Devvy's catalogue (about 300 tools: JSON, CSV, YAML, XML, SQL, text, encoders, hashes, JWT, regex, Excel, Word, PowerPoint, PDF…) and returns each tool's inputs and options. | read-only |
-| `devvy_run_tool` | Runs one catalogue tool: text inputs, file paths, options. Text comes back; files it makes are saved in Devvy's output folder. | read-only |
+| `devvy_run_tool` | Runs one catalogue tool: text inputs (or `input_path`, a text file), file paths, options. Short text comes back; long text and files it makes are saved in Devvy's output folder. | read-only |
 | `devvy_convert_document` | Word, PowerPoint, Excel or OpenDocument to PDF (LibreOffice). | read-only |
-| `devvy_pdf_text` | The text of a PDF, page by page. | read-only |
+| `devvy_pdf_text` | The text of a PDF, page by page (a long one is saved to a file). | read-only |
+| `devvy_read_output` | Reads part of a result Devvy saved to a file: lines, rows of a CSV or JSON array, or pages. Only files in Devvy's output folder. | read-only |
 | `devvy_image_convert` | Convert, compress or resize an image (PNG, JPEG, WebP, AVIF, GIF; reads HEIC too). | read-only |
 | `devvy_mock_list` | Your local [mock APIs](mock-api.md). | read-only |
 | `devvy_collections`, `devvy_requests`, `devvy_variables`, `devvy_workflows`, `devvy_my_tools` | Read your Collections, saved API requests, environments, workflows and My tools. Passwords, tokens, keys, cookies and secret variable values are never shown. | read-only |
@@ -194,6 +226,23 @@ the VS Code window you used last.
 "Read-only" tools only read the files you name and write new files into Devvy's output folder
 (`<data folder>/ai-output/`, cleared after a week). Each tool tells the editor whether it is
 read-only, destructive or reaches the network, so the editor can ask you before running it.
+
+### Big results stay out of the chat
+
+Whatever a tool returns goes into the AI's context, and a long result costs tokens and crowds out
+the conversation. So a result longer than **8 KB** (setting `devvy.ai.inlineLimitKB`) is saved in
+Devvy's output folder instead, and the AI gets its path, the first lines and a summary: its size,
+lines, rows for CSV and JSON arrays, pages for a PDF. This applies to `devvy_run_tool`,
+`devvy_pdf_text`, `devvy_http_request`, `devvy_run_request` and the tools that list things.
+
+- `devvy_read_output` reads only the part the AI needs (some lines, rows or pages).
+- Text inputs take `input_path` as well as text, so one tool's result goes straight into the next
+  (Excel to CSV, CSV to JSON, validate) without passing through the chat. The same rules apply as
+  for any file: an absolute path, and nothing in Devvy's data folder except its output folder.
+- Each result says how many tokens it kept out of the context (`tokens_saved_estimate`, characters
+  kept out ÷ 4). **Devvy: Engine status** and **Devvy: Diagnostics** show the day's total ("Devvy
+  kept ~N tokens out of your AI's context today"), kept in `ai-usage.json` in Devvy's data folder.
+  It never leaves your computer.
 
 Some catalogue tools are not offered: picture, video and design tools that need a browser (use
 `devvy_image_convert` for pictures), and the desktop-only screens (Shell, Docker, S3, cloud files).
@@ -239,8 +288,8 @@ Some catalogue tools are not offered: picture, video and design tools that need 
   their credentials hidden.
   Files in Devvy's own data folder (which holds the engine key, accounts and licence) cannot be
   read by the tools, except its output folder.
-- **Limits.** A request can be at most 8 MB, each text argument 2 MB, each file 50 MB, and results
-  are shortened past 200,000 characters (long text is also saved whole as a file).
+- **Limits.** A request can be at most 8 MB, each text argument 2 MB, each file 50 MB. Results past
+  the inline limit (8 KB by default) are saved whole as files in the output folder.
 - **Turn it all off:** set `devvy.ai.enabled` to off. Editors then see no Devvy tools.
 
 ## Troubleshooting

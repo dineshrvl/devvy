@@ -6,7 +6,12 @@
  *
  * A request is {tool, inputs?: {id: text}, files?: {id: [path]}, options?: {id: value}}. Text
  * results come back as text (shortened past MAX_TEXT); images, media and files are written into
- * the output folder and come back as their paths.
+ * the output folder and come back as their paths. A text result cut short is saved whole too, and
+ * its part names the file (`path`), so the engine can hand the AI the path instead of the text.
+ *
+ * `noFiles` (the hosted connector, backend/mcp_public.py, which runs this with no right to write
+ * files): nothing is written; long text is only cut, and a file a tool makes is named in
+ * `skipped` instead of saved.
  *
  * Safe by construction, whatever a tool's code does (guardNetwork): no network, no WebSocket, and
  * of the engine only the file-processing areas the public server may serve too
@@ -127,9 +132,18 @@ export interface ToolRequest { tool: string; inputs?: Record<string, unknown>; f
 export interface ToolReply {
   ok: boolean; error?: string; idle?: boolean; ms?: number; tool?: string; mode?: string;
   /** Text results, in order (a multi-part result has one per part, titled). */
-  text?: { title?: string; value: string; language?: string; truncated?: boolean }[];
+  text?: { title?: string; value: string; language?: string; truncated?: boolean; chars?: number; path?: string }[];
   /** Files written to the output folder. */
   files?: { path: string; filename: string; mime: string; bytes: number }[];
+  /** With noFiles: files the tool made, not saved. */
+  skipped?: { filename: string; mime: string; bytes: number }[];
+}
+
+export interface RunOptions {
+  /** Write nothing (no output folder): long text is cut, files are only named in `skipped`. */
+  noFiles?: boolean;
+  /** Longest text returned in a part (default MAX_TEXT). */
+  maxText?: number;
 }
 
 const safeName = (name: string) => path.basename(String(name || 'output').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_')) || 'output';
@@ -188,25 +202,36 @@ async function readFiles(paths: Record<string, string[]>): Promise<Record<string
   return out;
 }
 
-function collect(o: PlainOutput, outDir: string, reply: ToolReply, title?: string): void {
-  const save = (base64: string, filename: string, mime: string) => {
-    fs.mkdirSync(outDir, { recursive: true });
+function collect(o: PlainOutput, outDir: string, reply: ToolReply, title?: string, opts: RunOptions = {}): void {
+  const save = (base64: string, filename: string, mime: string): string | undefined => {
     const buf = Buffer.from(base64, 'base64');
+    if (opts.noFiles) {
+      (reply.skipped ??= []).push({ filename: safeName(filename), mime, bytes: buf.length });
+      return undefined;
+    }
+    fs.mkdirSync(outDir, { recursive: true });
     const p = uniquePath(outDir, filename);
     fs.writeFileSync(p, buf);
     reply.files!.push({ path: p, filename: path.basename(p), mime, bytes: buf.length });
+    return p;
   };
+  const max = opts.maxText ?? MAX_TEXT;
   if (o.kind === 'text') {
-    const truncated = o.value.length > MAX_TEXT;
-    reply.text!.push({ ...(title ? { title } : {}), value: truncated ? o.value.slice(0, MAX_TEXT) : o.value, ...(o.language ? { language: o.language } : {}), ...(truncated ? { truncated } : {}) });
-    // Long text is also saved whole, so nothing is lost.
-    if (truncated) save(Buffer.from(o.value).toString('base64'), o.filename ?? 'output.txt', 'text/plain');
+    const truncated = o.value.length > max;
+    const part: NonNullable<ToolReply['text']>[number] = { ...(title ? { title } : {}), value: truncated ? o.value.slice(0, max) : o.value, ...(o.language ? { language: o.language } : {}) };
+    if (truncated) {
+      part.truncated = true;
+      part.chars = o.value.length;
+      // Long text is also saved whole, so nothing is lost (not with noFiles).
+      if (!opts.noFiles) part.path = save(Buffer.from(o.value).toString('base64'), o.filename ?? 'output.txt', 'text/plain');
+    }
+    reply.text!.push(part);
   } else if (o.kind === 'binary') save(o.base64, o.filename, o.mime);
   else if (o.kind === 'files') for (const f of o.files) save(f.base64, f.filename, f.mime);
-  else for (const p of o.parts) collect(p.output, outDir, reply, p.title);
+  else for (const p of o.parts) collect(p.output, outDir, reply, p.title, opts);
 }
 
-export async function runTool(req: ToolRequest, outDir: string, timeoutMs = 120_000): Promise<ToolReply> {
+export async function runTool(req: ToolRequest, outDir: string, timeoutMs = 120_000, opts: RunOptions = {}): Promise<ToolReply> {
   if (!req || typeof req.tool !== 'string' || !req.tool) return { ok: false, error: 'Name the tool to run ("tool": a mode id from devvy_list_tools).' };
   const found = findMode(req.tool);
   if (!found || !runnable(found.tool) || !headless(found.tool, found.mode)) {
@@ -218,13 +243,14 @@ export async function runTool(req: ToolRequest, outDir: string, timeoutMs = 120_
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const v = validate(mode, req);
+    if (opts.noFiles && Object.keys(v.files).length) throw new Refused(`${mode.name} takes files, which cannot be given here.`);
     const files = await readFiles(v.files);
     const r = await runMode(mode, { input: v.input, opt: { ...withDefaults(mode), ...v.opt }, files }, [], api, ctl.signal);
     if (ctl.signal.aborted) return { ok: false, error: `${mode.name} took longer than ${Math.round(timeoutMs / 1000)} s and was stopped.` };
     if (r.error) return { ok: false, error: r.error, tool: tool.id, mode: mode.id };
     if (!r.output) return { ok: false, idle: true, error: r.idle || 'Nothing to do: give the tool some input.', tool: tool.id, mode: mode.id };
     const reply: ToolReply = { ok: true, ms: Math.round(r.ms), tool: tool.id, mode: mode.id, text: [], files: [] };
-    collect(await toPlain(r.output), outDir, reply);
+    collect(await toPlain(r.output), outDir, reply, undefined, opts);
     return reply;
   } catch (e) {
     return { ok: false, error: (e as Error)?.message || String(e), tool: tool.id, mode: mode.id };

@@ -5,7 +5,7 @@
 #   FORCE=1 .../deploy.sh                          rebuild everything
 #   CHECK=0 .../deploy.sh                          skip the public check at the end
 # Needs only Docker, git and python3 on the VM: the website and app build in a Node container.
-# Addresses and limits: /etc/devvy/staging.env (SITE_HOST, APP_HOST, SUPABASE_URL, ...), all optional.
+# Addresses and limits: /etc/devvy/staging.env (SITE_HOST, APP_HOST, MCP_HOST, SUPABASE_URL, ...), all optional.
 #
 # Only what changed is rebuilt. Each image is labelled with the git tree of the files it is made
 # from; when the label matches, its build (and for the backend, its tests) is skipped.
@@ -15,11 +15,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ENV_FILE=/etc/devvy/staging.env
 if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
-export SITE_HOST="${SITE_HOST:-thedevvy.com}" APP_HOST="${APP_HOST:-app.thedevvy.com}"
+export SITE_HOST="${SITE_HOST:-thedevvy.com}" APP_HOST="${APP_HOST:-app.thedevvy.com}" MCP_HOST="${MCP_HOST:-mcp.thedevvy.com}"
 NODE_IMAGE=node:22.23.5-bookworm
 WEB_IMAGE=devvy-web:staging
 BACKEND_IMAGE=devvy-backend:staging
 BACKEND_NEXT=devvy-backend:staging-next
+MCP_IMAGE=devvy-mcp:staging
 
 if [ "${1:-}" != "--no-pull" ]; then
   git fetch --quiet origin main && git checkout --quiet main && git reset --quiet --hard origin/main
@@ -30,6 +31,8 @@ echo "==> Deploying $(git log --oneline -1)"
 tree() { git rev-parse "HEAD:$1"; }
 web_rev=$(printf '%s ' "$(tree studio)" "$(tree website)" "$(tree extension)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
 backend_rev=$(tree backend)
+# The Claude connector's image is the backend image plus Node.js and the runner built from studio/.
+mcp_rev=$(printf '%s ' "$backend_rev" "$(tree studio)" "$(tree deploy/staging/mcp.Dockerfile)" "$(tree deploy/staging/mcp.Dockerfile.dockerignore)" | sha256sum | cut -c1-16)
 label() { docker image inspect "$1" --format '{{index .Config.Labels "devvy.rev"}}' 2>/dev/null || true; }
 started=$SECONDS
 
@@ -48,7 +51,7 @@ else
     "$NODE_IMAGE" bash deploy/staging/build-web.sh
   docker build -q -f deploy/staging/web.Dockerfile --label "devvy.rev=$web_rev" -t "$WEB_IMAGE-next" deploy/staging >/dev/null
   echo "==> Checking the Caddyfile in the new image (a bad one stops here; the live site keeps running)"
-  docker run --rm -e SITE_PREFIX="${SITE_PREFIX-http://}" -e SITE_HOST="$SITE_HOST" -e APP_HOST="$APP_HOST" \
+  docker run --rm -e SITE_PREFIX="${SITE_PREFIX-http://}" -e SITE_HOST="$SITE_HOST" -e APP_HOST="$APP_HOST" -e MCP_HOST="$MCP_HOST" \
     -e MAX_BODY="${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}MB" "$WEB_IMAGE-next" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
   docker tag "$WEB_IMAGE-next" "$WEB_IMAGE" && docker rmi -f "$WEB_IMAGE-next" >/dev/null
 fi
@@ -64,6 +67,18 @@ else
     -v "$PWD/studio/src/toolpacks/fixtures":/studio/src/toolpacks/fixtures:ro \
     -v "$PWD/studio/src/access/fixtures":/studio/src/access/fixtures:ro "$BACKEND_NEXT" -m pytest -q -p no:cacheprovider tests
   docker tag "$BACKEND_NEXT" "$BACKEND_IMAGE" && docker rmi -f "$BACKEND_NEXT" >/dev/null
+fi
+
+if [ "${FORCE:-}" != 1 ] && [ "$(label $MCP_IMAGE)" = "$mcp_rev" ]; then
+  echo "==> Claude connector unchanged: skipping its build and tests"
+else
+  echo "==> Building the Claude connector (the backend image, Node.js and the runner)"
+  docker build -q -f deploy/staging/mcp.Dockerfile --build-arg BACKEND_IMAGE="$BACKEND_IMAGE" --build-arg NODE_IMAGE="$NODE_IMAGE" \
+    --label "devvy.rev=$mcp_rev" -t "$MCP_IMAGE-next" . >/dev/null
+  echo "==> Claude connector tests, in the image about to be deployed (with the real runner)"
+  docker run --rm --entrypoint python -e HOME=/tmp -e TMPDIR=/tmp -e DEVVY_PUBLIC=0 \
+    -v "$PWD/backend/tests":/app/tests:ro "$MCP_IMAGE-next" -m pytest -q -p no:cacheprovider tests/test_mcp_public.py
+  docker tag "$MCP_IMAGE-next" "$MCP_IMAGE" && docker rmi -f "$MCP_IMAGE-next" >/dev/null
 fi
 
 echo "==> Starting the containers (only changed ones restart)"
@@ -89,6 +104,7 @@ docker compose "${ARGS[@]}" up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
 
 if [ "${CHECK:-1}" = 0 ]; then echo "==> Done in $((SECONDS - started)) s (public check skipped)"; exit 0; fi
-echo "==> Checking https://$APP_HOST and https://$SITE_HOST"
-python3 deploy/smoke.py "https://$APP_HOST" --site "https://$SITE_HOST" --wait 240
+echo "==> Checking https://$APP_HOST, https://$SITE_HOST and https://$MCP_HOST/mcp"
+# The connector's check is skipped, with a note, until DNS for MCP_HOST exists (deploy/staging/README.md).
+python3 deploy/smoke.py "https://$APP_HOST" --site "https://$SITE_HOST" --mcp "https://$MCP_HOST/mcp" --wait 240
 echo "==> Done in $((SECONDS - started)) s"

@@ -86,6 +86,32 @@ describe('running one tool', () => {
     expect(r.ok, r.error).toBe(true);
     expect(r.text![0].value).toContain('| x | y |');
   });
+  it('names the file that holds a text result cut short', async () => {
+    const out = tmp();
+    const src = JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: i, name: `row ${i}` })));
+    const r = await runTool({ tool: 'json-to-csv', inputs: { src } }, out, 60_000, { maxText: 100 });
+    expect(r.ok, r.error).toBe(true);
+    const part = r.text![0];
+    expect(part).toMatchObject({ truncated: true, value: expect.any(String) });
+    expect(part.value.length).toBe(100);
+    expect(part.chars).toBeGreaterThan(100);
+    expect(fs.readFileSync(part.path!, 'utf8').length).toBe(part.chars);
+  });
+  it('writes nothing with noFiles', async () => {
+    const out = path.join(tmp(), 'never');
+    const src = JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: i })));
+    const r = await runTool({ tool: 'json-to-csv', inputs: { src } }, out, 60_000, { noFiles: true, maxText: 50 });
+    expect(r.ok, r.error).toBe(true);
+    expect(r.text![0]).toMatchObject({ truncated: true });
+    expect(r.text![0].path).toBeUndefined();
+    const x = await runTool({ tool: 'json-to-xlsx', inputs: { src: '[{"a":1}]' } }, out, 60_000, { noFiles: true });
+    expect(x.ok).toBe(true);
+    expect(x.files).toEqual([]);
+    expect(x.skipped![0]).toMatchObject({ filename: expect.stringMatching(/\.xlsx$/), bytes: expect.any(Number) });
+    const f = await runTool({ tool: 'csv-formatter', files: { file: ['/etc/hostname'] } }, out, 60_000, { noFiles: true });
+    expect(f.error).toMatch(/takes files/);
+    expect(fs.existsSync(out)).toBe(false);
+  });
   it('explains mistakes', async () => {
     const d = tmp();
     expect((await runTool({ tool: 'nope-nope' }, d)).error).toMatch(/devvy_list_tools/);
@@ -114,5 +140,9 @@ describe('command line', () => {
     expect(await main(['tool', req, '--out', d], io)).toBe(0);
     expect(JSON.parse(out)).toMatchObject({ ok: true, text: [{ value: '{"a":1}' }, { title: 'Size' }] });
     expect(await main(['tool', req], io)).toBe(2);
+    out = '';
+    expect(await main(['tool', req, '--no-files', '--max-text', '3'], io)).toBe(0);
+    expect(JSON.parse(out).text[0]).toMatchObject({ value: '{"a', truncated: true });
+    expect(await main(['tool', req, '--no-files', '--max-text', '0'], io)).toBe(2);
   });
 });

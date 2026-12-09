@@ -7,6 +7,7 @@ Everything runs on one VM, with free HTTPS certificates:
 | https://thedevvy.com | The website (`www.` redirects here) |
 | https://app.thedevvy.com | The app. Its server tools call `/api` on the same address, so no cross-site set-up is needed. |
 | https://api.thedevvy.com | The licence server only (`/api/licensing/*`): activation from the apps, the Razorpay webhook, the thank-you page. See `docs/payments.md`. |
+| https://mcp.thedevvy.com/mcp | The hosted Claude connector (`backend/mcp_public.py`): Devvy's text tools for claude.ai, Claude Desktop and mobile. See `docs/design/claude-connector.md`. |
 
 ### DNS (Namecheap → Domain List → thedevvy.com → Advanced DNS)
 
@@ -19,8 +20,11 @@ Everything runs on one VM, with free HTTPS certificates:
 | A Record | `www` | `169.58.149.42` |
 | A Record | `app` | `169.58.149.42` |
 | A Record | `api` | `169.58.149.42` |
+| A Record | `mcp` | `169.58.149.42` |
 
 Caddy requests the certificates by itself once these resolve, usually within minutes. Until then, browsers show a certificate error.
+
+The `mcp` name also has to be in the VM's own Caddy (step 1b, `host-caddy.snippet`). Until its record exists, the deploy's check of the Claude connector is skipped with a note, so deploys keep working; once it resolves, the check runs and must pass. Do not put a WAF, bot or rate rule in front of `mcp.thedevvy.com`: every Claude user arrives from Anthropic's addresses, and the server sets its own limits.
 
 Do not use free wildcard names such as sslip.io for HTTPS. Everyone shares their Let's Encrypt quota, which is usually used up.
 
@@ -35,8 +39,12 @@ To start it by hand: **Actions → Staging → Run workflow**. To check that the
 What runs on the VM (`compose.yml`):
 - **caddy** (`web.Dockerfile`): Caddy with the website and the app built in. It passes `/api/*` on the app's address to the backend.
   - It listens only on `127.0.0.1:8180`.
-  - The VM's own Caddy, which also serves Tharam staging, handles HTTPS and passes our three names to it (step 1b).
+  - The VM's own Caddy, which also serves Tharam staging, handles HTTPS and passes our names to it (step 1b).
   - On a VM with nothing else on ports 80 and 443, add `-f deploy/staging/compose.standalone.yml` and it handles HTTPS itself.
+- **mcp**: the hosted Claude connector (`backend/mcp_public.py`): the backend image plus Node.js and the runner (`mcp.Dockerfile`), with a different command.
+  - Only Devvy's text tools, run with no network (its only network is internal, shared with Caddy), no file writes and no child processes; 30 s and 1 MB in, 150,000 characters out per call.
+  - Limits per conversation (60 calls a minute, 1,000 a day) and for the whole server (4 runs at once, a queue of 32); change them with `DEVVY_MCP_*` in `/etc/devvy/staging.env`.
+  - No arguments or results are logged; no access log.
 - **backend**: the file tools only (`DEVVY_PUBLIC=1`, see `backend/public_guard.py`).
   - Every other route answers 404.
   - Uploads are limited to 100 MB and to 60 per address per hour.
@@ -65,7 +73,7 @@ The VM's Caddy, installed directly on the machine, keeps serving `staging.tharam
 ```bash
 cat >> /etc/caddy/Caddyfile <<'EOF'
 
-thedevvy.com, www.thedevvy.com, app.thedevvy.com, api.thedevvy.com {
+thedevvy.com, www.thedevvy.com, app.thedevvy.com, api.thedevvy.com, mcp.thedevvy.com {
 	reverse_proxy 127.0.0.1:8180 {
 		flush_interval -1
 		transport http {
@@ -80,6 +88,8 @@ EOF
 ```bash
 caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
 ```
+
+Set up before the Claude connector? Add `, mcp.thedevvy.com` to the end of that block's first line in `/etc/caddy/Caddyfile` (before the `{`), then validate and reload as above.
 
 `reload` swaps the configuration without dropping Tharam's connections. Until the first deploy, the Devvy names answer *502 Bad Gateway*: that is normal.
 
@@ -239,7 +249,7 @@ Deploys rebuild only what changed. If the website, app and backend are all uncha
 
 To serve other names, for example a separate staging domain:
 1. Point their A records at the VM.
-2. Set the repository variables `SITE_HOST` and `APP_HOST` under **Settings → Secrets and variables → Actions → Variables**.
+2. Set the repository variables `SITE_HOST`, `APP_HOST` (and `MCP_HOST` for the Claude connector) under **Settings → Secrets and variables → Actions → Variables**.
 3. Run the workflow.
 
 **Later, if you want Cloudflare in front:** host your DNS on Cloudflare and turn on its proxy (the orange cloud) for both names. Visitors then get the website and app from Cloudflare's cache near them, attack traffic stops at Cloudflare, and everything still deploys to this VM. Its free plan limits uploads through it to 100 MB, which matches the backend's limit.

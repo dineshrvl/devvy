@@ -38,7 +38,9 @@ are never shown), `devvy_collections`, `devvy_workflows`, `devvy_my_tools`.
 ## Use and show
 
 - `devvy_run_request` sends a saved request with the environment's variables (opt-in: "Allow web
-  requests" in Claude's Devvy settings).
+  requests" in Claude's Devvy settings). A long response body comes back as `body_file` (a path, a
+  preview and a summary): read parts with `devvy_read_output` or pass the path as `input_path` to a
+  Devvy tool (JSON to CSV, JSON path query) instead of reading it all.
 - `devvy_open_tool`, `devvy_open_saved` and `devvy_show_result` open Devvy tabs in VS Code. They need
   VS Code with Devvy open; in Claude Desktop without it, show the result in the chat instead.
 

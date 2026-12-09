@@ -82,13 +82,53 @@ services:
       timeout: 5s
       retries: 3
 
+  # The hosted Claude connector (backend/mcp_public.py, docs/design/claude-connector.md), served at
+  # https://${MCP_HOST}/mcp. The backend image plus Node.js and the runner (mcp.Dockerfile, built by
+  # deploy.sh), with a different command: only mcp_public.py runs in this process, none of the
+  # backend's routes. It keeps nothing (no volume) and has no route out: its only network is
+  # internal, shared with Caddy, so the tools it runs cannot reach any other machine.
+  mcp:
+    image: devvy-mcp:staging
+    restart: unless-stopped
+    entrypoint: ["/usr/bin/tini", "--"]
+    command: ["uvicorn", "mcp_public:app", "--host", "0.0.0.0", "--port", "8002", "--workers", "1",
+              "--no-access-log", "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]
+    environment:
+      # Public: nothing of the local engine switches on in this process (mcp_server.enabled_here).
+      DEVVY_PUBLIC: "1"
+      HOME: /tmp
+      TMPDIR: /tmp
+      # Rate limits (docs/design/claude-connector.md §3). Per conversation (Mcp-Session-Id); the
+      # runner cap and its queue are for the whole server, and so is the daily CPU ceiling.
+      DEVVY_MCP_PER_MINUTE: ${DEVVY_MCP_PER_MINUTE:-60}
+      DEVVY_MCP_PER_DAY: ${DEVVY_MCP_PER_DAY:-1000}
+      DEVVY_MCP_CONCURRENCY: ${DEVVY_MCP_CONCURRENCY:-4}
+      DEVVY_MCP_QUEUE: ${DEVVY_MCP_QUEUE:-32}
+      DEVVY_MCP_QUEUE_WAIT_S: ${DEVVY_MCP_QUEUE_WAIT_S:-10}
+      DEVVY_MCP_DAILY_CPU_S: ${DEVVY_MCP_DAILY_CPU_S:-14400}
+    networks: [mcp]
+    expose: ["8002"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    # One line per call (tool, duration, sizes, outcome; never arguments or results), rotated by
+    # size so old lines go (privacy.html).
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    mem_limit: ${MCP_MEMORY:-1g}
+    cpus: ${MCP_CPUS:-2}
+
   caddy:
     build:
       context: .
       dockerfile: web.Dockerfile
     image: devvy-web:staging
     restart: unless-stopped
-    depends_on: [backend, license]
+    depends_on: [backend, license, mcp]
+    networks: [default, mcp]
     # Only the VM's own Caddy reaches this (it handles HTTPS). compose.standalone.yml takes 80 and 443 instead.
     ports: ["127.0.0.1:${WEB_PORT:-8180}:80"]
     environment:
@@ -96,10 +136,17 @@ services:
       SITE_HOST: ${SITE_HOST:-thedevvy.com}
       APP_HOST: ${APP_HOST:-app.thedevvy.com}
       API_HOST: ${API_HOST:-api.thedevvy.com}
+      MCP_HOST: ${MCP_HOST:-mcp.thedevvy.com}
       MAX_BODY: ${DEVVY_PUBLIC_MAX_UPLOAD_MB:-100}MB
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+
+networks:
+  default:
+  # Caddy and the Claude connector only, with no way out (internal: no gateway to other networks).
+  mcp:
+    internal: true
 
 volumes:
   data:

@@ -50,7 +50,7 @@ def test_stdio_bridge_starts_an_engine_and_answers(tmp_path):
         proc.stdin.flush()
         got = {m["id"]: m for m in _lines(proc, 3)}
         assert "devvy_run_tool" in [t["name"] for t in got[2]["result"]["tools"]]
-        assert got[3]["result"]["isError"] is False and got[3]["result"]["structuredContent"] == {"mocks": []}
+        assert got[3]["result"]["isError"] is False and got[3]["result"]["structuredContent"]["mocks"] == []
         assert got[4]["result"]["isError"] is True  # off until the user allows it
         proc.stdin.close()
         assert proc.wait(timeout=30) == 0

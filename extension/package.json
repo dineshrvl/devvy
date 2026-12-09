@@ -324,6 +324,13 @@
           "uniqueItems": true,
           "default": [],
           "markdownDescription": "What AI assistants may change in Devvy. Read-only unless listed here. Every change can be undone with **Devvy: Undo the AI's Last Change**, deletes need the AI to confirm, and secret values are never shown to the AI. Set it with **Devvy: Let AI Make Changes…**."
+        },
+        "devvy.ai.inlineLimitKB": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 200,
+          "markdownDescription": "The longest tool result handed to an AI assistant in the chat, in KB. A longer result is saved in Devvy's output folder and the AI gets its path, a preview and a summary instead, so big files do not use up its context. \"Devvy: Engine status\" shows how many tokens that saved today."
         }
       }
     }

@@ -20,6 +20,16 @@ The assistant can search and run about 300 catalogue tools (JSON, CSV, YAML, SQL
 
 The tools run in Devvy's engine: set it up once with **Devvy: Set up the engine** (the desktop app has it already).
 
+**Why tools, if the AI can do it?**
+
+- Big files never enter the chat, so you save tokens and the context stays clean.
+- Exact, tested results every time.
+- What it makes is saved in Devvy and keeps working after the chat: collections, mocks, workflows.
+- Scheduled workflows run with no AI and no tokens.
+- Your data stays on your computer.
+
+Results longer than 8 KB (`devvy.ai.inlineLimitKB`) are saved to a file and the AI gets the path, a preview and a summary; **Devvy: Engine status** shows how many tokens that kept out of its context today.
+
 **Safe by default:** the tools are served only on your computer (127.0.0.1) and need the engine's key, and requests from web pages are refused even with it. Tools that reach the network or run code stay off until you allow them (**Devvy: Choose Which AI Tools May Reach the Network or Run Code…**), and catalogue tools run with no network access. Passwords, tokens and keys in your Collections are hidden, and no key is written into another program's settings. Your editor still asks before each call unless you tell it not to; `devvy.ai.enabled` turns it all off. Full guide: [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md).
 
 ## Build with Devvy
@@ -143,6 +153,7 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | `devvy.showWhatsNew` | `true` | After an update, one small message says what changed, with a **What's new** button. |
 | `devvy.askForRating` | `true` | Once, after a few days of use, asks whether you would rate Devvy Studio (a second "Not now" ends it). Nothing is sent anywhere. |
 | `devvy.theme` | `auto` | Devvy's colours: follow the editor theme, or always `light` or `dark`. |
+| `devvy.ai.inlineLimitKB` | `8` | The longest tool result handed to an AI assistant in the chat, in KB. Longer results are saved in Devvy's output folder and the AI gets the path, a preview and a summary. |
 
 ## Heavy tools and the backend
 

@@ -23,22 +23,25 @@ import { catalog, guardNetwork, runTool } from './tools';
 /** `tools` and `tool`: see tools.ts. */
 async function toolsMain(argv: string[], io: Io): Promise<number> {
   if (argv[0] === 'tools') { io.out(`${JSON.stringify(catalog())}\n`); return 0; }
-  let file = '', out = '', engine = io.env.DEVVY_ENGINE_URL, timeoutS = 120;
+  let file = '', out = '', engine = io.env.DEVVY_ENGINE_URL, timeoutS = 120, noFiles = false, maxText: number | undefined;
   for (let i = 1; i < argv.length; i++) {
     const t = argv[i];
     if (t === '--out') out = argv[++i] ?? '';
     else if (t === '--engine') engine = argv[++i];
     else if (t === '--timeout') timeoutS = Number(argv[++i]);
+    else if (t === '--no-files') noFiles = true;
+    else if (t === '--max-text') maxText = Number(argv[++i]);
     else if (!t.startsWith('-') && !file) file = t;
     else { io.err(`Unknown option ${t}.\n`); return 2; }
   }
-  if (!file || !out || !Number.isFinite(timeoutS) || timeoutS <= 0) { io.err('Usage: devvy-runner tool <request.json> --out <dir> [--timeout <seconds>]\n'); return 2; }
+  const badMax = maxText !== undefined && !(Number.isInteger(maxText) && maxText > 0);
+  if (!file || (!out && !noFiles) || badMax || !Number.isFinite(timeoutS) || timeoutS <= 0) { io.err('Usage: devvy-runner tool <request.json> (--out <dir> | --no-files) [--timeout <seconds>] [--max-text <chars>]\n'); return 2; }
   let req: any;
   try { req = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { io.err(`${file} is not a readable JSON request.\n`); return 2; }
   // The guard goes in first, so the engine key wrapper (setEngine) sits on top of it.
   guardNetwork(engine);
   if (engine) setEngine(engine, io.env.DEVVY_ENGINE_KEY || undefined);
-  const reply = await runTool(req, path.resolve(out), timeoutS * 1000);
+  const reply = await runTool(req, noFiles ? '' : path.resolve(out), timeoutS * 1000, { noFiles, maxText });
   io.out(`${JSON.stringify(reply)}\n`);
   return reply.ok ? 0 : 1;
 }
@@ -73,6 +76,8 @@ Variables: DEVVY_VAR_<NAME>=value and DEVVY_SECRET_<NAME>=value in the environme
 Single tools, for AI assistants (the engine's MCP server):
   devvy-runner tools                              the runnable tools, as JSON
   devvy-runner tool <request.json> --out <dir>    run one tool, print the result as JSON
+      --no-files       write nothing: long text is cut, files are only named (hosted connector)
+      --max-text <n>   the longest text returned in one part
                    [--timeout <seconds>] [--engine <url>]
 
 Exit codes: 0 done, 1 failed, 2 bad arguments or file, 3 cancelled or timed out.`;

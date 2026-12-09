@@ -94,7 +94,12 @@ export function entryFor(target: Pick<Target, 'typed'>, launcher: string, platfo
 
 // ---------------------------------------------------------------- the user's choices for the engine
 
-export interface AiSettings { enabled: boolean; allow: string[]; write?: string[] }
+export interface AiSettings { enabled: boolean; allow: string[]; write?: string[]; inlineLimitKB?: number }
+
+/** The longest tool result handed to the AI inline, in KB; longer ones are saved to a file (backend/ai_output.py). */
+export const INLINE_LIMIT_KB = { default: 8, min: 1, max: 200 } as const;
+export const clampInlineKB = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(INLINE_LIMIT_KB.max, Math.max(INLINE_LIMIT_KB.min, v))) : INLINE_LIMIT_KB.default;
 
 /** <data dir>/ai-tools.json, read by the engine on every call. */
 export const settingsFile = (dataDir: string) => path.join(dataDir, 'ai-tools.json');
@@ -102,7 +107,8 @@ export const settingsFile = (dataDir: string) => path.join(dataDir, 'ai-tools.js
 export function writeAiSettings(dataDir: string, s: AiSettings): boolean {
   const allow = [...new Set(s.allow.filter((t) => (OPT_IN_TOOLS as readonly string[]).includes(t)))].sort();
   const write = [...new Set((s.write ?? []).filter((t) => (WRITE_AREAS as readonly string[]).includes(t)))].sort();
-  const body = `${JSON.stringify({ enabled: s.enabled, allow, write }, null, 2)}\n`;
+  const limit = s.inlineLimitKB === undefined ? {} : { inlineLimitKB: clampInlineKB(s.inlineLimitKB) };
+  const body = `${JSON.stringify({ enabled: s.enabled, allow, write, ...limit }, null, 2)}\n`;
   const file = settingsFile(dataDir);
   try { if (fs.readFileSync(file, 'utf8') === body) return false; } catch { /* first time */ }
   fs.mkdirSync(dataDir, { recursive: true });
@@ -110,6 +116,34 @@ export function writeAiSettings(dataDir: string, s: AiSettings): boolean {
   fs.writeFileSync(tmp, body, { mode: 0o600 });
   fs.renameSync(tmp, file);
   return true;
+}
+
+// ---------------------------------------------------------------- tokens kept out of the AI's context
+
+/** <data dir>/ai-usage.json, written by the engine (backend/ai_output.py): a running total per day. Local only. */
+export const usageFile = (dataDir: string) => path.join(dataDir, 'ai-usage.json');
+
+export interface AiUsageDay { tokens_saved: number; calls: number; files: number }
+
+/** The local date as the engine writes it (YYYY-MM-DD). */
+export const localDay = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Today's entry in ai-usage.json, or undefined when there is none (or the file is unreadable). */
+export function readAiUsage(dataDir: string, day: string = localDay()): AiUsageDay | undefined {
+  try {
+    const u = JSON.parse(fs.readFileSync(usageFile(dataDir), 'utf8'));
+    const d = u?.days?.[day];
+    if (!d || typeof d !== 'object') return undefined;
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+    return { tokens_saved: n(d.tokens_saved), calls: n(d.calls), files: n(d.files) };
+  } catch { return undefined; }
+}
+
+/** "Devvy kept ~12,400 tokens out of your AI's context today", for Engine status and Diagnostics. */
+export function aiUsageLine(u: AiUsageDay | undefined): string {
+  const n = u?.tokens_saved ?? 0;
+  return `Devvy kept ~${n.toLocaleString('en-US')} tokens out of your AI's context today${u?.calls ? ` (${u.calls} tool call${u.calls === 1 ? '' : 's'}${u.files ? `, ${u.files} result${u.files === 1 ? '' : 's'} saved to files` : ''})` : ''}`;
 }
 
 // ---------------------------------------------------------------- merging into a settings file

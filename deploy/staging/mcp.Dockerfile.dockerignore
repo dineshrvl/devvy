@@ -1,0 +1,8 @@
+# Context for deploy/staging/mcp.Dockerfile (built from the repository root): the app's sources only.
+*
+!studio
+studio/node_modules
+studio/dist
+studio/dist-*
+studio/src-tauri
+**/node_modules

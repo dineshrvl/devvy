@@ -53,12 +53,21 @@ const CLAUDE: { name: string; how: ReactNode; soon?: string }[] = [
   { name: 'Claude Code: plugin', how: <>In Claude Code run <code className="font-mono">/plugin marketplace add dineshrvl/devvy</code>, then <code className="font-mono">/plugin install devvy@devvy</code>. You get the tools, skills for data, documents, mocks and building, and <code className="font-mono">/devvy:mock</code>.</> },
   { name: 'Claude Desktop: one-click extension', how: <>Download <code className="font-mono">devvy.mcpb</code> from the release and open it. If Devvy’s engine is not on your computer, the extension downloads it once and checks its SHA-256.</>, soon: 'with the next release' },
   { name: 'claude.ai: skills', how: <>Upload the skills from <code className="font-mono">devvy-skills.zip</code> in Customize, Skills. They teach Claude how to use Devvy’s tools wherever they are connected.</>, soon: 'with the next release' },
+  { name: 'claude.ai, Desktop and mobile: connector', how: <>Add a custom connector in Claude’s Settings, Connectors, with the URL <code className="font-mono">https://mcp.thedevvy.com/mcp</code>. Devvy’s text tools then run on our server, with nothing to install and nothing stored.</>, soon: 'coming soon' },
+];
+
+/** "Why tools, if the AI can do it?": the same five lines in the guide and the extension's README. */
+export const WHY: string[] = [
+  'Big files never enter the chat, so you save tokens and the context stays clean.',
+  'Exact, tested results every time.',
+  'What it makes is saved in Devvy and keeps working after the chat: collections, mocks, workflows.',
+  'Scheduled workflows run with no AI and no tokens.',
+  'Your data stays on your computer.',
 ];
 
 /** Not released yet. */
 export const SOON: string[] = [
   'Devvy in Claude’s plugin directory',
-  'A hosted Devvy connector for claude.ai, for the tools that need no files from your computer',
 ];
 
 /** Where to get the extension: the Marketplace listing when it is live, otherwise the download page. */
@@ -182,6 +191,20 @@ function BuildList() {
   );
 }
 
+/** "Why tools, if the AI can do it?", in a few plain lines. */
+function WhyTools({ className }: { className?: string }) {
+  return (
+    <div className={cn('rounded-2xl border border-line p-5', className)}>
+      <div className="text-sm font-semibold text-fg">Why tools, if the AI can do it?</div>
+      <ul className="mt-3 space-y-1.5">
+        {WHY.map((w) => (
+          <li key={w} className="flex gap-2 text-[13px] leading-5 text-fg-muted"><Check size={14} className="mt-0.5 shrink-0 text-accent" />{w}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Soon() {
   return (
     <div className="rounded-2xl border border-dashed border-line-strong p-5">
@@ -206,6 +229,7 @@ export function AiHomeSection() {
             format, mock and read files, on your own computer. Just ask in chat.
           </SectionHead>
           <div className="mt-6"><PromptList items={PROMPTS.slice(0, 3)} /></div>
+          <WhyTools className="mt-6" />
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <a href="/ai/" className="btn-primary px-5">See how it works<ArrowRight size={15} /></a>
             <a href="/download/" className="btn-ghost px-5"><Puzzle size={15} />Get the extension</a>
@@ -246,6 +270,7 @@ export function AiPage() {
           <PromptList items={PROMPTS.slice(0, 3)} />
           <div className="mt-2.5 md:mt-0"><PromptList items={PROMPTS.slice(3)} /></div>
         </div>
+        <WhyTools className="mx-auto mt-8 max-w-3xl" />
         <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-5 text-fg-subtle">
           Also: change and delete mocks, read your saved requests, variables, Collections and workflows, and open a Devvy tool in a tab with its inputs filled in. Sending web requests and running your saved workflows are there too, off until you allow them.
         </p>
@@ -305,7 +330,7 @@ export function AiPage() {
         <SectionHead as="h2" eyebrow="Claude" title="Devvy for Claude, without the extension" center className="max-w-3xl">
           Claude Code and Claude Desktop can start Devvy themselves. What each may do (web requests, workflows, changes) is set in that app.
         </SectionHead>
-        <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
+        <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {CLAUDE.map((c) => (
             <li key={c.name} className="card p-5">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"><Bot size={17} /></span>

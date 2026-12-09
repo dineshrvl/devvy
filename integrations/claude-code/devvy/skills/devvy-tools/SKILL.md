@@ -14,6 +14,8 @@ of them:
    `id`, what it does, its `inputs` and its `options` with allowed values and defaults.
 2. `devvy_run_tool` runs one by `tool` id, with:
    - `inputs`: text inputs by input id, `{"input": "{\"a\":1}"}`
+   - `input_path` (the first text input) or `input_paths` (by input id): text read from a file instead
+     of pasted, such as a path an earlier Devvy result returned
    - `files`: file inputs by input id, each a list of absolute paths
    - `options`: option values by id; leave out what the user did not ask about (defaults apply)
 
@@ -23,8 +25,14 @@ of them:
   first search finds nothing, try fewer or other words, or list a category with an empty query.
 - Prefer a Devvy tool over writing a one-off script when one fits: it is tested, it runs offline and
   its output is consistent. For a one-line transformation you can do reliably in your head, just do it.
-- Text results come back directly. Files a tool makes are saved in Devvy's output folder and their
-  paths are returned: give the user the path, do not paste a binary file's content.
+- Short text results come back directly. A long result is saved in Devvy's output folder and comes
+  back as `output`: its `path`, a `preview` (the first lines) and a summary (bytes, lines, rows,
+  pages). Work from the preview and the summary; do not read the whole file into the chat.
+- Chain through paths: pass that `path` as `input_path` to the next tool (CSV to JSON, then
+  validate), so big data never passes through the conversation. To look at part of it, call
+  `devvy_read_output` with the path and `offset`/`limit` (lines), `first_row`/`last_row` (CSV or
+  JSON array rows) or `page`/`last_page` (PDF text).
+- Files a tool makes are saved there too: give the user the path, do not paste a binary file's content.
 - Pass files by absolute path. Devvy cannot read its own data folder (keys, accounts), only its
   output folder there.
 - Catalogue tools have no network access. To call a web address use `devvy_http_request`, which is
@@ -38,6 +46,7 @@ Use these directly instead of searching:
 |---|---|
 | Word, PowerPoint, Excel, OpenDocument to PDF | `devvy_convert_document` |
 | Text of a PDF | `devvy_pdf_text` |
+| Part of a long saved result (lines, rows, pages) | `devvy_read_output` |
 | Convert, compress or resize an image | `devvy_image_convert` |
 | Local mock API, with response rules | `devvy_mock_create`, `devvy_mock_update` (devvy-mock-api skill) |
 | Read the user's saved data | `devvy_collections`, `devvy_requests`, `devvy_variables`, `devvy_workflows`, `devvy_my_tools` (secrets are hidden) |

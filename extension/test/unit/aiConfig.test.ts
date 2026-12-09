@@ -4,7 +4,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
-  ENTRY, NotPlainJson, apply, entryFor, launcherPath, launcherScript, plan, preview, settingsFile, targets, undo, writeAiSettings, writeLauncher,
+  ENTRY, NotPlainJson, aiUsageLine, apply, clampInlineKB, entryFor, launcherPath, launcherScript, localDay, plan, preview, readAiUsage, settingsFile,
+  targets, undo, usageFile, writeAiSettings, writeLauncher,
 } from '../../src/aiConfig';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'devvy-ai-'));
@@ -155,5 +156,35 @@ describe('the settings the engine reads', () => {
     const d = tmp();
     writeAiSettings(d, { enabled: true, allow: ['devvy_run_request'], write: ['requests', 'everything', 'mocks', 'requests'] });
     expect(read(settingsFile(d))).toEqual({ enabled: true, allow: ['devvy_run_request'], write: ['mocks', 'requests'] });
+  });
+  it('writes the inline limit, kept within its bounds', () => {
+    const d = tmp();
+    writeAiSettings(d, { enabled: true, allow: [], inlineLimitKB: 16 });
+    expect(read(settingsFile(d))).toEqual({ enabled: true, allow: [], write: [], inlineLimitKB: 16 });
+    writeAiSettings(d, { enabled: true, allow: [], inlineLimitKB: 5000 });
+    expect(read(settingsFile(d)).inlineLimitKB).toBe(200);
+    expect(clampInlineKB(0)).toBe(1);
+    expect(clampInlineKB('big')).toBe(8);
+    expect(clampInlineKB(undefined)).toBe(8);
+    expect(clampInlineKB(12.4)).toBe(12);
+  });
+});
+
+describe('tokens kept out of the context', () => {
+  it("reads today's total from ai-usage.json", () => {
+    const d = tmp();
+    expect(readAiUsage(d)).toBeUndefined();
+    expect(aiUsageLine(undefined)).toBe("Devvy kept ~0 tokens out of your AI's context today");
+    const day = localDay(new Date(2026, 11, 9));
+    expect(day).toBe('2026-12-09');
+    write(usageFile(d), { version: 1, days: { [day]: { tokens_saved: 12400, calls: 3, files: 2 }, '2026-12-08': { tokens_saved: 1 } } });
+    const u = readAiUsage(d, day);
+    expect(u).toEqual({ tokens_saved: 12400, calls: 3, files: 2 });
+    expect(aiUsageLine(u)).toBe("Devvy kept ~12,400 tokens out of your AI's context today (3 tool calls, 2 results saved to files)");
+    expect(aiUsageLine({ tokens_saved: 0, calls: 1, files: 0 })).toBe("Devvy kept ~0 tokens out of your AI's context today (1 tool call)");
+    write(usageFile(d), { days: { [day]: { tokens_saved: -5, calls: 'x' } } });
+    expect(readAiUsage(d, day)).toEqual({ tokens_saved: 0, calls: 0, files: 0 });
+    write(usageFile(d), '{broken');
+    expect(readAiUsage(d, day)).toBeUndefined();
   });
 });

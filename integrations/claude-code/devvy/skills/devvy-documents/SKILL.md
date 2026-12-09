@@ -18,9 +18,12 @@ For other conversions (Word to Markdown or HTML, Excel to CSV or JSON, Markdown 
 
 ## Reading PDFs
 
-`devvy_pdf_text` returns the text page by page. Pages that come back empty are usually scanned
-images: run the OCR tool (`devvy_list_tools` with `"pdf ocr"`) through `devvy_run_tool` for those.
-Summarise or quote from the returned text; do not paste a whole long document back.
+`devvy_pdf_text` returns the text page by page. A long document comes back as a file instead: its
+`path`, the page count and a preview. Read the pages you need with `devvy_read_output` (`page`,
+`last_page`) rather than all of them, or pass the path as `input_path` to a text tool (word count,
+search, diff). Pages that come back empty are usually scanned images: run the OCR tool
+(`devvy_list_tools` with `"pdf ocr"`) through `devvy_run_tool` for those. Summarise or quote from
+the text; do not paste a whole long document back.
 
 ## Other PDF jobs
 

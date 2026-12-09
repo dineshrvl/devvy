@@ -8,6 +8,7 @@
 #   API_HOST   the licence server at /api/licensing/* (default api.thedevvy.com): activation from
 #              the apps, the Razorpay webhook and the thank-you page (docs/payments.md), and
 #              shareable mock APIs at /mock/<id>/* (backend/licensing/mocks.py, docs/guide/mock-api.md)
+#   MCP_HOST   the hosted Claude connector at /mcp (default mcp.thedevvy.com; backend/mcp_public.py)
 # Each name needs a DNS A record pointing at the VM before Caddy can get its certificate.
 # (Free wildcard names such as sslip.io do not work: their shared certificate quota is used up.)
 
@@ -141,6 +142,35 @@
 			max_size 64KB
 		}
 		reverse_proxy license:8001
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+# The hosted Claude connector (backend/mcp_public.py, docs/design/claude-connector.md): /mcp only.
+# Anthropic's servers call it for every Claude user, so nothing here may block them: no rate limit,
+# bot or WAF rule (a refused handshake shows in Claude as "Couldn't reach the MCP server"); the
+# server sets its own limits and answers them as tool errors. No CORS: Claude calls it from its
+# servers, not from a web page. No access log either: privacy.html says arguments, results and
+# addresses are not kept, and the server logs only the tool's name, duration and sizes.
+{$SITE_PREFIX}{$MCP_HOST:mcp.thedevvy.com} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	handle /mcp {
+		# The server takes at most 1 MB of text per call; JSON escaping can double it.
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy mcp:8002 {
+			transport http {
+				read_timeout 2m
+			}
+		}
 	}
 	handle {
 		respond "Not found" 404

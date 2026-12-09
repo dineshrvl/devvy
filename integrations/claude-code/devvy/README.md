@@ -18,7 +18,8 @@ The MCP server needs Node.js 18 or later on your PATH (Devvy's catalogue tools w
 ## What you get
 
 - **MCP server** `devvy`: the catalogue (`devvy_list_tools`, `devvy_run_tool`), documents and
-  images (`devvy_convert_document`, `devvy_pdf_text`, `devvy_image_convert`), mock APIs with
+  images (`devvy_convert_document`, `devvy_pdf_text`, `devvy_image_convert`), long results saved
+  to files and read in parts (`devvy_read_output`, and `input_path` to chain tools), mock APIs with
   response rules, reading and, once allowed, changing your saved requests, variables, Collections,
   workflows and My tools, `devvy_undo_last`, and, once allowed, `devvy_http_request`,
   `devvy_run_request` and `devvy_run_workflow`.

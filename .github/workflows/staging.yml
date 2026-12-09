@@ -40,6 +40,8 @@ jobs:
       # Repository variables (Settings > Secrets and variables > Actions > Variables) override these.
       SITE_HOST: ${{ vars.SITE_HOST || 'thedevvy.com' }}
       APP_HOST: ${{ vars.APP_HOST || 'app.thedevvy.com' }}
+      # The hosted Claude connector (backend/mcp_public.py). Its public check is skipped until DNS for it exists.
+      MCP_HOST: ${{ vars.MCP_HOST || 'mcp.thedevvy.com' }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:

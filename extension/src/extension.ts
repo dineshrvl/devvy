@@ -33,6 +33,7 @@ import { Welcome } from './welcome';
 import { AiTools } from './aiTools';
 import { AppState } from './aiRecords';
 import { fetchEngineStats, formatBytes, statsLines } from './runtimeStats';
+import { aiUsageLine, readAiUsage } from './aiConfig';
 import { IdleStopper } from './idleStop';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -236,6 +237,7 @@ export function activate(context: vscode.ExtensionContext) {
     // Memory of the engine and of each process it started (GET /api/engine/status).
     const stats = up && engine.current && engine.current.source !== 'manual' ? await fetchEngineStats(engine.current.url, engine.current.key) : undefined;
     if (stats) lines.push(`engine ${stats.version}, owner ${stats.owner}`, ...statsLines(stats, true));
+    lines.push(aiUsageLine(readAiUsage(dataDir())));
     lines.push(`extension host memory: ${formatBytes(process.memoryUsage().rss)}`, `VS Code ${vscode.version}`);
     const doc = await vscode.workspace.openTextDocument({ content: `Devvy diagnostics\n\n${lines.join('\n')}\n`, language: 'plaintext' });
     await vscode.window.showTextDocument(doc, { preview: true });

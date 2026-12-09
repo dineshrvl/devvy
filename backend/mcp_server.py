@@ -31,6 +31,9 @@ Safety:
   asks before the ones that change or reach things.
 - Results are written only into <data dir>/ai-output/; files are read from the paths given, up to
   MAX_FILE_BYTES. Request bodies, text inputs and results are size-capped.
+- Token saving (ai_output.py): a result longer than the inline limit (ai-tools.json "inlineLimitKB",
+  default 8 KB) is saved in ai-output and returned as its path, a preview and a summary;
+  devvy_read_output reads slices of it, and text inputs take `input_path` instead of inline text.
 - Secret values never come out: saved requests are shown with passwords, tokens, keys and
   cookies hidden, and secret variables are not resolved.
 """
@@ -103,8 +106,8 @@ def settings_path() -> Path:
 
 
 def read_settings() -> Dict[str, Any]:
-    """{"enabled": bool, "allow": [tool names], "write": [areas]}: missing or unreadable means on,
-    nothing opted in, nothing writable."""
+    """{"enabled": bool, "allow": [tool names], "write": [areas], "inline_limit_kb": int}: missing or
+    unreadable means on, nothing opted in, nothing writable, the default inline limit."""
     try:
         raw = json.loads(settings_path().read_text("utf-8"))
     except (OSError, ValueError):
@@ -113,8 +116,10 @@ def read_settings() -> Dict[str, Any]:
         raw = {}
     allow = raw.get("allow") if isinstance(raw.get("allow"), list) else []
     write = raw.get("write") if isinstance(raw.get("write"), list) else []
+    import ai_output
     return {"enabled": raw.get("enabled") is not False, "allow": sorted({a for a in allow if isinstance(a, str) and a in OPT_IN}),
-            "write": sorted({w for w in write if isinstance(w, str) and w in WRITE_AREAS})}
+            "write": sorted({w for w in write if isinstance(w, str) and w in WRITE_AREAS}),
+            "inline_limit_kb": ai_output.parse_limit_kb(raw.get("inlineLimitKB"))}
 
 
 # The opt-in tools and writable areas the calling client chose in its own settings
@@ -421,26 +426,58 @@ async def list_tools_tool(a: Dict[str, Any]) -> Any:
     if not found:
         return {"tools": [], "note": "Nothing matched. Try fewer or other words, or no query with a category.",
                 "categories": CATEGORIES}
-    return {"tools": [{k: v for k, v in m.items() if k not in ("keywords", "tool")} for m in found],
+    full = {"tools": [{k: v for k, v in m.items() if k not in ("keywords", "tool")} for m in found],
             "total_matches": len(found)}
+    import ai_output
+    if len(json.dumps(full, ensure_ascii=False, indent=1)) <= ai_output.inline_limit():
+        return full
+    # Many matches: a short line per tool here, every input and option in a file.
+    short = [{"id": m["id"], "name": m["name"], "category": m.get("category"), "description": (m.get("description") or "")[:160],
+              "inputs": [{"id": i["id"], "kind": i["kind"]} for i in m.get("inputs", [])],
+              "options": [o["id"] for o in m.get("options", [])]} for m in found]
+    details = ai_output.offload(json.dumps(full["tools"], ensure_ascii=False, indent=1), "tools.json")
+    # What stays in the context is the short list, not the preview.
+    ai_output.kept(len(details.pop("preview", "")) - len(json.dumps(short, ensure_ascii=False, indent=1)), allow_negative=True)
+    details["note"] = ("Every match's inputs and options (allowed values, defaults) are in this file: read the one you "
+                       "need with devvy_read_output (first_row/last_row), or search again with fewer results (limit).")
+    return {"tools": short, "total_matches": len(found), "details_file": details}
 
 
 @tool("devvy_run_tool", "Run a Devvy tool",
       "Run one Devvy catalogue tool by its id (from devvy_list_tools). Give text inputs in `inputs` "
-      "({input id: text}), files in `files` ({input id: [absolute paths]}) and settings in `options` "
-      "({option id: value}); unnamed options keep their defaults. Text results come back directly; "
-      "files the tool makes are saved in Devvy's output folder and their paths returned. Runs on this "
-      "computer with no network access.",
+      "({input id: text}) or, for text in a file, `input_paths` ({input id: absolute path}; `input_path` "
+      "fills the first text input), files in `files` ({input id: [absolute paths]}) and settings in `options` "
+      "({option id: value}); unnamed options keep their defaults. Short text results come back directly; "
+      "long ones and files the tool makes are saved in Devvy's output folder and their paths returned "
+      "(pass such a path as input_path to the next tool). Runs on this computer with no network access.",
       {"properties": {
           "tool": _str(120, description="The tool id from devvy_list_tools, for example json-to-csv."),
           "inputs": {"type": "object", "description": "Text inputs by id.", "additionalProperties": _str()},
+          "input_path": _str(4096, description="Absolute path of a text file for the first text input, instead of inline text "
+                                               "(for example a path a Devvy tool returned)."),
+          "input_paths": {"type": "object", "description": "Text inputs read from files, by input id: absolute paths.",
+                          "additionalProperties": _str(4096), "maxProperties": 20},
           "files": {"type": "object", "description": "File inputs by id: lists of absolute paths.",
                     "additionalProperties": {"type": "array", "items": _str(4096), "maxItems": 20}},
           "options": {"type": "object", "description": "Option values by id (see the tool's options)."},
       }, "required": ["tool"]}, read_only=True)
 async def run_tool_tool(a: Dict[str, Any]) -> Any:
+    import ai_output
+    inputs = dict(a.get("inputs") or {})
+    from_files = dict(a.get("input_paths") or {})
+    if a.get("input_path"):
+        mode = next((m for m in await catalog() if m["id"] == a["tool"]), None)
+        first = next((i["id"] for i in (mode or {}).get("inputs", []) if i.get("kind") == "text"), None)
+        if not first:
+            raise ToolFailure(f'"{a["tool"]}" has no text input to fill from input_path. Search with devvy_list_tools.')
+        from_files.setdefault(first, a["input_path"])
+    for k, path in from_files.items():
+        if k in inputs:
+            raise ToolFailure(f'Give "{k}" as inline text or as a path, not both.')
+        inputs[k] = ai_output.read_text(path, "input file")
     out = output_dir()
-    req = {"tool": a["tool"], "inputs": a.get("inputs") or {}, "files": a.get("files") or {}, "options": a.get("options") or {}}
+    ai_output.call_dir(out)
+    req = {"tool": a["tool"], "inputs": inputs, "files": a.get("files") or {}, "options": a.get("options") or {}}
     for k, paths in (req["files"] or {}).items():
         for p in paths:
             read_file(p, "file")  # checked here, with a clear message, before the runner starts
@@ -460,9 +497,23 @@ async def run_tool_tool(a: Dict[str, Any]) -> Any:
         raise ToolFailure(f"The tool stopped without a result. {err.strip()[-400:]}")
     if not reply.get("ok"):
         raise ToolFailure(reply.get("error") or "The tool failed.")
-    if not reply.get("files"):
+    for part in reply.get("text") or []:
+        value = part.get("value") or ""
+        name = f"{part.get('title') or reply.get('mode') or 'output'}{ai_output.ext_for(part.get('language'))}"
+        saved = part.get("path")
+        if saved and part.get("truncated") and Path(saved).resolve().parent == out.resolve():
+            # The runner cut it short and saved it whole: point at that file.
+            full = Path(saved).read_text("utf-8", "replace")
+            for k in ("value", "truncated", "path", "chars"):
+                part.pop(k, None)
+            part["output"] = ai_output.describe(Path(saved), full)
+            reply["files"] = [f for f in reply.get("files") or [] if f.get("path") != saved]
+        elif len(value) > ai_output.inline_limit():
+            part.pop("value", None)
+            part["output"] = ai_output.offload(value, name, folder=out)
+    if out.is_dir() and not any(out.iterdir()):
         shutil.rmtree(out, ignore_errors=True)
-    return {k: v for k, v in reply.items() if k != "ok"}
+    return {k: v for k, v in reply.items() if k != "ok" and not (k == "files" and not v)}
 
 
 @tool("devvy_convert_document", "Convert an Office document to PDF",
@@ -479,8 +530,9 @@ async def convert_document(a: Dict[str, Any]) -> Any:
 
 
 @tool("devvy_pdf_text", "Read the text of a PDF",
-      "Extract the text of a PDF, page by page. Scanned pages without a text layer come back empty: "
-      "use the pdf-ocr-text tool through devvy_run_tool for those.",
+      "Extract the text of a PDF, page by page. Short text comes back directly; long text is saved in Devvy's "
+      "output folder and returned as its path, a preview and the page count (read pages with devvy_read_output). "
+      "Scanned pages without a text layer come back empty: use the pdf-ocr-text tool through devvy_run_tool for those.",
       {"properties": {
           "path": _str(4096, description="Absolute path of the PDF."),
           "first_page": {"type": "integer", "minimum": 1, "default": 1},
@@ -510,10 +562,17 @@ async def pdf_text(a: Dict[str, Any]) -> Any:
             text = reader.pages[i].extract_text() or ""
             total += len(text)
             pages.append({"page": i + 1, "text": text})
-            if total > MAX_RESULT_TEXT:
+            if total > ai_output.MAX_OUTPUT_TEXT:
                 break
-        return {"pages": n, "returned": [pages[0]["page"], pages[-1]["page"]] if pages else [], "text": pages,
-                **({"note": "Stopped early: the text is long. Ask for later pages with first_page."} if total > MAX_RESULT_TEXT else {})}
+        returned = [pages[0]["page"], pages[-1]["page"]] if pages else []
+        stopped = {"note": "Stopped early: the text is very long. Ask for later pages with first_page."} if total > ai_output.MAX_OUTPUT_TEXT else {}
+        if total + 40 * len(pages) <= limit:
+            return {"pages": n, "returned": returned, "text": pages, **stopped}
+        # Long: the whole text goes to a file, with a marker line before each page.
+        whole = "".join(f"=== page {pg['page']} ===\n{pg['text']}\n" for pg in pages)
+        return {"pages": n, "returned": returned, "output": ai_output.offload(whole, p.stem + ".txt", pages=len(pages)), **stopped}
+    import ai_output
+    limit = ai_output.inline_limit()
     return await asyncio.to_thread(go)
 
 
@@ -640,19 +699,27 @@ async def collections(a: Dict[str, Any]) -> Any:
 
 @tool("devvy_http_request", "Send an HTTP request",
       "Send one HTTP or HTTPS request from this computer through Devvy's request engine and return the "
-      "status, headers and body (shortened past 200 000 characters). Devvy's secret variables are not "
-      "available here: put any credential the user gave you in the headers yourself.",
+      "status, headers and body. A long body is saved in Devvy's output folder and returned as its path and a "
+      "preview (read more with devvy_read_output). Send a body from a file with input_path. Devvy's secret "
+      "variables are not available here: put any credential the user gave you in the headers yourself.",
       {"properties": {
           "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], "default": "GET"},
           "url": _str(8192, description="http:// or https:// URL."),
           "headers": {"type": "object", "additionalProperties": _str(8192)},
           "body": _str(description="Request body (text)."),
+          "input_path": _str(4096, description="Absolute path of a text file to send as the body, instead of `body`."),
           "timeout": {"type": "number", "minimum": 1, "maximum": 120, "default": 30},
           "follow_redirects": {"type": "boolean", "default": True},
       }, "required": ["url"]}, open_world=True)
 async def http_request(a: Dict[str, Any]) -> Any:
+    import ai_output
+    text_body = a.get("body")
+    if a.get("input_path"):
+        if text_body:
+            raise ToolFailure("Give the body as `body` or as `input_path`, not both.")
+        text_body = ai_output.read_text(a["input_path"], "body file")
     body = {"method": a.get("method") or "GET", "url": a["url"], "headers": a.get("headers") or {},
-            "body": a.get("body"), "timeout": a.get("timeout") or 30, "follow_redirects": a.get("follow_redirects", True)}
+            "body": text_body, "timeout": a.get("timeout") or 30, "follow_redirects": a.get("follow_redirects", True)}
     r = (await engine_call("POST", "/api/studio/http/send", json=body)).json()
     raw = base64.b64decode(r.get("body") or "")
     ctype = next((v for k, v in r.get("headers", []) if k.lower() == "content-type"), "")
@@ -660,7 +727,11 @@ async def http_request(a: Dict[str, Any]) -> Any:
     out: Dict[str, Any] = {"status": r.get("status"), "status_text": r.get("status_text"), "url": r.get("url"),
                            "headers": r.get("headers"), "elapsed_ms": r.get("elapsed_ms"), "size": r.get("size")}
     if textual:
-        out["body"] = cap_text(raw.decode("utf-8", "replace"))
+        text = raw.decode("utf-8", "replace")
+        if len(text) <= ai_output.inline_limit():
+            out["body"] = text
+        else:
+            out["body_file"] = ai_output.offload(text, "response" + ai_output.ext_for(content_type=ctype))
     else:
         out["body_file"] = save(output_dir(), "response.bin", raw)
     if r.get("truncated"):
@@ -819,6 +890,8 @@ INSTRUCTIONS = (
     "Devvy's developer and office tools, running on this computer. Use devvy_list_tools to find a tool "
     "(formatters, converters, encoders, CSV/JSON/Excel/Word/PDF tools...) and devvy_run_tool to run it. "
     "File arguments are absolute paths; files Devvy makes are saved in its output folder and returned as paths. "
+    "Long results are saved there too and come back as a path, a preview and a summary: read parts with "
+    "devvy_read_output, or pass the path as input_path to the next tool instead of copying the text. "
     "Where the user allowed it you can also change their Devvy data (saved API requests, environments and variables, "
     "collections, workflows, mock APIs, My tools), open Devvy tabs in VS Code (devvy_open_tool, devvy_show_result) and "
     "undo your changes (devvy_undo_last). Never ask for or write secret values: add an empty secret variable for the user to fill in."
@@ -851,6 +924,7 @@ async def call_tool(name: str, args: Any) -> Dict[str, Any]:
         return _tool_error(f'Changing {area.replace("_", " ")} is off until the user allows it: in VS Code run "{ALLOW_COMMAND}" and tick "{area}" (setting devvy.ai.write).')
     if args is None:
         args = {}
+    state = ai_output.begin_call()
     try:
         check(t["inputSchema"], args)
         data = await asyncio.wait_for(t["handler"](args), timeout=TOOL_TIMEOUT_S + 30)
@@ -861,11 +935,33 @@ async def call_tool(name: str, args: Any) -> Dict[str, Any]:
     except Exception as e:  # pragma: no cover - a bug: say so plainly, log the details
         log.exception("mcp tool %s failed", name)
         return _tool_error(f"The tool failed: {type(e).__name__}: {str(e)[:300]}")
-    text = cap_text(json.dumps(data, ensure_ascii=False, indent=1))
+    text = json.dumps(data, ensure_ascii=False, indent=1)
+    if name not in INLINE_ONLY:
+        try:
+            small = ai_output.generic(name, data, text)
+        except (OSError, ToolFailure) as e:  # the output folder cannot be written: return it inline, shortened
+            log.warning("mcp tool %s: could not save its result: %s", name, e)
+            small = None
+        if small is not None:
+            data = small
+    saved = ai_output.tokens(state["kept"])
+    if isinstance(data, dict):
+        data = {**data, "tokens_saved_estimate": saved}
+        text = json.dumps(data, ensure_ascii=False, indent=1)
+    text = cap_text(text)
+    try:
+        ai_output.record(saved, state["files"])
+    except Exception:  # pragma: no cover - the running total is a nicety
+        log.debug("could not record AI usage", exc_info=True)
     out: Dict[str, Any] = {"content": [{"type": "text", "text": text}], "isError": False}
     if isinstance(data, dict) and len(text) < MAX_RESULT_TEXT:
         out["structuredContent"] = data
     return out
+
+
+# Returned inline whatever their size: devvy_read_output returns the slice asked for (it is how saved
+# results are read); the others are small, and the extension's undo reads devvy_undo_last's result.
+INLINE_ONLY = {"devvy_read_output", "devvy_undo_last", "devvy_engine_status"}
 
 
 def _tool_error(message: str) -> Dict[str, Any]:
@@ -961,3 +1057,5 @@ def install(app: FastAPI, target: Any = None) -> bool:
 
 # Part 2: authoring and control (issue #32, ai_author.py). Registers its tools into TOOLS.
 import ai_author  # noqa: E402,F401
+# Token saving: long results to files, devvy_read_output and input_path (ai_output.py).
+import ai_output  # noqa: E402,F401

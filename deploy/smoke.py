@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Check a deployed backend from the outside, the way the app uses it.
 
-    python3 deploy/smoke.py https://app.thedevvy.com [--site https://thedevvy.com]
+    python3 deploy/smoke.py https://app.thedevvy.com [--site https://thedevvy.com] [--mcp https://mcp.thedevvy.com/mcp]
 
 The first argument is the app's address; the backend is at <app>/api. With --site, the website is
-checked too.
+checked too. With --mcp, the hosted Claude connector (backend/mcp_public.py): the MCP handshake
+(initialize, tools/list) and its status tool. That check is skipped, with a note, while the
+connector's name does not resolve in DNS yet, so a deploy does not fail before its DNS record exists.
 
 Standard library only, so it runs on the VM and on any CI machine. Exits non-zero on the first
 failed check. It sends two small files through real tools (PDF protect, Word to PDF), so it
@@ -13,9 +15,11 @@ counts towards the address's hourly upload limit.
 import argparse
 import io
 import json
+import socket
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 import zipfile
@@ -82,11 +86,71 @@ def tiny_docx():
     return out.getvalue()
 
 
+def resolves(url):
+    host = urllib.parse.urlparse(url).hostname or ""
+    try:
+        socket.getaddrinfo(host, 443)
+        return True
+    except (socket.gaierror, UnicodeError):
+        return False
+
+
+def mcp_post(url, message, session=None, timeout=60):
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+               "MCP-Protocol-Version": "2025-06-18", "User-Agent": "devvy-smoke"}
+    if session:
+        headers["Mcp-Session-Id"] = session
+    status, h, body = call(url, "POST", "", json.dumps(message).encode(), headers, timeout=timeout)
+    try:
+        data = json.loads(body) if body else None
+    except ValueError:
+        data = None
+    return status, {k.lower(): v for k, v in h.items()}, data
+
+
+def check_mcp(url, wait):
+    """The hosted Claude connector: the handshake Claude makes, and one call that starts the runner."""
+    host = urllib.parse.urlparse(url).hostname
+    if not resolves(url):
+        print(f"skip Claude connector: {host} does not resolve yet. Add its DNS record (an A record for "
+              f"{host.split('.')[0]} pointing at this VM, deploy/staging/README.md) and the name to the VM's Caddy "
+              "(host-caddy.snippet); this check runs from the next deploy after that.")
+        return
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "devvy-smoke", "version": "1"}}}
+    deadline = time.time() + wait
+    while True:  # its certificate may still be on its way
+        status, h, data = mcp_post(url, init, timeout=15)
+        if status == 200 or time.time() >= deadline:
+            break
+        time.sleep(3)
+    ok = status == 200 and isinstance(data, dict) and data.get("result", {}).get("serverInfo", {}).get("name") == "devvy"
+    check("Claude connector: initialize", ok, f"{status} {str(data)[:200]} (is {host} in the VM's Caddy? host-caddy.snippet)")
+    if not ok:
+        return
+    sid = h.get("mcp-session-id")
+    check("Claude connector: a session id for the rate limiter", bool(sid), h)
+    status, _, _ = mcp_post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, sid)
+    check("Claude connector: initialized notification", status == 202, status)
+    status, _, data = mcp_post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, sid)
+    tools = {t.get("name"): t for t in (data or {}).get("result", {}).get("tools", [])} if isinstance(data, dict) else {}
+    check("Claude connector: tools/list offers the text tools only", set(tools) == {"devvy_list_tools", "devvy_run_tool", "devvy_status"}, f"{status} {sorted(tools)}")
+    annotated = all(t.get("annotations", {}).get("readOnlyHint") is True and t.get("annotations", {}).get("title") for t in tools.values())
+    check("Claude connector: every tool is annotated read-only, with a title", bool(tools) and annotated, [t.get("annotations") for t in tools.values()])
+    status, _, data = mcp_post(url, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "devvy_status", "arguments": {}}}, sid)
+    res = (data or {}).get("result", {}) if isinstance(data, dict) else {}
+    count = (res.get("structuredContent") or {}).get("tools_available") or 0
+    check("Claude connector: the runner works (Node.js and runner.mjs in the image)", status == 200 and not res.get("isError") and count > 50, f"{status} {str(res)[:300]}")
+    status, _, _ = call(url.rsplit("/mcp", 1)[0], "GET", "/")
+    check("Claude connector: nothing but /mcp on its name", status == 404, status)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("base", help="the app's address; the backend answers at <base>/api")
     ap.add_argument("--site", help="the website's address, to check it too")
     ap.add_argument("--origin", help="an origin the backend should allow (default: the app's own)")
+    ap.add_argument("--mcp", help="the hosted Claude connector's address (https://<host>/mcp), to check it too")
     ap.add_argument("--wait", type=int, default=0, help="seconds to wait for the backend to come up")
     a = ap.parse_args()
     base = a.base.rstrip("/")
@@ -175,6 +239,9 @@ def main():
     status, h, _ = call(base, "OPTIONS", "/api/studio/pdf/protect", headers={**pre, "Origin": "https://evil.example"})
     allowed = {k.lower(): v for k, v in h.items()}.get("access-control-allow-origin")
     check("CORS refuses other sites", allowed in (None, ""), allowed)
+
+    if a.mcp:
+        check_mcp(a.mcp, a.wait)
 
     print(f"\n{'All checks passed' if not failures else f'{len(failures)} check(s) failed'} against {base}")
     return 1 if failures else 0

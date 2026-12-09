@@ -35,6 +35,7 @@ import {
 } from './engineUtil';
 import { settings } from './settings';
 import { fetchEngineStats, memoryLine, statsLines } from './runtimeStats';
+import { aiUsageLine, readAiUsage } from './aiConfig';
 import { REPORT_ACTION, openReport } from './report';
 
 export const MANIFEST_URL = `${SITE_URL}/releases/engine.json`;
@@ -592,6 +593,7 @@ export class EngineManager implements vscode.Disposable {
       : ['Not running.'];
     const stats = c && c.source !== 'manual' ? await fetchEngineStats(c.url, c.key) : undefined;
     if (stats) lines.push(...statsLines(stats));
+    lines.push(aiUsageLine(readAiUsage(dataDir())));
     lines.push(`Installed here: ${installed ? `${installed.version}${installed.dir ? ` (build ${installed.dir})` : ''}, ${installed.bin}` : 'no'}`, `Data folder: ${dataDir()}`, `Platform: ${os.platform()} ${os.arch()}`);
     const pend = pendingEngine(this.storageDir);
     if (pend) lines.push(`Update ready: ${pend.version} (${pend.dir}), used from the next start`);

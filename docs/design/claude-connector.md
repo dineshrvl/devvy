@@ -1,6 +1,27 @@
 # Design: a hosted Devvy connector for Claude
 
-Status: **design only, nothing built.** Issue #40, part 5. Today Devvy reaches Claude through the
+Status: **phase 1 built** (December 2026): `backend/mcp_public.py`, tests in
+`backend/tests/test_mcp_public.py`, deployed by `deploy/staging/` as the `mcp` service behind
+`https://mcp.thedevvy.com/mcp` once its DNS record exists. Not yet done: testing it as a custom
+connector in claude.ai, Desktop and Claude Code (§5 step 2), the portal submission (listing copy in
+`docs/claude-directory-listing.md`), and phase 2 (OAuth, file tools). What was built, against this
+design:
+
+- Tools: `devvy_list_tools`, `devvy_run_tool` (the 136 or so modes whose inputs are all text and that
+  need no engine, derived from the catalogue at start-up) and `devvy_status` (§1's suggestion: the
+  server version, the tool count and the limits). All three are annotated read-only, not
+  destructive, closed world.
+- Runner: Node's permission model with read access to the runner and the request file only, no
+  writes, processes, workers or add-ons, and a new `--no-files` runner mode that writes nothing; the
+  container's only network is internal (Caddy), so nothing can reach out.
+- Limits as in §3, configurable with `DEVVY_MCP_*`; the session key is an `Mcp-Session-Id` the server
+  issues at `initialize` (stateless: any id is accepted, nothing is stored under it). The daily CPU
+  ceiling counts the runners' CPU time (4 hours by default).
+- Logs: one line per call (tool, duration, byte and character counts, outcome); uvicorn's and
+  Caddy's access logs are off for this host. `website/public/privacy.html` has a section on it.
+- The image is the backend image plus Node.js and the runner (`deploy/staging/mcp.Dockerfile`).
+
+Issue #40, part 5. Today Devvy reaches Claude through the
 local engine (the Claude Desktop extension `devvy.mcpb`, the Claude Code plugin, or the VS Code
 extension's launcher). Those need Devvy on the person's computer and do not work in claude.ai on
 the web or on mobile. A hosted connector, a remote MCP server on `mcp.thedevvy.com`, would close

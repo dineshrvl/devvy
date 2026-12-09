@@ -22,7 +22,7 @@
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import {
-  NotPlainJson, OPT_IN_TOOLS, WRITE_AREAS, apply, entryFor, launcherPath, plan, preview, targets, undo, writeAiSettings, writeLauncher,
+  NotPlainJson, OPT_IN_TOOLS, WRITE_AREAS, apply, clampInlineKB, entryFor, launcherPath, plan, preview, targets, undo, writeAiSettings, writeLauncher,
   type Plan, type Target, type UndoRecord,
 } from './aiConfig';
 import type { EngineConn, EngineManager } from './engine';
@@ -33,13 +33,14 @@ import type { Owners } from './aiRecords';
 export const PROVIDER_ID = 'devvy.tools';
 const UNDO_KEY = 'devvy.ai.undo';
 
-export interface AiPrefs { enabled: boolean; allowedTools: string[]; write: string[] }
+export interface AiPrefs { enabled: boolean; allowedTools: string[]; write: string[]; inlineLimitKB: number }
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 export function aiPrefs(): AiPrefs {
   const c = vscode.workspace.getConfiguration('devvy.ai');
-  return { enabled: c.get('enabled') !== false, allowedTools: strings(c.get<unknown>('allowedTools')), write: strings(c.get<unknown>('write')) };
+  return { enabled: c.get('enabled') !== false, allowedTools: strings(c.get<unknown>('allowedTools')), write: strings(c.get<unknown>('write')),
+    inlineLimitKB: clampInlineKB(c.get<unknown>('inlineLimitKB')) };
 }
 
 /** What each choice in "Let AI Make Changes..." means. */
@@ -157,7 +158,7 @@ export class AiTools implements vscode.Disposable {
   /** devvy.ai.* to <data dir>/ai-tools.json. */
   private syncSettings() {
     const p = aiPrefs();
-    try { writeAiSettings(dataDir(), { enabled: p.enabled, allow: p.allowedTools, write: p.write }); }
+    try { writeAiSettings(dataDir(), { enabled: p.enabled, allow: p.allowedTools, write: p.write, inlineLimitKB: p.inlineLimitKB }); }
     catch (e) { this.engine.output.appendLine(`Could not save the AI tool settings: ${(e as Error).message}`); }
   }
 
