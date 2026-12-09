@@ -10,6 +10,7 @@ import { setEditionCatalogue } from '~/core/registry';
 import { parseToolFile } from '~/usertools/format';
 import { toTool } from '~/usertools/convert';
 import { edition, type EditionPayload } from './edition';
+import { installFunctionTerms } from './editionFunctions';
 
 export function editionTools(p: EditionPayload | null = edition()): Tool[] {
   if (!p) return [];
@@ -32,4 +33,5 @@ export function editionTools(p: EditionPayload | null = edition()): Tool[] {
 export function installEditionTools(p: EditionPayload | null = edition()) {
   if (!p) return;
   setEditionCatalogue(editionTools(p), p.config.hiddenTools ?? [], p.config.toolCategories ?? {});
+  installFunctionTerms();
 }

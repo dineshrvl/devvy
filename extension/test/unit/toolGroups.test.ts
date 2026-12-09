@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AudienceInfo, CategoryInfo, EntryInfo } from '../../src/core';
+import type { AudienceInfo, CategoryInfo, EntryInfo, FunctionInfo } from '../../src/core';
 
 // A minimal `vscode` for the Tools view: tree items, theme icons and an event emitter.
 vi.mock('vscode', () => {
@@ -32,11 +32,12 @@ const AUDIENCES: AudienceInfo[] = [
   { kind: 'industry', id: 'healthcare', name: 'Healthcare', icon: 'HeartPulse', tools: ['pdf-organise'], starter: ['pdf-merge', 'json-tools'] },
 ];
 
-const core = { entries: () => ENTRIES, textModes: () => [{ tool: 'base64' }], categories: () => CATS, audiences: () => AUDIENCES as AudienceInfo[] | undefined };
+const core = { entries: () => ENTRIES, textModes: () => [{ tool: 'base64' }], categories: () => CATS, audiences: () => AUDIENCES as AudienceInfo[] | undefined,
+  functions: (): FunctionInfo[] => [] };
 vi.mock('../../src/core', () => ({ loadCore: () => core }));
 
 import { ToolsTree, type Node } from '../../src/tree';
-import { cleanGroupBy, groupCodicon, groupTools, topGroups } from '../../src/toolGroups';
+import { cleanGroupBy, functionGroups, groupCodicon, groupTools, topGroups } from '../../src/toolGroups';
 import { PINNED_MAX, cleanMyTeam, pinnedSlugs, resolveMyTeam } from '../../src/myTeam';
 
 function context(state: Record<string, unknown> = {}) {
@@ -199,4 +200,47 @@ describe('My team sync with the app', () => {
     expect(resolveMyTeam(none, false, mkt, true)).toEqual(mkt);
     expect(resolveMyTeam(none, false, none, true)).toEqual(none);
   });
+});
+
+describe('business functions of a company edition (Function ▸ Category ▸ Tool)', () => {
+  const FNS: FunctionInfo[] = [
+    { id: 'engineering', name: 'Engineering', icon: 'Code2', categories: [
+      { id: 'developer', name: 'Developer', icon: 'Code2', hue: 160, tools: ['base64', 'regex-studio'] },
+      { id: 'data', name: 'Data', icon: 'Braces', hue: 200, tools: ['csv-tools', 'json-tools'] }] },
+    { id: 'people', name: 'People & HR', icon: 'Users', categories: [
+      { id: 'data', name: 'Data', icon: 'Braces', hue: 200, tools: ['csv-tools'] },
+      { id: 'business', name: 'Business', icon: 'Briefcase', hue: 240, tools: ['mail-merge'] },
+      { id: 'pdf', name: 'PDF', icon: 'FileText', hue: 5, tools: ['nothing-here'] }] },
+    { id: 'more', name: 'More', icon: 'Ellipsis', more: true, categories: [{ id: 'pdf', name: 'PDF', icon: 'FileText', hue: 5, tools: ['pdf-organise'] }] },
+  ];
+  const withFunctions = (fn: () => void) => { core.functions = () => FNS; try { fn(); } finally { core.functions = () => []; } };
+
+  it('builds two levels, one tool keyed under each function, empty categories left out', () => {
+    const tools = ENTRIES.filter((x) => x.slug === x.tool);
+    const g = functionGroups(FNS, tools);
+    expect(g.map((x) => `${x.key} ${x.count}`)).toEqual(['function:engineering 4', 'function:people 2', 'function:more 1']);
+    expect(g[1].groups!.map((x) => x.key)).toEqual(['function:people/data', 'function:people/business']);
+    expect(g[0].groups![1]).toMatchObject({ name: 'Data', icon: 'Braces', hue: 200, lucide: true, tools: ['csv-tools', 'json-tools'] });
+    expect(functionGroups(FNS, tools.filter((x) => x.tool === 'pdf-organise')).map((x) => x.key)).toEqual(['function:more']);
+    expect(groupCodicon('function:people')).toBe('briefcase');
+    expect(groupCodicon('function:more')).toBe('ellipsis');
+  });
+
+  it('shows functions first by default; the same tool appears under two functions with unique row ids', () => withFunctions(() => {
+    const tree = new ToolsTree(context());
+    const shown = render(tree);
+    expect(shown.filter((l) => !l.startsWith(' ')).map((l) => l.split(' | ')[0])).toEqual(['function:engineering', 'function:people', 'function:more']);
+    const csv = shown.filter((l) => l.includes('| CSV Tools |')).map((l) => l.trim().split(' | ')[0]);
+    expect(csv).toEqual(['function:engineering/data/csv-tools', 'function:people/data/csv-tools']);
+    const ids = shown.map((l) => l.trim().split(' | ')[0]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(shown).toContain('  function:people/data | Data | 1 | {"icon":"Braces","hue":200} | devvyGroup');
+    expect(shown).toContain('function:engineering | Engineering | 4 | {"id":"briefcase"} | devvyGroup');
+  }));
+
+  it('still groups by team or industry when asked, and by category without functions', () => withFunctions(() => {
+    const tree = new ToolsTree(context());
+    tree.setGroupBy('team');
+    expect(render(tree).filter((l) => !l.startsWith(' ')).map((l) => l.split(' | ')[0])).toEqual(['team:engineering', 'team:hr']);
+  }));
 });

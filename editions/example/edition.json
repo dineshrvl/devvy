@@ -34,6 +34,30 @@
     { "id": "office", "name": "Office Utils", "icon": "Briefcase", "categories": ["office", "pdf", "text", "files", "business"] },
     { "id": "everyday", "name": "Everyday use", "icon": "Sun", "categories": ["utilities", "images", "media", "design", "social", "my-tools"] }
   ],
+  "functions": [
+    { "id": "engineering", "name": "Engineering", "icon": "Code2", "description": "Code, data, APIs and operations",
+      "categories": [{ "id": "developer" }, { "id": "data" }, { "id": "api" }, { "id": "devops" }, { "id": "security" }, { "id": "text" }],
+      "pinned": ["json-formatter", "status-check"] },
+    { "id": "networking", "name": "Networking", "icon": "Network", "description": "Calculators, diagnostics and links",
+      "categories": [
+        { "id": "devops", "tools": ["network-diagnostics", "network-simulators", "link-calculators", "rf-link", "network-test-results", "status-check"] },
+        { "id": "developer", "tools": ["network-calc"] },
+        { "id": "security", "tools": ["ssl-cert-generator"] }
+      ] },
+    { "id": "product-design", "name": "Product & Design", "icon": "Palette",
+      "categories": [{ "id": "design" }, { "id": "images" }, { "id": "media" }, { "id": "social" }] },
+    { "id": "people", "name": "People & HR", "icon": "Users", "description": "Letters, forms and payroll",
+      "categories": [
+        { "id": "office", "tools": ["word-tools", "word-convert", "certificate-generator"] },
+        { "id": "pdf", "tools": ["pdf-form-filler", "pdf-organise", "pdf-convert"] },
+        { "id": "business", "tools": ["payroll"] }
+      ],
+      "pinned": ["payroll"] },
+    { "id": "finance-ops", "name": "Finance & Ops", "icon": "Landmark",
+      "categories": [{ "id": "business" }, { "id": "office" }, { "id": "pdf" }, { "id": "utilities", "tools": ["loans-interest"] }] },
+    { "id": "everyday", "name": "Everyday use", "icon": "Sun",
+      "categories": [{ "id": "text" }, { "id": "files" }, { "id": "utilities" }, { "id": "workflows" }, { "id": "my-tools" }] }
+  ],
   "categoryNames": { "office": "Spreadsheets" },
   "hiddenTools": ["fancy-text"],
   "pinnedTools": ["tidy-lines", "json-formatter", "case-converter", "line-tools"],

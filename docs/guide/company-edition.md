@@ -12,7 +12,7 @@ module, `studio/src/platform/edition.ts`, that the shell reads). Everything comp
 ```
 editions/
   example/                 the template (neutral placeholder "Toolbox")
-    edition.json           name, logo, theme, groups, hidden tools, home, toggles, packaging
+    edition.json           name, logo, theme, groups or functions, hidden tools, home, toggles, packaging
     logo.svg
     README.md              how this fork keeps its edition
     tools/
@@ -45,7 +45,8 @@ editors that understand `$schema` complete and check it as you type.
 | `supportUrl` | Where "Request a tool", "Contact support" and "I don't have a key" go (https). The request goes in the query: `?tool=…&detail=…`. |
 | `theme` | Colours for light and dark, font, corner radius, density, default mode (below). |
 | `icons` | The icon set: `lucide` (default, the public app's) or `tabler` ([Tabler Icons](https://tabler.io/icons), MIT). Below. |
-| `groups` | The top-level menu: each group holds existing category ids, in order (below). |
+| `groups` | The top-level menu: each group holds existing category ids, in order (below). Optional when `functions` is given. |
+| `functions` | Two-level grouping (schema 1.1): business functions, each mapping categories (and optionally some of their tools) into it. A category or tool can be in several functions. Section 3, "Two-level grouping". |
 | `categories` | Categories of the edition's own besides the built-in ones, e.g. `{ "id": "networking", "name": "Networking", "icon": "Network" }`. Groups and tools may use their ids. |
 | `toolCategories` | Move public tools into another category (built-in or your own), by tool id: `{ "rf-link": "networking" }`. |
 | `categoryNames` | Rename categories, e.g. `{ "office": "Spreadsheets" }`. |
@@ -121,6 +122,71 @@ the home screen shows one card per group; the search palette labels each result 
 category belongs to one group at most; categories in no group appear last under "More", so no tool
 is ever unreachable. Category ids: `developer data text api devops office security images pdf media
 files design utilities business social workflows my-tools`.
+
+### Two-level grouping: business functions
+
+Groups are one level, and a category sits in one group only. When people look for tools by what
+their team does, add `functions` (schema version 1.1): the tool list's first level is the
+**business function** (Engineering, Networking, People & HR, Finance & Ops…), its second level the
+**category** (Data, Text, Documents…), then the tools.
+
+It is a mapping, not copies. A function lists category ids (built-in or your own); `tools`
+narrows a category to the listed tool ids, in that order; leave it out for every tool of the
+category. The same category, and the same tool, can be in as many functions as you like: each tool
+keeps one definition, so its favourites, recents, collections, access rules and settings are the
+same wherever it is listed.
+
+```json
+"functions": [
+  { "id": "engineering", "name": "Engineering", "icon": "Code2", "description": "Code, data, APIs and operations",
+    "categories": [{ "id": "developer" }, { "id": "data" }, { "id": "api" }, { "id": "devops" }],
+    "pinned": ["json-formatter"] },
+  { "id": "networking", "name": "Networking", "icon": "Network",
+    "categories": [
+      { "id": "devops", "tools": ["network-diagnostics", "link-calculators", "rf-link"] },
+      { "id": "developer", "tools": ["network-calc"] }
+    ] },
+  { "id": "people", "name": "People & HR", "icon": "Users",
+    "categories": [{ "id": "office", "tools": ["word-tools", "certificate-generator"] }, { "id": "pdf", "tools": ["pdf-form-filler"] }],
+    "pinned": ["payroll"] },
+  { "id": "finance-ops", "name": "Finance & Ops", "icon": "Landmark", "categories": [{ "id": "business" }, { "id": "office" }] }
+]
+```
+
+Here Network Calculators is under Engineering (with all of Developer) and under Networking, and
+Spreadsheets (`office`) is whole under Finance & Ops and three tools of it under People & HR.
+
+| Field | |
+|---|---|
+| `id`, `name` | Lower-case id (not `more`) and the name shown. |
+| `icon`, `description` | A lucide icon name; a line for the home tile. Optional. |
+| `categories` | `[{ "id": <category>, "tools"?: [<tool id>, …] }]`, in order, at least one. |
+| `pinned` | Tools or modes shown first inside the function. Optional. |
+
+What people see:
+
+- **Tools list.** "Group by" becomes a function switcher: *All functions* shows Function ▸
+  Category ▸ Tool as folders; picking a function shows its pinned tools, then Category ▸ Tool. The
+  choice is remembered on the device. The filter box searches every tool whatever the function, and
+  each result names its functions ("Engineering +1").
+- **Tool page.** The eyebrow above the tool's name is a breadcrumb, *Function › Category*, for the
+  function it was opened from (or the one the list shows, or its first). Clicking the function goes
+  back to it in the list.
+- **Home.** "Browse by function": a tile per function with its categories; a tile opens that
+  function in the list, a category opens it with that category expanded.
+- **Search palette.** Each result carries its functions as badges. Typing a function's name
+  ("networking", "people") finds its tools.
+- **VS Code.** The Tools view's default grouping shows Function ▸ Category ▸ Tool; "Group Tools
+  By…" Team or Industry still work.
+
+Tools in no function are listed last under **More**, so none is unreachable. With `functions`,
+`groups` is optional; when both are there, groups only order the categories in places that list
+plain categories (tool access settings). An edition without `functions` behaves exactly as before:
+every version 1 `edition.json` is valid as it is, with the same `$schema`.
+
+`npm run edition:check` checks the mapping: duplicate function ids, unknown or repeated categories
+in a function, empty `tools` lists, mapped or pinned tools that the edition hides, mapped tools that
+are no tool, and functions that end up with no tool.
 
 ## 4. Adding tools
 
