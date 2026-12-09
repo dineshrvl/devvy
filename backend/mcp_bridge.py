@@ -9,6 +9,9 @@ When no engine runs, it starts one for as long as it lives (`--owner mcp --paren
 desktop app and VS Code then use that engine, as they do each other's.
 
 Standard library only: this runs before (and without) the server's packages are imported.
+
+The environment variable DEVVY_AI_ALLOW, when set, names the opt-in tools this client allows
+(sent to the engine as X-Devvy-AI-Allow).
 """
 from __future__ import annotations
 
@@ -44,6 +47,11 @@ class Bridge:
         self.child: Optional[subprocess.Popen] = None
         self.lock = threading.Lock()       # finding or starting the engine
         self.write_lock = threading.Lock()  # one line at a time on stdout
+        # DEVVY_AI_ALLOW: the opt-in tools this client's own settings allow (comma-separated), set by
+        # the Claude Desktop extension and the Claude Code plugin (integrations/). When it is set, the
+        # engine uses it instead of ai-tools.json's "allow" for this client (mcp_server.py).
+        allow = os.environ.get("DEVVY_AI_ALLOW")
+        self.allow = None if allow is None else ",".join(t.strip() for t in allow.split(",") if t.strip())
 
     # ---- the engine ----
 
@@ -93,9 +101,11 @@ class Bridge:
     # ---- messages ----
 
     def post(self, body: bytes, info: dict) -> tuple:
-        req = urllib.request.Request(info["url"].rstrip("/") + "/mcp", data=body, method="POST", headers={
-            "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-            "X-Devvy-Key": info.get("key", "")})
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                   "X-Devvy-Key": info.get("key", "")}
+        if self.allow is not None:
+            headers["X-Devvy-AI-Allow"] = self.allow
+        req = urllib.request.Request(info["url"].rstrip("/") + "/mcp", data=body, method="POST", headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=CALL_TIMEOUT_S) as r:
                 return r.status, r.read()

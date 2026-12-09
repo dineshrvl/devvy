@@ -1,0 +1,15 @@
+{
+  "name": "devvy",
+  "description": "Devvy Studio's plugins for Claude Code: Devvy's local developer and office tools, with skills for using them.",
+  "owner": {
+    "name": "Devvy Studio",
+    "url": "https://thedevvy.com"
+  },
+  "plugins": [
+    {
+      "name": "devvy",
+      "source": "./integrations/claude-code/devvy",
+      "description": "About 300 developer and office tools on your own computer (data conversion, Office to PDF, PDF text, images, mock APIs), with skills and commands."
+    }
+  ]
+}

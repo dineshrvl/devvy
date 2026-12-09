@@ -1,0 +1,55 @@
+---
+name: devvy-tools
+description: Find and run the right Devvy tool for a developer or office chore. Use when the user asks to format, convert, validate, encode, decode, hash, diff, generate or clean up data or files (JSON, CSV, YAML, XML, SQL, Base64, JWT, regex, UUIDs, timestamps, Excel, Word, PDF) and the Devvy tools (devvy_list_tools, devvy_run_tool) are connected, or when the user mentions Devvy.
+---
+
+# Finding and running Devvy tools
+
+Devvy has about 300 small tools that run on the user's own computer, offline. Two MCP tools reach all
+of them:
+
+1. `devvy_list_tools` searches the catalogue. Pass a few plain words in `query` ("json to csv",
+   "format sql", "merge pdf", "jwt decode"), optionally a `category` (developer, data, text, security,
+   pdf, office, files, utilities, media, design, social, business, api, devops). Each match has an
+   `id`, what it does, its `inputs` and its `options` with allowed values and defaults.
+2. `devvy_run_tool` runs one by `tool` id, with:
+   - `inputs`: text inputs by input id, `{"input": "{\"a\":1}"}`
+   - `files`: file inputs by input id, each a list of absolute paths
+   - `options`: option values by id; leave out what the user did not ask about (defaults apply)
+
+## How to work
+
+- Search before you guess an id, and read the match's inputs and options before running it. If the
+  first search finds nothing, try fewer or other words, or list a category with an empty query.
+- Prefer a Devvy tool over writing a one-off script when one fits: it is tested, it runs offline and
+  its output is consistent. For a one-line transformation you can do reliably in your head, just do it.
+- Text results come back directly. Files a tool makes are saved in Devvy's output folder and their
+  paths are returned: give the user the path, do not paste a binary file's content.
+- Pass files by absolute path. Devvy cannot read its own data folder (keys, accounts), only its
+  output folder there.
+- Catalogue tools have no network access. To call a web address use `devvy_http_request`, which is
+  off until the user allows it in the Devvy settings of their assistant.
+
+## Dedicated tools
+
+Use these directly instead of searching:
+
+| Job | Tool |
+|---|---|
+| Word, PowerPoint, Excel, OpenDocument to PDF | `devvy_convert_document` |
+| Text of a PDF | `devvy_pdf_text` |
+| Convert, compress or resize an image | `devvy_image_convert` |
+| Local mock API (list, create, delete) | `devvy_mock_list`, `devvy_mock_create`, `devvy_mock_delete` |
+| The user's saved requests | `devvy_collections` (secrets are hidden) |
+| Send an HTTP request | `devvy_http_request` (opt-in) |
+| Run a saved workflow | `devvy_run_workflow` (opt-in) |
+
+## When the tools are missing
+
+If no `devvy_*` tools are available, Devvy is not connected. Tell the user how to add it:
+- Claude Desktop: install `devvy.mcpb` from https://github.com/dineshrvl/devvy/releases/latest
+- Claude Code: `/plugin marketplace add dineshrvl/devvy`, then `/plugin install devvy@devvy`
+- VS Code, Cursor, Windsurf: the Devvy extension, then "Devvy: Connect AI Assistants…"
+
+If only `devvy_setup_status` is there, Devvy is downloading its engine the first time: call it to see
+the progress, and try again when it says the engine is ready.

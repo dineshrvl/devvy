@@ -318,6 +318,30 @@ def test_redact():
     assert r["vars"][0]["value"] == mcp_server.HIDDEN and r["author"] == "me" and r["n"] == {"password": ""}
 
 
+def test_a_client_can_choose_its_own_opt_in_tools(env):
+    """X-Devvy-AI-Allow (sent by the stdio bridge for the Claude extension and plugin) replaces the
+    file's "allow" for that client; "enabled": false in the file still turns everything off."""
+    c, tmp = env
+    names = lambda h: {t["name"] for t in c.post("/mcp", json=rpc("tools/list"), headers=h).json()["result"]["tools"]}
+    with_http = {**HDR, "X-Devvy-AI-Allow": "devvy_http_request, devvy_run_tool, nope"}
+    assert "devvy_http_request" in names(with_http) and "devvy_run_workflow" not in names(with_http)
+    # The client's choice does not leak to the next request without the header.
+    assert "devvy_http_request" not in names(HDR)
+    # The file allows it, but this client said no (an empty header).
+    allow(tmp, "devvy_http_request", "devvy_run_workflow")
+    none = {**HDR, "X-Devvy-AI-Allow": ""}
+    assert not ({"devvy_http_request", "devvy_run_workflow"} & names(none))
+    res, text = call(c, "devvy_run_workflow", {}, headers=none)
+    assert res["isError"] and "this assistant's settings" in text
+    # Batches use the header too.
+    out = c.post("/mcp", json=[rpc("tools/list", id_=1)], headers=with_http).json()
+    assert "devvy_http_request" in {t["name"] for t in out[0]["result"]["tools"]}
+    allow(tmp, enabled=False)
+    res, text = call(c, "devvy_pdf_text", {"path": "/x.pdf"}, headers=with_http)
+    assert res["isError"] and "turned off" in text
+    assert mcp_server.parse_allow(" devvy_run_workflow ,x,") == ["devvy_run_workflow"]
+
+
 def test_settings_file_is_forgiving(env):
     _, tmp = env
     assert mcp_server.read_settings() == {"enabled": True, "allow": []}

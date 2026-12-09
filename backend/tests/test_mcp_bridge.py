@@ -85,3 +85,36 @@ def test_bridge_reports_a_missing_engine_as_a_json_rpc_error():
     assert replies[0]["id"] == 7 and "not running" in replies[0]["error"]["message"]
     assert replies[1]["error"]["code"] == -32700
     assert len(replies) == 2
+
+
+def test_bridge_sends_the_clients_own_opt_in_choice(monkeypatch):
+    """DEVVY_AI_ALLOW (set by the Claude extension and plugin) goes to the engine as X-Devvy-AI-Allow."""
+    seen = []
+
+    class _Resp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"jsonrpc":"2.0","id":1,"result":{}}'
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req.get_header("X-devvy-ai-allow"))
+        return _Resp()
+
+    monkeypatch.setattr(mcp_bridge.urllib.request, "urlopen", fake_urlopen)
+    info = {"url": "http://127.0.0.1:1", "key": "k"}
+    for value, expected in (("devvy_http_request, ,devvy_run_workflow", "devvy_http_request,devvy_run_workflow"), ("", "")):
+        monkeypatch.setenv("DEVVY_AI_ALLOW", value)
+        b = mcp_bridge.Bridge([], read_info=lambda: info, answers=lambda u: True, out=_Out(), start_engine=False)
+        b.handle(b'{"jsonrpc":"2.0","id":1,"method":"ping"}')
+        assert seen[-1] == expected
+    monkeypatch.delenv("DEVVY_AI_ALLOW")
+    b = mcp_bridge.Bridge([], read_info=lambda: info, answers=lambda u: True, out=_Out(), start_engine=False)
+    b.handle(b'{"jsonrpc":"2.0","id":1,"method":"ping"}')
+    assert seen[-1] is None  # no header: the engine uses ai-tools.json

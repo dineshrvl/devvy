@@ -23,7 +23,10 @@ Safety:
   Origin), and so are paired websites.
 - Tools that reach the network or run code (OPT_IN) are off until the user turns them on in
   Devvy's settings, which the apps write to <data dir>/ai-tools.json ({"allow": [...]}). An
-  {"enabled": false} there turns every tool off.
+  {"enabled": false} there turns every tool off. A client whose own settings choose these tools
+  (the Claude Desktop extension and the Claude Code plugin in integrations/) sends its choice in
+  X-Devvy-AI-Allow through the stdio bridge; for that request it replaces the file's "allow"
+  ("enabled": false there still turns everything off).
 - Every tool carries MCP annotations (readOnlyHint, destructiveHint, openWorldHint) so the client
   asks before the ones that change or reach things.
 - Results are written only into <data dir>/ai-output/; files are read from the paths given, up to
@@ -35,6 +38,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import json
 import logging
 import os
@@ -105,8 +109,27 @@ def read_settings() -> Dict[str, Any]:
     return {"enabled": raw.get("enabled") is not False, "allow": sorted({a for a in allow if isinstance(a, str) and a in OPT_IN})}
 
 
+# The opt-in tools the calling client chose in its own settings (X-Devvy-AI-Allow), for this request.
+ALLOW_HEADER = "x-devvy-ai-allow"
+_client_allow: "contextvars.ContextVar[Optional[List[str]]]" = contextvars.ContextVar("devvy_mcp_client_allow", default=None)
+
+
+def parse_allow(value: str) -> List[str]:
+    """X-Devvy-AI-Allow: tool names separated by commas; names that are not opt-in tools are ignored."""
+    return sorted({t.strip() for t in value.split(",") if t.strip() in OPT_IN})
+
+
+def effective_settings() -> Dict[str, Any]:
+    """The file's settings, with the client's own opt-in choice in place of "allow" when it sent one."""
+    s = read_settings()
+    client = _client_allow.get()
+    if client is not None:
+        s = {**s, "allow": list(client), "client": True}
+    return s
+
+
 def tool_allowed(name: str, settings: Optional[Dict[str, Any]] = None) -> bool:
-    s = settings or read_settings()
+    s = settings or effective_settings()
     return s["enabled"] and (name not in OPT_IN or name in s["allow"])
 
 
@@ -739,7 +762,7 @@ INSTRUCTIONS = (
 
 
 def listed_tools(settings: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-    s = settings or read_settings()
+    s = settings or effective_settings()
     return [{k: v for k, v in t.items() if k != "handler"} for name, t in TOOLS.items() if tool_allowed(name, s)]
 
 
@@ -748,9 +771,12 @@ async def call_tool(name: str, args: Any) -> Dict[str, Any]:
     t = TOOLS.get(name)
     if not t:
         raise KeyError(name)
-    s = read_settings()
+    s = effective_settings()
     if not s["enabled"]:
         return _tool_error("Devvy's AI tools are turned off. Turn them on in Devvy's settings (devvy.ai.enabled).")
+    if not tool_allowed(name, s) and s.get("client"):
+        return _tool_error(f"{name} {OPT_IN[name]}, so it is off until the user allows it in this assistant's settings "
+                           f"for Devvy (Claude Desktop: Settings, Extensions, Devvy; Claude Code: /plugin, Devvy, Configure).")
     if not tool_allowed(name, s):
         return _tool_error(f"{name} {OPT_IN[name]}, so it is off until the user allows it: in VS Code, add it to the "
                            f"setting devvy.ai.allowedTools (Devvy: Connect AI assistants...).")
@@ -840,6 +866,8 @@ async def _endpoint(request: Request) -> Response:
         msg = json.loads(body)
     except ValueError:
         return JSONResponse(_error(None, -32700, "Parse error."), status_code=400)
+    client = request.headers.get(ALLOW_HEADER)
+    _client_allow.set(parse_allow(client) if client is not None else None)
     if isinstance(msg, list):
         if not msg or len(msg) > MAX_BATCH:
             return JSONResponse(_error(None, -32600, "Empty or too large batch."), status_code=400)

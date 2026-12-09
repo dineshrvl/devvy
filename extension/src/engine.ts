@@ -218,11 +218,15 @@ export class EngineManager implements vscode.Disposable {
     return { url: info.url, key: info.key, source: ours ? 'ours' : 'shared', version: info.version, owner: info.owner, pid: info.pid };
   }
 
-  /** The engine binary to start: DEVVY_ENGINE_BIN (development), else the copy in use. */
+  /**
+   * The engine binary to start: DEVVY_ENGINE_BIN (development), else the copy in use, else one the
+   * Claude Desktop extension or Claude Code plugin installed in the data folder (the same layout,
+   * integrations/claude-code/devvy/server/devvy-mcp.mjs), so a second download is not needed.
+   */
   installedBin(): Installed | undefined {
     const dev = process.env.DEVVY_ENGINE_BIN;
     if (dev && fs.existsSync(dev)) return { bin: dev, version: 'dev', dir: '' };
-    return installedEngine(this.storageDir);
+    return installedEngine(this.storageDir) ?? installedEngine(dataDir());
   }
 
   /**

@@ -1,0 +1,133 @@
+{
+  "manifest_version": "0.3",
+  "name": "devvy",
+  "display_name": "Devvy Studio",
+  "version": "2.0.0",
+  "description": "About 300 developer and office tools on your own computer: convert and format data, Word and PowerPoint to PDF, PDF text, images, mock APIs.",
+  "long_description": "Devvy's tools, run by the Devvy engine on your own computer. Nothing is sent to a Devvy server.\n\n- **Data:** format, convert and validate JSON, CSV, YAML, XML and SQL; encoders, hashes, JWT, regex, diff and more (about 300 tools).\n- **Documents:** Word, PowerPoint and Excel to PDF (LibreOffice), the text of a PDF, PDF tools.\n- **Images:** convert, compress or resize PNG, JPEG, WebP, AVIF and GIF (reads HEIC).\n- **Mock APIs:** fake HTTP endpoints on 127.0.0.1 for building and testing apps.\n- **Opt-in:** sending HTTP requests and running your saved workflows stay off until you turn them on in this extension's settings.\n\nIf Devvy is already installed (the desktop app or the VS Code extension), its engine is used. Otherwise the extension downloads the engine for your computer once (about 100 MB) from Devvy's GitHub releases, checks its SHA-256 checksum and keeps it in Devvy's data folder, where Devvy's other apps share it. Download progress and errors are shown in Claude's logs and through the devvy_setup_status tool.",
+  "author": {
+    "name": "Devvy Studio",
+    "url": "https://thedevvy.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dineshrvl/devvy"
+  },
+  "homepage": "https://thedevvy.com/ai/",
+  "documentation": "https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md",
+  "support": "https://github.com/dineshrvl/devvy/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/devvy-mcp.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/devvy-mcp.mjs"
+      ],
+      "env": {
+        "DEVVY_ALLOW_WEB_REQUESTS": "${user_config.allow_web_requests}",
+        "DEVVY_ALLOW_WORKFLOWS": "${user_config.allow_workflows}",
+        "DEVVY_AUTO_INSTALL": "${user_config.auto_install}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "devvy_list_tools",
+      "description": "Search Devvy's catalogue of about 300 developer and office tools and see each tool's inputs and options."
+    },
+    {
+      "name": "devvy_run_tool",
+      "description": "Run one catalogue tool (text, files, options) on this computer, with no network access."
+    },
+    {
+      "name": "devvy_convert_document",
+      "description": "Convert Word, PowerPoint, Excel or OpenDocument files to PDF with LibreOffice."
+    },
+    {
+      "name": "devvy_pdf_text",
+      "description": "Read the text of a PDF, page by page."
+    },
+    {
+      "name": "devvy_image_convert",
+      "description": "Convert, compress or resize an image (PNG, JPEG, WebP, AVIF, GIF; reads HEIC)."
+    },
+    {
+      "name": "devvy_mock_list",
+      "description": "List the local mock APIs."
+    },
+    {
+      "name": "devvy_mock_create",
+      "description": "Create a local mock API on 127.0.0.1."
+    },
+    {
+      "name": "devvy_mock_delete",
+      "description": "Delete a local mock API."
+    },
+    {
+      "name": "devvy_collections",
+      "description": "Read saved Collections, with passwords, tokens, keys and cookies hidden."
+    },
+    {
+      "name": "devvy_http_request",
+      "description": "Send an HTTP request from this computer (off until allowed in the settings)."
+    },
+    {
+      "name": "devvy_run_workflow",
+      "description": "Run or list your saved workflows (off until allowed in the settings)."
+    },
+    {
+      "name": "devvy_setup_status",
+      "description": "Shown only while the engine is being downloaded the first time: progress or the error."
+    }
+  ],
+  "tools_generated": false,
+  "keywords": [
+    "developer tools",
+    "json",
+    "csv",
+    "pdf",
+    "word",
+    "excel",
+    "image",
+    "mock api",
+    "converter",
+    "local"
+  ],
+  "license": "AGPL-3.0-only",
+  "privacy_policies": [
+    "https://thedevvy.com/privacy.html"
+  ],
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "user_config": {
+    "allow_web_requests": {
+      "type": "boolean",
+      "title": "Allow web requests",
+      "description": "Let Claude send HTTP requests from this computer with devvy_http_request. Off by default; Claude still asks before each use unless you tell it not to.",
+      "default": false
+    },
+    "allow_workflows": {
+      "type": "boolean",
+      "title": "Allow running workflows",
+      "description": "Let Claude run your saved Devvy workflows with devvy_run_workflow. Their steps may run code or shell commands and reach the network. Off by default.",
+      "default": false
+    },
+    "auto_install": {
+      "type": "boolean",
+      "title": "Download the engine",
+      "description": "When Devvy is not installed, download its engine for this computer once (about 100 MB, checked against its SHA-256 checksum) into Devvy's data folder.",
+      "default": true
+    }
+  }
+}

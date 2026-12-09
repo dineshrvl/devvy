@@ -1,0 +1,41 @@
+{
+  "name": "devvy",
+  "displayName": "Devvy Studio",
+  "version": "1.0.0",
+  "description": "About 300 developer and office tools that run on your own computer: convert and format data, Word and PowerPoint to PDF, PDF text, images, local mock APIs. With skills that tell Claude which Devvy tool fits a job.",
+  "author": {
+    "name": "Devvy Studio",
+    "url": "https://thedevvy.com"
+  },
+  "homepage": "https://thedevvy.com/ai/",
+  "repository": "https://github.com/dineshrvl/devvy",
+  "license": "AGPL-3.0-only",
+  "keywords": ["developer-tools", "json", "csv", "pdf", "office", "images", "mock-api", "local", "mcp"],
+  "icon": "./logo.png",
+  "documentationUrl": "https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md",
+  "supportUrl": "https://github.com/dineshrvl/devvy/issues",
+  "privacyPolicyUrl": "https://thedevvy.com/privacy.html",
+  "network": {
+    "hosts": ["thedevvy.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
+  },
+  "userConfig": {
+    "allow_web_requests": {
+      "type": "boolean",
+      "title": "Allow web requests",
+      "description": "Let Claude send HTTP requests from this computer with devvy_http_request. Off by default.",
+      "default": false
+    },
+    "allow_workflows": {
+      "type": "boolean",
+      "title": "Allow running workflows",
+      "description": "Let Claude run your saved Devvy workflows with devvy_run_workflow (their steps may run code and reach the network). Off by default.",
+      "default": false
+    },
+    "auto_install": {
+      "type": "boolean",
+      "title": "Download the engine",
+      "description": "When Devvy is not installed, download its engine for this computer once (about 100 MB, checked against its SHA-256 checksum) into Devvy's data folder.",
+      "default": true
+    }
+  }
+}
