@@ -10,25 +10,52 @@
   "homepage": "https://thedevvy.com/ai/",
   "repository": "https://github.com/dineshrvl/devvy",
   "license": "AGPL-3.0-only",
-  "keywords": ["developer-tools", "json", "csv", "pdf", "office", "images", "mock-api", "local", "mcp"],
+  "keywords": [
+    "developer-tools",
+    "json",
+    "csv",
+    "pdf",
+    "office",
+    "images",
+    "mock-api",
+    "local",
+    "mcp"
+  ],
   "icon": "./logo.png",
   "documentationUrl": "https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md",
   "supportUrl": "https://github.com/dineshrvl/devvy/issues",
   "privacyPolicyUrl": "https://thedevvy.com/privacy.html",
   "network": {
-    "hosts": ["thedevvy.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
+    "hosts": [
+      "thedevvy.com",
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com"
+    ]
   },
   "userConfig": {
     "allow_web_requests": {
       "type": "boolean",
       "title": "Allow web requests",
-      "description": "Let Claude send HTTP requests from this computer with devvy_http_request. Off by default.",
+      "description": "Let Claude send HTTP requests from this computer (devvy_http_request) and send your saved API requests (devvy_run_request). Off by default; Claude still asks before each use unless you tell it not to.",
       "default": false
     },
     "allow_workflows": {
       "type": "boolean",
       "title": "Allow running workflows",
       "description": "Let Claude run your saved Devvy workflows with devvy_run_workflow (their steps may run code and reach the network). Off by default.",
+      "default": false
+    },
+    "allow_mock_changes": {
+      "type": "boolean",
+      "title": "Allow mock API changes",
+      "description": "Let Claude create, change and delete your local mock APIs (127.0.0.1 only; Claude can undo its last change with devvy_undo_last). On by default.",
+      "default": true
+    },
+    "allow_data_changes": {
+      "type": "boolean",
+      "title": "Allow changes to your saved data",
+      "description": "Let Claude add and change your saved API requests, environments and variables, Collections, workflows and My tools. Secret values are never written. Off by default.",
       "default": false
     },
     "auto_install": {

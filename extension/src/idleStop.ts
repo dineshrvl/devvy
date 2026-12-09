@@ -4,6 +4,9 @@
  * running in it and no other app or page has used it meanwhile (GET /api/engine/status: idle_s, open
  * scripts, media jobs, WebSocket relays, gRPC streams, enabled mocks and schedules). It starts again
  * when a tool needs it (engine.ts, ensure()). A shared engine (the desktop app's) is never stopped here.
+ * AI assistants' tool calls (/mcp) count as use in idle_s; this window's own long poll for their
+ * requests (aiHost.ts, /api/ai/host/) does not, so it neither keeps the engine running nor stops it
+ * in the middle of an AI session (backend/engine_routes.py QUIET_PREFIXES).
  *
  * The decision is a pure function (idleDecision), unit-tested; the class only schedules it: one check
  * a minute, a timer that does not keep VS Code's extension host awake.

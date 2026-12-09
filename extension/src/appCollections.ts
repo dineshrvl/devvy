@@ -227,6 +227,27 @@ export class AppCollections {
     });
   }
 
+  /** Every collection, folder and item as {kind, id, value}, for the editor's AI (aiRecords.ts). */
+  records(): { kind: Kind; id: string; value: unknown }[] {
+    const d = this.data();
+    return [
+      ...d.collections.map((v) => ({ kind: 'collection' as const, id: v.id, value: v })),
+      ...d.folders.map((v) => ({ kind: 'folder' as const, id: v.id, value: v })),
+      ...d.items.map((v) => ({ kind: 'item' as const, id: v.id, value: v })),
+    ];
+  }
+
+  /** Records written by the editor's AI (checked by the engine, ai_author.py): null removes one. Every view is told. */
+  async putRecords(ops: { kind: Kind; id: string; value: unknown }[]): Promise<void> {
+    return this.serial(async () => {
+      for (const op of ops) {
+        if (!['collection', 'folder', 'item'].includes(op.kind) || typeof op.id !== 'string' || !op.id) throw new Error('Not a collection record');
+        if (op.value !== null && (!isObj(op.value) || op.value.id !== op.id || typeof op.value.name !== 'string')) throw new Error('Not a collection record');
+      }
+      await this.write(ops.map((o) => ({ kind: o.kind, id: o.id, value: o.value ?? null })), undefined);
+    });
+  }
+
   getItem(id: string): AppSavedItem { return this.must(this.data().items, id, 'Saved item'); }
 
   private item(id: string, p: Record<string, unknown>, created: string): AppSavedItem {

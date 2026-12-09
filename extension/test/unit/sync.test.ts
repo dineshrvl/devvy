@@ -113,3 +113,18 @@ describe('several tabs of a tool', () => {
     expect(isFromApp({ type: 'snapshotResult' })).toBe(false);
   });
 });
+
+describe('saves in a row', () => {
+  it('build on the newest copy even when VS Code briefly hands back an older one', async () => {
+    // globalState can echo the write before last back from storage for a moment (seen in VS Code 1.149).
+    const data: Record<string, unknown> = {};
+    let lagging: unknown;
+    const memento: Memento = { get: <T,>(k: string) => (lagging ?? data[k]) as T | undefined, update: async (k: string, v: unknown) => { lagging = data[k]; data[k] = v; } };
+    const hub = new SyncHub(memento, () => undefined);
+    await hub.putRecords([{ kind: 'folder', id: 'f1', value: { name: 'Orders' } }]);
+    await hub.putRecords([{ kind: 'request', id: 'r1', value: { name: 'GET /orders', folderId: 'f1' } }]);
+    await hub.putRecords([{ kind: 'request', id: 'r2', value: { name: 'POST /orders', folderId: 'f1' } }]);
+    expect(hub.collection.requests.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect((data['devvy.apiCollection'] as { requests: unknown[] }).requests).toHaveLength(2);
+  });
+});

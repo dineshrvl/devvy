@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 import {
-  Setup, allowList, childEnv, desktopCandidates, editorStorageDirs, findEngine, installEngine, installedIn, launcherTarget,
+  Setup, allowList, writeList, childEnv, desktopCandidates, editorStorageDirs, findEngine, installEngine, installedIn, launcherTarget,
   parseBool, pickAsset, sha256Matches, unsafeEntry, updateIfDue, binaryName,
 } from '../claude-code/devvy/server/devvy-mcp.mjs';
 
@@ -36,7 +36,7 @@ rl.on('line', (l) => {
   if (m.id === undefined) return;
   if (m.method === 'initialize') return send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'devvy', version: 'fake' } } });
   if (m.method === 'tools/list') return send({ jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'devvy_list_tools', inputSchema: { type: 'object' } }] } });
-  if (m.method === 'tools/call') return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'allow=' + (process.env.DEVVY_AI_ALLOW ?? 'unset') }], isError: false } });
+  if (m.method === 'tools/call') return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'allow=' + (process.env.DEVVY_AI_ALLOW ?? 'unset') + ' write=' + (process.env.DEVVY_AI_WRITE ?? 'unset') }], isError: false } });
   send({ jsonrpc: '2.0', id: m.id, result: {} });
 });
 rl.on('close', () => process.exit(0));
@@ -121,16 +121,20 @@ test('reads the Windows launcher', () => {
 
 // ---------------------------------------------------------------- settings
 
-test('maps the opt-in settings to DEVVY_AI_ALLOW', () => {
+test('maps the settings to DEVVY_AI_ALLOW and DEVVY_AI_WRITE', () => {
   assert.equal(parseBool('true'), true);
   assert.equal(parseBool('false'), false);
   assert.equal(parseBool('${user_config.allow_workflows}'), undefined);
   assert.equal(parseBool(undefined), undefined);
   assert.equal(allowList({}), undefined); // not set: Devvy's own settings decide
   assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'false', DEVVY_ALLOW_WORKFLOWS: 'false' }), '');
-  assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'false' }), 'devvy_http_request');
-  assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'true' }), 'devvy_http_request,devvy_run_workflow');
+  assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'false' }), 'devvy_http_request,devvy_run_request');
+  assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'true' }), 'devvy_http_request,devvy_run_request,devvy_run_workflow');
+  assert.equal(writeList({}), undefined);
+  assert.equal(writeList({ DEVVY_ALLOW_MOCK_CHANGES: 'true', DEVVY_ALLOW_DATA_CHANGES: 'false' }), 'mocks');
+  assert.equal(writeList({ DEVVY_ALLOW_MOCK_CHANGES: 'false', DEVVY_ALLOW_DATA_CHANGES: 'true' }), 'collections,requests,variables,workflows,my_tools');
   assert.equal(childEnv({ X: '1' }).DEVVY_AI_ALLOW, undefined);
+  assert.equal(childEnv({ X: '1' }).DEVVY_AI_WRITE, undefined);
   assert.equal(childEnv({ DEVVY_ALLOW_WORKFLOWS: 'true' }).DEVVY_AI_ALLOW, 'devvy_run_workflow');
 });
 
@@ -236,7 +240,7 @@ test('answers MCP while it downloads, then hands over to the engine', { skip: !(
   const dir = tmp();
   const zip = engineZip(dir);
   const out = collector();
-  const env = { DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'false', PATH: process.env.PATH };
+  const env = { DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'false', DEVVY_ALLOW_MOCK_CHANGES: 'true', DEVVY_ALLOW_DATA_CHANGES: 'false', PATH: process.env.PATH };
   const s = new Setup({ env, data: path.join(dir, 'data'), manifestUrl: MANIFEST, out, f: mockFetch(zip) });
   s.handle(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }));
   const init = await out.until((m) => m.id === 1);
@@ -252,7 +256,7 @@ test('answers MCP while it downloads, then hands over to the engine', { skip: !(
   assert.deepEqual(list.result.tools.map((t) => t.name), ['devvy_list_tools']);
   s.handle(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'devvy_list_tools', arguments: {} } }));
   const call = await out.until((m) => m.id === 3);
-  assert.equal(call.result.content[0].text, 'allow=devvy_http_request'); // the settings reached the engine
+  assert.equal(call.result.content[0].text, 'allow=devvy_http_request,devvy_run_request write=mocks'); // the settings reached the engine
   assert.ok(!out.lines.some((m) => m.id === 'devvy-launcher-init'), 'the replayed initialize stays inside');
   s.child.kill();
 });
@@ -300,5 +304,5 @@ test('runs an installed engine with stdin and stdout passed straight through', {
   const stdout = execFileSync(process.execPath, [launcher], { input, env: { PATH: process.env.PATH, DEVVY_ENGINE_BIN: bin, DEVVY_DATA_DIR: dir, DEVVY_ALLOW_WORKFLOWS: 'true' } }).toString();
   const replies = stdout.trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(replies[0].result.serverInfo.version, 'fake');
-  assert.equal(replies[1].result.content[0].text, 'allow=devvy_run_workflow');
+  assert.equal(replies[1].result.content[0].text, 'allow=devvy_run_workflow write=unset');
 });

@@ -215,6 +215,11 @@ export interface OpenMessage {
   file?: HostFile;
   /** Text for the mode's first input. */
   input?: string;
+  /** Values for the mode's inputs and options, by id (an AI tool opened it: extension/src/aiHost.ts). */
+  inputs?: Record<string, string>;
+  opt?: Record<string, unknown>;
+  /** A saved workflow to open (with the slug 'workflows'). */
+  workflow?: string;
 }
 export interface RunMessage { type: 'run'; id: string; slug: string; text: string; opt?: Record<string, unknown> }
 
@@ -236,6 +241,8 @@ export interface HostHandlers {
   appCollections?(): void;
   /** What this tab would save to a collection, or why it cannot (Save Tab to Collection in the editor). */
   tabData?(): unknown;
+  /** The editor's saved data file changed (an AI tool changed workflows): read it again. */
+  storeChanged?(): void;
 }
 
 let started = false;
@@ -340,6 +347,7 @@ export function startHost(handlers: HostHandlers) {
         return;
       }
       case 'appCollections': handlers.appCollections?.(); return;
+      case 'storeChanged': handlers.storeChanged?.(); return;
       case 'fullscreen': if (msg.mode === 'off' || msg.mode === 'tab' || msg.mode === 'window' || msg.mode === 'zen') setHostFullScreen(msg.mode); return;
       case 'tabData': {
         let data: unknown = null;

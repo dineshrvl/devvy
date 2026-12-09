@@ -280,9 +280,10 @@ def start_idle_janitor() -> None:
 
 
 # Requests the apps send on their own to watch the engine (health checks, this status, the licence
-# shown in the status bar, pairing discovery): they do not count as someone using it.
+# shown in the status bar, pairing discovery, the editor's long poll for AI tool requests, ai_host.py):
+# they do not count as someone using it. AI tool calls themselves (/mcp) do.
 QUIET_PATHS = ("/api/", "/api", "/api/license/status")
-QUIET_PREFIXES = ("/api/engine/status", "/api/pair/")
+QUIET_PREFIXES = ("/api/engine/status", "/api/pair/", "/api/ai/host/")
 
 
 def quiet(path: str) -> bool:
@@ -296,6 +297,11 @@ class ActivityMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] in ("http", "websocket") and not quiet(scope.get("path", "")):
+        if scope["type"] not in ("http", "websocket") or quiet(scope.get("path", "")):
+            return await self.app(scope, receive, send)
+        touch()
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            # And when it ends: a long request (an AI tool call, a conversion) is use until its last moment.
             touch()
-        return await self.app(scope, receive, send)

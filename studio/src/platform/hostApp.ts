@@ -15,6 +15,8 @@ import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabSta
 import { saveBlock, savedItemOf, tabFromItem, tabSaveData } from '~/collections/tabs';
 import { currentScreenState, seedScreenState, type ScreenState } from '~/state/screenState';
 import { collectionsChanged, type SavedItem } from '~/collections/store';
+import { useWorkflows } from '~/workflows/store';
+import { pullEditor } from './persist';
 
 /** What a duplicated tool tab starts from: a copy of the tab it was made from, under a new id. */
 export interface TabSeed { tab: Tab; legacy: LegacyTab | null; screen?: ScreenState }
@@ -127,6 +129,9 @@ export function initToolView() {
 }
 
 function open(msg: OpenMessage) {
+  // A tab that is still starting takes the values once its saved state is read (else they would be replaced).
+  const p = useStore.persist;
+  if (p && !p.hasHydrated()) { const off = p.onFinishHydration(() => { off(); open(msg); }); return; }
   const section = settingsSectionOf(msg.slug);
   if (section) { useSettingsSection.getState().set(section); return; }
   const st = useStore.getState();
@@ -147,12 +152,25 @@ function open(msg: OpenMessage) {
   const tabId = useStore.getState().activeTabId;
   if (!tabId) return;
   if (msg.file) setLaunchFile(tabId, msg.file);
-  if (msg.input !== undefined) {
-    const tab = useStore.getState().tabs.find((t) => t.id === tabId);
-    const mode = entry.tool.modes?.find((m) => m.id === (tab?.modeId ?? entry.mode?.id));
-    const first = mode?.inputs?.find((i) => i.kind === 'code');
-    if (mode && first) useStore.getState().patchValues(tabId, mode.id, { input: { [first.id]: msg.input } });
+  const tab = useStore.getState().tabs.find((t) => t.id === tabId);
+  const mode = entry.tool.modes?.find((m) => m.id === (tab?.modeId ?? entry.mode?.id));
+  if (mode && (msg.input !== undefined || msg.inputs || msg.opt)) {
+    const input: Record<string, string> = {};
+    const first = mode.inputs?.find((i) => i.kind === 'code');
+    if (msg.input !== undefined && first) input[first.id] = msg.input;
+    // Only the mode's own inputs and options (an AI tool asked: extension/src/aiHost.ts).
+    for (const [k, v] of Object.entries(msg.inputs ?? {})) if (typeof v === 'string' && mode.inputs?.some((i) => i.id === k)) input[k] = v;
+    const optIds = new Set((mode.options ?? []).map((o) => o.id));
+    const opt = Object.fromEntries(Object.entries(msg.opt ?? {}).filter(([k]) => optIds.has(k)));
+    useStore.getState().patchValues(tabId, mode.id, { input, opt });
   }
+  if (msg.workflow) useWorkflows.getState().requestOpen(msg.workflow);
+}
+
+/** The editor's saved data changed under the app (an AI tool changed workflows): take it in. */
+async function storeChanged() {
+  const items = await pullEditor().catch(() => []);
+  if (items.some((i) => i.ns.startsWith('wf.'))) { useWorkflows.setState({ loaded: false }); await useWorkflows.getState().load(); }
 }
 
 async function run(msg: RunMessage) {
@@ -186,6 +204,7 @@ export function connectHost() {
     },
     appCollections: () => { collectionsChanged(); },
     tabData: () => activeTabData(),
+    storeChanged: () => { void storeChanged(); },
     theme: (theme) => { const st = useStore.getState(); if (st.theme !== theme) st.pickTheme(theme === 'light' ? st.lightTheme : st.darkTheme); },
   });
   // Favourites and the API Client's collection, shown in the editor's sidebar (platform/hostSync.ts).

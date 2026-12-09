@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-09.4 — Your editor's AI can now build with Devvy, not just use it
+
+- **The AI can make things for you.** Ask it to save API requests, add environments and variables, build mocks with rules, save workflows and My tools, and add items to Collections. They appear in Devvy straight away.
+- **And open them.** The AI can open any tool with its inputs filled in, open a saved item, or show a result in a Devvy tab.
+- **You stay in control.** Changes are off until you turn them on with **Devvy: Let AI Make Changes…**, deletes need a confirmation, and **Devvy: Undo the AI's Last Change** puts things back. Secret values are never shown to the AI.
+
+**Do this:** run **Devvy: Let AI Make Changes…**, then ask your AI: "Create an API collection Orders with GET and POST /orders, and a mock that returns 3 sample orders."
+
 ## 2026-12-09.3 — Database Studio, and an engine that stays light
 
 - **Database Studio.** Connect to PostgreSQL, MySQL/MariaDB, ClickHouse, SQLite, MongoDB and Redis (DuckDB downloads on first use), browse the schema, run queries in tabs, cancel them on the server and export results. Passwords stay in your system keychain.

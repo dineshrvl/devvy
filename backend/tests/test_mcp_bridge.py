@@ -88,8 +88,10 @@ def test_bridge_reports_a_missing_engine_as_a_json_rpc_error():
 
 
 def test_bridge_sends_the_clients_own_opt_in_choice(monkeypatch):
-    """DEVVY_AI_ALLOW (set by the Claude extension and plugin) goes to the engine as X-Devvy-AI-Allow."""
-    seen = []
+    """DEVVY_AI_ALLOW and DEVVY_AI_WRITE (set by the Claude extension and plugin) go to the engine as
+    X-Devvy-AI-Allow and X-Devvy-AI-Write."""
+    seen, writes = [], []
+    monkeypatch.setenv("DEVVY_AI_WRITE", " mocks,requests ")
 
     class _Resp:
         status = 200
@@ -105,6 +107,7 @@ def test_bridge_sends_the_clients_own_opt_in_choice(monkeypatch):
 
     def fake_urlopen(req, timeout=None):
         seen.append(req.get_header("X-devvy-ai-allow"))
+        writes.append(req.get_header("X-devvy-ai-write"))
         return _Resp()
 
     monkeypatch.setattr(mcp_bridge.urllib.request, "urlopen", fake_urlopen)
@@ -113,8 +116,31 @@ def test_bridge_sends_the_clients_own_opt_in_choice(monkeypatch):
         monkeypatch.setenv("DEVVY_AI_ALLOW", value)
         b = mcp_bridge.Bridge([], read_info=lambda: info, answers=lambda u: True, out=_Out(), start_engine=False)
         b.handle(b'{"jsonrpc":"2.0","id":1,"method":"ping"}')
-        assert seen[-1] == expected
+        assert seen[-1] == expected and writes[-1] == "mocks,requests"
     monkeypatch.delenv("DEVVY_AI_ALLOW")
+    monkeypatch.delenv("DEVVY_AI_WRITE")
     b = mcp_bridge.Bridge([], read_info=lambda: info, answers=lambda u: True, out=_Out(), start_engine=False)
     b.handle(b'{"jsonrpc":"2.0","id":1,"method":"ping"}')
-    assert seen[-1] is None  # no header: the engine uses ai-tools.json
+    assert seen[-1] is None and writes[-1] is None  # no header: the engine uses ai-tools.json
+
+
+def test_bridge_tells_the_editor_when_the_allowed_tools_change(tmp_path):
+    import threading
+    out = _Out()
+    settings = tmp_path / "ai-tools.json"
+    settings.write_text('{"allow": []}')
+    b = mcp_bridge.Bridge([], read_info=lambda: {"url": "http://127.0.0.1:9", "key": "k"}, answers=lambda u: True, out=out,
+                          start_engine=False, settings_file=str(settings))
+    init = {"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {"tools": {"listChanged": False}}}}
+    b.post = lambda body, info: (200, json.dumps(init).encode())
+    b.handle(b'{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}')
+    assert json.loads(out.data.splitlines()[0])["result"]["capabilities"]["tools"]["listChanged"] is True
+    stop = threading.Event()
+    threading.Thread(target=b.watch_settings, args=(0.05, stop), daemon=True).start()
+    time.sleep(0.2)
+    settings.write_text('{"allow": ["devvy_run_request"], "write": ["requests"]}')
+    deadline = time.time() + 5
+    while b"list_changed" not in out.data and time.time() < deadline:
+        time.sleep(0.05)
+    stop.set()
+    assert json.loads(out.data.splitlines()[-1]) == {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}

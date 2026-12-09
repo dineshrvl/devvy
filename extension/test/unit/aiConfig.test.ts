@@ -145,10 +145,15 @@ describe('the settings the engine reads', () => {
   it('writes only known opt-in tools, readable only by the user', () => {
     const d = tmp();
     expect(writeAiSettings(d, { enabled: true, allow: ['devvy_run_workflow', 'rm_rf', 'devvy_http_request', 'devvy_http_request'] })).toBe(true);
-    expect(read(settingsFile(d))).toEqual({ enabled: true, allow: ['devvy_http_request', 'devvy_run_workflow'] });
+    expect(read(settingsFile(d))).toEqual({ enabled: true, allow: ['devvy_http_request', 'devvy_run_workflow'], write: [] });
     if (process.platform !== 'win32') expect(fs.statSync(settingsFile(d)).mode & 0o077).toBe(0);
     expect(writeAiSettings(d, { enabled: true, allow: ['devvy_http_request', 'devvy_run_workflow'] })).toBe(false);
     writeAiSettings(d, { enabled: false, allow: [] });
-    expect(read(settingsFile(d))).toEqual({ enabled: false, allow: [] });
+    expect(read(settingsFile(d))).toEqual({ enabled: false, allow: [], write: [] });
+  });
+  it('writes only known areas the AI may change', () => {
+    const d = tmp();
+    writeAiSettings(d, { enabled: true, allow: ['devvy_run_request'], write: ['requests', 'everything', 'mocks', 'requests'] });
+    expect(read(settingsFile(d))).toEqual({ enabled: true, allow: ['devvy_run_request'], write: ['mocks', 'requests'] });
   });
 });

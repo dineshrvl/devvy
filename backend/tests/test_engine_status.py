@@ -178,6 +178,28 @@ def test_watching_the_engine_does_not_count_as_using_it(app, monkeypatch):
     assert engine_routes.idle_seconds() < 5
 
 
+def test_the_editors_ai_poll_is_not_use_but_ai_tool_calls_are(app, monkeypatch):
+    # VS Code holds a poll open for AI tool requests all the time (ai_host.py): that alone must let the
+    # engine stop when idle (extension/src/idleStop.ts), while an AI assistant's calls keep it running.
+    a, _ = app
+    monkeypatch.setattr(engine_routes, "_last_request", time.monotonic() - 1000)
+    for path in ("/api/ai/host/poll", "/api/ai/host/reply"):
+        req(engine_routes.ActivityMiddleware(a), "POST", path, keyed())
+    assert engine_routes.idle_seconds() > 900
+    req(engine_routes.ActivityMiddleware(a), "POST", "/mcp", keyed())
+    assert engine_routes.idle_seconds() < 5
+
+
+def test_a_long_request_counts_as_use_until_it_ends(monkeypatch):
+    async def slow(scope, receive, send):
+        monkeypatch.setattr(engine_routes, "_last_request", time.monotonic() - 1000)  # time passes during the call
+
+    async def go():
+        await engine_routes.ActivityMiddleware(slow)({"type": "http", "path": "/mcp"}, None, None)
+    asyncio.run(go())
+    assert engine_routes.idle_seconds() < 5
+
+
 def test_an_idle_engine_lets_go_of_caches_once(monkeypatch):
     calls = []
     monkeypatch.setattr(engine_routes, "free_memory", lambda: calls.append(1))

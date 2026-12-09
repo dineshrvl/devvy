@@ -269,7 +269,7 @@ def mcp_stdio() -> int:
     sys.path.insert(0, str(HERE))
     import mcp_bridge
     cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(HERE / "engine.py")]
-    return mcp_bridge.main(cmd, read_info, answers)
+    return mcp_bridge.main(cmd, read_info, answers, settings_file=str(data_dir() / "ai-tools.json"))
 
 
 MIN_RUNNER_TOKEN = 24

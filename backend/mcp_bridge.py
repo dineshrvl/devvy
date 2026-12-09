@@ -8,10 +8,15 @@ from engine.json at run time, every time the engine changes, so the editors' set
 When no engine runs, it starts one for as long as it lives (`--owner mcp --parent-pid <this>`); the
 desktop app and VS Code then use that engine, as they do each other's.
 
+When the user changes which AI tools are allowed (<data dir>/ai-tools.json), it tells the editor
+(notifications/tools/list_changed, and listChanged in its initialize answer), so a tool the user just
+allowed appears without restarting the editor.
+
 Standard library only: this runs before (and without) the server's packages are imported.
 
-The environment variable DEVVY_AI_ALLOW, when set, names the opt-in tools this client allows
-(sent to the engine as X-Devvy-AI-Allow).
+The environment variables DEVVY_AI_ALLOW and DEVVY_AI_WRITE, when set, name the opt-in tools and the
+areas of the user's data this client allows (sent to the engine as X-Devvy-AI-Allow and
+X-Devvy-AI-Write, which replace ai-tools.json's "allow" and "write" for this client).
 """
 from __future__ import annotations
 
@@ -35,9 +40,14 @@ def log(msg: str) -> None:
     sys.stderr.flush()
 
 
+def _names(value: Optional[str]) -> Optional[str]:
+    """A comma-separated list from the environment, tidied; None when the variable is not set."""
+    return None if value is None else ",".join(t.strip() for t in value.split(",") if t.strip())
+
+
 class Bridge:
     def __init__(self, engine_cmd: List[str], read_info: Callable[[], Optional[dict]], answers: Callable[[str], bool],
-                 out=None, start_engine: bool = True):
+                 out=None, start_engine: bool = True, settings_file: Optional[str] = None):
         self.engine_cmd = engine_cmd
         self.read_info = read_info
         self.answers = answers
@@ -50,8 +60,11 @@ class Bridge:
         # DEVVY_AI_ALLOW: the opt-in tools this client's own settings allow (comma-separated), set by
         # the Claude Desktop extension and the Claude Code plugin (integrations/). When it is set, the
         # engine uses it instead of ai-tools.json's "allow" for this client (mcp_server.py).
-        allow = os.environ.get("DEVVY_AI_ALLOW")
-        self.allow = None if allow is None else ",".join(t.strip() for t in allow.split(",") if t.strip())
+        # DEVVY_AI_WRITE likewise names the areas of the user's data it may change (X-Devvy-AI-Write).
+        self.allow = _names(os.environ.get("DEVVY_AI_ALLOW"))
+        self.write_areas = _names(os.environ.get("DEVVY_AI_WRITE"))
+        self.settings_file = settings_file
+        self.initialized = False
 
     # ---- the engine ----
 
@@ -105,6 +118,8 @@ class Bridge:
                    "X-Devvy-Key": info.get("key", "")}
         if self.allow is not None:
             headers["X-Devvy-AI-Allow"] = self.allow
+        if self.write_areas is not None:
+            headers["X-Devvy-AI-Write"] = self.write_areas
         req = urllib.request.Request(info["url"].rstrip("/") + "/mcp", data=body, method="POST", headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=CALL_TIMEOUT_S) as r:
@@ -137,6 +152,11 @@ class Bridge:
         except ValueError:
             reply = None
         if isinstance(reply, (dict, list)) and (status == 200 or "jsonrpc" in (reply if isinstance(reply, dict) else {})):
+            if self.settings_file and isinstance(msg, dict) and msg.get("method") == "initialize" and isinstance(reply, dict):
+                tools = ((reply.get("result") or {}).get("capabilities") or {}).get("tools")
+                if isinstance(tools, dict):
+                    tools["listChanged"] = True
+                    self.initialized = True
             return self.write(reply)
         if id_ is not None:
             detail = reply.get("detail") if isinstance(reply, dict) else None
@@ -148,8 +168,28 @@ class Bridge:
             self.out.write(data)
             self.out.flush()
 
+    def _stamp(self):
+        try:
+            st = os.stat(self.settings_file)
+            return (st.st_mtime_ns, st.st_size)
+        except (OSError, TypeError):
+            return None
+
+    def watch_settings(self, every: float = 2.0, stop: Optional[threading.Event] = None) -> None:
+        """Tell the editor when the allowed tools change (ai-tools.json is rewritten by the apps)."""
+        last = self._stamp()
+        stop = stop or threading.Event()
+        while not stop.wait(every):
+            now = self._stamp()
+            if now != last:
+                last = now
+                if self.initialized:
+                    self.write({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+
     def serve(self, stdin=None) -> int:
         stdin = stdin or sys.stdin.buffer
+        if self.settings_file:
+            threading.Thread(target=self.watch_settings, daemon=True).start()
         threads = []
         for line in iter(stdin.readline, b""):
             line = line.strip()
@@ -167,5 +207,5 @@ class Bridge:
         return 0
 
 
-def main(engine_cmd: List[str], read_info, answers) -> int:
-    return Bridge(engine_cmd, read_info, answers).serve()
+def main(engine_cmd: List[str], read_info, answers, settings_file: Optional[str] = None) -> int:
+    return Bridge(engine_cmd, read_info, answers, settings_file=settings_file).serve()

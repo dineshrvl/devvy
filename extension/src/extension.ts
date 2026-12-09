@@ -31,6 +31,7 @@ import { registerBackupCommands } from './backupCommands';
 import { treeView } from './views';
 import { Welcome } from './welcome';
 import { AiTools } from './aiTools';
+import { AppState } from './aiRecords';
 import { fetchEngineStats, formatBytes, statsLines } from './runtimeStats';
 import { IdleStopper } from './idleStop';
 
@@ -117,6 +118,16 @@ export function activate(context: vscode.ExtensionContext) {
   // The user's own tools (My Tools), from the app's saved data: saved items of them open like any tool (myTools.ts).
   const mine = new MyTools(() => userStore());
   setMyTools(mine);
+  // AI assistants change and open things through the same owners as the views (aiHost.ts, issue #32).
+  const appState = new AppState(() => userStore(), (name, value) => {
+    AppHost.broadcast({ type: 'shared', name, value });
+    mine.noteShared(name, value);
+  });
+  AppHost.appState = appState;
+  const aiHost = aiTools.startHost({
+    collections: app, requests: hub, state: appState, store: () => userStore(),
+    storeChanged: () => AppHost.broadcast({ type: 'storeChanged' }),
+  });
   // Two views, as in the desktop app: Collections (the app's collections of saved tool tabs) and
   // API Collections (the API Client's saved requests and gRPC steps; its view id is the older one).
   const appTree = new AppCollectionsTree(app, (toolId) => {
@@ -251,7 +262,10 @@ export function activate(context: vscode.ExtensionContext) {
   // The extension's API: used by its integration tests (test/vscode), not a public contract.
   return {
     /** Devvy's tools for AI assistants (aiTools.ts): whether VS Code took the MCP provider, and its definitions now. */
-    ai: () => ({ registered: aiTools.registered, definitions: () => aiTools.definitions() }),
+    ai: () => ({
+      registered: aiTools.registered, definitions: () => aiTools.definitions(), host: aiHost,
+      undo: (count = 1) => aiTools.undoAi(count, false),
+    }),
     editors: EDITORS.map((e) => e.viewType),
     core: () => loadCore(),
     panel: () => StudioPanel.current?.host,

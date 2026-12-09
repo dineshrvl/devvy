@@ -51,10 +51,10 @@ def call(client, name, args=None, headers=HDR):
     return res, (res.get("structuredContent") if not res["isError"] else res["content"][0]["text"])
 
 
-def allow(tmp_path, *names, enabled=True):
+def allow(tmp_path, *names, enabled=True, write=()):
     d = tmp_path / "data"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "ai-tools.json").write_text(json.dumps({"enabled": enabled, "allow": list(names)}))
+    (d / "ai-tools.json").write_text(json.dumps({"enabled": enabled, "allow": list(names), "write": list(write)}))
 
 
 # ---- protocol ----
@@ -175,7 +175,8 @@ def test_the_real_server_mounts_it_only_off_the_public_server():
 # ---- size caps and arguments ----
 
 def test_size_caps(env, monkeypatch):
-    c, _ = env
+    c, tmp = env
+    allow(tmp, write=["mocks"])
     big = json.dumps(rpc("ping")).encode() + b" " * (mcp_server.MAX_BODY + 1)
     assert c.post("/mcp", content=big, headers={**HDR, "Content-Type": "application/json"}).status_code == 413
     res, text = call(c, "devvy_list_tools", {"query": "x" * 300})
@@ -247,7 +248,11 @@ def test_image_convert_writes_only_into_the_output_folder(env):
 
 
 def test_mocks_round_trip(env):
-    c, _ = env
+    c, tmp = env
+    # Creating mocks changes the user's data: off until "mocks" is allowed (devvy.ai.write), in one line.
+    res, text = call(c, "devvy_mock_create", {"name": "Users", "endpoints": [{"path": "/x"}]})
+    assert res["isError"] and "devvy.ai.write" in text and "Let AI Make Changes" in text and "\n" not in text
+    allow(tmp, write=["mocks"])
     res, made = call(c, "devvy_mock_create", {"name": "Users", "endpoints": [{"path": "/users/:id", "body": '{"id": "{{params.id}}"}'}]})
     assert not res["isError"], made
     assert len(made["id"]) == 20 and made["url"].endswith(f"/api/studio/mock/{made['id']}")
@@ -256,9 +261,11 @@ def test_mocks_round_trip(env):
     assert r.status_code == 200 and r.json() == {"id": "7"}
     _, listed = call(c, "devvy_mock_list")
     assert [m["id"] for m in listed["mocks"]] == [made["id"]]
-    res, gone = call(c, "devvy_mock_delete", {"id": made["id"]})
-    assert gone == {"deleted": made["id"]}
     res, text = call(c, "devvy_mock_delete", {"id": made["id"]})
+    assert res["isError"] and "confirm" in text
+    res, gone = call(c, "devvy_mock_delete", {"id": made["id"], "confirm": True})
+    assert gone["deleted"] == made["id"] and gone["undo_id"]
+    res, text = call(c, "devvy_mock_delete", {"id": made["id"], "confirm": True})
     assert res["isError"] and "No such mock" in text
     res, text = call(c, "devvy_mock_create", {"name": "Bad", "endpoints": [{"path": "/a/../b"}]})
     assert res["isError"]
@@ -336,18 +343,27 @@ def test_a_client_can_choose_its_own_opt_in_tools(env):
     # Batches use the header too.
     out = c.post("/mcp", json=[rpc("tools/list", id_=1)], headers=with_http).json()
     assert "devvy_http_request" in {t["name"] for t in out[0]["result"]["tools"]}
+    # Writable areas likewise: X-Devvy-AI-Write replaces the file's "write" for that client.
+    mock = {"name": "m", "endpoints": [{"path": "/a"}]}
+    res, text = call(c, "devvy_mock_create", mock, headers={**HDR, "X-Devvy-AI-Write": ""})
+    assert res["isError"] and "this assistant's settings" in text
+    res, data_ = call(c, "devvy_mock_create", mock, headers={**HDR, "X-Devvy-AI-Write": "mocks, nope"})
+    assert not res["isError"], data_
+    res, text = call(c, "devvy_mock_create", mock)  # the file allows no writes
+    assert res["isError"] and "devvy.ai.write" in text
     allow(tmp, enabled=False)
     res, text = call(c, "devvy_pdf_text", {"path": "/x.pdf"}, headers=with_http)
     assert res["isError"] and "turned off" in text
     assert mcp_server.parse_allow(" devvy_run_workflow ,x,") == ["devvy_run_workflow"]
+    assert mcp_server.parse_write("mocks,requests,secrets") == ["mocks", "requests"]
 
 
 def test_settings_file_is_forgiving(env):
     _, tmp = env
-    assert mcp_server.read_settings() == {"enabled": True, "allow": []}
+    assert mcp_server.read_settings() == {"enabled": True, "allow": [], "write": []}
     (tmp / "data").mkdir(exist_ok=True)
     (tmp / "data" / "ai-tools.json").write_text("[not json")
-    assert mcp_server.read_settings() == {"enabled": True, "allow": []}
+    assert mcp_server.read_settings() == {"enabled": True, "allow": [], "write": []}
     (tmp / "data" / "ai-tools.json").write_text('{"allow": "devvy_http_request"}')
     assert mcp_server.read_settings()["allow"] == []
 

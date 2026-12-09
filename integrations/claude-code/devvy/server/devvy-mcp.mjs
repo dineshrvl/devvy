@@ -22,9 +22,13 @@
  *   6. Otherwise it downloads one (DEVVY_AUTO_INSTALL=false turns that off).
  *
  * Settings, from the extension's or the plugin's own settings (environment variables):
- *   DEVVY_ALLOW_WEB_REQUESTS, DEVVY_ALLOW_WORKFLOWS  "true" turns on devvy_http_request and
- *     devvy_run_workflow for this client (sent to the engine as DEVVY_AI_ALLOW, mcp_bridge.py).
- *     When neither is set, the engine uses the choice made in Devvy's own settings (ai-tools.json).
+ *   DEVVY_ALLOW_WEB_REQUESTS  "true": devvy_http_request and devvy_run_request (send requests)
+ *   DEVVY_ALLOW_WORKFLOWS     "true": devvy_run_workflow (workflow steps may run code)
+ *     Sent to the engine as DEVVY_AI_ALLOW (mcp_bridge.py). When neither is set, the engine uses the
+ *     choice made in Devvy's own settings (ai-tools.json "allow").
+ *   DEVVY_ALLOW_MOCK_CHANGES  "true": create, change and delete mock APIs (the "mocks" area)
+ *   DEVVY_ALLOW_DATA_CHANGES  "true": change saved requests, variables, collections, workflows and
+ *     My tools. Sent as DEVVY_AI_WRITE; when neither is set, ai-tools.json "write" applies.
  *   DEVVY_AUTO_INSTALL  "false": never download; say how to install Devvy instead.
  *   DEVVY_RELEASE_MANIFEST  the release list (default https://thedevvy.com/releases/engine.json).
  *   DEVVY_DATA_DIR  Devvy's data folder (default: the platform's, as below).
@@ -43,7 +47,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const LAUNCHER_VERSION = '1.0.0';
 export const DEFAULT_MANIFEST_URL = 'https://thedevvy.com/releases/engine.json';
 export const EXTENSION_ID = 'devvy.devvy';
-export const OPT_IN = { DEVVY_ALLOW_WEB_REQUESTS: 'devvy_http_request', DEVVY_ALLOW_WORKFLOWS: 'devvy_run_workflow' };
+/** Settings that turn on opt-in tools (DEVVY_AI_ALLOW), and areas of the user's data AI may change (DEVVY_AI_WRITE). */
+export const OPT_IN = { DEVVY_ALLOW_WEB_REQUESTS: ['devvy_http_request', 'devvy_run_request'], DEVVY_ALLOW_WORKFLOWS: ['devvy_run_workflow'] };
+export const WRITE = { DEVVY_ALLOW_MOCK_CHANGES: ['mocks'], DEVVY_ALLOW_DATA_CHANGES: ['collections', 'requests', 'variables', 'workflows', 'my_tools'] };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SETUP_TOOL = 'devvy_setup_status';
 const VERSION_RE = /^\d+(\.\d+){0,3}([-+][0-9A-Za-z.-]+)?$/;
@@ -171,17 +177,24 @@ export function parseBool(v) {
   return ['true', '1', 'yes', 'on'].includes(s);
 }
 
-/** DEVVY_AI_ALLOW for the engine's stdio bridge, or undefined to use Devvy's own settings. */
-export function allowList(env = process.env) {
-  const chosen = Object.entries(OPT_IN).map(([k, tool]) => [parseBool(env[k]), tool]);
-  if (chosen.every(([v]) => v === undefined)) return undefined;
-  return chosen.filter(([v]) => v).map(([, tool]) => tool).join(',');
+/** A comma-separated list from settings that map to names, or undefined when none of them is set. */
+function chosen(env, map) {
+  const set = Object.entries(map).map(([k, names]) => [parseBool(env[k]), names]);
+  if (set.every(([v]) => v === undefined)) return undefined;
+  return set.filter(([v]) => v).flatMap(([, names]) => names).join(',');
 }
+
+/** DEVVY_AI_ALLOW for the engine's stdio bridge, or undefined to use Devvy's own settings. */
+export const allowList = (env = process.env) => chosen(env, OPT_IN);
+/** DEVVY_AI_WRITE for the engine's stdio bridge, or undefined to use Devvy's own settings. */
+export const writeList = (env = process.env) => chosen(env, WRITE);
 
 export function childEnv(env = process.env) {
   const out = { ...env };
   const allow = allowList(env);
+  const write = writeList(env);
   if (allow !== undefined) out.DEVVY_AI_ALLOW = allow;
+  if (write !== undefined) out.DEVVY_AI_WRITE = write;
   return out;
 }
 

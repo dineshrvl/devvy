@@ -2,10 +2,14 @@
   "mcpServers": {
     "devvy": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/devvy-mcp.mjs"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/devvy-mcp.mjs"
+      ],
       "env": {
         "DEVVY_ALLOW_WEB_REQUESTS": "${user_config.allow_web_requests}",
         "DEVVY_ALLOW_WORKFLOWS": "${user_config.allow_workflows}",
+        "DEVVY_ALLOW_MOCK_CHANGES": "${user_config.allow_mock_changes}",
+        "DEVVY_ALLOW_DATA_CHANGES": "${user_config.allow_data_changes}",
         "DEVVY_AUTO_INSTALL": "${user_config.auto_install}"
       }
     }
