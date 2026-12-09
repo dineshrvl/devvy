@@ -61,6 +61,9 @@ inputs and results, workflows, troubleshooting, and Pro.
   shared.
 - **A real API client.** Collections, environments, auth, scripts, tests and a
   runner, for REST, GraphQL, gRPC and WebSocket.
+- **Tools for your AI assistant.** Copilot in VS Code, Cursor, Windsurf, Antigravity and
+  Claude can call Devvy's tools on your computer over MCP: see
+  [AI assistants](docs/guide/ai-assistants.md).
 - **Spreadsheets, documents and PDFs.** Open, edit and save real files: Excel
   workbooks with formulas and charts, Word and PowerPoint conversion, PDF
   editing, forms, signing and redaction.
