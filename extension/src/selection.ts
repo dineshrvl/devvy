@@ -13,7 +13,7 @@ import { ToolPanel } from './toolPanel';
 import { plainFiles, plainText, type PlainOutput } from './protocol';
 import { settings, type ResultAction } from './settings';
 import { ACCESS_KEY, allowedOnly, blockedText, roleAllows, type ToolAccessRule } from './access';
-import { textModeFor } from './browse';
+import { categoryName, textModeFor } from './browse';
 
 const accessRule = (context: vscode.ExtensionContext) => context.globalState.get<ToolAccessRule>(ACCESS_KEY);
 
@@ -48,8 +48,9 @@ async function pickTool(context: vscode.ExtensionContext): Promise<TextMode | un
   const modes = allowedOnly(accessRule(context), loadCore().textModes());
   const recent = context.globalState.get<string[]>(RECENT_KEY, []);
   const byId = new Map(modes.map((m) => [m.id, m]));
+  const cats = loadCore().categories?.();
   const item = (m: TextMode): vscode.QuickPickItem & { mode: TextMode } => ({
-    label: m.name, description: m.toolName === m.name ? m.category : `${m.toolName} · ${m.category}`,
+    label: m.name, description: m.toolName === m.name ? categoryName(m.category, cats) : `${m.toolName} · ${categoryName(m.category, cats)}`,
     detail: m.description + (m.needsBackend ? '  (free, runs in the Devvy engine on your machine)' : ''), mode: m,
   });
   const recentItems = recent.map((id) => byId.get(id)).filter((m): m is TextMode => !!m).map(item);

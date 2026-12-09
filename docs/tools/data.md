@@ -1,6 +1,6 @@
 # Data
 
-19 screens, 65 tools. [Back to the index](README.md)
+20 screens, 66 tools. [Back to the index](README.md)
 
 - [Code Compare](#code-compare)
 - [CSV Chart](#csv-chart)
@@ -8,6 +8,7 @@
 - [CSV Tools](#csv-tools)
 - [Data Compare](#data-compare)
 - [Data Generator](#data-generator)
+- [Database Studio](#database-studio)
 - [JSON Aggregator](#json-aggregator)
 - [JSON Compare](#json-compare)
 - [JSON Convert](#json-convert)
@@ -602,6 +603,34 @@ Makes rows of realistic fake data (names, emails, addresses, dates, numbers, ids
 - Excel output is limited to 250,000 rows. Its preview is shown as CSV; Download gives the .xlsx file.
 - For large outputs the pane shows only the beginning; Download gives the whole file.
 - Saved templates are kept in this browser.
+
+## Database Studio
+
+Connect to PostgreSQL, MySQL or MariaDB, ClickHouse, SQLite, DuckDB, MongoDB and Redis, browse the schema, and run queries in tabs with autocomplete. Results in a grid with paging, sorting, copy and export to CSV, JSON or Excel. Passwords stay in the system keychain; read-only connections and a confirmation before destructive statements.
+
+_needs the backend_
+
+A database client in one screen. Save connections to your databases, browse their databases, schemas, tables and columns, and run queries in several tabs. The Devvy engine on this computer connects to the databases, so this screen needs the desktop app or the VS Code extension.
+
+1. Choose New connection, pick the type of database, and fill in the server, port, user, password and database (or the file, for SQLite and DuckDB). Test connection checks it before you save.
+2. Click a connection on the left to open its schema: databases, schemas, tables and views, then columns with their types. Primary keys are marked, and foreign keys show the column they refer to. Double-click a table (or press its play button) to open a query that shows its first 100 rows.
+3. Write a query in a tab. Autocomplete offers SQL words and the tables and columns of the parts of the schema you have opened; type a table name and a dot to see its columns.
+4. Press Run or Ctrl+Enter to run everything in the tab, or select part of the text to run only that. Several statements separated by semicolons each get a result tab. Explain (Ctrl+Shift+E) shows how the database would run the query.
+5. Rows and Time in the toolbar set how many rows are fetched (1,000 by default) and how long a query may run. Cancel stops a running query on the server.
+6. In the results, click a column heading to sort (Shift+click to add a column), click a cell to copy it or its row, and use Export for a CSV, JSON or Excel file, tab-separated rows or INSERT statements.
+7. History lists the queries you ran; Saved keeps the queries you save with the bookmark button. To keep the tabs themselves, save this screen to a collection: the queries and their connection are saved, never a password.
+
+- Types: PostgreSQL (and compatible servers such as CockroachDB, TimescaleDB, Supabase and Neon), MySQL and MariaDB, ClickHouse over HTTP (port 8123, or 8443 with TLS), SQLite files, DuckDB (a .duckdb file or files to query), MongoDB and Redis.
+- Query files: a DuckDB connection with CSV, TSV, JSON, Parquet or Excel files lists each file as a view named after it, so SELECT * FROM sales reads sales.csv. DuckDB is downloaded the first time it is used (about 16 to 25 MB, depending on the computer), checked against its published checksum and kept in the app data folder.
+- MongoDB queries are written as in the mongo shell: db.users.find({age: {$gt: 30}}).sort({age: -1}).limit(10), db.orders.aggregate([...]), insertOne, updateMany, deleteOne and so on. Redis takes one command per line, such as HGETALL user:1 or SCAN 0 MATCH user:* COUNT 100.
+- Passwords, SSH passwords and SSH keys are saved in the system keychain (Keychain on macOS, Credential Manager on Windows, the Secret Service on Linux) through the engine. They are never saved in the app's settings, in history or in collections, and are not shown again once saved.
+- Read-only connections run only statements that read (SELECT, SHOW, EXPLAIN and the like). The database is also opened read-only where it allows: a read-only transaction on PostgreSQL and MySQL, readonly mode on ClickHouse, a read-only file for SQLite and DuckDB.
+- DROP, TRUNCATE, DELETE or UPDATE without WHERE, ALTER ... DROP, a MongoDB drop() or an empty-filter deleteMany or updateMany, and Redis FLUSHDB or FLUSHALL ask for a confirmation first.
+- Results are capped: at most 100,000 rows and 32 MB per result, and very long values are shortened. A capped result says so. Rows are fetched from the server in batches, so a large table is never read whole.
+- Each query tab has its own connection, so a long query in one tab does not block another. Connections are closed when the tab is closed, when the screen is closed, after the idle time set on the connection (15 minutes by default) and when the engine stops.
+- If the connection drops, Devvy opens a new one. A query that only reads is run again; one that changes data is not, and the message says so, so you can check whether it was applied.
+- SSH tunnel: the database server and port are as seen from the SSH server, often localhost. Sign in with an SSH agent, a key file, a pasted key or a password. New SSH servers are remembered; a server whose key changed is refused.
+- TLS: Required encrypts the connection without checking the certificate; Verify certificate also checks it, against the CA file you give or the system certificates.
 
 ## JSON Aggregator
 

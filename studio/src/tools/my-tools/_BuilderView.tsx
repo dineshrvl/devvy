@@ -15,6 +15,7 @@ import { can, requireFeature, useLicence } from '~/platform/license';
 import { HOSTED } from '~/platform/hosted';
 import { openExternal } from '~/platform/host';
 import { exportFromBuilder, importIntoBuilder } from './_share';
+import { askConfirm } from '~/components/ask';
 
 const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
 const LANGS = ['plaintext', 'json', 'yaml', 'xml', 'html', 'css', 'javascript', 'typescript', 'sql', 'markdown', 'csv', 'shell'].map((v) => ({ value: v, label: v }));
@@ -163,7 +164,7 @@ export default function BuilderView(_: ToolViewProps) {
             </div>
             <div className="flex gap-2">
               <Button variant="primary" onClick={() => s.openEntry(def.id, { newTab: true })}><Icon name="Play" size={13} />Open tool</Button>
-              <Button variant="danger" onClick={() => { if (confirm(`Delete "${def.name}"? This cannot be undone.`)) { s.saveUserTools(s.userTools.filter((t) => t.id !== def.id)); s.set({ editingUserTool: null }); } }}>Delete</Button>
+              <Button variant="danger" onClick={() => { void askConfirm({ title: `Delete "${def.name}"?`, body: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }).then((ok) => { if (ok) { s.saveUserTools(s.userTools.filter((t) => t.id !== def.id)); s.set({ editingUserTool: null }); } }); }}>Delete</Button>
             </div>
             <p className="text-2xs leading-4 text-fg-subtle">{STORAGE_NOTE}</p>
           </div>

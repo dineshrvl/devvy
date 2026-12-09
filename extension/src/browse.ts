@@ -9,6 +9,17 @@ export const FAVORITES_KEY = 'devvy.favoriteTools';
 export const RECENT_OPENED_KEY = 'devvy.recentlyOpenedTools';
 export const RECENT_MAX = 10;
 
+/** Categories for a core without categories() (the names the app uses). */
+export const CATEGORY_NAMES: Record<string, string> = {
+  developer: 'Developer', data: 'Data', text: 'Text', api: 'API', devops: 'DevOps', office: 'Sheets & Office',
+  security: 'Security', images: 'Images', pdf: 'PDF', media: 'Audio & Video', files: 'Files', design: 'Design',
+  utilities: 'Utilities', business: 'Business', social: 'Social', workflows: 'Workflows', 'my-tools': 'My Tools',
+};
+
+/** A category's name for people ("Sheets & Office"), from the core's list or the names above. */
+export const categoryName = (id: string, cats?: { id: string; name: string }[]): string =>
+  cats?.find((c) => c.id === id)?.name ?? CATEGORY_NAMES[id] ?? id;
+
 /**
  * Settings opens in a tab of its own like a tool. Variables, connections, cloud accounts, your own
  * tools (My tools) and tool access by role are sections of it (`@settings/<section>`), not tools:

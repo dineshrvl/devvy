@@ -124,7 +124,7 @@ export default function DocumentsView({ entry }: ToolViewProps) {
 
   // The draft as a real file on disk: Open, Save (in place where the platform allows) and Save As.
   const fileText = useMemo(() => encodeDocFile(draft), [draft]);
-  const docRef = useRef<{ detach: () => boolean } | null>(null);
+  const docRef = useRef<{ detach: () => Promise<boolean> } | null>(null);
   const doc = useDocFile({
     types: [DOC_FILE_TYPE], version: fileText, getData: () => fileText, suggestedName: docFileName(draft),
     onOpen: async (file) => {
@@ -132,7 +132,7 @@ export default function DocumentsView({ entry }: ToolViewProps) {
       catch (e) {
         toast.error((e as Error).message);
         // The hook has already attached the unreadable file; let go of it so Save cannot overwrite it with this draft.
-        setTimeout(() => docRef.current?.detach(), 0);
+        setTimeout(() => { void docRef.current?.detach(); }, 0);
       }
     },
   });
@@ -192,14 +192,14 @@ export default function DocumentsView({ entry }: ToolViewProps) {
     return next;
   }
   const inHistory = history.find((h) => h.draft.type === draft.type && h.draft.number.trim().toLowerCase() === draft.number.trim().toLowerCase());
-  function startNew() {
-    if (!doc.detach()) return;
+  async function startNew() {
+    if (!(await doc.detach())) return;
     const kept = remember(draft, true);
     setDraft(freshDraft(draft.type, nextNumber(lastNumber(draft.type, draft.number, kept), spec.prefix)));
     toast.success(`${spec.name} ${draft.number} saved. Started the next one.`);
   }
-  function duplicateAs(to: DocType) {
-    if (!doc.detach()) return;
+  async function duplicateAs(to: DocType) {
+    if (!(await doc.detach())) return;
     const kept = remember(draft, true);
     const target = specOf(to);
     let current = '';
@@ -279,12 +279,12 @@ export default function DocumentsView({ entry }: ToolViewProps) {
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { const f = e.dataTransfer.files?.[0]; if (f && /\.json$/i.test(f.name)) { e.preventDefault(); void doc.adopt(f); } }}>
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-1.5">
-        <div className="w-40"><Select value={draft.type} onChange={(v) => { if (doc.detach()) setDraft(loadDraft(v as DocType)); }} choices={DOC_SPECS.map((d) => ({ value: d.id, label: d.name }))} /></div>
+        <div className="w-40"><Select value={draft.type} onChange={(v) => { void doc.detach().then((ok) => { if (ok) setDraft(loadDraft(v as DocType)); }); }} choices={DOC_SPECS.map((d) => ({ value: d.id, label: d.name }))} /></div>
         <div className="w-48"><Select value={draft.currency} onChange={(v) => patch({ currency: v })} choices={CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }))} /></div>
         <Button onClick={startNew} title="Save this document and start the next one with the next number"><Icon name="FilePlus2" size={13} />New</Button>
         <PickMenu caption="Duplicate as…" choices={DOC_SPECS.map((d) => ({ value: d.id, label: d.id === draft.type ? `${d.name} (copy, next number)` : d.name }))} onPick={(v) => duplicateAs(v as DocType)} />
         <PickMenu caption={`Saved (${history.length})…`} choices={history.map((h) => ({ value: h.id, label: `${specOf(h.draft.type).name}: ${historyLabel(h)}` }))}
-          onPick={(id) => { const h = history.find((x) => x.id === id); if (h && doc.detach()) setDraft({ ...h.draft, items: h.draft.items.map((it) => ({ ...it, id: newId() })) }); }} />
+          onPick={(id) => { const h = history.find((x) => x.id === id); if (h) void doc.detach().then((ok) => { if (ok) setDraft({ ...h.draft, items: h.draft.items.map((it) => ({ ...it, id: newId() })) }); }); }} />
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <IconButton label={inHistory ? 'Update the saved copy' : 'Save on this device'} icon="BookmarkPlus" onClick={() => remember(draft)} />
           {inHistory && <IconButton label="Remove from saved documents" icon="BookmarkX" onClick={() => { saveHistory(history.filter((h) => h.id !== inHistory.id)); toast.success('Removed from saved documents'); }} />}

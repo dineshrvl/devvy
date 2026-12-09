@@ -204,7 +204,8 @@ export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell,
   },
   {
     group: 'Company', rows: [
-      { label: 'MCP server for Claude and other assistants, with policies', v: [false, false, true] },
+      { label: 'The AI in your editor can use Devvy’s tools (MCP, on your computer)', v: [true, true, true] },
+      { label: 'Shared MCP server for your company, with policies', v: [false, false, true] },
       { label: 'Team workspaces: shared collections, variables, workflows', v: [false, false, true] },
       { label: 'Org tool library: publish to everyone, versions, staged rollout', v: [false, false, true] },
       { label: 'Governance: approvals, duplicate detection, approved libraries, owners, expiry', v: [false, false, true] },

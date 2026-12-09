@@ -1,7 +1,7 @@
 {
   "name": "devvy",
   "displayName": "Devvy Studio",
-  "description": "850+ developer and document tools inside the editor, and counting: run them on your selection, and open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers.",
+  "description": "850+ developer and document tools inside the editor, and counting: run them on your selection, open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers, and let the AI in your editor (Copilot, Cursor, Claude) use 300 of them over MCP.",
   "version": "0.1.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
@@ -12,8 +12,8 @@
   "bugs": { "url": "https://github.com/dineshrvl/devvy/issues", "email": "admin@thedevvy.com" },
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },
-  "categories": ["Formatters", "Data Science", "Visualization", "Testing", "Other"],
-  "keywords": ["json", "json formatter", "yaml", "xml", "jwt", "base64", "regex", "sql", "sql formatter", "database", "api client", "rest client", "http client", "mock api", "mock server", "graphql", "grpc", "csv", "excel", "pdf", "markdown", "diff", "uuid", "hash", "cron", "timestamp", "converter", "developer tools", "toolkit", "offline"],
+  "categories": ["AI", "Formatters", "Data Science", "Visualization", "Testing", "Other"],
+  "keywords": ["json", "json formatter", "yaml", "xml", "jwt", "base64", "regex", "sql", "sql formatter", "database", "api client", "rest client", "http client", "mock api", "mock server", "graphql", "grpc", "csv", "excel", "pdf", "markdown", "diff", "uuid", "hash", "cron", "timestamp", "converter", "developer tools", "mcp", "offline"],
   "main": "./dist/extension.js",
   "activationEvents": ["onStartupFinished", "onWebviewPanel:devvy.tool", "onWebviewPanel:devvy.studio"],
   "capabilities": {
@@ -46,6 +46,7 @@
       { "command": "devvy.engine.setup", "title": "Set up the engine", "category": "Devvy" },
       { "command": "devvy.engine.restart", "title": "Restart the engine", "category": "Devvy" },
       { "command": "devvy.engine.status", "title": "Engine status", "category": "Devvy" },
+      { "command": "devvy.engine.stop", "title": "Stop the engine", "category": "Devvy" },
       { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
@@ -54,7 +55,10 @@
       { "command": "devvy.duplicateTab", "title": "Duplicate Tab", "category": "Devvy", "icon": "$(copy)" },
       { "command": "devvy.closeOtherTabs", "title": "Close Other Devvy Tabs", "category": "Devvy", "icon": "$(close-all)" },
       { "command": "devvy.toggleFullScreen", "title": "Full Screen (Maximise the Devvy Tab)", "category": "Devvy", "icon": "$(screen-full)" },
+      { "command": "devvy.toggleWindowFullScreen", "title": "Full Screen Window (the Devvy Tab Fills the Screen)", "category": "Devvy", "icon": "$(device-desktop)" },
       { "command": "devvy.toggleZenMode", "title": "Zen Mode for the Devvy Tab", "category": "Devvy", "icon": "$(zap)" },
+      { "command": "devvy.exitFullScreen", "title": "Exit Full Screen", "category": "Devvy", "icon": "$(screen-normal)" },
+      { "command": "devvy.fullScreen", "title": "Full Screen…", "category": "Devvy", "icon": "$(screen-full)" },
       { "command": "devvy.openCollection", "title": "Open Collection…", "category": "Devvy", "icon": "$(bookmark)" },
       { "command": "devvy.openCollectionItem", "title": "Open Saved Request", "category": "Devvy" },
       { "command": "devvy.openAppCollectionItem", "title": "Open Saved Item", "category": "Devvy" },
@@ -66,6 +70,8 @@
       { "command": "devvy.saveTabToCollection", "title": "Save Tab to Collection…", "category": "Devvy", "icon": "$(bookmark)" },
       { "command": "devvy.getStarted", "title": "Get Started", "category": "Devvy", "icon": "$(rocket)" },
       { "command": "devvy.whatsNew", "title": "What's New", "category": "Devvy", "icon": "$(megaphone)" },
+      { "command": "devvy.exportData", "title": "Export My Data…", "category": "Devvy", "icon": "$(export)" },
+      { "command": "devvy.importData", "title": "Import My Data…", "category": "Devvy", "icon": "$(cloud-download)" },
       { "command": "devvy.ai.connect", "title": "Connect AI Assistants…", "category": "Devvy", "icon": "$(sparkle)" },
       { "command": "devvy.ai.undoConnect", "title": "Undo Connecting AI Assistants", "category": "Devvy" },
       { "command": "devvy.ai.allowTools", "title": "Choose Which AI Tools May Reach the Network or Run Code…", "category": "Devvy" },
@@ -87,6 +93,13 @@
             "description": "The engine runs the heavy tools (video, audio, OCR, Office to PDF) on your computer. Tools that run in the editor work without it. It is downloaded once (about 75 to 105 MB).\n[Set up the engine](command:devvy.engine.setup)",
             "media": { "markdown": "media/walkthrough/engine.md" },
             "completionEvents": ["onContext:devvy.engineReady"]
+          },
+          {
+            "id": "ai",
+            "title": "Let your AI use Devvy",
+            "description": "The AI in your editor can use Devvy's tools: ask it to convert JSON to CSV, make a mock API or turn a Word file into a PDF. Copilot agent mode in VS Code finds Devvy by itself. For Cursor, Windsurf, Antigravity, Claude Desktop or Claude Code, connect them here: Devvy shows the entry before it writes anything.\n[Connect AI Assistants](command:devvy.ai.connect)",
+            "media": { "markdown": "media/walkthrough/ai.md" },
+            "completionEvents": ["onCommand:devvy.ai.connect"]
           },
           {
             "id": "openTool",
@@ -146,11 +159,13 @@
         { "command": "devvy.saveTabToCollection", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
       ],
       "editor/title": [
-        { "command": "devvy.toggleFullScreen", "group": "navigation@90", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.toggleFullScreen", "group": "navigation@90", "when": "(activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio') && !devvy.fullScreen" },
+        { "command": "devvy.exitFullScreen", "group": "navigation@90", "when": "(activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio') && (devvy.fullScreen || inZenMode)" },
         { "command": "devvy.renameTab", "group": "1_devvy@1", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
-        { "command": "devvy.toggleZenMode", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.toggleWindowFullScreen", "group": "1_devvy@4", "when": "(activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio') && !devvy.fullScreen" },
+        { "command": "devvy.toggleZenMode", "group": "1_devvy@4", "when": "(activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio') && !devvy.fullScreen" },
         { "command": "devvy.saveTabToCollection", "group": "1_devvy@5", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
       ],
       "view/title": [
@@ -158,6 +173,8 @@
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
         { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" },
       { "command": "devvy.getStarted", "when": "view == devvy.tools", "group": "3_help@2" },
+      { "command": "devvy.exportData", "when": "view == devvy.tools", "group": "2_data@1" },
+      { "command": "devvy.importData", "when": "view == devvy.tools", "group": "2_data@2" },
       { "command": "devvy.whatsNew", "when": "view == devvy.tools", "group": "3_help@3" },
         { "command": "devvy.newAppCollection", "when": "view == devvy.appCollections", "group": "navigation@1" },
         { "command": "devvy.refreshCollections", "when": "view == devvy.appCollections", "group": "navigation@2" },
@@ -188,6 +205,11 @@
         { "command": "devvy.deleteAppCollectionNode", "when": "false" },
         { "command": "devvy.renameTab", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.duplicateTab", "when": "activeWebviewPanelId == 'devvy.tool'" },
+        { "command": "devvy.toggleFullScreen", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.toggleWindowFullScreen", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.toggleZenMode", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.fullScreen", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
+        { "command": "devvy.exitFullScreen", "when": "devvy.fullScreen || inZenMode" },
         { "command": "devvy.openWithDevvy", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
       ]
     },
@@ -252,6 +274,12 @@
           "type": "string",
           "default": "http://127.0.0.1:8001",
           "description": "Address of your own Devvy backend. Leave it at the default and Devvy finds or sets up its engine on this computer by itself (shared with the desktop app when it is running). Media, OCR, Office to PDF and desktop tools need it; everything else runs without it. The Devvy panel and tool tabs switch to a new address at once; files open in a Devvy editor use it when reopened."
+        },
+        "devvy.engine.idleStopMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 0,
+          "description": "Stop the Devvy engine this VS Code window started after this many minutes with no Devvy view open and nothing running in it (no scripts, media jobs, open WebSocket relays, enabled mocks or schedules). It starts again when a tool needs it. 0: never."
         },
         "devvy.checkBackend": {
           "type": "boolean",

@@ -45,11 +45,19 @@ const COMPACT = 'devvy:persist:compact';
 const LS = 'ls';
 /**
  * Window-only keys: this computer's camera and recorder choices, running jobs, the runner's location,
- * an editor tab's own tool state, and the web app's pairing token for the engine (a credential for this
+ * an editor tab's sync marks, and the web app's pairing token for the engine (a credential for this
  * origin only: it is never copied into the engine's database).
  */
-const SKIP = /^devvy:(persist:|panel:|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-|^devvy-local-engine$/;
+const SKIP = /^devvy:(persist:|panel:(?!tabs:)|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-|^devvy-local-engine$/;
+/**
+ * A VS Code tool tab's own tool state (state/panelStorage.ts): kept in the editor's file in the data
+ * folder, so it outlives the webview's storage and goes with Export / Import, but not in the engine's
+ * database, which the desktop app shares and which has no use for it.
+ */
+const EDITOR_ONLY = /^devvy:panel:tabs:/;
 export const tracked = (key: string) => /^devvy(-|:|\.|_)/.test(key) && !SKIP.test(key);
+/** Whether a copy keeps this item. */
+const keeps = (r: { name: 'engine' | 'editor' }, ns: string, key: string) => r.name === 'editor' || ns !== LS || !EDITOR_ONLY.test(key);
 
 const g = globalThis as { localStorage?: Storage };
 let original: { set: Storage['setItem']; remove: Storage['removeItem'] } | null = null;
@@ -109,7 +117,7 @@ export function changed(ns: string, key: string, value: unknown): void {
   const t = Math.max(now(), (meta[id(ns, key)] ?? 0) + 1);
   meta[id(ns, key)] = t;
   saveMeta();
-  for (const r of remotes) if (r.connected) enqueue(r, { ns, key, value, updated: t }); // else the first exchange sends whatever is newer
+  for (const r of remotes) if (r.connected && keeps(r, ns, key)) enqueue(r, { ns, key, value, updated: t }); // else the first exchange sends whatever is newer
 }
 
 function enqueue(r: Remote, it: StoreItem) {
@@ -196,6 +204,7 @@ async function exchange(r: Remote): Promise<StoreItem[]> {
   const onServer = new Map(server.map((s) => [id(s.ns, s.key), s]));
   const applied: StoreItem[] = [];
   for (const s of server) {
+    if (!keeps(r, s.ns, s.key)) continue;
     const mine = meta[id(s.ns, s.key)] ?? 0;
     if (!(first || s.updated > mine) || mine === s.updated) continue;
     if (s.ns === LS) {
@@ -213,6 +222,7 @@ async function exchange(r: Remote): Promise<StoreItem[]> {
   const local = [...lsList(), ...(await Promise.all([...adapters.values()].map((a) => a.list().catch(() => [])))).flat()];
   const send: StoreItem[] = [];
   for (const l of local) {
+    if (!keeps(r, l.ns, l.key)) continue;
     const k = id(l.ns, l.key);
     const s = onServer.get(k);
     const mine = meta[k] ?? 1;
@@ -223,6 +233,7 @@ async function exchange(r: Remote): Promise<StoreItem[]> {
     const [ns, ...rest] = k.split('/');
     const key = rest.join('/');
     const s = onServer.get(k);
+    if (!keeps(r, ns, key)) continue;
     if (s && s.value !== null && t > s.updated && !local.some((l) => l.ns === ns && l.key === key)) send.push({ ns, key, value: null, updated: t });
   }
   for (const it of send) r.queue.set(id(it.ns, it.key), it);
@@ -231,7 +242,7 @@ async function exchange(r: Remote): Promise<StoreItem[]> {
   const was = r.connected;
   r.connected = true;
   // What came from this copy goes on to the other one, so both stay whole.
-  for (const o of remotes) if (o !== r && o.connected) for (const it of applied) enqueue(o, it);
+  for (const o of remotes) if (o !== r && o.connected) for (const it of applied) if (keeps(o, it.ns, it.key)) enqueue(o, it);
   await flushRemote(r);
   if (r === engine) {
     await compactIfAsked();

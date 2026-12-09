@@ -530,12 +530,12 @@ RULE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ta
     "op": {"type": "string", "enum": ["equals", "not_equals", "contains", "regex", "exists", "missing"]},
     "value": _str(1000)}}
 ROUTE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["path", "responses"], "properties": {
-    "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "ANY"], "default": "GET"},
+    "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"], "default": "GET"},
     "path": _str(300), "enabled": {"type": "boolean"}, "note": _str(200),
     "mode": {"type": "string", "enum": ["rules", "sequential", "random"], "default": "rules"},
-    "responses": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "object", "additionalProperties": False, "properties": {
+    "responses": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "object", "additionalProperties": False, "properties": {
         "name": _str(120), "status": {"type": "integer", "minimum": 200, "maximum": 599},
-        "content_type": {"type": "string", "enum": ["json", "text", "xml"]}, "headers": {"type": "object", "additionalProperties": _str(2000)},
+        "content_type": {"type": "string", "enum": ["json", "text", "xml", "csv", "empty"]}, "headers": {"type": "object", "additionalProperties": _str(2000)},
         "body": _str(1024 * 1024), "delay_ms": {"type": "integer", "minimum": 0, "maximum": 30000},
         "default": {"type": "boolean", "description": "Answers when no other response's rules match."},
         "logic": {"type": "string", "enum": ["and", "or"]}, "rules": {"type": "array", "maxItems": 20, "items": RULE_SCHEMA}}}},
@@ -554,7 +554,7 @@ async def mock_list(a: Dict[str, Any]) -> Any:
       "Create a local mock API: fake HTTP endpoints that answer on this computer (127.0.0.1 only) with "
       "the status and body you give, so an app can be built or tested before the real API exists. "
       "Returns the mock's base URL; call <url><endpoint path>. It shows in Devvy's Mock API screen. Give `endpoints` "
-      "(one response each), or `routes` when the engine's Mock API has response rules (for example a 400 when the body "
+      "(one response each), or `routes` for several responses chosen by rules (for example a 400 when the body "
       "has no items): each route {method, path, mode, responses: [{status, body, default, logic, rules: [{target, key, "
       "op, value}]}]}. Undo with devvy_undo_last.",
       {"properties": {

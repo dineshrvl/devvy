@@ -60,7 +60,7 @@ def test_hosted_limits_are_tighter():
     core.check_limits(big, core.LOCAL)
     with pytest.raises(ValueError, match="64 KB"):
         core.check_limits(big, core.HOSTED)
-    with pytest.raises(ValueError, match="20 endpoints"):
+    with pytest.raises(ValueError, match="20 routes"):
         core.check_limits(core.MockDef(endpoints=[core.Endpoint(path=f"/p{i}") for i in range(21)]), core.HOSTED)
     with pytest.raises(ValueError, match="not allowed"):
         core.check_limits(core.MockDef(endpoints=[core.Endpoint(headers={"Location": "https://evil.example"})]), core.HOSTED)
@@ -120,6 +120,34 @@ def test_local_mock_round_trip(local, tmp_path):
     assert local.delete(f"/api/studio/mock/_manage/mocks/{m['id']}").json() == {"ok": True}
     assert local.get(f"{base}/users").status_code == 404
     assert local.get("/api/studio/mock/not-an-id/users").status_code == 404
+
+
+def test_local_delete_stops_the_mock_everywhere(local, tmp_path):
+    """#16: a deleted mock is gone from the list, stops answering and does not come back."""
+    import json as _json
+    import os as _os
+    from studio import mock_routes
+    a = local.post("/api/studio/mock/_manage/mocks", json={"name": "A", "endpoints": USERS}).json()
+    b = local.post("/api/studio/mock/_manage/mocks", json={"name": "B", "endpoints": USERS}).json()
+    assert local.get(f"{a['path']}/users").status_code == 200
+    assert local.delete(f"/api/studio/mock/_manage/mocks/{a['id']}").json() == {"ok": True}
+    assert [m["id"] for m in local.get("/api/studio/mock/_manage/mocks").json()["mocks"]] == [b["id"]]
+    assert local.get(f"{a['path']}/users").status_code == 404
+    assert local.delete(f"/api/studio/mock/_manage/mocks/{a['id']}").status_code == 404
+    # A restarted engine reads the file: still gone.
+    mock_routes._cache.clear()
+    assert [m["id"] for m in local.get("/api/studio/mock/_manage/mocks").json()["mocks"]] == [b["id"]]
+    # Another engine on this computer (the desktop app and VS Code share the data folder) deletes B:
+    # this one stops serving it too, and does not write it back when it saves.
+    f = tmp_path / "mocks" / "mocks.json"
+    data = _json.loads(f.read_text())
+    data["mocks"] = []
+    f.write_text(_json.dumps(data))
+    st = f.stat()
+    _os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+    assert local.get(f"{b['path']}/users").status_code == 404
+    c = local.post("/api/studio/mock/_manage/mocks", json={"name": "C", "endpoints": USERS}).json()
+    assert [m["id"] for m in _json.loads(f.read_text())["mocks"]] == [c["id"]]
 
 
 def test_local_headers_templates_head_and_delay(local):

@@ -263,6 +263,7 @@ export function llmsTexts(): { short: string; full: string } {
     '## Key pages',
     '',
     `- [Home](${SITE.url}/): what Devvy Studio is, with an interactive replica of the app`,
+    `- [AI in your editor](${u('/ai/')}): AI assistants in VS Code (Copilot agent mode), Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools over MCP, on the user's own computer; how to connect each and the safety model`,
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
     `- [Pricing](${u('/pricing/')}): Free, Pro and Enterprise, with a full plan comparison, pricing questions and one-time sponsorship (the Supporters wall)`,

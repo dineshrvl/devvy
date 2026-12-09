@@ -150,9 +150,35 @@ def _kill_tree(p: subprocess.Popen) -> None:
         pass
 
 
-def run_process(cmd: List[str], *, cwd: str, env: Dict[str, str], stdin: bytes, timeout: float) -> Dict[str, Any]:
+# Processes started by run_process that have not finished yet (the engine's status page counts them).
+_running = 0
+_running_lock = threading.Lock()
+# After the program exits, how long what it started in the background may keep its output open.
+LEFTOVER_GRACE_S = 0.5
+
+
+def running_count() -> int:
+    return _running
+
+
+def _end_leftovers(p: subprocess.Popen) -> None:
+    """The program has exited but something it started in the background still holds its output
+    (`cmd &`, a forked server): end that process group, or the run would wait for it and keep it
+    running after the step. A background process that writes to its own file (`nohup cmd > log &`)
+    does not hold the output and is left alone."""
+    if WINDOWS:
+        return  # pragma: no cover - the program's own process group ended with it
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def run_process(cmd: List[str], *, cwd: str, env: Dict[str, str], stdin: bytes, timeout: float,
+                on_start: Optional[Any] = None) -> Dict[str, Any]:
     """Run cmd, feeding stdin, keeping at most MAX_STREAM bytes of each output, killing it (and what it
-    started) after timeout seconds."""
+    started) after timeout seconds. `on_start(process)` is called once it runs (Stop needs it)."""
+    global _running
     kw: Dict[str, Any] = {}
     if WINDOWS:
         kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -165,24 +191,42 @@ def run_process(cmd: List[str], *, cwd: str, env: Dict[str, str], stdin: bytes, 
         raise HTTPException(400, f"Could not start {cmd[0]}: it was not found.")
     except OSError as e:
         raise HTTPException(400, f"Could not start {cmd[0]}: {e}")
-    out, err, flags = bytearray(), bytearray(), {}
-    threads = [threading.Thread(target=_drain, args=(p.stdout, out, flags, "stdout"), daemon=True),
-               threading.Thread(target=_drain, args=(p.stderr, err, flags, "stderr"), daemon=True),
-               threading.Thread(target=_feed, args=(p.stdin, stdin), daemon=True)]
-    for t in threads:
-        t.start()
-    timed_out = False
+    with _running_lock:
+        _running += 1
     try:
-        p.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        _kill_tree(p)
+        if on_start is not None:
+            on_start(p)
+        out, err, flags = bytearray(), bytearray(), {}
+        threads = [threading.Thread(target=_drain, args=(p.stdout, out, flags, "stdout"), daemon=True),
+                   threading.Thread(target=_drain, args=(p.stderr, err, flags, "stderr"), daemon=True),
+                   threading.Thread(target=_feed, args=(p.stdin, stdin), daemon=True)]
+        for t in threads:
+            t.start()
+        timed_out = False
         try:
-            p.wait(timeout=10)
+            p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            pass
-    for t in threads:
-        t.join(timeout=5)
+            timed_out = True
+            _kill_tree(p)
+            try:
+                p.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+        threads[0].join(timeout=LEFTOVER_GRACE_S)
+        threads[1].join(timeout=LEFTOVER_GRACE_S)
+        if threads[0].is_alive() or threads[1].is_alive():
+            _end_leftovers(p)
+        for t in threads:
+            t.join(timeout=5)
+        for pipe in (p.stdout, p.stderr, p.stdin):
+            try:
+                if pipe:
+                    pipe.close()
+            except OSError:
+                pass
+    finally:
+        with _running_lock:
+            _running -= 1
     return {
         "stdout": out.decode("utf-8", "replace"),
         "stderr": err.decode("utf-8", "replace"),

@@ -8,6 +8,7 @@ import { ConflictDialog, type ConflictChoice } from './ConflictDialog';
 import { ago, type DocumentLink } from './link';
 import { openDialog } from './mount';
 import { PROVIDER_LABEL, STATE_LABEL, type SyncResult, type SyncState } from './types';
+import { askConfirm } from '~/components/ask';
 
 const TONE: Record<SyncState, string> = {
   in_sync: 'text-ok', new: 'text-fg-muted', local_changes: 'text-info', remote_changes: 'text-info', conflict: 'text-warn',
@@ -71,7 +72,7 @@ export function SyncChip({ link, className }: { link: DocumentLink; className?: 
             <p className="text-fg-subtle">Sync is not live co-editing: other people's changes appear here at the next sync.</p>
             <div className="flex flex-wrap gap-1.5">
               {l.remote_url && <Button onClick={() => window.open(l.remote_url!, '_blank', 'noopener,noreferrer')}><Icon name="ExternalLink" size={13} />Open in browser</Button>}
-              <Button variant="danger" onClick={() => { if (confirm('Stop syncing this document? The document and the cloud file both stay as they are.')) void link.unlink().then(() => toast.success('Link removed')); }}>
+              <Button variant="danger" onClick={() => { void askConfirm({ title: 'Stop syncing this document?', body: 'The document and the cloud file both stay as they are.', confirmLabel: 'Stop syncing' }).then((ok) => { if (ok) void link.unlink().then(() => toast.success('Link removed')); }); }}>
                 <Icon name="Unlink" size={13} />Unlink</Button>
             </div>
           </Popover.Content>

@@ -42,3 +42,10 @@ docker>=7.1.0
 keyring>=25.7.0
 # SSH workflow steps (studio/ssh_routes.py)
 paramiko>=3.4.0
+# Database Studio drivers (studio/dbstudio/), each imported only when a connection of its kind opens.
+# Small and pure Python, or with small wheels for every platform. DuckDB is not here: it is an add-on
+# the engine downloads on first use (addons.py).
+pg8000>=1.31.8      # PostgreSQL, BSD-3-Clause (scramp, MIT-0)
+PyMySQL>=1.2.4      # MySQL and MariaDB, MIT
+pymongo>=4.20.2     # MongoDB, Apache-2.0 (dnspython, ISC)
+redis>=8.2.0        # Redis, MIT

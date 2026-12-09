@@ -1,10 +1,36 @@
 # Devvy Studio for VS Code
 
+## The AI in your editor can use Devvy's 300 developer tools
+
+Install Devvy and the AI assistant you already use (Copilot agent mode, Cursor, Windsurf, Antigravity, Claude Desktop, Claude Code) can call Devvy's tools over MCP, on your own computer. Just ask in chat:
+
+- *"Format this JSON and convert it to CSV."*
+- *"Make a mock API for /users that returns 3 users."*
+- *"Convert ~/Documents/report.docx to PDF."*
+- *"Compress these screenshots to WebP, under 200 KB each."*
+- *"What tools do you have for JWTs?"*
+
+The assistant can search and run about 300 catalogue tools (JSON, CSV, YAML, SQL, encoders, hashes, JWT, regex, Excel, Word, PDF…), convert Office documents to PDF, read the text of a PDF, convert, compress and resize images, create, list and delete local mock APIs, and read your Collections with secrets hidden. Sending web requests and running your saved workflows are there too, off until you turn them on.
+
+**Turn it on:**
+
+- **VS Code (Copilot agent mode, 1.101+):** nothing to do. **Devvy** appears in VS Code's MCP servers (**MCP: List Servers**, or the tools button in agent mode).
+- **Cursor, Windsurf, Antigravity:** run **Devvy: Connect AI Assistants…**, tick the editor, check the entry it shows, press **Connect** and restart that editor.
+- **Claude Desktop, Claude Code:** the same command writes their config after showing you the exact entry; **Undo** takes it back.
+
+The tools run in Devvy's engine: set it up once with **Devvy: Set up the engine** (the desktop app has it already).
+
+**Safe by default:** the tools are served only on your computer (127.0.0.1) and need the engine's key, and requests from web pages are refused even with it. Tools that reach the network or run code stay off until you allow them (**Devvy: Choose Which AI Tools May Reach the Network or Run Code…**), and catalogue tools run with no network access. Passwords, tokens and keys in your Collections are hidden, and no key is written into another program's settings. Your editor still asks before each call unless you tell it not to; `devvy.ai.enabled` turns it all off. Full guide: [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md).
+
+> **Coming soon** (in progress, not in this version yet): the assistant building Collections, saved requests, workflows, mock rules, variables and My tools for you; opening a tool in a tab with its inputs filled in; and undoing what it changed.
+
+## Everything else
+
 **850+ developer and document tools inside your editor, and counting.** Format JSON, decode a JWT, convert YAML or change case on the text you have selected, without leaving the editor. Open Excel, CSV, PDF, Word and PowerPoint files in Devvy's own editors. Open the full Devvy Studio app in a tab when you need more.
 
 Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Free and open source (AGPL-3.0). The text tools run on your computer, and nothing is sent anywhere.
 
-**Getting started:** after installing, the **Get started with Devvy Studio** walkthrough opens once and ticks off each step as you do it (set up the engine, open a tool, star a favourite, run a tool on the selection, save a tab to a collection). Open it again any time with **Devvy: Get Started**; **Devvy: What's New** shows what changed in each update.
+**Getting started:** after installing, the **Get started with Devvy Studio** walkthrough opens once and ticks off each step as you do it (set up the engine, let your AI use Devvy, open a tool, star a favourite, run a tool on the selection, save a tab to a collection). Open it again any time with **Devvy: Get Started**; **Devvy: What's New** shows what changed in each update.
 
 <!-- SCREENSHOT: run-on-selection.gif (select JSON, Ctrl+Alt+D, pick "JSON formatter", result replaces the selection) -->
 
@@ -18,6 +44,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | Word and PowerPoint viewers (read only) | Free |
 | The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
 | Request a tool: goes to the public roadmap, where people vote | Free |
+| Database Studio: connections to PostgreSQL, MySQL and MariaDB, ClickHouse, SQLite, DuckDB (also to query CSV, Parquet and Excel files), MongoDB and Redis; schema browser, query tabs with autocomplete, results export, read-only connections, passwords in the system keychain | Free |
 | Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Free |
 | One-click setup of the engine that runs the heavy tools, started and stopped with VS Code | Free |
 | New tools: early access in Pro, then free for everyone a few weeks later | Free and Pro |
@@ -88,6 +115,9 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Open with Devvy** | Opens a spreadsheet, CSV, PDF, Word or PowerPoint file in Devvy's editor. |
 | **Devvy: Backend Status** | Shows your plan and whether the heavy tools are available. |
 | **Devvy: Connected Websites…** | Websites you allowed to use Devvy on this computer (the Devvy web app); choose one to disconnect it. |
+| **Devvy: Connect AI Assistants…** | Lets Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools: shows the entry it will add to each one's MCP config, then writes it. |
+| **Devvy: Undo Connecting AI Assistants** | Removes the entries the last connect wrote. |
+| **Devvy: Choose Which AI Tools May Reach the Network or Run Code…** | Turns on sending web requests and running saved workflows for AI assistants (off by default). |
 | **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |
 | **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
 | **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |

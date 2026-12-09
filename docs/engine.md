@@ -90,7 +90,23 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
     answers.
   - The desktop app and VS Code share one engine this way.
 - **Shutdown:** `--parent-pid` makes the engine exit when that process exits. If the owner dies,
-  the other app sees the engine go away (its health check fails) and starts its own.
+  the other app sees the engine go away (its health check fails) and starts its own. On SIGTERM
+  (or when told to stop) open requests get 5 seconds to finish, then the engine ends every helper
+  it started (LibreOffice, ffmpeg, a browser, code runs) and removes its temp folder.
+- **Temp folder:** `<system temp>/devvy-engine-<pid>`, which Python's `tempfile` points at for the
+  life of the engine. Folders left by an engine that was killed outright are removed by the next
+  start (`backend/engine_runtime.py`).
+- **Exit codes:** 0 stopped; 3 already running; 75 asked to restart (`POST /api/engine/restart`):
+  the app that started it starts it again; 76 stopped by the app that started it
+  (`POST /api/engine/stop`): do not start it again until asked.
+- **Status and controls** (`backend/engine_routes.py`, key or pairing token): `GET /api/engine/status`
+  (version, pid, owner, uptime, memory of the engine and of each helper it started, open mocks,
+  WebSocket relays, gRPC streams, media jobs, open files, temp folder size), `POST
+  /api/engine/free-memory`, and `POST /api/engine/restart` / `stop`. The asking app names itself in
+  `X-Devvy-App` (`desktop`, `vscode`, `web`). Restart is only for the app that started the engine;
+  Stop is for that app, or anyone when no app watches the engine. Others get 409 with
+  `{code: "engine_owned", owner, detail}` saying where to do it. Paired websites can read the status
+  and free memory only.
 - **Other commands:** `devvy-engine --info` prints the live engine.json, and `--version` prints the
   version. `devvy-engine --mcp-stdio` serves Devvy's tools to an AI assistant over MCP's stdio
   transport (`backend/mcp_bridge.py`): it passes each message to the running engine's `/mcp`,
@@ -124,7 +140,7 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
 | App | Finds it | Gets it | Starts it | Stops it |
 |---|---|---|---|---|
 | Desktop | engine.json, then the copy bundled with the app (`<resources>/engine/devvy-engine/devvy-engine[.exe]`, the zip's layout), then `<data dir>/engine/devvy-engine/…` | Bundled in the installer. Later, an "engine only" update downloads it again | At app start, in the background | When the app quits (`--parent-pid`) |
-| VS Code | engine.json; the desktop app's engine if it is running | First use of a tool that needs it: one click, "Set up the Devvy engine (about 100 MB)". Downloads the zip for the platform, checks sha256, unpacks into the extension's global storage | On demand, when a tool needs it | When VS Code closes |
+| VS Code | engine.json; the desktop app's engine if it is running | First use of a tool that needs it: one click, "Set up the Devvy engine (about 100 MB)". Downloads the zip for the platform, checks sha256, unpacks into the extension's global storage | On demand, when a tool needs it | When VS Code closes; after 15 minutes with no Devvy view open and nothing running in it (`devvy.engine.idleStopMinutes`, 0 to keep it); "Devvy: Stop the engine" or Settings → Engine |
 
 - **After a reload:** the desktop page asks `engine_connection` for the current address and key, since the initialization script keeps the ones from when the window opened.
 - **Crashes:** both apps restart the engine up to 3 times in 5 minutes, then show "The engine

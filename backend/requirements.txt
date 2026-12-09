@@ -46,3 +46,8 @@ docker>=7.1.0
 keyring>=25.7.0
 # SSH workflow steps (studio/ssh_routes.py)
 paramiko>=3.4.0
+# Database Studio drivers (studio/dbstudio/); DuckDB is an add-on downloaded on first use (addons.py)
+pg8000>=1.31.8
+PyMySQL>=1.2.4
+pymongo>=4.20.2
+redis>=8.2.0

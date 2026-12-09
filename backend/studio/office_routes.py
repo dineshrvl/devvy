@@ -17,6 +17,8 @@ from typing import List
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
+from engine_runtime import run_helper
+
 router = APIRouter(prefix="/office")
 
 _ALLOWED = {".docx", ".doc", ".odt", ".rtf", ".pptx", ".ppt", ".odp", ".xlsx", ".xls", ".ods"}
@@ -50,7 +52,8 @@ def _convert(soffice: str, data: bytes, ext: str) -> bytes:
         profile = "file://" + os.path.join(tmp, "profile").replace("\\", "/")
         cmd = [soffice, f"-env:UserInstallation={profile}", "--headless", "--norestore", "--convert-to", "pdf", "--outdir", tmp, src]
         try:
-            done = subprocess.run(cmd, capture_output=True, timeout=_TIMEOUT)
+            # In a process group of its own: soffice starts soffice.bin, which must end with it.
+            done = run_helper(cmd, timeout=_TIMEOUT)
         except subprocess.TimeoutExpired:
             raise HTTPException(status_code=504, detail=f"LibreOffice took longer than {_TIMEOUT} seconds and was stopped.")
         except OSError as e:

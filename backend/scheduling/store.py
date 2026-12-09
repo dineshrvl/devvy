@@ -63,6 +63,20 @@ def _q(fn):
 
 # ---- schedules ----
 
+# Bumped by every change to a schedule, so the scheduler, which sleeps until the next run is due,
+# wakes for a schedule added or changed meanwhile without reading the database (scheduler.loop).
+_changes = 0
+
+
+def changes() -> int:
+    return _changes
+
+
+def _changed() -> None:
+    global _changes
+    _changes += 1
+
+
 def list_schedules() -> List[Dict[str, Any]]:
     rows = _q(lambda c: c.execute("SELECT body FROM devvy_schedules ORDER BY updated").fetchall())
     return [json.loads(r[0]) for r in rows]
@@ -75,6 +89,7 @@ def get_schedule(sid: str) -> Optional[Dict[str, Any]]:
 
 def put_schedule(s: Dict[str, Any]) -> Dict[str, Any]:
     _q(lambda c: c.execute("INSERT OR REPLACE INTO devvy_schedules (id, body, updated) VALUES (?, ?, ?)", (s["id"], json.dumps(s), time.time())))
+    _changed()
     return s
 
 
@@ -87,7 +102,9 @@ def patch_schedule(sid: str, **patch) -> Optional[Dict[str, Any]]:
         s = {**json.loads(row[0]), **patch}
         c.execute("UPDATE devvy_schedules SET body = ?, updated = ? WHERE id = ?", (json.dumps(s), time.time(), sid))
         return s
-    return _q(fn)
+    out = _q(fn)
+    _changed()
+    return out
 
 
 def delete_schedule(sid: str) -> bool:
@@ -95,7 +112,9 @@ def delete_schedule(sid: str) -> bool:
         n = c.execute("DELETE FROM devvy_schedules WHERE id = ?", (sid,)).rowcount
         c.execute("DELETE FROM devvy_schedule_runs WHERE schedule_id = ?", (sid,))
         return n > 0
-    return _q(fn)
+    out = _q(fn)
+    _changed()
+    return out
 
 
 # ---- runs ----

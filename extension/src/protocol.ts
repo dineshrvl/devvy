@@ -66,16 +66,18 @@ export interface TabStateMsg { type: 'tabState'; title?: string | null; savedIte
 export interface AppCollectionsMsg { type: 'appCollections' }
 /** Ask the page what its tab would save to a collection (answered with tabDataResult). */
 export interface TabDataMsg { type: 'tabData'; id: string }
-export type ToApp = OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
+/** Devvy's full screen mode changed (fullScreen.ts): the tool header shows Full screen or Exit full screen. */
+export interface FullScreenMsg { type: 'fullscreen'; mode: 'off' | 'tab' | 'window' | 'zen' }
+export type ToApp = FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
 
 // ---- app → extension ----
 // 'secrets': secret variable values kept in VS Code's SecretStorage while no engine runs (secretVars.ts).
 export interface ReadyMsg { type: 'ready' }
 // 'favorites', 'collection': the page's copy (sync.ts); 'openCollectionItem': a saved request to open in its tab;
-// 'fullscreen': maximise the editor group the tab is in; 'appCollections': the app's Collections (appCollections.ts).
+// 'fullscreen': full screen ({mode}: 'tab', 'window', 'zen', 'exit'; none: ask how, or leave it); 'appCollections': the app's Collections (appCollections.ts).
 export interface RequestMsg {
   type: 'request'; id: string;
-  method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections';
+  method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup';
   params: Record<string, unknown>;
 }
 export interface RunResultMsg {

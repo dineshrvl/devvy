@@ -6,6 +6,7 @@ import { Container, GithubMark, cn } from './ui';
 
 /** The site's pages, in the bar and the mobile menu. `menu`: in the mobile menu only (the bar has the search box, the footer the rest). */
 export const NAV_LINKS: { href: string; label: string; menu?: boolean }[] = [
+  { href: '/ai/', label: 'AI' },
   { href: '/features/', label: 'Features' },
   { href: '/tools/', label: 'Tools' },
   { href: '/pricing/', label: 'Pricing' },

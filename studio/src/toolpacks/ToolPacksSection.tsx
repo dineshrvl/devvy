@@ -4,6 +4,7 @@ import { Badge, Button, Icon, TextInput } from '~/components/ui';
 import { can, useLicence, useUpgrade } from '~/platform/license';
 import { fmtDate, lockedLabel, packState } from './rules';
 import { addOrgKey, checkForPacks, importFromUrl, installToken, removeOrgKey, removePack, usePacks } from './store';
+import { askConfirm } from '~/components/ask';
 
 /** Settings > Tool packs. */
 export function ToolPacksSection() {
@@ -55,7 +56,7 @@ export function ToolPacksSection() {
                 ? <Button onClick={() => openUpgrade({ plan: 'enterprise', what: pack.name })}>Enterprise</Button>
                 : <Button variant="primary" onClick={() => openUpgrade({ feature: 'new-tools' })}>Get Pro</Button>)}
               {state === 'org-locked' && <Button onClick={() => openUpgrade({ feature: 'custom-tools' })}>Upgrade</Button>}
-              {pack.channel === 'org' && <Button variant="ghost" onClick={() => { if (confirm(`Remove ${pack.name}?`)) removePack(pack.id); }}>Remove</Button>}
+              {pack.channel === 'org' && <Button variant="ghost" onClick={() => { void askConfirm({ title: `Remove ${pack.name}?`, confirmLabel: 'Remove', danger: true }).then((ok) => { if (ok) removePack(pack.id); }); }}>Remove</Button>}
             </div>
           );
         })}
@@ -82,7 +83,7 @@ export function ToolPacksSection() {
           {Object.keys(orgKeys).map((kid) => (
             <div key={kid} className="flex items-center gap-2 text-2xs text-fg-muted">
               <Icon name="KeyRound" size={12} /><span className="flex-1 font-mono">{kid}</span>
-              <Button variant="ghost" onClick={() => { if (confirm(`Remove the key "${kid}"? Packs signed with it stop working.`)) void removeOrgKey(kid); }}>Remove</Button>
+              <Button variant="ghost" onClick={() => { void askConfirm({ title: `Remove the key "${kid}"?`, body: 'Packs signed with it stop working.', confirmLabel: 'Remove', danger: true }).then((ok) => { if (ok) void removeOrgKey(kid); }); }}>Remove</Button>
             </div>
           ))}
         </>)}

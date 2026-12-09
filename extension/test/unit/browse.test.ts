@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IN_SETTINGS, iconFile, pageSlug, pushRecent, screenEntry, setFavorite, tabTarget, textModeFor, toolContext } from '../../src/browse';
+import { categoryName, IN_SETTINGS, iconFile, pageSlug, pushRecent, screenEntry, setFavorite, tabTarget, textModeFor, toolContext } from '../../src/browse';
 import { bootstrapScript } from '../../src/html';
 import type { EntryInfo } from '../../src/core';
 
@@ -75,5 +75,13 @@ describe('Run on selection from the tool browser', () => {
     expect(textModeFor(modes, 'slugify')).toMatchObject({ id: 'slugify' });
     expect((textModeFor(modes, 'base64') as unknown[]).length).toBe(2);
     expect(textModeFor(modes, 'pdf-merge')).toBeUndefined();
+  });
+});
+
+describe('category names', () => {
+  it('shows a category as people read it, not its id', () => {
+    expect(categoryName('office')).toBe('Sheets & Office');
+    expect(categoryName('data', [{ id: 'data', name: 'Data & Formats' }])).toBe('Data & Formats');
+    expect(categoryName('something-new')).toBe('something-new');
   });
 });

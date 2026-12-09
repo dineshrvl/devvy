@@ -34,7 +34,7 @@ exports.run = async function run() {
   const api = await ext.activate();
 
   // Runs first: what the extension did when it was activated, in a fresh profile.
-  const whatsNewDates = () => [...fs.readFileSync(path.join(ext.extensionPath, 'WHATSNEW.md'), 'utf8').matchAll(/^## (\d{4}-\d{2}-\d{2}) /gm)].map((m) => m[1]).sort().reverse();
+  const whatsNewDates = () => [...fs.readFileSync(path.join(ext.extensionPath, 'WHATSNEW.md'), 'utf8').matchAll(/^## (\d{4}-\d{2}-\d{2}(?:\.\d+)?) /gm)].map((m) => m[1]).sort().reverse();
   await test('first run: the newest What\'s new date is recorded, with no message', async () => {
     const w = api.welcome();
     assert.ok(w.fresh, 'a fresh profile counts as a fresh install');
@@ -229,18 +229,15 @@ exports.run = async function run() {
 
       // 2. "Create a mock for it returning 3 sample orders, and a 400 when the body has no items".
       const orders = JSON.stringify([1, 2, 3].map((i) => ({ id: i, item: `Order ${i}` })));
-      let mock;
-      try {
-        mock = await ok('devvy_mock_create', { name: 'Orders', routes: [
-          { method: 'GET', path: '/orders', responses: [{ status: 200, body: orders, default: true }] },
-          { method: 'POST', path: '/orders', responses: [
-            { status: 400, body: '{"error": "items are required"}', rules: [{ target: 'body', key: 'items', op: 'missing' }] },
-            { status: 201, body: '{"id": 4}', default: true }] }] });
-      } catch (e) {
-        // An engine whose Mock API has no response rules yet: the same mock without the 400.
-        assert.match(e.message, /no response rules/);
-        mock = await ok('devvy_mock_create', { name: 'Orders', endpoints: [{ method: 'GET', path: '/orders', body: orders }, { method: 'POST', path: '/orders', status: 201, body: '{"id": 4}' }] });
-      }
+      const mock = await ok('devvy_mock_create', { name: 'Orders', routes: [
+        { method: 'GET', path: '/orders', responses: [{ status: 200, body: orders, default: true }] },
+        { method: 'POST', path: '/orders', responses: [
+          { status: 400, body: '{"error": "items are required"}', rules: [{ target: 'body', key: 'items', op: 'missing' }] },
+          { status: 201, body: '{"id": 4}', default: true }] }] });
+      assert.strictEqual(mock.routes.length, 2, JSON.stringify(mock));
+      const post = (body) => fetch(`${mock.url}/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      assert.strictEqual((await post({ note: 'no items' })).status, 400, 'a 400 when the body has no items');
+      assert.strictEqual((await post({ items: [{ sku: 'A1' }] })).status, 201);
 
       // 3. "Run GET /orders against the mock" (allowed above: devvy.ai.allowedTools).
       const ran = await ok('devvy_run_request', { id: get.id, variables: { baseUrl: mock.url } });
@@ -268,7 +265,7 @@ exports.run = async function run() {
       // Still so once every open view has saved its state again (none puts back the copy from before).
       await sleep(3000);
       assert.doesNotMatch(JSON.stringify(await ok('devvy_variables', {})), /localhost:4000/);
-      return `${mock.routes ? 'mock with rules' : 'mock'}; opened ${opened.tab}; undid 5 changes`;
+      return `mock with a 400 rule; opened ${opened.tab}; undid 5 changes`;
     } finally {
       await cfg().update('write', undefined, vscode.ConfigurationTarget.Global);
       await cfg().update('allowedTools', undefined, vscode.ConfigurationTarget.Global);
@@ -407,6 +404,27 @@ exports.run = async function run() {
     await vscode.commands.executeCommand('devvy.renameTab', '');
     assert.strictEqual(api.toolTabs()[0].title, `${base} (2)`);
     return api.toolTabs().map((t) => t.title).join(', ');
+  });
+
+  await test('full screen: the tool header says Full screen, each mode turns it into Exit full screen, and Exit brings it back', async () => {
+    await vscode.commands.executeCommand('devvy.openTool', 'workflows');
+    const host = api.tool('workflows');
+    await host.whenReady();
+    const header = async () => { const t = await host.probe(); return /Exit full screen/.test(t) ? 'exit' : /Full screen/.test(t) ? 'enter' : ''; };
+    await until('Full screen in the header', async () => (await header()) === 'enter', 30000)
+      .catch(async (e) => { throw new Error(`${e.message}; page shows: ${(await host.probe()).slice(0, 300)}`); });
+    const seen = [];
+    for (const mode of ['tab', 'window', 'zen']) {
+      assert.strictEqual(await vscode.commands.executeCommand('devvy.fullScreen', mode), mode);
+      await until(`Exit full screen in the header (${mode})`, async () => (await header()) === 'exit', 10000);
+      assert.strictEqual(await vscode.commands.executeCommand('devvy.exitFullScreen'), 'off');
+      await until(`Full screen again after ${mode}`, async () => (await header()) === 'enter', 10000);
+      seen.push(mode);
+    }
+    // The toggles: on, then off again.
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.toggleWindowFullScreen'), 'window');
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.toggleWindowFullScreen'), 'off');
+    return seen.join(', ');
   });
 
   await test('a saved request in the Collections view opens in the API Client', async () => {
@@ -615,7 +633,7 @@ exports.run = async function run() {
     await host.whenReady();
     // The page's sections: General (theme, backend, licence), Variables, Connections, ...
     let text = '';
-    await until('the settings page', async () => { text = await host.probe(); return /Variables/.test(text) && /Connections/.test(text) && /Backend/.test(text); }, 30000)
+    await until('the settings page', async () => { text = await host.probe(); return /Variables/.test(text) && /Connections/.test(text) && /Backend/.test(text) && /Export and import/.test(text); }, 30000)
       .catch((e) => { throw new Error(`${e.message}; page shows: ${text.slice(0, 300)}`); });
     return text.slice(0, 80);
   });
@@ -778,6 +796,30 @@ exports.run = async function run() {
       assert.ok(r.status < 500, `GET /api/ ${r.status}`);
     });
     old.close();
+  }
+
+  // A local engine build (DEVVY_ENGINE_BIN, no download): Settings → Engine and Stop the engine.
+  if (process.env.DEVVY_ENGINE_BIN && process.env.DEVVY_ENGINE_E2E !== '1') {
+    const eng = api.engine();
+    await test('engine (local build): Settings → Engine shows its memory and who started it', async () => {
+      const c = await eng.ensure({ interactive: false });
+      assert.ok(c && c.source === 'ours', `engine: ${c && c.source}`);
+      await vscode.commands.executeCommand('devvy.openSettings');
+      const host = api.tool('@settings');
+      await host.whenReady();
+      let text = '';
+      await until('Settings → Engine shows the engine', async () => { text = await host.probe(); return /Memory/.test(text) && /Started by this VS Code window/.test(text); }, 60000)
+        .catch((e) => { throw new Error(`${e.message}; page shows: ${text.slice(0, 400)}`); });
+      return (text.match(/Memory[^A-Z]*/) || [''])[0].trim();
+    });
+    await test('engine (local build): Devvy: Stop the engine stops it, and it starts again on demand', async () => {
+      const r = await vscode.commands.executeCommand('devvy.engine.stop');
+      assert.ok(r && r.stopped, r && r.message);
+      assert.ok(!eng.current, 'no engine in use');
+      const c = await eng.ensure({ interactive: false });
+      assert.ok(c && c.url, 'started again');
+      await vscode.commands.executeCommand('devvy.engine.stop');
+    });
   }
 
   fs.writeFileSync(process.env.DEVVY_REPORT, JSON.stringify(results, null, 2));

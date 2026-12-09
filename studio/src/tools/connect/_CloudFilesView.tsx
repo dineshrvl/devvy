@@ -9,6 +9,7 @@ import { connectApi } from '~/connect/client';
 import { openConnections } from '~/connect/dialogs';
 import { useConnect } from '~/connect/store';
 import type { CloudFile } from '~/connect/types';
+import { askConfirm, askText } from '~/components/ask';
 
 export default function CloudFilesView(_: ToolViewProps) {
   const [selected, setSelected] = useState<CloudFile | null>(null);
@@ -40,24 +41,24 @@ export default function CloudFilesView(_: ToolViewProps) {
     download(blob, name);
     rememberRecent(account.id, selected);
   }, false);
-  const rename = () => {
+  const rename = async () => {
     if (!selected || !account) return;
-    const name = prompt('New name', selected.name)?.trim();
+    const name = (await askText({ title: 'New name', value: selected.name, confirmLabel: 'Rename' }))?.trim();
     if (name && name !== selected.name) void run('rename', async () => { await connectApi.rename(account.id, selected.id, name); return `Renamed to ${name}`; });
   };
-  const remove = () => {
+  const remove = async () => {
     if (!selected || !account) return;
-    if (!confirm(`Move "${selected.name}" to the ${account.provider === 'dropbox' ? 'deleted files' : 'bin'} of this account? It can be restored there.`)) return;
+    if (!(await askConfirm({ title: `Move "${selected.name}" to the ${account.provider === 'dropbox' ? 'deleted files' : 'bin'} of this account?`, body: 'It can be restored there.', confirmLabel: 'Move', danger: true }))) return;
     void run('delete', async () => { await connectApi.remove(account.id, selected.id); setSelected(null); return 'Moved to the bin'; });
   };
-  const newFolder = () => {
+  const newFolder = async () => {
     if (!account) return;
-    const name = prompt('Folder name')?.trim();
+    const name = (await askText({ title: 'Folder name', confirmLabel: 'Create' }))?.trim();
     if (name) void run('folder', async () => { await connectApi.createFolder(account.id, inFolder, name); return `Created ${name}`; });
   };
-  const share = (makePublic: boolean) => {
+  const share = async (makePublic: boolean) => {
     if (!selected || !account) return;
-    if (makePublic && !confirm(`Make a link that lets anyone who has it view "${selected.name}"? This changes who can see the file.`)) return;
+    if (makePublic && !(await askConfirm({ title: `Make a link that lets anyone who has it view "${selected.name}"?`, body: 'This changes who can see the file.', confirmLabel: 'Make the link' }))) return;
     void run('share', async () => { const r = await connectApi.share(account.id, selected.id, makePublic); await copyText(r.url, makePublic ? 'Public link copied' : 'Link copied'); }, false);
   };
 

@@ -133,19 +133,37 @@ describe('screens of their own save their state to a collection', () => {
     expect(input(again, 'input[placeholder="Tea, laundry, stand-up"]').value).toBe('Tea');
   });
 
-  it('Mock API: the mock being edited, as a new mock', async () => {
+  it('Mock API: the open mocks, and the one on show as a draft where they do not exist', async () => {
     useStore.setState({ backendUp: false });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
     const el = await mount('mock-api', 'mock1');
     click(el, 'Start from an example');
-    type(input(el, 'input[maxlength="120"]'), 'Shop API');
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    click(el, 'Settings');
+    type(input(el, 'input[aria-label="Mock name"]'), 'Shop API');
     const { el: again, data } = await saveAndReopen('mock-api', 'mock1');
     const state = (data.tool_data as any).state;
-    expect(state.mock).toMatchObject({ name: 'Shop API', where: 'hosted' });
+    expect(state.version).toBe(2);
+    expect(state.open).toHaveLength(1);
+    expect(state.mock).toMatchObject({ name: 'Shop API', where: 'hosted', env: { COMPANY: 'Acme' } });
+    expect(state.mock.routes.map((r: any) => `${r.method} ${r.path} ${r.responses.length}`)).toEqual(['GET /users 1', 'GET /users/:id 2', 'POST /users 1', 'DELETE /users/:id 1']);
+    // Older versions of the app read endpoints.
     expect(state.mock.endpoints.map((e: any) => `${e.method} ${e.path}`)).toEqual(['GET /users', 'GET /users/:id', 'POST /users', 'DELETE /users/:id']);
-    expect(input(again, 'input[maxlength="120"]').value).toBe('Shop API');
-    expect(again.textContent).toContain('New mock');
-    expect(again.textContent).toContain('Endpoints (4/');
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect([...again.querySelectorAll('[data-testid="mock-tab"]')].map((t) => t.textContent)).toEqual(['Shop API']);
+    expect(again.textContent).toContain('Not published yet');
+    expect([...again.querySelectorAll('[data-testid="mock-route"]')]).toHaveLength(4);
+    useStore.setState({ backendUp: null });
+  });
+
+  it('Mock API: an item saved by the previous version opens', async () => {
+    useStore.setState({ backendUp: false });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+    seedScreenState('old1', { mock: { name: 'Old', where: 'local', enabled: true, endpoints: [{ method: 'GET', path: '/a/:id', status: 200, content_type: 'json', headers: {}, body: '{}', delay_ms: 0, note: '' }] } });
+    const el = await mount('mock-api', 'old1');
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect([...el.querySelectorAll('[data-testid="mock-tab"]')].map((t) => t.textContent)).toEqual(['Old']);
+    expect(input(el, 'input[aria-label="Path"]').value).toBe('/a/:id');
     useStore.setState({ backendUp: null });
   });
 });

@@ -66,6 +66,22 @@ describe('VS Code keeps saved data in the data folder, with no engine', () => {
     expect(db.get('ls/devvy:rest:history')?.value).toBe('[7]');
   });
 
+  it('a tool tab\'s own state goes to the editor\'s file and comes back from it, never to the engine', async () => {
+    engineUp = true;
+    db.set('ls/devvy:panel:tabs:json-tools', { ns: 'ls', key: 'devvy:panel:tabs:json-tools', value: '{"tabs":["from engine"]}', updated: Date.now() + 9000 });
+    await startPersistence({ waitMs: 500 });
+    expect(localStorage.getItem('devvy:panel:tabs:json-tools')).toBeNull();
+    localStorage.setItem('devvy:panel:tabs:json-tools', '{"tabs":[{"values":"kept"}]}');
+    await tick();
+    expect(file.get('ls/devvy:panel:tabs:json-tools')?.value).toBe('{"tabs":[{"values":"kept"}]}');
+    expect(db.get('ls/devvy:panel:tabs:json-tools')?.value).toBe('{"tabs":["from engine"]}');
+    // A fresh window storage (reinstall, or Import into a new profile) gets it back from the file.
+    resetPersistenceForTests();
+    localStorage.clear();
+    await startPersistence({ waitMs: 500 });
+    expect(localStorage.getItem('devvy:panel:tabs:json-tools')).toBe('{"tabs":[{"values":"kept"}]}');
+  });
+
   it('the app still starts when the editor does not answer', async () => {
     editorUp = false;
     localStorage.setItem('devvy:rest:history', '[1]');

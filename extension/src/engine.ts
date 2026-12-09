@@ -34,6 +34,7 @@ import {
   type EngineAsset, type Installed,
 } from './engineUtil';
 import { settings } from './settings';
+import { fetchEngineStats, memoryLine, statsLines } from './runtimeStats';
 import { REPORT_ACTION, openReport } from './report';
 
 export const MANIFEST_URL = `${SITE_URL}/releases/engine.json`;
@@ -61,6 +62,8 @@ const READY_TIMEOUT_MS = 120_000;
 const RESTARTS = 3;
 const RESTART_WINDOW_MS = 5 * 60_000;
 const EXIT_ALREADY_RUNNING = 3;
+/** The engine stopped because this window asked it to (POST /api/engine/stop): not a crash. */
+const EXIT_STOPPED = 76;
 
 /** The user set devvy.backendUrl to their own backend. */
 export function manualBackendUrl(): string | undefined {
@@ -334,6 +337,7 @@ export class EngineManager implements vscode.Disposable {
           return;
         }
         if (!settled) { done(new Error(`The Devvy engine stopped while starting (${signal ?? `code ${code}`}).${tail.text() ? ` It said: ${tail.text()}` : ''}`)); return; }
+        if (code === EXIT_STOPPED && wasOurs) { this.set(undefined); return; }
         if (wasOurs && !this.stopping) this.crashed();
       });
     });
@@ -380,6 +384,24 @@ export class EngineManager implements vscode.Disposable {
       this.showStartError(e as Error);
       return undefined;
     }
+  }
+
+  /**
+   * Stop our engine (Settings → Engine, "Devvy: Stop the engine"). It starts again when a tool needs
+   * it. A shared engine belongs to another app and is left alone: the answer says whose it is.
+   */
+  async stop(): Promise<{ stopped: boolean; message: string }> {
+    const c = this.conn ?? await this.discover();
+    if (!c) return { stopped: false, message: 'The Devvy engine is not running.' };
+    if (c.source === 'manual') return { stopped: false, message: `Devvy uses your own backend (${c.url}), set in devvy.backendUrl. Stop it where it runs.` };
+    if (c.source !== 'ours' || !this.child) {
+      const who = c.owner === 'desktop' ? 'the Devvy desktop app' : c.owner === 'vscode' ? 'another VS Code window' : 'another app';
+      return { stopped: false, message: `This engine was started by ${who}. It stops when ${who === 'another app' ? 'that app' : who} closes, or stop it from there.` };
+    }
+    this.log('stopping the engine (asked by the user)');
+    await this.stopChildAndWait();
+    this.set(undefined);
+    return { stopped: true, message: 'The Devvy engine is stopped. It starts again when a tool needs it.' };
   }
 
   /**
@@ -564,13 +586,15 @@ export class EngineManager implements vscode.Disposable {
         `Key: ${c.key ? 'yes' : 'none'}`,
       ]
       : ['Not running.'];
+    const stats = c && c.source !== 'manual' ? await fetchEngineStats(c.url, c.key) : undefined;
+    if (stats) lines.push(...statsLines(stats));
     lines.push(`Installed here: ${installed ? `${installed.version}${installed.dir ? ` (build ${installed.dir})` : ''}, ${installed.bin}` : 'no'}`, `Data folder: ${dataDir()}`, `Platform: ${os.platform()} ${os.arch()}`);
     const pend = pendingEngine(this.storageDir);
     if (pend) lines.push(`Update ready: ${pend.version} (${pend.dir}), used from the next start`);
     if (this.foreign) lines.push(`Not used: an older Devvy backend at ${this.foreign.url}${this.foreign.version ? ` (version ${this.foreign.version})` : ''}, probably from the removed desktop app`);
     this.output.appendLine(['', 'Devvy engine status', ...lines.map((l) => `  ${l}`)].join('\n'));
     const actions = c ? ['Show log', 'Restart'] : installed ? ['Start', 'Show log'] : ['Set up', 'Show log'];
-    const pick = await vscode.window.showInformationMessage(`Devvy engine: ${c ? `running at ${c.url}${c.version ? ` (version ${c.version})` : ''}, ${c.source === 'ours' ? 'started by VS Code' : c.source === 'shared' ? `shared with ${c.owner ?? 'another app'}` : c.source === 'manual' ? 'your own backend' : 'local backend'}` : 'not running'}.`, ...actions);
+    const pick = await vscode.window.showInformationMessage(`Devvy engine: ${c ? `running at ${c.url}${c.version ? ` (version ${c.version})` : ''}${stats ? `, using ${memoryLine(stats)}` : ''}, ${c.source === 'ours' ? 'started by VS Code' : c.source === 'shared' ? `shared with ${c.owner ?? 'another app'}` : c.source === 'manual' ? 'your own backend' : 'local backend'}` : 'not running'}.`, ...actions);
     if (pick === 'Show log') this.output.show();
     else if (pick === 'Restart' || pick === 'Start') await this.restart();
     else if (pick === 'Set up') await this.setup();

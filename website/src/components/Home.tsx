@@ -3,6 +3,7 @@ import { ArrowRight, CloudOff, Download, Globe, Heart, KeyRound, Monitor, Puzzle
 import { DOWNLOADS, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Hero } from './Hero';
+import { AiHomeSection } from './AiEditor';
 import { FeatureRow, featureById } from './Features';
 import { PlanGrid } from './Pricing';
 import { FaqList, HOME_FAQ } from './Faq';
@@ -148,11 +149,12 @@ function FinalCta() {
   );
 }
 
-/** The home page: what Devvy is, its best features, where it runs, pricing at a glance and the top questions. */
+/** The home page: what Devvy is, the AI-in-your-editor pitch, its best features, where it runs, pricing at a glance and the top questions. */
 export function Home() {
   return (
     <>
       <Hero />
+      <AiHomeSection />
       <Privacy />
       <Highlights />
       <Everywhere />

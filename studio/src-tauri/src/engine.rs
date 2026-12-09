@@ -33,6 +33,12 @@ pub const DATA_DIR_ENV: &str = "DEVVY_DATA_DIR";
 pub const EVENT: &str = "devvy:engine";
 /// "One engine per user": the engine exits with this code when engine.json names a live engine.
 pub const EXIT_ALREADY_RUNNING: i32 = 3;
+/// The engine was asked to restart (POST /api/engine/restart by this app): start it again.
+pub const EXIT_RESTART: i32 = 75;
+/// The engine was stopped at this app's request (POST /api/engine/stop): do not start it again.
+pub const EXIT_STOPPED: i32 = 76;
+/// How long the engine gets to finish and clean up (its helpers, its temp folder) before it is killed.
+const STOP_GRACE: Duration = Duration::from_secs(8);
 
 const MAX_RESTARTS: usize = 3;
 const RESTART_WINDOW: Duration = Duration::from_secs(5 * 60);
@@ -471,9 +477,8 @@ impl Engine {
       g.restarts = 0;
       (g.child.take(), g.ours)
     };
-    if let Some(mut child) = child {
-      let _ = child.kill();
-      let _ = child.wait();
+    if let Some(child) = child {
+      stop_child(child);
     }
     if ours {
       let mut g = self.lock();
@@ -496,11 +501,30 @@ impl Engine {
       g.shutting_down = true;
       g.child.take()
     };
-    if let Some(mut child) = child {
+    if let Some(child) = child {
       log::info!("engine: stopping the engine we started");
-      let _ = child.kill();
-      let _ = child.wait();
+      stop_child(child);
     }
+  }
+
+  /// Stop our engine (Settings → Engine) and leave it stopped until `restart`. An engine another
+  /// app started is not touched (the status says it still runs).
+  pub fn stop(&self) -> Status {
+    let child = {
+      let mut g = self.lock();
+      if !g.ours {
+        drop(g);
+        return self.status();
+      }
+      g.history.clear();
+      g.state = State::Stopped;
+      g.child.take()
+    };
+    if let Some(child) = child {
+      log::info!("engine: stopping the engine (asked in Settings)");
+      stop_child(child);
+    }
+    self.status()
   }
 
   fn snapshot(&self) -> (Option<(String, String)>, bool) {
@@ -583,6 +607,19 @@ impl Engine {
 
   fn on_exit(&self, st: std::process::ExitStatus) {
     let data_dir = self.lock().data_dir.clone();
+    if st.code() == Some(EXIT_STOPPED) {
+      log::info!("engine: stopped at this app's request");
+      self.lock().state = State::Stopped;
+      return;
+    }
+    if st.code() == Some(EXIT_RESTART) {
+      let mut g = self.lock();
+      if !g.shutting_down {
+        log::info!("engine: restarting at this app's request");
+        g.launch();
+      }
+      return;
+    }
     if st.code() == Some(EXIT_ALREADY_RUNNING) {
       // Another app started an engine first: use that one if it answers.
       if let Some(f) = read_live_info(&data_dir) {
@@ -661,6 +698,27 @@ impl Inner {
   }
 }
 
+/// Ask the engine to stop (SIGTERM on macOS and Linux: it ends its helpers and removes its temp
+/// folder), and end it outright if it has not exited after STOP_GRACE. Windows has no polite signal
+/// for a console program without a window: it is ended at once, and the next start cleans up.
+fn stop_child(mut child: Child) {
+  #[cfg(unix)]
+  {
+    // SAFETY: a plain signal to our own child's pid, which is not reaped before try_wait below.
+    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+    let deadline = Instant::now() + STOP_GRACE;
+    while Instant::now() < deadline {
+      if let Ok(Some(_)) = child.try_wait() {
+        return;
+      }
+      thread::sleep(Duration::from_millis(100));
+    }
+    log::warn!("engine: did not stop within {}s; ending it", STOP_GRACE.as_secs());
+  }
+  let _ = child.kill();
+  let _ = child.wait();
+}
+
 /// Tells the page about a new engine address or key, or that the engine is now ready.
 fn notifier(app: AppHandle) -> impl Fn(&str, &str) {
   move |url: &str, key: &str| {
@@ -696,6 +754,12 @@ pub fn engine_connection(engine: tauri::State<'_, Arc<Engine>>) -> Option<Connec
 #[tauri::command]
 pub fn engine_status(engine: tauri::State<'_, Arc<Engine>>) -> Status {
   engine.status()
+}
+
+#[tauri::command]
+pub async fn engine_stop(engine: tauri::State<'_, Arc<Engine>>) -> Result<Status, String> {
+  let engine = Arc::clone(&engine);
+  tauri::async_runtime::spawn_blocking(move || engine.stop()).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -994,6 +1058,21 @@ finally:
     assert_eq!(engine.connection(), Some((url.clone(), key.clone())));
     wait_for(&engine, &notify, State::Running);
     let pid = read_live_info(&dir).unwrap().pid;
+
+    // Stop from Settings: it stays stopped (the watcher does not start it again) until Restart.
+    let st = engine.stop();
+    assert_eq!(st.state, State::Stopped);
+    assert!(!pid_alive(pid));
+    for _ in 0..8 {
+      let mut last = Instant::now();
+      engine.tick(&notify, &mut last);
+      thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(engine.status().state, State::Stopped);
+    engine.restart(&notify);
+    wait_for(&engine, &notify, State::Running);
+    assert_eq!(engine.connection(), Some((url.clone(), key.clone())));
+    let pid = engine.lock().child.as_ref().map(|c| c.id() as i64).unwrap();
 
     // App exit: our engine is stopped.
     engine.shutdown();

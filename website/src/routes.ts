@@ -2,12 +2,15 @@
  * The hydrated pages of the site. Each is prerendered to dist/<path>/index.html (scripts/prerender.mjs)
  * and picked on the client from location.pathname (src/main.tsx). /tools/ is a static page (src/pages).
  */
-export type RouteId = 'home' | 'features' | 'pricing' | 'download' | 'enterprise' | 'faq' | 'contact' | 'request';
+export type RouteId = 'home' | 'ai' | 'features' | 'pricing' | 'download' | 'enterprise' | 'faq' | 'contact' | 'request';
 
 export interface Route { id: RouteId; path: string; title: string; description: string; name: string }
 
 export const ROUTES: Route[] = [
   { id: 'home', path: '/', name: 'Home', title: '', description: '' }, // home head: homeHead() in entry-server.tsx
+  { id: 'ai', path: '/ai/', name: 'AI in your editor',
+    title: 'AI in your editor: let Copilot, Cursor and Claude use Devvy’s tools | Devvy Studio',
+    description: 'The AI in your editor can use Devvy’s 300 developer tools over MCP: convert and format data, Office to PDF, images, mock APIs. Local, keyed, free.' },
   { id: 'features', path: '/features/', name: 'Features',
     title: 'Features: workspace, workflows, spreadsheets, PDF, API client | Devvy Studio',
     description: 'Tabs, search, favourites and variables; no-code workflows; a real spreadsheet, PDF Studio and Office conversion; a full API client; VS Code and desktop. All private.' },

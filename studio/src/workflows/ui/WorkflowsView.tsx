@@ -25,6 +25,7 @@ import { Canvas, type Selection } from './Canvas';
 import { Inspector } from './Inspector';
 import { RunForm, RunPanel, type PanelTab } from './RunPanel';
 import { SchedulePanel } from './SchedulePanel';
+import { askConfirm } from '~/components/ask';
 
 const LAST = 'devvy:workflows:last';
 let clipboard: Clip | null = null;
@@ -55,7 +56,7 @@ export default function WorkflowsView({ tabId }: ToolViewProps) {
       {listOpen && (
         <WorkflowList list={list} currentId={currentId} onOpen={setCurrentId} onCreate={create}
           onImport={() => importRef.current?.click()} onClose={() => setListOpen(false)}
-          onDelete={async (w) => { if (!window.confirm(`Delete "${w.name}" and its run history? This cannot be undone. Export it first if you may want it back.`)) return; await remove(w.id); if (w.id === currentId) setCurrentId(null); }}
+          onDelete={async (w) => { if (!(await askConfirm({ title: `Delete "${w.name}" and its run history?`, body: 'This cannot be undone. Export it first if you may want it back.', confirmLabel: 'Delete', danger: true }))) return; await remove(w.id); if (w.id === currentId) setCurrentId(null); }}
           onDuplicate={(w) => create(duplicateWorkflow(w))}
           onExport={(w) => downloadText(exportWorkflows([w], appCatalog), exportFileName([w]), 'application/json')} />
       )}

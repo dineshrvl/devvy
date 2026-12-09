@@ -3,6 +3,7 @@ import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, IconButton } from '~/components/ui';
 import { openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRef, type FileType, type OpenedFile } from '~/platform/files';
+import { askConfirm } from '~/components/ask';
 
 export const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
 export const CodeDiff = lazy(() => import('~/workbench/CodeEditor').then((m) => ({ default: m.CodeDiff })));
@@ -81,9 +82,9 @@ export interface DocFile {
   save(): Promise<boolean>;
   saveAs(): Promise<boolean>;
   /** Forget the file: the document becomes a new, unsaved one. Returns false when the user keeps their changes. */
-  detach(): boolean;
+  detach(): Promise<boolean>;
   /** True when it is fine to replace the document (nothing unsaved, or the user agreed to lose it). */
-  mayDiscard(): boolean;
+  mayDiscard(): Promise<boolean>;
   /** Mark the present content as what is on disk. */
   markSaved(): void;
   /** Put on the view's root element: Ctrl/Cmd+S saves, with Shift it is Save As, Ctrl/Cmd+O opens. */
@@ -120,7 +121,7 @@ export function useDocFile(o: {
   }, [dirty]);
 
   const name = ref?.name ?? o.suggestedName;
-  const mayDiscard = useCallback(() => !dirty || window.confirm(`"${name}" has changes that are not saved. Discard them?`), [dirty, name]);
+  const mayDiscard = useCallback(async () => !dirty || askConfirm({ title: `"${name}" has changes that are not saved. Discard them?`, confirmLabel: 'Discard', danger: true }), [dirty, name]);
   const take = useCallback(async (file: File, r: FileRef) => {
     // The file is attached only once it has been read successfully, so a bad file leaves the document as it was.
     try { await latest.current.onOpen(file, r); }
@@ -131,11 +132,11 @@ export function useDocFile(o: {
     setTimeout(() => { if (adoptNext.current) { adoptNext.current = false; setSavedVersion(latest.current.version); } }, 0);
   }, []);
   const open = useCallback(async () => {
-    if (!mayDiscard()) return;
+    if (!(await mayDiscard())) return;
     try { const f = await openFile(latest.current.types); if (f) await take(f.file, f.ref); }
     catch (e) { toast.error(`The file could not be opened: ${String((e as Error)?.message ?? e)}`); }
   }, [mayDiscard, take]);
-  const adopt = useCallback(async (file: File) => { if (mayDiscard()) await take(file, refForDropped(file)); }, [mayDiscard, take]);
+  const adopt = useCallback(async (file: File) => { if (await mayDiscard()) await take(file, refForDropped(file)); }, [mayDiscard, take]);
   const write = useCallback(async (as: boolean) => {
     try {
       const cur = latest.current;
@@ -150,7 +151,7 @@ export function useDocFile(o: {
   }, [ref]);
   const save = useCallback(() => write(false), [write]);
   const saveAs = useCallback(() => write(true), [write]);
-  const detach = useCallback(() => { if (!mayDiscard()) return false; adoptNext.current = true; setRef(null); setTimeout(() => { if (adoptNext.current) { adoptNext.current = false; setSavedVersion(latest.current.version); } }, 0); return true; }, [mayDiscard]);
+  const detach = useCallback(async () => { if (!(await mayDiscard())) return false; adoptNext.current = true; setRef(null); setTimeout(() => { if (adoptNext.current) { adoptNext.current = false; setSavedVersion(latest.current.version); } }, 0); return true; }, [mayDiscard]);
   const markSaved = useCallback(() => setSavedVersion(latest.current.version), []);
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey) return;

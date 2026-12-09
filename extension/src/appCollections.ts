@@ -120,6 +120,19 @@ export class AppCollections {
     return out;
   }
 
+  /** Every entry as stored (deleted ones too), for Export (backup.ts). */
+  entries(): { ns: string; key: string; value: unknown; updated: number }[] { return this.store().list(); }
+
+  /** Entries from an export (backup.ts), already stamped: written, then every view is told. */
+  async importEntries(entries: { ns: string; key: string; value: unknown; updated: number }[]): Promise<number> {
+    const ok = entries.filter((e) => (e.ns === 'collection' || e.ns === 'folder' || e.ns === 'item') && isObj(e.value) && e.value.id === e.key);
+    const n = await this.store().put(ok);
+    this.stamp = this.fileStamp();
+    this.broadcast();
+    this.changed();
+    return n;
+  }
+
   /** Ids ever stored, deleted ones included. */
   private known(): Set<string> { return new Set(this.store().list().map((e) => `${e.ns}/${e.key}`)); }
 
