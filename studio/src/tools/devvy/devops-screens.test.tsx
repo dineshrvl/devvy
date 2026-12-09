@@ -84,6 +84,28 @@ describe('Docker UI', () => {
     expect(text()).toContain('Start Docker Desktop');
     expect(text()).toContain('Try again');
   });
+  it('says Docker was not found, with how to install it, and asks for no lists (#34)', async () => {
+    ax.get.mockImplementation((url: string) => (url === '/api/docker/status'
+      ? ok({ available: false, problem: 'missing', detail: 'No docker command on the PATH and no Docker socket on this computer.' })
+      : serverError('should not be asked')));
+    await mount('docker-ui');
+    expect(text()).toContain('Docker not found');
+    expect(text()).toContain('Install Docker Desktop');
+    expect(host!.querySelector('a[href="https://docs.docker.com/get-docker/"]')).toBeTruthy();
+    expect(ax.get.mock.calls.map((c: unknown[]) => c[0])).toEqual(['/api/docker/status']);
+    // Installing Docker and choosing Try again shows the lists.
+    ax.get.mockImplementation((url: string) => ok(url === '/api/docker/status' ? { available: true } : url.endsWith('/containers') ? { containers: [] } : { images: [] }));
+    await click(button('Try again'));
+    expect(text()).not.toContain('Docker not found');
+    expect(text()).toContain('No containers');
+  });
+  it('still works with a backend that has no status route', async () => {
+    ax.get.mockImplementation((url: string) => (url === '/api/docker/status'
+      ? Promise.reject({ response: { status: 404, data: { detail: 'Not Found' } }, message: 'Request failed with status code 404' })
+      : ok(url.endsWith('/containers') ? { containers: [{ id: 'abc', name: 'web', image: 'nginx', state: 'running' }] } : { images: [] })));
+    await mount('docker-ui');
+    expect(text()).toContain('web');
+  });
   it('says the backend is not running when nothing answers', async () => {
     ax.get.mockImplementation(unreachable);
     await mount('docker-ui');
