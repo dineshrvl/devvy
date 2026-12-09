@@ -6,6 +6,7 @@ import { ENGINE_BY_CODE } from './_payrollEngines';
 import { gpssa } from '~/tools/_shared/regions/payroll-ae';
 import { cpfYear, sgTax } from '~/tools/_shared/regions/payroll-sg';
 import { fica, stateTax, usFederalTax } from '~/tools/_shared/regions/payroll-us';
+import { caTax, cppEi, federalBpa } from '~/tools/_shared/regions/payroll-ca';
 import { auIncomeTax, lito } from '~/tools/_shared/regions/payroll-au';
 import { personalAllowance, ukEmployeeNi, ukIncomeTax } from '~/tools/_shared/regions/payroll-gb';
 
@@ -104,5 +105,21 @@ describe('United States 2026', () => {
     const r = engine('US', {});
     expect(r.net).toBeCloseTo(75000 - 3750 - 6845 - 4650 - 1087.5, 6);
     expect(row(takeHome('US'), 'Take-home pay per month')).toBe('$4,889');
+  });
+});
+
+describe('Canada 2026', () => {
+  it('matches the CRA maximum contributions', () => {
+    expect(cppEi(200000).cpp).toBeCloseTo(4230.45, 2);
+    expect(cppEi(200000).cpp2).toBeCloseTo(416, 2);
+    expect(cppEi(200000).ei).toBeCloseTo(1123.07, 2);
+    expect(federalBpa(100000)).toBe(16452);
+    expect(federalBpa(300000)).toBe(14829);
+  });
+  it('works out BC take-home pay', () => {
+    const t = caTax(70000, 'BC');
+    expect(t.federal).toBeCloseTo(7278.19, 1);
+    expect(t.provincial).toBeCloseTo(3293.84, 1);
+    expect(row(takeHome('CA'), 'Take-home pay per month')).toBe('$4,529');
   });
 });
