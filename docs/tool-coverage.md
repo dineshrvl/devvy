@@ -61,6 +61,8 @@ A job that several industries share (redaction, OCR, reorder point) is counted i
 
 Deduplicated across the three studies; In progress items are excluded. Ties are broken by how many teams and industries a gap serves.
 
+Items 1 to 3 are now built: Anonymise Columns (`anonymise-columns`), ID and Card Checker (`card-number-checker`, `national-id-checker`, `mask-account-numbers`), and secrets, national IDs, IBANs, numbered placeholders, keep-last-4 masking and large log files in Redact private details (`text-redactor`) with Find secrets and tokens (`secret-scanner`). The PDF redactor's built-in patterns are unchanged. The counts above predate them.
+
 | # | Build | Serves | Eff | Reach | Pain | Score |
 |---:|---|---|:-:|:-:|:-:|---:|
 | 1 | **Anonymise columns** in CSV or Excel: salted hash, mask, fake, drop, date shift, generalise (ZIP3, age bands), small-cell suppression | Data, HR, Healthcare, Government | S | H | 3 | 9 |

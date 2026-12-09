@@ -1,6 +1,6 @@
 # Manual test checklist
 
-Generated from the tool registry by `npm run checklist` in `studio/`. 168 screens.
+Generated from the tool registry by `npm run checklist` in `studio/`. 172 screens.
 Automated tests already run every text and option tool with its sample input, so those
 are the least likely to be broken. This list is ordered by what automation cannot reach.
 
@@ -12,7 +12,7 @@ Build once in `studio/` with `npx vite build && npm run build:runner`, then run 
 They need Chrome or Chromium (`CHROME=<path>` if it is not on the PATH) and Python with the backend requirements plus grpcio-tools and grpcio-reflection.
 `E2E_SHOTS=<folder>` keeps the screenshots and `E2E_HEADED=1` shows the browser. Each prints PASS or FAIL per scenario and exits non-zero on a failure.
 
-## 1. Screens with their own interface (82)
+## 1. Screens with their own interface (84)
 
 These need a person: dragging, drawing, canvases, editors. Nothing else can check them.
 
@@ -128,6 +128,8 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 - [ ] **Audio Cutter** — `5 entry points`
 - [ ] **Audio Tag Editor** — `3 entry points`
+- [ ] **Auto Captions** — `4 entry points`
+- [ ] **Auto Clips** — `3 entry points`
 - [ ] **Recorders** — `4 entry points`
 - [ ] **Video Trim & Crop** — `4 entry points`
 
@@ -149,12 +151,13 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 - [ ] **Workflows** — `2 entry points`
 
-## 2. Tools that take a file (234)
+## 2. Tools that take a file (238)
 
 Give each a real file of its kind. Check the result opens correctly elsewhere.
 
 ### Data
 
+- [ ] **Anonymise Columns** — `anonymise-columns`
 - [ ] **CSV Tools · Format** — `csv-formatter`
 - [ ] **CSV Tools · Validate** — `csv-validator`
 - [ ] **CSV Tools · Clean** — `csv-cleaner`
@@ -191,6 +194,7 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Hash Generator · File checksum** — `file-hash`
 - [ ] **Photo Metadata · View and edit metadata** — `exif-viewer`
 - [ ] **Photo Metadata · Remove metadata** — `exif-remover`
+- [ ] **ID and Card Checker · Mask card, account and ID numbers** — `mask-account-numbers`
 
 ### Files
 
@@ -411,6 +415,8 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 
 ### Text
 
+- [ ] **Clean and Replace · Redact private details** — `text-redactor`
+- [ ] **Clean and Replace · Find secrets and tokens** — `secret-scanner`
 - [ ] **Text from Files · PDF to text** — `pdf-to-text`
 - [ ] **Text from Files · Image to ASCII art** — `image-to-ascii`
 
@@ -449,7 +455,7 @@ Confirm the backend is connected first. Check the error message when it is stopp
 - [ ] **PDF Security and Size · Verify signatures** — `pdf-verify-signatures`
 - [ ] **PDF Security and Size · Create a test certificate** — `pdf-test-certificate`
 
-## 4. Tools that run as you type (289)
+## 4. Tools that run as you type (290)
 
 Automated tests cover these with sample input. Spot-check and look at the layout.
 
@@ -627,6 +633,8 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Password and Key Generators · PIN** — `pin-generator`
 - [ ] **Password and Key Generators · Random hex** — `random-hex`
 - [ ] **Password and Key Generators · Random Base64** — `random-base64`
+- [ ] **ID and Card Checker · Check card numbers** — `card-number-checker`
+- [ ] **ID and Card Checker · Check national ID numbers** — `national-id-checker`
 - [ ] **JWT Inspector** — `jwt-inspect`
 
 ### Audio & Video
@@ -654,7 +662,6 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Clean and Replace · Find and replace** — `find-replace`
 - [ ] **Clean and Replace · Smart quotes** — `smart-quotes`
 - [ ] **Clean and Replace · Strip HTML tags** — `strip-html-tags`
-- [ ] **Clean and Replace · Redact private details** — `text-redactor`
 - [ ] **Encrypt Text · Encrypt** — `encrypt-text`
 - [ ] **Encrypt Text · Decrypt** — `decrypt-text`
 - [ ] **Extract from Text · Email addresses** — `extract-emails`

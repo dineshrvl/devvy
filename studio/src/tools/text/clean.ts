@@ -2,6 +2,10 @@ import { defineTool } from '~/core/types';
 import { fmt, text } from '~/tools/_shared/files';
 import { withoutPage } from '~/platform/page';
 import { htmlDecode } from '~/tools/developer/encoders';
+import { escapeRegExp } from './_redact';
+import { REDACTOR_MODES } from './_redactModes';
+
+export { escapeRegExp, isPhone, luhn, PATTERNS, redact, Redactor, type RedactOptions } from './_redact';
 
 const SAMPLE = `<p>Hello   "world" &amp; welcome -- it's a  <b>test</b>...</p>
 
@@ -10,7 +14,6 @@ Card on file: 4111 1111 1111 1111, server 192.168.10.24.
 See https://example.com/docs?id=7 for more.`;
 const src = [{ id: 'src', kind: 'code' as const, label: 'Text', sample: SAMPLE }];
 
-export const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function toCurly(s: string, o: { dashes?: boolean; ellipsis?: boolean } = {}): string {
   let r = s
@@ -95,50 +98,6 @@ export function findReplace(input: string, find: string, replacement: string, o:
   let rep = o.escapes ? unescape(replacement) : replacement;
   if (!o.regex) rep = rep.replace(/\$/g, '$$$$');
   return { value: input.replace(re, rep), count };
-}
-
-export function luhn(digits: string): boolean {
-  let sum = 0, alt = false;
-  for (let i = digits.length - 1; i >= 0; i--) {
-    let d = digits.charCodeAt(i) - 48;
-    if (alt) { d *= 2; if (d > 9) d -= 9; }
-    sum += d; alt = !alt;
-  }
-  return digits.length >= 12 && sum % 10 === 0;
-}
-
-export const PATTERNS = {
-  email: /[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}/g,
-  url: /\b(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'`]*[^\s<>"'`.,;:!?)\]}]/gi,
-  card: /\b\d(?:[ -]?\d){11,18}\b/g,
-  phone: /(?<![\w.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}(?:[\s.-]\d{2,5}){1,4}(?!\w)|(?<![\w.])\+?\d{8,15}(?!\w)/g,
-  ip: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g,
-};
-const digitCount = (s: string) => s.replace(/\D/g, '').length;
-export const isPhone = (m: string) => { const n = digitCount(m); return n >= 7 && n <= 15 && !/^\d{4}-\d{2}-\d{2}$/.test(m.trim()); };
-
-export interface RedactOptions { emails?: boolean; phones?: boolean; cards?: boolean; ips?: boolean; urls?: boolean; custom?: string; style?: 'label' | 'block' | 'text'; replacement?: string }
-export function redact(input: string, o: RedactOptions): { value: string; counts: Record<string, number> } {
-  const counts: Record<string, number> = {};
-  const mask = (label: string, m: string) => {
-    counts[label] = (counts[label] ?? 0) + 1;
-    return o.style === 'block' ? m.replace(/\S/g, '█') : o.style === 'text' ? (o.replacement ?? '') : `[${label.toUpperCase()}]`;
-  };
-  let s = input;
-  // Order matters: URLs and emails first so their digits are not taken for phone numbers.
-  if (o.urls) s = s.replace(PATTERNS.url, (m) => mask('url', m));
-  if (o.emails) s = s.replace(PATTERNS.email, (m) => mask('email', m));
-  if (o.cards) s = s.replace(PATTERNS.card, (m) => (luhn(m.replace(/\D/g, '')) ? mask('card', m) : m));
-  if (o.ips) s = s.replace(PATTERNS.ip, (m) => mask('ip', m));
-  if (o.phones) s = s.replace(PATTERNS.phone, (m) => (isPhone(m) && !/[\[█]/.test(m) ? mask('phone', m) : m));
-  for (const line of (o.custom ?? '').split('\n').map((l) => l.trim()).filter(Boolean)) {
-    const asRegex = line.match(/^\/(.+)\/([a-z]*)$/);
-    let re: RegExp;
-    try { re = asRegex ? new RegExp(asRegex[1], [...new Set(`${asRegex[2]}g`)].join('')) : new RegExp(escapeRegExp(line), 'gi'); }
-    catch (e) { throw new Error(`Custom pattern ${line} is not valid: ${(e as Error).message}`); }
-    s = s.replace(re, (m) => (m ? mask('custom', m) : m));
-  }
-  return { value: s, counts };
 }
 
 export default defineTool({
@@ -233,42 +192,6 @@ export default defineTool({
         ] },
       options: [{ id: 'breaks', label: 'Keep line breaks between blocks', kind: 'toggle', default: true }],
       run: (ctx) => ({ kind: 'code', value: stripHtml(text(ctx), !!ctx.opt.breaks) }) },
-    { id: 'text-redactor', name: 'Redact private details', inputs: src, keywords: ['mask', 'anonymise', 'pii', 'censor'],
-      description: 'Checked on this device. Review the result before sharing: unusual formats can be missed.',
-      help: {
-        summary: 'Hides private details in a text before you share it: email addresses, phone numbers, payment card numbers, IP addresses and anything else you list. Use it on logs, support tickets and screenshots of text.',
-        steps: [
-          'Paste the text.',
-          'Choose what to hide. Add names, account numbers or other words under "Also redact", one per line.',
-          'Read the whole result before sharing it. The Summary tab counts what was hidden, not what was missed.',
-        ],
-        example: { input: 'Contact Ada at ada.lovelace@example.com or +1 (415) 555-0132.\nCard on file: 4111 1111 1111 1111, server 192.168.10.24.', output: 'Contact Ada at [EMAIL] or [PHONE].\nCard on file: [CARD], server [IP].', note: 'The name "Ada" is not hidden. Add it under "Also redact".' },
-        notes: [
-          'Matching is by pattern only. Names, postal addresses, dates of birth, national ID numbers and passwords are not recognised unless you list them.',
-          'Phone numbers are found in common formats with 7 to 15 digits. Other grouped numbers of that length can be hidden as phone numbers too.',
-          'Only IPv4 addresses (four numbers separated by dots) are found. IPv6 addresses are not.',
-          'Words under "Also redact" are matched anywhere, ignoring capital letters, including inside longer words. For a pattern, write a regular expression between slashes, for example /ID-\\d+/.',
-          '"Solid blocks" keeps the length and spacing of what was hidden, which can give away its size. A label hides the length as well.',
-          'The original text is not changed or stored. Keep it safe, because redaction here cannot be undone from the result.',
-        ] },
-      options: [
-        { id: 'emails', label: 'Email addresses', kind: 'toggle', default: true },
-        { id: 'phones', label: 'Phone numbers', kind: 'toggle', default: true },
-        { id: 'cards', label: 'Card numbers', kind: 'toggle', default: true, help: 'Only numbers that pass the card checksum.' },
-        { id: 'ips', label: 'IP addresses', kind: 'toggle', default: true },
-        { id: 'urls', label: 'Links', kind: 'toggle' },
-        { id: 'custom', label: 'Also redact', kind: 'text', multiline: true, placeholder: 'One word or phrase per line.\nWrap a pattern in slashes: /ID-\\d+/' },
-        { id: 'style', label: 'Replace with', kind: 'select', default: 'label', choices: [{ value: 'label', label: 'A label such as [EMAIL]' }, { value: 'block', label: 'Solid blocks' }, { value: 'text', label: 'My own text' }] },
-        { id: 'replacement', label: 'My text', kind: 'text', default: '[REDACTED]', showIf: (o) => o.style === 'text' },
-      ],
-      run: (ctx) => {
-        const r = redact(text(ctx), ctx.opt);
-        const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
-        const names: Record<string, string> = { email: 'Email addresses', phone: 'Phone numbers', card: 'Card numbers', ip: 'IP addresses', url: 'Links', custom: 'Custom matches' };
-        return { kind: 'multi', parts: [
-          { title: `Redacted (${fmt(total)})`, output: { kind: 'code', value: r.value } },
-          { title: 'Summary', output: { kind: 'kv', hero: true, rows: [{ label: 'Items redacted', value: fmt(total) }, ...Object.entries(r.counts).map(([k, n]) => ({ label: names[k] ?? k, value: fmt(n) }))] } },
-        ] };
-      } },
+    ...REDACTOR_MODES,
   ],
 });
