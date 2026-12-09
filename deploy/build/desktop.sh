@@ -163,8 +163,13 @@ app() { # platform engine-dir
   if [ "$1" = windows-x64 ]; then
     args="--runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis"
     target=$CACHE/target-win
-    # First run: start from the shared folder's compiled dependencies.
-    [ -d "$target" ] || cp -a "$CACHE/target" "$target"
+    # First run: start from the shared folder's compiled Windows dependencies. Only a head start:
+    # files the copy cannot read (e.g. left by an old AppImage attempt) are skipped, not fatal.
+    if [ ! -d "$target/x86_64-pc-windows-msvc" ] && [ -d "$CACHE/target/x86_64-pc-windows-msvc" ]; then
+      mkdir -p "$target"
+      cp -a "$CACHE/target/x86_64-pc-windows-msvc" "$target/" 2>/dev/null || echo "(some cached build files could not be copied; Cargo rebuilds them)"
+    fi
+    mkdir -p "$target"
   else
     args="--bundles deb"  # AppImage: linuxdeploy fails in Docker; later
   fi
