@@ -363,7 +363,7 @@ export default function RecorderView({ entry }: ToolViewProps) {
 
   return (
     <div className="flex h-full min-h-0">
-      <div className="flex w-72 shrink-0 flex-col border-r border-line bg-canvas/40">
+      <div className="flex w-60 shrink-0 flex-col border-r border-line bg-canvas/40 md:w-72">
         <PaneHead title="Source" />
         <div className="min-h-0 flex-1 overflow-auto p-3 scroll-thin">
           <Segmented className="w-full [&>button]:flex-1" value={kind} onChange={(v) => { if (!busy) { setKind(v); setError(''); setNotice(''); } }} items={KINDS.map(({ value, label }) => ({ value, label }))} />
@@ -478,7 +478,7 @@ export default function RecorderView({ entry }: ToolViewProps) {
           </div>
         )}
 
-        <div className="flex shrink-0 items-center gap-3 border-t border-line bg-panel px-3 py-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-panel px-3 py-2">
           <div className={cn('flex items-center gap-2 font-mono text-lg tabular-nums', status === 'recording' ? 'text-fg' : 'text-fg-muted')}>
             <span className={cn('h-2.5 w-2.5 rounded-full', status === 'recording' ? 'animate-pulse bg-danger' : status === 'paused' ? 'bg-warn' : 'bg-line-strong')} />
             {timer(status === 'done' && take ? take.ms : elapsed)}

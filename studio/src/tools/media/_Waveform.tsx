@@ -306,7 +306,7 @@ export function Waveform({ pcm, selection, onSelection, regions, markers, handle
   const zoomed = view.span < duration - 1e-6;
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
-      <div className="flex h-8 shrink-0 items-center gap-1 border-b border-line bg-panel px-2">
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2">
         <IconButton label={playing ? 'Pause' : hasSel ? 'Play the selection' : 'Play'} keys="Space" icon={playing ? 'Pause' : 'Play'} onClick={toggle} />
         <IconButton label="Stop and go back to the start of the selection" icon="Square" size={13} onClick={() => stop(false)} />
         <IconButton label="Repeat" icon="Repeat" active={loop} onClick={() => setLoop((l) => !l)} />

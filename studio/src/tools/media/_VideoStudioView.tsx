@@ -465,7 +465,7 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
     <div className="flex h-full min-h-0" {...drop}>
       <input ref={picker} type="file" hidden accept="video/*,.mkv,.mov,.avi,.webm,.flv,.wmv,.m4v,.ts" onChange={(e) => { open([...(e.target.files ?? [])]); e.target.value = ''; }} />
       <input ref={subPicker} type="file" hidden accept=".srt,.vtt,text/vtt" aria-label="Subtitle file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadSubs(f); e.target.value = ''; }} />
-      <div className="flex w-72 shrink-0 flex-col border-r border-line bg-canvas/40">
+      <div className="flex w-60 shrink-0 flex-col border-r border-line bg-canvas/40 md:w-72">
         <PaneHead title="Edit" />
         <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 scroll-thin">
           <Segmented className="w-full [&>button]:flex-1" value={tab} onChange={(v) => { if (!busy) { setTab(v); setResult(null); } }} items={[{ value: 'trim', label: 'Trim' }, { value: 'crop', label: 'Crop' }, { value: 'subs', label: 'Subtitles' }]} />
@@ -629,7 +629,7 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
           </div>
 
           <div className="shrink-0 border-t border-line bg-panel px-3 pb-2 pt-1.5">
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <IconButton label="Back one frame" keys="←" icon="ChevronLeft" onClick={() => { video.current?.pause(); seek(time - one); }} />
               <IconButton label={playing ? 'Pause' : tab === 'trim' ? 'Play the selection' : 'Play'} keys="Space" icon={playing ? 'Pause' : 'Play'} disabled={!playable} onClick={() => play(tab === 'trim')} />
               <IconButton label="Forward one frame" keys="→" icon="ChevronRight" onClick={() => { video.current?.pause(); seek(time + one); }} />
@@ -637,7 +637,7 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
               <IconButton label="Go to the Out point" icon="ArrowRightToLine" onClick={() => seek(range[1] - one)} />
               <span className="ml-1 font-mono text-2xs tabular-nums text-fg-muted">{stamp(time)} <span className="text-fg-subtle">/ {stamp(duration)}</span></span>
               <span className="ml-auto hidden font-mono text-2xs tabular-nums text-fg-subtle sm:inline" title="Hours : minutes : seconds : frames">{timecode(time, fps)} · frame {Math.round(time * fps).toLocaleString('en-US')}</span>
-              <span className="ml-2 flex items-center">
+              <span className="ml-auto flex items-center">
                 <IconButton label="Zoom out" keys="-" icon="ZoomOut" disabled={!zoomed} onClick={() => zoomBy(0.5)} />
                 <IconButton label="Zoom in" keys="+" icon="ZoomIn" disabled={!duration || view.span <= 8 * one + 1e-9} onClick={() => zoomBy(2)} />
                 <IconButton label="Zoom to the selection" icon="ScanSearch" disabled={!duration || full} onClick={() => setView(frameView(range[0], range[1], duration))} />

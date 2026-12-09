@@ -175,7 +175,7 @@ export default function AudioStudioView({ entry }: ToolViewProps) {
   return (
     <div className="flex h-full min-h-0" {...drop}>
       <input ref={picker} type="file" hidden accept={`${AUDIO_ACCEPT},video/*`} multiple={multi} onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
-      <div className="flex w-72 shrink-0 flex-col border-r border-line bg-canvas/40">
+      <div className="flex w-60 shrink-0 flex-col border-r border-line bg-canvas/40 md:w-72">
         <PaneHead title="Edit" />
         <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 scroll-thin">
           <Segmented className="w-full [&>button]:flex-1" value={tool} onChange={(v) => { if (!busy) setTool(v); }} items={TOOLS.map(({ value, label }) => ({ value, label }))} />
