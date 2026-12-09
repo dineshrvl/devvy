@@ -5,6 +5,7 @@ import payroll from './payroll';
 import { ENGINE_BY_CODE } from './_payrollEngines';
 import { gpssa } from '~/tools/_shared/regions/payroll-ae';
 import { cpfYear, sgTax } from '~/tools/_shared/regions/payroll-sg';
+import { auIncomeTax, lito } from '~/tools/_shared/regions/payroll-au';
 import { personalAllowance, ukEmployeeNi, ukIncomeTax } from '~/tools/_shared/regions/payroll-gb';
 
 const takeHome = (region: string, opt: Record<string, unknown> = {}) => {
@@ -70,5 +71,21 @@ describe('United Kingdom 2026-27', () => {
     const ss = engine('GB', { gb_pmethod: 'sacrifice' });
     expect(line(ss, 'National Insurance')).toBeCloseTo((38000 - 12570) * 0.08, 6);
     expect(row(takeHome('GB'), 'Take-home pay per month')).toBe('£2,560');
+  });
+});
+
+describe('Australia 2026-27', () => {
+  it('uses the 2026-27 resident rates and offsets', () => {
+    expect(auIncomeTax(18200)).toBe(0);
+    expect(auIncomeTax(45000)).toBeCloseTo(4020, 6);
+    expect(auIncomeTax(135000)).toBeCloseTo(31020, 6);
+    expect(auIncomeTax(190000)).toBeCloseTo(51370, 6);
+    expect(lito(30000)).toBe(700);
+    expect(lito(45000)).toBeCloseTo(325, 6);
+    expect(lito(66667)).toBeCloseTo(0, 1);
+    const r = engine('AU', {});
+    expect(r.net).toBeCloseTo(80000 - 14520 - 1600, 6);
+    expect(line(r, 'Super guarantee')).toBeCloseTo(9600, 6);
+    expect(row(takeHome('AU'), 'Take-home pay per month')).toBe('$5,323');
   });
 });

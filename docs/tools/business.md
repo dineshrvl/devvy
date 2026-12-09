@@ -841,7 +841,7 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 
 | Option | What it does | Default |
 |---|---|---|
-| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United Kingdom, United Arab Emirates, Singapore | Automatic (last used, or from your language settings) |
+| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United Kingdom, Australia, United Arab Emirates, Singapore | Automatic (last used, or from your language settings) |
 | CTC (cost to company) | Everything the employer spends on you in a year: salary, employer PF, gratuity and any bonus. Number, from 0 (₹/yr) | 1200000 ₹/yr |
 | Income tax regime | One of: New regime (FY 2026-27), Old regime (FY 2026-27) | New regime (FY 2026-27) |
 | Basic pay | Under the Code on Wages, basic + DA should be at least half of total pay, so 50% is now the common choice. Number, from 1 to 100 (% of CTC) | 50 % of CTC |
@@ -864,6 +864,9 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 | Your pension contribution | Number, from 0 to 100 (% of salary) | 5 % of salary |
 | Pension is paid by | One of: Relief at source (from take-home pay, +20% from HMRC), Net pay arrangement (before tax), Salary sacrifice (before tax and NI) | Relief at source (from take-home pay, +20% from HMRC) |
 | Employer pension contribution | Number, from 0 to 100 (% of salary) | 3 % of salary |
+| Salary per year | Number, from 0 (A$) | 80000 A$ |
+| The salary includes super (total package) | On or off | Off |
+| Salary sacrifice into super per year | Taxed at 15% in the fund instead of your marginal rate; concessional contributions are capped at $30,000 a year including the employer's. Number, from 0 (A$) | 0 A$ |
 | Basic salary per month | Number, from 0 (AED) | 15000 AED |
 | Allowances per month (housing, transport, other) | Number, from 0 (AED) | 10000 AED |
 | UAE national (GPSSA pension applies) | On or off | Off |
