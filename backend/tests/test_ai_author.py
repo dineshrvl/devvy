@@ -185,8 +185,8 @@ def test_collections_through_the_engine_with_undo(env):
     col = ok(c, "devvy_collection_save", {"kind": "collection", "name": "Demo"})["collection"]
     fol = ok(c, "devvy_collection_save", {"kind": "folder", "name": "JSON", "collection_id": col["id"]})["folder"]
     item = ok(c, "devvy_collection_save", {"kind": "item", "name": "Pretty", "collection_id": col["id"], "folder_id": fol["id"],
-                                          "mode": "json-formatter", "tool_id": "json-tools", "inputs": {"input": '{"a":1}'}})["item"]
-    assert item["tool_data"]["format"] == "devvy.tab" and item["tool_data"]["values"]["json-formatter"]["input"]["input"] == '{"a":1}'
+                                          "mode": "json-formatter", "tool_id": "json-tools", "inputs": {"src": '{"a":1}'}})["item"]
+    assert item["tool_data"]["format"] == "devvy.tab" and item["tool_data"]["values"]["json-formatter"]["input"]["src"] == '{"a":1}'
     # The engine's own routes (what the desktop app reads) have them.
     listed = c.get(f"/api/saved-items/list/{col['id']}", headers=HDR).json()["items"]
     assert [i["name"] for i in listed] == ["Pretty"]
