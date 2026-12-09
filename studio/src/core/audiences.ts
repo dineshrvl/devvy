@@ -105,7 +105,7 @@ export const TEAMS: Audience[] = [
       { outcome: 'Track campaigns with clean, tagged links and QR codes', tools: ['utm-builder', 'url-cleaner', 'qr-generator'] },
       { outcome: 'Fit copy to the limit: count characters, split threads, check reading time', tools: ['social-character-counter', 'thread-splitter', 'word-counter', 'reading-time'] },
       { outcome: 'Compress and convert images so pages load fast', tools: ['image-compressor', 'image-converter', 'image-batch'], workflow: 'images-zip' },
-      { outcome: 'Cut, caption and compress video for social', tools: ['video-studio', 'video-tools', 'subtitle-tools', 'video-to-gif'] },
+      { outcome: 'Turn a webinar into short captioned clips, and compress video for social', tools: ['auto-clips', 'auto-captions', 'video-studio', 'video-tools', 'subtitle-tools'] },
       { outcome: 'Work out ad performance: CTR, CPC, CPM and ROAS', tools: ['marketing-calculators'] },
       { outcome: 'Send personalised letters and certificates from a spreadsheet', tools: ['mail-merge'] },
       { outcome: 'Schedule posts to social networks', tools: [], planned: true, note: 'Devvy does not post for you yet: there is no social scheduler.' },
@@ -369,7 +369,7 @@ export const INDUSTRIES: Audience[] = [
       { outcome: 'Record your screen and webcam', tools: ['recorders'] },
       { outcome: 'Tag music and podcast files', tools: ['audio-tag-editor'] },
       { outcome: 'Make GIFs from clips', tools: ['video-to-gif', 'gif-tools'] },
-      { outcome: 'Transcribe audio to text', tools: [], planned: true, note: 'No speech-to-text yet.' },
+      { outcome: 'Transcribe and caption videos, and cut long ones into short vertical clips', tools: ['auto-captions', 'auto-clips'] },
     ],
   }),
   I({
