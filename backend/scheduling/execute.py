@@ -43,9 +43,10 @@ def node_version(path: str) -> Optional[Tuple[int, str]]:
 
 def find_node(refresh: bool = False) -> Dict[str, Any]:
     """{ok, path, version, error}. DEVVY_NODE wins, then node on PATH. Cached for a minute."""
-    if not refresh and _node_cache.get("at", 0) > time.time() - 60:
+    want = os.environ.get("DEVVY_NODE") or ""
+    if not refresh and _node_cache.get("want") == want and _node_cache.get("at", 0) > time.time() - 60:
         return _node_cache["info"]
-    path = os.environ.get("DEVVY_NODE") or shutil.which("node") or ""
+    path = want or shutil.which("node") or ""
     info: Dict[str, Any] = {"ok": False, "path": path or None, "version": None, "error": NODE_MISSING}
     if path:
         v = node_version(path)
@@ -55,7 +56,7 @@ def find_node(refresh: bool = False) -> Dict[str, Any]:
                 info.update(ok=True, error=None)
             else:
                 info["error"] = f"Node.js {v[1]} is too old. {NODE_MISSING}"
-    _node_cache.update(at=time.time(), info=info)
+    _node_cache.update(at=time.time(), want=want, info=info)
     return info
 
 
