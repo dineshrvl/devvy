@@ -1,6 +1,6 @@
 # Text
 
-15 screens, 73 tools. [Back to the index](README.md)
+15 screens, 74 tools. [Back to the index](README.md)
 
 - [Case Converter](#case-converter)
 - [Clean and Replace](#clean-and-replace)
@@ -783,7 +783,7 @@ Also found by searching for: LaTeX editor (`latex-editor`).
 
 ## Line Tools
 
-Sort, reverse, shuffle, number, de-duplicate and tidy lines of text.
+Sort, reverse, shuffle, number, de-duplicate and tidy lines of text, and compare two lists.
 
 ### Sort lines
 
@@ -1016,6 +1016,41 @@ Input:
 |---|---|---|
 | Trim each line | On or off | On |
 | Allow one empty line at most | Two or more empty lines in a row become one, so paragraphs stay apart. On or off | On |
+
+### Compare two lists
+
+Search name: `compare-lists` · runs on the device · updates as you type
+
+Compares two lists, one item per line, and sorts every item into "only in A", "only in B" and "in both". Use it to find which users are missing from an export, which SKUs were added, or which emails are on both lists.
+
+1. Paste the first list into List A and the second into List B.
+2. Turn on "Ignore case" or "Ignore spaces at line ends" if the lists were typed by people.
+3. Choose what to show, or keep "Everything" to see all four groups with their counts.
+
+Example:
+
+```
+in:  A: apple, Pear, kiwi
+B: pear, plum
+out: Only in A: apple, kiwi · Only in B: plum · In both: Pear
+```
+
+With "Ignore case" on, Pear and pear count as the same item; the spelling from list A is shown.
+
+- Each list is de-duplicated first, so an item that appears twice is counted once.
+- Items keep the order in which they first appear.
+- Empty lines are ignored.
+
+Input:
+
+- List A: text. Type, paste, drop a file or open one.
+- List B: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Show | One of: Everything, Only in A, Only in B, In both, All items (union) | Everything |
+| Ignore case | On or off | On |
+| Ignore spaces at line ends | On or off | On |
 
 ## Lorem Ipsum
 

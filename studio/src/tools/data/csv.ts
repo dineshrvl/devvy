@@ -5,6 +5,7 @@ import {
   parseCsv, sortRows, tableToJson, toCsv, type Operator, type Parsed, type ParseOptions, type Table,
 } from './_csv';
 import { parseCsvAsync } from './_parse';
+import { JOIN_KINDS, joinTables, readTableFile, type JoinKind } from './_join';
 
 const fileIn = { id: 'file', kind: 'file' as const, label: 'Or a CSV file', accept: '.csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values,text/plain',
   hint: 'For large files: read in a background thread, so the page stays responsive. A file here is used instead of the text above.' };
@@ -140,7 +141,7 @@ const COL_HELP = 'Use the column name, or its number counting from 1.';
 
 export default defineTool({
   id: 'csv-tools', name: 'CSV Tools', category: 'data', icon: 'Table',
-  description: 'Format, check, clean, convert, sort, filter and reshape CSV text or files, and see what each column holds. Large input is parsed in a background thread on this device.',
+  description: 'Format, check, clean, convert, sort, filter, join and reshape CSV text or files, and see what each column holds. Large input is parsed in a background thread on this device.',
   keywords: ['spreadsheet', 'tsv', 'delimited', 'comma separated'],
   modes: [
     { id: 'csv-formatter', name: 'Format', inputs: src, keywords: ['pretty', 'align', 'beautify'],
@@ -487,6 +488,59 @@ export default defineTool({
             ['Number columns', stats.filter((s) => s.type === 'integer' || s.type === 'number').length], ['Text columns', stats.filter((s) => s.type === 'text').length],
             ['Date columns', stats.filter((s) => s.type === 'date').length], ['Missing cells', stats.reduce((n, s) => n + s.missing, 0)],
             ['Duplicate rows', findDuplicates(p, []).duplicates.length], ['Uneven rows', p.ragged.length]]) },
+        ] };
+      } },
+    { id: 'csv-join', name: 'Join two files', keywords: ['vlookup', 'xlookup', 'merge files', 'merge csv', 'join csv', 'join excel', 'lookup', 'left join', 'inner join', 'combine on key', 'match columns', 'power query merge'],
+      description: 'VLOOKUP across two CSV or Excel files: match rows on a key column and bring the other file’s columns across.',
+      help: {
+        summary: 'Matches the rows of two files on a shared key, such as an ID or an email address, and puts the columns of file B next to the matching rows of file A. It does what VLOOKUP, XLOOKUP or a Power Query merge does, without formulas, and can also list the rows that have no match.',
+        steps: [
+          'Paste or choose file A (the main list) and file B (the lookup table). Files can be CSV, TSV or Excel; the first sheet is used unless you name one.',
+          'Enter the key column of each file. If both use the same name, fill in only the first.',
+          'Pick the kind of join. Left keeps every row of A, as VLOOKUP does; Inner keeps only matches; the two "Only in" choices list the rows without a match.',
+          'Optionally name the columns of B to bring across. The result can be copied or downloaded as CSV.',
+        ],
+        example: { input: 'A: id,name / 1,Ada / 2,Linus\nB: id,team / 1,Core', output: 'id,name,team / 1,Ada,Core / 2,Linus,', note: 'Left join on id. Linus has no row in B, so his team is empty.' },
+        notes: [
+          'Keys are compared as text. Spaces around them are ignored unless you turn that off; turn on "Ignore case" for emails and names.',
+          'For a key made of several columns, list them separated by commas, in the same order for both files.',
+          'When a key appears more than once in B, every match gives a row, as in SQL. Choose "First match only" to behave like VLOOKUP.',
+          'A column of B whose name is already used in A gets " (B)" after its name.',
+          'Both files are read on this device. Excel cells are read as they are displayed, with dates as yyyy-mm-dd.',
+        ] },
+      inputs: [
+        { id: 'a', kind: 'code', language: 'csv', label: 'File A (CSV)', sample: 'id,name,email\n1,Ada Lovelace,ada@example.com\n2,Linus Torvalds,linus@example.com\n3,Grace Hopper,grace@example.com\n4,Alan Turing,alan@example.com' },
+        { id: 'b', kind: 'code', language: 'csv', label: 'File B (CSV)', sample: 'id,team,office\n1,Engines,London\n3,Compilers,Arlington\n5,Kernel,Portland' },
+        { id: 'fileA', kind: 'file', label: 'Or file A', accept: '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods', hint: 'CSV, TSV or Excel. Used instead of the text above.' },
+        { id: 'fileB', kind: 'file', label: 'Or file B', accept: '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods', hint: 'CSV, TSV or Excel. Used instead of the text above.' },
+      ],
+      options: [
+        { id: 'keyA', label: 'Key column in A', kind: 'text', default: 'id', help: `${COL_HELP} Several columns: separate them with commas.` },
+        { id: 'keyB', label: 'Key column in B', kind: 'text', placeholder: 'Same as in A', help: 'Leave empty when it has the same name as in A.' },
+        { id: 'kind', label: 'Join', kind: 'select', default: 'left', choices: JOIN_KINDS },
+        { id: 'columnsB', label: 'Columns of B to bring across', kind: 'text', placeholder: 'All except the key', help: `Separate names with commas. ${COL_HELP}`, showIf: (o) => !String(o.kind ?? '').endsWith('anti') },
+        { id: 'duplicates', label: 'When a key is in B more than once', kind: 'select', default: 'all', choices: [{ value: 'all', label: 'A row for every match (SQL)' }, { value: 'first', label: 'First match only (VLOOKUP)' }] },
+        { id: 'ci', label: 'Ignore case in keys', kind: 'toggle' },
+        { id: 'trim', label: 'Ignore spaces around keys', kind: 'toggle', default: true },
+        { id: 'sheetA', label: 'Sheet in Excel file A', kind: 'text', placeholder: 'First sheet' },
+        { id: 'sheetB', label: 'Sheet in Excel file B', kind: 'text', placeholder: 'First sheet' },
+      ],
+      run: async (ctx) => {
+        const side = async (code: string, file: string, sheet: string) => {
+          const f = ctx.files?.[file]?.[0];
+          if (f) return readTableFile(f, String(ctx.opt[sheet] ?? ''));
+          const t = ctx.input[code] ?? '';
+          return t.trim() ? parseCsv(t) : null;
+        };
+        const a = await side('a', 'fileA', 'sheetA'), b = await side('b', 'fileB', 'sheetB');
+        if (!a || !b || !a.columns.length || !b.columns.length) throw new Idle(!a && !b ? '' : 'Add both files');
+        const r = joinTables(a, b, { kind: ctx.opt.kind as JoinKind, keyA: String(ctx.opt.keyA ?? ''), keyB: String(ctx.opt.keyB ?? ''), columnsB: String(ctx.opt.columnsB ?? ''),
+          ignoreCase: !!ctx.opt.ci, trim: ctx.opt.trim !== false, duplicates: ctx.opt.duplicates === 'first' ? 'first' : 'all' });
+        const s = r.stats;
+        return { kind: 'multi', parts: [
+          { title: `Result (${fmt(s.rows)} rows)`, output: { kind: 'table', columns: r.table.columns, rows: r.table.rows, filename: 'joined.csv' } },
+          { title: 'Summary', output: summary([['Rows in the result', s.rows], ['Rows in A', s.rowsA], ['Rows of A with a match', s.matchedA], ['Rows of A without a match', s.unmatchedA],
+            ['Rows in B', s.rowsB], ['Rows of B not used', s.unmatchedB], ['Keys repeated in B', s.duplicateKeysB]]) },
         ] };
       } },
   ],

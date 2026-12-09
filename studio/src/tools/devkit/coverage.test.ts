@@ -24,7 +24,8 @@ it('uses each slug once, and screen ids do not collide with catalogue slugs', ()
   expect(seen.filter((s, i) => seen.indexOf(s) !== i)).toEqual([]);
   // Search entries added after the catalogue was partitioned; they are extra ways in, not catalogue slugs.
   // 'api-client' was the HTTP Client's own id; that screen was merged into the API Client, which also took over 'http-client'.
-  const EXTRAS = ['react-playground', 'api-client'];
+  // 'bcrypt-hash' and 'argon2-hash' are newer modes of Hashing, added after the partition.
+  const EXTRAS = ['bcrypt-hash', 'argon2-hash', 'react-playground', 'api-client'];
   expect(seen.filter((s) => !PACK.includes(s))).toEqual(EXTRAS);
   expect(seen.length).toBe(PACK.length + EXTRAS.length);
 });

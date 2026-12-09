@@ -7,22 +7,22 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 
 | Category | Screens | Tools |
 |---|---|---|
-| [Developer](developer.md) | 23 | 129 |
-| [Data](data.md) | 21 | 67 |
-| [Text](text.md) | 15 | 73 |
-| [API](api.md) | 6 | 8 |
+| [Developer](developer.md) | 24 | 130 |
+| [Data](data.md) | 21 | 69 |
+| [Text](text.md) | 15 | 74 |
+| [API](api.md) | 7 | 11 |
 | [DevOps](devops.md) | 9 | 9 |
 | [Sheets & Office](office.md) | 18 | 115 |
-| [Security](security.md) | 9 | 28 |
+| [Security](security.md) | 11 | 40 |
 | [Images](images.md) | 18 | 98 |
 | [PDF](pdf.md) | 10 | 87 |
 | [Audio & Video](media.md) | 11 | 58 |
 | [Files](files.md) | 6 | 23 |
 | [Design](design.md) | 6 | 40 |
 | [Utilities](utilities.md) | 15 | 102 |
-| [Business](business.md) | 3 | 23 |
+| [Business](business.md) | 3 | 25 |
 | [Social](social.md) | 2 | 18 |
 | [Workflows](workflows.md) | 1 | 2 |
 | [My Tools](my-tools.md) | 1 | 1 |
 
-174 screens, 881 tools in total.
+178 screens, 902 tools in total.

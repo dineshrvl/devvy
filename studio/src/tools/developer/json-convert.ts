@@ -4,6 +4,7 @@ import { DIALECTS, createTable, insertStatements, tableFromJson, type Dialect } 
 import { TYPE_LANGS, shapeToTypes, type Prim, type Shape, type TypeLang, type TypeOptions } from './_jsonTypes';
 import { parseLenient } from './_jsonLenient';
 import { JMES_HELP, jmesSearch } from './_jmespath';
+import { CONFIG_FORMATS, convertConfig, type ConfigFormat } from './_config';
 
 // ---------- shape inference (shared by TypeScript and JSON Schema output) ----------
 
@@ -288,8 +289,8 @@ const need = (s: string | undefined) => { if (!s?.trim()) throw new Idle(); retu
 
 export default defineTool({
   id: 'json-convert', name: 'JSON Convert', category: 'data', icon: 'Shuffle',
-  description: 'Turn JSON into types for nine languages, SQL, YAML or a JSON Schema, validate it against a schema, and query it with JSONPath or JMESPath.',
-  keywords: ['json', 'convert', 'transform', 'zod', 'pydantic', 'go struct', 'jmespath'],
+  description: 'Turn JSON into types for nine languages, SQL, YAML or a JSON Schema, validate it against a schema, query it with JSONPath or JMESPath, and convert TOML, INI, .env and .properties files.',
+  keywords: ['json', 'convert', 'transform', 'zod', 'pydantic', 'go struct', 'jmespath', 'toml', 'ini', 'dotenv', 'properties'],
   modes: [
     { id: 'json-to-typescript', name: 'JSON to types',
       help: {
@@ -479,6 +480,39 @@ export default defineTool({
         return { kind: 'multi', parts: [
           { title: `${r.problems.length} ${r.problems.length === 1 ? 'problem' : 'problems'}`, output: { kind: 'table', columns: ['Where', 'Problem', 'Rule', 'Schema location'], rows: r.problems.map((p) => [p.path, p.message, p.rule, p.schemaPath ?? '']), filename: 'schema-errors.csv' } },
           { title: 'Checked as', output: { kind: 'kv', rows: [{ label: 'Draft', value: label, hint: how }, { label: 'Engine', value: 'Ajv 8 with ajv-formats' }] } },
+        ] };
+      } },
+    { id: 'config-convert', name: 'Config converter',
+      description: 'TOML, INI, .env and .properties to and from JSON and YAML.',
+      keywords: ['toml to json', 'json to toml', 'yaml to toml', 'toml to yaml', 'env to json', 'json to env', 'dotenv', 'properties to yaml', 'yaml to properties', 'ini to json', 'json to ini', 'application.properties', 'pyproject', 'cargo.toml', 'config format'],
+      help: {
+        summary: 'Converts configuration files between TOML (pyproject.toml, Cargo.toml), INI, .env, Java .properties, JSON and YAML. Paste a file, choose what it should become, and copy the result.',
+        steps: ['Paste the configuration. Its format is detected; choose it under "From" if the guess is wrong.', 'Choose the format to convert to.', 'Copy or download the result.'],
+        example: { input: '[server]\nhost = "0.0.0.0"\nport = 8080', output: '{\n  "server": {\n    "host": "0.0.0.0",\n    "port": 8080\n  }\n}' },
+        notes: [
+          'Comments are not carried over: JSON has none, and the other formats would put them in the wrong place.',
+          'INI, .env and .properties hold only text. With "Read numbers and true/false" on, values such as 8080 and true become numbers and booleans; values with leading zeros stay text.',
+          'INI sections become objects, and [a.b] becomes b inside a. Repeated keys written as key[] become a list.',
+          'Writing .env, nested keys are joined with "_" in upper case (database.host becomes DATABASE_HOST). Writing .properties, they are joined with dots and lists use [0], [1] as Spring Boot reads them.',
+          'TOML has no null, so keys whose value is null are left out; the result says which.',
+        ] },
+      inputs: [{ id: 'src', kind: 'code', language: 'ini', label: 'Configuration', sample: '# pyproject-style TOML\n[project]\nname = "devvy-demo"\nversion = "1.2.0"\nrequires-python = ">=3.10"\ndependencies = ["requests>=2.31", "rich"]\n\n[tool.ruff]\nline-length = 100\nfix = true' }],
+      options: [
+        { id: 'from', label: 'From', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Detect' }, ...CONFIG_FORMATS.map((f) => ({ value: f.value, label: f.label }))] },
+        { id: 'to', label: 'To', kind: 'select', default: 'json', choices: CONFIG_FORMATS.map((f) => ({ value: f.value, label: f.label })) },
+        { id: 'typed', label: 'Read numbers and true/false', kind: 'toggle', default: true, help: 'For INI, .env and .properties input, which store everything as text.' },
+        { id: 'nest', label: 'Nest dotted .properties keys', kind: 'toggle', default: true, help: 'server.port=8080 becomes {"server": {"port": 8080}}. Off keeps "server.port" as one key.' },
+        { id: 'indent', label: 'Indentation', kind: 'select', default: '2', showIf: (o) => o.to === 'json' || o.to === 'yaml', choices: [{ value: '2', label: '2 spaces' }, { value: '4', label: '4 spaces' }] },
+      ],
+      run: async ({ input, opt }) => {
+        const to = (opt.to ?? 'json') as ConfigFormat;
+        const r = await convertConfig(need(input.src), { from: opt.from, to, typed: opt.typed !== false, nest: opt.nest !== false, indent: Number(opt.indent ?? 2) });
+        const f = CONFIG_FORMATS.find((x) => x.value === to)!;
+        const code = { kind: 'code' as const, language: f.language, value: r.value, filename: to === 'env' ? '.env' : `config.${f.ext}` };
+        if (!r.notes.length) return code;
+        return { kind: 'multi', parts: [
+          { title: f.label, output: code },
+          { title: 'Notes', output: { kind: 'kv', rows: [{ label: 'Read as', value: CONFIG_FORMATS.find((x) => x.value === r.from)!.label }, ...r.notes.map((n) => ({ label: 'Note', value: n }))] } },
         ] };
       } },
   ],

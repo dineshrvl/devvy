@@ -15,6 +15,8 @@ describe('csv modes with a file', () => {
   for (const mode of csvTools.modes!) {
     const code = mode.inputs!.find((i) => i.kind === 'code') as { id: string; sample?: string };
     if (!mode.inputs!.some((i) => i.kind === 'file')) continue;
+    // csv-join reads two files (fileA, fileB), not one: join.test.ts covers its file inputs.
+    if (mode.id === 'csv-join') continue;
     it(mode.id, async () => {
       const sample = code.sample ?? CSV_SAMPLE;
       const fromText = await mode.run(ctx(mode, { [code.id]: sample }, {}));
