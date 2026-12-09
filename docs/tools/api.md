@@ -1,9 +1,10 @@
 # API
 
-6 screens, 8 tools. [Back to the index](README.md)
+7 screens, 11 tools. [Back to the index](README.md)
 
 - [API Client](#api-client)
 - [gRPC Tester](#grpc-tester)
+- [HAR Viewer](#har-viewer)
 - [Mock API](#mock-api)
 - [OpenAPI to Test Cases](#openapi-to-test-cases)
 - [Swagger Payload Builder](#swagger-payload-builder)
@@ -79,6 +80,59 @@ Call a method of a gRPC service and read what comes back. gRPC is a way for prog
 - {{variables}} work in the server address, the message and metadata keys and values.
 - Collection steps: "Save as collection step" puts the call (native transport only) into the API Client's collection, where the Runner can run it with REST and GraphQL requests. Every step checks that the gRPC status is OK. The Tests tab holds a script that runs after the reply in a run, with the same API as REST scripts: pm.response.code is the gRPC status code (0 is OK), pm.response.status its name, pm.response.json() the reply (an array for a stream) and pm.response.headers.get(name) reads headers and trailers. Scripts do not run when you choose Invoke on this screen. Metadata values with sensitive names and the client private key are not saved with a step: use {{variables}}, and note that a step cannot use a client certificate.
 - Metadata values with names such as authorization or token, and the client private key, stay in memory only and are not written to disk unless you turn on "Remember on this device". The key is sent to the local backend for each call and is not stored there. Use a secret variable, such as {{token}}, to keep a metadata value across sessions. The last response is not kept when the app closes.
+
+## HAR Viewer
+
+Open a HAR file from the browser's developer tools: every request with status, size and timing, a waterfall, and a sanitiser that strips cookies, auth headers and tokens before you share it. Runs on this device.
+
+### HAR viewer
+
+Search name: `har-viewer` · runs on the device · updates as you type
+
+Shows what a HAR file recorded: each request with its method, status, type, size and time, a waterfall of when they ran, and totals. Use it to find the slow or failing request in a recording someone sent you.
+
+1. In Chrome or Edge: Developer tools, Network, then the download arrow (Export HAR). In Firefox: Network, the gear, Save All As HAR.
+2. Drop the file here or paste its JSON.
+3. Sort the Requests table by Time or Status to find the problem.
+
+- The summary says how many cookies, auth headers and tokens the file holds. HAR files carry live session tokens: sanitise one before sending it to anyone, including a vendor's support team.
+- Size is the bytes transferred over the network where the browser recorded it, otherwise the body size.
+- Wait is the time to the first byte of the response.
+
+Input:
+
+- HAR (JSON): text (json). Type, paste, drop a file or open one.
+- Or a .har file: one file (.har, .json, application/json). Drop, browse or paste.
+
+### HAR sanitiser
+
+Search name: `har-sanitizer` · runs on the device · updates as you type
+
+Makes a copy of a HAR file that is safe to share: cookies, authorization headers, API keys, tokens in URLs and bodies, passwords and other secret fields are replaced with [REDACTED]. In 2023, session tokens taken from HAR files uploaded to a support portal were used to break into customer accounts; sanitising first prevents that.
+
+1. Drop the .har file here or paste it.
+2. Keep the defaults, or also remove whole request and response bodies when they may hold personal data.
+3. Download the sanitised file and check the summary of what was removed.
+
+- Redacted: Cookie and Set-Cookie headers and the cookie lists; Authorization and any header whose name contains token, auth, secret, session, key or password; query parameters such as access_token, code, state, key and signature; JSON and form fields named like password, token, secret or session; and any JSON Web Token or Bearer value found in other text.
+- Names and structure are kept, so the file still opens in browser developer tools and HAR viewers, and the request that failed can still be found.
+- Personal data such as names and email addresses in bodies is not detected. Remove the bodies if the file goes outside your company.
+- Nothing is sent anywhere: the file is read and rewritten on this device.
+
+Input:
+
+- HAR (JSON): text (json). Type, paste, drop a file or open one.
+- Or a .har file: one file (.har, .json, application/json). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Cookies | On or off | On |
+| Auth and API key headers | On or off | On |
+| Tokens in URLs | On or off | On |
+| Secret fields and tokens in bodies | On or off | On |
+| Remove all response bodies | On or off | Off |
+| Remove all request bodies | On or off | Off |
+| Also redact these names | Header, parameter or field names, separated by commas. Text. Accepts {{variables}}. |  |
 
 ## Mock API
 

@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { collapseSpaces, dedupeLines, numberLines, seededRandom, shuffle, sortLines, stripLineNumbers, trimLines } from './lines';
+import lineTools, { collapseSpaces, compareLists, dedupeLines, numberLines, seededRandom, shuffle, sortLines, stripLineNumbers, trimLines } from './lines';
+import { withDefaults } from '~/core/runner';
+
+describe('compare two lists', () => {
+  it('splits items into only in A, only in B and in both', () => {
+    const r = compareLists(['apple', 'Pear', 'kiwi', 'apple', ''], ['pear', 'plum'], { ignoreCase: true, trim: true });
+    expect(r).toEqual({ onlyA: ['apple', 'kiwi'], onlyB: ['plum'], both: ['Pear'], union: ['apple', 'Pear', 'kiwi', 'plum'] });
+  });
+  it('matches exactly unless told to ignore case and spaces', () => {
+    const r = compareLists(['A ', 'b'], ['a', 'b']);
+    expect(r.both).toEqual(['b']);
+    expect(r.onlyA).toEqual(['A ']);
+    expect(compareLists(['A '], ['a'], { ignoreCase: true, trim: true }).both).toEqual(['A']);
+  });
+  it('runs from the sample and shows one group on request', async () => {
+    const mode = lineTools.modes!.find((m) => m.id === 'compare-lists')!;
+    const input = { a: (mode.inputs![0] as { sample: string }).sample, b: (mode.inputs![1] as { sample: string }).sample };
+    const ctx = (opt: Record<string, unknown>) => ({ input, opt: { ...withDefaults(mode), ...opt }, files: {}, api: {} as any, signal: new AbortController().signal });
+    const all = await mode.run(ctx({}));
+    expect(all.kind).toBe('multi');
+    expect(await mode.run(ctx({ show: 'onlyA' }))).toEqual({ kind: 'code', value: 'alice@example.com\ncarol@example.com' });
+    expect(await mode.run(ctx({ show: 'both' }))).toEqual({ kind: 'code', value: 'bob@example.com\nDave@example.com' });
+  });
+});
 
 describe('line tools', () => {
   it('sorts in each order', () => {

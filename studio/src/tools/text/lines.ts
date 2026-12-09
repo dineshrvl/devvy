@@ -1,4 +1,4 @@
-import { defineTool } from '~/core/types';
+import { defineTool, Idle } from '~/core/types';
 import { text } from '~/tools/_shared/files';
 
 const SAMPLE = 'pear\napple\n\n  fig  \nApple\nbanana 10\nbanana 9\npear\n\n\nkiwi   and    lime';
@@ -71,11 +71,30 @@ export function collapseSpaces(s: string, o: { trim?: boolean; blank?: boolean }
   return r;
 }
 
+export interface ListComparison { onlyA: string[]; onlyB: string[]; both: string[]; union: string[] }
+/**
+ * Compare two lists line by line. Each list is de-duplicated first (keeping the first spelling), so a value is counted once.
+ * `ignoreCase` and `trim` change how lines are matched, not how they are shown: the spelling from list A wins in "both".
+ */
+export function compareLists(a: string[], b: string[], o: { ignoreCase?: boolean; trim?: boolean; keepEmpty?: boolean } = {}): ListComparison {
+  const key = (s: string) => { let k = o.trim ? s.trim() : s; if (o.ignoreCase) k = k.toLowerCase(); return k; };
+  const index = (list: string[]) => {
+    const m = new Map<string, string>();
+    for (const l of list) { if (!o.keepEmpty && !l.trim()) continue; const k = key(l); if (!m.has(k)) m.set(k, o.trim ? l.trim() : l); }
+    return m;
+  };
+  const A = index(a), B = index(b);
+  const onlyA: string[] = [], onlyB: string[] = [], both: string[] = [];
+  for (const [k, v] of A) (B.has(k) ? both : onlyA).push(v);
+  for (const [k, v] of B) if (!A.has(k)) onlyB.push(v);
+  return { onlyA, onlyB, both, union: [...A.values(), ...onlyB] };
+}
+
 const sepChoice: Record<string, string> = { dot: '. ', paren: ') ', colon: ': ', tab: '\t', space: ' ', pipe: ' | ' };
 
 export default defineTool({
   id: 'line-tools', name: 'Line Tools', category: 'text', icon: 'ListOrdered',
-  description: 'Sort, reverse, shuffle, number, de-duplicate and tidy lines of text.',
+  description: 'Sort, reverse, shuffle, number, de-duplicate and tidy lines of text, and compare two lists.',
   modes: [
     { id: 'sort-lines', name: 'Sort lines', inputs: src, keywords: ['alphabetical', 'order'],
       help: {
@@ -200,5 +219,39 @@ export default defineTool({
         { id: 'blank', label: 'Allow one empty line at most', kind: 'toggle', default: true, help: 'Two or more empty lines in a row become one, so paragraphs stay apart.' },
       ],
       run: (ctx) => ({ kind: 'code', value: collapseSpaces(text(ctx), { trim: ctx.opt.trim, blank: ctx.opt.blank }) }) },
+    { id: 'compare-lists', name: 'Compare two lists', keywords: ['list compare', 'list diff', 'only in a', 'only in b', 'in both', 'intersection', 'union', 'difference', 'missing items'],
+      description: 'Which lines are only in list A, only in list B, or in both.',
+      help: {
+        summary: 'Compares two lists, one item per line, and sorts every item into "only in A", "only in B" and "in both". Use it to find which users are missing from an export, which SKUs were added, or which emails are on both lists.',
+        steps: ['Paste the first list into List A and the second into List B.', 'Turn on "Ignore case" or "Ignore spaces at line ends" if the lists were typed by people.', 'Choose what to show, or keep "Everything" to see all four groups with their counts.'],
+        example: { input: 'A: apple, Pear, kiwi\nB: pear, plum', output: 'Only in A: apple, kiwi · Only in B: plum · In both: Pear', note: 'With "Ignore case" on, Pear and pear count as the same item; the spelling from list A is shown.' },
+        notes: [
+          'Each list is de-duplicated first, so an item that appears twice is counted once.',
+          'Items keep the order in which they first appear.',
+          'Empty lines are ignored.',
+        ] },
+      inputs: [
+        { id: 'a', kind: 'code', label: 'List A', sample: 'alice@example.com\nbob@example.com\ncarol@example.com\nDave@example.com' },
+        { id: 'b', kind: 'code', label: 'List B', sample: 'bob@example.com\ndave@example.com\nerin@example.com' },
+      ],
+      options: [
+        { id: 'show', label: 'Show', kind: 'select', default: 'all', choices: [
+          { value: 'all', label: 'Everything' }, { value: 'onlyA', label: 'Only in A' }, { value: 'onlyB', label: 'Only in B' }, { value: 'both', label: 'In both' }, { value: 'union', label: 'All items (union)' }] },
+        { id: 'ci', label: 'Ignore case', kind: 'toggle', default: true },
+        { id: 'trim', label: 'Ignore spaces at line ends', kind: 'toggle', default: true },
+      ],
+      run: (ctx) => {
+        const a = ctx.input.a ?? '', b = ctx.input.b ?? '';
+        if (!a.trim() && !b.trim()) throw new Idle();
+        const r = compareLists(split(a), split(b), { ignoreCase: ctx.opt.ci, trim: ctx.opt.trim });
+        if (ctx.opt.show && ctx.opt.show !== 'all') return out(r[ctx.opt.show as keyof ListComparison]);
+        const part = (title: string, l: string[]) => ({ title: `${title} (${l.length})`, output: { kind: 'code' as const, value: l.join('\n') } });
+        return { kind: 'multi', parts: [
+          { title: 'Summary', output: { kind: 'kv', hero: true, rows: [
+            { label: 'Only in A', value: String(r.onlyA.length) }, { label: 'Only in B', value: String(r.onlyB.length) },
+            { label: 'In both', value: String(r.both.length) }, { label: 'All items (union)', value: String(r.union.length) }] } },
+          part('Only in A', r.onlyA), part('Only in B', r.onlyB), part('In both', r.both), part('All items', r.union),
+        ] };
+      } },
   ],
 });

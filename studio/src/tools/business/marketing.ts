@@ -1,6 +1,7 @@
 import { defineTool } from '~/core/types';
 import { fixed, fmt, num } from '~/tools/_shared/files';
 import { positive } from './calculators';
+import { sampleSize, significance } from './_abtest';
 
 const pct = (n: number, d = 2) => `${fixed(n, d)}%`;
 
@@ -24,8 +25,8 @@ const range = (successes: number, trials: number) => { const w = wilson(successe
 
 export default defineTool({
   id: 'marketing-calculators', name: 'Marketing Calculators', category: 'business', icon: 'Megaphone',
-  description: 'ROAS, cost per click, CPM, click-through rate and conversion rate.',
-  keywords: ['ads', 'advertising', 'campaign', 'ppc'],
+  description: 'ROAS, cost per click, CPM, click-through rate, conversion rate, and A/B test sample size and significance.',
+  keywords: ['ads', 'advertising', 'campaign', 'ppc', 'ab test', 'a/b test', 'experiment'],
   modes: [
     { id: 'roas-calculator', name: 'ROAS', description: 'Return on ad spend: revenue earned for each unit of currency spent on ads.',
       keywords: ['return on ad spend', 'roi'],
@@ -167,6 +168,78 @@ export default defineTool({
         if (value > 0) rows.push({ label: 'Revenue', value: fixed(conv * value) }, { label: 'Revenue per visitor', value: fixed(conv * value / visitors) });
         if (spend > 0) rows.push({ label: 'Cost per conversion', value: conv > 0 ? fixed(spend / conv) : '-' }, { label: 'Cost per visitor', value: fixed(spend / visitors) });
         return { kind: 'kv', hero: true, rows };
+      } },
+    { id: 'ab-test-sample-size', name: 'A/B test sample size',
+      description: 'How many visitors each variant needs, and how many days the test will take.',
+      keywords: ['ab test sample size calculator', 'ab test duration', 'mde calculator', 'split test', 'experiment size', 'statistical power', 'minimum detectable effect'],
+      help: {
+        summary: 'Works out how many visitors each version of a page needs before an A/B test can reliably show a change of the size you care about, and how long that takes with your traffic. Stopping a test before this point is the most common way to "find" a winner that is not real.',
+        steps: ['Enter the current conversion rate (the baseline).', 'Enter the smallest change worth detecting: a relative lift such as 10% means 5% becomes 5.5%.', 'Keep 95% significance and 80% power unless you have a reason to change them, and enter your daily visitors to get the duration.'],
+        example: { input: 'Baseline 5%, lift 10% (relative), 95% significance, 80% power', output: 'About 31,200 visitors per variant' },
+        notes: [
+          'Smaller effects need far more visitors: halving the effect roughly quadruples the sample size.',
+          'Run the test for whole weeks, even if the sample is reached sooner, so weekday and weekend visitors are both counted.',
+          'Uses the normal approximation for two proportions, two-sided unless you choose one-sided, as most testing tools do.',
+        ] },
+      options: [
+        { id: 'baseline', label: 'Baseline conversion rate', kind: 'number', default: 5, min: 0, max: 100, step: 0.1, unit: '%' },
+        { id: 'mde', label: 'Minimum detectable effect', kind: 'number', default: 10, min: 0, step: 0.5, unit: '%' },
+        { id: 'mdeType', label: 'Effect is', kind: 'select', default: 'relative', choices: [{ value: 'relative', label: 'Relative (10% of the baseline)' }, { value: 'absolute', label: 'Absolute (percentage points)' }] },
+        { id: 'confidence', label: 'Significance level', kind: 'select', default: '95', choices: [{ value: '90', label: '90%' }, { value: '95', label: '95%' }, { value: '99', label: '99%' }] },
+        { id: 'power', label: 'Statistical power', kind: 'select', default: '80', choices: [{ value: '80', label: '80%' }, { value: '90', label: '90%' }, { value: '95', label: '95%' }] },
+        { id: 'sides', label: 'Test', kind: 'select', default: 'two', choices: [{ value: 'two', label: 'Two-sided (B better or worse)' }, { value: 'one', label: 'One-sided (only B better)' }] },
+        { id: 'variants', label: 'Variants, including the control', kind: 'number', default: 2, min: 2, max: 10, step: 1 },
+        { id: 'daily', label: 'Visitors per day in the test', kind: 'number', default: 2000, min: 0, step: 100, help: 'Leave at 0 to skip the duration.' },
+      ],
+      run: ({ opt }) => {
+        const r = sampleSize({ baseline: num(opt.baseline, 'the baseline rate') / 100, mde: positive(num(opt.mde, 'the effect'), 'The minimum detectable effect') / 100,
+          relative: opt.mdeType !== 'absolute', alpha: 1 - Number(opt.confidence ?? 95) / 100, power: Number(opt.power ?? 80) / 100, twoSided: opt.sides !== 'one' });
+        const variants = Math.max(2, Math.round(Number(opt.variants) || 2));
+        const total = r.perVariant * variants, daily = Number(opt.daily) || 0;
+        const days = daily > 0 ? Math.ceil(total / daily) : 0;
+        return { kind: 'kv', hero: true, rows: [
+          { label: 'Visitors per variant', value: fmt(r.perVariant, 0) },
+          { label: 'Visitors in total', value: fmt(total, 0), hint: `${variants} variants` },
+          { label: 'Detects a change from', value: `${pct(r.p1 * 100)} to ${pct(r.p2 * 100)}`, hint: `${pct(Math.abs(r.p2 - r.p1) * 100)} points` },
+          ...(days ? [{ label: 'Duration', value: `${fmt(days, 0)} ${days === 1 ? 'day' : 'days'}`, hint: `About ${fmt(Math.ceil(days / 7), 0)} ${Math.ceil(days / 7) === 1 ? 'week' : 'weeks'}; run whole weeks` }] : []),
+          { label: 'Settings', value: `${opt.confidence ?? 95}% significance, ${opt.power ?? 80}% power, ${opt.sides === 'one' ? 'one' : 'two'}-sided` },
+        ] };
+      } },
+    { id: 'ab-test-significance', name: 'A/B test significance',
+      description: 'Did B really beat A? Conversion rates, lift, p-value and a confidence interval.',
+      keywords: ['ab test significance calculator', 'statistical significance', 'p value calculator', 'split test result', 'z test', 'conversion test', 'did b win', 'sample ratio mismatch'],
+      help: {
+        summary: 'Checks whether the difference between two versions in an A/B test is likely to be real or just chance. Enter the visitors and conversions of each; the result shows the lift, the p-value and a range for the true difference.',
+        steps: ['Enter visitors and conversions for A (the control) and B (the variant).', 'Read Result: significant means the difference is unlikely to be chance at the level you chose.', 'Check the sample ratio row: a lopsided split between A and B points to a bug in the test setup.'],
+        example: { input: 'A: 10,000 visitors, 500 conversions. B: 10,000 visitors, 580 conversions', output: 'Lift +16.00%, p-value 0.0123: significant at 95%' },
+        notes: [
+          'Decide the sample size before the test (A/B test sample size) and check significance once it is reached. Checking every day and stopping at the first significant result finds winners that are not real.',
+          'Uses a two-proportion z-test with a pooled standard error; the confidence interval for B minus A uses unpooled errors.',
+          'The sample ratio check assumes traffic was meant to be split evenly between A and B.',
+        ] },
+      options: [
+        { id: 'visitorsA', label: 'Visitors A (control)', kind: 'number', default: 10000, min: 0, step: 1 },
+        { id: 'convA', label: 'Conversions A', kind: 'number', default: 500, min: 0, step: 1 },
+        { id: 'visitorsB', label: 'Visitors B (variant)', kind: 'number', default: 10000, min: 0, step: 1 },
+        { id: 'convB', label: 'Conversions B', kind: 'number', default: 580, min: 0, step: 1 },
+        { id: 'confidence', label: 'Significance level', kind: 'select', default: '95', choices: [{ value: '90', label: '90%' }, { value: '95', label: '95%' }, { value: '99', label: '99%' }] },
+        { id: 'sides', label: 'Test', kind: 'select', default: 'two', choices: [{ value: 'two', label: 'Two-sided' }, { value: 'one', label: 'One-sided (B better)' }] },
+      ],
+      run: ({ opt }) => {
+        const conf = Number(opt.confidence ?? 95) / 100;
+        const r = significance(num(opt.visitorsA, 'the visitors of A'), num(opt.convA, 'the conversions of A'), num(opt.visitorsB, 'the visitors of B'), num(opt.convB, 'the conversions of B'), conf, opt.sides !== 'one');
+        const sign = (n: number) => (n > 0 ? '+' : '');
+        const p = r.pValue < 0.0001 ? '< 0.0001' : fixed(r.pValue, 4);
+        const verdict = r.significant ? (r.diff > 0 ? 'B is better' : 'B is worse') : 'No significant difference';
+        return { kind: 'kv', hero: true, rows: [
+          { label: 'Result', value: `${verdict} (p = ${p})`, hint: r.significant ? `Significant at ${fixed(conf * 100, 0)}%: a difference this large would happen by chance less than ${fixed((1 - conf) * 100, 0)}% of the time` : `Not significant at ${fixed(conf * 100, 0)}%: keep the test running or accept that there is no clear winner` },
+          { label: 'Conversion rate A', value: pct(r.rateA * 100) },
+          { label: 'Conversion rate B', value: pct(r.rateB * 100) },
+          { label: 'Relative lift', value: isFinite(r.lift) ? `${sign(r.lift)}${pct(r.lift * 100)}` : '-' },
+          { label: `${fixed(conf * 100, 0)}% confidence interval for B − A`, value: `${sign(r.ciLow)}${fixed(r.ciLow * 100)} to ${sign(r.ciHigh)}${fixed(r.ciHigh * 100)} points` },
+          { label: 'z-score', value: fixed(r.z, 3) },
+          { label: 'Sample ratio check', value: r.srmPValue < 0.001 ? 'Mismatch' : 'OK', hint: r.srmPValue < 0.001 ? `The split between A and B is uneven (p = ${r.srmPValue < 0.0001 ? '< 0.0001' : fixed(r.srmPValue, 4)}); check the test setup before trusting the result` : 'Visitors are split about evenly' },
+        ] };
       } },
   ],
 });

@@ -2,6 +2,7 @@ import { defineTool, Idle } from '~/core/types';
 import { oneFile } from '~/tools/_shared/files';
 import { formatBytes } from '~/lib/util';
 import { fromBase64, toBase64 } from './_random';
+import { ARGON2_DEFAULTS, argon2Check, argon2Hash, bcryptCheck, bcryptHash, parseArgon2, parseBcrypt, type Argon2Variant } from './_password';
 
 export const ALGOS = ['MD5', 'SHA-1', 'SHA-224', 'SHA-256', 'SHA-384', 'SHA-512', 'SHA3-256', 'SHA3-512', 'BLAKE2b-512', 'BLAKE3', 'RIPEMD-160', 'xxHash64', 'CRC32', 'CRC32C'] as const;
 /** The digests most download pages publish. */
@@ -127,8 +128,8 @@ const hexBytes = (h: string) => Uint8Array.from(h.match(/.{2}/g) ?? [], (x) => p
 
 export default defineTool({
   id: 'hashing', name: 'Hash Generator', category: 'security', icon: 'Hash',
-  description: 'MD5, SHA-1, SHA-2, SHA-3, BLAKE2b, BLAKE3, RIPEMD-160, xxHash64, CRC32 and CRC32C digests of text or files of any size, with optional HMAC. Everything is computed on this device.',
-  keywords: ['checksum', 'digest', 'md5', 'sha256', 'hmac', 'blake3', 'blake2', 'sha3', 'xxhash', 'crc32c', 'ripemd', 'sha224'],
+  description: 'MD5, SHA-1, SHA-2, SHA-3, BLAKE2b, BLAKE3, RIPEMD-160, xxHash64, CRC32 and CRC32C digests of text or files of any size, with optional HMAC, plus bcrypt and Argon2 password hashes. Everything is computed on this device.',
+  keywords: ['checksum', 'digest', 'md5', 'sha256', 'hmac', 'blake3', 'blake2', 'sha3', 'xxhash', 'crc32c', 'ripemd', 'sha224', 'bcrypt', 'argon2'],
   modes: [
     { id: 'hash-generator', name: 'Text hash',
       help: {
@@ -144,7 +145,7 @@ export default defineTool({
           'Text is hashed as UTF-8.',
           'A hash cannot be turned back into the text. It is not encryption.',
           'MD5 and SHA-1 are broken for security use: keep them for checksums and old systems only. CRC32 and xxHash64 only detect accidental changes.',
-          'Do not store passwords with any of these. Passwords need a slow, salted algorithm such as bcrypt or Argon2.',
+          'Do not store passwords with any of these. Passwords need a slow, salted algorithm such as bcrypt or Argon2: both are modes of this screen.',
           'HMAC (a hash mixed with a secret key, used to sign webhooks and API requests) is not available for CRC32, CRC32C, xxHash64 or BLAKE3, so those rows are left out.',
         ],
       },
@@ -204,6 +205,84 @@ export default defineTool({
           out.push({ label: 'Comparison', value: c.match ? c.message : 'No match', hint: c.match ? (c.as === 'Base64' ? 'The expected value was read as Base64.' : undefined) : c.message });
         }
         return { kind: 'kv', hero: !!want, rows: [...out, ...rows, { label: 'File', value: f.name }, { label: 'Size', value: `${formatBytes(f.size)} (${f.size.toLocaleString()} bytes)` }] };
+      } },
+    { id: 'bcrypt-hash', name: 'bcrypt hash and verify', live: false,
+      description: 'Make a bcrypt password hash, or check a password against one.',
+      keywords: ['bcrypt', 'bcrypt generator', 'bcrypt verify', 'bcrypt checker', 'password hash', '$2b$', '$2y$', 'seed users table'],
+      help: {
+        summary: 'bcrypt is a slow, salted password hash used by most web frameworks to store passwords. Make a hash to seed a users table, or paste an existing hash and check whether a password matches it, for example to find out why a login fails.',
+        steps: [
+          'Type the password.',
+          'To make a hash, choose the cost and press Run. Every run gives a different hash because the salt is random; all of them verify.',
+          'To check a password, switch Action to Verify, paste the hash and press Run.',
+        ],
+        example: { input: 'correct horse battery staple (cost 10)', output: '$2b$10$… (60 characters)' },
+        notes: [
+          'The cost is a power of two: each step doubles the time. 10 to 12 is usual for logins today.',
+          'bcrypt reads only the first 72 bytes of a password; anything after that is ignored. Long passphrases in other scripts reach 72 bytes sooner, because UTF-8 uses several bytes per letter.',
+          'Hashes starting $2a$, $2b$ and $2y$ (PHP) are the same algorithm and all verify here. New hashes are written with $2b$.',
+          'The password is hashed on this device with WebAssembly.',
+        ] },
+      inputs: [{ id: 'src', kind: 'code', label: 'Password', sample: 'correct horse battery staple' }],
+      options: [
+        { id: 'action', label: 'Action', kind: 'select', default: 'hash', choices: [{ value: 'hash', label: 'Make a hash' }, { value: 'verify', label: 'Verify a password' }] },
+        { id: 'cost', label: 'Cost (rounds as a power of 2)', kind: 'number', default: 10, min: 4, max: 16, step: 1, showIf: (o) => o.action !== 'verify', help: 'Each step doubles the time. 12 takes a few hundred milliseconds.' },
+        { id: 'hash', label: 'bcrypt hash', kind: 'text', placeholder: '$2b$10$...', showIf: (o) => o.action === 'verify' },
+      ],
+      run: async ({ input, opt }) => {
+        const pw = input.src ?? '';
+        if (!pw) throw new Idle();
+        const bytes = new TextEncoder().encode(pw).length;
+        const long = bytes > 72 ? [{ label: 'Warning', value: `The password is ${bytes} bytes; bcrypt uses only the first 72.` }] : [];
+        if (opt.action === 'verify') {
+          const h = String(opt.hash ?? '').trim();
+          if (!h) throw new Idle('Paste the bcrypt hash to check');
+          const ok = await bcryptCheck(pw, h);
+          const info = parseBcrypt(h)!;
+          return { kind: 'kv', hero: true, rows: [{ label: 'Result', value: ok ? 'Match' : 'No match', hint: ok ? 'The password is the one this hash was made from.' : 'The password does not produce this hash.' },
+            { label: 'Version', value: `$${info.version}$` }, { label: 'Cost', value: `${info.cost} (${(2 ** info.cost).toLocaleString()} rounds)` }, ...long] };
+        }
+        const cost = Math.round(Number(opt.cost ?? 10));
+        const t0 = performance.now();
+        const h = await bcryptHash(pw, cost);
+        return { kind: 'kv', hero: true, rows: [{ label: 'bcrypt hash', value: h }, { label: 'Cost', value: `${cost} (${(2 ** cost).toLocaleString()} rounds)` },
+          { label: 'Time on this device', value: `${Math.round(performance.now() - t0)} ms` }, ...long] };
+      } },
+    { id: 'argon2-hash', name: 'Argon2 hash and verify', live: false,
+      description: 'Make an Argon2id, Argon2i or Argon2d password hash, or check a password against one.',
+      keywords: ['argon2', 'argon2id', 'argon2i', 'argon2d', 'argon2 verify', 'password hash', 'phc', 'kdf'],
+      help: {
+        summary: 'Argon2 is the password hash recommended by OWASP for new systems. It uses a set amount of memory for every guess, which slows down attacks with graphics cards. Make an encoded hash, or paste one and check a password against it.',
+        steps: ['Type the password.', 'To make a hash, keep the defaults (Argon2id, 19 MiB, 2 passes, 1 lane) or adjust them, and press Run.', 'To check a password, switch Action to Verify and paste the hash that starts with $argon2.'],
+        notes: [
+          'The output is the standard encoded form ($argon2id$v=19$m=…,t=…,p=…$salt$hash) that libraries such as argon2-cffi, libsodium and the PHP password functions read.',
+          'Verifying reads the settings from the hash itself, so the memory, passes and lanes options do not apply.',
+          'A random 16-byte salt is made for every hash. The password is hashed on this device with WebAssembly.',
+        ] },
+      inputs: [{ id: 'src', kind: 'code', label: 'Password', sample: 'correct horse battery staple' }],
+      options: [
+        { id: 'action', label: 'Action', kind: 'select', default: 'hash', choices: [{ value: 'hash', label: 'Make a hash' }, { value: 'verify', label: 'Verify a password' }] },
+        { id: 'variant', label: 'Variant', kind: 'select', default: 'argon2id', showIf: (o) => o.action !== 'verify', choices: [{ value: 'argon2id', label: 'Argon2id (recommended)' }, { value: 'argon2i', label: 'Argon2i' }, { value: 'argon2d', label: 'Argon2d' }] },
+        { id: 'memory', label: 'Memory', kind: 'number', default: ARGON2_DEFAULTS.memoryKiB, min: 8, step: 1024, unit: 'KiB', showIf: (o) => o.action !== 'verify', help: '19456 KiB (19 MiB) is the OWASP minimum for Argon2id with 2 passes.' },
+        { id: 'iterations', label: 'Passes (t)', kind: 'number', default: ARGON2_DEFAULTS.iterations, min: 1, max: 100, step: 1, showIf: (o) => o.action !== 'verify' },
+        { id: 'parallelism', label: 'Lanes (p)', kind: 'number', default: ARGON2_DEFAULTS.parallelism, min: 1, max: 16, step: 1, showIf: (o) => o.action !== 'verify' },
+        { id: 'length', label: 'Hash length', kind: 'number', default: ARGON2_DEFAULTS.hashLength, min: 4, max: 128, step: 1, unit: 'bytes', showIf: (o) => o.action !== 'verify' },
+        { id: 'hash', label: 'Argon2 hash', kind: 'text', placeholder: '$argon2id$v=19$m=19456,t=2,p=1$...', showIf: (o) => o.action === 'verify' },
+      ],
+      run: async ({ input, opt }) => {
+        const pw = input.src ?? '';
+        if (!pw) throw new Idle();
+        if (opt.action === 'verify') {
+          const h = String(opt.hash ?? '').trim();
+          if (!h) throw new Idle('Paste the Argon2 hash to check');
+          const ok = await argon2Check(pw, h);
+          const i = parseArgon2(h)!;
+          return { kind: 'kv', hero: true, rows: [{ label: 'Result', value: ok ? 'Match' : 'No match', hint: ok ? 'The password is the one this hash was made from.' : 'The password does not produce this hash.' },
+            { label: 'Settings', value: `${i.variant}, ${i.memoryKiB.toLocaleString()} KiB, ${i.iterations} passes, ${i.parallelism} lanes, version ${i.version === 19 ? '1.3' : '1.0'}` }] };
+        }
+        const t0 = performance.now();
+        const h = await argon2Hash(pw, { variant: opt.variant as Argon2Variant, memoryKiB: Math.round(Number(opt.memory)), iterations: Math.round(Number(opt.iterations)), parallelism: Math.round(Number(opt.parallelism)), hashLength: Math.round(Number(opt.length)) });
+        return { kind: 'kv', hero: true, rows: [{ label: 'Argon2 hash', value: h }, { label: 'Time on this device', value: `${Math.round(performance.now() - t0)} ms` }] };
       } },
   ],
 });

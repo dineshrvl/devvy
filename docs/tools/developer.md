@@ -1,6 +1,6 @@
 # Developer
 
-23 screens, 129 tools. [Back to the index](README.md)
+24 screens, 130 tools. [Back to the index](README.md)
 
 - [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
@@ -18,6 +18,7 @@
 - [ID and String Generators](#id-and-string-generators)
 - [Image Generators](#image-generators)
 - [Keyboard Tester](#keyboard-tester)
+- [LLM Token Counter](#llm-token-counter)
 - [Mock Data](#mock-data)
 - [Network Calculators](#network-calculators)
 - [Number Bases & Characters](#number-bases--characters)
@@ -1880,6 +1881,35 @@ Shows exactly what the browser reports when you press a key: the character (even
 - History keeps the last 200 events and can be downloaded as CSV. Nothing typed here is stored or sent.
 
 Also found by searching for: Keyboard tester (`keyboard-tester`).
+
+## LLM Token Counter
+
+Estimate how many tokens a prompt uses and roughly what it costs to send to a large language model. The count is approximate and worked out on this device.
+
+Search name: `llm-token-counter` · runs on the device · updates as you type
+
+Gives an approximate token count for a prompt and an estimated cost: tokens are the units language models read and bill by, roughly four characters of English each. Use it to check that a prompt fits a model's context window and to budget a job before running it.
+
+1. Paste the prompt, document or code.
+2. Choose a model, or Custom price to enter any provider's price per million tokens.
+3. Set the expected length of the answer and how many times the prompt will be sent.
+
+- The count is an estimate, shown with a range of about 15% either way. Each model family has its own tokenizer, and they can differ by a third on the same text. For an exact count use the provider's token-counting API or tokenizer.
+- Prices are list prices as of 2026-11-03 (Anthropic API list prices (standard rate, prompts without caching or batch discounts)) and change often; check the provider's pricing page before relying on them. Prompt caching and batch processing cost less.
+- Text in Chinese, Japanese, Korean and many other scripts uses more tokens per character than English.
+- Nothing is sent to a model or anywhere else: the count is worked out on this device.
+
+Input:
+
+- Prompt or text: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Model | Input / output price per million tokens, as of 2026-11-03. One of: Claude Opus 5.5 ($4 / $20), Claude Sonnet 5.5 ($2 / $10), Claude Haiku 5.5 ($0.1 / $0.5), Claude Fable 5.2 ($8 / $40), Claude Opus 5 ($5 / $25), Claude Sonnet 4.6 ($3 / $15), Claude Haiku 4.5 ($1 / $5), Custom price | Claude Opus 5.5 ($4 / $20) |
+| Input price per million tokens | Number, from 0 ($) | 1 $ |
+| Output price per million tokens | Number, from 0 ($) | 5 $ |
+| Expected answer length | Number, from 0 (tokens) | 500 tokens |
+| Number of requests | Number, from 1 | 1 |
 
 ## Mock Data
 

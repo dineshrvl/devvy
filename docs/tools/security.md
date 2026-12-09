@@ -1,19 +1,172 @@
 # Security
 
-8 screens, 24 tools. [Back to the index](README.md)
+10 screens, 36 tools. [Back to the index](README.md)
 
+- [Email Tools](#email-tools)
 - [Hash Generator](#hash-generator)
 - [JWT](#jwt)
 - [JWT Inspector](#jwt-inspector)
 - [Key and Secret Generators](#key-and-secret-generators)
 - [Password and Key Generators](#password-and-key-generators)
 - [Photo Metadata](#photo-metadata)
+- [SAML Decoder](#saml-decoder)
 - [SSL Certificate Generator](#ssl-certificate-generator)
 - [TOTP Authenticator Codes](#totp-authenticator-codes)
 
+## Email Tools
+
+Analyse email headers (hops, delays, SPF, DKIM and DMARC results, spoofing signs), open .eml and .msg files, build and check SPF, DKIM and DMARC records, and read DMARC reports. Everything runs on this device.
+
+### Email header analyzer
+
+Search name: `email-header-analyzer` · runs on the device · updates as you type
+
+Reads the headers of an email and shows where it went (each server hop, in order, with the time it took), whether it passed SPF, DKIM and DMARC, and anything that suggests it is spoofed or phishing. Headers often hold internal server names and addresses, so they are read on this device only.
+
+1. Copy the full headers. In Gmail: More, Show original. In Outlook: File, Properties, Internet headers. In Apple Mail: View, Message, All Headers.
+2. Paste them in. The analysis updates as you paste.
+3. Read the Summary first, then the Findings. The Hops table lists the servers in the order the message passed through them.
+
+- SPF, DKIM and DMARC results come from the top Authentication-Results header, which your own mail server added. Older ones lower down were added by other servers and can be forged.
+- Delays are worked out from the times each server wrote. A server with a wrong clock gives odd or negative delays.
+- The DKIM signature is not re-checked here: that needs the sender's public key from DNS. The result your server recorded is shown instead.
+- The domain comparison is approximate: it compares the last two labels (three for names such as example.co.uk).
+
+Input:
+
+- Email headers: text. Type, paste, drop a file or open one.
+
+### .eml and .msg viewer
+
+Search name: `eml-viewer` · runs on the device · updates as you type
+
+Opens a saved email without an email program. Shows who sent it, the text and the HTML body, every header, and lists the attachments so you can download them. .eml files (saved from most mail programs) and Outlook .msg files both work.
+
+1. Drop the .eml or .msg file in, or paste the raw message source.
+2. Read the message, or download an attachment from the Attachments tab.
+
+- The HTML body is shown with scripts removed and nothing loaded from the internet: remote images and tracking pixels stay blank. Pictures attached to the message are shown.
+- .msg files are read with an open-source compound-file reader. Subject, sender, recipients, text and HTML bodies and attachments are extracted; messages attached inside a .msg are listed but not opened, and bodies stored only as RTF are not shown.
+- Paste the headers into Email header analyzer to check where the message came from.
+
+Input:
+
+- Email file: one file (.eml, .msg, .mht, .txt, message/rfc822, application/vnd.ms-outlook). Drop, browse or paste.
+- Or paste the message source: text. Type, paste, drop a file or open one.
+
+### SPF record builder
+
+Search name: `spf-record-builder` · runs on the device · updates as you type
+
+SPF lists the servers allowed to send email for your domain. Pick your mail providers, add your own servers' addresses, and copy the TXT record to publish at your domain.
+
+1. Tick the services that send mail for you, or type their include domains.
+2. Add the IPv4 and IPv6 addresses of any of your own servers.
+3. Publish the record as a TXT record on the domain itself (host @). A domain must have only one SPF record.
+
+- SPF allows at most 10 DNS lookups. Each include, a, mx, ptr, exists and redirect costs one, and each include can cost more inside it. Those are not followed here, because nothing is looked up.
+- End with ~all (soft fail) while you check DMARC reports, and move to -all when every sender is listed.
+
+| Option | What it does | Default |
+|---|---|---|
+| Your domain | Text. Accepts {{variables}}. | example.com |
+| Google Workspace | Adds include:_spf.google.com On or off | On |
+| Microsoft 365 | Adds include:spf.protection.outlook.com On or off | Off |
+| Amazon SES | Adds include:amazonses.com On or off | Off |
+| Mailchimp (Mandrill) | Adds include:servers.mcsv.net On or off | Off |
+| SendGrid | Adds include:sendgrid.net On or off | Off |
+| Mailgun | Adds include:mailgun.org On or off | Off |
+| Zoho Mail | Adds include:zoho.com On or off | Off |
+| Other includes | Domains your other senders tell you to include, separated by spaces or commas. Text. Accepts {{variables}}. |  |
+| IPv4 addresses | Text. Accepts {{variables}}. |  |
+| IPv6 addresses | Text. Accepts {{variables}}. |  |
+| Allow the domain's MX servers | On or off | Off |
+| Allow the domain's A record | On or off | Off |
+| Everything else | One of: ~all: soft fail (mark as suspicious), -all: fail (reject), ?all: neutral (no protection) | ~all: soft fail (mark as suspicious) |
+
+### DKIM record builder
+
+Search name: `dkim-record-builder` · runs on the device · press Run
+
+DKIM signs each message with a private key; receivers check the signature with the public key you publish in DNS. Generate a new key pair here, or paste the public key your mail service gave you, and get the TXT record and the host name to publish it at.
+
+1. Enter your domain and a selector (any short name, such as s2025, so you can rotate keys later).
+2. Choose Generate a new key, or paste a public key.
+3. Press Run, publish the TXT record at the host shown, and install the private key in your mail server.
+
+- The key pair is made with the browser's WebCrypto on this device. Keep the private key secret; it is shown once and not stored.
+- Most DNS providers need a long record split into quoted strings of 255 characters; the split form is shown when needed.
+- Hosted services (Google Workspace, Microsoft 365) make their own keys: paste the public key they give you instead of generating one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Your domain | Text. Accepts {{variables}}. | example.com |
+| Selector | Text. Accepts {{variables}}. | s1 |
+| Key | One of: Generate a new key pair, Use my public key | Generate a new key pair |
+| Key size | One of: RSA 2048 (recommended), RSA 1024 (for DNS panels with short records) | RSA 2048 (recommended) |
+| Public key (PEM) | Text. Accepts {{variables}}. |  |
+| Testing mode (t=y) | Asks receivers not to act on failures while you set it up. On or off | Off |
+
+### DMARC record builder
+
+Search name: `dmarc-record-builder` · runs on the device · updates as you type
+
+DMARC tells receivers what to do with mail that fails SPF and DKIM for your domain, and where to send reports about it. Start with p=none and a report address, read the reports, then tighten to quarantine and reject.
+
+1. Choose the policy and enter the address that should get aggregate reports.
+2. Publish the record as a TXT record at _dmarc.<your domain>.
+3. Open the reports that arrive with DMARC report reader.
+
+- Gmail and Yahoo require a DMARC record (at least p=none) from anyone sending more than 5,000 messages a day.
+- Reports sent to an address at another domain need that domain to accept them with a <your-domain>._report._dmarc record.
+
+| Option | What it does | Default |
+|---|---|---|
+| Your domain | Text. Accepts {{variables}}. | example.com |
+| Policy | One of: none: monitor only, quarantine: send to spam, reject: refuse the mail | none: monitor only |
+| Subdomain policy | One of: Same as the domain, none, quarantine, reject | Same as the domain |
+| Apply to | Number, from 0 to 100 (%) | 100 % |
+| Aggregate reports to | Text. Accepts {{variables}}. | dmarc-reports@example.com |
+| Failure reports to | Text. Accepts {{variables}}. |  |
+| DKIM alignment | One of: Relaxed (subdomains match), Strict (exact domain) | Relaxed (subdomains match) |
+| SPF alignment | One of: Relaxed (subdomains match), Strict (exact domain) | Relaxed (subdomains match) |
+| Failure reports when | One of: Both SPF and DKIM fail, Either fails, DKIM fails, SPF fails | Both SPF and DKIM fail |
+
+### SPF, DKIM and DMARC checker
+
+Search name: `email-record-checker` · runs on the device · updates as you type
+
+Checks the syntax of an SPF, DKIM or DMARC record and explains each part, so you can fix a record before publishing it. The type is recognised from how the record starts.
+
+1. Paste the TXT value, with or without the quotes your DNS tool shows.
+2. Fix anything listed as an Error; Warnings are worth reading.
+
+- Nothing is looked up in DNS, so the record is checked as written: SPF includes are not followed and the DKIM key is not compared with your mail server's.
+
+Input:
+
+- TXT record: text. Type, paste, drop a file or open one.
+
+### DMARC report reader
+
+Search name: `dmarc-report-reader` · runs on the device · updates as you type
+
+Mail providers send DMARC aggregate reports as zipped XML files that are hard to read. Drop them here to see the pass rate, the servers that sent mail as your domain, and which of them fail SPF or DKIM.
+
+1. Drop one or more report files (.xml, .zip or .xml.gz) as they arrived, or paste the XML.
+2. Check Failing sources: legitimate services there need adding to SPF or signing with DKIM; unknown ones may be spoofing you.
+
+- A message passes DMARC when aligned DKIM or aligned SPF passed, as the reporter evaluated it.
+- Reports are read on this device, so the addresses in them do not go to a report service.
+
+Input:
+
+- Report files: one or more files (.xml, .zip, .gz, application/xml, application/zip, application/gzip). Drop, browse or paste.
+- Or paste the report XML: text (xml). Type, paste, drop a file or open one.
+
 ## Hash Generator
 
-MD5, SHA-1, SHA-2, SHA-3, BLAKE2b, BLAKE3, RIPEMD-160, xxHash64, CRC32 and CRC32C digests of text or files of any size, with optional HMAC. Everything is computed on this device.
+MD5, SHA-1, SHA-2, SHA-3, BLAKE2b, BLAKE3, RIPEMD-160, xxHash64, CRC32 and CRC32C digests of text or files of any size, with optional HMAC, plus bcrypt and Argon2 password hashes. Everything is computed on this device.
 
 ### Text hash
 
@@ -37,7 +190,7 @@ SHA-256  d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592
 - Text is hashed as UTF-8.
 - A hash cannot be turned back into the text. It is not encryption.
 - MD5 and SHA-1 are broken for security use: keep them for checksums and old systems only. CRC32 and xxHash64 only detect accidental changes.
-- Do not store passwords with any of these. Passwords need a slow, salted algorithm such as bcrypt or Argon2.
+- Do not store passwords with any of these. Passwords need a slow, salted algorithm such as bcrypt or Argon2: both are modes of this screen.
 - HMAC (a hash mixed with a secret key, used to sign webhooks and API requests) is not available for CRC32, CRC32C, xxHash64 or BLAKE3, so those rows are left out.
 
 Input:
@@ -77,6 +230,66 @@ Input:
 | Output | How the hash is written: lower-case hex (the usual form), upper-case hex, or Base64. One of: hex, HEX, Base64 | hex |
 | Algorithms | The file is read once in 4 MB pieces, so files of many gigabytes work without filling memory. One of: Common (MD5, SHA-1, SHA-2, SHA3-256, CRC32), All 14 | Common (MD5, SHA-1, SHA-2, SHA3-256, CRC32) |
 | Expected checksum | Hex (any case) or Base64, whatever Output is set to. Compared with every digest. A whole sha256sum line (checksum then file name) also works. Text. Accepts {{variables}}. |  |
+
+### bcrypt hash and verify
+
+Search name: `bcrypt-hash` · runs on the device · press Run
+
+bcrypt is a slow, salted password hash used by most web frameworks to store passwords. Make a hash to seed a users table, or paste an existing hash and check whether a password matches it, for example to find out why a login fails.
+
+1. Type the password.
+2. To make a hash, choose the cost and press Run. Every run gives a different hash because the salt is random; all of them verify.
+3. To check a password, switch Action to Verify, paste the hash and press Run.
+
+Example:
+
+```
+in:  correct horse battery staple (cost 10)
+out: $2b$10$… (60 characters)
+```
+
+- The cost is a power of two: each step doubles the time. 10 to 12 is usual for logins today.
+- bcrypt reads only the first 72 bytes of a password; anything after that is ignored. Long passphrases in other scripts reach 72 bytes sooner, because UTF-8 uses several bytes per letter.
+- Hashes starting $2a$, $2b$ and $2y$ (PHP) are the same algorithm and all verify here. New hashes are written with $2b$.
+- The password is hashed on this device with WebAssembly.
+
+Input:
+
+- Password: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Action | One of: Make a hash, Verify a password | Make a hash |
+| Cost (rounds as a power of 2) | Each step doubles the time. 12 takes a few hundred milliseconds. Number, from 4 to 16 | 10 |
+| bcrypt hash | Text. Accepts {{variables}}. |  |
+
+### Argon2 hash and verify
+
+Search name: `argon2-hash` · runs on the device · press Run
+
+Argon2 is the password hash recommended by OWASP for new systems. It uses a set amount of memory for every guess, which slows down attacks with graphics cards. Make an encoded hash, or paste one and check a password against it.
+
+1. Type the password.
+2. To make a hash, keep the defaults (Argon2id, 19 MiB, 2 passes, 1 lane) or adjust them, and press Run.
+3. To check a password, switch Action to Verify and paste the hash that starts with $argon2.
+
+- The output is the standard encoded form ($argon2id$v=19$m=…,t=…,p=…$salt$hash) that libraries such as argon2-cffi, libsodium and the PHP password functions read.
+- Verifying reads the settings from the hash itself, so the memory, passes and lanes options do not apply.
+- A random 16-byte salt is made for every hash. The password is hashed on this device with WebAssembly.
+
+Input:
+
+- Password: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Action | One of: Make a hash, Verify a password | Make a hash |
+| Variant | One of: Argon2id (recommended), Argon2i, Argon2d | Argon2id (recommended) |
+| Memory | 19456 KiB (19 MiB) is the OWASP minimum for Argon2id with 2 passes. Number, from 8 (KiB) | 19456 KiB |
+| Passes (t) | Number, from 1 to 100 | 2 |
+| Lanes (p) | Number, from 1 to 16 | 1 |
+| Hash length | Number, from 4 to 128 (bytes) | 32 bytes |
+| Argon2 hash | Text. Accepts {{variables}}. |  |
 
 ## JWT
 
@@ -456,6 +669,32 @@ Input:
 | Comments and text chunks | Free text stored in the file, such as a JPEG comment or the text entries of a PNG. Programs often write their name or settings here. On or off | Off |
 | Also remove the colour profile | Off keeps colours exactly as they were. A profile can name the device or software that made it. On or off | Off |
 | Remove data after the image end | Embedded previews, motion-photo video and anything appended to the file. These can carry their own metadata. On or off | On |
+
+## SAML Decoder
+
+Decode a SAML response or request (Base64, URL-encoded or deflated) into readable XML, with the issuer, subject, audience, validity window and attributes picked out. Runs on this device.
+
+Search name: `saml-decoder` · runs on the device · updates as you type
+
+Turns the SAMLResponse (or SAMLRequest) an identity provider sends during single sign-on into readable XML, and lists what usually breaks a login: who issued it, the status, the user (NameID), the audience, the time window and the attributes. Assertions hold personal data, so they are decoded on this device instead of on a website.
+
+1. Copy the SAMLResponse value from your browser's developer tools (Network tab, the POST to your app's ACS URL) or from a SAML tracer extension. A whole URL or form body with SAMLResponse= in it works too.
+2. Paste it. The summary and the XML update as you paste.
+3. Check Validity first: an expired or not-yet-valid assertion is the most common cause of a failed login, often from clock skew.
+
+- Base64 (HTTP-POST binding), deflated Base64 (HTTP-Redirect binding), URL-encoded values and raw XML are all recognised.
+- Signatures are detected but not verified: that needs the identity provider's certificate. The certificate in the message is listed so you can compare it with the one your app trusts.
+- An EncryptedAssertion cannot be read without the service provider's private key, so only the outer response is shown.
+- Validity is judged against this device's clock, with the clock-skew allowance you set.
+
+Input:
+
+- SAMLResponse, SAMLRequest or XML: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Clock skew allowed | Many service providers accept a few minutes of difference between clocks. Number, from 0 to 3600 (s) | 0 s |
+| Pretty-print the XML | On or off | On |
 
 ## SSL Certificate Generator
 

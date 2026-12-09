@@ -1,6 +1,6 @@
 # Business
 
-3 screens, 23 tools. [Back to the index](README.md)
+3 screens, 25 tools. [Back to the index](README.md)
 
 - [Business Calculators](#business-calculators)
 - [Business Documents](#business-documents)
@@ -172,7 +172,7 @@ Also found by searching for: Invoice generator (`invoice-generator`), Invoice fr
 
 ## Marketing Calculators
 
-ROAS, cost per click, CPM, click-through rate and conversion rate.
+ROAS, cost per click, CPM, click-through rate, conversion rate, and A/B test sample size and significance.
 
 ### ROAS
 
@@ -294,3 +294,65 @@ out: Conversion rate 2.50% · Revenue 7,800.00 · Revenue per visitor 1.50 · Co
 | Visitors | Number, from 0 | 5200 |
 | Average order value (optional) | Number, from 0 | 60 |
 | Spend (optional) | Number, from 0 | 1500 |
+
+### A/B test sample size
+
+Search name: `ab-test-sample-size` · runs on the device · updates as you type
+
+Works out how many visitors each version of a page needs before an A/B test can reliably show a change of the size you care about, and how long that takes with your traffic. Stopping a test before this point is the most common way to "find" a winner that is not real.
+
+1. Enter the current conversion rate (the baseline).
+2. Enter the smallest change worth detecting: a relative lift such as 10% means 5% becomes 5.5%.
+3. Keep 95% significance and 80% power unless you have a reason to change them, and enter your daily visitors to get the duration.
+
+Example:
+
+```
+in:  Baseline 5%, lift 10% (relative), 95% significance, 80% power
+out: About 31,200 visitors per variant
+```
+
+- Smaller effects need far more visitors: halving the effect roughly quadruples the sample size.
+- Run the test for whole weeks, even if the sample is reached sooner, so weekday and weekend visitors are both counted.
+- Uses the normal approximation for two proportions, two-sided unless you choose one-sided, as most testing tools do.
+
+| Option | What it does | Default |
+|---|---|---|
+| Baseline conversion rate | Number, from 0 to 100 (%) | 5 % |
+| Minimum detectable effect | Number, from 0 (%) | 10 % |
+| Effect is | One of: Relative (10% of the baseline), Absolute (percentage points) | Relative (10% of the baseline) |
+| Significance level | One of: 90%, 95%, 99% | 95% |
+| Statistical power | One of: 80%, 90%, 95% | 80% |
+| Test | One of: Two-sided (B better or worse), One-sided (only B better) | Two-sided (B better or worse) |
+| Variants, including the control | Number, from 2 to 10 | 2 |
+| Visitors per day in the test | Leave at 0 to skip the duration. Number, from 0 | 2000 |
+
+### A/B test significance
+
+Search name: `ab-test-significance` · runs on the device · updates as you type
+
+Checks whether the difference between two versions in an A/B test is likely to be real or just chance. Enter the visitors and conversions of each; the result shows the lift, the p-value and a range for the true difference.
+
+1. Enter visitors and conversions for A (the control) and B (the variant).
+2. Read Result: significant means the difference is unlikely to be chance at the level you chose.
+3. Check the sample ratio row: a lopsided split between A and B points to a bug in the test setup.
+
+Example:
+
+```
+in:  A: 10,000 visitors, 500 conversions. B: 10,000 visitors, 580 conversions
+out: Lift +16.00%, p-value 0.0123: significant at 95%
+```
+
+- Decide the sample size before the test (A/B test sample size) and check significance once it is reached. Checking every day and stopping at the first significant result finds winners that are not real.
+- Uses a two-proportion z-test with a pooled standard error; the confidence interval for B minus A uses unpooled errors.
+- The sample ratio check assumes traffic was meant to be split evenly between A and B.
+
+| Option | What it does | Default |
+|---|---|---|
+| Visitors A (control) | Number, from 0 | 10000 |
+| Conversions A | Number, from 0 | 500 |
+| Visitors B (variant) | Number, from 0 | 10000 |
+| Conversions B | Number, from 0 | 580 |
+| Significance level | One of: 90%, 95%, 99% | 95% |
+| Test | One of: Two-sided, One-sided (B better) | Two-sided |

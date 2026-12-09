@@ -1,6 +1,6 @@
 # Data
 
-20 screens, 66 tools. [Back to the index](README.md)
+20 screens, 68 tools. [Back to the index](README.md)
 
 - [Code Compare](#code-compare)
 - [CSV Chart](#csv-chart)
@@ -96,7 +96,7 @@ Also found by searching for: CSV studio (`csv-studio`).
 
 ## CSV Tools
 
-Format, check, clean, convert, sort, filter and reshape CSV text or files, and see what each column holds. Large input is parsed in a background thread on this device.
+Format, check, clean, convert, sort, filter, join and reshape CSV text or files, and see what each column holds. Large input is parsed in a background thread on this device.
 
 ### Format
 
@@ -566,6 +566,52 @@ Input:
 | Count as missing | Empty cells always count. Text. Accepts {{variables}}. | NA, N/A, null, none, NaN, - |
 | Separator in the input | The character between values. Leave on Detect unless the columns come out wrong. One of: Detect, Comma ,, Semicolon ;, Tab, Pipe \| | Detect |
 
+### Join two files
+
+Search name: `csv-join` · runs on the device · updates as you type
+
+Matches the rows of two files on a shared key, such as an ID or an email address, and puts the columns of file B next to the matching rows of file A. It does what VLOOKUP, XLOOKUP or a Power Query merge does, without formulas, and can also list the rows that have no match.
+
+1. Paste or choose file A (the main list) and file B (the lookup table). Files can be CSV, TSV or Excel; the first sheet is used unless you name one.
+2. Enter the key column of each file. If both use the same name, fill in only the first.
+3. Pick the kind of join. Left keeps every row of A, as VLOOKUP does; Inner keeps only matches; the two "Only in" choices list the rows without a match.
+4. Optionally name the columns of B to bring across. The result can be copied or downloaded as CSV.
+
+Example:
+
+```
+in:  A: id,name / 1,Ada / 2,Linus
+B: id,team / 1,Core
+out: id,name,team / 1,Ada,Core / 2,Linus,
+```
+
+Left join on id. Linus has no row in B, so his team is empty.
+
+- Keys are compared as text. Spaces around them are ignored unless you turn that off; turn on "Ignore case" for emails and names.
+- For a key made of several columns, list them separated by commas, in the same order for both files.
+- When a key appears more than once in B, every match gives a row, as in SQL. Choose "First match only" to behave like VLOOKUP.
+- A column of B whose name is already used in A gets " (B)" after its name.
+- Both files are read on this device. Excel cells are read as they are displayed, with dates as yyyy-mm-dd.
+
+Input:
+
+- File A (CSV): text (csv). Type, paste, drop a file or open one.
+- File B (CSV): text (csv). Type, paste, drop a file or open one.
+- Or file A: one file (.csv, .tsv, .txt, .xlsx, .xlsm, .xls, .ods). Drop, browse or paste.
+- Or file B: one file (.csv, .tsv, .txt, .xlsx, .xlsm, .xls, .ods). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Key column in A | Use the column name, or its number counting from 1. Several columns: separate them with commas. Text. Accepts {{variables}}. | id |
+| Key column in B | Leave empty when it has the same name as in A. Text. Accepts {{variables}}. |  |
+| Join | One of: Left: every row of A, with B’s columns where the key matches (VLOOKUP), Inner: only rows whose key is in both files, Full: every row of both files, Right: every row of B, with A’s columns where the key matches, Only in A: rows of A whose key is not in B, Only in B: rows of B whose key is not in A | Left: every row of A, with B’s columns where the key matches (VLOOKUP) |
+| Columns of B to bring across | Separate names with commas. Use the column name, or its number counting from 1. Text. Accepts {{variables}}. |  |
+| When a key is in B more than once | One of: A row for every match (SQL), First match only (VLOOKUP) | A row for every match (SQL) |
+| Ignore case in keys | On or off | Off |
+| Ignore spaces around keys | On or off | On |
+| Sheet in Excel file A | Text. Accepts {{variables}}. |  |
+| Sheet in Excel file B | Text. Accepts {{variables}}. |  |
+
 ## Data Compare
 
 Compare the schema and rows of two tables on this device, from CSV, TSV, Excel or JSON files or pasted from a spreadsheet: column types, changed cells by key, and rows found on one side only. Compares files and pasted tables only; it does not connect to databases.
@@ -667,7 +713,7 @@ Compares two JSON documents as they are written: arrays are compared item by ite
 
 ## JSON Convert
 
-Turn JSON into types for nine languages, SQL, YAML or a JSON Schema, validate it against a schema, and query it with JSONPath or JMESPath.
+Turn JSON into types for nine languages, SQL, YAML or a JSON Schema, validate it against a schema, query it with JSONPath or JMESPath, and convert TOML, INI, .env and .properties files.
 
 ### JSON to types
 
@@ -846,6 +892,48 @@ Input:
 | Mark keys as required | Keys present in every sample object are listed as required. On or off | On |
 | Disallow other keys | Adds additionalProperties: false to every object when generating. On or off | Off |
 | Schema title | Text. Accepts {{variables}}. |  |
+
+### Config converter
+
+Search name: `config-convert` · runs on the device · updates as you type
+
+Converts configuration files between TOML (pyproject.toml, Cargo.toml), INI, .env, Java .properties, JSON and YAML. Paste a file, choose what it should become, and copy the result.
+
+1. Paste the configuration. Its format is detected; choose it under "From" if the guess is wrong.
+2. Choose the format to convert to.
+3. Copy or download the result.
+
+Example:
+
+```
+in:  [server]
+host = "0.0.0.0"
+port = 8080
+out: {
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080
+  }
+}
+```
+
+- Comments are not carried over: JSON has none, and the other formats would put them in the wrong place.
+- INI, .env and .properties hold only text. With "Read numbers and true/false" on, values such as 8080 and true become numbers and booleans; values with leading zeros stay text.
+- INI sections become objects, and [a.b] becomes b inside a. Repeated keys written as key[] become a list.
+- Writing .env, nested keys are joined with "_" in upper case (database.host becomes DATABASE_HOST). Writing .properties, they are joined with dots and lists use [0], [1] as Spring Boot reads them.
+- TOML has no null, so keys whose value is null are left out; the result says which.
+
+Input:
+
+- Configuration: text (ini). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| From | One of: Detect, JSON, YAML, TOML, INI, .env, .properties | Detect |
+| To | One of: JSON, YAML, TOML, INI, .env, .properties | JSON |
+| Read numbers and true/false | For INI, .env and .properties input, which store everything as text. On or off | On |
+| Nest dotted .properties keys | server.port=8080 becomes {"server": {"port": 8080}}. Off keeps "server.port" as one key. On or off | On |
+| Indentation | One of: 2 spaces, 4 spaces | 2 spaces |
 
 ## JSON Filter
 
