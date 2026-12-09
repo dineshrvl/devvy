@@ -1,8 +1,8 @@
 # Demo script: the AI in your editor uses Devvy's tools
 
 A two-minute screen recording for the pitch **"The AI in your editor can use Devvy's 300 developer
-tools."** Part 1 uses only what ships today (the MCP server from #23). Part 2 needs #32 and is for a
-later recording.
+tools."** Part 1 uses the tools (the MCP server from #23). Part 2 has the assistant build, run and
+undo things in Devvy (#32); record it as a follow-up clip or append it to Part 1.
 
 How it works and what each tool does: [AI assistants guide](guide/ai-assistants.md). The tools
 themselves: `backend/mcp_server.py`.
@@ -71,29 +71,33 @@ The assistant needs absolute paths for files. If it asks, answer with the full p
 Naming the tool (`devvy_…`) almost always works; save it for retakes so the main take looks
 natural.
 
-## Part 2: build, run and undo (after #32 ships)
+## Part 2: build, run and undo (about 1 minute)
 
-> **Not available yet.** Authoring collections, saved requests, workflows, mock rules, variables
-> and My tools, opening a tool in a tab with its inputs filled in, and undo are in progress in #32.
-> Record this part only once #32 is merged, and check each tool name against
-> `backend/mcp_server.py` first; the names below are placeholders.
+The same flow as "Try it" in the [AI assistants guide](guide/ai-assistants.md#try-it).
 
-About one minute, recorded as a follow-up clip or appended to Part 1.
+**Before you record:** run **Devvy: Let AI Make Changes…** once and tick *API Collections*,
+*Environments and variables*, *Mock APIs* and *Run your saved API requests*. Keep the **API
+Collections** view open in the sidebar. Delete any earlier `Orders` collection and `local`
+environment.
 
-| Step | Prompt | Show on screen |
-|---|---|---|
-| 1. Collection | `Create a Devvy collection "Users API" with a saved GET request to the users mock.` | The new collection in the **Collections** view in the sidebar. |
-| 2. Mock with a rule | `Add a rule to the users mock: when the query has ?role=admin, return only admins.` | The Mock API screen with the rule; call `/users?role=admin` and get Ada only. |
-| 3. Run | `Run the saved request in Users API.` | The response with the three users. |
-| 4. Open in a tool | `Open that response in Devvy's JSON formatter.` | A **JSON Formatter** tab opens with the response already filled in. |
-| 5. Undo | `Undo what you just changed in Devvy.` | The rule (and the collection, if asked) is gone again; show the Mock API screen and the Collections view. |
+| Step | Prompt | Tools | Show on screen |
+|---|---|---|---|
+| 1. Collection | `Create an API collection "Orders" with GET /orders and POST /orders against {{baseUrl}}, and an environment "local" with baseUrl=http://localhost:4000.` | `devvy_collection_save`, `devvy_request_save`, `devvy_variable_set` | The folder and both requests appear in **API Collections** as they are saved. |
+| 2. Mock with a rule | `Create a mock for it returning 3 sample orders, and a 400 when the body has no items.` | `devvy_mock_create` | The returned `http://127.0.0.1:…/api/studio/mock/…` URL; open the Mock API screen to show the 400 rule. |
+| 3. Run | `Run GET /orders against the mock.` | `devvy_run_request` | The response with the three orders in the chat. |
+| 4. Open in a tool | `Open the JSON formatter with that response.` | `devvy_open_tool` | A Devvy **JSON Formatter** tab opens with the response already in it. |
+| 5. Undo | `Undo the last change.` | `devvy_undo_last` | The last change is gone again (or run **Devvy: Undo the AI's Last Change** yourself). |
+
+If a change is refused with a line naming **Devvy: Let AI Make Changes…**, the step zero above was
+skipped: run it, tick what the line says and ask again. The 400 rule in step 2 needs an engine
+whose Mock API has response rules; with an older engine the tool says so.
 
 Voice-over to close: "Your AI doesn't just use the tools. It sets up your workspace, and you can
 take it back with one word."
 
 ## After recording
 
-- Delete the demo mocks and the `Users API` collection.
+- Delete the demo mocks, the `Orders` collection and the `local` environment.
 - If you connected Cursor or another editor for the video, run
   **Devvy: Undo Connecting AI Assistants**.
 - Check the video for anything personal: paths with your user name, the engine's key (it is never

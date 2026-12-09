@@ -22,7 +22,15 @@ The tools run in Devvy's engine: set it up once with **Devvy: Set up the engine*
 
 **Safe by default:** the tools are served only on your computer (127.0.0.1) and need the engine's key, and requests from web pages are refused even with it. Tools that reach the network or run code stay off until you allow them (**Devvy: Choose Which AI Tools May Reach the Network or Run Code…**), and catalogue tools run with no network access. Passwords, tokens and keys in your Collections are hidden, and no key is written into another program's settings. Your editor still asks before each call unless you tell it not to; `devvy.ai.enabled` turns it all off. Full guide: [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md).
 
-> **Coming soon** (in progress, not in this version yet): the assistant building Collections, saved requests, workflows, mock rules, variables and My tools for you; opening a tool in a tab with its inputs filled in; and undoing what it changed.
+## Build with Devvy
+
+The assistant can also build things in Devvy for you, once you allow it (**Devvy: Let AI Make Changes…**). Every change shows up in Devvy as it is saved, and **Devvy: Undo the AI's Last Change** takes it back. Try, one at a time:
+
+1. *"Create an API collection Orders with GET /orders and POST /orders against {{baseUrl}}, and an environment local with baseUrl=http://localhost:4000."*
+2. *"Create a mock for it returning 3 sample orders, and a 400 when the body has no items."*
+3. *"Run GET /orders against the mock."*
+4. *"Open the JSON formatter with that response."*
+5. *"Undo the last change."*
 
 ## Everything else
 

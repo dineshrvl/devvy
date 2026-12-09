@@ -39,10 +39,13 @@ Use these directly instead of searching:
 | Word, PowerPoint, Excel, OpenDocument to PDF | `devvy_convert_document` |
 | Text of a PDF | `devvy_pdf_text` |
 | Convert, compress or resize an image | `devvy_image_convert` |
-| Local mock API (list, create, delete) | `devvy_mock_list`, `devvy_mock_create`, `devvy_mock_delete` |
-| The user's saved requests | `devvy_collections` (secrets are hidden) |
-| Send an HTTP request | `devvy_http_request` (opt-in) |
+| Local mock API, with response rules | `devvy_mock_create`, `devvy_mock_update` (devvy-mock-api skill) |
+| Read the user's saved data | `devvy_collections`, `devvy_requests`, `devvy_variables`, `devvy_workflows`, `devvy_my_tools` (secrets are hidden) |
+| Save requests, variables, Collections, workflows, My tools | devvy-build skill |
+| Undo the AI's last change | `devvy_undo_last` |
+| Send an HTTP request, or a saved one | `devvy_http_request`, `devvy_run_request` (opt-in) |
 | Run a saved workflow | `devvy_run_workflow` (opt-in) |
+| Devvy's version and status | `devvy_engine_status` |
 
 ## When the tools are missing
 

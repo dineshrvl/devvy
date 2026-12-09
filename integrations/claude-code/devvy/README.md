@@ -17,14 +17,16 @@ The MCP server needs Node.js 18 or later on your PATH (Devvy's catalogue tools w
 
 ## What you get
 
-- **MCP server** `devvy`: `devvy_list_tools`, `devvy_run_tool`, `devvy_convert_document`,
-  `devvy_pdf_text`, `devvy_image_convert`, `devvy_mock_list`, `devvy_mock_create`,
-  `devvy_mock_delete`, `devvy_collections`, and, once allowed, `devvy_http_request` and
-  `devvy_run_workflow`.
+- **MCP server** `devvy`: the catalogue (`devvy_list_tools`, `devvy_run_tool`), documents and
+  images (`devvy_convert_document`, `devvy_pdf_text`, `devvy_image_convert`), mock APIs with
+  response rules, reading and, once allowed, changing your saved requests, variables, Collections,
+  workflows and My tools, `devvy_undo_last`, and, once allowed, `devvy_http_request`,
+  `devvy_run_request` and `devvy_run_workflow`.
 - **Skills**: `devvy-tools` (finding the right tool), `devvy-data` (data conversion),
-  `devvy-mock-api` (mock APIs), `devvy-documents` (documents, PDFs and images).
+  `devvy-mock-api` (mock APIs), `devvy-documents` (documents, PDFs and images), `devvy-build`
+  (building and undoing things in Devvy).
 - **Commands**: `/devvy:tools [job]` finds tools for a job; `/devvy:mock [description]` builds a
-  mock API.
+  mock API with response rules for the error cases.
 
 ## Settings
 
@@ -32,8 +34,10 @@ The MCP server needs Node.js 18 or later on your PATH (Devvy's catalogue tools w
 
 | Setting | Default | What it does |
 |---|---|---|
-| Allow web requests | off | Turns on `devvy_http_request` for Claude. |
+| Allow web requests | off | Turns on `devvy_http_request` and `devvy_run_request`. |
 | Allow running workflows | off | Turns on `devvy_run_workflow` (workflow steps may run code). |
+| Allow mock API changes | on | Lets Claude create, change and delete mock APIs. |
+| Allow changes to your saved data | off | Saved requests, variables, Collections, workflows, My tools. |
 | Download the engine | on | Downloads the engine when Devvy is not installed. |
 
 ## How it runs, and what it sends
@@ -46,7 +50,7 @@ engine: the desktop app's, the VS Code extension's, or one it installed before. 
 folder, where Devvy's other apps share it. It checks that list once a day for engine updates.
 
 The files and text Claude passes to the tools stay on your computer. Nothing is sent to Devvy.
-`devvy_http_request`, when you allow it, sends the requests Claude makes to the addresses it names.
+`devvy_http_request` and `devvy_run_request`, when you allow them, send the requests Claude makes to the addresses it names.
 Privacy policy: https://thedevvy.com/privacy.html.
 
 ## License

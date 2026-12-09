@@ -89,6 +89,65 @@ Good to know:
   `Authorization: Bearer` header. The engine's address and key are in `engine.json` in Devvy's
   data folder and change every time the engine starts, which is why the launcher is preferred.
 
+## Claude
+
+Claude Desktop and Claude Code can also get Devvy on their own, without VS Code: the Desktop
+extension and the Claude Code plugin find Devvy's engine on your computer, or download it once.
+
+### Claude Desktop: one-click extension
+
+1. Download `devvy.mcpb` from the [latest release](https://github.com/dineshrvl/devvy/releases/latest).
+2. Double-click it (or drag it into Claude Desktop, or **Settings > Extensions > Advanced settings >
+   Install Extension…**), check the settings and press **Install**.
+
+The extension uses Devvy's engine if Devvy is already installed (the desktop app or the VS Code
+extension). Otherwise it downloads the engine for your computer the first time (about 100 MB) from
+the release list (`https://thedevvy.com/releases/engine.json`, served from GitHub releases), checks
+its SHA-256 checksum, refuses it if the checksum does not match, and unpacks it into Devvy's data
+folder in the layout the VS Code extension uses, so they share it. While it downloads, Claude
+sees one tool, `devvy_setup_status`, with the progress (also in Claude's MCP log); the other tools
+appear when the engine is ready. It looks for a newer engine once a day and uses it from the next
+start. A newer extension is installed by opening the new `devvy.mcpb`.
+
+Its settings (**Settings > Extensions > Devvy Studio**) decide what Claude Desktop may do, in place
+of the VS Code settings below:
+
+| Setting | Default | Turns on |
+|---|---|---|
+| Allow web requests | off | `devvy_http_request`, `devvy_run_request` |
+| Allow running workflows | off | `devvy_run_workflow` |
+| Allow mock API changes | on | `devvy_mock_create`, `devvy_mock_update`, `devvy_mock_delete` (the `mocks` area) |
+| Allow changes to your saved data | off | Saved API requests, variables, Collections, workflows, My tools |
+| Download the engine | on | The one-time engine download when Devvy is not installed |
+
+The extension is not in Claude's extension directory: Anthropic's directory no longer accepts
+desktop extensions (local servers are listed as plugins now), so it is installed from the file.
+
+### Claude Code: plugin
+
+```
+/plugin marketplace add dineshrvl/devvy
+/plugin install devvy@devvy
+```
+
+The plugin brings the same MCP server (`plugin:devvy:devvy` in `/mcp`), started by the same
+launcher, which needs Node.js 18 or later on your PATH. It also brings skills that tell Claude when
+to use which Devvy tool (`devvy-tools`, `devvy-data`, `devvy-mock-api`, `devvy-documents`,
+`devvy-build`) and two commands: `/devvy:tools [job]` finds tools for a job, and
+`/devvy:mock [description]` builds a mock API, with response rules for the error cases. Its
+settings are the ones in the table above: `/plugin configure devvy@devvy`. Updates come with
+`/plugin marketplace update devvy`.
+
+### claude.ai: skills
+
+The plugin's skills also work in claude.ai and the Claude apps. Download `devvy-skills.zip` from
+the [latest release](https://github.com/dineshrvl/devvy/releases/latest) (or build it with
+`node integrations/claude-ai/build.mjs`), unzip it, and upload each skill's zip in claude.ai under
+**Customize > Skills > Add > Upload skill**. The skills only guide Claude: Devvy's tools themselves
+run on your computer, so in claude.ai on the web they help only where the Devvy tools are
+connected (Claude Desktop with the extension). A hosted Devvy connector for claude.ai on the web and
+mobile is planned, not available yet.
+
 ## The tools
 
 | Tool | What it does | Asks first? |
@@ -149,7 +208,9 @@ Some catalogue tools are not offered: picture, video and design tools that need 
   network or run code they may use (`devvy_http_request`, `devvy_run_request`,
   `devvy_run_workflow`: the setting `devvy.ai.allowedTools`). A refused change says, in one line,
   which command to run and what to tick. Your editor still asks before each use unless you tell it
-  not to.
+  not to. The Claude Desktop extension and the Claude Code plugin have these choices in their own
+  settings instead ([Claude](#claude)); they apply to that assistant only, and turning
+  `devvy.ai.enabled` off still turns everything off.
 - **Every change can be undone.** Each change is kept in a short undo list
   (`<data folder>/ai-undo.json`, the last 50). **Devvy: Undo the AI's Last Change** shows what it
   will undo and asks first; the AI can also call `devvy_undo_last`. A record you changed yourself
@@ -192,5 +253,10 @@ Some catalogue tools are not offered: picture, video and design tools that need 
 - **"VS Code with the Devvy extension is not open"**: the tools that open tabs, and changes to
   saved API requests, variables and My tools, need a VS Code window with Devvy open, using the same
   engine.
+- **Claude shows only `devvy_setup_status`**: the extension or plugin is downloading the engine;
+  ask Claude to call it for the progress. If the download failed (no internet, a proxy, a checksum
+  that does not match), it says why, and calling it again tries again. On Linux the download needs
+  `unzip` (or `bsdtar` or Python 3). The launcher's messages are in Claude Desktop's MCP server log
+  for the extension, or in `claude --debug` in Claude Code.
 - **A newly allowed tool does not show**: VS Code reads the tool list again by itself; other
   editors are told the list changed, and some need their MCP servers reloaded.

@@ -27,8 +27,10 @@ start. A new version of the extension itself is installed by opening the new `de
 
 | Setting | Default | What it does |
 |---|---|---|
-| Allow web requests | off | Turns on `devvy_http_request` (sends HTTP requests from this computer) for Claude. |
+| Allow web requests | off | Turns on `devvy_http_request` and `devvy_run_request` (send HTTP requests from this computer). |
 | Allow running workflows | off | Turns on `devvy_run_workflow` (your saved workflows; their steps may run code). |
+| Allow mock API changes | on | Lets Claude create, change and delete mock APIs. |
+| Allow changes to your saved data | off | Saved requests, variables, Collections, workflows and My tools. Without VS Code open, only Collections and workflows can be changed. |
 | Download the engine | on | Downloads the engine when Devvy is not installed. Off: install Devvy yourself. |
 
 ## Privacy Policy
@@ -36,7 +38,7 @@ start. A new version of the extension itself is installed by opening the new `de
 Devvy's tools run on your computer, in the Devvy engine; the files and text Claude passes to them are
 not sent to Devvy or anyone else. The extension contacts the internet only to download the engine and
 check for engine updates (`thedevvy.com` and `github.com`), and, when you allow it,
-`devvy_http_request` sends the requests Claude makes to the addresses it names. Devvy stores the
+`devvy_http_request` and `devvy_run_request` send the requests Claude makes to the addresses it names. Devvy stores the
 results in its output folder on your computer (cleared after a week). Nothing is collected,
 shared with third parties or retained by Devvy. Full policy: <https://thedevvy.com/privacy.html>.
 Contact: admin@thedevvy.com.
@@ -45,7 +47,7 @@ Contact: admin@thedevvy.com.
 
 ```sh
 node integrations/claude-desktop/build.mjs            # writes out/devvy.mcpb
-node --test integrations/test/                         # launcher and manifest tests
+node --test integrations/test/*.test.mjs                # launcher and manifest tests
 ```
 
 The build stages `manifest.json`, the launcher shared with the Claude Code plugin

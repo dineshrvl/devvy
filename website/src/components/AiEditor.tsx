@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Ban, Check, FileText, Globe, Hourglass, KeyRound, Lock, Plug, Puzzle, ShieldCheck, Sparkles, ToggleLeft, Wrench } from 'lucide-react';
+import { ArrowRight, Ban, Bot, Check, FileText, Globe, Hammer, Hourglass, KeyRound, Lock, Plug, Puzzle, ShieldCheck, Sparkles, ToggleLeft, Wrench } from 'lucide-react';
 import { DOWNLOADS, SITE } from '../config';
 import { Band, PageSection, SectionHead, cn } from './ui';
 
 /**
  * "AI in your editor": the AI assistant in VS Code, Cursor, Windsurf, Antigravity, Claude Desktop or Claude Code
  * calls Devvy's tools over MCP (backend/mcp_server.py, docs/guide/ai-assistants.md). Shown on the home page
- * (AiHomeSection) and on /ai/ (AiPage). Claim only what ships: COMING_SOON is the one place for what does not yet.
+ * (AiHomeSection) and on /ai/ (AiPage). Claim only what ships: SOON and `soon` are the only places for what does not yet.
  */
 
 const GUIDE = `${SITE.github}/blob/main/docs/guide/ai-assistants.md`;
@@ -25,7 +25,7 @@ export const PROMPTS: { prompt: string; tool: string; result: string }[] = [
 const EDITORS: { name: string; how: ReactNode }[] = [
   { name: 'VS Code (Copilot agent mode)', how: <>Install the Devvy extension. <b>Devvy</b> shows up in VS Code’s MCP servers by itself (VS Code 1.101 or later). Nothing to configure.</> },
   { name: 'Cursor, Windsurf, Antigravity', how: <>Run <b>Devvy: Connect AI Assistants…</b> from the Command Palette, tick the editor, check the entry it shows you, press <b>Connect</b>, then restart the editor.</> },
-  { name: 'Claude Desktop, Claude Code', how: <>The same command, <b>Devvy: Connect AI Assistants…</b>, writes their config after showing you the exact entry. <b>Undo</b> takes it back.</> },
+  { name: 'Claude Desktop, Claude Code', how: <>The same command, <b>Devvy: Connect AI Assistants…</b>, writes their config after showing you the exact entry. <b>Undo</b> takes it back. Or install Devvy for Claude directly, below.</> },
 ];
 
 /** The safety model, in plain words. */
@@ -37,13 +37,28 @@ const SAFETY: { icon: typeof Lock; title: string; body: string }[] = [
 ];
 
 /**
- * In progress, not shipped yet (GitHub issue #32). The one place to update when it ships:
- * move each line into PROMPTS or the tool list above, and delete it here.
+ * "Build with Devvy": the assistant saving things in Devvy, in the order of the guide's "Try it". Needs
+ * Devvy: Let AI Make Changes… once; every change shows in Devvy as it is saved and can be undone.
  */
-export const COMING_SOON: string[] = [
-  'Build Collections, saved requests, workflows, mock rules, variables and My tools for you',
-  'Open a tool in a tab with its inputs already filled in',
-  'Undo what the assistant changed',
+export const BUILD: { prompt: string; tool: string }[] = [
+  { prompt: 'Create an API collection “Orders” with GET /orders and POST /orders against {{baseUrl}}, and an environment “local” with baseUrl=http://localhost:4000.', tool: 'devvy_collection_save · devvy_variable_set' },
+  { prompt: 'Create a mock for it returning 3 sample orders, and a 400 when the body has no items.', tool: 'devvy_mock_create' },
+  { prompt: 'Run GET /orders against the mock.', tool: 'devvy_run_request' },
+  { prompt: 'Open the JSON formatter with that response.', tool: 'devvy_open_tool' },
+  { prompt: 'Undo the last change.', tool: 'devvy_undo_last' },
+];
+
+/** Claude: what there is for each Claude app. `soon` marks what arrives with the next Devvy release. */
+const CLAUDE: { name: string; how: ReactNode; soon?: string }[] = [
+  { name: 'Claude Code: plugin', how: <>In Claude Code run <code className="font-mono">/plugin marketplace add dineshrvl/devvy</code>, then <code className="font-mono">/plugin install devvy@devvy</code>. You get the tools, skills for data, documents, mocks and building, and <code className="font-mono">/devvy:mock</code>.</> },
+  { name: 'Claude Desktop: one-click extension', how: <>Download <code className="font-mono">devvy.mcpb</code> from the release and open it. If Devvy’s engine is not on your computer, the extension downloads it once and checks its SHA-256.</>, soon: 'with the next release' },
+  { name: 'claude.ai: skills', how: <>Upload the skills from <code className="font-mono">devvy-skills.zip</code> in Customize, Skills. They teach Claude how to use Devvy’s tools wherever they are connected.</>, soon: 'with the next release' },
+];
+
+/** Not released yet. */
+export const SOON: string[] = [
+  'Devvy in Claude’s plugin directory',
+  'A hosted Devvy connector for claude.ai, for the tools that need no files from your computer',
 ];
 
 /** Where to get the extension: the Marketplace listing when it is live, otherwise the download page. */
@@ -151,15 +166,30 @@ function PromptList({ items }: { items: typeof PROMPTS }) {
   );
 }
 
-function ComingSoon() {
+function BuildList() {
+  return (
+    <ol className="space-y-2.5">
+      {BUILD.map((b, i) => (
+        <li key={b.prompt} className="flex gap-3 rounded-xl border border-line bg-panel/70 px-4 py-3">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent">{i + 1}</span>
+          <div>
+            <div className="text-[14px] font-medium leading-5 text-fg">“{b.prompt}”</div>
+            <code className="mt-1 block font-mono text-[11px] text-accent">{b.tool}</code>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Soon() {
   return (
     <div className="rounded-2xl border border-dashed border-line-strong p-5">
       <div className="flex items-center gap-2 text-sm font-semibold text-fg">
         <Hourglass size={15} className="text-fg-subtle" />Coming soon
-        <span className="rounded-full bg-hover px-2 py-0.5 text-2xs font-semibold text-fg-subtle">not in the extension yet</span>
       </div>
       <ul className="mt-3 space-y-1.5">
-        {COMING_SOON.map((s) => <li key={s} className="text-[13px] leading-5 text-fg-muted">· {s}</li>)}
+        {SOON.map((s) => <li key={s} className="text-[13px] leading-5 text-fg-muted">· {s}</li>)}
       </ul>
     </div>
   );
@@ -217,7 +247,7 @@ export function AiPage() {
           <div className="mt-2.5 md:mt-0"><PromptList items={PROMPTS.slice(3)} /></div>
         </div>
         <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-5 text-fg-subtle">
-          Also: list and delete mocks, and read your saved Collections. Sending web requests and running your saved workflows are there too, off until you allow them.
+          Also: change and delete mocks, read your saved requests, variables, Collections and workflows, and open a Devvy tool in a tab with its inputs filled in. Sending web requests and running your saved workflows are there too, off until you allow them.
         </p>
       </Band>
 
@@ -259,8 +289,35 @@ export function AiPage() {
         </p>
       </Band>
 
-      <Band id="soon" inner="py-14">
-        <div className="mx-auto max-w-3xl"><ComingSoon /></div>
+      <Band id="build" inner="py-14">
+        <SectionHead as="h2" eyebrow="Build with Devvy" title="Let it build, then undo what you don’t want" center className="max-w-3xl">
+          Run <b>Devvy: Let AI Make Changes…</b> once and tick what the assistant may change. Then ask, one at a time.
+          Each change appears in Devvy as it is saved.
+        </SectionHead>
+        <div className="mx-auto mt-10 max-w-3xl"><BuildList /></div>
+        <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-5 text-fg-subtle">
+          <Hammer size={12} className="mr-1 inline text-accent" />Also: saved requests, variables, workflows and My tools.
+          <b> Devvy: Undo the AI’s Last Change</b> takes back the last change.
+        </p>
+      </Band>
+
+      <Band id="claude" inner="py-14">
+        <SectionHead as="h2" eyebrow="Claude" title="Devvy for Claude, without the extension" center className="max-w-3xl">
+          Claude Code and Claude Desktop can start Devvy themselves. What each may do (web requests, workflows, changes) is set in that app.
+        </SectionHead>
+        <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
+          {CLAUDE.map((c) => (
+            <li key={c.name} className="card p-5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"><Bot size={17} /></span>
+              <h3 className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+                {c.name}
+                {c.soon && <span className="rounded-full bg-hover px-2 py-0.5 text-2xs font-semibold text-fg-subtle">{c.soon}</span>}
+              </h3>
+              <p className="mt-1 text-[13px] leading-5 text-fg-muted">{c.how}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="mx-auto mt-8 max-w-3xl"><Soon /></div>
       </Band>
 
       <section className="relative overflow-hidden border-t border-line">
