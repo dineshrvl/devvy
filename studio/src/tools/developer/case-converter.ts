@@ -91,9 +91,9 @@ const ident = (id: string, name: string, example: string, fn: (s: string) => str
 });
 
 export default defineTool({
-  id: 'case-tools', name: 'Case Converter', category: 'developer', icon: 'CaseSensitive',
+  id: 'case-tools', name: 'Code Case Converter', category: 'developer', icon: 'CaseSensitive',
   description: 'Convert text between camelCase, snake_case, kebab-case, Title Case and other styles, or make a URL slug.',
-  keywords: ['case', 'naming', 'convert case', 'rename'],
+  keywords: ['case', 'case converter', 'naming', 'convert case', 'rename', 'identifier', 'variable name'],
   modes: [
     ident('camel-case', 'camelCase', 'userProfileImage', camelCase, ['lower camel'],
       {

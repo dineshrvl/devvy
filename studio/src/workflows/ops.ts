@@ -102,7 +102,7 @@ export function paste(g: Graph, clip: Clip, offset = 40): { graph: Graph; ids: s
 /** Node size used for layout and for placing handles. */
 export function nodeSize(s: Step, cat: Catalog): { width: number; height: number } {
   const p = stepPorts(s, cat);
-  return { width: 220, height: 44 + Math.max(p.inputs.length, p.outputs.length, 1) * 20 + 8 };
+  return { width: 240, height: 44 + 16 + Math.max(p.inputs.length, p.outputs.length, 1) * 20 + 8 };
 }
 
 /** Arrange steps left to right with dagre. Notes keep their place. */

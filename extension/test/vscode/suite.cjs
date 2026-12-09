@@ -86,6 +86,43 @@ exports.run = async function run() {
     assert.strictEqual(props['devvy.askForRating'].default, true);
   });
 
+  // #35: the walkthrough's "Set up the engine" button. VS Code's Get Started page runs a step's
+  // command link as executeCommand(<path>, ...<JSON query>) (gettingStarted.ts runStepCommand), so the
+  // button is clicked the same way here, with the walkthrough open at that step, and setup must reach
+  // the release list at once. The list is served locally and has no build for this computer, so
+  // nothing is downloaded and setup ends with "no engine for your computer yet".
+  await test('walkthrough: the Set up the engine button starts setup when clicked', async () => {
+    const http = require('node:http');
+    const step = ext.packageJSON.contributes.walkthroughs[0].steps.find((s) => s.id === 'engine');
+    const link = /\[Set up the engine\]\((command:[^)]+)\)/.exec(step.description);
+    assert.ok(link, 'the engine step has a Set up the engine button');
+    const asked = [];
+    const server = http.createServer((q, r) => { asked.push(q.url); r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ version: '9.9.9', assets: {} })); });
+    await new Promise((res) => server.listen(0, '127.0.0.1', res));
+    const before = process.env.DEVVY_ENGINE_MANIFEST;
+    process.env.DEVVY_ENGINE_MANIFEST = `http://127.0.0.1:${server.address().port}/releases/engine.json`;
+    try {
+      await vscode.commands.executeCommand('workbench.action.openWalkthrough', { category: `${ext.id}#getStarted`, step: `${ext.id}#getStarted#engine` }, false);
+      await until('the walkthrough tab', () => vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => /welcome|get started|walkthrough/i.test(t.label))), 15000);
+      // As VS Code does: the URI's path is the command, its query (JSON) the arguments; none gives [undefined].
+      const uri = vscode.Uri.parse(link[1]);
+      let args; try { args = uri.query ? JSON.parse(decodeURIComponent(uri.query)) : undefined; } catch { args = undefined; }
+      const t0 = Date.now();
+      const result = await Promise.race([
+        vscode.commands.executeCommand(uri.path, ...(Array.isArray(args) ? args : [args])),
+        sleep(20000).then(() => 'timeout'),
+      ]);
+      assert.notStrictEqual(result, 'timeout', 'the command answered');
+      assert.deepStrictEqual(asked, ['/releases/engine.json'], 'setup asked for the release list');
+      const engine = api.engine().current;
+      return `${uri.path} reached the release list in ${Date.now() - t0} ms${engine ? `; engine ${engine.url}` : ''}`;
+    } finally {
+      if (before === undefined) delete process.env.DEVVY_ENGINE_MANIFEST; else process.env.DEVVY_ENGINE_MANIFEST = before;
+      server.close();
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    }
+  });
+
   await test('Get Started and What\'s New open', async () => {
     const labels = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => t.label));
     await vscode.commands.executeCommand('devvy.getStarted');

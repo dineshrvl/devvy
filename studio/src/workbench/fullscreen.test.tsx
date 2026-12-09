@@ -1,8 +1,8 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorFullScreen } from './ToolFrame';
-import { setHostFullScreen } from '~/platform/host';
+import { reportWindowState, setHostFullScreen, windowFillsScreen } from '~/platform/host';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 
 let root: Root | null = null, el: HTMLDivElement;
@@ -38,6 +38,27 @@ describe('full screen in an editor tab', () => {
     expect(posted.find((m) => m.method === 'fullscreen')?.params).toEqual({ mode: 'exit' });
     act(() => setHostFullScreen('off'));
     expect(b.textContent).toBe('Full screen');
+  });
+
+  it('tells the editor when its window starts and stops filling the screen (#36)', async () => {
+    vi.useFakeTimers();
+    const w = Object.assign(new EventTarget(), { outerWidth: 1280, outerHeight: 800, screen: { width: 1920, height: 1080 } }) as unknown as Window;
+    const stop = reportWindowState(w);
+    const states = () => posted.filter((m) => m.type === 'windowState').map((m) => m.fullScreen);
+    expect(states()).toEqual([false]);
+    Object.assign(w, { outerWidth: 1920, outerHeight: 1080 });
+    w.dispatchEvent(new Event('resize'));
+    w.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(300);
+    expect(states()).toEqual([false, true]);
+    // VS Code's own Toggle Full Screen (or F11) shrinks the window again.
+    Object.assign(w, { outerWidth: 1280, outerHeight: 800 });
+    w.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(300);
+    expect(states()).toEqual([false, true, false]);
+    stop();
+    vi.useRealTimers();
+    expect(windowFillsScreen({ outerWidth: 0, outerHeight: 0, screen: { width: 0, height: 0 } } as unknown as Window)).toBeUndefined();
   });
 
   it('is an icon with a name when the header is narrow', () => {

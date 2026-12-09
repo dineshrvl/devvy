@@ -693,6 +693,13 @@ async def upload_s3_object(
 
 # ========== DOCKER UI ==========
 
+@api_router.get("/docker/status")
+def docker_status_route():
+    """Whether Docker can be used, and if not why (missing, sdk, daemon, permission). Always 200.
+    A plain def: FastAPI runs it in a worker thread, so the ping does not block the event loop."""
+    from docker_status import docker_status
+    return docker_status()
+
 @api_router.get("/docker/containers")
 async def list_docker_containers():
     """List all Docker containers"""

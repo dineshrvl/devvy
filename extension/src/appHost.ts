@@ -41,6 +41,8 @@ export class AppHost implements vscode.Disposable {
   static appState: { noteShared(name: string, value: string): void } | undefined;
   /** The full screen mode Devvy is in (tabCommands.ts), told to each page when it starts. */
   static fullScreen: FullScreenMode = 'off';
+  /** A page measured whether the window fills the screen (tabCommands.ts follows VS Code's full screen with it). */
+  static onWindowState: ((fullScreen: boolean) => void) | undefined;
 
   /**
    * Reload every open Devvy view but document editors (which would lose unsaved edits), so each takes
@@ -230,6 +232,7 @@ export class AppHost implements vscode.Disposable {
       this.readyWaiters.splice(0).forEach((r) => r());
       return;
     }
+    if (msg.type === 'windowState') { AppHost.onWindowState?.(msg.fullScreen); return; }
     if (msg.type === 'shared') {
       // Variables, favourites, theme…: each view keeps its own copy, so pass the change on.
       for (const h of liveHosts) if (h !== this) h.send({ type: 'shared', name: msg.name, value: msg.value });

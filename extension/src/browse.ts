@@ -68,6 +68,25 @@ export function screenEntry(entries: readonly EntryInfo[], tool: string): EntryI
   return entries.find((e) => e.slug === tool && e.tool === tool) ?? entries.find((e) => e.tool === tool);
 }
 
+/** A row of the Search Tools list: a section heading, or a tool. */
+export type PickRow<T> = { separator: string } | { item: T };
+
+/**
+ * The rows of Search Tools. With nothing typed, Favorites and Recent come first, then every tool.
+ * While a filter is typed only the list of every tool is shown: a recent tool would otherwise match
+ * twice, once under Recent and once under All tools (#39).
+ */
+export function pickRows<T>(favorites: readonly T[], recent: readonly T[], all: readonly T[], filter: string): PickRow<T>[] {
+  const rows = (xs: readonly T[]) => xs.map((item) => ({ item }));
+  if (filter.trim()) return rows(all);
+  return [
+    ...(favorites.length ? [{ separator: 'Favorites' }, ...rows(favorites)] : []),
+    ...(recent.length ? [{ separator: 'Recent' }, ...rows(recent)] : []),
+    ...(favorites.length || recent.length ? [{ separator: 'All tools' }] : []),
+    ...rows(all),
+  ];
+}
+
 /** `slug` first, without repeats, at most `max`. */
 export function pushRecent(list: readonly string[], slug: string, max = RECENT_MAX): string[] {
   return [slug, ...list.filter((s) => s !== slug)].slice(0, max);

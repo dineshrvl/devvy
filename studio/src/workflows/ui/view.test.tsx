@@ -1,12 +1,14 @@
 /** jsdom mount of the Workflows screen: start page, canvas with nodes, a run through the run form, and the sidebar pane. */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as TooltipP from '@radix-ui/react-tooltip';
 import { useStore } from '~/state/store';
 import { useWorkflows } from '../store';
 import { useMemoryStorage } from '../storage';
-import { fromTemplate, TEMPLATES } from '../templates';
+import { fromTemplate, SAMPLE_JWT, TEMPLATES } from '../templates';
+import { BLOCKS, STARTERS } from '../guide';
+import { GROUPS } from '../steps';
 import WorkflowsView from './WorkflowsView';
 import { WorkflowsPane } from './Pane';
 import { Inspector } from './Inspector';
@@ -46,9 +48,83 @@ const button = (text: string | RegExp) => [...document.querySelectorAll('button'
 const until = async (fn: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await act(async () => { await new Promise((r) => setTimeout(r, 25)); }); } };
 
 describe('Workflows screen', () => {
+  it('explains workflows to a first-time user: three starters and one line on each kind of step (#28)', async () => {
+    await mount(createElement(WorkflowsView, { tabId: 't1', fullscreen: false }));
+    const start = document.querySelector('[data-testid="workflows-start"]')!;
+    expect(start.textContent).toMatch(/A workflow is a chain of steps/);
+    const starters = [...start.querySelectorAll('[aria-label="Starter workflows"] [role="listitem"]')];
+    expect(starters.map((b) => b.textContent)).toEqual(STARTERS.map((s) => expect.stringContaining(TEMPLATES.find((t) => t.id === s.id)!.name)));
+    const kinds = [...start.querySelectorAll('[aria-label="Kinds of step"] li')].map((li) => li.textContent);
+    expect(kinds).toEqual(GROUPS.map((g) => `${g.label}: ${BLOCKS[g.id].line}`));
+    // The other templates are one click further down.
+    expect(button(/Generate TypeScript types from JSON/)).toBeUndefined();
+    await act(async () => button(/More templates/)!.click());
+    expect(button(/Generate TypeScript types from JSON/)).toBeTruthy();
+  });
+
+  it('labels each node\'s inputs and outputs', async () => {
+    const wf = fromTemplate(TEMPLATES.find((t) => t.id === 'emails-unique')!);
+    useWorkflows.setState({ list: [wf], loaded: true });
+    localStorage.setItem('devvy:workflows:last', wf.id);
+    await mount(createElement(WorkflowsView, { tabId: 't1', fullscreen: false }));
+    const node = document.querySelector('[data-testid="node-dedupe"]')!;
+    expect(node.textContent).toMatch(/Inputs/);
+    expect(node.textContent).toMatch(/Outputs/);
+    expect(node.querySelector('[aria-label^="Input "]')).toBeTruthy();
+    expect(node.querySelector('[aria-label^="Output "]')).toBeTruthy();
+    // An input step only gives data out.
+    const first = document.querySelector('[data-testid="node-text"]')!;
+    expect(first.textContent).not.toMatch(/Inputs/);
+    expect(first.textContent).toMatch(/Outputs/);
+  });
+
+  it('shows why a step failed on the step itself and in the run log, step by step (#28)', async () => {
+    const wf = fromTemplate(TEMPLATES.find((t) => t.id === 'jwt-expiry')!);
+    const [h, , s] = SAMPLE_JWT.split('.');
+    const expired = `${h}.${btoa(JSON.stringify({ sub: 'x', exp: 1000 })).replace(/=+$/, '')}.${s}`;
+    wf.steps = wf.steps.map((x) => (x.id === 'token' ? { ...x, settings: { ...x.settings, default: expired } } : x));
+    useWorkflows.setState({ list: [wf], loaded: true });
+    localStorage.setItem('devvy:workflows:last', wf.id);
+    useStore.setState({ activeTabId: 't1' });
+    await mount(createElement(WorkflowsView, { tabId: 't1', fullscreen: false }));
+    await act(async () => button('Run')!.click());
+    await until(() => !!document.querySelector('[role="dialog"]'));
+    const runButtons = [...document.querySelectorAll('[role="dialog"] button')].filter((b) => b.textContent?.trim() === 'Run') as HTMLButtonElement[];
+    await act(async () => runButtons[0].click());
+    await until(() => !!document.querySelector('[data-testid="node-message-expired"]'));
+    const msg = document.querySelector('[data-testid="node-message-expired"]')!;
+    expect(msg.getAttribute('role')).toBe('alert');
+    expect(msg.textContent).toMatch(/Failed: .*The token expired at 1970-01-01T00:16:40.000Z/);
+    expect(document.querySelector('[data-testid="node-message-claims"]')).toBeNull();
+    const log = document.querySelector('[data-testid="run-log"]')!;
+    expect(log.querySelector('[role="status"]')!.textContent).toMatch(/^Stopped at Expired after \d of 6 steps$/);
+    expect(log.textContent).toMatch(/result: /);
+  });
+
+  it('keeps full screen when Esc only clears the canvas selection', async () => {
+    const wf = fromTemplate(TEMPLATES.find((t) => t.id === 'emails-unique')!);
+    useWorkflows.setState({ list: [wf], loaded: true });
+    localStorage.setItem('devvy:workflows:last', wf.id);
+    useStore.setState({ activeTabId: 't1' });
+    // jsdom lays nothing out, so offsetParent (how the screen knows it is visible) is always null there.
+    const had = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
+    onTestFinished(() => { Object.defineProperty(HTMLElement.prototype, 'offsetParent', had); });
+    await mount(createElement(WorkflowsView, { tabId: 't1', fullscreen: true }));
+    const esc = () => { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e; };
+    // Nothing selected: Esc is the app's, to leave full screen.
+    expect(esc().defaultPrevented).toBe(false);
+    await act(async () => (document.querySelector('[data-testid="node-sort"]') as HTMLElement).click());
+    await until(() => /Remove duplicates|Sort/.test(document.querySelector('[data-testid="workflow-editor"]')!.textContent ?? '') && !!document.querySelector('.react-flow__node.selected'));
+    let e!: KeyboardEvent;
+    await act(async () => { e = esc(); });
+    expect(e.defaultPrevented).toBe(true);
+    await until(() => !document.querySelector('.react-flow__node.selected'));
+  });
+
   it('shows the start page with templates and creates a workflow from one', async () => {
     await mount(createElement(WorkflowsView, { tabId: 't1', fullscreen: false }));
-    expect(document.body.textContent).toMatch(/Chain tools, API requests and transforms/);
+    expect(document.body.textContent).toMatch(/A workflow is a chain of steps/);
     const card = button(/Extract, de-duplicate and sort email addresses/)!;
     expect(card).toBeTruthy();
     await act(async () => card.click());

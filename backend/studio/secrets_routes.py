@@ -18,6 +18,8 @@ keychain cannot list its entries, so the ids in use are kept in one more entry (
     GET    /api/studio/secrets         {kind, persistent, values: {id: value}}
     POST   /api/studio/secrets         {put: {id: value}, delete: [id]} -> {kind, stored: {id: where}}
     DELETE /api/studio/secrets/{id}    -> {ok}
+    POST   /api/studio/secrets/export  {include_values: true} -> {kind, persistent, count, values}
+                                       (Export My Data… with secret values; refused without the flag)
 
 The desktop app and the VS Code extension on this computer share them, like the rest of the saved
 data. Values are never logged. The engine key is required, as for every engine route
@@ -100,6 +102,17 @@ def _check_id(i: str) -> str:
     return i
 
 
+def _values(store) -> Dict[str, str]:
+    """Every stored value by id."""
+    with _lock:
+        values: Dict[str, str] = {}
+        for i in _index(store):
+            v = store.get(i)
+            if v is not None:
+                values[i] = v
+        return values
+
+
 class Batch(BaseModel):
     put: Dict[str, str] = Field(default_factory=dict)
     delete: List[str] = Field(default_factory=list, max_length=MAX_BATCH)
@@ -109,13 +122,8 @@ class Batch(BaseModel):
 async def read_all():
     _refuse()
     store = secret_store()
-    with _lock:
-        values: Dict[str, str] = {}
-        for i in _index(store):
-            v = store.get(i)
-            if v is not None:
-                values[i] = v
-        return {"kind": store.kind, "persistent": store.persistent, "values": values}
+    values = _values(store)
+    return {"kind": store.kind, "persistent": store.persistent, "values": values}
 
 
 @router.post("")
@@ -141,6 +149,25 @@ async def write(b: Batch):
             ids.add(i)
         _save_index(store, list(ids))
         return {"kind": store.kind, "persistent": store.persistent, "stored": stored}
+
+
+class ExportRequest(BaseModel):
+    # The person chose to export secret values (Export My Data… "With secret values"). Required, so
+    # nothing reads the values out for an export by mistake.
+    include_values: bool = False
+
+
+@router.post("/export")
+async def export_values(b: ExportRequest):
+    """Every value, for an export file the person asked to include secret values in (#37).
+
+    The same values as GET, behind an explicit opt-in. Nothing about the values is logged."""
+    _refuse()
+    if not b.include_values:
+        raise HTTPException(400, "Exporting secret values needs include_values: true.")
+    store = secret_store()
+    values = _values(store)
+    return {"kind": store.kind, "persistent": store.persistent, "count": len(values), "values": values}
 
 
 @router.delete("/{secret_id}")

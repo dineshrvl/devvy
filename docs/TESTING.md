@@ -1,6 +1,6 @@
 # Manual test checklist
 
-Generated from the tool registry by `npm run checklist` in `studio/`. 167 screens.
+Generated from the tool registry by `npm run checklist` in `studio/`. 168 screens.
 Automated tests already run every text and option tool with its sample input, so those
 are the least likely to be broken. This list is ordered by what automation cannot reach.
 
@@ -12,7 +12,7 @@ Build once in `studio/` with `npx vite build && npm run build:runner`, then run 
 They need Chrome or Chromium (`CHROME=<path>` if it is not on the PATH) and Python with the backend requirements plus grpcio-tools and grpcio-reflection.
 `E2E_SHOTS=<folder>` keeps the screenshots and `E2E_HEADED=1` shows the browser. Each prints PASS or FAIL per scenario and exits non-zero on a failure.
 
-## 1. Screens with their own interface (81)
+## 1. Screens with their own interface (82)
 
 These need a person: dragging, drawing, canvases, editors. Nothing else can check them.
 
@@ -37,6 +37,7 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 - [ ] **CSV Chart** — `2 entry points`
 - [ ] **CSV Studio** — `2 entry points`
+- [ ] **Database Studio** — `whole screen`
 - [ ] **JSON Studio** — `6 entry points`
 - [ ] **Smart JSON Diff** — `whole screen`
 - [ ] **JSON Compare** — `whole screen`
@@ -527,18 +528,18 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 
 ### Developer
 
-- [ ] **Case Converter · camelCase** — `camel-case`
-- [ ] **Case Converter · PascalCase** — `pascal-case`
-- [ ] **Case Converter · snake_case** — `snake-case`
-- [ ] **Case Converter · kebab-case** — `kebab-case`
-- [ ] **Case Converter · CONSTANT_CASE** — `constant-case`
-- [ ] **Case Converter · dot.case** — `dot-case`
-- [ ] **Case Converter · path/case** — `path-case`
-- [ ] **Case Converter · Sentence case** — `sentence-case`
-- [ ] **Case Converter · Title Case** — `title-case`
-- [ ] **Case Converter · lowercase** — `lowercase`
-- [ ] **Case Converter · UPPERCASE** — `uppercase`
-- [ ] **Case Converter · URL slug** — `slug-generator`
+- [ ] **Code Case Converter · camelCase** — `camel-case`
+- [ ] **Code Case Converter · PascalCase** — `pascal-case`
+- [ ] **Code Case Converter · snake_case** — `snake-case`
+- [ ] **Code Case Converter · kebab-case** — `kebab-case`
+- [ ] **Code Case Converter · CONSTANT_CASE** — `constant-case`
+- [ ] **Code Case Converter · dot.case** — `dot-case`
+- [ ] **Code Case Converter · path/case** — `path-case`
+- [ ] **Code Case Converter · Sentence case** — `sentence-case`
+- [ ] **Code Case Converter · Title Case** — `title-case`
+- [ ] **Code Case Converter · lowercase** — `lowercase`
+- [ ] **Code Case Converter · UPPERCASE** — `uppercase`
+- [ ] **Code Case Converter · URL slug** — `slug-generator`
 - [ ] **Encode & Decode · Base64 decode** — `base64-decode`
 - [ ] **Encode & Decode · Base32** — `base32-encoder`
 - [ ] **Encode & Decode · Hex encode** — `hex-encoder`

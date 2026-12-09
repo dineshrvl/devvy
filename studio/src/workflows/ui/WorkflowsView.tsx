@@ -20,17 +20,22 @@ import { availableFields, toRecord } from '../runlog';
 import { listVersions, saveRun, type RunRecord, type VersionRecord } from '../storage';
 import { useWorkflows } from '../store';
 import { fromTemplate, TEMPLATES } from '../templates';
+import { BLOCKS, STARTERS } from '../guide';
+import { GROUPS } from '../steps';
 import { AddStep, type PickedStep } from './AddStep';
 import { Canvas, type Selection } from './Canvas';
 import { Inspector } from './Inspector';
 import { RunForm, RunPanel, type PanelTab } from './RunPanel';
 import { SchedulePanel } from './SchedulePanel';
 import { askConfirm } from '~/components/ask';
+import { useHostFullScreen } from '~/platform/host';
 
 const LAST = 'devvy:workflows:last';
+/** Below this width (px) the workflow list is hidden by default. */
+const NARROW = 900;
 let clipboard: Clip | null = null;
 
-export default function WorkflowsView({ tabId }: ToolViewProps) {
+export default function WorkflowsView({ tabId, fullscreen = false }: ToolViewProps) {
   const { list, loaded, load, upsert, remove, openRequest } = useWorkflows();
   const [currentId, setCurrentId] = useState<string | null>(() => { try { return localStorage.getItem(LAST); } catch { return null; } });
   const [listOpen, setListOpen] = useState(true);
@@ -38,6 +43,18 @@ export default function WorkflowsView({ tabId }: ToolViewProps) {
   useEffect(() => { if (openRequest) setCurrentId(openRequest.id); }, [openRequest]);
   useEffect(() => { try { if (currentId) localStorage.setItem(LAST, currentId); } catch { /* ignore */ } }, [currentId]);
   const wf = list.find((w) => w.id === currentId) ?? null;
+  // In a narrow tab the list would leave the canvas no room: it starts hidden there, and opening a
+  // workflow hides it again ("Show workflows" brings it back).
+  const root = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth > 0 && el.clientWidth < NARROW));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => { if (narrow) setListOpen(false); }, [narrow, currentId]);
 
   const create = (w: Workflow) => { upsert(w, { version: true, now: true }); setCurrentId(w.id); };
   const importRef = useRef<HTMLInputElement>(null);
@@ -51,7 +68,7 @@ export default function WorkflowsView({ tabId }: ToolViewProps) {
   };
 
   return (
-    <div className="flex h-full min-h-0">
+    <div ref={root} className="flex h-full min-h-0">
       <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
       {listOpen && (
         <WorkflowList list={list} currentId={currentId} onOpen={setCurrentId} onCreate={create}
@@ -63,7 +80,7 @@ export default function WorkflowsView({ tabId }: ToolViewProps) {
       <div className="relative min-w-0 flex-1">
         {wf ? (
           <ReactFlowProvider>
-            <Editor key={wf.id} wf={wf} tabId={tabId} listOpen={listOpen} onShowList={() => setListOpen(true)} />
+            <Editor key={wf.id} wf={wf} tabId={tabId} fullscreen={fullscreen} listOpen={listOpen} onShowList={() => setListOpen(true)} />
           </ReactFlowProvider>
         ) : (
           <Start loaded={loaded} onCreate={create} onImport={() => importRef.current?.click()} onShowList={listOpen ? undefined : () => setListOpen(true)} />
@@ -118,34 +135,76 @@ function WorkflowList({ list, currentId, onOpen, onCreate, onImport, onClose, on
   );
 }
 
+/**
+ * The empty state (#28): what a workflow is in one sentence, three starters that run here with their
+ * own sample data, one line on each kind of step, and every other template further down.
+ */
 function Start({ loaded, onCreate, onImport, onShowList }: { loaded: boolean; onCreate(w: Workflow): void; onImport(): void; onShowList?: () => void }) {
+  const [allOpen, setAllOpen] = useState(false);
   if (!loaded) return <div className="p-6 text-xs text-fg-subtle">Loading workflows…</div>;
+  const starters = STARTERS.map((s) => ({ ...s, t: TEMPLATES.find((t) => t.id === s.id)! })).filter((s) => s.t);
+  const others = TEMPLATES.filter((t) => !STARTERS.some((s) => s.id === t.id));
   return (
-    <div className="h-full overflow-auto p-6 scroll-thin">
+    <div className="h-full overflow-auto p-6 scroll-thin" data-testid="workflows-start">
       <div className="mx-auto max-w-3xl">
         <h2 className="text-[15px] font-semibold text-fg">Workflows</h2>
-        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-fg-muted">Chain tools, API requests and transforms into a pipeline on a canvas, pass data from step to step, and run it on this device. Start from a template, an empty canvas, or a workflow file someone shared.</p>
-        <div className="mt-4 flex gap-2">
-          <Button variant="primary" onClick={() => onCreate(newWorkflow())}><Icon name="Plus" size={13} />New workflow</Button>
-          <Button onClick={onImport}><Icon name="Upload" size={13} />Import</Button>
+        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-fg-muted">
+          A workflow is a chain of steps on a canvas. Data comes in at an input, each step changes it and passes it along an arrow to the next, and the result comes out at an output. Press <b className="text-fg">Run</b> to see every step's result, one by one.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => onCreate(newWorkflow())}><Icon name="Plus" size={13} />Empty workflow</Button>
+          <Button onClick={onImport}><Icon name="Upload" size={13} />Import a file</Button>
           {onShowList && <Button variant="ghost" onClick={onShowList}><Icon name="PanelLeftOpen" size={13} />Show list</Button>}
         </div>
-        <div className="eyebrow mt-6">Templates</div>
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {TEMPLATES.map((t) => (
-            <button key={t.id} type="button" onClick={() => onCreate(fromTemplate(t))} className="rounded-lg border border-line bg-panel p-3 text-left hover:border-accent/50">
-              <div className="flex items-center gap-2 text-xs font-medium text-fg"><Icon name="LayoutTemplate" size={13} className="text-accent" />{t.name}</div>
-              <div className="mt-1 text-2xs leading-snug text-fg-muted">{t.description}</div>
-              {t.needs && <div className="mt-1 text-2xs text-info">{t.needs}</div>}
+
+        <h3 className="eyebrow mt-6">Start with an example</h3>
+        <p className="mt-1 text-2xs text-fg-subtle">Each one runs on this device with sample data already filled in: open it and press Run.</p>
+        <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3" role="list" aria-label="Starter workflows">
+          {starters.map(({ t, why }) => (
+            <button key={t.id} type="button" role="listitem" onClick={() => onCreate(fromTemplate(t))}
+              className="flex flex-col rounded-lg border border-line bg-panel p-3 text-left hover:border-accent/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent">
+              <span className="flex items-start gap-2 text-xs font-medium text-fg"><Icon name="LayoutTemplate" size={13} className="mt-0.5 shrink-0 text-accent" />{t.name}</span>
+              <span className="mt-1 text-2xs leading-snug text-fg-muted">{why}</span>
+              <span className="mt-2 font-mono text-[10px] leading-snug text-fg-subtle">{t.description}</span>
+              <span className="mt-auto pt-2 text-2xs font-medium text-accent">Open this example →</span>
             </button>
           ))}
         </div>
+
+        <h3 className="eyebrow mt-6">The kinds of step</h3>
+        <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2" aria-label="Kinds of step">
+          {GROUPS.map((g) => (
+            <li key={g.id} className="flex items-start gap-2 text-xs">
+              <Icon name={BLOCKS[g.id].icon} size={13} className="mt-0.5 shrink-0 text-fg-subtle" />
+              <span><b className="font-medium text-fg">{g.label}</b><span className="text-fg-muted">: {BLOCKS[g.id].line}</span></span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-2xs leading-relaxed text-fg-subtle">
+          Connect steps by dragging from an output dot on the right of a step to an input dot on the left of the next. When a step fails, its error shows on the step itself and in the run log.
+        </p>
+
+        <button type="button" onClick={() => setAllOpen(!allOpen)} aria-expanded={allOpen}
+          className="eyebrow mt-6 flex items-center gap-1 hover:text-fg">
+          <Icon name="ChevronRight" size={12} className={cn('transition-transform', allOpen && 'rotate-90')} />More templates ({others.length})
+        </button>
+        {allOpen && (
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {others.map((t) => (
+              <button key={t.id} type="button" onClick={() => onCreate(fromTemplate(t))} className="rounded-lg border border-line bg-panel p-3 text-left hover:border-accent/50">
+                <div className="flex items-center gap-2 text-xs font-medium text-fg"><Icon name="LayoutTemplate" size={13} className="text-accent" />{t.name}</div>
+                <div className="mt-1 text-2xs leading-snug text-fg-muted">{t.description}</div>
+                {t.needs && <div className="mt-1 text-2xs text-info">{t.needs}</div>}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: string; listOpen: boolean; onShowList(): void }) {
+function Editor({ wf, tabId, fullscreen, listOpen, onShowList }: { wf: Workflow; tabId: string; fullscreen: boolean; listOpen: boolean; onShowList(): void }) {
   const upsert = useWorkflows((s) => s.upsert);
   const allWorkflows = useWorkflows((s) => s.list);
   const active = useStore((s) => s.activeTabId === tabId);
@@ -231,11 +290,18 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
       const changed = learned.some(([id, ports]) => JSON.stringify(cur.steps.find((s) => s.id === id)?.learned) !== JSON.stringify(ports));
       if (changed) upsert({ ...cur, steps: cur.steps.map((s) => (r.learned[s.id] ? { ...s, learned: r.learned[s.id] } : s)) });
     }
+    // Bring the step that failed into view, close enough to read the error it shows (#28).
+    const failed = Object.entries(r.steps).find(([, s]) => s.status === 'failed')?.[0];
+    const node = failed ? rf.getNode(failed) : undefined;
+    if (node) {
+      const w = node.measured?.width ?? 240, h = node.measured?.height ?? 120;
+      void rf.setCenter(node.position.x + w / 2, node.position.y + h / 2, { zoom: Math.max(rf.getZoom(), 1), duration: 250 });
+    }
     if (r.status === 'failed' && !Object.values(r.steps).some((s) => s.status !== 'pending')) setPanel('problems');
     else if (r.status === 'done' && Object.keys(r.outputs).length) setPanel('outputs');
     await saveRun(toRecord(r, wfRef.current, inputs, scope.label)).catch(() => undefined);
     setHistoryKey((k) => k + 1);
-  }, [states, upsert]);
+  }, [states, upsert, rf]);
 
   const startRun = () => { if (inputSteps.length) setFormOpen(true); else run({}); };
   const stop = () => ac.current?.abort();
@@ -293,7 +359,29 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
     else if (e.key === 'Escape') { if (sel.steps.length || sel.notes.length) setSel({ steps: [], notes: [] }); else if (path.length) setPath(path.slice(0, -1)); }
   };
   useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+  // Esc that only clears the selection (or leaves a loop body) must not also leave full screen: mark it
+  // before the app's own Esc handler sees it (App.tsx skips an Esc whose default was prevented).
+  const escUsed = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  escUsed.current = (e: KeyboardEvent) => {
+    if (!active || !box.current || box.current.offsetParent === null || document.querySelector('[role="dialog"]')) return false;
+    const t = e.target as HTMLElement;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || !!t.closest?.('.monaco-editor'))) return false;
+    return !!(sel.steps.length || sel.notes.length || path.length);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && escUsed.current(e)) e.preventDefault(); };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, []);
   useEffect(() => () => ac.current?.abort(), []);
+  // Full screen (the app's, or the editor's in VS Code), or the list shown or hidden: fit the canvas to its new size.
+  const hostFull = useHostFullScreen();
+  const sized = useRef(false);
+  useEffect(() => {
+    if (!sized.current) { sized.current = true; return undefined; }
+    const t = setTimeout(() => { void rf.fitView({ padding: 0.15, duration: 200 }); }, 120);
+    return () => clearTimeout(t);
+  }, [fullscreen, hostFull, listOpen, rf]);
 
   // ----- selected step -----
   const selected = sel.steps.length === 1 ? graph.steps.find((s) => s.id === sel.steps[0]) : undefined;
@@ -381,7 +469,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
           </Panel>
           <Handle vertical />
           <Panel id="bottom" order={2} defaultSize={30} minSize={10}>
-            <RunPanel tab={panel} setTab={setPanel} graph={wf} states={states} result={result} issues={issues} workflowId={wf.id} historyKey={historyKey}
+            <RunPanel tab={panel} setTab={setPanel} graph={wf} states={states} result={result} issues={issues} workflowId={wf.id} historyKey={historyKey} busy={busy}
               onSelectStep={(id) => { setPath([]); setSel({ steps: [id], notes: [] }); }}
               onRerun={(r: RunRecord) => run(Object.fromEntries(Object.entries(r.inputs).filter(([, v]) => !(v && typeof v === 'object' && (v as { kind?: string }).kind === 'file-ref') && !Array.isArray(v))))}
               onShowRecord={(r) => { setStates(Object.fromEntries(Object.entries(r.steps).map(([id, s]) => [id, { ...s, status: s.status as StepState['status'] }]))); setResult({ status: r.status, error: r.error, steps: {}, outputs: r.outputs, learned: {}, issues: [], startedAt: r.startedAt, ms: r.ms }); setPanel('log'); }} />
