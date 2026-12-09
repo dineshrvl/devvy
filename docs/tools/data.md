@@ -202,6 +202,18 @@ Checks a CSV file for the faults that make imports fail: rows with too many or t
 2. Read the verdict on the Result tab.
 3. Open the Problems tab for the row number and description of each finding. Row 1 is the first line of the file.
 
+Example:
+
+```
+in:  id,name,email
+1,Ada,ada@example.com
+2,"Linus,linus@example.com
+3,Grace
+out: Verdict  2 problems to fix
+Row 3    Quoted field unterminated
+Row 3    Has 2 fields, expected 3
+```
+
 - Problems to fix: a row with a different number of values from the rest, a quote that is never closed, a column with no name, and a column name used twice.
 - Minor notes, which do not make the file invalid: empty lines, and values with spaces before or after them.
 - The check is about structure only. It does not know what the values should be, so a wrong date or a misspelt name passes.
@@ -467,6 +479,18 @@ Finds the gaps in a CSV file: empty cells and placeholders such as N/A or null. 
 2. To change the data, set Do to "Remove rows with a missing value" or "Fill missing values".
 3. To act on some columns only, name them under "Only these columns".
 
+Example:
+
+```
+in:  id,name,email
+1,Ada,
+2,,linus@example.com
+3,Grace,grace@example.com
+out: name   1 missing (33.3%)
+email  1 missing (33.3%)
+Rows with gaps: 2, complete rows: 1
+```
+
 - Placeholders are matched as whole cell values, ignoring capital letters and surrounding spaces. Edit "Also count as missing" to match your file; a real value of "-" or "none" would otherwise count as missing.
 - In the By column table, "Present" is the number of rows that already had a value in that column, and "Missing" is the number that did not. Both describe the file as it came in.
 - With "Fill missing values", the By column table gains a "Filled by this run" column and the Summary tab gives the total number of cells that were filled.
@@ -603,6 +627,17 @@ Input:
 Search name: `csv-analyzer` · runs on the device · updates as you type
 
 Gives an overview of an unfamiliar CSV file: what kind of data each column holds, how many values are missing or distinct, the range and average of number columns, and the most common values. Use it as a first look before cleaning or importing a file.
+
+Example:
+
+```
+in:  name,age,city
+Ada,36,London
+Linus,,Helsinki
+Grace,85,New York
+out: age  integer, 2 filled, 1 missing, min 36, max 85, mean 60.5
+name, city  text, 3 unique values each
+```
 
 - Type is worked out from the values: integer (whole numbers), number, boolean (true, false, yes, no), date, or text. "mixed" means the column holds several kinds and less than 90% of it is text.
 - Mean, median and standard deviation are given for number columns only. For other columns Min and Max are the first and last values in character order, where capital letters come before lower-case ones.
@@ -1079,9 +1114,20 @@ Search name: `json-validator` · runs on the device · updates as you type
 
 Checks whether text is valid JSON. If it is not, it gives the line and column of the first problem and says what is wrong in plain words. If it is, it reports size, counts and two things that are legal but risky: repeated keys and numbers that will lose digits.
 
+Example:
+
+```
+in:  {"name": "Devvy", "tags": ["a", "b",]}
+out: Result  Not valid JSON: there is a comma before this closing bracket. Remove the trailing comma
+Line    1
+Column  37
+Repaired  {"name": "Devvy", "tags": ["a", "b"]}, laid out over several lines
+```
+
 - Only the first syntax error is reported. Fix it and the next one, if any, appears.
 - This checks syntax against the JSON standard. It does not check the data against a JSON Schema.
 - "Numbers that lose precision" lists integers above 9007199254740991 and decimals with more than 17 significant digits. Most parsers round these.
+- When the text is not valid but the damage is of a common kind (trailing commas, comments, single quotes, unquoted keys, Python True/None, a missing closing bracket or quote, a Markdown code fence), a Repaired tab gives a corrected copy and Fixes lists what was changed. Check it before use: a repair is a best guess.
 
 Input:
 
@@ -2142,6 +2188,17 @@ Search name: `yaml-validator` · runs on the device · updates as you type
 
 Checks that YAML can be parsed. If not, it shows the line and column of the first problem. If it can, it reports how many documents, keys and values the file holds.
 
+Example:
+
+```
+in:  name: Devvy
+  version: 2
+tags: [a, b
+out: Result  Not valid YAML: bad indentation of a mapping entry
+Line    2
+Column  10
+```
+
 - Only the first error is reported.
 - A key that appears twice in the same mapping is reported as an error.
 - Tabs used for indentation are a common cause of errors: YAML allows only spaces. The result says so when that is the problem.
@@ -2187,6 +2244,15 @@ Input:
 Search name: `xml-validator` · runs on the device · updates as you type
 
 Checks that XML is well-formed: every tag is closed and correctly nested, attribute values are quoted, and there is a single root element. Reports the line and column of the first problem.
+
+Example:
+
+```
+in:  <note><to>Ada</to><from>Linus</note>
+out: Result  Not well-formed: expected closing tag 'from' (opened in line 1, col 19) instead of closing tag 'note'.
+Line    1
+Column  30
+```
 
 - The document is not checked against a DTD or an XSD schema, so it cannot tell you whether the right elements are present.
 - Only the first error is reported.

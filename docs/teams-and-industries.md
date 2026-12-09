@@ -144,7 +144,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 > Privileged documents should never touch a stranger’s server, yet redacting, comparing and stamping them usually means an upload.
 
 - **Redact names, numbers and patterns from a PDF, for real**: PDF Security and Size: Search and redact (`pdf-search-redact`), PDF Studio (`pdf-workspace`)
-- **Compare two drafts of a contract**: Word Tools: Compare two documents (`docx-compare`), PDF Inspect: Compare (`pdf-compare`), Text Diff (`text-compare`)
+- **Compare two drafts of a contract**: Word Tools: Compare two documents (`docx-compare`), PDF Inspect: Compare (`pdf-compare`), Diff (`diff-tool`)
 - **Clean a document before it goes out: changes, comments and metadata**: Word Tools: Accept or reject all changes (`docx-accept-changes`), Word Tools: Remove comments (`docx-remove-comments`), Word Tools: Remove personal metadata (`docx-remove-metadata`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`)
 - **Bates-number and stamp a production set**: PDF Page Layout: Bates numbering (`pdf-bates`), PDF Page Layout: Header and footer (`pdf-header-footer`), PDF Organise: Merge (`pdf-merge`)
 - **Sign with a certificate and verify signatures**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`)
