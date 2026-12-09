@@ -16,7 +16,7 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
 | Favourites | Star in each tool's header, or right-click a tool > **Add to Favorites**. Both stay in step, and the **Favorites** group at the top of the Tools view lists them |
 | Recent tools | **Recent** group in the Tools view; also first in Search Tools |
 | Collections (API requests, gRPC steps) | **Collections** view in the Devvy sidebar, group **API requests**, and **Devvy: Open Collection…**. Click a request to open it in the API Client, or a gRPC step in the gRPC Tester. Saving in a tab updates the view |
-| Collections (saved tabs of any tool) | **Collections** view in the Devvy sidebar: one row per collection, with its folders and saved items. Click an item to open its tool in a tab with the saved state (a new tab when the tool is already open, so nothing you are working on is overwritten). **New Collection…** is in the view's title bar; right-click a collection, folder or item for **New Folder…**, **Rename…**, **Delete…** (asks first) and **Save Tab to Collection…**. **Devvy: Save Tab to Collection…** (tab right-click, the tab's `…` menu, command palette) saves the Devvy tab in front; a tab opened from an item can update it instead. The same collections show in Devvy Studio's Collections pane, and a change in either shows in the other at once |
+| Collections (saved tabs of any tool) | **Collections** view in the Devvy sidebar: one row per collection, with its folders and saved items. Click an item to open its tool in a tab with the saved state (a new tab when the tool is already open, so nothing you are working on is overwritten; the tab that already shows the item comes to the front, also after **Reload Window**). Items saved from your own tools (My Tools) open the same way. **New Collection…** is in the view's title bar; right-click a collection, folder or item for **New Folder…**, **Rename…**, **Delete…** (asks first) and **Save Tab to Collection…**. **Devvy: Save Tab to Collection…** (tab right-click, the tab's `…` menu, command palette; on the Devvy Studio tab too, where it saves Studio's active tab) saves the Devvy tab in front; a tab opened from an item can update it instead. The same collections show in Devvy Studio's Collections pane, and a change in either shows in the other at once |
 | Request history | In the API Client (its History list), as in the app |
 | Environments and variables | The `{x}` button in a tool's header, or **Devvy: Settings: Environments and Variables**. The environment picker is in the tool header when there is more than one |
 | Settings (theme, licence, tool packs, backend) | Gear in the tool header, or **Devvy: Settings**. VS Code settings: `devvy.theme`, `devvy.backendUrl`, `devvy.selectionResult` |
@@ -47,7 +47,10 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
   shared with the desktop app, which keeps its collections in the engine.
 - **Which tabs can be saved to a collection**: the tools on the standard workbench (their mode, inputs and
   options; secret options such as keys and tokens, and chosen files, are left out) and the screens carried
-  over from Devvy v1. Tools with a screen of their own (Calculator, Clocks, Mock API and others) keep their
-  state inside that screen, so there is nothing for the collection to save yet; saving says so.
+  over from Devvy v1, and these screens of their own: Mock API (the mock being edited, which opens as a
+  new mock), Cron Helper (expression, syntax, time zone), Scientific Calculator (entry line, angle unit,
+  history, variables and graph) and Clocks and Timers (the clock on show and the settings of each clock,
+  not a running stopwatch or the time left). Other tools with a screen of their own keep their state
+  inside that screen, so there is nothing for the collection to save yet; saving says so.
 - **Renaming or duplicating from a tab's right-click menu** acts on the active Devvy tab. VS Code does not
   tell extensions which webview tab was right-clicked. Click the tab first.

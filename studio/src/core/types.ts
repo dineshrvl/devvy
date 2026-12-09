@@ -95,6 +95,8 @@ export interface Tool {
   modes?: Mode[];
   /** A custom screen. Used instead of the standard workbench. */
   view?: () => Promise<{ default: ComponentType<ToolViewProps> }>;
+  /** The custom screen publishes its state and restores it (state/screenState.ts), so its tabs can be saved to a collection. */
+  savesState?: boolean;
   /** Extra search entries for custom screens. */
   aliases?: { id: string; name: string; keywords?: string[] }[];
   needsBackend?: boolean;

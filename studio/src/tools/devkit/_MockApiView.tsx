@@ -7,6 +7,7 @@ import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText } from '~/lib/util';
 import { engineDownHint } from '~/platform/host';
 import { ReportButton } from '~/components/ReportButton';
+import { screenStart, useScreenState } from '~/state/screenState';
 import {
   CONTENT_KINDS, DEFAULT_HOSTED_EXPIRY, EXAMPLE, HOSTED_EXPIRY, LIMITS, METHODS,
   bodyWarning, curlFor, draftProblems, exampleUrl, expiryFromChoice, findEndpoint, headersToText, hosted, isPast, loadHosted, local,
@@ -27,6 +28,31 @@ interface Editing {
 const METHOD_TONE: Record<string, string> = { GET: 'text-accent', POST: 'text-warn', PUT: 'text-info', PATCH: 'text-info', DELETE: 'text-danger' };
 const areaCls = cn(inputCls, 'h-auto min-h-[88px] py-1.5 font-mono leading-relaxed scroll-thin');
 const blank = (where: Where): Editing => ({ key: null, where, draft: { name: 'My mock', endpoints: [newEndpoint()] }, enabled: true, expiry: where === 'hosted' ? DEFAULT_HOSTED_EXPIRY : '' });
+
+const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
+const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+/**
+ * The mock a tab opened from a saved item (or a copy of a tab) starts editing: the saved definition, as a
+ * new mock (Create or Publish makes it run). Undefined when there is none.
+ */
+function editFromSaved(raw: Record<string, unknown> | undefined, localAvailable: boolean): Editing | undefined {
+  const m = raw?.mock as Record<string, unknown> | undefined;
+  if (!m || typeof m !== 'object' || !Array.isArray(m.endpoints)) return undefined;
+  const where: Where = m.where === 'hosted' || !localAvailable ? 'hosted' : 'local';
+  const endpoints = m.endpoints.filter((e): e is Record<string, unknown> => !!e && typeof e === 'object').map((e) => {
+    const d = newEndpoint();
+    const headers = e.headers && typeof e.headers === 'object' && !Array.isArray(e.headers)
+      ? Object.fromEntries(Object.entries(e.headers as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {};
+    return {
+      method: (METHODS as readonly string[]).includes(e.method as string) ? e.method as MockMethod : d.method,
+      path: str(e.path, d.path), status: num(e.status, d.status),
+      content_type: CONTENT_KINDS.some((k) => k.value === e.content_type) ? e.content_type as ContentKind : d.content_type,
+      headers, body: str(e.body, ''), delay_ms: num(e.delay_ms, 0), note: str(e.note, ''),
+    };
+  });
+  return { key: null, where, draft: { name: str(m.name, 'My mock'), endpoints }, enabled: m.enabled !== false, expiry: where === 'hosted' ? DEFAULT_HOSTED_EXPIRY : '' };
+}
 
 function Field({ label, children, className, hint }: { label: string; children: React.ReactNode; className?: string; hint?: React.ReactNode }) {
   return <label className={cn('block min-w-0', className)}><div className="mb-1 text-xs text-fg-muted">{label}</div>{children}{hint && <div className="mt-1 text-2xs text-fg-subtle">{hint}</div>}</label>;
@@ -121,14 +147,16 @@ function TryIt({ base, endpoints }: { base: string; endpoints: MockEndpoint[] })
   );
 }
 
-export default function MockApiView(_: ToolViewProps) {
+export default function MockApiView({ tabId }: ToolViewProps) {
   const backendUp = useStore((st) => st.backendUp);
   const localAvailable = !HOSTED && backendUp !== false;
   const [locals, setLocals] = useState<LocalMock[]>([]);
   const [localError, setLocalError] = useState('');
   const [shared, setShared] = useState<HostedMock[]>(() => loadHosted());
-  const [edit, setEdit] = useState<Editing | null>(null);
-  const [open, setOpen] = useState<number>(0);
+  const [edit, setEdit] = useState<Editing | null>(() => editFromSaved(screenStart(tabId), localAvailable) ?? null);
+  const [open, setOpen] = useState<number>(() => (edit ? -1 : 0));
+  // What a tab saves to a collection: the mock being edited (its definition; where it runs is set again on Create).
+  useScreenState(tabId, edit ? { mock: { name: edit.draft.name, where: edit.where, enabled: edit.enabled, endpoints: edit.draft.endpoints } } : {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');

@@ -13,23 +13,24 @@ import { hostConfig, hostTool, inHost, isDocumentView, isToolView, post, request
 import { openSavedItem, startHostSync, syncIncoming } from './hostSync';
 import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabState';
 import { saveBlock, savedItemOf, tabFromItem, tabSaveData } from '~/collections/tabs';
+import { currentScreenState, seedScreenState, type ScreenState } from '~/state/screenState';
 import { collectionsChanged, type SavedItem } from '~/collections/store';
 
 /** What a duplicated tool tab starts from: a copy of the tab it was made from, under a new id. */
-export interface TabSeed { tab: Tab; legacy: LegacyTab | null }
+export interface TabSeed { tab: Tab; legacy: LegacyTab | null; screen?: ScreenState }
 
 /**
  * A copy of `tab` for another editor tab, under `id`: the same mode and values, without secret option
  * values (they stay in memory with the tab they were typed in), and the legacy screen's state without
- * its secrets (legacy/tabState.ts).
+ * its secrets (legacy/tabState.ts), as is the state a screen of its own published (state/screenState.ts).
  */
-export function tabSeed(tab: Tab, legacy: LegacyTab | null, id: string): TabSeed {
+export function tabSeed(tab: Tab, legacy: LegacyTab | null, id: string, screen?: ScreenState): TabSeed {
   const values: Tab['values'] = {};
   for (const [modeId, v] of Object.entries(tab.values ?? {})) {
     const secret = secretOptionIds(modeId);
     values[modeId] = { input: { ...(v.input ?? {}) }, opt: Object.fromEntries(Object.entries(v.opt ?? {}).filter(([k]) => !secret.has(k))) };
   }
-  return { tab: { ...structuredClone({ ...tab, values: {} }), id, values: structuredClone(values) }, legacy: legacy ? { ...structuredClone(legacy), tabId: id } : null };
+  return { tab: { ...structuredClone({ ...tab, values: {} }), id, values: structuredClone(values) }, legacy: legacy ? { ...structuredClone(legacy), tabId: id } : null, ...(screen ? { screen: structuredClone(screen) } : {}) };
 }
 
 /** The seed in this page's config, if it is a tab of `toolId`. */
@@ -38,7 +39,8 @@ export function readSeed(seed: unknown, toolId: string): TabSeed | undefined {
   const t = s?.tab;
   if (!t || typeof t !== 'object' || typeof t.id !== 'string' || t.toolId !== toolId || !t.values || typeof t.values !== 'object') return undefined;
   const legacy = s!.legacy && typeof s!.legacy === 'object' && s!.legacy.tabId === t.id ? s!.legacy : null;
-  return { tab: t as Tab, legacy };
+  const screen = s!.screen && typeof s!.screen === 'object' && !Array.isArray(s!.screen) ? s!.screen : undefined;
+  return { tab: t as Tab, legacy, ...(screen ? { screen } : {}) };
 }
 
 const newTabId = () => Math.random().toString(36).slice(2, 10);
@@ -113,6 +115,7 @@ export function initToolView() {
   if (seed) {
     mine.push(seed.tab);
     if (seed.legacy) seedLegacyTab(seed.legacy);
+    if (seed.screen) seedScreenState(seed.tab.id, seed.screen);
   }
   useStore.setState({ tabs: mine, activeTabId: mine[0]?.id ?? null, fullscreen: false, paletteOpen: false });
   if (own && !mine.length) st.openEntry(hostTool()!, { newTab: true });
@@ -179,7 +182,7 @@ export function connectHost() {
     snapshot: () => {
       const st = useStore.getState();
       const tab = st.tabs.find((t) => t.id === st.activeTabId) ?? st.tabs[0];
-      return tab ? tabSeed(tab, currentLegacyTab(tab.id), newTabId()) : null;
+      return tab ? tabSeed(tab, currentLegacyTab(tab.id), newTabId(), currentScreenState(tab.id)) : null;
     },
     appCollections: () => { collectionsChanged(); },
     tabData: () => activeTabData(),

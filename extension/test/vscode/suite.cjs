@@ -307,6 +307,83 @@ exports.run = async function run() {
     return text.slice(0, 80).replace(/\s+/g, ' ');
   });
 
+  await test('a screen of its own (Cron Helper) is saved to a collection, and its tab still shows the item after Reload Window', async () => {
+    const tree = api.collectionsTree();
+    const colId = await vscode.commands.executeCommand('devvy.newAppCollection', 'Reload collection');
+    const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === colId);
+    await vscode.commands.executeCommand('devvy.openTool', 'cron-studio');
+    const host = api.tool('cron-studio');
+    await host.whenReady();
+    await until('the cron screen', async () => /Next runs/i.test(await host.probe()), 30000);
+    const itemId = await vscode.commands.executeCommand('devvy.saveTabToCollection', col, 'Reload me');
+    assert.ok(typeof itemId === 'string', `saved: ${itemId}`);
+    const item = api.appCollections().getItem(itemId);
+    assert.strictEqual(item.tool_id, 'cron-studio');
+    assert.strictEqual(item.tool_data.format, 'devvy.screen');
+    assert.ok(typeof item.tool_data.state.expr === 'string' && item.tool_data.state.expr, JSON.stringify(item.tool_data));
+    // The tab keeps the link in its webview state, which is what VS Code hands back after Reload Window.
+    const state = await until('the saved item in the tab\'s state', async () => {
+      const st = JSON.parse(((await host.selfTest())['tab state'] || 'ok {}').replace(/^ok /, ''));
+      return st.savedItemId === itemId ? st : false;
+    }, 20000);
+    const key = api.toolTabs().find((t) => t.key === 'cron-studio').key;
+    await vscode.commands.executeCommand('devvy.openTool', 'cron-studio');
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    await until('the tool tab closed', async () => !api.toolTabs().some((t) => t.key === key), 10000);
+    const revived = api.reviveToolTab(state);
+    assert.strictEqual(revived, key);
+    const count = api.toolTabs().length;
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.openAppCollectionItem', itemId), key, 'opening the item shows the restored tab');
+    assert.strictEqual(api.toolTabs().length, count, 'no second tab');
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.deleteAppCollectionNode', col, true), true);
+    return `${item.tool_data.state.expr}; restored as ${revived}`;
+  });
+
+  await test('a saved item of one of the user\'s own tools (My Tools) is named in the sidebar and opens in a tool tab', async () => {
+    const tree = api.collectionsTree();
+    const colId = await vscode.commands.executeCommand('devvy.newAppCollection', 'My Tools collection');
+    const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === colId);
+    const item = await api.appCollections().createItem({ name: 'Slug it', description: '', tool_id: 'my-smk001', tool_data: { format: 'devvy.tab', version: 1, modeId: 'my-smk001', values: {} }, collection_id: colId, folder_id: null });
+    const row = () => tree.getTreeItem(tree.getChildren(col).find((n) => n.kind === 'appItem' && n.item.id === item.id));
+    assert.match(row().tooltip, /which this version does not have/);
+    // What a Devvy view shares when the user adds a tool in My Tools.
+    api.myTools().noteShared('devvy-studio-v2', JSON.stringify({ state: { userTools: [{ id: 'my-smk001', kind: 'script', name: 'Smoke slugify', code: 'return input.toLowerCase()', options: [], inputLanguage: 'plaintext', outputLanguage: 'plaintext', description: '' }] }, version: 1 }));
+    assert.strictEqual(row().description, 'Smoke slugify');
+    assert.match(row().tooltip, /Opens in Smoke slugify/);
+    const key = await vscode.commands.executeCommand('devvy.openAppCollectionItem', item.id);
+    assert.strictEqual(key, 'my-smk001');
+    assert.ok(api.toolTabs().some((t) => t.key === key && t.title === 'Slug it'), JSON.stringify(api.toolTabs()));
+    await api.toolTab(key).whenReady();
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.deleteAppCollectionNode', col, true), true);
+    return key;
+  });
+
+  await test('Save Tab to Collection is on the Devvy Studio tab\'s menu and saves Studio\'s active tab', async () => {
+    const menus = ext.packageJSON.contributes.menus;
+    for (const m of ['editor/title', 'editor/title/context']) {
+      const entry = menus[m].find((x) => x.command === 'devvy.saveTabToCollection');
+      assert.ok(entry && /'devvy\.studio'/.test(entry.when) && /'devvy\.tool'/.test(entry.when), `${m}: ${entry && entry.when}`);
+    }
+    const tree = api.collectionsTree();
+    const colId = await vscode.commands.executeCommand('devvy.newAppCollection', 'Studio collection');
+    const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === colId);
+    await vscode.commands.executeCommand('devvy.openStudio');
+    const host = api.panel();
+    await host.whenReady();
+    host.open({ slug: 'calculator' });
+    await until('the calculator in Devvy Studio', async () => /Radians/.test(await host.probe()), 30000);
+    await vscode.commands.executeCommand('devvy.openStudio');
+    const itemId = await vscode.commands.executeCommand('devvy.saveTabToCollection', col, 'From Studio');
+    assert.ok(typeof itemId === 'string', `saved: ${itemId}`);
+    const item = api.appCollections().getItem(itemId);
+    assert.strictEqual(item.tool_id, 'calculator');
+    assert.ok(item.tool_data.state && typeof item.tool_data.state.degrees === 'boolean', JSON.stringify(item.tool_data));
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.deleteAppCollectionNode', col, true), true);
+    return item.name;
+  });
+
   await test('saved data is kept in the Devvy data folder (survives an uninstall)', async () => {
     const file = path.join(process.env.DEVVY_DATA_DIR, 'vscode-saved-data.json');
     const text = await until('the saved request in the data folder', async () => {

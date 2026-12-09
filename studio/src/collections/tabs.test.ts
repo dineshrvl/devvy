@@ -10,7 +10,7 @@ const legacyIds = new Set(LEGACY_SCREENS.map((s) => s.id));
 /** A workbench tool (modes, no screen of its own) with a secret option, and one without. */
 const withSecret = allTools().find((t) => !t.view && t.modes?.some((m) => secretOptionIds(m.id).size))!;
 const plain = allTools().find((t) => !t.view && t.modes?.length && t.modes.every((m) => !secretOptionIds(m.id).size))!;
-const ownScreen = allTools().find((t) => t.view && !legacyIds.has(t.id))!;
+const ownScreen = allTools().find((t) => t.view && !t.savesState && !legacyIds.has(t.id))!;
 
 describe('saving tabs of any tool to a collection', () => {
   it('saves a workbench tool\'s mode and values, without secret option values, and opens them again', () => {

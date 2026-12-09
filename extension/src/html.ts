@@ -85,17 +85,23 @@ window.__DEVVY_HOST__ = ${js(config)};
   window.acquireVsCodeApi = function () { return api; };
   ${config.tool ? `
   // What this tool tab shows, which of its tabs it is and the name it was given, for restoring it
-  // after a restart (extension: ToolPanel.revive). Renaming it later sends the new name (tabState).
+  // after a restart (extension: ToolPanel.revive), with the saved item of a collection it shows. Renaming it
+  // or saving it to another item later sends the change (tabState).
   try {
     var st0 = api.getState() || {}; st0.tool = ${js(config.tool)};
     ${config.instance ? `st0.instance = ${js(config.instance)};` : 'delete st0.instance;'}
     ${config.title ? `st0.title = ${js(config.title)};` : ''}
+    ${config.savedItemId ? `st0.savedItemId = ${js(config.savedItemId)};` : 'delete st0.savedItemId;'}
     api.setState(st0);
   } catch (e) {}
   window.addEventListener('message', function (ev) {
     var m = ev.data;
     if (!m || m.type !== 'tabState') return;
-    try { var st = api.getState() || {}; if (typeof m.title === 'string' && m.title) st.title = m.title; else delete st.title; api.setState(st); } catch (e) {}
+    try {
+      var st = api.getState() || {};
+      ['title', 'savedItemId'].forEach(function (f) { if (!(f in m)) return; if (typeof m[f] === 'string' && m[f]) st[f] = m[f]; else delete st[f]; });
+      api.setState(st);
+    } catch (e) {}
   });
   ` : ''}  ${persist ? `
   try {

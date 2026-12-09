@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Make a fake API to build or test against: endpoints with a method, a path such as /users/:id, a status, headers, a JSON, text, XML or CSV body and an optional delay. Serve it on this computer through the Devvy backend, or publish it as a shareable link that expires after the time you choose.',
   keywords: ['mock', 'mock api', 'mock server', 'fake api', 'stub', 'stub server', 'sandbox', 'json server', 'mockoon', 'wiremock', 'beeceptor', 'prototype', 'endpoint', 'rest', 'expiry'],
   view: () => import('./_MockApiView'),
+  savesState: true,
   help: {
     summary: 'Make a fake API that answers the way you define, so a front end, a test or a demo can run before the real API exists. A mock is a list of endpoints. Each endpoint answers one method and path with the status, headers and body you give it. Run it on this computer, or publish it as a link anyone can call until it expires.',
     steps: [

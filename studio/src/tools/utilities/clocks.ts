@@ -25,6 +25,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_ClocksView'),
+  savesState: true,
   aliases: [
     { id: 'stopwatch', name: 'Stopwatch', keywords: ['laps', 'lap timer', 'chronometer'] },
     { id: 'timer', name: 'Timer', keywords: ['alarm', 'egg timer', 'minutes', 'kitchen timer'] },

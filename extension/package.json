@@ -135,7 +135,7 @@
         { "command": "devvy.renameTab", "group": "1_devvy@1", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
-        { "command": "devvy.saveTabToCollection", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool'" }
+        { "command": "devvy.saveTabToCollection", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
       ],
       "editor/title": [
         { "command": "devvy.toggleFullScreen", "group": "navigation@90", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
@@ -143,7 +143,7 @@
         { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
         { "command": "devvy.toggleZenMode", "group": "1_devvy@4", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
-        { "command": "devvy.saveTabToCollection", "group": "1_devvy@5", "when": "activeWebviewPanelId == 'devvy.tool'" }
+        { "command": "devvy.saveTabToCollection", "group": "1_devvy@5", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" }
       ],
       "view/title": [
         { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },

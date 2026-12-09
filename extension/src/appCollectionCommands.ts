@@ -6,10 +6,8 @@
 import * as vscode from 'vscode';
 import { slugForSavedTool, folderPath, type AppCollections, type AppCollectionsData } from './appCollections';
 import type { CollectionNode, CollectionsTree } from './collectionsTree';
-import { ToolPanel } from './toolPanel';
+import { ToolPanel, targetFor } from './toolPanel';
 import { StudioPanel } from './panel';
-import { loadCore } from './core';
-import { tabTarget } from './browse';
 import type { AppHost } from './appHost';
 
 /** A row of the view, or an id given to the command. */
@@ -25,11 +23,11 @@ const placeOf = (arg: Arg): Place | undefined => {
   return undefined;
 };
 
-/** The tool tab a saved item's tool opens in, if this version has it. */
+/** The tool tab a saved item's tool opens in, if this version has it (or it is one of the user's own tools). */
 export function savedToolTarget(toolId: string) {
   if (!toolId || toolId.startsWith('@')) return undefined;
   const slug = slugForSavedTool(toolId);
-  const target = tabTarget(loadCore().entries(), slug);
+  const target = targetFor(slug);
   return target ? { slug, target } : undefined;
 }
 
