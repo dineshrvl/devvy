@@ -1,6 +1,6 @@
 # Text
 
-15 screens, 72 tools. [Back to the index](README.md)
+15 screens, 73 tools. [Back to the index](README.md)
 
 - [Case Converter](#case-converter)
 - [Clean and Replace](#clean-and-replace)
@@ -186,44 +186,85 @@ Input:
 
 Search name: `text-redactor` · runs on the device · updates as you type
 
-Hides private details in a text before you share it: email addresses, phone numbers, payment card numbers, IP addresses and anything else you list. Use it on logs, support tickets and screenshots of text.
+Hides private details in a text or log file before you share it: email addresses, phone numbers, card numbers, IBANs, national ID numbers from many countries, API keys, tokens and passwords, and anything else you list. Use it on logs, support tickets and exports.
 
-1. Paste the text.
-2. Choose what to hide. Add names, account numbers or other words under "Also redact", one per line.
+1. Paste the text, or choose a log file (large files are read in slices on this device).
+2. Choose what to hide, and how: a label, a numbered placeholder that stays the same for the same value, or a mask that keeps the last digits.
 3. Read the whole result before sharing it. The Summary tab counts what was hidden, not what was missed.
 
 Example:
 
 ```
-in:  Contact Ada at ada.lovelace@example.com or +1 (415) 555-0132.
-Card on file: 4111 1111 1111 1111, server 192.168.10.24.
-out: Contact Ada at [EMAIL] or [PHONE].
-Card on file: [CARD], server [IP].
+in:  user=ada@example.com key=AKIAIOSFODNN7EXAMPLE Aadhaar 2341 2341 2346
+out: user=<EMAIL_1> key=<AWS_KEY_1> Aadhaar <AADHAAR_1>
 ```
 
-The name "Ada" is not hidden. Add it under "Also redact".
+With "A numbered placeholder". The same address gets the same placeholder everywhere in the text, so you can still follow who did what.
 
-- Matching is by pattern only. Names, postal addresses, dates of birth, national ID numbers and passwords are not recognised unless you list them.
-- Phone numbers are found in common formats with 7 to 15 digits. Other grouped numbers of that length can be hidden as phone numbers too.
-- Only IPv4 addresses (four numbers separated by dots) are found. IPv6 addresses are not.
-- Words under "Also redact" are matched anywhere, ignoring capital letters, including inside longer words. For a pattern, write a regular expression between slashes, for example /ID-\d+/.
-- "Solid blocks" keeps the length and spacing of what was hidden, which can give away its size. A label hides the length as well.
-- The original text is not changed or stored. Keep it safe, because redaction here cannot be undone from the result.
+- Matching is by pattern. Names and postal addresses are not recognised unless you list them under "Also redact".
+- Card numbers must pass the Luhn check and have a length their network uses. IBANs must pass the MOD 97 check. National ID numbers must pass their country's check digit where one is published, or match its exact format where none is (US SSN, UK National Insurance number, India PAN, Korea, UAE).
+- National ID formats: India (Aadhaar, PAN), United States (SSN, ITIN), United Kingdom (National Insurance, NHS), Canada (SIN), Brazil (CPF, CNPJ), South Africa, Singapore (NRIC, FIN), Spain (DNI, NIE), Italy (codice fiscale), Netherlands (BSN), Belgium, France (NIR), Poland (PESEL), Sweden, Finland, Germany (Steuer-ID), Portugal (NIF), Ireland (PPS), Norway, China, Japan (My Number), South Korea, Mexico (CURP), Chile (RUT), Argentina (CUIT), Israel, Türkiye and the UAE.
+- Secrets: private key blocks, JSON Web Tokens, AWS access keys (and secret keys next to their setting name), Google Cloud API keys and OAuth secrets, Azure storage keys, SAS signatures and Entra client secrets, GitHub, GitLab, Slack and Stripe tokens, Slack webhooks, Bearer tokens, passwords in links and values of settings such as password=, api_key= and token=.
+- "Random-looking strings" also hides long mixed strings that no rule names, such as unknown API keys. It can hide IDs that are not secret; hex strings such as hashes and commit ids are left alone.
+- Phone numbers are found in common formats with 7 to 15 digits. Other grouped numbers of that length can be hidden as phone numbers too. Only IPv4 addresses are found.
+- Words under "Also redact" are matched anywhere, ignoring capital letters. For a pattern, write a regular expression between slashes, for example /ID-\d+/.
+- "Solid blocks" and "Mask" keep the length and spacing of what was hidden, which can give away its size. A label or placeholder hides the length as well.
+- Nothing is uploaded. The original is not changed or stored, and redaction cannot be undone from the result.
 
 Input:
 
 - Text: text. Type, paste, drop a file or open one.
+- Or a log or text file: one file (.log, .txt, .text, .out, .csv, .tsv, .json, .jsonl, .ndjson, .xml, .yaml, .yml, .env, .ini, .conf, .cfg, .properties, .md, .sql, .har, text/*). Drop, browse or paste.
 
 | Option | What it does | Default |
 |---|---|---|
 | Email addresses | On or off | On |
 | Phone numbers | On or off | On |
 | Card numbers | Only numbers that pass the card checksum. On or off | On |
+| IBANs | Only account numbers that pass the IBAN check. On or off | On |
+| National ID numbers | Only numbers that pass the country's check digit or format rules. "All countries" skips bare 9 and 10 digit numbers (Canada SIN, Netherlands BSN, UK NHS number and others), which look like any other number: choose the country to find those. One of: None, All countries (distinctive formats), Argentina, Belgium, Brazil, Canada, Chile, China, Finland, France, Germany, India, Ireland, Israel, Italy, Japan, Mexico, Netherlands, Norway, Poland, Portugal, Singapore, South Africa, South Korea, Spain, Sweden, Türkiye, United Arab Emirates, United Kingdom, United States | All countries (distinctive formats) |
+| Secrets, keys and tokens | API keys, tokens, private keys and passwords in settings and links. On or off | On |
+| Random-looking strings | Long mixed strings no rule names, such as unknown keys. Can hide harmless IDs too. On or off | Off |
 | IP addresses | On or off | On |
 | Links | On or off | Off |
 | Also redact | Text. Accepts {{variables}}. |  |
-| Replace with | One of: A label such as [EMAIL], Solid blocks, My own text | A label such as [EMAIL] |
+| Replace with | One of: A label such as [EMAIL], A numbered placeholder such as <EMAIL_1>, Mask, keeping the last digits, Solid blocks, My own text | A label such as [EMAIL] |
+| Keep last | Letters and digits left visible at the end: 4 gives •••• •••• 2346. Spaces and dashes stay where they are. Number, from 0 to 12 (characters) | 4 characters |
+| Keep first | Card numbers are often shown with the first 6 and last 4 (the PCI DSS limit). Number, from 0 to 12 (characters) | 0 characters |
+| Mask character | Text. Accepts {{variables}}. | • |
 | My text | Text. Accepts {{variables}}. | [REDACTED] |
+| List the placeholders and what they replace | A separate tab, for your own use: do not share it with the redacted text. On or off | Off |
+
+### Find secrets and tokens
+
+Search name: `secret-scanner` · runs on the device · updates as you type
+
+Scans a text, config file or log for secrets before it is shared or committed: API keys, tokens, private keys and passwords, and optionally personal data. Lists each one with its line number and a masked preview, and gives a redacted copy.
+
+1. Paste the text or choose a file.
+2. Read the Found tab: each row is one secret, with its line.
+3. Rotate any real key that was found: removing it from a file does not make it safe if it was already shared.
+
+Example:
+
+```
+in:  aws_access_key_id = AKIAIOSFODNN7EXAMPLE
+out: Line 1, AWS access key ID, AKIA••••••••••••MPLE
+```
+
+- The rules are the same as in Redact private details. A rule needs a recognisable shape, so keys without one are only found with "Random-looking strings" on.
+- Values are masked in the list so the list itself can be shared. Up to 5,000 findings are listed; the counts include all of them.
+- Nothing is uploaded.
+
+Input:
+
+- Text: text. Type, paste, drop a file or open one.
+- Or a log or text file: one file (.log, .txt, .text, .out, .csv, .tsv, .json, .jsonl, .ndjson, .xml, .yaml, .yml, .env, .ini, .conf, .cfg, .properties, .md, .sql, .har, text/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Random-looking strings | Long mixed strings no rule names. Can list harmless IDs too. On or off | On |
+| Personal data too | Email addresses, card numbers, IBANs and national ID numbers. On or off | Off |
 
 ## Encrypt Text
 

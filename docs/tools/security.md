@@ -1,8 +1,9 @@
 # Security
 
-8 screens, 24 tools. [Back to the index](README.md)
+9 screens, 28 tools. [Back to the index](README.md)
 
 - [Hash Generator](#hash-generator)
+- [ID and Card Checker](#id-and-card-checker)
 - [JWT](#jwt)
 - [JWT Inspector](#jwt-inspector)
 - [Key and Secret Generators](#key-and-secret-generators)
@@ -77,6 +78,109 @@ Input:
 | Output | How the hash is written: lower-case hex (the usual form), upper-case hex, or Base64. One of: hex, HEX, Base64 | hex |
 | Algorithms | The file is read once in 4 MB pieces, so files of many gigabytes work without filling memory. One of: Common (MD5, SHA-1, SHA-2, SHA3-256, CRC32), All 14 | Common (MD5, SHA-1, SHA-2, SHA3-256, CRC32) |
 | Expected checksum | Hex (any case) or Base64, whatever Output is set to. Compared with every digest. A whole sha256sum line (checksum then file name) also works. Text. Accepts {{variables}}. |  |
+
+## ID and Card Checker
+
+Check card numbers (Luhn and network) and national ID numbers from many countries, and mask card, account and ID numbers so only the last digits show.
+
+### Check card numbers
+
+Search name: `card-number-checker` · runs on the device · updates as you type
+
+Checks payment card numbers: the Luhn check digit, the card network from the first digits (Visa, Mastercard, American Express, RuPay, Discover, JCB, UnionPay, Diners Club, Mir, Maestro, Verve) and whether the length suits that network. Use it to catch typing mistakes before a number goes into a form or a file.
+
+1. Paste card numbers, one per line. Spaces and dashes are fine.
+2. Read the Valid column; the Problem column says what is wrong.
+
+Example:
+
+```
+in:  4111 1111 1111 1111
+out: Visa, 16 digits, Luhn passes: valid. Shown as 411111••••••1111.
+```
+
+- A valid number is one that could exist. It does not mean the card is real, active or has funds: only the issuer can say that.
+- Numbers are shown with the first 6 and last 4 digits, the most PCI DSS allows on screen, unless "Show full numbers" is on.
+- Networks are told apart by their published number ranges. Co-branded cards (RuPay with JCB, Discover with UnionPay) are named after the range they fall in.
+- Nothing is uploaded or stored.
+
+Input:
+
+- Card numbers, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Show full numbers | On or off | Off |
+
+### Check national ID numbers
+
+Search name: `national-id-checker` · runs on the device · updates as you type
+
+Checks national ID and tax numbers from 28 countries against their published rules: the check digit where one is published, and the exact format otherwise. Leave the type on "Any country" to find which formats a number fits, or pick one to see why a number fails.
+
+1. Paste numbers, one per line. Spaces, dots and dashes are fine.
+2. Pick the ID type, or leave "Any country".
+3. The Formats tab lists every supported type, its rule and where the rule comes from.
+
+Example:
+
+```
+in:  2341 2341 2346
+out: India, Aadhaar number: valid (check digit verified). Shown masked as ••••••••2346.
+```
+
+- A valid number is one that could have been issued. It does not mean it was issued, or to whom.
+- Some formats have no published check digit (US SSN and ITIN, UK National Insurance number, India PAN, South Korea since 2020, UAE): only the format is checked, so many mistyped numbers still look valid.
+- With "Any country" a short number can fit several formats (9 digits can be a Canadian SIN and a Dutch BSN); each one it fits is listed.
+- Left out because no public rule could be confirmed: Australia TFN and Medicare, Saudi national ID and Iqama, Nigeria NIN, Indonesia NIK, Philippines, passport numbers and driving licences.
+- Numbers are shown masked unless "Show full numbers" is on. Nothing is uploaded or stored.
+
+Input:
+
+- ID numbers, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| ID type | One of: Any country (find the type), Argentina: CUIT / CUIL, Belgium: National register number, Brazil: CPF, Brazil: CNPJ (company number), Canada: Social Insurance Number (SIN), Chile: RUT / RUN, China: Resident identity card number, Finland: Personal identity code (HETU), France: Social security number (NIR), Germany: Tax ID (Steuer-ID), India: Aadhaar number, India: PAN (Permanent Account Number), Ireland: PPS number, Israel: Identity number (Teudat Zehut), Italy: Codice fiscale, Japan: Individual Number (My Number), Mexico: CURP, Netherlands: BSN (citizen service number), Norway: Fødselsnummer, Poland: PESEL, Portugal: NIF (tax number), Singapore: NRIC or FIN, South Africa: ID number, South Korea: Resident registration number, Spain: DNI, Spain: NIE (foreigner number), Sweden: Personnummer, Türkiye: T.C. Kimlik No, United Arab Emirates: Emirates ID number, United Kingdom: National Insurance number, United Kingdom: NHS number, United States: Social Security number (SSN), United States: Individual Taxpayer Identification Number (ITIN) | Any country (find the type) |
+| Show full numbers | On or off | Off |
+
+### Mask card, account and ID numbers
+
+Search name: `mask-account-numbers` · runs on the device · updates as you type
+
+Masks card numbers, IBANs, national ID numbers and other account numbers in a text so only the last few characters show, the way banks and UIDAI's masked Aadhaar show them: XXXX XXXX 2346. Use it before sharing statements, tickets or exports.
+
+1. Paste the text or choose a file.
+2. Choose a preset: the last 4, the first 6 and last 4 (cards), or your own counts.
+3. Check the result: only numbers that pass their checks are masked, except under "Other long numbers".
+
+Example:
+
+```
+in:  Card: 4111 1111 1111 1111, Aadhaar: 2341 2341 2346
+out: Card: XXXX XXXX XXXX 1111, Aadhaar: XXXX XXXX 2346
+```
+
+- Spaces and dashes stay where they were, so a masked number keeps its familiar shape.
+- Short values are never shown in full: at least half of the characters are always hidden.
+- "Other long numbers" masks any run of 8 or more digits (account numbers, policy numbers). It does not check them, so dates written without separators and order numbers are masked too.
+- For names, emails and phone numbers as well, use Redact private details. Nothing is uploaded.
+
+Input:
+
+- Text: text. Type, paste, drop a file or open one.
+- Or a log or text file: one file (.log, .txt, .text, .out, .csv, .tsv, .json, .jsonl, .ndjson, .xml, .yaml, .yml, .env, .ini, .conf, .cfg, .properties, .md, .sql, .har, text/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Show | One of: The last 4 (masked Aadhaar, SSN, accounts), The first 6 and last 4 (cards, PCI DSS), The last 2, Nothing, My own counts | The last 4 (masked Aadhaar, SSN, accounts) |
+| Keep first | Number, from 0 to 12 | 0 |
+| Keep last | Number, from 0 to 12 | 4 |
+| Mask character | Text. Accepts {{variables}}. | X |
+| Card numbers | On or off | On |
+| IBANs | On or off | On |
+| National ID numbers | One of: None, All countries (distinctive formats), Argentina, Belgium, Brazil, Canada, Chile, China, Finland, France, Germany, India, Ireland, Israel, Italy, Japan, Mexico, Netherlands, Norway, Poland, Portugal, Singapore, South Africa, South Korea, Spain, Sweden, Türkiye, United Arab Emirates, United Kingdom, United States | All countries (distinctive formats) |
+| Other long numbers | Any run of 8 or more digits, checked or not. On or off | Off |
 
 ## JWT
 

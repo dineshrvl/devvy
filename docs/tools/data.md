@@ -1,7 +1,8 @@
 # Data
 
-20 screens, 66 tools. [Back to the index](README.md)
+21 screens, 67 tools. [Back to the index](README.md)
 
+- [Anonymise Columns](#anonymise-columns)
 - [Code Compare](#code-compare)
 - [CSV Chart](#csv-chart)
 - [CSV Studio](#csv-studio)
@@ -22,6 +23,59 @@
 - [SQL](#sql)
 - [Statistics](#statistics)
 - [YAML & XML](#yaml--xml)
+
+## Anonymise Columns
+
+Anonymise or pseudonymise a CSV or Excel file column by column: salted hash, mask, made-up values, date shift, age bands, ZIP3 and postcode prefixes, and small-count suppression, with a preview before you export.
+
+Search name: `anonymise-columns` · runs on the device · updates as you type
+
+Makes a copy of a table that is safer to share: each column is kept, removed, hashed, masked, replaced with made-up values, date-shifted or generalised, as you choose. Preview the result, then download it as CSV or Excel. Use it before sending patient, staff or customer data to a colleague, a vendor or a public release.
+
+1. Paste a CSV or choose a CSV or Excel file.
+2. Read the Rules tab: it suggests a method for every column from its name. Copy the rules into Rules and change what you need, one "column: method" per line.
+3. Set a salt if you will anonymise more files the same way: the same salt gives the same hashes, pseudonyms are per run.
+4. Check the Preview and the Summary warnings, then download the file.
+
+Example:
+
+```
+in:  name: pseudonym
+email: hash
+date_of_birth: year
+age: band 10 90
+zip: zip3
+admitted: shift
+out: Ada Lovelace → Alex Adeyemi, ada@example.com → 3f9a…, 1985-12-10 → 1985, 39 → 30-39, 02139 → 021, 2024-03-01 → 2023-11-17
+```
+
+- Methods: keep (leave the column as it is); drop (remove the column); clear (empty every cell); hash (salted SHA-256: the same value always gives the same code with the same salt); mask F L (hide all but the first F and last L letters and digits (mask 0 4)); pseudonym (a made-up value, the same for the same input in this run (names, emails, IDs)); shift (move dates by a random number of days per person, so intervals stay true); band W [TOP] (numbers into bands of W (30-39); TOP and above become one band (band 10 90 gives 90+)); prefix N (keep the first N letters and digits (postcode, phone area)); zip3 (US ZIP code to its first 3 digits, and 000 for the 17 sparsely populated areas HIPAA names); outward (UK postcode to its outward code (SW1A 1AA to SW1A)); month (dates to year and month (2024-03)); year (dates to the year (2024)); round N (numbers to the nearest N (round 1000)); suppress K (counts from 1 to K-1 become <K (small-cell suppression)).
+- Hash is SHA-256 of the salt followed by the value, cut to the length you choose. Keep the salt private: anyone who has it can test guesses such as a list of email addresses. With the Salt box empty, a random salt for this session is used and shown in the summary.
+- Date shift moves all the dates of one person by the same number of days (up to the limit, either way), so lengths of stay and intervals stay true. Choose the person column; without one, the whole table moves together.
+- The k-anonymity check groups rows by the columns you list (after the changes) and reports groups smaller than k, where a person could be picked out. It can blank those values or drop those rows.
+- This helps with GDPR pseudonymisation and HIPAA Safe Harbor style de-identification, but it does not decide whether data is anonymous: free-text columns, rare values and other files can still identify people. Pseudonymised data is still personal data under GDPR.
+- Nothing is uploaded. The key file of pseudonyms, if you ask for it, can undo the pseudonyms: keep it apart from the data.
+
+Input:
+
+- CSV: text (csv). Type, paste, drop a file or open one.
+- Or a CSV or Excel file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Rules | One "column: method" per line. A column is its name or its number from 1. Columns not listed are kept as they are. Text. Accepts {{variables}}. |  |
+| Salt | Used by hash and date shift. The same salt gives the same results on another run or file. Text. Accepts {{variables}}. |  |
+| Hash length | Number, from 8 to 64 (characters) | 16 characters |
+| Person column (for date shift) | Rows with the same value here have their dates moved by the same number of days. Text. Accepts {{variables}}. |  |
+| Largest date shift | Number, from 1 to 3650 (days) | 365 days |
+| Dates with slashes are | Dates written 2024-12-31 are always read correctly. One of: Day first (31/12/2024), Month first (12/31/2024) | Day first (31/12/2024) |
+| Mask character | Text. Accepts {{variables}}. | * |
+| k-anonymity check on | Columns that could identify someone in combination (quasi-identifiers), separated by commas. Text. Accepts {{variables}}. |  |
+| Smallest group (k) | Number, from 2 to 100 | 5 |
+| Rows in smaller groups | One of: Only report them, Blank those columns (*), Remove the rows | Only report them |
+| Sheet | For Excel files: the sheet name or its number from 1. Text. Accepts {{variables}}. |  |
+| Download as | One of: Same as the input, CSV, Excel (.xlsx), CSV and Excel | Same as the input |
+| Also download the pseudonym key | Original value and its pseudonym, per column. Anyone with it can undo the pseudonyms. On or off | Off |
 
 ## Code Compare
 
