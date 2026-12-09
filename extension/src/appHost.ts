@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { buildPage, makeNonce } from './html';
 import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
 import { engine } from './engine';
+import { editorInfo, openExternalUrl } from './report';
 import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
@@ -84,7 +85,7 @@ export class AppHost implements vscode.Disposable {
       appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),
       cspSource: this.webview.cspSource,
       nonce: makeNonce(),
-      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme, ...(this.extra?.() ?? {}) },
+      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme, editor: editorInfo(), ...(this.extra?.() ?? {}) },
       // The full app and tool tabs keep their state across reloads and restarts; a document editor reopens its file.
       persist: this.view !== 'document',
     });
@@ -290,7 +291,7 @@ export class AppHost implements vscode.Disposable {
       case 'openExternal': {
         const url = String(params.url || '');
         if (!/^https:\/\//i.test(url)) throw new Error('Only https links can be opened.');
-        return vscode.env.openExternal(vscode.Uri.parse(url));
+        return openExternalUrl(url);
       }
       case 'openTool': {
         // A tool linked to another one: it opens in an editor tab of its own.
