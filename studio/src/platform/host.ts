@@ -196,8 +196,11 @@ function interceptDownloads() {
 
 // ---- theme ----
 
+/** devvy.theme as changed after the page loaded (the extension sends it); else the page's config. */
+let themeSetting: HostConfig['theme'];
+
 export function editorTheme(): 'light' | 'dark' {
-  const forced = hostConfig()?.theme;
+  const forced = themeSetting ?? hostConfig()?.theme;
   if (forced === 'light' || forced === 'dark') return forced;
   const c = document.body.classList;
   return c.contains('vscode-light') || c.contains('vscode-high-contrast-light') ? 'light' : 'dark';
@@ -300,7 +303,12 @@ export function startHost(handlers: HostHandlers) {
         );
         return;
       }
-      case 'theme': handlers.theme(msg.theme === 'light' ? 'light' : 'dark'); return;
+      case 'theme': {
+        // devvy.theme changed in the editor's settings: follow it now, without reopening the view.
+        if (msg.setting === 'auto' || msg.setting === 'light' || msg.setting === 'dark') { themeSetting = msg.setting; handlers.theme(editorTheme()); return; }
+        handlers.theme(msg.theme === 'light' ? 'light' : 'dark');
+        return;
+      }
       case 'shared': if (typeof msg.name === 'string' && typeof msg.value === 'string') handlers.shared?.(msg.name, msg.value); return;
       case 'favorites': if (Array.isArray(msg.list)) handlers.favorites?.(msg.list.filter((x: unknown) => typeof x === 'string')); return;
       case 'collection': handlers.collection?.(msg.collection); return;
@@ -334,9 +342,8 @@ export function startHost(handlers: HostHandlers) {
   });
 
   // The editor swaps body classes when its theme changes.
-  if (!hostConfig()?.theme || hostConfig()?.theme === 'auto') {
-    new MutationObserver(() => handlers.theme(editorTheme())).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  }
+  // Watched whatever devvy.theme says now: it can change to "auto" while the view is open (editorTheme keeps a forced one).
+  new MutationObserver(() => handlers.theme(editorTheme())).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   handlers.theme(editorTheme());
   post({ type: 'ready' });
 }

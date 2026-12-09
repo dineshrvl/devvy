@@ -244,7 +244,7 @@
         "devvy.backendUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8001",
-          "description": "Address of your own Devvy backend. Leave it at the default and Devvy finds or sets up its engine on this computer by itself (shared with the desktop app when it is running). Media, OCR, Office to PDF and desktop tools need it; everything else runs without it. Reopen Devvy views after changing it."
+          "description": "Address of your own Devvy backend. Leave it at the default and Devvy finds or sets up its engine on this computer by itself (shared with the desktop app when it is running). Media, OCR, Office to PDF and desktop tools need it; everything else runs without it. The Devvy panel and tool tabs switch to a new address at once; files open in a Devvy editor use it when reopened."
         },
         "devvy.checkBackend": {
           "type": "boolean",
