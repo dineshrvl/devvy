@@ -14,7 +14,7 @@ pub fn run() {
     // in an earlier session, and saves it again whenever a dialog adds a file.
     .plugin(tauri_plugin_persisted_scope::init())
     .invoke_handler(tauri::generate_handler![
-      engine::engine_connection, engine::engine_status, engine::engine_restart,
+      engine::engine_connection, engine::engine_status, engine::engine_restart, engine::engine_stop,
       tray::background_settings, tray::set_background_settings
     ])
     .setup(|app| {
