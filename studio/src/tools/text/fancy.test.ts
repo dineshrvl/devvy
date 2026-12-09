@@ -66,6 +66,16 @@ describe('lorem ipsum', () => {
     expect(lorem({ unit: 'sentences', count: 5 })[0].match(/\./g)).toHaveLength(5);
     expect(lorem({ unit: 'list', count: 4 })).toHaveLength(4);
   });
+  it('makes text of an exact number of characters', () => {
+    for (const count of [1, 2, 10, 56, 57, 58, 160, 255, 1000]) {
+      for (const classic of [true, false]) {
+        const [t] = lorem({ unit: 'characters', count, classic, random: seededRandom(`c${count}`) });
+        expect(t, `${count}`).toHaveLength(count);
+        if (count > 1) expect(t).toMatch(/[^\s,]\.$/);
+      }
+    }
+    expect(lorem({ unit: 'characters', count: 11, classic: true })[0]).toBe('Lorem ipsu.');
+  });
   it('repeats for the same seed and formats output', () => {
     const a = lorem({ unit: 'paragraphs', count: 2, random: seededRandom('s') });
     expect(a).toEqual(lorem({ unit: 'paragraphs', count: 2, random: seededRandom('s') }));

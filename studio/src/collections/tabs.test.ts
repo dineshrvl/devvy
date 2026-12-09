@@ -38,6 +38,15 @@ describe('saving tabs of any tool to a collection', () => {
     expect(made.tab.values).toEqual({});
   });
 
+  it('opens items saved from screens later merged into another one, in the mode they came from', () => {
+    for (const [old, tool, modeId] of [['jwt-inspect', 'jwt-tools', 'jwt-inspect'], ['case-converter', 'case-tools', 'case-converter']]) {
+      expect(screenForItem(old)).toBe(tool);
+      const made = tabFromItem({ id: `m-${old}`, name: 'Old', tool_id: old, tool_data: { format: TAB_FORMAT, version: 1, modeId, values: { [modeId]: { input: { src: 'abc' }, opt: {} } } }, collection_id: 'c', folder_id: null }, `tm-${old}`)!;
+      expect(made.tab).toMatchObject({ toolId: tool, modeId });
+      expect(made.tab.values[modeId].input).toEqual({ src: 'abc' });
+    }
+  });
+
   it('says why a tool with a screen of its own cannot be saved', () => {
     expect(ownScreen).toBeTruthy();
     expect(saveBlock(ownScreen.id)).toMatch(/keeps its state inside its own screen/);

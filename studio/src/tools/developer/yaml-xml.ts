@@ -141,6 +141,7 @@ export default defineTool({
     { id: 'yaml-validator', name: 'Validate YAML',
       help: {
         summary: 'Checks that YAML can be parsed. If not, it shows the line and column of the first problem. If it can, it reports how many documents, keys and values the file holds.',
+        example: { input: 'name: Devvy\n  version: 2\ntags: [a, b', output: 'Result  Not valid YAML: bad indentation of a mapping entry\nLine    2\nColumn  10' },
         notes: [
           'Only the first error is reported.',
           'A key that appears twice in the same mapping is reported as an error.',
@@ -195,6 +196,7 @@ export default defineTool({
     { id: 'xml-validator', name: 'Validate XML',
       help: {
         summary: 'Checks that XML is well-formed: every tag is closed and correctly nested, attribute values are quoted, and there is a single root element. Reports the line and column of the first problem.',
+        example: { input: '<note><to>Ada</to><from>Linus</note>', output: "Result  Not well-formed: expected closing tag 'from' (opened in line 1, col 19) instead of closing tag 'note'.\nLine    1\nColumn  30" },
         notes: [
           'The document is not checked against a DTD or an XSD schema, so it cannot tell you whether the right elements are present.',
           'Only the first error is reported.',

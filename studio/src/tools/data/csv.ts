@@ -52,6 +52,7 @@ export default defineTool({
     { id: 'csv-validator', name: 'Validate', inputs: src, keywords: ['check', 'lint', 'errors'], options: [inDelim, headerOpt],
       help: {
         summary: 'Checks a CSV file for the faults that make imports fail: rows with too many or too few values, broken quotes, and missing or repeated column names. Use it before loading a file into a database, a spreadsheet or another system.',
+        example: { input: 'id,name,email\n1,Ada,ada@example.com\n2,"Linus,linus@example.com\n3,Grace', output: 'Verdict  2 problems to fix\nRow 3    Quoted field unterminated\nRow 3    Has 2 fields, expected 3' },
         steps: [
           'Paste the CSV or choose a file.',
           'Read the verdict on the Result tab.',
@@ -175,6 +176,7 @@ export default defineTool({
     { id: 'csv-missing', name: 'Missing values', inputs: src, keywords: ['empty cells', 'null', 'blank', 'fill'],
       help: {
         summary: 'Finds the gaps in a CSV file: empty cells and placeholders such as N/A or null. It can report them, remove the rows that have them, or fill them with a value of your choice.',
+        example: { input: 'id,name,email\n1,Ada,\n2,,linus@example.com\n3,Grace,grace@example.com', output: 'name   1 missing (33.3%)\nemail  1 missing (33.3%)\nRows with gaps: 2, complete rows: 1' },
         steps: [
           'Paste the CSV or choose a file. The report shows how many values each column lacks and which rows have gaps.',
           'To change the data, set Do to "Remove rows with a missing value" or "Fill missing values".',
@@ -258,6 +260,7 @@ export default defineTool({
     { id: 'csv-analyzer', name: 'Analyse columns', inputs: src, keywords: ['profile', 'summary', 'statistics', 'data types', 'describe'],
       help: {
         summary: 'Gives an overview of an unfamiliar CSV file: what kind of data each column holds, how many values are missing or distinct, the range and average of number columns, and the most common values. Use it as a first look before cleaning or importing a file.',
+        example: { input: 'name,age,city\nAda,36,London\nLinus,,Helsinki\nGrace,85,New York', output: 'age  integer, 2 filled, 1 missing, min 36, max 85, mean 60.5\nname, city  text, 3 unique values each' },
         notes: [
           'Type is worked out from the values: integer (whole numbers), number, boolean (true, false, yes, no), date, or text. "mixed" means the column holds several kinds and less than 90% of it is text.',
           'Mean, median and standard deviation are given for number columns only. For other columns Min and Max are the first and last values in character order, where capital letters come before lower-case ones.',

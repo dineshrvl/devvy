@@ -1,5 +1,6 @@
 import { defineTool, Idle } from '~/core/types';
 import { fromBase64 } from './_random';
+import { jwtInspectMode } from '~/tools/security/jwt';
 
 export interface DecodedJwt { header: Record<string, any>; payload: Record<string, any>; signature: string; signingInput: string }
 
@@ -138,12 +139,13 @@ const ALG_CHOICES = ['HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'PS25
 
 export default defineTool({
   id: 'jwt-tools', name: 'JWT', category: 'security', icon: 'KeyRound',
-  description: 'Decode, check and sign JSON Web Tokens on this device. Signatures are checked with a shared secret, a PEM key or certificate, a JWK, or a JWKS key set; HS, RS, PS, ES and EdDSA algorithms are supported.',
-  keywords: ['json web token', 'bearer', 'jws'],
+  description: 'Decode, check, review and sign JSON Web Tokens on this device. The security review flags expired, unsigned and weakly signed tokens. Signatures are checked with a shared secret, a PEM key or certificate, a JWK, or a JWKS key set; HS, RS, PS, ES and EdDSA algorithms are supported.',
+  keywords: ['json web token', 'bearer', 'jws', 'jwt inspector', 'jwt security'],
   modes: [
     { id: 'jwt-decoder', name: 'Decode',
       help: {
         summary: 'A JWT (JSON Web Token) is the long three-part string, separated by dots, that many sites and APIs use to prove who you are after sign-in. This decodes one so you can read what it claims (who it is for, when it expires) and, if you supply the key, checks whether its signature is genuine.',
+        example: { input: 'The sample token (signed with the sample secret)', output: 'Status     Valid, expires 2100-01-01\nSignature  Not checked (add a secret or public key)\nAlgorithm  HS256\nSubject    1234567890', note: 'Enter the sample secret shown under the Secret option to see "Signature is valid".' },
         steps: [
           'Paste the token. A leading "Bearer " and any line breaks are ignored.',
           'Read Summary for the expiry status, algorithm and standard claims. Payload and Header show the full JSON.',
@@ -192,9 +194,11 @@ export default defineTool({
           { title: 'Signature', output: { kind: 'kv', rows: [{ label: 'Base64URL', value: d.signature || '(empty)' }, { label: 'Hex', value: d.signature ? Array.from(fromBase64(d.signature), (x) => x.toString(16).padStart(2, '0')).join('') : '' }, { label: 'Signed text', value: d.signingInput }] } },
         ] };
       } },
+    jwtInspectMode,
     { id: 'jwt-generator', name: 'Sign',
       help: {
         summary: 'Creates a signed JWT (JSON Web Token) from a JSON payload, for testing an API or a login flow.',
+        example: { input: '{"sub": "1234567890", "name": "Ada Lovelace", "role": "admin"}  with HS256 and a secret', output: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIi...\nExpiry  Valid, expires in 59m 59s', note: 'iat and exp are added from the options; the Authorization header is shown ready to copy.' },
         steps: [
           'Write the payload as a JSON object, for example {"sub": "123", "role": "admin"}.',
           'Choose the algorithm. HS256 uses one shared secret. The RS, PS, ES and EdDSA families need a private key, which you can make in Key and Secret Generators.',

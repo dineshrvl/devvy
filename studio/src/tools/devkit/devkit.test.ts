@@ -7,8 +7,8 @@ import { generatePair, makeSecret, opensshPrivateKey, opensshPublicKey, pem, ssh
 import { checkCode, cleanSecret, parseUri, secretError, totpAt, totpUri, type TotpConfig } from './_totp';
 import { parseCurl, parseHeaderLines, shellSplit, toAxios, toCurl, toFetch, toHttpie, toPython } from './_http';
 import { requestFromOptions } from './request-code';
-import { filterRows, mimeLookup } from './reference';
-import { HTTP_STATUS, HTTP_HEADERS, GIT_COMMANDS } from './_refdata';
+import { mimeLookup } from '../developer/_mime';
+import { HTTP_STATUS, HTTP_HEADERS } from './_refdata';
 import { branchName, conventionalCommit, gitignore, parseGithubUrl } from './git';
 import { compressIPv6, expandIPv6, formatIPv4, ipScope, ipv6Network, ipv6Scope, parseAnyIPv4, parseCidr, parseIPv4, parseIPv6, parseMode, prefixOfMask, rangeToCidrs, splitCidr, subnet } from './network';
 import { bumps, compareVersions, parseVersion, rangeInfo } from './semver';
@@ -248,13 +248,6 @@ describe('reference', () => {
     expect(new Set(HTTP_STATUS.map((s) => s[0])).size).toBe(HTTP_STATUS.length);
     expect(HTTP_STATUS.find((s) => s[0] === 404)?.[1]).toBe('Not Found');
     expect(new Set(HTTP_HEADERS.map((h) => h[0])).size).toBe(HTTP_HEADERS.length);
-    expect(new Set(GIT_COMMANDS.map((g) => g[1])).size).toBe(GIT_COMMANDS.length);
-  });
-  it('filters rows by every word', () => {
-    const rows = [['a', 'Too Many Requests'], ['b', 'Not Found']];
-    expect(filterRows(rows, 'many TOO')).toEqual([rows[0]]);
-    expect(filterRows(rows, '  ')).toBe(rows);
-    expect(filterRows(rows, 'zzz')).toEqual([]);
   });
   it('looks up MIME types', async () => {
     expect((await mimeLookup('png'))[0].type).toBe('image/png');

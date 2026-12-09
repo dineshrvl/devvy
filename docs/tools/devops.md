@@ -1,6 +1,6 @@
 # DevOps
 
-16 screens, 45 tools. [Back to the index](README.md)
+16 screens, 46 tools. [Back to the index](README.md)
 
 - [Code Executor](#code-executor)
 - [Connections](#connections)
@@ -58,6 +58,8 @@ The one place where you enter the addresses and credentials of the outside servi
 - Test sends one read-only request (for an LLM it lists models and sends no prompt). For most types it goes straight from the app with an 8-second limit, so it can fail because of CORS even though the screen itself works through the backend. The S3 test goes through the backend and needs it running.
 - Export writes devvy-connections.json without typed secrets ({{variable}} references are kept). Import replaces all saved connections of each type found in the file and leaves other types alone.
 - Connections are saved on this device and are shared by every tab.
+
+Also found by searching for: AI Assistant (`ai-assistant`).
 
 ## Cron Manager
 

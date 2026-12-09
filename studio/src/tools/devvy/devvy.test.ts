@@ -44,7 +44,6 @@ describe('devvy v1 screens', () => {
     expect(cat('markdown-visualizer')).toBe('text');
     expect(cat('ssl-cert-generator')).toBe('security');
     expect(cat('repayment-calculator')).toBe('utilities');
-    expect(cat('ai-assistant')).toBe('developer');
   });
 
   it('marks backend use as it really is', () => {
@@ -84,7 +83,8 @@ describe('devvy v1 screens', () => {
     expect(screenForSavedTool('repayment-calculator')).toBe('repayment-calculator');
     expect(screenForSavedTool('json-beautifier')).toBeUndefined();
     expect(savableLegacyId('markdown-visualizer')).toBe('markdown-preview');
-    expect(savableLegacyId('ai-assistant')).toBeUndefined();
+    expect(savableLegacyId('devvy-connections')).toBeUndefined();
+    expect(findEntry('ai-assistant')?.tool.id).toBe('devvy-connections');
     expect(savableLegacyId('json')).toBeUndefined();
     for (const s of LEGACY_SCREENS) expect(findEntry(screenForSavedTool(s.legacyId)!)?.tool.id).toBe(s.id);
   });

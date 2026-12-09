@@ -33,7 +33,6 @@ export const LEGACY_SCREENS: LegacyScreen[] = [
   { id: 'markdown-visualizer', legacyId: 'markdown-preview' },
   { id: 'ssl-cert-generator', legacyId: 'ssl-cert-generator' },
   { id: 'repayment-calculator', legacyId: 'repayment-calculator' },
-  { id: 'ai-assistant', legacyId: 'ai-assistant' },
   { id: 'devvy-connections', legacyId: 'devvy-connections' },
 ];
 
@@ -41,7 +40,7 @@ export const LEGACY_SCREENS: LegacyScreen[] = [
 const V1_ALIASES: Record<string, string> = { 'api-tester': 'rest-api-tester' };
 
 /** Screens whose tab state is worth saving to a collection. */
-const NOT_SAVABLE = new Set(['ai-assistant', 'devvy-connections']);
+const NOT_SAVABLE = new Set(['devvy-connections']);
 
 const byScreen = new Map(LEGACY_SCREENS.map((s) => [s.id, s]));
 const byLegacy = new Map(LEGACY_SCREENS.map((s) => [s.legacyId, s]));

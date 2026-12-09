@@ -348,12 +348,19 @@ export const useStore = create<State>()(
  * Client's 'api-client' in the API Client) opens the screen that took it over. A function
  * declaration, hoisted like systemDark: hydration runs while the store is created.
  */
-function movedTab(t: Tab): Tab {
+export function movedTab(t: Tab): Tab {
   let e: ReturnType<typeof findEntry>;
   try { e = findEntry(t.toolId); } catch { return t; }
-  if (!e || e.mode || e.tool.id === t.toolId) return t;
-  return { ...t, toolId: e.tool.id, modeId: e.tool.modes?.[0]?.id, entry: t.toolId, values: {} };
+  if (!e || e.tool.id === t.toolId) return t;
+  // A screen whose modes moved into another one keeps its mode and what was typed (values are kept per mode id).
+  const mode = e.tool.modes?.find((m) => m.id === t.modeId) ?? e.mode;
+  if (mode) return { ...t, toolId: e.tool.id, modeId: mode.id };
+  // Otherwise open the screen that took it over, at the mode's alias when the mode has one there.
+  const lands = (slug?: string) => !!slug && slug !== t.toolId && safeFind(slug)?.tool.id === e.tool.id;
+  const entry = lands(t.entry) ? t.entry : lands(t.modeId) ? t.modeId : t.toolId;
+  return { ...t, toolId: e.tool.id, modeId: e.tool.modes?.[0]?.id, entry, values: {} };
 }
+function safeFind(slug: string) { try { return findEntry(slug); } catch { return undefined; } }
 
 /** The screen a slug belongs to (a function declaration: used while the store is created). */
 function toolIdOf(slug: string): string {

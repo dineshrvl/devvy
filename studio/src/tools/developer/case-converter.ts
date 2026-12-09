@@ -1,4 +1,5 @@
 import { defineTool, Idle, type HelpDoc, type Mode, type OptionSpec } from '~/core/types';
+import { allCasesMode } from '~/tools/text/case';
 
 /** Split any identifier or phrase into words: fooBar, foo_bar, foo-bar, "Foo Bar", XMLHttpRequest, version2Beta. */
 export function words(s: string): string[] {
@@ -49,10 +50,11 @@ export const ident = (id: string, name: string, example: string, fn: (s: string)
 });
 
 export default defineTool({
-  id: 'case-tools', name: 'Code Case Converter', category: 'developer', icon: 'CaseSensitive',
-  description: 'Convert text between camelCase, snake_case, kebab-case, Title Case and other styles, or make a URL slug.',
-  keywords: ['case', 'case converter', 'naming', 'convert case', 'rename', 'identifier', 'variable name'],
+  id: 'case-tools', name: 'Case Converter', category: 'developer', icon: 'CaseSensitive',
+  description: 'See text in every case at once, or convert it to one: camelCase, snake_case, kebab-case, Title Case, Sentence case, UPPER and lower case, or a URL slug.',
+  keywords: ['case', 'case converter', 'naming', 'convert case', 'rename', 'identifier', 'variable name', 'uppercase', 'lowercase', 'title case', 'capitalise'],
   modes: [
+    allCasesMode,
     ident('camel-case', 'camelCase', 'userProfileImage', camelCase, ['lower camel'],
       {
         summary: 'Joins the words with no separator, first word lower case and each later word capitalised. The usual style for variable and function names in JavaScript and Java.',
@@ -145,12 +147,14 @@ export default defineTool({
     { id: 'lowercase', name: 'lowercase',
       help: {
         summary: 'Changes every letter to lower case. Digits, punctuation and line breaks are left as they are.',
+        example: { input: 'Hello World, NASA', output: 'hello world, nasa' },
       },
       keywords: ['lower case', 'small letters'], inputs: input(PROSE),
       run: ({ input: i }) => ({ kind: 'code', value: text(i.src).toLowerCase() }) },
     { id: 'uppercase', name: 'UPPERCASE',
       help: {
         summary: 'Changes every letter to upper case. Digits, punctuation and line breaks are left as they are.',
+        example: { input: 'Hello World, nasa', output: 'HELLO WORLD, NASA' },
         notes: [
           'Some letters grow when upper-cased: the German "ß" becomes "SS".',
         ],

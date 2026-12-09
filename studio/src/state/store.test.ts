@@ -1,6 +1,6 @@
 /** What the app's saved state leaves out: values of secret options (keys, passwords, tokens). */
 import { afterEach, describe, expect, it } from 'vitest';
-import { secretOptionIds, useStore } from './store';
+import { movedTab, secretOptionIds, useStore } from './store';
 
 afterEach(() => { localStorage.clear(); });
 
@@ -38,5 +38,25 @@ describe('recent tools', () => {
     s.openEntry('jwt-generator');
     s.openEntry('csv-grid'); // CSV Studio itself
     expect(useStore.getState().recents).toEqual(['csv-grid', 'jwt-generator', 'jwt-decoder']);
+  });
+});
+
+describe('saved tabs of retired screens', () => {
+  it('opens Cheatsheets at the sheet that replaced a Developer Reference mode', () => {
+    const t = movedTab({ id: 'a', toolId: 'dev-reference', modeId: 'mime-lookup', values: { 'mime-lookup': { input: {}, opt: { q: 'png' } } } });
+    expect(t).toMatchObject({ id: 'a', toolId: 'cheatsheets', entry: 'mime-lookup', values: {} });
+    expect(movedTab({ id: 'b', toolId: 'dev-reference', values: {} })).toMatchObject({ toolId: 'cheatsheets', entry: 'dev-reference' });
+  });
+  it('moves tabs of screens merged into another one, keeping the mode and what was typed', () => {
+    const values = { 'jwt-inspect': { input: { src: 'eyJ.x.y' }, opt: { weak: true } } };
+    expect(movedTab({ id: 'j', toolId: 'jwt-inspect', modeId: 'jwt-inspect', values })).toEqual({ id: 'j', toolId: 'jwt-tools', modeId: 'jwt-inspect', values });
+    expect(movedTab({ id: 'k', toolId: 'case-converter', modeId: 'case-converter', values: {} })).toMatchObject({ toolId: 'case-tools', modeId: 'case-converter' });
+    expect(movedTab({ id: 'l', toolId: 'text-compare', entry: 'markdown-diff', values: {} })).toMatchObject({ toolId: 'diff-tool', entry: 'markdown-diff' });
+  });
+  it('leaves tabs of screens that still exist alone', () => {
+    const t = { id: 'c', toolId: 'cheatsheets', values: {} };
+    expect(movedTab(t)).toBe(t);
+    const u = { id: 'd', toolId: 'no-such-screen', values: {} };
+    expect(movedTab(u)).toBe(u);
   });
 });
