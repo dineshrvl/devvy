@@ -6,6 +6,8 @@
  * It cannot reach the app's DOM, storage, variables it was not given, or files.
  * A run that takes too long is terminated.
  */
+import { setFrameHtml } from '~/lib/frameHtml';
+
 export interface SandboxInput {
   input: string; options: Record<string, unknown>; vars: Record<string, string>;
   /** An HTTP tool's reply, for its post-processing step (usertools/http.ts). */
@@ -56,7 +58,7 @@ export function runUserCode(code: string, data: SandboxInput, opts: { allowNetwo
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.style.display = 'none';
-    frame.srcdoc = frameDoc(!!opts.allowNetwork);
+    setFrameHtml(frame, frameDoc(!!opts.allowNetwork));
     const id = Math.random().toString(36).slice(2);
     let finished = false;
     const finish = (r: SandboxResult) => {

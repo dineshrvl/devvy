@@ -9,7 +9,7 @@ import { activeVars, tabFiles, useStore, type Tab } from '~/state/store';
 import { pendingSecretNote } from '~/core/secretValues';
 import { Badge, Button, Empty, Icon, IconButton, Segmented } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
-import { ToolFrame } from './ToolFrame';
+import { ToolFrame, useNarrowHeader } from './ToolFrame';
 import { FileDrop } from './FileDrop';
 import { Fields } from './Fields';
 import { OutputView, outputActions } from './OutputView';
@@ -191,8 +191,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
       actions={<>
         {mode.runsOn === 'backend' && (gated ? <Badge tone="accent">Desktop app</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
-        {hasSample && <Button variant="ghost" onClick={loadSample}><Icon name="FlaskConical" size={13} />Sample</Button>}
-        <Button variant="ghost" onClick={clear}><Icon name="Eraser" size={13} />Clear</Button>
+        <SampleAndClear onSample={hasSample ? loadSample : undefined} onClear={clear} />
         {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
       </>}>
       <div className="flex h-full min-h-0 flex-col">
@@ -242,6 +241,18 @@ function OpenFile({ onText }: { onText: (t: string) => void }) {
   return <>
     <input ref={ref} type="file" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) onText(await f.text()); e.target.value = ''; }} />
     <IconButton label="Open a file" icon="FolderOpen" onClick={() => ref.current?.click()} />
+  </>;
+}
+
+/** Sample and Clear, as icons when the header is narrow. */
+function SampleAndClear({ onSample, onClear }: { onSample?: () => void; onClear: () => void }) {
+  if (useNarrowHeader()) return <>
+    {onSample && <IconButton label="Sample" icon="FlaskConical" onClick={onSample} />}
+    <IconButton label="Clear" icon="Eraser" onClick={onClear} />
+  </>;
+  return <>
+    {onSample && <Button variant="ghost" onClick={onSample}><Icon name="FlaskConical" size={13} />Sample</Button>}
+    <Button variant="ghost" onClick={onClear}><Icon name="Eraser" size={13} />Clear</Button>
   </>;
 }
 

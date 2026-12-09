@@ -1,10 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CATEGORIES, type Mode, type Tool } from '~/core/types';
 import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
 import { isSingleToolView, isToolView, request } from '~/platform/host';
+
+const NarrowHeader = createContext(false);
+/** True while the tool's header is narrow (a narrow editor tab or window): its actions should take less room. */
+export const useNarrowHeader = () => useContext(NarrowHeader);
 
 /** Header shared by every tool: identity, favourite, per-tool actions, fullscreen. */
 export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPickMode, active = true }: {
@@ -29,9 +33,18 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
   const fullscreen = useStore((s) => s.fullscreen);
   const set = useStore((s) => s.set);
   const cat = CATEGORIES.find((c) => c.id === tool.category);
+  const head = useRef<HTMLElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = head.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 600));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-3">
+      <header ref={head} className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-3">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
           style={{ background: `hsl(${cat?.hue ?? 160} 70% 50% / 0.14)`, color: `hsl(${cat?.hue ?? 160} 75% 62%)` }}>
           <Icon name={tool.icon ?? cat?.icon} size={15} strokeWidth={1.9} />
@@ -44,10 +57,10 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
           onClick={() => toggleFavorite(favSlug)} className={fav ? '[&_svg]:fill-current !text-warn !bg-transparent' : ''} />
         <IconButton label="About this tool" keys="F1" icon="Info" active={help} onClick={() => setHelp(true)} />
         {pro && <Badge tone={licence?.pro ? 'accent' : 'warn'}>{licence?.pro ? 'Pro' : 'Pro · locked'}</Badge>}
-        {tool.needsBackend && <Badge tone="info">Backend</Badge>}
+        {tool.needsBackend && !narrow && <Badge tone="info">Backend</Badge>}
         <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
         <div className="flex shrink-0 items-center gap-1">
-          {actions}
+          <NarrowHeader.Provider value={narrow}>{actions}</NarrowHeader.Provider>
           {isToolView() && <EditorTabActions />}
           {isToolView() && <IconButton label="Full screen (maximise this editor; again to restore)" icon="Maximize2"
             onClick={() => { void request('fullscreen', {}).catch(() => undefined); }} />}

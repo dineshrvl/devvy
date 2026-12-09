@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
@@ -153,6 +154,16 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
   const licence = useLicence((s) => s.status);
   const rf = useReactFlow();
   const box = useRef<HTMLDivElement>(null);
+  // In a narrow tab the less used toolbar actions move into a More menu, so Run stays in view.
+  const bar = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setCompact(el.clientWidth < 600));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const [path, setPath] = useState<string[]>([]);
   const [sel, setSel] = useState<Selection>({ steps: [], notes: [] });
@@ -291,7 +302,7 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
 
   return (
     <div ref={box} className="flex h-full min-h-0 flex-col" data-testid="workflow-editor">
-      <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-line bg-panel px-2">
+      <div ref={bar} className="flex min-h-9 shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-panel px-2 py-1">
         {!listOpen && <IconButton label="Show workflows" icon="PanelLeftOpen" onClick={onShowList} />}
         <input value={wf.name} onChange={(e) => commit({ ...wf, name: e.target.value })} aria-label="Workflow name"
           className="h-7 min-w-[120px] max-w-[260px] flex-1 rounded-md bg-transparent px-1.5 text-[13px] font-medium text-fg hover:bg-raised focus:bg-raised focus:outline-none" />
@@ -303,14 +314,25 @@ function Editor({ wf, tabId, listOpen, onShowList }: { wf: Workflow; tabId: stri
         )}
         <div className="flex-1" />
         <IconButton label="Add a step" keys="/" icon="Plus" onClick={() => setAdding(centre())} />
-        <IconButton label="Add a note" icon="StickyNote" onClick={addNote} />
-        <IconButton label="Undo" keys="⌘Z" icon="Undo2" onClick={undo} disabled={!past.current.length} />
-        <IconButton label="Redo" keys="⇧⌘Z" icon="Redo2" onClick={redo} disabled={!future.current.length} />
-        <IconButton label="Tidy up (auto layout)" keys="⇧L" icon="Network" onClick={doLayout} />
+        {!compact && <>
+          <IconButton label="Add a note" icon="StickyNote" onClick={addNote} />
+          <IconButton label="Undo" keys="⌘Z" icon="Undo2" onClick={undo} disabled={!past.current.length} />
+          <IconButton label="Redo" keys="⇧⌘Z" icon="Redo2" onClick={redo} disabled={!future.current.length} />
+          <IconButton label="Tidy up (auto layout)" keys="⇧L" icon="Network" onClick={doLayout} />
+        </>}
         <WorkflowMenu wf={wf} onChange={(w) => commit(w)} />
         <Versions wf={wf} onRestore={(v) => { commit({ ...v.workflow, id: wf.id }, { version: true }); toast.success('Version restored. Undo to go back.'); }} />
-        <IconButton label="Export as a file" icon="Download" onClick={() => downloadText(exportWorkflows([wf], cat), exportFileName([wf]), 'application/json')} />
-        <Button onClick={() => setScheduleOpen(true)} disabled={!!wf.needsReview}><Icon name="CalendarClock" size={13} />Schedule</Button>
+        {compact ? <MoreMenu items={[
+          { label: 'Add a note', icon: 'StickyNote', onSelect: addNote },
+          { label: 'Undo', icon: 'Undo2', onSelect: undo, disabled: !past.current.length },
+          { label: 'Redo', icon: 'Redo2', onSelect: redo, disabled: !future.current.length },
+          { label: 'Tidy up (auto layout)', icon: 'Network', onSelect: doLayout },
+          { label: 'Export as a file', icon: 'Download', onSelect: () => downloadText(exportWorkflows([wf], cat), exportFileName([wf]), 'application/json') },
+          { label: 'Schedule', icon: 'CalendarClock', onSelect: () => setScheduleOpen(true), disabled: !!wf.needsReview },
+        ]} /> : <>
+          <IconButton label="Export as a file" icon="Download" onClick={() => downloadText(exportWorkflows([wf], cat), exportFileName([wf]), 'application/json')} />
+          <Button onClick={() => setScheduleOpen(true)} disabled={!!wf.needsReview}><Icon name="CalendarClock" size={13} />Schedule</Button>
+        </>}
         {busy ? <Button variant="danger" onClick={stop}><Icon name="Square" size={12} />Stop</Button>
           : <Button variant="primary" onClick={startRun} disabled={!!wf.needsReview}><Icon name="Play" size={13} />Run</Button>}
       </div>
@@ -390,6 +412,22 @@ function Overview({ wf, graph, path, selectedCount, onChange }: { wf: Workflow; 
         Select a step to change it. Right-click the canvas or press / to add a step. Drag from an output dot (right) to an input dot (left) to pass data. Shift-drag or ⌘-click to select several.
       </div>
     </div>
+  );
+}
+
+const menuItemCls = 'flex h-7 cursor-default select-none items-center gap-2 rounded-md px-2 text-xs text-fg outline-none data-[highlighted]:bg-hover data-[disabled]:opacity-40';
+
+/** The toolbar's less used actions, for a narrow tab. */
+function MoreMenu({ items }: { items: { label: string; icon: string; onSelect(): void; disabled?: boolean }[] }) {
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger asChild><IconButton label="More actions" icon="Ellipsis" /></Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="end" sideOffset={4} className="z-[90] min-w-[180px] rounded-lg bg-raised p-1 shadow-pop">
+          {items.map((it) => <Menu.Item key={it.label} disabled={it.disabled} onSelect={it.onSelect} className={menuItemCls}><Icon name={it.icon} size={13} />{it.label}</Menu.Item>)}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

@@ -8,6 +8,7 @@ import {
   buildDocument, cleanUrls, compileTypeScript, decodeShare, encodeShare, exportDocument, isExpandable, isReactLang, nodeText, normalizeCode, pushLog, reactRuntime, readExported,
   REACT_AMBIENT, REACT_SAMPLE, SAMPLE_CODE, type ConsoleNode, type LogLine, type PlayCode, type PlayLang,
 } from './_playground';
+import { SandboxFrame } from '~/components/SandboxFrame';
 
 const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
 const ScriptEditor = lazy(() => import('./_PlaygroundScriptEditor'));
@@ -253,7 +254,7 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
       </PaneHead>
       <div className={cn('min-h-0 flex-1 overflow-auto', size !== 'full' && 'checker flex justify-center p-3')}>
         {srcDoc
-          ? <iframe ref={frame} key={runs} title="Playground preview" sandbox="allow-scripts allow-modals allow-forms allow-popups" srcDoc={srcDoc} style={{ width: SIZES[size].width }}
+          ? <SandboxFrame ref={frame} key={runs} title="Playground preview" sandbox="allow-scripts allow-modals allow-forms allow-popups" html={srcDoc} style={{ width: SIZES[size].width }}
               className={cn('h-full max-w-full bg-white', size !== 'full' && 'rounded-md shadow-lg')} />
           : <Empty icon="Play" title="Nothing has run yet" hint="Press Run, or turn on Run as I type." />}
       </div>

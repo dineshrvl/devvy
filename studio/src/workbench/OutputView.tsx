@@ -3,6 +3,7 @@ import { zipSync } from 'fflate';
 import type { Output } from '~/core/types';
 import { Button, FitTabs, Icon, IconButton } from '~/components/ui';
 import { cn, copyBlob, copyText, download, downloadText, EXT, formatBytes, toCsv } from '~/lib/util';
+import { SandboxFrame } from '~/components/SandboxFrame';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 
@@ -43,7 +44,7 @@ export function OutputView({ output }: { output: Output }) {
     case 'image': return <ImageView blob={output.blob} filename={output.filename} />;
     case 'media': return <MediaView blob={output.blob} type={output.type} filename={output.filename} />;
     case 'files': return <FilesView files={output.files} />;
-    case 'html': return <iframe title="Preview" sandbox="allow-scripts" srcDoc={output.html} className="h-full w-full bg-white" />;
+    case 'html': return <SandboxFrame title="Preview" sandbox="allow-scripts" html={output.html} className="h-full w-full bg-white" />;
     case 'multi': return <MultiView parts={output.parts} />;
   }
 }

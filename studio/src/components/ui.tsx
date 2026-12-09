@@ -173,7 +173,7 @@ export function Select({ value, onChange, choices, className, id }: {
       <SelectP.Trigger id={id}
         className={cn('flex h-7 w-full items-center justify-between gap-2 rounded-md border border-line bg-raised px-2 text-xs text-fg',
           'hover:border-line-strong data-[state=open]:border-accent/60', className)}>
-        <span className="truncate"><SelectP.Value /></span>
+        <span className="min-w-0 truncate"><SelectP.Value /></span>
         <SelectP.Icon><ChevronDown size={13} className="text-fg-subtle" /></SelectP.Icon>
       </SelectP.Trigger>
       <SelectP.Portal>
