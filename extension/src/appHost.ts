@@ -20,6 +20,7 @@ import { handleSecrets } from './secretVars';
 import type { SyncHub } from './sync';
 import type { AppCollections } from './appCollections';
 import type { TabData } from './protocol';
+import type { FullScreenMode } from './fullScreen';
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -34,6 +35,8 @@ export class AppHost implements vscode.Disposable {
   static sync: SyncHub | undefined;
   /** The app's Collections, kept by the extension (appCollections.ts; set by extension.ts). */
   static appCollections: AppCollections | undefined;
+  /** The full screen mode Devvy is in (tabCommands.ts), told to each page when it starts. */
+  static fullScreen: FullScreenMode = 'off';
 
   /** Send a message to every open Devvy view but `except`. */
   static broadcast(msg: ToApp, except?: unknown) {
@@ -198,6 +201,7 @@ export class AppHost implements vscode.Disposable {
     if (msg.type === 'ready') {
       this.ready = true;
       const q = this.queue; this.queue = [];
+      if (AppHost.fullScreen !== 'off') q.unshift({ type: 'fullscreen', mode: AppHost.fullScreen });
       q.forEach((x) => void this.webview.postMessage(x));
       this.readyWaiters.splice(0).forEach((r) => r());
       return;
@@ -332,10 +336,11 @@ export class AppHost implements vscode.Disposable {
         await vscode.commands.executeCommand('devvy.openCollectionItem', id);
         return { ok: true };
       }
-      case 'fullscreen':
-        // The tool's full screen button: the tab's editor group fills the window (again: back).
-        await vscode.commands.executeCommand('devvy.toggleFullScreen');
-        return { ok: true };
+      case 'fullscreen': {
+        // The tool's full screen button (tabCommands.ts, fullScreen.ts): no mode asks how; 'exit' leaves it.
+        const mode = await vscode.commands.executeCommand('devvy.fullScreen', typeof params.mode === 'string' ? params.mode : undefined);
+        return { ok: true, mode };
+      }
       case 'appCollections':
         // The app's Collections: kept by the extension in the data folder, the same in every view.
         if (!AppHost.appCollections) throw new Error('Collections are not available yet.');

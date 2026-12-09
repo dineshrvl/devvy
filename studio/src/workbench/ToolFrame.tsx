@@ -5,7 +5,7 @@ import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
-import { isSingleToolView, isToolView, request } from '~/platform/host';
+import { isSingleToolView, isToolView, request, requestFullScreen, useHostFullScreen } from '~/platform/host';
 import { ReportToolProvider } from '~/components/ReportButton';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
 
@@ -73,8 +73,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         <div className="flex shrink-0 items-center gap-1">
           <NarrowHeader.Provider value={narrow}>{actions}</NarrowHeader.Provider>
           {isToolView() && <EditorTabActions />}
-          {isToolView() && <IconButton label="Full screen (maximise this editor; again to restore)" icon="Maximize2"
-            onClick={() => { void request('fullscreen', {}).catch(() => undefined); }} />}
+          {isToolView() && <EditorFullScreen narrow={narrow} />}
           {!isSingleToolView() && <IconButton label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'} keys={fullscreen ? 'Esc' : '⌘⇧F'} icon={fullscreen ? 'Minimize2' : 'Maximize2'}
             onClick={() => set({ fullscreen: !fullscreen })} />}
         </div>
@@ -89,6 +88,25 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
       <HelpPanel tool={tool} mode={mode} open={help} onOpenChange={setHelp} onPickMode={onPickMode} />
     </div>
     </ReportToolProvider>
+  );
+}
+
+/**
+ * Full screen in an editor tab, with words so it is found: the editor asks how (maximise the tab, full
+ * screen window or Zen Mode); while on, the same place says Exit full screen.
+ */
+export function EditorFullScreen({ narrow }: { narrow: boolean }) {
+  const mode = useHostFullScreen();
+  const on = mode !== 'off';
+  const click = () => { void requestFullScreen(on).catch(() => undefined); };
+  const label = on ? 'Exit full screen' : 'Full screen';
+  const title = on ? 'Exit full screen: back to the normal editor layout' : 'Full screen: maximise this tab, fill the screen, or Zen mode';
+  // Narrow: the icon alone, its words kept for screen readers.
+  return (
+    <button type="button" onClick={click} title={title} aria-label={title}
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md border text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${narrow ? 'w-7 justify-center' : 'px-2'} ${on ? 'border-accent bg-accent/15 text-accent hover:bg-accent/25' : 'border-line text-fg-muted hover:bg-hover hover:text-fg'}`}>
+      <Icon name={on ? 'Minimize2' : 'Maximize2'} size={13} /><span className={narrow ? 'sr-only' : undefined}>{label}</span>
+    </button>
   );
 }
 

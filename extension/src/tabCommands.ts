@@ -6,6 +6,8 @@
 import * as vscode from 'vscode';
 import { ToolPanel } from './toolPanel';
 import { StudioPanel } from './panel';
+import { AppHost } from './appHost';
+import { EXIT_ZEN, FULL_SCREEN_CHOICES, fullScreenSteps, isMode, toggled, type FullScreenMode } from './fullScreen';
 import { describeRequest, folderName, screenForRequest, type SyncHub } from './sync';
 
 /** The Devvy tab in front: a tool tab or the Studio panel. */
@@ -52,16 +54,41 @@ export function registerTabCommands(context: vscode.ExtensionContext, hub: SyncH
     return closed;
   });
 
-  // Full screen: the Devvy tab's editor group fills the window (the command again restores it).
+  // Full screen (fullScreen.ts): the tab fills the editor area, the screen, or Zen Mode; Exit Full Screen undoes it.
+  const status = vscode.window.createStatusBarItem('devvy.fullScreen', vscode.StatusBarAlignment.Left, 1000);
+  status.name = 'Devvy: Exit full screen';
+  status.text = '$(screen-normal) Exit full screen';
+  status.tooltip = 'Devvy: leave full screen';
+  status.command = 'devvy.exitFullScreen';
+  context.subscriptions.push(status);
+  let mode: FullScreenMode = 'off';
   const inFront = (panel: vscode.WebviewPanel | undefined) => { if (panel && !panel.active) panel.reveal(undefined, false); };
-  cmd('devvy.toggleFullScreen', async () => {
-    inFront(targetPanel());
-    await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
-  });
-  cmd('devvy.toggleZenMode', async () => {
-    inFront(targetPanel());
-    await vscode.commands.executeCommand('workbench.action.toggleZenMode');
-  });
+  const setMode = async (next: FullScreenMode) => {
+    const steps = fullScreenSteps(mode, next);
+    // The Devvy tab first, so its group is the one maximised.
+    if (next !== 'off') inFront(targetPanel());
+    mode = next;
+    for (const c of steps) await vscode.commands.executeCommand(c);
+    void vscode.commands.executeCommand('setContext', 'devvy.fullScreen', mode !== 'off');
+    if (mode === 'off') status.hide(); else status.show();
+    AppHost.fullScreen = mode;
+    AppHost.broadcast({ type: 'fullscreen', mode });
+    return mode;
+  };
+  /** Full screen from a tool's header: choose how, or leave it. */
+  const choose = async () => {
+    if (mode !== 'off') return setMode('off');
+    const pick = await vscode.window.showQuickPick(FULL_SCREEN_CHOICES, {
+      title: 'Full screen', placeHolder: 'How should this Devvy tab fill the screen? "Exit full screen" in the tab or the status bar brings it back.',
+    });
+    return pick ? setMode(pick.mode) : mode;
+  };
+  cmd('devvy.toggleFullScreen', () => setMode(toggled(mode, 'tab')));
+  cmd('devvy.toggleWindowFullScreen', () => setMode(toggled(mode, 'window')));
+  cmd('devvy.toggleZenMode', () => setMode(toggled(mode, 'zen')));
+  // Off already: Zen Mode may still be on (entered from VS Code's own menu); leaving it is harmless when it is not.
+  cmd('devvy.exitFullScreen', () => (mode === 'off' ? vscode.commands.executeCommand(EXIT_ZEN).then(() => mode) : setMode('off')));
+  cmd('devvy.fullScreen', (m?: unknown) => (m === 'exit' ? setMode('off') : isMode(m) ? setMode(m) : choose()));
 
   // The API Client's collection (sync.ts): a saved request opens in its screen's tab.
   const openItem = (id: unknown) => {

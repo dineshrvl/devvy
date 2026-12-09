@@ -14,7 +14,7 @@
  *
  * The message protocol is shared with extension/src/protocol.ts; keep the two in step.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 export interface HostConfig {
   kind: 'vscode';
@@ -281,6 +281,26 @@ function recordErrors() {
   document.addEventListener('securitypolicyviolation', (e) => add(`csp: ${e.violatedDirective} blocked ${e.blockedURI}`));
 }
 
+// ---- full screen (the editor's; extension/src/fullScreen.ts) ----
+
+export type HostFullScreen = 'off' | 'tab' | 'window' | 'zen';
+let fullScreenMode: HostFullScreen = 'off';
+const fullScreenListeners = new Set<() => void>();
+/** For the extension's message, and the tests. */
+export function setHostFullScreen(mode: HostFullScreen) {
+  if (mode === fullScreenMode) return;
+  fullScreenMode = mode;
+  fullScreenListeners.forEach((l) => l());
+}
+/** The editor's full screen mode for this tab: 'off', or how the tab fills the screen. */
+export function useHostFullScreen(): HostFullScreen {
+  return useSyncExternalStore((l) => { fullScreenListeners.add(l); return () => { fullScreenListeners.delete(l); }; }, () => fullScreenMode);
+}
+/** Ask the editor to go full screen (it asks how) or, with 'exit', to leave it. */
+export function requestFullScreen(exit = false): Promise<unknown> {
+  return request('fullscreen', exit ? { mode: 'exit' } : {});
+}
+
 /** Connect the app to the host. Call once at startup; does nothing outside a host. */
 export function startHost(handlers: HostHandlers) {
   if (!inHost() || started) return;
@@ -320,6 +340,7 @@ export function startHost(handlers: HostHandlers) {
         return;
       }
       case 'appCollections': handlers.appCollections?.(); return;
+      case 'fullscreen': if (msg.mode === 'off' || msg.mode === 'tab' || msg.mode === 'window' || msg.mode === 'zen') setHostFullScreen(msg.mode); return;
       case 'tabData': {
         let data: unknown = null;
         try { data = handlers.tabData?.() ?? null; } catch (e) { data = { reason: (e as Error)?.message || String(e) }; }

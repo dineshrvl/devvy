@@ -297,6 +297,27 @@ exports.run = async function run() {
     return api.toolTabs().map((t) => t.title).join(', ');
   });
 
+  await test('full screen: the tool header says Full screen, each mode turns it into Exit full screen, and Exit brings it back', async () => {
+    await vscode.commands.executeCommand('devvy.openTool', 'workflows');
+    const host = api.tool('workflows');
+    await host.whenReady();
+    const header = async () => { const t = await host.probe(); return /Exit full screen/.test(t) ? 'exit' : /Full screen/.test(t) ? 'enter' : ''; };
+    await until('Full screen in the header', async () => (await header()) === 'enter', 30000)
+      .catch(async (e) => { throw new Error(`${e.message}; page shows: ${(await host.probe()).slice(0, 300)}`); });
+    const seen = [];
+    for (const mode of ['tab', 'window', 'zen']) {
+      assert.strictEqual(await vscode.commands.executeCommand('devvy.fullScreen', mode), mode);
+      await until(`Exit full screen in the header (${mode})`, async () => (await header()) === 'exit', 10000);
+      assert.strictEqual(await vscode.commands.executeCommand('devvy.exitFullScreen'), 'off');
+      await until(`Full screen again after ${mode}`, async () => (await header()) === 'enter', 10000);
+      seen.push(mode);
+    }
+    // The toggles: on, then off again.
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.toggleWindowFullScreen'), 'window');
+    assert.strictEqual(await vscode.commands.executeCommand('devvy.toggleWindowFullScreen'), 'off');
+    return seen.join(', ');
+  });
+
   await test('a saved request in the Collections view opens in the API Client', async () => {
     const hub = api.sync();
     await hub.collectionFromApp({ collection: { folders: [{ id: 'vf', name: 'Smoke folder' }], requests: [
