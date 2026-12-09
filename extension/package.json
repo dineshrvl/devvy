@@ -341,7 +341,7 @@
         },
         "devvy.ai.allowedTools": {
           "type": "array",
-          "items": { "type": "string", "enum": ["devvy_http_request", "devvy_run_workflow", "devvy_run_request"], "enumDescriptions": ["Send HTTP requests to any address", "Run saved workflows (their steps may run code or shell commands and reach the network)", "Run saved API requests (reaches the network)"] },
+          "items": { "type": "string", "enum": ["devvy_http_request", "devvy_run_workflow", "devvy_run_request", "devvy_run_my_tool"], "enumDescriptions": ["Send HTTP requests to any address", "Run saved workflows (their steps may run code or shell commands and reach the network)", "Run saved API requests (reaches the network)", "Run the tools you onboarded and trusted (their backends run programs, services or containers)"] },
           "uniqueItems": true,
           "default": [],
           "markdownDescription": "Devvy tools that reach the network or run code, which AI assistants may use. Off unless listed here. The other tools work on this computer only and never reach the network. Set both lists at once with **Devvy: Let AI Make Changes…**. See [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md)."

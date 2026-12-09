@@ -74,6 +74,7 @@ OPT_IN: Dict[str, str] = {
     "devvy_http_request": "sends HTTP requests to any address",
     "devvy_run_workflow": "runs a saved workflow, whose steps may run code or shell commands and reach the network",
     "devvy_run_request": "sends one of the user's saved API requests",
+    "devvy_run_my_tool": "runs a tool the user onboarded (its backend is a program, a service or a container)",
 }
 # Areas of the user's data AI tools may change, each off until allowed (devvy.ai.write; ai_author.py).
 WRITE_AREAS = ("collections", "requests", "variables", "workflows", "mocks", "my_tools")
@@ -803,6 +804,54 @@ async def run_workflow(a: Dict[str, Any]) -> Any:
         raise ToolFailure(f"The workflow runner stopped with exit code {code}. {_cap(err, 2000)}")
     result["outputs"] = redact(result.get("outputs"))
     return result
+
+
+def _my_tool_view(t: Dict[str, Any]) -> Dict[str, Any]:
+    m = t.get("manifest") or {}
+    return {"id": t["id"], "name": m.get("name"), "version": m.get("version"), "description": m.get("description"),
+            "publisher": (m.get("owner") or {}).get("name"), "backend": (m.get("backend") or {}).get("type"),
+            "inputs": [{k: i.get(k) for k in ("id", "label", "kind") if i.get(k) is not None} for i in m.get("inputs") or []],
+            "options": [{k: o.get(k) for k in ("id", "label", "kind", "default", "choices") if o.get(k) is not None} for o in m.get("options") or []],
+            "outputs": [{k: o.get(k) for k in ("id", "label", "kind") if o.get(k) is not None} for o in m.get("outputs") or []]}
+
+
+@tool("devvy_run_my_tool", "Run an onboarded tool",
+      "Run a tool the user onboarded into Devvy (devvy-tool.json: its own backend in any language, run on this "
+      "computer or by the user's own service). Without `tool`, lists the tools that may run: only ones the user "
+      "added and trusted in Devvy, whose backend Devvy runs (not client-side ones). Give text inputs in `inputs` "
+      "and settings in `options`. Secret variables are never given to tools run this way.",
+      {"properties": {
+          "tool": _str(60, description="The tool's id from the list."),
+          "inputs": {"type": "object", "description": "Text inputs by id.", "additionalProperties": _str()},
+          "options": {"type": "object", "description": "Option values by id."},
+      }}, destructive=True, open_world=True)
+async def run_my_tool(a: Dict[str, Any]) -> Any:
+    from studio import toolhost
+    tools = [t for t in await asyncio.to_thread(toolhost.list_tools)
+             if t.get("trusted") and ((t.get("manifest") or {}).get("backend") or {}).get("type") not in (None, "none")]
+    if not a.get("tool"):
+        return {"tools": [_my_tool_view(t) for t in tools],
+                "note": "Only tools the user added and trusted in Devvy are listed." if tools else "No onboarded tool may run: the user adds and trusts tools in Devvy's Tool Builder."}
+    t = next((x for x in tools if x["id"] == a["tool"]), None)
+    if not t:
+        raise ToolFailure(f'No trusted onboarded tool "{a["tool"]}". Call devvy_run_my_tool without "tool" to list them.')
+    inputs = {k: v for k, v in (a.get("inputs") or {}).items() if isinstance(v, str)}
+    try:
+        reply = await asyncio.to_thread(toolhost.run_tool, t["id"], {"inputs": inputs, "options": a.get("options") or {}}, {})
+    except toolhost.ToolError as e:
+        raise ToolFailure(str(e))
+    if reply.get("error"):
+        raise ToolFailure(str(reply["error"]))
+    out: Dict[str, Any] = {"outputs": redact(reply.get("outputs") or {})}
+    saved = []
+    for f in reply.get("files") or []:
+        try:
+            saved.append(save(output_dir(), f["name"], base64.b64decode(f.get("base64") or "")))
+        except (ValueError, KeyError):
+            continue
+    if saved:
+        out["files"] = saved
+    return out
 
 
 # ---------------------------------------------------------------------------------------------

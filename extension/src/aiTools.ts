@@ -57,6 +57,7 @@ export const TOOL_INFO: Record<string, string> = {
   devvy_run_request: 'Run your saved API requests (reaches the network)',
   devvy_http_request: 'Send HTTP requests to any address (reaches the network)',
   devvy_run_workflow: 'Run your saved workflows (their steps may run code or shell commands and reach the network)',
+  devvy_run_my_tool: 'Run the tools you onboarded and trusted (their backends run programs, services or containers)',
 };
 
 export const ALLOW_COMMAND = 'Devvy: Let AI Make Changes…';

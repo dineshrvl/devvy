@@ -129,13 +129,13 @@ test('maps the settings to DEVVY_AI_ALLOW and DEVVY_AI_WRITE', () => {
   assert.equal(allowList({}), undefined); // not set: Devvy's own settings decide
   assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'false', DEVVY_ALLOW_WORKFLOWS: 'false' }), '');
   assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'false' }), 'devvy_http_request,devvy_run_request');
-  assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'true' }), 'devvy_http_request,devvy_run_request,devvy_run_workflow');
+  assert.equal(allowList({ DEVVY_ALLOW_WEB_REQUESTS: 'true', DEVVY_ALLOW_WORKFLOWS: 'true' }), 'devvy_http_request,devvy_run_request,devvy_run_workflow,devvy_run_my_tool');
   assert.equal(writeList({}), undefined);
   assert.equal(writeList({ DEVVY_ALLOW_MOCK_CHANGES: 'true', DEVVY_ALLOW_DATA_CHANGES: 'false' }), 'mocks');
   assert.equal(writeList({ DEVVY_ALLOW_MOCK_CHANGES: 'false', DEVVY_ALLOW_DATA_CHANGES: 'true' }), 'collections,requests,variables,workflows,my_tools');
   assert.equal(childEnv({ X: '1' }).DEVVY_AI_ALLOW, undefined);
   assert.equal(childEnv({ X: '1' }).DEVVY_AI_WRITE, undefined);
-  assert.equal(childEnv({ DEVVY_ALLOW_WORKFLOWS: 'true' }).DEVVY_AI_ALLOW, 'devvy_run_workflow');
+  assert.equal(childEnv({ DEVVY_ALLOW_WORKFLOWS: 'true' }).DEVVY_AI_ALLOW, 'devvy_run_workflow,devvy_run_my_tool');
 });
 
 // ---------------------------------------------------------------- the release
@@ -348,5 +348,5 @@ test('runs an installed engine with stdin and stdout passed straight through', {
   const stdout = execFileSync(process.execPath, [launcher], { input, env: { PATH: process.env.PATH, DEVVY_ENGINE_BIN: bin, DEVVY_DATA_DIR: dir, DEVVY_ALLOW_WORKFLOWS: 'true' } }).toString();
   const replies = stdout.trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(replies[0].result.serverInfo.version, 'fake');
-  assert.equal(replies[1].result.content[0].text, 'allow=devvy_run_workflow write=unset');
+  assert.equal(replies[1].result.content[0].text, 'allow=devvy_run_workflow,devvy_run_my_tool write=unset');
 });

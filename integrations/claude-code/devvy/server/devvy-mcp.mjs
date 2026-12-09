@@ -48,7 +48,7 @@ export const LAUNCHER_VERSION = '1.0.0';
 export const DEFAULT_MANIFEST_URL = 'https://thedevvy.com/releases/engine.json';
 export const EXTENSION_ID = 'devvy.devvy';
 /** Settings that turn on opt-in tools (DEVVY_AI_ALLOW), and areas of the user's data AI may change (DEVVY_AI_WRITE). */
-export const OPT_IN = { DEVVY_ALLOW_WEB_REQUESTS: ['devvy_http_request', 'devvy_run_request'], DEVVY_ALLOW_WORKFLOWS: ['devvy_run_workflow'] };
+export const OPT_IN = { DEVVY_ALLOW_WEB_REQUESTS: ['devvy_http_request', 'devvy_run_request'], DEVVY_ALLOW_WORKFLOWS: ['devvy_run_workflow', 'devvy_run_my_tool'] };
 export const WRITE = { DEVVY_ALLOW_MOCK_CHANGES: ['mocks'], DEVVY_ALLOW_DATA_CHANGES: ['collections', 'requests', 'variables', 'workflows', 'my_tools'] };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SETUP_TOOL = 'devvy_setup_status';

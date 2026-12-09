@@ -164,6 +164,10 @@
       "description": "Run a saved API request."
     },
     {
+      "name": "devvy_run_my_tool",
+      "description": "Run a tool you onboarded and trusted in Devvy."
+    },
+    {
       "name": "devvy_engine_status",
       "description": "Devvy's status."
     },
@@ -210,7 +214,7 @@
     "allow_workflows": {
       "type": "boolean",
       "title": "Allow running workflows",
-      "description": "Let Claude run your saved Devvy workflows with devvy_run_workflow. Their steps may run code or shell commands and reach the network. Off by default.",
+      "description": "Let Claude run your saved Devvy workflows with devvy_run_workflow, and the tools you onboarded and trusted with devvy_run_my_tool. Their steps and backends may run code or shell commands and reach the network. Off by default.",
       "default": false
     },
     "allow_mock_changes": {

@@ -175,15 +175,18 @@ def _end_leftovers(p: subprocess.Popen) -> None:
 
 
 def run_process(cmd: List[str], *, cwd: str, env: Dict[str, str], stdin: bytes, timeout: float,
-                on_start: Optional[Any] = None) -> Dict[str, Any]:
+                on_start: Optional[Any] = None, preexec: Optional[Any] = None) -> Dict[str, Any]:
     """Run cmd, feeding stdin, keeping at most MAX_STREAM bytes of each output, killing it (and what it
-    started) after timeout seconds. `on_start(process)` is called once it runs (Stop needs it)."""
+    started) after timeout seconds. `on_start(process)` is called once it runs (Stop needs it); `preexec` runs in the child before
+    the program (POSIX only: resource limits for onboarded tools, toolhost.py)."""
     global _running
     kw: Dict[str, Any] = {}
     if WINDOWS:
         kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     else:
         kw["start_new_session"] = True
+        if preexec is not None:
+            kw["preexec_fn"] = preexec
     t0 = time.monotonic()
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env, **kw)

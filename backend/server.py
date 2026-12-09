@@ -905,6 +905,12 @@ if not public_guard.enabled():
     api_router.include_router(engine_routes.router)
     app.add_middleware(engine_routes.ActivityMiddleware)
 
+# An organisation's tool catalog (/api/catalog/*), on the organisation's hosted Devvy only:
+# catalog_server.py, mounted when DEVVY_CATALOG_DIR is set.
+import catalog_server
+if catalog_server.enabled():
+    api_router.include_router(catalog_server.router)
+
 # Include the router AFTER all routes are defined
 app.include_router(api_router)
 
