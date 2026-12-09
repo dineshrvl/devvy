@@ -104,6 +104,8 @@ Some catalogue tools are not offered: picture, video and design tools that need 
   it also cannot start programs or write outside its output folder.
 - **No secrets out.** Secret variables are never filled in, and saved requests come back with
   their credentials hidden.
+  Files in Devvy's own data folder (which holds the engine key, accounts and licence) cannot be
+  read by the tools, except its output folder.
 - **Limits.** A request can be at most 8 MB, each text argument 2 MB, each file 50 MB, and results
   are shortened past 200,000 characters (long text is also saved whole as a file).
 - **Turn it all off:** set `devvy.ai.enabled` to off. Editors then see no Devvy tools.

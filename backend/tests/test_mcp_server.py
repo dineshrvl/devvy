@@ -283,6 +283,34 @@ def test_collections_hide_secrets(env):
     assert data["headers"][1]["value"] == "json" and data["url"] == "https://api.test/me"
 
 
+def test_ids_cannot_reach_other_engine_routes(env):
+    c, _ = env
+    for bad in ("../studio/store", "x/../../studio/secrets", "a b", "%2e%2e"):
+        res, text = call(c, "devvy_collections", {"item_id": bad})
+        assert res["isError"] and "expected form" in text, bad
+        res, text = call(c, "devvy_collections", {"collection_id": bad})
+        assert res["isError"], bad
+
+
+def test_devvy_data_folder_is_not_readable(env):
+    c, tmp = env
+    data = tmp / "data"
+    data.mkdir(exist_ok=True)
+    (data / "engine.json").write_text('{"key": "s3cret"}')
+    res, text = call(c, "devvy_pdf_text", {"path": str(data / "engine.json")})
+    assert res["isError"] and "data folder" in text and "s3cret" not in text
+    link = tmp / "innocent.pdf"
+    link.symlink_to(data / "engine.json")
+    res, text = call(c, "devvy_pdf_text", {"path": str(link)})
+    assert res["isError"] and "data folder" in text
+    # Devvy's own output folder is fine (a tool's result fed to the next tool).
+    out = data / "ai-output" / "x"
+    out.mkdir(parents=True)
+    (out / "a.pdf").write_bytes(_pdf("chained"))
+    res, data_ = call(c, "devvy_pdf_text", {"path": str(out / "a.pdf")})
+    assert not res["isError"] and "chained" in data_["text"][0]["text"]
+
+
 def test_redact():
     r = mcp_server.redact({"token": "abc", "rows": [{"name": "X-Api-Key", "value": "v"}, {"name": "q", "value": "ok"}],
                            "vars": [{"key": "A", "value": "s", "secret": True}], "author": "me", "n": {"password": ""}})

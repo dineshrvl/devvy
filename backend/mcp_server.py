@@ -134,6 +134,19 @@ def output_dir() -> Path:
     return d
 
 
+def private_path(p: Path) -> bool:
+    """Inside Devvy's data folder (engine.json with the key, accounts, licence, saved data), except
+    the AI output folder."""
+    try:
+        real = p.resolve()
+        data = data_dir().resolve()
+    except OSError:
+        return True
+    if real == data or data in real.parents:
+        return not (data / "ai-output" in real.parents)
+    return False
+
+
 def read_file(path: Any, what: str = "file") -> tuple:
     """(Path, bytes) of a file the model named, or ToolFailure."""
     if not isinstance(path, str) or not path.strip():
@@ -143,6 +156,8 @@ def read_file(path: Any, what: str = "file") -> tuple:
         raise ToolFailure(f"{path} is not an absolute path. Give the full path to the {what}.")
     if not p.is_file():
         raise ToolFailure(f"{p} does not exist or is not a file.")
+    if private_path(p):
+        raise ToolFailure(f"{p} is in Devvy's own data folder, which AI tools may not read (it holds the engine key and accounts).")
     size = p.stat().st_size
     if size > MAX_FILE_BYTES:
         raise ToolFailure(f"{p.name} is {size // (1024 * 1024)} MB; the limit here is {MAX_FILE_BYTES // (1024 * 1024)} MB.")
@@ -325,6 +340,9 @@ def tool(name: str, title: str, description: str, schema: Dict[str, Any], *, rea
 def _str(maxlen: int = MAX_TEXT, **kw) -> Dict[str, Any]:
     return {"type": "string", "maxLength": maxlen, **kw}
 
+
+# Ids that become part of an engine path: letters, digits, - and _ only (no "/", no "..").
+ID_PATTERN = r"[A-Za-z0-9_-]{1,100}"
 
 CATEGORIES = ["developer", "data", "text", "security", "pdf", "office", "files", "utilities", "media", "design", "social", "business", "api", "devops"]
 
@@ -526,7 +544,7 @@ async def mock_delete(a: Dict[str, Any]) -> Any:
       "folders. Without collection_id, lists the collections; with it, lists that collection's "
       "folders and items; with item_id, returns one saved item. Passwords, tokens, API keys and "
       "cookies are hidden.",
-      {"properties": {"collection_id": _str(100), "item_id": _str(100)}}, read_only=True, idempotent=True)
+      {"properties": {"collection_id": _str(100, pattern=ID_PATTERN), "item_id": _str(100, pattern=ID_PATTERN)}}, read_only=True, idempotent=True)
 async def collections(a: Dict[str, Any]) -> Any:
     if a.get("item_id"):
         r = await engine_call("GET", f"/api/saved-items/{a['item_id']}")
