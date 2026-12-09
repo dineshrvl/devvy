@@ -8,6 +8,7 @@ import type { Issue, RunResult, StepState } from '../engine';
 import type { Graph, Step } from '../model';
 import { clearRuns, listRuns, type RunRecord } from '../storage';
 import { valueToOutput } from '../values';
+import { preview, runProgress } from '../guide';
 import { openFromCloud } from '~/platform/files';
 import { toast } from 'sonner';
 
@@ -16,8 +17,8 @@ export type PanelTab = 'log' | 'outputs' | 'problems' | 'history';
 const tone = (s: string) => (s === 'failed' ? 'text-danger' : s === 'done' ? 'text-ok' : s === 'running' ? 'text-info' : 'text-fg-subtle');
 const icon = (s: string) => (s === 'failed' ? 'CircleX' : s === 'done' ? 'CircleCheck' : s === 'running' ? 'LoaderCircle' : s === 'skipped' ? 'CircleSlash' : 'Circle');
 
-export function RunPanel({ tab, setTab, graph, states, result, issues, workflowId, historyKey, onSelectStep, onRerun, onShowRecord }: {
-  tab: PanelTab; setTab(t: PanelTab): void; graph: Graph; states: Record<string, StepState>; result?: RunResult | null; issues: Issue[];
+export function RunPanel({ tab, setTab, graph, states, result, issues, workflowId, historyKey, busy = false, onSelectStep, onRerun, onShowRecord }: {
+  tab: PanelTab; setTab(t: PanelTab): void; graph: Graph; states: Record<string, StepState>; result?: RunResult | null; issues: Issue[]; busy?: boolean;
   workflowId: string; historyKey: number; onSelectStep(id: string): void; onRerun(r: RunRecord): void; onShowRecord(r: RunRecord): void;
 }) {
   const errors = issues.filter((i) => i.level === 'error').length;
@@ -32,7 +33,7 @@ export function RunPanel({ tab, setTab, graph, states, result, issues, workflowI
         {errors > 0 && tab !== 'problems' && <button type="button" onClick={() => setTab('problems')} className="text-2xs text-danger hover:underline">{errors} problem{errors > 1 ? 's' : ''} to fix before running</button>}
       </div>
       <div className="min-h-0 flex-1 overflow-auto scroll-thin">
-        {tab === 'log' && <Log graph={graph} states={states} result={result} onSelectStep={onSelectStep} />}
+        {tab === 'log' && <Log graph={graph} states={states} result={result} busy={busy} onSelectStep={onSelectStep} />}
         {tab === 'outputs' && <Outputs outputs={result?.outputs ?? {}} graph={graph} />}
         {tab === 'problems' && (issues.length ? (
           <div className="divide-y divide-line">{issues.map((i, n) => (
@@ -47,22 +48,28 @@ export function RunPanel({ tab, setTab, graph, states, result, issues, workflowI
   );
 }
 
-function Log({ graph, states, result, onSelectStep }: { graph: Graph; states: Record<string, StepState>; result?: RunResult | null; onSelectStep(id: string): void }) {
+/** The run, step by step (#28): each step in the order it started, numbered, with its time and a look at its result or its error. */
+function Log({ graph, states, result, busy, onSelectStep }: { graph: Graph; states: Record<string, StepState>; result?: RunResult | null; busy: boolean; onSelectStep(id: string): void }) {
   const list = graph.steps.filter((s) => states[s.id] && states[s.id].status !== 'pending').sort((a, b) => (states[a.id].startedAt ?? Infinity) - (states[b.id].startedAt ?? Infinity));
-  if (!list.length) return <Empty icon="Play" title={result?.error ? 'The run did not start' : 'No run yet'} hint={result?.error ? <span className="whitespace-pre-wrap text-danger">{result.error}</span> : <>Press <b>Run</b> or ⌘↵. Each step's status, time and messages appear here.</>} />;
+  if (!list.length) return <Empty icon="Play" title={result?.error ? 'The run did not start' : 'No run yet'} hint={result?.error ? <span className="whitespace-pre-wrap text-danger">{result.error}</span> : <>Press <b>Run</b> or ⌘↵. Each step's status, time and result appear here, one by one.</>} />;
+  const progress = runProgress(graph, states, busy);
   return (
-    <div className="divide-y divide-line">
+    <div className="divide-y divide-line" data-testid="run-log">
+      {progress && <div role="status" className={cn('px-3 py-1.5 text-2xs font-medium', !busy && result?.status === 'failed' ? 'text-danger' : 'text-fg-muted')}>{progress}</div>}
       {result?.error && <div className="bg-danger/[0.06] px-3 py-1.5 font-mono text-2xs text-danger">{result.error}</div>}
-      {list.map((s) => {
+      {list.map((s, n) => {
         const st = states[s.id];
+        const look = st.status === 'done' ? preview(st.outputs) : '';
         return (
-          <button key={s.id} type="button" onClick={() => onSelectStep(s.id)} className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-raised">
-            <Icon name={icon(st.status)} size={13} className={cn('mt-0.5 shrink-0', tone(st.status), st.status === 'running' && 'animate-spin')} />
+          <button key={s.id} type="button" onClick={() => onSelectStep(s.id)} className={cn('flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-raised', st.status === 'failed' && 'bg-danger/[0.04]')}>
+            <span className="mt-px w-4 shrink-0 text-right font-mono text-2xs text-fg-subtle">{n + 1}</span>
+            <Icon name={icon(st.status)} size={13} className={cn('mt-0.5 shrink-0', tone(st.status), st.status === 'running' && 'animate-spin')} aria-label={st.status} />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2 text-xs"><span className="font-medium text-fg">{s.name}</span><span className="font-mono text-2xs text-fg-subtle">{s.id}</span>
                 {st.attempts && st.attempts > 1 && <span className="text-2xs text-warn">{st.attempts} attempts</span>}
                 <span className="ml-auto font-mono text-2xs text-fg-subtle">{st.ms !== undefined ? `${Math.round(st.ms)} ms` : ''}</span></div>
               {st.error && <div className="whitespace-pre-wrap break-words font-mono text-2xs text-danger">{st.error}</div>}
+              {look && <div className="truncate font-mono text-2xs text-fg-muted" title={look}><span className="text-fg-subtle">result: </span>{look}</div>}
               {st.note && <div className="text-2xs text-fg-subtle">{st.note}</div>}
               {st.logs.map((l, i) => <div key={i} className="font-mono text-2xs text-fg-muted">{l}</div>)}
             </div>

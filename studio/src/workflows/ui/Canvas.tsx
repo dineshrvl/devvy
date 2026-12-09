@@ -1,7 +1,7 @@
 /** The node canvas: steps, notes and arrows on @xyflow/react. The workflow model stays the source of truth. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background, BackgroundVariant, Controls, MiniMap, ReactFlow, useReactFlow,
+  Background, BackgroundVariant, Controls, MiniMap, ReactFlow, useReactFlow, useViewportStore,
   type Connection, type Edge as FlowEdge, type Node, type NodeChangeset, type EdgeChangeset, type IsValidConnection,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -23,6 +23,7 @@ export function Canvas({ graph, cat, states, issues, selection, onGraph, onSelec
   onCanvasMenu?(pos: { x: number; y: number }): void;
 }) {
   const rf = useReactFlow();
+  const paneWidth = useViewportStore((s) => s.width);
   const graphRef = useRef(graph);
   graphRef.current = graph;
 
@@ -37,7 +38,7 @@ export function Canvas({ graph, cat, states, issues, selection, onGraph, onSelec
       const data: StepNodeData = {
         step: s, title: s.name || s.id, subtitle: `${s.id} · ${hit ? hit.mode.name : k?.label ?? s.kind}`, icon: hit?.tool.icon ?? k?.icon ?? 'Box',
         inputs: ports.inputs, outputs: ports.outputs, status: st?.status, ms: st?.ms, error: st?.error, note: st?.note,
-        problems: issues.filter((i) => i.step === s.id).map((i) => i.message),
+        problems: issues.filter((i) => i.step === s.id).map((i) => ({ level: i.level, message: i.message })),
         onOpenBody: s.kind === 'foreach' ? () => onOpenBody(s.id) : undefined,
       };
       const old = byId.get(s.id);
@@ -136,7 +137,8 @@ export function Canvas({ graph, cat, states, issues, selection, onGraph, onSelec
       fitView minZoom={0.2} maxZoom={2} proOptions={{ hideAttribution: true }}
       className="!bg-canvas" defaultEdgeOptions={{ type: 'default' }}>
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
-      <MiniMap pannable zoomable className="!bg-panel" nodeColor={(n) => (n.type === 'note' ? 'rgb(var(--warn) / 0.4)' : 'rgb(var(--accent) / 0.5)')} />
+      {/* A small map, and none on a narrow canvas, where it would cover the steps (and their errors). */}
+      {paneWidth >= 640 && <MiniMap pannable zoomable className="!bg-panel" style={{ width: 150, height: 96 }} nodeColor={(n) => (n.type === 'note' ? 'rgb(var(--warn) / 0.4)' : 'rgb(var(--accent) / 0.5)')} />}
       <Controls showInteractive={false} />
     </ReactFlow>
   );
