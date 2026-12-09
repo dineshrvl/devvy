@@ -10,7 +10,8 @@
 - Tools that need a browser engine for Run Tool on Selection run in their own tab instead of the full app.
 - **Open Devvy Studio** still opens the whole app in one tab.
 - Favourites stay in step: starring a tool in its header or in the Devvy view shows in both, and in every open Devvy tab.
-- A **Collections** view lists the API Client's saved requests and gRPC steps by folder. Click one to open it, or use **Devvy: Open Collection…**. Requests you save in a tab appear at once.
+- An **API Collections** view lists the API Client's saved requests and gRPC steps by folder. Click one to open it, or use **Devvy: Open Collection…**. Requests you save in a tab appear at once.
+- A **Collections** view lists your collections of saved tool tabs, with their folders. Create, rename and delete them there, and save the tab in front with **Devvy: Save Tab to Collection…**. Collections and API Collections are separate views, as in the desktop app.
 - Tool tabs can be renamed, duplicated and closed together (**Rename Tab…**, **Duplicate Tab**, **Close Other Devvy Tabs**), from the tab's menu or the command palette. Names are kept when the window reloads.
 - Full screen: a button in each tool's header and in the tab's title bar maximises the editor group (again to restore); **Zen Mode for the Devvy Tab** hides the rest of VS Code.
 

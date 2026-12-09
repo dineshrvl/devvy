@@ -1,17 +1,17 @@
 /**
- * Commands on the app's Collections in the sidebar's Collections view (appCollections.ts): open a saved
+ * Commands on the app's Collections in the sidebar's Collections view (devvy.appCollections; appCollections.ts): open a saved
  * item, new collection, new folder, rename, delete, refresh, and save the Devvy tab in front to a
  * collection. Every change reaches the open Devvy views (their Collections pane) at once.
  */
 import * as vscode from 'vscode';
 import { slugForSavedTool, folderPath, type AppCollections, type AppCollectionsData } from './appCollections';
-import type { CollectionNode, CollectionsTree } from './collectionsTree';
+import type { AppCollectionNode, AppCollectionsTree } from './collectionsTree';
 import { ToolPanel, targetFor } from './toolPanel';
 import { StudioPanel } from './panel';
 import type { AppHost } from './appHost';
 
 /** A row of the view, or an id given to the command. */
-type Arg = CollectionNode | string | undefined;
+type Arg = AppCollectionNode | string | undefined;
 
 /** Where a new folder or saved tab goes. */
 interface Place { collectionId: string; folderId: string | null }
@@ -46,7 +46,7 @@ function placeItems(d: AppCollectionsData): PlacePick[] {
   return out;
 }
 
-export function registerAppCollectionCommands(context: vscode.ExtensionContext, app: AppCollections, tree: CollectionsTree) {
+export function registerAppCollectionCommands(context: vscode.ExtensionContext, app: AppCollections, tree: AppCollectionsTree) {
   const cmd = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   const fail = (what: string) => (e: unknown) => { void vscode.window.showErrorMessage(`${what}: ${e instanceof Error ? e.message : String(e)}`); return undefined; };
 

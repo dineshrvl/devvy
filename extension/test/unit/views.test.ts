@@ -20,8 +20,8 @@ describe('sidebar views', () => {
   });
 
   it('does not stop the extension when an updated extension runs in a window with the old view list', () => {
-    createTreeView.mockImplementation(() => { throw new Error('No view is registered with id: devvy.collections'); });
-    const d = treeView('devvy.collections', { treeDataProvider: {} as any });
+    createTreeView.mockImplementation(() => { throw new Error('No view is registered with id: devvy.appCollections'); });
+    const d = treeView('devvy.appCollections', { treeDataProvider: {} as any });
     expect(() => d.dispose()).not.toThrow();
     treeView('devvy.other', { treeDataProvider: {} as any });
     // one reload offer, however many views are missing

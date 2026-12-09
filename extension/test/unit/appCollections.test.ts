@@ -12,7 +12,7 @@ const { TreeItem, EventEmitter, ThemeIcon } = vi.hoisted(() => {
 vi.mock('vscode', () => ({ TreeItem, EventEmitter, ThemeIcon, TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 } }));
 
 import { AppCollections, LEGACY_TOOL_SCREENS, folderPath, slugForSavedTool, type EntryStore } from '../../src/appCollections';
-import { CollectionsTree, type CollectionNode } from '../../src/collectionsTree';
+import { ApiCollectionsTree, AppCollectionsTree, type AppCollectionNode } from '../../src/collectionsTree';
 import { SyncHub, type Memento } from '../../src/sync';
 import { UserStore } from '../../src/userStore';
 import { LEGACY_SCREENS, screenForSavedTool } from '../../../studio/src/tools/devvy/_ids';
@@ -104,16 +104,17 @@ describe('the app\'s collections kept by the extension', () => {
   });
 });
 
-describe('the Collections view', () => {
+describe('the Collections and API Collections views', () => {
   const mem = (): Memento => { const d: Record<string, unknown> = {}; return { get: <T,>(k: string) => d[k] as T, update: async (k, v) => { d[k] = v; } }; };
 
-  it('lists the API requests as a group, then each app collection with its folders and saved items', async () => {
+  it('Collections lists each app collection with its folders and saved items, and no API requests', async () => {
     const hub = new SyncHub(mem(), () => undefined);
     const st = memStore();
     const app = new AppCollections(() => st, () => undefined);
-    const tree = new CollectionsTree(hub, app, (id) => (id === 'jwt' ? { title: 'JWT' } : undefined));
+    const tree = new AppCollectionsTree(app, (id) => (id === 'jwt' ? { title: 'JWT' } : undefined));
     expect(tree.getChildren()).toEqual([]);
     await hub.collectionFromApp({ collection: { folders: [], requests: [{ id: 'r1', name: 'Ping', request: { method: 'GET', url: 'http://x' } }] } });
+    expect(tree.getChildren()).toEqual([]);
     const c = await app.createCollection('Zed');
     const f = await app.createFolder(c.id, 'Folder', null);
     await app.createItem({ name: 'Top', tool_id: 'jwt', collection_id: c.id, folder_id: null });
@@ -124,18 +125,70 @@ describe('the Collections view', () => {
     expect(fired).toBe(1);
 
     const roots = tree.getChildren();
-    expect(roots.map((r) => r.kind)).toEqual(['requests', 'appCollection']);
-    expect(tree.getTreeItem(roots[0]).label).toBe('API requests');
-    expect(tree.getChildren(roots[0]).map((r) => (r as { request: { id: string } }).request.id)).toEqual(['r1']);
-    const col = tree.getTreeItem(roots[1]);
+    expect(roots.map((r) => r.kind)).toEqual(['appCollection']);
+    const col = tree.getTreeItem(roots[0]);
     expect(col).toMatchObject({ label: 'Zeta', contextValue: 'devvyAppCollection', description: '2' });
-    const kids = tree.getChildren(roots[1]);
+    const kids = tree.getChildren(roots[0]);
     expect(kids.map((k) => k.kind)).toEqual(['appFolder', 'appItem']);
     const top = tree.getTreeItem(kids[1]);
     expect(top).toMatchObject({ label: 'Top', description: 'JWT', contextValue: 'devvyAppItem' });
     expect((top.command as { command: string }).command).toBe('devvy.openAppCollectionItem');
-    const inside = tree.getChildren(kids[0] as CollectionNode);
+    const inside = tree.getChildren(kids[0] as AppCollectionNode);
     expect(tree.getTreeItem(inside[0])).toMatchObject({ label: 'Inside', description: 'gone-tool' });
     expect(String(tree.getTreeItem(inside[0]).tooltip)).toMatch(/does not have/);
+    expect(tree.getChildren(inside[0])).toEqual([]);
+  });
+
+  it('API Collections lists the saved requests by folder, as before, and no app collections', async () => {
+    const hub = new SyncHub(mem(), () => undefined);
+    const st = memStore();
+    const app = new AppCollections(() => st, () => undefined);
+    const tree = new ApiCollectionsTree(hub);
+    await app.createCollection('Not here');
+    expect(tree.getChildren()).toEqual([]);
+    let fired = 0;
+    tree.onDidChangeTreeData(() => fired++);
+    // No folders: the requests themselves at the top, no group row around them.
+    await hub.collectionFromApp({ collection: { folders: [], requests: [{ id: 'r1', name: 'Ping', request: { method: 'GET', url: 'http://x' } }] } });
+    expect(fired).toBeGreaterThan(0);
+    let roots = tree.getChildren();
+    expect(roots.map((r) => r.kind)).toEqual(['request']);
+    const row = tree.getTreeItem(roots[0]);
+    expect(row).toMatchObject({ label: 'Ping', contextValue: 'devvyCollectionRequest' });
+    expect((row.command as { command: string; arguments: unknown[] })).toMatchObject({ command: 'devvy.openCollectionItem', arguments: ['r1'] });
+    // With folders: a row per folder, and "No folder" for the rest.
+    await hub.collectionFromApp({ collection: { folders: [{ id: 'f1', name: 'Smoke' }], requests: [
+      { id: 'r1', name: 'Ping', request: { method: 'GET', url: 'http://x' } },
+      { id: 'r2', folderId: 'f1', name: 'Health', request: { method: 'GET', url: 'http://x/health' } },
+    ] } });
+    roots = tree.getChildren();
+    expect(roots.map((r) => r.kind)).toEqual(['folder', 'folder']);
+    const labels = roots.map((r) => tree.getTreeItem(r).label);
+    expect(labels).toContain('Smoke');
+    expect(labels).toContain('No folder');
+    const smoke = roots.find((r) => tree.getTreeItem(r).label === 'Smoke')!;
+    expect(tree.getTreeItem(smoke)).toMatchObject({ contextValue: 'devvyCollectionFolder', description: '1' });
+    expect(tree.getChildren(smoke).map((r) => (r as { request: { id: string } }).request.id)).toEqual(['r2']);
+    expect(roots.some((r) => tree.getTreeItem(r).label === 'API requests')).toBe(false);
+  });
+
+  it('package.json has the two views, in order, each with its own welcome text and menus', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'));
+    const c = pkg.contributes;
+    expect(c.views.devvy).toEqual([
+      { id: 'devvy.tools', name: 'Tools' },
+      { id: 'devvy.appCollections', name: 'Collections' },
+      { id: 'devvy.collections', name: 'API Collections' },
+    ]);
+    const welcome = (v: string) => c.viewsWelcome.filter((w: { view: string }) => w.view === v).map((w: { contents: string }) => w.contents).join('\n');
+    expect(welcome('devvy.appCollections')).toMatch(/^Nothing saved yet\. Create a collection.*\n\[New Collection\]\(command:devvy\.newAppCollection\)$/);
+    expect(welcome('devvy.appCollections')).not.toMatch(/API Client/);
+    expect(welcome('devvy.collections')).toBe('No saved requests. Requests you save in the API Client appear here.\n[Open API Client](command:devvy.openTool?%5B%22rest-api-tester%22%5D)');
+    const where = (menu: string, cmd: string) => c.menus[menu].filter((m: { command: string }) => m.command === cmd).map((m: { when: string }) => m.when);
+    for (const cmd of ['devvy.newAppCollection', 'devvy.refreshCollections', 'devvy.saveTabToCollection']) expect(where('view/title', cmd)).toEqual(['view == devvy.appCollections']);
+    expect(where('view/title', 'devvy.openCollection')).toEqual(['view == devvy.collections']);
+    for (const m of c.menus['view/item/context']) {
+      if (/AppCollection|AppFolder|saveTabToCollection/.test(m.command)) expect(m.when).toMatch(/^view == devvy\.appCollections && /);
+    }
   });
 });

@@ -61,7 +61,9 @@ Every tool opens in an editor tab of its own, named after the tool and with its 
 
 The Devvy icon in the activity bar is a tool browser: your favourites, the tools you opened recently, and every tool by category. Click a tool to open it; right-click to open it to the side or add it to your favourites. The search button (or **Devvy: Open Tool…**) searches every tool. Downloads from any tool become a save dialog.
 
-The **Collections** view below it lists what you saved: the API Client's requests and gRPC steps, and your collections of saved tool tabs, with their folders. Click a saved item to open its tool with the saved state. Create collections and folders, rename and delete from the view, and save the tab in front with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu). Collections are kept in the Devvy data folder, need no engine, and are the same in Devvy Studio's Collections pane and every VS Code window.
+The **Collections** view below it lists your collections of saved tool tabs, with their folders, as the Collections pane does in the desktop app. Click a saved item to open its tool with the saved state. Create collections and folders, rename and delete from the view, and save the tab in front with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu). Collections are kept in the Devvy data folder, need no engine, and are the same in Devvy Studio's Collections pane and every VS Code window.
+
+The **API Collections** view below that lists the requests and gRPC steps you saved in the API Client, by folder. Click one to open it in the API Client (or the gRPC Tester), or use **Devvy: Open Collection…**.
 
 **Devvy: Environments and Variables** and **Devvy: Settings** open in tabs of their own too (also from the two buttons at the top right of every tool). **Devvy: Open Devvy Studio** still opens the whole app, with its own tabs and sidebar, in one editor tab.
 

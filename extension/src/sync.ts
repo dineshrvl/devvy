@@ -126,7 +126,7 @@ export class SyncHub {
   private changed() { for (const l of this.listeners) l(); }
 }
 
-/* ---------------------------------------- the sidebar's Collections view ---------------------------------------- */
+/* ------------------------------------- the sidebar's API Collections view ------------------------------------- */
 
 /** The screen a saved request opens in. */
 export const screenForRequest = (r: SavedRequest): 'grpc-tester' | 'rest-api-tester' => (r.kind === 'grpc' ? 'grpc-tester' : 'rest-api-tester');

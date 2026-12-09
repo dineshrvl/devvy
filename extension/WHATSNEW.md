@@ -8,7 +8,7 @@ Newest first. Each section is one update of the extension.
 
 ## 2026-12-09 — Collections in the sidebar, and previews that run inside VS Code
 
-- **Collections in the sidebar.** Save any Devvy tool tab into a collection with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu), then reopen it later with everything you had filled in. Create collections and folders, rename and delete them from the **Collections** view.
+- **Collections in the sidebar.** Save any Devvy tool tab into a collection with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu), then reopen it later with everything you had filled in. Create collections and folders, rename and delete them from the **Collections** view. Collections and API Collections are now separate views, as in the desktop app: requests saved in the API Client are in **API Collections**.
 - **Previews run inside VS Code.** The playgrounds, the LaTeX editor and PDF to HTML now show their live preview in the tool's tab.
 - **Tools fit narrow editor panes.** Buttons and panels wrap instead of making you scroll sideways when a tool is open beside your code.
 - **Mac engine.** The engine for the heavy tools (video, audio, OCR, Office to PDF) now runs on Macs with Apple silicon. Where there is no engine for your computer yet, Devvy says which computers are supported and which tools still work without it.

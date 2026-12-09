@@ -248,13 +248,13 @@ exports.run = async function run() {
   });
 
   await test('app collections in the Collections view: new collection, folder, rename and delete', async () => {
-    const tree = api.collectionsTree();
+    const tree = api.appCollectionsTree();
     const app = api.appCollections();
     const id = await vscode.commands.executeCommand('devvy.newAppCollection', 'Smoke collection');
     assert.ok(typeof id === 'string', String(id));
     const node = () => tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === id);
     assert.ok(node(), JSON.stringify(tree.getChildren().map((n) => n.kind)));
-    assert.ok(tree.getChildren().some((n) => n.kind === 'requests'), 'the API requests are a group of their own');
+    assert.ok(!tree.getChildren().some((n) => n.kind === 'requests' || n.kind === 'request' || n.kind === 'folder'), 'no API requests in Collections');
     const fid = await vscode.commands.executeCommand('devvy.newAppFolder', node(), 'Smoke folder');
     assert.ok(tree.getChildren(node()).some((n) => n.kind === 'appFolder' && n.folder.id === fid));
     assert.strictEqual(await vscode.commands.executeCommand('devvy.renameAppCollectionNode', node(), 'Smoke renamed'), 'Smoke renamed');
@@ -265,8 +265,46 @@ exports.run = async function run() {
     return `${app.data().collections.length} collection(s)`;
   });
 
+  await test('Collections and API Collections are two views: app collections only in one, API requests only in the other', async () => {
+    const views = ext.packageJSON.contributes.views.devvy.map((v) => `${v.id}:${v.name}`);
+    assert.deepStrictEqual(views, ['devvy.tools:Tools', 'devvy.appCollections:Collections', 'devvy.collections:API Collections']);
+    // VS Code adds a focus command for every view it has registered: both views are in the window.
+    const all = await vscode.commands.getCommands(true);
+    for (const id of ['devvy.appCollections', 'devvy.collections']) assert.ok(all.includes(`${id}.focus`), `${id} is not a view in this window`);
+    await vscode.commands.executeCommand('devvy.appCollections.focus');
+    await vscode.commands.executeCommand('devvy.collections.focus');
+    const appTree = api.appCollectionsTree();
+    const apiTree = api.apiCollectionsTree();
+    const appIds = new Set(api.appCollections().data().collections.map((c) => c.id));
+    assert.ok(appIds.size > 0, 'an app collection to look for');
+    assert.ok(api.sync().collection.requests.some((r) => r.id === 'vt1'), 'a saved request to look for');
+    // Collections: app collections, folders and saved items only.
+    const walk = (tree, nodes = tree.getChildren()) => nodes.flatMap((n) => [n, ...walk(tree, tree.getChildren(n))]);
+    const appNodes = walk(appTree);
+    assert.ok(appNodes.length && appNodes.every((n) => /^app(Collection|Folder|Item)$/.test(n.kind)), JSON.stringify(appNodes.map((n) => n.kind)));
+    assert.deepStrictEqual(new Set(appNodes.filter((n) => n.kind === 'appCollection').map((n) => n.collection.id)), appIds);
+    // API Collections: the saved requests, by folder, as before (no "API requests" group, no app collection).
+    const apiNodes = walk(apiTree);
+    assert.ok(apiNodes.length && apiNodes.every((n) => n.kind === 'folder' || n.kind === 'request'), JSON.stringify(apiNodes.map((n) => n.kind)));
+    const labels = apiNodes.map((n) => apiTree.getTreeItem(n).label);
+    assert.ok(labels.includes('Smoke folder') && labels.includes('Ping smoke service'), labels.join(', '));
+    assert.ok(!labels.includes('API requests'), labels.join(', '));
+    const ping = apiNodes.find((n) => n.kind === 'request' && n.request.id === 'vt1');
+    assert.strictEqual(apiTree.getTreeItem(ping).command.command, 'devvy.openCollectionItem');
+    // Each view's buttons and menus are on that view only.
+    const menus = ext.packageJSON.contributes.menus;
+    const whenOf = (menu, cmd) => menus[menu].filter((m) => m.command === cmd).map((m) => m.when);
+    for (const cmd of ['devvy.newAppCollection', 'devvy.refreshCollections', 'devvy.saveTabToCollection']) assert.deepStrictEqual(whenOf('view/title', cmd), ['view == devvy.appCollections'], cmd);
+    assert.deepStrictEqual(whenOf('view/title', 'devvy.openCollection'), ['view == devvy.collections']);
+    for (const m of menus['view/item/context'].filter((x) => /AppCollection|AppFolder|saveTabToCollection/.test(x.command))) assert.match(m.when, /^view == devvy\.appCollections && /);
+    const welcome = Object.fromEntries(ext.packageJSON.contributes.viewsWelcome.map((w) => [w.view, w.contents]));
+    assert.match(welcome['devvy.appCollections'], /command:devvy\.newAppCollection/);
+    assert.match(welcome['devvy.collections'], /^No saved requests\./);
+    return `${appNodes.length} rows in Collections, ${apiNodes.length} in API Collections`;
+  });
+
   await test('a tool tab saved to a collection from the sidebar reopens with its state', async () => {
-    const tree = api.collectionsTree();
+    const tree = api.appCollectionsTree();
     await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
     const host = api.tool('json-formatter');
     await host.whenReady();
@@ -308,7 +346,7 @@ exports.run = async function run() {
   });
 
   await test('a screen of its own (Cron Helper) is saved to a collection, and its tab still shows the item after Reload Window', async () => {
-    const tree = api.collectionsTree();
+    const tree = api.appCollectionsTree();
     const colId = await vscode.commands.executeCommand('devvy.newAppCollection', 'Reload collection');
     const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === colId);
     await vscode.commands.executeCommand('devvy.openTool', 'cron-studio');
@@ -341,7 +379,7 @@ exports.run = async function run() {
   });
 
   await test('a saved item of one of the user\'s own tools (My Tools) is named in the sidebar and opens in a tool tab', async () => {
-    const tree = api.collectionsTree();
+    const tree = api.appCollectionsTree();
     const colId = await vscode.commands.executeCommand('devvy.newAppCollection', 'My Tools collection');
     const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === colId);
     const item = await api.appCollections().createItem({ name: 'Slug it', description: '', tool_id: 'my-smk001', tool_data: { format: 'devvy.tab', version: 1, modeId: 'my-smk001', values: {} }, collection_id: colId, folder_id: null });
@@ -366,7 +404,7 @@ exports.run = async function run() {
       const entry = menus[m].find((x) => x.command === 'devvy.saveTabToCollection');
       assert.ok(entry && /'devvy\.studio'/.test(entry.when) && /'devvy\.tool'/.test(entry.when), `${m}: ${entry && entry.when}`);
     }
-    const tree = api.collectionsTree();
+    const tree = api.appCollectionsTree();
     const colId = await vscode.commands.executeCommand('devvy.newAppCollection', 'Studio collection');
     const col = tree.getChildren().find((n) => n.kind === 'appCollection' && n.collection.id === colId);
     await vscode.commands.executeCommand('devvy.openStudio');

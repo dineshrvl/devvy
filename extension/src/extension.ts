@@ -21,7 +21,7 @@ import { registerAppCollectionCommands, savedToolTarget } from './appCollectionC
 import { treeIcon } from './toolPanel';
 import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
-import { CollectionsTree } from './collectionsTree';
+import { ApiCollectionsTree, AppCollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
 import { treeView } from './views';
 import { Welcome } from './welcome';
@@ -92,15 +92,19 @@ export function activate(context: vscode.ExtensionContext) {
   // The user's own tools (My Tools), from the app's saved data: saved items of them open like any tool (myTools.ts).
   const mine = new MyTools(() => userStore());
   setMyTools(mine);
-  const collections = new CollectionsTree(hub, app, (toolId) => {
+  // Two views, as in the desktop app: Collections (the app's collections of saved tool tabs) and
+  // API Collections (the API Client's saved requests and gRPC steps; its view id is the older one).
+  const appTree = new AppCollectionsTree(app, (toolId) => {
     try {
       const t = savedToolTarget(toolId);
       return t ? { title: t.target.title, icon: treeIcon(context, t.target.icon, t.target.hue) } : undefined;
     } catch { return undefined; }
   });
-  context.subscriptions.push(treeView('devvy.collections', { treeDataProvider: collections, showCollapseAll: true }));
-  context.subscriptions.push(mine.onDidChange(() => collections.refresh()));
-  registerAppCollectionCommands(context, app, collections);
+  const apiTree = new ApiCollectionsTree(hub);
+  context.subscriptions.push(treeView('devvy.appCollections', { treeDataProvider: appTree, showCollapseAll: true }));
+  context.subscriptions.push(treeView('devvy.collections', { treeDataProvider: apiTree, showCollapseAll: true }));
+  context.subscriptions.push(mine.onDidChange(() => appTree.refresh()));
+  registerAppCollectionCommands(context, app, appTree);
   // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
   registerTabCommands(context, hub);
 
@@ -220,7 +224,9 @@ export function activate(context: vscode.ExtensionContext) {
     sync: () => hub,
     /** The app's Collections as the sidebar has them. */
     appCollections: () => app,
-    collectionsTree: () => collections,
+    /** The Collections view (the app's collections) and the API Collections view (saved requests). */
+    appCollectionsTree: () => appTree,
+    apiCollectionsTree: () => apiTree,
     /** The user's own tools as the sidebar knows them. */
     myTools: () => mine,
     tree: () => tree,

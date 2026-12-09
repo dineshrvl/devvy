@@ -152,10 +152,10 @@
         { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" },
       { "command": "devvy.getStarted", "when": "view == devvy.tools", "group": "3_help@2" },
       { "command": "devvy.whatsNew", "when": "view == devvy.tools", "group": "3_help@3" },
-        { "command": "devvy.newAppCollection", "when": "view == devvy.collections", "group": "navigation@1" },
-        { "command": "devvy.openCollection", "when": "view == devvy.collections", "group": "navigation@2" },
-        { "command": "devvy.refreshCollections", "when": "view == devvy.collections", "group": "navigation@3" },
-        { "command": "devvy.saveTabToCollection", "when": "view == devvy.collections", "group": "1_save@1" }
+        { "command": "devvy.newAppCollection", "when": "view == devvy.appCollections", "group": "navigation@1" },
+        { "command": "devvy.refreshCollections", "when": "view == devvy.appCollections", "group": "navigation@2" },
+        { "command": "devvy.saveTabToCollection", "when": "view == devvy.appCollections", "group": "1_save@1" },
+        { "command": "devvy.openCollection", "when": "view == devvy.collections", "group": "navigation@1" }
       ],
       "view/item/context": [
         { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "inline@1" },
@@ -165,11 +165,11 @@
         { "command": "devvy.runOnSelection", "when": "view == devvy.tools && viewItem =~ /\\btext\\b/", "group": "navigation@3" },
         { "command": "devvy.addFavorite", "when": "view == devvy.tools && viewItem =~ /^devvyTool(?!.*\\bfav\\b)/", "group": "2_favorites@1" },
         { "command": "devvy.removeFavorite", "when": "view == devvy.tools && viewItem =~ /\\bfav\\b/", "group": "2_favorites@1" },
-        { "command": "devvy.newAppFolder", "when": "view == devvy.collections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "inline@1" },
-        { "command": "devvy.saveTabToCollection", "when": "view == devvy.collections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "1_edit@1" },
-        { "command": "devvy.newAppFolder", "when": "view == devvy.collections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "1_edit@2" },
-        { "command": "devvy.renameAppCollectionNode", "when": "view == devvy.collections && viewItem =~ /^devvyApp(Collection|Folder|Item)$/", "group": "1_edit@3" },
-        { "command": "devvy.deleteAppCollectionNode", "when": "view == devvy.collections && viewItem =~ /^devvyApp(Collection|Folder|Item)$/", "group": "2_delete@1" }
+        { "command": "devvy.newAppFolder", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "inline@1" },
+        { "command": "devvy.saveTabToCollection", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "1_edit@1" },
+        { "command": "devvy.newAppFolder", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder)$/", "group": "1_edit@2" },
+        { "command": "devvy.renameAppCollectionNode", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder|Item)$/", "group": "1_edit@3" },
+        { "command": "devvy.deleteAppCollectionNode", "when": "view == devvy.appCollections && viewItem =~ /^devvyApp(Collection|Folder|Item)$/", "group": "2_delete@1" }
       ],
       "commandPalette": [
         { "command": "devvy.open", "when": "false" },
@@ -188,11 +188,16 @@
       "activitybar": [{ "id": "devvy", "title": "Devvy", "icon": "media/activity.svg" }]
     },
     "views": {
-      "devvy": [{ "id": "devvy.tools", "name": "Tools" }, { "id": "devvy.collections", "name": "Collections" }]
+      "devvy": [
+        { "id": "devvy.tools", "name": "Tools" },
+        { "id": "devvy.appCollections", "name": "Collections" },
+        { "id": "devvy.collections", "name": "API Collections" }
+      ]
     },
     "viewsWelcome": [
       { "view": "devvy.tools", "contents": "Loading tools…\n[Open Devvy Studio](command:devvy.openStudio)" },
-      { "view": "devvy.collections", "contents": "Nothing saved yet. Create a collection, then save any Devvy tool tab into it (Save Tab to Collection in the tab's menu). Requests saved in the API Client show here too.\n[New Collection](command:devvy.newAppCollection)\n[Open API Client](command:devvy.openTool?%5B%22rest-api-tester%22%5D)" }
+      { "view": "devvy.appCollections", "contents": "Nothing saved yet. Create a collection, then save any Devvy tool tab into it (Save Tab to Collection in the tab's menu).\n[New Collection](command:devvy.newAppCollection)" },
+      { "view": "devvy.collections", "contents": "No saved requests. Requests you save in the API Client appear here.\n[Open API Client](command:devvy.openTool?%5B%22rest-api-tester%22%5D)" }
     ],
     "customEditors": [
       {

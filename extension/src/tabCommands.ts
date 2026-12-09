@@ -1,7 +1,7 @@
 /**
  * Commands on Devvy's editor tabs and its collection: rename, duplicate and close the other Devvy tabs
  * (the tab's title bar menu), full screen and zen mode, and opening a saved request of the API Client's
- * collection (the Collections view, Open Collection…).
+ * collection (the API Collections view, Open Collection…).
  */
 import * as vscode from 'vscode';
 import { ToolPanel } from './toolPanel';
