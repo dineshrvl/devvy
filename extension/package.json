@@ -12,8 +12,8 @@
   "bugs": { "url": "https://github.com/dineshrvl/devvy/issues", "email": "admin@thedevvy.com" },
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },
-  "categories": ["Other", "Formatters", "Data Science", "Visualization"],
-  "keywords": ["json", "json formatter", "yaml", "base64", "jwt", "sql formatter", "regex", "uuid", "hash", "timestamp", "case converter", "encoder", "csv", "xlsx", "excel", "spreadsheet", "pdf", "pdf viewer", "docx", "pptx", "converter", "formatter", "developer tools", "toolkit", "offline"],
+  "categories": ["Formatters", "Data Science", "Visualization", "Testing", "Other"],
+  "keywords": ["json", "json formatter", "yaml", "xml", "jwt", "base64", "regex", "sql", "sql formatter", "database", "api client", "rest client", "http client", "mock api", "mock server", "graphql", "grpc", "csv", "excel", "pdf", "markdown", "diff", "uuid", "hash", "cron", "timestamp", "converter", "developer tools", "toolkit", "offline"],
   "main": "./dist/extension.js",
   "activationEvents": ["onStartupFinished", "onWebviewPanel:devvy.tool", "onWebviewPanel:devvy.studio"],
   "capabilities": {
@@ -148,7 +148,6 @@
       "view/title": [
         { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
-        { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" },
         { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" },
       { "command": "devvy.getStarted", "when": "view == devvy.tools", "group": "3_help@2" },
       { "command": "devvy.whatsNew", "when": "view == devvy.tools", "group": "3_help@3" },
