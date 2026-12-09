@@ -9,7 +9,7 @@ import { openSelectionInStudio, runLast, runOnSelection } from './selection';
 import { ToolsTree, type Node } from './tree';
 import { ToolPanel } from './toolPanel';
 import { favoriteEntry, screenEntry } from './browse';
-import { AppHost } from './appHost';
+import { AppHost, openViews } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
 import { listPaired, revokePaired, startPrompter } from './pairPrompt';
@@ -25,6 +25,8 @@ import { ApiCollectionsTree, AppCollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
 import { treeView } from './views';
 import { Welcome } from './welcome';
+import { fetchEngineStats, formatBytes, statsLines } from './runtimeStats';
+import { IdleStopper } from './idleStop';
 
 export function activate(context: vscode.ExtensionContext) {
   // Before anything writes to it: an empty global state means a fresh install (welcome.ts).
@@ -45,6 +47,16 @@ export function activate(context: vscode.ExtensionContext) {
   void engine.whenDiscovered();
   const backend = new BackendStatus(engine);
   context.subscriptions.push(backend);
+  // Our engine stops after a while with no Devvy view open and nothing running in it (idleStop.ts).
+  const idle = new IdleStopper({
+    minutes: () => settings().idleStopMinutes,
+    ours: () => engine.current?.source === 'ours',
+    views: openViews,
+    stats: () => engine.current ? fetchEngineStats(engine.current.url, engine.current.key) : Promise.resolve(undefined),
+    stop: async () => { await engine.stop(); void backend.check(); },
+    log: (line) => engine.output.appendLine(`[${new Date().toISOString()}] ${line}`),
+  });
+  context.subscriptions.push(idle);
   // A website (the Devvy web app) asking to use Devvy on this computer: ask here when the desktop
   // app is not running to ask itself (pairPrompt.ts, backend/pairing.py).
   context.subscriptions.push(startPrompter({
@@ -155,6 +167,12 @@ export function activate(context: vscode.ExtensionContext) {
   });
   cmd('devvy.engine.restart', () => engine.restart());
   cmd('devvy.engine.status', () => engine.status());
+  cmd('devvy.engine.stop', async () => {
+    const r = await engine.stop();
+    void (r.stopped ? vscode.window.showInformationMessage(r.message) : vscode.window.showWarningMessage(r.message));
+    void backend.check();
+    return r;
+  });
   cmd('devvy.connectedWebsites', async () => {
     const conn = engine.current ?? await engine.discover();
     if (!conn?.key) { void vscode.window.showInformationMessage('The Devvy engine is not running, so there are no connected websites to show.'); return; }
@@ -184,7 +202,11 @@ export function activate(context: vscode.ExtensionContext) {
     await host.whenReady();
     const r = await host.selfTest();
     const up = await backend.check();
-    const lines = [...Object.entries(r).map(([k, v]) => `${k}: ${v}`), `backend (${engine.current?.url ?? settings().backendUrl}${engine.current ? `, ${engine.current.source}` : ''}): ${up ? 'running' : 'not running'}`, `VS Code ${vscode.version}`];
+    const lines = [...Object.entries(r).map(([k, v]) => `${k}: ${v}`), `backend (${engine.current?.url ?? settings().backendUrl}${engine.current ? `, ${engine.current.source}` : ''}): ${up ? 'running' : 'not running'}`];
+    // Memory of the engine and of each process it started (GET /api/engine/status).
+    const stats = up && engine.current && engine.current.source !== 'manual' ? await fetchEngineStats(engine.current.url, engine.current.key) : undefined;
+    if (stats) lines.push(`engine ${stats.version}, owner ${stats.owner}`, ...statsLines(stats, true));
+    lines.push(`extension host memory: ${formatBytes(process.memoryUsage().rss)}`, `VS Code ${vscode.version}`);
     const doc = await vscode.workspace.openTextDocument({ content: `Devvy diagnostics\n\n${lines.join('\n')}\n`, language: 'plaintext' });
     await vscode.window.showTextDocument(doc, { preview: true });
     return r;

@@ -134,7 +134,7 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
 | App | Finds it | Gets it | Starts it | Stops it |
 |---|---|---|---|---|
 | Desktop | engine.json, then the copy bundled with the app (`<resources>/engine/devvy-engine/devvy-engine[.exe]`, the zip's layout), then `<data dir>/engine/devvy-engine/…` | Bundled in the installer. Later, an "engine only" update downloads it again | At app start, in the background | When the app quits (`--parent-pid`) |
-| VS Code | engine.json; the desktop app's engine if it is running | First use of a tool that needs it: one click, "Set up the Devvy engine (about 100 MB)". Downloads the zip for the platform, checks sha256, unpacks into the extension's global storage | On demand, when a tool needs it | When VS Code closes |
+| VS Code | engine.json; the desktop app's engine if it is running | First use of a tool that needs it: one click, "Set up the Devvy engine (about 100 MB)". Downloads the zip for the platform, checks sha256, unpacks into the extension's global storage | On demand, when a tool needs it | When VS Code closes; after 15 minutes with no Devvy view open and nothing running in it (`devvy.engine.idleStopMinutes`, 0 to keep it); "Devvy: Stop the engine" or Settings → Engine |
 
 - **After a reload:** the desktop page asks `engine_connection` for the current address and key, since the initialization script keeps the ones from when the window opened.
 - **Crashes:** both apps restart the engine up to 3 times in 5 minutes, then show "The engine

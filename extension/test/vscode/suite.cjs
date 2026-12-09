@@ -605,6 +605,30 @@ exports.run = async function run() {
     old.close();
   }
 
+  // A local engine build (DEVVY_ENGINE_BIN, no download): Settings → Engine and Stop the engine.
+  if (process.env.DEVVY_ENGINE_BIN && process.env.DEVVY_ENGINE_E2E !== '1') {
+    const eng = api.engine();
+    await test('engine (local build): Settings → Engine shows its memory and who started it', async () => {
+      const c = await eng.ensure({ interactive: false });
+      assert.ok(c && c.source === 'ours', `engine: ${c && c.source}`);
+      await vscode.commands.executeCommand('devvy.openSettings');
+      const host = api.tool('@settings');
+      await host.whenReady();
+      let text = '';
+      await until('Settings → Engine shows the engine', async () => { text = await host.probe(); return /Memory/.test(text) && /Started by this VS Code window/.test(text); }, 60000)
+        .catch((e) => { throw new Error(`${e.message}; page shows: ${text.slice(0, 400)}`); });
+      return (text.match(/Memory[^A-Z]*/) || [''])[0].trim();
+    });
+    await test('engine (local build): Devvy: Stop the engine stops it, and it starts again on demand', async () => {
+      const r = await vscode.commands.executeCommand('devvy.engine.stop');
+      assert.ok(r && r.stopped, r && r.message);
+      assert.ok(!eng.current, 'no engine in use');
+      const c = await eng.ensure({ interactive: false });
+      assert.ok(c && c.url, 'started again');
+      await vscode.commands.executeCommand('devvy.engine.stop');
+    });
+  }
+
   fs.writeFileSync(process.env.DEVVY_REPORT, JSON.stringify(results, null, 2));
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);

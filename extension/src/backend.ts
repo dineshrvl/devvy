@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import type { EngineConn, EngineManager } from './engine';
 import { engineFetch } from './engineUtil';
 import { settings } from './settings';
+import { fetchEngineStats, memoryLine } from './runtimeStats';
 
 export async function backendUp(url: string, timeoutMs = 2500): Promise<boolean> {
   try {
@@ -51,6 +52,8 @@ export class BackendStatus implements vscode.Disposable {
   private timer: NodeJS.Timeout | undefined;
   up: boolean | undefined;
   plan: Plan = 'community';
+  /** The engine's memory as last read ("182 MB (engine 150 MB, helpers 32 MB)"), if it answered. */
+  memory: string | undefined;
 
   constructor(private readonly engine: EngineManager) {
     this.item.name = 'Devvy backend';
@@ -72,8 +75,11 @@ export class BackendStatus implements vscode.Disposable {
     this.plan = conn ? await backendPlan(conn.url, conn.key) : 'community';
     const name = PLAN_NAME[this.plan];
     this.item.text = this.up ? `$(check) Devvy ${name}` : `$(circle-outline) Devvy ${name}`;
+    // The engine's memory (engine and the helpers it runs), from GET /api/engine/status.
+    const stats = conn && conn.source !== 'manual' ? await fetchEngineStats(conn.url, conn.key) : undefined;
+    this.memory = stats ? memoryLine(stats) : undefined;
     this.item.tooltip = conn
-      ? `Devvy ${name}. Heavy tools run free on your machine (${conn.source === 'manual' ? conn.url : `Devvy engine at ${conn.url}`}).`
+      ? `Devvy ${name}. Heavy tools run free on your machine (${conn.source === 'manual' ? conn.url : `Devvy engine at ${conn.url}`}).${this.memory ? `\nEngine memory: ${this.memory}.` : ''}`
       : `Devvy ${name}. Every browser tool works here. To run the heavy tools, set up the engine (free, one click) on first use. Click for details.`;
     this.item.show();
     return this.up;
@@ -82,7 +88,7 @@ export class BackendStatus implements vscode.Disposable {
   async explain() {
     const up = await this.check();
     const conn = this.engine.current;
-    if (up && conn) { void vscode.window.showInformationMessage(`Devvy ${PLAN_NAME[this.plan]}: heavy tools run free on your machine (${conn.url}).`, 'Engine status').then((p) => { if (p) void vscode.commands.executeCommand('devvy.engine.status'); }); return; }
+    if (up && conn) { void vscode.window.showInformationMessage(`Devvy ${PLAN_NAME[this.plan]}: heavy tools run free on your machine (${conn.url}${this.memory ? `, engine using ${this.memory}` : ''}).`, 'Engine status').then((p) => { if (p) void vscode.commands.executeCommand('devvy.engine.status'); }); return; }
     const pick = await vscode.window.showInformationMessage(
       'You are on Devvy Free: unlimited, free for life. Every browser tool works here. Set up the engine (free, one click) to run the heavy tools (video and audio, OCR, Office to PDF) and the desktop tools (Docker, Shell, S3) on your own machine.',
       'Set up the engine', 'Use my own backend');

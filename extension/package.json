@@ -46,6 +46,7 @@
       { "command": "devvy.engine.setup", "title": "Set up the engine", "category": "Devvy" },
       { "command": "devvy.engine.restart", "title": "Restart the engine", "category": "Devvy" },
       { "command": "devvy.engine.status", "title": "Engine status", "category": "Devvy" },
+      { "command": "devvy.engine.stop", "title": "Stop the engine", "category": "Devvy" },
       { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
       { "command": "devvy.requestTool", "title": "Request a Tool…", "category": "Devvy" },
       { "command": "devvy.getPro", "title": "Get Devvy Pro", "category": "Devvy" },
@@ -245,6 +246,12 @@
           "type": "string",
           "default": "http://127.0.0.1:8001",
           "description": "Address of your own Devvy backend. Leave it at the default and Devvy finds or sets up its engine on this computer by itself (shared with the desktop app when it is running). Media, OCR, Office to PDF and desktop tools need it; everything else runs without it. Reopen Devvy views after changing it."
+        },
+        "devvy.engine.idleStopMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 0,
+          "description": "Stop the Devvy engine this VS Code window started after this many minutes with no Devvy view open and nothing running in it (no scripts, media jobs, open WebSocket relays, enabled mocks or schedules). It starts again when a tool needs it. 0: never."
         },
         "devvy.checkBackend": {
           "type": "boolean",
