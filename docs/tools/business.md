@@ -1,14 +1,18 @@
 # Business
 
-10 screens, 66 tools. [Back to the index](README.md)
+14 screens, 84 tools. [Back to the index](README.md)
 
 - [Bank and Tax ID Validator](#bank-and-tax-id-validator)
 - [Business Calculators](#business-calculators)
 - [Business Documents](#business-documents)
 - [Contact List Cleaner](#contact-list-cleaner)
+- [Depreciation](#depreciation)
 - [Email Signature Generator](#email-signature-generator)
+- [Grant Budget](#grant-budget)
 - [Inventory and Shipping Calculators](#inventory-and-shipping-calculators)
 - [Marketing Calculators](#marketing-calculators)
+- [Property Calculators](#property-calculators)
+- [Quality and SPC](#quality-and-spc)
 - [Salary and Payroll](#salary-and-payroll)
 - [Survey Scores (NPS, CSAT, CES)](#survey-scores-nps-csat-ces)
 - [TDS Calculator (India)](#tds-calculator-india)
@@ -510,6 +514,98 @@ Input:
 | Country code (2 letters) | Text. Accepts {{variables}}. |  |
 | Keep the original columns | Off: the values are replaced by their hashes, so the file can be uploaded as it is. On or off | Off |
 
+## Depreciation
+
+Depreciation schedules: straight-line, declining balance, double-declining, sum-of-years' digits and units of production; US MACRS tables; India Income-tax Act block WDV and Companies Act useful lives.
+
+### Depreciation schedule
+
+Search name: `depreciation-schedule` · runs on the device · updates as you type
+
+Builds a depreciation schedule for one asset: opening value, depreciation, accumulated depreciation and closing book value for every year.
+
+Example:
+
+```
+in:  Cost 100,000, salvage 10,000, 5 years
+out: Straight line 18,000 a year · double-declining 40,000, 24,000, 14,400, 8,640, 2,960 · sum-of-years 30,000, 24,000, 18,000, 12,000, 6,000
+```
+
+- Straight line: (cost − salvage) ÷ life. Declining balance: book value × factor ÷ life (factor 2 is double-declining), never below salvage. Sum-of-years' digits: (cost − salvage) × remaining life ÷ (1 + 2 + … + life).
+- Declining balance does not reach the salvage value by itself; "Switch to straight line" moves to straight line when that gives more, so the asset ends at its salvage value.
+- When the asset is bought part way through a year, each asset year is split across two financial years in proportion. Tax rules often use their own conventions instead (see MACRS and the India modes).
+
+| Option | What it does | Default |
+|---|---|---|
+| Cost | Number, from 0 | 100000 |
+| Salvage (residual) value | Number, from 0 | 10000 |
+| Useful life | Number, from 1 (years) | 5 years |
+| Method | One of: Straight line, Double-declining balance, Declining balance (other factor), Sum-of-years' digits, Units of production | Straight line |
+| Declining balance factor | 1.5 is 150% declining balance. Number, from 0.1 | 1.5 |
+| Switch to straight line | On or off | On |
+| Units made each year | Comma-separated, one figure per year. Text. Accepts {{variables}}. | 12000, 15000, 10000, 8000, 5000 |
+| Total units over the life | Number, from 0 | 50000 |
+| Months used in the first year | Number, from 1 to 12 | 12 |
+
+### MACRS depreciation (US)
+
+Search name: `macrs-depreciation` · runs on the device · updates as you type
+
+Applies the IRS percentage table for the General Depreciation System with the half-year convention (Publication 946, Table A-1) to the depreciable basis. The deduction runs one year longer than the class life because the first and last years count as half years.
+
+Example:
+
+```
+in:  7-year property, basis 10,000, 100% business use
+out: 1,429, 2,449, 1,749, 1,249, 893, 892, 893, 446
+```
+
+The worked example in Publication 946.
+
+- Not applied: the mid-quarter convention (required when over 40% of the year's property is placed in service in the last quarter), residential (27.5-year) and non-residential (39-year) real property, bonus depreciation and section 179. Land is not depreciable.
+- Not tax advice: check the current Publication 946 and your tax adviser.
+
+| Option | What it does | Default |
+|---|---|---|
+| Depreciable basis | Cost plus improvements, less any section 179 or bonus amount claimed. Number, from 0 | 10000 |
+| Property class | One of: 3-year (tractor units, some tools), 5-year (cars, trucks, computers, office machines), 7-year (office furniture, most machinery), 10-year (vessels, some agricultural structures), 15-year (land improvements, 150% DB), 20-year (farm buildings, utilities, 150% DB) | 7-year (office furniture, most machinery) |
+| Business use | Number, from 0 to 100 (%) | 100 % |
+| First tax year | Number | 2026 |
+
+### Depreciation for India (IT Act and Companies Act)
+
+Search name: `india-depreciation` · runs on the device · updates as you type
+
+Income-tax Act: depreciation on a block of assets at its written-down-value rate. Assets put to use for less than 180 days in the year of purchase get half the rate that year. Companies Act: depreciation over the Schedule II useful life with a 5% residual value, by straight line (SLM) or written-down value (WDV).
+
+Example:
+
+```
+in:  IT Act, plant and machinery 15%, opening WDV 10,00,000, additions 2,00,000 (over 180 days) and 1,00,000 (under 180 days)
+out: Depreciation 1,87,500 · closing WDV 11,12,500
+```
+
+15% of 12,00,000 = 1,80,000, plus 7.5% of 1,00,000 = 7,500.
+
+- If sales of the block are more than its value, the block ends and the excess is a short-term capital gain.
+- Companies Act WDV rate = 1 − (residual ÷ cost)^(1 ÷ life). SLM = (cost − residual) ÷ life. Additional depreciation for manufacturers is not applied.
+
+| Option | What it does | Default |
+|---|---|---|
+| Rules | One of: Income-tax Act (block WDV), Companies Act, Schedule II | Income-tax Act (block WDV) |
+| Block of assets | One of: Buildings, mainly residential: 5%, Buildings, other (offices, factories, hotels): 10%, Temporary wooden structures: 40%, Furniture and fittings: 10%, Plant and machinery, general: 15%, Motor cars, not used in a hire business: 15%, Motor vehicles used in a hire business: 30%, Computers and computer software: 40%, Books for a profession, annual publications: 40%, Intangible assets (know-how, patents, copyrights, trademarks, licences): 25%, Other rate | Plant and machinery, general: 15% |
+| Rate | Number, from 0 to 100 (%) | 15 % |
+| Opening WDV of the block | Number, from 0 | 1000000 |
+| Additions used 180 days or more | Number, from 0 | 200000 |
+| Additions used under 180 days | Number, from 0 | 100000 |
+| Sale proceeds in the year | Number, from 0 | 0 |
+| Asset | One of: Buildings (other than factory), RCC frame: 60 years, Factory buildings: 30 years, Plant and machinery, general: 15 years, Plant and machinery, continuous process plant: 25 years, Furniture and fittings: 10 years, Motor cars, other than for hire: 8 years, Motor buses, lorries and cars for hire: 6 years, Office equipment: 5 years, Computers: end-user devices (desktops, laptops): 3 years, Computers: servers and networks: 6 years, Electrical installations: 10 years, Other life | Plant and machinery, general: 15 years |
+| Useful life | Number, from 1 (years) | 15 years |
+| Cost | Number, from 0 | 1000000 |
+| Residual value | Number, from 0 to 100 (% of cost) | 5 % of cost |
+| Method | One of: Straight line (SLM), Written-down value (WDV) | Straight line (SLM) |
+| Years to show | Number, from 1 to 60 | 5 |
+
 ## Email Signature Generator
 
 Make an HTML email signature with logo, contact details, social links and a booking button that keeps its layout in Gmail, Outlook and Apple Mail. Copy it as rich text and paste it in.
@@ -546,6 +642,51 @@ Fills a signature layout with your name, role, contact details, logo, links and 
 | Accent colour | Colour | #2563eb |
 | Font | One of: Arial, Verdana, Trebuchet MS, Georgia, Tahoma | Arial |
 | Disclaimer (optional) | Text. Accepts {{variables}}. |  |
+
+## Grant Budget
+
+Grant budget with direct costs, fringe and indirect costs on the right base: US federal MTDC with the 15% de minimis rate (2 CFR 200), a negotiated rate, Horizon Europe 25%, or any funder's base and rate.
+
+Search name: `grant-budget` · runs on the device · updates as you type
+
+Adds up a grant budget and works out the indirect (overhead, F&A) costs on the base the funder uses. For US federal awards the base is usually modified total direct costs (MTDC), which leaves out equipment, rent, tuition, participant support, patient care and each subaward above $50,000.
+
+1. Pick the funder rule. It sets the base and the usual rate; change the rate to your negotiated one.
+2. Enter the direct costs by category, and each subaward or subcontract on its own line.
+3. Read the total, the base and the indirect costs; the table lists every line for the budget justification.
+
+Example:
+
+```
+in:  US de minimis 15%: salaries 100,000, fringe 30%, travel 5,000, equipment 20,000, supplies 8,000, participant support 10,000, subawards 80,000 and 30,000
+out: Direct 283,000 · MTDC 223,000 · indirect 33,450 · total 316,450
+```
+
+MTDC = 100,000 + 30,000 + 5,000 + 8,000 + 50,000 + 30,000; equipment, participant support and 30,000 of the first subaward are left out.
+
+- The 15% de minimis rate is for organisations without a negotiated rate, for US federal awards made on or after 1 October 2024 (10% before). Agencies and pass-through entities can set their own terms: follow the notice of award.
+- Equipment here means items of $10,000 or more per unit (2 CFR 200.1); cheaper items are supplies.
+- Amounts have no currency. One budget period; repeat for each year with that year's figures.
+
+| Option | What it does | Default |
+|---|---|---|
+| Funder rule | One of: US federal de minimis: 15% of MTDC (2 CFR 200), US negotiated rate on MTDC (enter your rate), Horizon Europe: 25% flat rate, Other funder (choose the base and rate) | US federal de minimis: 15% of MTDC (2 CFR 200) |
+| Indirect cost base | One of: Total direct costs (TDC), Modified total direct costs (MTDC), Salaries and wages, Salaries, wages and fringe, Direct costs less subcontracts | Total direct costs (TDC) |
+| Indirect cost rate | Set by the rule; enter your negotiated rate for a negotiated or other funder rule. Number, from 0 to 100 (%) | 15 % |
+| Salaries and wages | Number, from 0 | 100000 |
+| Fringe benefits | Number, from 0 (% of salaries) | 30 % of salaries |
+| Travel | Number, from 0 | 5000 |
+| Equipment | Items of $10,000 or more each, for US federal awards. Number, from 0 | 20000 |
+| Materials and supplies | Number, from 0 | 8000 |
+| Services (consultants, publication, testing) | Number, from 0 | 0 |
+| Other direct costs in the base | Number, from 0 | 0 |
+| Participant support costs | Stipends, travel and fees for participants (not staff) at conferences or trainings. Number, from 0 | 10000 |
+| Rental costs | Number, from 0 | 0 |
+| Tuition remission, scholarships and fellowships | Number, from 0 | 0 |
+| Patient care | Number, from 0 | 0 |
+| Other costs outside the base | For example financial support to third parties under Horizon Europe. Number, from 0 | 0 |
+| Subawards and subcontracts, one per line | A name and an amount, or just the amount. Text. Accepts {{variables}}. | University partner, 80000 Field survey contractor, 30000 |
+| Subaward amount counted in MTDC | The first $50,000 of each subaward under 2 CFR 200 (2024 revision); $25,000 before. Number, from 0 | 50000 |
 
 ## Inventory and Shipping Calculators
 
@@ -870,6 +1011,369 @@ out: Lift +16.00%, p-value 0.0123: significant at 95%
 | Conversions B | Number, from 0 | 580 |
 | Significance level | One of: 90%, 95%, 99% | 95% |
 | Test | One of: Two-sided, One-sided (B better) | Two-sided |
+
+## Property Calculators
+
+Rental deal analyser (yield, cap rate, cash-on-cash, DSCR, GRM), home-loan affordability with DTI, FOIR and income-multiple rules by country, seller net sheet, construction cost and materials estimate, and stamp duty for England, Delhi, New South Wales and Victoria.
+
+### Rental deal analyser
+
+Search name: `rental-property-calculator` · runs on the device · updates as you type
+
+Works out whether a rental property pays: net operating income (NOI), yields, cap rate, cash-on-cash return, debt service coverage (DSCR), gross rent multiplier (GRM) and the monthly cash flow after the loan.
+
+1. Enter the price, closing costs and any repairs before letting.
+2. Enter the loan: deposit share, rate and term. A 100% deposit means a cash purchase.
+3. Enter the rent and the running costs. Percentages are of the rent.
+
+Example:
+
+```
+in:  Price 200,000, closing 5,000, 25% down at 7% for 30 years, rent 1,800 a month, vacancy 5%, maintenance 5%, capex 5%, management 8%, tax 2,400, insurance 1,200
+out: Cap rate 6.56% · NOI 13,118.40 · cash flow about 1,143 a year · DSCR 1.10 · GRM 9.26
+```
+
+- Formulas: gross yield = yearly rent ÷ price. NOI = rent collected − operating costs (not the loan). Cap rate = NOI ÷ price. Net yield = NOI ÷ (price + closing + repairs). Cash-on-cash = (NOI − loan payments) ÷ cash put in. DSCR = NOI ÷ loan payments. GRM = price ÷ yearly gross rent.
+- Vacancy, maintenance and capital reserves are taken as shares of the gross rent; management as a share of the rent collected.
+- Lenders on rental loans often ask for a DSCR of 1.20 to 1.25 or more. The 1% rule (monthly rent at least 1% of the price) is a quick screen, not a verdict.
+- Before tax and before any rise in value. Amounts have no currency: enter all in the same one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Purchase price | Number, from 0 | 200000 |
+| Closing costs | Stamp duty, legal and lender fees paid at purchase. Number, from 0 | 5000 |
+| Repairs before letting | Number, from 0 | 0 |
+| Deposit (down payment) | Number, from 0 to 100 (%) | 25 % |
+| Interest rate | Number, from 0 (%/yr) | 7 %/yr |
+| Loan term | Number, from 0 (years) | 30 years |
+| Rent | Number, from 0 (/month) | 1800 /month |
+| Other income | Parking, laundry, storage. Number, from 0 (/month) | 0 /month |
+| Vacancy | Number, from 0 (% of rent) | 5 % of rent |
+| Maintenance and repairs | Number, from 0 (% of rent) | 5 % of rent |
+| Capital reserves (roof, boiler) | Number, from 0 (% of rent) | 5 % of rent |
+| Property management | Number, from 0 (% of rent collected) | 8 % of rent collected |
+| Property tax | Number, from 0 (/yr) | 2400 /yr |
+| Insurance | Number, from 0 (/yr) | 1200 /yr |
+| Service charge or HOA | Number, from 0 (/month) | 0 /month |
+| Utilities paid by the owner | Number, from 0 (/month) | 0 /month |
+
+### Home loan affordability
+
+Search name: `home-loan-affordability` · runs on the device · updates as you type
+
+Estimates the largest loan a lender is likely to offer, and the home price it buys with your deposit. Pick the region for its usual rule: debt-to-income in the US (28/36), GDS and TDS with the stress test in Canada (39/44), an income multiple in the UK (4.5 times), repayments as a share of income with a 3-point buffer in Australia, and FOIR with the RBI loan-to-value limits in India.
+
+Example:
+
+```
+in:  United States, gross income 8,000 a month, other debts 500, tax and insurance 400, 6.5% for 30 years, deposit 60,000
+out: Largest loan about 291,000 · Home price about 351,000
+```
+
+28% of 8,000 = 2,240 for housing; 36% = 2,880 less 500 of debts = 2,380. The lower, 2,240, less 400 of tax and insurance leaves 1,840 for the loan payment.
+
+- These are typical lender rules, not law. Every lender sets its own limits; change any limit to match an offer you have.
+- US, Canada and Australia use gross (before-tax) income. India's FOIR uses net take-home income.
+- The result is an estimate before credit score, employment checks and fees.
+
+| Option | What it does | Default |
+|---|---|---|
+| Region | Picks the lender rule usually used there. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), United States, Canada, United Kingdom, Australia, India | Automatic (last used, or from your language settings) |
+| Monthly income | Gross (before tax) for the US, Canada, UK and Australia; net take-home pay for India. Add co-borrowers' income. Number, from 0 | 8000 |
+| Other monthly debt payments | Car loans, card minimums, student loans, other EMIs. Number, from 0 | 500 |
+| Property tax, insurance and heating | Counted with the loan payment in housing-cost ratios. Leave at 0 for India and the UK. Number, from 0 (/month) | 400 /month |
+| Interest rate | Number, from 0 (%/yr) | 6.5 %/yr |
+| Loan term | Number, from 0 (years) | 30 years |
+| Deposit (down payment) | Number, from 0 | 60000 |
+| Housing costs at most | Front-end ratio (GDS in Canada). Defaults to the region's usual figure when you change region. Number, from 0 (% of income) | 28 % of income |
+| All debts at most | Back-end ratio (TDS in Canada). Number, from 0 (% of income) | 36 % of income |
+| Income multiple | Number, from 0 (× yearly income) | 4.5 × yearly income |
+| FOIR | Number, from 0 (% of net income) | 50 % of net income |
+| Use my own limits | Off: the region's usual limits are used, whatever the fields above say. On: the figures above are used. On or off | Off |
+
+### Seller net sheet
+
+Search name: `seller-net-sheet` · runs on the device · updates as you type
+
+Takes the sale price and subtracts every cost of selling: agent commission, closing or conveyancing costs, any transfer tax the seller pays, credits and repairs agreed with the buyer, and the mortgage and other loans paid off at completion.
+
+Example:
+
+```
+in:  Price 450,000, commission 5%, closing 1%, title and legal 1,500, payoff 260,000
+out: Net to seller 161,500 · Selling costs 28,500 (6.33% of the price)
+```
+
+- Who pays transfer tax and closing costs differs by country, state and contract. Enter only what you pay.
+- Capital gains tax on the sale is not included.
+
+| Option | What it does | Default |
+|---|---|---|
+| Sale price | Number, from 0 | 450000 |
+| Agent commission | Number, from 0 (%) | 5 % |
+| Closing costs | Number, from 0 (% of price) | 1 % of price |
+| Fixed fees (title, escrow, legal) | Number, from 0 | 1500 |
+| Transfer tax paid by the seller | Number, from 0 (%) | 0 % |
+| Mortgage payoff | Number, from 0 | 260000 |
+| Other loans and liens | Number, from 0 | 0 |
+| Credits to the buyer | Number, from 0 | 0 |
+| Repairs before sale | Number, from 0 | 0 |
+| Prorated tax and charges owed | Number, from 0 | 0 |
+
+### Construction cost and materials
+
+Search name: `construction-cost-estimator` · runs on the device · updates as you type
+
+Multiplies the built-up area by a cost rate for a first budget, then estimates the main materials: concrete for a slab with cement bags, sand and aggregate; bricks for the walls; floor tiles; and wall paint. Every rate, size and price can be changed.
+
+1. Choose metric or imperial units.
+2. Enter the built-up area and your local cost per square metre or foot.
+3. Enter the slab, wall, floor and paint areas, and the price of each material. Leave an area at 0 to skip that material.
+
+Example:
+
+```
+in:  Metric: slab 100 m² × 0.15 m, 1:1.5:3 mix; walls 120 m² of 190 × 90 mm bricks with 10 mm joints; 80 m² of 600 × 600 mm tiles; 300 m² painted twice at 10 m²/L; 5% waste
+out: Concrete 15.75 m³ · cement 128 bags · bricks 6,300 · tiles 234 · paint 63 L
+```
+
+- Concrete: dry volume = wet volume × 1.54, split by the mix (1:1.5:3 by default, about M20). A 50 kg cement bag is 0.0347 m³. In imperial units the slab volume is shown in cubic yards and the same mix is used.
+- Bricks: wall face area ÷ ((brick length + joint) × (brick height + joint)), times the number of leaves (1 for a half-brick wall, 2 for a full-brick wall).
+- Tiles: floor area ÷ tile area. Paint: area × coats ÷ coverage (about 10 m² per litre or 350 to 400 sq ft per US gallon a coat).
+- Waste is added to every material. A first estimate, not a quantity survey: openings, lintels, reinforcement steel and finishes are not included.
+
+| Option | What it does | Default |
+|---|---|---|
+| Units | One of: Metric (m, m², mm), Imperial (ft, sq ft, in) | Metric (m, m², mm) |
+| Built-up area | In m² or sq ft. Number, from 0 | 100 |
+| Building cost per m² or sq ft | Your local rate for the finish you want. Number, from 0 | 1500 |
+| Waste allowance | Number, from 0 (%) | 5 % |
+| Slab area | In m² or sq ft. 0 skips concrete. Number, from 0 | 100 |
+| Slab thickness | In mm or inches. Number, from 0 | 150 |
+| Slab thickness (inches) | Number, from 0 | 6 |
+| Concrete mix (cement:sand:aggregate) | One of: 1:1:2 (about M25), 1:1.5:3 (about M20), 1:2:4 (about M15), 1:3:6 (lean concrete) | 1:1.5:3 (about M20) |
+| Cement price per 50 kg bag | Number, from 0 | 8 |
+| Ready-mix price per m³ or yd³ (optional) | Shows the cost if you buy ready-mixed concrete instead. Number, from 0 | 0 |
+| Brick wall area (one face) | In m² or sq ft. 0 skips bricks. Number, from 0 | 120 |
+| Brick length | mm in metric (190 Indian modular, 215 UK), inches in imperial (7.625 US modular). Number, from 0 | 190 |
+| Brick height | mm in metric (90 Indian modular, 65 UK), inches in imperial (2.25 US modular). Number, from 0 | 90 |
+| Mortar joint | mm in metric, inches in imperial (0.375). Number, from 0 | 10 |
+| Leaves (wall thickness in bricks) | Number, from 1 | 1 |
+| Price per brick | Number, from 0 | 0.15 |
+| Tiled floor area | In m² or sq ft. 0 skips tiles. Number, from 0 | 80 |
+| Tile length | mm or inches. Number, from 0 | 600 |
+| Tile width | mm or inches. Number, from 0 | 600 |
+| Price per tile | Number, from 0 | 4 |
+| Painted area | In m² or sq ft. 0 skips paint. Number, from 0 | 300 |
+| Coats | Number, from 1 | 2 |
+| Coverage per coat | m² per litre in metric, sq ft per US gallon in imperial (about 350 to 400). Number, from 0 | 10 |
+| Paint price per litre or gallon | Number, from 0 | 6 |
+
+### Stamp duty and transfer tax
+
+Search name: `stamp-duty-calculator` · runs on the device · updates as you type
+
+Works out the tax a buyer pays on a property purchase from the official rate tables: Stamp Duty Land Tax in England and Northern Ireland (first-time buyer relief, the 5% surcharge on additional homes and the 2% non-resident surcharge), stamp duty and registration fee in Delhi, and transfer duty in New South Wales and Victoria.
+
+Example:
+
+```
+in:  United Kingdom, £295,000, standard purchase
+out: SDLT £4,750
+```
+
+0% on the first £125,000, 2% on the next £125,000 (£2,500) and 5% on the last £45,000 (£2,250).
+
+- Covered so far: England and Northern Ireland, Delhi, New South Wales and Victoria. Other Indian states, Scotland, Wales, other Australian states and US transfer taxes are not included because their official rate tables could not be checked.
+- Residential purchases by individuals. Company purchases, exemptions, first home buyer grants and foreign buyer surcharges in Australia are not applied.
+- Every result shows the date the rates were checked and the official source. Check it before you exchange contracts.
+
+| Option | What it does | Default |
+|---|---|---|
+| Region | Starts on the region you picked last time, or the one in your browser's language settings. Your choice is remembered for the other regional calculators. One of: Automatic (last used, or from your language settings), United Kingdom, India, Australia | Automatic (last used, or from your language settings) |
+| Purchase price | Number, from 0 | 295000 |
+| Buyer | One of: Moving home or other purchase, First-time buyer, Additional property (second home, buy-to-let) | Moving home or other purchase |
+| Buyer is not a UK resident | Not in the UK for at least 183 days in the 12 months before buying. On or off | Off |
+| State | Other states are added once their official rates are checked. One of: Delhi | Delhi |
+| Buyer | One of: Man, Woman | Man |
+| Circle rate value | The government value of the property. Duty is charged on the higher of this and the price. Number, from 0 | 0 |
+| State | One of: New South Wales, Victoria | New South Wales |
+| Principal place of residence (Victoria) | The concession applies to homes up to $550,000 that you will live in. On or off | Off |
+| Residential land | Premium property duty above $3.87 million applies to residential land only. On or off | On |
+
+## Quality and SPC
+
+AQL sampling plans (ISO 2859-1 / ANSI Z1.4 code letters, normal and tightened), process capability Cp, Cpk, Pp and Ppk with a histogram, Pareto chart from a CSV column, OEE, SPC control charts (X-bar R, X-bar S, I-MR, p, np, c, u) with Western Electric and Nelson rules, and an 8D report to Word and PDF.
+
+### AQL sampling plan
+
+Search name: `aql-sampling-plan` · runs on the device · updates as you type
+
+Looks up a single sampling plan: the code letter from the lot size and inspection level, then the sample size, acceptance number (Ac) and rejection number (Re) for the AQL, following the table's arrows to the nearest plan.
+
+Example:
+
+```
+in:  Lot 1,000, level II, AQL 2.5, normal
+out: Code letter J · inspect 80 · accept on 5 or fewer defectives, reject on 6 or more
+```
+
+- Tables reproduced from MIL-STD-105D (public domain): Table I, Table II-A (normal) and Table II-B (tightened). ANSI/ASQ Z1.4 and ISO 2859-1 use the same code letters and single sampling plans for normal and tightened inspection. Check a plan that goes into a contract against your copy of the standard named in it.
+- Reduced inspection is not offered: its table changed in later editions of the standards and could not be checked against a public copy.
+- AQL values above 10 are for nonconformities per 100 units, not percent defective.
+- When the sample size is as large as the lot, inspect every item.
+
+| Option | What it does | Default |
+|---|---|---|
+| Lot size | Number, from 2 | 1000 |
+| Inspection level | One of: Special S-1, Special S-2, Special S-3, Special S-4, General I, General II (usual), General III | General II (usual) |
+| AQL | One of: 0.01, 0.015, 0.025, 0.04, 0.065, 0.1, 0.15, 0.25, 0.4, 0.65, 1, 1.5, 2.5, 4, 6.5, 10, 15, 25, 40, 65, 100, 150, 250, 400, 650, 1000 | 2.5 |
+| Inspection | One of: Normal, Tightened | Normal |
+| Also show other AQLs | Comma-separated AQL values for a comparison table, for example for critical, major and minor defects. Text. Accepts {{variables}}. | 0.65, 1.0, 4.0 |
+
+### Process capability (Cpk)
+
+Search name: `process-capability` · runs on the device · updates as you type
+
+Works out how well a process fits its specification. Cp and Cpk use the short-term (within-subgroup) variation, Pp and Ppk the overall standard deviation. A value of 1.33 or more is the usual minimum; 1.67 for new processes and safety characteristics.
+
+Example:
+
+```
+in:  30 measurements in subgroups of 5, LSL 9.9, USL 10.1
+out: Cp 1.11, Cpk 1.00, Pp 1.29, Ppk 1.16 (mean 10.0097, σ within 0.0301 from R-bar 0.07 ÷ 2.326)
+```
+
+- Formulas: Cp = (USL − LSL) ÷ 6σ within; Cpk = min(USL − mean, mean − LSL) ÷ 3σ within. Pp and Ppk are the same with the overall sample standard deviation. Cpm uses the distance from the target.
+- σ within is R-bar ÷ d2 for subgroups (2 to 10 values, taken in the order given), or the average moving range ÷ 1.128 for individual values.
+- The expected parts per million out of specification assume a normal distribution. Check the histogram: a skewed or two-peaked shape makes these indices misleading.
+- A process should be in statistical control (see the control charts) before its capability means anything.
+
+Input:
+
+- Measurements: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Lower specification limit (LSL) | Text. Accepts {{variables}}. | 9.9 |
+| Upper specification limit (USL) | Text. Accepts {{variables}}. | 10.1 |
+| Target (optional) | Text. Accepts {{variables}}. |  |
+| Subgroup size | One of: Individual values (moving range), 2, 3, 4, 5, 6, 7, 8, 9, 10 | 5 |
+
+### Pareto chart
+
+Search name: `pareto-chart` · runs on the device · updates as you type
+
+Groups the rows of a CSV by one column (a defect type, a cause, a machine) and draws the categories from largest to smallest, with a line for the running share of the total. The categories left of the 80% mark are the vital few to work on first.
+
+1. Paste a CSV with a header row.
+2. Name the category column, or give its number (1 is the first column).
+3. Optionally name a column to add up (cost, minutes) instead of counting rows.
+
+Example:
+
+```
+in:  Defect column of the sample
+out: Scratch 7 (50%), Dent 3 (71.4%), Burr 1, Colour off 1, Misaligned label 1, Short shot 1
+```
+
+- Categories are matched exactly after trimming spaces; "Scratch" and "scratch" are different.
+- The chart shows the 30 largest categories; the table has them all.
+
+Input:
+
+- CSV: text (csv). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Category column | Header name or column number. Text. Accepts {{variables}}. | Defect |
+| Value column (optional) | Add up this column instead of counting rows. Text. Accepts {{variables}}. |  |
+
+### OEE
+
+Search name: `oee-calculator` · runs on the device · updates as you type
+
+OEE is the share of planned production time that was truly productive: making good parts, as fast as possible, with no stops. Availability = run time ÷ planned time; performance = ideal cycle time × total count ÷ run time; quality = good count ÷ total count.
+
+Example:
+
+```
+in:  480 min shift, 60 min breaks (planned 420), 47 min down, ideal cycle 1.0 s, 19,271 made, 18,848 good
+out: OEE 74.8% · availability 88.8% · performance 86.1% · quality 97.8%
+```
+
+The worked example on OEE.com ("Calculating OEE").
+
+- World-class OEE is often quoted as 85%; 60% is typical for discrete manufacturing.
+- Use the ideal (fastest possible) cycle time, not the standard or average one. A performance above 100% means the ideal cycle time is set too slow.
+
+| Option | What it does | Default |
+|---|---|---|
+| Shift length | Number, from 0 (min) | 480 min |
+| Planned stops (breaks, meals, no orders) | Number, from 0 (min) | 60 min |
+| Unplanned and changeover downtime | Number, from 0 (min) | 47 min |
+| Ideal cycle time | Number, from 0 (s per part) | 1 s per part |
+| Total count | Number, from 0 | 19271 |
+| Good count | Right first time, without rework. Number, from 0 | 18848 |
+
+### SPC control chart
+
+Search name: `control-chart` · runs on the device · updates as you type
+
+Draws a control chart with its centre line and 3-sigma limits, and marks the points that break a run rule. Variables charts: X-bar R and X-bar S (one subgroup of 2 to 10 measurements per line) and I-MR (one value per line). Attribute charts: p (defectives and sample size per line), np (defectives per line, fixed sample size), c (defects per line) and u (defects and number of units per line).
+
+Example:
+
+```
+in:  X-bar R, the 10 subgroups of 5 in the sample (ring diameters in mm)
+out: X-bar centre 74.00198, limits 73.98825 to 74.01571; R-bar 0.0238, UCL 0.05031
+```
+
+UCL = 74.00198 + 0.577 × 0.0238; the range UCL = 2.114 × 0.0238.
+
+- Constants (A2, A3, D3, D4, B3, B4, d2) are the standard table values for subgroups of 2 to 10. I-MR uses 2.66 and 3.267 (moving range of 2).
+- Western Electric rules: 1 point beyond 3σ; 2 of 3 beyond 2σ on one side; 4 of 5 beyond 1σ on one side; 8 in a row on one side. Nelson rules add trends of 6, 14 alternating, 15 hugging the centre and 8 avoiding it. Rules are checked on the X-bar, individuals or attribute chart; the range, S and moving-range charts are checked for points beyond their limits only.
+- p and u charts have limits that change with each sample's size; rules use each point's own sigma.
+- Limits computed from the data are trial limits. Remove points with known special causes and recompute before using them for ongoing control.
+
+Input:
+
+- Data: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Chart | One of: X-bar and R, X-bar and S, Individuals and moving range (I-MR), p (proportion defective), np (number defective), c (defects), u (defects per unit) | X-bar and R |
+| Sample size | For np, and for p or u lines that give only the count. Number, from 1 | 200 |
+| Run rules | One of: Western Electric (4 rules), Nelson (8 rules), Limits only | Western Electric (4 rules) |
+| Use the example data for this chart | Replaces empty input with a worked example for the chosen chart. On or off | Off |
+
+### 8D report
+
+Search name: `8d-report` · runs on the device · press Run
+
+A structured form for an 8D problem-solving report: team, problem description, containment, root cause, corrective actions, validation, prevention and closure. Press Run to get a Word document and a PDF, made on this device.
+
+- Each box keeps line breaks. The example text shows what each discipline usually holds; replace it with yours.
+- The PDF is drawn on this device with an embedded Latin, Greek and Cyrillic font.
+
+| Option | What it does | Default |
+|---|---|---|
+| Problem title | Text. Accepts {{variables}}. | Cracked housings at screw boss |
+| Report number | Text. Accepts {{variables}}. | 8D-2026-014 |
+| Customer | Text. Accepts {{variables}}. |  |
+| Part number and name | Text. Accepts {{variables}}. | 2210-B housing |
+| Date opened | Text. Accepts {{variables}}. |  |
+| Date closed | Text. Accepts {{variables}}. |  |
+| Status | One of: Open, Containment in place, Root cause found, Corrective action verified, Closed | Open |
+| D0 Prepare and emergency response | Symptom, and the containment actions taken at once. Text. Accepts {{variables}}. | Customer reported cracked housings on lot 4471. Shipments on hold; customer stock sorted 100%. |
+| D1 Team | Names and roles: champion, leader, members. Text. Accepts {{variables}}. | Champion: plant manager Leader: quality engineer Members: moulding supervisor, process engineer, maintenance technician |
+| D2 Problem description | What, where, when, how many (5W2H, is / is not). Text. Accepts {{variables}}. | What: hairline cracks at the screw boss of housing P/N 2210-B. Where: found at customer incoming inspection. When: lots produced 3 to 5 November. How many: 37 of 2,000 parts (1.85%). |
+| D3 Interim containment | Actions that protect the customer until the fix is in, and how they were verified. Text. Accepts {{variables}}. | Sorting of all stock at the plant and the customer; 100% visual check of the boss under magnification before packing. |
+| D4 Root cause | Root cause of occurrence and of escape, with the evidence (5 Whys, fishbone). Text. Accepts {{variables}}. | Occurrence: mould temperature controller drifted 15 °C low after a sensor fault, raising residual stress. Escape: the visual check did not cover the inside of the boss. |
+| D5 Permanent corrective actions | Chosen actions and how they were proven to remove the cause. Text. Accepts {{variables}}. | Replace the sensor; add an alarm on mould temperature deviation above 5 °C; add the boss to the inspection standard. |
+| D6 Implement and validate | When the actions went in, and the data that shows they work. Text. Accepts {{variables}}. | Implemented 12 November. 3 production lots, 0 cracks in 6,000 parts; Cpk of mould temperature 1.67. |
+| D7 Prevent recurrence | Updates to PFMEA, control plan, work instructions and similar processes. Text. Accepts {{variables}}. | PFMEA and control plan updated; alarm added to the other 4 moulding cells. |
+| D8 Recognise the team | Closure and thanks. Text. Accepts {{variables}}. | Closed with the customer on 20 November. Team recognised at the monthly quality review. |
 
 ## Salary and Payroll
 

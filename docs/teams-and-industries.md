@@ -114,13 +114,13 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 > Month-end means retyping PDF statements, chasing formula errors and comparing two versions of the same workbook.
 
 - **Pull tables out of PDF statements into Excel**: PDF to Excel (`pdf-to-excel`), PDF OCR: Make searchable (`pdf-ocr`)
-- **Reconcile two exports and see every changed row**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`)
+- **Reconcile two exports and see every changed row**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`), CSV Tools: Join two files (`csv-join`)
 - **Audit a workbook’s formulas, links and hidden sheets**: Excel Tools: List formulas, names, links and hidden parts (`xlsx-audit`), Office File Inspector (`office-inspector`)
 - **Summarise a ledger with pivots and charts**: SheetVue (`sheet-vue`), Excel Tools: Pivot (summarise) (`xlsx-pivot`), CSV Chart (`csv-charts`)
 - **Invoice with GST or VAT, check GSTINs and work out TDS**: Business Documents (`business-documents`), Everyday Money: VAT / GST / Sales tax (`vat-calculator`), Everyday Money: Invoice tax (several lines) (`tax-invoice-calculator`), TDS Calculator (India): TDS on a payment (`tds-calculator`), Bank and Tax ID Validator: GSTIN (India) (`gstin-validator`), Bank and Tax ID Validator: HSN / SAC code lookup (`hsn-sac-lookup`)
 - **Model loans, interest and returns**: Loans and Interest: Loan (`loan-calculator`), Loans and Interest: Compound interest (`compound-interest`), Loans and Interest: CAGR (`cagr-calculator`), Loans and Interest: ROI (`roi-calculator`)
-- **Check bank details, write amounts in words and convert currencies**: Bank and Tax ID Validator: IBAN (`iban-validator`), Bank and Tax ID Validator: IFSC (India) (`ifsc-validator`), Maths: Amount in words (`amount-in-words`), Currency Converter (`currency-converter`)
-- **Build depreciation schedules**: planned. No depreciation calculator (straight-line, declining balance) yet.
+- **Check bank details, write amounts in words and convert currencies**: Bank and Tax ID Validator: IBAN (`iban-validator`), Bank and Tax ID Validator: IFSC (India) (`ifsc-validator`), Maths: Amount in words (`amount-in-words`), Currency Converter: Convert currency (`currency-converter`)
+- **Build depreciation schedules: straight-line, declining balance, MACRS and India WDV**: Depreciation: Depreciation schedule (`depreciation-schedule`), Depreciation: MACRS depreciation (US) (`macrs-depreciation`), Depreciation: Depreciation for India (IT Act and Companies Act) (`india-depreciation`)
 
 ### Operations & Supply chain
 
@@ -234,13 +234,13 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 > Shop-floor paperwork, labels and quality numbers live in spreadsheets, on PCs that are often offline.
 
-- **Print and scan barcodes and GS1 labels for parts and pallets**: QR and Barcodes: GS1 barcode (`gs1-barcode`), QR and Barcodes: Barcode (`barcode-generator`), QR and Barcodes: 2D barcode (`barcode-2d`), QR Scanner (`qr-reader`)
+- **Print and scan barcodes and GS1 labels for parts and pallets**: QR and Barcodes: GS1 barcode (`gs1-barcode`), QR and Barcodes: Barcode (`barcode-generator`), QR and Barcodes: Label sheet from a list (`barcode-labels`), QR and Barcodes: 2D barcode (`barcode-2d`), QR Scanner (`qr-reader`)
 - **Convert engineering units: torque, pressure, length**: Unit Converter: Any unit (`unit-converter`), Unit Converter: Length (`length-converter`)
-- **Check a batch: mean, standard deviation, percentiles**: Statistics: Summary statistics (`statistics-calculator`), Statistics: Standard deviation (`standard-deviation`), Statistics: Percentiles (`percentile-calculator`)
-- **Chart line output and defects from a CSV**: CSV Chart (`csv-charts`), SheetVue (`sheet-vue`)
-- **Mark up and caption photos of defects**: Crop, Redact, Text and Watermark (`image-markup`), Caption and Metadata: Add caption (`add-caption`)
+- **Inspect a batch: AQL sample size and accept/reject numbers, mean, standard deviation**: Quality and SPC: AQL sampling plan (`aql-sampling-plan`), Statistics: Summary statistics (`statistics-calculator`), Statistics: Standard deviation (`standard-deviation`)
+- **Track OEE, and chart line output and defects (Pareto) from a CSV**: Quality and SPC: OEE (`oee-calculator`), Quality and SPC: Pareto chart (`pareto-chart`), CSV Chart (`csv-charts`)
+- **Answer a complaint: 8D report and marked-up photos of the defect**: Quality and SPC: 8D report (`8d-report`), Crop, Redact, Text and Watermark (`image-markup`), Caption and Metadata: Add caption (`add-caption`)
 - **Stamp revision and date on work instructions**: PDF Page Layout: Header and footer (`pdf-header-footer`), PDF Page Layout: Watermark (`pdf-watermark`), PDF Page Layout: Date stamp (`pdf-add-date`)
-- **SPC control charts (X-bar and R)**: planned. No control-chart tool yet; Statistics and CSV Chart cover the basics.
+- **SPC control charts (X-bar R, I-MR, p, c) and process capability (Cpk)**: Quality and SPC: SPC control chart (`control-chart`), Quality and SPC: Process capability (Cpk) (`process-capability`)
 - **View CAD files (STEP, DXF)**: planned. No CAD viewer yet.
 
 ### Retail & E-commerce
@@ -279,13 +279,13 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 > Client statements and models are confidential, and auditors ask where every file went.
 
-- **Loan, EMI and mortgage schedules**: Loans and Interest: Loan (`loan-calculator`), Loans and Interest: EMI (`emi-calculator`), Loans and Interest: Mortgage (`mortgage-calculator`)
+- **Loan, EMI and mortgage schedules, and home-loan eligibility (FOIR, DTI)**: Loans and Interest: Loan (`loan-calculator`), Loans and Interest: EMI (`emi-calculator`), Loans and Interest: Mortgage (`mortgage-calculator`), Property Calculators: Home loan affordability (`home-loan-affordability`)
 - **Compound interest, CAGR, SIP and inflation**: Loans and Interest: Compound interest (`compound-interest`), Loans and Interest: CAGR (`cagr-calculator`), Loans and Interest: SIP (`sip-calculator`), Loans and Interest: Inflation (`inflation-calculator`)
 - **Turn PDF statements into spreadsheets**: PDF to Excel (`pdf-to-excel`)
 - **Reconcile two exports**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`)
-- **Sign, verify and password-protect documents**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`), PDF Security and Size: Protect (`pdf-protect`)
-- **Encrypt files and check their hashes**: File Encryption (`file-encryption`), Hash Generator: File checksum (`file-hash`)
-- **Convert currencies**: Currency Converter (`currency-converter`)
+- **Sign, verify, encrypt and password-protect documents, each statement with its own password**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`), PDF Security and Size: Protect (`pdf-protect`), PDF Security and Size: Protect each file from a list (`pdf-protect-bulk`), File Encryption (`file-encryption`), Hash Generator: File checksum (`file-hash`)
+- **Check card and national ID numbers, and mask account numbers to the last 4 digits**: ID and Card Checker: Check card numbers (`card-number-checker`), ID and Card Checker: Check national ID numbers (`national-id-checker`), ID and Card Checker: Mask card, account and ID numbers (`mask-account-numbers`)
+- **Convert currencies**: Currency Converter: Convert currency (`currency-converter`)
 - **Validate IBAN, SWIFT/BIC, routing numbers and tax IDs**: Bank and Tax ID Validator: IBAN (`iban-validator`), Bank and Tax ID Validator: BIC / SWIFT code (`bic-validator`), Bank and Tax ID Validator: US routing number (ABA) (`aba-routing`), Bank and Tax ID Validator: UK sort code (`uk-sort-code`), Bank and Tax ID Validator: EU VAT number (`eu-vat-number`)
 
 ### Education
@@ -295,8 +295,8 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 > Teachers make worksheets, certificates and grades on school laptops that block installs and uploads.
 
 - **Write papers and worksheets in LaTeX or Markdown**: LaTeX Editor (`latex-studio`), Markdown Editor (`markdown-studio`)
-- **Print certificates for a whole class**: Mail Merge (`mail-merge`)
-- **Work out grades and weighted averages**: Percentages and Ratios: Weighted average (`weighted-average`), Percentages and Ratios: Percentage (`percentage-calculator`)
+- **Print certificates for a whole class**: Certificate Generator (`certificate-generator`), Mail Merge (`mail-merge`)
+- **Work out grades, GPA, CGPA to percentage and weighted averages**: GPA and CGPA: GPA calculator (`gpa-calculator`), GPA and CGPA: CGPA to percentage (`cgpa-to-percentage`), Percentages and Ratios: Weighted average (`weighted-average`), Percentages and Ratios: Percentage (`percentage-calculator`)
 - **Maths helpers: fractions, quadratics, primes**: Maths: Fractions (`fraction-calculator`), Maths: Quadratic equation (`quadratic-solver`), Maths: Prime check (`prime-checker`), Scientific Calculator (`calculator`)
 - **Pick a random student or roll dice**: Random: Pick from a list (`random-picker`), Random: Dice (`dice-roller`)
 - **Classroom timers and pomodoro**: Clocks and Timers (`clocks`)
@@ -324,13 +324,13 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 > Listings, contracts and ID documents move between agents, buyers and lenders as email attachments.
 
-- **Mortgage and loan repayments for a buyer**: Loans and Interest: Mortgage (`mortgage-calculator`), Loans and Interest: Loan (`loan-calculator`)
-- **Convert areas: square feet, square metres, acres**: Unit Converter: Area (`area-converter`)
+- **What a buyer can afford: mortgage repayments, loan eligibility and stamp duty**: Property Calculators: Home loan affordability (`home-loan-affordability`), Loans and Interest: Mortgage (`mortgage-calculator`), Property Calculators: Stamp duty and transfer tax (`stamp-duty-calculator`)
+- **Convert areas and estimate building costs and materials**: Unit Converter: Area (`area-converter`), Property Calculators: Construction cost and materials (`construction-cost-estimator`)
 - **Listing photos: resize, compress and remove location data**: Batch Images (`image-batch`), Photo Metadata: Remove metadata (`exif-remover`)
 - **Fill and sign offers and leases**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`)
-- **Merge disclosures into one PDF small enough to email**: PDF Organise: Merge (`pdf-merge`), PDF Security and Size: Compress (`pdf-compress`)
+- **Merge disclosures into one PDF small enough to email**: PDF Organise: Merge (`pdf-merge`), PDF Security and Size: Compress to a size (`pdf-compress-target`), PDF Security and Size: Compress (`pdf-compress`)
 - **A QR code on the sign that opens the listing**: QR and Barcodes: QR code (`qr-generator`)
-- **Rental yield and cap rate**: planned. ROI Calculator covers simple returns; a property calculator is planned.
+- **Run the numbers on a deal: rental yield, cap rate, DSCR and the seller's net proceeds**: Property Calculators: Rental deal analyser (`rental-property-calculator`), Property Calculators: Seller net sheet (`seller-net-sheet`)
 - **Measure a floor plan**: planned. No floor-plan measuring tool yet.
 
 ### Legal services
@@ -354,12 +354,12 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 > Public bodies and charities handle sensitive records on tight budgets and locked-down PCs.
 
-- **Redact records before a freedom-of-information release**: PDF Security and Size: Search and redact (`pdf-search-redact`), Clean and Replace: Redact private details (`text-redactor`)
+- **Redact records and anonymise datasets before a freedom-of-information or open-data release**: PDF Security and Size: Search and redact (`pdf-search-redact`), Clean and Replace: Redact private details (`text-redactor`), Anonymise Columns (`anonymise-columns`)
 - **Check colour contrast for accessibility**: Colour Tools: Contrast checker (`contrast-checker`), Colour Palettes: Colour blindness check (`color-blindness-simulator`)
 - **Make scanned archives searchable**: PDF OCR: Make searchable (`pdf-ocr`)
 - **Thank-you letters and donation receipts from a spreadsheet**: Mail Merge (`mail-merge`), Business Documents (`business-documents`)
 - **Fill and sign forms**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`)
-- **Report numbers with charts**: CSV Chart (`csv-charts`), SheetVue (`sheet-vue`)
+- **Budget a grant with indirect costs (MTDC, de minimis rate) and report numbers with charts**: Grant Budget (`grant-budget`), CSV Chart (`csv-charts`), SheetVue (`sheet-vue`)
 - **Encrypt files before sharing them**: File Encryption (`file-encryption`)
 - **Check that a PDF is accessible (tags, reading order)**: planned. No accessible-PDF checker yet.
 
@@ -375,18 +375,15 @@ Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on
 | Sales | Sync deals and contacts with your CRM | No CRM connector (Salesforce, HubSpot) yet. |
 | Customer Support | Keep a shared library of reply snippets | No snippets or canned-replies tool yet. |
 | HR & People | Generate payslips from a payroll sheet | Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned. |
-| Finance & Accounting | Build depreciation schedules | No depreciation calculator (straight-line, declining balance) yet. |
 | Legal & Compliance | Extract key dates and parties from a contract | No contract clause or date extractor yet. |
 | IT & Admin | Bulk-create users for your directory | No Active Directory or Google Workspace import builder yet; CSV Tools can prepare the file. |
 | Data & Analytics | Dashboards that refresh on a schedule | Workflows can already run on a schedule; a dashboard view of their results is planned. |
 | Software & SaaS | Uptime checks and a status page | No uptime monitor yet; a scheduled workflow can call a health endpoint meanwhile. |
 | Healthcare | Read HL7 and FHIR messages | No HL7 v2 viewer yet. FHIR resources are JSON and open in JSON Studio today. |
 | Healthcare | Open DICOM images | No DICOM viewer yet. |
-| Manufacturing | SPC control charts (X-bar and R) | No control-chart tool yet; Statistics and CSV Chart cover the basics. |
 | Manufacturing | View CAD files (STEP, DXF) | No CAD viewer yet. |
 | Retail & E-commerce | Validate a Shopify or Google Merchant feed | CSV Tools checks the structure; a validator with each marketplace’s rules is planned. |
 | Education | Quizzes and flashcards | No quiz or flashcard maker yet. |
-| Real estate | Rental yield and cap rate | ROI Calculator covers simple returns; a property calculator is planned. |
 | Real estate | Measure a floor plan | No floor-plan measuring tool yet. |
 | Legal services | Track time and bill it | Business Documents makes the invoice; a time tracker is planned. |
 | Government & Non-profit | Check that a PDF is accessible (tags, reading order) | No accessible-PDF checker yet. |

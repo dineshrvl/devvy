@@ -63,6 +63,21 @@ Deduplicated across the three studies; In progress items are excluded. Ties are 
 
 Items 1 to 3 are now built: Anonymise Columns (`anonymise-columns`), ID and Card Checker (`card-number-checker`, `national-id-checker`, `mask-account-numbers`), and secrets, national IDs, IBANs, numbered placeholders, keep-last-4 masking and large log files in Redact private details (`text-redactor`) with Find secrets and tokens (`secret-scanner`). The PDF redactor's built-in patterns are unchanged. The counts above predate them.
 
+Items 4, 5, 7, 15, 18, 19 and 36, most of 27 and part of 28 are now built:
+- Property Calculators: `rental-property-calculator`, `home-loan-affordability`, `seller-net-sheet`, `construction-cost-estimator`, `stamp-duty-calculator`.
+- Grant Budget: `grant-budget`.
+- Quality and SPC: `process-capability`, `pareto-chart`, `oee-calculator`, `aql-sampling-plan` (normal and tightened, from MIL-STD-105D), `control-chart`, `8d-report`.
+- Depreciation: `depreciation-schedule`, `macrs-depreciation`, `india-depreciation`.
+- GPA and CGPA: `gpa-calculator`, `cgpa-to-percentage`.
+
+Still open from those items:
+- Rent vs buy, regional area units and carpet area.
+- The gradebook (weighted categories, drop lowest).
+- UK capital allowances.
+- AQL reduced inspection.
+- Takt time, MTBF and MTTR.
+- 5 Whys, A3 and fishbone templates.
+
 | # | Build | Serves | Eff | Reach | Pain | Score |
 |---:|---|---|:-:|:-:|:-:|---:|
 | 1 | **Anonymise columns** in CSV or Excel: salted hash, mask, fake, drop, date shift, generalise (ZIP3, age bands), small-cell suppression | Data, HR, Healthcare, Government | S | H | 3 | 9 |
