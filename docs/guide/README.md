@@ -41,6 +41,7 @@ lay the JSON out neatly.
 | [VS Code](vscode.md) | Running tools on your selection, opening spreadsheets and PDFs in Devvy's editors, and the engine for heavy tools. |
 | [Troubleshooting](troubleshooting.md) | What to do when something gets in your way, and how to report a bug. |
 | [Custom tools](custom-tools.md) | The Tool Builder's three kinds (script, HTTP service, web app), where your tools are stored, and the devvy-tool file format with examples. |
+| [Onboard a tool, in any stack](onboard-a-tool.md) | Bringing a tool written in Python, Java, Go, Node or anything else into Devvy with a `devvy-tool.json`: in the app, or from a GitHub repository with the `devvy-tool` CLI, templates and CI; your company's own catalog; the contracts and the security model. |
 | [Tool access](tool-access.md) | Turning tools off by role on a device, the admin lock, and signed company policies. |
 | [Pro and licences](pro-and-licences.md) | What Free includes, what Pro adds, activating a key, moving it to another computer, refunds, and Enterprise. |
 

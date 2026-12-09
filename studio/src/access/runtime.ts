@@ -22,7 +22,7 @@ import { assertReplaces, verifyPolicyToken, SignedPolicyError } from './signed';
 export const currentRole = (): Role => activeRole(useStore.getState().access);
 
 /** Why a tool is turned off here (the sentence to show), or null when it may be used. */
-export function blockedReason(tool: Pick<Tool, 'id' | 'category'> | undefined, access: AccessState = useStore.getState().access): string | null {
+export function blockedReason(tool: Pick<Tool, 'id' | 'category' | 'roles'> | undefined, access: AccessState = useStore.getState().access): string | null {
   if (!tool) return null;
   const role = activeRole(access);
   return roleAllows(role, tool) ? null : blockedText(role.name);
@@ -30,7 +30,7 @@ export function blockedReason(tool: Pick<Tool, 'id' | 'category'> | undefined, a
 export const blockedById = (toolId: string): string | null => blockedReason(getTool(toolId));
 
 /** React: the sentence for a turned-off tool, or null. Re-renders when the policy changes. */
-export function useBlocked(tool: Pick<Tool, 'id' | 'category'> | undefined): string | null {
+export function useBlocked(tool: Pick<Tool, 'id' | 'category' | 'roles'> | undefined): string | null {
   const access = useStore((s) => s.access);
   return blockedReason(tool, access);
 }

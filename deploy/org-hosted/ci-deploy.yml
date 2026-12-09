@@ -1,0 +1,56 @@
+# Example GitHub Actions workflow for an organisation's own Devvy (copy it to
+# .github/workflows/deploy-devvy.yml in the repository that holds your copy of Devvy).
+# On every push to main it builds the web app and deploys the web app, the backend and the tool
+# catalog to your host with Docker Compose (deploy/org-hosted/compose.yml). Tool repositories then
+# publish to it with the reusable workflow .github/workflows/devvy-tool.yml (publish-url:
+# https://devvy.example.com), and every subscribed desktop app gets the tools.
+#
+# Repository settings:
+#   variables  DEVVY_HOST            devvy.example.com
+#              DEPLOY_HOST           the server's SSH address, e.g. deploy@devvy-1.example.com
+#   secrets    DEPLOY_SSH_KEY        a key allowed to log in to DEPLOY_HOST
+#              DEVVY_CATALOG_KEY_ID, DEVVY_CATALOG_PRIVATE_KEY   from `node tools/devvy-tool/devvy-tool.mjs keygen acme-1`
+#              DEVVY_CATALOG_PUBLISH_TOKEN                       a long random string (also given to tool repositories)
+name: Deploy Devvy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy-devvy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the web app
+        working-directory: studio
+        env:
+          VITE_HOSTED: '1'
+          VITE_BACKEND_URL: https://${{ vars.DEVVY_HOST }}
+          VITE_SITE_URL: https://${{ vars.DEVVY_HOST }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build
+          mkdir -p ../deploy/org-hosted/web && rm -rf ../deploy/org-hosted/web/app && cp -r dist ../deploy/org-hosted/web/app
+      - name: Copy to the server and start
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          TARGET: ${{ vars.DEPLOY_HOST }}
+          ENV_FILE: |
+            DEVVY_HOST=${{ vars.DEVVY_HOST }}
+            DEVVY_CATALOG_KEY_ID=${{ secrets.DEVVY_CATALOG_KEY_ID }}
+            DEVVY_CATALOG_PRIVATE_KEY=${{ secrets.DEVVY_CATALOG_PRIVATE_KEY }}
+            DEVVY_CATALOG_PUBLISH_TOKEN=${{ secrets.DEVVY_CATALOG_PUBLISH_TOKEN }}
+        run: |
+          install -m 600 /dev/null ~/.ssh_key && printf '%s\n' "$SSH_KEY" > ~/.ssh_key
+          ssh_opts="-i $HOME/.ssh_key -o StrictHostKeyChecking=accept-new"
+          rsync -az --delete -e "ssh $ssh_opts" --exclude .git --exclude node_modules ./ "$TARGET:devvy/"
+          printf '%s\n' "$ENV_FILE" | ssh $ssh_opts "$TARGET" 'umask 077 && cat > devvy/.org.env'
+          ssh $ssh_opts "$TARGET" 'cd devvy && docker compose -f deploy/org-hosted/compose.yml --env-file .org.env up -d --build'
+      - name: Check the catalog answers
+        run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://${{ vars.DEVVY_HOST }}/api/catalog/" | tee /dev/stderr | grep -q trustKey

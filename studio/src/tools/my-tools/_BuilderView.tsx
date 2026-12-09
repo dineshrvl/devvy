@@ -9,7 +9,7 @@ import { copyText, downloadText, cn } from '~/lib/util';
 import { KIND_INFO, newUserTool, runHttpTool, TRANSFORM_TEMPLATE } from '~/usertools/convert';
 import { runUserCode, type SandboxResult } from '~/usertools/sandbox';
 import { buildHttpRequest } from '~/usertools/http';
-import { FORMAT_DOCS_URL, HTTP_METHODS, KINDS } from '~/usertools/format';
+import { FORMAT_DOCS_URL, HTTP_METHODS, isManifestV2, KINDS } from '~/usertools/format';
 import { ThirdPartyNotice, WebAppFrame, webAppBlocker } from '~/usertools/WebAppView';
 import { can, requireFeature, useLicence } from '~/platform/license';
 import { HOSTED } from '~/platform/hosted';
@@ -18,6 +18,8 @@ import { exportFromBuilder, importIntoBuilder } from './_share';
 import { askConfirm } from '~/components/ask';
 
 const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
+const PackageAdd = lazy(() => import('~/usertools/pkg/PackageBuilder').then((m) => ({ default: m.PackageAdd })));
+const PackagePanes = lazy(() => import('~/usertools/pkg/PackageBuilder').then((m) => ({ default: m.PackagePanes })));
 const LANGS = ['plaintext', 'json', 'yaml', 'xml', 'html', 'css', 'javascript', 'typescript', 'sql', 'markdown', 'csv', 'shell'].map((v) => ({ value: v, label: v }));
 
 /** editingUserTool value that opens the builder on its kind picker (Settings > My tools > New tool). */
@@ -29,18 +31,18 @@ export const useCanBuild = () => can(useLicence((s) => s.status), 'tool-builder'
 /** Where custom tools are kept, said the same way everywhere. */
 export const STORAGE_NOTE = 'Your tools are stored on this device, in the app\'s local store (the desktop engine\'s database, or this browser\'s storage). There is no limit on how many you keep, and they are never sent to Devvy\'s servers. To share them, export a file; Enterprise teams can also ship them as signed company tool packs.';
 
-/** The three kinds, to choose one when making a tool. */
+/** The kinds, to choose one when making a tool, and Add a tool (an onboarded devvy-tool.json, usertools/pkg). */
 export function KindPicker({ onPick, onCancel }: { onPick: (k: UserToolKind) => void; onCancel?: () => void }) {
   return (
     <div className="mx-auto max-w-[720px] p-6">
       <h2 className="text-[15px] font-semibold text-fg">What kind of tool?</h2>
-      <p className="mt-1 text-xs text-fg-muted">All three get a place in search, the sidebar and tabs. You can export any of them as a <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(FORMAT_DOCS_URL)}>devvy-tool file</button>.</p>
-      <div className="mt-4 grid gap-2 sm:grid-cols-3" role="list">
-        {KINDS.map((k) => (
-          <button key={k} type="button" role="listitem" onClick={() => onPick(k)} aria-label={`New ${KIND_INFO[k].label} tool`}
+      <p className="mt-1 text-xs text-fg-muted">Each gets a place in search, the sidebar and tabs. Make a script, an HTTP front or a web app here, or add a tool someone built in any language from its devvy-tool.json. You can export any of them as a <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(FORMAT_DOCS_URL)}>devvy-tool file</button>.</p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" role="list">
+        {[...KINDS, 'package' as const].map((k) => (
+          <button key={k} type="button" role="listitem" onClick={() => onPick(k)} aria-label={k === 'package' ? 'Add a tool from a folder, zip, Git URL or manifest' : `New ${KIND_INFO[k].label} tool`}
             className="flex flex-col items-start gap-2 rounded-xl border border-line bg-raised/40 p-3 text-left transition-colors hover:border-accent/60 hover:bg-raised">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent"><Icon name={KIND_INFO[k].icon} size={16} /></span>
-            <span className="text-xs font-medium text-fg">{KIND_INFO[k].label}</span>
+            <span className="text-xs font-medium text-fg">{k === 'package' ? 'Add a tool (any stack)' : KIND_INFO[k].label}</span>
             <span className="text-2xs leading-4 text-fg-subtle">{KIND_INFO[k].blurb}</span>
           </button>
         ))}
@@ -65,7 +67,11 @@ export default function BuilderView(_: ToolViewProps) {
   };
   const patchHttp = (p: Partial<HttpToolSpec>) => patch({ http: { ...(def?.http ?? newUserTool('http').http!), ...p } });
   const startNew = () => { if (requireFeature('tool-builder')) setPicking(true); };
-  const create = (k: UserToolKind) => { const t = newUserTool(k); s.saveUserTools([...s.userTools, t]); s.set({ editingUserTool: t.id }); setPickingState(false); };
+  const [adding, setAdding] = useState(false);
+  const create = (k: UserToolKind) => {
+    if (k === 'package') { setAdding(true); setPickingState(false); return; }
+    const t = newUserTool(k); s.saveUserTools([...s.userTools, t]); s.set({ editingUserTool: t.id }); setPickingState(false);
+  };
 
   // Import and export. Imported tools are added beside the existing ones with no permissions,
   // and the first one is opened here so it can be read before it is run or trusted.
@@ -75,7 +81,15 @@ export default function BuilderView(_: ToolViewProps) {
   const onImport = async (f?: File) => {
     if (!f || !requireFeature('tool-builder')) return;
     try {
-      const r = importIntoBuilder(await f.text(), s.userTools);
+      const text = await f.text();
+      if (isManifestV2(text)) {
+        const { addFromManifest } = await import('~/usertools/pkg/install');
+        const r = await addFromManifest(text);
+        s.set({ editingUserTool: r.def.id });
+        toast.success(`${r.replaced ? 'Updated' : 'Added'} ${r.def.name}.`);
+        return;
+      }
+      const r = importIntoBuilder(text, s.userTools);
       s.saveUserTools(r.tools);
       setToReview((ids) => [...ids, ...r.added.map((t) => t.id)]);
       s.set({ editingUserTool: r.reviewId });
@@ -85,6 +99,17 @@ export default function BuilderView(_: ToolViewProps) {
   const exportDefs = (defs: UserToolDef[]) => { const x = exportFromBuilder(defs); downloadText(x.text, x.filename, 'application/json'); };
   const fileInput = <input ref={fileRef} type="file" accept=".json,application/json" hidden aria-label="Tools file to import" onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ''; }} />;
 
+  if (adding) {
+    return (
+      <div className="h-full overflow-auto bg-panel scroll-thin">
+        <Suspense fallback={null}><PackageAdd canBuild={canBuild} onCancel={() => { setAdding(false); if (wantsNew) s.set({ editingUserTool: null }); }}
+          onAdded={(id) => { setAdding(false); s.set({ editingUserTool: id }); }} /></Suspense>
+      </div>
+    );
+  }
+  if (!picking && !wantsNew && def?.kind === 'package') {
+    return <Suspense fallback={null}><PackagePanes def={def} canBuild={canBuild} onAdd={() => { if (requireFeature('tool-builder')) setAdding(true); }} onNew={startNew} /></Suspense>;
+  }
   if (picking || wantsNew || !def) {
     return (
       <div className="h-full overflow-auto bg-panel scroll-thin">

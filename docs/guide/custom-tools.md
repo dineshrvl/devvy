@@ -6,6 +6,11 @@ search, tabs, favourites and the My Tools category. Making, editing and importin
 part of **Pro**; tools you already have keep working on Free, and you can always export or delete
 them.
 
+> **A tool with its own code base, in any language?** Python, Java, Go, Node, .NET, a command-line
+> program or a container: describe it in a `devvy-tool.json` and add it with Tool Builder > New tool >
+> **Add a tool**, or publish it from its repository to your company's catalog. See
+> [Onboard a tool, in any stack](onboard-a-tool.md).
+
 ## Three kinds
 
 | Kind | Where the logic lives | Use it for |

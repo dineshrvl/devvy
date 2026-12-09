@@ -147,3 +147,13 @@ env: DEVVY_ENGINE_KEY=<random secret, 32+ bytes, base64url>
   stopped" with a Restart button.
 - **Updates:** checked against `releases/engine.json`. A newer engine is downloaded in the
   background and used from the next start.
+
+## Onboarded tools (the tool host)
+
+The engine also runs the tools people onboard with a `devvy-tool.json` (commands, local HTTP
+services, containers): `/api/studio/toolhost/*`, in `backend/studio/toolhost.py`. Its library is
+`<data dir>/tools/` (`index.json`, `trust.json`, copied packages). It runs a tool only after the person
+trusted its current fingerprint, with the tool's timeout and memory cap and only its declared secrets;
+services it starts listen on 127.0.0.1 and get a per-service token, and stop after 15 idle minutes or
+with the engine. The tool host is refused in public mode, on a remote engine and to paired websites.
+See [Onboard a tool](guide/onboard-a-tool.md).

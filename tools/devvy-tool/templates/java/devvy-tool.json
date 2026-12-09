@@ -1,0 +1,23 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v2.json",
+  "manifestVersion": 2,
+  "id": "unit-convert",
+  "name": "Length converter",
+  "version": "1.0.0",
+  "description": "Convert lengths between metric and imperial units. A Java 17 HTTP service on the JDK's own HttpServer, no framework and no build step.",
+  "category": "utilities",
+  "icon": "Ruler",
+  "keywords": ["units", "length", "convert", "metres", "feet"],
+  "owner": { "name": "Example Team", "team": "Platform" },
+  "inputs": [{ "id": "value", "label": "Value", "kind": "text", "sample": "1" }],
+  "options": [
+    { "id": "from", "label": "From", "kind": "select", "default": "km", "choices": [
+      { "value": "mm" }, { "value": "cm" }, { "value": "m" }, { "value": "km" }, { "value": "in" }, { "value": "ft" }, { "value": "yd" }, { "value": "mi" } ] },
+    { "id": "to", "label": "To", "kind": "select", "default": "m", "choices": [
+      { "value": "mm" }, { "value": "cm" }, { "value": "m" }, { "value": "km" }, { "value": "in" }, { "value": "ft" }, { "value": "yd" }, { "value": "mi" } ] }
+  ],
+  "outputs": [{ "id": "result", "label": "Result", "kind": "text" }],
+  "frontend": { "type": "form" },
+  "backend": { "type": "http", "start": ["java", "-Xmx256m", "backend/Main.java"], "timeoutSeconds": 30, "startTimeoutSeconds": 60 },
+  "runtimes": ["java>=17"]
+}

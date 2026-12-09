@@ -11,7 +11,7 @@ import { Badge, Button, Empty, Icon, IconButton } from '~/components/ui';
 import { downloadText } from '~/lib/util';
 import { cn } from '~/lib/util';
 import { KIND_INFO, newUserTool } from '~/usertools/convert';
-import { exportTools, FORMAT_DOCS_URL } from '~/usertools/format';
+import { exportTools, FORMAT_DOCS_URL, isManifestV2 } from '~/usertools/format';
 import { can, requireFeature, useLicence } from '~/platform/license';
 import { openExternal } from '~/platform/host';
 import { importIntoBuilder } from '~/tools/my-tools/_share';
@@ -35,7 +35,15 @@ export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'setti
   const onImport = async (f?: File) => {
     if (!f || !requireFeature('tool-builder')) return;
     try {
-      const r = importIntoBuilder(await f.text(), s.userTools);
+      const text = await f.text();
+      if (isManifestV2(text)) {
+        const { addFromManifest } = await import('~/usertools/pkg/install');
+        const r = await addFromManifest(text);
+        toast.success(`${r.replaced ? 'Updated' : 'Added'} ${r.def.name}. It asks for your trust before it first runs anything outside the sandbox.`);
+        edit(r.def.id);
+        return;
+      }
+      const r = importIntoBuilder(text, s.userTools);
       s.saveUserTools(r.tools);
       toast.success(`Imported ${r.added.length} tool${r.added.length === 1 ? '' : 's'} with no permissions. Review each one in the Tool Builder before running it.`);
       if (r.reviewId) edit(r.reviewId);
@@ -70,7 +78,7 @@ export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'setti
               </button>
               {(t.allowNetwork || t.allowSecrets) && <Icon name="ShieldAlert" size={13} className="shrink-0 text-warn" aria-label="Has extra permissions" />}
               <IconButton label="Edit" icon="Pencil" onClick={() => edit(t.id)} />
-              <IconButton label="Export" icon="Share" onClick={() => downloadText(exportTools([t]), fileName(t.name), 'application/json')} />
+              <IconButton label="Export" icon="Share" onClick={() => downloadText(exportTools([t]), t.kind === 'package' ? 'devvy-tool.json' : fileName(t.name), 'application/json')} />
               {settings && <IconButton label="Delete" icon="Trash2" onClick={() => remove(t.id, t.name)} />}
             </div>
           );

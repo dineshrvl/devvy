@@ -1,0 +1,7 @@
+{
+  "cases": [
+    { "name": "255 is ff", "inputs": { "value": "255" }, "options": { "from": "10", "to": "16" }, "expect": { "outputs": { "result": "ff" } } },
+    { "name": "Binary to decimal", "inputs": { "value": "1010" }, "options": { "from": "2", "to": "10" }, "expect": { "outputs": { "result": "10" } } },
+    { "name": "Not a hex number", "inputs": { "value": "xyz" }, "options": { "from": "16", "to": "10" }, "expect": { "error": true } }
+  ]
+}

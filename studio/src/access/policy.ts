@@ -40,7 +40,10 @@ export function activeRole(a: AccessState | undefined): Role {
 }
 
 /** Whether a role may use a tool (by the tool's screen id and its category). */
-export function roleAllows(role: Role, tool: { id: string; category: string }): boolean {
+export function roleAllows(role: Role, tool: { id: string; category: string; roles?: string[] }): boolean {
+  // An onboarded tool may name the roles it is for (devvy-tool.json access.roles); other roles never
+  // see it. A device with no roles set up (the built-in Everyone role) sees it.
+  if (tool.roles?.length && role.id !== EVERYONE.id && !tool.roles.some((r) => r === role.id || r.toLowerCase() === role.name.toLowerCase())) return false;
   if (role.mode === 'all') return true;
   const listed = role.tools.includes(tool.id) || role.categories.includes(tool.category);
   return role.mode === 'allow' ? listed : !listed;

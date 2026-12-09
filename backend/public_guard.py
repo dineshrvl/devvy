@@ -49,9 +49,17 @@ STATS_MAX_BYTES = 4096
 # (secret variable values in the keychain of this computer, studio/secrets_routes.py) and
 # mock (local mock APIs: they would let anyone host content on the app's own address) and db
 # (Database Studio, studio/db_routes.py: it connects to databases and keeps their passwords) and
-# addons (packages the engine downloads on first use, addons.py) and net (ping, traceroute, DNS,
-# port and TLS checks from this computer, studio/net_routes.py).
-NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net")
+# addons (packages the engine downloads on first use, addons.py), net (ping, traceroute, DNS,
+# port and TLS checks from this computer, studio/net_routes.py) and toolhost (onboarded tools: it
+# starts programs and containers, studio/toolhost.py).
+NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net", "toolhost")
+# An organisation's tool catalog (catalog_server.py), served only when DEVVY_CATALOG_DIR is set:
+# reading is public (the catalog is signed), publishing needs the catalog's own token.
+CATALOG_PREFIX = "/api/catalog"
+
+
+def catalog_enabled() -> bool:
+    return bool(os.environ.get("DEVVY_CATALOG_DIR"))
 WRITE_METHODS = {"POST", "PUT", "PATCH"}
 
 
@@ -85,6 +93,8 @@ class PublicGuard:
 
     def allowed(self, path: str) -> bool:
         if path in ("/api", "/api/", "/api/studio/capabilities") or path in STATS_PATHS:
+            return True
+        if catalog_enabled() and (path == CATALOG_PREFIX or path.startswith(CATALOG_PREFIX + "/")):
             return True
         for area in self.areas:
             prefix = f"/api/studio/{area}"

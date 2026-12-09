@@ -1,0 +1,20 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v2.json",
+  "manifestVersion": 2,
+  "id": "slugify",
+  "name": "Slugify",
+  "version": "1.0.0",
+  "description": "Turn a title into a URL slug. A form with no server: the logic is a small JavaScript file that runs in Devvy's sandbox.",
+  "category": "text",
+  "icon": "Link",
+  "keywords": ["slug", "url", "kebab"],
+  "owner": { "name": "Example Team" },
+  "inputs": [{ "id": "title", "label": "Title", "kind": "text", "sample": "Hello, World! Ça va?" }],
+  "options": [
+    { "id": "separator", "label": "Separator", "kind": "text", "default": "-" },
+    { "id": "lowercase", "label": "Lower case", "kind": "toggle", "default": true }
+  ],
+  "outputs": [{ "id": "slug", "label": "Slug", "kind": "text" }],
+  "frontend": { "type": "form" },
+  "backend": { "type": "none", "script": "backend/main.js" }
+}

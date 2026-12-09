@@ -27,8 +27,23 @@ export type Pane = 'tools' | 'favorites' | 'recent' | 'collections' | 'variables
 /** Whether the theme on screen is dark or light (see `activeTheme` for which one). */
 export type Theme = 'dark' | 'light';
 
-/** The three kinds of custom tool. A tool saved before kinds existed is a script. */
-export type UserToolKind = 'script' | 'http' | 'webapp';
+/** The kinds of custom tool. A tool saved before kinds existed is a script. A package is a tool
+ * onboarded from a devvy-tool.json (manifest version 2): a folder, zip, Git URL or catalog. */
+export type UserToolKind = 'script' | 'http' | 'webapp' | 'package';
+/** Where a package tool came from. */
+export interface PackageSource { kind: 'folder' | 'zip' | 'git' | 'manifest' | 'catalog'; ref: string; catalog?: string }
+/** A tool onboarded from a devvy-tool.json (usertools/pkg). */
+export interface PackageToolSpec {
+  /** The validated manifest (usertools/pkg/manifest.mjs). */
+  manifest: import('~/usertools/pkg/manifest.mjs').Manifest;
+  /** Files the app runs itself (the client-side script, the web app's frontend), base64 by path. */
+  bundle?: Record<string, string>;
+  source: PackageSource;
+  /** Installed in the local engine's tool library (command, http and container backends). */
+  engine?: boolean;
+  /** sha256 of the package (zip or catalog entry) when known. */
+  sha256?: string;
+}
 /** An HTTP tool: the logic lives in the user's own service (usertools/http.ts). */
 export interface HttpToolSpec {
   method: string;
@@ -64,6 +79,7 @@ export interface UserToolDef {
   code: string;
   http?: HttpToolSpec;
   webapp?: WebAppToolSpec;
+  pkg?: PackageToolSpec;
   /** Permissions the owner granted on this device. Never exported. */
   allowSecrets?: boolean;
   allowNetwork?: boolean;

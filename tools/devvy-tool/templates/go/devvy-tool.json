@@ -1,0 +1,21 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v2.json",
+  "manifestVersion": 2,
+  "id": "base-convert",
+  "name": "Number base converter",
+  "version": "1.0.0",
+  "description": "Convert a whole number between binary, octal, decimal and hexadecimal. A Go HTTP service on the standard library.",
+  "category": "developer",
+  "icon": "Binary",
+  "keywords": ["binary", "hex", "octal", "radix"],
+  "owner": { "name": "Example Team" },
+  "inputs": [{ "id": "value", "label": "Number", "kind": "text", "sample": "255" }],
+  "options": [
+    { "id": "from", "label": "From base", "kind": "select", "default": "10", "choices": [{ "value": "2" }, { "value": "8" }, { "value": "10" }, { "value": "16" }] },
+    { "id": "to", "label": "To base", "kind": "select", "default": "16", "choices": [{ "value": "2" }, { "value": "8" }, { "value": "10" }, { "value": "16" }] }
+  ],
+  "outputs": [{ "id": "result", "label": "Result", "kind": "text" }],
+  "frontend": { "type": "form" },
+  "backend": { "type": "http", "start": ["go", "run", "./backend"], "timeoutSeconds": 30, "startTimeoutSeconds": 120 },
+  "runtimes": ["go>=1.21"]
+}

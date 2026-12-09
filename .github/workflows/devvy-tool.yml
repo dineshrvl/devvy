@@ -1,0 +1,81 @@
+# Reusable workflow for a repository that holds a Devvy tool (devvy-tool.json, manifest version 2).
+# Validates the manifest, runs the contract tests against the real backend, packs the tool (zip with
+# checksums) and, on a release, attaches the package to it and publishes it to the organisation's
+# tool catalog: a hosted Devvy instance (publish-url) or nothing. Docs: docs/guide/onboard-a-tool.md.
+#
+#   jobs:
+#     tool:
+#       uses: dineshrvl/devvy/.github/workflows/devvy-tool.yml@main
+#       with: { path: tool, publish-url: ${{ vars.DEVVY_CATALOG_URL }} }
+#       secrets: { catalog-token: ${{ secrets.DEVVY_CATALOG_TOKEN }} }
+name: Devvy tool
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Folder that holds devvy-tool.json (or its parent, with a tool/ folder).
+        type: string
+        default: .
+      publish-url:
+        description: Address of the organisation's hosted Devvy (its catalog). Empty to skip publishing.
+        type: string
+        default: ''
+      devvy-ref:
+        description: Devvy branch or tag to take the devvy-tool CLI from when the repository has no .devvy-tool copy.
+        type: string
+        default: main
+    secrets:
+      catalog-token:
+        description: The hosted catalog's publish token (DEVVY_CATALOG_PUBLISH_TOKEN on the server).
+        required: false
+permissions:
+  contents: write
+jobs:
+  tool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the devvy-tool CLI
+        run: |
+          if [ -f .devvy-tool/devvy-tool.mjs ]; then echo "CLI=.devvy-tool/devvy-tool.mjs" >> "$GITHUB_ENV"; exit 0; fi
+          git clone --depth 1 --filter=blob:none --sparse --branch "${{ inputs.devvy-ref }}" https://github.com/dineshrvl/devvy.git "$RUNNER_TEMP/devvy"
+          git -C "$RUNNER_TEMP/devvy" sparse-checkout set tools/devvy-tool
+          echo "CLI=$RUNNER_TEMP/devvy/tools/devvy-tool/devvy-tool.mjs" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Which runtimes the tool needs
+        id: rt
+        run: |
+          m=$(test -f "${{ inputs.path }}/devvy-tool.json" && echo "${{ inputs.path }}/devvy-tool.json" || echo "${{ inputs.path }}/tool/devvy-tool.json")
+          for r in python java go dotnet; do
+            node -e "const m=require(process.argv[1]);process.exit((m.runtimes||[]).some(x=>x.startsWith(process.argv[2]))?0:1)" "$PWD/$m" "$r" && echo "$r=true" >> "$GITHUB_OUTPUT" || true
+          done
+      - if: steps.rt.outputs.python == 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - if: steps.rt.outputs.java == 'true'
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - if: steps.rt.outputs.go == 'true'
+        uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - if: steps.rt.outputs.dotnet == 'true'
+        uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Validate
+        run: node "$CLI" validate "${{ inputs.path }}"
+      - name: Contract tests
+        run: node "$CLI" test "${{ inputs.path }}"
+      - name: Pack
+        run: node "$CLI" pack "${{ inputs.path }}" --out dist
+      - uses: actions/upload-artifact@v4
+        with: { name: devvy-tool, path: dist/ }
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.zip dist/*.sha256 --clobber
+      - name: Publish to the organisation's catalog
+        if: github.event_name == 'release' && inputs.publish-url != ''
+        env: { DEVVY_CATALOG_TOKEN: '${{ secrets.catalog-token }}' }
+        run: node "$CLI" publish "${{ inputs.path }}" --to "${{ inputs.publish-url }}" --out dist

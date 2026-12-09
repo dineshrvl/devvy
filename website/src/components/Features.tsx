@@ -58,8 +58,33 @@ const FEATURES: Feature[] = [
     steps: ['Install the extension from the Marketplace or Open VSX.', 'Select some text and press Ctrl+Alt+D (Cmd+Alt+D on macOS).', 'Pick a tool. Ctrl+Alt+Shift+D runs the same tool again.'],
     mock: <VscodeMock />, hint: 'Press the blue button to step through.',
   },
+  {
+    id: 'own-tools', label: 'Your own tools', eyebrow: 'Bring your own tools', title: 'Bring your own tools, in any stack',
+    body: <>Python, Java, Go, Node, .NET, a command-line program or a container: describe the tool in one devvy-tool.json and it gets the same tabs, search, inputs and outputs as the built-in tools. A form is drawn for you, or bring your own web app; it runs sandboxed and reaches its backend only through Devvy. Programs run on your computer, after you trust them, with time and memory limits and only the secrets they declare. Templates, a CLI and a CI workflow are open source; adding tools in the app is part of Pro, and company tool catalogs part of Enterprise (early access).</>,
+    steps: ['Start from a template (Python, Java, Node, Go, a command, a form or a web app) or add devvy-tool.json to a tool you have.', 'Tool Builder → Add a tool: from its folder, a zip, a Git URL or the manifest. Review what it runs, trust it, and run its tests in the live test panel.', 'Or publish it from its repository’s CI to your company’s catalog, and everyone subscribed gets it and its updates.'],
+    mock: <OwnToolMock />, hint: 'The manifest of the Python template.',
+  },
 ];
 export const featureById = (id: string) => FEATURES.find((f) => f.id === id)!;
+
+function OwnToolMock() {
+  const lines: [string, string][] = [
+    ['"manifestVersion"', '2'], ['"id"', '"checksum"'], ['"name"', '"Checksum"'], ['"version"', '"1.0.0"'],
+    ['"inputs"', '[{ "id": "text", "kind": "code" }]'], ['"options"', '[{ "id": "algorithm", "kind": "select" }]'],
+    ['"outputs"', '[{ "id": "digest", "kind": "text" }]'], ['"frontend"', '{ "type": "form" }'],
+    ['"backend"', '{ "type": "http", "start": ["python3", "backend/server.py"] }'], ['"runtimes"', '["python>=3.9"]'],
+  ];
+  return (
+    <Window title="devvy-tool.json">
+      <pre className="overflow-x-auto p-4 font-mono text-[12px] leading-6 text-fg-muted">{'{\n'}{lines.map(([k, v], i) => (
+        <span key={k}>{'  '}<span className="text-accent">{k}</span>: <span className="text-fg">{v}</span>{i < lines.length - 1 ? ',' : ''}{'\n'}</span>
+      ))}{'}'}</pre>
+      <div className="flex flex-wrap gap-1.5 border-t border-line px-4 py-3 text-2xs">
+        {['Python', 'Java', 'Go', 'Node', '.NET', 'Command', 'Container', 'Web app'].map((s) => <span key={s} className="rounded-md border border-line px-2 py-0.5 text-fg-muted">{s}</span>)}
+      </div>
+    </Window>
+  );
+}
 
 const PILLARS = [
   { icon: Lock, title: 'Private by default', body: 'Most tools run on your device. Files are never uploaded unless a tool says so.' },
@@ -79,6 +104,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: 'pdf', label: 'PDF Studio' },
   { id: 'office', label: 'Office' },
   { id: 'api', label: 'API client' },
+  { id: 'own-tools', label: 'Your own tools' },
   { id: 'vscode', label: 'VS Code & desktop' },
   { id: 'share', label: 'Share & publish' },
   { id: 'privacy', label: 'Privacy' },
@@ -232,6 +258,7 @@ export function Features() {
         <Section id="pdf"><FeatureRow f={featureById('pdf')} /></Section>
         <Section id="office"><FeatureRow f={featureById('office')} flip /></Section>
         <Section id="api"><FeatureRow f={featureById('api')} /></Section>
+        <Section id="own-tools"><FeatureRow f={featureById('own-tools')} extra={<a href={`${SITE.github}/blob/main/docs/guide/onboard-a-tool.md`} className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">How to onboard a tool<ArrowRight size={14} /></a>} /></Section>
         <Section id="vscode"><FeatureRow f={featureById('vscode')} flip extra={<a href="/download/" className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Get the extension or the desktop app<ArrowRight size={14} /></a>} /></Section>
         <Section id="share"><SharePublishPanel /></Section>
         <Section id="privacy"><PrivacyPanel /></Section>

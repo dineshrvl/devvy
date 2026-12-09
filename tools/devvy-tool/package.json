@@ -1,0 +1,11 @@
+{
+  "name": "devvy-tool",
+  "version": "1.0.0",
+  "description": "Make, test, package and publish Devvy tools (devvy-tool.json, manifest version 2) in any language.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": { "devvy-tool": "./devvy-tool.mjs" },
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "private": true
+}

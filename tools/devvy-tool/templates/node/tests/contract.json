@@ -1,0 +1,9 @@
+{
+  "cases": [
+    { "name": "Two lines, four words", "inputs": { "text": "Hello world.\nSecond line." }, "options": { "wpm": 200 },
+      "expect": { "outputs": { "stats": { "words": 4, "lines": 2, "characters": 25, "readingSeconds": 1 } } } },
+    { "name": "Empty text", "inputs": { "text": "" }, "options": {},
+      "expect": { "outputs": { "stats": { "words": 0, "lines": 0, "characters": 0, "readingSeconds": 0 } } } },
+    { "name": "Missing text is an error", "inputs": {}, "options": {}, "expect": { "error": true } }
+  ]
+}

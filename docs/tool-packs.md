@@ -111,6 +111,16 @@ Custom tools that people make themselves in the Tool Builder use a different, un
 (devvy-tool, [Custom tools](guide/custom-tools.md)); a company that wants to give everyone the same
 tools, without each person importing a file, ships them as an org pack instead.
 
+## Tool catalogs (Enterprise)
+
+Tools with their own code base, in any language (a `devvy-tool.json`, manifest version 2), ship
+through a **tool catalog** instead of a pack: a signed list of tool packages, usually served by the
+company's own hosted Devvy, that apps subscribe to (Settings > Tool catalogs) and update from by
+themselves. It is signed with the same company key, under its own context
+(`devvy-studio-toolcatalog-v1.`), so a catalog can never pass as a pack or a policy. See
+[Onboard a tool](guide/onboard-a-tool.md#your-organisations-catalog) and
+[`deploy/org-hosted`](../deploy/org-hosted/README.md).
+
 ## Development
 
 `VITE_TOOLPACK_DEV_KEYS='{"kid":"<public key>"}'` adds trusted keys in a dev server (ignored by

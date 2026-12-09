@@ -19,7 +19,7 @@ import * as path from 'node:path';
 
 export const ENTRY = 'devvy';
 /** Tools that reach the network or run code: off until the user allows them (backend OPT_IN). */
-export const OPT_IN_TOOLS = ['devvy_http_request', 'devvy_run_workflow', 'devvy_run_request'] as const;
+export const OPT_IN_TOOLS = ['devvy_http_request', 'devvy_run_workflow', 'devvy_run_request', 'devvy_run_my_tool'] as const;
 /** Parts of the user's data AI tools may change, each off until allowed (backend WRITE_AREAS, devvy.ai.write). */
 export const WRITE_AREAS = ['collections', 'requests', 'variables', 'workflows', 'mocks', 'my_tools'] as const;
 export type WriteArea = (typeof WRITE_AREAS)[number];

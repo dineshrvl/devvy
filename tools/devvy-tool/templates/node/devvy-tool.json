@@ -1,0 +1,18 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v2.json",
+  "manifestVersion": 2,
+  "id": "text-stats",
+  "name": "Text statistics",
+  "version": "1.0.0",
+  "description": "Count words, lines and characters, and estimate reading time. A Node.js HTTP service with no dependencies.",
+  "category": "text",
+  "icon": "BarChart3",
+  "keywords": ["word count", "lines", "characters", "reading time"],
+  "owner": { "name": "Example Team" },
+  "inputs": [{ "id": "text", "label": "Text", "kind": "code", "sample": "Hello world.\nSecond line." }],
+  "options": [{ "id": "wpm", "label": "Reading speed", "kind": "number", "default": 200, "min": 50, "max": 1000, "unit": "words/min" }],
+  "outputs": [{ "id": "stats", "label": "Statistics", "kind": "kv" }],
+  "frontend": { "type": "form" },
+  "backend": { "type": "http", "start": ["node", "backend/server.mjs"], "timeoutSeconds": 30 },
+  "runtimes": ["node>=18"]
+}

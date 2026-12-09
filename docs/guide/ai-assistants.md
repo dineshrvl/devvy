@@ -125,7 +125,7 @@ of the VS Code settings below:
 | Setting | Default | Turns on |
 |---|---|---|
 | Allow web requests | off | `devvy_http_request`, `devvy_run_request` |
-| Allow running workflows | off | `devvy_run_workflow` |
+| Allow running workflows | off | `devvy_run_workflow`, `devvy_run_my_tool` |
 | Allow mock API changes | on | `devvy_mock_create`, `devvy_mock_update`, `devvy_mock_delete` (the `mocks` area) |
 | Allow changes to your saved data | off | Saved API requests, variables, Collections, workflows, My tools |
 | Download the engine | on | The one-time engine download when Devvy is not installed |
@@ -195,6 +195,7 @@ when you want everything to stay on your computer.
 | `devvy_http_request` | Sends an HTTP request from your computer. | **off** until you allow it |
 | `devvy_run_request` | Sends one of your saved API requests, with your environment's variables (never secret ones). | **off** until you allow it |
 | `devvy_run_workflow` | Runs one of your saved [workflows](workflows.md), or lists them. | **off** until you allow it |
+| `devvy_run_my_tool` | Runs one of the tools you [onboarded](onboard-a-tool.md) and trusted on this computer (without secrets), or lists them. | **off** until you allow it |
 | `devvy_engine_status` | The engine's version and whether VS Code is connected to it. | read-only |
 
 ### Building things in Devvy
@@ -256,7 +257,7 @@ Some catalogue tools are not offered: picture, video and design tools that need 
   tick what AI assistants may change (API Collections, environments and variables, mock APIs,
   Collections, workflows, My tools: the setting `devvy.ai.write`) and which tools that reach the
   network or run code they may use (`devvy_http_request`, `devvy_run_request`,
-  `devvy_run_workflow`: the setting `devvy.ai.allowedTools`). A refused change says, in one line,
+  `devvy_run_workflow`, `devvy_run_my_tool`: the setting `devvy.ai.allowedTools`). A refused change says, in one line,
   which command to run and what to tick. Your editor still asks before each use unless you tell it
   not to. The Claude Desktop extension and the Claude Code plugin have these choices in their own
   settings instead ([Claude](#claude)); they apply to that assistant only, and turning

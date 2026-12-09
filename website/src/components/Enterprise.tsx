@@ -104,6 +104,21 @@ export function Enterprise() {
             ))}
           </ul>
 
+          <h2 className="mt-12 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">Bring your own tools, any stack</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-fg-muted">
+            The tools your teams already have, in Python, Java, Go, Node, .NET, as a command or a container, become Devvy tools with one
+            devvy-tool.json. They run on each person’s computer after they trust them, with limits and only the secrets they declare.
+          </p>
+          <ul className="mt-3 max-w-xl space-y-2 text-[13px] leading-5 text-fg-muted">
+            {[
+              ['Available now', 'The manifest, templates with contract tests, the devvy-tool CLI and a reusable CI workflow (open source); adding tools in the app with a live test panel (Pro).'],
+              ['Your own catalog', 'Run Devvy on your own server from your repository: it is also your signed tool catalog. Tool repositories publish to it from CI, and every subscribed app installs new tools and updates by itself. Part of Enterprise early access.'],
+              ['Coming soon', 'Review and approval before a tool reaches colleagues, staged rollout, and onboarded tools in workflows and scheduled runs.'],
+            ].map(([t, b]) => (
+              <li key={t} className="flex gap-2"><Check size={14} className="mt-0.5 shrink-0 text-accent" /><span><span className="font-medium text-fg">{t}:</span> {b}</span></li>
+            ))}
+          </ul>
+
           <h2 className="mt-12 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">Preview: tool review</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-fg-muted">Every tool gets automatic checks, and nothing reaches colleagues until a reviewer approves it. Try Approve or Request changes.</p>
           <div className="mt-4 max-w-xl">
