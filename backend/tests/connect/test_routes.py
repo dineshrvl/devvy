@@ -49,6 +49,31 @@ def test_only_the_app_may_call(client):
     assert client.get("/api/connect/google/callback?state=x", headers={"Host": "attacker.example"}).status_code == 403
 
 
+def test_pages_that_hold_the_engine_key_may_call(env, cloud):
+    """VS Code's webviews have their own origin (vscode-webview://...) but send the engine key."""
+    set_services(env)
+    inner = FastAPI()
+    inner.include_router(connect_router, prefix="/api")
+
+    async def app(scope, receive, send):  # stands in for engine_guard: marks requests that had the key
+        if scope["type"] == "http":
+            headers = dict(scope.get("headers") or [])
+            if headers.get(b"x-test-auth"):
+                scope["devvy_auth"] = headers[b"x-test-auth"].decode()
+        await inner(scope, receive, send)
+
+    webview = "vscode-webview://1a2b3c4d5e6f"
+    try:
+        with TestClient(app, base_url=BASE) as c:
+            assert c.get("/api/connect/providers", headers={"Origin": webview, "X-Test-Auth": "key"}).status_code == 200
+            # Without the key, or with only a website pairing, the origin still decides.
+            assert c.get("/api/connect/providers", headers={"Origin": webview}).status_code == 403
+            assert c.get("/api/connect/providers", headers={"Origin": webview, "X-Test-Auth": "pair"}).status_code == 403
+            assert c.get("/api/connect/providers", headers={"Origin": "https://evil.example", "X-Test-Auth": "pair"}).status_code == 403
+    finally:
+        set_services(None)
+
+
 def test_providers_say_exactly_what_is_missing(client):
     client.env.environ.pop("DEVVY_GOOGLE_CLIENT_ID")
     client.env.environ.pop("DEVVY_GOOGLE_CLIENT_SECRET")

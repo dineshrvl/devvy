@@ -97,6 +97,11 @@ def guard(request: Request) -> None:
         raise HTTPException(403, "Cloud connections are available only from the app on this computer.")
     if getattr(request.scope.get("route"), "name", "") in ("oauth_callback", "picker_page"):
         return
+    # The engine's key (engine_guard.py) is known only to the apps that started or found the engine:
+    # the desktop app and the VS Code extension, whose pages have an origin of their own
+    # (vscode-webview://...). A website paired with the engine (devvy_auth "pair") is not enough.
+    if request.scope.get("devvy_auth") == "key":
+        return
     origin = request.headers.get("origin")
     if origin is not None:
         if not allowed_origin(origin):
