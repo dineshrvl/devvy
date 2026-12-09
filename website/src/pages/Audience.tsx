@@ -7,6 +7,7 @@ import { ArrowRight, Clock, Download, Lock, ShieldCheck, Workflow } from 'lucide
 import { SITE } from '../config';
 import { INDUSTRIES, TEAMS, TOOLS, audiencePath, type AudienceSummary } from '../data/tools';
 import { audienceIcon } from '../components/Solutions';
+import { TeamsWaitlist } from '../components/TeamsWaitlist';
 import { Breadcrumbs, Layout } from './Layout';
 import { Tray } from './Listing';
 import { functionsOf, hubPath, inAudience, page, toolPath, tryAttrs, type Audience, type AudienceJob } from './model';
@@ -148,6 +149,7 @@ export function AudiencePage({ a }: { a: Audience }) {
       </ul>
 
       <Cta a={a} />
+      <TeamsWaitlist where={`${a.kind}:${a.id}`} team={a.kind === 'team' ? a.id : ''} industry={a.kind === 'industry' ? a.id : ''} className="mt-6" />
 
       {a.groups?.length ? (
         <>
@@ -185,6 +187,7 @@ export function AudienceHub({ kind, list }: { kind: 'team' | 'industry'; list: A
           : 'Healthcare, banking, legal, manufacturing and more: the jobs each industry does with files it cannot upload, and the Devvy tools that do them on your own computer.'}
         {' '}Every tool is free, and <a href="/tools/" className="text-accent hover:underline">all {TOOLS.total} of them</a> are one search away.
       </p>
+      <TeamsWaitlist where={`${kind}-hub`} className="mt-5" />
       <ul className="mt-10 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {list.map((a) => {
           const I = audienceIcon(a.icon);

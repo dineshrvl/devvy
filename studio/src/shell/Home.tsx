@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { allEntries, findEntry, isListed, listedTools, type Entry } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { FUNCTIONS, focusLabel, functionsOf, inFocus, type FunctionId } from '~/core/functions';
@@ -8,6 +8,9 @@ import { cn } from '~/lib/util';
 import { Logo } from './Shell';
 import { AudienceChips, AudienceView } from './Audiences';
 import { FirstRunTeam } from './MyTeam';
+
+// "Get Devvy for your team": the waitlist form, loaded when the button is pressed.
+const TeamsWaitlist = lazy(() => import('./TeamsWaitlist'));
 
 const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0));
 const catOf = (t: Tool) => CATEGORIES.find((c) => c.id === t.category);
@@ -32,6 +35,7 @@ export function Home() {
   // My team is preselected, and follows it when it changes.
   const [audience, setAudience] = useState<string | null>(s.myTeam ?? s.myIndustry);
   useEffect(() => { setAudience(s.myTeam ?? s.myIndustry); }, [s.myTeam, s.myIndustry]);
+  const [waitlist, setWaitlist] = useState(false);
 
   return (
     <div className="h-full overflow-auto bg-panel scroll-thin">
@@ -69,6 +73,10 @@ export function Home() {
         )}
 
         <AudienceChips tools={tools} picked={audience} onPick={setAudience} />
+        <button type="button" onClick={() => setWaitlist(true)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline">
+          <Icon name="Users" size={13} />Get Devvy for your team
+        </button>
+        {waitlist && <Suspense fallback={null}><TeamsWaitlist open={waitlist} onOpenChange={setWaitlist} /></Suspense>}
         {audience && <AudienceView id={audience} tools={tools} onClose={() => setAudience(null)} />}
 
         {focus.length > 0 && (<>

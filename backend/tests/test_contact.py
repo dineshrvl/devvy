@@ -58,3 +58,31 @@ def test_line_breaks_in_the_form_do_not_break_the_email(tmp_path, monkeypatch):
     r = c.post("/api/licensing/contact", json={**MSG, "company": "Acme\r\nBcc: victim@example.com"})
     assert r.status_code == 200
     assert len(sent) == 1 and "\n" not in sent[0]["Subject"] and sent[0]["Bcc"] is None
+
+
+WAIT = {"topic": "teams-waitlist", "email": "lead@acme.example", "company": "Acme", "size": "11-50",
+        "team": "finance", "industry": "healthcare", "source": "vscode", "elapsed_ms": 9000}
+
+
+def test_teams_waitlist_needs_only_email_and_company(tmp_path, monkeypatch):
+    c, _ = _client(tmp_path, monkeypatch)
+    assert c.post("/api/licensing/contact", json=WAIT).json() == {"ok": True}
+    row = c.get("/api/licensing/admin/contacts", headers={"Authorization": "Bearer " + "a" * 30}).json()[0]
+    assert row["topic"] == "teams-waitlist" and row["company"] == "Acme" and row["size"] == "11-50" and row["name"] == ""
+    assert "Team: finance" in row["message"] and "Industry: healthcare" in row["message"] and "from vscode" in row["message"]
+
+
+def test_teams_waitlist_validation(tmp_path, monkeypatch):
+    c, _ = _client(tmp_path, monkeypatch)
+    assert c.post("/api/licensing/contact", json={**WAIT, "company": " "}).status_code == 422
+    assert c.post("/api/licensing/contact", json={**WAIT, "team": "Finance; DROP"}).status_code == 422
+    assert c.post("/api/licensing/contact", json={**WAIT, "email": "nope"}).status_code == 422
+    # Other topics still need a name and a message.
+    assert c.post("/api/licensing/contact", json={**MSG, "name": ""}).status_code == 422
+    assert c.post("/api/licensing/contact", json={**MSG, "message": "hi"}).status_code == 422
+
+
+def test_teams_waitlist_from_the_apps_any_origin(tmp_path, monkeypatch):
+    c, _ = _client(tmp_path, monkeypatch)
+    r = c.post("/api/licensing/contact", json=WAIT, headers={"Origin": "vscode-webview://x"})
+    assert r.status_code == 200 and r.headers["access-control-allow-origin"] == "*"
