@@ -57,6 +57,10 @@ DEFAULT_MODEL = "isnet-general-use"
 
 _sessions: dict = {}
 _session_locks: dict = {}
+_used: dict = {}  # model -> time.monotonic() of its last use
+# A loaded model is unloaded after this many seconds unused (DEVVY_MODEL_IDLE_S), and by Free memory.
+MODEL_IDLE_S = float(os.environ.get("DEVVY_MODEL_IDLE_S") or 600)
+_janitor: Optional[threading.Thread] = None
 _registry_lock = threading.Lock()
 _loading: dict = {}  # model -> time the load started (covers download and ONNX start-up)
 
@@ -95,13 +99,17 @@ def _model_info(model: str) -> dict:
 
 def _get_session(model: str):
     """One ONNX session per model for the life of the process. The first call downloads the model file."""
-    if model in _sessions:
-        return _sessions[model], False
+    s = _sessions.get(model)
+    if s is not None:
+        _used[model] = time.monotonic()
+        return s, False
     with _registry_lock:
         lock = _session_locks.setdefault(model, threading.Lock())
     with lock:
-        if model in _sessions:
-            return _sessions[model], False
+        s = _sessions.get(model)
+        if s is not None:
+            _used[model] = time.monotonic()
+            return s, False
         fetched = _model_file(model) is None
         _loading[model] = time.time()
         try:
@@ -112,7 +120,57 @@ def _get_session(model: str):
                                      f"the internet connection and try again. ({type(e).__name__}: {str(e)[:200]})")
         finally:
             _loading.pop(model, None)
+        _used[model] = time.monotonic()
+        _ensure_janitor()
         return _sessions[model], fetched
+
+
+def unload_models(idle_for: float = 0.0) -> int:
+    """Drop the models not used for `idle_for` seconds (all of them with 0). A request using one
+    keeps its own reference; the next request loads it again from disk (no download)."""
+    now = time.monotonic()
+    dropped = 0
+    with _registry_lock:
+        for model in list(_sessions):
+            if model in _loading or now - _used.get(model, 0.0) < idle_for:
+                continue
+            _sessions.pop(model, None)
+            _used.pop(model, None)
+            dropped += 1
+    if dropped:
+        import gc
+        gc.collect()
+    return dropped
+
+
+def _ensure_janitor() -> None:
+    """While a model is loaded, unload it once it has not been used for MODEL_IDLE_S (each takes
+    100 MB to 1 GB of memory). The thread ends when no model is left."""
+    global _janitor
+    with _registry_lock:
+        if _janitor is not None and _janitor.is_alive():
+            return
+
+        def loop():
+            global _janitor
+            while True:
+                time.sleep(max(1.0, min(60.0, MODEL_IDLE_S / 4)))
+                try:
+                    if unload_models(MODEL_IDLE_S):
+                        try:
+                            import engine_runtime
+                            engine_runtime.trim_memory()
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+                with _registry_lock:
+                    if not _sessions:
+                        _janitor = None
+                        return
+
+        _janitor = threading.Thread(target=loop, name="devvy-model-janitor", daemon=True)
+        _janitor.start()
 
 
 # ---------- reading ----------
