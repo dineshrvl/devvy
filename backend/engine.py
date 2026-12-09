@@ -16,7 +16,8 @@ The user never starts it. The app that needs it does:
 - Exits when --parent-pid exits, so no engine is left behind when the app closes.
 
 Data (licence, accounts, collections, OCR languages) lives in the same data dir as before: see
-connectors/paths.py. `--info` prints engine.json for a running engine and exits. `--run-python <file>` runs a
+connectors/paths.py. `--mcp-stdio` serves Devvy's AI tools to an editor over MCP's stdio transport
+(mcp_bridge.py, docs/guide/ai-assistants.md). `--info` prints engine.json for a running engine and exits. `--run-python <file>` runs a
 Python file with the engine's own interpreter (the Run Python workflow step, when the computer has no Python).
 """
 from __future__ import annotations
@@ -223,6 +224,15 @@ def run_python_file(args: list[str]) -> int:
     return 0
 
 
+def mcp_stdio() -> int:
+    """`devvy-engine --mcp-stdio`: Devvy's AI tools over MCP's stdio transport, for editors that start
+    a command (mcp_bridge.py). Talks to the running engine, or starts one."""
+    sys.path.insert(0, str(HERE))
+    import mcp_bridge
+    cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(HERE / "engine.py")]
+    return mcp_bridge.main(cmd, read_info, answers)
+
+
 MIN_RUNNER_TOKEN = 24
 
 
@@ -254,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "--run-python":
         return run_python_file(argv[1:])
+    if argv and argv[0] == "--mcp-stdio":
+        return mcp_stdio()
     ap = argparse.ArgumentParser(prog="devvy-engine", description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (0 picks a free one)")
     ap.add_argument("--owner", default="manual", help="who started it: desktop, vscode or manual")

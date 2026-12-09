@@ -1,0 +1,842 @@
+"""
+Devvy's tools for AI assistants: an MCP server (Model Context Protocol) in the local engine.
+
+    POST /mcp     one JSON-RPC message (or a list of them), Streamable HTTP transport, JSON replies
+    GET  /mcp     405: no server-to-client stream (the spec allows this)
+
+AI agents in VS Code (Copilot agent mode), Cursor, Windsurf, Antigravity, Claude Desktop and Claude
+Code call it to run Devvy's tools. VS Code is given the address and key by the Devvy extension
+(an MCP server definition provider); the other editors start `devvy-engine --mcp-stdio`
+(mcp_bridge.py), which reads the running engine's address and key from engine.json at run time, so
+no key is written into their settings. See docs/guide/ai-assistants.md.
+
+A small subset of MCP, written here rather than taken from the `mcp` package, whose dependencies
+(a newer Starlette, OpenTelemetry, jsonschema) do not fit the engine's frozen base:
+initialize, ping, tools/list, tools/call, and the initialized/cancelled notifications. Stateless:
+no session id, every request stands alone.
+
+Safety:
+- Only on the local engine. Never on the public server (public_guard.py has no /mcp, and it is
+  not mounted when DEVVY_PUBLIC=1) nor on a remote runner (DEVVY_ENGINE_REMOTE=1).
+- The engine guard asks for the engine key on /mcp like everywhere else (X-Devvy-Key, or
+  Authorization: Bearer for this path only). Web pages are refused even with a key (an http(s)
+  Origin), and so are paired websites.
+- Tools that reach the network or run code (OPT_IN) are off until the user turns them on in
+  Devvy's settings, which the apps write to <data dir>/ai-tools.json ({"allow": [...]}). An
+  {"enabled": false} there turns every tool off.
+- Every tool carries MCP annotations (readOnlyHint, destructiveHint, openWorldHint) so the client
+  asks before the ones that change or reach things.
+- Results are written only into <data dir>/ai-output/; files are read from the paths given, up to
+  MAX_FILE_BYTES. Request bodies, text inputs and results are size-capped.
+- Secret values never come out: saved requests are shown with passwords, tokens, keys and
+  cookies hidden, and secret variables are not resolved.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import logging
+import os
+import re
+import secrets
+import shutil
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Awaitable, Callable, Dict, List, Optional
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+
+log = logging.getLogger("devvy.mcp")
+
+PATH = "/mcp"
+SERVER_NAME = "devvy"
+PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+MAX_BODY = 8 * 1024 * 1024          # one JSON-RPC request
+MAX_TEXT = 2 * 1024 * 1024          # one text argument
+MAX_FILE_BYTES = 50 * 1024 * 1024   # one file read from disk
+MAX_RESULT_TEXT = 200_000           # text handed back to the model
+MAX_BATCH = 20
+TOOL_TIMEOUT_S = 180
+OUTPUT_KEEP_S = 7 * 24 * 3600
+
+# Tools that reach the network or run code: off until the user allows them (devvy.ai.allowedTools).
+OPT_IN: Dict[str, str] = {
+    "devvy_http_request": "sends HTTP requests to any address",
+    "devvy_run_workflow": "runs a saved workflow, whose steps may run code or shell commands and reach the network",
+}
+
+_SECRET_KEY = re.compile(r"pass(word|phrase)?|secret|token|api[-_]?key|apikey|^auth$|authoriz|cookie|private[-_]?key|credential|session|signature|client[-_]?cert", re.I)
+_BEARER = re.compile(r"\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{6,}", re.I)
+HIDDEN = "[hidden by Devvy]"
+
+_state: Dict[str, Any] = {"app": None}
+
+
+def enabled_here() -> bool:
+    """Mounted on the local engine and in development; never in public mode or on a remote runner."""
+    return os.environ.get("DEVVY_PUBLIC") != "1" and os.environ.get("DEVVY_ENGINE_REMOTE") != "1"
+
+
+def data_dir() -> Path:
+    from connectors.paths import data_dir as dd
+    return dd()
+
+
+# ---------------------------------------------------------------------------------------------
+# The user's choices (written by the apps)
+# ---------------------------------------------------------------------------------------------
+
+def settings_path() -> Path:
+    return data_dir() / "ai-tools.json"
+
+
+def read_settings() -> Dict[str, Any]:
+    """{"enabled": bool, "allow": [tool names]}: missing or unreadable means on, nothing opted in."""
+    try:
+        raw = json.loads(settings_path().read_text("utf-8"))
+    except (OSError, ValueError):
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    allow = raw.get("allow") if isinstance(raw.get("allow"), list) else []
+    return {"enabled": raw.get("enabled") is not False, "allow": sorted({a for a in allow if isinstance(a, str) and a in OPT_IN})}
+
+
+def tool_allowed(name: str, settings: Optional[Dict[str, Any]] = None) -> bool:
+    s = settings or read_settings()
+    return s["enabled"] and (name not in OPT_IN or name in s["allow"])
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------------------------
+
+class ToolFailure(Exception):
+    """An error the model can read and act on (returned as a tool result with isError)."""
+
+
+def output_dir() -> Path:
+    """A fresh folder under <data dir>/ai-output for one call's files; folders older than a week go."""
+    root = data_dir() / "ai-output"
+    root.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    try:
+        for old in root.iterdir():
+            if old.is_dir() and now - old.stat().st_mtime > OUTPUT_KEEP_S:
+                shutil.rmtree(old, ignore_errors=True)
+    except OSError:
+        pass
+    d = root / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+    d.mkdir()
+    return d
+
+
+def read_file(path: Any, what: str = "file") -> tuple:
+    """(Path, bytes) of a file the model named, or ToolFailure."""
+    if not isinstance(path, str) or not path.strip():
+        raise ToolFailure(f"Give the {what} as an absolute path.")
+    p = Path(os.path.expanduser(path.strip()))
+    if not p.is_absolute():
+        raise ToolFailure(f"{path} is not an absolute path. Give the full path to the {what}.")
+    if not p.is_file():
+        raise ToolFailure(f"{p} does not exist or is not a file.")
+    size = p.stat().st_size
+    if size > MAX_FILE_BYTES:
+        raise ToolFailure(f"{p.name} is {size // (1024 * 1024)} MB; the limit here is {MAX_FILE_BYTES // (1024 * 1024)} MB.")
+    if size == 0:
+        raise ToolFailure(f"{p.name} is empty.")
+    return p, p.read_bytes()
+
+
+def save(folder: Path, name: str, data: bytes) -> Dict[str, Any]:
+    safe = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", os.path.basename(name or "output")) or "output"
+    p = folder / safe
+    stem, ext = os.path.splitext(safe)
+    i = 2
+    while p.exists():
+        p = folder / f"{stem} ({i}){ext}"
+        i += 1
+    p.write_bytes(data)
+    return {"path": str(p), "filename": p.name, "bytes": len(data)}
+
+
+def cap_text(text: str, limit: int = MAX_RESULT_TEXT) -> str:
+    return text if len(text) <= limit else text[:limit] + f"\n... (shortened: {len(text) - limit} more characters)"
+
+
+def redact(value: Any, depth: int = 0) -> Any:
+    """A copy with secret-looking values hidden: keys named like passwords, tokens or cookies, rows
+    of {key|name, value} whose name is one, and Bearer/Basic credentials inside any text."""
+    if depth > 40:
+        return HIDDEN
+    if isinstance(value, dict):
+        label = value.get("key", value.get("name"))
+        row_secret = isinstance(label, str) and bool(_SECRET_KEY.search(label))
+        out = {}
+        for k, v in value.items():
+            if isinstance(k, str) and _SECRET_KEY.search(k) and isinstance(v, (str, int, float)) and v not in ("", None):
+                out[k] = HIDDEN
+            elif row_secret and k == "value" and v not in ("", None):
+                out[k] = HIDDEN
+            else:
+                out[k] = redact(v, depth + 1)
+        if value.get("secret") is True and "value" in out:
+            out["value"] = HIDDEN
+        return out
+    if isinstance(value, list):
+        return [redact(v, depth + 1) for v in value]
+    if isinstance(value, str):
+        return _BEARER.sub(lambda m: f"{m.group(1)} {HIDDEN}", value)
+    return value
+
+
+async def engine_call(method: str, path: str, **kw) -> Any:
+    """Call one of this engine's own routes in-process, with its key, as the apps do."""
+    import httpx
+    app = _state["app"]
+    if app is None:
+        raise ToolFailure("The engine is not ready.")
+    headers = dict(kw.pop("headers", {}) or {})
+    key = os.environ.get("DEVVY_ENGINE_KEY")
+    if key:
+        headers["X-Devvy-Key"] = key
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1", timeout=TOOL_TIMEOUT_S) as c:
+        r = await c.request(method, path, headers=headers, **kw)
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("detail")
+        except Exception:
+            detail = None
+        if not isinstance(detail, str):
+            detail = json.dumps(detail) if detail else f"{r.status_code} {r.reason_phrase}"
+        raise ToolFailure(detail)
+    return r
+
+
+# ---------------------------------------------------------------------------------------------
+# The Node runner: Devvy's catalogue tools, headless (studio/src/runner/tools.ts)
+# ---------------------------------------------------------------------------------------------
+
+_catalog: Dict[str, Any] = {}
+
+
+def _node_and_runner():
+    from scheduling.execute import find_node, find_runner, RUNNER_MISSING
+    node = find_node()
+    if not node["ok"]:
+        raise ToolFailure(f"{node['error']} Devvy runs its catalogue tools with Node.js.")
+    runner = find_runner()
+    if not runner:
+        raise ToolFailure(RUNNER_MISSING)
+    return node, runner
+
+
+def _permission_flags(node: Dict[str, Any], out_dir: Path) -> List[str]:
+    """Node's permission model: no child processes or workers, files written only into out_dir."""
+    m = re.match(r"v?(\d+)\.", node.get("version") or "")
+    major = int(m.group(1)) if m else 0
+    if major >= 22:
+        flag = "--permission"
+    elif major >= 20:
+        flag = "--experimental-permission"
+    else:
+        return []
+    return [flag, "--allow-fs-read=*", f"--allow-fs-write={out_dir}"]
+
+
+async def _runner(args: List[str], out_dir: Optional[Path], timeout_s: float) -> tuple:
+    from scheduling.execute import _run_process
+    from studio.exec_routes import without_engine_credentials
+    node, runner = _node_and_runner()
+    env = without_engine_credentials(dict(os.environ))
+    url = os.environ.get("DEVVY_ENGINE_URL")
+    if url and os.environ.get("DEVVY_ENGINE_KEY"):
+        # The runner may call the engine's file tools only (tools.ts guardNetwork).
+        env["DEVVY_ENGINE_URL"] = url
+        env["DEVVY_ENGINE_KEY"] = os.environ["DEVVY_ENGINE_KEY"]
+    flags = _permission_flags(node, out_dir) if out_dir else []
+    argv = [node["path"], *flags, str(runner), *args]
+    code, out, err, timed_out = await _run_process(argv, None, env, str(out_dir or tempfile.gettempdir()), timeout_s)
+    if timed_out:
+        raise ToolFailure(f"The tool took longer than {int(timeout_s)} s and was stopped.")
+    return code, out, err
+
+
+async def catalog() -> List[Dict[str, Any]]:
+    """Every catalogue mode an AI may run, cached per runner file."""
+    _, runner = _node_and_runner()
+    stamp = (str(runner), runner.stat().st_mtime)
+    if _catalog.get("stamp") != stamp:
+        code, out, err = await _runner(["tools"], None, 60)
+        try:
+            items = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            raise ToolFailure(f"Could not list Devvy's tools. {err.strip()[-300:]}")
+        _catalog.update(stamp=stamp, items=items)
+    return _catalog["items"]
+
+
+def search_catalog(items: List[Dict[str, Any]], query: str = "", category: str = "", limit: int = 25) -> List[Dict[str, Any]]:
+    words = [w for w in re.split(r"\s+", (query or "").lower().strip()) if w]
+    cat = (category or "").lower().strip()
+    scored = []
+    for m in items:
+        if cat and m.get("category") != cat:
+            continue
+        name = f"{m['name']} {m['toolName']}".lower()
+        hay = " ".join([name, m["id"].replace("-", " "), m.get("description", ""), " ".join(m.get("keywords", []))]).lower()
+        if words and not all(w in hay for w in words):
+            continue
+        mode_name, tool_name = m["name"].lower(), m["toolName"].lower()
+        score = sum(3 * (w in mode_name) + 2 * (w in m["id"]) + (w in tool_name) + 1 for w in words)
+        if words and " ".join(words) in m["id"].replace("-", " "):
+            score += 5
+        scored.append((-score, m["id"], m))
+    scored.sort(key=lambda x: (x[0], x[1]))
+    return [m for _, _, m in scored[:max(1, min(limit, 100))]]
+
+
+# ---------------------------------------------------------------------------------------------
+# Tools
+# ---------------------------------------------------------------------------------------------
+
+Handler = Callable[[Dict[str, Any]], Awaitable[Any]]
+TOOLS: Dict[str, Dict[str, Any]] = {}
+
+
+def tool(name: str, title: str, description: str, schema: Dict[str, Any], *, read_only: bool = False,
+         destructive: bool = False, open_world: bool = False, idempotent: bool = False):
+    def wrap(fn: Handler) -> Handler:
+        TOOLS[name] = {
+            "name": name, "title": title, "description": description,
+            "inputSchema": {"type": "object", "additionalProperties": False, **schema},
+            "annotations": {"title": title, "readOnlyHint": read_only, "destructiveHint": destructive,
+                            "idempotentHint": idempotent, "openWorldHint": open_world},
+            "handler": fn,
+        }
+        return fn
+    return wrap
+
+
+def _str(maxlen: int = MAX_TEXT, **kw) -> Dict[str, Any]:
+    return {"type": "string", "maxLength": maxlen, **kw}
+
+
+CATEGORIES = ["developer", "data", "text", "security", "pdf", "office", "files", "utilities", "media", "design", "social", "business", "api", "devops"]
+
+
+@tool("devvy_list_tools", "Find Devvy tools",
+      "Search Devvy's catalogue of about 300 offline developer and office tools (formatters, converters, "
+      "encoders, generators, validators, CSV/JSON/YAML/XML/SQL, Excel/Word/PowerPoint conversions, PDF "
+      "tools, hashes, JWT, regex, diff and more). Returns each match's id, what it does, its inputs "
+      "(text inputs take strings, file inputs take absolute paths) and options with their allowed "
+      "values. Then call devvy_run_tool with the id. Search with a few plain words such as "
+      "\"json to csv\", \"format sql\" or \"merge pdf\".",
+      {"properties": {
+          "query": _str(200, description="Words to look for in tool names and descriptions. Empty lists the category."),
+          "category": {"type": "string", "enum": CATEGORIES, "description": "Only tools in this category."},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+      }}, read_only=True, idempotent=True)
+async def list_tools_tool(a: Dict[str, Any]) -> Any:
+    items = await catalog()
+    found = search_catalog(items, a.get("query", ""), a.get("category", ""), int(a.get("limit") or 20))
+    if not found:
+        return {"tools": [], "note": "Nothing matched. Try fewer or other words, or no query with a category.",
+                "categories": CATEGORIES}
+    return {"tools": [{k: v for k, v in m.items() if k not in ("keywords", "tool")} for m in found],
+            "total_matches": len(found)}
+
+
+@tool("devvy_run_tool", "Run a Devvy tool",
+      "Run one Devvy catalogue tool by its id (from devvy_list_tools). Give text inputs in `inputs` "
+      "({input id: text}), files in `files` ({input id: [absolute paths]}) and settings in `options` "
+      "({option id: value}); unnamed options keep their defaults. Text results come back directly; "
+      "files the tool makes are saved in Devvy's output folder and their paths returned. Runs on this "
+      "computer with no network access.",
+      {"properties": {
+          "tool": _str(120, description="The tool id from devvy_list_tools, for example json-to-csv."),
+          "inputs": {"type": "object", "description": "Text inputs by id.", "additionalProperties": _str()},
+          "files": {"type": "object", "description": "File inputs by id: lists of absolute paths.",
+                    "additionalProperties": {"type": "array", "items": _str(4096), "maxItems": 20}},
+          "options": {"type": "object", "description": "Option values by id (see the tool's options)."},
+      }, "required": ["tool"]}, read_only=True)
+async def run_tool_tool(a: Dict[str, Any]) -> Any:
+    out = output_dir()
+    req = {"tool": a["tool"], "inputs": a.get("inputs") or {}, "files": a.get("files") or {}, "options": a.get("options") or {}}
+    for k, paths in (req["files"] or {}).items():
+        for p in paths:
+            read_file(p, "file")  # checked here, with a clear message, before the runner starts
+    fd, req_path = tempfile.mkstemp(prefix="devvy-mcp-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(req, f)
+        code, stdout, err = await _runner(["tool", req_path, "--out", str(out), "--timeout", str(TOOL_TIMEOUT_S - 10)], out, TOOL_TIMEOUT_S)
+    finally:
+        try:
+            os.unlink(req_path)
+        except OSError:
+            pass
+    try:
+        reply = json.loads(stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise ToolFailure(f"The tool stopped without a result. {err.strip()[-400:]}")
+    if not reply.get("ok"):
+        raise ToolFailure(reply.get("error") or "The tool failed.")
+    if not reply.get("files"):
+        shutil.rmtree(out, ignore_errors=True)
+    return {k: v for k, v in reply.items() if k != "ok"}
+
+
+@tool("devvy_convert_document", "Convert an Office document to PDF",
+      "Convert a Word, PowerPoint, Excel or OpenDocument file (.docx, .doc, .pptx, .ppt, .xlsx, .xls, "
+      ".odt, .odp, .ods, .rtf) to PDF with LibreOffice on this computer. Returns the path of the PDF in "
+      "Devvy's output folder. For other conversions (Word to Markdown or HTML, Excel to CSV or JSON, "
+      "Markdown to Word) search devvy_list_tools.",
+      {"properties": {"path": _str(4096, description="Absolute path of the document.")}, "required": ["path"]},
+      read_only=True)
+async def convert_document(a: Dict[str, Any]) -> Any:
+    p, data = read_file(a.get("path"), "document")
+    r = await engine_call("POST", "/api/studio/office/to-pdf", files={"file": (p.name, data)})
+    return save(output_dir(), p.stem + ".pdf", r.content)
+
+
+@tool("devvy_pdf_text", "Read the text of a PDF",
+      "Extract the text of a PDF, page by page. Scanned pages without a text layer come back empty: "
+      "use the pdf-ocr-text tool through devvy_run_tool for those.",
+      {"properties": {
+          "path": _str(4096, description="Absolute path of the PDF."),
+          "first_page": {"type": "integer", "minimum": 1, "default": 1},
+          "last_page": {"type": "integer", "minimum": 1, "description": "Default: the last page."},
+          "password": _str(1024, description="The PDF's password, if it has one."),
+      }, "required": ["path"]}, read_only=True, idempotent=True)
+async def pdf_text(a: Dict[str, Any]) -> Any:
+    p, data = read_file(a.get("path"), "PDF")
+
+    def go():
+        import io
+        from pypdf import PdfReader
+        try:
+            reader = PdfReader(io.BytesIO(data))
+        except Exception as e:
+            raise ToolFailure(f"{p.name} could not be read as a PDF ({e}).")
+        if reader.is_encrypted:
+            if not reader.decrypt(a.get("password") or ""):
+                raise ToolFailure(f"{p.name} is password protected. Give its password.")
+        n = len(reader.pages)
+        first = max(1, int(a.get("first_page") or 1))
+        last = min(n, int(a.get("last_page") or n))
+        if first > n:
+            raise ToolFailure(f"{p.name} has {n} pages.")
+        pages, total = [], 0
+        for i in range(first - 1, last):
+            text = reader.pages[i].extract_text() or ""
+            total += len(text)
+            pages.append({"page": i + 1, "text": text})
+            if total > MAX_RESULT_TEXT:
+                break
+        return {"pages": n, "returned": [pages[0]["page"], pages[-1]["page"]] if pages else [], "text": pages,
+                **({"note": "Stopped early: the text is long. Ask for later pages with first_page."} if total > MAX_RESULT_TEXT else {})}
+    return await asyncio.to_thread(go)
+
+
+@tool("devvy_image_convert", "Convert or compress an image",
+      "Convert a picture to PNG, JPEG, WebP, AVIF or GIF, compress it, or resize it, on this computer. "
+      "Reads JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF and HEIC. Returns the new file's path in Devvy's "
+      "output folder and its size.",
+      {"properties": {
+          "path": _str(4096, description="Absolute path of the image."),
+          "format": {"type": "string", "enum": ["keep", "png", "jpeg", "webp", "avif", "gif"], "default": "keep"},
+          "quality": {"type": "integer", "minimum": 1, "maximum": 100, "default": 82, "description": "For JPEG, WebP and AVIF."},
+          "max_side": {"type": "integer", "minimum": 0, "maximum": 20000, "default": 0, "description": "Shrink so the longer side is at most this many pixels (0: keep the size)."},
+          "target_kb": {"type": "number", "minimum": 0, "default": 0, "description": "Aim for a file of at most this many kilobytes (0: no target)."},
+      }, "required": ["path"]}, read_only=True)
+async def image_convert(a: Dict[str, Any]) -> Any:
+    p, data = read_file(a.get("path"), "image")
+    fmt = a.get("format") or "keep"
+    form = {"format": "jpg" if fmt == "jpeg" else fmt, "quality": str(a.get("quality") or 82),
+            "max_side": str(a.get("max_side") or 0), "target_kb": str(a.get("target_kb") or 0), "no_upscale": "true"}
+    r = await engine_call("POST", "/api/studio/image/encode", files={"file": (p.name, data)}, data=form)
+    ctype = r.headers.get("content-type", "")
+    ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/avif": ".avif", "image/gif": ".gif"}.get(ctype.split(";")[0], p.suffix)
+    info = save(output_dir(), p.stem + ext, r.content)
+    info["original_bytes"] = len(data)
+    return info
+
+
+def _mock_view(m: Dict[str, Any]) -> Dict[str, Any]:
+    base = os.environ.get("DEVVY_ENGINE_URL", "http://127.0.0.1:<engine port>")
+    return {"id": m["id"], "name": m.get("name"), "enabled": m.get("enabled"), "expired": m.get("expired"),
+            "expires_at": m.get("expires_at"), "url": f"{base}{m.get('path')}",
+            "endpoints": [{k: e.get(k) for k in ("method", "path", "status", "content_type", "delay_ms", "note")} for e in m.get("endpoints", [])]}
+
+
+ENDPOINT_SCHEMA = {"type": "object", "additionalProperties": False, "properties": {
+    "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "ANY"], "default": "GET"},
+    "path": _str(300, description="Path such as /users, /users/:id or /files/*."),
+    "status": {"type": "integer", "minimum": 200, "maximum": 599, "default": 200},
+    "content_type": {"type": "string", "enum": ["json", "text", "xml"], "default": "json"},
+    "body": _str(1024 * 1024, description="Response body. Templates: {{params.id}}, {{query.x}}, {{body.name}}, {{method}}."),
+    "headers": {"type": "object", "additionalProperties": _str(2000)},
+    "delay_ms": {"type": "integer", "minimum": 0, "maximum": 30000, "default": 0},
+    "note": _str(200),
+}, "required": ["path"]}
+
+
+@tool("devvy_mock_list", "List mock APIs",
+      "List the local mock APIs in Devvy (fake HTTP endpoints served on this computer), with each "
+      "mock's base URL and endpoints.", {"properties": {}}, read_only=True, idempotent=True)
+async def mock_list(a: Dict[str, Any]) -> Any:
+    r = await engine_call("GET", "/api/studio/mock/_manage/mocks")
+    return {"mocks": [_mock_view(m) for m in r.json().get("mocks", [])]}
+
+
+@tool("devvy_mock_create", "Create a mock API",
+      "Create a local mock API: fake HTTP endpoints that answer on this computer (127.0.0.1 only) with "
+      "the status and body you give, so an app can be built or tested before the real API exists. "
+      "Returns the mock's base URL; call <url><endpoint path>. It shows in Devvy's Mock API screen.",
+      {"properties": {
+          "name": _str(120, description="A name for the mock."),
+          "endpoints": {"type": "array", "items": ENDPOINT_SCHEMA, "minItems": 1, "maxItems": 50},
+          "expires_in_hours": {"type": "number", "minimum": 0, "maximum": 8760, "description": "Stop answering after this long (default: never)."},
+      }, "required": ["name", "endpoints"]})
+async def mock_create(a: Dict[str, Any]) -> Any:
+    body: Dict[str, Any] = {"name": a["name"], "endpoints": a["endpoints"], "enabled": True}
+    if a.get("expires_in_hours"):
+        from datetime import datetime, timedelta, timezone
+        body["expires_at"] = (datetime.now(timezone.utc) + timedelta(hours=float(a["expires_in_hours"]))).isoformat()
+    r = await engine_call("POST", "/api/studio/mock/_manage/mocks", json=body)
+    return _mock_view(r.json())
+
+
+@tool("devvy_mock_delete", "Delete a mock API",
+      "Delete one local mock API by its id (from devvy_mock_list). Programs calling it then get 404.",
+      {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{20}$"}}, "required": ["id"]},
+      destructive=True, idempotent=True)
+async def mock_delete(a: Dict[str, Any]) -> Any:
+    await engine_call("DELETE", f"/api/studio/mock/_manage/mocks/{a['id']}")
+    return {"deleted": a["id"]}
+
+
+@tool("devvy_collections", "Read saved Collections",
+      "Read the user's Devvy Collections: saved requests and tool states, grouped in collections and "
+      "folders. Without collection_id, lists the collections; with it, lists that collection's "
+      "folders and items; with item_id, returns one saved item. Passwords, tokens, API keys and "
+      "cookies are hidden.",
+      {"properties": {"collection_id": _str(100), "item_id": _str(100)}}, read_only=True, idempotent=True)
+async def collections(a: Dict[str, Any]) -> Any:
+    if a.get("item_id"):
+        r = await engine_call("GET", f"/api/saved-items/{a['item_id']}")
+        return redact(r.json())
+    if a.get("collection_id"):
+        cid = a["collection_id"]
+        folders = (await engine_call("GET", f"/api/folders/list/{cid}")).json().get("folders", [])
+        items = (await engine_call("GET", f"/api/saved-items/list/{cid}")).json()
+        items = items.get("items", items.get("saved_items", [])) if isinstance(items, dict) else items
+        return {"folders": [{k: f.get(k) for k in ("id", "name", "parent_folder_id")} for f in folders],
+                "items": [{k: i.get(k) for k in ("id", "name", "tool_id", "folder_id", "description")} for i in items]}
+    r = await engine_call("GET", "/api/collections/list")
+    return {"collections": [{k: c.get(k) for k in ("id", "name", "description", "created_at")} for c in r.json().get("collections", [])]}
+
+
+@tool("devvy_http_request", "Send an HTTP request",
+      "Send one HTTP or HTTPS request from this computer through Devvy's request engine and return the "
+      "status, headers and body (shortened past 200 000 characters). Devvy's secret variables are not "
+      "available here: put any credential the user gave you in the headers yourself.",
+      {"properties": {
+          "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], "default": "GET"},
+          "url": _str(8192, description="http:// or https:// URL."),
+          "headers": {"type": "object", "additionalProperties": _str(8192)},
+          "body": _str(description="Request body (text)."),
+          "timeout": {"type": "number", "minimum": 1, "maximum": 120, "default": 30},
+          "follow_redirects": {"type": "boolean", "default": True},
+      }, "required": ["url"]}, open_world=True)
+async def http_request(a: Dict[str, Any]) -> Any:
+    body = {"method": a.get("method") or "GET", "url": a["url"], "headers": a.get("headers") or {},
+            "body": a.get("body"), "timeout": a.get("timeout") or 30, "follow_redirects": a.get("follow_redirects", True)}
+    r = (await engine_call("POST", "/api/studio/http/send", json=body)).json()
+    raw = base64.b64decode(r.get("body") or "")
+    ctype = next((v for k, v in r.get("headers", []) if k.lower() == "content-type"), "")
+    textual = not raw or any(t in ctype.lower() for t in ("text", "json", "xml", "javascript", "html", "csv", "yaml", "x-www-form")) or b"\x00" not in raw[:2048]
+    out: Dict[str, Any] = {"status": r.get("status"), "status_text": r.get("status_text"), "url": r.get("url"),
+                           "headers": r.get("headers"), "elapsed_ms": r.get("elapsed_ms"), "size": r.get("size")}
+    if textual:
+        out["body"] = cap_text(raw.decode("utf-8", "replace"))
+    else:
+        out["body_file"] = save(output_dir(), "response.bin", raw)
+    if r.get("truncated"):
+        out["note"] = "The response was larger than Devvy keeps; the body is cut short."
+    return out
+
+
+def _workflows() -> List[Dict[str, Any]]:
+    from studio import store_routes
+
+    def go(con):
+        rows = con.execute("SELECT value FROM devvy_app_store WHERE ns = 'wf.workflows' AND deleted = 0").fetchall()
+        out = []
+        for (v,) in rows:
+            try:
+                wf = json.loads(v)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(wf, dict) and isinstance(wf.get("steps"), list):
+                out.append(wf)
+        return out
+    return store_routes._q(go)
+
+
+def _wf_inputs(wf: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [{"id": s.get("id"), "name": s.get("name"), "type": (s.get("settings") or {}).get("type", "text")}
+            for s in wf.get("steps", []) if s.get("kind") == "input"]
+
+
+@tool("devvy_run_workflow", "Run a saved workflow",
+      "Run one of the user's saved Devvy workflows by id or name and return its outputs. Without "
+      "`workflow`, lists the saved workflows and their inputs. A workflow's steps may run code or shell "
+      "commands and reach the network, as the user built it. Files it saves go to Devvy's output folder.",
+      {"properties": {
+          "workflow": _str(200, description="The workflow's id or exact name."),
+          "inputs": {"type": "object", "description": "Values for the workflow's inputs, by input id."},
+          "timeout_minutes": {"type": "number", "minimum": 0.1, "maximum": 30, "default": 5},
+      }}, destructive=True, open_world=True)
+async def run_workflow(a: Dict[str, Any]) -> Any:
+    from scheduling.execute import _cap
+    all_wf = await asyncio.to_thread(_workflows)
+    if not a.get("workflow"):
+        return {"workflows": [{"id": w.get("id"), "name": w.get("name"), "description": w.get("description"), "inputs": _wf_inputs(w)} for w in all_wf]}
+    want = a["workflow"]
+    wf = next((w for w in all_wf if w.get("id") == want), None) or next((w for w in all_wf if w.get("name") == want), None)
+    if not wf:
+        raise ToolFailure(f'No saved workflow "{want}". Call devvy_run_workflow without "workflow" to list them.')
+    timeout_s = float(a.get("timeout_minutes") or 5) * 60
+    out = output_dir()
+    fd, bundle = tempfile.mkstemp(prefix="devvy-mcp-wf-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"workflow": wf, "workflows": all_wf, "inputs": a.get("inputs") or {}, "vars": []}, f)
+        from scheduling.execute import _run_process
+        node, runner = _node_and_runner()
+        # A workflow runs as the user built it, with the engine (as a scheduled run does).
+        argv = [node["path"], str(runner), "run", bundle, "--json", "--quiet", "--out", str(out), "--timeout", str(int(timeout_s))]
+        code, stdout, err, timed_out = await _run_process(argv, None, dict(os.environ), str(out), timeout_s + 15)
+    finally:
+        try:
+            os.unlink(bundle)
+        except OSError:
+            pass
+    if timed_out:
+        raise ToolFailure(f"The workflow took longer than {int(timeout_s)} s and was stopped.")
+    try:
+        result = json.loads(stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise ToolFailure(f"The workflow runner stopped with exit code {code}. {_cap(err, 2000)}")
+    result["outputs"] = redact(result.get("outputs"))
+    return result
+
+
+# ---------------------------------------------------------------------------------------------
+# Arguments
+# ---------------------------------------------------------------------------------------------
+
+_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict, "array": list}
+
+
+def check(schema: Dict[str, Any], value: Any, where: str = "arguments") -> None:
+    """The subset of JSON Schema the tools above use: type, enum, required, properties,
+    additionalProperties, items, min/max, minLength/maxLength, minItems/maxItems, pattern."""
+    t = schema.get("type")
+    if t:
+        py = _TYPES[t]
+        if isinstance(value, bool) and t in ("integer", "number"):
+            raise ToolFailure(f"{where} must be a {t}.")
+        if t == "integer" and isinstance(value, float) and value.is_integer():
+            value = int(value)
+        if not isinstance(value, py):
+            raise ToolFailure(f"{where} must be {'an' if t[0] in 'aeiou' else 'a'} {t}.")
+    if "enum" in schema and value not in schema["enum"]:
+        raise ToolFailure(f"{where} must be one of: {', '.join(map(str, schema['enum']))}.")
+    if isinstance(value, str):
+        if len(value) > schema.get("maxLength", MAX_TEXT):
+            raise ToolFailure(f"{where} is too long (at most {schema.get('maxLength', MAX_TEXT)} characters).")
+        if schema.get("pattern") and not re.fullmatch(schema["pattern"], value):
+            raise ToolFailure(f"{where} is not in the expected form.")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            raise ToolFailure(f"{where} must be at least {schema['minimum']}.")
+        if "maximum" in schema and value > schema["maximum"]:
+            raise ToolFailure(f"{where} must be at most {schema['maximum']}.")
+    if isinstance(value, list):
+        if len(value) > schema.get("maxItems", 1000):
+            raise ToolFailure(f"{where} has too many items (at most {schema.get('maxItems', 1000)}).")
+        if len(value) < schema.get("minItems", 0):
+            raise ToolFailure(f"{where} needs at least {schema['minItems']} item(s).")
+        for i, v in enumerate(value):
+            if "items" in schema:
+                check(schema["items"], v, f"{where}[{i}]")
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        for k in schema.get("required", []):
+            if k not in value:
+                raise ToolFailure(f"{where}.{k} is required." if where != "arguments" else f'"{k}" is required.')
+        extra = schema.get("additionalProperties", True)
+        for k, v in value.items():
+            name = k if where == "arguments" else f"{where}.{k}"
+            if k in props:
+                check(props[k], v, name)
+            elif extra is False:
+                allowed = ", ".join(props) or "none"
+                raise ToolFailure(f'Unknown argument "{name}". Arguments: {allowed}.')
+            elif isinstance(extra, dict):
+                check(extra, v, name)
+
+
+# ---------------------------------------------------------------------------------------------
+# JSON-RPC
+# ---------------------------------------------------------------------------------------------
+
+def _error(id_: Any, code: int, message: str) -> Dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": message}}
+
+
+def _result(id_: Any, result: Dict[str, Any]) -> Dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": id_, "result": result}
+
+
+def _version() -> str:
+    try:
+        return json.loads((Path(__file__).resolve().parent / "version.json").read_text())["version"]
+    except Exception:
+        return "0"
+
+
+INSTRUCTIONS = (
+    "Devvy's developer and office tools, running on this computer. Use devvy_list_tools to find a tool "
+    "(formatters, converters, encoders, CSV/JSON/Excel/Word/PDF tools...) and devvy_run_tool to run it. "
+    "File arguments are absolute paths; files Devvy makes are saved in its output folder and returned as paths."
+)
+
+
+def listed_tools(settings: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    s = settings or read_settings()
+    return [{k: v for k, v in t.items() if k != "handler"} for name, t in TOOLS.items() if tool_allowed(name, s)]
+
+
+async def call_tool(name: str, args: Any) -> Dict[str, Any]:
+    """A tools/call result. Unknown tools are protocol errors (raised); everything else is a result."""
+    t = TOOLS.get(name)
+    if not t:
+        raise KeyError(name)
+    s = read_settings()
+    if not s["enabled"]:
+        return _tool_error("Devvy's AI tools are turned off. Turn them on in Devvy's settings (devvy.ai.enabled).")
+    if not tool_allowed(name, s):
+        return _tool_error(f"{name} {OPT_IN[name]}, so it is off until the user allows it: in VS Code, add it to the "
+                           f"setting devvy.ai.allowedTools (Devvy: Connect AI assistants...).")
+    if args is None:
+        args = {}
+    try:
+        check(t["inputSchema"], args)
+        data = await asyncio.wait_for(t["handler"](args), timeout=TOOL_TIMEOUT_S + 30)
+    except ToolFailure as e:
+        return _tool_error(str(e))
+    except asyncio.TimeoutError:
+        return _tool_error("The tool took too long and was stopped.")
+    except Exception as e:  # pragma: no cover - a bug: say so plainly, log the details
+        log.exception("mcp tool %s failed", name)
+        return _tool_error(f"The tool failed: {type(e).__name__}: {str(e)[:300]}")
+    text = cap_text(json.dumps(data, ensure_ascii=False, indent=1))
+    out: Dict[str, Any] = {"content": [{"type": "text", "text": text}], "isError": False}
+    if isinstance(data, dict) and len(text) < MAX_RESULT_TEXT:
+        out["structuredContent"] = data
+    return out
+
+
+def _tool_error(message: str) -> Dict[str, Any]:
+    return {"content": [{"type": "text", "text": message}], "isError": True}
+
+
+async def handle(msg: Any) -> Optional[Dict[str, Any]]:
+    """One JSON-RPC message in, its reply out (None for notifications and responses)."""
+    if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+        return _error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Not a JSON-RPC 2.0 message.")
+    method = msg.get("method")
+    id_ = msg.get("id")
+    if method is None:  # a response to a request we never send
+        return None
+    if "id" not in msg:  # notifications: initialized, cancelled, ...
+        return None
+    params = msg.get("params") or {}
+    if not isinstance(params, dict):
+        return _error(id_, -32602, "params must be an object.")
+    if method == "initialize":
+        asked = params.get("protocolVersion")
+        version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
+        return _result(id_, {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
+                             "serverInfo": {"name": SERVER_NAME, "title": "Devvy Studio", "version": _version()},
+                             "instructions": INSTRUCTIONS})
+    if method == "ping":
+        return _result(id_, {})
+    if method == "tools/list":
+        return _result(id_, {"tools": listed_tools()})
+    if method == "tools/call":
+        name = params.get("name")
+        if not isinstance(name, str):
+            return _error(id_, -32602, "tools/call needs a tool name.")
+        try:
+            return _result(id_, await call_tool(name, params.get("arguments")))
+        except KeyError:
+            return _error(id_, -32602, f"Unknown tool: {name}")
+    if method in ("resources/list", "prompts/list"):
+        return _result(id_, {method.split("/")[0]: []})
+    return _error(id_, -32601, f"Method not found: {method}")
+
+
+def _web_origin(request: Request) -> bool:
+    origin = request.headers.get("origin", "")
+    return origin.lower().startswith(("http://", "https://")) or origin == "null"
+
+
+async def _endpoint(request: Request) -> Response:
+    if _web_origin(request):
+        return JSONResponse({"detail": "Web pages cannot use Devvy's AI tools."}, status_code=403)
+    if request.scope.get("devvy_auth") == "pair":
+        return JSONResponse({"detail": "Connected websites cannot use Devvy's AI tools."}, status_code=403)
+    if request.method != "POST":
+        return Response(status_code=405, headers={"Allow": "POST"})
+    version = request.headers.get("mcp-protocol-version")
+    if version and version not in PROTOCOL_VERSIONS:
+        return JSONResponse(_error(None, -32600, f"Unsupported MCP protocol version {version}."), status_code=400)
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_BODY:
+        return JSONResponse(_error(None, -32600, "Request too large."), status_code=413)
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY:
+            return JSONResponse(_error(None, -32600, "Request too large."), status_code=413)
+    try:
+        msg = json.loads(body)
+    except ValueError:
+        return JSONResponse(_error(None, -32700, "Parse error."), status_code=400)
+    if isinstance(msg, list):
+        if not msg or len(msg) > MAX_BATCH:
+            return JSONResponse(_error(None, -32600, "Empty or too large batch."), status_code=400)
+        replies = [r for r in [await handle(m) for m in msg] if r is not None]
+        return JSONResponse(replies) if replies else Response(status_code=202)
+    reply = await handle(msg)
+    if reply is None:
+        return Response(status_code=202)
+    return JSONResponse(reply)
+
+
+def install(app: FastAPI, target: Any = None) -> bool:
+    """Mount /mcp on `app`. Tools call `target` (default: the same app) in-process."""
+    if not enabled_here():
+        return False
+    _state["app"] = target or app
+    app.add_api_route(PATH, _endpoint, methods=["POST", "GET", "DELETE"], include_in_schema=False)
+    return True
