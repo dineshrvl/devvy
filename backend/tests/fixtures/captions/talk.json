@@ -1,0 +1,1206 @@
+{
+"language": "en",
+"language_detected": true,
+"model": "tiny",
+"duration": 87.728,
+"segments": [
+{
+"start": 0.0,
+"end": 2.32,
+"text": "Welcome back to the show!",
+"words": [
+{
+"start": 0.0,
+"end": 0.8,
+"text": "Welcome"
+},
+{
+"start": 0.8,
+"end": 1.17,
+"text": "back"
+},
+{
+"start": 1.3,
+"end": 1.42,
+"text": "to"
+},
+{
+"start": 1.55,
+"end": 1.83,
+"text": "the"
+},
+{
+"start": 1.83,
+"end": 2.32,
+"text": "show!"
+}
+]
+},
+{
+"start": 2.32,
+"end": 8.44,
+"text": "Today we are talking about how small teams ship software faster.",
+"words": [
+{
+"start": 2.32,
+"end": 2.83,
+"text": "Today"
+},
+{
+"start": 2.94,
+"end": 3.12,
+"text": "we"
+},
+{
+"start": 3.12,
+"end": 3.46,
+"text": "are"
+},
+{
+"start": 3.46,
+"end": 4.26,
+"text": "talking"
+},
+{
+"start": 4.26,
+"end": 4.3,
+"text": "about"
+},
+{
+"start": 4.87,
+"end": 5.17,
+"text": "how"
+},
+{
+"start": 5.17,
+"end": 5.74,
+"text": "small"
+},
+{
+"start": 5.74,
+"end": 6.31,
+"text": "teams"
+},
+{
+"start": 6.31,
+"end": 6.76,
+"text": "ship"
+},
+{
+"start": 6.76,
+"end": 7.67,
+"text": "software"
+},
+{
+"start": 7.67,
+"end": 8.44,
+"text": "faster."
+}
+]
+},
+{
+"start": 8.44,
+"end": 15.36,
+"text": "Have you ever wondered why some teams release every day while others take months?",
+"words": [
+{
+"start": 8.44,
+"end": 8.81,
+"text": "Have"
+},
+{
+"start": 8.81,
+"end": 9.08,
+"text": "you"
+},
+{
+"start": 9.08,
+"end": 9.3,
+"text": "ever"
+},
+{
+"start": 9.5,
+"end": 10.2,
+"text": "wondered"
+},
+{
+"start": 10.2,
+"end": 10.42,
+"text": "why"
+},
+{
+"start": 10.85,
+"end": 10.85,
+"text": "some"
+},
+{
+"start": 10.98,
+"end": 11.31,
+"text": "teams"
+},
+{
+"start": 11.31,
+"end": 11.91,
+"text": "release"
+},
+{
+"start": 12.1,
+"end": 12.54,
+"text": "every"
+},
+{
+"start": 12.65,
+"end": 12.91,
+"text": "day"
+},
+{
+"start": 12.98,
+"end": 13.39,
+"text": "while"
+},
+{
+"start": 13.51,
+"end": 13.89,
+"text": "others"
+},
+{
+"start": 14.06,
+"end": 14.43,
+"text": "take"
+},
+{
+"start": 14.43,
+"end": 15.33,
+"text": "months?"
+}
+]
+},
+{
+"start": 15.36,
+"end": 17.44,
+"text": "Here is the secret.",
+"words": [
+{
+"start": 15.36,
+"end": 15.87,
+"text": "Here"
+},
+{
+"start": 15.98,
+"end": 16.17,
+"text": "is"
+},
+{
+"start": 16.21,
+"end": 16.53,
+"text": "the"
+},
+{
+"start": 16.66,
+"end": 17.44,
+"text": "secret."
+}
+]
+},
+{
+"start": 17.44,
+"end": 21.6,
+"text": "The fastest teams keep every change small.",
+"words": [
+{
+"start": 17.44,
+"end": 17.74,
+"text": "The"
+},
+{
+"start": 17.74,
+"end": 18.52,
+"text": "fastest"
+},
+{
+"start": 18.52,
+"end": 19.06,
+"text": "teams"
+},
+{
+"start": 19.06,
+"end": 19.42,
+"text": "keep"
+},
+{
+"start": 19.96,
+"end": 20.03,
+"text": "every"
+},
+{
+"start": 20.03,
+"end": 20.64,
+"text": "change"
+},
+{
+"start": 20.75,
+"end": 21.54,
+"text": "small."
+}
+]
+},
+{
+"start": 21.6,
+"end": 28.08,
+"text": "A small change is easy to review, easy to test, and easy to undo.",
+"words": [
+{
+"start": 21.61,
+"end": 21.71,
+"text": "A"
+},
+{
+"start": 21.71,
+"end": 22.28,
+"text": "small"
+},
+{
+"start": 22.28,
+"end": 22.99,
+"text": "change"
+},
+{
+"start": 22.99,
+"end": 23.22,
+"text": "is"
+},
+{
+"start": 23.22,
+"end": 23.58,
+"text": "easy"
+},
+{
+"start": 23.91,
+"end": 23.91,
+"text": "to"
+},
+{
+"start": 24.14,
+"end": 24.96,
+"text": "review,"
+},
+{
+"start": 24.96,
+"end": 25.42,
+"text": "easy"
+},
+{
+"start": 25.42,
+"end": 25.64,
+"text": "to"
+},
+{
+"start": 25.65,
+"end": 26.16,
+"text": "test,"
+},
+{
+"start": 26.35,
+"end": 26.55,
+"text": "and"
+},
+{
+"start": 26.67,
+"end": 27.05,
+"text": "easy"
+},
+{
+"start": 27.23,
+"end": 27.48,
+"text": "to"
+},
+{
+"start": 27.48,
+"end": 28.08,
+"text": "undo."
+}
+]
+},
+{
+"start": 28.08,
+"end": 30.8,
+"text": "Let me tell you a story.",
+"words": [
+{
+"start": 28.08,
+"end": 28.46,
+"text": "Let"
+},
+{
+"start": 28.46,
+"end": 28.71,
+"text": "me"
+},
+{
+"start": 28.71,
+"end": 29.22,
+"text": "tell"
+},
+{
+"start": 29.22,
+"end": 29.5,
+"text": "you"
+},
+{
+"start": 29.63,
+"end": 29.73,
+"text": "a"
+},
+{
+"start": 29.73,
+"end": 30.8,
+"text": "story."
+}
+]
+},
+{
+"start": 30.8,
+"end": 36.72,
+"text": "Last year we worked with a company that released one's a quarter.",
+"words": [
+{
+"start": 30.8,
+"end": 31.19,
+"text": "Last"
+},
+{
+"start": 31.19,
+"end": 31.57,
+"text": "year"
+},
+{
+"start": 31.57,
+"end": 31.66,
+"text": "we"
+},
+{
+"start": 31.86,
+"end": 32.35,
+"text": "worked"
+},
+{
+"start": 32.35,
+"end": 32.74,
+"text": "with"
+},
+{
+"start": 32.74,
+"end": 32.78,
+"text": "a"
+},
+{
+"start": 33.33,
+"end": 33.51,
+"text": "company"
+},
+{
+"start": 33.51,
+"end": 33.9,
+"text": "that"
+},
+{
+"start": 33.9,
+"end": 34.69,
+"text": "released"
+},
+{
+"start": 34.73,
+"end": 35.27,
+"text": "one's"
+},
+{
+"start": 35.31,
+"end": 35.36,
+"text": "a"
+},
+{
+"start": 35.56,
+"end": 36.71,
+"text": "quarter."
+}
+]
+},
+{
+"start": 36.72,
+"end": 39.28,
+"text": "Every release one of the prices.",
+"words": [
+{
+"start": 36.72,
+"end": 37.15,
+"text": "Every"
+},
+{
+"start": 37.16,
+"end": 37.58,
+"text": "release"
+},
+{
+"start": 37.78,
+"end": 38.02,
+"text": "one"
+},
+{
+"start": 38.03,
+"end": 38.14,
+"text": "of"
+},
+{
+"start": 38.27,
+"end": 38.46,
+"text": "the"
+},
+{
+"start": 38.46,
+"end": 39.28,
+"text": "prices."
+}
+]
+},
+{
+"start": 39.28,
+"end": 43.12,
+"text": "People stayed late and customers waited.",
+"words": [
+{
+"start": 39.28,
+"end": 39.79,
+"text": "People"
+},
+{
+"start": 39.9,
+"end": 40.45,
+"text": "stayed"
+},
+{
+"start": 40.58,
+"end": 40.93,
+"text": "late"
+},
+{
+"start": 40.93,
+"end": 41.23,
+"text": "and"
+},
+{
+"start": 41.24,
+"end": 42.17,
+"text": "customers"
+},
+{
+"start": 42.17,
+"end": 43.1,
+"text": "waited."
+}
+]
+},
+{
+"start": 43.12,
+"end": 45.68,
+"text": "So what did they change?",
+"words": [
+{
+"start": 43.12,
+"end": 43.35,
+"text": "So"
+},
+{
+"start": 43.35,
+"end": 43.8,
+"text": "what"
+},
+{
+"start": 43.8,
+"end": 43.98,
+"text": "did"
+},
+{
+"start": 44.18,
+"end": 44.54,
+"text": "they"
+},
+{
+"start": 44.66,
+"end": 45.68,
+"text": "change?"
+}
+]
+},
+{
+"start": 45.68,
+"end": 50.16,
+"text": "They started shipping one tiny feature at a time.",
+"words": [
+{
+"start": 45.68,
+"end": 46.09,
+"text": "They"
+},
+{
+"start": 46.09,
+"end": 46.81,
+"text": "started"
+},
+{
+"start": 46.81,
+"end": 47.63,
+"text": "shipping"
+},
+{
+"start": 47.63,
+"end": 47.66,
+"text": "one"
+},
+{
+"start": 48.21,
+"end": 48.35,
+"text": "tiny"
+},
+{
+"start": 48.36,
+"end": 49.08,
+"text": "feature"
+},
+{
+"start": 49.08,
+"end": 49.15,
+"text": "at"
+},
+{
+"start": 49.34,
+"end": 49.38,
+"text": "a"
+},
+{
+"start": 49.38,
+"end": 50.15,
+"text": "time."
+}
+]
+},
+{
+"start": 50.16,
+"end": 54.4,
+"text": "Within three months, they were releasing every week,",
+"words": [
+{
+"start": 50.16,
+"end": 50.79,
+"text": "Within"
+},
+{
+"start": 50.79,
+"end": 51.33,
+"text": "three"
+},
+{
+"start": 51.46,
+"end": 52.14,
+"text": "months,"
+},
+{
+"start": 52.49,
+"end": 52.49,
+"text": "they"
+},
+{
+"start": 52.69,
+"end": 52.82,
+"text": "were"
+},
+{
+"start": 52.82,
+"end": 53.56,
+"text": "releasing"
+},
+{
+"start": 53.56,
+"end": 53.97,
+"text": "every"
+},
+{
+"start": 53.97,
+"end": 54.4,
+"text": "week,"
+}
+]
+},
+{
+"start": 54.4,
+"end": 57.84,
+"text": "and their bug reports dropped by half.",
+"words": [
+{
+"start": 54.4,
+"end": 54.69,
+"text": "and"
+},
+{
+"start": 54.69,
+"end": 55.2,
+"text": "their"
+},
+{
+"start": 55.2,
+"end": 55.49,
+"text": "bug"
+},
+{
+"start": 55.5,
+"end": 56.2,
+"text": "reports"
+},
+{
+"start": 56.2,
+"end": 56.38,
+"text": "dropped"
+},
+{
+"start": 56.94,
+"end": 57.1,
+"text": "by"
+},
+{
+"start": 57.1,
+"end": 57.84,
+"text": "half."
+}
+]
+},
+{
+"start": 57.84,
+"end": 58.84,
+"text": "Wow!",
+"words": [
+{
+"start": 57.84,
+"end": 58.7,
+"text": "Wow!"
+}
+]
+},
+{
+"start": 58.84,
+"end": 64.48,
+"text": "But whether was the high-fat week, and we had lunch by the river.",
+"words": [
+{
+"start": 58.84,
+"end": 59.08,
+"text": "But"
+},
+{
+"start": 59.12,
+"end": 59.7,
+"text": "whether"
+},
+{
+"start": 59.7,
+"end": 59.96,
+"text": "was"
+},
+{
+"start": 59.96,
+"end": 60.22,
+"text": "the"
+},
+{
+"start": 60.22,
+"end": 60.82,
+"text": "high-fat"
+},
+{
+"start": 61.28,
+"end": 61.5,
+"text": "week,"
+},
+{
+"start": 61.53,
+"end": 61.77,
+"text": "and"
+},
+{
+"start": 61.89,
+"end": 62.04,
+"text": "we"
+},
+{
+"start": 62.15,
+"end": 62.31,
+"text": "had"
+},
+{
+"start": 62.5,
+"end": 62.94,
+"text": "lunch"
+},
+{
+"start": 63.05,
+"end": 63.19,
+"text": "by"
+},
+{
+"start": 63.19,
+"end": 63.38,
+"text": "the"
+},
+{
+"start": 63.6,
+"end": 64.29,
+"text": "river."
+}
+]
+},
+{
+"start": 64.48,
+"end": 66.8,
+"text": "The sandwiches were fine.",
+"words": [
+{
+"start": 64.48,
+"end": 64.77,
+"text": "The"
+},
+{
+"start": 64.77,
+"end": 65.65,
+"text": "sandwiches"
+},
+{
+"start": 65.78,
+"end": 66.11,
+"text": "were"
+},
+{
+"start": 66.11,
+"end": 66.8,
+"text": "fine."
+}
+]
+},
+{
+"start": 66.8,
+"end": 75.24,
+"text": "The most important thing you can do is measure how long a change takes from idea to production.",
+"words": [
+{
+"start": 66.8,
+"end": 67.09,
+"text": "The"
+},
+{
+"start": 67.09,
+"end": 67.5,
+"text": "most"
+},
+{
+"start": 67.5,
+"end": 68.43,
+"text": "important"
+},
+{
+"start": 68.43,
+"end": 68.78,
+"text": "thing"
+},
+{
+"start": 69.24,
+"end": 69.24,
+"text": "you"
+},
+{
+"start": 69.34,
+"end": 69.54,
+"text": "can"
+},
+{
+"start": 69.54,
+"end": 69.73,
+"text": "do"
+},
+{
+"start": 69.73,
+"end": 69.94,
+"text": "is"
+},
+{
+"start": 69.94,
+"end": 70.62,
+"text": "measure"
+},
+{
+"start": 70.69,
+"end": 70.9,
+"text": "how"
+},
+{
+"start": 71.01,
+"end": 71.35,
+"text": "long"
+},
+{
+"start": 71.55,
+"end": 71.55,
+"text": "a"
+},
+{
+"start": 71.56,
+"end": 72.21,
+"text": "change"
+},
+{
+"start": 72.21,
+"end": 72.8,
+"text": "takes"
+},
+{
+"start": 72.8,
+"end": 73.19,
+"text": "from"
+},
+{
+"start": 73.45,
+"end": 73.64,
+"text": "idea"
+},
+{
+"start": 73.64,
+"end": 73.82,
+"text": "to"
+},
+{
+"start": 73.84,
+"end": 75.24,
+"text": "production."
+}
+]
+},
+{
+"start": 75.24,
+"end": 77.52,
+"text": "Why does that matter?",
+"words": [
+{
+"start": 75.24,
+"end": 75.54,
+"text": "Why"
+},
+{
+"start": 75.58,
+"end": 76.03,
+"text": "does"
+},
+{
+"start": 76.03,
+"end": 76.41,
+"text": "that"
+},
+{
+"start": 76.54,
+"end": 77.22,
+"text": "matter?"
+}
+]
+},
+{
+"start": 77.52,
+"end": 80.88,
+"text": "Because what you measure you improve.",
+"words": [
+{
+"start": 77.52,
+"end": 78.2,
+"text": "Because"
+},
+{
+"start": 78.2,
+"end": 78.6,
+"text": "what"
+},
+{
+"start": 78.6,
+"end": 78.89,
+"text": "you"
+},
+{
+"start": 78.89,
+"end": 79.5,
+"text": "measure"
+},
+{
+"start": 79.87,
+"end": 79.87,
+"text": "you"
+},
+{
+"start": 80.06,
+"end": 80.88,
+"text": "improve."
+}
+]
+},
+{
+"start": 80.88,
+"end": 83.28,
+"text": "That is all for today.",
+"words": [
+{
+"start": 80.88,
+"end": 81.36,
+"text": "That"
+},
+{
+"start": 81.36,
+"end": 81.59,
+"text": "is"
+},
+{
+"start": 81.59,
+"end": 81.96,
+"text": "all"
+},
+{
+"start": 81.96,
+"end": 82.3,
+"text": "for"
+},
+{
+"start": 82.42,
+"end": 83.28,
+"text": "today."
+}
+]
+},
+{
+"start": 83.28,
+"end": 87.24,
+"text": "Thanks for listening, and see you next time.",
+"words": [
+{
+"start": 83.28,
+"end": 83.79,
+"text": "Thanks"
+},
+{
+"start": 83.9,
+"end": 84.14,
+"text": "for"
+},
+{
+"start": 84.34,
+"end": 85.11,
+"text": "listening,"
+},
+{
+"start": 85.12,
+"end": 85.26,
+"text": "and"
+},
+{
+"start": 85.8,
+"end": 85.84,
+"text": "see"
+},
+{
+"start": 85.84,
+"end": 86.2,
+"text": "you"
+},
+{
+"start": 86.2,
+"end": 86.67,
+"text": "next"
+},
+{
+"start": 86.67,
+"end": 87.24,
+"text": "time."
+}
+]
+}
+],
+"levels": [
+-19.9,
+-23.0,
+-24.5,
+-21.1,
+-100.0,
+-19.8,
+-22.2,
+-19.0,
+-21.0,
+-20.4,
+-19.5,
+-23.4,
+-20.5,
+-20.8,
+-24.1,
+-22.4,
+-55.0,
+-24.8,
+-20.4,
+-20.2,
+-20.4,
+-22.6,
+-23.6,
+-22.6,
+-20.2,
+-20.2,
+-19.0,
+-24.0,
+-21.8,
+-24.8,
+-37.8,
+-18.4,
+-26.8,
+-23.0,
+-54.0,
+-21.7,
+-27.0,
+-23.2,
+-23.9,
+-20.6,
+-22.1,
+-20.5,
+-28.2,
+-25.0,
+-19.2,
+-20.5,
+-21.9,
+-24.7,
+-21.3,
+-23.6,
+-23.5,
+-22.3,
+-26.5,
+-21.9,
+-21.7,
+-21.9,
+-21.5,
+-24.1,
+-21.2,
+-25.1,
+-20.7,
+-26.1,
+-21.5,
+-20.6,
+-23.9,
+-23.5,
+-22.5,
+-23.9,
+-22.6,
+-21.4,
+-23.4,
+-20.5,
+-27.8,
+-20.9,
+-20.9,
+-23.6,
+-21.5,
+-24.8,
+-24.8,
+-24.8,
+-21.1,
+-25.6,
+-26.3,
+-20.2,
+-22.3,
+-27.5,
+-23.0,
+-24.2,
+-18.6,
+-22.7,
+-30.3,
+-25.6,
+-19.8,
+-20.5,
+-18.6,
+-21.0,
+-22.7,
+-22.8,
+-20.5,
+-34.5,
+-24.0,
+-19.7,
+-21.2,
+-33.7,
+-24.6,
+-22.1,
+-19.5,
+-22.2,
+-31.4,
+-24.1,
+-20.0,
+-19.6,
+-21.8,
+-23.5,
+-23.2,
+-42.6,
+-19.7,
+-27.3,
+-19.8,
+-22.2,
+-22.0,
+-23.4,
+-28.3,
+-26.4,
+-21.7,
+-22.1,
+-24.2,
+-20.9,
+-27.7,
+-21.7,
+-21.9,
+-21.1,
+-23.5,
+-27.3,
+-22.3,
+-19.5,
+-24.5,
+-19.2,
+-26.4,
+-19.8,
+-21.1,
+-20.8,
+-18.9,
+-20.8,
+-22.7,
+-29.3,
+-21.6,
+-21.9,
+-21.8,
+-26.1,
+-21.4,
+-19.9,
+-26.7,
+-22.1,
+-29.1,
+-19.5,
+-23.3,
+-22.0,
+-25.9,
+-23.1,
+-25.2,
+-28.7,
+-20.7,
+-19.1,
+-23.0,
+-23.5,
+-22.7,
+-28.6,
+-19.0,
+-23.0,
+-26.5,
+-20.9,
+-22.1,
+-21.0,
+-28.4
+],
+"level_hop": 0.5,
+"engine": "whisper.cpp"
+}

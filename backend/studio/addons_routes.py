@@ -3,7 +3,10 @@
     GET    /api/studio/addons                 every add-on with its state on this computer
     GET    /api/studio/addons/{name}          one add-on: not-installed, downloading (done/total), installed, failed, bundled
     POST   /api/studio/addons/{name}/install  start the download (the app asks the user first)
-    DELETE /api/studio/addons/{name}          remove it (it is downloaded again when needed)
+    DELETE /api/studio/addons/{name}          remove it (it is downloaded again when needed); stops a download in progress
+
+Models (the speech-to-text tools' Whisper models) are add-ons of kind "model": the same routes, a
+data file instead of a wheel.
 
 Engine only, like db_routes.py: never on the public server (NEVER_PUBLIC lists "addons"), not for
 websites paired with the engine, not on a remote runner.
@@ -42,8 +45,9 @@ async def one(name: str, request: Request):
 async def install(name: str, request: Request):
     guard(request)
     _known(name)
-    if not addons.wheel_for(name):
-        raise HTTPException(400, f"{addons.ADDONS[name]['title']} is not available for this computer ({addons.platform_key()}).")
+    why = addons.unavailable_reason(name)
+    if why:
+        raise HTTPException(400, why)
     return addons.start_install(name)
 
 

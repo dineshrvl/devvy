@@ -1,0 +1,126 @@
+1
+00:00:00,000 --> 00:00:02,320
+Welcome back to the show!
+
+2
+00:00:02,320 --> 00:00:05,170
+Today we are talking about how
+
+3
+00:00:05,170 --> 00:00:08,440
+small teams ship
+software faster.
+
+4
+00:00:08,440 --> 00:00:11,310
+Have you ever wondered
+why some teams
+
+5
+00:00:11,310 --> 00:00:15,360
+release every day while
+others take months?
+
+6
+00:00:15,360 --> 00:00:17,440
+Here is the secret.
+
+7
+00:00:17,440 --> 00:00:21,610
+The fastest teams keep
+every change small.
+
+8
+00:00:21,610 --> 00:00:24,960
+A small change is
+easy to review,
+
+9
+00:00:24,960 --> 00:00:28,080
+easy to test, and easy to undo.
+
+10
+00:00:28,080 --> 00:00:30,800
+Let me tell you a story.
+
+11
+00:00:30,800 --> 00:00:33,510
+Last year we worked
+with a company
+
+12
+00:00:33,510 --> 00:00:36,720
+that released one's a quarter.
+
+13
+00:00:36,720 --> 00:00:39,280
+Every release one of the prices.
+
+14
+00:00:39,280 --> 00:00:43,120
+People stayed late
+and customers waited.
+
+15
+00:00:43,120 --> 00:00:45,680
+So what did they change?
+
+16
+00:00:45,680 --> 00:00:50,160
+They started shipping one
+tiny feature at a time.
+
+17
+00:00:50,160 --> 00:00:53,970
+Within three months, they
+were releasing every
+
+18
+00:00:53,970 --> 00:00:57,840
+week, and their bug
+reports dropped by half.
+
+19
+00:00:57,840 --> 00:00:58,840
+Wow!
+
+20
+00:00:58,840 --> 00:01:01,530
+But whether was
+the high-fat week,
+
+21
+00:01:01,530 --> 00:01:04,480
+and we had lunch by the river.
+
+22
+00:01:04,480 --> 00:01:06,800
+The sandwiches were fine.
+
+23
+00:01:06,800 --> 00:01:10,690
+The most important thing
+you can do is measure
+
+24
+00:01:10,690 --> 00:01:15,240
+how long a change takes
+from idea to production.
+
+25
+00:01:15,240 --> 00:01:17,470
+Why does that matter?
+
+26
+00:01:17,520 --> 00:01:20,880
+Because what you
+measure you improve.
+
+27
+00:01:20,880 --> 00:01:23,280
+That is all for today.
+
+28
+00:01:23,280 --> 00:01:27,490
+Thanks for listening,
+and see you next time.
