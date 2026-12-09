@@ -351,6 +351,12 @@ def test_a_client_can_choose_its_own_opt_in_tools(env):
     assert not res["isError"], data_
     res, text = call(c, "devvy_mock_create", mock)  # the file allows no writes
     assert res["isError"] and "devvy.ai.write" in text
+    # The same choice reaches the authoring layer (ai_author.change) and the status tool.
+    cols = {**HDR, "X-Devvy-AI-Write": "collections"}
+    res, data_ = call(c, "devvy_collection_save", {"kind": "collection", "name": "Demo"}, headers=cols)
+    assert not res["isError"], data_
+    res, status = call(c, "devvy_engine_status", {}, headers=cols)
+    assert status["ai"]["may_change"] == ["collections"], status
     allow(tmp, enabled=False)
     res, text = call(c, "devvy_pdf_text", {"path": "/x.pdf"}, headers=with_http)
     assert res["isError"] and "turned off" in text

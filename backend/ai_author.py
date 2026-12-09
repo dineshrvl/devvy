@@ -347,7 +347,7 @@ _journal_lock = asyncio.Lock()
 
 async def change(tool_name: str, area: str, summary: str, ops: List[Op]) -> Dict[str, Any]:
     """Write `ops` through the area's owner and record an undo entry. Returns {records, undo_id}."""
-    if area not in M.read_settings()["write"]:
+    if area not in M.effective_settings()["write"]:
         raise ToolFailure(f'Changing {AREAS[area]} is off until the user allows it: in VS Code run "{M.ALLOW_COMMAND}" and tick "{area}" '
                           f"(setting devvy.ai.write).")
     for op in ops:
@@ -1319,7 +1319,7 @@ async def run_request(a: Dict[str, Any]) -> Any:
       "tools, which AI tools the user allowed, which areas AI tools may change, and how many changes can be undone.",
       {"properties": {}}, read_only=True, idempotent=True)
 async def engine_status(a: Dict[str, Any]) -> Any:
-    s = M.read_settings()
+    s = M.effective_settings()
     out: Dict[str, Any] = {"engine": {"version": M._version(), "uptime_s": round(time.time() - M._state.get("started", time.time()), 1),
                                       "pid": os.getpid(), "url": os.environ.get("DEVVY_ENGINE_URL")},
                            "editor": {"connected": ai_host.connected(), "windows": ai_host.clients()},
