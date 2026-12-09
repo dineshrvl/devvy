@@ -50,7 +50,9 @@ export function ToolPage({ p }: { p: Page }) {
           <span className="hidden sm:block"><CatChip id={t.category} size={48} /></span>
           <div className="min-w-0">
             <h1 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{p.seoName}</h1>
-            <p className="mt-1 text-sm text-fg-subtle">{t.kind === 'mode' ? `${t.toolName} · ` : ''}{catName(t.category)} tool in Devvy Studio</p>
+            <p className="mt-1 text-sm text-fg-subtle">{t.studio
+              ? <>In Devvy Studio: {catName(t.category)} › {t.studio.name}{t.studio.sectionName !== t.studio.name ? ` › ${t.studio.sectionName}` : ''}</>
+              : <>{t.kind === 'mode' ? `${t.toolName} · ` : ''}{catName(t.category)} tool in Devvy Studio</>}</p>
           </div>
         </div>
         <p className="mt-6 text-base leading-7 text-fg-muted">{lead}</p>
@@ -58,6 +60,7 @@ export function ToolPage({ p }: { p: Page }) {
         <DesktopNote p={p} />
         <div data-try-skip className="mt-6 flex flex-col gap-3 sm:flex-row">
           <a href={appLink(t.slug)} data-try-label={p.seoName} className="btn-primary px-5 py-3 text-base">Try it now<ArrowRight size={16} aria-hidden /></a>
+          {t.studio && <a href={appLink(t.slug)} className="btn-ghost px-5 py-3 text-base">Open in {t.studio.name}</a>}
           {t.needsBackend && <a href="/download/" className="btn-ghost px-5 py-3 text-base"><Download size={16} aria-hidden />Get the free desktop app</a>}
         </div>
 

@@ -3,6 +3,7 @@
  * Lives here, not in studio/src/headless, so the headless core's public API stays as it is.
  */
 import { allEntries, allTools, findEntry } from '~/core/registry';
+import { STUDIOS, placeOf } from '~/core/nav';
 import { CATEGORIES } from '~/core/types';
 import { desktopOnly } from '~/core/reach';
 import { optionalBackend } from '~/core/locality';
@@ -27,8 +28,19 @@ export function websiteTools() {
     keywords: (e.mode?.keywords ?? (e.mode ? [] : e.tool.keywords) ?? []).slice(0, 8),
     // Runs in bulk: once per row of a sheet or per file (studio/src/core/bulk.ts). A screen: any of its modes.
     bulk: e.mode ? canBulk(e.mode) : toolCanBulk(e.tool),
+    // Where it lives in the app (studio/src/core/nav.ts): its studio and section, for the breadcrumb and "Open in <Studio>".
+    ...studioOf(e.slug),
   }));
 }
+
+function studioOf(slug: string): { studio?: { id: string; name: string; section: string; sectionName: string } } {
+  const p = placeOf(slug);
+  return p ? { studio: { id: p.studio.id, name: p.studio.name, section: p.section.id, sectionName: p.section.name } } : {};
+}
+
+/** The studios, in the app's order, with the slugs each lists: for the tools index grouped by studio. */
+export const studios = () => STUDIOS.map((s) => ({ id: s.id, name: s.name, category: s.category, description: s.description,
+  sections: s.sections.map((x) => ({ id: x.id, name: x.name, items: x.items.map((i) => i.slug) })) }));
 
 /**
  * Help and full keywords for the static tool pages (website/src/data/tool-pages.json), kept out of

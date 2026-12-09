@@ -53,6 +53,7 @@ try {
     categories,
     functions: mod.functions(),
     audiences: mod.audienceList(),
+    studios: mod.studios(),
     tools,
   };
   mkdirSync(path.dirname(out), { recursive: true });

@@ -15,6 +15,8 @@ export interface ToolEntry {
   keywords: string[];
   /** Runs in bulk: once per row of a sheet or per file. Missing in data generated before Bulk. */
   bulk?: boolean;
+  /** Where it lives in the app: its studio and section (docs/navigation.md). Missing in data generated before Studios. */
+  studio?: { id: string; name: string; section: string; sectionName: string };
 }
 
 export interface AudienceSummary { kind: 'team' | 'industry'; id: string; name: string; icon: string; pain: string; screens: number }
@@ -36,6 +38,8 @@ export interface ToolData {
   functions: { id: string; name: string; blurb: string; audience: string; screens: number }[];
   /** Business teams and industries (studio/src/core/audiences.ts), for menus and chips. Their jobs are in audiences.json. */
   audiences: AudienceSummary[];
+  /** The app's studios with the slugs each lists. Missing in data generated before Studios. */
+  studios?: { id: string; name: string; category: string; description: string; sections: { id: string; name: string; items: string[] }[] }[];
   tools: ToolEntry[];
 }
 
