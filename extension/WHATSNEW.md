@@ -6,6 +6,13 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-09.3 — Database Studio, and an engine that stays light
+
+- **Database Studio.** Connect to PostgreSQL, MySQL/MariaDB, ClickHouse, SQLite, MongoDB and Redis (DuckDB downloads on first use), browse the schema, run queries in tabs, cancel them on the server and export results. Passwords stay in your system keychain.
+- **Settings → Engine.** See how much memory and CPU the engine uses, and stop, restart or free memory from there, or with **Devvy: Stop the engine**.
+- **Light when you are not using it.** The engine now uses almost no CPU when idle, gives memory back, and stops by itself 15 minutes after you close the last Devvy tab (**devvy.engine.idleStopMinutes**). It starts again when a tool needs it.
+- **Fixed:** scripts and document conversions no longer leave processes or temporary files behind.
+
 ## 2026-12-09.2 — The AI in your editor can use Devvy's tools, and a full Mock API workspace
 
 - **The AI in your editor can use Devvy's tools.** Ask Copilot agent mode, Cursor, Windsurf, Antigravity, Claude Desktop or Claude Code to convert JSON to CSV, make a mock API or turn a Word file into a PDF. VS Code finds Devvy by itself; for the others run **Devvy: Connect AI Assistants…**. Everything runs on your computer.
