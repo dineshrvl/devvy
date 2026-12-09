@@ -407,13 +407,15 @@ export default defineTool({
           const [probe, webp] = await Promise.all([probeMedia(f), o.format === 'webp' ? canEncodeWebpStills() : Promise.resolve(true)]);
           choice = chooseEngine(pref, animationVerdict({ format: String(o.format), frames: probe ? animationFrames({ start, end, duration: probe.duration, fps, speed }) : 0 }, probe, webp), f.size);
           if (choice.engine === 'device') {
-            if (end && end > probe!.duration + 0.05) throw new Error('End is past the end of the video. Use 0 to run to the end.');
             if (start >= probe!.duration) throw new Error('Start is past the end of the video.');
-            const d = await deviceWithToast(ctx, `Making ${String(o.format).toUpperCase()}`, (run) => animateOnDevice(f, { format: o.format === 'webp' ? 'webp' : 'gif', start, end: end || probe!.duration, fps, width, plays: Number(o.loops) || 0, colors: Number(o.colors) || 256,
+            // An End past the end of a short clip (the default is 5 s) runs to the end, as the backend (ffmpeg) does.
+            const pastEnd = !!end && end > probe!.duration + 0.05;
+            const notes = pastEnd ? [`End (${end} s) is after the end of the video (${+probe!.duration.toFixed(2)} s), so the animation runs to the end.`] : [];
+            const d = await deviceWithToast(ctx, `Making ${String(o.format).toUpperCase()}`, (run) => animateOnDevice(f, { format: o.format === 'webp' ? 'webp' : 'gif', start, end: end && !pastEnd ? end : probe!.duration, fps, width, plays: Number(o.loops) || 0, colors: Number(o.colors) || 256,
               dither: o.dither, bayerScale: Number(o.bayer) || 0, palette: o.palette, quality: Number(o.quality) || 75, lossless: !!o.lossless, speed, reverse: !!o.reverse }, run));
             return { kind: 'multi', parts: [
               { title: 'Animation', output: { kind: 'image', blob: d.blob, filename: rename(f.name, '', String(o.format)) } },
-              details(choice, [], [{ label: 'Size', value: formatBytes(d.blob.size), hint: big(d.blob.size) }, { label: 'Frames', value: String(d.frames) }, { label: 'Length', value: `${+d.length.toFixed(2)} s` }, { label: 'Picture', value: `${d.width} x ${d.height}` }]),
+              details(choice, notes, [{ label: 'Size', value: formatBytes(d.blob.size), hint: big(d.blob.size) }, { label: 'Frames', value: String(d.frames) }, { label: 'Length', value: `${+d.length.toFixed(2)} s` }, { label: 'Picture', value: `${d.width} x ${d.height}` }]),
             ] };
           }
         }

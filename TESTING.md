@@ -87,6 +87,27 @@ file is read back with openpyxl (`scripts/e2e/xlsx_dump.py`).
 - an expired sign-in, renewed quietly;
 - a revoked sign-in, with a "Connect the account again" message and Reconnect in Connections.
 
+## Every tool, before each release
+
+`studio/scripts/e2e/all-tools.mjs` opens every tool (the 548 catalogue slugs and every other screen, listed
+by `src/core/tool-list.test.ts`) in the built app at 760x800, loads its sample or a small real file of the
+kind it takes (`make_all_tools_fixtures.py`), presses its main button, and records page and console errors,
+failed requests to the app's origin and to the backend, a blank panel, an empty output, the tool's own error
+box or crash screen, and the time to first render. Each tool gets a screenshot.
+
+```sh
+cd studio && npx vite build
+npx vite build --base ./ --outDir /tmp/devvy-webview-app        # only for the webview run
+node scripts/e2e/all-tools.mjs --runs web,backend,webview --webview-dist /tmp/devvy-webview-app --out /tmp/all-tools
+```
+
+`web` runs with no backend, `backend` starts one (`--backend-port 8105`, or `--backend <url>` for one already
+running), and `webview` emulates the VS Code extension's tool tab. `--only <slug,slug>` checks a few tools,
+`--jobs` sets how many run at once (4). It takes about 15 minutes per run on a quiet machine. The table is in
+`<out>/results.md` with the screenshots under `<out>/shots/`; it exits 1 when anything is flagged. Not every
+flag is a bug (a backend tool says so when the backend is off; a validation message after an empty Send):
+look at the screenshot first.
+
 ## What only a real Google account can check
 
 These take about five minutes. They need a Google account, the desktop app or `backend/scripts/dev_backend.sh`
