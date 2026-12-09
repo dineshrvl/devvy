@@ -57,6 +57,29 @@ describe('bootstrap', () => {
     expect(bootstrapScript({ kind: 'vscode', view: 'panel' }, true)).toContain('api.setState');
     expect(bootstrapScript({ kind: 'vscode', view: 'document' }, false)).not.toContain('api.setState');
   });
+  it('keeps a tool tab\'s name and saved item in its webview state across reloads, and updates either alone', () => {
+    let state: Record<string, unknown> | undefined = { storage: { a: '1' } };
+    const listeners: ((ev: { data: unknown }) => void)[] = [];
+    const api = { getState: () => state, setState: (s: Record<string, unknown>) => { state = s; }, postMessage: () => undefined };
+    const win: Record<string, unknown> = { addEventListener: (t: string, f: (ev: { data: unknown }) => void) => { if (t === 'message') listeners.push(f); } };
+    // Only the part before the app's worker install is run here.
+    const script = (config: Parameters<typeof bootstrapScript>[0]) => bootstrapScript(config, false).split('})();')[0] + '})();';
+    const run = (config: Parameters<typeof bootstrapScript>[0]) => new Function('window', 'acquireVsCodeApi', script(config))(win, () => api);
+    run({ kind: 'vscode', view: 'tool', tool: 'calculator', title: 'Mine', savedItemId: 'item-1' });
+    expect(state).toEqual({ storage: { a: '1' }, tool: 'calculator', title: 'Mine', savedItemId: 'item-1' });
+    const send = (data: unknown) => listeners.forEach((f) => f({ data }));
+    send({ type: 'tabState', title: 'Renamed' });
+    expect(state).toMatchObject({ title: 'Renamed', savedItemId: 'item-1' });
+    send({ type: 'tabState', savedItemId: 'item-2' });
+    expect(state).toMatchObject({ title: 'Renamed', savedItemId: 'item-2' });
+    send({ type: 'tabState', savedItemId: null });
+    expect(state).not.toHaveProperty('savedItemId');
+    // A page loaded without one (a plain tool tab) forgets an old one.
+    state = { tool: 'calculator', savedItemId: 'stale' };
+    run({ kind: 'vscode', view: 'tool', tool: 'calculator' });
+    expect(state).not.toHaveProperty('savedItemId');
+  });
+
   it('is valid JavaScript', () => {
     expect(() => new Function(bootstrapScript({ kind: 'vscode', view: 'panel' }, true))).not.toThrow();
   });

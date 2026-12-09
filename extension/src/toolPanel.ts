@@ -13,6 +13,12 @@ import * as vscode from 'vscode';
 import { AppHost } from './appHost';
 import { loadCore } from './core';
 import { iconFile, instanceKey, nextInstance, pageSlug, splitInstanceKey, tabTarget, tabTitle, type TabTarget } from './browse';
+import { myTools } from './myTools';
+
+/** The tab a slug opens in: a tool of the catalogue (or a page), else one of the user's own tools (myTools.ts). */
+export function targetFor(slug: string): TabTarget | undefined {
+  return tabTarget(loadCore().entries(), slug) ?? myTools()?.target(pageSlug(slug));
+}
 
 export interface OpenOptions {
   /** Text for the mode's first input. */
@@ -24,7 +30,7 @@ export interface OpenOptions {
 }
 
 /** A second (third…) tab of a tool, and what it is called and starts from. */
-interface TabExtras { instance?: string; title?: string; seed?: unknown }
+interface TabExtras { instance?: string; title?: string; seed?: unknown; savedItemId?: string }
 
 export class ToolPanel {
   static readonly viewType = 'devvy.tool';
@@ -40,18 +46,19 @@ export class ToolPanel {
   private customTitle: string | undefined;
   /** Only for the first page load of a duplicate. */
   private seed: unknown;
-  /** The saved item of the app's Collections this tab was opened from or last saved to, if any. */
-  savedItemId: string | undefined;
+  private savedItem: string | undefined;
 
   private constructor(readonly key: string, readonly panel: vscode.WebviewPanel, private readonly context: vscode.ExtensionContext, readonly slug: string, readonly target: TabTarget, extras: TabExtras = {}) {
     this.tool = target.key;
     this.instance = extras.instance ?? '';
     this.customTitle = extras.title?.trim() || undefined;
     this.seed = extras.seed;
+    this.savedItem = extras.savedItemId;
     this.host = new AppHost(context, panel.webview, 'tool', () => vscode.workspace.workspaceFolders?.[0]?.uri, slug, () => ({
       ...(this.instance ? { instance: this.instance } : {}),
       ...(this.customTitle ? { title: this.customTitle } : {}),
       ...(this.seed !== undefined ? { seed: this.seed } : {}),
+      ...(this.savedItem ? { savedItemId: this.savedItem } : {}),
     }));
     // The seed is in the page now; a later reload keeps the tab's own state instead.
     this.seed = undefined;
@@ -69,6 +76,17 @@ export class ToolPanel {
 
   private static lastActive: ToolPanel | undefined;
 
+  /**
+   * The saved item of the app's Collections this tab was opened from or last saved to, if any. Kept in
+   * the webview's state, so opening the item after Reload Window still brings this tab to the front.
+   */
+  get savedItemId(): string | undefined { return this.savedItem; }
+  set savedItemId(id: string | undefined) {
+    if (id === this.savedItem) return;
+    this.savedItem = id;
+    this.host.send({ type: 'tabState', savedItemId: id ?? null });
+  }
+
   /** Every open tool tab. */
   static all(): ToolPanel[] { return [...ToolPanel.open_.values()]; }
   /** The tool tab in front, if a tool tab is the active editor. */
@@ -77,7 +95,7 @@ export class ToolPanel {
   }
   /** The tab of a tool (by any of its slugs), if it is open: its first tab, else another of its tabs. */
   static find(slug: string): ToolPanel | undefined {
-    const t = tabTarget(loadCore().entries(), slug);
+    const t = targetFor(slug);
     return t ? ToolPanel.ofTool(t.key) : undefined;
   }
   private static ofTool(tool: string): ToolPanel | undefined {
@@ -117,7 +135,7 @@ export class ToolPanel {
    */
   static openSaved(context: vscode.ExtensionContext, slug: string, item: { id: string; name: string }): ToolPanel | undefined {
     slug = pageSlug(slug);
-    const target = tabTarget(loadCore().entries(), slug);
+    const target = targetFor(slug);
     if (!target) return undefined;
     const showing = ToolPanel.all().find((p) => p.tool === target.key && p.savedItemId === item.id);
     if (showing) { showing.panel.reveal(undefined, false); return showing; }
@@ -126,8 +144,7 @@ export class ToolPanel {
     const panel = vscode.window.createWebviewPanel(ToolPanel.viewType, target.title,
       { viewColumn: vscode.ViewColumn.Active, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
-    const tab = new ToolPanel(instanceKey(target.key, instance), panel, context, slug, target, { instance, title: item.name, seed: { savedItem: item } });
-    tab.savedItemId = item.id;
+    const tab = new ToolPanel(instanceKey(target.key, instance), panel, context, slug, target, { instance, title: item.name, seed: { savedItem: item }, savedItemId: item.id });
     ToolPanel.onDidOpen?.(target.key);
     return tab;
   }
@@ -135,7 +152,7 @@ export class ToolPanel {
   /** Open a tool (or a page) in its tab, creating the tab if needed. Undefined for an unknown slug. */
   static open(context: vscode.ExtensionContext, slug: string, opts: OpenOptions = {}): ToolPanel | undefined {
     slug = pageSlug(slug);
-    const target = tabTarget(loadCore().entries(), slug);
+    const target = targetFor(slug);
     if (!target) { void vscode.window.showErrorMessage(`Devvy has no tool called "${slug}".`); return undefined; }
     const column = opts.toSide || opts.background ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active;
     let tab = ToolPanel.ofTool(target.key);
@@ -158,14 +175,17 @@ export class ToolPanel {
 
   /** After a restart, VS Code hands back a tool tab that was open. */
   static revive(panel: vscode.WebviewPanel, context: vscode.ExtensionContext, state: unknown) {
-    const st = (state ?? {}) as { tool?: unknown; instance?: unknown; title?: unknown };
+    const st = (state ?? {}) as { tool?: unknown; instance?: unknown; title?: unknown; savedItemId?: unknown };
     const slug = typeof st.tool === 'string' ? pageSlug(st.tool) : undefined;
-    const target = slug ? tabTarget(loadCore().entries(), slug) : undefined;
+    const target = slug ? targetFor(slug) : undefined;
     const instance = target && typeof st.instance === 'string' ? splitInstanceKey(instanceKey(target.key, st.instance)).instance : '';
     const key = target ? instanceKey(target.key, instance) : '';
     // A tab of a tool that is gone, or one already open: close it.
     if (!target || ToolPanel.open_.has(key)) { panel.dispose(); return; }
-    new ToolPanel(key, panel, context, slug!, target, { instance, title: typeof st.title === 'string' ? st.title : undefined });
+    new ToolPanel(key, panel, context, slug!, target, {
+      instance, title: typeof st.title === 'string' ? st.title : undefined,
+      savedItemId: typeof st.savedItemId === 'string' && st.savedItemId ? st.savedItemId : undefined,
+    });
   }
 }
 

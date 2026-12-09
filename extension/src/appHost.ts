@@ -6,6 +6,7 @@
  * by the user in an open or save dialog). Each gets an opaque id; a write to any other id fails.
  */
 import { userStore } from './userStore';
+import { myTools } from './myTools';
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { buildPage, makeNonce } from './html';
@@ -203,6 +204,8 @@ export class AppHost implements vscode.Disposable {
     if (msg.type === 'shared') {
       // Variables, favourites, theme…: each view keeps its own copy, so pass the change on.
       for (const h of liveHosts) if (h !== this) h.send({ type: 'shared', name: msg.name, value: msg.value });
+      // My Tools among them: the sidebar names and opens saved items of the user's own tools (myTools.ts).
+      myTools()?.noteShared(msg.name, msg.value);
       return;
     }
     if (msg.type === 'snapshotResult') {
@@ -336,10 +339,13 @@ export class AppHost implements vscode.Disposable {
         // The app's Collections: kept by the extension in the data folder, the same in every view.
         if (!AppHost.appCollections) throw new Error('Collections are not available yet.');
         return AppHost.appCollections.handle(params, this);
-      case 'store':
+      case 'store': {
         // The app's saved data, in a file in the Devvy data folder (userStore.ts): no engine needed,
-        // and it outlives the extension.
-        return userStore().handle(params);
+        // and it outlives the extension. My Tools are in it (myTools.ts).
+        const r = await userStore().handle(params);
+        if (params.op === 'put') myTools()?.check();
+        return r;
+      }
       case 'secrets':
         // Secret variable values while no engine runs: VS Code's SecretStorage (the system keychain).
         return handleSecrets(this.context.secrets, params);

@@ -23,6 +23,8 @@ export interface HostConfig {
   title?: string;
   /** For a duplicated tool tab: the tab it starts from, as the source tab's page gave it (snapshot). */
   seed?: unknown;
+  /** For 'tool': the saved item of the app's Collections the tab shows, kept in the webview's state for reloads. */
+  savedItemId?: string;
 }
 
 export type PlainOutput =
@@ -49,7 +51,8 @@ export interface OpenSavedMsg { type: 'openSaved'; id: string; collection: unkno
 /** Ask the page for its tab, to start a duplicate from (answered with snapshotResult). */
 export interface SnapshotMsg { type: 'snapshot'; id: string }
 /** Read by the page's bootstrap (html.ts): keep these in the webview's state, for reloads. */
-export interface TabStateMsg { type: 'tabState'; title: string | null }
+/** What the tool tab keeps in its webview state changed: its name, or the saved item it shows. A field left out is kept. */
+export interface TabStateMsg { type: 'tabState'; title?: string | null; savedItemId?: string | null }
 /** The app's Collections (saved tabs of any tool) changed: read them again (appCollections.ts). */
 export interface AppCollectionsMsg { type: 'appCollections' }
 /** Ask the page what its tab would save to a collection (answered with tabDataResult). */

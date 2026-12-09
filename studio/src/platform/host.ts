@@ -39,7 +39,7 @@ export interface HostConfig {
 /** A file the host read for the app. `id` is the host's handle for writing it back. */
 export interface HostFile { id: string; name: string; bytes: Uint8Array; writable: boolean }
 
-interface VsCodeApi { postMessage(msg: unknown, transfer?: Transferable[]): void }
+interface VsCodeApi { postMessage(msg: unknown, transfer?: Transferable[]): void; getState?(): unknown }
 
 declare global {
   interface Window {
@@ -250,6 +250,11 @@ async function selfTest(): Promise<Record<string, string>> {
     return 'ok';
   });
   await step('wasm', async () => { await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return 'ok'; });
+  // What a tool tab keeps for a restart (extension/src/html.ts bootstrap): its tool, name and saved item.
+  try {
+    const st = (channel().getState?.() ?? {}) as Record<string, unknown>;
+    out['tab state'] = 'ok ' + JSON.stringify({ tool: st.tool, instance: st.instance, title: st.title, savedItemId: st.savedItemId });
+  } catch { /* not in an editor */ }
   return out;
 }
 
