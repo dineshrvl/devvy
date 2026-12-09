@@ -20,6 +20,21 @@ from . import outbound
 
 router = APIRouter(prefix="/html")
 
+
+def _end_group(proc) -> None:
+    """End the browser and every process it started (its own process group, on macOS and Linux)."""
+    pid = getattr(proc, "pid", None)
+    if not pid:
+        return
+    try:
+        if os.name != "nt":
+            import signal
+            os.killpg(pid, signal.SIGKILL)
+        else:  # pragma: no cover - Windows only
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
 _CANDIDATES = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
@@ -141,13 +156,20 @@ async def to_pdf(req: HtmlToPdf, request: Request):
         if os.environ.get("STUDIO_CHROME_NO_SANDBOX") == "1":
             args.append("--no-sandbox")
         args.append(src.as_uri())
+        # A process group of its own: the browser starts several processes, and all of them must end
+        # with it (at the time limit, or left behind after it printed).
+        group = {"start_new_session": True} if os.name != "nt" else {}
         proc = await asyncio.create_subprocess_exec(
-            *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+            *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, **group)
         try:
             _, err = await asyncio.wait_for(proc.communicate(), timeout=60)
         except asyncio.TimeoutError:
-            proc.kill()
+            _end_group(proc)
+            await proc.wait()
             raise HTTPException(504, "The browser engine took too long to render this document.")
+        finally:
+            if os.name != "nt":
+                _end_group(proc)
         if not out.exists() or out.stat().st_size == 0:
             tail = (err or b"").decode("utf-8", "replace").strip().splitlines()[-3:]
             raise HTTPException(500, "The browser engine could not render this document. " + " ".join(tail))

@@ -26,6 +26,8 @@ export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 let indexHtmlCache: string | undefined;
 /** Every open Devvy view, to pass changes to the state they share from one to the others. */
 const liveHosts = new Set<AppHost>();
+/** How many Devvy views are open (idleStop.ts stops our engine when none has been for a while). */
+export const openViews = (): number => liveHosts.size;
 
 export class AppHost implements vscode.Disposable {
   /** Told when the app sends the active role's tool access rule (extension.ts keeps it, access.ts). */
@@ -46,6 +48,15 @@ export class AppHost implements vscode.Disposable {
   private readonly runs = new Map<string, { resolve: (r: RunReply) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
   private readonly disposables: vscode.Disposable[] = [];
   private seq = 0;
+  private disposed = false;
+  /** Timers of requests to the page that are waiting for its answer (cleared on dispose). */
+  private readonly timers = new Set<NodeJS.Timeout>();
+  private later(fn: () => void, ms: number): NodeJS.Timeout {
+    const t = setTimeout(() => { this.timers.delete(t); fn(); }, ms);
+    this.timers.add(t);
+    return t;
+  }
+  private cancel(t: NodeJS.Timeout) { clearTimeout(t); this.timers.delete(t); }
   private readyWaiters: (() => void)[] = [];
   private readonly probes = new Map<string, (text: string) => void>();
   /** Errors the app reported with its last probe answer. */
@@ -111,7 +122,7 @@ export class AppHost implements vscode.Disposable {
 
   /** Resolves once the app has started and can take messages. */
   whenReady(): Promise<void> {
-    return this.ready ? Promise.resolve() : new Promise((r) => this.readyWaiters.push(r));
+    return this.ready || this.disposed ? Promise.resolve() : new Promise((r) => this.readyWaiters.push(r));
   }
 
   send(msg: ToApp) {
@@ -151,8 +162,8 @@ export class AppHost implements vscode.Disposable {
   probe(key?: { key: string; ctrl?: boolean; meta?: boolean; shift?: boolean }, timeoutMs = 10_000): Promise<string> {
     const id = `probe${++this.seq}`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.probes.delete(id); reject(new Error('The app did not answer.')); }, timeoutMs);
-      this.probes.set(id, (t) => { clearTimeout(timer); resolve(t); });
+      const timer = this.later(() => { this.probes.delete(id); reject(new Error('The app did not answer.')); }, timeoutMs);
+      this.probes.set(id, (t) => { this.cancel(timer); resolve(t); });
       this.send({ type: 'probe', id, ...key });
     });
   }
@@ -164,8 +175,8 @@ export class AppHost implements vscode.Disposable {
   snapshot(timeoutMs = 5000): Promise<unknown> {
     const id = `snap${++this.seq}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.snapshots.delete(id); resolve(null); }, timeoutMs);
-      this.snapshots.set(id, (seed) => { clearTimeout(timer); resolve(seed); });
+      const timer = this.later(() => { this.snapshots.delete(id); resolve(null); }, timeoutMs);
+      this.snapshots.set(id, (seed) => { this.cancel(timer); resolve(seed); });
       this.send({ type: 'snapshot', id });
     });
   }
@@ -176,8 +187,8 @@ export class AppHost implements vscode.Disposable {
   tabData(timeoutMs = 5000): Promise<TabData | null> {
     const id = `tab${++this.seq}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.tabDatas.delete(id); resolve(null); }, timeoutMs);
-      this.tabDatas.set(id, (data) => { clearTimeout(timer); resolve(data); });
+      const timer = this.later(() => { this.tabDatas.delete(id); resolve(null); }, timeoutMs);
+      this.tabDatas.set(id, (data) => { this.cancel(timer); resolve(data); });
       this.send({ type: 'tabData', id });
     });
   }
@@ -186,8 +197,9 @@ export class AppHost implements vscode.Disposable {
   selfTest(): Promise<Record<string, string>> {
     const id = `self${++this.seq}`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.selfTests.delete(id); reject(new Error('The app did not answer.')); }, 30_000);
-      this.selfTests.set(id, (r) => { clearTimeout(timer); resolve(r); });
+      const timer = this.later(() => { this.selfTests.delete(id); reject(new Error('The app did not answer.')); }, 30_000);
+      this.selfTests.set(id, (r) => { this.cancel(timer); resolve(r); });
+      if (this.disposed) { this.cancel(timer); this.selfTests.delete(id); reject(new Error('The Devvy view was closed.')); }
       this.send({ type: 'selfTest', id });
     });
   }
@@ -291,6 +303,18 @@ export class AppHost implements vscode.Disposable {
         const conn = await engine().ensure({ interactive: true });
         return { ok: !!conn, url: conn?.url };
       }
+      case 'engine': {
+        // Settings → Engine (studio/src/shell/EngineSection.tsx): which engine this window uses, and
+        // Start / Stop / Restart / Diagnostics through the extension, which started it.
+        const op = String(params.op ?? 'info');
+        const e = engine();
+        if (op === 'start') { const c = await e.ensure({ interactive: true }); return { ...engineInfo(e), ok: !!c }; }
+        if (op === 'restart') { const c = await e.restart(); return { ...engineInfo(e), ok: !!c }; }
+        if (op === 'stop') { const r = await e.stop(); return { ...engineInfo(e), ok: r.stopped, message: r.message }; }
+        if (op === 'diagnostics') { void vscode.commands.executeCommand('devvy.diagnostics'); return { ok: true }; }
+        if (op === 'info') { if (!e.current) await e.discover(); return engineInfo(e); }
+        throw new Error('Unknown engine request.');
+      }
       case 'openExternal': {
         const url = String(params.url || '');
         if (!/^https:\/\//i.test(url)) throw new Error('Only https links can be opened.');
@@ -358,6 +382,20 @@ export class AppHost implements vscode.Disposable {
   dispose() {
     for (const p of this.runs.values()) { clearTimeout(p.timer); p.reject(new Error('The Devvy view was closed.')); }
     this.runs.clear();
+    // Requests to the page that can no longer be answered: settle them now, so nothing waits for a
+    // closed view (and its timers and callbacks are let go).
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+    for (const p of this.probes.values()) p('');
+    this.probes.clear();
+    for (const p of this.snapshots.values()) p(null);
+    this.snapshots.clear();
+    for (const p of this.tabDatas.values()) p(null);
+    this.tabDatas.clear();
+    this.selfTests.clear();
+    this.readyWaiters.splice(0).forEach((r) => r());
+    this.queue = [];
+    this.disposed = true;
     liveHosts.delete(this);
     this.disposables.forEach((d) => d.dispose());
   }
@@ -390,4 +428,13 @@ export function ownBuffer(b: Uint8Array): Uint8Array {
 export function sanitiseName(name: string): string {
   const base = name.split(/[\\/]/).pop() || 'untitled';
   return base.replace(/[<>:"|?*\u0000-\u001f]/g, '_').slice(0, 200) || 'untitled';
+}
+
+/** What Settings → Engine shows about the engine this window uses. */
+function engineInfo(e: ReturnType<typeof engine>) {
+  const c = e.current;
+  return {
+    source: c?.source ?? null, owner: c?.owner ?? null, url: c?.url ?? null, version: c?.version ?? null,
+    running: !!c, installed: !!e.installedBin(),
+  };
 }

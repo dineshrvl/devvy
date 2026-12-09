@@ -24,6 +24,9 @@ from . import execute, store, timing
 log = logging.getLogger("devvy.scheduler")
 
 TICK_S = 5.0
+# The longest the scheduler sleeps when no run is due sooner (a clock change or the computer waking
+# from sleep is noticed within this).
+MAX_SLEEP_S = 60.0
 MAX_PARALLEL = 4
 DEFAULT_GRACE_MIN = 60
 PRO_NEEDED = "Scheduled runs are part of Devvy Studio Pro. Activate a licence in Settings, or use Run now."
@@ -99,6 +102,7 @@ class Scheduler:
         self.sem = asyncio.Semaphore(MAX_PARALLEL)
         self.task: Optional[asyncio.Task] = None
         self.started = False
+        self.next_due: Optional[datetime] = None
 
     # ---- runs ----
 
@@ -158,14 +162,16 @@ class Scheduler:
         """Start every due run. Returns how many runs were started or recorded."""
         now = self.clock()
         n = 0
+        self.next_due = None
         for s in store.list_schedules():
             if not s.get("enabled", True) or (s.get("trigger") or "cron") == "webhook":
                 continue
             due = timing.parse_iso(s.get("nextRun"))
             if due is None:
-                self.plan(s, now)
+                self._note_due(self.plan(s, now))
                 continue
             if due > now:
+                self._note_due(timing.iso(due))
                 continue
             late = (now - due).total_seconds()
             grace = max(0, int(s.get("graceMinutes", DEFAULT_GRACE_MIN) if s.get("graceMinutes") is not None else DEFAULT_GRACE_MIN)) * 60
@@ -178,8 +184,21 @@ class Scheduler:
                 self._record(s, "schedule", "missed", error=None,
                              summary=f"Missed the run planned for {timing.iso(due)}: the engine was not running. Outside the grace window, so it was skipped.")
             n += 1
-            self.plan(s, now)
+            self._note_due(self.plan(s, now))
         return n
+
+    def _note_due(self, iso: Optional[str]) -> None:
+        due = timing.parse_iso(iso) if iso else None
+        if due is not None and (self.next_due is None or due < self.next_due):
+            self.next_due = due
+
+    def sleep_for(self) -> float:
+        """Seconds until the next run is due, between TICK_S and MAX_SLEEP_S. An idle engine (no
+        schedules, or none due soon) wakes once a minute instead of every TICK_S seconds."""
+        if self.next_due is None:
+            return MAX_SLEEP_S
+        left = (self.next_due - self.clock()).total_seconds()
+        return max(TICK_S, min(MAX_SLEEP_S, left))
 
     async def loop(self) -> None:
         log.info("scheduler started")
@@ -188,7 +207,12 @@ class Scheduler:
                 self.tick()
             except Exception:
                 log.exception("scheduler tick failed")
-            await asyncio.sleep(TICK_S)
+                self.next_due = None
+            seen = store.changes()
+            # Until the next run is due, or a schedule changes (checked without the database).
+            end = time.monotonic() + self.sleep_for()
+            while store.changes() == seen and (left := end - time.monotonic()) > 0:
+                await asyncio.sleep(min(TICK_S, left))
 
     def start(self) -> None:
         if self.task is None:

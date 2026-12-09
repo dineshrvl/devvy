@@ -289,7 +289,7 @@ def execute_script(request: ScriptExecuteRequest):
     Stop (and the time limit) end it together with everything it started.
     """
     import time
-    from studio.exec_routes import _kill_tree, refuse_public, without_engine_credentials
+    from studio.exec_routes import refuse_public, run_process, without_engine_credentials
     refuse_public()
     start_time = time.time()
     run_id = (request.runId or "").strip()[:100] or None
@@ -306,25 +306,20 @@ def execute_script(request: ScriptExecuteRequest):
         env = without_engine_credentials(dict(os.environ))
         if request.env:
             env.update(request.env)
-        kw = {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)} if os.name == "nt" else {"start_new_session": True}
+        if request.workingDir and not os.path.isdir(request.workingDir):
+            raise HTTPException(status_code=500, detail=f"No such folder: {request.workingDir}")
+
+        def started(p):
+            if run_id:
+                with _SCRIPT_RUNS_LOCK:
+                    _SCRIPT_RUNS[run_id] = p
+
+        # run_process (studio/exec_routes.py) reads the output as it comes, ends the script's process
+        # group at the time limit, and ends what the script left running in the background with its
+        # output still open (`cmd &`), so the answer does not wait for it.
         try:
-            p = subprocess.Popen(
-                ['/bin/bash', script_path],
-                cwd=request.workingDir if request.workingDir else None,
-                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw,
-            )
-        except (FileNotFoundError, NotADirectoryError) as e:
-            raise HTTPException(status_code=500, detail=str(e))
-        if run_id:
-            with _SCRIPT_RUNS_LOCK:
-                _SCRIPT_RUNS[run_id] = p
-        try:
-            try:
-                stdout, stderr = p.communicate(timeout=SCRIPT_TIMEOUT_S)
-            except subprocess.TimeoutExpired:
-                _kill_tree(p)
-                p.communicate()
-                raise HTTPException(status_code=408, detail="Script execution timed out (5 minutes)")
+            r = run_process(['/bin/bash', script_path], cwd=request.workingDir or None, env=env, stdin=b"",
+                            timeout=SCRIPT_TIMEOUT_S, on_start=started)
         finally:
             if run_id:
                 with _SCRIPT_RUNS_LOCK:
@@ -333,11 +328,14 @@ def execute_script(request: ScriptExecuteRequest):
                     _SCRIPT_STOPPED.discard(run_id)
             else:
                 stopped = False
+        if r["timedOut"] and not stopped:
+            raise HTTPException(status_code=408, detail="Script execution timed out (5 minutes)")
 
-        output = stdout
-        if stderr:
-            output += f"\n--- STDERR ---\n{stderr}"
-        return ScriptExecuteResponse(output=output, exitCode=p.returncode, executionTime=time.time() - start_time, stopped=stopped)
+        output = r["stdout"]
+        if r["stderr"]:
+            output += f"\n--- STDERR ---\n{r['stderr']}"
+        code = r["exitCode"] if r["exitCode"] is not None else -9
+        return ScriptExecuteResponse(output=output, exitCode=code, executionTime=time.time() - start_time, stopped=stopped)
     except HTTPException:
         raise
     except Exception as e:
@@ -892,6 +890,13 @@ if pairing.enabled() and not public_guard.enabled():
     api_router.include_router(pairing.router)
     # Outermost, so CORS for the allowlisted web app covers every answer (guard and licence included).
     app.add_middleware(pairing.PairCors)
+
+# The engine about itself (/api/engine/status, stop, restart, free-memory): engine_routes.py. Never
+# on the public server.
+if not public_guard.enabled():
+    import engine_routes
+    api_router.include_router(engine_routes.router)
+    app.add_middleware(engine_routes.ActivityMiddleware)
 
 # Include the router AFTER all routes are defined
 app.include_router(api_router)

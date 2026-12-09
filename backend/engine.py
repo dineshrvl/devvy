@@ -113,6 +113,9 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+# Seconds open connections get to finish once the engine is told to stop.
+GRACEFUL_S = 5
+
 PAIR_PORTS = (47700, 47701, 47702)  # same as pairing.PAIR_PORTS (not imported: it loads FastAPI)
 
 
@@ -170,6 +173,32 @@ def remove_info(pid: int) -> None:
             info_path().unlink()
     except Exception:
         pass
+
+
+TICK_S = 1.0
+
+
+def quiet_server_class():
+    """uvicorn's Server wakes 10 times a second to check for shutdown; at idle that was most of the
+    engine's CPU. This one wakes once a second (stopping takes up to a second longer)."""
+    import asyncio
+    import uvicorn
+
+    class QuietServer(uvicorn.Server):
+        async def main_loop(self) -> None:
+            counter = 0
+            should_exit = await self.on_tick(counter)
+            while not should_exit:
+                # on_tick refreshes the Date header when counter % 10 == 0: keep that once a tick.
+                counter = (counter + 10) % 864000
+                await asyncio.sleep(TICK_S)
+                should_exit = await self.on_tick(counter)
+
+    return QuietServer
+
+
+def QuietServer(config):  # noqa: N802 (reads like the class it builds)
+    return quiet_server_class()(config)
 
 
 def watch_parent(parent: int, stop) -> None:
@@ -313,14 +342,34 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["DEVVY_ENGINE_OWNER"] = args.owner
     # Scheduled workflows run in the Node runner, which calls this engine back (key in the environment).
     os.environ["DEVVY_ENGINE_URL"] = f"http://127.0.0.1:{port}"
+    # Who started it, for GET /api/engine/status and who may restart it (engine_routes.py).
+    os.environ["DEVVY_ENGINE_OWNER"] = args.owner
+    os.environ["DEVVY_ENGINE_PARENT_PID"] = str(args.parent_pid or 0)
     os.chdir(data)
 
-    import uvicorn
     sys.path.insert(0, str(HERE))
-    from server import app  # noqa: E402  (after configure)
+    import engine_runtime
+    # A temp folder of its own, removed on exit; folders of engines that were killed outright are
+    # removed now (engine_runtime.py).
+    engine_runtime.setup_temp()
 
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False, lifespan="on")
-    server = uvicorn.Server(config)
+    import uvicorn
+    from server import app  # noqa: E402  (after configure)
+    import engine_routes
+
+    # Long-lived answers (a WebSocket relay's events, a media job's progress) must not keep the engine
+    # running for ever once it is told to stop: they get GRACEFUL_S seconds, then are closed.
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False, lifespan="on",
+                            timeout_graceful_shutdown=GRACEFUL_S)
+    server = QuietServer(config)
+    exit_code = {"code": 0}
+
+    def end(code: int) -> None:
+        exit_code["code"] = code
+        server.should_exit = True
+
+    engine_routes.set_exit(end)
+    engine_routes.start_idle_janitor()
     # The app's own port, and the fixed discovery port for paired web pages (pairing.py): same engine, same guard.
     main_sock = listen(port)
     if main_sock is None:
@@ -352,7 +401,11 @@ def main(argv: list[str] | None = None) -> int:
         server.run(sockets=sockets)
     finally:
         remove_info(os.getpid())
-    return 0
+        # No helper outlives the engine (a conversion or encode that was still running), and its
+        # temp folder goes with it.
+        engine_runtime.kill_descendants()
+        engine_runtime.cleanup_temp()
+    return exit_code["code"]
 
 
 if __name__ == "__main__":
