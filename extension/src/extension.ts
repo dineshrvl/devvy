@@ -23,7 +23,7 @@ import { MyTools, setMyTools } from './myTools';
 import { AppCollections } from './appCollections';
 import { registerAppCollectionCommands, savedToolTarget } from './appCollectionCommands';
 import { treeIcon } from './toolPanel';
-import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
+import { categoryName, FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
 import { ApiCollectionsTree, AppCollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
@@ -288,8 +288,9 @@ function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | 
   // Only the tools the active role may use (access.ts).
   const entries = allowedOnly(tree.access, loadCore().entries());
   const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
+  const cats = loadCore().categories?.();
   const item = (e: (typeof entries)[number]): ToolPick => ({
-    label: e.name, description: e.name === e.toolName ? e.category : `${e.toolName} · ${e.category}`, detail: e.description, slug: e.slug, buttons: [side],
+    label: e.name, description: e.name === e.toolName ? categoryName(e.category, cats) : `${e.toolName} · ${categoryName(e.category, cats)}`, detail: e.description, slug: e.slug, buttons: [side],
   });
   const pinned = (ids: string[]) => ids.map((id) => favoriteEntry(entries, id)).filter((e): e is (typeof entries)[number] => !!e).map(item);
   const favs = pinned(tree.favorites), recent = pinned(tree.recent.filter((r) => !tree.favorites.includes(r)));
