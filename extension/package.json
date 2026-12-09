@@ -31,6 +31,7 @@
       { "command": "devvy.removeFavorite", "title": "Remove from Favorites", "category": "Devvy", "icon": "$(star-full)" },
       { "command": "devvy.clearRecent", "title": "Clear Recent Tools", "category": "Devvy", "icon": "$(clear-all)" },
       { "command": "devvy.tools.groupBy", "title": "Group Tools By…", "category": "Devvy", "icon": "$(list-tree)" },
+      { "command": "devvy.chooseMyTeam", "title": "Choose My Team…", "category": "Devvy", "icon": "$(pin)" },
       { "command": "devvy.openSettings", "title": "Settings", "category": "Devvy", "icon": "$(gear)" },
       { "command": "devvy.help", "title": "Get Help / Report an Issue", "category": "Devvy", "icon": "$(question)" },
       { "command": "devvy.openDataFolder", "title": "Open My Data Folder", "category": "Devvy", "icon": "$(folder-opened)" },
@@ -172,6 +173,7 @@
       "view/title": [
         { "command": "devvy.searchTools", "when": "view == devvy.tools", "group": "navigation@1" },
         { "command": "devvy.tools.groupBy", "when": "view == devvy.tools", "group": "navigation@2" },
+        { "command": "devvy.chooseMyTeam", "when": "view == devvy.tools", "group": "1_pages@1" },
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
         { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" },
       { "command": "devvy.getStarted", "when": "view == devvy.tools", "group": "3_help@2" },
@@ -271,6 +273,20 @@
           "enumDescriptions": ["What a tool works on: Data, PDF, Images…", "Who it helps: Engineering, Marketing, HR, Finance…", "Where it helps: Healthcare, Retail, Logistics…"],
           "default": "category",
           "description": "How the Tools view in the Devvy sidebar groups the tools. A tool can be in several teams or industries."
+        },
+        "devvy.myTeam": {
+          "type": "string",
+          "enum": ["", "engineering", "product-design", "marketing", "sales", "support", "hr", "finance", "operations", "legal", "it-admin", "data-analytics", "everyone"],
+          "enumItemLabels": ["None", "Engineering", "Product & Design", "Marketing & Content", "Sales", "Customer Support", "HR & People", "Finance & Accounting", "Operations & Supply chain", "Legal & Compliance", "IT & Admin", "Data & Analytics", "Everyone"],
+          "default": "",
+          "description": "My team: its starter tools are pinned at the top of the Tools view and of the Devvy app's tool list. Empty: none (the view lists every tool as before). Also set with Devvy: Choose My Team… or in the app's Settings."
+        },
+        "devvy.myIndustry": {
+          "type": "string",
+          "enum": ["", "software-saas", "healthcare", "manufacturing", "retail-ecommerce", "logistics", "banking-finance", "education", "media-creators", "real-estate", "legal-services", "government-nonprofit"],
+          "enumItemLabels": ["None", "Software & SaaS", "Healthcare", "Manufacturing", "Retail & E-commerce", "Logistics", "Banking & Finance", "Education", "Media & Creators", "Real estate", "Legal services", "Government & Non-profit"],
+          "default": "",
+          "description": "My industry (optional): adds its tools to the pinned My team section."
         },
         "devvy.selectionResult": {
           "type": "string",

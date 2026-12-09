@@ -11,6 +11,7 @@ import { api } from './api';
 import { blockedReason } from '~/access/runtime';
 import { hostConfig, hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
 import { openSavedItem, startHostSync, syncIncoming } from './hostSync';
+import { applyTeam, startTeamSync } from './hostTeam';
 import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabState';
 import { saveBlock, savedItemOf, tabFromItem, tabSaveData } from '~/collections/tabs';
 import { currentScreenState, seedScreenState, type ScreenState } from '~/state/screenState';
@@ -196,6 +197,7 @@ export function connectHost() {
     shared: (name, value) => { void applySharedState(name, value); },
     favorites: syncIncoming.favorites,
     collection: syncIncoming.collection,
+    myTeam: applyTeam,
     openSaved: (id) => { openSavedItem(id); },
     snapshot: () => {
       const st = useStore.getState();
@@ -209,4 +211,6 @@ export function connectHost() {
   });
   // Favourites and the API Client's collection, shown in the editor's sidebar (platform/hostSync.ts).
   if (inHost() && !isDocumentView()) startHostSync({ request });
+  // My team and My industry, the same as the editor's devvy.myTeam / devvy.myIndustry (platform/hostTeam.ts).
+  if (inHost() && !isDocumentView()) startTeamSync({ request });
 }

@@ -233,6 +233,8 @@ export interface HostHandlers {
   favorites?(list: string[]): void;
   /** The API Client's collection changed in another tab. */
   collection?(collection: unknown): void;
+  /** devvy.myTeam / devvy.myIndustry changed in the editor (platform/hostTeam.ts). */
+  myTeam?(v: { team?: unknown; industry?: unknown }): void;
   /** Open a saved request of the collection in this tab. */
   openSaved?(id: string): void;
   /** This tab's state, for a copy of it in a new tab (Duplicate Tab). */
@@ -370,6 +372,7 @@ export function startHost(handlers: HostHandlers) {
       case 'shared': if (typeof msg.name === 'string' && typeof msg.value === 'string') handlers.shared?.(msg.name, msg.value); return;
       case 'favorites': if (Array.isArray(msg.list)) handlers.favorites?.(msg.list.filter((x: unknown) => typeof x === 'string')); return;
       case 'collection': handlers.collection?.(msg.collection); return;
+      case 'myTeam': handlers.myTeam?.({ team: msg.team, industry: msg.industry }); return;
       case 'openSaved': if (typeof msg.id === 'string') handlers.openSaved?.(msg.id); return;
       case 'snapshot': {
         let seed: unknown = null;

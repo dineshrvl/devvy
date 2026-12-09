@@ -12,7 +12,7 @@ import { api } from '~/platform/api';
 import { toPlain, plainText, type PlainOutput } from '~/core/plain';
 import { findMode } from '~/workflows/findMode';
 import { installNodeDom } from '~/platform/nodeDom';
-import { AUDIENCES, engineeringGroupsOf, groupName, inAudience } from '~/core/audiences';
+import { AUDIENCES, engineeringGroupsOf, groupName, inAudience, starterOf } from '~/core/audiences';
 
 // Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
 installNodeDom();
@@ -101,11 +101,13 @@ export { searchEntries };
  * Teams and industries (core/audiences.ts) with the screens in each, for the VS Code tree's
  * "group by team / industry". Engineering lists its sub-groups (backend, frontend, …) too.
  */
-export function audiences(): { kind: 'team' | 'industry'; id: string; name: string; icon: string; tools: string[]; groups?: { id: string; name: string; tools: string[] }[] }[] {
+export function audiences(): { kind: 'team' | 'industry'; id: string; name: string; icon: string; tools: string[]; starter: string[]; groups?: { id: string; name: string; tools: string[] }[] }[] {
   const tools = allTools();
   return AUDIENCES.map((a) => ({
     kind: a.kind, id: a.id, name: a.name, icon: a.icon,
     tools: tools.filter((t) => inAudience(t, a.id)).map((t) => t.id),
+    // Its starter set (tool or mode slugs): pinned at the top of the Tools view when it is "My team".
+    starter: starterOf(a),
     ...(a.groups ? { groups: a.groups.map((g) => ({ id: g, name: groupName(g), tools: tools.filter((t) => engineeringGroupsOf(t).includes(g)).map((t) => t.id) })) } : {}),
   }));
 }

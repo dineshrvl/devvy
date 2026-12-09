@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { allEntries, findEntry, isListed, listedTools, type Entry } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { FUNCTIONS, focusLabel, functionsOf, inFocus, type FunctionId } from '~/core/functions';
@@ -7,6 +7,7 @@ import { Button, Icon, Kbd } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { Logo } from './Shell';
 import { AudienceChips, AudienceView } from './Audiences';
+import { FirstRunTeam } from './MyTeam';
 
 const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0));
 const catOf = (t: Tool) => CATEGORIES.find((c) => c.id === t.category);
@@ -24,9 +25,13 @@ export function Home() {
   const tray = useMemo(() => [...shown].sort((a, b) => CATEGORIES.findIndex((c) => c.id === a.category) - CATEGORIES.findIndex((c) => c.id === b.category) || a.name.localeCompare(b.name)), [shown]);
   const quick = [...new Set([...s.favorites, ...s.recents])].map((x) => findEntry(x)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 8);
   const toggle = (f: FunctionId) => s.set({ focus: focus.includes(f) ? focus.filter((x) => x !== f) : [...focus, f], focusAsked: true });
-  const firstRun = !s.focusAsked && !focus.length;
+  // A fresh profile is asked its team (MyTeam.tsx); a profile that never answered the older focus card still gets that one.
+  const teamFirstRun = !s.teamAsked;
+  const firstRun = !teamFirstRun && !s.focusAsked && !focus.length && !s.myTeam;
   // Browse by team or industry: a view on top of Home, not a filter (search and "All tools" are unchanged).
-  const [audience, setAudience] = useState<string | null>(null);
+  // My team is preselected, and follows it when it changes.
+  const [audience, setAudience] = useState<string | null>(s.myTeam ?? s.myIndustry);
+  useEffect(() => { setAudience(s.myTeam ?? s.myIndustry); }, [s.myTeam, s.myIndustry]);
 
   return (
     <div className="h-full overflow-auto bg-panel scroll-thin">
@@ -43,7 +48,7 @@ export function Home() {
           <Icon name="Search" size={16} /><span className="flex-1 text-left">What do you need to do? Search every tool</span><Kbd>⌘</Kbd><Kbd>K</Kbd>
         </button>
 
-        {firstRun ? <PickFocus perFn={perFn} /> : (
+        {teamFirstRun ? <FirstRunTeam /> : firstRun ? <PickFocus perFn={perFn} /> : (
           <div className="mt-5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Focus">
             <Chip on={!focus.length} onClick={() => s.set({ focus: [], focusAsked: true })} icon="LayoutGrid" label="All tools" count={tools.length} />
             <span className="mx-0.5 h-4 w-px bg-line" aria-hidden />

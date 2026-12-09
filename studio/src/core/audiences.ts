@@ -587,6 +587,42 @@ export const groupName = (f: FunctionId) => FUNCTIONS.find((x) => x.id === f)?.n
 /** Is a screen in this team or industry? */
 export const inAudience = (tool: Tool, id: string) => (audiencesOf(tool) as string[]).includes(id);
 
+/**
+ * A team's or industry's starter set: what "My team" pins at the top of the tool list (the app's
+ * left pane, the VS Code Tools view). Taken from its jobs: the first tool of each job, then the
+ * second of each, and so on, without repeats, up to STARTER_MAX. Tool or mode ids, best first.
+ */
+export const STARTER_MAX = 10;
+export function starterOf(a: Audience | undefined, max = STARTER_MAX): string[] {
+  if (!a) return [];
+  const jobs = realJobs(a);
+  const out: string[] = [];
+  for (let i = 0; out.length < max && jobs.some((j) => j.tools.length > i); i++) {
+    for (const j of jobs) if (j.tools[i] && !out.includes(j.tools[i]) && out.length < max) out.push(j.tools[i]);
+  }
+  return out;
+}
+/** The most the pinned "For <team>" section lists (team and industry together). */
+export const PINNED_MAX = 12;
+/**
+ * The pinned "My team" list: the team's starter set, then the industry's tools it does not have yet,
+ * up to PINNED_MAX. Either may be unset. `keep` drops ids the caller cannot show (turned off for the role).
+ */
+export function pinnedOf(team: string | null | undefined, industry: string | null | undefined, keep: (id: string) => boolean = () => true): string[] {
+  const out: string[] = [];
+  for (const id of [...starterOf(team ? audienceDef(team) : undefined), ...starterOf(industry ? audienceDef(industry) : undefined)]) {
+    if (out.length >= PINNED_MAX) break;
+    if (!out.includes(id) && keep(id)) out.push(id);
+  }
+  return out;
+}
+/** A saved "My team" or "My industry" value, or null when it is not one. */
+export const cleanTeam = (v: unknown): TeamId | null => (TEAMS.some((t) => t.id === v) ? v as TeamId : null);
+export const cleanIndustry = (v: unknown): IndustryId | null => (INDUSTRIES.some((t) => t.id === v) ? v as IndustryId : null);
+/** How a tool list is grouped: by category (the default), team or industry. */
+export type GroupBy = 'category' | 'team' | 'industry';
+export const cleanGroupBy = (v: unknown): GroupBy => (v === 'team' || v === 'industry' ? v : 'category');
+
 /** Jobs with a tool, and jobs still planned (the gap list). */
 export const realJobs = (a: Audience) => a.jobs.filter((j) => !j.planned && j.tools.length);
 export const plannedJobs = (a: Audience) => a.jobs.filter((j) => j.planned);
