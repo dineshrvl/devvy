@@ -1,6 +1,6 @@
 # DevOps
 
-9 screens, 9 tools. [Back to the index](README.md)
+16 screens, 45 tools. [Back to the index](README.md)
 
 - [Code Executor](#code-executor)
 - [Connections](#connections)
@@ -8,6 +8,13 @@
 - [Docker UI](#docker-ui)
 - [Filebeat Viewer](#filebeat-viewer)
 - [Kafka Topic Viewer](#kafka-topic-viewer)
+- [Link & Transport Calculators](#link--transport-calculators)
+- [Network Diagnostics](#network-diagnostics)
+- [Network Simulators](#network-simulators)
+- [Network Test Results](#network-test-results)
+- [Packet & Checksum Tools](#packet--checksum-tools)
+- [Packet Capture Viewer](#packet-capture-viewer)
+- [RF & Satellite Link](#rf--satellite-link)
 - [S3 Visualizer](#s3-visualizer)
 - [Shell Script Executor](#shell-script-executor)
 - [Vector Viewer](#vector-viewer)
@@ -138,6 +145,769 @@ Looks inside a Kafka cluster (a system that stores streams of messages in named 
 - Consumer groups need the proxy's v3 API. Lag (how many messages a group is behind) is available on Confluent Server only.
 - Produce writes to the cluster. It adds one record to the topic, to the partition chosen in the toolbar or, with "all", to one Kafka picks. Every consumer of the topic receives the record and it cannot be removed afterwards, so check the connection and topic named in the confirmation, above all on a production cluster. Everything else on this screen only reads.
 - Filters apply to the messages already loaded; they do not search the whole topic.
+
+## Link & Transport Calculators
+
+Bandwidth-delay product, TCP throughput (window, link and loss limits), window sizing, delay budgets, transfer times, protocol overhead per stack and IP fragmentation.
+
+Calculators for sizing links and predicting what TCP and UDP will get out of them. Every formula is cited in the result hints and in the notes of each mode.
+
+- Rates are in bits per second with decimal prefixes (1 Mbit/s = 1,000,000 bit/s). Sizes in bytes; kB and MB are decimal, KiB and MiB binary.
+- For plain unit conversion between bit/s and byte/s use the Data rate mode of the Unit Converter.
+
+### Bandwidth-delay product
+
+Search name: `bandwidth-delay-product` · runs on the device · updates as you type
+
+The bandwidth-delay product (BDP) is the amount of data a link holds in flight: rate × round-trip time. A TCP window (and the socket buffers behind it) smaller than the BDP cannot fill the link. It also gives the window scale shift needed (RFC 7323).
+
+Example:
+
+```
+in:  44.21 Mbit/s (T3), 25 ms
+out: BDP: 1,105,250 bits = 138,156 bytes
+```
+
+RFC 6349 Table 3.3.1.
+
+- BDP = RTT × bottleneck bandwidth; minimum window = BDP / 8 (RFC 6349 3.3.1).
+- Use the round trip including queuing delay under load if you know it, not only the idle ping time.
+
+| Option | What it does | Default |
+|---|---|---|
+| Link rate | Number, from 0 | 1000 |
+| Rate unit | One of: bit/s, kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Round-trip time | Number, from 0 (ms) | 40 ms |
+
+### TCP throughput
+
+Search name: `tcp-throughput` · runs on the device · updates as you type
+
+Predicts the throughput of one TCP connection as the smallest of three limits: the link (full-size segments after header overhead, RFC 6349 4.1.1), the window (window × 8 / RTT) and packet loss. Loss is shown with two published models: Mathis et al. 1997 (congestion avoidance only) and Padhye et al. 1998 (adds retransmission timeouts).
+
+Example:
+
+```
+in:  100 Mbit/s Ethernet, MTU 1500, no loss, large window
+out: Link limit: 94.9 Mbit/s (8,127 frames/s × 1,460 bytes)
+```
+
+RFC 6349 4.1.1.
+
+- Mathis: BW = (MSS / RTT) × C / √p, with C = √(3/2) ≈ 1.22, or √(3/4) ≈ 0.87 with delayed ACKs. It models Reno-style congestion avoidance with random loss; it overestimates when timeouts are common.
+- Padhye (PFTK) adds timeouts: B = min(Wmax/RTT, 1 / (RTT√(2bp/3) + T0·min(1, 3√(3bp/8))·p·(1 + 32p²))).
+- Both models describe loss-based Reno/NewReno. CUBIC is faster on high-BDP paths at low loss, and BBR does not react to random loss the same way, so treat the loss limits as conservative for those.
+- The link limit counts 38 bytes of Ethernet per frame (header, FCS, preamble, gap); choose No layer 2 for a link that is rated at layer 3.
+
+| Option | What it does | Default |
+|---|---|---|
+| Link rate | Number, from 0 | 100 |
+| Rate unit | One of: bit/s, kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Round-trip time | Number, from 0 (ms) | 50 ms |
+| Packet loss | Number, from 0 to 100 (%) | 0.1 % |
+| MTU | Number, from 68 (bytes) | 1500 bytes |
+| Receive window | Number, from 0 | 4 |
+| Window unit | One of: bytes, KiB, MiB, kB, MB | MiB |
+| IP version | One of: IPv4, IPv6 | IPv4 |
+| TCP timestamps (12 more bytes per segment) | On or off | Off |
+| Delayed ACKs (b = 2) | On or off | Off |
+| Retransmission timeout T0 | RFC 6298 sets a minimum of 1 s; Linux uses 200 ms. Number, from 1 (ms) | 1000 ms |
+| Layer 2 | One of: Ethernet (38 bytes per frame on the wire), No layer 2 (rate is at layer 3) | Ethernet (38 bytes per frame on the wire) |
+
+### Window for a target rate
+
+Search name: `tcp-window-size` · runs on the device · updates as you type
+
+Works out the TCP window (and so the socket buffer) one connection needs to reach a target rate at a given round-trip time, the window scale shift, and the highest loss rate at which a Reno-style connection could still reach it (Mathis).
+
+Example:
+
+```
+in:  100 Mbit/s target, 600 ms (geostationary satellite)
+out: Window needed: 7.5 MB
+```
+
+- Window = rate × RTT / 8 (RFC 6349 3.3.1).
+- Both ends must allow the window: the receiver advertises it, the sender needs as much send buffer.
+
+| Option | What it does | Default |
+|---|---|---|
+| Target rate | Number, from 0 | 100 |
+| Rate unit | One of: bit/s, kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Round-trip time | Number, from 0 (ms) | 600 ms |
+| MSS | Number, from 1 (bytes) | 1460 bytes |
+
+### Delay budget
+
+Search name: `network-delay` · runs on the device · updates as you type
+
+Adds up the parts of one-way delay: serialisation (putting the bits on each link), propagation (distance at the speed of the medium), queuing (bytes waiting ahead) and processing per hop.
+
+Example:
+
+```
+in:  1500 bytes, 10 Mbit/s, 1000 km of fibre
+out: Serialisation 1.2 ms, propagation 4.9 ms
+```
+
+- Serialisation = size × 8 / rate; propagation = distance / (velocity factor × c); queuing = bytes ahead × 8 / rate.
+- Each link is store-and-forward, so serialisation is counted once per link. All links are taken at the same rate.
+- Light in standard single-mode fibre travels at about c / 1.468, close to 4.9 µs per km.
+
+| Option | What it does | Default |
+|---|---|---|
+| Packet size | Number, from 1 (bytes) | 1500 bytes |
+| Link rate | Number, from 0 | 10 |
+| Rate unit | One of: bit/s, kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Distance | Number, from 0 (km) | 1000 km |
+| Medium | One of: Optical fibre (c / 1.468), Twisted pair (0.64 c), Coax (0.66 c), Radio or free space (c), Custom velocity factor | Optical fibre (c / 1.468) |
+| Velocity factor | Number, from 0.01 to 1 | 0.67 |
+| Bytes queued ahead | Number, from 0 (bytes) | 0 bytes |
+| Links (store-and-forward) | Number, from 1 | 1 |
+| Processing per hop | Number, from 0 (µs) | 0 µs |
+
+### Transfer time
+
+Search name: `transfer-time` · runs on the device · updates as you type
+
+Estimates how long a file takes to transfer: the time at the steady rate (link rate × protocol efficiency, or the window limit), plus connection set-up round trips and TCP slow start from an initial window of 10 segments. It assumes no loss.
+
+Example:
+
+```
+in:  100 MB at 94.9 Mbit/s goodput
+out: About 8.4 s at the steady rate
+```
+
+RFC 6349 4.1.2 uses the same "ideal transfer time".
+
+- Efficiency is the share of the link rate that carries your data. Full-size TCP/IPv4 over Ethernet is 94.9 % (1460 / 1538); work out other stacks with Protocol overhead.
+- Slow start adds about log2(BDP / initial window) round trips; on long paths it dominates small transfers.
+- Loss slows TCP further; use TCP throughput for a loss-limited rate and put it in as the link rate with 100 % efficiency.
+
+| Option | What it does | Default |
+|---|---|---|
+| File size | Number, from 0 | 1 |
+| Size unit | One of: bytes, kB, MB, GB, TB, KiB, MiB, GiB, TiB | GB |
+| Link rate | Number, from 0 | 100 |
+| Rate unit | One of: bit/s, kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Round-trip time | Number, from 0 (ms) | 50 ms |
+| Protocol efficiency | Number, from 1 to 100 (%) | 94.9 % |
+| Window limit (0 for none) | Number, from 0 (KiB) | 0 KiB |
+| Connection set-up | One of: None (already connected), TCP handshake (1 RTT), TCP + TLS 1.3 (2 RTT), TCP + TLS 1.2 (3 RTT) | TCP + TLS 1.3 (2 RTT) |
+
+### Protocol overhead and MTU
+
+Search name: `protocol-overhead` · runs on the device · updates as you type
+
+Builds a packet through a stack of protocols, outermost first, and shows what each layer adds, the largest payload (the MSS to clamp to) that fits the link MTU, the tunnel MTU, and the efficiency and goodput at full size and for a payload size you choose. IPsec and WireGuard padding is worked out per packet.
+
+1. Pick a preset, or Custom and type the layers outermost first: eth vlan ipv4 udp gtpu ipv4 tcp.
+2. Set the MTU of the outer link (1500 for standard Ethernet) and its rate.
+3. Read the largest payload (MSS), the inner MTU and the efficiency.
+
+Example:
+
+```
+in:  eth ipv4 udp vxlan ethi ipv4 tcp, MTU 1500
+out: Largest payload: 1410 bytes; inner MTU 1450 (VXLAN adds 50 bytes, RFC 7348)
+```
+
+- Layers: eth, vlan, qinq, mpls, pppoe, ipv4, ipv6, udp, tcp, tcpts, gre, grekey, vxlan, ethi (inner Ethernet without FCS), gtpu, gtpu5g, esp-gcm, esp-cbc-sha1, esp-cbc-sha256, wireguard.
+- The MTU counts from the first layer inside the Ethernet header: VLAN tags make the frame longer, MPLS labels and PPPoE eat into the 1500 bytes.
+- IPsec tunnel mode is "ipv4 esp-gcm ipv4": put the outer IP header in the stack yourself. Add "udp" before ESP for NAT traversal (RFC 3948).
+- IP options, IPv6 extension headers and TCP options other than timestamps are not counted.
+
+| Option | What it does | Default |
+|---|---|---|
+| Stack | One of: TCP / IPv4 / Ethernet, TCP with timestamps / IPv4 / Ethernet, TCP / IPv6 / Ethernet, UDP / IPv4 / VLAN / Ethernet, GTP-U tunnel (4G S1-U, S5), GTP-U tunnel (5G N3) with PDU session container, VXLAN, IPsec tunnel, AES-GCM, IPsec tunnel with NAT traversal, IPsec tunnel, AES-CBC + SHA-1, GRE, WireGuard, MPLS L3VPN (two labels), PPPoE, Custom | GTP-U tunnel (4G S1-U, S5) |
+| Layers, outermost first | Text. Accepts {{variables}}. | eth vlan ipv4 udp gtpu ipv4 tcp |
+| Link MTU | Number, from 68 (bytes) | 1500 bytes |
+| Link rate | Number, from 0 | 1 |
+| Rate unit | One of: bit/s, kbit/s, Mbit/s, Gbit/s | Gbit/s |
+| Also show for payload size | Number, from 0 (bytes) | 200 bytes |
+| Count Ethernet preamble and gap (20 bytes) | On or off | On |
+
+### IP fragmentation
+
+Search name: `ip-fragmentation` · runs on the device · updates as you type
+
+Splits a packet into the fragments a router (IPv4) or the sender (IPv6) would make for a smaller MTU, with the fragment offset in 8-byte units, each length and the More Fragments flag.
+
+Example:
+
+```
+in:  IPv4, 4000-byte packet (20-byte header), MTU 1500
+out: 3 fragments: 1500 (offset 0), 1500 (offset 185), 1040 (offset 370)
+```
+
+- Every fragment but the last carries a multiple of 8 data bytes (RFC 791 3.2; RFC 8200 4.5).
+- IPv4 with Don't Fragment set is dropped and the sender is told the next-hop MTU (RFC 1191).
+- IPv6 fragments carry an 8-byte Fragment header; routers never fragment IPv6.
+- IPv4 options are assumed to be copied into every fragment.
+
+| Option | What it does | Default |
+|---|---|---|
+| IP version | One of: IPv4, IPv6 | IPv4 |
+| Packet total length | Number, from 21 (bytes) | 4000 bytes |
+| MTU | Number, from 68 (bytes) | 1500 bytes |
+| IPv4 header length | Number, from 20 to 60 (bytes) | 20 bytes |
+| Unfragmentable extension headers | Number, from 0 (bytes) | 0 bytes |
+| Don't Fragment set | On or off | Off |
+
+## Network Diagnostics
+
+Ping, traceroute, DNS lookup, TCP port check, TLS certificate check and the network interfaces of this computer.
+
+_needs the backend_
+
+Everyday network checks run from your own computer, with the results parsed into tables and charts: reachability and latency, the path, name resolution, whether a port is open, and what certificate a server presents.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+- Host names are checked before anything runs (letters, digits, dashes and dots, or an IP address), and the programs are started without a shell, so nothing typed here can run as a command.
+- Checks are rate limited (for example 20 pings and 6 traceroutes a minute) and every check has a time limit.
+- ping and traceroute use the programs installed on this computer (on Linux, traceroute may need installing).
+
+### Ping
+
+Search name: `ping-host` · runs on the Devvy engine · press Run
+
+Runs the system ping and parses its output: round-trip time per reply, jitter and loss, as in Ping Output Parser.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+- Some hosts and firewalls drop ICMP echo: no reply is not proof that a host is down. Try the TCP port check.
+
+| Option | What it does | Default |
+|---|---|---|
+| Host | Text. Accepts {{variables}}. | example.com |
+| Pings | Number, from 1 to 50 | 10 |
+| IP version | One of: Either, IPv4, IPv6 | Either |
+
+### Traceroute
+
+Search name: `traceroute-host` · runs on the Devvy engine · press Run
+
+Runs traceroute (tracert on Windows) and parses it into a table and chart of hops.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+- Routers often rate-limit or drop the replies traceroute relies on; a "*" hop, or a slow hop followed by fast ones, usually is not a problem on the path.
+
+| Option | What it does | Default |
+|---|---|---|
+| Host | Text. Accepts {{variables}}. | example.com |
+| Maximum hops | Number, from 1 to 64 | 30 |
+| IP version | One of: Either, IPv4, IPv6 | Either |
+
+### DNS lookup
+
+Search name: `dns-lookup` · runs on the Devvy engine · press Run
+
+Asks DNS for records of one type, like dig. Choose a server to compare what different resolvers answer. PTR takes an IP address and looks up its reverse name.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+
+| Option | What it does | Default |
+|---|---|---|
+| Name | Text. Accepts {{variables}}. | example.com |
+| Record type | One of: A, AAAA, CNAME, MX, NS, TXT, SOA, PTR, SRV, CAA, DS, DNSKEY, HTTPS, SVCB, TLSA, NAPTR | A |
+| DNS server (optional IP address) | Text. Accepts {{variables}}. |  |
+
+### TCP port check
+
+Search name: `tcp-port-check` · runs on the Devvy engine · press Run
+
+Opens one TCP connection and closes it. "Refused" means the host answered but nothing listens; "timed out" usually means a firewall drops the packets.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+- One port per check: this is not a port scanner.
+
+| Option | What it does | Default |
+|---|---|---|
+| Host | Text. Accepts {{variables}}. | example.com |
+| Port | Number, from 1 to 65535 | 443 |
+| Time limit | Number, from 0.5 to 30 (s) | 5 s |
+
+### TLS certificate check
+
+Search name: `tls-certificate-check` · runs on the Devvy engine · press Run
+
+Connects with TLS, checks the certificate against this computer's trusted roots and the host name, and shows it even when it is not trusted, with the reason.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+- Server name (SNI) lets you ask for another name's certificate on the same address.
+
+| Option | What it does | Default |
+|---|---|---|
+| Host | Text. Accepts {{variables}}. | example.com |
+| Port | Number, from 1 to 65535 | 443 |
+| Server name (SNI, optional) | Text. Accepts {{variables}}. |  |
+
+### Network interfaces
+
+Search name: `network-interfaces` · runs on the Devvy engine · press Run
+
+Lists the interfaces of this computer, like ip address, ifconfig or ipconfig.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website, nor to websites connected to the engine.
+- Speed and state need the psutil package in the engine; without it on Linux the list comes from "ip -j address".
+
+## Network Simulators
+
+Queueing delay at a link (M/M/1, M/D/1, M/M/1/K), a time-step simulation of TCP or UDP through a bottleneck, and tc/netem impairment commands.
+
+Model a link before you build or test it: what queuing adds at a given load, how TCP behaves through a bottleneck with a given buffer, loss and delay, and the commands to reproduce those conditions on a test machine.
+
+- Results here are models, not measurements. Each mode states its assumptions.
+- The impairment builder only writes commands for you to review and run; nothing is executed.
+
+### Queueing delay
+
+Search name: `queue-calculator` · runs on the device · updates as you type
+
+Treats a link as a single server queue: packets arrive at random (Poisson) and are sent one at a time. M/M/1 assumes random packet sizes, M/D/1 fixed sizes (it halves the queue wait), and M/M/1/K adds a buffer of K packets to give the loss rate.
+
+Example:
+
+```
+in:  λ = 8 packets/s, μ = 10 packets/s
+out: ρ = 0.8; M/M/1: W = 0.5 s, Lq = 3.2; M/D/1: Wq = 0.2 s, Lq = 1.6
+```
+
+Kleinrock, Queueing Systems Vol. 1 (1975), ch. 3; Pollaczek-Khinchine mean-value formula.
+
+- M/M/1: W = 1/(μ − λ), Wq = ρ/(μ − λ), Lq = ρ²/(1 − ρ).
+- M/D/1 (Pollaczek-Khinchine, zero service variance): Wq = ρ/(2μ(1 − ρ)), Lq = ρ²/(2(1 − ρ)).
+- M/M/1/K blocking: P_K = (1 − ρ)ρ^K / (1 − ρ^(K+1)), with K counting the packet being sent.
+- Real traffic is burstier than Poisson (self-similar), so these are lower bounds for delay at a given average load.
+
+| Option | What it does | Default |
+|---|---|---|
+| Link rate | Number, from 0 | 10 |
+| Rate unit | One of: kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Mean packet size | Number, from 1 (bytes) | 1000 bytes |
+| Load given as | One of: Offered rate, Packets per second | Offered rate |
+| Offered load | Number, from 0 | 8 |
+| Rate unit | One of: kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Arrival rate | Number, from 0 (packets/s) | 1000 packets/s |
+| Buffer (for M/M/1/K) | Number, from 1 (packets) | 50 packets |
+
+### Bottleneck simulation
+
+Search name: `bottleneck-simulator` · runs on the device · press Run
+
+A discrete-event simulation of traffic through one bottleneck: a FIFO buffer drained at the link rate, a fixed base round-trip time, random loss and jitter after the queue. TCP flows use Reno-style congestion control (slow start, halving on loss, timeouts per RFC 6298). It shows bufferbloat, the effect of loss on long paths and how buffer size trades delay for throughput.
+
+Example:
+
+```
+in:  20 Mbit/s, 600 ms RTT, 0.1 % loss, 1 flow
+out: Goodput well below 20 Mbit/s, limited by loss (compare the Mathis line)
+```
+
+- The model: 1500-byte packets (1460 bytes of payload), drop-tail buffer, loss detected when three later packets are acknowledged (like SACK), RTO with a 200 ms floor. No delayed ACKs, no pacing.
+- It is Reno-like, not CUBIC or BBR, so it is pessimistic on high-BDP paths. Use it to compare settings, not to predict a figure.
+- The run is repeatable: the same seed gives the same result. Change the seed to see the spread.
+- Runs are capped at about 3 million packets.
+
+| Option | What it does | Default |
+|---|---|---|
+| Bottleneck rate | Number, from 0 | 20 |
+| Rate unit | One of: kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Base round-trip time | Number, from 0 (ms) | 600 ms |
+| Random loss | Number, from 0 to 100 (%) | 0.1 % |
+| Jitter (σ, one way) | Number, from 0 (ms) | 0 ms |
+| Buffer | Number, from 0 | 100 |
+| Buffer unit | One of: packets, ms at the link rate | packets |
+| Traffic | One of: TCP (Reno-style), UDP at a fixed rate | TCP (Reno-style) |
+| TCP flows | Number, from 1 to 16 | 1 |
+| Receive window (0 = unlimited) | Number, from 0 (KiB) | 0 KiB |
+| UDP send rate | Number, from 0 | 25 |
+| Rate unit | One of: kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Duration | Number, from 0.1 (s) | 60 s |
+| Let jitter reorder packets | On or off | Off |
+| Random seed | Number, from 1 | 1 |
+
+### Impairment profile (tc/netem)
+
+Search name: `netem-builder` · runs on the device · updates as you type
+
+Writes the tc commands to make a Linux interface behave like a slower or worse link, optionally only for traffic to one address or port, in either direction (ingress goes through an ifb device). Also gives the nearest macOS dummynet commands and settings for clumsy and NetLimiter on Windows. The commands are text for you to review: nothing is run.
+
+Example:
+
+```
+in:  eth0, 300 ms ± 10 ms, 0.5 % loss, 10 Mbit/s
+out: tc qdisc replace dev eth0 root netem delay 300ms 10ms distribution normal loss random 0.5% rate 10000kbit limit …
+```
+
+- Syntax per tc-netem(8). netem delays only outgoing packets; for incoming traffic the commands redirect it through ifb0.
+- netem's queue limit defaults to 1000 packets, which drops traffic once rate × delay needs more; the limit here is worked out from the line rate.
+- Correlation in netem is a simple autocorrelation and does not give a true burst-loss model; for Gilbert-Elliott loss use "loss gemodel" by hand.
+- Typical figures for satellite and cellular paths vary widely by system and load; enter your own measurements.
+
+| Option | What it does | Default |
+|---|---|---|
+| Interface | Text. Accepts {{variables}}. | eth0 |
+| Direction | One of: Outgoing, Incoming (via ifb), Both | Outgoing |
+| Only traffic to (address or prefix, optional) | Text. Accepts {{variables}}. |  |
+| Only this destination port (optional) | Number, from 0 to 65535 | 0 |
+| Delay | Number, from 0 (ms) | 300 ms |
+| Jitter | Number, from 0 (ms) | 10 ms |
+| Delay correlation | Number, from 0 to 100 (%) | 0 % |
+| Jitter distribution | One of: Normal, Pareto, Pareto-normal, Uniform | Normal |
+| Loss | Number, from 0 to 100 (%) | 0.5 % |
+| Loss correlation | Number, from 0 to 100 (%) | 0 % |
+| Duplication | Number, from 0 to 100 (%) | 0 % |
+| Reordering | Number, from 0 to 100 (%) | 0 % |
+| Reorder correlation | Number, from 0 to 100 (%) | 0 % |
+| Corruption | Number, from 0 to 100 (%) | 0 % |
+| Rate limit (0 = none) | Number, from 0 (Mbit/s) | 10 Mbit/s |
+| Interface line rate (for the queue limit) | Number, from 1 (Mbit/s) | 1000 Mbit/s |
+
+## Network Test Results
+
+Turn ping, traceroute, tracert, mtr and iperf3 output into latency, jitter, loss and throughput statistics with charts.
+
+### Ping output
+
+Search name: `ping-output-parser` · runs on the device · updates as you type
+
+Reads the output of ping as printed by Linux, macOS or Windows and works out loss, the longest run of losses, minimum, average, maximum, standard deviation, percentiles and two kinds of jitter, with a chart of every probe. Losses are found from gaps in the sequence numbers too, so plain Linux output (which prints nothing for a lost reply) works.
+
+- Jitter (mean delay variation) is the mean absolute difference between consecutive replies (RFC 3393 delay variation between neighbours). The RFC 3550 figure is the smoothed estimator RTP receivers report: J += (|D| − J)/16.
+- Standard deviation is the population form, which is what ping's mdev and stddev report, so the numbers can be compared.
+- Windows prints "time<1ms" for fast replies; those count as 0.5 ms.
+- Linux -D timestamps and -O "no answer yet" lines are understood. English output only.
+
+Input:
+
+- Output of ping: text. Type, paste, drop a file or open one.
+
+### Traceroute output
+
+Search name: `traceroute-parser` · runs on the device · updates as you type
+
+Reads traceroute (Linux, macOS) or tracert (Windows) output into a table of hops with each hop's addresses, lost probes and delays, a chart of delay by hop, the biggest step in delay along the path, and a warning for loss that does not continue to later hops.
+
+- A hop that loses probes while later hops do not is usually a router that limits the ICMP replies it sends, not a problem on the path.
+- When different routers answer at one hop (load balancing), all are listed.
+- !H, !N, !X and similar marks are kept in Notes.
+
+Input:
+
+- Output of traceroute or tracert: text. Type, paste, drop a file or open one.
+
+### mtr report
+
+Search name: `mtr-parser` · runs on the device · updates as you type
+
+Reads an mtr report (mtr -r or -rw), mtr --csv or mtr --json and shows the loss and delay to the destination, where persistent loss starts, hops whose loss does not carry on (ICMP rate limiting), and charts of delay and loss by hop.
+
+- Only loss that continues to the last hop affects traffic. Loss at one middle hop alone is that router deprioritising replies to probes.
+- WinMTR and pathping output are not read.
+
+Input:
+
+- mtr output: text. Type, paste, drop a file or open one.
+
+### iperf3 results
+
+Search name: `iperf3-reader` · runs on the device · updates as you type
+
+Reads the JSON that iperf3 writes with -J (or --json-stream) and shows the sent and received rates, retransmissions or UDP loss and jitter, CPU use, how steady the rate was, and charts per interval: throughput per stream, TCP retransmissions, the sender's smoothed RTT and congestion window, or UDP jitter and loss.
+
+1. Run the test with -J, for example: iperf3 -c server -t 30 -J > result.json
+2. Paste the file's contents.
+
+- The received rate is what arrived; on TCP it is the one to quote. On long-delay links the received figure covers a slightly longer time than the sent one.
+- Omitted (warm-up, -O) intervals are listed but left out of the statistics.
+- RTT and congestion window come from the sender's TCP_INFO: they are only present when the sending side ran on Linux (or another OS that reports them).
+
+Input:
+
+- iperf3 JSON: text (json). Type, paste, drop a file or open one.
+
+## Packet & Checksum Tools
+
+Decode packet headers from hex (Ethernet, VLAN, MPLS, IPv4, IPv6, TCP, UDP, ICMP, GRE, GTP-U, VXLAN, DNS), Internet checksums, CRC-8/16/32 variants and MAC address formatting.
+
+### Packet header decoder
+
+Search name: `packet-decoder` · runs on the device · updates as you type
+
+Decodes a packet pasted as hex, layer by layer: Ethernet, 802.1Q/802.1ad VLAN tags, MPLS, PPPoE, ARP, IPv4, IPv6 with extension headers, ICMP, ICMPv6, TCP with options, UDP, GRE, GTP-U (with extension headers such as the 5G PDU session container), VXLAN, DNS, and the first line of HTTP or a TLS ClientHello server name. IPv4, TCP, UDP and ICMP checksums are verified.
+
+1. Paste the bytes: plain hex, 0x lists, or a Wireshark, xxd or tcpdump -X dump (offsets and the ASCII column are ignored).
+2. Leave "Starts with" on Detect, or say whether the bytes start at Ethernet or IP.
+3. Read the fields; a value marked "(check)" is unusual or wrong.
+
+- Tunnels are followed: UDP 2152 is read as GTP-U, UDP 4789 and 8472 as VXLAN, and GRE by its protocol type.
+- Packets captured on the sending host often have wrong TCP and UDP checksums: the network card fills them in later (checksum offload).
+- Decoding is by the field layouts in the RFCs and 3GPP TS 29.281; it does not need the rest of the conversation.
+
+Input:
+
+- Packet bytes in hex: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Starts with | One of: Detect, Ethernet, IP (v4 or v6), Linux cooked capture | Detect |
+
+### Internet checksum
+
+Search name: `internet-checksum` · runs on the device · updates as you type
+
+Computes the 16-bit Internet checksum (RFC 1071) that IPv4, ICMP, TCP and UDP use, over the bytes you paste. If the bytes are a whole packet, every checksum in it is verified too, TCP and UDP with their pseudo-headers.
+
+Example:
+
+```
+in:  45 00 00 73 00 00 40 00 40 11 00 00 c0 a8 00 01 c0 a8 00 c7
+out: Checksum: 0xb861
+```
+
+- To compute a header's checksum, paste it with the checksum field set to 00 00. Pasting a header with its checksum in gives a sum of 0xFFFF when it is correct.
+- An odd number of bytes is padded with a zero byte, as the RFC says.
+
+Input:
+
+- Bytes in hex: text. Type, paste, drop a file or open one.
+
+### CRC calculator
+
+Search name: `crc-calculator` · runs on the device · updates as you type
+
+Computes cyclic redundancy checks of text or hex bytes with the named algorithms of the reveng CRC catalogue (CRC-32 as in Ethernet, CRC-32C, the CRC-16 family including CCITT, Modbus and X.25, several CRC-8s), or with your own width, polynomial, initial value, reflection and final XOR.
+
+Example:
+
+```
+in:  123456789
+out: CRC-32 0xCBF43926, CRC-16/MODBUS 0x4B37, CRC-16/IBM-3740 0x29B1
+```
+
+- Every algorithm's check value (its CRC of the text 123456789) matches the catalogue; the tests confirm each one.
+- Many algorithms share a name: "CRC-16-CCITT" may mean IBM-3740 (init FFFF), XMODEM (init 0) or KERMIT (reflected). Compare check values to be sure.
+- Text is read as UTF-8. Choose "Hex bytes" for binary data.
+
+Input:
+
+- Data: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Data is | One of: Text (UTF-8), Hex bytes | Text (UTF-8) |
+| Algorithm | One of: All of the list, CRC-32 (Ethernet, zip), CRC-32C (SCTP, iSCSI), CRC-32/BZIP2, CRC-32/MPEG-2, CRC-32/CKSUM (POSIX), CRC-24/OPENPGP, CRC-16/IBM-3740 (CCITT-FALSE), CRC-16/XMODEM, CRC-16/KERMIT, CRC-16/IBM-SDLC (X-25, HDLC), CRC-16/ARC, CRC-16/MODBUS, CRC-16/USB, CRC-16/DNP, CRC-8/SMBUS, CRC-8/I-432-1 (ATM HEC), CRC-8/MAXIM-DOW, CRC-8/AUTOSAR, Custom parameters | All of the list |
+| Width | Number, from 1 to 32 (bits) | 16 bits |
+| Polynomial (hex) | Text. Accepts {{variables}}. | 1021 |
+| Initial value (hex) | Text. Accepts {{variables}}. | FFFF |
+| Final XOR (hex) | Text. Accepts {{variables}}. | 0 |
+| Reflect input | On or off | Off |
+| Reflect output | On or off | Off |
+
+### MAC address formatter
+
+Search name: `mac-address-tools` · runs on the device · updates as you type
+
+Reads MAC addresses in any common notation, one per line, and writes them in the form you choose (colons, hyphens, Cisco dots or bare hex). For each it says whether it is unicast or multicast, universally or locally administered (randomised addresses on phones and laptops are local), which reserved block it is in, its OUI, and its IPv6 EUI-64 link-local address.
+
+- No vendor lookup: the IEEE OUI registry is published without a licence that allows bundling it here, so the OUI is shown but not named. Look it up at the IEEE registry search.
+- The I/G bit (multicast) and U/L bit (local) are the two low bits of the first byte (IEEE Std 802-2014).
+
+Input:
+
+- MAC addresses, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Write as | One of: 00:1a:2b:3c:4d:5e, 00-1a-2b-3c-4d-5e, 001a.2b3c.4d5e (Cisco), 001a2b3c4d5e | 00:1a:2b:3c:4d:5e |
+| Upper case | On or off | Off |
+
+## Packet Capture Viewer
+
+Open a pcap or pcapng capture in the browser: packet list, conversations, protocol breakdown, throughput over time and TCP retransmission hints, with CSV export.
+
+Search name: `pcap-viewer` · runs on the device · updates as you type
+
+Reads a capture made with tcpdump, Wireshark, dumpcap or tshark, on this device: nothing is uploaded and nothing is captured. It lists the packets with their decoded headers, the conversations with bytes and rates each way, the protocol mix, the throughput of the largest conversations over time, and TCP hints: retransmissions, out-of-order segments, gaps, duplicate ACKs and zero windows.
+
+1. Choose a .pcap, .pcapng or .cap file.
+2. Narrow it with a filter if you like, such as: tcp port 443, host 10.0.0.5, udp not dns, gtp.
+3. Use the tabs; each table exports to CSV.
+
+- Reads Ethernet, raw IP, Linux cooked (v1 and v2) and loopback captures; decodes VLAN, MPLS, PPPoE, IPv4, IPv6, TCP, UDP, ICMP, GRE, GTP-U, VXLAN, DNS, HTTP request lines and TLS server names. Tunnelled traffic is grouped by its inner addresses.
+- Up to 512 MB and 2 million packets; the packet table shows the first 2,000 rows on screen and exports up to 200,000.
+- The filter is a small subset of capture-filter words, all of which must match: tcp, udp, icmp, icmpv6, arp, dns, http, tls, gre, esp, gtp, vxlan, vlan, mpls, ipv4, ipv6, host X, src X, dst X, port N, net A.B.C.D/N, and "not" before any of them. It is not the full Wireshark display filter language.
+- TCP hints are heuristics like Wireshark's: a segment below the highest sequence seen is a retransmission, unless it fills a gap within the handshake RTT (or 3 ms), when it is out of order. Where the capture was taken matters: a gap means data was lost before the capture point, or the capture itself dropped packets.
+- Checksums wrong only on one host's outgoing packets are usually checksum offload, not a fault.
+
+Input:
+
+- File: one file (.pcap, .pcapng, .cap, .dmp, application/vnd.tcpdump.pcap). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Filter | Words that must all match: tcp, udp, dns, gtp, host X, port N, net 10.0.0.0/8, not arp. Text. Accepts {{variables}}. |  |
+| Throughput bin | One of: Automatic, 1 ms, 10 ms, 100 ms, 1 s, 10 s | Automatic |
+
+## RF & Satellite Link
+
+Free-space path loss, satellite link budgets (EIRP, G/T, C/N0, Eb/N0, margin), slant range and delay for GEO, MEO and LEO, LEO Doppler, and dB / dBm arithmetic.
+
+Radio and satellite link basics for planning connectivity. Each mode names its formula. Geometry uses a spherical Earth of radius 6378.137 km (WGS 84 equatorial) and circular orbits.
+
+- Rain fade is not modelled: an exact ITU-R P.618 / P.837 / P.838 calculation needs rain-rate maps and coefficient tables that are not bundled. Enter the rain attenuation for your site and availability target as a loss in the link budget.
+- Atmospheric gas absorption (ITU-R P.676) is likewise an input, not a model.
+
+### Free-space path loss
+
+Search name: `free-space-path-loss` · runs on the device · updates as you type
+
+Free-space path loss (FSPL) is the spreading loss between two isotropic antennas with nothing in the way: 20·log10(4π·d·f / c). Every radio and satellite budget starts from it.
+
+Example:
+
+```
+in:  2.4 GHz, 1 km
+out: 100.05 dB
+```
+
+- ITU-R P.525 gives it as 32.45 + 20·log10(f MHz) + 20·log10(d km); this uses the exact constant.
+- Real paths add terrain, clutter, gases and rain; FSPL is the floor, not the answer.
+
+| Option | What it does | Default |
+|---|---|---|
+| Frequency | Number, from 0 | 2.4 |
+| Frequency unit | One of: kHz, MHz, GHz | GHz |
+| Distance | Number, from 0 | 1 |
+| Distance unit | One of: m, km, miles, nautical miles | km |
+
+### Link budget
+
+Search name: `satellite-link-budget` · runs on the device · updates as you type
+
+A link budget adds up the gains and losses from transmitter to receiver to see whether a link closes: C/N0 = EIRP − path loss − other losses + G/T − k, then Eb/N0 = C/N0 − 10·log10(bit rate) and margin = Eb/N0 − the Eb/N0 your modulation and coding need.
+
+1. Give the frequency and the path: a distance, or an orbit and elevation.
+2. Give the EIRP, or the transmit power and antenna.
+3. Give the receive G/T, or the antenna and system noise temperature.
+4. Enter the data rate and the Eb/N0 your modem needs (from its datasheet, for the target error rate).
+
+- k = 1.380649e-23 J/K is −228.6 dBW/K/Hz.
+- Dish gain = η·(π·D·f / c)², with η the aperture efficiency (0.55 to 0.7 is typical).
+- Rain is an input: no ITU-R P.618 rain model is included. Use the attenuation for your site, frequency and availability target.
+- This is one hop. For a bent-pipe transponder, work out uplink and downlink C/N0 separately and combine them as 1/(C/N0)total = 1/(C/N0)up + 1/(C/N0)down (in linear units).
+
+| Option | What it does | Default |
+|---|---|---|
+| Frequency | Number, from 0 | 12 |
+| Frequency unit | One of: kHz, MHz, GHz | GHz |
+| Path | One of: Orbit and elevation, Distance | Orbit and elevation |
+| Orbit | One of: Geostationary (35,786 km), GNSS MEO (20,200 km), Equatorial MEO (8,062 km), LEO 1,200 km, LEO 550 km, LEO 400 km (space station height), Custom altitude | Geostationary (35,786 km) |
+| Altitude | Number, from 100 (km) | 700 km |
+| Elevation angle | Slider from 0 to 90 ° | 30 ° |
+| Distance | Number, from 0 (km) | 38000 km |
+| Transmit side | One of: EIRP, Power and antenna | EIRP |
+| EIRP | Number (dBW) | 52 dBW |
+| Transmit power | Number, from 0 (W) | 10 W |
+| Transmit antenna | One of: Parabolic dish, Gain in dBi | Parabolic dish |
+| Transmit dish diameter | Number, from 0 (m) | 1.2 m |
+| Transmit dish efficiency | Number, from 1 to 100 (%) | 65 % |
+| Transmit antenna gain | Number (dBi) | 40 dBi |
+| Feeder and line loss | Number, from 0 (dB) | 1 dB |
+| Atmospheric loss | Number, from 0 (dB) | 0.3 dB |
+| Rain attenuation | Not modelled: enter it from an ITU-R P.618 calculation for your site. Number, from 0 (dB) | 0 dB |
+| Pointing loss | Number, from 0 (dB) | 0.5 dB |
+| Polarisation loss | Number, from 0 (dB) | 0.2 dB |
+| Other losses | Number, from 0 (dB) | 0 dB |
+| Receive side | One of: G/T, Antenna and noise temperature | Antenna and noise temperature |
+| G/T | Number (dB/K) | 20 dB/K |
+| Receive antenna | One of: Parabolic dish, Gain in dBi | Parabolic dish |
+| Receive dish diameter | Number, from 0 (m) | 1.2 m |
+| Receive dish efficiency | Number, from 1 to 100 (%) | 65 % |
+| Receive antenna gain | Number (dBi) | 40 dBi |
+| System noise temperature | Number, from 1 (K) | 150 K |
+| Data rate | Number, from 0 | 50 |
+| Rate unit | One of: kbit/s, Mbit/s, Gbit/s | Mbit/s |
+| Occupied bandwidth (0 to skip) | Number, from 0 (MHz) | 36 MHz |
+| Required Eb/N0 | From the modem datasheet for your modulation, coding and target error rate. Number (dB) | 4.5 dB |
+
+### Slant range and delay
+
+Search name: `satellite-slant-range` · runs on the device · updates as you type
+
+Works out how far a satellite is from a ground station at a given elevation angle, the one-way propagation delay, and the ground-to-ground and round-trip delay through a bent-pipe satellite. A table and chart show how they change with elevation.
+
+Example:
+
+```
+in:  Geostationary, 0° elevation
+out: Slant range 41,679 km; at 90° it is 35,786 km (119.4 ms one way)
+```
+
+- d = R·[√(((R + h)/R)² − cos²ε) − sin ε] with R = 6378.137 km, a spherical Earth.
+- Delays are propagation only. Real round trips add modem framing, scheduling (often tens of ms on shared LEO and GEO systems), queuing and the terrestrial path behind the gateway.
+
+| Option | What it does | Default |
+|---|---|---|
+| Orbit | One of: Geostationary (35,786 km), GNSS MEO (20,200 km), Equatorial MEO (8,062 km), LEO 1,200 km, LEO 550 km, LEO 400 km (space station height), Custom altitude | Geostationary (35,786 km) |
+| Altitude | Number, from 100 (km) | 700 km |
+| Elevation angle | Slider from 0 to 90 ° | 30 ° |
+| Elevation at the far station (bent pipe) | Slider from 0 to 90 ° | 30 ° |
+
+### LEO Doppler
+
+Search name: `satellite-doppler` · runs on the device · updates as you type
+
+Doppler shift of a satellite in a circular orbit as seen from the ground, for a pass straight overhead: the shift at a given elevation, the largest shift (at the horizon) and the largest rate of change (at the zenith), which receivers must track.
+
+Example:
+
+```
+in:  550 km, 2 GHz
+out: About ±46.6 kHz at the horizon
+```
+
+- Range rate = v·R·cos ε / (R + h) for a pass through the zenith, from the law of sines on the Earth-centre, station, satellite triangle; Doppler = f · range rate / c.
+- Earth's rotation (up to about 0.46 km/s at the equator) and passes that do not go overhead are not included; for those the shift is smaller.
+
+| Option | What it does | Default |
+|---|---|---|
+| Orbit | One of: GNSS MEO (20,200 km), Equatorial MEO (8,062 km), LEO 1,200 km, LEO 550 km, LEO 400 km (space station height), Custom altitude | LEO 550 km |
+| Altitude | Number, from 100 (km) | 700 km |
+| Frequency | Number, from 0 | 2 |
+| Frequency unit | One of: kHz, MHz, GHz | GHz |
+| Elevation angle | Slider from 0 to 90 ° | 10 ° |
+
+### dB and dBm
+
+Search name: `db-calculator` · runs on the device · updates as you type
+
+dB arithmetic for link work: convert between dBm, dBW, milliwatts and watts (and the voltage across a load), add several signal powers correctly, turn power or voltage ratios into dB, and work out a receiver's thermal noise floor.
+
+Example:
+
+```
+in:  30 dBm
+out: 0 dBW, 1 W
+```
+
+- dBm = 10·log10(P / 1 mW); dBW = dBm − 30.
+- Uncorrelated powers add in milliwatts, not in dB: 10 dBm + 10 dBm = 13.01 dBm.
+- Noise floor = −174 dBm/Hz (k·T at 290 K) + 10·log10(bandwidth) + noise figure.
+
+| Option | What it does | Default |
+|---|---|---|
+| Calculate | One of: Convert a power, Add powers, Ratio to dB, Noise floor | Convert a power |
+| Power | Number | 30 |
+| Unit | One of: dBm, dBW, µW, mW, W | dBm |
+| Load impedance | Number, from 1 (Ω) | 50 Ω |
+| Powers in dBm | Text. Accepts {{variables}}. | -70, -72.5, -75 |
+| First value (P1 or V1) | Number | 2 |
+| Second value (P2 or V2) | Number | 1 |
+| Bandwidth | Number, from 1 (Hz) | 20000000 Hz |
+| Noise figure | Number, from 0 (dB) | 5 dB |
+| Temperature | Number, from 1 (K) | 290 K |
 
 ## S3 Visualizer
 

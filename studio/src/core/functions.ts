@@ -11,7 +11,7 @@ import type { Category, Tool } from './types';
  * New tools therefore get a sensible default from their category; add them to EXTRA or ONLY to tune.
  */
 export type FunctionId =
-  | 'backend' | 'frontend' | 'devops' | 'data' | 'qa' | 'security'
+  | 'backend' | 'frontend' | 'devops' | 'network' | 'data' | 'qa' | 'security'
   | 'office' | 'design' | 'business' | 'writing' | 'everyday';
 
 export interface FunctionDef { id: FunctionId; name: string; icon: string; blurb: string; /** "Developer tools for …" on the website. */ audience: string }
@@ -20,6 +20,7 @@ export const FUNCTIONS: FunctionDef[] = [
   { id: 'backend', name: 'Backend & APIs', icon: 'Server', blurb: 'APIs, JSON, SQL, encoders, regex and code', audience: 'backend and API developers' },
   { id: 'frontend', name: 'Frontend & web', icon: 'MonitorSmartphone', blurb: 'HTML, CSS, JavaScript, colours and assets', audience: 'frontend and web developers' },
   { id: 'devops', name: 'DevOps & cloud', icon: 'Container', blurb: 'Docker, cron, logs, S3, Kafka and networks', audience: 'DevOps and cloud engineers' },
+  { id: 'network', name: 'Networks & telecom', icon: 'Network', blurb: 'Subnets, link budgets, TCP, packet captures and ping', audience: 'network and telecom engineers' },
   { id: 'data', name: 'Data & analytics', icon: 'ChartColumn', blurb: 'CSV, JSON, SQL, spreadsheets and charts', audience: 'data analysts' },
   { id: 'qa', name: 'QA & testing', icon: 'FlaskConical', blurb: 'API tests, mock data, diffs and recorders', audience: 'QA and test engineers' },
   { id: 'security', name: 'Security & privacy', icon: 'ShieldCheck', blurb: 'Hashes, JWTs, keys, passwords and encryption', audience: 'security engineers' },
@@ -116,7 +117,14 @@ const ONLY: Record<string, FunctionId[]> = {
   'image-generators': ['frontend', 'design'],
   'key-events': ['frontend', 'qa'],
   'cron-studio': ['backend', 'devops'],
-  'network-calc': ['devops', 'backend'],
+  'network-calc': ['network', 'devops', 'backend'],
+  'link-calculators': ['network', 'devops'],
+  'rf-link': ['network'],
+  'packet-tools': ['network', 'devops', 'security'],
+  'pcap-viewer': ['network', 'devops', 'security'],
+  'network-test-results': ['network', 'devops', 'qa'],
+  'network-simulators': ['network', 'devops', 'qa'],
+  'network-diagnostics': ['network', 'devops'],
   'text-encryption': ['security', 'writing'],
   'background-images': ['design'],
   'pixel-art-editor': ['design'],

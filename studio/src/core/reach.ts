@@ -11,7 +11,7 @@
  */
 import type { Mode, Tool } from './types';
 
-export const DESKTOP_ONLY: ReadonlySet<string> = new Set(['cloud-files', 'google-sheets', 'docker-ui', 's3-visualizer', 'shell-executor']);
+export const DESKTOP_ONLY: ReadonlySet<string> = new Set(['cloud-files', 'google-sheets', 'docker-ui', 's3-visualizer', 'shell-executor', 'network-diagnostics']);
 
 /** True when this tool, or this mode of it, needs the backend. */
 export function needsBackend(tool: Tool, mode?: Mode): boolean {

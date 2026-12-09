@@ -79,7 +79,7 @@ describe('teams and industries', () => {
 
   it('engineering is the developer functions, as sub-groups', () => {
     const eng = TEAMS.find((t) => t.id === 'engineering')!;
-    expect(eng.groups).toEqual(['backend', 'frontend', 'devops', 'qa', 'data', 'security']);
+    expect(eng.groups).toEqual(['backend', 'frontend', 'devops', 'network', 'qa', 'data', 'security']);
     for (const g of ENGINEERING_GROUPS) expect(FUNCTIONS.some((f) => f.id === g)).toBe(true);
     for (const t of allTools()) expect(teamsOf(t).includes('engineering'), t.id).toBe(engineeringGroupsOf(t).length > 0);
     expect(teamsOf(getTool('json-tools')!)).toContain('engineering');
