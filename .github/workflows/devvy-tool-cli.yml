@@ -1,5 +1,5 @@
-# The devvy-tool CLI, its templates and their contract tests (Python, Node, Java, Go, command, form
-# and web app backends), whenever they change.
+# The devvy-tool CLI, its SDK helpers, its templates and their contract tests (Python, Node, Java, Go,
+# Rust, command, form and web app), whenever they change. Every toolchain must be there (REQUIRE_ALL).
 name: devvy-tool CLI
 on:
   pull_request:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   cli:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,5 +23,6 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - uses: actions/setup-go@v5
         with: { go-version: stable }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: node --test tools/devvy-tool/test/*.test.mjs
         env: { DEVVY_TOOL_REQUIRE_ALL: '1' }

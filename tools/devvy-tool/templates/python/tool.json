@@ -1,0 +1,13 @@
+{
+  "id": "checksum",
+  "name": "Checksum",
+  "description": "Hash text with MD5, SHA-1, SHA-256 or SHA-512. One Python function with the devvy helper; inputs come from the tests.",
+  "category": "security",
+  "icon": "Hash",
+  "keywords": ["hash", "sha256", "md5", "digest"],
+  "options": [{
+    "id": "algorithm", "label": "Algorithm", "kind": "select", "default": "sha256",
+    "choices": [{ "value": "md5", "label": "MD5" }, { "value": "sha1", "label": "SHA-1" }, { "value": "sha256", "label": "SHA-256" }, { "value": "sha512", "label": "SHA-512" }]
+  }],
+  "bulk": { "supported": true, "maxItems": 1000 }
+}

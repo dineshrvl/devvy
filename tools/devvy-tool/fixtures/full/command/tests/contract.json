@@ -1,0 +1,7 @@
+{
+  "cases": [
+    { "name": "Three rows", "files": { "csv": ["tests/people.csv"] }, "options": { "delimiter": "," },
+      "expect": { "outputs": { "summary": "3 rows" }, "files": ["people.json"] } },
+    { "name": "No file is an error", "inputs": {}, "options": {}, "expect": { "error": true } }
+  ]
+}

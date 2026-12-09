@@ -1,0 +1,9 @@
+{
+  "cases": [
+    { "name": "Black on white", "inputs": { "foreground": "#000", "background": "#ffffff" },
+      "expect": { "outputs": { "ratio": "21.00:1", "grades": { "AA text": "pass", "AA large text": "pass", "AAA text": "pass" } } } },
+    { "name": "Light grey on white fails", "inputs": { "foreground": "#cccccc", "background": "#ffffff" },
+      "expect": { "outputs": { "ratio": "1.61:1" } } },
+    { "name": "Not a colour", "inputs": { "foreground": "red", "background": "#fff" }, "expect": { "error": true } }
+  ]
+}

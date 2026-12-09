@@ -1,0 +1,4 @@
+#!/bin/sh
+# Any program can be a Devvy tool: it gets one JSON request on stdin and prints one JSON reply.
+# This one hands the request to a Python script; a compiled program or another language works the same.
+exec python3 "$(dirname "$0")/csv_to_json.py"

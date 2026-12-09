@@ -1,0 +1,1 @@
+{ "inputs": { "text": "hello" }, "options": { "algorithm": "crc0" }, "expect": { "error": true } }

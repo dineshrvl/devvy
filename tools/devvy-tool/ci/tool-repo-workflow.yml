@@ -1,19 +1,18 @@
-# CI for this tool (made by `devvy-tool init`). On every push and pull request: validate
-# tool/devvy-tool.json and run the contract tests against the real backend. On a published release:
-# attach the package (zip + sha256) to the release and, when the repository variable
-# DEVVY_CATALOG_URL is set (your organisation's hosted Devvy), publish it to the catalog with the
-# DEVVY_CATALOG_TOKEN secret. Every Devvy app subscribed to that catalog then gets the new version.
-name: Devvy tool
+# CI for a repository of Devvy tools (made by `devvy-tool init`). On every push and pull request:
+# build every tool in tools/ (stack detected from its files), generate its manifest, run its contract
+# tests and pack it. On a push to the default branch, when the repository variable DEVVY_CATALOG_URL
+# is set (your organisation's hosted Devvy), publish new versions to the catalog with the
+# DEVVY_CATALOG_TOKEN secret. Every Devvy app subscribed to that catalog then gets them.
+name: Devvy tools
 on:
   push:
   pull_request:
   release:
     types: [published]
 jobs:
-  tool:
+  tools:
     uses: dineshrvl/devvy/.github/workflows/devvy-tool.yml@main
     with:
-      path: tool
       publish-url: ${{ vars.DEVVY_CATALOG_URL }}
     secrets:
       catalog-token: ${{ secrets.DEVVY_CATALOG_TOKEN }}

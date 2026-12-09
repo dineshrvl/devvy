@@ -1,17 +1,16 @@
 // node --test tools/devvy-tool/test/*.test.mjs
 // The manifest rules, pack and package checks, catalog signing, publish targets, the command backend's
-// time limit, and the contract tests of every template (Java and Go when they are installed; CI sets
+// time limit, and the contract tests of every full-manifest example (fixtures/full) (Java and Go when they are installed; CI sets
 // DEVVY_TOOL_REQUIRE_ALL=1 so they must run there).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main, packTool, verifyPackage, toolRoot, TEMPLATES, listFiles, loadManifest } from '../devvy-tool.mjs';
+import { main, packTool, verifyPackage, listFiles, loadManifest } from '../devvy-tool.mjs';
 import { validateManifest, parseRequirement, satisfies, hostAllowed, checkReply, trustSummary, needsTrust } from '../lib/manifest.mjs';
 import { runContract, startBackend, parseMaybeSse, subsetEqual } from '../lib/contract.mjs';
 import { versionFrom, probe } from '../lib/runtimes.mjs';
@@ -19,13 +18,14 @@ import { generateKeypair, signCatalog, verifyCatalog } from '../lib/catalog.mjs'
 import { readZip, writeZip } from '../lib/zip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const TPL = path.join(HERE, '..', 'templates');
+const TPL = path.join(HERE, '..', 'fixtures', 'full'); // full manifests (devvy-tool.json version 2): the examples before the folder convention
+const FULL = fs.readdirSync(TPL).sort();
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'devvy-tool-test-'));
 const quiet = async (fn) => { const l = console.log, e = console.error; const out = []; console.log = (...a) => out.push(a.join(' ')); console.error = (...a) => out.push(a.join(' ')); try { return { code: await fn(), out: out.join('\n') }; } finally { console.log = l; console.error = e; } };
 const base = { manifestVersion: 2, id: 'demo', name: 'Demo', version: '1.0.0' };
 
-test('every template has a valid manifest whose files exist', () => {
-  for (const t of TEMPLATES) {
+test('every full-manifest example has a valid manifest whose files exist', () => {
+  for (const t of FULL) {
     const v = loadManifest(path.join(TPL, t));
     assert.equal(v.ok, true, `${t}: ${v.issues.join('; ')}`);
   }
@@ -92,17 +92,6 @@ test('zip: round trip', () => {
   assert.deepEqual(readZip(writeZip(files)).map((f) => [f.name, f.data.toString('hex')]), files.map((f) => [f.name, f.data.toString('hex')]));
 });
 
-test('init makes a repository layout that validates and tests on its own', async () => {
-  const dir = path.join(tmp(), 'repo');
-  const r = await quiet(() => main(['init', 'form', dir]));
-  assert.equal(r.code, 0, r.out);
-  assert.ok(fs.existsSync(path.join(dir, 'tool', 'devvy-tool.json')));
-  assert.ok(fs.existsSync(path.join(dir, '.github', 'workflows', 'devvy-tool.yml')));
-  assert.equal(toolRoot(dir), path.join(dir, 'tool'));
-  const copy = spawnSync(process.execPath, [path.join(dir, '.devvy-tool', 'devvy-tool.mjs'), 'test', dir], { encoding: 'utf8' });
-  assert.equal(copy.status, 0, copy.stdout + copy.stderr);
-  assert.equal((await quiet(() => main(['init', 'nope', path.join(dir, 'x')]))).code, 2);
-});
 
 test('validate fails with every problem listed', async () => {
   const dir = tmp();
@@ -179,10 +168,10 @@ test('command backend: a program that runs too long is stopped', async () => {
 });
 
 const need = { java: 'java', go: 'go' };
-for (const t of TEMPLATES) {
+for (const t of FULL) {
   const runtime = need[t];
   const skip = runtime && !probe(runtime) && process.env.DEVVY_TOOL_REQUIRE_ALL !== '1' ? `${runtime} is not installed` : false;
-  test(`contract tests pass for the ${t} template`, { skip, timeout: 240_000 }, async () => {
+  test(`contract tests pass for the full-manifest ${t} example (backward compatible)`, { skip, timeout: 240_000 }, async () => {
     const root = path.join(TPL, t);
     const checks = await runContract(root, loadManifest(root).manifest);
     const failed = checks.filter((c) => !c.ok && !c.skipped);

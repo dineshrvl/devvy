@@ -29,8 +29,8 @@ import { CATALOG_CONTEXT, catalogUrl, plan, toolZipUrl, verifyCatalog } from './
 
 const root = resolve(__dirname, '../../../..');
 const cli = join(root, 'tools/devvy-tool');
-const templates = readdirSync(join(cli, 'templates'));
-const manifestOf = (t: string): Manifest => validateManifest(JSON.parse(readFileSync(join(cli, 'templates', t, 'devvy-tool.json'), 'utf8'))).manifest!;
+const templates = readdirSync(join(cli, 'fixtures/full')); // full manifests (the templates use the folder convention)
+const manifestOf = (t: string): Manifest => validateManifest(JSON.parse(readFileSync(join(cli, 'fixtures/full', t, 'devvy-tool.json'), 'utf8'))).manifest!;
 const filesOf = (dir: string, base = dir): Record<string, Uint8Array> => {
   const out: Record<string, Uint8Array> = {};
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -57,9 +57,9 @@ describe('the shared manifest validator and schema', () => {
     const check = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
     expect(templates.length).toBeGreaterThanOrEqual(7);
     for (const t of templates) {
-      const data = JSON.parse(readFileSync(join(cli, 'templates', t, 'devvy-tool.json'), 'utf8'));
+      const data = JSON.parse(readFileSync(join(cli, 'fixtures/full', t, 'devvy-tool.json'), 'utf8'));
       expect(check(data), `${t}: ${JSON.stringify(check.errors)}`).toBe(true);
-      const v = validateManifest(data, { files: new Set(Object.keys(filesOf(join(cli, 'templates', t)))) });
+      const v = validateManifest(data, { files: new Set(Object.keys(filesOf(join(cli, 'fixtures/full', t)))) });
       expect(v.issues, t).toEqual([]);
     }
   });
@@ -67,7 +67,7 @@ describe('the shared manifest validator and schema', () => {
   it('schema and validator agree on what is wrong', () => {
     const schema = JSON.parse(readFileSync(join(cli, 'schema/devvy-tool-v2.schema.json'), 'utf8'));
     const check = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
-    const good = JSON.parse(readFileSync(join(cli, 'templates/python/devvy-tool.json'), 'utf8'));
+    const good = JSON.parse(readFileSync(join(cli, 'fixtures/full/python/devvy-tool.json'), 'utf8'));
     for (const bad of [{ ...good, id: 'Bad Id' }, { ...good, backend: { type: 'command' } }, { ...good, frontend: { type: 'iframe' } }, { ...good, manifestVersion: 3 }, { ...good, extra: 1 }]) {
       expect(check(bad)).toBe(false);
       expect(validateManifest(bad).ok).toBe(false);
@@ -110,7 +110,7 @@ describe('bridge', () => {
   });
 
   it('builds the web app template\'s page with its CSS and script inlined, the policy and the bridge first', () => {
-    const files = filesOf(join(cli, 'templates/webapp'));
+    const files = filesOf(join(cli, 'fixtures/full/webapp'));
     const m = manifestOf('webapp');
     const doc = buildWebAppDoc(bundleOf(m, files), m.frontend.entry!, { mode: 'dark', tokens: { accent: 'rgb(1 2 3)', 'bad;}': 'x' } });
     expect(doc.indexOf('Content-Security-Policy')).toBeLessThan(doc.indexOf('window.devvy'));
@@ -269,7 +269,7 @@ describe('packages', () => {
   const zipOf = (files: Record<string, Uint8Array>) => zipSync(files);
 
   it('reads a zip with a top folder or tool/, and refuses unsafe paths', () => {
-    const files = filesOf(join(cli, 'templates/form'));
+    const files = filesOf(join(cli, 'fixtures/full/form'));
     const nested = Object.fromEntries(Object.entries(files).map(([k, v]) => [`slugify-1.0.0/${k}`, v]));
     expect(Object.keys(readPackage(zipOf(nested)).files)).toContain('devvy-tool.json');
     const inTool = Object.fromEntries(Object.entries(files).map(([k, v]) => [`tool/${k}`, v]));
@@ -280,7 +280,7 @@ describe('packages', () => {
   });
 
   it('adds a client-side tool from a zip without the engine, keeps its script and tests, and updates it by id', async () => {
-    const files = filesOf(join(cli, 'templates/form'));
+    const files = filesOf(join(cli, 'fixtures/full/form'));
     const r = await addFromZip(zipOf(files), 'slugify.zip');
     expect(r.replaced).toBe(false);
     expect(r.def.pkg!.engine).toBeUndefined();
@@ -295,7 +295,7 @@ describe('packages', () => {
   });
 
   it('refuses a package whose checksum differs from the catalog, and an invalid manifest with every issue', async () => {
-    const zip = zipOf(filesOf(join(cli, 'templates/form')));
+    const zip = zipOf(filesOf(join(cli, 'fixtures/full/form')));
     await expect(addFromZip(zip, 'x.zip', { expected: '0'.repeat(64), catalog: 'https://c.test/catalog.json' })).rejects.toThrow(/checksum does not match the catalog/);
     await expect(addFromZip(zipOf({ 'devvy-tool.json': strToU8('{"manifestVersion":2,"id":"Bad"}') }), 'x.zip')).rejects.toThrow(/id:/);
     expect(useStore.getState().userTools).toEqual([]);

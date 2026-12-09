@@ -3,7 +3,18 @@
  * devvy-tool: make, check, test, package and publish Devvy tools from a repository.
  * Node 18+, no dependencies. Docs: docs/guide/onboard-a-tool.md.
  *
- *   devvy-tool init <template> [dir]      python | java | node | go | command | form | webapp
+ * Place files, build, push: a tool is a folder tools/<id>/ with tool.json ({ "name", "description" }),
+ * backend/ in any language and optional frontend/ and tests/*.json. Everything else is inferred.
+ *
+ *   devvy-tool new <id> --lang <lang>     python | node | java | rust | go: a minimal tool in tools/<id>/
+ *   devvy-tool build [root] [--out dist]  find every tool, build it, write .devvy/devvy-tool.json, test, pack
+ *                                         (--no-test, --no-pack; root defaults to ./tools)
+ *   devvy-tool doctor [root] [--json]     what is detected for each tool, and which build tools are missing
+ *   devvy-tool publish --to <url>         publish everything build packed (dist/devvy-build.json)
+ *
+ * One tool at a time (also for a full devvy-tool.json, manifest version 2):
+ *
+ *   devvy-tool init <template> [dir]      a repository from an example: python | java | node | go | rust | command | form | webapp
  *   devvy-tool validate [dir]             check devvy-tool.json against the schema and the files
  *   devvy-tool test [dir]                 contract tests: start the backend, health, sample runs, schema
  *   devvy-tool dev [dir] [--port n]       run the backend and a preview page; add the tool to a running Devvy
@@ -15,7 +26,8 @@
  *   devvy-tool catalog verify <catalog.json> --key kid:publicKey
  *
  * Environment: DEVVY_CATALOG_TOKEN (publish --to), DEVVY_CATALOG_PRIVATE_KEY and DEVVY_CATALOG_KEY_ID
- * (publish --catalog). The tool's folder is [dir] or, when that has no devvy-tool.json, [dir]/tool.
+ * (publish --catalog), DEVVY_TOOL_VERSION (build: the version when nothing else sets one). The tool's
+ * folder is [dir] or, when that has no tool.json or devvy-tool.json, [dir]/tool.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -29,30 +41,39 @@ import { checkRuntimes } from './lib/runtimes.mjs';
 import { runContract, startBackend } from './lib/contract.mjs';
 import { readZip, writeZip } from './lib/zip.mjs';
 import { CATALOG_FORMAT, entryFor, generateKeypair, signCatalog, upsertTool, verifyCatalog, unb64u } from './lib/catalog.mjs';
+import { ConventionError, OUT, TOOLS, defaultRoot, discover, isToolFolder, plan, probeTool, readConfig, runSteps, validatePlanned, writeOutputs } from './lib/convention.mjs';
+import { LANGS, scaffold } from './lib/scaffold.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const TEMPLATES = ['python', 'java', 'node', 'go', 'command', 'form', 'webapp'];
+export const TEMPLATES = ['python', 'java', 'node', 'go', 'rust', 'command', 'form', 'webapp'];
 const IGNORE = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', '.DS_Store', '.idea', '.vscode', 'target', 'obj', '.devvy-tool']);
+const BUILD_RECORD = 'devvy-build.json';
 
 class UsageError extends Error {}
 
+const BOOLEAN_FLAGS = new Set(['no-test', 'no-pack', 'json']);
 function parseArgs(argv) {
   const pos = [], flags = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a.startsWith('--')) { const [k, v] = a.slice(2).split('=', 2); flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true); }
-    else pos.push(a);
+    if (a.startsWith('--')) {
+      const [k, v] = a.slice(2).split('=', 2);
+      flags[k] = v ?? (!BOOLEAN_FLAGS.has(k) && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true);
+    } else pos.push(a);
   }
   return { pos, flags };
 }
 
-/** The folder that holds devvy-tool.json: dir itself or dir/tool. */
+/** The tool's folder (with tool.json or devvy-tool.json): dir itself or dir/tool. */
 export function toolRoot(dir = '.') {
   const d = path.resolve(dir);
-  if (fs.existsSync(path.join(d, MANIFEST_FILE))) return d;
-  if (fs.existsSync(path.join(d, 'tool', MANIFEST_FILE))) return path.join(d, 'tool');
-  throw new UsageError(`No ${MANIFEST_FILE} in ${d} (or ${path.join(d, 'tool')}). Run "devvy-tool init <template>" to make one.`);
+  if (isToolFolder(d)) return d;
+  if (isToolFolder(path.join(d, 'tool'))) return path.join(d, 'tool');
+  throw new UsageError(`No tool.json or ${MANIFEST_FILE} in ${d} (or ${path.join(d, 'tool')}). Run "devvy-tool new <id> --lang python" to make one.`);
 }
+
+/** Whether a tool folder uses the convention (a minimal tool.json) rather than a full manifest. */
+export const isConvention = (root) => { const c = readConfig(root); return !!c && !c.full; };
 
 /** Every file under root, relative with "/", leaving out build folders, VCS data and .devvyignore entries. */
 export function listFiles(root) {
@@ -70,32 +91,68 @@ export function listFiles(root) {
   return out.sort();
 }
 
+/**
+ * The tool's manifest, checked against its files: a full devvy-tool.json as it is, or for a minimal
+ * tool.json the one `devvy-tool build` generated in .devvy/.
+ */
 export function loadManifest(root) {
-  const text = fs.readFileSync(path.join(root, MANIFEST_FILE), 'utf8');
+  const cfg = readConfig(root);
+  if (cfg && !cfg.full) {
+    const built = path.join(root, OUT, MANIFEST_FILE);
+    if (!fs.existsSync(built)) return { ok: false, issues: [`not built yet: run "devvy-tool build ${path.relative(process.cwd(), root) || '.'}" (it writes ${OUT}/${MANIFEST_FILE} from ${cfg.file})`], manifest: null };
+    return parseManifestText(fs.readFileSync(built, 'utf8'), { files: new Set(listFiles(root)) });
+  }
+  const text = fs.readFileSync(path.join(root, cfg?.file ?? MANIFEST_FILE), 'utf8');
   return parseManifestText(text, { files: new Set(listFiles(root)) });
+}
+
+/** The template's tool id: "id" in its tool.json, else the template's name. */
+const templateId = (template) => readConfig(path.join(HERE, 'templates', template))?.data.id ?? template;
+
+/** A copy of this CLI (without the templates) in <target>/.devvy-tool, so a repository works on its own and in CI. */
+function copyCli(target) {
+  const cli = path.join(target, '.devvy-tool');
+  fs.mkdirSync(cli, { recursive: true });
+  fs.copyFileSync(fileURLToPath(import.meta.url), path.join(cli, 'devvy-tool.mjs'));
+  for (const d of ['lib', 'schema', 'sdk']) fs.cpSync(path.join(HERE, d), path.join(cli, d), { recursive: true });
 }
 
 function cmdInit(template, dir) {
   if (!TEMPLATES.includes(template)) throw new UsageError(`Choose a template: ${TEMPLATES.join(', ')}.`);
   const target = path.resolve(dir ?? `my-${template}-tool`);
   if (fs.existsSync(target) && fs.readdirSync(target).length) throw new UsageError(`${target} is not empty.`);
-  const toolDir = path.join(target, 'tool');
-  fs.cpSync(path.join(HERE, 'templates', template), toolDir, { recursive: true });
+  const id = templateId(template);
+  fs.cpSync(path.join(HERE, 'templates', template), path.join(target, 'tools', id), { recursive: true });
   const wf = path.join(target, '.github', 'workflows');
   fs.mkdirSync(wf, { recursive: true });
   fs.copyFileSync(path.join(HERE, 'ci', 'tool-repo-workflow.yml'), path.join(wf, 'devvy-tool.yml'));
-  // A copy of this CLI (without the templates), so the repository works on its own and in CI.
-  const cli = path.join(target, '.devvy-tool');
-  fs.mkdirSync(cli, { recursive: true });
-  fs.copyFileSync(fileURLToPath(import.meta.url), path.join(cli, 'devvy-tool.mjs'));
-  for (const d of ['lib', 'schema']) fs.cpSync(path.join(HERE, d), path.join(cli, d), { recursive: true });
-  fs.writeFileSync(path.join(target, 'README.md'), `# ${template} tool for Devvy\n\nThe tool is in \`tool/\`: \`devvy-tool.json\` (the manifest), \`backend/\`, \`tests/contract.json\`${template === 'webapp' ? ' and `frontend/`' : ''}.\n\n\`\`\`sh\nnode .devvy-tool/devvy-tool.mjs validate\nnode .devvy-tool/devvy-tool.mjs test\nnode .devvy-tool/devvy-tool.mjs dev\nnode .devvy-tool/devvy-tool.mjs pack\n\`\`\`\n\nCI (.github/workflows/devvy-tool.yml) validates and runs the contract tests on every push; on a release it attaches the package and, when configured, publishes it to your organisation's catalog. See docs/guide/onboard-a-tool.md in the Devvy repository.\n`);
+  copyCli(target);
+  fs.writeFileSync(path.join(target, '.gitignore'), 'dist/\n.devvy/\n_deps/\ntarget/\nnode_modules/\n__pycache__/\n');
+  fs.writeFileSync(path.join(target, 'README.md'), `# Devvy tools\n\nEach folder in \`tools/\` is a tool: \`tool.json\` (name and description), \`backend/\` (the program), optional \`frontend/\` and \`tests/*.json\`. Add one with \`node .devvy-tool/devvy-tool.mjs new <id> --lang python\` (or node, java, rust, go).\n\n\`\`\`sh\nnode .devvy-tool/devvy-tool.mjs doctor     # what is detected, what is missing\nnode .devvy-tool/devvy-tool.mjs build      # build, test and pack every tool into dist/\nnode .devvy-tool/devvy-tool.mjs publish --to https://devvy.example.com\n\`\`\`\n\nCI (.github/workflows/devvy-tool.yml) builds and tests every tool on each push and, when DEVVY_CATALOG_URL is set, publishes new versions to your organisation's catalog. See docs/guide/onboard-a-tool.md in the Devvy repository.\n`);
   const rel = path.relative(process.cwd(), target) || '.';
-  console.log(`Made ${rel} from the ${template} template.\nNext: edit tool/devvy-tool.json (id, name, owner), then run "node ${path.join(rel, '.devvy-tool', 'devvy-tool.mjs')} test ${rel}".`);
+  console.log(`Made ${rel} from the ${template} template (tools/${id}).\nNext: cd ${rel} && node .devvy-tool/devvy-tool.mjs build`);
+}
+
+function cmdNew(id, flags) {
+  if (!id) throw new UsageError(`Usage: devvy-tool new <id> --lang ${LANGS.join('|')} [--root tools]`);
+  const lang = flags.lang ?? flags.language;
+  if (!LANGS.includes(lang)) throw new UsageError(`Say the language: --lang ${LANGS.join(' | ')}.`);
+  let r;
+  try { r = scaffold(path.resolve(flags.root ?? 'tools'), id, lang, { name: typeof flags.name === 'string' ? flags.name : undefined, description: typeof flags.description === 'string' ? flags.description : undefined }); } catch (e) { throw new UsageError(e.message); }
+  const rel = path.relative(process.cwd(), r.dir) || '.';
+  console.log(`Made ${rel}:\n${r.files.map((f) => `  ${f}`).join('\n')}\nEdit ${lang === 'rust' ? 'backend/src/main.rs' : r.files[1]}, then run "devvy-tool build ${rel}".`);
+  return 0;
 }
 
 function cmdValidate(dir) {
   const root = toolRoot(dir);
+  if (isConvention(root)) {
+    const p = plan(root);
+    const v = validatePlanned(p, listFiles(root));
+    if (!v.ok) { console.error(`✗ ${path.join(root, p.config.file)} (with what was inferred):`); for (const i of v.issues) console.error(`  • ${i}`); return 1; }
+    console.log(`✓ ${p.id} ${p.manifest.version}: ${p.manifest.name} (${p.stack}, ${p.mode} backend, frontend ${p.manifest.frontend.type}). "devvy-tool doctor" shows the details.`);
+    return 0;
+  }
   const v = loadManifest(root);
   if (!v.ok) { console.error(`✗ ${path.join(root, MANIFEST_FILE)}:`); for (const i of v.issues) console.error(`  • ${i}`); return 1; }
   const m = v.manifest;
@@ -120,11 +177,47 @@ async function cmdTest(dir) {
   return failed.length ? 1 : 0;
 }
 
+/** Every file under root/rel, ignored folders included (a build's node_modules or dist/). */
+function listAll(root, rel) {
+  const out = [];
+  const walk = (r) => {
+    let entries = [];
+    try { entries = fs.readdirSync(path.join(root, r), { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const p = `${r}/${e.name}`;
+      if (e.isDirectory()) { if (e.name !== '.bin' && e.name !== '__pycache__') walk(p); } else if (e.isFile() && !e.name.endsWith('.pyc')) out.push(p);
+    }
+  };
+  walk(rel);
+  return out;
+}
+
+/**
+ * The files of a tool's package. For a convention tool: the folder (less what its build record
+ * excludes, plus what it includes) with the generated manifest as devvy-tool.json at the top.
+ */
+export function packageEntries(root) {
+  const cfg = readConfig(root);
+  if (!cfg || cfg.full) {
+    // A full manifest named tool.json goes into the package as devvy-tool.json.
+    const file = cfg?.file ?? MANIFEST_FILE;
+    const entries = listFiles(root).filter((f) => f !== 'checksums.sha256' && f !== file && f !== MANIFEST_FILE).map((name) => ({ name, data: fs.readFileSync(path.join(root, name)) }));
+    return [...entries, { name: MANIFEST_FILE, data: fs.readFileSync(path.join(root, file)) }];
+  }
+  let record = {};
+  try { record = JSON.parse(fs.readFileSync(path.join(root, OUT, 'build.json'), 'utf8')); } catch { /* built by hand */ }
+  const skip = new Set([`${OUT}/${MANIFEST_FILE}`, `${OUT}/build.json`, `${OUT}/.gitignore`, MANIFEST_FILE, 'checksums.sha256']);
+  const excluded = (f) => (record.exclude ?? []).some((x) => f === x || f.startsWith(`${x}/`));
+  const names = new Set(listFiles(root).filter((f) => !skip.has(f) && !excluded(f)));
+  for (const inc of record.include ?? []) for (const f of listAll(root, inc)) names.add(f);
+  return [...[...names].sort().map((name) => ({ name, data: fs.readFileSync(path.join(root, name)) })),
+    { name: MANIFEST_FILE, data: fs.readFileSync(path.join(root, OUT, MANIFEST_FILE)) }];
+}
+
 export function packTool(root, outDir) {
   const v = loadManifest(root);
   if (!v.ok) throw new UsageError(`${MANIFEST_FILE} is not valid:\n${v.issues.map((i) => `  • ${i}`).join('\n')}`);
-  const files = listFiles(root).filter((f) => f !== 'checksums.sha256');
-  const entries = files.map((name) => ({ name, data: fs.readFileSync(path.join(root, name)) }));
+  const entries = packageEntries(root);
   const sums = entries.map((e) => `${crypto.createHash('sha256').update(e.data).digest('hex')}  ${e.name}`).join('\n') + '\n';
   const zip = writeZip([...entries, { name: 'checksums.sha256', data: Buffer.from(sums) }]);
   fs.mkdirSync(outDir, { recursive: true });
@@ -152,10 +245,48 @@ export function verifyPackage(buf) {
   return v.manifest;
 }
 
+/** The single full-manifest tool at dir, or null (then publish takes what `build` packed). */
+function singleFullTool(dir) {
+  try { const r = toolRoot(dir ?? '.'); return readConfig(r)?.full ? r : null; } catch { return null; }
+}
+
 async function cmdPublish(dir, flags) {
-  const root = toolRoot(dir);
+  const single = singleFullTool(dir);
+  if (!single) return publishBuilt(dir, flags);
+  const root = single;
   const { file, sha256, size, manifest } = packTool(root, path.resolve(flags.out ?? path.join(root, 'dist')));
   console.log(`Packed ${path.basename(file)} (${size} bytes, sha256 ${sha256.slice(0, 12)}…)`);
+  return publishFile({ file, sha256, size, manifest }, flags);
+}
+
+/** Publish everything `devvy-tool build` packed (dist/devvy-build.json), or the tools under dir. */
+async function publishBuilt(dir, flags) {
+  const recordFile = path.resolve(flags.out ?? 'dist', BUILD_RECORD);
+  if (!fs.existsSync(recordFile)) throw new UsageError(`Nothing to publish: no ${path.relative(process.cwd(), recordFile)}. Run "devvy-tool build" first (or give a tool folder with a full devvy-tool.json).`);
+  const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+  let tools = record.tools ?? [];
+  if (dir) {
+    const want = new Set(discover(path.resolve(dir)).map((d) => path.resolve(d)));
+    tools = tools.filter((t) => want.has(path.resolve(path.dirname(recordFile), t.dir)));
+  }
+  if (!tools.length) throw new UsageError(`No built tools to publish in ${path.relative(process.cwd(), recordFile)}.`);
+  let failed = 0;
+  for (const t of tools) {
+    const file = path.resolve(path.dirname(recordFile), t.file);
+    const data = fs.readFileSync(file);
+    const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+    if (sha256 !== t.sha256) throw new Error(`${t.file} changed after the build (sha256 differs). Build again.`);
+    const manifest = verifyPackage(data);
+    try { await publishFile({ file, sha256, size: data.length, manifest }, flags, { batch: true }); } catch (e) {
+      if (e instanceof UsageError) throw e;
+      failed++;
+      console.error(`✗ ${t.id}: ${e.message}`);
+    }
+  }
+  return failed ? 1 : 0;
+}
+
+async function publishFile({ file, sha256, size, manifest }, flags, { batch = false } = {}) {
   if (flags.to) {
     // An organisation's hosted Devvy: its catalog takes the zip and signs the new catalog itself.
     const token = process.env.DEVVY_CATALOG_TOKEN;
@@ -166,6 +297,7 @@ async function cmdPublish(dir, flags) {
       body: fs.readFileSync(file),
     });
     const text = await res.text();
+    if (batch && res.status === 409) { console.log(`- ${manifest.id} ${manifest.version} is already in the catalog: skipped (raise the version to publish it).`); return 0; }
     if (!res.ok) throw new Error(`The catalog refused the tool: HTTP ${res.status} ${text.slice(0, 500)}`);
     const r = JSON.parse(text);
     console.log(`Published ${manifest.id} ${manifest.version} to ${base}. Catalog: ${r.catalog ?? `${base}/api/catalog/catalog.json`}`);
@@ -208,8 +340,133 @@ export function findEngine() {
   try { const e = JSON.parse(fs.readFileSync(path.join(base, 'engine.json'), 'utf8')); return e.url && e.key ? e : null; } catch { return null; }
 }
 
+/**
+ * Build one tool folder: for a minimal tool.json run the stack's build, write .devvy/, validate,
+ * run the contract tests and pack; a full manifest is validated, tested and packed as it is.
+ * Returns { id, version, name, stack, mode, dir, file?, sha256?, size? }. Throws on the first problem.
+ */
+export async function buildTool(dir, { test = true, pack = true, out = path.resolve('dist'), log = () => {} } = {}) {
+  const p = plan(dir);
+  if (!p.full) {
+    log(`stack ${p.stack}, from ${p.why}; ${p.mode} backend: ${p.modeWhy}`);
+    runSteps(p, { log });
+    writeOutputs(p);
+  } else log(`full manifest (${p.config.file}): used as it is`);
+  const v = loadManifest(p.dir);
+  if (!v.ok) throw new Error(`the manifest is not valid:\n${v.issues.map((i) => `    • ${i}`).join('\n')}`);
+  const m = v.manifest;
+  log(`manifest: ${m.id} ${m.version}, ${m.frontend.type} frontend, ${m.backend.type} backend${p.full ? '' : ` (${OUT}/${MANIFEST_FILE})`}`);
+  if (test) {
+    const missing = checkRuntimes(m.runtimes).filter((r) => !r.ok);
+    if (missing.length) throw new Error(missing.map((r) => r.message).join('\n'));
+    const checks = await runContract(p.dir, m, { log: (l) => log(`test: ${l}`) });
+    const failed = checks.filter((c) => !c.ok && !c.skipped);
+    if (failed.length) throw new Error(`${failed.length} contract check(s) failed: ${failed.map((c) => `${c.name}${c.detail ? ` (${c.detail.split('\n')[0].slice(0, 300)})` : ''}`).join('; ')}`);
+  }
+  const res = { id: m.id, version: m.version, name: m.name, stack: p.stack, mode: m.backend.type, dir: p.dir };
+  if (pack) {
+    const r = packTool(p.dir, path.join(out, 'tools'));
+    log(`packed ${path.relative(process.cwd(), r.file)} (${r.size} bytes)`);
+    Object.assign(res, { file: r.file, sha256: r.sha256, size: r.size });
+  }
+  return res;
+}
+
+async function cmdBuild(rootArg, flags) {
+  const root = path.resolve(rootArg ?? defaultRoot());
+  const dirs = discover(root);
+  if (!dirs.length) throw new UsageError(`No tools in ${root}. A tool is a folder with a tool.json; "devvy-tool new <id> --lang python" makes one.`);
+  const out = path.resolve(flags.out ?? 'dist');
+  const built = [];
+  const problems = [];
+  for (const dir of dirs) {
+    const rel = path.relative(process.cwd(), dir) || '.';
+    console.log(`\n▸ ${rel}`);
+    try {
+      built.push(await buildTool(dir, { test: !flags['no-test'], pack: !flags['no-pack'], out, log: (l) => console.log(`  ${l.split('\n').join('\n  ')}`) }));
+    } catch (e) {
+      problems.push(rel);
+      console.error(`  ✗ ${(e instanceof ConventionError ? e.message : e.message).split('\n').join('\n    ')}`);
+    }
+  }
+  if (!flags['no-pack'] && built.length) {
+    fs.mkdirSync(out, { recursive: true });
+    const rel = (f) => path.relative(out, f).split(path.sep).join('/');
+    fs.writeFileSync(path.join(out, BUILD_RECORD), `${JSON.stringify({ built: new Date().toISOString(), tools: built.map((t) => ({ ...t, dir: rel(t.dir), file: rel(t.file) })) }, null, 2)}\n`);
+  }
+  console.log(`\n${built.length} of ${dirs.length} tool(s) built${flags['no-pack'] ? '' : ` into ${path.relative(process.cwd(), out) || '.'}`}.${problems.length ? ` Failed: ${problems.join(', ')}.` : ''}`);
+  return problems.length ? 1 : 0;
+}
+
+/** For CI: which toolchains to set up (python, node, java, go, rust, docker) for every tool under root. */
+export function setupNeeds(plans) {
+  const need = new Set();
+  for (const p of plans) {
+    for (const n of p.needs ?? []) need.add(TOOLS[n]?.setup ?? n);
+    for (const r of (p.full ? p.config.data.runtimes : p.manifest?.runtimes) ?? []) need.add(String(r).match(/^[a-z]+/)?.[0]);
+  }
+  need.delete(undefined);
+  return [...need].sort();
+}
+
+function cmdDoctor(rootArg, flags) {
+  const root = path.resolve(rootArg ?? defaultRoot());
+  const dirs = discover(root);
+  const plans = [];
+  let problems = 0;
+  for (const dir of dirs) {
+    try { plans.push(plan(dir)); } catch (e) { problems++; plans.push({ dir, error: e.message }); }
+  }
+  if (flags.json) {
+    console.log(JSON.stringify({ root, setup: setupNeeds(plans.filter((p) => !p.error)), tools: plans.map((p) => (p.error ? { dir: p.dir, error: p.error } : { dir: p.dir, id: p.id, stack: p.stack, mode: p.mode, needs: p.needs, missing: p.needs.filter((n) => !probeTool(n).ok) })) }, null, 2));
+    return problems ? 1 : 0;
+  }
+  if (!dirs.length) { console.log(`No tools in ${root}. A tool is a folder with a tool.json; "devvy-tool new <id> --lang python" makes one.`); return 1; }
+  console.log(`${dirs.length} tool(s) in ${path.relative(process.cwd(), root) || '.'}`);
+  for (const p of plans) {
+    const rel = path.relative(process.cwd(), p.dir) || '.';
+    console.log(`\n▸ ${rel}`);
+    if (p.error) { console.log(`  ✗ ${p.error}`); continue; }
+    if (p.full) {
+      const v = loadManifest(p.dir);
+      console.log(`  ${p.why}`);
+      console.log(v.ok ? `  ✓ ${v.manifest.id} ${v.manifest.version}, ${v.manifest.backend.type} backend` : `  ✗ ${v.issues.join('\n    ')}`);
+      for (const r of v.ok ? checkRuntimes(v.manifest.runtimes) : []) console.log(`  ${r.ok ? '✓' : '✗'} ${r.message}`);
+      if (!v.ok) problems++;
+      continue;
+    }
+    const m = p.manifest, b = m.backend;
+    const run = b.command ?? b.start;
+    const row = (k, v) => console.log(`  ${k.padEnd(9)} ${v}`);
+    row('tool', `${m.id} "${m.name}" ${m.version}  (id: ${p.config.data.id ? p.config.file : 'the folder name'}; version: ${p.sources.version})`);
+    row('stack', `${p.stack}: ${p.why}`);
+    row('backend', `${p.mode}${run ? `: ${run.join(' ')}` : b.image ? `: ${b.image} (port ${b.port})` : b.script ? `: ${b.script}` : ''}  (${p.modeWhy})`);
+    row('build', p.steps.length ? p.steps.map((s) => s.label).join(' → ') : 'nothing to build');
+    row('frontend', m.frontend.type === 'webapp' ? `web app ${m.frontend.entry}` : 'form made from the inputs and options');
+    row('inputs', `${m.inputs.map((i) => `${i.id} (${i.kind})`).join(', ') || 'none'}  (from ${p.sources.inputs})`);
+    if (m.options.length) row('options', `${m.options.map((o) => `${o.id} (${o.kind})`).join(', ')}  (from ${p.sources.options})`);
+    row('outputs', `${m.outputs.map((o) => `${o.id} (${o.kind})`).join(', ') || 'any'}  (from ${p.sources.outputs})`);
+    row('tests', p.cases.length ? `${p.cases.length} case(s) in ${p.testFiles.join(', ')}` : 'none: add tests/<name>.json with { "inputs": {...}, "expect": ... }');
+    const v = validatePlanned(p, listFiles(p.dir));
+    if (!v.ok) { problems++; console.log(`  ✗ manifest: ${v.issues.join('; ')}`); }
+    for (const n of p.needs) {
+      const got = probeTool(n);
+      console.log(`  ${got.ok ? '✓' : '✗'} ${n}${got.ok ? ` ${got.version}` : ` is not installed. ${TOOLS[n].hint}`}`);
+      if (!got.ok) problems++;
+    }
+    for (const note of p.notes) console.log(`  ! ${note}`);
+  }
+  console.log(problems ? `\n${problems} problem(s).` : '\nEverything needed is here. Run "devvy-tool build".');
+  return problems ? 1 : 0;
+}
+
 async function cmdDev(dir, flags) {
   const root = toolRoot(dir);
+  if (isConvention(root)) {
+    const p = plan(root);
+    runSteps(p, { log: (l) => console.log(l) });
+    writeOutputs(p);
+  }
   const v = loadManifest(root);
   if (!v.ok) { cmdValidate(dir); return 1; }
   const m = v.manifest;
@@ -297,6 +554,9 @@ export async function main(argv = process.argv.slice(2)) {
   try {
     switch (cmd) {
       case 'init': cmdInit(rest[0], rest[1]); return 0;
+      case 'new': return cmdNew(rest[0], flags);
+      case 'build': return await cmdBuild(rest[0], flags);
+      case 'doctor': return cmdDoctor(rest[0], flags);
       case 'validate': return cmdValidate(rest[0]);
       case 'test': return await cmdTest(rest[0]);
       case 'dev': return await cmdDev(rest[0], flags);
@@ -309,7 +569,8 @@ export async function main(argv = process.argv.slice(2)) {
         return cmd ? 2 : 0;
     }
   } catch (e) {
-    console.error(e instanceof UsageError ? e.message : `devvy-tool: ${e.message}`);
+    const plain = e instanceof UsageError || e instanceof ConventionError;
+    console.error(plain ? e.message : `devvy-tool: ${e.message}`);
     return e instanceof UsageError ? 2 : 1;
   }
 }

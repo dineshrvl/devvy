@@ -1,0 +1,6 @@
+{
+  "options": [
+    { "id": "separator", "label": "Separator", "kind": "text", "default": "-" },
+    { "id": "lowercase", "label": "Lower case", "kind": "toggle", "default": true }
+  ]
+}

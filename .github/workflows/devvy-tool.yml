@@ -1,25 +1,35 @@
-# Reusable workflow for a repository that holds a Devvy tool (devvy-tool.json, manifest version 2).
-# Validates the manifest, runs the contract tests against the real backend, packs the tool (zip with
-# checksums) and, on a release, attaches the package to it and publishes it to the organisation's
-# tool catalog: a hosted Devvy instance (publish-url) or nothing. Docs: docs/guide/onboard-a-tool.md.
+# Reusable workflow for a repository of Devvy tools: place files, push, and the tools are onboarded.
+# Docs: docs/guide/onboard-a-tool.md.
+#
+# Every folder tools/<id>/ with a tool.json (or a full devvy-tool.json) is a tool. On every push and
+# pull request this runs `devvy-tool build`: it detects each tool's stack (Python, Java, Rust, Node, Go,
+# a container or any program), builds it, generates the manifest, runs the contract tests and packs
+# it into dist/. On a push to the default branch (and on a release) it then runs
+# `devvy-tool publish --to <publish-url>`, which uploads every tool whose version is new to the
+# organisation's hosted catalog; versions already there are skipped. On a release the packages are
+# also attached to it.
 #
 #   jobs:
-#     tool:
+#     tools:
 #       uses: dineshrvl/devvy/.github/workflows/devvy-tool.yml@main
-#       with: { path: tool, publish-url: ${{ vars.DEVVY_CATALOG_URL }} }
+#       with: { publish-url: ${{ vars.DEVVY_CATALOG_URL }} }
 #       secrets: { catalog-token: ${{ secrets.DEVVY_CATALOG_TOKEN }} }
-name: Devvy tool
+name: Devvy tools
 on:
   workflow_call:
     inputs:
       path:
-        description: Folder that holds devvy-tool.json (or its parent, with a tool/ folder).
-        type: string
-        default: .
-      publish-url:
-        description: Address of the organisation's hosted Devvy (its catalog). Empty to skip publishing.
+        description: Folder that holds the tools (tools/<id>/), or one tool's folder. Empty for ./tools, or the repository itself when it has no tools/ folder.
         type: string
         default: ''
+      publish-url:
+        description: Address of the organisation's hosted Devvy (its catalog). Empty to build and test only.
+        type: string
+        default: ''
+      publish-on:
+        description: When to publish. "push" publishes on pushes to the default branch and on releases; "release" only on published releases.
+        type: string
+        default: push
       devvy-ref:
         description: Devvy branch or tag to take the devvy-tool CLI from when the repository has no .devvy-tool copy.
         type: string
@@ -31,11 +41,12 @@ on:
 permissions:
   contents: write
 jobs:
-  tool:
+  tools:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }  # tags: a tag such as v1.2.0 or <id>-v1.2.0 on the commit sets the version
       - name: Get the devvy-tool CLI
         run: |
           if [ -f .devvy-tool/devvy-tool.mjs ]; then echo "CLI=.devvy-tool/devvy-tool.mjs" >> "$GITHUB_ENV"; exit 0; fi
@@ -44,13 +55,14 @@ jobs:
           echo "CLI=$RUNNER_TEMP/devvy/tools/devvy-tool/devvy-tool.mjs" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Which runtimes the tool needs
+      - name: What the tools need
         id: rt
         run: |
-          m=$(test -f "${{ inputs.path }}/devvy-tool.json" && echo "${{ inputs.path }}/devvy-tool.json" || echo "${{ inputs.path }}/tool/devvy-tool.json")
-          for r in python java go dotnet; do
-            node -e "const m=require(process.argv[1]);process.exit((m.runtimes||[]).some(x=>x.startsWith(process.argv[2]))?0:1)" "$PWD/$m" "$r" && echo "$r=true" >> "$GITHUB_OUTPUT" || true
+          node "$CLI" doctor ${{ inputs.path }} --json > "$RUNNER_TEMP/doctor.json" || true
+          for r in python java go rust dotnet docker; do
+            node -e "const d=require(process.argv[1]);process.exit((d.setup||[]).includes(process.argv[2])?0:1)" "$RUNNER_TEMP/doctor.json" "$r" && echo "$r=true" >> "$GITHUB_OUTPUT" || true
           done
+          node "$CLI" doctor ${{ inputs.path }} || true
       - if: steps.rt.outputs.python == 'true'
         uses: actions/setup-python@v5
         with: { python-version: '3.12' }
@@ -60,22 +72,22 @@ jobs:
       - if: steps.rt.outputs.go == 'true'
         uses: actions/setup-go@v5
         with: { go-version: stable }
+      - if: steps.rt.outputs.rust == 'true'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
       - if: steps.rt.outputs.dotnet == 'true'
         uses: actions/setup-dotnet@v4
         with: { dotnet-version: '8.0.x' }
-      - name: Validate
-        run: node "$CLI" validate "${{ inputs.path }}"
-      - name: Contract tests
-        run: node "$CLI" test "${{ inputs.path }}"
-      - name: Pack
-        run: node "$CLI" pack "${{ inputs.path }}" --out dist
+      - name: Build, test and pack every tool
+        run: node "$CLI" build ${{ inputs.path }} --out dist
       - uses: actions/upload-artifact@v4
-        with: { name: devvy-tool, path: dist/ }
+        with: { name: devvy-tools, path: dist/ }
       - name: Attach to the release
         if: github.event_name == 'release'
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.zip dist/*.sha256 --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/tools/*.zip dist/tools/*.sha256 --clobber
       - name: Publish to the organisation's catalog
-        if: github.event_name == 'release' && inputs.publish-url != ''
+        if: >-
+          inputs.publish-url != '' && (github.event_name == 'release' ||
+          (inputs.publish-on == 'push' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch))
         env: { DEVVY_CATALOG_TOKEN: '${{ secrets.catalog-token }}' }
-        run: node "$CLI" publish "${{ inputs.path }}" --to "${{ inputs.publish-url }}" --out dist
+        run: node "$CLI" publish --to "${{ inputs.publish-url }}" --out dist

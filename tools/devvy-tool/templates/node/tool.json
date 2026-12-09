@@ -1,0 +1,10 @@
+{
+  "id": "text-stats",
+  "name": "Text statistics",
+  "description": "Count words, lines and characters, and estimate reading time. One Node.js function with the devvy helper, no dependencies.",
+  "category": "text",
+  "icon": "BarChart3",
+  "keywords": ["word count", "lines", "characters", "reading time"],
+  "inputs": [{ "id": "text", "label": "Text", "kind": "code", "sample": "Hello world.\nSecond line." }],
+  "options": [{ "id": "wpm", "label": "Reading speed", "kind": "number", "default": 200, "min": 50, "max": 1000, "unit": "words/min" }]
+}

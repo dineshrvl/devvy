@@ -1,0 +1,8 @@
+{
+  "id": "slugify",
+  "name": "Slugify",
+  "description": "Turn a title into a URL slug. No server: frontend/run.js runs in Devvy's sandbox, and the form is made from the tests.",
+  "category": "text",
+  "icon": "Link",
+  "keywords": ["slug", "url", "kebab"]
+}

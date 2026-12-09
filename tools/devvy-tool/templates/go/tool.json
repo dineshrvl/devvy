@@ -1,0 +1,12 @@
+{
+  "id": "base-convert",
+  "name": "Number base converter",
+  "description": "Convert a whole number between binary, octal, decimal and hexadecimal. One Go function with the devvy package, standard library only.",
+  "category": "developer",
+  "icon": "Binary",
+  "keywords": ["binary", "hex", "octal", "radix"],
+  "options": [
+    { "id": "from", "label": "From base", "kind": "select", "default": "10", "choices": [{ "value": "2" }, { "value": "8" }, { "value": "10" }, { "value": "16" }] },
+    { "id": "to", "label": "To base", "kind": "select", "default": "16", "choices": [{ "value": "2" }, { "value": "8" }, { "value": "10" }, { "value": "16" }] }
+  ]
+}

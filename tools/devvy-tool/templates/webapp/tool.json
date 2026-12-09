@@ -1,0 +1,13 @@
+{
+  "id": "contrast-check",
+  "name": "Contrast checker",
+  "description": "Check the contrast of two colours against WCAG. A web app of its own (frontend/index.html, vanilla TypeScript) in a sandboxed frame, talking to Devvy through the bridge API; frontend/run.js does the work.",
+  "category": "design",
+  "icon": "Contrast",
+  "keywords": ["wcag", "contrast", "accessibility", "colour"],
+  "inputs": [
+    { "id": "foreground", "label": "Text colour", "kind": "text", "sample": "#1f2937" },
+    { "id": "background", "label": "Background colour", "kind": "text", "sample": "#ffffff" }
+  ],
+  "outputs": [{ "id": "ratio", "label": "Contrast ratio", "kind": "text" }, { "id": "grades", "label": "WCAG", "kind": "kv" }]
+}

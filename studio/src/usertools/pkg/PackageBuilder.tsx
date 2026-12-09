@@ -69,19 +69,19 @@ export function PackageAdd({ onAdded, onCancel, canBuild }: { onAdded: (id: stri
     <div className="mx-auto max-w-[760px] p-6">
       <h2 className="text-[15px] font-semibold text-fg">Add a tool</h2>
       <p className="mt-1 text-xs text-fg-muted">
-        A tool with a <code className="font-mono">devvy-tool.json</code>: a form or a web app of its own, and a backend in any language (Python, Java, Node, Go, .NET…) as a command, an HTTP service or a container.
-        Start one with <code className="font-mono">node tools/devvy-tool/devvy-tool.mjs init python my-tool</code> (from the {shortName()} repository). <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(ONBOARD_DOCS_URL)}>How to onboard a tool</button>
+        A tool is a folder: a <code className="font-mono">tool.json</code> with its name, a backend in any language (Python, Java, Rust, Node, Go…) and optional tests; <code className="font-mono">devvy-tool build</code> works out the rest.
+        Start one with <code className="font-mono">node tools/devvy-tool/devvy-tool.mjs new my-tool --lang python</code> (from the {shortName()} repository). <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(ONBOARD_DOCS_URL)}>How to onboard a tool</button>
       </p>
       {HOSTED && <p role="note" className="mt-2 rounded-lg border border-line bg-raised/40 p-2 text-2xs text-fg-muted">In the web app you can add client-side tools and tools that call a remote https service. Tools that run a program, a container or a service on your computer need the desktop app or the editor extension.</p>}
       <Segmented className="mt-4" aria-label="Where the tool is" value={src} onChange={(v) => { setSrc(v); setError(null); }} items={items} />
       <div className="mt-3 space-y-2">
         {src === 'folder' && <>
-          <p className="text-2xs text-fg-subtle">The tool's folder on this computer (the one with devvy-tool.json, or its parent with a tool/ folder). It is linked, not copied: edits show up after Reload.</p>
+          <p className="text-2xs text-fg-subtle">The tool's folder on this computer: one with a full devvy-tool.json, or a tool.json folder after <code className="font-mono">devvy-tool build</code> (the engine reads the manifest the build wrote in .devvy/). It is linked, not copied: build again, then Reload.</p>
           <div className="flex gap-2"><TextInput className="flex-1 font-mono" placeholder="/home/me/code/checksum-tool" value={path} onChange={(e) => setPath(e.target.value)} aria-label="Folder path" />
             <Button variant="primary" disabled={busy || !path.trim()} onClick={() => void run(() => addFromFolder(path))}>Add</Button></div>
         </>}
         {src === 'zip' && <>
-          <p className="text-2xs text-fg-subtle">A package from <code className="font-mono">devvy-tool pack</code> (its checksums are verified), or a zip of the tool's folder.</p>
+          <p className="text-2xs text-fg-subtle">A package from <code className="font-mono">devvy-tool build</code> (dist/tools/) or <code className="font-mono">pack</code>; its checksums are verified.</p>
           <Button variant="primary" disabled={busy} onClick={() => zipRef.current?.click()}><Icon name="Upload" size={13} />Choose a zip</Button>
           <input ref={zipRef} type="file" hidden accept=".zip,application/zip" aria-label="Tool package" onChange={(e) => {
             const f = e.target.files?.[0]; e.target.value = '';

@@ -1,0 +1,8 @@
+{
+  "id": "roman-numerals",
+  "name": "Roman numerals",
+  "description": "Turn a number into Roman numerals and back. One Rust function with the devvy module (standard library and serde_json), built with cargo.",
+  "category": "utilities",
+  "icon": "Landmark",
+  "keywords": ["roman", "numerals", "convert"]
+}

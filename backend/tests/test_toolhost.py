@@ -24,7 +24,8 @@ from studio import toolhost, toolhost_routes
 from studio.toolhost import ToolError, check_manifest, fingerprint
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-TEMPLATES = ROOT / "tools" / "devvy-tool" / "templates"
+CLI = ROOT / "tools" / "devvy-tool"
+TEMPLATES = CLI / "fixtures" / "full"  # full manifests (devvy-tool.json version 2)
 needs_templates = pytest.mark.skipif(not TEMPLATES.is_dir(), reason="tools/ is not part of this copy of the backend")
 POSIX = os.name != "nt"
 BASE = {"manifestVersion": 2, "id": "demo", "name": "Demo", "version": "1.0.0"}
@@ -442,6 +443,81 @@ def test_template_tools_run_with_files_and_bulk(client):
     add_and_trust(client, TEMPLATES / "python")
     r = client.post("/api/studio/toolhost/tools/checksum/run", json={"items": [{"inputs": {"text": "a"}}, {"inputs": {"text": "b"}, "options": {"algorithm": "nope"}}]}).json()
     assert r["items"][0]["outputs"]["digest"] == hashlib.sha256(b"a").hexdigest() and "error" in r["items"][1]
+
+
+# ------------------------------------------------------------------ the folder convention (tool.json + devvy-tool build)
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None or not CLI.is_dir(), reason="node or tools/devvy-tool is not here")
+
+
+def minimal_python_tool(tmp_path, name="greet"):
+    d = tmp_path / name
+    (d / "backend").mkdir(parents=True)
+    (d / "tests").mkdir()
+    (d / "tool.json").write_text(json.dumps({"name": "Greet", "description": "Says hello."}))
+    shutil.copy(CLI / "sdk" / "python" / "devvy.py", d / "backend" / "devvy.py")
+    (d / "backend" / "main.py").write_text("import devvy\n\n@devvy.tool\ndef run(inputs, options):\n    return 'Hello, ' + inputs.get('name', 'world') + '!'\n")
+    (d / "tests" / "hello.json").write_text(json.dumps({"inputs": {"name": "Ada"}, "expect": "Hello, Ada!"}))
+    return d
+
+
+def devvy_build(root, *args):
+    r = subprocess.run(["node", str(CLI / "devvy-tool.mjs"), "build", str(root), *args], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r
+
+
+@needs_templates
+def test_a_minimal_tool_folder_must_be_built_first(client, tmp_path):
+    d = minimal_python_tool(tmp_path)
+    r = client.post("/api/studio/toolhost/install", json={"source": {"kind": "folder", "path": str(d)}})
+    assert r.status_code == 422 and "devvy-tool build" in str(r.json()["detail"])
+    # A folder that holds several tools says which.
+    r = client.post("/api/studio/toolhost/install", json={"source": {"kind": "folder", "path": str(tmp_path)}})
+    assert r.status_code == 400 and "greet" in str(r.json()["detail"])
+    # A zip of the unbuilt folder too.
+    data = make_zip({"tool.json": (d / "tool.json").read_text(), "backend/main.py": "x"})
+    r = client.post("/api/studio/toolhost/install", json={"source": {"kind": "zip", "base64": base64.b64encode(data).decode()}})
+    assert r.status_code == 422 and "devvy-tool build" in str(r.json()["detail"])
+
+
+@needs_node
+def test_a_built_minimal_tool_is_added_from_its_folder_and_from_its_package(client, tmp_path):
+    if toolhost.probe("python") is None:
+        pytest.skip("python is not installed")
+    d = minimal_python_tool(tmp_path)
+    out = tmp_path / "dist"
+    devvy_build(d, "--out", str(out))
+    assert json.loads((d / "tool.json").read_text()) == {"name": "Greet", "description": "Says hello."}  # untouched
+    t = add_and_trust(client, d)
+    assert t["id"] == "greet" and t["manifest"]["backend"]["command"][-1] == "backend/main.py"
+    assert client.post("/api/studio/toolhost/tools/greet/run", json={"inputs": {"name": "Bo"}}).json()["outputs"] == {"result": "Hello, Bo!"}
+    checks = client.post("/api/studio/toolhost/tools/greet/test", json={}).json()["checks"]
+    assert [c for c in checks if not c["ok"] and not c["skipped"]] == [] and any(c["name"] == "hello" for c in checks)
+    # The package build made: generated manifest at the top, checksums, the same answers.
+    client.delete("/api/studio/toolhost/tools/greet")
+    data = next((out / "tools").glob("greet-*.zip")).read_bytes()
+    t = client.post("/api/studio/toolhost/install", json={"source": {"kind": "zip", "base64": base64.b64encode(data).decode(), "sha256": hashlib.sha256(data).hexdigest()}}).json()["tool"]
+    assert t["source"]["checksums"] is True
+    client.post(f"/api/studio/toolhost/tools/{t['id']}/trust", json={"fingerprint": t["fingerprint"]})
+    assert client.post("/api/studio/toolhost/tools/greet/run", json={"inputs": {"name": "Cy"}}).json()["outputs"] == {"result": "Hello, Cy!"}
+
+
+@needs_node
+def test_a_compiled_tool_keeps_its_program_executable_after_a_zip_install(client, tmp_path):
+    if not POSIX or shutil.which("go") is None:
+        pytest.skip("needs go on Linux or macOS")
+    root = tmp_path / "tools"
+    r = subprocess.run(["node", str(CLI / "devvy-tool.mjs"), "new", "go-hello", "--lang", "go", "--root", str(root)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = tmp_path / "dist"
+    devvy_build(root, "--out", str(out))
+    data = (out / "tools" / "go-hello-0.1.0.zip").read_bytes()
+    t = client.post("/api/studio/toolhost/install", json={"source": {"kind": "zip", "base64": base64.b64encode(data).decode()}}).json()["tool"]
+    assert t["manifest"]["backend"]["command"] == [".devvy/bin/go-hello"]
+    assert os.access(Path(t["root"]) / ".devvy" / "bin" / "go-hello", os.X_OK)
+    client.post("/api/studio/toolhost/tools/go-hello/trust", json={"fingerprint": t["fingerprint"]})
+    assert client.post("/api/studio/toolhost/tools/go-hello/run", json={"inputs": {"name": "Go"}}).json()["outputs"] == {"result": "Hello, Go!"}
 
 
 # ------------------------------------------------------------------ the hosted catalog

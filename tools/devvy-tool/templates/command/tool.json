@@ -1,0 +1,12 @@
+{
+  "id": "csv-to-json",
+  "name": "CSV to JSON file",
+  "description": "Turn a CSV file into a JSON file. Any program works: backend/run gets the request as JSON on stdin and prints the reply as JSON on stdout.",
+  "category": "data",
+  "icon": "FileJson",
+  "keywords": ["csv", "json", "convert", "command"],
+  "inputs": [{ "id": "csv", "label": "CSV file", "kind": "file", "accept": ".csv,text/csv" }],
+  "options": [{ "id": "delimiter", "label": "Delimiter", "kind": "select", "default": ",", "choices": [{ "value": ",", "label": "Comma" }, { "value": ";", "label": "Semicolon" }, { "value": "\t", "label": "Tab" }] }],
+  "outputs": [{ "id": "summary", "label": "Summary", "kind": "text" }, { "id": "file", "label": "JSON file", "kind": "file" }],
+  "runtimes": ["python>=3.9"]
+}

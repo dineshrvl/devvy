@@ -21,7 +21,9 @@ secrets it declares (and only those). Every run has a time limit; commands and s
 memory cap (RLIMIT_DATA on Linux and macOS; containers get --memory). Never on the public server or a
 remote runner (toolhost_routes.py refuses, public_guard.py never serves the area).
 
-Library: <data dir>/tools/index.json. Folders added with `dev` (devvy-tool dev, Add from a folder)
+Library: <data dir>/tools/index.json. A folder with a minimal tool.json (the folder convention) is
+read through the manifest `devvy-tool build` wrote to .devvy/devvy-tool.json; the engine never builds
+or infers anything. Folders added with `dev` (devvy-tool dev, Add from a folder)
 are used in place, so edits apply at once (and a changed manifest asks for trust again); zips, Git
 repositories and bare manifests are copied into <data dir>/tools/<id>/<version>/.
 """
@@ -413,7 +415,7 @@ def _trusted() -> Dict[str, str]:
 
 
 def list_files(root: Path) -> List[str]:
-    skip = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", ".devvy-tool"}
+    skip = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", ".devvy-tool", "target", "obj"}
     out = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in skip]
@@ -422,26 +424,65 @@ def list_files(root: Path) -> List[str]:
     return sorted(out)
 
 
+# The folder convention (docs/guide/onboard-a-tool.md): a tool folder may hold a minimal tool.json
+# (or devvy-tool.json) without "manifestVersion"; `devvy-tool build` then writes the full manifest to
+# .devvy/devvy-tool.json. The engine does not build or infer anything itself: it reads what the build
+# wrote, so the app, the CLI and CI run exactly the same manifest.
+CONFIG_FILES = ("tool.json", MANIFEST_FILE)
+BUILT_MANIFEST = f".devvy/{MANIFEST_FILE}"
+
+
+def manifest_path(root: Path) -> Path:
+    """The manifest a tool folder runs with: a full devvy-tool.json or tool.json, else the built one.
+    (A package from `devvy-tool build` holds the author's minimal tool.json and the full devvy-tool.json.)"""
+    minimal = None
+    for name in (MANIFEST_FILE, "tool.json"):
+        p = root / name
+        if not p.is_file():
+            continue
+        try:
+            data = json.loads(p.read_text("utf-8"))
+        except ValueError as e:
+            raise ToolError(f"{name} is not valid JSON: {e}")
+        if isinstance(data, dict) and ("manifestVersion" in data or "format" in data):
+            return p
+        minimal = minimal or name
+    if minimal is None:
+        raise ToolError(f"There is no {MANIFEST_FILE} or tool.json in {root}.")
+    built = root / BUILT_MANIFEST
+    if built.is_file():
+        return built
+    raise ToolError(f"{root} is a tool folder that is not built yet ({minimal} has no manifestVersion). "
+                    f"Run \"devvy-tool build {root}\" (it writes {BUILT_MANIFEST}), then add the folder again.", 422, "not_built")
+
+
 def read_folder(root: Path) -> Dict[str, Any]:
-    p = root / MANIFEST_FILE
-    if not p.is_file():
-        raise ToolError(f"There is no {MANIFEST_FILE} in {root}.")
+    p = manifest_path(root)
     try:
         data = json.loads(p.read_text("utf-8"))
     except ValueError as e:
         raise ToolError(f"{MANIFEST_FILE} is not valid JSON: {e}")
     m, issues = check_manifest(data, set(list_files(root)))
     if not m:
-        raise ToolError(f"{MANIFEST_FILE} is not valid:\n" + "\n".join(f"• {i}" for i in issues[:20]), 422, "invalid_manifest")
+        raise ToolError(f"{p.relative_to(root).as_posix()} is not valid:\n" + "\n".join(f"• {i}" for i in issues[:20]), 422, "invalid_manifest")
     return m
 
 
+def _is_tool_folder(folder: Path) -> bool:
+    return any((folder / n).is_file() for n in CONFIG_FILES)
+
+
 def find_root(folder: Path) -> Path:
-    if (folder / MANIFEST_FILE).is_file():
+    if _is_tool_folder(folder):
         return folder
-    if (folder / "tool" / MANIFEST_FILE).is_file():
+    if _is_tool_folder(folder / "tool"):
         return folder / "tool"
-    raise ToolError(f"There is no {MANIFEST_FILE} in {folder} or in its tool/ folder.")
+    inside = sorted(d.name for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".") and _is_tool_folder(d)) if folder.is_dir() else []
+    if (folder / "tools").is_dir():
+        inside += sorted(f"tools/{d.name}" for d in (folder / "tools").iterdir() if d.is_dir() and _is_tool_folder(d))
+    if inside:
+        raise ToolError(f"{folder} holds {len(inside)} tool(s) ({', '.join(inside[:8])}{'…' if len(inside) > 8 else ''}). Add one tool's folder.")
+    raise ToolError(f"There is no {MANIFEST_FILE} or tool.json in {folder} or in its tool/ folder.")
 
 
 def _entry(tool_id: str) -> Dict[str, Any]:
@@ -583,12 +624,22 @@ def verify_zip(data: bytes, expected_sha256: Optional[str] = None, require_check
         checked = True
     elif require_checksums:
         raise ToolError("The package has no checksums.sha256 (make it with devvy-tool pack).", 422, "checksum")
+    if MANIFEST_FILE not in files and BUILT_MANIFEST in files:
+        files[MANIFEST_FILE] = files[BUILT_MANIFEST]  # a zip of a built tool folder
     if MANIFEST_FILE not in files:
+        if "tool.json" in files:
+            raise ToolError("This is a tool folder that is not built. Run \"devvy-tool build\" and add the package it makes (dist/tools/<id>-<version>.zip).", 422, "not_built")
         raise ToolError(f"The package has no {MANIFEST_FILE}.")
     try:
         data_m = json.loads(files[MANIFEST_FILE].decode("utf-8"))
     except ValueError as e:
         raise ToolError(f"{MANIFEST_FILE} is not valid JSON: {e}")
+    if isinstance(data_m, dict) and "manifestVersion" not in data_m and "format" not in data_m:
+        if BUILT_MANIFEST in files:
+            files[MANIFEST_FILE] = files[BUILT_MANIFEST]
+            data_m = json.loads(files[MANIFEST_FILE].decode("utf-8"))
+        else:
+            raise ToolError("This is a tool folder that is not built. Run \"devvy-tool build\" and add the package it makes (dist/tools/<id>-<version>.zip).", 422, "not_built")
     m, issues = check_manifest(data_m, set(files))
     if not m:
         raise ToolError(f"{MANIFEST_FILE} is not valid:\n" + "\n".join(f"• {i}" for i in issues[:20]), 422, "invalid_manifest")
@@ -602,7 +653,7 @@ def install_zip(data: bytes, expected_sha256: Optional[str] = None, source: Opti
         p = dest / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(content)
-        if name.startswith(("bin/", "backend/bin/")) and not WINDOWS:
+        if (name.startswith(("bin/", "backend/bin/", ".devvy/bin/")) or name in ("run", "backend/run")) and not WINDOWS:
             p.chmod(0o755)
     src = dict(source or {"kind": "zip"})
     src.update(sha256=hashlib.sha256(data).hexdigest(), checksums=checked)

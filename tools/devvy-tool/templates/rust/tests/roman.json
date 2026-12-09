@@ -1,0 +1,6 @@
+[
+  { "name": "1994 is MCMXCIV", "inputs": { "value": "1994" }, "expect": "MCMXCIV" },
+  { "name": "MMXXVI is 2026", "inputs": { "value": "mmxxvi" }, "expect": "2026" },
+  { "name": "Zero is an error", "inputs": { "value": "0" }, "expect": { "error": true } },
+  { "name": "IIII is not a numeral", "inputs": { "value": "IIII" }, "expect": { "error": true } }
+]

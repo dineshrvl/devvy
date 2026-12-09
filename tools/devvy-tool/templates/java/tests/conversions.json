@@ -1,0 +1,6 @@
+[
+  { "name": "1 km is 1000 m", "inputs": { "value": "1" }, "options": { "from": "km", "to": "m" }, "expect": "1000" },
+  { "name": "12 in is 1 ft", "inputs": { "value": "12" }, "options": { "from": "in", "to": "ft" }, "expect": "1" },
+  { "name": "1 mi in km", "inputs": { "value": "1" }, "options": { "from": "mi", "to": "km" }, "expect": "1.609344" },
+  { "name": "Not a number is an error", "inputs": { "value": "ten" }, "options": { "from": "m", "to": "cm" }, "expect": { "error": true } }
+]

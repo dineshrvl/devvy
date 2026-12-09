@@ -1,0 +1,9 @@
+{
+  "cases": [
+    { "name": "Accents and punctuation", "inputs": { "title": "Hello, World! Ça va?" }, "options": { "separator": "-", "lowercase": true },
+      "expect": { "outputs": { "slug": "hello-world-ca-va" } } },
+    { "name": "Keep case, underscores", "inputs": { "title": "Big Title" }, "options": { "separator": "_", "lowercase": false },
+      "expect": { "outputs": { "slug": "Big_Title" } } },
+    { "name": "Empty title", "inputs": { "title": " " }, "options": {}, "expect": { "error": true } }
+  ]
+}

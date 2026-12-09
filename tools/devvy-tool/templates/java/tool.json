@@ -1,0 +1,14 @@
+{
+  "id": "unit-convert",
+  "name": "Length converter",
+  "description": "Convert lengths between metric and imperial units. One Java function with the DevvyTool helper: JDK only, built with javac.",
+  "category": "utilities",
+  "icon": "Ruler",
+  "keywords": ["units", "length", "convert", "metres", "feet"],
+  "options": [
+    { "id": "from", "label": "From", "kind": "select", "default": "km", "choices": [
+      { "value": "mm" }, { "value": "cm" }, { "value": "m" }, { "value": "km" }, { "value": "in" }, { "value": "ft" }, { "value": "yd" }, { "value": "mi" } ] },
+    { "id": "to", "label": "To", "kind": "select", "default": "m", "choices": [
+      { "value": "mm" }, { "value": "cm" }, { "value": "m" }, { "value": "km" }, { "value": "in" }, { "value": "ft" }, { "value": "yd" }, { "value": "mi" } ] }
+  ]
+}
