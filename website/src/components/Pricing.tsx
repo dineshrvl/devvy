@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, HardDrive, Heart, HelpCircle, Minus, Table2 } from 'lucide-react';
+import { ArrowRight, Check, HardDrive, Heart, HelpCircle, Minus, Share2, Table2 } from 'lucide-react';
 import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, THIRD_PARTY, isPlaceholderPrice, type Plan } from '../config';
 import { Band, GithubMark, SectionHead, cn } from './ui';
 import { FaqList, PRICING_FAQ } from './Faq';
@@ -149,6 +149,7 @@ export function Pricing() {
           </span>
           <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <a href="#compare" className="inline-flex items-center gap-1 hover:text-fg"><Table2 size={13} />Compare plans</a>
+            <a href="/features/#share" className="inline-flex items-center gap-1 hover:text-fg"><Share2 size={13} />Share and publish (coming soon)</a>
             <a href="#pricing-faq" className="inline-flex items-center gap-1 hover:text-fg"><HelpCircle size={13} />Pricing FAQ</a>
             <a href="#sponsor" className="inline-flex items-center gap-1 hover:text-fg"><Heart size={13} className="text-danger" />Or sponsor Devvy</a>
             <a href={LICENSING.agpl} className="inline-flex items-center gap-1 hover:text-fg"><GithubMark size={13} />AGPL v3, open source</a>

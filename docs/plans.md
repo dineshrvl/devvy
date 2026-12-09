@@ -55,6 +55,12 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | SSO, SCIM, roles, audit log, policies | | | ✓ |
 | Managed desktop installs, central processing, self-hosting | | | ✓ |
 | Support | Community (GitHub); coffee: priority reply | Prioritised, by email | Contracted, SLA |
+| *Coming soon:* share links (data inside the link, nothing stored) | ✓ | ✓ | ✓ |
+| *Coming soon:* end-to-end encrypted links (we store only ciphertext, deleted on expiry) | Small (1 MB), up to 7 days | Larger (25 MB), up to 30 days | Larger, or their own share server |
+| *Coming soon:* build docs sites, mock API sites, dashboards and forms as a folder or zip | ✓ | ✓ | ✓ |
+| *Coming soon:* publish to your own GitHub Pages or Gist, Netlify, Vercel, Cloudflare Pages, S3-compatible storage or server (SSH/SFTP); one-click republish; Publish workflow step | | ✓ | ✓ |
+| *Coming soon:* iPhone and Android apps | Web app in the phone's browser | ✓ | ✓ |
+| *Coming soon:* Devvy Cloud, separate and opt-in: hosted mock APIs, forms, scheduled workflows, team spaces, region choice, SSO | | | ✓ (and a possible Team plan) |
 
 Rule of thumb: never lock a tool. Charge for automation and comfort at scale (Pro) and for what a
 company needs (Enterprise).
@@ -128,18 +134,39 @@ download on first use. If the desktop app is installed, VS Code uses its backend
 9. Org tool library and governance: publish, review, versions, rollout, duplicate detection, approved libraries.
 10. MCP server (Enterprise), with policies.
 11. SSO and SCIM, roles, audit log, admin console, managed installs.
+12. Share links (L0), then end-to-end encrypted links (L1).
+13. Publish to your own hosting (L2) and the Publish workflow step.
+14. Mobile apps (Tauri 2), store billing, phone pairing with the desktop engine.
+15. Devvy Cloud (L3), opt-in, under its own terms.
 
-## Next phase: mobile (companion app)
+## Share, publish, Devvy Cloud and mobile
 
-Phones get the browser tools (most of the catalogue), not the whole workbench. Steps:
+Approved direction, December 2026; the architecture is
+[design/publish-and-mobile.md](design/publish-and-mobile.md). None of it has shipped except
+work in progress on link-only shares; the website marks all of it "coming soon".
+
+- **Levels:** L0 link-only shares (data in the URL fragment, nothing stored), L1 end-to-end
+  encrypted links (ciphertext with an expiry of 1 to 30 days, no accounts), L2 publish to the
+  user's own hosting (Pro; building the artifact as a folder or zip stays free), L3 Devvy Cloud
+  (later, opt-in, separate terms; Team and Enterprise).
+- **The public server never stores readable user data.** Devvy Cloud is a separate product.
+- **Entitlements:** policy v8 adds `publish`, `share-plus` and `mobile` (Pro), `share-admin`
+  (Enterprise), the `/studio/publish` Pro route and a `limits.share` block. A Team plan is not
+  added until Devvy Cloud exists (design doc §6).
+
+## Next phase: mobile (paid apps)
+
+Phones get the client-side tools (788 of 819 tools and modes), not the heavy ones. Steps:
 1. The web app gets a phone layout (one tool at a time, bottom navigation, touch targets), installs as
    a PWA and works offline; on Android it accepts files shared from other apps.
-2. If people use it, the same build ships to the App Store and Google Play with Capacitor, adding the
-   iOS share extension and camera scan-to-PDF with OCR.
+2. The same studio code ships to the App Store and Google Play with Tauri 2 mobile (replacing the
+   earlier Capacitor plan), adding the share sheet, camera scan-to-PDF with OCR, and pairing with the
+   user's desktop engine for heavy tools. The store apps are a Pro feature.
 
-Office conversion (LibreOffice) and the Python backend cannot run on a phone: Office stays
-browser-only on mobile, or runs on a server for Enterprise. App store payment rules (15–30%, Apple's
-in-app purchase rules) apply to selling Pro inside the store apps.
+Office conversion (LibreOffice) and the Python backend cannot run on a phone: heavy tools run through
+the user's paired desktop, or later Devvy Cloud. Store billing (StoreKit, Play Billing) issues the
+same Pro licence through the licence server; both stores' small-business rates are 15%. Details,
+accounts and review requirements: design/publish-and-mobile.md §7.
 
 ## Owner inputs still needed
 
