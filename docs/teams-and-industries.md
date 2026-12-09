@@ -55,7 +55,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Track campaigns with clean, tagged links and QR codes**: URL Tools: UTM builder (`utm-builder`), URL Tools: Remove tracking (`url-cleaner`), QR and Barcodes: QR code (`qr-generator`)
 - **Fit copy to the limit: count characters, split threads, check reading time**: Social Text: Character limits (`social-character-counter`), Social Text: Thread splitter (`thread-splitter`), Text Statistics: Word count (`word-counter`), Text Statistics: Reading time (`reading-time`)
 - **Compress and convert images so pages load fast**: Image Compressor (`image-compressor`), Image Converter (`image-converter`), Batch Images (`image-batch`); workflow template "Resize and compress images into a ZIP" (`images-zip`)
-- **Cut, caption and compress video for social**: Video Trim & Crop (`video-studio`), Video Tools (`video-tools`), Subtitles (`subtitle-tools`), Video Tools: Video to GIF (`video-to-gif`)
+- **Turn a webinar into short captioned clips, and compress video for social**: Auto Clips (`auto-clips`), Auto Captions (`auto-captions`), Video Trim & Crop (`video-studio`), Video Tools (`video-tools`), Subtitles (`subtitle-tools`)
 - **Work out ad performance: CTR, CPC, CPM and ROAS**: Marketing Calculators (`marketing-calculators`)
 - **Send personalised letters and certificates from a spreadsheet**: Mail Merge (`mail-merge`)
 - **Schedule posts to social networks**: planned. Devvy does not post for you yet: there is no social scheduler.
@@ -314,7 +314,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Record your screen and webcam**: Recorders (`recorders`)
 - **Tag music and podcast files**: Audio Tag Editor (`audio-tag-editor`)
 - **Make GIFs from clips**: Video Tools: Video to GIF (`video-to-gif`), GIF Maker (`gif-tools`)
-- **Transcribe audio to text**: planned. No speech-to-text yet.
+- **Transcribe and caption videos, and cut long ones into short vertical clips**: Auto Captions (`auto-captions`), Auto Clips (`auto-clips`)
 
 ### Real estate
 
@@ -363,7 +363,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 ## The gap list
 
-Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on the website, with a "Request this tool" link.
+Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on the website, with a "Request this tool" link. The full coverage map and the ranked backlog are in [tool-coverage.md](tool-coverage.md).
 
 | Team or industry | Job | Note |
 | --- | --- | --- |
@@ -387,7 +387,6 @@ Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on
 | Logistics | Volumetric weight and pallet load calculator | No volumetric or pallet calculator yet. |
 | Banking & Finance | Validate IBAN, SWIFT/BIC and card numbers | No account or card number validator yet. |
 | Education | Quizzes and flashcards | No quiz or flashcard maker yet. |
-| Media & Creators | Transcribe audio to text | No speech-to-text yet. |
 | Real estate | Rental yield and cap rate | ROI Calculator covers simple returns; a property calculator is planned. |
 | Real estate | Measure a floor plan | No floor-plan measuring tool yet. |
 | Legal services | Track time and bill it | Business Documents makes the invoice; a time tracker is planned. |
