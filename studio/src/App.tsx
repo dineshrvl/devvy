@@ -92,7 +92,8 @@ export default function App() {
       else if (mod && e.shiftKey && k === 'f') { e.preventDefault(); st.set({ fullscreen: !st.fullscreen }); }
       else if (mod && k === ',') { e.preventDefault(); st.set({ settingsOpen: true }); }
       else if (e.altKey && k === 'w' && st.activeTabId) { e.preventDefault(); st.closeTab(st.activeTabId); }
-      else if (e.key === 'Escape' && st.fullscreen && !st.paletteOpen && !st.settingsOpen && !isDocumentView()) st.set({ fullscreen: false });
+      // An Esc a screen used for itself (the Workflows canvas clearing its selection) is not also a way out.
+      else if (e.key === 'Escape' && !e.defaultPrevented && st.fullscreen && !st.paletteOpen && !st.settingsOpen && !isDocumentView()) st.set({ fullscreen: false });
     };
     window.addEventListener('keydown', onKey);
     // Ctrl+K from inside a code editor too, which otherwise keeps the key for its own chords.

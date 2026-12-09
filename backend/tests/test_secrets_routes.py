@@ -114,6 +114,22 @@ def test_never_on_the_public_server_or_a_remote_runner(client, monkeypatch):
     assert client.get("/api/studio/secrets").status_code == 404
 
 
+def test_export_only_when_asked_for_and_never_logged(client, monkeypatch, caplog):
+    """POST /secrets/export (#37): the values for an export file, only with include_values."""
+    caplog.set_level(logging.DEBUG)
+    client.post("/api/studio/secrets", json={"put": {"s_a": "tok-export-1", "s_b": "pw-export-2"}})
+    assert client.post("/api/studio/secrets/export", json={}).status_code == 400
+    assert client.post("/api/studio/secrets/export", json={"include_values": False}).status_code == 400
+    r = client.post("/api/studio/secrets/export", json={"include_values": True}).json()
+    assert r["values"] == {"s_a": "tok-export-1", "s_b": "pw-export-2"} and r["count"] == 2 and r["kind"] == "keychain"
+    assert "tok-export-1" not in caplog.text and "pw-export-2" not in caplog.text
+    monkeypatch.setenv("DEVVY_PUBLIC", "1")
+    assert client.post("/api/studio/secrets/export", json={"include_values": True}).status_code == 404
+    monkeypatch.delenv("DEVVY_PUBLIC")
+    monkeypatch.setenv("DEVVY_ENGINE_REMOTE", "1")
+    assert client.post("/api/studio/secrets/export", json={"include_values": True}).status_code == 404
+
+
 def test_compact_leaves_no_old_values_in_the_database_file(client, tmp_path):
     secret = "plain-text-secret-0123456789"
     env = [{"id": "default", "vars": [{"key": "token", "value": secret, "secret": True}]}]

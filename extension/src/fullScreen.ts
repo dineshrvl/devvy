@@ -7,7 +7,9 @@
  * VS Code does not tell extensions whether a group is maximised or the window is full screen, so the
  * mode Devvy entered is remembered here and undone step by step by Exit Full Screen (the tool's header,
  * the tab's title bar and the status bar all offer it). Zen Mode entered from VS Code's own menu is left
- * by the same button (the inZenMode context key shows it).
+ * by the same button (the inZenMode context key shows it). When VS Code leaves the mode by its own
+ * commands, what can be observed of it (`observed` below) brings the mode back in step, so the
+ * header button and the status bar item do not go on saying Exit (#36).
  *
  * Kept free of the `vscode` module so it can be tested on its own.
  */
@@ -42,7 +44,47 @@ export function toggled(current: FullScreenMode, mode: Exclude<FullScreenMode, '
   return current === 'off' ? mode : 'off';
 }
 
-export const isMode = (v: unknown): v is FullScreenMode => v === 'off' || v === 'tab' || v === 'window' || v === 'zen';
+/**
+ * What VS Code is seen to do under Devvy's mode (#36). VS Code does not report its window state to
+ * extensions, so the mode follows what can be observed:
+ * - `window`: whether the window fills the screen, as the page in the tab measures it (its outer size
+ *   against the screen's). Only a change from filling to not filling counts, so a page that cannot
+ *   measure it, or one that measured before the window finished growing, changes nothing.
+ * - `otherGroup`: an editor group other than the one Devvy maximised became active, which VS Code
+ *   only allows once the maximised group is restored.
+ */
+export type Observed = { window: { was?: boolean; now: boolean }; zenFullScreen: boolean } | { otherGroup: true };
+
+/** Devvy's mode, and the commands of it that VS Code has already undone by itself (so Exit skips them). */
+export interface FullState { mode: FullScreenMode; undone: string[] }
+export const OFF: FullState = { mode: 'off', undone: [] };
+
+/** The commands that take the window from `from` to `to`, skipping what VS Code already undid. */
+export function stepsFrom(from: FullState, to: FullScreenMode): string[] {
+  if (from.mode === to) return [];
+  const leave = from.mode === 'off' ? [] : LEAVE[from.mode].filter((c) => !from.undone.includes(c));
+  return [...leave, ...(to === 'off' ? [] : ENTER[to])];
+}
+
+/** The state after VS Code left (part of) Devvy's mode by its own commands. */
+export function observed(state: FullState, seen: Observed): FullState {
+  const { mode, undone } = state;
+  if ('otherGroup' in seen) {
+    if (mode === 'tab') return OFF;
+    // Full screen window: the window still fills the screen; Exit only has to leave that.
+    if (mode === 'window' && !undone.includes(MAXIMIZE_GROUP)) return { mode, undone: [...undone, MAXIMIZE_GROUP] };
+    return state;
+  }
+  const left = seen.window.was === true && !seen.window.now;
+  if (!left) return state;
+  // The window left full screen (View: Toggle Full Screen, F11): the group may still be maximised.
+  if (mode === 'window') return undone.includes(MAXIMIZE_GROUP) ? OFF : { mode: 'tab', undone: [] };
+  // Zen Mode makes the window full screen unless zenMode.fullScreen is off; leaving Zen Mode restores it.
+  if (mode === 'zen' && seen.zenFullScreen) return OFF;
+  return state;
+}
+
+export const isMode =(v: unknown): v is FullScreenMode => v === 'off' || v === 'tab' || v === 'window' || v === 'zen';
 
 export const FULL_SCREEN_CHOICES: { mode: Exclude<FullScreenMode, 'off'>; label: string; detail: string }[] = [
   { mode: 'tab', label: '$(screen-full) Maximise this tab', detail: 'The tab fills the editor area; the side bar and other editors are hidden.' },

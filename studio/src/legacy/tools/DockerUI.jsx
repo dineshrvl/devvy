@@ -18,6 +18,16 @@ CMD ["sh", "-c", "echo container started && sleep 3600"]
 `;
 
 const PROBLEMS = {
+  missing: {
+    title: 'Docker not found',
+    text: 'Docker is not installed on this computer, or the backend cannot see it. This screen manages containers and images through Docker, so it needs Docker first.',
+    steps: [
+      <>Install Docker Desktop (Windows, macOS, Linux) from <a className="text-accent underline" href="https://docs.docker.com/get-docker/" target="_blank" rel="noreferrer">docs.docker.com/get-docker</a>, or Docker Engine on a Linux server (<code className="font-mono">sudo apt install docker.io</code> on Ubuntu and Debian).</>,
+      'Start it and wait until it reports "running".',
+      <>Check it from a terminal: <code className="font-mono">docker ps</code> should answer without an error. Then choose Try again.</>,
+      <>Using Colima, Rancher Desktop or Podman? Start the backend with <code className="font-mono">DOCKER_HOST</code> pointing at its socket.</>,
+    ],
+  },
   daemon: {
     title: 'Docker is not running',
     text: 'The backend could not reach the Docker daemon on this machine.',
@@ -39,6 +49,17 @@ const PROBLEMS = {
   },
   other: { title: 'Docker did not answer as expected', text: 'The backend returned an error for the Docker request.', steps: [] },
 };
+
+/** GET /api/docker/status, or null from a backend that does not have it yet (404). */
+async function dockerStatus() {
+  try {
+    const r = await axios.get('/api/docker/status');
+    return r?.data ?? null;
+  } catch (e) {
+    if (e?.response?.status === 404) return null;
+    throw e;
+  }
+}
 
 function DockerUIInner({ tab, setTabs, editorTheme }) {
   const confirm = useConfirm();
@@ -88,6 +109,14 @@ function DockerUIInner({ tab, setTabs, editorTheme }) {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     try {
+      // Ask first whether Docker can be used, so a computer without it gets a clear state instead
+      // of 500s from the list routes (#34). An older backend has no status route: go on to the lists.
+      const status = await dockerStatus();
+      if (!alive.current) return;
+      if (status?.available === false) {
+        setProblem({ kind: PROBLEMS[status.problem] ? status.problem : 'other', detail: String(status.detail ?? '') });
+        return;
+      }
       const [c, i] = await Promise.all([axios.get('/api/docker/containers'), axios.get('/api/docker/images')]);
       if (!alive.current) return;
       setContainers(Array.isArray(c?.data?.containers) ? c.data.containers : []);

@@ -93,7 +93,9 @@ export interface SnapshotResultMsg { type: 'snapshotResult'; id: string; seed: u
  */
 export interface TabData { tool_id?: string; tool_data?: Record<string, unknown>; name?: string; savedItemId?: string; reason?: string }
 export interface TabDataResultMsg { type: 'tabDataResult'; id: string; data: TabData | null }
-export type FromApp = ReadyMsg | RequestMsg | RunResultMsg | ProbeResultMsg | SelfTestResultMsg | SharedMsg | SnapshotResultMsg | TabDataResultMsg;
+/** Whether the window fills the screen, as the page measures it; sent when it changes (fullScreen.ts `observed`). */
+export interface WindowStateMsg { type: 'windowState'; fullScreen: boolean }
+export type FromApp = ReadyMsg | RequestMsg | RunResultMsg | ProbeResultMsg | SelfTestResultMsg | SharedMsg | SnapshotResultMsg | TabDataResultMsg | WindowStateMsg;
 
 export interface FileTypeFilter { description: string; extensions: string[] }
 
@@ -101,6 +103,7 @@ export function isFromApp(m: unknown): m is FromApp {
   if (!m || typeof m !== 'object') return false;
   const t = (m as { type?: unknown }).type;
   if (t === 'ready') return true;
+  if (t === 'windowState') return typeof (m as WindowStateMsg).fullScreen === 'boolean';
   if (t === 'request') return typeof (m as RequestMsg).id === 'string' && typeof (m as RequestMsg).method === 'string';
   if (t === 'runResult' || t === 'probeResult' || t === 'selfTestResult' || t === 'snapshotResult' || t === 'tabDataResult') return typeof (m as RunResultMsg).id === 'string';
   if (t === 'shared') return typeof (m as SharedMsg).name === 'string' && typeof (m as SharedMsg).value === 'string' && (m as SharedMsg).value.length < 5_000_000;

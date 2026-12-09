@@ -4,7 +4,9 @@
  */
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { buildExport, describeExport, EXPORTED_SETTINGS, mergeIds, parseExport, stamped } from './backup';
+import { buildExport, describeExport, engineSecrets, EXPORTED_SETTINGS, mergeIds, mergeSecrets, parseExport, stamped } from './backup';
+import { engineFetch } from './engineUtil';
+import type { EngineConn } from './engine';
 import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { ACCESS_KEY } from './access';
 import { COLLECTION_STATE_KEY, cleanCollection, mergeCollections, type SyncHub } from './sync';
@@ -17,7 +19,11 @@ import type { AppCollections } from './appCollections';
 /** VS Code global state that goes in an export. */
 export const EXPORTED_STATE = [FAVORITES_KEY, RECENT_OPENED_KEY, 'devvy.recentTools', 'devvy.lastTool', COLLECTION_STATE_KEY, ACCESS_KEY];
 
-interface Deps { hub: SyncHub; app: AppCollections; refresh: () => void }
+interface Deps {
+  hub: SyncHub; app: AppCollections; refresh: () => void;
+  /** The running engine, whose keychain holds the secret values once it has run (engine.ts). */
+  engine?: () => EngineConn | undefined;
+}
 
 /** Options the tests pass instead of answering dialogs. */
 interface ExportOpts { secrets?: boolean }
@@ -35,7 +41,7 @@ export function registerBackupCommands(context: vscode.ExtensionContext, deps: D
     if (!uri) {
       const pick = await vscode.window.showQuickPick([
         { label: 'Without secret values', description: 'Recommended', detail: 'Secret variables are exported by name; enter their values again after importing.', secrets: false },
-        { label: 'With secret values', detail: 'The file then holds your secret variable values (API keys, tokens) in plain text. Keep it somewhere safe.', secrets: true },
+        { label: 'With secret values', detail: 'The file then holds your secret variable values (API keys, tokens), from VS Code and the engine\'s keychain, in plain text. Keep it somewhere safe.', secrets: true },
       ], { title: 'Export my Devvy data', placeHolder: 'Collections, favourites, recent tools, variables, settings, My Tools and each tool\'s state' });
       if (!pick) return undefined;
       withSecrets = pick.secrets;
@@ -50,14 +56,24 @@ export function registerBackupCommands(context: vscode.ExtensionContext, deps: D
       for (const k of EXPORTED_SETTINGS) { const v = config.inspect(k)?.globalValue; if (v !== undefined) settings[k] = v; }
       const state: Record<string, unknown> = {};
       for (const k of EXPORTED_STATE) { const v = context.globalState.get(k); if (v !== undefined) state[k] = v; }
-      const secrets = withSecrets ? ((await handleSecrets(context.secrets, { op: 'list' })) as { values: Record<string, string> }).values : undefined;
+      // Secret values only when the person chose them: VS Code's own, and the engine's keychain (#37).
+      let secrets: Record<string, string> | undefined;
+      let engineMissed = false;
+      if (withSecrets) {
+        const own = ((await handleSecrets(context.secrets, { op: 'list' })) as { values: Record<string, string> }).values;
+        const conn = deps.engine?.();
+        const fromEngine = await engineSecrets(conn, engineFetch);
+        engineMissed = !!conn && fromEngine === undefined;
+        secrets = mergeSecrets(own, fromEngine);
+      }
       const data = buildExport({
         from: { extension: extensionVersion(), editor: `${vscode.env.appName} ${vscode.version}` },
         store: userStore().list(), collections: deps.app.entries(), state, settings, secrets,
       });
       await vscode.workspace.fs.writeFile(uri, Buffer.from(JSON.stringify(data, null, 1)));
       if (!opts) {
-        void vscode.window.showInformationMessage(`Exported your Devvy data to ${path.basename(uri.path)}: ${describeExport(data)}.`, 'Show file')
+        const note = engineMissed ? ' The engine did not give its secret values, so only those VS Code keeps are in the file.' : '';
+        void vscode.window.showInformationMessage(`Exported your Devvy data to ${path.basename(uri.path)}: ${describeExport(data)}.${note}`, 'Show file')
           .then((a) => { if (a) void vscode.commands.executeCommand('revealFileInOS', uri); });
       }
       return uri.fsPath;

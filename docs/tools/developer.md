@@ -4,7 +4,7 @@
 
 - [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
-- [Case Converter](#case-converter)
+- [Code Case Converter](#code-case-converter)
 - [Colour Tools](#colour-tools)
 - [Cron Helper](#cron-helper)
 - [CSS Units and Layout](#css-units-and-layout)
@@ -121,7 +121,7 @@ Input:
 | Sharpness (on-device only) | Higher is crisper but makes a larger file and takes longer. Has no effect with the browser engine. One of: Draft, Normal, High | Normal |
 | File name | Text. Accepts {{variables}}. | document.pdf |
 
-## Case Converter
+## Code Case Converter
 
 Convert text between camelCase, snake_case, kebab-case, Title Case and other styles, or make a URL slug.
 
