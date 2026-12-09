@@ -5,6 +5,7 @@ import payroll from './payroll';
 import { ENGINE_BY_CODE } from './_payrollEngines';
 import { gpssa } from '~/tools/_shared/regions/payroll-ae';
 import { cpfYear, sgTax } from '~/tools/_shared/regions/payroll-sg';
+import { fica, stateTax, usFederalTax } from '~/tools/_shared/regions/payroll-us';
 import { auIncomeTax, lito } from '~/tools/_shared/regions/payroll-au';
 import { personalAllowance, ukEmployeeNi, ukIncomeTax } from '~/tools/_shared/regions/payroll-gb';
 
@@ -87,5 +88,21 @@ describe('Australia 2026-27', () => {
     expect(r.net).toBeCloseTo(80000 - 14520 - 1600, 6);
     expect(line(r, 'Super guarantee')).toBeCloseTo(9600, 6);
     expect(row(takeHome('AU'), 'Take-home pay per month')).toBe('$5,323');
+  });
+});
+
+describe('United States 2026', () => {
+  it('uses the IRS 2026 brackets and FICA limits', () => {
+    // $16,100 standard deduction; 10% to $12,400, 12% to $50,400
+    expect(usFederalTax(66500, 'single').tax).toBeCloseTo(1240 + 4560, 6);
+    expect(usFederalTax(32200, 'joint').tax).toBe(0);
+    expect(usFederalTax(132200, 'joint').tax).toBeCloseTo(2480 + 75200 * 0.12, 6);
+    expect(fica(250000).ss).toBeCloseTo(184500 * 0.062, 6);
+    expect(fica(250000).medicare).toBeCloseTo(250000 * 0.0145 + 50000 * 0.009, 6);
+    expect(stateTax('TX', 100000, 'single')).toBe(0);
+    expect(stateTax('IL', 71250, 'single')).toBeCloseTo((71250 - 2925) * 0.0495, 6);
+    const r = engine('US', {});
+    expect(r.net).toBeCloseTo(75000 - 3750 - 6845 - 4650 - 1087.5, 6);
+    expect(row(takeHome('US'), 'Take-home pay per month')).toBe('$4,889');
   });
 });

@@ -841,7 +841,7 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 
 | Option | What it does | Default |
 |---|---|---|
-| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United Kingdom, Australia, United Arab Emirates, Singapore | Automatic (last used, or from your language settings) |
+| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United States, United Kingdom, Australia, United Arab Emirates, Singapore | Automatic (last used, or from your language settings) |
 | CTC (cost to company) | Everything the employer spends on you in a year: salary, employer PF, gratuity and any bonus. Number, from 0 (₹/yr) | 1200000 ₹/yr |
 | Income tax regime | One of: New regime (FY 2026-27), Old regime (FY 2026-27) | New regime (FY 2026-27) |
 | Basic pay | Under the Code on Wages, basic + DA should be at least half of total pay, so 50% is now the common choice. Number, from 1 to 100 (% of CTC) | 50 % of CTC |
@@ -857,6 +857,11 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 | Living in one of the eight 50% cities | Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad (Income-tax Rules, 2026). On or off | On |
 | 80C investments besides PF | ELSS, PPF, life insurance, tuition fees. Capped with PF at 1.5 lakh. Number, from 0 (₹/yr) | 0 ₹/yr |
 | Other deductions | 80D health insurance, home-loan interest, 80CCD(1B) NPS and similar. Number, from 0 (₹/yr) | 0 ₹/yr |
+| Salary per year | Number, from 0 ($) | 75000 $ |
+| Filing status | One of: Single, Married filing jointly (one earner) | Single |
+| State | States with no tax on wages, and Illinois. California, New York and other states are not offered yet. One of: Alaska (no income tax), Florida (no income tax), Illinois, Nevada (no income tax), New Hampshire (no income tax), South Dakota (no income tax), Tennessee (no income tax), Texas (no income tax), Washington (no income tax), Wyoming (no income tax) | Texas (no income tax) |
+| 401(k) contribution | Traditional (pre-tax). Lowers federal and most state income tax, but not Social Security or Medicare. Number, from 0 to 100 (% of salary) | 5 % of salary |
+| Other pre-tax deductions per year (health insurance, HSA) | Section 125 deductions, which also lower Social Security and Medicare wages. Number, from 0 ($) | 0 $ |
 | Salary per year | Number, from 0 (£) | 40000 £ |
 | Income tax | One of: England, Wales or Northern Ireland, Scotland (Scottish rates) | England, Wales or Northern Ireland |
 | Student loan | One of: None, Plan 1, Plan 2, Plan 4 (Scotland), Plan 5 | None |
