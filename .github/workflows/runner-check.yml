@@ -10,6 +10,8 @@ permissions:
 jobs:
   check:
     runs-on: [self-hosted, devvy-staging]
+    # Only the repository owner may deploy or publish (collaborators open pull requests; docs/contributing-process.md).
+    if: github.triggering_actor == github.repository_owner
     timeout-minutes: 5
     steps:
       - run: |

@@ -37,6 +37,8 @@ concurrency:
 jobs:
   build:
     runs-on: [self-hosted, devvy-staging]
+    # Only the repository owner may deploy or publish (collaborators open pull requests; docs/contributing-process.md).
+    if: github.event_name == 'schedule' || github.triggering_actor == github.repository_owner
     timeout-minutes: 150
     steps:
       # Build containers run as root: give back anything a failed run left behind, so checkout can clean.

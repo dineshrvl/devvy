@@ -2,6 +2,12 @@
 
 Contributions to the Community Edition are welcome.
 
+## How we work
+
+Issues, fixes, reviews and releases: `docs/contributing-process.md`. In short: open an issue,
+fix it on a branch of your fork, open a pull request; the owner approves and merges, and only
+then does anything deploy.
+
 ## Before your first pull request
 
 Devvy Studio is offered under the AGPL v3 and under a commercial licence (see
