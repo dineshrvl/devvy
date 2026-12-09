@@ -110,7 +110,7 @@ describe('a second release on one day', () => {
     expect(sectionsNewerThan(s, '2026-12-09').map((x) => x.title)).toEqual(['Second']);
   });
   it('shows only the date', () => {
-    expect(renderWhatsNew(parseWhatsNew(two))).toContain('*2026-12-09*');
-    expect(renderWhatsNew(parseWhatsNew(two))).not.toContain('.2*');
+    expect(renderWhatsNew(parseWhatsNew(two), "x")).toContain('*2026-12-09*');
+    expect(renderWhatsNew(parseWhatsNew(two), "x")).not.toContain('.2*');
   });
 });
