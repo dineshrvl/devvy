@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryName, IN_SETTINGS, iconFile, pageSlug, pushRecent, screenEntry, setFavorite, tabTarget, textModeFor, toolContext } from '../../src/browse';
+import { categoryName, IN_SETTINGS, iconFile, pageSlug, pickRows, pushRecent, screenEntry, setFavorite, tabTarget, textModeFor, toolContext } from '../../src/browse';
 import { bootstrapScript } from '../../src/html';
 import type { EntryInfo } from '../../src/core';
 
@@ -83,5 +83,22 @@ describe('category names', () => {
     expect(categoryName('office')).toBe('Sheets & Office');
     expect(categoryName('data', [{ id: 'data', name: 'Data & Formats' }])).toBe('Data & Formats');
     expect(categoryName('something-new')).toBe('something-new');
+  });
+});
+
+describe('Search Tools rows (#39)', () => {
+  const all = ['a', 'b', 'c'];
+  it('puts Favorites and Recent first while nothing is typed', () => {
+    expect(pickRows(['a'], ['b'], all, '')).toEqual([
+      { separator: 'Favorites' }, { item: 'a' }, { separator: 'Recent' }, { item: 'b' },
+      { separator: 'All tools' }, { item: 'a' }, { item: 'b' }, { item: 'c' },
+    ]);
+  });
+  it('lists each tool once while a filter is typed', () => {
+    expect(pickRows(['a'], ['b'], all, 'b')).toEqual([{ item: 'a' }, { item: 'b' }, { item: 'c' }]);
+    expect(pickRows(['a'], ['b'], all, '   ')).toHaveLength(8);
+  });
+  it('has no headings without favourites or recent tools', () => {
+    expect(pickRows([], [], all, '')).toEqual([{ item: 'a' }, { item: 'b' }, { item: 'c' }]);
   });
 });

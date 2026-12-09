@@ -10,7 +10,7 @@ import { StudioPanel } from './panel';
 import { openSelectionInStudio, runLast, runOnSelection } from './selection';
 import { ToolsTree, type Node } from './tree';
 import { ToolPanel } from './toolPanel';
-import { favoriteEntry, screenEntry } from './browse';
+import { favoriteEntry, pickRows, screenEntry } from './browse';
 import { AppHost, openViews } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
@@ -316,15 +316,18 @@ function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | 
   });
   const pinned = (ids: string[]) => ids.map((id) => favoriteEntry(entries, id)).filter((e): e is (typeof entries)[number] => !!e).map(item);
   const favs = pinned(tree.favorites), recent = pinned(tree.recent.filter((r) => !tree.favorites.includes(r)));
-  const items: ToolPick[] = [
-    ...(favs.length ? [{ label: 'Favorites', kind: vscode.QuickPickItemKind.Separator }, ...favs] : []),
-    ...(recent.length ? [{ label: 'Recent', kind: vscode.QuickPickItemKind.Separator }, ...recent] : []),
-    ...(favs.length || recent.length ? [{ label: 'All tools', kind: vscode.QuickPickItemKind.Separator }] : []),
-    ...entries.map(item),
-  ];
+  const all = entries.map(item);
+  const itemsFor = (filter: string): ToolPick[] => pickRows(favs, recent, all, filter)
+    .map((r) => ('separator' in r ? { label: r.separator, kind: vscode.QuickPickItemKind.Separator } : r.item));
   return new Promise((resolve) => {
     const qp = vscode.window.createQuickPick<ToolPick>();
-    qp.items = items;
+    qp.items = itemsFor('');
+    // Typing a filter drops the Favorites and Recent sections, so each tool is listed once (#39).
+    let filtering = false;
+    qp.onDidChangeValue((v) => {
+      const now = !!v.trim();
+      if (now !== filtering) { filtering = now; qp.items = itemsFor(v); }
+    });
     qp.placeholder = `Search ${entries.length} Devvy tools`;
     qp.matchOnDescription = true;
     qp.matchOnDetail = true;
