@@ -24,6 +24,8 @@ export const SITE = {
   updatesApi: `${API}/updates/subscribe`,
   /** The contact form (backend/licensing/contact.py). */
   contactApi: `${API}/contact`,
+  /** "Request a tool" (backend/licensing/tool_requests.py). */
+  requestsApi: `${API}/requests`,
 };
 
 /** Third-party scripts the site loads, by host. */

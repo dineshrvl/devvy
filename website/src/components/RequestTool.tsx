@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Building2, FileCode2, Lightbulb, PackageCheck, Send, ThumbsUp, Zap } from 'lucide-react';
-import { REQUESTS } from '../config';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Building2, CheckCircle2, FileCode2, Lightbulb, PackageCheck, Send, ThumbsUp, Zap } from 'lucide-react';
+import { REQUESTS, SITE } from '../config';
 import { PageSection, SectionHead, Window, cn } from './ui';
 
 type PlanId = 'free' | 'pro' | 'enterprise';
@@ -46,7 +46,9 @@ export function RequestTool() {
   const [example, setExample] = useState('');
   const [email, setEmail] = useState('');
   const [plan, setPlan] = useState<PlanId>('free');
-  const [sent, setSent] = useState(false);
+  const [notify, setNotify] = useState(true);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const opened = useRef(Date.now());
 
   // Prefill after hydration, so the prerendered HTML and the first client render match.
   useEffect(() => {
@@ -56,16 +58,32 @@ export function RequestTool() {
     if (p.plan) setPlan(p.plan);
   }, []);
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  /** The fallback when the server cannot be reached: the same request in the visitor's email app. */
+  const mailto = () => {
     const planName = PLANS.find((p) => p.id === plan)!.label;
     const body = [
-      `Tool: ${tool}`, `Plan: ${planName}`, `Reply to: ${email}`, '',
+      `Tool: ${tool}`, `Plan: ${planName}`, ...(email.trim() ? [`Reply to: ${email}`] : []), '',
       'What it should do:', what, '',
       ...(example.trim() ? ['Example input and output:', example, ''] : []),
     ].join('\n');
-    window.location.href = `mailto:${REQUESTS.email}?subject=${encodeURIComponent(`Tool request: ${tool} (${planName})`)}&body=${encodeURIComponent(body)}`;
-    setSent(true);
+    return `mailto:${REQUESTS.email}?subject=${encodeURIComponent(`Tool request: ${tool} (${planName})`)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const hp = (new FormData(e.currentTarget).get('website') as string | null) ?? '';
+    setState('sending');
+    try {
+      const r = await fetch(SITE.requestsApi, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool, detail: what, example, email: email.trim() || null, notify: notify && !!email.trim(), plan, source: 'web', website: hp, elapsed_ms: Date.now() - opened.current }),
+      });
+      if (!r.ok) throw new Error(String(r.status));
+      setState('sent');
+      window.devvyTrack?.('request-tool', { plan });
+    } catch {
+      setState('error');
+    }
   };
 
   return (
@@ -96,10 +114,23 @@ export function RequestTool() {
 
           <div>
             <Window title="Request a tool" interactive>
+              {state === 'sent' ? (
+                <div className="flex items-start gap-3 p-5" role="status">
+                  <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-ok" />
+                  <div>
+                    <div className="font-semibold text-fg">Thanks, we got it.</div>
+                    <p className="mt-1 text-sm leading-6 text-fg-muted">
+                      {email.trim() && notify ? `We will email ${email.trim()} when ${tool} is ready.` : 'We read every request. New tools arrive in the app without reinstalling.'}
+                    </p>
+                    <button type="button" className="mt-3 text-xs font-medium text-accent hover:underline"
+                      onClick={() => { setTool(''); setWhat(''); setExample(''); setState('idle'); opened.current = Date.now(); }}>Request another tool</button>
+                  </div>
+                </div>
+              ) : (
               <form onSubmit={submit} className="space-y-3 p-4 sm:p-5">
                 <div>
                   <label htmlFor="rq-tool" className={label}>Tool name</label>
-                  <input id="rq-tool" required maxLength={MAX_TOOL} value={tool} onChange={(e) => setTool(e.target.value)} placeholder="e.g. CSV to Parquet" className={field} />
+                  <input id="rq-tool" required minLength={2} maxLength={MAX_TOOL} value={tool} onChange={(e) => setTool(e.target.value)} placeholder="e.g. CSV to Parquet" className={field} />
                 </div>
                 <div>
                   <label htmlFor="rq-what" className={label}>What should it do?</label>
@@ -107,12 +138,12 @@ export function RequestTool() {
                 </div>
                 <div>
                   <label htmlFor="rq-example" className={label}>Example input and output <span className="font-normal text-fg-subtle">(optional)</span></label>
-                  <textarea id="rq-example" rows={2} value={example} onChange={(e) => setExample(e.target.value)} placeholder={'in:  orders.csv (12 columns)\nout: orders.parquet'} className={cn(field, 'resize-y font-mono text-xs')} />
+                  <textarea id="rq-example" rows={2} maxLength={MAX_DETAIL} value={example} onChange={(e) => setExample(e.target.value)} placeholder={'in:  orders.csv (12 columns)\nout: orders.parquet'} className={cn(field, 'resize-y font-mono text-xs')} />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_150px]">
                   <div>
-                    <label htmlFor="rq-email" className={label}>Email</label>
-                    <input id="rq-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={field} />
+                    <label htmlFor="rq-email" className={label}>Email <span className="font-normal text-fg-subtle">(optional)</span></label>
+                    <input id="rq-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={field} />
                   </div>
                   <div>
                     <label htmlFor="rq-plan" className={label}>Your plan</label>
@@ -121,11 +152,20 @@ export function RequestTool() {
                     </select>
                   </div>
                 </div>
-                <button type="submit" className="btn-primary w-full"><Send size={15} />Send request</button>
+                <label className={cn('flex items-start gap-2 text-xs leading-5', email.trim() ? 'text-fg-muted' : 'text-fg-subtle')}>
+                  <input type="checkbox" className="mt-1" checked={notify && !!email.trim()} disabled={!email.trim()} onChange={(e) => setNotify(e.target.checked)} />
+                  <span>Email me when this tool is ready. We use your address only for this request and replies about it.</span>
+                </label>
+                {/* Hidden from people; bots fill it in. */}
+                <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+                <button type="submit" disabled={state === 'sending'} className="btn-primary w-full"><Send size={15} />{state === 'sending' ? 'Sending…' : 'Send request'}</button>
                 <p className="text-center text-2xs leading-4 text-fg-subtle" aria-live="polite">
-                  {sent ? `Your email app should have opened with the request. If not, write to ${REQUESTS.email}.` : 'Opens your email app with the request filled in.'}
+                  {state === 'error'
+                    ? <>We could not send it. <a className="text-accent hover:underline" href={mailto()}>Send it by email instead</a> ({REQUESTS.email}).</>
+                    : 'Goes to the Devvy team. Nothing is sent until you press Send.'}
                 </p>
               </form>
+              )}
             </Window>
           </div>
         </div>

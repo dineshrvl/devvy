@@ -38,13 +38,25 @@ app.include_router(server.router, prefix="/api")
 app.include_router(mocks.serve_router)
 
 
+# Forms the apps post to as well as the website: the VS Code webview, the desktop app and the web app
+# are other origins. They take no cookies or credentials, so any origin may post to them.
+OPEN_FORM_PATHS = frozenset({"/api/licensing/requests", "/api/licensing/updates/subscribe", "/api/licensing/contact"})
+
+
 class SiteCORS(CORSMiddleware):
     """CORS for the website only, except mock APIs: they answer CORS themselves, for any origin
-    (they use no cookies), so the website-only rules are skipped for their paths alone."""
+    (they use no cookies), so the website-only rules are skipped for their paths alone. The open
+    forms (OPEN_FORM_PATHS) answer any origin, without credentials."""
+
+    def __init__(self, app, **kw):
+        super().__init__(app, **kw)
+        self.open_forms = CORSMiddleware(app, allow_origins=["*"], allow_methods=["POST"], allow_headers=["Content-Type"], max_age=600)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and mocks.open_cors(scope.get("path", "")):
             return await self.app(scope, receive, send)
+        if scope["type"] == "http" and scope.get("path", "") in OPEN_FORM_PATHS:
+            return await self.open_forms(scope, receive, send)
         return await super().__call__(scope, receive, send)
 
 
