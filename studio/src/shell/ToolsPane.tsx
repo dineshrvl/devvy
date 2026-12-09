@@ -17,6 +17,15 @@ import { cn } from '~/lib/util';
 import { needsPro, useLicence } from '~/platform/license';
 import { focusLabel, inFocus } from '~/core/functions';
 import { MyTeamMenu, myTeamTitle, setMyTeam } from './MyTeam';
+import { canBulk, toolCanBulk } from '~/core/bulk';
+
+/** Runs in bulk (core/bulk.ts): the mode itself, or for a screen any of its modes. */
+export const entryCanBulk = (slug: string, tool: Tool): boolean => { const e = findEntry(slug); return e?.mode ? canBulk(e.mode) : toolCanBulk(tool); };
+
+/** The small "Bulk" mark on tools that can run on a whole sheet or folder. */
+export function BulkBadge({ className }: { className?: string }) {
+  return <span title="Can run in bulk: once per row of a sheet, or once per file" className={cn('shrink-0 rounded border border-line px-1 text-[9px] font-medium uppercase leading-[14px] tracking-wide text-fg-subtle', className)}>Bulk</span>;
+}
 
 export function EntryRow({ slug, name, tool, sub, count, indent, hint }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean; hint?: string }) {
   const openEntry = useStore((s) => s.openEntry);
@@ -25,6 +34,7 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint }: { slug:
   const fav = useStore((s) => s.favorites.includes(slug));
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const isPro = useLicence((x) => needsPro(x.status?.policy, tool) && !x.status?.pro);
+  const bulk = entryCanBulk(slug, tool);
   return (
     <div className={cn('group flex h-7 items-center rounded-md pr-1 text-xs transition-colors', indent ? 'pl-7' : 'pl-2',
       active ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
@@ -37,6 +47,7 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint }: { slug:
       </button>
       {hint && <span data-hint className={cn('ml-1 max-w-[42%] shrink-0 truncate text-[10px] text-fg-subtle', !fav && 'group-hover:hidden')}>{hint}</span>}
       {isPro && <Icon name="Lock" size={11} className="mr-1 shrink-0 text-warn" aria-label="Pro" />}
+      {bulk && <BulkBadge className={cn('mr-1', !fav && 'group-hover:hidden')} />}
       {count && count > 1 ? <span className="mr-1 font-mono text-[10px] text-fg-subtle group-hover:hidden">{count}</span> : null}
       <button type="button" aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} onClick={() => toggleFavorite(slug)}
         className={cn('rounded p-0.5', fav ? 'text-warn' : 'hidden text-fg-subtle hover:text-fg group-hover:block focus:block')}>

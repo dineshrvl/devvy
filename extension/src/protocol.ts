@@ -40,7 +40,9 @@ export type PlainOutput =
  * Open a tool (or switch the tab to it). `input`: text for the mode's first input; `inputs`: text inputs
  * by id; `opt`: options by id; `workflow`: on the Workflows screen, the workflow to show (aiHost.ts).
  */
-export interface OpenMsg { type: 'open'; slug: string; file?: HostFile; input?: string; inputs?: Record<string, string>; opt?: Record<string, unknown>; workflow?: string }
+export interface OpenMsg { type: 'open'; slug: string; file?: HostFile; input?: string; inputs?: Record<string, string>; opt?: Record<string, unknown>; workflow?: string;
+  /** Open the tool in Bulk (studio/src/core/bulk.ts): Run a Tool in Bulk…. */
+  bulk?: boolean }
 /** Saved data in the editor's file changed outside the views (the editor's AI, aiRecords.ts): read it again. */
 export interface StoreChangedMsg { type: 'storeChanged' }
 export interface RunMsg { type: 'run'; id: string; slug: string; text: string; opt?: Record<string, unknown> }
@@ -70,7 +72,9 @@ export interface TabDataMsg { type: 'tabData'; id: string }
 export interface FullScreenMsg { type: 'fullscreen'; mode: 'off' | 'tab' | 'window' | 'zen' }
 /** devvy.myTeam / devvy.myIndustry changed (myTeam.ts): the page's My team follows. */
 export interface MyTeamMsg { type: 'myTeam'; team: string | null; industry: string | null }
-export type ToApp = MyTeamMsg | FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
+/** "Devvy: Share…" on this tab (share.ts): open the tool's Share dialog. */
+export interface ShareMsg { type: 'share' }
+export type ToApp = ShareMsg | MyTeamMsg | FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
 
 // ---- app → extension ----
 // 'secrets': secret variable values kept in VS Code's SecretStorage while no engine runs (secretVars.ts).
@@ -80,7 +84,7 @@ export interface ReadyMsg { type: 'ready' }
 // 'fullscreen': full screen ({mode}: 'tab', 'window', 'zen', 'exit'; none: ask how, or leave it); 'appCollections': the app's Collections (appCollections.ts).
 export interface RequestMsg {
   type: 'request'; id: string;
-  method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam';
+  method: 'openDialog' | 'openFiles' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam' | 'openShare';
   params: Record<string, unknown>;
 }
 export interface RunResultMsg {

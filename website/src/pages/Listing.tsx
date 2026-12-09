@@ -1,6 +1,6 @@
 import { Search, icons } from 'lucide-react';
 import { TEAMS, TOOLS, TOOLS_COUNT, audiencePath, categoryTools } from '../data/tools';
-import { CatChip } from '../components/ToolsList';
+import { BulkBadge, CatChip } from '../components/ToolsList';
 import { CAT, catIcon } from '../components/mockups/AppShell';
 import { Breadcrumbs, Layout, MoreStrip } from './Layout';
 import { CATEGORY_BLURB, categoryPath, categoryTree, screenTree, teamsOf, toolIconName, toolPath, tryAttrs, type Page } from './model';
@@ -22,7 +22,9 @@ export function ToolIcon({ p, size = 36 }: { p: Page; size?: number }) {
 
 /** One screen as a small tray tile: icon, name, and how many tools it holds. Its modes' words make the filter find it. */
 function TrayTile({ screen, modes }: { screen: Page; modes: Page[] }) {
-  const k = [key(screen), ...modes.map(key)].join(' ');
+  const bulk = !!screen.t.bulk || modes.some((m) => m.t.bulk);
+  // "bulk" and "batch" in the filter find the screens that run on a whole sheet or folder.
+  const k = [key(screen), ...modes.map(key), bulk ? 'bulk batch' : ''].join(' ');
   const title = modes.length ? `${screen.seoName}: ${modes.map((m) => m.t.name).join(', ')}` : screen.t.description;
   return (
     <li data-k={k} data-f={teamsOf(screen.t.tool).join(' ')} data-n={1 + modes.length}>
@@ -31,6 +33,7 @@ function TrayTile({ screen, modes }: { screen: Page; modes: Page[] }) {
         <ToolIcon p={screen} />
         <span className="line-clamp-2 text-[11.5px] leading-tight text-fg-muted group-hover:text-fg">{screen.t.toolName}</span>
         {modes.length > 0 && <span className="absolute right-1.5 top-1.5 rounded bg-raised px-1 font-mono text-[9.5px] leading-4 text-fg-subtle">{modes.length}</span>}
+        {bulk && <BulkBadge className="absolute left-1.5 top-1.5" />}
       </a>
     </li>
   );

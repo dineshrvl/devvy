@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, CloudOff, Download, Globe, Heart, KeyRound, Monitor, Puzzle, ShieldCheck, UserX } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CloudOff, Download, FileArchive, Globe, Heart, KeyRound, Layers, Monitor, Puzzle, QrCode, ShieldCheck, UserX } from 'lucide-react';
 import { DOWNLOADS, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Hero } from './Hero';
@@ -95,6 +95,37 @@ function Highlights() {
   );
 }
 
+/** Bulk (studio/src/core/bulk.ts): each example opens its tool in the app, straight in Bulk. */
+const BULK = [
+  { icon: QrCode, slug: 'qr-generator', title: 'Generate QR codes from a spreadsheet', body: 'One code per row, as PNG or SVG, each file named from your columns ({name}-{id}.png), in one ZIP.' },
+  { icon: BadgeCheck, slug: 'gstin-validator', title: 'Validate 10,000 GSTINs', body: 'Or IBANs, PANs, emails and phone numbers: the result and the reason come back as new columns of the same sheet.' },
+  { icon: FileArchive, slug: 'pdf-compress', title: 'Compress 200 PDFs', body: 'Add a folder of PDFs, photos or Word files and run the tool on each one, with a summary of what happened to every file.' },
+];
+
+export function DoItInBulk() {
+  return (
+    <Band inner="py-14 sm:py-16">
+      <SectionHead as="h2" eyebrow="Do it in bulk" title="One row or ten thousand: the same tool" center className="max-w-3xl">
+        Tools marked <span className="font-medium text-fg">Bulk</span> take a CSV, Excel or ODS sheet, a pasted list or a folder of files.
+        Map your columns, press Run, and download the sheet with new result columns or a ZIP of files. It runs on your computer, with pause, cancel and retry.
+      </SectionHead>
+      <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
+        {BULK.map(({ icon: I, slug, title, body }) => (
+          <li key={slug}>
+            <a href={`${SITE.appUrl}/?tool=${slug}&bulk=1`} className="card group flex h-full flex-col p-5 hover:border-accent/50">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"><I size={17} /></span>
+              <div className="mt-3 text-sm font-semibold text-fg group-hover:text-accent">{title}</div>
+              <p className="mt-1 flex-1 text-[13px] leading-5 text-fg-muted">{body}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-accent"><Layers size={13} />Open in bulk<ArrowRight size={13} /></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 text-center text-sm"><a href="/tools/?q=bulk" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Every tool that runs in bulk<ArrowRight size={14} /></a></div>
+    </Band>
+  );
+}
+
 function Everywhere() {
   return (
     <Band inner="py-14">
@@ -173,6 +204,7 @@ export function Home() {
       <AiHomeSection />
       <Privacy />
       <Highlights />
+      <DoItInBulk />
       <Everywhere />
       <PricingTeaser />
       <HomeFaq />

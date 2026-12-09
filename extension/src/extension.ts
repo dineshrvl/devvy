@@ -20,6 +20,7 @@ import { settings } from './settings';
 import { applyBackendUrl } from './configChange';
 import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
+import { registerShare } from './share';
 import { keepExtensionState, userStore, UserStore } from './userStore';
 import { openExternalUrl } from './report';
 import { looksLikeEmail, postForm, toolRequestBody, toolRequestMailto } from './forms';
@@ -190,10 +191,38 @@ export function activate(context: vscode.ExtensionContext) {
     const picked = await pickTool(tree);
     return picked ? ToolPanel.open(context, picked.slug, { toSide: toSide || picked.toSide }) : undefined;
   };
+  // Share a tool, Devvy, or (in a tool tab) a result (share.ts).
+  const toolInfo = (id: string | undefined) => {
+    if (!id) return undefined;
+    const e = loadCore().entries().find((x) => x.tool === id);
+    return e ? { id, name: e.toolName } : undefined;
+  };
+  registerShare(context, {
+    askActiveTab: () => {
+      const host = ToolPanel.active()?.host ?? (StudioPanel.current?.panel.active ? StudioPanel.current.host : undefined);
+      if (!host) return false;
+      host.send({ type: 'share' });
+      return true;
+    },
+    toolOf: (arg) => toolInfo(treeTool(arg)),
+    pickTool: async () => { const p = await pickTool(tree); return toolInfo(p ? treeTool(p.slug) : undefined); },
+    team: () => {
+      const t = readMyTeam().team;
+      const a = t ? tree.audienceList?.find((x) => x.kind === 'team' && x.id === t) : undefined;
+      return t ? { id: t, name: a?.name ?? t } : undefined;
+    },
+    noteOpened: () => { void AppHost.usage?.handle({ op: 'use', tool: 'share' }).catch(() => undefined); },
+  });
   cmd('devvy.openTool', (arg?: unknown) => openTool(arg));
   cmd('devvy.open', (arg?: unknown) => openTool(arg));
   cmd('devvy.searchTools', () => openTool(undefined));
   cmd('devvy.openToolToSide', (arg?: unknown) => openTool(arg, true));
+  // Run a Tool in Bulk…: pick one of the tools that run once per row of a sheet or per file, and open it in Bulk.
+  cmd('devvy.runToolInBulk', async (arg?: unknown) => {
+    const slug = typeof arg === 'string' ? arg : treeSlug(arg);
+    const picked = slug ? { slug, toSide: false } : await pickTool(tree, { bulk: true });
+    return picked ? ToolPanel.open(context, picked.slug, { toSide: picked.toSide, bulk: true }) : undefined;
+  });
   cmd('devvy.addFavorite', async (arg?: unknown) => {
     // No tool given (the walkthrough's button): pick one.
     if (arg === undefined) { const picked = await pickTool(tree); arg = picked?.slug; }
@@ -410,9 +439,9 @@ function treeTool(arg: unknown): string | undefined {
 type ToolPick = vscode.QuickPickItem & { slug?: string };
 
 /** Search every tool, mode and alias: favourites and recent first. Each row can open to the side. */
-function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | undefined> {
-  // Only the tools the active role may use (access.ts).
-  const entries = allowedOnly(tree.access, loadCore().entries());
+function pickTool(tree: ToolsTree, o: { bulk?: boolean } = {}): Promise<{ slug: string; toSide: boolean } | undefined> {
+  // Only the tools the active role may use (access.ts); for Run a Tool in Bulk…, only those that run in bulk.
+  const entries = allowedOnly(tree.access, loadCore().entries()).filter((e) => !o.bulk || e.bulk);
   const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
   const cats = loadCore().categories?.();
   const item = (e: (typeof entries)[number]): ToolPick => ({
@@ -432,7 +461,7 @@ function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | 
       const now = !!v.trim();
       if (now !== filtering) { filtering = now; qp.items = itemsFor(v); }
     });
-    qp.placeholder = `Search ${entries.length} Devvy tools`;
+    qp.placeholder = o.bulk ? `Run in bulk, on a sheet of rows or a folder of files: search ${entries.length} Devvy tools` : `Search ${entries.length} Devvy tools`;
     qp.matchOnDescription = true;
     qp.matchOnDetail = true;
     let done = false;

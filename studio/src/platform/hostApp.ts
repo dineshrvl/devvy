@@ -3,6 +3,7 @@
  * run a tool and return its result, and follow the editor theme. See platform/host.ts.
  */
 import { create } from 'zustand';
+import { setBulkOn } from '~/state/bulkTab';
 import { applySharedState, entryRouter, secretOptionIds, sharedStateWrites, useStore, type Tab } from '~/state/store';
 import { findEntry } from '~/core/registry';
 import { runMode, withDefaults } from '~/core/runner';
@@ -166,6 +167,7 @@ function open(msg: OpenMessage) {
     useStore.getState().patchValues(tabId, mode.id, { input, opt });
   }
   if (msg.workflow) useWorkflows.getState().requestOpen(msg.workflow);
+  if (msg.bulk) setBulkOn(tabId, msg.slug);
 }
 
 /** The editor's saved data changed under the app (an AI tool changed workflows): take it in. */

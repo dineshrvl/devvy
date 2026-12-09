@@ -8,6 +8,7 @@ import { cn } from '~/lib/util';
 import { Logo } from './Shell';
 import { AudienceChips, AudienceView } from './Audiences';
 import { FirstRunTeam } from './MyTeam';
+import { openBulk } from '~/state/bulkTab';
 
 // "Get Devvy for your team": the waitlist form, loaded when the button is pressed.
 const TeamsWaitlist = lazy(() => import('./TeamsWaitlist'));
@@ -103,6 +104,8 @@ export function Home() {
           </ul>
         </>)}
 
+        <BulkExamples />
+
         <h2 className="eyebrow mb-2 mt-7">{focus.length ? 'Its categories' : 'Categories'}</h2>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
           {cats.map(({ c, n, top }) => (
@@ -130,6 +133,39 @@ export function Home() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** What Bulk (core/bulk.ts) does, as things people do: each opens its tool straight in Bulk. */
+export const BULK_EXAMPLES: { slug: string; label: string; icon: string }[] = [
+  { slug: 'qr-generator', label: 'Generate QR codes from a spreadsheet', icon: 'QrCode' },
+  { slug: 'gstin-validator', label: 'Validate 10,000 GSTINs', icon: 'BadgeCheck' },
+  { slug: 'pdf-compress', label: 'Compress 200 PDFs', icon: 'FileArchive' },
+  { slug: 'image-resize', label: 'Resize a folder of photos', icon: 'Images' },
+  { slug: 'emi-calculator', label: 'Work out the EMI of every loan in a sheet', icon: 'Calculator' },
+  { slug: 'word-to-pdf-office', label: 'Turn a folder of Word files into PDFs', icon: 'FileText' },
+];
+
+function BulkExamples() {
+  useStore((s) => s.access);
+  const list = BULK_EXAMPLES.filter((x) => { const e = findEntry(x.slug); return !!e && isListed(e.tool); });
+  if (!list.length) return null;
+  return (
+    <section className="mt-7" aria-labelledby="home-bulk">
+      <div className="mb-2 flex items-baseline gap-2">
+        <h2 id="home-bulk" className="eyebrow">Do it in bulk</h2>
+        <span className="text-2xs text-fg-subtle">A sheet of rows or a folder of files, run on this device. Tools marked Bulk can; search “bulk” for all of them.</span>
+      </div>
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+        {list.map((x) => (
+          <button key={x.slug} type="button" onClick={() => openBulk(x.slug, { newTab: true })}
+            className="flex h-9 items-center gap-2 rounded-lg border border-line bg-raised/50 px-2.5 text-left text-xs text-fg-muted transition-colors hover:border-line-strong hover:bg-raised hover:text-fg">
+            <Icon name={x.icon} size={14} className="shrink-0 text-accent" /><span className="truncate">{x.label}</span>
+            <Icon name="Layers" size={12} className="ml-auto shrink-0 text-fg-subtle" />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

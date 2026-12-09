@@ -5,25 +5,36 @@ import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
-import { isSingleToolView, isToolView, request, requestFullScreen, useHostFullScreen } from '~/platform/host';
+import { isSingleToolView, isToolView, onShareRequest, request, requestFullScreen, useHostFullScreen } from '~/platform/host';
+import type { ShareResultSource } from '~/components/ShareDialog';
+import { isBuiltInTool } from '~/core/registry';
 import { ReportToolProvider } from '~/components/ReportButton';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
 
 // The last error each tool showed, for "Report an issue": toasts and uncaught errors count too.
 captureToolErrors(toast);
 const ReportIssueDialog = lazy(() => import('~/components/ReportIssueDialog'));
+// Share (a tool, Devvy, or a result): its own chunk, loaded on the first click.
+const ShareDialog = lazy(() => import('~/components/ShareDialog'));
 
 const NarrowHeader = createContext(false);
 /** True while the tool's header is narrow (a narrow editor tab or window): its actions should take less room. */
 export const useNarrowHeader = () => useContext(NarrowHeader);
 
 /** Header shared by every tool: identity, favourite, per-tool actions, fullscreen. */
-export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPickMode, active = true }: {
+export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPickMode, active = true, shareResult }: {
   tool: Tool; favSlug: string; middle?: ReactNode; actions?: ReactNode; children: ReactNode;
+  /** The result on screen, for Share → A result. Called only when that is chosen. */
+  shareResult?: () => ShareResultSource | null;
   /** The mode on screen, for the help panel. */
   mode?: Mode; onPickMode?: (id: string) => void; active?: boolean }) {
   const [help, setHelp] = useState(false);
   const [report, setReport] = useState(false);
+  const [share, setShare] = useState(false);
+  // Your own tools have no page to link to and cannot open from a link: Share offers Devvy for them.
+  const builtIn = isBuiltInTool(tool.id);
+  // The editor's "Devvy: Share…" while this tool is in front.
+  useEffect(() => (active ? onShareRequest(() => setShare(true)) : undefined), [active]);
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => { if (active) setToolOnScreen(tool.id); }, [active, tool.id]);
   const licence = useLicence((s) => s.status);
@@ -67,6 +78,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         <IconButton label={fav ? 'Remove from favourites' : 'Add to favourites'} icon="Star" active={fav}
           onClick={() => toggleFavorite(favSlug)} className={fav ? '[&_svg]:fill-current !text-warn !bg-transparent' : ''} />
         <IconButton label="About this tool" keys="F1" icon="Info" active={help} onClick={() => setHelp(true)} />
+        <IconButton label="Share this tool or a result" icon="Share2" active={share} onClick={() => setShare(true)} data-share-button />
         {pro && <Badge tone={licence?.pro ? 'accent' : 'warn'}>{licence?.pro ? 'Pro' : 'Pro · locked'}</Badge>}
         {tool.needsBackend && !narrow && <Badge tone="info">Backend</Badge>}
         <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
@@ -85,6 +97,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
           className="truncate rounded px-1 text-[10.5px] leading-4 text-fg-subtle hover:text-fg hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent">Report an issue</button>
       </div>
       {report && <Suspense fallback={null}><ReportIssueDialog tool={{ id: tool.id, name: tool.name }} area={area} open={report} onOpenChange={setReport} /></Suspense>}
+      {share && <Suspense fallback={null}><ShareDialog tool={builtIn ? { id: tool.id, name: tool.name } : undefined} getResult={builtIn ? shareResult : undefined} open={share} onOpenChange={setShare} /></Suspense>}
       <HelpPanel tool={tool} mode={mode} open={help} onOpenChange={setHelp} onPickMode={onPickMode} />
     </div>
     </ReportToolProvider>

@@ -138,6 +138,7 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Choose Which AI Tools May Reach the Network or Run Code…** | Turns on sending web requests and running saved workflows for AI assistants (off by default). |
 | **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |
 | **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
+| **Devvy: Share…** | Shares a tool's page, Devvy, or (in a tool tab) a result to WhatsApp, email, Slack, Teams and more. You edit the message first; nothing is sent until you pick where. |
 | **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |
 | **Devvy: Diagnostics** | Runs a self-test and shows the results, for bug reports. |
 | **Devvy: Get Started** | Opens the getting-started walkthrough. |
@@ -169,6 +170,7 @@ Tools run on your computer and work offline. Your files and data never leave it.
 
 - **Anonymous usage counts** (`devvy.usageCounts`, off by default): once a day, which built-in tools you used and how many times, with the date, the app, its version and your OS family. Never file names, contents, paths, inputs, outputs or any ID. Devvy asks once, after you have used tools on 3 different days, and never asks or sends while VS Code telemetry is off. Run **Devvy: Show What Usage Counts Send** to see the exact message.
 - **Request a Tool…** and **Get New-Tool Updates by Email…** send what you type to thedevvy.com when you confirm, never before. **Get Devvy Pro** opens thedevvy.com in your browser.
+- **Share** sends nothing itself: it opens the share page you pick (or copies the message) with plain links and no tracking. A result shared as a link carries its data in the link's `#` part, which our server never sees.
 - A Pro licence is checked with thedevvy.com when you activate it and about once a day.
 
 Full list: [Privacy](https://thedevvy.com/privacy.html).

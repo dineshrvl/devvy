@@ -13,6 +13,7 @@ import { buildPage, makeNonce } from './html';
 import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
 import { engine } from './engine';
 import { editorInfo, openExternalUrl } from './report';
+import { openShareUrl } from './share';
 import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
@@ -299,6 +300,22 @@ export class AppHost implements vscode.Disposable {
         if (!picked?.[0]) return null;
         return this.fileFor(picked[0], true);
       }
+      case 'openFiles': {
+        // Bulk (studio/src/workbench/bulk): many files, or every file in a folder (not its sub-folders' hidden files).
+        const folder = params.folder === true;
+        const picked = await vscode.window.showOpenDialog({ canSelectMany: !folder, canSelectFiles: !folder, canSelectFolders: folder, defaultUri: this.saveFolder(),
+          openLabel: folder ? 'Use this folder' : 'Add files' });
+        if (!picked?.length) return null;
+        const uris = folder ? await filesIn(picked[0], MAX_BULK_FILES) : picked.slice(0, MAX_BULK_FILES);
+        const out: HostFile[] = [];
+        for (const uri of uris) {
+          const f = await this.fileFor(uri, false);
+          // The path inside the folder, for {folder} in Bulk's file names.
+          if (folder) (f as HostFile & { path?: string }).path = path.relative(picked[0].path, uri.path);
+          out.push(f);
+        }
+        return out;
+      }
       case 'write': {
         const uri = this.files.get(String(params.id));
         if (!uri) throw new Error('This file was not opened through the editor, so it cannot be written. Use Save As.');
@@ -345,11 +362,16 @@ export class AppHost implements vscode.Disposable {
         if (!/^https:\/\//i.test(url) && !/^mailto:admin@thedevvy\.com(\?|$)/i.test(url)) throw new Error('Only https links can be opened.');
         return openExternalUrl(url);
       }
+      case 'openShare': {
+        // Share (studio/src/components/ShareDialog.tsx): only the share sites, mailto: and slack://open.
+        return openShareUrl(params.url);
+      }
       case 'openTool': {
         // A tool linked to another one: it opens in an editor tab of its own.
         const slug = String(params.slug ?? '');
         if (!/^@?[\w.-]{1,120}$/.test(slug)) throw new Error('No such tool.');
-        await vscode.commands.executeCommand('devvy.openTool', slug);
+        // Home's "Do it in bulk" in a tool tab: the other tool opens in its own tab, in Bulk.
+        await vscode.commands.executeCommand(params.bulk === true ? 'devvy.runToolInBulk' : 'devvy.openTool', slug);
         return { ok: true };
       }
       case 'setToolAccess': {
@@ -438,6 +460,27 @@ export class AppHost implements vscode.Disposable {
     liveHosts.delete(this);
     this.disposables.forEach((d) => d.dispose());
   }
+}
+
+/** Most files one Bulk pick hands to the page (studio/src/core/bulk.ts allows 5,000 file results a run). */
+export const MAX_BULK_FILES = 5000;
+
+/** The files in a folder and its sub-folders, leaving out hidden ones (a name starting with a dot), up to `max`. */
+export async function filesIn(dir: vscode.Uri, max: number): Promise<vscode.Uri[]> {
+  const out: vscode.Uri[] = [];
+  const walk = async (d: vscode.Uri, depth: number) => {
+    if (depth > 8 || out.length >= max) return;
+    const entries = (await vscode.workspace.fs.readDirectory(d)).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    for (const [name, type] of entries) {
+      if (out.length >= max) return;
+      if (name.startsWith('.')) continue;
+      const uri = vscode.Uri.joinPath(d, name);
+      if (type & vscode.FileType.Directory) await walk(uri, depth + 1);
+      else if (type & vscode.FileType.File) out.push(uri);
+    }
+  };
+  await walk(dir, 0);
+  return out;
 }
 
 function filters(types: FileTypeFilter[]): Record<string, string[]> | undefined {

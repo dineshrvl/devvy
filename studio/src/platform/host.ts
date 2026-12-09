@@ -220,6 +220,8 @@ export interface OpenMessage {
   opt?: Record<string, unknown>;
   /** A saved workflow to open (with the slug 'workflows'). */
   workflow?: string;
+  /** Open the tool in Bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…". */
+  bulk?: boolean;
 }
 export interface RunMessage { type: 'run'; id: string; slug: string; text: string; opt?: Record<string, unknown> }
 
@@ -340,6 +342,15 @@ export function reportWindowState(w: Window = window): () => void {
   return () => { clearTimeout(timer); w.removeEventListener('resize', onResize); };
 }
 
+// ---- Share (the editor's "Devvy: Share…" on this tab; extension/src/share.ts) ----
+
+const shareRequests = new Set<() => void>();
+/** The editor asked this tab to open its Share dialog. Returns a function that stops listening. */
+export function onShareRequest(l: () => void): () => void {
+  shareRequests.add(l);
+  return () => { shareRequests.delete(l); };
+}
+
 /** Connect the app to the host. Call once at startup; does nothing outside a host. */
 export function startHost(handlers: HostHandlers) {
   if (!inHost() || started) return;
@@ -381,6 +392,7 @@ export function startHost(handlers: HostHandlers) {
         return;
       }
       case 'appCollections': handlers.appCollections?.(); return;
+      case 'share': shareRequests.forEach((l) => l()); return;
       case 'storeChanged': handlers.storeChanged?.(); return;
       case 'fullscreen': if (msg.mode === 'off' || msg.mode === 'tab' || msg.mode === 'window' || msg.mode === 'zen') setHostFullScreen(msg.mode); return;
       case 'tabData': {
