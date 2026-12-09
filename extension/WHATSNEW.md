@@ -14,6 +14,11 @@ Newest first. Each section is one update of the extension.
 - **Never while VS Code telemetry is off,** whatever the setting says. Turn it on or off with **devvy.usageCounts** or in Settings, and see the exact message with **Devvy: Show What Usage Counts Send**.
 - **Get Devvy for your team.** Join the teams waitlist from Home, next to Browse by team.
 
+## 2026-12-09.6 — Request a tool in one click, and smoother updates
+
+- **Request a tool without leaving Devvy.** Your request goes straight to us and you see "Thanks, we got it". Add your email if you want to hear when it is ready.
+- **Fixed:** after Devvy updated in the background, changing Group by or My team could fail with "not a registered configuration". Your choice is now kept, and Devvy offers to reload the window to finish the update.
+
 ## 2026-12-09.5 — Browse by team and industry, and about 100 new tools for work
 
 - **Your team's tools first.** Group the tool list by Category, Team or Industry, and pick your team (and industry) to pin its starter tools at the top. Run **Devvy: Choose My Team…** or use Settings.

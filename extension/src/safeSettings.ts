@@ -33,7 +33,7 @@ let offered = false;
 
 export function initSafeSettings(globalState: vscode.Memento) { state = globalState; }
 
-function offerReload() {
+export function offerReload() {
   if (offered) return;
   offered = true;
   void vscode.window.showInformationMessage(
@@ -77,4 +77,24 @@ export async function flushPendingSettings(): Promise<void> {
       if (!isUnregisteredSettingError(e)) await state!.update(k, undefined);
     }
   }
+}
+
+/** Setting names (without "devvy.") that this version's package.json contributes. */
+export function contributedSettings(packageJSON: unknown): string[] {
+  const conf = (packageJSON as { contributes?: { configuration?: unknown } })?.contributes?.configuration;
+  const list = Array.isArray(conf) ? conf : conf ? [conf] : [];
+  const out: string[] = [];
+  for (const c of list) for (const k of Object.keys((c as { properties?: object })?.properties ?? {})) if (k.startsWith('devvy.')) out.push(k.slice('devvy.'.length));
+  return out;
+}
+
+/**
+ * At start-up: if this window's settings registry is missing settings this version contributes,
+ * the window has not caught up with an update yet. Tell the person straight away, before anything fails.
+ */
+export function checkWindowKnowsSettings(packageJSON: unknown): boolean {
+  const c = vscode.workspace.getConfiguration('devvy');
+  const missing = contributedSettings(packageJSON).filter((k) => c.inspect(k) === undefined);
+  if (missing.length) offerReload();
+  return missing.length === 0;
 }
