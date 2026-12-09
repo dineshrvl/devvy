@@ -1,6 +1,7 @@
 # Desktop builds on GitHub's own machines, each platform natively and in parallel:
 #   Windows installer (.exe), macOS (.dmg, Apple Silicon and Intel), Linux (.deb), each with the
-#   engine inside, plus the engine zips the VS Code extension downloads and the .vsix.
+#   engine inside, plus the engine zips the VS Code extension downloads, the .vsix, and for Claude
+#   devvy.mcpb and devvy-skills.zip.
 # Run it by hand (Actions > Desktop > Run workflow). With "publish", the files become a GitHub
 # Release marked latest, so the website's download links and the engine manifest
 # (thedevvy.com/releases/engine.json) point at them.
@@ -192,6 +193,11 @@ jobs:
           (cd studio && npm ci --no-audit --no-fund --loglevel=error)
           cd extension && npm ci --no-audit --no-fund --loglevel=error && npm run package
           mkdir -p ../out && cp devvy.vsix ../out/devvy.vsix
+      - name: Build the Claude extension and skills
+        run: |
+          VERSION=$(node -p "require('./studio/src-tauri/tauri.conf.json').version")
+          node integrations/claude-desktop/build.mjs out/devvy.mcpb --version "$VERSION"
+          node integrations/claude-ai/build.mjs out/devvy-skills.zip
       - uses: actions/upload-artifact@v4.6.2
         with:
           name: desktop-vsix

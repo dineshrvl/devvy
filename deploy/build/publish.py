@@ -67,6 +67,10 @@ if any(n.startswith("devvy-engine-") for n in files):
     lines.append("- The engine zips are what the VS Code extension downloads; engine.json lists them.")
 if "devvy.vsix" in files:
     lines.append("- devvy.vsix: the VS Code extension")
+if "devvy.mcpb" in files:
+    lines.append("- devvy.mcpb: Devvy for Claude Desktop (open it to install; downloads the engine if Devvy is not installed)")
+if "devvy-skills.zip" in files:
+    lines.append("- devvy-skills.zip: Devvy's skills for claude.ai (unzip, then upload each skill in Customize, Skills)")
 notes = f"Devvy Studio {version}, build {run}.\n\n" + "\n".join(lines) + "\n\nSHA256SUMS.txt has every file's checksum."
 # engine.json names this release's own files, not releases/latest/download/...: a manifest read
 # just before the next build is published must still match the zip it downloads (its checksum).

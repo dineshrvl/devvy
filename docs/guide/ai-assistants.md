@@ -143,7 +143,8 @@ settings are the ones in the table above: `/plugin configure devvy@devvy`. Updat
 The plugin's skills also work in claude.ai and the Claude apps. Download `devvy-skills.zip` from
 the [latest release](https://github.com/dineshrvl/devvy/releases/latest) (or build it with
 `node integrations/claude-ai/build.mjs`), unzip it, and upload each skill's zip in claude.ai under
-**Customize > Skills > Add > Upload skill**. The skills only guide Claude: Devvy's tools themselves
+**Customize > Skills > Add > Upload skill** (skills need code execution on, in **Settings >
+Capabilities**). The skills only guide Claude: Devvy's tools themselves
 run on your computer, so in claude.ai on the web they help only where the Devvy tools are
 connected (Claude Desktop with the extension). A hosted Devvy connector for claude.ai on the web and
 mobile is planned, not available yet.

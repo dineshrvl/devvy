@@ -2,8 +2,8 @@
 
 | Where | How | Builds | Time |
 |---|---|---|---|
-| GitHub's machines (main way) | Actions → **Desktop** → Run workflow | Windows .exe, macOS .dmg (Apple Silicon and Intel), Linux .deb, engine zips, .vsix, all in parallel | about 25 min the first time, then about 10 |
-| The VM (fallback) | Actions → **Desktop (VM)** → Run workflow | Windows .exe (cross-compiled, engine under Wine), Linux .deb, engine zips, .vsix | about 10–12 min; about 45 when the engine base is rebuilt (a new package or a new import in the backend) |
+| GitHub's machines (main way) | Actions → **Desktop** → Run workflow | Windows .exe, macOS .dmg (Apple Silicon and Intel), Linux .deb, engine zips, .vsix, devvy.mcpb and devvy-skills.zip (Claude), all in parallel | about 25 min the first time, then about 10 |
+| The VM (fallback) | Actions → **Desktop (VM)** → Run workflow | Windows .exe (cross-compiled, engine under Wine), Linux .deb, engine zips, .vsix, devvy.mcpb, devvy-skills.zip | about 10–12 min; about 45 when the engine base is rebuilt (a new package or a new import in the backend) |
 | A Mac (for testing) | `deploy/build/build-mac.sh` | macOS .dmg for that Mac | 10–20 min |
 
 GitHub's machines are free for this public repository, but they refuse every job while the

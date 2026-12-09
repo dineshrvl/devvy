@@ -5,6 +5,8 @@
 #   - engine for Windows (Windows Python under Wine, tobix/pywine)
 #   - the Windows installer (.exe, cross-compiled) and the Linux package (.deb), each with
 #     its engine inside
+#   - the VS Code extension (.vsix), and for Claude: devvy.mcpb (the Claude Desktop extension) and
+#     devvy-skills.zip (the skills for claude.ai), both a few seconds (integrations/)
 # Results go to out/ with stable names, plus engine.json (the manifest the VS Code extension reads).
 # macOS needs a Mac: scripts/build-mac.sh.
 #
@@ -22,7 +24,7 @@
 #   - Two lanes at a time, no more: the VM also serves the website. Build containers get half the
 #     usual CPU weight (--cpu-shares 512), so the website wins when both need the CPU.
 #       lane 1: web app                     then Windows engine zip, Windows installer
-#       lane 2: Windows engine, Linux engine then Linux engine zip, Linux package, .vsix
+#       lane 2: Windows engine, Linux engine then Linux engine zip, Linux package, .vsix, Claude
 #   - Each step's time is printed at the end.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -204,6 +206,16 @@ vsix() {
   cp extension/devvy.vsix "$OUT/devvy.vsix"
 }
 
+claude() {
+  echo "==> Claude: devvy.mcpb and devvy-skills.zip"
+  # Node's standard library and the pinned MCPB CLI (fetched by npx), nothing installed in the repo.
+  docker run --rm "${LOW[@]}" -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -w /src devvy-desktop-builder bash -c "
+    set -e
+    node integrations/claude-desktop/build.mjs out/devvy.mcpb --version '$VERSION'
+    node integrations/claude-ai/build.mjs out/devvy-skills.zip
+    chown $uid:$gid out/devvy.mcpb out/devvy-skills.zip"
+}
+
 manifest() {
   echo "==> Checksums and engine.json"
   python3 - "$OUT" "$VERSION" "${RELEASE_BASE:-https://github.com/dineshrvl/devvy/releases/latest/download}" <<'PY'
@@ -240,10 +252,11 @@ PY
 
 # --- order ----------------------------------------------------------------------------------------
 
-WIN=; LIN=; EXT=
+WIN=; LIN=; EXT=; CLA=
 if want windows; then WIN=1; fi
 if want linux; then LIN=1; fi
 if want vsix; then EXT=1; fi
+if want claude; then CLA=1; fi
 
 # lane <name> <function>: run in the background, each output line marked with the lane's name.
 lane() {
@@ -269,7 +282,7 @@ lane web web_lane; p1=$LANE_PID
 lane engine engines_lane; p2=$LANE_PID
 join "$p1" "$p2"
 
-# Phase 2: Windows engine zip and installer | Linux engine zip and package, then the .vsix.
+# Phase 2: Windows engine zip and installer | Linux engine zip and package, then the .vsix and Claude.
 windows_lane() {
   add_runner dist-win
   timed "engine windows-x64: zip" zip_engine dist-win windows-x64
@@ -282,10 +295,11 @@ linux_lane() {
     timed "app linux-x64 (cargo, deb)" app linux-x64 dist-linux
   fi
   if [ -n "$EXT" ]; then timed "vsix" vsix; fi
+  if [ -n "$CLA" ]; then timed "claude (mcpb, skills)" claude; fi
 }
 pids=()
 if [ -n "$WIN" ]; then lane windows windows_lane; pids+=("$LANE_PID"); fi
-if [ -n "$LIN$EXT" ]; then lane linux linux_lane; pids+=("$LANE_PID"); fi
+if [ -n "$LIN$EXT$CLA" ]; then lane linux linux_lane; pids+=("$LANE_PID"); fi
 join "${pids[@]}"
 
 timed "checksums, engine.json" manifest
