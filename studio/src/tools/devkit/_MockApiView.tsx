@@ -65,6 +65,8 @@ export default function MockApiView({ tabId }: ToolViewProps) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'danger' | 'ok'; text: string } | null>(null);
   const [listOpen, setListOpen] = useState(true);
+  // On a narrow screen the list is a drawer over the mock: start with it closed.
+  useEffect(() => { if (narrow) setListOpen(false); }, [narrow]);
   const [now, setNow] = useState(() => Date.now());
   const start = useRef(screenStart(tabId));
   const started = useRef(false);

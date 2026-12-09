@@ -79,7 +79,7 @@ export function MockSidebar({ items, folders, activeKey, dirty, localNote, now, 
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel" data-testid="mock-sidebar">
       <div className="flex h-8 shrink-0 items-center gap-0.5 border-b border-line pl-3 pr-1">
-        <span className="eyebrow min-w-0 flex-1 truncate">Mock servers {items.length || ''}</span>
+        <span className="eyebrow min-w-0 flex-1 truncate">Mocks {items.length || ''}</span>
         <IconButton label="New mock" icon="Plus" onClick={actions.create} />
         <IconButton label="New folder" icon="FolderPlus" onClick={() => setRenaming(actions.newFolder())} />
         <IconButton label="Import a mock (Devvy JSON, OpenAPI 3 or Swagger 2)" icon="Upload" onClick={() => file.current?.click()} />
