@@ -1,0 +1,7 @@
+/** The take-home pay engines on offer, in the order of the Region list. Add a country here once its rates are verified. */
+import type { PayrollEngine } from '~/tools/_shared/regions/payroll';
+import { INDIA_ENGINE } from '~/tools/_shared/regions/payroll-in';
+
+export const ENGINES: PayrollEngine[] = [INDIA_ENGINE];
+export const ENGINE_BY_CODE: Record<string, PayrollEngine> = Object.fromEntries(ENGINES.map((e) => [e.code, e]));
+export const PAY_REGIONS = ENGINES.map((e) => e.code);
