@@ -50,6 +50,10 @@ installAccess();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });
 openToolFromUrl();
+// A result shared as a link (/open#d=…): decoded and checked on this device, loaded only then (platform/shareReceive.ts).
+if (!inHost() && /(^|\/)open\/?$/.test(window.location.pathname) && window.location.hash.startsWith('#d=')) {
+  void import('./platform/shareReceive').then((m) => { m.receiveSharedLink(); }).catch((e) => console.warn('[devvy] could not open the share link', e));
+}
 // One tool in its own VS Code editor tab: that tool's tab, restored or new (nothing elsewhere).
 initToolView();
 
