@@ -9,6 +9,13 @@
 /tools/*
   Cache-Control: public, max-age=0, must-revalidate
 
+# Team and industry pages (studio/src/core/audiences.ts). The old /tools/for/<role>/ pages redirect to them (dist/_redirects).
+/teams/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/industries/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 /sitemap.xml
   Cache-Control: public, max-age=3600
 

@@ -57,6 +57,19 @@
 	# Usage stats (backend/stats): the counter and the dashboard's API on the website's own address,
 	# so s.js and /stats.html work without cross-site requests. Exactly these paths, small bodies.
 	# (Keep any try_files out of this block: it would rewrite these paths before they get here.)
+	# The old "tools by role" pages moved to the team pages (studio/src/core/audiences.ts ROLE_REDIRECTS;
+	# the build also writes a redirect page at each old address for hosts without these rules).
+	redir /tools/for/backend/ /teams/engineering/#backend permanent
+	redir /tools/for/frontend/ /teams/engineering/#frontend permanent
+	redir /tools/for/devops/ /teams/engineering/#devops permanent
+	redir /tools/for/qa/ /teams/engineering/#qa permanent
+	redir /tools/for/security/ /teams/engineering/#security permanent
+	redir /tools/for/data/ /teams/data-analytics/ permanent
+	redir /tools/for/office/ /teams/everyone/ permanent
+	redir /tools/for/design/ /teams/product-design/ permanent
+	redir /tools/for/business/ /teams/finance/ permanent
+	redir /tools/for/writing/ /teams/marketing/ permanent
+	redir /tools/for/everyday/ /teams/everyone/ permanent
 	@stats path /api/hit /api/hit.gif /api/stats /api/stats.csv
 	handle @stats {
 		request_body {
@@ -73,7 +86,7 @@
 	@hashed path /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	# Pages are regenerated with every build: the site's pages and the static tool pages.
-	@pages path / /index.html /tools /tools/* /404.html /features/* /pricing/* /download/* /enterprise/* /sponsor/* /faq/* /contact/* /request/*
+	@pages path / /index.html /tools /tools/* /teams /teams/* /industries /industries/* /404.html /features/* /pricing/* /download/* /enterprise/* /sponsor/* /faq/* /contact/* /request/*
 	header @pages Cache-Control "no-cache"
 	@meta path /sitemap.xml /robots.txt /llms.txt /llms-full.txt
 	header @meta Cache-Control "public, max-age=3600"

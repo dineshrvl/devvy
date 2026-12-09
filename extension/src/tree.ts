@@ -1,24 +1,30 @@
 /**
  * The Devvy view in the activity bar: a browser for the tools. Favourites and recently opened tools
- * first (kept in the extension's global state), then every tool by category. Clicking a tool opens it
+ * first (kept in the extension's global state), then every tool by category, or by team or industry
+ * (devvy.tools.groupBy; toolGroups.ts). Clicking a tool opens it
  * in its own editor tab (toolPanel.ts); right-click opens it to the side or adds it to the favourites.
  */
 import * as vscode from 'vscode';
-import { loadCore, type CategoryInfo, type EntryInfo } from './core';
+import { loadCore, type AudienceInfo, type CategoryInfo, type EntryInfo } from './core';
 import { CATEGORY_NAMES, FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, favoriteEntry, pushRecent, setFavorite, toolContext } from './browse';
 import type { SyncHub } from './sync';
 import { ACCESS_KEY, allowedOnly, roleAllows, type ToolAccessRule } from './access';
 import { treeIcon } from './toolPanel';
+import { cleanGroupBy, groupCodicon, groupTools, topGroups, type GroupBy, type Group } from './toolGroups';
 
 
 export type Node =
   | { kind: 'section'; id: 'favorites' | 'recent' }
-  | { kind: 'category'; cat: CategoryInfo; count: number }
+  /** A folder: a category (`cat` set, the default grouping) or a team, industry or sub-group. */
+  | { kind: 'category'; group: Group; cat?: CategoryInfo; count: number }
   | { kind: 'tool'; entry: EntryInfo; text: boolean; fav: boolean; parent: string };
 
 export class ToolsTree implements vscode.TreeDataProvider<Node> {
   private tools: EntryInfo[] | undefined;
   private cats: CategoryInfo[] = [];
+  private audiences: AudienceInfo[] | undefined;
+  /** How the folders are made (devvy.tools.groupBy); set by the extension from the setting. */
+  groupBy: GroupBy = 'category';
   /** Screens with at least one text mode (Run on selection applies to them). */
   private textTools = new Set<string>();
   private readonly changed = new vscode.EventEmitter<Node | undefined>();
@@ -63,6 +69,14 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     this.changed.fire(undefined);
   }
 
+  /** Group the folders another way (the setting changed). */
+  setGroupBy(v: unknown) {
+    const next = cleanGroupBy(v);
+    if (next === this.groupBy) return;
+    this.groupBy = next;
+    this.changed.fire(undefined);
+  }
+
   /** Read the favourites, recent tools and tool access again (after Import, backup.ts). */
   refresh() { this.changed.fire(undefined); }
 
@@ -78,6 +92,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     // One row per screen: entries whose slug is the tool's own id.
     this.tools = core.entries().filter((e) => e.slug === e.tool && !IN_SETTINGS(e));
     this.cats = core.categories?.() ?? Object.entries(CATEGORY_NAMES).map(([id, name]) => ({ id, name, icon: '', hue: 0 }));
+    this.audiences = core.audiences?.();
     return this.tools;
   }
 
@@ -90,12 +105,11 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     const tools = allowedOnly(access, this.load());
     const favs = new Set(this.favorites);
     if (!node) {
-      const counts = new Map<string, number>();
-      for (const t of tools) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
       const sections: Node[] = [];
       if (favs.size) sections.push({ kind: 'section', id: 'favorites' });
       if (this.recent.length) sections.push({ kind: 'section', id: 'recent' });
-      return [...sections, ...this.cats.filter((c) => counts.has(c.id)).map((cat): Node => ({ kind: 'category', cat, count: counts.get(cat.id)! }))];
+      const groups = topGroups(this.groupBy, tools, this.cats, this.audiences);
+      return [...sections, ...groups.map((group): Node => ({ kind: 'category', group, cat: this.cats.find((c) => group.key === `category:${c.id}`), count: group.count }))];
     }
     if (node.kind === 'section') {
       const all = loadCore().entries();
@@ -105,7 +119,10 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
       return [...new Map(rows.map((e) => [e.slug, e])).values()].map((e) => this.row(e, node.id, favs));
     }
     if (node.kind === 'category') {
-      return tools.filter((t) => t.category === node.cat.id).sort((a, b) => a.name.localeCompare(b.name)).map((e) => this.row(e, node.cat.id, favs));
+      // A category's rows keep their old ids (`data/json-tools`), so the view keeps what was expanded and selected.
+      const parent = node.cat ? node.cat.id : node.group.key;
+      const sub = (node.group.groups ?? []).map((group): Node => ({ kind: 'category', group, count: group.count }));
+      return [...sub, ...groupTools(node.group, tools).map((e) => this.row(e, parent, favs))];
     }
     return [];
   }
@@ -120,11 +137,11 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
       return item;
     }
     if (node.kind === 'category') {
-      const item = new vscode.TreeItem(node.cat.name, vscode.TreeItemCollapsibleState.Collapsed);
-      item.id = `category:${node.cat.id}`;
+      const item = new vscode.TreeItem(node.group.name, vscode.TreeItemCollapsibleState.Collapsed);
+      item.id = node.group.key;
       item.description = String(node.count);
-      item.iconPath = treeIcon(this.context, node.cat.icon, node.cat.hue) ?? vscode.ThemeIcon.Folder;
-      item.contextValue = 'devvyCategory';
+      item.iconPath = node.cat ? treeIcon(this.context, node.cat.icon, node.cat.hue) ?? vscode.ThemeIcon.Folder : new vscode.ThemeIcon(groupCodicon(node.group.key));
+      item.contextValue = node.cat ? 'devvyCategory' : 'devvyGroup';
       return item;
     }
     const e = node.entry;

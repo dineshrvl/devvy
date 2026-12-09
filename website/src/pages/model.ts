@@ -4,6 +4,7 @@
  * imported by entry-server.tsx, never by the client bundle.
  */
 import pagesData from '../data/tool-pages.json';
+import audiencesData from '../data/audiences.json';
 import overridesData from '../../scripts/seo-overrides.json';
 import { TOOLS, type ToolEntry } from '../data/tools';
 import { SITE } from '../config';
@@ -17,7 +18,7 @@ export interface HelpDoc {
 }
 interface Override { name?: string; title?: string; description?: string; canonical?: string }
 
-const PAGES = pagesData as unknown as Record<string, { help: HelpDoc | null; keywords: string[]; icon?: string; functions?: string[] }>;
+const PAGES = pagesData as unknown as Record<string, { help: HelpDoc | null; keywords: string[]; icon?: string; functions?: string[]; teams?: string[]; industries?: string[] }>;
 /** The tool's lucide-react icon name (the app's own), if it has one. */
 export const toolIconName = (slug: string) => PAGES[slug]?.icon;
 const OVERRIDES = overridesData as unknown as Record<string, Override>;
@@ -26,11 +27,28 @@ export const SUFFIX = ' | Devvy Studio';
 export const url = (p: string) => `${SITE.url}${p}`;
 export const toolPath = (slug: string) => `/tools/${slug}/`;
 export const categoryPath = (id: string) => `/tools/category/${id}/`;
-export const functionPath = (id: string) => `/tools/for/${id}/`;
-/** Who a tool is for (function ids, from the app's studio/src/core/functions.ts). A screen can be in several. */
+/** The developer functions a screen is in (studio/src/core/functions.ts): Engineering's sub-groups. */
 export const functionsOf = (slug: string) => PAGES[slug]?.functions ?? [];
-/** "Free tools for data analysts": the function page's heading. */
-export const functionHeading = (f: { audience: string }) => `Free tools for ${f.audience}`;
+/** The business teams and industries a screen helps (studio/src/core/audiences.ts). A screen can be in several. */
+export const teamsOf = (slug: string) => PAGES[slug]?.teams ?? [];
+export const industriesOf = (slug: string) => PAGES[slug]?.industries ?? [];
+
+export interface AudienceJob { outcome: string; tools: string[]; workflow?: string; workflowName?: string; planned: boolean; note?: string }
+export interface Audience {
+  kind: 'team' | 'industry'; id: string; name: string; icon: string; pain: string; audience: string; sensitive: boolean;
+  groups?: { id: string; name: string }[];
+  jobs: AudienceJob[];
+}
+const AUD = audiencesData as unknown as { audiences: Audience[]; roleRedirects: Record<string, string> };
+/** Every team and industry, with its jobs. */
+export const AUDIENCES = AUD.audiences;
+export const audienceById = (kind: string, id: string) => AUDIENCES.find((a) => a.kind === kind && a.id === id);
+/** Where the old /tools/for/<function>/ pages went (studio/src/core/audiences.ts ROLE_REDIRECTS). */
+export const ROLE_REDIRECTS = AUD.roleRedirects;
+export const oldRolePath = (fn: string) => `/tools/for/${fn}/`;
+export const hubPath = (kind: 'team' | 'industry') => (kind === 'team' ? '/teams/' : '/industries/');
+/** Is a screen in this team or industry? */
+export const inAudience = (slug: string, a: { kind: string; id: string }) => (a.kind === 'team' ? teamsOf(slug) : industriesOf(slug)).includes(a.id);
 export const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
 /** On a tool link: a click opens the tool's details and the app together, in one window (try.ts). */
 export const tryAttrs = (p: { slug: string; seoName: string }) => ({ 'data-try-app': appLink(p.slug), 'data-try-label': p.seoName });
@@ -163,9 +181,9 @@ export function categoryTree(id: string) {
   }));
 }
 
-/** Like categoryTree, for every category, keeping only the screens in a function (all screens when `fn` is unset). */
-export function functionTree(fn?: string) {
-  return TOOLS.categories.map((c) => ({ c, tree: categoryTree(c.id).filter((s) => !fn || functionsOf(s.screen.t.tool).includes(fn)) })).filter((g) => g.tree.length);
+/** Like categoryTree, for every category, keeping only the screens that pass `keep` (all screens when unset). */
+export function screenTree(keep?: (tool: string) => boolean) {
+  return TOOLS.categories.map((c) => ({ c, tree: categoryTree(c.id).filter((s) => !keep || keep(s.screen.t.tool)) })).filter((g) => g.tree.length);
 }
 
 /** Modes of the same screen (indexable), and the screen itself. */

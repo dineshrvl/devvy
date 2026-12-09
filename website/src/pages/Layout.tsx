@@ -5,6 +5,7 @@ import { TOOLS } from '../data/tools';
 import { Footer } from '../components/Footer';
 import { Logo, ThemeButton } from '../components/Nav';
 import { Container, GithubMark } from '../components/ui';
+import { SolutionsMenu } from '../components/Solutions';
 
 /** Header for the static pages: plain links only, so it works without JavaScript. */
 function StaticNav() {
@@ -14,6 +15,7 @@ function StaticNav() {
       <Container className="flex h-11 items-center gap-4">
         <Logo />
         <nav className="flex items-center" aria-label="Main">
+          <SolutionsMenu />
           {links.map(([href, label, cls]) => <a key={href} href={href} className={`whitespace-nowrap rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg ${cls ?? ''}`}>{label}</a>)}
         </nav>
         <div className="ml-auto flex items-center gap-1">
@@ -68,7 +70,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
 /**
  * The only script on static pages (inline, ~1.4 kB): the theme button, and the ?q= text filter and the
- * function chips (?for=) on /tools/ (the chips are links to /tools/for/<id>/ without JavaScript).
+ * team chips (?for=) on /tools/ (the chips are links to /teams/<id>/ without JavaScript).
  * Everything else is plain HTML and works with JavaScript off.
  */
 export const STATIC_SCRIPT = `<script>(function(){

@@ -2,11 +2,13 @@
  * Bundled for Node by tools.mjs (with studio's headless Vite config) to read the real tool registry.
  * Lives here, not in studio/src/headless, so the headless core's public API stays as it is.
  */
-import { allEntries, allTools } from '~/core/registry';
+import { allEntries, allTools, findEntry } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
 import { desktopOnly } from '~/core/reach';
 import { optionalBackend } from '~/core/locality';
 import { FUNCTIONS, functionsOf } from '~/core/functions';
+import { TEMPLATES } from '~/workflows/templates';
+import { AUDIENCES, ROLE_REDIRECTS, groupName, inAudience, industriesOf, teamsOf } from '~/core/audiences';
 
 export function websiteTools() {
   return allEntries().map((e) => ({
@@ -30,7 +32,7 @@ export function websiteTools() {
  * tools.json so the home page bundle does not grow. Aliases carry no help: their page uses the screen's.
  */
 export function toolPages() {
-  const pages: Record<string, { help: unknown; keywords: string[]; icon?: string; functions: string[] }> = {};
+  const pages: Record<string, { help: unknown; keywords: string[]; icon?: string; functions: string[]; teams: string[]; industries: string[] }> = {};
   for (const e of allEntries()) {
     if (pages[e.slug]) continue;
     const alias = !e.mode && e.slug !== e.tool.id;
@@ -38,7 +40,9 @@ export function toolPages() {
       help: e.mode ? e.mode.help ?? null : alias ? null : e.tool.help ?? null,   // an alias page uses its screen's help
       keywords: [...new Set(e.mode ? e.mode.keywords ?? [] : alias ? e.tool.aliases?.find((a) => a.id === e.slug)?.keywords ?? e.tool.keywords ?? [] : e.tool.keywords ?? [])],
       icon: e.tool.icon,   // lucide-react name, for the tool tray on /tools/
-      functions: functionsOf(e.tool),   // who it is for (studio/src/core/functions.ts): the /tools/ chips and /tools/for/<id>/ pages
+      functions: functionsOf(e.tool),   // developer focus (studio/src/core/functions.ts): Engineering's sub-groups on /teams/engineering/
+      teams: teamsOf(e.tool),           // business teams and industries (studio/src/core/audiences.ts): /tools/ chips, /teams/ and /industries/ pages
+      industries: industriesOf(e.tool),
     };
   }
   return pages;
@@ -50,3 +54,23 @@ export const categories = () => CATEGORIES.map(({ id, name }) => ({ id, name }))
 export const functions = () => FUNCTIONS.map(({ id, name, blurb, audience }) => ({
   id, name, blurb, audience, screens: allTools().filter((t) => functionsOf(t).includes(id)).length,
 }));
+
+/** Teams and industries with how many screens each has, for the site's menus and chips (tools.json). */
+export const audienceList = () => AUDIENCES.map(({ kind, id, name, icon, pain }) => ({
+  kind, id, name, icon, pain, screens: allTools().filter((t) => inAudience(t, id)).length,
+}));
+
+/**
+ * Everything the /teams/<id>/ and /industries/<id>/ pages show (audiences.json, server-only): the pain,
+ * the jobs with each tool's page slug, and where the old /tools/for/<function>/ pages went.
+ */
+export function audiencePages() {
+  return {
+    audiences: AUDIENCES.map((a) => ({
+      kind: a.kind, id: a.id, name: a.name, icon: a.icon, pain: a.pain, audience: a.audience, sensitive: !!a.sensitive,
+      groups: a.groups?.map((g) => ({ id: g, name: groupName(g) })),
+      jobs: a.jobs.map((j) => ({ outcome: j.outcome, tools: j.tools.filter((id) => findEntry(id)), workflow: j.workflow, workflowName: TEMPLATES.find((t) => t.id === j.workflow)?.name, planned: !!j.planned, note: j.note })),
+    })),
+    roleRedirects: ROLE_REDIRECTS,
+  };
+}

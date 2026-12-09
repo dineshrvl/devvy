@@ -3,9 +3,12 @@ import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { TOOLS } from '../data/tools';
 import { SITE } from '../config';
 import { Container, GithubMark, cn } from './ui';
+import { SolutionsMenu } from './Solutions';
 
 /** The site's pages, in the bar and the mobile menu. `menu`: in the mobile menu only (the bar has the search box, the footer the rest). */
 export const NAV_LINKS: { href: string; label: string; menu?: boolean }[] = [
+  { href: '/teams/', label: 'Teams', menu: true },
+  { href: '/industries/', label: 'Industries', menu: true },
   { href: '/ai/', label: 'AI' },
   { href: '/features/', label: 'Features' },
   { href: '/tools/', label: 'Tools' },
@@ -79,6 +82,7 @@ export function Nav({ current }: { current?: string }) {
       <Container className="flex h-11 items-center gap-4">
         <Logo />
         <nav className="hidden items-center md:flex" aria-label="Main">
+          <SolutionsMenu current={current} />
           {NAV_LINKS.filter((l) => !l.menu).map((l) => (
             <a key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined}
               className={cn('whitespace-nowrap rounded px-2.5 py-1 text-xs', on(l.href) ? 'bg-raised font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg')}>{l.label}</a>

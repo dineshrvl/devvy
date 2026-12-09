@@ -1,7 +1,9 @@
 /**
  * Writes the prerendered pages into dist/ so the site works and indexes without JavaScript:
  *  - dist/index.html and dist/<page>/index.html: the hydrated pages (src/routes.ts; hydrated by src/main.tsx)
- *  - dist/sponsor/index.html: redirects for pages that moved (src/routes.ts REDIRECTS)
+ *  - dist/sponsor/index.html, dist/tools/for/<role>/index.html: redirects for pages that moved (src/routes.ts
+ *    REDIRECTS, and the old role pages, now team pages), and dist/_redirects with the same as real 301s for Cloudflare Pages
+ *  - dist/teams/, dist/industries/ and a page per team and industry (studio/src/core/audiences.ts)
  *  - dist/tools/index.html, dist/tools/category/<id>/index.html, dist/tools/<slug>/index.html and
  *    dist/404.html: static pages with no app bundle (see docs/marketing/seo-tool-pages.md)
  *  - dist/sitemap.xml, dist/robots.txt, dist/llms.txt, dist/llms-full.txt (absolute URLs follow VITE_SITE_URL)
@@ -15,7 +17,7 @@ const started = Date.now();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const ssr = await import(pathToFileURL(path.join(root, 'dist-ssr/entry-server.js')).href);
-const { render, pageHead, routes, redirectPages, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
+const { render, pageHead, routes, redirectPages, allRedirects, staticPages, checks, llmsTexts, site, STATIC_SCRIPT } = ssr;
 
 const file = path.join(dist, 'index.html');
 const template = readFileSync(file, 'utf8');
@@ -50,6 +52,12 @@ for (const r of redirectPages()) {
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, r.html);
 }
+// The same moves as real redirects for Cloudflare Pages (deploy/staging/Caddyfile has its own `redir` lines).
+writeFileSync(path.join(dist, '_redirects'), [
+  '# Pages that moved (written by scripts/prerender.mjs from src/routes.ts and studio/src/core/audiences.ts).',
+  ...allRedirects().map((r) => `${r.from} ${r.to} 301`),
+  '',
+].join('\n'));
 
 // Static pages: same CSS and theme script, no app bundle (it would hydrate <App /> over them).
 const base = stripSeo(template)
@@ -70,11 +78,18 @@ for (const c of checks()) {
 }
 const paths = new Set([...routes, ...pages.map((p) => p.path)]);
 for (const p of pages) {
-  for (const m of p.html.matchAll(/href="(\/tools\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
+  for (const m of p.html.matchAll(/href="(\/(?:tools|teams|industries)\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
+}
+// Every moved page lands on a page that exists, and each team or industry page links to its jobs' tools.
+for (const r of allRedirects()) if (!paths.has(r.to.split('#')[0])) problems.push(`redirect ${r.from} goes to missing page ${r.to}`);
+for (const r of allRedirects()) {
+  const [target, hash] = r.to.split('#');
+  const p = pages.find((x) => x.path === target);
+  if (hash && p && !p.html.includes(`id="${hash}"`)) problems.push(`redirect ${r.from}: ${target} has no #${hash}`);
 }
 // Links between the hydrated pages (and from the static pages to them) must point at a page.
 for (const [from, h] of [...routes.map((r) => [r, render(r)]), ...pages.map((p) => [p.path, p.html])]) {
-  for (const m of h.matchAll(/href="(\/[a-z-]*\/?)(?:[?#][^"]*)?"/g)) if (m[1] !== '/' && !m[1].startsWith('/tools') && !paths.has(m[1])) problems.push(`${from}: link to missing page ${m[1]}`);
+  for (const m of h.matchAll(/href="(\/[a-z-]*\/?(?:[a-z-]+\/)?)(?:[?#][^"]*)?"/g)) if (m[1] !== '/' && !m[1].startsWith('/tools') && !paths.has(m[1])) problems.push(`${from}: link to missing page ${m[1]}`);
 }
 if (problems.length) throw new Error(`prerender: ${problems.length} problem(s):\n  ${problems.slice(0, 30).join('\n  ')}`);
 
@@ -114,4 +129,4 @@ writeFileSync(path.join(dist, 'robots.txt'), [
 
 rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true });
 const count = (k) => pages.filter((p) => p.kind === k).length;
-console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, ${count('function')} pages by role, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);
+console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, ${count('audience')} team and industry pages (+${count('hub')} hubs), ${allRedirects().length} redirects, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);

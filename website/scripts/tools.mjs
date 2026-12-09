@@ -18,6 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const studio = path.resolve(here, '../../studio');
 const out = path.resolve(here, '../src/data/tools.json');
 const pagesOut = path.resolve(here, '../src/data/tool-pages.json');
+const audiencesOut = path.resolve(here, '../src/data/audiences.json');
 
 const requireFromStudio = createRequire(path.join(studio, 'package.json'));
 const { build } = await import(pathToFileURL(requireFromStudio.resolve('vite')).href);
@@ -50,6 +51,7 @@ try {
     desktop: tools.filter((t) => t.needsBackend && t.desktopOnly).length,
     categories,
     functions: mod.functions(),
+    audiences: mod.audienceList(),
     tools,
   };
   mkdirSync(path.dirname(out), { recursive: true });
@@ -61,6 +63,11 @@ try {
   const indexable = tools.filter((t) => t.kind !== 'alias');
   const noHelp = indexable.filter((t) => !pages[t.slug]?.help).length;
   console.log(`tool-pages.json: ${indexable.length} indexable tool pages (+${tools.length - indexable.length} alias pages), ${noHelp} without help text`);
+  // Teams and industries with their jobs (studio/src/core/audiences.ts) for /teams/ and /industries/. Server-only.
+  const aud = mod.audiencePages();
+  writeFileSync(audiencesOut, JSON.stringify(aud, null, 0) + '\n');
+  const jobs = aud.audiences.flatMap((a) => a.jobs);
+  console.log(`audiences.json: ${aud.audiences.length} teams and industries, ${jobs.length} jobs (${jobs.filter((j) => j.planned).length} planned)`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

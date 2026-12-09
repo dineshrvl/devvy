@@ -6,9 +6,11 @@ import { TOOLS, TOOLS_COUNT, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
 import { HASH_REDIRECT_SCRIPT, REDIRECTS, ROUTES, routeFor } from './routes';
-import { APP_CATEGORY, allPages, appLink, catName, categoryPath, docsLink, functionHeading, functionPath, functionTree, toolPath, url, type Page } from './pages/model';
+import { APP_CATEGORY, AUDIENCES, ROLE_REDIRECTS, allPages, appLink, catName, categoryPath, docsLink, hubPath, inAudience, oldRolePath, screenTree, toolPath, url, type Audience, type Page } from './pages/model';
 import { ToolPage } from './pages/ToolPage';
-import { CategoryPage, FunctionPage, NotFound, ToolsIndex } from './pages/Listing';
+import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
+import { AudienceHub, AudiencePage } from './pages/Audience';
+import { audiencePath } from './data/tools';
 
 import { STATIC_SCRIPT as BASE_STATIC_SCRIPT } from './pages/Layout';
 import { tryScript } from './try';
@@ -27,7 +29,7 @@ export const routes = ROUTES.map((r) => r.path);
 /** Pages that moved into another page (src/routes.ts): a tiny page each that sends the visitor on. Not in the sitemap. */
 export function redirectPages(): { path: string; html: string }[] {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  return REDIRECTS.map(({ from, to }) => {
+  return allRedirects().map(({ from, to }) => {
     const target = to.split('#')[0];
     return {
       path: from,
@@ -50,14 +52,20 @@ export function redirectPages(): { path: string; html: string }[] {
   });
 }
 
+/** Every moved page: src/routes.ts REDIRECTS, and the old "tools by role" pages, now team pages (ROLE_REDIRECTS). */
+export const allRedirects = (): { from: string; to: string }[] => [
+  ...REDIRECTS,
+  ...Object.entries(ROLE_REDIRECTS).map(([fn, to]) => ({ from: oldRolePath(fn), to })),
+];
+
 export const site = { url: SITE.url, appUrl: SITE.appUrl, generated: TOOLS.generated };
 
 const ORG = { '@type': 'Organization', '@id': `${SITE.url}/#org`, name: SITE.name, url: `${SITE.url}/`, logo: `${SITE.url}/logo.png`, email: SITE.email, sameAs: [SITE.github, SITE.discord] };
 const PRODUCT = { '@type': 'SoftwareApplication', '@id': `${SITE.url}/#app`, name: SITE.name, url: `${SITE.url}/` };
 
 export const HOME = {
-  title: 'Devvy Studio: free, open-source developer and document toolkit',
-  description: `${TOOLS_COUNT} free tools for JSON, regex, PDF, spreadsheets, images, APIs and workflows. Open source, private and offline: web, desktop and VS Code.`,
+  title: 'Devvy Studio: the tool platform for every team',
+  description: 'Private tools for engineering, marketing, HR, finance, legal and every other team, running on your own computer. Free and open source: web, desktop and VS Code.',
 };
 
 /** A plan's price as structured data wants it ("5" from "$5"), or '' while it is a placeholder: never a made-up number. */
@@ -87,7 +95,7 @@ export function homeHead(): string {
         isAccessibleForFree: true,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         publisher: { '@id': `${SITE.url}/#org` },
-        featureList: ['JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS_COUNT} tools and counting`],
+        featureList: ['Tools for every team: engineering, marketing, sales, support, HR, finance, operations, legal, IT and data', 'JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS_COUNT} tools and counting`],
         offers: [
           { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
           ...(proPrice ? [{ '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.',
@@ -140,7 +148,7 @@ export function pageHead(path: string): string {
   return head({ title: r.title, description: r.description, canonical, jsonLd: ld });
 }
 
-export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'function' | 'index' | '404' }
+export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'audience' | 'hub' | 'index' | '404' }
 
 const html = (el: ReactElement) => renderToStaticMarkup(el);
 
@@ -216,31 +224,58 @@ export function staticPages(): StaticPage[] {
       }),
     });
   }
-  // Tools by role (studio/src/core/functions.ts): /tools/for/<id>/, linked from the chips on /tools/.
-  for (const f of TOOLS.functions) {
-    const groups = functionTree(f.id);
-    const list = groups.flatMap((g) => g.tree);
-    const count = list.reduce((n, s) => n + 1 + s.modes.length, 0);
-    const title = `${count} free tools for ${f.audience} | Devvy Studio`;
-    let description = `${count} free tools for ${f.audience}: ${f.blurb}. Private, open source, no signup: web, desktop and VS Code.`;
-    if (description.length > 158) description = `${count} free tools for ${f.audience}: ${f.blurb}. Private and open source.`;
+  // Teams and industries (studio/src/core/audiences.ts): /teams/, /industries/ and a page each.
+  for (const kind of ['team', 'industry'] as const) {
+    const list = AUDIENCES.filter((a) => a.kind === kind);
+    const path = hubPath(kind);
+    const title = kind === 'team' ? 'Tools for every team: engineering, marketing, HR, finance | Devvy Studio' : 'Private tools for every industry: healthcare, banking, legal | Devvy Studio';
+    const description = kind === 'team'
+      ? 'The jobs each team does every week, from offer letters to API tests, and the free Devvy tools that do them on your own computer. No signup.'
+      : 'Healthcare, banking, legal, retail and more: the jobs each industry does with files it cannot upload, and the free tools that do them on your computer.';
     out.push({
-      path: functionPath(f.id), kind: 'function', indexable: true, html: html(<FunctionPage id={f.id} />),
+      path, kind: 'hub', indexable: true, html: html(<AudienceHub kind={kind} list={list} />),
       head: head({
-        title, description, canonical: url(functionPath(f.id)),
+        title, description, canonical: url(path),
         jsonLd: [
-          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: functionHeading(f), description, url: url(functionPath(f.id)), isPartOf: { '@id': `${SITE.url}/#website` },
-            mainEntity: { '@type': 'ItemList', numberOfItems: list.length, itemListElement: list.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.screen.seoName, url: url(toolPath(s.screen.slug)) })) } },
-          breadcrumbs([['Devvy Studio', `${SITE.url}/`], ['Tools', url('/tools/')], [f.name, undefined]]),
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: title.replace(' | Devvy Studio', ''), description, url: url(path), isPartOf: { '@id': `${SITE.url}/#website` },
+            mainEntity: { '@type': 'ItemList', numberOfItems: list.length, itemListElement: list.map((a, i) => ({ '@type': 'ListItem', position: i + 1, name: a.name, url: url(audiencePath(a)) })) } },
+          breadcrumbs([['Devvy Studio', `${SITE.url}/`], [kind === 'team' ? 'Teams' : 'Industries', undefined]]),
         ],
       }),
     });
+    for (const a of list) out.push(audienceStatic(a));
   }
   for (const p of pages) {
     out.push({ path: toolPath(p.slug), kind: p.indexable ? 'tool' : 'alias', indexable: p.indexable, html: html(<ToolPage p={p} />), head: toolHead(p) });
   }
   out.push({ path: '/404.html', kind: '404', indexable: false, html: html(<NotFound />), head: head({ title: 'Page not found | Devvy Studio', description: 'This page does not exist. Browse all Devvy Studio tools or open the app.', noindex: true }) });
   return out;
+}
+
+/** "Send offer letters" → "send offer letters", but "API tests" stays as it is. */
+const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
+/** One team or industry page. */
+function audienceStatic(a: Audience): StaticPage {
+  const path = audiencePath(a);
+  const real = a.jobs.filter((j) => !j.planned);
+  const title = `Devvy for ${a.name}: private tools for ${a.audience} | Devvy Studio`;
+  let description = `${a.pain} Free tools for ${a.audience} that run on your computer.`;
+  if (description.length > 158) description = `Free, private tools for ${a.audience}: ${real.slice(0, 2).map((j) => lowerFirst(j.outcome)).join('; ')}. On your own computer.`;
+  if (description.length > 158) description = `Free, private tools for ${a.audience}, running on your own computer: web, desktop and VS Code. No signup.`;
+  const tools = screenTree((t) => inAudience(t, a)).flatMap((g) => g.tree);
+  return {
+    path, kind: 'audience', indexable: true, html: html(<AudiencePage a={a} />),
+    head: head({
+      title: title.length <= 70 ? title : `Devvy for ${a.name}: private tools | Devvy Studio`, description, canonical: url(path),
+      jsonLd: [
+        { '@context': 'https://schema.org', '@type': 'CollectionPage', name: `Devvy for ${a.name}`, description, url: url(path), isPartOf: { '@id': `${SITE.url}/#website` },
+          about: { '@type': 'Audience', audienceType: a.audience },
+          mainEntity: { '@type': 'ItemList', numberOfItems: tools.length, itemListElement: tools.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.screen.seoName, url: url(toolPath(s.screen.slug)) })) } },
+        breadcrumbs([['Devvy Studio', `${SITE.url}/`], [a.kind === 'team' ? 'Teams' : 'Industries', url(hubPath(a.kind))], [a.name, undefined]]),
+      ],
+    }),
+  };
 }
 
 /** Facts the build checks (titles unique, canonicals and links exist). */
@@ -256,7 +291,7 @@ export function llmsTexts(): { short: string; full: string } {
   const short = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.name} is a free, open-source (AGPL v3) toolkit of ${TOOLS_COUNT} developer and document tools: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Plans: Free (every tool, unlimited, free for life, no account), Pro for power users ($5/month: early access, priority support, automation), Enterprise for companies (custom tools, SSO, self-hosting).`,
+    `> ${SITE.name} is the tool platform for every team: a free, open-source (AGPL v3) set of ${TOOLS_COUNT} tools for engineering, marketing, sales, support, HR, finance, operations, legal, IT and data teams, and for industries from healthcare to logistics: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Plans: Free (every tool, unlimited, free for life, no account), Pro for power users ($5/month: early access, priority support, automation), Enterprise for companies (custom tools, SSO, self-hosting).`,
     '',
     'Every tool has a page at /tools/<slug>/ with how-to steps and an example, and opens in the app at ' + `${SITE.appUrl}/?tool=<slug>.`,
     '',
@@ -266,6 +301,7 @@ export function llmsTexts(): { short: string; full: string } {
     `- [AI in your editor](${u('/ai/')}): AI assistants in VS Code (Copilot agent mode), Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools over MCP, on the user's own computer; how to connect each and the safety model`,
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
+    `- [Teams](${u('/teams/')}) and [industries](${u('/industries/')}): the jobs each team or industry does, the tools that do them, and the tools still planned`,
     `- [Pricing](${u('/pricing/')}): Free, Pro and Enterprise, with a full plan comparison, pricing questions and one-time sponsorship (the Supporters wall)`,
     `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon) and VS Code extension`,
     `- [Enterprise](${u('/enterprise/')}): custom tools, org tool library, SSO, self-hosting; quote request form`,
@@ -281,9 +317,15 @@ export function llmsTexts(): { short: string; full: string } {
     '',
     ...TOOLS.categories.map((c) => `- [${categoryTools(c.id)}](${u(categoryPath(c.id))}): ${c.count} ${c.count === 1 ? 'tool' : 'tools'}`),
     '',
-    '## Tools by role',
+    '## Tools by team',
     '',
-    ...TOOLS.functions.map((f) => `- [${functionHeading(f)}](${u(functionPath(f.id))}): ${f.blurb}`),
+    `- [Every team](${u('/teams/')}): the jobs each team does, and the tools that do them`,
+    ...AUDIENCES.filter((a) => a.kind === 'team').map((a) => `- [Devvy for ${a.name}](${u(audiencePath(a))}): ${a.pain} Jobs: ${a.jobs.filter((j) => !j.planned).map((j) => lowerFirst(j.outcome)).join('; ')}.`),
+    '',
+    '## Tools by industry',
+    '',
+    `- [Every industry](${u('/industries/')})`,
+    ...AUDIENCES.filter((a) => a.kind === 'industry').map((a) => `- [Devvy for ${a.name}](${u(audiencePath(a))}): ${a.pain} Jobs: ${a.jobs.filter((j) => !j.planned).map((j) => lowerFirst(j.outcome)).join('; ')}.`),
     '',
     '## Optional',
     '',

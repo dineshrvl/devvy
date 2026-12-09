@@ -3,6 +3,7 @@ import { ArrowRight, CloudOff, Download, Globe, Heart, KeyRound, Monitor, Puzzle
 import { DOWNLOADS, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Hero } from './Hero';
+import { ForEveryTeam } from './Solutions';
 import { AiHomeSection } from './AiEditor';
 import { FeatureRow, featureById } from './Features';
 import { PlanGrid } from './Pricing';
@@ -44,7 +45,7 @@ function Privacy() {
   return (
     <Band inner="py-14 sm:py-16">
       <SectionHead as="h2" eyebrow="Private by design" title="Built so your data has nowhere to go" center className="max-w-3xl">
-        Developer tools see API keys, customer files and production data. With Devvy, none of it has to leave your computer.
+        Your teams’ tools see contracts, payslips, patient forms, customer files and API keys. With Devvy, none of it has to leave your computer.
       </SectionHead>
       <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PRIVACY.map(({ icon: I, title, body }) => (
@@ -59,6 +60,18 @@ function Privacy() {
         In the web app, most tools run inside your browser tab. The heavy ones (PDF, Office, media, OCR) send the file to our server
         to be processed and do not keep it. To keep every file on your computer, use the <a href="/download/" className="text-accent hover:underline">desktop app or the extension</a>.
       </p>
+    </Band>
+  );
+}
+
+/** Right after the hero: who Devvy is for, by team and by industry, each a way to its page. */
+function Teams() {
+  return (
+    <Band inner="py-14 sm:py-16">
+      <SectionHead as="h2" eyebrow="For every team" title="One platform, the jobs of every team" center className="max-w-3xl">
+        Pick your team for the jobs Devvy does for it today, the tools behind each one, and what is coming next.
+      </SectionHead>
+      <ForEveryTeam />
     </Band>
   );
 }
@@ -138,8 +151,8 @@ function FinalCta() {
     <section className="relative overflow-hidden border-t border-line">
       <div className="pointer-events-none absolute bottom-[-260px] left-1/2 h-[420px] w-[900px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" aria-hidden />
       <Container className="relative py-16 text-center sm:py-20">
-        <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Every tool is one click away</h2>
-        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">No account, no install. Open the app and search for the job you need done.</p>
+        <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Give every team the tools it needs</h2>
+        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">No account, no install. Open the app and search for the job you need done, or <a href="/contact/?topic=enterprise" className="text-accent hover:underline">talk to us</a> about rolling it out.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <a href={SITE.appUrl} className="btn-primary px-6 py-3 text-base">Open the app, no signup<ArrowRight size={17} /></a>
           <a href="/download/" className="btn-ghost px-6 py-3 text-base"><Download size={17} />Download</a>
@@ -149,11 +162,12 @@ function FinalCta() {
   );
 }
 
-/** The home page: what Devvy is, the AI-in-your-editor pitch, its best features, where it runs, pricing at a glance and the top questions. */
+/** The home page: what Devvy is, who it is for, the AI-in-your-editor pitch, its best features, where it runs, pricing at a glance and the top questions. */
 export function Home() {
   return (
     <>
       <Hero />
+      <Teams />
       <AiHomeSection />
       <Privacy />
       <Highlights />

@@ -1,0 +1,408 @@
+# Teams and industries
+
+Devvy is browsed three ways: by **category** (what a tool works on), by **team** (who it helps) and by **industry** (where it helps). Teams and industries are a layer on top of the catalogue: they never change a tool's category, id, URL or saved data, and a tool can be in many.
+
+Source of truth: [`studio/src/core/audiences.ts`](../studio/src/core/audiences.ts). It feeds:
+
+- the app's Home ("Browse by team", "Browse by industry"), web, desktop and VS Code Studio;
+- search: "hr", "hospital", "factory" find tools through team and industry names and job text, ranked below direct name matches;
+- the VS Code Tools view (`devvy.tools.groupBy`: `category` | `team` | `industry`, default `category`; the list-tree button in the view title);
+- the website: `/teams/`, `/industries/`, `/teams/<id>/`, `/industries/<id>/`, the "Solutions" menu, the sitemap and llms.txt (`website/scripts/tools.mjs` writes `website/src/data/audiences.json`).
+
+Each team or industry has an id, a name, a lucide icon, a one-line pain statement, an audience phrase ("HR and people teams"), search terms, and 4 to 8 **jobs to be done**: an outcome, the tool or mode ids that do it, and optionally a workflow template. A job with no tool yet is `planned: true` with a note: it shows as "Coming soon" with a "Request this tool" link. Healthcare, Banking & Finance, Legal services and Legal & Compliance are marked `sensitive` and get the stronger privacy line on the website.
+
+Engineering's sub-groups are the developer functions of [`functions.ts`](../studio/src/core/functions.ts): Backend & APIs, Frontend & web, DevOps & cloud, QA & testing, Data & analytics, Security & privacy. The old website pages by role (`/tools/for/<function>/`) redirect to the team pages (`ROLE_REDIRECTS`; prerendered redirect pages, `dist/_redirects` for Cloudflare Pages, and `redir` lines in `deploy/staging/Caddyfile`).
+
+## Teams
+
+### Engineering
+
+`engineering` · icon `CodeXml` · 105 screens · page `/teams/engineering/`
+
+> Small chores (formatting a payload, decoding a token, testing an endpoint) eat the day and pull you out of flow.
+
+Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & cloud (`#devops`), QA & testing (`#qa`), Data & analytics (`#data`), Security & privacy (`#security`).
+
+- **Format, validate and convert API payloads**: JSON Formatter (`json-tools`), JSON Studio (`json-explorer`), JSON Convert (`json-convert`), YAML & XML (`yaml-xml`); workflow template "Generate TypeScript types from JSON" (`json-typescript`)
+- **Send, save and test API requests without a cloud account**: API Client (`rest-api-tester`), gRPC Tester (`grpc-tester`), OpenAPI to Test Cases (`openapi-to-tests`), Mock API (`mock-api`)
+- **Decode and check tokens, hashes and encodings**: JWT (`jwt-tools`), Encode & Decode (`encoders`), Hash Generator (`hashing`); workflow template "Decode a JWT and check that it has not expired" (`jwt-expiry`)
+- **Ship front-end assets: minify code, compress images, make favicons**: HTML, CSS & JavaScript (`web-code`), Image Compressor (`image-compressor`), Image Generators: Favicon (`favicon-generator`), SVG Tools: Optimise (`svg-optimizer`)
+- **Run containers, cron jobs and scripts from one place**: Docker UI (`docker-ui`), Cron Helper (`cron-studio`), Shell Script Executor (`shell-executor`), Code Executor (`code-executor`); workflow template "SSH health check: alert when a disk is nearly full" (`ssh-health`)
+- **Generate realistic test data and diff the results**: Data Generator (`data-generator`), Mock Data (`mock-data`), Diff (`diff-tool`), Smart JSON Diff (`smart-json-diff`)
+- **Check a project’s dependencies for licences and known vulnerabilities**: planned. No dependency scanner yet. The "Check a GitHub project" workflow covers repository health only.
+
+### Product & Design
+
+`product-design` · icon `PenTool` · 31 screens · page `/teams/product-design/`
+
+> Design assets and product docs bounce between five web tools, each wanting an upload and an account.
+
+- **Build accessible colour palettes and check contrast**: Colour Palettes (`colour-palettes`), Colour Tools: Contrast checker (`contrast-checker`), Colour Palettes: Colour blindness check (`color-blindness-simulator`), Colour Picker (`colour-picker`)
+- **Turn screenshots into polished visuals for specs and launches**: Screenshot Studio (`screenshot-beautifier`), Mockups and Frames (`device-mockups`), Crop, Redact, Text and Watermark (`image-markup`)
+- **Sketch flows and diagrams as text that lives next to the spec**: Mermaid Diagram (`mermaid-studio`), Markdown Editor (`markdown-studio`)
+- **Prepare icons, SVGs and favicons for handoff**: SVG Tools (`svg-studio`), Image Generators: Favicon (`favicon-generator`), Image Generators: App icon set (`app-icon-generator`)
+- **Set type scales and spacing developers can copy**: Typography and Layout (`type-layout`), CSS Generators (`css-generators`), CSS Units and Layout (`css-units`)
+- **Record a walkthrough or a bug to show the team**: Recorders (`recorders`), Image Compare (`image-compare-view`)
+- **Open Figma or Sketch files offline**: planned. No Figma or Sketch file reader yet.
+
+### Marketing & Content
+
+`marketing` · icon `Megaphone` · 42 screens · page `/teams/marketing/`
+
+> Every post needs the right size, the right link and the right length, and the tools for each are scattered across ad-filled sites.
+
+- **Make post images and banners at each network’s exact size**: Social Images (`social-images`), Image Generators: Link preview image (`og-image-maker`), Resize and Rotate (`image-transformer`)
+- **Track campaigns with clean, tagged links and QR codes**: URL Tools: UTM builder (`utm-builder`), URL Tools: Remove tracking (`url-cleaner`), QR and Barcodes: QR code (`qr-generator`)
+- **Fit copy to the limit: count characters, split threads, check reading time**: Social Text: Character limits (`social-character-counter`), Social Text: Thread splitter (`thread-splitter`), Text Statistics: Word count (`word-counter`), Text Statistics: Reading time (`reading-time`)
+- **Compress and convert images so pages load fast**: Image Compressor (`image-compressor`), Image Converter (`image-converter`), Batch Images (`image-batch`); workflow template "Resize and compress images into a ZIP" (`images-zip`)
+- **Cut, caption and compress video for social**: Video Trim & Crop (`video-studio`), Video Tools (`video-tools`), Subtitles (`subtitle-tools`), Video Tools: Video to GIF (`video-to-gif`)
+- **Work out ad performance: CTR, CPC, CPM and ROAS**: Marketing Calculators (`marketing-calculators`)
+- **Send personalised letters and certificates from a spreadsheet**: Mail Merge (`mail-merge`)
+- **Schedule posts to social networks**: planned. Devvy does not post for you yet: there is no social scheduler.
+
+### Sales
+
+`sales` · icon `Handshake` · 19 screens · page `/teams/sales/`
+
+> Quotes, proposals and lead lists get rebuilt by hand for every deal.
+
+- **Send a branded quote or invoice as a PDF**: Business Documents (`business-documents`)
+- **Price a deal: margin, markup, discount and commission**: Business Calculators: Profit margin (`profit-margin`), Business Calculators: Markup (`markup-calculator`), Everyday Money: Discount (`discount-calculator`), Business Calculators: Commission (`commission-calculator`)
+- **Clean and de-duplicate a lead list before importing it**: CSV Tools: Clean (`csv-cleaner`), CSV Tools: Duplicates (`csv-duplicates`), Extract from Text: Email addresses (`extract-emails`); workflow template "Extract, de-duplicate and sort email addresses" (`emails-unique`)
+- **Get a contract signed and sent back as a PDF**: PDF Studio (`pdf-workspace`), Fill PDF Form (`pdf-form-filler`), Colour Key and Signature: Signature extractor (`signature-extractor`)
+- **Tailor a deck: merge, reorder and convert slides**: PowerPoint Tools (`powerpoint-tools`), Slide Organiser (`powerpoint-slides`), PowerPoint Convert (`powerpoint-convert`)
+- **Quote in the customer’s currency and time zone**: Currency Converter: Convert currency (`currency-converter`), Dates and Time: Time zones (`timezone-converter`)
+- **Share your contact details as a QR code**: QR and Barcodes: Contact QR code (`vcard-qr`)
+- **Sync deals and contacts with your CRM**: planned. No CRM connector (Salesforce, HubSpot) yet.
+
+### Customer Support
+
+`support` · icon `Headset` · 18 screens · page `/teams/support/`
+
+> Customers send screenshots, logs and odd files; you need to read them, redact them and reply fast.
+
+- **Annotate and redact screenshots before sharing them**: Crop, Redact, Text and Watermark (`image-markup`), Screenshot Studio (`screenshot-beautifier`)
+- **Remove personal data from text or a PDF before it goes into a ticket**: Clean and Replace: Redact private details (`text-redactor`), PDF Security and Size: Search and redact (`pdf-search-redact`)
+- **Open whatever a customer attached: archives, unknown files, Office documents**: Archives (ZIP, 7z, RAR, TAR) (`zip-tools`), File Inspector (`file-inspection`), Word Viewer (`word-viewer`), Excel Viewer (`excel-viewer`)
+- **Record a short screen video that shows the fix**: Recorders (`recorders`)
+- **Read a pasted log or JSON error**: JSON Studio (`json-explorer`), JSON Formatter (`json-tools`), Line Tools (`line-tools`)
+- **Answer customers across time zones**: Dates and Time: Time zones (`timezone-converter`), Clocks and Timers (`clocks`)
+- **Find patterns in a ticket export**: CSV Studio (`csv-grid`), CSV Chart (`csv-charts`), Excel Tools: Pivot (summarise) (`xlsx-pivot`)
+- **Keep a shared library of reply snippets**: planned. No snippets or canned-replies tool yet.
+
+### HR & People
+
+`hr` · icon `Users` · 13 screens · page `/teams/hr/`
+
+> Offer letters, payslips and ID documents are among the most sensitive files in a company, and they end up in random online converters.
+
+- **Send offer letters and certificates from one template and a spreadsheet**: Mail Merge (`mail-merge`), Word Tools (`word-tools`)
+- **Fill, sign and password-protect employee forms**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`), PDF Security and Size: Protect (`pdf-protect`)
+- **Redact CVs for blind screening**: PDF Security and Size: Search and redact (`pdf-search-redact`), Clean and Replace: Redact private details (`text-redactor`)
+- **Work out pay, notice periods and working days**: Everyday Money: Salary (`salary-calculator`), Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`), Dates and Time: Age (`age-calculator`)
+- **Schedule interviews across time zones**: Dates and Time: Time zones (`timezone-converter`), Clocks and Timers (`clocks`)
+- **Draw an org chart as text you can keep up to date**: Mermaid Diagram (`mermaid-studio`)
+- **Strip hidden author details before documents go out**: Word Tools: Remove personal metadata (`docx-remove-metadata`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`)
+- **Generate payslips from a payroll sheet**: planned. Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned.
+
+### Finance & Accounting
+
+`finance` · icon `Receipt` · 18 screens · page `/teams/finance/`
+
+> Month-end means retyping PDF statements, chasing formula errors and comparing two versions of the same workbook.
+
+- **Pull tables out of PDF statements into Excel**: PDF to Excel (`pdf-to-excel`), PDF OCR: Make searchable (`pdf-ocr`)
+- **Reconcile two exports and see every changed row**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`)
+- **Audit a workbook’s formulas, links and hidden sheets**: Excel Tools: List formulas, names, links and hidden parts (`xlsx-audit`), Office File Inspector (`office-inspector`)
+- **Summarise a ledger with pivots and charts**: SheetVue (`sheet-vue`), Excel Tools: Pivot (summarise) (`xlsx-pivot`), CSV Chart (`csv-charts`)
+- **Invoice with GST or VAT and a payment QR code**: Business Documents (`business-documents`), Everyday Money: VAT / sales tax (`vat-calculator`)
+- **Model loans, interest and returns**: Loans and Interest: Loan (`loan-calculator`), Loans and Interest: Compound interest (`compound-interest`), Loans and Interest: CAGR (`cagr-calculator`), Loans and Interest: ROI (`roi-calculator`)
+- **Write amounts in words and convert currencies**: Maths: Amount in words (`amount-in-words`), Currency Converter: Convert currency (`currency-converter`)
+- **Build depreciation schedules**: planned. No depreciation calculator (straight-line, declining balance) yet.
+
+### Operations & Supply chain
+
+`operations` · icon `Boxes` · 14 screens · page `/teams/operations/`
+
+> Labels, stock sheets and supplier paperwork are done by hand because the right small tool is missing.
+
+- **Print barcodes and GS1 labels for stock and shipments**: QR and Barcodes: Barcode (`barcode-generator`), QR and Barcodes: GS1 barcode (`gs1-barcode`), QR and Barcodes: EAN barcode (`ean-barcode`)
+- **Scan a barcode or QR code with the camera**: QR Scanner (`qr-reader`)
+- **Raise purchase orders and packing slips**: Business Documents (`business-documents`)
+- **Convert units and compare cost per unit**: Unit Converter: Any unit (`unit-converter`), Everyday Money: Unit price (`unit-price`), Unit Converter: Weight (`weight-converter`)
+- **Combine, clean and pivot stock and order sheets**: Excel Tools: Combine sheets into one (`xlsx-combine-sheets`), Excel Tools: Remove duplicate rows (`xlsx-remove-duplicates`), Excel Tools: Pivot (summarise) (`xlsx-pivot`), CSV Tools (`csv-tools`)
+- **Plan around working days and lead times**: Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`), Dates and Time: Date difference (`date-difference`)
+- **Automate a repeating file job without code**: Workflows (`workflows`); workflow template "Filter and sort CSV rows" (`csv-filter-sort`)
+- **Work out reorder points and safety stock**: planned. No inventory calculator yet.
+
+### Legal & Compliance
+
+`legal` · icon `Scale` · 20 screens · page `/teams/legal/` · sensitive
+
+> Privileged documents should never touch a stranger’s server, yet redacting, comparing and stamping them usually means an upload.
+
+- **Redact names, numbers and patterns from a PDF, for real**: PDF Security and Size: Search and redact (`pdf-search-redact`), PDF Studio (`pdf-workspace`)
+- **Compare two drafts of a contract**: Word Tools: Compare two documents (`docx-compare`), PDF Inspect: Compare (`pdf-compare`), Text Diff (`text-compare`)
+- **Clean a document before it goes out: changes, comments and metadata**: Word Tools: Accept or reject all changes (`docx-accept-changes`), Word Tools: Remove comments (`docx-remove-comments`), Word Tools: Remove personal metadata (`docx-remove-metadata`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`)
+- **Bates-number and stamp a production set**: PDF Page Layout: Bates numbering (`pdf-bates`), PDF Page Layout: Header and footer (`pdf-header-footer`), PDF Organise: Merge (`pdf-merge`)
+- **Sign with a certificate and verify signatures**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`)
+- **Prove a file has not changed since you sent it**: Hash Generator: File checksum (`file-hash`); workflow template "Hash a batch of files into a table" (`hash-files`)
+- **Count deadlines in calendar or working days**: Dates and Time: Add or subtract days (`add-days`), Dates and Time: Working days (`working-days`)
+- **Extract key dates and parties from a contract**: planned. No contract clause or date extractor yet.
+
+### IT & Admin
+
+`it-admin` · icon `Server` · 25 screens · page `/teams/it-admin/`
+
+> Admins juggle subnets, certificates, passwords and full disks, often on machines that cannot reach the internet.
+
+- **Plan subnets and convert IP ranges**: Network Calculators: Subnet (`subnet-calculator`), Network Calculators: Split CIDR (`cidr-splitter`), Network Calculators: Range to CIDR (`ip-range-to-cidr`), Network Calculators: IPv6 (`ipv6-calculator`)
+- **Generate strong passwords, SSH keys and 2FA secrets**: Password and Key Generators: Password (`password-generator`), Key and Secret Generators: SSH key (`ssh-key-generator`), TOTP Authenticator Codes (`totp`)
+- **Make a certificate for an internal service**: SSL Certificate Generator (`ssl-cert-generator`)
+- **Find what fills a disk and remove duplicate files**: Folder Analyzer (`folder-analysis`), File Inspector: Find duplicates (`duplicate-files`)
+- **Verify a download’s checksum**: Hash Generator: File checksum (`file-hash`)
+- **Run and schedule maintenance scripts**: Shell Script Executor (`shell-executor`), Cron Manager (`cron-manager`), Cron Helper (`cron-studio`); workflow template "SSH health check: alert when a disk is nearly full" (`ssh-health`)
+- **Share Wi-Fi access with a QR code**: QR and Barcodes: Wi-Fi QR code (`wifi-qr`)
+- **Bulk-create users for your directory**: planned. No Active Directory or Google Workspace import builder yet; CSV Tools can prepare the file.
+
+### Data & Analytics
+
+`data-analytics` · icon `ChartColumn` · 33 screens · page `/teams/data-analytics/`
+
+> Analysts spend more time cleaning and converting data than analysing it.
+
+- **Open a huge CSV and filter it on your laptop**: CSV Studio (`csv-grid`), CSV Tools (`csv-tools`); workflow template "Filter and sort CSV rows" (`csv-filter-sort`)
+- **Query databases and export the results**: Database Studio (`database-studio`), SQL (`sql-tools`)
+- **Chart a dataset in seconds**: CSV Chart (`csv-charts`), SheetVue (`sheet-vue`)
+- **Convert between CSV, JSON, Excel and SQL**: CSV Tools: CSV to JSON (`csv-to-json`), CSV Tools: JSON to CSV (`json-to-csv`), Excel Convert: Excel to CSV (`xlsx-to-csv`), JSON Convert (`json-convert`); workflow template "Clean a CSV file and convert it to JSON" (`csv-clean-json`)
+- **Describe a column: mean, median, spread and percentiles**: Statistics (`data-statistics`)
+- **Pull data from an API into a table**: API Client (`rest-api-tester`); workflow template "Fetch JSON from an API and save it as CSV" (`api-to-csv`)
+- **Compare two datasets row by row**: Data Compare (`data-compare`), JSON Compare (`json-compare`)
+- **Dashboards that refresh on a schedule**: planned. Workflows can already run on a schedule; a dashboard view of their results is planned.
+
+### Everyone
+
+`everyone` · icon `Sparkles` · 55 screens · page `/teams/everyone/`
+
+> Everyday file chores (shrinking a PDF, converting a photo, counting days) send people to ad-filled sites that keep a copy.
+
+- **Merge, split and compress PDFs**: PDF Organise: Merge (`pdf-merge`), PDF Organise: Split (`pdf-split`), PDF Security and Size: Compress (`pdf-compress`)
+- **Turn Word, Excel and PowerPoint files into PDFs**: PDF Convert: Word to PDF (`docx-to-pdf`), Excel Convert: Excel to PDF (`xlsx-to-pdf`), PDF Convert: PowerPoint to PDF (`pptx-to-pdf`), Office to PDF (batch) (`office-to-pdf-batch`)
+- **Shrink and convert photos, or remove the background**: Image Compressor (`image-compressor`), Image Converter (`image-converter`), Remove Background (`background-remover`)
+- **Open and make ZIP files**: Archives (ZIP, 7z, RAR, TAR) (`zip-tools`)
+- **Convert units, currencies and time zones**: Unit Converter: Any unit (`unit-converter`), Currency Converter: Convert currency (`currency-converter`), Dates and Time: Time zones (`timezone-converter`)
+- **Make a QR code for a link or the Wi-Fi**: QR and Barcodes: QR code (`qr-generator`), QR and Barcodes: Wi-Fi QR code (`wifi-qr`)
+- **Count words and clean up pasted text**: Text Statistics: Word count (`word-counter`), Clean and Replace: Clean text (`text-cleaner`), Case Converter (`case-converter`)
+- **Timers, pomodoro and a world clock**: Clocks and Timers (`clocks`)
+
+## Industries
+
+### Software & SaaS
+
+`software-saas` · icon `Cloud` · 48 screens · page `/industries/software-saas/`
+
+> Engineering, support and growth all need small tools, and none of them should put customer data into a third-party upload.
+
+- **Debug an API request end to end**: API Client (`rest-api-tester`), JWT (`jwt-tools`), JSON Studio (`json-explorer`)
+- **Stand up a mock API for a demo or a front end**: Mock API (`mock-api`), Data Generator (`data-generator`)
+- **Turn an OpenAPI spec into test cases**: OpenAPI to Test Cases (`openapi-to-tests`), Swagger Payload Builder (`swagger-payload-builder`)
+- **Make release assets: commit messages, social cards, screenshots**: Git Helpers: Commit message (`conventional-commit`), Image Generators: Link preview image (`og-image-maker`), Screenshot Studio (`screenshot-beautifier`)
+- **Answer tickets with redacted logs and screenshots**: Crop, Redact, Text and Watermark (`image-markup`), Clean and Replace: Redact private details (`text-redactor`)
+- **Track a signup funnel from an export**: CSV Chart (`csv-charts`), Marketing Calculators: Conversion rate (`conversion-rate`), Percentages and Ratios: Percentage change (`percentage-change`)
+- **Uptime checks and a status page**: planned. No uptime monitor yet; a scheduled workflow can call a health endpoint meanwhile.
+
+### Healthcare
+
+`healthcare` · icon `HeartPulse` · 13 screens · page `/industries/healthcare/` · sensitive
+
+> Patient information cannot go to free online converters, yet clinics still need to fill forms, scan records and share files.
+
+- **Redact patient details before a document is shared**: PDF Security and Size: Search and redact (`pdf-search-redact`), Clean and Replace: Redact private details (`text-redactor`), Crop, Redact, Text and Watermark (`image-markup`)
+- **Make scanned records searchable**: PDF OCR: Make searchable (`pdf-ocr`), PDF OCR: Extract text with OCR (`pdf-ocr-text`)
+- **Fill and sign intake and consent forms**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`)
+- **Remove hidden metadata and location from photos and files**: Photo Metadata: Remove metadata (`exif-remover`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`), Word Tools: Remove personal metadata (`docx-remove-metadata`)
+- **Encrypt a file before it is emailed**: File Encryption (`file-encryption`), PDF Security and Size: Protect (`pdf-protect`)
+- **Convert units and work out ages, BMI and intervals**: Unit Converter: Any unit (`unit-converter`), Dates and Time: Age (`age-calculator`), Body and Fitness: BMI (`bmi-calculator`), Dates and Time: Date difference (`date-difference`)
+- **Read HL7 and FHIR messages**: planned. No HL7 v2 viewer yet. FHIR resources are JSON and open in JSON Studio today.
+- **Open DICOM images**: planned. No DICOM viewer yet.
+
+### Manufacturing
+
+`manufacturing` · icon `Factory` · 10 screens · page `/industries/manufacturing/`
+
+> Shop-floor paperwork, labels and quality numbers live in spreadsheets, on PCs that are often offline.
+
+- **Print and scan barcodes and GS1 labels for parts and pallets**: QR and Barcodes: GS1 barcode (`gs1-barcode`), QR and Barcodes: Barcode (`barcode-generator`), QR and Barcodes: 2D barcode (`barcode-2d`), QR Scanner (`qr-reader`)
+- **Convert engineering units: torque, pressure, length**: Unit Converter: Any unit (`unit-converter`), Unit Converter: Length (`length-converter`)
+- **Check a batch: mean, standard deviation, percentiles**: Statistics: Summary statistics (`statistics-calculator`), Statistics: Standard deviation (`standard-deviation`), Statistics: Percentiles (`percentile-calculator`)
+- **Chart line output and defects from a CSV**: CSV Chart (`csv-charts`), SheetVue (`sheet-vue`)
+- **Mark up and caption photos of defects**: Crop, Redact, Text and Watermark (`image-markup`), Caption and Metadata: Add caption (`add-caption`)
+- **Stamp revision and date on work instructions**: PDF Page Layout: Header and footer (`pdf-header-footer`), PDF Page Layout: Watermark (`pdf-watermark`), PDF Page Layout: Date stamp (`pdf-add-date`)
+- **SPC control charts (X-bar and R)**: planned. No control-chart tool yet; Statistics and CSV Chart cover the basics.
+- **View CAD files (STEP, DXF)**: planned. No CAD viewer yet.
+
+### Retail & E-commerce
+
+`retail-ecommerce` · icon `ShoppingCart` · 13 screens · page `/industries/retail-ecommerce/`
+
+> Product photos, price changes and feeds pile up, and each goes through a different paid app.
+
+- **Product photos: remove the background, resize and compress in bulk**: Remove Background (`background-remover`), Batch Images (`image-batch`), Image Compressor (`image-compressor`)
+- **Price products: margin, markup, discounts and VAT**: Business Calculators: Profit margin (`profit-margin`), Business Calculators: Markup (`markup-calculator`), Everyday Money: Discount (`discount-calculator`), Everyday Money: VAT / sales tax (`vat-calculator`)
+- **Make EAN and UPC barcodes**: QR and Barcodes: EAN barcode (`ean-barcode`), QR and Barcodes: UPC barcode (`upc-barcode`)
+- **Clean a product feed before you upload it**: CSV Tools: Clean (`csv-cleaner`), CSV Tools: Duplicates (`csv-duplicates`), CSV Tools: Validate (`csv-validator`)
+- **Measure campaigns: ROAS, conversion rate and tagged links**: Marketing Calculators: ROAS (`roas-calculator`), Marketing Calculators: Conversion rate (`conversion-rate`), URL Tools: UTM builder (`utm-builder`)
+- **Post images sized for each social network**: Social Images (`social-images`)
+- **Invoices, receipts and packing slips**: Business Documents (`business-documents`)
+- **Validate a Shopify or Google Merchant feed**: planned. CSV Tools checks the structure; a validator with each marketplace’s rules is planned.
+
+### Logistics
+
+`logistics` · icon `Truck` · 10 screens · page `/industries/logistics/`
+
+> Shipments run on labels, time zones and spreadsheets passed between carriers.
+
+- **Make SSCC and GS1-128 shipping labels**: QR and Barcodes: GS1 barcode (`gs1-barcode`), QR and Barcodes: Barcode (`barcode-generator`)
+- **Scan labels with a camera**: QR Scanner (`qr-reader`)
+- **Convert weights, volumes and distances**: Unit Converter: Weight (`weight-converter`), Unit Converter: Volume (`volume-converter`), Unit Converter: Length (`length-converter`)
+- **Work out transit days and delivery dates across time zones**: Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`), Dates and Time: Time zones (`timezone-converter`)
+- **Print packing slips and address labels from a list**: Business Documents (`business-documents`), Mail Merge (`mail-merge`)
+- **Estimate fuel costs for a route**: Everyday Money: Fuel cost (`fuel-cost-calculator`)
+- **Merge and clean carrier rate sheets**: Excel Tools (`excel-tools`), CSV Tools (`csv-tools`)
+- **Volumetric weight and pallet load calculator**: planned. No volumetric or pallet calculator yet.
+
+### Banking & Finance
+
+`banking-finance` · icon `Landmark` · 9 screens · page `/industries/banking-finance/` · sensitive
+
+> Client statements and models are confidential, and auditors ask where every file went.
+
+- **Loan, EMI and mortgage schedules**: Loans and Interest: Loan (`loan-calculator`), Loans and Interest: EMI (`emi-calculator`), Loans and Interest: Mortgage (`mortgage-calculator`)
+- **Compound interest, CAGR, SIP and inflation**: Loans and Interest: Compound interest (`compound-interest`), Loans and Interest: CAGR (`cagr-calculator`), Loans and Interest: SIP (`sip-calculator`), Loans and Interest: Inflation (`inflation-calculator`)
+- **Turn PDF statements into spreadsheets**: PDF to Excel (`pdf-to-excel`)
+- **Reconcile two exports**: Data Compare (`data-compare`), Excel Tools: Compare two workbooks (`xlsx-compare`)
+- **Sign, verify and password-protect documents**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`), PDF Security and Size: Protect (`pdf-protect`)
+- **Encrypt files and check their hashes**: File Encryption (`file-encryption`), Hash Generator: File checksum (`file-hash`)
+- **Convert currencies**: Currency Converter: Convert currency (`currency-converter`)
+- **Validate IBAN, SWIFT/BIC and card numbers**: planned. No account or card number validator yet.
+
+### Education
+
+`education` · icon `GraduationCap` · 11 screens · page `/industries/education/`
+
+> Teachers make worksheets, certificates and grades on school laptops that block installs and uploads.
+
+- **Write papers and worksheets in LaTeX or Markdown**: LaTeX Editor (`latex-studio`), Markdown Editor (`markdown-studio`)
+- **Print certificates for a whole class**: Mail Merge (`mail-merge`)
+- **Work out grades and weighted averages**: Percentages and Ratios: Weighted average (`weighted-average`), Percentages and Ratios: Percentage (`percentage-calculator`)
+- **Maths helpers: fractions, quadratics, primes**: Maths: Fractions (`fraction-calculator`), Maths: Quadratic equation (`quadratic-solver`), Maths: Prime check (`prime-checker`), Scientific Calculator (`calculator`)
+- **Pick a random student or roll dice**: Random: Pick from a list (`random-picker`), Random: Dice (`dice-roller`)
+- **Classroom timers and pomodoro**: Clocks and Timers (`clocks`)
+- **Record a lesson and add subtitles**: Recorders (`recorders`), Subtitles (`subtitle-tools`)
+- **Quizzes and flashcards**: planned. No quiz or flashcard maker yet.
+
+### Media & Creators
+
+`media-creators` · icon `Clapperboard` · 14 screens · page `/industries/media-creators/`
+
+> Creators pay for five subscriptions to trim, convert, caption and resize, and upload raw footage to each.
+
+- **Trim, compress and convert video**: Video Trim & Crop (`video-studio`), Video Tools (`video-tools`)
+- **Burn in or convert subtitles**: Subtitles (`subtitle-tools`)
+- **Cut and clean up audio**: Audio Cutter (`audio-studio`), Audio Editor (`audio-edit`), Audio Editor: Normalise (`normalize-audio`)
+- **Thumbnails and post images at each platform’s size**: Social Images (`social-images`), Video Tools: Thumbnails (`video-thumbnails`)
+- **Record your screen and webcam**: Recorders (`recorders`)
+- **Tag music and podcast files**: Audio Tag Editor (`audio-tag-editor`)
+- **Make GIFs from clips**: Video Tools: Video to GIF (`video-to-gif`), GIF Maker (`gif-tools`)
+- **Transcribe audio to text**: planned. No speech-to-text yet.
+
+### Real estate
+
+`real-estate` · icon `House` · 10 screens · page `/industries/real-estate/`
+
+> Listings, contracts and ID documents move between agents, buyers and lenders as email attachments.
+
+- **Mortgage and loan repayments for a buyer**: Loans and Interest: Mortgage (`mortgage-calculator`), Loans and Interest: Loan (`loan-calculator`)
+- **Convert areas: square feet, square metres, acres**: Unit Converter: Area (`area-converter`)
+- **Listing photos: resize, compress and remove location data**: Batch Images (`image-batch`), Photo Metadata: Remove metadata (`exif-remover`)
+- **Fill and sign offers and leases**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`)
+- **Merge disclosures into one PDF small enough to email**: PDF Organise: Merge (`pdf-merge`), PDF Security and Size: Compress (`pdf-compress`)
+- **A QR code on the sign that opens the listing**: QR and Barcodes: QR code (`qr-generator`)
+- **Rental yield and cap rate**: planned. ROI Calculator covers simple returns; a property calculator is planned.
+- **Measure a floor plan**: planned. No floor-plan measuring tool yet.
+
+### Legal services
+
+`legal-services` · icon `Gavel` · 10 screens · page `/industries/legal-services/` · sensitive
+
+> Client confidentiality rules out online PDF tools, yet every matter needs redaction, comparison and numbering.
+
+- **Bates-number a production**: PDF Page Layout: Bates numbering (`pdf-bates`), PDF Organise: Merge (`pdf-merge`)
+- **Redact privileged text from PDFs**: PDF Security and Size: Search and redact (`pdf-search-redact`)
+- **Compare drafts**: Word Tools: Compare two documents (`docx-compare`), PDF Inspect: Compare (`pdf-compare`)
+- **Make scanned exhibits searchable**: PDF OCR: Make searchable (`pdf-ocr`)
+- **Strip changes, comments and metadata before documents go out**: Word Tools: Accept or reject all changes (`docx-accept-changes`), Word Tools: Remove personal metadata (`docx-remove-metadata`), PDF Security and Size: Remove metadata (`pdf-remove-metadata`)
+- **Sign and verify with certificates**: PDF Security and Size: Sign with certificate (`pdf-sign-certificate`), PDF Security and Size: Verify signatures (`pdf-verify-signatures`)
+- **Fill engagement letters from a client list**: Mail Merge (`mail-merge`)
+- **Track time and bill it**: planned. Business Documents makes the invoice; a time tracker is planned.
+
+### Government & Non-profit
+
+`government-nonprofit` · icon `Building` · 13 screens · page `/industries/government-nonprofit/`
+
+> Public bodies and charities handle sensitive records on tight budgets and locked-down PCs.
+
+- **Redact records before a freedom-of-information release**: PDF Security and Size: Search and redact (`pdf-search-redact`), Clean and Replace: Redact private details (`text-redactor`)
+- **Check colour contrast for accessibility**: Colour Tools: Contrast checker (`contrast-checker`), Colour Palettes: Colour blindness check (`color-blindness-simulator`)
+- **Make scanned archives searchable**: PDF OCR: Make searchable (`pdf-ocr`)
+- **Thank-you letters and donation receipts from a spreadsheet**: Mail Merge (`mail-merge`), Business Documents (`business-documents`)
+- **Fill and sign forms**: Fill PDF Form (`pdf-form-filler`), PDF Studio (`pdf-workspace`)
+- **Report numbers with charts**: CSV Chart (`csv-charts`), SheetVue (`sheet-vue`)
+- **Encrypt files before sharing them**: File Encryption (`file-encryption`)
+- **Check that a PDF is accessible (tags, reading order)**: planned. No accessible-PDF checker yet.
+
+## The gap list
+
+Jobs no tool does yet (`planned: true`). Each is "Coming soon" in the app and on the website, with a "Request this tool" link.
+
+| Team or industry | Job | Note |
+| --- | --- | --- |
+| Engineering | Check a project’s dependencies for licences and known vulnerabilities | No dependency scanner yet. The "Check a GitHub project" workflow covers repository health only. |
+| Product & Design | Open Figma or Sketch files offline | No Figma or Sketch file reader yet. |
+| Marketing & Content | Schedule posts to social networks | Devvy does not post for you yet: there is no social scheduler. |
+| Sales | Sync deals and contacts with your CRM | No CRM connector (Salesforce, HubSpot) yet. |
+| Customer Support | Keep a shared library of reply snippets | No snippets or canned-replies tool yet. |
+| HR & People | Generate payslips from a payroll sheet | Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned. |
+| Finance & Accounting | Build depreciation schedules | No depreciation calculator (straight-line, declining balance) yet. |
+| Operations & Supply chain | Work out reorder points and safety stock | No inventory calculator yet. |
+| Legal & Compliance | Extract key dates and parties from a contract | No contract clause or date extractor yet. |
+| IT & Admin | Bulk-create users for your directory | No Active Directory or Google Workspace import builder yet; CSV Tools can prepare the file. |
+| Data & Analytics | Dashboards that refresh on a schedule | Workflows can already run on a schedule; a dashboard view of their results is planned. |
+| Software & SaaS | Uptime checks and a status page | No uptime monitor yet; a scheduled workflow can call a health endpoint meanwhile. |
+| Healthcare | Read HL7 and FHIR messages | No HL7 v2 viewer yet. FHIR resources are JSON and open in JSON Studio today. |
+| Healthcare | Open DICOM images | No DICOM viewer yet. |
+| Manufacturing | SPC control charts (X-bar and R) | No control-chart tool yet; Statistics and CSV Chart cover the basics. |
+| Manufacturing | View CAD files (STEP, DXF) | No CAD viewer yet. |
+| Retail & E-commerce | Validate a Shopify or Google Merchant feed | CSV Tools checks the structure; a validator with each marketplace’s rules is planned. |
+| Logistics | Volumetric weight and pallet load calculator | No volumetric or pallet calculator yet. |
+| Banking & Finance | Validate IBAN, SWIFT/BIC and card numbers | No account or card number validator yet. |
+| Education | Quizzes and flashcards | No quiz or flashcard maker yet. |
+| Media & Creators | Transcribe audio to text | No speech-to-text yet. |
+| Real estate | Rental yield and cap rate | ROI Calculator covers simple returns; a property calculator is planned. |
+| Real estate | Measure a floor plan | No floor-plan measuring tool yet. |
+| Legal services | Track time and bill it | Business Documents makes the invoice; a time tracker is planned. |
+| Government & Non-profit | Check that a PDF is accessible (tags, reading order) | No accessible-PDF checker yet. |
+
+## Mapping a new tool
+
+A new screen gets its teams and industries automatically; check them, then tune:
+
+1. **Category defaults** (`TEAM_BY_CATEGORY`, `INDUSTRY_BY_CATEGORY`): every screen in a category gets these. Keep them honest: a default should be true for nearly every tool in the category.
+2. **Keyword rules** (`TEAM_KEYWORDS`, `INDUSTRY_KEYWORDS`): whole words in the screen's name, id or mode ids (`barcode`, `mortgage`, `redact`…).
+3. **Overrides**: `EXTRA[id]` adds teams or industries; `ONLY[id]` replaces everything above.
+4. **Jobs**: if the tool does a job a team or industry has, add its id (or the mode's id) to that job's `tools`, best first. A tool named in a job is always in that audience. If it fills a planned job, remove `planned` and the note.
+5. **Engineering** follows `functions.ts`: give the tool a developer function there (category default, `KEYWORDS`, `EXTRA` or `ONLY`) and it appears in Engineering under that sub-group.
+
+Then run `npx vitest run src/core/audiences.test.ts` in `studio/` (job ids must be real screens or modes, not aliases; workflow templates must exist; every team and industry keeps at least 5 real tools in its jobs; search keeps its existing top results), `node scripts/tools.mjs` in `website/` to refresh the site data, and regenerate this page (the lists above follow `audiences.ts`).
+
+Map honestly: list a tool under a job only if it does that job today. When nothing does, add the job as planned with a short note rather than stretching a tool to fit.

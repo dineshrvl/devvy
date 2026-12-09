@@ -6,6 +6,7 @@ import { useStore } from '~/state/store';
 import { Button, Icon, Kbd } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { Logo } from './Shell';
+import { AudienceChips, AudienceView } from './Audiences';
 
 const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0));
 const catOf = (t: Tool) => CATEGORIES.find((c) => c.id === t.category);
@@ -24,6 +25,8 @@ export function Home() {
   const quick = [...new Set([...s.favorites, ...s.recents])].map((x) => findEntry(x)).filter((e): e is Entry => !!e && isListed(e.tool)).slice(0, 8);
   const toggle = (f: FunctionId) => s.set({ focus: focus.includes(f) ? focus.filter((x) => x !== f) : [...focus, f], focusAsked: true });
   const firstRun = !s.focusAsked && !focus.length;
+  // Browse by team or industry: a view on top of Home, not a filter (search and "All tools" are unchanged).
+  const [audience, setAudience] = useState<string | null>(null);
 
   return (
     <div className="h-full overflow-auto bg-panel scroll-thin">
@@ -59,6 +62,9 @@ export function Home() {
             ))}
           </div>
         )}
+
+        <AudienceChips tools={tools} picked={audience} onPick={setAudience} />
+        {audience && <AudienceView id={audience} tools={tools} onClose={() => setAudience(null)} />}
 
         {focus.length > 0 && (<>
           <div className="mb-2 mt-7 flex items-baseline gap-2">
