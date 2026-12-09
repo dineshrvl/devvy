@@ -355,7 +355,7 @@ export function runNetem(ctx: RunContext): Output {
       { label: 'Added round-trip delay', value: `${sig(x.delayMs * onePath)} ms`, hint: dir === 'both' ? 'Delay is added in both directions' : 'Delay is added in one direction only: the RTT grows by the one-way delay' },
       { label: 'Delay range', value: x.jitterMs ? `about ${sig(Math.max(0, x.delayMs - 2 * x.jitterMs))} to ${sig(x.delayMs + 2 * x.jitterMs)} ms (±2σ, ${x.dist})` : 'Fixed' },
       { label: 'netem queue limit', value: `${x.limit} packets`, hint: 'netem holds delayed packets in its queue; the default 1000 drops packets once rate × delay needs more. Worked out from the line rate.' },
-      ...(x.jitterMs && !x.reorder ? [{ label: 'Reordering', value: 'Jitter reorders packets in netem', hint: 'Since Linux 3.x, jitter without "rate" lets packets overtake each other. Add a rate, or use a pfifo child qdisc, to keep order.' }] : []),
+      ...(x.jitterMs && !x.reorder ? [{ label: 'Reordering', value: 'Jitter reorders packets in netem', hint: 'netem sends each packet at its own delayed time, so with jitter a later packet can overtake an earlier one (tc-netem(8)). To keep order, add a pfifo child: tc qdisc add dev <dev> parent <netem handle>:1 pfifo limit <n>.' }] : []),
       { label: 'Loss', value: x.loss ? `${x.loss} %${x.lossCorr ? `, ${x.lossCorr} % correlated` : ''}` : 'None' },
     ], false) },
   ] };
