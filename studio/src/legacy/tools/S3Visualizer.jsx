@@ -4,7 +4,7 @@ import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
   Badge, Button, ConnectionsButton, Empty, Handle, Icon, IconButton, MissingVars, NotConnected, BackendOffline, Note, PaneHead, Panel, PanelGroup,
-  Segmented, Select, TextInput, Toolbar, cn, copyText, download, errorText, formatBytes, isUnreachable, readOnlyEditorOptions, useVars, BACKEND_URL,
+  Segmented, Select, TextInput, Toolbar, cn, copyText, download, errorText, formatBytes, isUnreachable, readOnlyEditorOptions, useVars, backendBase,
 } from '@/kit';
 import { CONNECTION_KEYS, resolveConnection, useConnections } from '@/lib/connections';
 import { ConfirmProvider, Modal, SortHead, Spinner, rowCls, tdCls, thCls, useConfirm } from '@/devops/ui';
@@ -32,7 +32,7 @@ async function readError(e) {
  */
 let uploadRouteCheck = null;
 function checkUploadRoute() {
-  uploadRouteCheck ??= fetch(`${BACKEND_URL}/openapi.json`, { signal: AbortSignal.timeout(4000) })
+  uploadRouteCheck ??= fetch(`${backendBase()}/openapi.json`, { signal: AbortSignal.timeout(4000) })
     .then((r) => r.json()).then(s3RouteProblem)
     .catch(() => { uploadRouteCheck = null; return null; });
   return uploadRouteCheck;

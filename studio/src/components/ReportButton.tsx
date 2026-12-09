@@ -2,11 +2,12 @@
  * "Report this" on an error a tool shows: opens a new GitHub issue in the browser, filled in with
  * the tool, the version, where the app runs and the error (platform/report.ts). Nothing is sent.
  */
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { Button, Icon } from './ui';
 import { hostConfig, inHost, openExternal } from '~/platform/host';
 import { APP_VERSION } from '~/platform/version';
 import { reportUrl, type ReportWhere } from '~/platform/report';
+import { noteToolError } from '~/platform/toolErrors';
 
 interface ReportTool { id: string; name: string }
 const ToolContext = createContext<ReportTool | null>(null);
@@ -41,15 +42,21 @@ export function reportWhere(): ReportWhere {
   return { kind: 'web', os };
 }
 
-/** The link "Report this" opens, for an error shown in `tool` (or the tool on screen). */
-export function reportLink(error: string, tool?: ReportTool | null): string {
+/**
+ * The link "Report this" opens, for an error shown in `tool` (or the tool on screen). With `extra`
+ * (from "Report an issue"): the user's message, and whether a screenshot waits on the clipboard.
+ */
+export function reportLink(error: string, tool?: ReportTool | null, extra?: { message?: string; screenshot?: boolean }): string {
   const ext = inHost() ? hostConfig()?.editor?.extension : undefined;
-  return reportUrl({ toolId: tool?.id, toolName: tool?.name, error, version: ext ? `${APP_VERSION} (extension ${ext})` : APP_VERSION, where: reportWhere() });
+  return reportUrl({ toolId: tool?.id, toolName: tool?.name, error, ...extra, version: ext ? `${APP_VERSION} (extension ${ext})` : APP_VERSION, where: reportWhere() });
 }
 
 export function ReportButton({ error, tool, className }: { error: string; tool?: ReportTool; className?: string }) {
   const onScreen = useContext(ToolContext);
   const t = tool ?? onScreen;
+  // Kept for "Report an issue" (by the screen's id: a mode's error belongs to its screen).
+  const errorOf = onScreen?.id ?? t?.id;
+  useEffect(() => { noteToolError(errorOf, error); }, [errorOf, error]);
   return (
     <Button variant="ghost" className={className}
       title="Opens a new GitHub issue in your browser with this error filled in (no inputs or files). You check it before you submit; nothing is sent until then."

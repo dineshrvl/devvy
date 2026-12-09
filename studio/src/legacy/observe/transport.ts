@@ -4,7 +4,7 @@
  * headers, which these services rarely do, so requests go through the local backend's proxy
  * (POST /api/studio/http/send) when it is running and straight from the browser otherwise.
  */
-import { BACKEND_URL } from '@/lib/http';
+import { backendBase } from '@/lib/http';
 
 export interface HttpReq {
   method?: string; url: string; headers?: Record<string, string>; body?: string;
@@ -115,7 +115,7 @@ export async function send(req: HttpReq, t: Transport = {}): Promise<HttpRes> {
   const f = t.fetch ?? ((input: string, init?: RequestInit) => fetch(input, init));
   if (!/^https?:\/\//i.test(req.url)) throw new EndpointError('config', 'The endpoint URL must start with http:// or https://.', req.url);
   if ((t.mode ?? 'auto') !== 'browser') {
-    const r = await viaBackend(req, f, t.backendUrl ?? String(BACKEND_URL));
+    const r = await viaBackend(req, f, t.backendUrl ?? backendBase());
     if (r) return r;
     if (t.mode === 'backend') throw new EndpointError('unreachable', 'The Devvy backend is not running.', req.url, { via: 'backend' });
   }

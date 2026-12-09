@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { CATEGORIES, type Mode, type Tool } from '~/core/types';
 import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
@@ -6,6 +7,11 @@ import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
 import { isSingleToolView, isToolView, request } from '~/platform/host';
 import { ReportToolProvider } from '~/components/ReportButton';
+import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
+
+// The last error each tool showed, for "Report an issue": toasts and uncaught errors count too.
+captureToolErrors(toast);
+const ReportIssueDialog = lazy(() => import('~/components/ReportIssueDialog'));
 
 const NarrowHeader = createContext(false);
 /** True while the tool's header is narrow (a narrow editor tab or window): its actions should take less room. */
@@ -17,6 +23,9 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
   /** The mode on screen, for the help panel. */
   mode?: Mode; onPickMode?: (id: string) => void; active?: boolean }) {
   const [help, setHelp] = useState(false);
+  const [report, setReport] = useState(false);
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (active) setToolOnScreen(tool.id); }, [active, tool.id]);
   const licence = useLicence((s) => s.status);
   const pro = needsPro(licence?.policy, tool, mode);
   useEffect(() => {
@@ -70,7 +79,13 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
             onClick={() => set({ fullscreen: !fullscreen })} />}
         </div>
       </header>
-      <div className="min-h-0 flex-1">{children}</div>
+      <div ref={area} className="min-h-0 flex-1">{children}</div>
+      {/* Its own row under the tool, so it never covers the tool's controls; not in print. */}
+      <div data-report-link className="flex h-5 shrink-0 items-center justify-end overflow-hidden px-2 print:hidden">
+        <button type="button" onClick={() => setReport(true)} title="Tell us what went wrong in this tool. Opens a GitHub issue for you to check; nothing is sent automatically."
+          className="truncate rounded px-1 text-[10.5px] leading-4 text-fg-subtle hover:text-fg hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent">Report an issue</button>
+      </div>
+      {report && <Suspense fallback={null}><ReportIssueDialog tool={{ id: tool.id, name: tool.name }} area={area} open={report} onOpenChange={setReport} /></Suspense>}
       <HelpPanel tool={tool} mode={mode} open={help} onOpenChange={setHelp} onPickMode={onPickMode} />
     </div>
     </ReportToolProvider>

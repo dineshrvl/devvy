@@ -12,12 +12,13 @@ import { useSecretStatus } from '~/state/useSecretStatus';
 import { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls } from '~/components/ui';
 import { PaneHead, Handle } from '~/workbench/Workbench';
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
-import { BACKEND_URL } from '@/lib/http';
+import { backendBase } from '@/lib/http';
 import { KEEP_SECRETS_KEY, SECRET_KEY, type LegacyTab } from './tabState';
 import { ReportButton } from '~/components/ReportButton';
+import { noteToolError } from '~/platform/toolErrors';
 
 export { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
-export { cn, copyText, download, downloadText, formatBytes, BACKEND_URL };
+export { cn, copyText, download, downloadText, formatBytes, backendBase };
 export { Panel, PanelGroup } from '~/components/panels';
 
 /* ----------------------------------------------------------------------------------------- */
@@ -91,6 +92,8 @@ export function Note({ tone = 'muted', icon, children, className }: { tone?: 'mu
     info: 'border-info/30 bg-info/10 text-info', ok: 'border-ok/30 bg-ok/10 text-ok',
   };
   const icons = { muted: 'Info', warn: 'TriangleAlert', danger: 'CircleAlert', info: 'Info', ok: 'CircleCheck' };
+  // An error shown as text: kept (redacted) for "Report an issue" on this tool.
+  useEffect(() => { if (tone === 'danger' && typeof children === 'string') noteToolError(undefined, children); }, [tone, children]);
   return (
     <div className={cn('flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs', tones[tone], className)}>
       <Icon name={icon ?? icons[tone]} size={13} className="mt-0.5 shrink-0" />
@@ -292,13 +295,13 @@ export function useBackend() {
   const alive = useRef(true);
   const check = useCallback(async () => {
     try {
-      const r = await fetch(`${BACKEND_URL}/api/`, { signal: AbortSignal.timeout(2500) });
+      const r = await fetch(`${backendBase()}/api/`, { signal: AbortSignal.timeout(2500) });
       if (alive.current) setUp(r.ok);
       return r.ok;
     } catch { if (alive.current) setUp(false); return false; }
   }, []);
   useEffect(() => { alive.current = true; void check(); return () => { alive.current = false; }; }, [check]);
-  return useMemo(() => ({ up, check, url: BACKEND_URL }), [up, check]);
+  return useMemo(() => ({ up, check, url: backendBase() }), [up, check]);
 }
 
 /**
@@ -338,7 +341,7 @@ export function BackendOffline({ onRetry, feature }: { onRetry?: () => void; fea
   return (
     <NotConnected icon="ServerOff" title="The Devvy backend is not running" onRetry={onRetry}
       action={<ReportButton error={`The Devvy backend is not running (${feature} needs it).`} />}
-      steps={[<>Start the desktop app's backend service (it listens on <code className="font-mono">{BACKEND_URL}</code>).</>, 'Then choose Try again.']}>
+      steps={[<>Start the desktop app's backend service (it listens on <code className="font-mono">{backendBase()}</code>).</>, 'Then choose Try again.']}>
       {feature} runs through the local backend service.
     </NotConnected>
   );

@@ -164,7 +164,15 @@ the top bar, and turn on **Use secret variables** in **Workflow settings**. See
 
 ## Report a bug
 
-Thank you for taking the time. Open an issue on
+Thank you for taking the time. The quickest way: **Report an issue**, at the bottom right of every
+tool. Say what went wrong, and tick **Include error details** (the last error the tool showed, with
+paths, addresses and keys taken out) or **Include a screenshot of this tool**. It opens a new GitHub
+issue in your browser with the tool, the version and where Devvy runs filled in; nothing is sent
+until you submit it there. A screenshot cannot travel in a link, so it is copied to your clipboard:
+paste it into the issue with Ctrl+V (Cmd+V on a Mac), or use **Save image** and drag the file in.
+Screenshots can show your data, so look at it before you submit.
+
+You can also open an issue on
 [GitHub](https://github.com/dineshrvl/devvy/issues), or email
 [admin@thedevvy.com](mailto:admin@thedevvy.com) if you would rather not post publicly.
 

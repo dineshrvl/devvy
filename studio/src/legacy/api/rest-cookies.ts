@@ -3,7 +3,7 @@
  * environment); this file is the client for it and the pure helpers the Cookies manager uses.
  * Cookie values are credentials: nothing here writes them to localStorage or anywhere else.
  */
-import { BACKEND_URL } from '@/lib/http';
+import { backendBase } from '@/lib/http';
 
 /** A cookie as the jar holds it. `expires` is an ISO date-time, or null for a session cookie. */
 export interface StoredCookie {
@@ -66,7 +66,7 @@ async function call(method: string, path: string, query?: Record<string, string 
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) qs.set(k, v);
   const q = qs.toString();
-  const url = `${BACKEND_URL}${path}${q ? `?${q}` : ''}`;
+  const url = `${backendBase()}${path}${q ? `?${q}` : ''}`;
   let res: Response;
   try {
     res = await fetch(url, { method, signal: AbortSignal.timeout(8000), ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });

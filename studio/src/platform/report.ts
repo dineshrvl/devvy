@@ -25,8 +25,12 @@ export type ReportWhere =
 export interface ReportInput {
   toolId?: string;
   toolName?: string;
-  /** The error as the tool showed it. Redacted here. */
-  error: string;
+  /** The error as the tool showed it. Redacted here. Empty or left out: no error details. */
+  error?: string;
+  /** What the user wrote ("Report an issue"). Sent as they wrote it: they read it again on GitHub before submitting. */
+  message?: string;
+  /** A screenshot is on the clipboard for the user to paste: the issue says where. */
+  screenshot?: boolean;
   /** The Devvy version (the app's or the extension's). */
   version: string;
   where: ReportWhere;
@@ -87,24 +91,26 @@ const oneLine = (s: string, max: number) => {
 /** A code fence longer than any run of backticks in `text`, so the text cannot close it. */
 const fence = (text: string) => '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((r) => r.length + 1)));
 
-export function reportTitle(r: ReportInput, error = redactForReport(r.error)): string {
-  const msg = oneLine(error, 90);
+export function reportTitle(r: ReportInput, error = redactForReport(r.error ?? ''), message = r.message ?? ''): string {
+  const msg = oneLine(message, 90) || oneLine(error, 90);
   const tool = r.toolName || r.toolId || 'Devvy';
-  return msg ? `${tool}: ${msg}` : `${tool}: an error`;
+  return msg ? `${tool}: ${msg}` : r.message !== undefined && !error ? `${tool}: an issue` : `${tool}: an error`;
 }
 
 /** The issue text, with the headings of .github/ISSUE_TEMPLATE/bug_report.md. */
-export function reportBody(r: ReportInput, error = redactForReport(r.error)): string {
+export function reportBody(r: ReportInput, error = redactForReport(r.error ?? ''), message = (r.message ?? '').trim()): string {
   const where = describeWhere(r.where);
   const box = (on: boolean, label: string) => `- [${on ? 'x' : ' '}] ${label}`;
   const f = fence(error);
   const tool = r.toolName && r.toolId && r.toolName !== r.toolId ? `${r.toolName} (\`${r.toolId}\`)` : r.toolName || (r.toolId ? `\`${r.toolId}\`` : '(not in a tool)');
+  // From "Report an issue": the user's words first, then the error only when they chose to include it.
+  const happened = r.message !== undefined
+    ? [message || '(Describe what went wrong.)', '', ...(error ? ['The tool showed this error:', '', f, error, f, ''] : [])]
+    : ['The tool showed this error:', '', f, error || '(no message)', f, ''];
   return [
     '**What happened**',
-    'The tool showed this error:',
-    '',
-    f, error || '(no message)', f,
-    '',
+    ...happened,
+    ...(r.screenshot ? ['**Screenshot**', '(Paste the screenshot from your clipboard here: Ctrl+V, or Cmd+V on a Mac. Check it shows nothing private first.)', ''] : []),
     '**What you expected**',
     '',
     '',
@@ -123,7 +129,7 @@ export function reportBody(r: ReportInput, error = redactForReport(r.error)): st
     '**Versions**',
     `Devvy ${r.version}${r.where.kind === 'editor' ? `, ${where}` : ''}`,
     '',
-    '<!-- Opened from "Report this" in Devvy. Nothing was sent: only this page was filled in. The error text had paths, addresses and tokens taken out; please check it for anything private before you submit. -->',
+    `<!-- Opened from "${r.message !== undefined ? 'Report an issue' : 'Report this'}" in Devvy. Nothing was sent: only this page was filled in. The error text had paths, addresses and tokens taken out; please check it for anything private before you submit. -->`,
   ].join('\n');
 }
 
@@ -132,14 +138,17 @@ const link = (title: string, body: string) =>
 
 /** The "new issue" link, at most MAX_REPORT_URL characters: a long error is shortened to fit. */
 export function reportUrl(r: ReportInput): string {
-  let error = redactForReport(r.error);
-  let url = link(reportTitle(r, error), reportBody(r, error));
-  while (url.length > MAX_REPORT_URL && error.length > 0) {
-    // Encoding can triple a character's length; cut in proportion, at least 40 characters a step.
-    const over = url.length - MAX_REPORT_URL;
-    const keep = Math.max(0, error.length - Math.max(40, Math.ceil(over / 3)));
-    error = keep > 0 ? `${error.slice(0, keep).trimEnd()}…` : '';
-    url = link(reportTitle(r, error), reportBody(r, error));
-  }
+  let error = redactForReport(r.error ?? '');
+  let message = (r.message ?? '').trim();
+  const make = () => link(reportTitle(r, error, message), reportBody(r, error, message));
+  let url = make();
+  // Encoding can triple a character's length; cut in proportion, at least 40 characters a step.
+  // The error goes first, then the user's message.
+  const cut = (text: string) => {
+    const keep = Math.max(0, text.length - Math.max(40, Math.ceil((url.length - MAX_REPORT_URL) / 3)));
+    return keep > 0 ? `${text.slice(0, keep).trimEnd()}…` : '';
+  };
+  while (url.length > MAX_REPORT_URL && error.length > 0) { error = cut(error); url = make(); }
+  while (url.length > MAX_REPORT_URL && message.length > 0) { message = cut(message); url = make(); }
   return url;
 }

@@ -11,6 +11,7 @@ import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from './HostedGate';
 import { useBlocked } from '~/access/runtime';
 import { ReportButton } from '~/components/ReportButton';
+import { noteToolError } from '~/platform/toolErrors';
 
 /** What a tool turned off for the active role shows instead of itself (access/policy.ts). */
 export function BlockedTool({ reason, onClose }: { reason: string; onClose?: () => void }) {
@@ -25,6 +26,7 @@ export function BlockedTool({ reason, onClose }: { reason: string; onClose?: () 
 class Boundary extends Component<{ children: ReactNode; onClose: () => void; tool: Tool }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error) { noteToolError(this.props.tool.id, error); }
   render() {
     if (!this.state.error) return this.props.children;
     return (

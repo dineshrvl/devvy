@@ -1,5 +1,5 @@
 /** REST API Tester: sending. Through the Devvy backend (no CORS limits) or straight from the browser. */
-import { BACKEND_URL } from '@/lib/http';
+import { backendBase } from '@/lib/http';
 import { getHeader, type Built, type ResponseData } from './rest-model';
 import { digestAuthorization, parseDigestChallenge } from './rest-auth';
 import { HOSTED_REFUSAL } from '~/core/locality';
@@ -20,8 +20,8 @@ const webServerOnly = () => HOSTED && !localEngineActive();
 /** Why a request needs the backend's proxy and could not have it, in words. */
 export function proxyRefusal(refused: boolean): string {
   if (refused && webServerOnly()) return `${HOSTED_REFUSAL} Set the engine to Browser in the Settings tab to send it from this page instead.`;
-  if (refused) return `The Devvy backend at ${BACKEND_URL} has no request proxy (it answered 404). Restart or update it, or set the engine to Browser in the Settings tab.`;
-  return `The Devvy backend is not running at ${BACKEND_URL}. Start it, or set the engine to Browser in the Settings tab.`;
+  if (refused) return `The Devvy backend at ${backendBase()} has no request proxy (it answered 404). Restart or update it, or set the engine to Browser in the Settings tab.`;
+  return `The Devvy backend is not running at ${backendBase()}. Start it, or set the engine to Browser in the Settings tab.`;
 }
 export interface SendOptions { timeout: number; follow: boolean; verifyTls: boolean; signal?: AbortSignal; /** Cookie jar id (one per environment); backend only. */ cookieJar?: string; sendCookies?: boolean; http2?: boolean }
 
@@ -66,7 +66,7 @@ export function browserFallbackNote(fallback?: 'offline' | 'refused'): string {
 export async function sendViaProxy(b: Built, o: SendOptions): Promise<ResponseData> {
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api/studio/http/send`, { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await proxyPayload(b, o)) });
+    res = await fetch(`${backendBase()}/api/studio/http/send`, { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await proxyPayload(b, o)) });
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     throw new ProxyUnavailable(false);

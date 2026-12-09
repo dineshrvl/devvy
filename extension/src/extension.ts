@@ -14,6 +14,7 @@ import { favoriteEntry, screenEntry } from './browse';
 import { AppHost } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
+import { applyBackendUrl } from './configChange';
 import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
 import { keepExtensionState, userStore, UserStore } from './userStore';
@@ -208,7 +209,10 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration('devvy.backendUrl') || e.affectsConfiguration('devvy.checkBackend')) backend.start();
+    if (e.affectsConfiguration('devvy.backendUrl')) void applyBackendUrl(engine, [StudioPanel.current?.host, ...ToolPanel.all().map((t) => t.host)]).then(() => backend.start());
+    else if (e.affectsConfiguration('devvy.checkBackend')) backend.start();
+    // Open views follow devvy.theme at once (studio/src/platform/host.ts).
+    if (e.affectsConfiguration('devvy.theme')) AppHost.broadcast({ type: 'theme', setting: settings().theme });
   }));
 
   void vscode.commands.executeCommand('setContext', 'devvy.hasLastTool', !!context.globalState.get('devvy.lastTool'));
@@ -300,3 +304,4 @@ let activeEngine: EngineManager | undefined;
 
 /** Stop the engine this window started (a shared one is left running). Disposables do the rest. */
 export function deactivate() { activeEngine?.dispose(); activeEngine = undefined; }
+

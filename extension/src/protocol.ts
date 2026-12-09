@@ -39,7 +39,8 @@ export type PlainOutput =
 export interface OpenMsg { type: 'open'; slug: string; file?: HostFile; input?: string }
 export interface RunMsg { type: 'run'; id: string; slug: string; text: string; opt?: Record<string, unknown> }
 export interface ReplyMsg { type: 'reply'; id: string; ok: boolean; result?: unknown; error?: string }
-export interface ThemeMsg { type: 'theme'; theme: 'light' | 'dark' }
+/** `theme`: the editor's light or dark. `setting`: devvy.theme changed while the view is open (the page follows it). */
+export interface ThemeMsg { type: 'theme'; theme?: 'light' | 'dark'; setting?: 'auto' | 'light' | 'dark' }
 export interface ProbeMsg { type: 'probe'; id: string; key?: string; ctrl?: boolean; meta?: boolean; shift?: boolean }
 export interface SelfTestMsg { type: 'selfTest'; id: string }
 /** Both ways: the saved state every Devvy view shares changed in one of them (studio/src/state/panelStorage.ts). */
