@@ -36,17 +36,19 @@ export function registerHelp(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand('devvy.reportIssue', () => open(bugReportUrl(info(), 'bug'))),
     vscode.commands.registerCommand('devvy.help', async () => {
-      type Item = vscode.QuickPickItem & { url: string };
+      type Item = vscode.QuickPickItem & { url: string; command?: string };
       const items: Item[] = [
         { label: '$(bug) Report a bug', description: 'GitHub issue, with your Devvy and VS Code versions filled in', url: bugReportUrl(info(), 'bug') },
-        { label: '$(lightbulb) Request a tool', description: 'GitHub issue', url: bugReportUrl(info(), 'tool') },
+        { label: '$(lightbulb) Request a tool', description: 'Sent to the Devvy team', url: '', command: 'devvy.requestTool' },
+        { label: '$(mail) Get new-tool updates by email', description: 'Nothing is sent until you enter your address', url: '', command: 'devvy.subscribeUpdates' },
         ...(LINKS.discord ? [{ label: '$(comment-discussion) Ask on Discord', description: 'Questions, ideas, help from others', url: LINKS.discord }] : []),
         { label: '$(github) Source and known issues', description: LINKS.repo.replace('https://', ''), url: LINKS.issues },
         { label: '$(globe) Website and guides', description: 'thedevvy.com', url: LINKS.website },
         { label: '$(mail) Email us', description: LINKS.email, url: `mailto:${LINKS.email}?subject=${encodeURIComponent(`Devvy ${info().extension} in ${info().app}`)}` },
       ];
       const pick = await vscode.window.showQuickPick(items, { title: 'Devvy: get help or report an issue', matchOnDescription: true });
-      if (pick) await open(pick.url);
+      if (pick?.command) await vscode.commands.executeCommand(pick.command);
+      else if (pick) await open(pick.url);
     }),
   );
 }

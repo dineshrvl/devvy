@@ -23,6 +23,8 @@ import { registerHelp } from './help';
 import { keepExtensionState, userStore, UserStore } from './userStore';
 import { openExternalUrl } from './report';
 import { looksLikeEmail, postForm, toolRequestBody, toolRequestMailto } from './forms';
+import { UsageCounts } from './usage';
+import { subscribeToUpdates } from './updatesBox';
 import { MyTools, setMyTools } from './myTools';
 import { AppCollections } from './appCollections';
 import { registerAppCollectionCommands, savedToolTarget } from './appCollectionCommands';
@@ -126,6 +128,11 @@ export function activate(context: vscode.ExtensionContext) {
   // Tool access by role: the app sends the active role's rule; the tree, Open Tool and Run on Selection follow it (access.ts).
   AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
   ToolPanel.onDidOpen = (key) => { void tree.opened(key); welcome.noteUse(); };
+  // Opt-in anonymous usage counts: off by default, never with VS Code telemetry off (usage.ts).
+  const usage = new UsageCounts(context);
+  context.subscriptions.push(usage);
+  AppHost.usage = usage;
+  if (context.extensionMode !== vscode.ExtensionMode.Test) usage.start(); else usage.askEnabled = false;
   // Ticks the walkthrough's favourite step (a star in a tool's header counts too).
   const hasFavorites = () => void vscode.commands.executeCommand('setContext', 'devvy.hasFavorites', tree.favorites.length > 0);
   hasFavorites();
@@ -276,6 +283,8 @@ export function activate(context: vscode.ExtensionContext) {
     } catch (e) { void vscode.window.showErrorMessage(`Connected websites: ${(e as Error).message}`); }
   });
   cmd('devvy.getPro', () => vscode.env.openExternal(vscode.Uri.parse(PRICING_URL)));
+  cmd('devvy.showUsageCounts', () => usage.show());
+  cmd('devvy.subscribeUpdates', () => subscribeToUpdates());
   cmd('devvy.requestTool', async () => {
     // Sent to thedevvy.com only when the user confirms the last step (backend/licensing/tool_requests.py).
     const started = Date.now();

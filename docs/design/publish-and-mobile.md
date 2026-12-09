@@ -263,7 +263,7 @@ Separation from the local-first product:
 | Admin controls: who may share and publish, which targets are allowed | | Device-level (tool access) | ✓ | ✓, signed company policy |
 | SSO, SCIM, audit log | | | ✓ for Cloud | ✓ |
 
-**Team does not exist today.** `policy.json`, the app and the website have Free, Pro and
+**Team does not exist today** (the website's "Get Devvy for your team" waitlist collects interest). `policy.json`, the app and the website have Free, Pro and
 Enterprise. Recommendation: do not add Team until Devvy Cloud exists; until then, teams that want
 these things are Enterprise early access, and the website says "Team and Enterprise" only next to
 "coming soon" items.
@@ -462,6 +462,10 @@ ship, a "Mobile apps" section. Devvy Cloud gets its own policy.
 - "Nothing is ever stored on our servers" once L1 ships. The current line "Nothing you work on is
   kept on our servers" (Pricing page) must become "Nothing readable is kept on our servers: encrypted
   links store only data we cannot read" at that point.
+- That anonymous usage counts are "the only optional network use" once sharing or publishing ships.
+  The current wording (FAQ "Does it work offline?" and "Does Devvy send anything from my
+  computer?", the Features privacy panel, the comparison row, `docs/privacy.md`) must then add:
+  "and what you choose to share or publish, when you press Share or Publish".
 - "Anonymous": the share service sees IP addresses in transit.
 - "Zero-knowledge" or "end-to-end encrypted" for Devvy Cloud, or "the server cannot read" for
   anything in L3.

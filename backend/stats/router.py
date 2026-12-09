@@ -1,4 +1,4 @@
-"""HTTP routes: /api/hit, /api/hit.gif (counting) and /api/stats, /api/stats.csv (reading, token only)."""
+"""HTTP routes: /api/hit, /api/hit.gif (counting), /api/usage (opt-in app usage counts) and /api/stats, /api/stats.csv (reading, token only)."""
 from __future__ import annotations
 
 import base64
@@ -18,10 +18,11 @@ from starlette.concurrency import run_in_threadpool
 
 import public_guard
 
-from . import collector, track
+from . import collector, track, usage
 from .store import get_store, parse_day, today
 
 MAX_BODY = 2048
+USAGE_MAX_BODY = 4096
 GIF = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -58,6 +59,8 @@ def _int_env(name: str, default: int) -> int:
 
 
 hit_limiter = _Limiter(_int_env("DEVVY_STATS_HITS_PER_MIN", 60), 60)
+# Usage batches per client per minute: an app sends one a day, so this only stops floods.
+usage_limiter = _Limiter(_int_env("DEVVY_STATS_USAGE_PER_MIN", 6), 60)
 auth_limiter = _Limiter(10, 900)  # wrong stats tokens per client per 15 minutes
 
 
@@ -100,6 +103,28 @@ async def hit(request: Request):
         return Response(status_code=400)
     if isinstance(data, dict):
         await _count(request, data)
+    return Response(status_code=204, headers=NO_STORE)
+
+
+@router.post("/usage", include_in_schema=False)
+async def usage_counts(request: Request):
+    """Opt-in anonymous usage counts from the apps (usage.py). 204 stored, 400 refused, 429 too many."""
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > USAGE_MAX_BODY:
+            return Response(status_code=413, headers=NO_STORE)
+    # Text/plain like /api/hit, so the apps can post without a CORS preflight; the type is not checked.
+    try:
+        data = json.loads(body.decode("utf-8") or "null")
+    except (ValueError, UnicodeDecodeError):
+        return Response(status_code=400, headers=NO_STORE)
+    if not usage_limiter.hit(_client(request)):
+        return Response(status_code=429, headers=NO_STORE)
+    batch = usage.clean(data, today())
+    if batch is None:
+        return Response(status_code=400, headers=NO_STORE)
+    await run_in_threadpool(get_store().record_usage, batch)
     return Response(status_code=204, headers=NO_STORE)
 
 
@@ -279,6 +304,7 @@ def build_report(start: date, end: date) -> Dict[str, Any]:
                    "referrers": _top(gh_refs, 20), "paths": _top(gh_paths, 20), "as_of": ref_day},
         "extensions": {"vscode": {"series": ext_series.get("vscode", {}), "installs": latest("vscode", "installs")},
                        "openvsx": {"series": ext_series.get("openvsx", {}), "downloads": latest("openvsx", "downloads")}},
+        "usage": usage.report(store.usage(s, e), days),
         "collector": {"last_run": store.get_meta("collector_last_run"),
                       "last_result": json.loads(last) if last else None},
     }
@@ -309,6 +335,9 @@ async def stats_csv(request: Request):
     for row in await run_in_threadpool(store.counts, s, e):
         day, site, dim, key, n = row
         w.writerow(["counts", day, site, dim, _cell(key), n])
+    for row in await run_in_threadpool(store.usage, s, e):
+        day, product, dim, key, n = row
+        w.writerow(["usage", day, product, dim, _cell(key), n])
     for row in await run_in_threadpool(store.ext, s, e):
         day, source, metric, key, value = row
         w.writerow(["ext", day, source, metric, _cell(key), int(value) if float(value).is_integer() else value])

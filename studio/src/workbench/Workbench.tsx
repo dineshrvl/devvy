@@ -19,6 +19,7 @@ import { ProLock } from '~/shell/Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from '~/shell/HostedGate';
 import { ReportButton } from '~/components/ReportButton';
+import { noteToolUse } from '~/platform/usage';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 
@@ -68,6 +69,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
   const seq = useRef(0);
 
   const lockedRef = useRef(false);
+  const counted = useRef(false);
   const run = useCallback(async () => {
     if (lockedRef.current) return;
     abort.current?.abort();
@@ -79,7 +81,9 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
     if (my !== seq.current) return;
     setBusy(false);
     setResult(r);
-  }, [mode, input, opt, files, vars]);
+    // The first run that gives a result counts as one use of the tool in this tab (opt-in usage counts, platform/usage.ts).
+    if (!counted.current && !r.error && r.idle === undefined && r.output !== undefined) { counted.current = true; noteToolUse(tool.id); }
+  }, [mode, input, opt, files, vars, tool.id]);
 
   // Live modes re-run shortly after any change. Manual modes clear stale output on mode switch only.
   const runRef = useRef(run);

@@ -11,6 +11,9 @@ Tables
     ext(day, source, metric, key, value) numbers collected from outside: GitHub, VS Code
                                          Marketplace, Open VSX (see collector.py)
     meta(k, v)                           collector state (last run, last error)
+    usage(day, product, dim, key, n)     opt-in usage counts from the apps (usage.py), daily totals:
+                                         tool (tool id), os (family), version (app version),
+                                         batches (key '', batches received)
 
 The file lives on the backend's data volume: $DEVVY_STATS_DB, else $DEVVY_DATA_DIR/stats.db.
 """
@@ -28,6 +31,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 # Distinct keys kept per day, site and dimension; anything past it is counted as "(other)",
 # so a flood of made-up paths cannot grow the database without bound.
 KEY_CAP = {"page": 1000, "ref": 500, "event": 50, "prop": 2000, "country": 300, "screen": 5}
+USAGE_CAP = {"tool": 2000, "version": 100, "os": 5, "batches": 1}
 OTHER = "(other)"
 
 SCHEMA = """
@@ -38,6 +42,8 @@ CREATE TABLE IF NOT EXISTS salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ext (day TEXT, source TEXT, metric TEXT, key TEXT, value REAL,
     PRIMARY KEY (day, source, metric, key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS usage (day TEXT, product TEXT, dim TEXT, key TEXT, n INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, product, dim, key)) WITHOUT ROWID;
 """
 
 
@@ -134,6 +140,43 @@ class Store:
             except Exception:
                 self.db.execute("ROLLBACK")
                 raise
+
+    # ---- opt-in usage counts from the apps ----
+
+    def _bump_usage(self, day: str, product: str, dim: str, key: str, n: int):
+        cap = USAGE_CAP.get(dim)
+        if cap is not None and key != OTHER:
+            exists = self.db.execute("SELECT 1 FROM usage WHERE day=? AND product=? AND dim=? AND key=?", (day, product, dim, key)).fetchone()
+            if not exists:
+                used = self.db.execute("SELECT COUNT(*) FROM usage WHERE day=? AND product=? AND dim=?", (day, product, dim)).fetchone()[0]
+                if used >= cap:
+                    key = OTHER
+        self.db.execute(
+            "INSERT INTO usage(day, product, dim, key, n) VALUES (?,?,?,?,?) "
+            "ON CONFLICT(day, product, dim, key) DO UPDATE SET n = n + excluded.n", (day, product, dim, key, n))
+
+    def record_usage(self, batch: Dict) -> None:
+        """Add one cleaned batch (usage.clean) to the daily totals. Nothing else is kept."""
+        product = batch["product"]
+        with self.lock:
+            self.db.execute("BEGIN")
+            try:
+                for day in sorted({d for d, _, _ in batch["rows"]}):
+                    self._bump_usage(day, product, "batches", "", 1)
+                    self._bump_usage(day, product, "os", batch["os"], 1)
+                    self._bump_usage(day, product, "version", batch["version"], 1)
+                for day, tool, n in batch["rows"]:
+                    self._bump_usage(day, product, "tool", tool, n)
+                self.db.execute("COMMIT")
+            except Exception:
+                self.db.execute("ROLLBACK")
+                raise
+
+    def usage(self, start: str, end: str) -> List[Tuple[str, str, str, str, int]]:
+        with self.lock:
+            return self.db.execute(
+                "SELECT day, product, dim, key, n FROM usage WHERE day BETWEEN ? AND ? ORDER BY day, product, dim, key",
+                (start, end)).fetchall()
 
     # ---- outside numbers ----
 

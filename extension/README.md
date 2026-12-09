@@ -165,13 +165,17 @@ The Devvy web app (app.thedevvy.com) can use the engine too, once you allow it: 
 
 ## Privacy
 
-Tools run on your computer. Nothing is sent anywhere unless a tool says it uses the backend, which also runs on your computer. The extension has no account and no ads.
+Tools run on your computer and work offline. Your files and data never leave it. The only optional network use is anonymous daily usage counts, off unless you turn them on. The extension also checks for updates: new tool packs, and the engine's release list once the engine is set up (thedevvy.com/releases/engine.json, which points at our GitHub releases). The extension has no account and no ads.
 
-**Request a Tool…** and **Get Devvy Pro** open thedevvy.com in your browser; the request page receives only the tool name you typed and your plan.
+- **Anonymous usage counts** (`devvy.usageCounts`, off by default): once a day, which built-in tools you used and how many times, with the date, the app, its version and your OS family. Never file names, contents, paths, inputs, outputs or any ID. Devvy asks once, after you have used tools on 3 different days, and never asks or sends while VS Code telemetry is off. Run **Devvy: Show What Usage Counts Send** to see the exact message.
+- **Request a Tool…** and **Get New-Tool Updates by Email…** send what you type to thedevvy.com when you confirm, never before. **Get Devvy Pro** opens thedevvy.com in your browser.
+- A Pro licence is checked with thedevvy.com when you activate it and about once a day.
+
+Full list: [Privacy](https://thedevvy.com/privacy.html).
 
 ## Tools are never finished
 
-Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools come to Pro first as early access, then to everyone, Free included, a few weeks later.
+Missing a tool? Run **Devvy: Request a Tool…**: it goes straight to the Devvy team, and you can leave an email to hear when it is ready. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools come to Pro first as early access, then to everyone, Free included, a few weeks later.
 
 ## Get help, report a bug
 

@@ -3,6 +3,7 @@ import { ArrowRight, Check, HardDrive, Heart, HelpCircle, Minus, Share2, Table2 
 import { CHECKOUT, COFFEE_PERKS, COMPARISON, LICENSING, PRICING, SITE, SPONSOR, SUPPORTERS, THIRD_PARTY, isPlaceholderPrice, type Plan } from '../config';
 import { Band, GithubMark, SectionHead, cn } from './ui';
 import { FaqList, PRICING_FAQ } from './Faq';
+import { TeamsWaitlist } from './TeamsWaitlist';
 
 type Billing = 'monthly' | 'once';
 
@@ -141,6 +142,7 @@ export function Pricing() {
         </SectionHead>
 
         <PlanGrid className="mt-10" />
+        <div className="mx-auto mt-6 flex max-w-6xl justify-center"><TeamsWaitlist where="pricing" /></div>
 
         <div className="mx-auto mt-6 flex max-w-6xl flex-col items-center justify-between gap-3 text-xs text-fg-muted lg:flex-row">
           <span className="flex items-center gap-2 text-center lg:text-left">

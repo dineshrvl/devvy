@@ -63,7 +63,7 @@ export const featureById = (id: string) => FEATURES.find((f) => f.id === id)!;
 
 const PILLARS = [
   { icon: Lock, title: 'Private by default', body: 'Most tools run on your device. Files are never uploaded unless a tool says so.' },
-  { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection. In the web app an open tab keeps working offline; reloading it needs a connection.' },
+  { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection; besides update checks, the only optional network use is anonymous usage counts, off unless you turn them on. In the web app an open tab keeps working offline; reloading it needs a connection.' },
   { icon: HardDrive, title: 'Heavy tools on your machine', body: 'Video and audio, OCR, Office to PDF and background removal run on your own computer, in every plan.' },
   { icon: Keyboard, title: 'Search, not menus', body: 'Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode.' },
   { icon: Layers, title: 'One consistent workbench', body: 'Tabs, favourites, recent, collections and {{variables}}, with copy and download on every result.' },
@@ -151,7 +151,7 @@ function PrivacyPanel() {
           Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
         </p>
         <p className="mt-3 text-[15px] leading-7 text-fg-muted">
-          In the desktop app and VS Code everything runs on your machine, in every plan: it needs no Devvy server. In the web app a few tools send a file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file and in its help. You can check it in your browser’s network panel.
+          In the desktop app and VS Code everything runs on your machine, in every plan: it needs no Devvy server. Your files and data never leave it; the only optional network use is anonymous daily usage counts, off unless you turn them on, and the apps check for updates. In the web app a few tools send a file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file and in its help. You can check it in your browser’s network panel.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <a href="/privacy.html" className="btn-ghost h-9 py-0 text-xs">Privacy policy</a>

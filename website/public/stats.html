@@ -120,6 +120,13 @@ main{max-width:1240px;margin:0 auto;padding:24px}
     <div class="card"><h3>Events</h3><div class="sub">Every event, by site</div><div id="lEvents"></div><div class="sub" style="margin-top:12px">Tools requested</div><div id="lRequested"></div></div>
   </div>
 
+  <div class="eyebrow">Tools used in the apps (opt-in)</div>
+  <div class="grid three">
+    <div class="card"><h3>Tool uses per day, by app</h3><div class="sub">Only from people who turned on anonymous usage counts (off by default). Sent once a day for the day before.</div><div id="cUsage"></div></div>
+    <div class="card"><h3>Tools used</h3><div class="sub">VS Code · desktop · web, in the selected range</div><div id="lUsage"></div></div>
+    <div class="card"><h3>Who shares counts</h3><div class="sub">Daily batches received, by app</div><div id="lUsageBatches"></div><div class="sub" style="margin-top:12px">Operating systems</div><div id="lUsageOs"></div><div class="sub" style="margin-top:12px">App versions</div><div id="lUsageVersions"></div></div>
+  </div>
+
   <div class="eyebrow">GitHub</div>
   <div class="grid three">
     <div class="card"><h3>Stars</h3><div class="sub">Collected daily</div><div id="cStars"></div></div>
@@ -297,6 +304,7 @@ main{max-width:1240px;margin:0 auto;padding:24px}
       kpi('Download clicks', sum(dl.clicks_daily), 'on the website, this range'),
       kpi('GitHub downloads', ghTotal, dl.github_as_of ? 'all time, as of ' + shortDay(dl.github_as_of) : 'not collected yet'),
       kpi('Tools opened', sum(d.tools.daily), 'in the web app, this range'),
+      kpi('Tool uses (opt-in)', d.usage ? sum([d.usage.totals.vscode, d.usage.totals.desktop, d.usage.totals.web]) : null, 'shared by people who turned counts on'),
       kpi('GitHub stars', gh.latest.stars, fmt(gh.latest.forks) + ' forks · ' + fmt(gh.latest.watchers) + ' watching'),
       kpi('Repo views', gh.latest.views_total, fmt(gh.latest.views_uniques_total) + ' unique (daily sum)'),
       kpi('Clones', gh.latest.clones_total, fmt(gh.latest.clones_uniques_total) + ' unique (daily sum)'),
@@ -321,6 +329,15 @@ main{max-width:1240px;margin:0 auto;padding:24px}
     bars($('lTools'), d.tools.top);
     bars($('lEvents'), d.top.events);
     bars($('lRequested'), d.tools.requested);
+
+    var u = d.usage || { daily: {}, totals: {}, batches: {}, tools: [], os: [], versions: [] };
+    var PROD = { vscode: 'VS Code', desktop: 'Desktop', web: 'Web app' };
+    chart($('cUsage'), days, [{ name: 'VS Code', color: C1, values: u.daily.vscode || [] }, { name: 'Desktop', color: C2, values: u.daily.desktop || [] }, { name: 'Web app', color: CA, values: u.daily.web || [] }],
+      { label: 'Tool uses per day', empty: 'No one has shared counts yet.' });
+    bars($('lUsage'), u.tools.map(function (t) { var b = t.by || {}; return { key: t.key + '  (' + fmt(b.vscode) + ' · ' + fmt(b.desktop) + ' · ' + fmt(b.web) + ')', n: t.n }; }), { empty: 'No one has shared counts yet.' });
+    bars($('lUsageBatches'), Object.keys(u.batches).map(function (k) { return { key: k, n: u.batches[k] }; }), { label: function (k) { return PROD[k] || k; }, empty: 'None yet.' });
+    bars($('lUsageOs'), u.os, { empty: 'None yet.' });
+    bars($('lUsageVersions'), u.versions, { empty: 'None yet.' });
 
     var gs = gh.series || {};
     chart($('cStars'), days, [{ name: 'Stars', color: CA, values: gs.stars || [] }], { running: true, label: 'Stars', empty: 'Not collected yet.' });

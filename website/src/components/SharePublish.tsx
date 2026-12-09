@@ -1,4 +1,5 @@
 import { ArrowRight, Building2, Check, Link2, Smartphone, UploadCloud } from 'lucide-react';
+import { TeamsWaitlist } from './TeamsWaitlist';
 import { cn } from './ui';
 
 /**
@@ -65,6 +66,7 @@ export function SharePublishPanel() {
           </li>
         ))}
       </ul>
+      <div className="mt-4 flex justify-center lg:justify-end"><TeamsWaitlist where="share" /></div>
       <MobileTeaser />
       <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <a href="/pricing/#compare" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Compare the plans<ArrowRight size={14} /></a>
