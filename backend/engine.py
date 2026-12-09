@@ -164,6 +164,32 @@ def remove_info(pid: int) -> None:
         pass
 
 
+TICK_S = 1.0
+
+
+def quiet_server_class():
+    """uvicorn's Server wakes 10 times a second to check for shutdown; at idle that was most of the
+    engine's CPU. This one wakes once a second (stopping takes up to a second longer)."""
+    import asyncio
+    import uvicorn
+
+    class QuietServer(uvicorn.Server):
+        async def main_loop(self) -> None:
+            counter = 0
+            should_exit = await self.on_tick(counter)
+            while not should_exit:
+                # on_tick refreshes the Date header when counter % 10 == 0: keep that once a tick.
+                counter = (counter + 10) % 864000
+                await asyncio.sleep(TICK_S)
+                should_exit = await self.on_tick(counter)
+
+    return QuietServer
+
+
+def QuietServer(config):  # noqa: N802 (reads like the class it builds)
+    return quiet_server_class()(config)
+
+
 def watch_parent(parent: int, stop) -> None:
     while True:
         time.sleep(2)
@@ -311,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     # running for ever once it is told to stop: they get GRACEFUL_S seconds, then are closed.
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False, lifespan="on",
                             timeout_graceful_shutdown=GRACEFUL_S)
-    server = uvicorn.Server(config)
+    server = QuietServer(config)
     exit_code = {"code": 0}
 
     def end(code: int) -> None:

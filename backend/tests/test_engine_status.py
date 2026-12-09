@@ -208,3 +208,27 @@ def test_an_idle_scheduler_sleeps_until_the_next_run(monkeypatch, tmp_path):
     before = store.changes()
     store.put_schedule({"id": "s1", "enabled": False})
     assert store.changes() == before + 1  # wakes the sleeping scheduler
+
+
+def test_engine_server_wakes_once_a_second_not_ten_times(monkeypatch):
+    """At idle the engine's own loop is the only thing running: it must not poll 10 times a second."""
+    import uvicorn
+    import engine
+
+    server = engine.QuietServer(uvicorn.Config(lambda *a: None))
+    assert isinstance(server, uvicorn.Server)
+    sleeps, ticks = [], []
+
+    async def fake_sleep(s):
+        sleeps.append(s)
+
+    async def on_tick(counter):
+        ticks.append(counter)
+        return len(ticks) > 3
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    server.on_tick = on_tick
+    asyncio.run(server.main_loop())
+    assert sleeps == [engine.TICK_S] * 3 and engine.TICK_S >= 1.0
+    # Every tick refreshes the Date header (uvicorn does that when counter % 10 == 0).
+    assert all(c % 10 == 0 for c in ticks)
