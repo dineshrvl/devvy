@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { flushPendingSettings, initSafeSettings, readSetting, writeSetting } from './safeSettings';
+import { checkWindowKnowsSettings, flushPendingSettings, initSafeSettings, readSetting, writeSetting } from './safeSettings';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { dataDir } from './engineUtil';
@@ -104,6 +104,7 @@ export function activate(context: vscode.ExtensionContext) {
   const tree = new ToolsTree(context);
   initSafeSettings(context.globalState);
   void flushPendingSettings();
+  checkWindowKnowsSettings(context.extension.packageJSON);
   tree.setGroupBy(readSetting('devvy', 'tools.groupBy'));
   // My team and My industry: the settings, the tree's pinned section, and the app in every Devvy tab (myTeam.ts).
   const readMyTeam = (): MyTeam => {
