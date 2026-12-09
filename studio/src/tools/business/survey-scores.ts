@@ -152,7 +152,7 @@ const segmentOpt = { id: 'segment', label: 'Break down by column (optional)', ki
 const PRIVATE = 'Answers are read on this device and are not uploaded.';
 
 const npsMode = (metric: 'nps' | 'enps'): Mode => ({
-  id: metric === 'nps' ? 'nps-calculator' : 'enps-calculator',
+  id: metric === 'nps' ? 'nps-calculator' : 'employee-nps',
   name: metric === 'nps' ? 'Net Promoter Score (NPS)' : 'Employee NPS (eNPS)',
   description: metric === 'nps' ? 'NPS from 0-10 "how likely to recommend" answers, with margin of error and segments.' : 'eNPS from 0-10 "how likely to recommend working here" answers, by team.',
   keywords: metric === 'nps' ? ['nps calculator', 'net promoter score calculator', 'calculate nps from csv', 'promoters detractors', 'nps margin of error'] : ['enps calculator', 'employee net promoter score', 'employee engagement score', 'enps survey', 'staff survey score'],

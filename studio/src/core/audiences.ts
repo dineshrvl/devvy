@@ -152,7 +152,7 @@ export const TEAMS: Audience[] = [
       { outcome: 'Work out take-home pay, gratuity, final settlement and notice periods', tools: ['take-home-pay', 'gratuity-calculator', 'full-final-settlement', 'pro-rata-salary', 'hra-exemption', 'salary-calculator', 'working-days', 'add-days'] },
       { outcome: 'Schedule interviews across time zones', tools: ['timezone-converter', 'clocks'] },
       { outcome: 'Draw an org chart as text you can keep up to date', tools: ['mermaid-studio'] },
-      { outcome: 'Score an employee survey (eNPS) by team', tools: ['enps-calculator', 'csv-charts'] },
+      { outcome: 'Score an employee survey (eNPS) by team', tools: ['employee-nps', 'csv-charts'] },
       { outcome: 'Generate payslips from a payroll sheet', tools: [], planned: true,
         note: 'Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned.' },
     ],

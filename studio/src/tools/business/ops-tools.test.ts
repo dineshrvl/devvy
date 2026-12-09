@@ -90,7 +90,7 @@ describe('survey scores', () => {
     expect(part(o, 'Distribution')?.kind).toBe('html');
     expect(val(await run(survey, 'csat-calculator'), 'CSAT')).toBe('75%');
     expect(val(await run(survey, 'ces-calculator'), 'Customer Effort Score')).toBe('5.25');
-    expect(val(await run(survey, 'enps-calculator'), 'Employee NPS')).toBe('25');
+    expect(val(await run(survey, 'employee-nps'), 'Employee NPS')).toBe('25');
   });
 });
 

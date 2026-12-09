@@ -811,7 +811,7 @@ out: Conversion rate 2.50% · Revenue 7,800.00 · Revenue per visitor 1.50 · Co
 
 ## Salary and Payroll
 
-Take-home pay from a salary or CTC by country, with India in full (CTC breakup, PF, ESI, professional tax, old or new regime), plus gratuity and UAE end-of-service pay, HRA exemption, full and final settlement and pro-rata pay.
+Take-home pay from a salary or CTC for India (CTC breakup, PF, ESI, professional tax, old or new regime), the US (federal, FICA, states without income tax, Illinois), the UK (PAYE, NI, student loans), Canada (federal, CPP, EI, BC), Australia (tax, Medicare, super), the UAE and Singapore (CPF), plus gratuity and UAE end-of-service pay, HRA exemption, full and final settlement and pro-rata pay.
 
 ### Take-home pay
 
@@ -836,7 +836,7 @@ Tax under the old regime instead ₹1,31,556
 Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,404 (4.81% of 50,000 basic). Taxable income 10,60,154 is under 12 lakh, so the 87A rebate takes the tax to nil. In hand = gross − employee PF 3,000 − professional tax 208.
 
 - India: rates for FY 2026-27. The PF wage ceiling is 25,000 a month from 17 September 2026 (choose 15,000 for earlier months). Employer PF up to 7.5 lakh a year is not taxed and is not counted in taxable salary.
-- Countries are added only once their official rates have been checked. Every result lists its sources and the date the rates were checked.
+- Countries are added only once their official rates have been checked: India, the United States, the United Kingdom, Canada, Australia, the UAE and Singapore so far. Every result lists its sources and the date the rates were checked.
 - An estimate for a typical employee. It is not tax advice and does not replace a payslip.
 
 | Option | What it does | Default |
@@ -1096,7 +1096,7 @@ Input:
 
 ### Employee NPS (eNPS)
 
-Search name: `enps-calculator` · runs on the device · updates as you type
+Search name: `employee-nps` · runs on the device · updates as you type
 
 Paste or open a CSV of staff survey answers to "How likely are you to recommend this company as a place to work?" eNPS uses the same 0-10 groups as NPS: % promoters (9-10) − % detractors (0-6).
 

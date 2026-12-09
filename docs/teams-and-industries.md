@@ -102,7 +102,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Work out take-home pay, gratuity, final settlement and notice periods**: Salary and Payroll: Take-home pay (`take-home-pay`), Salary and Payroll: Gratuity and end-of-service pay (`gratuity-calculator`), Salary and Payroll: Full and final settlement (`full-final-settlement`), Salary and Payroll: Pro-rata salary (`pro-rata-salary`), Salary and Payroll: HRA exemption (India) (`hra-exemption`), Everyday Money: Salary (`salary-calculator`), Dates and Time: Working days (`working-days`), Dates and Time: Add or subtract days (`add-days`)
 - **Schedule interviews across time zones**: Dates and Time: Time zones (`timezone-converter`), Clocks and Timers (`clocks`)
 - **Draw an org chart as text you can keep up to date**: Mermaid Diagram (`mermaid-studio`)
-- **Score an employee survey (eNPS) by team**: Survey Scores (NPS, CSAT, CES): Employee NPS (eNPS) (`enps-calculator`), CSV Chart (`csv-charts`)
+- **Score an employee survey (eNPS) by team**: Survey Scores (NPS, CSAT, CES): Employee NPS (eNPS) (`employee-nps`), CSV Chart (`csv-charts`)
 - **Generate payslips from a payroll sheet**: planned. Mail Merge can fill a payslip template today; a payslip generator with tax rules is planned.
 
 ### Finance & Accounting
