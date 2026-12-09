@@ -143,6 +143,16 @@ def pair_socket(choice: int) -> socket.socket | None:
     return None
 
 
+def no_pair_port_note(choice: int) -> str | None:
+    """Why the web app cannot find this engine when pair_socket() found no port, or None when
+    pairing was turned off on purpose (--pair-port 0, DEVVY_PAIR=0)."""
+    if choice == 0 or os.environ.get("DEVVY_PAIR") == "0":
+        return None
+    tried = str(choice) if choice > 0 else ", ".join(map(str, PAIR_PORTS))
+    return (f"Website pairing is off: port {tried} on 127.0.0.1 is in use by another program, so the "
+            "Devvy web app cannot find this engine. Close that program and restart Devvy.")
+
+
 def write_info(info: dict) -> None:
     """Atomic, readable only by this user: the key is in it."""
     path = info_path()
@@ -287,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
     key = os.environ.get("DEVVY_ENGINE_KEY") or secrets.token_urlsafe(32)
     port = args.port or free_port()
     configure(key, data)
+    # Who started it, for the web app's discovery answer (pairing.py hello).
+    os.environ["DEVVY_ENGINE_OWNER"] = args.owner
     # Scheduled workflows run in the Node runner, which calls this engine back (key in the environment).
     os.environ["DEVVY_ENGINE_URL"] = f"http://127.0.0.1:{port}"
     os.chdir(data)
@@ -306,6 +318,9 @@ def main(argv: list[str] | None = None) -> int:
     pair = pair_socket(args.pair_port)
     if pair:
         sockets.append(pair)
+    elif no_pair_port_note(args.pair_port):
+        # Shown in the desktop app's and VS Code's engine log: the web app cannot find this engine.
+        print(no_pair_port_note(args.pair_port), file=sys.stderr, flush=True)
     info = {"url": f"http://127.0.0.1:{port}", "port": port, "key": key, "pid": os.getpid(),
             "version": version(), "owner": args.owner, "started": int(time.time()),
             "pair_port": pair.getsockname()[1] if pair else None}
@@ -315,7 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     async def startup(sockets=None):
         await orig_startup(sockets=sockets)
         write_info(info)
-        print(json.dumps({"ready": True, "url": info["url"], "pid": info["pid"], "version": info["version"]}), flush=True)
+        print(json.dumps({"ready": True, "url": info["url"], "pid": info["pid"], "version": info["version"],
+                          "pair_port": info["pair_port"]}), flush=True)
 
     server.startup = startup  # type: ignore[method-assign]
     if args.parent_pid:

@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { dataDir } from './engineUtil';
 import { BackendStatus, PRICING_URL, SITE_URL } from './backend';
 import { EngineManager, setEngineManager } from './engine';
 import { loadCore, setCoreRoot } from './core';
@@ -12,7 +14,7 @@ import { favoriteEntry, screenEntry } from './browse';
 import { AppHost } from './appHost';
 import { allowedOnly } from './access';
 import { settings } from './settings';
-import { listPaired, revokePaired, startPrompter } from './pairPrompt';
+import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
 import { keepExtensionState, userStore, UserStore } from './userStore';
 import { MyTools, setMyTools } from './myTools';
@@ -57,6 +59,9 @@ export function activate(context: vscode.ExtensionContext) {
   // editors are left alone, since reloading would drop unsaved edits; they use the engine from
   // the next time they are opened.
   context.subscriptions.push(engine.onDidChange((conn) => {
+    // Say in the engine log when the web app cannot find this engine (no discovery port).
+    const pairNote = conn?.key ? pairPortProblem(readEngineJson()) : undefined;
+    if (pairNote) engine.output.appendLine(`[${new Date().toISOString()}] ${pairNote}`);
     // Ticks the walkthrough's engine step.
     void vscode.commands.executeCommand('setContext', 'devvy.engineReady', !!conn);
     for (const host of [StudioPanel.current?.host, ...ToolPanel.all().map((t) => t.host)]) if (conn && host?.stale(conn)) host.reload();
@@ -160,7 +165,11 @@ export function activate(context: vscode.ExtensionContext) {
     if (!conn?.key) { void vscode.window.showInformationMessage('The Devvy engine is not running, so there are no connected websites to show.'); return; }
     try {
       const sites = await listPaired(conn);
-      if (!sites.length) { void vscode.window.showInformationMessage('No websites are connected to Devvy on this computer.'); return; }
+      if (!sites.length) {
+        const note = pairPortProblem(readEngineJson());
+        void vscode.window.showInformationMessage(`No websites are connected to Devvy on this computer.${note ? ` ${note}` : ''}`);
+        return;
+      }
       const pick = await vscode.window.showQuickPick(sites.map((t) => ({
         label: t.origin.replace(/^https?:\/\//, ''), description: t.label,
         detail: `Allowed ${new Date(t.created * 1000).toLocaleDateString()}, last used ${new Date(t.last_used * 1000).toLocaleDateString()}. Choose to disconnect.`, id: t.id,
@@ -234,6 +243,11 @@ export function activate(context: vscode.ExtensionContext) {
     engine: () => engine,
     welcome: () => welcome,
   };
+}
+
+/** engine.json of the running engine (the desktop app's or ours), as text, or undefined. */
+function readEngineJson(): string | undefined {
+  try { return fs.readFileSync(path.join(dataDir(), 'engine.json'), 'utf8'); } catch { return undefined; }
 }
 
 /** A tree row passed as the argument of an inline action. */

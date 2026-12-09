@@ -236,6 +236,47 @@ def test_cors_and_private_network_preflight_only_for_the_web_app(env):
     assert r.json()["devvy"] is True and r.headers["access-control-allow-origin"] == WEB
 
 
+def test_hello_answers_the_https_web_app_with_cors_and_who_started_the_engine(env, monkeypatch):
+    """Issue #29: the web app (https://app.thedevvy.com) reads GET /api/pair/hello on 127.0.0.1."""
+    client, *_ = env
+    monkeypatch.setenv("DEVVY_ENGINE_OWNER", "vscode")
+    # Chrome before Local Network Access: a private network preflight first, even for a GET.
+    pre = client.options("/api/pair/hello", headers={"Origin": WEB, "Access-Control-Request-Method": "GET",
+                                                      "Access-Control-Request-Private-Network": "true"})
+    assert pre.status_code == 204 and pre.headers["access-control-allow-private-network"] == "true"
+    assert pre.headers["access-control-allow-origin"] == WEB
+    # The GET itself (no preflight under Local Network Access): CORS on the answer, no key needed.
+    r = client.get("/api/pair/hello", headers={"Origin": WEB, "Host": "127.0.0.1:47700"})
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == WEB and "Origin" in r.headers["vary"]
+    assert r.json()["devvy"] is True and r.json()["owner"] == "vscode"
+    # Origin is compared without case; other websites learn nothing about who started it.
+    assert client.get("/api/pair/hello", headers={"Origin": "HTTPS://APP.THEDEVVY.COM"}).headers["access-control-allow-origin"]
+    other = client.get("/api/pair/hello", headers={"Origin": "https://evil.example"})
+    assert "owner" not in other.json() and other.headers.get("access-control-allow-origin") != "https://evil.example"
+    monkeypatch.delenv("DEVVY_ENGINE_OWNER")
+    assert client.get("/api/pair/hello", headers={"Origin": WEB}).json()["owner"] == "manual"
+
+
+def test_the_engine_says_when_the_web_app_cannot_find_it(monkeypatch):
+    """No free discovery port: engine.py says so in the log the desktop app and VS Code show."""
+    import engine
+    monkeypatch.delenv("DEVVY_PAIR", raising=False)
+    port = engine.free_port()
+    taken = engine.listen(port)
+    try:
+        monkeypatch.setattr(engine, "PAIR_PORTS", (port,))
+        assert engine.pair_socket(-1) is None
+        assert f"port {port} on 127.0.0.1 is in use" in engine.no_pair_port_note(-1)
+        assert "port 47705" in engine.no_pair_port_note(47705)
+        # Turned off on purpose: nothing to say.
+        assert engine.no_pair_port_note(0) is None
+        monkeypatch.setenv("DEVVY_PAIR", "0")
+        assert engine.no_pair_port_note(-1) is None
+    finally:
+        taken.close()
+
+
 def test_the_engine_key_is_never_shown(env):
     client, *_ = env
     _, st = pair(client)

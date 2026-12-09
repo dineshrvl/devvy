@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { listPaired, promptOnce, promptText, revokePaired, startPrompter, type PairRequest } from '../../src/pairPrompt';
+import { listPaired, pairPortProblem, promptOnce, promptText, revokePaired, startPrompter, type PairRequest } from '../../src/pairPrompt';
 
 const req: PairRequest = { id: 'r1', code: 'K7Q-4MD', origin: 'https://app.thedevvy.com', label: 'Chrome on this computer', created: 1 };
 
@@ -69,5 +69,15 @@ describe('pairing prompt in VS Code', () => {
     await revokePaired(c, 't1', f);
     expect(calls.at(-1)).toMatchObject({ url: 'http://127.0.0.1:5000/api/pair/admin/tokens/t1', method: 'DELETE', key: 'k1' });
     expect(promptText(req)).toContain('Code: K7Q-4MD');
+  });
+});
+
+describe('can the web app find this engine (engine.json pair_port)', () => {
+  it('says nothing when the engine has a discovery port, and explains when it has none', () => {
+    expect(pairPortProblem(JSON.stringify({ url: 'http://127.0.0.1:5', pair_port: 47700 }))).toBeUndefined();
+    expect(pairPortProblem(JSON.stringify({ url: 'http://127.0.0.1:5', pair_port: null }))).toMatch(/47700-47702.*in use/);
+    expect(pairPortProblem(JSON.stringify({ url: 'http://127.0.0.1:5' }))).toMatch(/older than website connections/);
+    expect(pairPortProblem(undefined)).toBeUndefined();
+    expect(pairPortProblem('not json')).toBeUndefined();
   });
 });

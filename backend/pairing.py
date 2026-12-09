@@ -23,7 +23,9 @@ How it works:
    Tokens unused for TOKEN_IDLE_DAYS days expire; the user can revoke any of them.
 
 PairCors (outermost middleware) answers CORS for allowlisted origins only, including Chrome's
-Private Network Access preflight. Other origins keep the engine's usual CORS. None of this exists
+Private Network Access preflight (before Chrome 142). Chrome's Local Network Access, which
+replaced it, sends no special preflight: the browser asks the user to allow the site, and the
+answers (GET /api/pair/hello included) still need the CORS headers added here. Other origins keep the engine's usual CORS. None of this exists
 in public mode (public_guard.py) or on a remote runner.
 """
 from __future__ import annotations
@@ -349,9 +351,14 @@ class Decision(BaseModel):
 
 
 @router.get("/hello")
-async def hello():
+async def hello(request: Request):
+    """Discovery. The web app (allowlisted origins only) also learns who started this engine
+    (desktop, vscode or manual), so it can say "Found Devvy running in VS Code"."""
     import engine
-    return {"devvy": True, "pairing": True, "version": engine.version()}
+    out = {"devvy": True, "pairing": True, "version": engine.version()}
+    if origin_allowed(request.headers.get("origin")):
+        out["owner"] = os.environ.get("DEVVY_ENGINE_OWNER") or "manual"
+    return out
 
 
 @router.post("/request")

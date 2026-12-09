@@ -77,3 +77,18 @@ export async function revokePaired(c: Conn, id: string, f?: typeof fetch): Promi
   const r = await engineFetch(`${c.url}/api/pair/admin/tokens/${encodeURIComponent(id)}`, c.key, { method: 'DELETE' }, f);
   if (!r.ok && r.status !== 404) throw new Error(`${r.status} ${r.statusText}`);
 }
+
+/**
+ * Can the Devvy web app find this engine? Reads engine.json's pair_port (backend/engine.py): a
+ * number when the engine listens on a discovery port (47700-47702), null when every one of them
+ * was taken (or pairing is off), missing for an engine older than website pairing. Returns a
+ * sentence for the log and the Connected Websites command, or undefined when all is well.
+ */
+export function pairPortProblem(engineJson: string | undefined): string | undefined {
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(engineJson ?? ''); } catch { return undefined; }
+  if (!j || typeof j !== 'object') return undefined;
+  if (typeof j.pair_port === 'number') return undefined;
+  if (!('pair_port' in j)) return 'This Devvy engine is older than website connections, so app.thedevvy.com cannot find it. Restart the engine to update it (Devvy: Restart the engine).';
+  return 'The Devvy web app cannot find this engine: ports 47700-47702 on 127.0.0.1 are in use by other programs (or website connections are turned off with DEVVY_PAIR=0). Close the program using them and restart the engine.';
+}
