@@ -1,33 +1,11 @@
-import { defineTool, Idle, type InputSpec, type Mode, type OptionSpec, type Output, type RunContext } from '~/core/types';
-import { fmt } from '~/tools/_shared/files';
-import { toCsv, type Table } from './_csv';
-import { readSideTable, workbook } from './_sheets';
-import { runMatchJob } from './_match';
-import { PRESETS, type PresetId, type Sheet } from './_reconcile';
+import { defineTool, type InputSpec, type Mode, type OptionSpec } from '~/core/types';
+import { PRESETS, type PresetId } from './_reconcilePresets';
 
-const ACCEPT = '.csv,.tsv,.tab,.txt,.xlsx,.xlsm,.xlsb,.xls,.ods,text/csv';
-
-async function bothSides(ctx: RunContext): Promise<{ a: Table; b: Table }> {
-  const a = await readSideTable(ctx, 'a', 'fileA', String(ctx.opt.sheetA ?? ''), Number(ctx.opt.skipA ?? 0));
-  const b = await readSideTable(ctx, 'b', 'fileB', String(ctx.opt.sheetB ?? ''), Number(ctx.opt.skipB ?? 0));
-  if (!a || !b) throw new Idle(!a && !b ? '' : 'Add both files');
-  return { a, b };
-}
-
-// ---- results -------------------------------------------------------------------------------------
-
-const PREVIEW = 1000;
-/** A sheet as a table tab. The count in the title is the sheet's rows unless `count` is given (a group spans several rows). */
-const preview = (s: Sheet, title = s.name, count = s.rows.length): { title: string; output: Output } => ({
-  title: s.rows.length > PREVIEW ? `${title} (${fmt(count)}, first ${fmt(PREVIEW)} rows shown)` : `${title} (${fmt(count)})`,
-  output: { kind: 'table', columns: s.columns, rows: s.rows.slice(0, PREVIEW), filename: `${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv` },
-});
-
-const kv = (rows: { label: string; value: string; hint?: string }[]): Output => ({ kind: 'kv', hero: true, rows: rows.map((r) => (r.hint ? r : { label: r.label, value: r.value })) });
+export const ACCEPT = '.csv,.tsv,.tab,.txt,.xlsx,.xlsm,.xlsb,.xls,.ods,text/csv';
 
 // ---- samples -------------------------------------------------------------------------------------
 
-const SAMPLES: Record<PresetId, [string, string]> = {
+export const SAMPLES: Record<PresetId, [string, string]> = {
   bank: [
     `Date,Description,Amount
 01/03/2024,Deposit ACME LTD,5000.00
@@ -108,11 +86,11 @@ D-400,Tea towel,10`],
 
 // ---- reconcile modes -----------------------------------------------------------------------------
 
-interface PresetDefaults {
+export interface PresetDefaults {
   tolerance: number; tolerancePct: number; useDates: boolean; window: number; sign: string; amountDate: boolean;
   manyToOne: number; fuzzy: number; suggestTolerance: number; keyMode: 'exact' | 'document'; sumByKey: boolean;
 }
-const DEFAULTS: Record<PresetId, PresetDefaults> = {
+export const DEFAULTS: Record<PresetId, PresetDefaults> = {
   generic: { tolerance: 0, tolerancePct: 0, useDates: true, window: 3, sign: 'auto', amountDate: true, manyToOne: 0, fuzzy: 90, suggestTolerance: 0, keyMode: 'exact', sumByKey: false },
   bank: { tolerance: 0, tolerancePct: 0, useDates: true, window: 3, sign: 'auto', amountDate: true, manyToOne: 3, fuzzy: 0, suggestTolerance: 0, keyMode: 'exact', sumByKey: false },
   vendor: { tolerance: 1, tolerancePct: 0, useDates: false, window: 7, sign: 'auto', amountDate: true, manyToOne: 3, fuzzy: 85, suggestTolerance: 0, keyMode: 'document', sumByKey: false },
@@ -121,8 +99,8 @@ const DEFAULTS: Record<PresetId, PresetDefaults> = {
   marketplace: { tolerance: 0, tolerancePct: 0, useDates: false, window: 7, sign: 'same', amountDate: false, manyToOne: 0, fuzzy: 0, suggestTolerance: 0, keyMode: 'document', sumByKey: true },
 };
 
-const AUTO = 'Empty: found from the column names.';
-function reconcileOptions(p: PresetId): OptionSpec[] {
+export const AUTO = 'Empty: found from the column names.';
+export function reconcileOptions(p: PresetId): OptionSpec[] {
   const d = DEFAULTS[p], [la, lb] = PRESETS[p].labels;
   const amountUnit = p === 'stock' ? 'units' : undefined;
   const opts: OptionSpec[] = [
@@ -166,7 +144,7 @@ function reconcileOptions(p: PresetId): OptionSpec[] {
   return opts;
 }
 
-function reconcileInputs(p: PresetId): InputSpec[] {
+export function reconcileInputs(p: PresetId): InputSpec[] {
   const [la, lb] = PRESETS[p].labels;
   return [
     { id: 'a', kind: 'code', language: 'csv', label: `${la} (CSV)`, sample: SAMPLES[p][0] },
@@ -176,40 +154,7 @@ function reconcileInputs(p: PresetId): InputSpec[] {
   ];
 }
 
-async function runReconcile(ctx: RunContext, p: PresetId): Promise<Output> {
-  const { a, b } = await bothSides(ctx);
-  const o = ctx.opt;
-  const s = (v: unknown) => String(v ?? '');
-  const out = await runMatchJob({ kind: 'reconcile', job: {
-    a, b, preset: p, keyMode: o.keyMode === 'exact' ? 'exact' : 'document', sumByKey: !!o.sumByKey,
-    decimal: o.decimal ?? 'auto', dateOrder: o.dateOrder ?? 'auto',
-    sideA: { key: s(o.keyA), amount: s(o.amountA), date: s(o.dateA), text: s(o.textA), skip: Number(o.skipA ?? 0) },
-    sideB: { key: s(o.keyB), amount: s(o.amountB), date: s(o.dateB), text: s(o.textB), skip: Number(o.skipB ?? 0) },
-    match: {
-      tolerance: Number(o.tolerance ?? 0), tolerancePct: Number(o.tolerancePct ?? 0), window: o.useDates ? Number(o.window ?? 0) : -1, sign: o.sign ?? 'auto',
-      amountDate: !!o.amountDate, manyToOne: Number(o.manyToOne ?? 0), fuzzy: Number(o.fuzzy ?? 0), suggestTolerance: Number(o.suggestTolerance ?? 0),
-      accept: s(o.accept), reject: s(o.reject),
-    },
-    openingA: s(o.openingA), openingB: s(o.openingB),
-  } }, ctx.signal);
-  const sh = out.sheets;
-  const ordered = [sh.matched, sh.differences, sh.suggested, sh.unmatchedA, sh.unmatchedB, ...(sh.skipped.rows.length ? [sh.skipped] : [])];
-  const xlsx = await workbook(ordered, out.summary);
-  const base = { bank: 'bank-reconciliation', vendor: 'statement-reconciliation', gstr2b: 'gstr-2b-reconciliation', stock: 'stock-count-reconciliation', marketplace: 'settlement-reconciliation', generic: 'reconciliation' }[p];
-  const parts: { title: string; output: Output }[] = [
-    { title: 'Summary', output: kv(out.summary) },
-    preview(sh.matched, 'Matched', out.counts.matched),
-    ...(sh.differences.rows.length || PRESETS[p].key.length ? [preview(sh.differences, p === 'stock' ? 'Variances' : 'Differences', out.counts.differences)] : []),
-    preview(sh.suggested, 'Suggested to review', out.counts.pending),
-    preview(sh.unmatchedA),
-    preview(sh.unmatchedB),
-    ...(sh.skipped.rows.length ? [preview(sh.skipped)] : []),
-    { title: 'Download', output: { kind: 'files', files: [{ blob: xlsx, filename: `${base}.xlsx` }] } },
-  ];
-  return { kind: 'multi', parts };
-}
-
-const COMMON_NOTES = [
+export const COMMON_NOTES = [
   'Amounts are read with a decimal point or a decimal comma (detected per file, or set it), with any thousands separator, currency signs or codes, brackets or a trailing minus for negatives, and DR / CR.',
   'Dates are read as ISO (2024-03-31), day first or month first (detected from values above 12, or set it), with month names in several languages, or as Excel dates.',
   'Matching is one-to-one: each row is used once. Exact amounts and the nearest dates are paired first, so duplicates and repeated amounts pair up in date order and the extra rows stay unmatched.',
@@ -218,27 +163,27 @@ const COMMON_NOTES = [
   'The tolerances and date window are options of this tab: save the tab to a collection to reuse them next month.',
 ];
 
-function reconcileMode(p: PresetId, m: Pick<Mode, 'id' | 'name' | 'description' | 'keywords' | 'help'>): Mode {
-  return { ...m, inputs: reconcileInputs(p), options: reconcileOptions(p), help: { ...m.help, notes: [...(m.help?.notes ?? []), ...COMMON_NOTES] }, run: (ctx) => runReconcile(ctx, p) };
+export function reconcileMode(p: PresetId, m: Pick<Mode, 'id' | 'name' | 'description' | 'keywords' | 'help'>): Mode {
+  return { ...m, inputs: reconcileInputs(p), options: reconcileOptions(p), help: { ...m.help, notes: [...(m.help?.notes ?? []), ...COMMON_NOTES] }, run: async (ctx) => (await import('./_reconcileRun')).runReconcile(ctx, p) };
 }
 
 // ---- fuzzy match and dedupe ----------------------------------------------------------------------
 
-const NAMES_A = `id,company,city
+export const NAMES_A = `id,company,city
 1,Acme Inc.,Boston
 2,Globex Corporation,Springfield
 3,Initech LLC,Austin
 4,Umbrella Corp,Raccoon City
 5,Hooli,Palo Alto
 6,Wayne Enterprises,Gotham`;
-const NAMES_B = `account,name,owner
+export const NAMES_B = `account,name,owner
 A-17,ACME INC,Rita
 A-22,Globex Corp.,Sam
 A-31,Initech,Lee
 A-40,Umbrela Corporation,Ann
 A-51,Stark Industries,Tony
 A-66,Enterprises Wayne,Bruce`;
-const DEDUPE_SAMPLE = `id,company,city
+export const DEDUPE_SAMPLE = `id,company,city
 1,Acme Inc.,Boston
 2,ACME Inc,Boston
 3,Acme Incorporated,Boston
@@ -250,7 +195,7 @@ const DEDUPE_SAMPLE = `id,company,city
 9,Wayne Enterprises,Gotham
 10,Enterprises Wayne,Gotham`;
 
-const fuzzyMatch: Mode = {
+export const fuzzyMatch: Mode = {
   id: 'fuzzy-match', name: 'Fuzzy match two lists',
   description: 'Match two lists of names, companies or addresses that are spelled differently, with a similarity score and a review queue.',
   keywords: ['fuzzy match', 'fuzzy lookup', 'fuzzy vlookup', 'fuzzy join', 'approximate match', 'match names', 'match company names', 'similar names', 'record linkage', 'entity resolution', 'token sort', 'levenshtein', 'match customer lists'],
@@ -287,29 +232,10 @@ const fuzzyMatch: Mode = {
     { id: 'sheetA', label: 'Sheet in Excel file A', kind: 'text', default: '', placeholder: 'first sheet' },
     { id: 'sheetB', label: 'Sheet in Excel file B', kind: 'text', default: '', placeholder: 'first sheet' },
   ],
-  run: async (ctx) => {
-    const { a, b } = await bothSides(ctx);
-    const o = ctx.opt;
-    const out = await runMatchJob({ kind: 'fuzzy', job: {
-      a, b, keyA: String(o.keyA ?? ''), keyB: String(o.keyB ?? ''), threshold: Number(o.threshold ?? 85), legal: o.legal !== false,
-      oneToOne: o.oneToOne !== false, acceptAbove: o.acceptAbove === 100 || o.acceptAbove == null ? 101 : Number(o.acceptAbove), accept: String(o.accept ?? ''), reject: String(o.reject ?? ''),
-    } }, ctx.signal);
-    const sh = out.sheets;
-    const xlsx = await workbook([sh.matched, sh.suggested, sh.unmatchedA, sh.unmatchedB, sh.joined], out.summary);
-    return { kind: 'multi', parts: [
-      { title: 'Summary', output: kv(out.summary) },
-      preview(sh.suggested, 'Suggested to review', out.counts.pending),
-      preview(sh.matched),
-      preview(sh.unmatchedA), preview(sh.unmatchedB),
-      { title: 'Download', output: { kind: 'files', files: [
-        { blob: xlsx, filename: 'fuzzy-match.xlsx' },
-        { blob: new Blob([toCsv(sh.joined)], { type: 'text/csv;charset=utf-8' }), filename: 'list-a-with-matches.csv' },
-      ] } },
-    ] };
-  },
+  run: async (ctx) => (await import('./_reconcileRun')).runFuzzyMatch(ctx),
 };
 
-const fuzzyDedupe: Mode = {
+export const fuzzyDedupe: Mode = {
   id: 'fuzzy-dedupe', name: 'Fuzzy dedupe and cluster',
   description: 'Find values in one column that mean the same thing ("Acme Inc." / "ACME, Inc"), grouped into clusters with a representative, to review before merging.',
   keywords: ['fuzzy dedupe', 'fuzzy duplicates', 'dedupe', 'deduplicate', 'near duplicates', 'cluster', 'clustering', 'openrefine', 'key collision', 'fingerprint', 'ngram', 'phonetic', 'soundex', 'clean company names', 'normalize names', 'merge duplicates'],
@@ -342,22 +268,7 @@ const fuzzyDedupe: Mode = {
     { id: 'replace', label: 'Replace with the representative', kind: 'toggle', default: false, help: 'Writes the representative into the compared column instead of adding a column. Only with one compared column.' },
     { id: 'sheet', label: 'Sheet in an Excel file', kind: 'text', default: '', placeholder: 'first sheet' },
   ],
-  run: async (ctx) => {
-    const t = await readSideTable(ctx, 'src', 'file', String(ctx.opt.sheet ?? ''));
-    if (!t) throw new Idle();
-    const out = await runMatchJob({ kind: 'dedupe', job: { t, column: String(ctx.opt.column ?? ''), method: ctx.opt.method ?? 'similarity', threshold: Number(ctx.opt.threshold ?? 85), legal: ctx.opt.legal !== false, reject: String(ctx.opt.reject ?? ''), replace: !!ctx.opt.replace } }, ctx.signal);
-    const { clusters, rows } = out.sheets;
-    const xlsx = await workbook([clusters, rows], out.summary);
-    return { kind: 'multi', parts: [
-      { title: 'Summary', output: kv(out.summary) },
-      preview(clusters, 'Clusters', out.counts.clusters),
-      preview(rows),
-      { title: 'Download', output: { kind: 'files', files: [
-        { blob: xlsx, filename: 'dedupe-clusters.xlsx' },
-        { blob: new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), filename: 'rows-with-clusters.csv' },
-      ] } },
-    ] };
-  },
+  run: async (ctx) => (await import('./_reconcileRun')).runFuzzyDedupe(ctx),
 };
 
 export default defineTool({

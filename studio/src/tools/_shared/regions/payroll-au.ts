@@ -1,6 +1,8 @@
 /** Australia take-home pay, 2026-27 income year: resident tax rates, low income tax offset, Medicare levy, super guarantee. */
 import { bandTax, type PayLine, type PayrollEngine } from './payroll';
 import type { Source } from './index';
+import { AU_TERMS, AU_OPTIONS } from './payroll-au-options';
+export { AU_TERMS, AU_OPTIONS } from './payroll-au-options';
 
 export const AU_AS_OF = '2026-12-09';
 /** Resident rates for 1 July 2026 to 30 June 2027 (the 16% rate cut to 15%). */
@@ -24,12 +26,8 @@ export function lito(taxable: number): number {
 export const AUSTRALIA_ENGINE: PayrollEngine = {
   code: 'AU', asOf: AU_AS_OF, sources: AU_SOURCES,
   covers: 'Resident income tax for 2026-27, low income tax offset, Medicare levy and the employer\'s super guarantee',
-  terms: ['pay calculator australia', 'australian tax calculator', 'take home pay australia', 'salary after tax australia', 'payg withholding', 'super calculator', 'medicare levy'],
-  options: [
-    { id: 'au_salary', label: 'Salary per year', kind: 'number', default: 80000, min: 0, unit: 'A$' },
-    { id: 'au_package', label: 'The salary includes super (total package)', kind: 'toggle', default: false },
-    { id: 'au_ss', label: 'Salary sacrifice into super per year', kind: 'number', default: 0, min: 0, unit: 'A$', help: 'Taxed at 15% in the fund instead of your marginal rate; concessional contributions are capped at $30,000 a year including the employer\'s.' },
-  ],
+  terms: AU_TERMS,
+  options: AU_OPTIONS,
   compute(o) {
     const input = Number(o.au_salary) || 0;
     if (!(input > 0)) throw new Error('Enter a salary above zero.');

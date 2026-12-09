@@ -3,6 +3,9 @@
  * "{name}", "{dob|date:DDMMYYYY}", "{name|upper|first:4}". Shared by the "one row, one output" tools
  * (label sheets, certificates, per-file PDF passwords). No UI and no heavy imports at the top.
  */
+import { FILTER_HELP } from './rowFilters';
+export { FILTER_HELP } from './rowFilters';
+
 export type Row = Record<string, unknown>;
 export interface Table { columns: string[]; rows: Row[]; note: string }
 
@@ -77,8 +80,6 @@ export function formatDate(dt: { y: number; m: number; d: number }, pattern: str
     }
   });
 }
-
-export const FILTER_HELP = 'Filters after a bar change the value: upper, lower, title, trim, nospace, digits, first:4, last:4, date:DDMMYYYY (also DD-MM-YYYY, YYYYMMDD, DDMM, DD MMM YYYY).';
 
 function applyFilter(v: string, name: string, arg: string | undefined, column: string): string {
   switch (name) {

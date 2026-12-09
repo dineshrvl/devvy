@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { camelCase, constantCase, dotCase, kebabCase, pascalCase, pathCase, sentenceCase, slugify, snakeCase, titleCase, words } from './case-converter';
+import { camelCase, constantCase, dotCase, kebabCase, pascalCase, pathCase, sentenceCase, snakeCase, words } from './case-converter';
+import { slugify, titleCase } from './_caseConverterRun';
 import tool from './case-converter';
 
 const run = (id: string, src: string, opt: Record<string, unknown> = {}) =>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import tool, { diffText, normaliseText, visualReport } from './inspect';
+import tool from './inspect';
+import { diffText, normaliseText, visualReport } from './_inspectRun';
 import { COMPRESS_PRESETS, drawnSize, mul, pixelDiff, walkImageOps } from './_pages';
 import * as I from './_inspect';
 import * as M from './_images';

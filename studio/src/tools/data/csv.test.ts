@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cellType, columnIndex, columnList, columnStats, compareCells, CSV_SAMPLE, jsonToTable, matchCell, missingSet, parseCsv, searchRows, sortRows, tableToJson, toCsv, toNumber, typedValue,
 } from './_csv';
-import { alignedText, cleanCsv, emptyLineNumbers, findDuplicates, mergeColumns, splitColumn, validateCsv } from './csv';
+import { alignedText, cleanCsv, emptyLineNumbers, findDuplicates, mergeColumns, splitColumn, validateCsv } from './_csvRun';
 import { buildChartOption, categorySeries, CHART_SAMPLE, chartData, guessColumns, histogram } from './_chart';
 
 const sample = parseCsv(CSV_SAMPLE);

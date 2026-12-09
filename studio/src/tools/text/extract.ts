@@ -1,59 +1,27 @@
-import { defineTool, type Mode, type OptionSpec, type Output } from '~/core/types';
-import { fmt, text } from '~/tools/_shared/files';
-import { isPhone, PATTERNS } from './clean';
+import { defineTool, type Mode, type OptionSpec } from '~/core/types';
+import { text } from '~/tools/_shared/files';
+import { isPhone, PATTERNS } from './_patterns';
 
-const SAMPLE = `Thanks @maya_dev and @sam.lee for the #launch notes! #v2 #2024goals
+export const SAMPLE = `Thanks @maya_dev and @sam.lee for the #launch notes! #v2 #2024goals
 Write to hello@example.com, Sales <sales@shop.example.co.uk> or call +44 20 7946 0958 / (415) 555-0132.
 Docs: https://example.com/docs/start?ref=mail, mirror at www.example.org.
 Order 1,204 units at 19.99 each, minus 5% is -1203.5 total. See [the guide](https://example.com/guide "Guide") and ![logo](img/logo.png).
 [changelog]: https://example.com/changelog`;
-const src = [{ id: 'src', kind: 'code' as const, label: 'Text', sample: SAMPLE }];
+export const src = [{ id: 'src', kind: 'code' as const, label: 'Text', sample: SAMPLE }];
 
 export const extractEmails = (s: string) => s.match(PATTERNS.email) ?? [];
 export const extractUrls = (s: string) => s.match(PATTERNS.url) ?? [];
 export const extractPhones = (s: string) => (s.replace(PATTERNS.url, ' ').match(PATTERNS.phone) ?? []).map((m) => m.trim()).filter(isPhone);
 export const extractHashtags = (s: string) => (s.match(/(?<![\p{L}\p{N}_&/])#[\p{L}\p{N}_]+/gu) ?? []).filter((t) => /[\p{L}_]/u.test(t));
 export const extractMentions = (s: string) => s.match(/(?<![\p{L}\p{N}_@.+-])@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?/gu) ?? [];
-export function extractNumbers(s: string, o: { integers?: boolean; thousands?: boolean; negative?: boolean } = {}): string[] {
-  const neg = o.negative === false ? '' : '(?:(?<![\\p{L}\\p{N}])-)?';
-  const int = o.thousands === false ? '\\d+' : '(?:\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+)';
-  // Always read the whole number, decimals and exponent included, so "Whole numbers only" can skip
-  // a decimal as one unit instead of listing the digits on each side of its point.
-  const re = new RegExp(`${neg}${int}(?:\\.\\d+)?(?:[eE][+-]?\\d+)?`, 'gu');
-  const found = s.match(re) ?? [];
-  return o.integers ? found.filter((f) => Number.isInteger(Number(f.replace(/,/g, '')))) : found;
-}
 
-export interface MdLink { kind: 'link' | 'image' | 'autolink'; text: string; url: string; title: string }
-export async function extractMarkdownLinks(md: string): Promise<MdLink[]> {
-  const { marked } = await import('marked');
-  const out: MdLink[] = [];
-  marked.walkTokens(marked.lexer(md), (t: any) => {
-    if (t.type === 'link') out.push({ kind: t.raw?.startsWith('[') ? 'link' : 'autolink', text: t.text ?? '', url: t.href ?? '', title: t.title ?? '' });
-    else if (t.type === 'image') out.push({ kind: 'image', text: t.text ?? '', url: t.href ?? '', title: t.title ?? '' });
-  });
-  return out;
-}
-
-const listOptions: OptionSpec[] = [
+export const listOptions: OptionSpec[] = [
   { id: 'unique', label: 'Remove duplicates', kind: 'toggle', default: true },
   { id: 'sort', label: 'Sort the list', kind: 'toggle' },
   { id: 'sep', label: 'Separate with', help: 'What goes between the items in the list.', kind: 'select', default: 'line', choices: [{ value: 'line', label: 'New line' }, { value: 'comma', label: 'Comma' }, { value: 'semi', label: 'Semicolon' }] },
 ];
-export function listOutput(found: string[], opt: Record<string, any>, noun: string, ci = false): Output {
-  const counts = new Map<string, { value: string; n: number }>();
-  for (const f of found) { const k = ci ? f.toLowerCase() : f; const c = counts.get(k); if (c) c.n++; else counts.set(k, { value: f, n: 1 }); }
-  let list = opt.unique ? [...counts.values()].map((c) => c.value) : [...found];
-  if (opt.sort) list.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-  const sep = opt.sep === 'comma' ? ', ' : opt.sep === 'semi' ? '; ' : '\n';
-  return { kind: 'multi', parts: [
-    { title: `${fmt(list.length)} ${noun}`, output: { kind: 'code', value: list.join(sep) } },
-    { title: 'Counts', output: { kind: 'table', columns: ['Value', 'Times found'], filename: `${noun.replace(/\s+/g, '-')}.csv`,
-      rows: [...counts.values()].sort((a, b) => b.n - a.n).map((c) => [c.value, c.n]) } },
-  ] };
-}
-const lister = (id: string, name: string, noun: string, fn: (s: string) => string[], extra: Partial<Mode> = {}, ci = false): Mode => ({
-  id, name, inputs: src, options: listOptions, ...extra, run: (ctx) => listOutput(fn(text(ctx)), ctx.opt, noun, ci) });
+export const lister = (id: string, name: string, noun: string, fn: (s: string) => string[], extra: Partial<Mode> = {}, ci = false): Mode => ({
+  id, name, inputs: src, options: listOptions, ...extra, run: async (ctx) => (await import('./_extractRun')).listOutput(fn(text(ctx)), ctx.opt, noun, ci) });
 
 export default defineTool({
   id: 'text-extractors', name: 'Extract from Text', category: 'text', icon: 'Pickaxe',
@@ -104,16 +72,7 @@ export default defineTool({
         { id: 'negative', label: 'Keep minus signs', kind: 'toggle', default: true },
         ...listOptions.map((o) => (o.id === 'unique' ? { ...o, default: false } as OptionSpec : o)),
       ],
-      run: (ctx) => {
-        const found = extractNumbers(text(ctx), ctx.opt);
-        const values = found.map((f) => parseFloat(f.replace(/,/g, ''))).filter((n) => isFinite(n));
-        const base = listOutput(found, ctx.opt, 'numbers') as Extract<Output, { kind: 'multi' }>;
-        const sum = values.reduce((a, b) => a + b, 0);
-        base.parts.push({ title: 'Totals', output: { kind: 'kv', rows: [
-          { label: 'Count', value: fmt(values.length) }, { label: 'Sum', value: fmt(sum, 6) }, { label: 'Average', value: values.length ? fmt(sum / values.length, 6) : '-' },
-          { label: 'Smallest', value: values.length ? fmt(Math.min(...values), 6) : '-' }, { label: 'Largest', value: values.length ? fmt(Math.max(...values), 6) : '-' }] } });
-        return base;
-      } },
+      run: async (ctx) => (await import('./_extractRun')).runExtractNumbers(ctx) },
     lister('extract-hashtags', 'Hashtags', 'hashtags', extractHashtags, { help: {
       summary: 'Lists the hashtags in a piece of text. A hashtag is a # sign followed by letters, digits or underscores, as used on social networks.',
       example: { input: 'Notes from the #launch! #v2 #2024 and issue #15', output: '#launch\n#v2', note: 'Tags made only of digits, such as #2024 and #15, are left out.' },
@@ -144,14 +103,6 @@ export default defineTool({
         { id: 'images', label: 'Include images', kind: 'toggle', default: true },
         { id: 'unique', label: 'Remove duplicate addresses', kind: 'toggle', help: 'Keeps only the first link or picture for each address.' },
       ],
-      run: async (ctx) => {
-        let links = await extractMarkdownLinks(text(ctx));
-        if (!ctx.opt.images) links = links.filter((l) => l.kind !== 'image');
-        if (ctx.opt.unique) { const seen = new Set<string>(); links = links.filter((l) => !seen.has(l.url) && seen.add(l.url)); }
-        return { kind: 'multi', parts: [
-          { title: `${fmt(links.length)} links`, output: { kind: 'table', columns: ['Type', 'Text', 'Address', 'Title'], filename: 'markdown-links.csv', rows: links.map((l) => [l.kind, l.text, l.url, l.title]) } },
-          { title: 'Addresses', output: { kind: 'code', value: links.map((l) => l.url).join('\n') } },
-        ] };
-      } },
+      run: async (ctx) => (await import('./_extractRun')).runMarkdownLinkExtractor(ctx) },
   ],
 });

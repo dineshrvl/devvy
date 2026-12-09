@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { withDefaults } from '~/core/runner';
 import type { Output } from '~/core/types';
 import payroll from './payroll';
-import { ENGINE_BY_CODE } from './_payrollEngines';
+import { ENGINE_BY_CODE, ENGINES } from './_payrollEngines';
+import { PAY_REGION_OPTIONS } from './_payrollRegions';
 import { gpssa } from '~/tools/_shared/regions/payroll-ae';
 import { cpfYear, sgTax } from '~/tools/_shared/regions/payroll-sg';
 import { fica, stateTax, usFederalTax } from '~/tools/_shared/regions/payroll-us';
@@ -22,11 +23,21 @@ const engine = (code: string, opt: Record<string, unknown>) => {
 };
 const line = (r: ReturnType<typeof engine>, start: string) => r.lines.find((l) => l.label.startsWith(start))?.yearly;
 
-describe('UAE', () => {
-  it('takes nothing off an expatriate salary', () => {
-    expect(row(takeHome('AE'), 'Take-home pay per month')).toBe('AED 25,000');
+describe('regions listed on the screen', () => {
+  it('match the engines, in order, with the same options and search words', async () => {
+    expect(PAY_REGION_OPTIONS.map((r) => r.code)).toEqual(ENGINES.map((e) => e.code));
+    for (const r of PAY_REGION_OPTIONS) {
+      expect(r.options).toBe(ENGINE_BY_CODE[r.code].options);
+      expect(r.terms).toBe(ENGINE_BY_CODE[r.code].terms);
+    }
   });
-  it('works out GPSSA contributions for nationals', () => {
+});
+
+describe('UAE', () => {
+  it('takes nothing off an expatriate salary', async () => {
+    expect(row(await takeHome('AE'), 'Take-home pay per month')).toBe('AED 25,000');
+  });
+  it('works out GPSSA contributions for nationals', async () => {
     expect(gpssa(25000, 'new')).toEqual({ salary: 25000, employee: 2750, employer: 3750, government: 0 });
     expect(gpssa(10000, 'new')).toEqual({ salary: 10000, employee: 1100, employer: 1250, government: 250 });
     expect(gpssa(10000, 'old')).toEqual({ salary: 10000, employee: 500, employer: 1250, government: 250 });
@@ -38,7 +49,7 @@ describe('UAE', () => {
 });
 
 describe('Singapore', () => {
-  it('applies CPF ceilings and IRAS resident rates', () => {
+  it('applies CPF ceilings and IRAS resident rates', async () => {
     expect(sgTax(1000000)).toBeCloseTo(199150, 6);
     expect(sgTax(80000)).toBeCloseTo(3350, 6);
     const c = cpfYear(10000, 50000, '55');
@@ -49,12 +60,12 @@ describe('Singapore', () => {
     expect(line(r, 'CPF, employer')).toBe(13260);
     expect(line(r, 'Income tax')).toBeCloseTo(2048, 6);
     expect(r.net).toBeCloseTo(60352, 6);
-    expect(row(takeHome('SG'), 'Take-home pay per month')).toBe('S$4,629');
+    expect(row(await takeHome('SG'), 'Take-home pay per month')).toBe('S$4,629');
   });
 });
 
 describe('United Kingdom 2026-27', () => {
-  it('uses HMRC bands, NI thresholds and the allowance taper', () => {
+  it('uses HMRC bands, NI thresholds and the allowance taper', async () => {
     expect(ukIncomeTax(50270).tax).toBeCloseTo(7540, 6);
     expect(ukEmployeeNi(50270)).toBeCloseTo(3016, 6);
     expect(ukEmployeeNi(60270)).toBeCloseTo(3216, 6);
@@ -65,19 +76,19 @@ describe('United Kingdom 2026-27', () => {
     // Scotland: 3,967 × 19% + 12,989 × 20% + 14,136 × 21% + (40,000 − 12,570 − 31,092 < 0) ...
     expect(ukIncomeTax(40000, true).tax).toBeCloseTo(3967 * 0.19 + 12989 * 0.2 + (27430 - 16956) * 0.21, 6);
   });
-  it('works out take-home pay with pension and student loan', () => {
+  it('works out take-home pay with pension and student loan', async () => {
     const r = engine('GB', {});
     expect(r.net).toBeCloseTo(40000 - 1600 - 5486 - 2194.4, 6);
     const loan = engine('GB', { gb_loan: '2', gb_pension: 0 });
     expect(line(loan, 'Student loan Plan 2')).toBeCloseTo((40000 - 29385) * 0.09, 6);
     const ss = engine('GB', { gb_pmethod: 'sacrifice' });
     expect(line(ss, 'National Insurance')).toBeCloseTo((38000 - 12570) * 0.08, 6);
-    expect(row(takeHome('GB'), 'Take-home pay per month')).toBe('£2,560');
+    expect(row(await takeHome('GB'), 'Take-home pay per month')).toBe('£2,560');
   });
 });
 
 describe('Australia 2026-27', () => {
-  it('uses the 2026-27 resident rates and offsets', () => {
+  it('uses the 2026-27 resident rates and offsets', async () => {
     expect(auIncomeTax(18200)).toBe(0);
     expect(auIncomeTax(45000)).toBeCloseTo(4020, 6);
     expect(auIncomeTax(135000)).toBeCloseTo(31020, 6);
@@ -88,12 +99,12 @@ describe('Australia 2026-27', () => {
     const r = engine('AU', {});
     expect(r.net).toBeCloseTo(80000 - 14520 - 1600, 6);
     expect(line(r, 'Super guarantee')).toBeCloseTo(9600, 6);
-    expect(row(takeHome('AU'), 'Take-home pay per month')).toBe('$5,323');
+    expect(row(await takeHome('AU'), 'Take-home pay per month')).toBe('$5,323');
   });
 });
 
 describe('United States 2026', () => {
-  it('uses the IRS 2026 brackets and FICA limits', () => {
+  it('uses the IRS 2026 brackets and FICA limits', async () => {
     // $16,100 standard deduction; 10% to $12,400, 12% to $50,400
     expect(usFederalTax(66500, 'single').tax).toBeCloseTo(1240 + 4560, 6);
     expect(usFederalTax(32200, 'joint').tax).toBe(0);
@@ -104,22 +115,22 @@ describe('United States 2026', () => {
     expect(stateTax('IL', 71250, 'single')).toBeCloseTo((71250 - 2925) * 0.0495, 6);
     const r = engine('US', {});
     expect(r.net).toBeCloseTo(75000 - 3750 - 6845 - 4650 - 1087.5, 6);
-    expect(row(takeHome('US'), 'Take-home pay per month')).toBe('$4,889');
+    expect(row(await takeHome('US'), 'Take-home pay per month')).toBe('$4,889');
   });
 });
 
 describe('Canada 2026', () => {
-  it('matches the CRA maximum contributions', () => {
+  it('matches the CRA maximum contributions', async () => {
     expect(cppEi(200000).cpp).toBeCloseTo(4230.45, 2);
     expect(cppEi(200000).cpp2).toBeCloseTo(416, 2);
     expect(cppEi(200000).ei).toBeCloseTo(1123.07, 2);
     expect(federalBpa(100000)).toBe(16452);
     expect(federalBpa(300000)).toBe(14829);
   });
-  it('works out BC take-home pay', () => {
+  it('works out BC take-home pay', async () => {
     const t = caTax(70000, 'BC');
     expect(t.federal).toBeCloseTo(7278.19, 1);
     expect(t.provincial).toBeCloseTo(3293.84, 1);
-    expect(row(takeHome('CA'), 'Take-home pay per month')).toBe('$4,529');
+    expect(row(await takeHome('CA'), 'Take-home pay per month')).toBe('$4,529');
   });
 });

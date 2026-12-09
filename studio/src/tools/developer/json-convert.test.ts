@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectDraft, draft4ToDraft7, jsonToSchema, jsonToTypeScript, jsonToTypes, validateAgainstSchema, validateWithDraft, yamlJson } from './json-convert';
+import { detectDraft, draft4ToDraft7, jsonToSchema, jsonToTypeScript, jsonToTypes, validateAgainstSchema, validateWithDraft, yamlJson } from './_jsonConvertRun';
 import { createTable, insertStatements, quoteIdent, sqlValue, tableFromJson, typedCell } from './_sqlgen';
 import tool from './json-convert';
 

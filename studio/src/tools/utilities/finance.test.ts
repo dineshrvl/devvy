@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Mode, Output, Tool } from '~/core/types';
 import finance, { amortise, amortisePlan, impliedRate, monthlyPayment, pmiMonths, roundedSchedule, yearMarks } from './finance';
-import money, { indiaTax } from './money';
+import money from './money';
+import { indiaTax } from '~/tools/_shared/regions/india';
 import units, { convert, GROUPS, showValue } from './units';
 import dates from './dates';
 import health, { bmiBandAsian, bmrHarris, bmrKatch } from './health';
@@ -16,7 +17,7 @@ const kvRows = (o: Output) => { const k = parts(o)[0].output; if (k.kind !== 'kv
 const row = (o: Output, label: string | RegExp) => kvRows(o).find((r) => (typeof label === 'string' ? r.label === label : label.test(r.label)))!;
 
 describe('loan schedule in cents', () => {
-  it('prints rows where principal plus interest is the payment and the balance ends at zero', () => {
+  it('prints rows where principal plus interest is the payment and the balance ends at zero', async () => {
     const cents = (n: number) => Math.round(n * 100);
     for (const [p, rate, months, extra] of [[250_000, 6.5, 360, 0], [18_500, 7.9, 60, 0], [123_456.78, 4.25, 240, 150], [10_000, 0, 36, 0]] as const) {
       const raw = amortisePlan(p, rate, months, { monthly: extra });
@@ -52,7 +53,7 @@ describe('number formats', () => {
   });
   it('applies the format and symbol to a calculator', async () => {
     expect(kvRows(await run(finance, 'emi-calculator', { amount: 2500000, rate: 8.5, months: 240, fee: 0, numfmt: 'indian', cur: '₹' }))[0].value).toBe('₹21,695.58');
-    expect(kvRows(run(money, 'tip-calculator', { bill: 1500, pct: 10, people: 1, numfmt: 'eu' }))[0].value).toBe('1.650,00');
+    expect(kvRows(await run(money, 'tip-calculator', { bill: 1500, pct: 10, people: 1, numfmt: 'eu' }))[0].value).toBe('1.650,00');
   });
 });
 
@@ -151,7 +152,7 @@ describe('amortisation with prepayments', () => {
     const whole = parts(await run(finance, 'inflation-calculator', { amount: 1000, rate: 4, years: 10 }))[1].output as any;
     expect(whole.rows).toHaveLength(10);
     expect(whole.rows[9].slice(0, 3)).toEqual([10, 1480.24, 675.56]);
-    expect(() => run(finance, 'inflation-calculator', { years: 201 })).toThrow(/200 years/);
+    await expect((async () => run(finance, 'inflation-calculator', { years: 201 }))()).rejects.toThrow(/200 years/);
   });
   it('compounds continuously', async () => {
     expect(kvRows(await run(finance, 'compound-interest', { amount: 1000, rate: 10, years: 1, n: 'c', monthly: 0 }))[0].value).toBe('1,105.17');
@@ -182,12 +183,12 @@ describe('Indian income tax', () => {
     expect(edge.slab + edge.surcharge).toBeCloseTo(1080000 + 10000, 6);
   });
   it('shows take-home pay and compares the regimes', async () => {
-    const o = run(money, 'salary-calculator', { amount: 1800000, regime: 'in-new', numfmt: 'indian', cur: '₹' });
+    const o = await run(money, 'salary-calculator', { amount: 1800000, regime: 'in-new', numfmt: 'indian', cur: '₹' });
     expect(kvRows(o)[0].label).toBe('Take-home pay per month');
     expect(row(o, 'Income tax for the year').value).toBe('₹1,50,800.00');
     expect(row(o, /old regime instead/).hint).toMatch(/new regime saves/);
     expect(row(o, 'Assumptions').value).toMatch(/FY 2026-27/);
-    expect(kvRows(run(money, 'salary-calculator'))[0]).toMatchObject({ label: 'Per year', value: '60,000.00' });
+    expect(kvRows(await run(money, 'salary-calculator'))[0]).toMatchObject({ label: 'Per year', value: '60,000.00' });
   });
 });
 
@@ -197,7 +198,7 @@ describe('unit converter', () => {
     expect(convert(30, 'fuel', 'mpg-us', 'l100')).toBeCloseTo(7.84049, 4);
     expect(convert(30, 'fuel', 'mpg-us', 'mpg-uk')).toBeCloseTo(36.0285, 3);
     expect(convert(20, 'fuel', 'kml', 'mpg-us')).toBeCloseTo(47.0429, 3);
-    expect(() => run(units, 'unit-converter', { group: 'fuel', value: 0, 'from-fuel': 'l100', 'to-fuel': 'kml' })).toThrow(/Zero/);
+    await expect((async () => run(units, 'unit-converter', { group: 'fuel', value: 0, 'from-fuel': 'l100', 'to-fuel': 'kml' }))()).rejects.toThrow(/Zero/);
   });
   it('converts the added categories', async () => {
     expect(convert(3000, 'frequency', 'rpm', 'hz')).toBeCloseTo(50, 9);
@@ -239,11 +240,11 @@ describe('unit converter', () => {
     expect(showValue(1500000, 3, 'sci')).toBe('1.5e6');
     expect(showValue(0.00015, 3, 'eng')).toBe('150e-6');
     expect(showValue(0.1 + 0.2, 15)).toBe('0.3');
-    const o = run(units, 'length-converter', { value: 1, from: 'in', to: 'cm', digits: 3 });
+    const o = await run(units, 'length-converter', { value: 1, from: 'in', to: 'cm', digits: 3 });
     expect(kvRows(o)[0].value).toBe('2.54 cm');
     expect(kvRows(o)[0].hint).toMatch(/1 in = 2\.54 cm/);
     expect(parts(o)[1].output.kind).toBe('table');
-    expect(kvRows(run(units, 'temperature-converter'))[0].hint).toMatch(/°F = °C x 1\.8 \+ 32/);
+    expect(kvRows(await run(units, 'temperature-converter'))[0].hint).toMatch(/°F = °C x 1\.8 \+ 32/);
   });
 });
 
@@ -270,7 +271,7 @@ describe('time zones and the meeting planner', () => {
     expect(meetingWindows(meetingSlots(2026, 1, 17, ['Europe/London'], 9, 18, 60, true), 1)).toEqual([{ from: 9, to: 17 }]);
   });
   it('shows the planner beside the conversion', async () => {
-    const o = run(dates, 'timezone-converter', { when: '2026-01-14T10:00', from: 'Europe/London', to: 'Asia/Kolkata', extra: 'Berlin' });
+    const o = await run(dates, 'timezone-converter', { when: '2026-01-14T10:00', from: 'Europe/London', to: 'Asia/Kolkata', extra: 'Berlin' });
     expect(kvRows(o)[0].value).toMatch(/15:30/);
     expect(row(o, 'Best meeting window').value).toBe('09:00 to 13:00 in Europe/London');
     const t = parts(o)[1].output as any;
@@ -287,8 +288,8 @@ describe('body and fitness additions', () => {
     expect(bmrHarris('male', 70, 175, 30)).toBeCloseTo(1695.67, 1);
     expect(bmrKatch(70, 20)).toBeCloseTo(1579.6, 4);
     expect(bmiBandAsian(24)).toMatch(/Overweight/);
-    expect(row(run(health, 'bmi-calculator', { scale: 'asian' }), 'Band').value).toBe('Healthy weight');
-    expect(row(run(health, 'calorie-calculator'), 'Macros to maintain weight').value).toMatch(/g protein/);
+    expect(row(await run(health, 'bmi-calculator', { scale: 'asian' }), 'Band').value).toBe('Healthy weight');
+    expect(row(await run(health, 'calorie-calculator'), 'Macros to maintain weight').value).toMatch(/g protein/);
   });
 });
 

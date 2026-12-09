@@ -2,16 +2,8 @@
  * Config file formats: JSON, YAML, TOML, INI, .env and Java .properties, read into plain data and written back.
  * TOML goes through smol-toml and YAML through js-yaml; INI, .env and .properties are parsed here.
  */
-
-export type ConfigFormat = 'json' | 'yaml' | 'toml' | 'ini' | 'env' | 'properties';
-export const CONFIG_FORMATS: { value: ConfigFormat; label: string; language: string; ext: string }[] = [
-  { value: 'json', label: 'JSON', language: 'json', ext: 'json' },
-  { value: 'yaml', label: 'YAML', language: 'yaml', ext: 'yaml' },
-  { value: 'toml', label: 'TOML', language: 'ini', ext: 'toml' },
-  { value: 'ini', label: 'INI', language: 'ini', ext: 'ini' },
-  { value: 'env', label: '.env', language: 'shell', ext: 'env' },
-  { value: 'properties', label: '.properties', language: 'ini', ext: 'properties' },
-];
+import { type ConfigFormat, CONFIG_FORMATS } from './_configFormats';
+export { type ConfigFormat, CONFIG_FORMATS } from './_configFormats';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date);

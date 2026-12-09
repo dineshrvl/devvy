@@ -1,6 +1,7 @@
 import { defineTool, Idle, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { ACCEPT, blobOf, safeName } from './_ooxml';
-import { SHEET_OPTIONS, baseName, type Detect, type Plain, type WorkBook, type WorkSheet, type XLSXT } from './_excel';
+import { SHEET_OPTIONS, baseName } from './_excelNames';
+import type { Detect, Plain, WorkBook, WorkSheet, XLSXT } from './_excel';
 
 const BOOK_INPUT = { id: 'file', kind: 'file' as const, accept: ACCEPT.sheet, label: 'Spreadsheet (.xlsx, .xls, .ods, .csv)' };
 const VALUES: OptionSpec = { id: 'values', label: 'Cell values', kind: 'select', default: 'typed', choices: [{ value: 'typed', label: 'Stored values (full precision, ISO dates)' }, { value: 'formatted', label: 'As displayed in the sheet' }],

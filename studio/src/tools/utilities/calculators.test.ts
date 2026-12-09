@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { withDefaults } from '~/core/runner';
 import type { Mode, Output, Tool } from '~/core/types';
 import finance, { amortise, cagr, growth, monthlyPayment, requiredMonthly, sip } from './finance';
-import money, { freelanceRevenue, litresPer100, parseShares, splitByWeights, toYearly } from './money';
+import money from './money';
+import { freelanceRevenue, litresPer100, parseShares, splitByWeights, toYearly } from './_moneyRun';
 import percent, { parseWeighted, simplifyRatio, stats, weightedMean } from './percent';
 import maths, { divisions, finiteText, groupIndian, solveQuadratic } from './maths';
 import units, { convert } from './units';
@@ -76,8 +77,8 @@ describe('loans and interest', () => {
     let bal = 5000; for (let i = 0; i < 60; i++) bal = bal * (1 + 0.04 / 12) + m;
     expect(bal).toBeCloseTo(50000, 4);
   });
-  it('gives the rule of 72', async () => { expect(first(run(finance, 'rule-of-72', { rate: 8 }))).toBe('9.00'); });
-  it('rejects a zero loan with a plain message', async () => { expect(() => run(finance, 'loan-calculator', { amount: 0 })).toThrow(/greater than zero/); });
+  it('gives the rule of 72', async () => { expect(first(await run(finance, 'rule-of-72', { rate: 8 }))).toBe('9.00'); });
+  it('rejects a zero loan with a plain message', async () => { await expect((async () => run(finance, 'loan-calculator', { amount: 0 }))()).rejects.toThrow(/greater than zero/); });
 });
 
 describe('everyday money', () => {
@@ -96,16 +97,16 @@ describe('everyday money', () => {
     expect(toYearly(5000, 'month', 40, 5, 52)).toBe(60000);
   });
   it('computes tip, discount and VAT', async () => {
-    expect(first(run(money, 'tip-calculator', { bill: 80, pct: 15, people: 2 }))).toBe('92.00');
-    expect(first(run(money, 'discount-calculator', { price: 200, pct: 20, pct2: 10 }))).toBe('144.00');
-    expect(first(run(money, 'vat-calculator', { region: 'GB', amount: 120, dir: 'gross' }))).toBe('100.00');
+    expect(first(await run(money, 'tip-calculator', { bill: 80, pct: 15, people: 2 }))).toBe('92.00');
+    expect(first(await run(money, 'discount-calculator', { price: 200, pct: 20, pct2: 10 }))).toBe('144.00');
+    expect(first(await run(money, 'vat-calculator', { region: 'GB', amount: 120, dir: 'gross' }))).toBe('100.00');
   });
   it('treats the freelance profit margin as a share of the price, not a mark-up', async () => {
     // Cost 70,000 / 0.75 + 8,000 = 101,333.33. A 10 % margin: 101,333.33 / 0.9 = 112,592.59 (a mark-up would give 111,466.67).
     expect(freelanceRevenue(900, 10)).toBeCloseTo(1000, 9);
     expect(freelanceRevenue(100, 50)).toBeCloseTo(200, 9);
     expect(freelanceRevenue(100, 0)).toBe(100);
-    const r = rows(run(money, 'freelance-rate-calculator'));
+    const r = rows(await run(money, 'freelance-rate-calculator'));
     const get = (label: string) => r.find((x) => x.label === label)!;
     expect(get('Yearly revenue needed').value).toBe('112,592.59');
     expect(get('Hourly rate').value).toBe('97.91');
@@ -114,11 +115,11 @@ describe('everyday money', () => {
     expect(get('Profit').hint).toBe('10 % of revenue, the same as a mark-up of 11.11 % on cost');
     // Profit / revenue is the margin entered.
     expect(11259.26 / 112592.59).toBeCloseTo(0.1, 6);
-    expect(() => run(money, 'freelance-rate-calculator', { margin: 100 })).toThrow(/profit margin must be below 100 %/);
-    expect(() => run(money, 'freelance-rate-calculator', { margin: 150 })).toThrow(/profit margin must be below 100 %/);
-    expect(rows(run(money, 'freelance-rate-calculator', { margin: 99 }))[0].value).toMatch(/^[\d,]+\.\d\d$/);
+    await expect((async () => run(money, 'freelance-rate-calculator', { margin: 100 }))()).rejects.toThrow(/profit margin must be below 100 %/);
+    await expect((async () => run(money, 'freelance-rate-calculator', { margin: 150 }))()).rejects.toThrow(/profit margin must be below 100 %/);
+    expect(rows(await run(money, 'freelance-rate-calculator', { margin: 99 }))[0].value).toMatch(/^[\d,]+\.\d\d$/);
   });
-  it('picks the better value pack', async () => { expect(first(run(money, 'unit-price'))).toBe('Pack B'); });
+  it('picks the better value pack', async () => { expect(first(await run(money, 'unit-price'))).toBe('Pack B'); });
 });
 
 describe('percentages and ratios', () => {
@@ -140,11 +141,11 @@ describe('percentages and ratios', () => {
     expect(() => parseWeighted('90')).toThrow(/value and a weight/);
   });
   it('answers the percentage forms', async () => {
-    expect(first(run(percent, 'percentage-calculator', { form: 'of', p: 15, x: 240 }))).toBe('36');
-    expect(first(run(percent, 'percentage-calculator', { form: 'is', x: 30, y: 120 }))).toBe('25 %');
-    expect(first(run(percent, 'percentage-change', { from: 80, to: 100 }))).toBe('25 %');
-    expect(first(run(percent, 'proportion-calculator', { solve: 'd', a: 3, b: 4, c: 12 }))).toBe('16');
-    expect(first(run(percent, 'resolution-calculator', { w: 1920, h: 1080 }))).toBe('16 : 9');
+    expect(first(await run(percent, 'percentage-calculator', { form: 'of', p: 15, x: 240 }))).toBe('36');
+    expect(first(await run(percent, 'percentage-calculator', { form: 'is', x: 30, y: 120 }))).toBe('25 %');
+    expect(first(await run(percent, 'percentage-change', { from: 80, to: 100 }))).toBe('25 %');
+    expect(first(await run(percent, 'proportion-calculator', { solve: 'd', a: 3, b: 4, c: 12 }))).toBe('16');
+    expect(first(await run(percent, 'resolution-calculator', { w: 1920, h: 1080 }))).toBe('16 : 9');
   });
 });
 
@@ -167,36 +168,36 @@ describe('maths', () => {
   });
   it('groups digits the Indian way', async () => { expect(groupIndian('12345678')).toBe('1,23,45,678'); expect(groupIndian('999')).toBe('999'); });
   it('runs the screens', async () => {
-    expect(first(run(maths, 'gcd-lcm', { values: '84, 126, 210' }))).toBe('42');
-    expect(rows(run(maths, 'gcd-lcm', { values: '4 6' }))[1].value).toBe('12');
-    expect(first(run(maths, 'prime-checker', { n: '97' }))).toBe('Prime');
-    expect(rows(run(maths, 'prime-checker', { n: '600851475143' }))[1].value).toBe('71 × 839 × 1471 × 6857');
-    expect(first(run(maths, 'factorial-calculator', { n: 20 }))).toBe('2,432,902,008,176,640,000');
-    expect(first(run(maths, 'exponent-calculator', { base: 2, exp: 10 }))).toBe('1,024');
+    expect(first(await run(maths, 'gcd-lcm', { values: '84, 126, 210' }))).toBe('42');
+    expect(rows(await run(maths, 'gcd-lcm', { values: '4 6' }))[1].value).toBe('12');
+    expect(first(await run(maths, 'prime-checker', { n: '97' }))).toBe('Prime');
+    expect(rows(await run(maths, 'prime-checker', { n: '600851475143' }))[1].value).toBe('71 × 839 × 1471 × 6857');
+    expect(first(await run(maths, 'factorial-calculator', { n: 20 }))).toBe('2,432,902,008,176,640,000');
+    expect(first(await run(maths, 'exponent-calculator', { base: 2, exp: 10 }))).toBe('1,024');
     // About 15 significant digits, as the notes say.
-    expect(first(run(maths, 'exponent-calculator', { base: 2, exp: 0.5 }))).toBe('1.41421356237310'.replace(/0$/, ''));
-    expect(first(run(maths, 'exponent-calculator', { base: 3, exp: -1 }))).toBe('0.333333333333333');
-    expect(first(run(maths, 'logarithm-calculator', { x: 1000, base: '10' }))).toBe('3');
+    expect(first(await run(maths, 'exponent-calculator', { base: 2, exp: 0.5 }))).toBe('1.41421356237310'.replace(/0$/, ''));
+    expect(first(await run(maths, 'exponent-calculator', { base: 3, exp: -1 }))).toBe('0.333333333333333');
+    expect(first(await run(maths, 'logarithm-calculator', { x: 1000, base: '10' }))).toBe('3');
     // The antilog row: finite with the default inputs, and never the word Infinity when it overflows.
-    const log = rows(run(maths, 'logarithm-calculator'));
+    const log = rows(await run(maths, 'logarithm-calculator'));
     expect(log[0].value).toBe('1');
     expect(log[log.length - 1]).toMatchObject({ label: '10 to the power 10', value: '10,000,000,000' });
-    for (const tool of [maths]) for (const m of ['logarithm-calculator', 'exponent-calculator']) expect(rows(run(tool, m)).map((x) => x.value).join(' ')).not.toMatch(/Infinity|NaN/);
-    const over = rows(run(maths, 'logarithm-calculator', { x: 1000, base: '10' }));
+    for (const tool of [maths]) for (const m of ['logarithm-calculator', 'exponent-calculator']) expect(rows(await run(tool, m)).map((x) => x.value).join(' ')).not.toMatch(/Infinity|NaN/);
+    const over = rows(await run(maths, 'logarithm-calculator', { x: 1000, base: '10' }));
     expect(over[over.length - 1].value).toBe('Too large to display');
-    expect(rows(run(maths, 'logarithm-calculator', { x: 308, base: '10' })).pop()!.value).toBe('1e+308');
-    expect(rows(run(maths, 'logarithm-calculator', { x: 309, base: '10' })).pop()!.value).toBe('Too large to display');
+    expect(rows(await run(maths, 'logarithm-calculator', { x: 308, base: '10' })).pop()!.value).toBe('1e+308');
+    expect(rows(await run(maths, 'logarithm-calculator', { x: 309, base: '10' })).pop()!.value).toBe('Too large to display');
     expect([finiteText(Infinity), finiteText(-Infinity), finiteText(NaN), finiteText(1024)]).toEqual(['Too large to display', 'Too large to display (negative)', 'Not a real number', '1,024']);
-    expect(first(run(maths, 'exponent-calculator', { base: 10, exp: 400 }))).toBe('Too large to display');
-    expect(rows(run(maths, 'exponent-calculator', { base: 10, exp: 400 })).map((x) => x.value).join(' ')).not.toMatch(/Infinity/);
-    expect(first(run(maths, 'exponent-calculator', { base: 0, exp: -1 }))).toBe('Not defined (division by zero)');
-    expect(first(run(maths, 'modulo-calculator', { a: -17, b: 5 }))).toBe('3');
-    expect(first(run(maths, 'fraction-calculator', { a: '1 1/2', op: 'add', b: '2/3' }))).toBe('13/6');
-    expect(first(run(maths, 'roman-numerals', { v: '1994' }))).toBe('MCMXCIV');
-    expect(first(run(maths, 'roman-numerals', { v: 'mmxxvi' }))).toBe('2026');
-    expect(first(run(maths, 'number-to-words', { n: '21', case: 'lower' }))).toBe('twenty-one');
-    expect(first(run(maths, 'amount-in-words', { amount: '1234.56', currency: 'USD', case: 'lower', only: false }))).toBe('one thousand two hundred thirty-four dollars and fifty-six cents');
-    expect(first(run(maths, 'amount-in-words', { amount: '1250000', currency: 'INR', case: 'title', only: true }))).toBe('Twelve Lakh Fifty Thousand Rupees Only');
+    expect(first(await run(maths, 'exponent-calculator', { base: 10, exp: 400 }))).toBe('Too large to display');
+    expect(rows(await run(maths, 'exponent-calculator', { base: 10, exp: 400 })).map((x) => x.value).join(' ')).not.toMatch(/Infinity/);
+    expect(first(await run(maths, 'exponent-calculator', { base: 0, exp: -1 }))).toBe('Not defined (division by zero)');
+    expect(first(await run(maths, 'modulo-calculator', { a: -17, b: 5 }))).toBe('3');
+    expect(first(await run(maths, 'fraction-calculator', { a: '1 1/2', op: 'add', b: '2/3' }))).toBe('13/6');
+    expect(first(await run(maths, 'roman-numerals', { v: '1994' }))).toBe('MCMXCIV');
+    expect(first(await run(maths, 'roman-numerals', { v: 'mmxxvi' }))).toBe('2026');
+    expect(first(await run(maths, 'number-to-words', { n: '21', case: 'lower' }))).toBe('twenty-one');
+    expect(first(await run(maths, 'amount-in-words', { amount: '1234.56', currency: 'USD', case: 'lower', only: false }))).toBe('one thousand two hundred thirty-four dollars and fifty-six cents');
+    expect(first(await run(maths, 'amount-in-words', { amount: '1250000', currency: 'INR', case: 'title', only: true }))).toBe('Twelve Lakh Fifty Thousand Rupees Only');
   });
 });
 
@@ -218,11 +219,11 @@ describe('units', () => {
     expect(convert(491.67, 'temperature', 'r', 'c')).toBeCloseTo(0, 9);
   });
   it('shows every unit and refuses values below absolute zero', async () => {
-    const r = rows(run(units, 'length-converter', { value: 1, from: 'm', to: 'cm' }));
+    const r = rows(await run(units, 'length-converter', { value: 1, from: 'm', to: 'cm' }));
     expect(r[0].value).toBe('100 cm');
     expect(r.length).toBeGreaterThan(10);
-    expect(() => run(units, 'temperature-converter', { value: -300, from: 'c', to: 'f' })).toThrow(/absolute zero/);
-    expect(first(run(units, 'unit-converter', { group: 'angle', value: 180, 'from-angle': 'deg', 'to-angle': 'rad' }))).toMatch(/^3\.14159265/);
+    await expect((async () => run(units, 'temperature-converter', { value: -300, from: 'c', to: 'f' }))()).rejects.toThrow(/absolute zero/);
+    expect(first(await run(units, 'unit-converter', { group: 'angle', value: 180, 'from-angle': 'deg', 'to-angle': 'rad' }))).toMatch(/^3\.14159265/);
   });
 });
 
@@ -240,7 +241,7 @@ describe('body and fitness', () => {
   });
   it('computes BMR', async () => { expect(bmr('male', 70, 175, 30)).toBeCloseTo(1648.75, 2); expect(bmr('female', 60, 165, 30)).toBeCloseTo(1320.25, 2); });
   it('computes pace', async () => {
-    const o = run(health, 'pace-calculator', { dist: 10, unit: 'km', h: 0, m: 50, s: 0 });
+    const o = await run(health, 'pace-calculator', { dist: 10, unit: 'km', h: 0, m: 50, s: 0 });
     expect(first(o)).toBe('5:00 /km');
     if (o.kind === 'multi') expect((o.parts[1].output as any).rows.find((r: any[]) => r[0] === 'Marathon')[1]).toBe('3:30:59');
   });
@@ -250,7 +251,7 @@ describe('body and fitness', () => {
     expect(riegel(3000, 10, 21.0975)).toBeCloseTo(6619.3, -1);
     expect(riegel(3000, 10, 42.195)).toBeCloseTo(13800.9, -1);
     expect(riegel(1200, 5, 10)).toBeCloseTo(1200 * 2 ** 1.06, 9);
-    const o = run(health, 'pace-calculator', { dist: 10, unit: 'km', h: 0, m: 50, s: 0 });
+    const o = await run(health, 'pace-calculator', { dist: 10, unit: 'km', h: 0, m: 50, s: 0 });
     if (o.kind !== 'multi' || o.parts[1].output.kind !== 'table') throw new Error('expected a table');
     const t = o.parts[1].output;
     expect(t.columns).toEqual(['Distance', 'Time at this pace', 'Riegel prediction', 'Predicted pace /km', 'km']);
@@ -264,5 +265,5 @@ describe('body and fitness', () => {
     expect(m.description).not.toMatch(/predicted times/);
     expect(m.description).toMatch(/same pace/);
   });
-  it('accepts imperial units', async () => { expect(first(run(health, 'bmi-calculator', { units: 'imperial', ft: 5, in: 9, lb: 154 }))).toMatch(/^22\.[78]/); });
+  it('accepts imperial units', async () => { expect(first(await run(health, 'bmi-calculator', { units: 'imperial', ft: 5, in: 9, lb: 154 }))).toMatch(/^22\.[78]/); });
 });

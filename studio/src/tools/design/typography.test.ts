@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PAIRS, buildIco, featureName, fluidClamp, nearestCommon, pairCss, simplifyRatio, spacingScale, typeScale, fontkitRows } from './typography';
+import { PAIRS } from './typography';
+import { buildIco, featureName, fluidClamp, nearestCommon, pairCss, simplifyRatio, spacingScale, typeScale, fontkitRows } from './_typographyRun';
 
 describe('type scale', () => {
   it('multiplies by the ratio per step', () => {

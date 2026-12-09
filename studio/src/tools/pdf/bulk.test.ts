@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import security, { backendCompress } from './security';
+import security from './security';
+import { backendCompress } from './_securityRun';
 import { guessFileColumn, LADDER, mask, matchFiles, searchLadder, withGrayscale } from './_bulk';
 import { asFile, filesOf, makePdf, run } from './_testkit';
 

@@ -12,7 +12,8 @@ import { cdAdd, cdLeft, cdNew, cdToggle, clock, lapRows, nextPhase, spanParts, s
 import { applyFade, encodeWav, makeLoop, nearestNote, renderNoise, renderTone } from './_audio';
 import { randomBelow, randomFloat, shuffle, sig } from './_util';
 import { diceRange, hslToRgb, parseDice, randomInts, rgbToHsl, rollDice, toHex } from './random';
-import { checkEan, checkUpc, contrastRatio, describeQr, gs1CheckDigit, vcard, wifiPayload } from './codes';
+import { describeQr } from './codes';
+import { checkEan, checkUpc, contrastRatio, gs1CheckDigit, vcard, wifiPayload } from './_codesRun';
 import { createEngine, normalise } from './_calcEngine';
 
 const B = String.fromCharCode(92); // one backslash

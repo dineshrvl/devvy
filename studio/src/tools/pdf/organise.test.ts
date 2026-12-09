@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import tool, { duplicateOrder, groupLabel, without } from './organise';
+import tool from './organise';
+import { duplicateOrder, groupLabel, without } from './_organiseRun';
 import { bookletOrder, countWords, fillTemplate, formatDate, interleaveOrder, isBlankPixels, nearestSize, parsePageSpec, pagesOrAll, roman, splitGroups, visualToRawSides, batesLabel, hexToRgb01 } from './_pages';
 import { asFile, filesOf, makePdf, reload, run, widths } from './_testkit';
 

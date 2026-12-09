@@ -7,7 +7,9 @@
  * - Dates: ISO (2024-03-31), day first (31/03/2024, 31.03.24), month first (03/31/2024), month names
  *   (31 Mar 2024, Mar 31, 2024, 31-Mar-24), compact 20240331 and Excel serial numbers.
  */
+import { DAY_MS } from './_day';
 
+export { isoDay, today } from './_day';
 export type Decimal = 'point' | 'comma';
 export type DateOrder = 'dmy' | 'mdy' | 'ymd';
 
@@ -90,7 +92,6 @@ const NAMES: [number, string[]][] = [
 for (const [m, list] of NAMES) for (const n of list) MONTHS[n] = m;
 const monthOf = (s: string) => MONTHS[s.toLowerCase().replace(/\.$/, '')];
 
-const DAY_MS = 86_400_000;
 const year4 = (y: number, len: number) => (len <= 2 ? (y < 70 ? 2000 + y : 1900 + y) : y);
 function dayNumber(y: number, m: number, d: number): number {
   if (!(m >= 1 && m <= 12 && d >= 1 && y >= 1900 && y <= 2200)) return NaN;
@@ -144,17 +145,6 @@ export function detectDateOrder(values: Iterable<unknown>, limit = 5000): DateOr
   }
   if (ymd > dmy && ymd > mdy) return 'ymd';
   return mdy > dmy ? 'mdy' : 'dmy';
-}
-
-/** Day number → 2024-03-31. */
-export function isoDay(day: number): string {
-  if (!Number.isFinite(day)) return '';
-  return new Date(day * DAY_MS).toISOString().slice(0, 10);
-}
-/** Today as a day number in the device's time zone. */
-export function today(): number {
-  const d = new Date();
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS;
 }
 
 // ---- document numbers ----------------------------------------------------------------------------

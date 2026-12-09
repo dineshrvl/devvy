@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { extractEmails, extractHashtags, extractMarkdownLinks, extractMentions, extractNumbers, extractPhones, extractUrls, listOutput } from './extract';
+import { extractEmails, extractHashtags, extractMentions, extractPhones, extractUrls } from './extract';
+import { extractMarkdownLinks, extractNumbers, listOutput } from './_extractRun';
 
 describe('extractors', () => {
   it('finds email addresses', () => {

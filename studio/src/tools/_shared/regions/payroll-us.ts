@@ -1,6 +1,8 @@
 /** United States take-home pay, tax year 2026: federal income tax, Social Security and Medicare, and state income tax for the states checked. */
 import { bandTax, type PayLine, type PayrollEngine } from './payroll';
 import type { Source } from './index';
+import { US_STATES, US_TERMS, US_OPTIONS } from './payroll-us-options';
+export { US_STATES, US_TERMS, US_OPTIONS } from './payroll-us-options';
 
 export const US_AS_OF = '2026-12-09';
 /** IRS Rev. Proc. 2025-32 (tax year 2026, with One Big Beautiful Bill amendments): [upper limit of taxable income, rate]. */
@@ -9,15 +11,6 @@ export const US_FEDERAL = {
   joint: { standard: 32200, bands: [[24800, 0.10], [100800, 0.12], [211400, 0.22], [403550, 0.24], [512450, 0.32], [768700, 0.35], [Infinity, 0.37]] as [number, number][] },
 };
 export const FICA = { ssRate: 0.062, ssWageBase: 184500, medicare: 0.0145, additional: 0.009, additionalFrom: 200000 };
-/** States with no tax on wages, and Illinois' flat tax. California and New York are pending: their 2026 schedules could not be checked. */
-export const US_STATES: Record<string, { name: string; kind: 'none' | 'flat'; rate?: number; exemption?: number; note?: string }> = {
-  AK: { name: 'Alaska', kind: 'none' }, FL: { name: 'Florida', kind: 'none' }, NV: { name: 'Nevada', kind: 'none' },
-  NH: { name: 'New Hampshire', kind: 'none', note: 'No tax on wages (the interest and dividends tax ended in 2025)' },
-  SD: { name: 'South Dakota', kind: 'none' }, TN: { name: 'Tennessee', kind: 'none' }, TX: { name: 'Texas', kind: 'none' },
-  WA: { name: 'Washington', kind: 'none', note: 'No income tax on wages. WA Cares (0.58%) and Paid Family and Medical Leave premiums are deducted from pay but are not modelled' },
-  WY: { name: 'Wyoming', kind: 'none' },
-  IL: { name: 'Illinois', kind: 'flat', rate: 0.0495, exemption: 2925, note: 'Flat 4.95% after a $2,925 exemption allowance per person (IL-W-4 line 1)' },
-};
 export const US_SOURCES: Source[] = [
   { label: 'IRS: tax inflation adjustments for tax year 2026 (Rev. Proc. 2025-32)', url: 'https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill', checked: 'official', note: 'Brackets and standard deduction for single and married filing jointly' },
   { label: 'SSA: 2026 Social Security changes fact sheet (taxable maximum $184,500; 6.2% each for employee and employer)', url: 'https://www.ssa.gov/cola/factsheets/2026.html', checked: 'secondary', note: 'Read through search results; ssa.gov refused automated access. Medicare 1.45% with no limit and 0.9% Additional Medicare Tax over $200,000 are set in law' },
@@ -44,14 +37,8 @@ export function stateTax(code: string, wages: number, status: 'single' | 'joint'
 export const US_ENGINE: PayrollEngine = {
   code: 'US', asOf: US_AS_OF, sources: US_SOURCES,
   covers: 'Federal income tax for 2026 (standard deduction), Social Security, Medicare, 401(k) and state income tax for the states listed',
-  terms: ['paycheck calculator', 'salary paycheck calculator', 'take home pay calculator', 'net pay calculator', 'federal income tax calculator 2026', 'fica calculator', 'texas paycheck calculator', 'florida paycheck calculator', 'illinois paycheck calculator'],
-  options: [
-    { id: 'us_salary', label: 'Salary per year', kind: 'number', default: 75000, min: 0, unit: '$' },
-    { id: 'us_status', label: 'Filing status', kind: 'select', default: 'single', choices: [{ value: 'single', label: 'Single' }, { value: 'joint', label: 'Married filing jointly (one earner)' }] },
-    { id: 'us_state', label: 'State', kind: 'select', default: 'TX', choices: Object.entries(US_STATES).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([value, s]) => ({ value, label: s.kind === 'none' ? `${s.name} (no income tax)` : s.name })), help: 'States with no tax on wages, and Illinois. California, New York and other states are not offered yet.' },
-    { id: 'us_401k', label: '401(k) contribution', kind: 'number', default: 5, min: 0, max: 100, unit: '% of salary', help: 'Traditional (pre-tax). Lowers federal and most state income tax, but not Social Security or Medicare.' },
-    { id: 'us_pretax', label: 'Other pre-tax deductions per year (health insurance, HSA)', kind: 'number', default: 0, min: 0, unit: '$', help: 'Section 125 deductions, which also lower Social Security and Medicare wages.' },
-  ],
+  terms: US_TERMS,
+  options: US_OPTIONS,
   compute(o) {
     const salary = Number(o.us_salary) || 0;
     if (!(salary > 0)) throw new Error('Enter a salary above zero.');

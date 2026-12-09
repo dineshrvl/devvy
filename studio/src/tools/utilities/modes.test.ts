@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { withDefaults } from '~/core/runner';
 import { Idle, type Mode, type Output, type Tool } from '~/core/types';
 import random from './random';
-import codes, { checkEan, checkUpc, FORMATS, vcard, wifiPayload } from './codes';
+import codes, { FORMATS } from './codes';
+import { checkEan, checkUpc, vcard, wifiPayload } from './_codesRun';
 import calculator from './calculator';
 import clocks from './clocks';
 import sound from './sound';
@@ -23,16 +24,16 @@ describe('random screen', () => {
     expect(o.kind === 'multi' && o.parts[0].output.kind === 'code' && o.parts[0].output.value).toBe(Array.from({ length: 20 }, (_, i) => i + 1).join('\n'));
     const d = await run(random, 'random-number', { min: 0, max: 1, count: 5, type: 'dec', places: 3 });
     if (d.kind === 'multi' && d.parts[0].output.kind === 'code') for (const v of d.parts[0].output.value.split('\n')) { expect(Number(v)).toBeGreaterThanOrEqual(0); expect(Number(v)).toBeLessThanOrEqual(1); expect(v.split('.')[1]?.length ?? 0).toBeLessThanOrEqual(3); }
-    expect(() => run(random, 'random-number', { min: 1, max: 3, count: 5, unique: true })).toThrow(/only 3/);
-    expect(() => run(random, 'random-number', { count: 0 })).toThrow(/at least one/);
+    await expect((async () => run(random, 'random-number', { min: 1, max: 3, count: 5, unique: true }))()).rejects.toThrow(/only 3/);
+    await expect((async () => run(random, 'random-number', { count: 0 }))()).rejects.toThrow(/at least one/);
   });
   it('picks, shuffles and makes teams', async () => {
     const src = 'a\nb\nc\nd\ne\nf';
-    expect(() => run(random, 'random-picker')).toThrow(Idle);
+    await expect((async () => run(random, 'random-picker'))()).rejects.toThrow(Idle);
     expect('abcdef').toContain(kvRows(await run(random, 'random-picker', {}, { src }))[0].value);
     const three = kvRows(await run(random, 'random-picker', { count: 3 }, { src })).slice(1).map((r) => r.value);
     expect(new Set(three).size).toBe(3);
-    expect(() => run(random, 'random-picker', { count: 7 }, { src })).toThrow(/not possible/);
+    await expect((async () => run(random, 'random-picker', { count: 7 }, { src }))()).rejects.toThrow(/not possible/);
     const sh = await run(random, 'random-picker', { what: 'shuffle' }, { src });
     expect(sh.kind === 'code' && sh.value.split('\n').map((l) => l.replace(/^\d+\. /, '')).sort().join('')).toBe('abcdef');
     const teams = kvRows(await run(random, 'random-picker', { what: 'teams', teams: 4 }, { src }));
@@ -57,23 +58,23 @@ describe('random screen', () => {
     for (let i = 0; i < 30; i++) { const t = Number(kvRows(await run(random, 'dice-roller'))[0].value); expect(t).toBeGreaterThanOrEqual(5); expect(t).toBeLessThanOrEqual(15); }
     const many = await run(random, 'dice-roller', { dice: 'd20', times: 10 });
     expect(many.kind === 'multi' && many.parts[1].output.kind === 'table' && many.parts[1].output.rows.length).toBe(10);
-    expect(() => run(random, 'dice-roller', { dice: 'two dice' })).toThrow(/not dice notation/);
+    await expect((async () => run(random, 'dice-roller', { dice: 'two dice' }))()).rejects.toThrow(/not dice notation/);
   });
 });
 
 describe('codes screen', () => {
   it('waits for input and reports bad input before drawing anything', async () => {
-    expect(() => run(codes, 'qr-generator', { content: '  ' })).toThrow(Idle);
-    expect(() => run(codes, 'wifi-qr', { ssid: '' })).toThrow(Idle);
-    expect(() => run(codes, 'wifi-qr', { password: 'short' })).toThrow(/8 to 63/);
-    expect(() => run(codes, 'vcard-qr', { first: '', last: '', org: '' })).toThrow(Idle);
-    expect(() => run(codes, 'ean-barcode', { value: '5901234123458' })).toThrow(/check digit is wrong/);
-    expect(() => run(codes, 'ean-barcode', { value: '' })).toThrow(Idle);
-    expect(() => run(codes, 'upc-barcode', { value: '1234' })).toThrow(/11 or 12 digits/);
-    expect(() => run(codes, 'barcode-generator', { value: 'abc', format: 'CODE39' })).toThrow(/capital letters/);
-    expect(() => run(codes, 'barcode-generator', { value: '123', format: 'ITF' })).toThrow(/even number/);
-    expect(() => run(codes, 'barcode-generator', { value: '12345678', format: 'EAN13' })).toThrow(/12 or 13 digits/);
-    expect(() => run(codes, 'barcode-generator', { value: '2', format: 'pharmacode' })).toThrow(/3 to 131070/);
+    await expect((async () => run(codes, 'qr-generator', { content: '  ' }))()).rejects.toThrow(Idle);
+    await expect((async () => run(codes, 'wifi-qr', { ssid: '' }))()).rejects.toThrow(Idle);
+    await expect((async () => run(codes, 'wifi-qr', { password: 'short' }))()).rejects.toThrow(/8 to 63/);
+    await expect((async () => run(codes, 'vcard-qr', { first: '', last: '', org: '' }))()).rejects.toThrow(Idle);
+    await expect((async () => run(codes, 'ean-barcode', { value: '5901234123458' }))()).rejects.toThrow(/check digit is wrong/);
+    await expect((async () => run(codes, 'ean-barcode', { value: '' }))()).rejects.toThrow(Idle);
+    await expect((async () => run(codes, 'upc-barcode', { value: '1234' }))()).rejects.toThrow(/11 or 12 digits/);
+    await expect((async () => run(codes, 'barcode-generator', { value: 'abc', format: 'CODE39' }))()).rejects.toThrow(/capital letters/);
+    await expect((async () => run(codes, 'barcode-generator', { value: '123', format: 'ITF' }))()).rejects.toThrow(/even number/);
+    await expect((async () => run(codes, 'barcode-generator', { value: '12345678', format: 'EAN13' }))()).rejects.toThrow(/12 or 13 digits/);
+    await expect((async () => run(codes, 'barcode-generator', { value: '2', format: 'pharmacode' }))()).rejects.toThrow(/3 to 131070/);
     expect(mode(codes, 'qr-scanner')).toBeUndefined(); // now its own screen with a camera: see qr-scanner.test.tsx
   });
   it('produces text the QR library can encode, as SVG, at every error correction level', async () => {

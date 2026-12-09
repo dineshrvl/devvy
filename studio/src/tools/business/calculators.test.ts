@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import calc, { breakEven, commission, margin, markup, priceForMargin, revenueProjection } from './calculators';
-import marketing, { breakEvenRoas, conversionRate, cpc, cpm, ctr, roas } from './marketing';
+import marketing from './marketing';
+import { breakEvenRoas, conversionRate, cpc, cpm, ctr, roas } from './_marketingRun';
 import type { Output, Tool } from '~/core/types';
 import { withDefaults } from '~/core/runner';
 
@@ -67,7 +68,7 @@ describe('marketing calculators', () => {
   });
 });
 
-import { wilson } from './marketing';
+import { wilson } from './_marketingRun';
 describe('confidence range for rates', () => {
   it('gives the Wilson 95% interval', () => {
     const w = wilson(130, 5200);

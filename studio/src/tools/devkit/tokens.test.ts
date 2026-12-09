@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cost, estimateTokens, money, pieceTokens } from './tokens';
+import { cost, estimateTokens, money, pieceTokens } from './_tokensRun';
 import tokenTool from './tokens';
 import { MODEL_PRICES, PRICES_AS_OF } from './_llmPrices';
 import { withDefaults } from '~/core/runner';

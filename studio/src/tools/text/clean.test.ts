@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cleanText, findReplace, luhn, redact, stripHtml, toCurly, toStraight } from './clean';
+import { cleanText, stripHtml, toStraight } from './clean';
+import { findReplace, toCurly } from './_cleanRun';
+import { luhn, redact } from './_redact';
 
 describe('clean and replace', () => {
   it('converts quotes both ways', () => {

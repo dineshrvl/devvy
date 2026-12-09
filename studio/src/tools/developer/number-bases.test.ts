@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asciiRows, fromCodePoints, hexDump, inspect, looksLikeRadix, parseInBase, radixToBytes, textToRadix, toBase, toCodePoints, unicodeEscape, unicodeUnescape, visualizeWhitespace } from './number-bases';
+import { looksLikeRadix, radixToBytes, textToRadix } from './number-bases';
+import { asciiRows, fromCodePoints, hexDump, inspect, parseInBase, toBase, toCodePoints, unicodeEscape, unicodeUnescape, visualizeWhitespace } from './_numberBasesRun';
 import { charBlock, charCategory, charName } from './_unicode';
 import { utf8Decode } from './_bytes';
 import tool from './number-bases';
@@ -8,7 +9,7 @@ const run = (id: string, src: string, opt: Record<string, unknown> = {}) =>
   tool.modes!.find((m) => m.id === id)!.run({ input: { src }, opt, files: {}, api: {} as any, signal: new AbortController().signal }) as any;
 
 describe('number bases', () => {
-  it('parses with prefixes, separators and signs', () => {
+  it('parses with prefixes, separators and signs', async () => {
     expect(parseInBase('255')).toEqual({ value: 255n, base: 10 });
     expect(parseInBase('0xFF')).toEqual({ value: 255n, base: 16 });
     expect(parseInBase('0b1111_0000')).toEqual({ value: 240n, base: 2 });
@@ -18,24 +19,24 @@ describe('number bases', () => {
     expect(parseInBase('1,000,000').value).toBe(1000000n);
     expect(parseInBase('0b11', 16).value).toBe(0xb11n);
   });
-  it('handles numbers far beyond 64 bits', () => {
+  it('handles numbers far beyond 64 bits', async () => {
     const big = '123456789012345678901234567890123456789';
     const hex = toBase(parseInBase(big).value, 16);
     expect(toBase(parseInBase(hex, 16).value, 10)).toBe(big);
   });
-  it('formats and groups', () => {
+  it('formats and groups', async () => {
     expect(toBase(255n, 2, { group: 4 })).toBe('1111 1111');
     expect(toBase(5n, 2, { group: 4 })).toBe('0101');
     expect(toBase(1234567n, 10, { group: 3 })).toBe('1,234,567');
     expect(toBase(-255n, 16, { upper: true })).toBe('-FF');
   });
-  it('rejects bad digits clearly', () => {
+  it('rejects bad digits clearly', async () => {
     expect(() => parseInBase('129', 2)).toThrow(/"2" is not a digit in base 2/);
     expect(() => parseInBase('1.5')).toThrow(/whole numbers/);
     expect(() => parseInBase('1', 40)).toThrow(/2 to 36/);
   });
-  it('the mode lists every base', () => {
-    const rows = run('number-base-converter', '', { value: '0xff', from: '0', to: 36 }).rows;
+  it('the mode lists every base', async () => {
+    const rows = (await run('number-base-converter', '', { value: '0xff', from: '0', to: 36 })).rows;
     expect(rows.find((r: any) => r.label === 'Decimal').value).toBe('255');
     expect(rows.find((r: any) => r.label === 'Binary').value).toBe('11111111');
     expect(rows.find((r: any) => r.label === 'Octal').value).toBe('377');
@@ -44,7 +45,7 @@ describe('number bases', () => {
 });
 
 describe('text and byte values', () => {
-  it('converts text to binary, octal and decimal and back', () => {
+  it('converts text to binary, octal and decimal and back', async () => {
     expect(textToRadix('Hi', 2)).toBe('01001000 01101001');
     expect(textToRadix('Hi', 8)).toBe('110 151');
     expect(textToRadix('Hi', 10)).toBe('72 105');
@@ -57,37 +58,37 @@ describe('text and byte values', () => {
     expect(() => radixToBytes('010010001', 2)).toThrow(/8 digits per byte/);
     expect(() => radixToBytes('300', 10)).toThrow(/larger than one byte/);
   });
-  it('detects direction', () => {
+  it('detects direction', async () => {
     expect(looksLikeRadix('01001000 01101001', 2)).toBe(true);
     expect(looksLikeRadix('hello', 2)).toBe(false);
     expect(looksLikeRadix('72 105', 10)).toBe(true);
     expect(looksLikeRadix('2025', 10)).toBe(false);
-    expect(run('binary-converter', '01001000 01101001', { direction: 'auto' }).value).toBe('Hi');
-    expect(run('ascii-converter', 'Hi', { direction: 'auto', separator: 'comma' }).value).toBe('72, 105');
-    expect(run('octal-converter', 'Hi', { direction: 'encode', separator: 'none' }).value).toBe('110151');
+    expect((await run('binary-converter', '01001000 01101001', { direction: 'auto' })).value).toBe('Hi');
+    expect((await run('ascii-converter', 'Hi', { direction: 'auto', separator: 'comma' })).value).toBe('72, 105');
+    expect((await run('octal-converter', 'Hi', { direction: 'encode', separator: 'none' })).value).toBe('110151');
   });
-  it('builds the ASCII table', () => {
+  it('builds the ASCII table', async () => {
     const rows = asciiRows(0, 127);
     expect(rows).toHaveLength(128);
     expect(rows[65]).toEqual([65, '41', '101', '01000001', 'A', '&#65;', 'Latin capital letter a']);
     expect(rows[10].slice(4)).toEqual(['LF', '', 'Line feed']);
-    expect(run('ascii-table', '', { range: 'ascii', find: 'A' }).rows).toHaveLength(1);
-    expect(run('ascii-table', '', { range: 'control' }).rows).toHaveLength(33);
+    expect((await run('ascii-table', '', { range: 'ascii', find: 'A' })).rows).toHaveLength(1);
+    expect((await run('ascii-table', '', { range: 'control' })).rows).toHaveLength(33);
   });
 });
 
 describe('unicode', () => {
-  it('escapes in each style', () => {
+  it('escapes in each style', async () => {
     expect(unicodeEscape('aé😀')).toBe('a\\u00E9\\uD83D\\uDE00');
     expect(unicodeEscape('aé😀', 'es6')).toBe('a\\u{E9}\\u{1F600}');
     expect(unicodeEscape('é😀', 'python')).toBe('\\u00E9\\U0001F600');
     expect(unicodeEscape('é', 'html-dec')).toBe('&#233;');
     expect(unicodeEscape('a', 'js', true)).toBe('\\u0041'.replace('41', '61'));
   });
-  it('unescapes every style', () => {
+  it('unescapes every style', async () => {
     expect(unicodeUnescape('a\\u00E9\\uD83D\\uDE00 \\u{1F600} \\U0001F600 \\x41 &#233; &#xE9; U+00E9')).toBe('aé😀 😀 😀 A é é é');
   });
-  it('lists and reads code points', () => {
+  it('lists and reads code points', async () => {
     expect(toCodePoints('Hé😀')).toBe('U+0048 U+00E9 U+1F600');
     expect(toCodePoints('Hi', 'decimal', ', ')).toBe('72, 105');
     expect(fromCodePoints('U+0048 U+00E9, 0x1F600 &#x41;')).toBe('Hé😀A');
@@ -95,7 +96,7 @@ describe('unicode', () => {
     expect(() => fromCodePoints('U+110000')).toThrow(/above/);
     expect(() => fromCodePoints('hello')).toThrow(/not a code point/);
   });
-  it('names, categorises and inspects characters', () => {
+  it('names, categorises and inspects characters', async () => {
     expect(charName(0x41)).toBe('LATIN CAPITAL LETTER A');
     expect(charName(0x200b)).toBe('ZERO WIDTH SPACE');
     expect(charName(0x4e2d)).toBe('CJK UNIFIED IDEOGRAPH-4E2D');
@@ -129,13 +130,13 @@ describe('file modes', () => {
 });
 
 describe('hex dump and whitespace', () => {
-  it('lays out offsets, hex and ASCII', () => {
+  it('lays out offsets, hex and ASCII', async () => {
     const d = hexDump(new Uint8Array([72, 105, 0, 255, 32, 126, 127, 10, 65, 66]), 0, 8);
     expect(d.rows).toEqual([['00000000', '48 69 00 ff 20 7e 7f 0a', 'Hi.. ~..'], ['00000008', '41 42', 'AB']]);
     expect(d.text.split('\n')[1]).toBe('00000008  41 42                    |AB|');
     expect(hexDump(new Uint8Array(17), 0x10, 16, true).rows[1][0]).toBe('00000020');
   });
-  it('marks invisible characters and summarises them', () => {
+  it('marks invisible characters and summarises them', async () => {
     const r = visualizeWhitespace('a b\tc\u00a0d\u200b \r\n\te');
     expect(r.shown).toBe('a·b→\tc[NBSP]d[ZWSP]·␍↵\n→\te');
     expect(r.summary.find((s) => s.label === 'Hidden or unusual characters')!.value).toBe('2');
@@ -146,16 +147,16 @@ describe('hex dump and whitespace', () => {
   });
 });
 
-import { charInfo, formatNumber, graphemes, ieee754, normalForms, parseNumber, textSummary, twosComplement } from './number-bases';
+import { charInfo, formatNumber, graphemes, ieee754, normalForms, parseNumber, textSummary, twosComplement } from './_numberBasesRun';
 import { charScript, loadNames } from './_unicode';
 import { allEntities, entityName } from './_entities';
 import { htmlDecode } from './encoders';
 
 describe('fractions, negatives and two\'s complement', () => {
   const conv = (src: string, from: number, to: number, o = {}) => formatNumber(parseNumber(src, from), to, o);
-  const rows = (opt: Record<string, unknown>) => run('number-base-converter', '', { from: '0', to: 36, ...opt }).rows as { label: string; value: string; hint?: string }[];
-  const row = (opt: Record<string, unknown>, label: string) => rows(opt).find((r) => r.label === label);
-  it('converts fractions exactly where they end', () => {
+  const rows = async (opt: Record<string, unknown>) => (await run('number-base-converter', '', { from: '0', to: 36, ...opt })).rows as { label: string; value: string; hint?: string }[];
+  const row = async (opt: Record<string, unknown>, label: string) => (await rows(opt)).find((r) => r.label === label);
+  it('converts fractions exactly where they end', async () => {
     expect(conv('10.625', 10, 2)).toEqual({ text: '1010.101', exact: true, repeat: undefined });
     expect(conv('0.1', 2, 10).text).toBe('0.5');
     expect(conv('ff.8', 16, 10).text).toBe('255.5');
@@ -163,17 +164,17 @@ describe('fractions, negatives and two\'s complement', () => {
     expect(conv('.75', 10, 8).text).toBe('0.6');
     expect(conv('0.z', 36, 10, { digits: 40 })).toMatchObject({ text: '0.97222222222222222222222222222222222222' + '22', exact: false, repeat: '2' });
   });
-  it('finds the repeating block when a fraction never ends', () => {
+  it('finds the repeating block when a fraction never ends', async () => {
     expect(conv('0.1', 10, 2, { digits: 12 })).toEqual({ text: '0.000110011001', exact: false, repeat: '0011' });
     expect(conv('0.2', 10, 3, { digits: 8 })).toEqual({ text: '0.01210121', exact: false, repeat: '0121' });
     expect(conv('1.3', 10, 16, { digits: 6, upper: true })).toEqual({ text: '1.4CCCCC', exact: false, repeat: 'C' });
   });
-  it('keeps huge values and tiny fractions exact', () => {
+  it('keeps huge values and tiny fractions exact', async () => {
     const big = '123456789012345678901234567890.000000000000000000000000000001';
     expect(formatNumber(parseNumber(formatNumber(parseNumber(big), 10, { digits: 60 }).text), 10, { digits: 60 }).text).toBe(big);
     expect(conv('0.' + '0'.repeat(63) + '1', 2, 2, { digits: 100 }).text).toBe('0.' + '0'.repeat(63) + '1');
   });
-  it('rejects malformed numbers', () => {
+  it('rejects malformed numbers', async () => {
     expect(() => parseNumber('1.2.3')).toThrow(/only one point/);
     expect(() => parseNumber('12.9', 8)).toThrow(/"9" is not a digit in base 8/);
     expect(() => parseNumber('0x')).toThrow(/after the prefix/);
@@ -188,26 +189,26 @@ describe('fractions, negatives and two\'s complement', () => {
     expect(twosComplement(256n, 8)).toBeNull();
     expect(twosComplement(-(2n ** 63n), 64)!.pattern.toString(16)).toBe('8000000000000000');
   });
-  it('the mode shows negative numbers, fractions and bit patterns', () => {
-    expect(row({ value: '-42', width: '8' }, "Two's complement, 8-bit binary")!.value).toBe('11010110');
-    expect(row({ value: '-42', width: '16', upper: true }, "Two's complement, 16-bit hex")!.value).toBe('FFD6');
-    expect(row({ value: '-42' }, 'Binary')!.value).toBe('-101010');
-    expect(row({ value: '0xff', width: '8', reading: 'bits' }, 'Decimal')!.value).toBe('-1');
-    expect(row({ value: 'ffffffff', from: '16', width: '32', reading: 'bits' }, 'As signed 32-bit')!.value).toBe('-1');
-    expect(row({ value: '300', width: '8' }, "Two's complement, 8-bit")!.hint).toMatch(/-128 to 127/);
-    expect(row({ value: '5', width: 'custom', widthCustom: 3 }, "Two's complement, 3-bit binary")!.value).toBe('101');
-    expect(() => rows({ value: '1ff', from: '16', width: '8', reading: 'bits' })).toThrow(/more than the 8-bit width/);
-    const b = row({ value: '0.1' }, 'Binary')!;
+  it('the mode shows negative numbers, fractions and bit patterns', async () => {
+    expect((await row({ value: '-42', width: '8' }, "Two's complement, 8-bit binary"))!.value).toBe('11010110');
+    expect((await row({ value: '-42', width: '16', upper: true }, "Two's complement, 16-bit hex"))!.value).toBe('FFD6');
+    expect((await row({ value: '-42' }, 'Binary'))!.value).toBe('-101010');
+    expect((await row({ value: '0xff', width: '8', reading: 'bits' }, 'Decimal'))!.value).toBe('-1');
+    expect((await row({ value: 'ffffffff', from: '16', width: '32', reading: 'bits' }, 'As signed 32-bit'))!.value).toBe('-1');
+    expect((await row({ value: '300', width: '8' }, "Two's complement, 8-bit"))!.hint).toMatch(/-128 to 127/);
+    expect((await row({ value: '5', width: 'custom', widthCustom: 3 }, "Two's complement, 3-bit binary"))!.value).toBe('101');
+    await expect(rows({ value: '1ff', from: '16', width: '8', reading: 'bits' })).rejects.toThrow(/more than the 8-bit width/);
+    const b = (await row({ value: '0.1' }, 'Binary'))!;
     expect(b.value).toBe('0.00011001100110011001…');
     expect(b.hint).toMatch(/0011 repeat forever/);
-    expect(row({ value: '10.625' }, 'Hexadecimal')!.value).toBe('a.a');
-    expect(row({ value: '120', from: 'custom', fromCustom: 3, to: 7 }, 'Base 7')!.value).toBe('21');
+    expect((await row({ value: '10.625' }, 'Hexadecimal'))!.value).toBe('a.a');
+    expect((await row({ value: '120', from: 'custom', fromCustom: 3, to: 7 }, 'Base 7'))!.value).toBe('21');
   });
-  it('IEEE 754 bit patterns', () => {
+  it('IEEE 754 bit patterns', async () => {
     expect(ieee754(1)).toMatchObject({ double: '3ff0000000000000', single: '3f800000' });
     expect(ieee754(-2.5)).toMatchObject({ double: 'c004000000000000', single: 'c0200000' });
     expect(ieee754(0.1).double).toBe('3fb999999999999a');
-    expect(row({ value: '0.1', ieee: true }, 'IEEE 754 single (32-bit)')!.value).toBe('0x3dcccccd');
+    expect((await row({ value: '0.1', ieee: true }, 'IEEE 754 single (32-bit)'))!.value).toBe('0x3dcccccd');
   });
 });
 
@@ -225,7 +226,7 @@ describe('unicode inspector', () => {
     expect(name(0xe000)).toMatch(/private-use/i);
     expect(name(0xd800)).toBe('<surrogate-D800>');
   });
-  it('knows scripts and every block', () => {
+  it('knows scripts and every block', async () => {
     expect(['A', 'Ж', 'Ω', '中', 'あ', 'カ', '한', 'ك', 'ש', 'क', 'ก', '1', '́'].map((c) => charScript(c.codePointAt(0)!)))
       .toEqual(['Latin', 'Cyrillic', 'Greek', 'Han', 'Hiragana', 'Katakana', 'Hangul', 'Arabic', 'Hebrew', 'Devanagari', 'Thai', 'Common', 'Inherited']);
     const blocks: [number, string][] = [[0x41, 'Basic Latin'], [0x0750, 'Arabic Supplement'], [0x0d85, 'Sinhala'], [0x1200, 'Ethiopic'], [0x16a0, 'Runic'], [0x2c00, 'Glagolitic'],
@@ -234,26 +235,26 @@ describe('unicode inspector', () => {
       [0x30000, 'CJK Unified Ideographs Extension G'], [0xe0001, 'Tags'], [0x10ffff, 'Supplementary Private Use Area-B'], [0x2fe0, ''], [0xe1000, '']];
     for (const [cp, name] of blocks) expect(charBlock(cp), cp.toString(16)).toBe(name);
   });
-  it('gives bytes and escapes for each character', () => {
+  it('gives bytes and escapes for each character', async () => {
     expect(charInfo('é')).toMatchObject({ codePoint: 'U+00E9', utf8: 'C3 A9', utf16: '00E9', html: '&eacute;', css: '\\E9', js: '\\u00E9', url: '%C3%A9', script: 'Latin', block: 'Latin-1 Supplement', category: 'Lowercase letter (Ll)' });
     expect(charInfo('😀')).toMatchObject({ utf8: 'F0 9F 98 80', utf16: 'D83D DE00', html: '&#x1F600;', css: '\\1F600', js: '\\u{1F600}', url: '%F0%9F%98%80', block: 'Emoticons' });
     expect(charInfo('€').html).toBe('&euro;');
     expect(charInfo('<').html).toBe('&lt;');
   });
-  it('the entity table matches what browsers decode', () => {
+  it('the entity table matches what browsers decode', async () => {
     expect(allEntities().length).toBeGreaterThan(245);
     for (const [cp, name] of allEntities()) expect(htmlDecode(`&${name};`), name).toBe(String.fromCodePoint(cp));
     expect(entityName(0x3a3)).toBe('Sigma');
     expect(entityName(0x3c2)).toBe('sigmaf');
     expect(entityName(0x3a2)).toBeUndefined();
   });
-  it('splits graphemes and normalises', () => {
+  it('splits graphemes and normalises', async () => {
     expect(graphemes('é👩‍💻🇮🇳a')).toEqual(['é', '👩‍💻', '🇮🇳', 'a']);
     const f = normalForms('é ﬁ Å');
     expect(f.map((x) => [x.form, x.same, x.text])).toEqual([['NFC', false, 'é ﬁ Å'], ['NFD', false, 'é ﬁ Å'], ['NFKC', false, 'é fi Å'], ['NFKD', false, 'é fi Å']]);
     expect(normalForms('abc').every((x) => x.same)).toBe(true);
   });
-  it('summarises and warns', () => {
+  it('summarises and warns', async () => {
     const s = Object.fromEntries(textSummary('pаypal​ ‮evil').map((r) => [r.label, r.value])); // the second letter is Cyrillic
     expect(s['Mixed look-alike scripts']).toBe('Latin + Cyrillic');
     expect(s['Invisible or control characters']).toBe('2');

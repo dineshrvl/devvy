@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Output, Tool } from '~/core/types';
 import { withDefaults } from '~/core/runner';
-import quality, { eightDMarkdown, lineNumbers } from './quality';
+import quality from './quality';
+import { eightDMarkdown, lineNumbers } from './_qualityRun';
 import {
   SPC, capability, cChart, codeLetter, iMr, normCdf, npChart, oee, pChart, pareto, runRules, samplingPlan, tableCell, uChart, xbarR, xbarS, type Limits,
 } from './_quality';

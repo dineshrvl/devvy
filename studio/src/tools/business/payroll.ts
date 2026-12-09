@@ -1,26 +1,18 @@
-import { defineTool, type KvRow, type OptionSpec } from '~/core/types';
-import { COUNTRIES, ratesRows, regionOption, resolveRegion, useRegion } from '~/tools/_shared/regions';
-import { GRATUITY, GRATUITY_SOURCES, HRA_METROS, HRA_SOURCES, INDIA_AS_OF, LEAVE_ENCASHMENT_CAP } from '~/tools/_shared/regions/india';
-import { fullFinal, gratuityIndia, gratuityUae, hraExemption, proRata } from '~/tools/_shared/regions/payroll-in';
+import { defineTool, type OptionSpec } from '~/core/types';
+import { COUNTRIES, regionOption, resolveRegion } from '~/tools/_shared/regions';
+import { HRA_METROS, LEAVE_ENCASHMENT_CAP } from '~/tools/_shared/regions/india';
 import { formatNumber } from '~/tools/utilities/_format';
-import { num } from '~/tools/_shared/files';
-import { ENGINE_BY_CODE, ENGINES, PAY_REGIONS } from './_payrollEngines';
+import { PAY_REGION_OPTIONS, PAY_REGIONS } from './_payrollRegions';
 
 /** Money in the region's own grouping and symbol: ₹12,34,567 in India, €1.234,57 in Germany. */
 export const moneyIn = (code: string) => {
   const c = COUNTRIES[code];
   return (n: number, digits = 0) => (isFinite(n) ? `${n < 0 ? '-' : ''}${c?.symbol ?? ''}${formatNumber(Math.abs(n), digits, c?.numfmt ?? 'intl')}` : '-');
 };
-const payRegion = (o: Record<string, any>) => resolveRegion(o.region, PAY_REGIONS);
-const forRegion = (code: string, opts: OptionSpec[]): OptionSpec[] => opts.map((o) => ({ ...o, showIf: (v: Record<string, any>) => payRegion(v) === code && (!o.showIf || o.showIf(v)) }));
-
-const KIND_LABEL = { gross: 'Pay', tax: 'Tax', employee: 'Deduction', employer: 'Employer cost', info: '' } as const;
-const GRATUITY_REGIONS = ['IN', 'AE'];
-const gratuityRegion = (o: Record<string, any>) => resolveRegion(o.region, GRATUITY_REGIONS);
-const UAE_SOURCES = [
-  { label: 'UAE Government portal: end of service benefits in the private sector', url: 'https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/end-of-service-benefits-for-employees-in-the-private-sector', checked: 'official' as const,
-    note: '21 days\' basic wage a year for the first five years, 30 days after, pro rata for part years, at most two years\' wage. The daily wage is taken as basic ÷ 30, as payroll practice does; the law\'s text was not checked for the divisor' },
-];
+export const payRegion = (o: Record<string, any>) => resolveRegion(o.region, PAY_REGIONS);
+export const forRegion = (code: string, opts: OptionSpec[]): OptionSpec[] => opts.map((o) => ({ ...o, showIf: (v: Record<string, any>) => payRegion(v) === code && (!o.showIf || o.showIf(v)) }));
+export const GRATUITY_REGIONS = ['IN', 'AE'];
+export const gratuityRegion = (o: Record<string, any>) => resolveRegion(o.region, GRATUITY_REGIONS);
 
 export default defineTool({
   id: 'payroll', name: 'Salary and Payroll', category: 'business', icon: 'Banknote',
@@ -28,7 +20,7 @@ export default defineTool({
   keywords: ['salary', 'payroll', 'take home pay', 'paycheck calculator', 'net pay', 'in hand salary'],
   modes: [
     { id: 'take-home-pay', name: 'Take-home pay', description: 'Monthly take-home pay from a CTC or gross salary, with every tax and contribution, by country.',
-      keywords: ['take-home pay', 'paycheck calculator', 'net salary', 'salary after tax', ...new Set(ENGINES.flatMap((e) => e.terms))],
+      keywords: ['take-home pay', 'paycheck calculator', 'net salary', 'salary after tax', ...new Set(PAY_REGION_OPTIONS.flatMap((e) => e.terms))],
       help: {
         summary: 'Works out monthly take-home pay with the taxes and contributions of the chosen country, and what the employer pays on top. For India it splits a CTC into basic, HRA and special allowance, takes off employee PF, ESI, professional tax and income tax under the new or old regime, and compares the two regimes.',
         steps: [
@@ -44,31 +36,8 @@ export default defineTool({
         ],
       },
       options: [regionOption(PAY_REGIONS, { help: 'The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser\'s language settings.' }),
-        ...ENGINES.flatMap((e) => forRegion(e.code, e.options))],
-      run: ({ opt }) => {
-        const code = useRegion(opt, PAY_REGIONS);
-        const e = ENGINE_BY_CODE[code];
-        const money = moneyIn(code);
-        const r = e.compute(opt);
-        const monthly = r.monthlyNet ?? r.net / 12;
-        const sum = (k: string) => r.lines.filter((l) => l.kind === k).reduce((a, l) => a + l.yearly, 0);
-        const summary: KvRow[] = [
-          { label: 'Take-home pay per month', value: money(monthly), hint: r.monthlyNet !== undefined && Math.abs(r.monthlyNet * 12 - r.net) > 1 ? `${money(r.net)} a year, including payments made once a year` : `${money(r.net)} a year` },
-          { label: 'Gross pay per month', value: money(r.gross / 12), hint: `${money(r.gross)} a year` },
-          { label: 'Tax for the year', value: money(sum('tax')), hint: r.gross ? `${formatNumber((sum('tax') / r.gross) * 100, 1, 'plain')}% of gross pay` : undefined },
-          { label: 'Employee contributions for the year', value: money(sum('employee')) },
-          { label: 'Employer cost on top for the year', value: money(sum('employer')) },
-          ...(r.extra ?? []).map((x) => ({ label: x.label, value: money(x.amount), hint: x.hint })),
-          ...(e.simplified ? [{ label: 'Simplified', value: e.simplified }] : []),
-          { label: 'Covers', value: e.covers },
-        ];
-        return { kind: 'multi', parts: [
-          { title: 'Take-home pay', output: { kind: 'kv', hero: true, rows: summary } },
-          { title: 'Breakdown', output: { kind: 'table', columns: ['Component', 'Type', 'Per month', 'Per year', 'Note'], filename: 'salary-breakdown.csv',
-            rows: [...r.lines.map((l) => [l.label, KIND_LABEL[l.kind], money(l.yearly / 12), money(l.yearly), l.hint ?? '']), ['Take-home pay', '', money(monthly), money(r.net), '']] } },
-          { title: 'Sources and notes', output: { kind: 'kv', rows: [...ratesRows(e.asOf, e.sources, { code, chosen: opt.region }), ...r.notes.map((n) => ({ label: 'Note', value: n }))] } },
-        ] };
-      } },
+        ...PAY_REGION_OPTIONS.flatMap((e) => forRegion(e.code, e.options))],
+      run: async (ctx) => (await import('./_payrollRun')).runTakeHomePay(ctx) },
 
     { id: 'gratuity-calculator', name: 'Gratuity and end-of-service pay', description: 'India gratuity (15/26 rule, 20 lakh cap, fixed-term after one year) or UAE end-of-service gratuity.',
       keywords: ['gratuity calculator', 'gratuity formula', 'end of service gratuity', 'eosb calculator', 'uae gratuity', 'payment of gratuity act'],
@@ -91,31 +60,7 @@ export default defineTool({
         { id: 'fixed', label: 'Fixed-term employee', kind: 'toggle', default: false, help: 'Eligible after one year; paid pro rata for the time served.', showIf: (o) => gratuityRegion(o) === 'IN' },
         { id: 'death', label: 'Leaving because of death or disablement', kind: 'toggle', default: false, showIf: (o) => gratuityRegion(o) === 'IN' },
       ],
-      run: ({ opt }) => {
-        const code = useRegion(opt, GRATUITY_REGIONS);
-        const money = moneyIn(code);
-        const wage = num(opt.wage, 'the last wage'), years = Math.max(0, Math.floor(num(opt.years, 'the years'))), months = Math.min(11, Math.max(0, Math.floor(num(opt.months, 'the months'))));
-        if (code === 'AE') {
-          const r = gratuityUae(wage, years + months / 12);
-          return { kind: 'kv', hero: true, rows: [
-            { label: 'End-of-service gratuity', value: money(r.amount, 2), hint: r.eligible ? undefined : 'Not due: needs at least one year of continuous service' },
-            { label: 'First five years (21 days a year)', value: money(r.first, 2) },
-            { label: 'After five years (30 days a year)', value: money(r.after, 2) },
-            { label: 'Daily basic wage', value: money(r.daily, 2), hint: 'Monthly basic ÷ 30' },
-            ...(r.capped ? [{ label: 'Capped', value: 'At two years\' basic wage' }] : []),
-            ...ratesRows('2026-12-09', UAE_SOURCES, { code, chosen: opt.region }),
-          ] };
-        }
-        const r = gratuityIndia({ wage, years, months, covered: opt.covered !== false, fixedTerm: !!opt.fixed, reason: opt.death ? 'death' : 'leaving' });
-        return { kind: 'kv', hero: true, rows: [
-          { label: 'Gratuity', value: money(r.amount), hint: r.eligible ? (r.capped ? `Capped at ${money(GRATUITY.cap)}` : undefined) : `Not due: needs ${r.minYears} year${r.minYears === 1 ? '' : 's'} of service` },
-          { label: 'Years counted', value: formatNumber(r.years, opt.fixed ? 2 : 0, 'plain'), hint: opt.covered !== false ? (opt.fixed ? 'Fixed-term: pro rata for the exact time served' : 'A part year of more than six months counts as a year') : 'Completed years only' },
-          { label: 'Formula', value: opt.covered !== false ? `15 × ${money(wage)} × ${formatNumber(r.years, 2, 'plain')} ÷ 26` : `15 × ${money(wage)} × ${r.years} ÷ 30` },
-          { label: 'Before the cap', value: money(r.raw) },
-          { label: 'Tax-free part (non-government employee)', value: money(Math.min(r.amount, GRATUITY.cap)), hint: 'Government employees\' gratuity is fully exempt' },
-          ...ratesRows(INDIA_AS_OF, GRATUITY_SOURCES, { code, chosen: opt.region }),
-        ] };
-      } },
+      run: async (ctx) => (await import('./_payrollRun')).runGratuityCalculator(ctx) },
 
     { id: 'hra-exemption', name: 'HRA exemption (India)', description: 'House rent allowance exemption under the old regime, with the eight 50% cities of the Income-tax Rules, 2026.',
       keywords: ['hra exemption calculator', 'hra calculator', 'house rent allowance', 'rent receipt'],
@@ -131,21 +76,7 @@ export default defineTool({
         { id: 'metro', label: 'City', kind: 'select', default: 'metro', choices: [{ value: 'metro', label: `${HRA_METROS.join(', ')} (50%)` }, { value: 'other', label: 'Anywhere else (40%)' }] },
         { id: 'months', label: 'Months', kind: 'number', default: 12, min: 1, max: 12, step: 1 },
       ],
-      run: ({ opt }) => {
-        const m = Math.min(12, Math.max(1, Math.round(num(opt.months, 'the months'))));
-        const r = hraExemption({ basic: num(opt.basic, 'the basic') * m, hra: num(opt.hra, 'the HRA') * m, rent: num(opt.rent, 'the rent') * m, metro: opt.metro !== 'other' });
-        const money = moneyIn('IN');
-        const least = Math.min(r.limits.received, r.limits.rentLessTenth, r.limits.share);
-        const mark = (v: number) => (v === least ? ' (the least)' : '');
-        return { kind: 'kv', hero: true, rows: [
-          { label: `Exempt HRA for ${m} month${m === 1 ? '' : 's'}`, value: money(r.exempt), hint: `${money(r.exempt / m)} a month` },
-          { label: 'Taxable HRA', value: money(r.taxable) },
-          { label: `1. HRA received${mark(r.limits.received)}`, value: money(r.limits.received) },
-          { label: `2. Rent minus 10% of salary${mark(r.limits.rentLessTenth)}`, value: money(r.limits.rentLessTenth) },
-          { label: `3. ${opt.metro !== 'other' ? '50%' : '40%'} of salary${mark(r.limits.share)}`, value: money(r.limits.share) },
-          ...ratesRows(INDIA_AS_OF, HRA_SOURCES),
-        ] };
-      } },
+      run: async (ctx) => (await import('./_payrollRun')).runHraExemption(ctx) },
 
     { id: 'full-final-settlement', name: 'Full and final settlement', description: 'Salary for the last month, leave encashment, notice pay, gratuity, bonus and recoveries in one statement.',
       keywords: ['full and final settlement calculator', 'fnf calculator', 'f&f settlement', 'leave encashment calculator', 'notice period recovery', 'final pay'],
@@ -170,28 +101,7 @@ export default defineTool({
         { id: 'recover', label: 'Recoveries (loans, advances, assets)', kind: 'number', default: 0, min: 0 },
         { id: 'tds', label: 'TDS on the settlement', kind: 'number', default: 0, min: 0 },
       ],
-      run: ({ opt }) => {
-        const gross = num(opt.gross, 'the monthly gross');
-        const r = fullFinal({ monthlyGross: gross, monthDays: num(opt.monthDays, 'the days in the month'), daysWorked: num(opt.worked, 'the days worked'),
-          leaveDays: num(opt.leave, 'the leave days'), leaveBasis: num(opt.leaveBasis, 'the leave pay'), leaveDivisor: num(opt.leaveDiv, 'the days in a month for leave'),
-          noticeShortDays: num(opt.noticeShort, 'the notice days'), noticeBasis: gross, noticeDivisor: num(opt.monthDays, 'the days in the month'), noticePaidByEmployer: opt.noticeBy === 'pay',
-          gratuity: num(opt.gratuity, 'the gratuity'), bonus: num(opt.bonus, 'the bonus'), reimbursements: num(opt.reimb, 'the reimbursements'), recoveries: num(opt.recover, 'the recoveries'), tds: num(opt.tds, 'the TDS') });
-        const money = (n: number) => moneyIn('IN')(n, 2);
-        return { kind: 'multi', parts: [
-          { title: 'Settlement', output: { kind: 'kv', hero: true, rows: [
-            { label: r.net < 0 ? 'Owed by the employee' : 'Net settlement', value: money(Math.abs(r.net)) },
-            { label: 'Total earnings', value: money(r.earnings) }, { label: 'Total deductions', value: money(r.deductions) },
-          ] } },
-          { title: 'Statement', output: { kind: 'table', columns: ['Item', 'Earnings', 'Deductions', 'How'], filename: 'full-and-final.csv', rows: [
-            ['Salary for days worked', money(r.salary), '', `${money(gross)} ÷ ${opt.monthDays} × ${opt.worked}`],
-            ['Leave encashment', money(r.leave), '', `${money(num(opt.leaveBasis, ''))} ÷ ${opt.leaveDiv} × ${opt.leave}`],
-            ['Notice pay', opt.noticeBy === 'pay' ? money(r.notice) : '', opt.noticeBy === 'pay' ? '' : money(r.notice), `${money(gross)} ÷ ${opt.monthDays} × ${opt.noticeShort}`],
-            ['Gratuity', money(num(opt.gratuity, '')), '', ''], ['Bonus or incentive', money(num(opt.bonus, '')), '', ''], ['Reimbursements', money(num(opt.reimb, '')), '', ''],
-            ['Recoveries', '', money(num(opt.recover, '')), ''], ['TDS', '', money(num(opt.tds, '')), ''],
-            ['Net settlement', money(r.net), '', ''],
-          ] } },
-        ] };
-      } },
+      run: async (ctx) => (await import('./_payrollRun')).runFullFinalSettlement(ctx) },
 
     { id: 'pro-rata-salary', name: 'Pro-rata salary', description: 'Pay for a part month: joining or leaving mid-month, or unpaid leave (LOP).',
       keywords: ['pro rata salary calculator', 'prorated salary', 'lop calculator', 'loss of pay', 'mid month joining salary', 'partial month pay'],
@@ -205,10 +115,6 @@ export default defineTool({
         { id: 'basis', label: 'Days in the basis', kind: 'number', default: 30, min: 1, max: 31, step: 1, help: 'Calendar days in the month, 30, or working days (26).' },
         { id: 'paid', label: 'Days paid', kind: 'number', default: 19, min: 0, max: 31, step: 0.5, help: 'Days from joining to the month end, or days in the month minus unpaid leave.' },
       ],
-      run: ({ opt }) => {
-        const r = proRata(num(opt.pay, 'the monthly pay'), num(opt.basis, 'the days in the basis'), num(opt.paid, 'the days paid'));
-        const f = (n: number) => formatNumber(n, 2, 'intl');
-        return { kind: 'kv', hero: true, rows: [{ label: 'Pay for the month', value: f(r.pay) }, { label: 'Per day', value: f(r.perDay) }, { label: 'Not paid', value: f(r.unpaid), hint: 'Monthly pay minus the pro-rata pay' }] };
-      } },
+      run: async (ctx) => (await import('./_payrollRun')).runProRataSalary(ctx) },
   ],
 });

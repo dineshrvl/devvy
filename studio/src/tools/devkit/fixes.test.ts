@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import browser from './browser';
 import mock, { fillTemplate } from './mock';
-import hashing, { compareChecksum, digest, expectedCandidates } from './hash';
+import hashing from './hash';
+import { compareChecksum, digest, expectedCandidates } from './_hashRun';
 import imageGen, { faviconMeta, MIN_SPRITES } from './image-gen';
 import git, { githubApiBase, githubLinks, parseGithubUrl } from './git';
 import requestCode from './request-code';

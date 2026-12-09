@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { withDefaults } from '~/core/runner';
 import { Idle, type Mode } from '~/core/types';
-import codes, { describeQr, FORMATS, planBarcode, qrContent, QR_TYPES } from './codes';
+import codes, { describeQr, FORMATS, QR_TYPES } from './codes';
+import { planBarcode, qrContent } from './_codesRun';
 import { checkUpce, code39Check, code93Checks, luhnDigit, msiChecks, msiMod11, upcaToUpce, upceToUpcaBody } from './_barcode';
 import { emailPayload, eventPayload, geoPayload, logoModules, qrShapes, qrSvg, shapePath, smsPayload, telPayload, upiPayload, urlPayload, type QrStyle } from './_qr';
 
@@ -11,7 +12,7 @@ const matrix = async (text: string, level: 'L' | 'M' | 'Q' | 'H' = 'M') => (awai
 const base: QrStyle = { size: 256, margin: 4, fg: '#000000', bg: '#ffffff' };
 
 describe('QR content types', () => {
-  it('builds each payload in the form phones read', () => {
+  it('builds each payload in the form phones read', async () => {
     expect(urlPayload('example.com/menu')).toBe('https://example.com/menu');
     expect(urlPayload('http://a.test')).toBe('http://a.test');
     expect(emailPayload('a@b.co', 'Hi there', 'Line 1\nLine 2')).toBe('mailto:a@b.co?subject=Hi%20there&body=Line%201%0ALine%202');
@@ -23,14 +24,14 @@ describe('QR content types', () => {
     expect(upiPayload({ vpa: 'shop@okhdfcbank', name: 'Example Store', amount: '249.5', note: 'Order 12' })).toBe('upi://pay?pa=shop%40okhdfcbank&pn=Example%20Store&am=249.50&cu=INR&tn=Order%2012');
     expect(upiPayload({ vpa: 'shop@upi' })).toBe('upi://pay?pa=shop%40upi&cu=INR');
   });
-  it('writes calendar events in UTC, and whole-day events with an exclusive end date', () => {
+  it('writes calendar events in UTC, and whole-day events with an exclusive end date', async () => {
     const e = eventPayload({ title: 'Launch; party', start: '2027-01-15T09:00:00Z', end: '2027-01-15T10:30:00Z', location: 'HQ, Floor 2' }).split('\r\n');
     expect(e).toEqual(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'SUMMARY:Launch\\; party', 'DTSTART:20270115T090000Z', 'DTEND:20270115T103000Z', 'LOCATION:HQ\\, Floor 2', 'END:VEVENT', 'END:VCALENDAR']);
     const day = eventPayload({ title: 'Holiday', start: '2027-03-01T00:00', end: '2027-03-02T00:00', allDay: true });
     expect(day).toContain('DTSTART;VALUE=DATE:20270301'); expect(day).toContain('DTEND;VALUE=DATE:20270303');
     expect(eventPayload({ title: 'x', start: '2027-01-15T09:00:00Z' })).toContain('DTEND:20270115T100000Z');
   });
-  it('waits for input and explains bad input', () => {
+  it('waits for input and explains bad input', async () => {
     expect(() => urlPayload(' ')).toThrow(Idle); expect(() => urlPayload('http://')).toThrow(/web address/);
     expect(() => emailPayload('')).toThrow(Idle); expect(() => emailPayload('nope')).toThrow(/email/);
     expect(() => telPayload('12')).toThrow(/3 to 15 digits/); expect(() => telPayload('call me')).toThrow(/digits/);
@@ -38,7 +39,7 @@ describe('QR content types', () => {
     expect(() => eventPayload({ title: '', start: '' })).toThrow(Idle); expect(() => eventPayload({ title: 'x', start: '2027-01-02T00:00', end: '2027-01-01T00:00' })).toThrow(/before it starts/);
     expect(() => upiPayload({ vpa: '' })).toThrow(Idle); expect(() => upiPayload({ vpa: 'no-at-sign' })).toThrow(/name@bank/); expect(() => upiPayload({ vpa: 'a1@upi', amount: '-5' })).toThrow(/above zero/);
   });
-  it('picks the payload by content type and recognises it again when scanned', () => {
+  it('picks the payload by content type and recognises it again when scanned', async () => {
     expect(QR_TYPES.map((t) => t.value)).toEqual(['text', 'url', 'email', 'sms', 'phone', 'geo', 'event', 'upi']);
     const defaults = withDefaults(mode('qr-generator'));
     for (const t of QR_TYPES) expect(qrContent({ ...defaults, type: t.value }).text.length, t.value).toBeGreaterThan(5);
@@ -46,8 +47,8 @@ describe('QR content types', () => {
     expect(kind('url')).toBe('Web address'); expect(kind('email')).toBe('Email address'); expect(kind('sms')).toBe('Text message'); expect(kind('phone')).toBe('Phone number');
     expect(kind('geo')).toBe('Map location'); expect(kind('event')).toBe('Calendar event'); expect(kind('upi')).toBe('UPI payment request');
     expect(describeQr('upi://pay?pa=shop%40upi&pn=Shop&am=10.00&cu=INR').slice(1)).toEqual([{ label: 'Pay to', value: 'shop@upi' }, { label: 'Name', value: 'Shop' }, { label: 'Amount', value: '10.00 INR' }]);
-    expect(() => run('qr-generator', { type: 'upi', upiId: 'bad' })).toThrow(/name@bank/);
-    expect(() => run('qr-generator', { type: 'email', emailTo: '' })).toThrow(Idle);
+    await expect((async () => run('qr-generator', { type: 'upi', upiId: 'bad' }))()).rejects.toThrow(/name@bank/);
+    await expect((async () => run('qr-generator', { type: 'email', emailTo: '' }))()).rejects.toThrow(Idle);
   });
 });
 
@@ -93,7 +94,7 @@ describe('QR drawing', () => {
     expect(qrSvg(m, { ...base, gradient: { type: 'radial', to: '#000000', angle: 0 } })).toContain('<radialGradient id="g"');
     expect(new DOMParser().parseFromString(fancy, 'image/svg+xml').querySelector('parsererror')).toBeNull();
   });
-  it('winds holes the other way so rings stay hollow', () => {
+  it('winds holes the other way so rings stay hollow', async () => {
     expect(shapePath({ t: 'rect', x: 0, y: 0, w: 7, h: 7 })).toBe('M0 0h7v7h-7z');
     expect(shapePath({ t: 'rect', x: 1, y: 1, w: 5, h: 5 }, true)).toBe('M1 1v5h5v-5z');
     expect(shapePath({ t: 'circle', cx: 1, cy: 1, r: 1 })).toContain('0 1 1'); expect(shapePath({ t: 'circle', cx: 1, cy: 1, r: 1 }, true)).toContain('0 1 0');
@@ -101,7 +102,7 @@ describe('QR drawing', () => {
 });
 
 describe('barcode check characters', () => {
-  it('expands and compresses UPC-E', () => {
+  it('expands and compresses UPC-E', async () => {
     expect(upceToUpcaBody('123456')).toBe('01234500006');
     expect(upceToUpcaBody('425261')).toBe('04210000526');
     expect(upceToUpcaBody('123453')).toBe('01230000045');
@@ -114,7 +115,7 @@ describe('barcode check characters', () => {
     for (const six of ['123456', '425261', '123453', '123454', '987659', '120010']) { const a = checkUpce(six).upca; expect(checkUpce(upcaToUpce(a)!).upca, six).toBe(a); }
     expect(upcaToUpce('036000291452')).toBeNull();
   });
-  it('computes Code 39, Code 93 and MSI checks', () => {
+  it('computes Code 39, Code 93 and MSI checks', async () => {
     expect(code39Check('CODE39')).toBe('W'); // the Mod 43 example from the Code 39 specification: values sum to 118, 118 mod 43 = 32
     expect(code93Checks('TEST93').text).toBe('+ 6'); // the worked example in the Code 93 literature
     expect(luhnDigit('7992739871')).toBe(3); expect(luhnDigit('1234567')).toBe(4);
@@ -133,7 +134,7 @@ describe('barcode check characters', () => {
     for (const v of ['CODE39', 'ABC-123', 'HELLO WORLD', '$/+%.']) expect(drawn(v, { format: 'CODE39', mod43: true }), v).toBe(drawn(v + code39Check(v), { format: 'CODE39' }));
     expect(drawn(checkUpce('123456').code, { format: 'UPCE' })).toBe(drawn('123456', { format: 'UPCE' }));
   });
-  it('plans each format: adds or verifies checks and explains mistakes', () => {
+  it('plans each format: adds or verifies checks and explains mistakes', async () => {
     expect(planBarcode('123456', 'UPCE')).toMatchObject({ value: '01234565', format: 'UPCE' });
     expect(planBarcode('1234567890123', 'ITF14').value).toBe('12345678901231');
     expect(() => planBarcode('12345678901234', 'ITF14')).toThrow(/ITF-14 takes 13 digits/);
@@ -153,11 +154,11 @@ describe('barcode check characters', () => {
     expect(() => planBarcode(' ', 'CODE128')).toThrow(Idle); expect(() => planBarcode('é', 'CODE128')).toThrow(/ASCII/); expect(() => planBarcode('70000', 'pharmacode')).not.toThrow(); expect(() => planBarcode('131071', 'pharmacode')).toThrow(/3 to 131070/);
     for (const f of ['UPCE', 'CODE39', 'CODE93', 'CODE128', 'ITF14', 'codabar', 'MSI', 'MSI10', 'pharmacode']) expect(FORMATS[f], f).toBeDefined();
   });
-  it('reports bad input from the modes before drawing', () => {
-    expect(() => run('upc-barcode', { kind: 'E', value: '12345' })).toThrow(/6, 7 or 8 digits/);
-    expect(() => run('upc-barcode', { kind: 'E', value: '036000291452' })).toThrow(/no UPC-E short form/);
-    expect(() => run('upc-barcode', { kind: 'E', value: '' })).toThrow(Idle);
-    expect(() => run('barcode-generator', { format: 'MSI11', value: '12a' })).toThrow(/digits only/);
-    expect(() => run('barcode-generator', { format: 'UPCE', value: '01234560' })).toThrow(/check digit is wrong/);
+  it('reports bad input from the modes before drawing', async () => {
+    await expect((async () => run('upc-barcode', { kind: 'E', value: '12345' }))()).rejects.toThrow(/6, 7 or 8 digits/);
+    await expect((async () => run('upc-barcode', { kind: 'E', value: '036000291452' }))()).rejects.toThrow(/no UPC-E short form/);
+    await expect((async () => run('upc-barcode', { kind: 'E', value: '' }))()).rejects.toThrow(Idle);
+    await expect((async () => run('barcode-generator', { format: 'MSI11', value: '12a' }))()).rejects.toThrow(/digits only/);
+    await expect((async () => run('barcode-generator', { format: 'UPCE', value: '01234560' }))()).rejects.toThrow(/check digit is wrong/);
   });
 });

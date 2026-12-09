@@ -1,10 +1,8 @@
 /** The Redact private details and Find secrets and tokens modes of Clean and Replace (clean.ts). */
-import { Idle, type InputSpec, type Mode, type OptionSpec, type Output, type RunContext } from '~/core/types';
-import { fmt } from '~/tools/_shared/files';
-import { ID_COUNTRIES, maskKeep } from '~/tools/_shared/ids';
-import { redactFile, Redactor, type Finding, type RedactOptions } from './_redact';
+import { type InputSpec, type Mode, type OptionSpec } from '~/core/types';
+import { ID_COUNTRIES } from '~/tools/_shared/idMeta';
 
-const SAMPLE = `2026-03-04 10:12:09 INFO login ok user=ada.lovelace@example.com ip=192.168.10.24
+export const SAMPLE = `2026-03-04 10:12:09 INFO login ok user=ada.lovelace@example.com ip=192.168.10.24
 2026-03-04 10:12:10 DEBUG Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZGEifQ.c2lnbmF0dXJlLXNpZ25hdHVyZQ
 2026-03-04 10:12:11 WARN retry with AWS key AKIAIOSFODNN7EXAMPLE, password=hunter2!
 2026-03-04 10:12:12 INFO card 4111 1111 1111 1111, call +1 (415) 555-0132
@@ -19,7 +17,7 @@ export const redactInputs = (sample = SAMPLE): InputSpec[] => [
 ];
 
 export const ID_CHOICES = [{ value: 'off', label: 'None' }, { value: 'all', label: 'All countries (distinctive formats)' }, ...ID_COUNTRIES.map(([cc, name]) => ({ value: cc, label: name }))];
-const idsOpt: OptionSpec = { id: 'ids', label: 'National ID numbers', kind: 'select', default: 'all', choices: ID_CHOICES,
+export const idsOpt: OptionSpec = { id: 'ids', label: 'National ID numbers', kind: 'select', default: 'all', choices: ID_CHOICES,
   help: 'Only numbers that pass the country\'s check digit or format rules. "All countries" skips bare 9 and 10 digit numbers (Canada SIN, Netherlands BSN, UK NHS number and others), which look like any other number: choose the country to find those.' };
 
 export const STYLE_CHOICES = [
@@ -34,62 +32,6 @@ export const keepOptions = (show: (o: Record<string, any>) => boolean): OptionSp
   { id: 'keepFirst', label: 'Keep first', kind: 'number', default: 0, min: 0, max: 12, unit: 'characters', showIf: show, help: 'Card numbers are often shown with the first 6 and last 4 (the PCI DSS limit).' },
   { id: 'maskChar', label: 'Mask character', kind: 'text', default: '•', showIf: show },
 ];
-
-const NAMES: Record<string, string> = { email: 'Email addresses', phone: 'Phone numbers', card: 'Card numbers', iban: 'IBANs', id: 'National ID numbers', ip: 'IP addresses', url: 'Links', secret: 'Secrets and tokens', entropy: 'Random-looking strings', custom: 'Custom matches' };
-
-/** Results too large for the on-screen editor are offered as a file, with a preview. */
-const BIG = 1_500_000;
-const PREVIEW = 100_000;
-
-function options(o: Record<string, any>): RedactOptions {
-  return { ...o, keepFirst: Number(o.keepFirst ?? 0), keepLast: Number(o.keepLast ?? 4) } as RedactOptions;
-}
-
-/** Run over the chosen file (in slices) or the text. */
-async function runOn(ctx: RunContext, o: RedactOptions): Promise<{ r: Redactor; text?: string; blob?: Blob; name: string }> {
-  const f = ctx.files.file?.[0];
-  if (f) {
-    const { parts, redactor } = await redactFile(f, o, { signal: ctx.signal });
-    const blob = new Blob(parts, { type: 'text/plain;charset=utf-8' });
-    const dot = f.name.lastIndexOf('.');
-    const name = dot > 0 ? `${f.name.slice(0, dot)}-redacted${f.name.slice(dot)}` : `${f.name}-redacted.txt`;
-    return { r: redactor, blob, text: blob.size <= BIG ? parts.join('') : undefined, name };
-  }
-  const s = ctx.input.src ?? '';
-  if (!s.trim()) throw new Idle();
-  const r = new Redactor(o);
-  return { r, text: r.run(s), name: 'redacted.txt' };
-}
-
-function resultParts(res: { r: Redactor; text?: string; blob?: Blob; name: string }, title: string): { title: string; output: Output }[] {
-  if (res.text !== undefined) return [{ title, output: { kind: 'code', value: res.text, filename: res.name } }];
-  return [
-    { title: `${title} file`, output: { kind: 'files', files: [{ blob: res.blob!, filename: res.name }] } },
-    { title: 'Preview', output: { kind: 'code', value: '', filename: res.name } },
-  ];
-}
-async function withPreview(parts: { title: string; output: Output }[], blob?: Blob) {
-  const p = parts.find((x) => x.title === 'Preview');
-  if (p && blob) (p.output as { value: string }).value = `${await blob.slice(0, PREVIEW).text()}\n\n… (the rest is in the file)`;
-  return parts;
-}
-
-function summary(r: Redactor, extra: { label: string; value: string }[] = []): Output {
-  const tagRows = Object.entries(r.byTag).filter(([tag]) => !['EMAIL', 'PHONE', 'CARD', 'IBAN', 'IP', 'URL', 'CUSTOM'].includes(tag))
-    .map(([tag, n]) => ({ label: r.names.get(tag) ?? tag, value: fmt(n) }));
-  return { kind: 'kv', hero: true, rows: [
-    { label: 'Items redacted', value: fmt(r.total) },
-    ...Object.entries(r.counts).map(([k, n]) => ({ label: NAMES[k] ?? k, value: fmt(n) })),
-    ...tagRows, ...extra,
-  ] };
-}
-
-/** A finding as shown in a table: secrets keep only a few characters at each end, and a key block only its first line. */
-export function shownValue(f: Finding): string {
-  const v = f.tag === 'PRIVATE_KEY' ? f.value.split('\n')[0] : f.value.replace(/\s+/g, ' ');
-  const masked = f.kind === 'secret' || f.kind === 'entropy' ? (f.tag === 'PRIVATE_KEY' ? v : maskKeep(v, 4, 4)) : maskKeep(v, 0, 4);
-  return masked.length > 80 ? `${masked.slice(0, 77)}...` : masked;
-}
 
 export const REDACTOR_MODES: Mode[] = [
   { id: 'text-redactor', name: 'Redact private details', inputs: redactInputs(),
@@ -130,15 +72,7 @@ export const REDACTOR_MODES: Mode[] = [
       { id: 'replacement', label: 'My text', kind: 'text', default: '[REDACTED]', showIf: (o) => o.style === 'text' },
       { id: 'showMap', label: 'List the placeholders and what they replace', kind: 'toggle', showIf: (o) => o.style === 'pseudonym', help: 'A separate tab, for your own use: do not share it with the redacted text.' },
     ],
-    run: async (ctx) => {
-      const res = await runOn(ctx, options(ctx.opt));
-      const parts = await withPreview(resultParts(res, `Redacted (${fmt(res.r.total)})`), res.blob);
-      parts.push({ title: 'Summary', output: summary(res.r) });
-      if (ctx.opt.style === 'pseudonym' && ctx.opt.showMap) {
-        parts.push({ title: 'Placeholders', output: { kind: 'table', columns: ['Placeholder', 'Original'], rows: [...res.r.originals], filename: 'placeholders.csv' } });
-      }
-      return { kind: 'multi', parts };
-    } },
+    run: async (ctx) => (await import('./_redactModesRun')).runTextRedactor(ctx) },
   { id: 'secret-scanner', name: 'Find secrets and tokens', inputs: redactInputs(),
     keywords: ['secret scanner', 'leaked keys', 'api key', 'token', 'jwt', 'aws key', 'github token', 'private key', 'credentials', 'log', 'scan'],
     description: 'Lists every key, token and password found in a text or log, with its line. Checked on this device.',
@@ -155,16 +89,5 @@ export const REDACTOR_MODES: Mode[] = [
       { id: 'entropy', label: 'Random-looking strings', kind: 'toggle', default: true, help: 'Long mixed strings no rule names. Can list harmless IDs too.' },
       { id: 'personal', label: 'Personal data too', kind: 'toggle', default: false, help: 'Email addresses, card numbers, IBANs and national ID numbers.' },
     ],
-    run: async (ctx) => {
-      const p = !!ctx.opt.personal;
-      const o: RedactOptions = { secrets: true, entropy: ctx.opt.entropy !== false, emails: p, cards: p, ibans: p, ids: p ? 'all' : 'off', style: 'label' };
-      const res = await runOn(ctx, o);
-      const rows = res.r.findings.map((f) => [f.line, f.name, shownValue(f)]);
-      const parts: { title: string; output: Output }[] = [
-        { title: `Found (${fmt(res.r.total)})`, output: rows.length ? { kind: 'table', columns: ['Line', 'What', 'Value (masked)'], rows, filename: 'secrets-found.csv' } : { kind: 'kv', rows: [{ label: 'Found', value: 'Nothing that looks like a secret' }] } },
-        ...await withPreview(resultParts(res, 'Redacted'), res.blob),
-        { title: 'Summary', output: summary(res.r) },
-      ];
-      return { kind: 'multi', parts };
-    } },
+    run: async (ctx) => (await import('./_redactModesRun')).runSecretScanner(ctx) },
 ];

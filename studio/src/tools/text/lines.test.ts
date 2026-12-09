@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import lineTools, { collapseSpaces, compareLists, dedupeLines, numberLines, seededRandom, shuffle, sortLines, stripLineNumbers, trimLines } from './lines';
+import lineTools, { dedupeLines, seededRandom } from './lines';
+import { collapseSpaces, compareLists, numberLines, shuffle, sortLines, stripLineNumbers, trimLines } from './_linesRun';
 import { withDefaults } from '~/core/runner';
 
 describe('compare two lists', () => {

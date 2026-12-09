@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { withDefaults } from '~/core/runner';
 import type { Output, Tool } from '~/core/types';
-import inventory, { cartonsThatFit, CONTAINERS, DIVISORS, eoq, normInv, roundUp, safetyStock, volumetricKg } from './inventory';
-import survey, { nps, pickColumn, readScores, SAMPLE, topBox } from './survey-scores';
-import contacts, { cleanContacts, CONTACTS_SAMPLE } from './contacts';
+import inventory, { DIVISORS } from './inventory';
+import { cartonsThatFit, CONTAINERS, eoq, normInv, roundUp, safetyStock, volumetricKg } from './_inventoryRun';
+import survey, { SAMPLE } from './survey-scores';
+import { nps, pickColumn, readScores, topBox } from './_surveyScoresRun';
+import contacts, { CONTACTS_SAMPLE } from './contacts';
+import { cleanContacts } from './_contactsRun';
 import { checkEmail, duplicateGroups, editDistance, hashInput, phoneLib, sha256Hex, splitName, suggestDomain, toE164 } from './_contacts';
-import signature, { parseLinks, safeUrl, signatureHtml } from './email-signature';
+import signature from './email-signature';
+import { parseLinks, safeUrl, signatureHtml } from './_emailSignatureRun';
 import { parseCsv } from '~/tools/data/_csv';
 
 const run = async (tool: Tool, id: string, opt: Record<string, unknown> = {}, input: Record<string, string> = {}) => {

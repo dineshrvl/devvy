@@ -1,16 +1,10 @@
 /** Singapore take-home pay: CPF contributions (from 1 January 2026) and resident income tax (YA 2024 onwards). */
 import { bandTax, type PayLine, type PayrollEngine } from './payroll';
 import type { Source } from './index';
+import { CPF_RATES, SG_TERMS, SG_OPTIONS } from './payroll-sg-options';
+export { CPF_RATES, SG_TERMS, SG_OPTIONS } from './payroll-sg-options';
 
 export const SG_AS_OF = '2026-12-09';
-/** CPF rates for Singapore Citizens and third-year-on Permanent Residents, monthly wages above $750, from 1 January 2026. */
-export const CPF_RATES: { id: string; label: string; employer: number; employee: number }[] = [
-  { id: '55', label: '55 and below', employer: 0.17, employee: 0.20 },
-  { id: '60', label: 'Above 55 to 60', employer: 0.16, employee: 0.18 },
-  { id: '65', label: 'Above 60 to 65', employer: 0.125, employee: 0.125 },
-  { id: '70', label: 'Above 65 to 70', employer: 0.09, employee: 0.075 },
-  { id: '99', label: 'Above 70', employer: 0.075, employee: 0.05 },
-];
 export const CPF = { owCeiling: 8000, annualCeiling: 102000 };
 /** Resident tax bands, YA 2024 onwards: [upper limit of chargeable income, rate]. */
 export const SG_BANDS: [number, number][] = [
@@ -43,14 +37,8 @@ export const sgTax = (chargeable: number) => bandTax(Math.max(0, chargeable), SG
 export const SINGAPORE_ENGINE: PayrollEngine = {
   code: 'SG', asOf: SG_AS_OF, sources: SG_SOURCES,
   covers: 'CPF (employee and employer) and resident income tax with CPF and earned income relief',
-  terms: ['cpf calculator', 'singapore take home pay', 'singapore salary after cpf', 'singapore income tax calculator', 'cpf contribution calculator'],
-  options: [
-    { id: 'sg_salary', label: 'Monthly salary (ordinary wages)', kind: 'number', default: 6000, min: 0, unit: 'S$' },
-    { id: 'sg_bonus', label: 'Bonus for the year (additional wages)', kind: 'number', default: 6000, min: 0, unit: 'S$' },
-    { id: 'sg_cpf', label: 'CPF', kind: 'select', default: 'yes', choices: [{ value: 'yes', label: 'Citizen, or PR from the third year' }, { value: 'no', label: 'Foreigner (no CPF)' }] },
-    { id: 'sg_age', label: 'Age', kind: 'select', default: '55', choices: CPF_RATES.map((r) => ({ value: r.id, label: r.label })) },
-    { id: 'sg_reliefs', label: 'Other tax reliefs for the year', kind: 'number', default: 0, min: 0, unit: 'S$', help: 'Spouse, child, parent, SRS and other reliefs. The total of all reliefs is capped at $80,000.' },
-  ],
+  terms: SG_TERMS,
+  options: SG_OPTIONS,
   compute(o) {
     const monthly = Number(o.sg_salary) || 0, bonus = Number(o.sg_bonus) || 0;
     if (!(monthly > 0)) throw new Error('Enter a monthly salary above zero.');

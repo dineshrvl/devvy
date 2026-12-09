@@ -1,32 +1,23 @@
-import { defineTool, Idle, type Output, type RunContext } from '~/core/types';
-import { fmt } from '~/tools/_shared/files';
-import { checkCard, checkId, ID_COUNTRIES, ID_TYPES, maskKeep } from '~/tools/_shared/ids';
-import { Redactor } from '~/tools/text/_redact';
+import { defineTool } from '~/core/types';
+import { ID_COUNTRIES, ID_META } from '~/tools/_shared/idMeta';
 import { ID_CHOICES, redactInputs } from '~/tools/text/_redactModes';
 
-const CARD_SAMPLE = `4111 1111 1111 1111
+export const CARD_SAMPLE = `4111 1111 1111 1111
 5555-5555-5555-4444
 3782 822463 10005
 6011 1111 1111 1117
 3530 1113 3330 0000
 6522 0000 0000 0000
 4111 1111 1111 1112`;
-const ID_SAMPLE = ID_TYPES.filter((t) => ['in-aadhaar', 'us-ssn', 'gb-nino', 'br-cpf', 'za-id', 'sg-nric', 'es-dni', 'cn-ric', 'mx-curp'].includes(t.id)).map((t) => t.example).join('\n') + '\n1234 5678';
-const MASK_SAMPLE = `Customer: Ada Lovelace
+export const ID_SAMPLE = ID_META.filter((t) => ['in-aadhaar', 'us-ssn', 'gb-nino', 'br-cpf', 'za-id', 'sg-nric', 'es-dni', 'cn-ric', 'mx-curp'].includes(t.id)).map((t) => t.example).join('\n') + '\n1234 5678';
+export const MASK_SAMPLE = `Customer: Ada Lovelace
 Card: 4111 1111 1111 1111 (exp 12/29)
 IBAN: GB82 WEST 1234 5698 7654 32
 Aadhaar: 2341 2341 2346
 SSN: 536-90-4399
 Account no. 0012345678901`;
-
-const lines = (ctx: RunContext) => {
-  const list = (ctx.input.src ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (!list.length) throw new Idle();
-  return list;
-};
-const yes = (b: boolean) => (b ? 'Yes' : 'No');
-const typeChoices = [{ value: 'auto', label: 'Any country (find the type)' },
-  ...ID_COUNTRIES.flatMap(([cc, country]) => ID_TYPES.filter((t) => t.cc === cc).map((t) => ({ value: t.id, label: `${country}: ${t.name}` })))];
+export const typeChoices = [{ value: 'auto', label: 'Any country (find the type)' },
+  ...ID_COUNTRIES.flatMap(([cc, country]) => ID_META.filter((t) => t.cc === cc).map((t) => ({ value: t.id, label: `${country}: ${t.name}` })))];
 
 export default defineTool({
   id: 'id-card-checker', name: 'ID and Card Checker', category: 'security', icon: 'IdCard',
@@ -46,17 +37,7 @@ export default defineTool({
           'Nothing is uploaded or stored.',
         ] },
       options: [{ id: 'full', label: 'Show full numbers', kind: 'toggle', default: false }],
-      run: (ctx) => {
-        const rows = lines(ctx).map((l) => {
-          const c = checkCard(l);
-          return [ctx.opt.full ? l : c.masked, c.network, c.digits.length, yes(c.luhn), yes(c.valid), c.problem ?? ''];
-        });
-        const valid = rows.filter((r) => r[4] === 'Yes').length;
-        return { kind: 'multi', parts: [
-          { title: `Cards (${fmt(valid)} of ${fmt(rows.length)} valid)`, output: { kind: 'table', columns: ['Number', 'Network', 'Digits', 'Luhn', 'Valid', 'Problem'], rows, filename: 'cards-checked.csv' } },
-          { title: 'Summary', output: { kind: 'kv', hero: true, rows: [{ label: 'Valid', value: `${fmt(valid)} of ${fmt(rows.length)}` }] } },
-        ] };
-      } },
+      run: async (ctx) => (await import('./_idCheckerRun')).runCardNumberChecker(ctx) },
     { id: 'national-id-checker', name: 'Check national ID numbers', inputs: [{ id: 'src', kind: 'code', label: 'ID numbers, one per line', sample: ID_SAMPLE }],
       keywords: ['aadhaar', 'verhoeff', 'pan', 'ssn', 'itin', 'national insurance number', 'nino', 'nhs number', 'sin', 'cpf', 'cnpj', 'south africa id', 'nric', 'fin', 'dni', 'nie', 'codice fiscale', 'bsn', 'nir', 'pesel', 'personnummer', 'hetu', 'steuer-id', 'nif', 'pps', 'fodselsnummer', 'resident id', 'my number', 'rrn', 'curp', 'rut', 'cuit', 'tc kimlik', 'emirates id', 'validator'],
       help: {
@@ -74,22 +55,7 @@ export default defineTool({
         { id: 'type', label: 'ID type', kind: 'select', default: 'auto', choices: typeChoices },
         { id: 'full', label: 'Show full numbers', kind: 'toggle', default: false },
       ],
-      run: (ctx) => {
-        const want = String(ctx.opt.type || 'auto');
-        const rows: (string | number)[][] = [];
-        let valid = 0;
-        for (const l of lines(ctx)) {
-          const found = checkId(l, want);
-          const shown = (keep: [number, number]) => (ctx.opt.full ? l : maskKeep(l, keep[0], keep[1]));
-          if (found.some((m) => m.valid)) valid++;
-          if (!found.length) { rows.push([ctx.opt.full ? l : maskKeep(l, 0, 2), '', '', 'No', 'Not a valid number in any supported format.']); continue; }
-          for (const m of found) rows.push([shown(m.type.keep), m.type.country, m.type.name, yes(m.valid), m.valid ? (m.type.checksum ? 'Check digit verified' : 'Format only: no published check digit') : m.problem ?? '']);
-        }
-        return { kind: 'multi', parts: [
-          { title: `Results (${fmt(valid)} valid)`, output: { kind: 'table', columns: ['Number', 'Country', 'ID type', 'Valid', 'Detail'], rows, filename: 'ids-checked.csv' } },
-          { title: 'Formats', output: { kind: 'table', columns: ['Country', 'ID type', 'Check digit', 'Example', 'Rule and source'], rows: ID_TYPES.map((t) => [t.country, t.name, t.checksum ? 'Yes' : 'Format only', t.example, t.source]) } },
-        ] };
-      } },
+      run: async (ctx) => (await import('./_idCheckerRun')).runNationalIdChecker(ctx) },
     { id: 'mask-account-numbers', name: 'Mask card, account and ID numbers', inputs: redactInputs(MASK_SAMPLE),
       keywords: ['keep last 4', 'last four digits', 'mask card number', 'mask aadhaar', 'masked aadhaar', 'mask ssn', 'mask iban', 'mask account number', 'pci', 'truncate', 'mask pii'],
       description: 'Finds card numbers, IBANs, national ID numbers and other long numbers in a text and masks them, keeping only the last digits.',
@@ -115,28 +81,7 @@ export default defineTool({
         { id: 'ids', label: 'National ID numbers', kind: 'select', default: 'all', choices: ID_CHOICES },
         { id: 'numbers', label: 'Other long numbers', kind: 'toggle', default: false, help: 'Any run of 8 or more digits, checked or not.' },
       ],
-      run: async (ctx) => {
-        const o = ctx.opt;
-        const [keepFirst, keepLast] = o.preset === 'pci' ? [6, 4] : o.preset === 'last2' ? [0, 2] : o.preset === 'none' ? [0, 0] : o.preset === 'custom' ? [Number(o.keepFirst ?? 0), Number(o.keepLast ?? 4)] : [0, 4];
-        const opts = { cards: o.cards !== false, ibans: o.ibans !== false, ids: o.ids ?? 'all', numbers: !!o.numbers, style: 'keep' as const, keepFirst, keepLast, maskChar: o.maskChar || 'X' };
-        const f = ctx.files.file?.[0];
-        let r: Redactor, out: Output;
-        if (f) {
-          const { redactFile } = await import('~/tools/text/_redact');
-          const res = await redactFile(f, opts, { signal: ctx.signal });
-          r = res.redactor;
-          out = { kind: 'files', files: [{ blob: new Blob(res.parts, { type: 'text/plain;charset=utf-8' }), filename: f.name.replace(/(\.[^.]+)?$/, '-masked$1') }] };
-        } else {
-          const s = ctx.input.src ?? '';
-          if (!s.trim()) throw new Idle();
-          r = new Redactor(opts);
-          out = { kind: 'code', value: r.run(s), filename: 'masked.txt' };
-        }
-        return { kind: 'multi', parts: [
-          { title: `Masked (${fmt(r.total)})`, output: out },
-          { title: 'Found', output: { kind: 'table', columns: ['Line', 'What', 'Masked as'], rows: r.findings.map((x) => [x.line, x.name, x.replacement]) } },
-        ] };
-      } },
+      run: async (ctx) => (await import('./_idCheckerRun')).runMaskAccountNumbers(ctx) },
   ],
 });
 

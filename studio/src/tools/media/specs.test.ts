@@ -5,7 +5,8 @@ import { findEntry, searchEntries } from '~/core/registry';
 import { AS_OF, PLATFORMS, platformById, type Rule } from './_platforms';
 import { checkPlatform, checkRule, clock, containerOf, factsFromFfprobe, factsFromProbe, normCodec, planFix, resolutionOk, shape, type VideoFacts } from './_specs';
 import { fakeBackend } from './_testkit';
-import tool, { joinParams, reframeParams, sourceTable, summaryTable, watermarkParams } from './social-video';
+import tool from './social-video';
+import { joinParams, reframeParams, sourceTable, summaryTable, watermarkParams } from './_socialVideoRun';
 
 const MB = 1024 * 1024;
 const facts = (o: Partial<VideoFacts> = {}): VideoFacts => ({ container: 'mp4', bytes: 50 * MB, seconds: 30, width: 1080, height: 1920, fps: 30, vcodec: 'h264', acodec: 'aac', bitrate: 50 * MB * 8 / 30, ...o });

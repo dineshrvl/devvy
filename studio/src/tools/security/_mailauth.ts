@@ -4,6 +4,9 @@
  * cannot be followed and their lookups are not counted.
  */
 
+import { SPF_PROVIDERS } from './_spfProviders';
+export { SPF_PROVIDERS } from './_spfProviders';
+
 export type Severity = 'error' | 'warning' | 'info';
 export interface Issue { severity: Severity; message: string }
 export interface RecordCheck { kind: 'spf' | 'dmarc' | 'dkim' | 'unknown'; record: string; issues: Issue[]; terms: { term: string; meaning: string }[]; lookups?: number }
@@ -130,17 +133,6 @@ export function buildSpf(o: SpfOptions): string {
   t.push(o.all ?? '~all');
   return t.join(' ');
 }
-
-/** Well-known senders and the include they publish. */
-export const SPF_PROVIDERS: { label: string; include: string }[] = [
-  { label: 'Google Workspace', include: '_spf.google.com' },
-  { label: 'Microsoft 365', include: 'spf.protection.outlook.com' },
-  { label: 'Amazon SES', include: 'amazonses.com' },
-  { label: 'Mailchimp (Mandrill)', include: 'servers.mcsv.net' },
-  { label: 'SendGrid', include: 'sendgrid.net' },
-  { label: 'Mailgun', include: 'mailgun.org' },
-  { label: 'Zoho Mail', include: 'zoho.com' },
-];
 
 // ---------- tag=value records (DMARC, DKIM) ----------
 

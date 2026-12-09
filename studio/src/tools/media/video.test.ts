@@ -7,7 +7,8 @@ import { etaText, forgetCapabilities, isAbort, isOffline, pollDelay, progressLin
 import { probeMedia } from './_device';
 import { CLIP_MP4 } from './_fixtures';
 import { fakeBackend } from './_testkit';
-import tool, { applyCapabilities, applyDeviceCaps, CONVERT_PRESETS, convertParams, crfOf, outExt, QUALITY_LEVELS, qualityLabel, sizeRows, unzipImages } from './video';
+import tool, { applyCapabilities, applyDeviceCaps, CONVERT_PRESETS, outExt, QUALITY_LEVELS } from './video';
+import { convertParams, crfOf, qualityLabel, sizeRows, unzipImages } from './_videoRun';
 
 const INFO: ProbeInfo = {
   format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', format_long_name: 'QuickTime / MOV', duration: '3725.5', size: '10485760', bit_rate: '2500000', tags: { title: 'Demo' } },

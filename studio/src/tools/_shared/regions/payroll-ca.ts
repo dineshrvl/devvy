@@ -1,6 +1,8 @@
 /** Canada take-home pay, 2026: federal tax, CPP and CPP2, EI, and provincial tax for the provinces checked (British Columbia). */
 import { bandTax, type PayLine, type PayrollEngine } from './payroll';
 import type { Source } from './index';
+import { CA_PROVINCES, CA_TERMS, CA_OPTIONS } from './payroll-ca-options';
+export { CA_PROVINCES, CA_TERMS, CA_OPTIONS } from './payroll-ca-options';
 
 export const CA_AS_OF = '2026-12-09';
 export const CA_FEDERAL = {
@@ -12,9 +14,6 @@ export const CA_FEDERAL = {
 };
 export const CPP = { ympe: 74600, yampe: 85000, exemption: 3500, rate: 0.0595, baseRate: 0.0495, cpp2: 0.04 };
 export const EI = { rate: 0.0163, max: 68900, employerFactor: 1.4 };
-export const CA_PROVINCES: Record<string, { name: string; bands: [number, number][]; bpa: number }> = {
-  BC: { name: 'British Columbia', bpa: 13216, bands: [[50363, 0.056], [100728, 0.077], [115648, 0.105], [140430, 0.1229], [190405, 0.147], [265545, 0.168], [Infinity, 0.205]] },
-};
 export const CA_SOURCES: Source[] = [
   { label: 'Canada Revenue Agency: tax rates and income brackets for the current year (2026 federal and provincial)', url: 'https://www.canada.ca/en/revenue-agency/services/tax/individuals/tax-rates-brackets/current-year.html', checked: 'official' },
   { label: 'CRA T4127 Payroll Deductions Formulas (2026 values: YMPE $74,600, YAMPE $85,000, EI 1.63% to $68,900)', url: 'https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html', checked: 'official', note: 'Read from the comparison table of the 2027 edition' },
@@ -50,12 +49,8 @@ export function caTax(pay: number, province: string, c = cppEi(pay)) {
 export const CANADA_ENGINE: PayrollEngine = {
   code: 'CA', asOf: CA_AS_OF, sources: CA_SOURCES,
   covers: 'Federal income tax, CPP and CPP2, EI, and British Columbia provincial tax, for 2026',
-  terms: ['canada salary calculator', 'canada take home pay', 'cpp calculator', 'ei premium calculator', 'bc income tax calculator', 'paycheque calculator'],
-  options: [
-    { id: 'ca_salary', label: 'Salary per year', kind: 'number', default: 70000, min: 0, unit: 'C$' },
-    { id: 'ca_prov', label: 'Province', kind: 'select', default: 'BC', choices: Object.entries(CA_PROVINCES).map(([value, p]) => ({ value, label: p.name })), help: 'Only British Columbia so far: other provinces\' 2026 credits and surtaxes are still being checked.' },
-    { id: 'ca_rrsp', label: 'RRSP contributions through payroll per year', kind: 'number', default: 0, min: 0, unit: 'C$', help: 'Lowers income tax; CPP and EI are still worked out on the full salary.' },
-  ],
+  terms: CA_TERMS,
+  options: CA_OPTIONS,
   compute(o) {
     const salary = Number(o.ca_salary) || 0;
     if (!(salary > 0)) throw new Error('Enter a salary above zero.');

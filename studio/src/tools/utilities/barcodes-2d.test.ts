@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { withDefaults } from '~/core/runner';
 import type { Mode } from '~/core/types';
-import codes, { drawSymbol } from './codes';
+import codes from './codes';
+import { drawSymbol } from './_codesRun';
 import { SYMBOLOGIES, bwipOptions, parseGs1 } from './_bwip';
 import { loadZxing, scanFrame, setZxingOverrides } from './_qrscan';
 

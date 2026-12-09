@@ -112,3 +112,28 @@ node scripts/perf/tool-load.mjs --webview ../extension/media/app --diag --tools 
 loaded before any tool against a budget, and that index.html preloads app-main. The extension build
 runs it (extension/scripts/build.mjs); `npm run perf:budget` runs it on studio/dist.
 `studio/src/platform/host.test.ts` checks that a request made before the app starts gets its reply.
+
+## Keeping app-main small
+
+Every tool definition module (`src/tools/<category>/<tool>.ts`) is in app-main: the registry, search
+and docs need its ids, names, keywords, help and options at once. Its computation does not have to be.
+A mode's `run` loads the module that does the work on first use:
+
+```ts
+run: async (ctx) => (await import('./_payrollRun')).runTakeHomePay(ctx),
+```
+
+- Run functions, and the helpers only they use, live in a `_<tool>Run.ts` module next to the tool (or in
+  the tool's existing `_x.ts` helper). Rate tables, parsers and libraries are imported from there, never
+  from the tool module. Tests import the pure functions from that module and `await` a mode's `run`.
+- When an option needs a little data from a big module (regions, presets, label templates, ID types),
+  that data gets a small module of its own (`data/_reconcilePresets.ts`, `_shared/idMeta.ts`,
+  `_shared/regions/payroll-*-options.ts`, `business/_payrollRegions.ts`) and the big module re-exports it.
+- A module that is imported statically by anything in app-main and also with `import()` stays in
+  app-main; the build prints INEFFECTIVE_DYNAMIC_IMPORT for it.
+- To see what grew: `npx vite build --sourcemap` and add up app-main's source map by source file.
+
+December 2026: about 100 new tools had taken app-main to 3.74 MB and the code before any tool to
+4.85 MB. Their run functions and data (payroll engines, sales tax and ID tables, reconcile, quality,
+mail authentication) and those of a few large older screens were moved behind `import()` this way:
+app-main 3.20 MB, before any tool 4.30 MB.

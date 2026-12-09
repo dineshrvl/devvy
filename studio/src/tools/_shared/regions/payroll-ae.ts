@@ -1,6 +1,8 @@
 /** United Arab Emirates take-home pay: no personal income tax; GPSSA pension contributions for UAE nationals; gratuity accrual. */
 import type { PayLine, PayrollEngine } from './payroll';
 import type { Source } from './index';
+import { AE_TERMS, AE_OPTIONS } from './payroll-ae-options';
+export { AE_TERMS, AE_OPTIONS } from './payroll-ae-options';
 
 export const UAE_AS_OF = '2026-12-09';
 export const GPSSA = {
@@ -32,15 +34,8 @@ export function gpssa(contribSalary: number, scheme: 'new' | 'old') {
 export const UAE_ENGINE: PayrollEngine = {
   code: 'AE', asOf: UAE_AS_OF, sources: UAE_PAY_SOURCES,
   covers: 'No income tax; GPSSA pension for UAE nationals; end-of-service gratuity accrual',
-  terms: ['uae salary calculator', 'dubai salary after tax', 'gpssa contribution calculator', 'uae pension contribution', 'abu dhabi take home pay'],
-  options: [
-    { id: 'ae_basic', label: 'Basic salary per month', kind: 'number', default: 15000, min: 0, unit: 'AED' },
-    { id: 'ae_allow', label: 'Allowances per month (housing, transport, other)', kind: 'number', default: 10000, min: 0, unit: 'AED' },
-    { id: 'ae_national', label: 'UAE national (GPSSA pension applies)', kind: 'toggle', default: false },
-    { id: 'ae_scheme', label: 'Pension law', kind: 'select', default: 'new', choices: [{ value: 'new', label: 'Joined from 31 October 2023 (11% employee)' }, { value: 'old', label: 'Insured before then (5% employee)' }], showIf: (o) => !!o.ae_national },
-    { id: 'ae_contrib', label: 'Contribution salary per month (if different)', kind: 'number', min: 0, unit: 'AED', showIf: (o) => !!o.ae_national, help: 'The salary GPSSA contributions are worked out on, as registered with GPSSA (set each January in the private sector). Left empty, basic plus allowances is used.' },
-    { id: 'ae_years', label: 'Years of service so far', kind: 'number', default: 2, min: 0, help: 'For the end-of-service gratuity accrual: 21 days of basic pay a year for the first five years, 30 days after.' },
-  ],
+  terms: AE_TERMS,
+  options: AE_OPTIONS,
   compute(o) {
     const basic = Number(o.ae_basic) || 0, allow = Number(o.ae_allow) || 0;
     const gross = basic + allow;

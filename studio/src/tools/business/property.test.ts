@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Output, Tool } from '~/core/types';
 import { withDefaults } from '~/core/runner';
-import property, { affordability, bricks, concrete, loanForPayment, paintLitres, rentalDeal, sellerNet, tiles } from './property';
+import property from './property';
+import { affordability, bricks, concrete, loanForPayment, paintLitres, rentalDeal, sellerNet, tiles } from './_propertyRun';
 import { delhiDuty, nswDuty, sdlt, vicDuty, AFFORD_PRESETS } from '~/tools/_shared/regions/property';
 
 const run = async (tool: Tool, id: string, opt: Record<string, unknown> = {}, input: Record<string, string> = {}) => {

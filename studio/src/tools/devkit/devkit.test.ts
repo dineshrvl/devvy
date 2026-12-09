@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildAlphabet, makeUuids } from './generators';
 import { entropyBits, fromBase64, randomFrom, randomInt, toBase64, toHex } from './_random';
-import { digest, digestFile } from './hash';
+import { digest, digestFile } from './_hashRun';
 import { decodeJwt, expiryStatus, signJwt, verifyJwt, SAMPLE_SECRET } from './jwt';
 import { generatePair, makeSecret, opensshPrivateKey, opensshPublicKey, pem, sshFingerprint, sshMpint, sshString } from './keys';
 import { checkCode, cleanSecret, parseUri, secretError, totpAt, totpUri, type TotpConfig } from './_totp';

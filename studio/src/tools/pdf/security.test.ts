@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, PDFName } from 'pdf-lib';
-import tool, { backendCompress, engineLabel, PRESETS, savingRows, targetSize } from './security';
+import tool, { PRESETS } from './security';
+import { backendCompress, engineLabel, savingRows, targetSize } from './_securityRun';
 import { asFile, filesOf, makePdf, reload, run } from './_testkit';
 
 describe('security and size', () => {

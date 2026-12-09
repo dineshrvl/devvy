@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { digest, digestFile, keyBytes, ALGOS } from './hash';
+import { ALGOS } from './hash';
+import { digest, digestFile, keyBytes } from './_hashRun';
 import { inspectId, makeUuids, ulid, ulidFactory } from './generators';
 import { decodeJwt, jwtWarnings, signJwt, verifyJwt } from './jwt';
 

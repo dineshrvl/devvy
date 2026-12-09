@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findEntry } from '~/core/registry';
 import { runMode } from '~/core/runner';
 import { entropy, looksRandom, redact, redactFile, Redactor, SECRET_RULES } from './_redact';
-import { shownValue } from './_redactModes';
+import { shownValue } from './_redactModesRun';
 
 // Fake tokens are put together at run time, so this file holds no string a secret scanner would flag.
 const j = (...p: string[]) => p.join('');

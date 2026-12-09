@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import tool, { splitPlan } from './powerpoint-tools';
+import tool from './powerpoint-tools';
+import { splitPlan } from './_powerpointToolsRun';
 import { buildArranged } from './_PptxSlidesView';
 import { asFile, filesOf, part, run, RED_PNG } from './_testkit';
 import { dump, makeDeck, partNames, partText, problems } from './_pptxTestkit';

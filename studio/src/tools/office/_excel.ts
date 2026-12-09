@@ -8,6 +8,8 @@
 import type * as XLSXNS from 'xlsx';
 import { Idle } from '~/core/types';
 import { blobOf, bytesOf, MIME, NS, parseXml, xmlString } from './_ooxml';
+import { baseName, SHEET_OPTIONS } from './_excelNames';
+export { baseName, SHEET_OPTIONS } from './_excelNames';
 
 export type XLSXT = typeof XLSXNS;
 export type WorkBook = XLSXNS.WorkBook;
@@ -19,7 +21,6 @@ export type Plain = string | number | boolean | null;
 export const loadXlsx = (): Promise<XLSXT> => import('xlsx');
 
 const TEXT_EXT = /\.(csv|tsv|tab|txt)$/i;
-export const baseName = (name: string) => name.replace(/\.[^.]+$/, '');
 /** Sheet names: at most 31 characters, none of \ / ? * [ ] :, unique in the workbook. */
 export function sheetName(want: string, taken: string[] = []): string {
   const base = (want.replace(/[\\/?*[\]:]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Sheet').slice(0, 31);
@@ -291,12 +292,7 @@ export async function writeBook(X: XLSXT, wb: WorkBook, finish: Finish = {}): Pr
   zip.file('xl/styles.xml', xmlString(styles));
   return blobOf(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }), MIME.xlsx);
 }
-
 // ---- choosing sheets -----------------------------------------------------------------------------
-export const SHEET_OPTIONS = [
-  { id: 'sheets', label: 'Sheets', kind: 'select' as const, default: 'first', choices: [{ value: 'first', label: 'First sheet' }, { value: 'all', label: 'All sheets' }, { value: 'named', label: 'One sheet by name or number' }] },
-  { id: 'sheetName', label: 'Sheet name or number', kind: 'text' as const, default: '', placeholder: 'Sales or 2', showIf: (o: Record<string, any>) => o.sheets === 'named', help: 'The name on the sheet tab, or its position counting from 1.' },
-];
 export function findSheet(wb: WorkBook, want: string): string {
   const w = String(want ?? '').trim();
   if (!w) return wb.SheetNames[0];

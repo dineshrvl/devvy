@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import tool, { engineLabel } from './security';
+import tool from './security';
+import { engineLabel } from './_securityRun';
 import { pdfBackend, type SignatureCheck, type SignOptions } from './_backend';
 import { MM } from './_pages';
 import { asFile, filesOf, makePdf, run } from './_testkit';

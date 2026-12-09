@@ -10,8 +10,8 @@ export function words(s: string): string[] {
     .filter(Boolean);
 }
 
-const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
-const lower = (w: string) => w.toLowerCase();
+export const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
+export const lower = (w: string) => w.toLowerCase();
 
 export const camelCase = (s: string) => words(s).map((w, i) => (i ? cap(w) : lower(w))).join('');
 export const pascalCase = (s: string) => words(s).map(cap).join('');
@@ -22,7 +22,7 @@ export const dotCase = (s: string) => words(s).map(lower).join('.');
 export const pathCase = (s: string) => words(s).map(lower).join('/');
 
 /** True for a single token that is written as an identifier (fooBar, foo_bar, foo-bar) rather than prose. */
-const isIdentifier = (line: string) => {
+export const isIdentifier = (line: string) => {
   const t = line.trim();
   return !!t && !/\s/.test(t) && (/[_\-./]/.test(t) || /\p{Ll}\p{Lu}/u.test(t)) && /^[\p{L}\p{N}_\-./]+$/u.test(t);
 };
@@ -36,56 +36,14 @@ export function sentenceCase(s: string): string {
   }).join('\n');
 }
 
-const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'en', 'for', 'if', 'in', 'nor', 'of', 'on', 'or', 'per', 'the', 'to', 'v', 'vs', 'via']);
+export const SAMPLE = 'user profile image URL\nXMLHttpRequest\nget_user_by_id\nfont-size-large';
+export const PROSE = 'the quick brown fox jumps over the lazy dog. it was a dark and stormy night! NASA launched at dawn';
+export const input = (sample: string) => [{ id: 'src', kind: 'code' as const, label: 'Text', sample }];
+export const lines: OptionSpec = { id: 'lines', label: 'Convert each line on its own', kind: 'toggle', default: true, help: 'On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks.' };
+export const perLine = (s: string, on: boolean, fn: (t: string) => string) => (on ? s.split('\n').map((l) => (l.trim() ? fn(l) : l)).join('\n') : fn(s));
+export const text = (s: string | undefined) => { if (!s?.trim()) throw new Idle(); return s; };
 
-export function titleCase(s: string, o: { smallWords?: boolean } = {}): string {
-  return s.split('\n').map((line) => {
-    const text = isIdentifier(line) ? words(line).join(' ') : line;
-    const shouting = text === text.toUpperCase();
-    const tokens = text.split(/(\s+)/);
-    const wordIdx = tokens.map((t, i) => (/\S/.test(t) ? i : -1)).filter((i) => i >= 0);
-    const first = wordIdx[0], last = wordIdx[wordIdx.length - 1];
-    return tokens.map((tok, i) => {
-      if (!/\S/.test(tok)) return tok;
-      const bare = tok.replace(/[^\p{L}\p{N}'’]/gu, '');
-      const afterColon = i >= 2 && /[:.!?]$/.test(tokens[i - 2]);
-      if (o.smallWords !== false && SMALL.has(bare.toLowerCase()) && i !== first && i !== last && !afterColon) return tok.toLowerCase();
-      // Keep acronyms (NASA) and mixed-case names (iPhone, McDonald) when the line is not all caps.
-      if (!shouting && (/^\p{Lu}{2,}$/u.test(bare) || /\p{Ll}\p{Lu}/u.test(bare))) return tok;
-      return tok.toLowerCase().replace(/(^|[-–—/("'“‘])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
-    }).join('');
-  }).join('\n');
-}
-
-const FOLD: Record<string, string> = { ß: 'ss', æ: 'ae', Æ: 'AE', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ł: 'l', Ł: 'L', œ: 'oe', Œ: 'OE', þ: 'th', Þ: 'Th', ð: 'd', Ð: 'D', ı: 'i' };
-
-export function slugify(s: string, o: { separator?: string; lowercase?: boolean; maxLength?: number; ampersand?: boolean } = {}): string {
-  const sep = o.separator ?? '-';
-  let t = s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[ßæÆøØđĐłŁœŒþÞðÐı]/g, (c) => FOLD[c] ?? c);
-  if (o.ampersand !== false) t = t.replace(/\s*&\s*/g, ' and ');
-  t = t.replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, sep);
-  if (o.lowercase !== false) t = t.toLowerCase();
-  const esc = sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const trim = (x: string) => (sep ? x.replace(new RegExp(`^(?:${esc})+|(?:${esc})+$`, 'g'), '') : x);
-  t = trim(t);
-  const max = Math.floor(o.maxLength ?? 0);
-  if (max > 0 && t.length > max) {
-    const cut = t.slice(0, max);
-    const at = sep ? cut.lastIndexOf(sep) : -1;
-    // Prefer to end on a whole word unless that would throw away most of the slug.
-    t = trim(sep && t[max] !== sep && at > max * 0.5 ? cut.slice(0, at) : cut);
-  }
-  return t;
-}
-
-const SAMPLE = 'user profile image URL\nXMLHttpRequest\nget_user_by_id\nfont-size-large';
-const PROSE = 'the quick brown fox jumps over the lazy dog. it was a dark and stormy night! NASA launched at dawn';
-const input = (sample: string) => [{ id: 'src', kind: 'code' as const, label: 'Text', sample }];
-const lines: OptionSpec = { id: 'lines', label: 'Convert each line on its own', kind: 'toggle', default: true, help: 'On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks.' };
-const perLine = (s: string, on: boolean, fn: (t: string) => string) => (on ? s.split('\n').map((l) => (l.trim() ? fn(l) : l)).join('\n') : fn(s));
-const text = (s: string | undefined) => { if (!s?.trim()) throw new Idle(); return s; };
-
-const ident = (id: string, name: string, example: string, fn: (s: string) => string, keywords: string[] = [], help?: HelpDoc): Mode => ({
+export const ident = (id: string, name: string, example: string, fn: (s: string) => string, keywords: string[] = [], help?: HelpDoc): Mode => ({
   id, name, help, description: `Example: ${example}`, keywords, inputs: input(SAMPLE), options: [lines],
   run: ({ input: i, opt }) => ({ kind: 'code', value: perLine(text(i.src), !!opt.lines, fn) }),
 });
@@ -183,7 +141,7 @@ export default defineTool({
       description: 'Capitalises each word. Acronyms such as NASA are kept as written.',
       keywords: ['headline', 'capitalize words'], inputs: input(PROSE),
       options: [{ id: 'small', label: 'Keep small words lowercase', kind: 'toggle', default: true, help: 'a, an, the, and, or, of, in, on, to and similar, except at the start or end.' }],
-      run: ({ input: i, opt }) => ({ kind: 'code', value: titleCase(text(i.src), { smallWords: !!opt.small }) }) },
+      run: async (ctx) => (await import('./_caseConverterRun')).runTitleCase(ctx) },
     { id: 'lowercase', name: 'lowercase',
       help: {
         summary: 'Changes every letter to lower case. Digits, punctuation and line breaks are left as they are.',
@@ -218,7 +176,6 @@ export default defineTool({
         { id: 'max', label: 'Maximum length', kind: 'number', default: 0, min: 0, max: 500, step: 5, unit: 'chars', help: '0 means no limit. Long slugs are cut at a word boundary.' },
         lines,
       ],
-      run: ({ input: i, opt }) => ({ kind: 'code', value: perLine(text(i.src), !!opt.lines,
-        (l) => slugify(l, { separator: opt.separator, lowercase: !!opt.lowercase, ampersand: !!opt.ampersand, maxLength: Number(opt.max) || 0 })) }) },
+      run: async (ctx) => (await import('./_caseConverterRun')).runSlugGenerator(ctx) },
   ],
 });

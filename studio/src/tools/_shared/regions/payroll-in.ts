@@ -1,10 +1,8 @@
 /** India payroll: CTC breakup to in-hand pay, gratuity, HRA exemption and full and final settlement. Rates in india.ts. */
-import type { OptionSpec } from '~/core/types';
-import {
-  ESI, ESI_SOURCES, GRATUITY, HRA, HRA_METROS, INCOME_TAX_SOURCES, INDIA_AS_OF, INDIA_TAX, indiaTax, LEAVE_ENCASHMENT_CAP, PF, PF_SOURCES,
-  PROFESSIONAL_TAX, professionalTaxYear,
-} from './india';
+import { ESI, ESI_SOURCES, GRATUITY, HRA, INCOME_TAX_SOURCES, INDIA_AS_OF, indiaTax, LEAVE_ENCASHMENT_CAP, PF, PF_SOURCES, PROFESSIONAL_TAX, professionalTaxYear } from './india';
 import type { PayLine, PayrollEngine } from './payroll';
+import { INDIA_PAY_OPTIONS, IN_TERMS } from './payroll-in-options';
+export { INDIA_PAY_OPTIONS, IN_TERMS } from './payroll-in-options';
 
 /** HRA exemption for a year (old regime): the least of HRA received, rent minus 10% of salary, and 50% (eight cities) or 40% of salary. Salary = basic + DA. */
 export function hraExemption(o: { basic: number; da?: number; hra: number; rent: number; metro: boolean }) {
@@ -65,27 +63,6 @@ export function ctcBreakup(i: CtcInput) {
     netYear: inHand * 12 + i.bonus, pfWage };
 }
 
-const PT_CHOICES = [{ value: 'none', label: 'None (Delhi, Haryana, Uttar Pradesh, Rajasthan and others)' }, ...Object.entries(PROFESSIONAL_TAX).map(([k, v]) => ({ value: k, label: v.name }))];
-
-export const INDIA_PAY_OPTIONS: OptionSpec[] = [
-  { id: 'in_ctc', label: 'CTC (cost to company)', kind: 'number', default: 1200000, min: 0, unit: '₹/yr', help: 'Everything the employer spends on you in a year: salary, employer PF, gratuity and any bonus.' },
-  { id: 'in_regime', label: 'Income tax regime', kind: 'select', default: 'new', choices: [{ value: 'new', label: `New regime (${INDIA_TAX.year})` }, { value: 'old', label: `Old regime (${INDIA_TAX.year})` }] },
-  { id: 'in_basic', label: 'Basic pay', kind: 'number', default: 50, min: 1, max: 100, unit: '% of CTC', help: 'Under the Code on Wages, basic + DA should be at least half of total pay, so 50% is now the common choice.' },
-  { id: 'in_hra', label: 'HRA', kind: 'number', default: 40, min: 0, max: 100, unit: '% of basic', help: 'Often 50% in the eight largest cities and 40% elsewhere.' },
-  { id: 'in_pf', label: 'Provident fund', kind: 'select', default: 'ceiling', choices: [{ value: 'ceiling', label: '12% of basic up to the wage ceiling' }, { value: 'full', label: '12% of the whole basic' }, { value: 'none', label: 'Not a PF member' }] },
-  { id: 'in_pfceiling', label: 'PF wage ceiling', kind: 'select', default: String(PF.ceiling), choices: [{ value: String(PF.ceiling), label: `₹${PF.ceiling.toLocaleString('en-IN')} a month (from 17 September 2026)` }, { value: String(PF.previousCeiling), label: `₹${PF.previousCeiling.toLocaleString('en-IN')} a month (before 17 September 2026)` }],
-    showIf: (o) => (o.in_pf ?? 'ceiling') === 'ceiling' },
-  { id: 'in_pfctc', label: 'Employer PF is part of the CTC', kind: 'toggle', default: true },
-  { id: 'in_gratuity', label: 'Gratuity is part of the CTC', kind: 'toggle', default: true, help: '4.81% of basic (15/26 of a month a year), set aside by the employer and paid when you leave.' },
-  { id: 'in_bonus', label: 'Bonus or variable pay in the CTC', kind: 'number', default: 0, min: 0, unit: '₹/yr', help: 'Paid separately (often once a year), so it is left out of the monthly in-hand figure.' },
-  { id: 'in_pt', label: 'Professional tax state', kind: 'select', default: 'MH', choices: PT_CHOICES },
-  { id: 'in_woman', label: 'Woman employee (Maharashtra professional tax)', kind: 'toggle', default: false, showIf: (o) => (o.in_pt ?? 'MH') === 'MH' },
-  { id: 'in_rent', label: 'Rent paid', kind: 'number', default: 0, min: 0, unit: '₹/month', help: 'Old regime: used for the HRA exemption.', showIf: (o) => o.in_regime === 'old' },
-  { id: 'in_metro', label: 'Living in one of the eight 50% cities', kind: 'toggle', default: true, help: `${HRA_METROS.join(', ')} (Income-tax Rules, 2026).`, showIf: (o) => o.in_regime === 'old' },
-  { id: 'in_80c', label: '80C investments besides PF', kind: 'number', default: 0, min: 0, unit: '₹/yr', help: 'ELSS, PPF, life insurance, tuition fees. Capped with PF at 1.5 lakh.', showIf: (o) => o.in_regime === 'old' },
-  { id: 'in_other', label: 'Other deductions', kind: 'number', default: 0, min: 0, unit: '₹/yr', help: '80D health insurance, home-loan interest, 80CCD(1B) NPS and similar.', showIf: (o) => o.in_regime === 'old' },
-];
-
 export const indiaInput = (o: Record<string, any>): CtcInput => ({
   ctc: Math.max(0, Number(o.in_ctc) || 0), basicPct: Number(o.in_basic ?? 50), hraPct: Number(o.in_hra ?? 40),
   pfInCtc: o.in_pfctc !== false, pfOn: (['ceiling', 'full', 'none'].includes(o.in_pf) ? o.in_pf : 'ceiling'), pfCeiling: Number(o.in_pfceiling ?? PF.ceiling) || PF.ceiling,
@@ -98,7 +75,7 @@ export const INDIA_ENGINE: PayrollEngine = {
   code: 'IN', asOf: INDIA_AS_OF,
   covers: 'CTC breakup: basic, HRA, special allowance, employer and employee PF, ESI, professional tax and income tax (new or old regime)',
   sources: [...INCOME_TAX_SOURCES, ...PF_SOURCES, ...ESI_SOURCES],
-  terms: ['ctc', 'ctc to in hand', 'ctc calculator', 'in hand salary calculator', 'salary breakup calculator', 'pf calculator', 'esi calculator', 'professional tax', 'new vs old tax regime', 'take home salary india'],
+  terms: IN_TERMS,
   options: INDIA_PAY_OPTIONS,
   compute(o) {
     const i = indiaInput(o);

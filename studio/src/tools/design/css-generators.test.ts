@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import tool, { blobPath, boxShadowValue, cornerRadius, cssPattern, ease, elevationScale, gradientValue, gradientValueIn, interpolationClause, meshGradient, noiseSvg, organicRadius, sampledStops, smoothShadowLayers, smoothShadowValue, textShadowValue } from './css-generators';
+import tool, { gradientValue, meshGradient } from './css-generators';
+import { blobPath, boxShadowValue, cornerRadius, cssPattern, ease, elevationScale, gradientValueIn, interpolationClause, noiseSvg, organicRadius, sampledStops, smoothShadowLayers, smoothShadowValue, textShadowValue } from './_cssGeneratorsRun';
 import { runMode } from '~/core/runner';
 import { hex, hslToRgb, parseHex, rgbToHsl, rgba, rng, svgToDataUri, toHex } from './_lib';
 

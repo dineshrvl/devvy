@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Output } from '~/core/types';
 import { withDefaults } from '~/core/runner';
-import grades, { CONVERSIONS, gpa, parseCourses } from './grades';
+import grades, { CONVERSIONS } from './grades';
+import { gpa, parseCourses } from './_gradesRun';
 
 const run = async (id: string, opt: Record<string, unknown> = {}, input?: Record<string, string>) => {
   const mode = grades.modes!.find((m) => m.id === id)!;

@@ -1,30 +1,17 @@
 import { defineTool } from '~/core/types';
-import { fmt, text } from '~/tools/_shared/files';
+import { text } from '~/tools/_shared/files';
 import { withoutPage } from '~/platform/page';
 import { htmlDecode } from '~/tools/developer/encoders';
-import { escapeRegExp } from './_redact';
+import { escapeRegExp } from './_patterns';
 import { REDACTOR_MODES } from './_redactModes';
 
-export { escapeRegExp, isPhone, luhn, PATTERNS, redact, Redactor, type RedactOptions } from './_redact';
 
-const SAMPLE = `<p>Hello   "world" &amp; welcome -- it's a  <b>test</b>...</p>
+export const SAMPLE = `<p>Hello   "world" &amp; welcome -- it's a  <b>test</b>...</p>
 
 Contact Ada at ada.lovelace@example.com or +1 (415) 555-0132.
 Card on file: 4111 1111 1111 1111, server 192.168.10.24.
 See https://example.com/docs?id=7 for more.`;
-const src = [{ id: 'src', kind: 'code' as const, label: 'Text', sample: SAMPLE }];
-
-
-export function toCurly(s: string, o: { dashes?: boolean; ellipsis?: boolean } = {}): string {
-  let r = s
-    .replace(/(^|[\s([{<—–-])"/g, '$1“').replace(/"/g, '”')
-    .replace(/(\d)'(\d\d)?s\b/g, '$1’$2s')
-    .replace(/(^|[\s([{<—–“-])'(?=\S)/g, '$1‘').replace(/'/g, '’')
-    .replace(/‘(\d\ds?\b|em\b|tis\b|twas\b|til\b|cause\b|n’)/gi, '’$1');
-  if (o.dashes) r = r.replace(/---/g, '—').replace(/--/g, '—');
-  if (o.ellipsis) r = r.replace(/\.{3}/g, '…');
-  return r;
-}
+export const src = [{ id: 'src', kind: 'code' as const, label: 'Text', sample: SAMPLE }];
 export function toStraight(s: string, o: { dashes?: boolean; ellipsis?: boolean } = {}): string {
   let r = s.replace(/[‘’‚‛′]/g, "'").replace(/[“”„‟″«»]/g, '"');
   if (o.dashes) r = r.replace(/—/g, '--').replace(/–/g, '-');
@@ -32,7 +19,7 @@ export function toStraight(s: string, o: { dashes?: boolean; ellipsis?: boolean 
   return r;
 }
 
-const BLOCK = 'address,article,aside,blockquote,dd,div,dl,dt,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,table,tr,ul';
+export const BLOCK = 'address,article,aside,blockquote,dd,div,dl,dt,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,table,tr,ul';
 /** Plain text from HTML: tags removed, entities decoded, scripts and styles dropped. */
 export function stripHtml(html: string, keepBreaks = true): string {
   const t = (withoutPage() ? stripHtmlWithoutPage(html) : stripHtmlWithPage(html)).replace(/\u00A0/g, ' ');
@@ -41,7 +28,7 @@ export function stripHtml(html: string, keepBreaks = true): string {
     : t.replace(/\s+/g, ' ').trim();
 }
 
-function stripHtmlWithPage(html: string): string {
+export function stripHtmlWithPage(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script,style,noscript,template,head').forEach((n) => n.remove());
   doc.querySelectorAll('br').forEach((n) => n.replaceWith(doc.createTextNode('\n')));
@@ -53,7 +40,7 @@ function stripHtmlWithPage(html: string): string {
  * The same without a page (scheduled and command-line runs): the result is plain text, never
  * rendered, so removing tags by pattern is safe here.
  */
-function stripHtmlWithoutPage(html: string): string {
+export function stripHtmlWithoutPage(html: string): string {
   const block = BLOCK.split(',').join('|');
   return htmlDecode(html
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -82,22 +69,6 @@ export function cleanText(input: string, o: CleanOptions): string {
   if (o.trim) s = s.split('\n').map((l) => l.trim()).join('\n');
   if (o.emptyLines) s = s.split('\n').filter((l) => l.trim()).join('\n');
   return o.trim ? s.trim() : s;
-}
-
-export interface ReplaceOptions { regex?: boolean; caseSensitive?: boolean; wholeWord?: boolean; escapes?: boolean }
-export function buildFinder(find: string, o: ReplaceOptions): RegExp {
-  let pattern = o.regex ? find : escapeRegExp(find);
-  if (o.wholeWord) pattern = `(?<![\\p{L}\\p{N}_])(?:${pattern})(?![\\p{L}\\p{N}_])`;
-  try { return new RegExp(pattern, `gmu${o.caseSensitive ? '' : 'i'}`); }
-  catch (e) { throw new Error(`The search pattern is not a valid regular expression: ${(e as Error).message.replace(/^Invalid regular expression: /, '')}`); }
-}
-const unescape = (s: string) => s.replace(/\\(n|t|r|\\)/g, (_, c) => ({ n: '\n', t: '\t', r: '\r', '\\': '\\' } as Record<string, string>)[c]);
-export function findReplace(input: string, find: string, replacement: string, o: ReplaceOptions = {}): { value: string; count: number } {
-  const re = buildFinder(find, o);
-  const count = [...input.matchAll(re)].filter((m) => m[0] !== '' || o.regex).length;
-  let rep = o.escapes ? unescape(replacement) : replacement;
-  if (!o.regex) rep = rep.replace(/\$/g, '$$$$');
-  return { value: input.replace(re, rep), count };
 }
 
 export default defineTool({
@@ -152,15 +123,7 @@ export default defineTool({
         { id: 'word', label: 'Whole words only', kind: 'toggle', help: 'Skips matches inside a longer word, so "cat" does not match in "category".' },
         { id: 'escapes', label: 'Read \\n and \\t in the replacement', kind: 'toggle', default: true, help: 'Typing \\n in "Replace with" inserts a line break and \\t a tab. Turn it off to insert those characters as typed.' },
       ],
-      run: (ctx) => {
-        const s = text(ctx), o = ctx.opt;
-        if (!o.find) return { kind: 'code', value: s };
-        const r = findReplace(s, String(o.find), String(o.replace ?? ''), { regex: o.regex, caseSensitive: o.cs, wholeWord: o.word, escapes: o.escapes });
-        return { kind: 'multi', parts: [
-          { title: `Result (${fmt(r.count)} replaced)`, output: { kind: 'code', value: r.value } },
-          { title: 'Summary', output: { kind: 'kv', hero: true, rows: [{ label: 'Replacements', value: fmt(r.count) }, { label: 'Length before', value: `${fmt(s.length)} characters` }, { label: 'Length after', value: `${fmt(r.value.length)} characters` }] } },
-        ] };
-      } },
+      run: async (ctx) => (await import('./_cleanRun')).runFindReplace(ctx) },
     { id: 'smart-quotes', name: 'Smart quotes', inputs: src, keywords: ['curly quotes', 'typographic', 'straight quotes'],
       help: {
         summary: 'Switches between straight quotes, as typed on a keyboard, and curly "typographic" quotes, as used in print. Go curly for text to be published; go straight for code, data files and systems that reject special characters.',
@@ -177,7 +140,7 @@ export default defineTool({
         { id: 'dashes', label: 'Convert dashes too', kind: 'toggle', default: true, help: 'Two hyphens become an em dash, or the reverse.' },
         { id: 'ellipsis', label: 'Convert ellipses too', kind: 'toggle', default: true },
       ],
-      run: (ctx) => ({ kind: 'code', value: (ctx.opt.dir === 'straight' ? toStraight : toCurly)(text(ctx), { dashes: ctx.opt.dashes, ellipsis: ctx.opt.ellipsis }) }) },
+      run: async (ctx) => (await import('./_cleanRun')).runSmartQuotes(ctx) },
     { id: 'strip-html-tags', name: 'Strip HTML tags', inputs: [{ id: 'src', kind: 'code', language: 'html', label: 'HTML', sample: '<article>\n  <h1>Release notes</h1>\n  <p>Version 2 is <strong>faster</strong> &amp; smaller.</p>\n  <ul><li>New editor</li><li>Dark theme</li></ul>\n  <script>track()</script>\n</article>' }],
       description: 'Removes tags, scripts and styles and decodes entities such as &amp;.',
       help: {
@@ -191,7 +154,7 @@ export default defineTool({
           'To keep headings, lists and links in a readable form, use HTML to Markdown instead.',
         ] },
       options: [{ id: 'breaks', label: 'Keep line breaks between blocks', kind: 'toggle', default: true }],
-      run: (ctx) => ({ kind: 'code', value: stripHtml(text(ctx), !!ctx.opt.breaks) }) },
+      run: async (ctx) => (await import('./_cleanRun')).runStripHtmlTags(ctx) },
     ...REDACTOR_MODES,
   ],
 });

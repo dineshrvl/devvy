@@ -1,6 +1,8 @@
 /** United Kingdom take-home pay, tax year 2026 to 2027: PAYE income tax (rUK or Scotland), Class 1 NI, student loans, pension. */
 import { bandTax, type PayLine, type PayrollEngine } from './payroll';
 import type { Source } from './index';
+import { GB_TERMS, GB_OPTIONS } from './payroll-gb-options';
+export { GB_TERMS, GB_OPTIONS } from './payroll-gb-options';
 
 export const GB_AS_OF = '2026-12-09';
 export const UK = {
@@ -34,16 +36,8 @@ export const ukEmployerNi = (pay: number) => Math.max(0, pay - UK.ni.st) * UK.ni
 export const UK_ENGINE: PayrollEngine = {
   code: 'GB', asOf: GB_AS_OF, sources: GB_SOURCES,
   covers: 'PAYE income tax (rest of the UK or Scotland), employee and employer National Insurance, student loans and pension',
-  terms: ['uk salary calculator', 'take home pay calculator uk', 'uk tax calculator', 'national insurance calculator', 'student loan repayment calculator', 'paye calculator', 'net salary uk'],
-  options: [
-    { id: 'gb_salary', label: 'Salary per year', kind: 'number', default: 40000, min: 0, unit: '£' },
-    { id: 'gb_where', label: 'Income tax', kind: 'select', default: 'ruk', choices: [{ value: 'ruk', label: 'England, Wales or Northern Ireland' }, { value: 'scotland', label: 'Scotland (Scottish rates)' }] },
-    { id: 'gb_loan', label: 'Student loan', kind: 'select', default: 'none', choices: [{ value: 'none', label: 'None' }, { value: '1', label: 'Plan 1' }, { value: '2', label: 'Plan 2' }, { value: '4', label: 'Plan 4 (Scotland)' }, { value: '5', label: 'Plan 5' }] },
-    { id: 'gb_pg', label: 'Postgraduate loan', kind: 'toggle', default: false },
-    { id: 'gb_pension', label: 'Your pension contribution', kind: 'number', default: 5, min: 0, max: 100, unit: '% of salary' },
-    { id: 'gb_pmethod', label: 'Pension is paid by', kind: 'select', default: 'ras', choices: [{ value: 'ras', label: 'Relief at source (from take-home pay, +20% from HMRC)' }, { value: 'net', label: 'Net pay arrangement (before tax)' }, { value: 'sacrifice', label: 'Salary sacrifice (before tax and NI)' }] },
-    { id: 'gb_employer', label: 'Employer pension contribution', kind: 'number', default: 3, min: 0, max: 100, unit: '% of salary' },
-  ],
+  terms: GB_TERMS,
+  options: GB_OPTIONS,
   compute(o) {
     const salary = Number(o.gb_salary) || 0;
     if (!(salary > 0)) throw new Error('Enter a salary above zero.');

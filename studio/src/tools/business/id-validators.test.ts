@@ -10,7 +10,7 @@ const run = (id: string, src: string) => {
 };
 
 describe('IBAN', () => {
-  it('accepts the published examples and rejects a typo', () => {
+  it('accepts the published examples and rejects a typo', async () => {
     // Examples from the SWIFT IBAN Registry / the European Committee for Banking Standards.
     for (const s of ['GB82 WEST 1234 5698 7654 32', 'DE89370400440532013000', 'FR1420041010050500013M02606', 'NL91ABNA0417164300', 'CH9300762011623852957', 'IBAN BE68 5390 0754 7034']) expect(checkIban(s).valid, s).toBe(true);
     expect(checkIban('GB82WEST12345698765433').valid).toBe(false);
@@ -21,13 +21,13 @@ describe('IBAN', () => {
 });
 
 describe('BIC, VAT numbers and bank codes', () => {
-  it('reads BICs', () => {
+  it('reads BICs', async () => {
     expect(checkBic('DEUTDEFF').valid).toBe(true);
     expect(checkBic('NWBKGB2LXXX').detail).toMatch(/head office/);
     expect(checkBic('DEUTZZFF').valid).toBe(false);
     expect(checkBic('DEUT DE FF 500').detail).toMatch(/branch 500/);
   });
-  it('checks VAT number formats and check digits', () => {
+  it('checks VAT number formats and check digits', async () => {
     expect(checkVatNumber('DE136695976').valid).toBe(true);
     expect(checkVatNumber('DE136695978').valid).toBe(false);
     expect(checkVatNumber('BE0403170701').valid).toBe(true);
@@ -41,18 +41,18 @@ describe('BIC, VAT numbers and bank codes', () => {
     expect(checkVatNumber('NL123456789B01').detail).toMatch(/not tested/);
     expect(checkVatNumber('XX123').valid).toBe(false);
   });
-  it('checks US routing numbers with the 3-7-1 rule', () => {
+  it('checks US routing numbers with the 3-7-1 rule', async () => {
     expect(checkAba('011000015').valid).toBe(true); // Federal Reserve Bank of Boston
     expect(checkAba('021000021').valid).toBe(true); // JPMorgan Chase, New York
     expect(checkAba('011000016').valid).toBe(false);
     expect(checkAba('991000015').detail).toMatch(/routing symbol/);
   });
-  it('checks ABNs with the ATO rule', () => {
+  it('checks ABNs with the ATO rule', async () => {
     // 51 824 753 556 is the ATO's own worked example.
     expect(checkAbn('51 824 753 556').valid).toBe(true);
     expect(checkAbn('51 824 753 557').valid).toBe(false);
   });
-  it('formats sort codes, BSBs and Canadian routing numbers', () => {
+  it('formats sort codes, BSBs and Canadian routing numbers', async () => {
     expect(checkSortCode('200000').normalised).toBe('20-00-00');
     expect(checkSortCode('2000').valid).toBe(false);
     expect(checkBsb('062000')).toMatchObject({ valid: true, normalised: '062-000' });
@@ -63,20 +63,20 @@ describe('BIC, VAT numbers and bank codes', () => {
 });
 
 describe('India identifiers', () => {
-  it('computes the GSTIN check character', () => {
+  it('computes the GSTIN check character', async () => {
     expect(gstinCheckChar('27AAPFU0939F1Z')).toBe('V');
     expect(checkGstin('27AAPFU0939F1ZV')).toMatchObject({ valid: true });
     expect(checkGstin('27AAPFU0939F1ZV').detail).toMatch(/Maharashtra/);
     expect(checkGstin('27AAPFU0939F1ZX').detail).toMatch(/should be V/);
     expect(checkGstin('88AAPFU0939F1ZV').detail).toMatch(/not a GST state code/);
   });
-  it('reads the PAN holder type and the IFSC bank', () => {
+  it('reads the PAN holder type and the IFSC bank', async () => {
     expect(checkPan('ABCPE1234F').detail).toMatch(/Individual/);
     expect(checkPan('ABCXE1234F').valid).toBe(false);
     expect(checkIfsc('SBIN0000300').detail).toMatch(/State Bank of India/);
     expect(checkIfsc('SBIN1000300').valid).toBe(false);
   });
-  it('looks up HSN chapters and SAC headings', () => {
+  it('looks up HSN chapters and SAC headings', async () => {
     expect(lookupHsn('8471')[0]).toMatchObject({ code: '84', kind: 'HSN chapter' });
     expect(lookupHsn('998314')[0]).toMatchObject({ code: '9983', kind: 'SAC heading' });
     expect(lookupHsn('furniture').map((h) => h.code)).toContain('94');
@@ -84,15 +84,15 @@ describe('India identifiers', () => {
 });
 
 describe('the validator screen', () => {
-  it('runs every sample and checks a list in bulk', () => {
+  it('runs every sample and checks a list in bulk', async () => {
     for (const m of tool.modes!) {
       const sample = (m.inputs![0] as { sample: string }).sample;
-      const out = run(m.id, sample);
+      const out = await run(m.id, sample);
       expect(['multi', 'table', 'kv']).toContain(out.kind);
     }
-    const one = run('iban-validator', 'DE89370400440532013000');
+    const one = await run('iban-validator', 'DE89370400440532013000');
     expect(one.kind === 'kv' && one.rows[0].label).toBe('Valid');
-    const many = run('gstin-validator', '27AAPFU0939F1ZV\n27AAPFU0939F1ZX');
+    const many = await run('gstin-validator', '27AAPFU0939F1ZV\n27AAPFU0939F1ZX');
     expect(many.kind === 'multi' && many.parts[0].title).toBe('Results (1 of 2 valid)');
   });
 });

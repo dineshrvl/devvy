@@ -2,6 +2,8 @@
  * Quality engineering maths: AQL sampling plans, process capability, Pareto, OEE and SPC control charts, plus
  * small SVG charts for them. Pure functions, no UI.
  */
+import { AQLS, type Level, LEVELS } from './_aql';
+export { AQLS, type Level, LEVELS } from './_aql';
 
 // ---- AQL sampling (single sampling, general and special inspection levels) ----------------------------------
 //
@@ -14,9 +16,6 @@ export const AQL_SOURCE = { label: 'MIL-STD-105D, Tables I, II-A and II-B (publi
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S'] as const;
 export const SAMPLE_SIZES = [2, 3, 5, 8, 13, 20, 32, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150];
-export const AQLS = [0.010, 0.015, 0.025, 0.040, 0.065, 0.10, 0.15, 0.25, 0.40, 0.65, 1.0, 1.5, 2.5, 4.0, 6.5, 10, 15, 25, 40, 65, 100, 150, 250, 400, 650, 1000];
-export type Level = 'S-1' | 'S-2' | 'S-3' | 'S-4' | 'I' | 'II' | 'III';
-export const LEVELS: Level[] = ['S-1', 'S-2', 'S-3', 'S-4', 'I', 'II', 'III'];
 
 /** Table I: [largest lot size, code letters for S-1, S-2, S-3, S-4, I, II, III]. */
 const TABLE_I: [number, string][] = [

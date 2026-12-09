@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Output, Tool } from '~/core/types';
 import { withDefaults } from '~/core/runner';
-import depreciation, { assetYears, itBlock, schedule, toFinancialYears } from './depreciation';
-import grant, { grantBudget } from './grant-budget';
+import depreciation from './depreciation';
+import { assetYears, itBlock, schedule, toFinancialYears } from './_depreciationRun';
+import grant from './grant-budget';
+import { grantBudget } from './_grantBudgetRun';
 import quality from './quality';
 import { MACRS_HALF_YEAR, macrsRates, wdvRate } from '~/tools/_shared/regions/depreciation';
 import { capability } from './_quality';
-import { numbersIn } from './quality';
+import { numbersIn } from './_qualityRun';
 
 const run = async (tool: Tool, id: string, opt: Record<string, unknown> = {}) => {
   const mode = tool.modes!.find((m) => m.id === id)!;
