@@ -34,6 +34,8 @@ export interface HostConfig {
   instance?: string;
   /** For a duplicated tool tab: the tab it starts from (`TabSeed`, platform/hostApp.ts). */
   seed?: unknown;
+  /** The editor, its version and the extension's ("Cursor", "1.2.3", "0.4.0"), for "Report this" (platform/report.ts). */
+  editor?: { name: string; version: string; extension?: string };
 }
 
 /** A file the host read for the app. `id` is the host's handle for writing it back. */
@@ -153,6 +155,15 @@ async function saveBlob(blob: Blob, filename: string) {
 /** Open a web page in the user's browser, wherever the app is running. */
 export async function openExternal(url: string): Promise<void> {
   if (inHost()) { await request('openExternal', { url }); return; }
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    // The desktop app: its opener plugin hands the link to the default browser (a page in the
+    // app's own window cannot open one).
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('plugin:opener|open_url', { url });
+      return;
+    } catch (e) { console.warn('[devvy] could not open the link with the opener', e); }
+  }
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 

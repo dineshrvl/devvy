@@ -10,6 +10,8 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
+    // Opens links in the default browser ("Report this", help and download links).
+    .plugin(tauri_plugin_opener::init())
     // After the fs plugin: restores the file-system scope (the files picked in the dialogs) saved
     // in an earlier session, and saves it again whenever a dialog adds a file.
     .plugin(tauri_plugin_persisted_scope::init())

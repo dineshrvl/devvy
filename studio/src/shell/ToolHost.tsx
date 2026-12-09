@@ -10,6 +10,7 @@ import { ProLock } from './Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from './HostedGate';
 import { useBlocked } from '~/access/runtime';
+import { ReportButton } from '~/components/ReportButton';
 
 /** What a tool turned off for the active role shows instead of itself (access/policy.ts). */
 export function BlockedTool({ reason, onClose }: { reason: string; onClose?: () => void }) {
@@ -21,14 +22,15 @@ export function BlockedTool({ reason, onClose }: { reason: string; onClose?: () 
   );
 }
 
-class Boundary extends Component<{ children: ReactNode; onClose: () => void }, { error: Error | null }> {
+class Boundary extends Component<{ children: ReactNode; onClose: () => void; tool: Tool }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
   render() {
     if (!this.state.error) return this.props.children;
     return (
       <Empty icon="Bug" title="This tool hit a problem" hint={<span className="font-mono">{this.state.error.message}</span>}>
-        <div className="mt-2 flex gap-2"><Button onClick={() => this.setState({ error: null })}>Try again</Button><Button variant="ghost" onClick={this.props.onClose}>Close tab</Button></div>
+        <div className="mt-2 flex flex-wrap justify-center gap-2"><Button onClick={() => this.setState({ error: null })}>Try again</Button><Button variant="ghost" onClick={this.props.onClose}>Close tab</Button>
+          <ReportButton error={this.state.error.message || String(this.state.error)} tool={{ id: this.props.tool.id, name: this.props.tool.name }} /></div>
       </Empty>
     );
   }
@@ -58,7 +60,7 @@ export function ToolHost({ tab, active }: { tab: Tab; active: boolean }) {
   if (blocked) return <div role="alert" className="h-full"><BlockedTool reason={blocked} onClose={() => closeTab(tab.id)} /></div>;
   if (!tool) return <Empty icon="PackageX" title="This tool is no longer available"><Button className="mt-2" onClick={() => closeTab(tab.id)}>Close tab</Button></Empty>;
   return (
-    <Boundary onClose={() => closeTab(tab.id)}>
+    <Boundary onClose={() => closeTab(tab.id)} tool={tool}>
       {tool.view ? <ViewTool tool={tool} tab={tab} active={active} /> : <Workbench tool={tool} tab={tab} active={active} />}
     </Boundary>
   );
