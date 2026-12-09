@@ -60,7 +60,7 @@ def test_hosted_limits_are_tighter():
     core.check_limits(big, core.LOCAL)
     with pytest.raises(ValueError, match="64 KB"):
         core.check_limits(big, core.HOSTED)
-    with pytest.raises(ValueError, match="20 endpoints"):
+    with pytest.raises(ValueError, match="20 routes"):
         core.check_limits(core.MockDef(endpoints=[core.Endpoint(path=f"/p{i}") for i in range(21)]), core.HOSTED)
     with pytest.raises(ValueError, match="not allowed"):
         core.check_limits(core.MockDef(endpoints=[core.Endpoint(headers={"Location": "https://evil.example"})]), core.HOSTED)
