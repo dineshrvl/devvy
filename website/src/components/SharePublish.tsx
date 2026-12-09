@@ -90,7 +90,36 @@ export function MobileTeaser({ className }: { className?: string }) {
           The same workbench on your phone. Most tools will run on the phone itself, offline; the heavy ones (video, OCR, Office) through Devvy on your own computer.
           Until then, you can open the free web app in your phone’s browser.
         </p>
+        <MobilePilot />
       </div>
     </div>
+  );
+}
+
+const pilotField = 'h-9 w-full rounded-md border border-line-strong bg-canvas px-3 text-sm text-fg placeholder:text-fg-subtle';
+
+/** Mobile pilot waitlist: early builds for the first customers. Sent by waitlist.ts (topic "mobile-pilot"). */
+function MobilePilot() {
+  return (
+    <details className="group mt-3 max-w-xl">
+      <summary className="btn-ghost inline-flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden"><Smartphone size={15} />Join the mobile pilot</summary>
+      <form data-waitlist="mobile" data-topic="mobile-pilot" className="card mt-3 space-y-2.5 p-4">
+        <div className="text-sm font-semibold text-fg">Try the apps first</div>
+        <p className="text-xs leading-5 text-fg-muted">We are picking a small group of pilot customers for the first iPhone and Android builds. Tell us what you would use it for.</p>
+        <input type="email" name="email" required maxLength={200} autoComplete="email" placeholder="Email" aria-label="Email" className={pilotField} />
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <select name="platform" aria-label="Your phone" defaultValue="both" className={pilotField}>
+            <option value="iphone">iPhone</option>
+            <option value="android">Android</option>
+            <option value="both">Both</option>
+          </select>
+          <input type="text" name="company" maxLength={160} autoComplete="organization" placeholder="Company (optional)" aria-label="Company" className={pilotField} />
+        </div>
+        <textarea name="message" maxLength={1000} rows={2} placeholder="What would you do with Devvy on your phone? (optional)" aria-label="What would you use it for" className={cn(pilotField, 'h-auto py-2')} />
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+        <button type="submit" className="btn-primary h-9 px-4 text-sm">Join the pilot</button>
+        <p data-waitlist-note className="text-2xs leading-4 text-fg-subtle">We use these details only to invite you to the pilot and to reply to you. Nothing is sent until you press Join the pilot.</p>
+      </form>
+    </details>
   );
 }

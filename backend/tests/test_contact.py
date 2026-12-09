@@ -86,3 +86,14 @@ def test_teams_waitlist_from_the_apps_any_origin(tmp_path, monkeypatch):
     c, _ = _client(tmp_path, monkeypatch)
     r = c.post("/api/licensing/contact", json=WAIT, headers={"Origin": "vscode-webview://x"})
     assert r.status_code == 200 and r.headers["access-control-allow-origin"] == "*"
+
+
+def test_mobile_pilot_needs_only_an_email(tmp_path, monkeypatch):
+    c, _ = _client(tmp_path, monkeypatch)
+    body = {"topic": "mobile-pilot", "email": "pilot@example.com", "platform": "android", "team": "sales", "message": "Scan and check GSTINs on the road", "source": "website", "elapsed_ms": 5000}
+    assert c.post("/api/licensing/contact", json=body).json() == {"ok": True}
+    row = c.get("/api/licensing/admin/contacts", headers={"Authorization": "Bearer " + "a" * 30}).json()[0]
+    assert row["topic"] == "mobile-pilot" and row["name"] == ""
+    assert "Mobile apps pilot" in row["message"] and "Phone: android" in row["message"] and "Team: sales" in row["message"] and "GSTINs" in row["message"]
+    assert c.post("/api/licensing/contact", json={**body, "platform": "nokia"}).status_code == 422
+    assert c.post("/api/licensing/contact", json={**body, "team": "x;y"}).status_code == 422

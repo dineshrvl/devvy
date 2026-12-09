@@ -21,14 +21,15 @@ export function installWaitlist(api: string): void {
       const r = await fetch(api, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          topic: 'teams-waitlist', email: val('email'), company: val('company'), size: val('size'), team: val('team'), industry: val('industry'),
+          topic: form.dataset.topic || 'teams-waitlist', email: val('email'), company: val('company'), size: val('size'), team: val('team'), industry: val('industry'),
+          platform: val('platform'), message: val('message'),
           source: 'website', website: val('website'), elapsed_ms: Date.now() - opened,
         }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Please check the fields and try again.');
       form.querySelectorAll('input, select, button, label').forEach((x) => { (x as HTMLElement).style.display = 'none'; });
-      say("You're on the list. We'll email you about Devvy for your team.", true);
+      say(form.dataset.topic === 'mobile-pilot' ? "You're on the pilot list. We'll email you when the first iPhone and Android builds are ready to try." : "You're on the list. We'll email you about Devvy for your team.", true);
       (window as unknown as { devvyTrack?: (n: string, p?: Record<string, string>) => void }).devvyTrack?.('waitlist', { source: form.dataset.waitlist || '' });
     } catch (err) {
       say(err instanceof Error && err.message !== 'Failed to fetch' ? err.message : 'That did not go through. Please try again later.', false);
