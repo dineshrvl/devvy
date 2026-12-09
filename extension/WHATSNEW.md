@@ -6,6 +6,15 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-09.5 — Browse by team and industry, and about 100 new tools for work
+
+- **Your team's tools first.** Group the tool list by Category, Team or Industry, and pick your team (and industry) to pin its starter tools at the top. Run **Devvy: Choose My Team…** or use Settings.
+- **Works in your country.** VAT / GST / sales tax for about 40 countries, take-home pay for India, the US, UK, Canada, Australia, UAE and Singapore, and IBAN, BIC, routing, sort code, ABN, GSTIN and PAN checks. Every rate shows its source and date.
+- **Reconcile & Match.** Bank statement against your books, vendor statements, GSTR-2B, stock counts and marketplace payouts, plus fuzzy matching, duplicate finding and AR/AP ageing, on 100,000 rows in seconds.
+- **Documents in bulk.** Label and barcode sheets from a spreadsheet, certificates, a different password per PDF, split a PDF by its text and name each file, compress to a target size, and passport photos.
+- **Privacy and IT.** Anonymise spreadsheet columns, find secrets and tokens in logs, check card and national ID numbers, read email headers and DMARC reports, decode SAML, clean HAR files before sharing.
+- **Calculators and video.** Property (yield, DSCR, stamp duty), quality (AQL, Cpk, control charts, OEE), depreciation, GPA/CGPA, A/B tests, and Social Video: watermark, join, reframe and check a video against each platform's limits.
+
 ## 2026-12-09.4 — Your editor's AI can now build with Devvy, not just use it
 
 - **The AI can make things for you.** Ask it to save API requests, add environments and variables, build mocks with rules, save workflows and My tools, and add items to Collections. They appear in Devvy straight away.
