@@ -15,6 +15,7 @@ import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
 import { backendBase } from '@/lib/http';
 import { KEEP_SECRETS_KEY, SECRET_KEY, type LegacyTab } from './tabState';
 import { ReportButton } from '~/components/ReportButton';
+import { noteToolError } from '~/platform/toolErrors';
 
 export { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
 export { cn, copyText, download, downloadText, formatBytes, backendBase };
@@ -91,6 +92,8 @@ export function Note({ tone = 'muted', icon, children, className }: { tone?: 'mu
     info: 'border-info/30 bg-info/10 text-info', ok: 'border-ok/30 bg-ok/10 text-ok',
   };
   const icons = { muted: 'Info', warn: 'TriangleAlert', danger: 'CircleAlert', info: 'Info', ok: 'CircleCheck' };
+  // An error shown as text: kept (redacted) for "Report an issue" on this tool.
+  useEffect(() => { if (tone === 'danger' && typeof children === 'string') noteToolError(undefined, children); }, [tone, children]);
   return (
     <div className={cn('flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs', tones[tone], className)}>
       <Icon name={icon ?? icons[tone]} size={13} className="mt-0.5 shrink-0" />
