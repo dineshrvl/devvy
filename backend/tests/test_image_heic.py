@@ -4,6 +4,7 @@ import sys
 import types
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from studio import image_routes
@@ -33,6 +34,7 @@ def test_heic_uses_heif_plugin_when_present(monkeypatch):
     assert image_routes._heic_reader() == "pi-heif"
 
 
+@pytest.mark.skipif(not (ROOT / "engine.spec").exists(), reason="engine build files are not in the server image")
 def test_engine_ships_pi_heif_not_pillow_heif():
     reqs = (ROOT / "requirements-engine.txt").read_text()
     assert any(l.startswith("pi-heif") for l in reqs.splitlines())
