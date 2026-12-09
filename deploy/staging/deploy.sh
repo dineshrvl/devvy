@@ -69,7 +69,10 @@ else
   docker tag "$BACKEND_NEXT" "$BACKEND_IMAGE" && docker rmi -f "$BACKEND_NEXT" >/dev/null
 fi
 
-if [ "${FORCE:-}" != 1 ] && [ "$(label $MCP_IMAGE)" = "$mcp_rev" ]; then
+# The Claude connector is off until the owner sets DEVVY_MCP=1 in /etc/devvy/staging.env (after the DNS record).
+if [ "${DEVVY_MCP:-0}" != 1 ]; then
+  echo "==> Claude connector off (DEVVY_MCP is not 1): not built or started"
+elif [ "${FORCE:-}" != 1 ] && [ "$(label $MCP_IMAGE)" = "$mcp_rev" ]; then
   echo "==> Claude connector unchanged: skipping its build and tests"
 else
   echo "==> Building the Claude connector (the backend image, Node.js and the runner)"
@@ -84,6 +87,7 @@ fi
 echo "==> Starting the containers (only changed ones restart)"
 ARGS=(-f deploy/staging/compose.yml)
 [ -f "$ENV_FILE" ] && ARGS+=(--env-file "$ENV_FILE")
+[ "${DEVVY_MCP:-0}" = 1 ] && ARGS+=(--profile mcp)
 # Secrets (the stats tokens, docs/stats.md) live apart from the settings, readable only by root and the runner.
 SECRETS_FILE=/etc/devvy/secrets.env
 [ -f "$SECRETS_FILE" ] && ARGS+=(--env-file "$SECRETS_FILE")
@@ -106,5 +110,6 @@ docker image prune -f >/dev/null
 if [ "${CHECK:-1}" = 0 ]; then echo "==> Done in $((SECONDS - started)) s (public check skipped)"; exit 0; fi
 echo "==> Checking https://$APP_HOST, https://$SITE_HOST and https://$MCP_HOST/mcp"
 # The connector's check is skipped, with a note, until DNS for MCP_HOST exists (deploy/staging/README.md).
-python3 deploy/smoke.py "https://$APP_HOST" --site "https://$SITE_HOST" --mcp "https://$MCP_HOST/mcp" --wait 240
+MCP_ARGS=(); [ "${DEVVY_MCP:-0}" = 1 ] && MCP_ARGS=(--mcp "https://$MCP_HOST/mcp")
+python3 deploy/smoke.py "https://$APP_HOST" --site "https://$SITE_HOST" "${MCP_ARGS[@]}" --wait 240
 echo "==> Done in $((SECONDS - started)) s"

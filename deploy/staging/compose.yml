@@ -87,7 +87,9 @@ services:
   # deploy.sh), with a different command: only mcp_public.py runs in this process, none of the
   # backend's routes. It keeps nothing (no volume) and has no route out: its only network is
   # internal, shared with Caddy, so the tools it runs cannot reach any other machine.
+  # Off until DEVVY_MCP=1 is set in /etc/devvy/staging.env (deploy.sh then builds it and adds --profile mcp).
   mcp:
+    profiles: [mcp]
     image: devvy-mcp:staging
     restart: unless-stopped
     entrypoint: ["/usr/bin/tini", "--"]
@@ -127,7 +129,7 @@ services:
       dockerfile: web.Dockerfile
     image: devvy-web:staging
     restart: unless-stopped
-    depends_on: [backend, license, mcp]
+    depends_on: [backend, license]
     networks: [default, mcp]
     # Only the VM's own Caddy reaches this (it handles HTTPS). compose.standalone.yml takes 80 and 443 instead.
     ports: ["127.0.0.1:${WEB_PORT:-8180}:80"]

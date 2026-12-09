@@ -263,3 +263,8 @@ These are off in public mode, whatever the defaults are:
 Turn on HTML to PDF and LaTeX only after they run in their own sandbox. Uploaded media still goes through ffmpeg, so keep the VM free of anything secret.
 
 Media jobs are kept in memory, so the backend runs one process. A restart (every deploy) cancels conversions in progress.
+
+
+## Claude connector (off by default)
+
+The hosted Claude connector is not built or started until `DEVVY_MCP=1` is in `/etc/devvy/staging.env`. Turn it on only after the `mcp` DNS record exists and the VM's Caddy serves `mcp.thedevvy.com`. With it on, every deploy builds its image, tests it, and checks `https://$MCP_HOST/mcp`.
