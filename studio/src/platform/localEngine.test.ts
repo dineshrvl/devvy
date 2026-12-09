@@ -138,6 +138,86 @@ describe('Use Devvy on this computer (hosted pairing)', () => {
   });
 });
 
+describe('finding the engine (issue #29: "not running" while VS Code runs it)', () => {
+  const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+  const granted = async () => 'granted' as const;
+
+  it('tells "nothing listening" from "the browser blocked this site", and names who runs the engine', async () => {
+    const m = await load();
+    // Nothing answers, permission granted: not running.
+    expect(await m.startPairing(fakeEngine({ running: false }).f, 1, granted)).toBe('not-found');
+    // The browser refused (the user chose Block, or blocked it before): blocked, not "not running".
+    const refused = vi.fn(async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch;
+    expect(await m.startPairing(refused, 1, async () => 'denied')).toBe('blocked');
+    expect(refused).toHaveBeenCalledTimes(1); // it stops at the first port: the others would fail the same way
+    expect(m.useLocalEngine.getState().access).toBe('denied');
+    // Found, started by VS Code.
+    const hello = vi.fn(async (u: RequestInfo | URL) => String(u).endsWith('/api/pair/hello')
+      ? new Response(JSON.stringify({ devvy: true, pairing: true, owner: 'vscode' }))
+      : new Response(JSON.stringify({ detail: 'x' }), { status: 409 })) as unknown as typeof fetch;
+    await m.startPairing(hello, 1, granted);
+    expect(m.useLocalEngine.getState().owner).toBe('vscode');
+  });
+
+  it('the browser\'s question was closed without Allow (still "prompt" after a failed request): blocked on the web, not on a page on this computer', async () => {
+    const m = await load();
+    const refused = () => vi.fn(async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch;
+    vi.stubGlobal('location', { hostname: 'app.thedevvy.com' });
+    try {
+      expect(await m.startPairing(refused(), 1, async () => 'prompt')).toBe('blocked');
+      expect(m.useLocalEngine.getState().access).toBe('prompt');
+      // Something else answers on the first port (so the browser let it through): keep looking.
+      const other = vi.fn(async (u: RequestInfo | URL) => String(u).includes(':47700/') ? new Response('nope', { status: 404 }) : Promise.reject(new TypeError('x'))) as unknown as typeof fetch;
+      expect((await m.discoverEngine(other, async () => 'prompt')).port).toBeNull();
+      expect(other).toHaveBeenCalledTimes(2);
+    } finally { vi.unstubAllGlobals(); }
+    // A page served from this computer (development) is never asked: just not running.
+    vi.stubGlobal('location', { hostname: 'localhost' });
+    try { expect(await m.startPairing(refused(), 1, async () => 'prompt')).toBe('not-found'); } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('asks every request to go to the loopback address space, and waits for the browser\'s own prompt on the first one', async () => {
+    const m = await load();
+    const inits: (RequestInit & { targetAddressSpace?: string })[] = [];
+    const states = ['prompt', 'granted', 'granted'] as const;
+    let i = 0;
+    const f = vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
+      inits.push(init ?? {});
+      if (String(u).startsWith('http://127.0.0.1:47701/api/pair/hello')) return new Response(JSON.stringify({ devvy: true, owner: 'desktop' }));
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const found = await m.discoverEngine(f, async () => states[Math.min(i++, 2)]);
+    expect(found).toEqual({ port: 47701, owner: 'desktop', access: 'granted', blocked: false });
+    expect(inits.every((x) => x.targetAddressSpace === 'loopback')).toBe(true);
+    // Permission not granted yet: the first look waits for the user to answer the browser (not 1.5 s).
+    expect(timeout.mock.calls.map((c) => c[0])).toEqual([m.PROMPT_WAIT_MS, 1500]);
+    timeout.mockRestore();
+  });
+
+  it('reads the browser permission without breaking browsers that do not have it', async () => {
+    const m = await load();
+    expect(await m.loopbackAccess(undefined)).toBe('unknown');
+    expect(await m.loopbackAccess({ permissions: { query: async () => { throw new TypeError('bad name'); } } as unknown as Permissions })).toBe('unknown');
+    const query = vi.fn(async () => ({ state: 'denied' }));
+    expect(await m.loopbackAccess({ permissions: { query } as unknown as Permissions })).toBe('denied');
+    expect(query).toHaveBeenCalledWith({ name: 'loopback-network' });
+  });
+
+  it('knows which browsers ask before a website reaches this computer', async () => {
+    const m = await load();
+    expect(m.browserKind(CHROME, false)).toBe('chrome');
+    expect(m.browserKind(CHROME, true)).toBe('brave');
+    expect(m.browserKind(`${CHROME} Edg/143.0`, false)).toBe('edge');
+    expect(m.browserKind('Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15', false)).toBe('safari');
+    expect(m.browserGatesLoopback(CHROME)).toBe(true);
+    expect(m.browserGatesLoopback(CHROME.replace('143', '131'))).toBe(false);
+    expect(m.browserGatesLoopback(CHROME.replace('143', '131'), 'brave')).toBe(true);
+    expect(m.browserGatesLoopback('Mozilla/5.0 (X11; rv:151.0) Gecko/20100101 Firefox/151.0')).toBe(true);
+    expect(m.browserGatesLoopback('Mozilla/5.0 (X11; rv:140.0) Gecko/20100101 Firefox/140.0')).toBe(false);
+  });
+});
+
 describe('desktop prompt', () => {
   it('asks once per request and sends the answer', async () => {
     const { promptOnce, promptText } = await import('./pairPrompt');

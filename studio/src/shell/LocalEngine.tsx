@@ -2,14 +2,15 @@
  * "Use Devvy on this computer" (platform/localEngine.ts): the hosted web app's dialog, status-bar
  * chip and connect button; and, in the desktop app and VS Code, the "Connected websites" list.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button, Icon, IconButton } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { HOSTED } from '~/platform/hosted';
 import { engineInfo } from '~/platform/engine';
 import {
-  DOWNLOAD_PAGE, browserSupported, cancelPairing, disconnectLocal, openLocalDialog, startPairing, useLocalEngine,
+  DOWNLOAD_PAGE, LOCAL_HELP_URL, browserGatesLoopback, browserKind, browserSupported, cancelPairing, disconnectLocal, openLocalDialog,
+  startPairing, useLocalEngine, type BrowserKind,
 } from '~/platform/localEngine';
 import { listPaired, revokePaired, type PairedSite } from '~/platform/pairPrompt';
 
@@ -42,6 +43,24 @@ export function LocalEngineChip() {
   return <button type="button" onClick={openLocalDialog} className={base} data-testid="local-chip"><Icon name="Laptop" size={11} />Use Devvy on this computer</button>;
 }
 
+/** "VS Code", "the Devvy desktop app": who started the engine that answered (hello's owner). */
+export function ownerName(owner: string | null): string | null {
+  return owner === 'vscode' ? 'VS Code' : owner === 'desktop' ? 'the Devvy desktop app' : null;
+}
+
+/** How to let this site reach apps on this computer, in this browser (docs/guide/web-app-local.md). */
+export function allowSteps(kind: BrowserKind, host: string = site()): ReactNode {
+  const b = (t: string) => <b className="text-fg">{t}</b>;
+  if (kind === 'brave') {
+    return <>Brave blocks websites from reaching apps on this computer unless you allow it. Open {b('brave://settings/content/localhostAccess')} (copy it into the address bar), add {b(host)} under {b('Allowed')}, then choose {b('Check again')}.</>;
+  }
+  if (kind === 'firefox') {
+    return <>Click the permissions icon at the left of the address bar, remove {b('Blocked')} next to {b('Access other apps and services on this device')} (or the local network), then choose {b('Check again')} and {b('Allow')} when Firefox asks.</>;
+  }
+  const name = kind === 'edge' ? 'Edge' : kind === 'opera' ? 'Opera' : 'Your browser';
+  return <>{name} asks before a website may reach apps on this computer. Click the site icon at the left of the address bar, open {b('Site settings')}, set {b('Local network access')} (in newer versions {b('Apps on this device')} or {b('Loopback network')}) to {b('Allow')}, then choose {b('Check again')}.</>;
+}
+
 function Steps() {
   return (
     <ul className="mt-3 space-y-1.5 text-xs leading-5 text-fg-muted">
@@ -68,7 +87,7 @@ function Body() {
   if (!browserSupported()) {
     return (
       <div data-testid="local-unsupported">
-        <p className="text-xs leading-5 text-fg-muted">Safari does not let web pages reach apps on your computer, so this does not work in Safari. Use the Devvy desktop app, or open this page in Chrome, Edge or Firefox.</p>
+        <p className="text-xs leading-5 text-fg-muted">Safari (and every browser on iPhone and iPad) does not let web pages reach apps on your computer, so this does not work here, even when Devvy is running. Open this page in Chrome, Edge or Firefox, or use Devvy in the desktop app or in VS Code.</p>
         <div className="mt-4"><a href={DOWNLOAD_PAGE} target="_blank" rel="noreferrer" className={linkPrimary}><Icon name="Download" size={13} />Get the desktop app</a></div>
       </div>
     );
@@ -79,14 +98,21 @@ function Body() {
   if (s.phase === 'waiting' && s.code) {
     return (
       <div role="status" data-testid="local-waiting">
+        {ownerName(s.owner) && <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ok" data-testid="local-owner"><Icon name="CircleCheck" size={13} />Found Devvy running in {s.owner === 'vscode' ? 'VS Code' : 'the desktop app'}</p>}
         <p className="text-xs leading-5 text-fg-muted">Devvy on this computer is asking you to allow <b className="text-fg">{site()}</b>. Check that it shows this code, then choose <b className="text-fg">Allow</b>.</p>
         <div className="my-4 rounded-xl border border-accent/30 bg-accent/[0.07] py-4 text-center font-mono text-[28px] font-semibold tracking-[0.18em] text-fg" data-testid="pair-code">{s.code}</div>
-        <div className="flex items-center gap-2 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Waiting for your answer in the Devvy desktop app or VS Code</div>
+        <div className="flex items-center gap-2 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Waiting for your answer in {ownerName(s.owner) ?? 'the Devvy desktop app or VS Code'}</div>
       </div>
     );
   }
   if (s.phase === 'finding') {
-    return <div className="flex items-center gap-2 text-xs text-fg-muted" role="status"><Icon name="LoaderCircle" size={14} className="animate-spin" />Looking for Devvy on this computer…</div>;
+    const asks = s.access === 'prompt' || (s.access === 'unknown' && browserGatesLoopback());
+    return (
+      <div role="status" data-testid="local-finding">
+        <div className="flex items-center gap-2 text-xs text-fg-muted"><Icon name="LoaderCircle" size={14} className="animate-spin" />Looking for Devvy on this computer…</div>
+        {asks && <p className="mt-2 text-xs leading-5 text-fg-muted" data-testid="local-browser-asks">If your browser asks whether <b className="text-fg">{site()}</b> may access other apps and services on this device (or your local network), choose <b className="text-fg">Allow</b>.</p>}
+      </div>
+    );
   }
   if (s.status === 'connected' && s.phase === 'idle') {
     return (
@@ -97,10 +123,19 @@ function Body() {
       </div>
     );
   }
-  const problem = s.phase === 'not-found'
-    ? <>Devvy is not running on this computer. Start the Devvy desktop app (or VS Code with the Devvy extension), then try again. Not installed yet? <a className="text-accent underline" href={DOWNLOAD_PAGE} target="_blank" rel="noreferrer">Download Devvy</a>.</>
-    : s.phase === 'denied' ? 'The connection was not allowed in Devvy.'
-    : s.phase === 'expired' ? 'Nobody answered in time. Try again, and answer the question in Devvy.'
+  const kind = browserKind();
+  // Nothing answered, and this browser may have refused before anything was sent: say both.
+  const maybeBlocked = s.phase === 'not-found' && s.access !== 'granted' && browserGatesLoopback(undefined, kind);
+  const problem = s.phase === 'blocked'
+    ? s.access === 'prompt'
+      ? <span data-testid="local-blocked"><b className="text-fg">Your browser did not let {site()} reach apps on this computer</b>: its question was closed without Allow. Choose <b className="text-fg">Check again</b> and choose <b className="text-fg">Allow</b> when your browser asks (a box near the address bar). If it does not ask: {allowSteps(kind)}</span>
+      : <span data-testid="local-blocked"><b className="text-fg">Your browser blocked {site()} from reaching apps on this computer</b>, so it cannot see Devvy even when it is running. {allowSteps(kind)}</span>
+    : s.phase === 'not-found' && maybeBlocked
+    ? <span data-testid="local-not-found">Devvy did not answer on this computer. <b className="text-fg">If the Devvy desktop app or VS Code with the Devvy extension is running</b>, your browser may be blocking this site from reaching it: {allowSteps(kind)} Not running? Start it, then choose Check again. Not installed yet? <a className="text-accent underline" href={DOWNLOAD_PAGE} target="_blank" rel="noreferrer">Download Devvy</a>.</span>
+    : s.phase === 'not-found'
+    ? <span data-testid="local-not-found">Devvy is not running on this computer. Start the Devvy desktop app (or VS Code with the Devvy extension), then choose Check again. Not installed yet? <a className="text-accent underline" href={DOWNLOAD_PAGE} target="_blank" rel="noreferrer">Download Devvy</a>.</span>
+    : s.phase === 'denied' ? `The connection was not allowed in ${ownerName(s.owner) ?? 'Devvy'}. Choose Try again to ask again.`
+    : s.phase === 'expired' ? `Nobody answered in time. Try again, and answer the question in ${ownerName(s.owner) ?? 'Devvy'}.`
     : s.phase === 'error' ? s.error
     : s.status === 'offline' ? 'Devvy on this computer is not running. Until it is, heavy tools use the public server and tools that need your computer wait for it.'
     : s.revoked ? 'This browser was disconnected from Devvy on this computer.' : null;
@@ -112,8 +147,9 @@ function Body() {
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {s.status === 'offline'
           ? <Button variant="outline" onClick={async () => { await disconnectLocal(); }}><Icon name="Unplug" size={13} />Forget this computer</Button>
-          : <Button variant="primary" onClick={connect} data-testid="local-connect"><Icon name="Laptop" size={13} />{s.phase === 'idle' ? 'Connect' : 'Try again'}</Button>}
+          : <Button variant="primary" onClick={connect} data-testid="local-connect"><Icon name="Laptop" size={13} />{s.phase === 'idle' ? 'Connect' : s.phase === 'not-found' || s.phase === 'blocked' ? 'Check again' : 'Try again'}</Button>}
         <a href={DOWNLOAD_PAGE} target="_blank" rel="noreferrer" className="text-2xs text-fg-subtle hover:text-fg hover:underline">Get the desktop app</a>
+        <a href={LOCAL_HELP_URL} target="_blank" rel="noreferrer" className="text-2xs text-fg-subtle hover:text-fg hover:underline" data-testid="local-help">Trouble connecting?</a>
       </div>
     </div>
   );

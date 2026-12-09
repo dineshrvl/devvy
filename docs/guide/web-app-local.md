@@ -19,7 +19,8 @@ once, and from then on the web app works like the desktop app.
    **Connect Devvy on this computer** link that tools needing your computer show). Choose
    **Connect**.
 3. Your browser may ask whether this site may *access other apps and services on this device*
-   (Chrome and Edge call it local network access). Choose **Allow**.
+   (Chrome and Edge call it local network access). Choose **Allow**. The web app waits for your
+   answer. In Brave, allow the site first (see [If it says Devvy is not running](#if-it-says-devvy-is-not-running)).
 4. The web app shows a short code, such as `K7Q-4MD`. Devvy asks you, in a window of its own
    (or a VS Code notification when only the extension is running):
    *"app.thedevvy.com wants to use Devvy on this computer ... Code: K7Q-4MD"*.
@@ -42,9 +43,43 @@ computer wait. Start Devvy and it connects again by itself.
 
 | Browser | Works | Notes |
 |---|---|---|
-| Chrome, Edge, Brave, Opera (Chromium) | Yes | Asks once to allow local network access for the site (Chrome 142 and later). Older versions send a private network preflight, which Devvy answers. |
-| Firefox | Yes | Treats `http://127.0.0.1` as secure, so the request is allowed. |
-| Safari (macOS), any browser on iPhone or iPad | No | Safari blocks requests from an `https` page to `http://127.0.0.1`. The web app says so: use the desktop app. |
+| Chrome, Edge, Opera, Arc (Chromium 142 and later) | Yes | Asks once whether the site may reach apps on this device (*Local Network Access*). Choose **Allow**. Older versions send a private network preflight instead, which Devvy answers. |
+| Brave | Yes, after you allow it | Brave blocks websites from reaching `127.0.0.1` and usually does not ask. Allow the site in `brave://settings/content/localhostAccess`. |
+| Firefox | Yes | Firefox 151 and later ask once whether the site may access other apps and services on this device: choose **Allow**. Older versions allow it without asking. |
+| Safari (macOS), any browser on iPhone or iPad | No | Safari blocks requests from an `https` page to `http://127.0.0.1`. The web app says so: use Chrome, Edge or Firefox, or Devvy in the desktop app or VS Code. |
+
+## If it says Devvy is not running
+
+The web app looks for Devvy on `http://127.0.0.1:47700` (then `47701`, `47702`). When nothing
+answers, the usual reasons are, in order:
+
+1. **Your browser blocked the site from reaching this computer.** Newer browsers ask before a
+   website may talk to apps on your own computer; if the question was dismissed or answered
+   **Block**, every request fails as if Devvy were not running. The web app says *Your browser
+   blocked app.thedevvy.com from reaching apps on this computer* when the browser tells it so.
+   To allow it:
+   - **Chrome, Edge, Opera, Arc:** click the site icon at the left of the address bar, then
+     **Site settings**, and set **Local network access** (newer versions split it into
+     **Apps on this device** / **Loopback network** and **Local network**) to **Allow**. Back in
+     the web app, choose **Check again**.
+   - **Brave:** open `brave://settings/content/localhostAccess`, add `app.thedevvy.com` under
+     **Allowed**, then choose **Check again**.
+   - **Firefox:** click the permissions icon at the left of the address bar and remove the
+     **Blocked** setting for accessing other apps and services on this device. Choose **Check
+     again**, then **Allow** when Firefox asks.
+   - **Managed computers:** your administrator may block local network access by policy.
+2. **Devvy is not running.** Start the desktop app, or open VS Code with the Devvy extension and
+   run any tool that needs the engine (or **Devvy: Engine status**), then choose **Check again**.
+   When the extension's engine answers, the web app says *Found Devvy running in VS Code*.
+3. **The discovery port is taken.** Ports `47700`-`47702` are all used by other programs. The
+   engine log (VS Code: **Output**, then **Devvy engine**) says *Website pairing is off: port ... is in
+   use*, and `engine.json` has `"pair_port": null`. Close the other program and restart the
+   engine.
+4. **An engine older than website connections.** Restart the engine (**Devvy: Restart the engine**)
+   so it updates.
+
+To check by hand, open `http://127.0.0.1:47700/api/pair/hello` in a new tab: Devvy answers
+`{"devvy": true, ...}`.
 
 ## How it is kept safe
 
@@ -85,7 +120,7 @@ disconnect browsers you no longer use.
 - **Origins.** `DEVVY_PAIR_ORIGINS` (comma-separated exact origins, such as
   `https://staging.thedevvy.com,http://localhost:5175`) replaces the default allowlist. `*` and
   `null` are ignored. The web app's ports can be changed with `VITE_LOCAL_ENGINE_PORTS`.
-- **Routes** (all on `/api/pair`): `GET hello`, `POST request`, `GET status/<id>` (Origin
+- **Routes** (all on `/api/pair`): `GET hello` (says who started the engine, `desktop`, `vscode` or `manual`, to allowlisted origins only), `POST request`, `GET status/<id>` (Origin
   checked; no key); `GET me`, `DELETE me` (paired token); `GET admin/pending?owner=desktop|vscode&wait=<s>`,
   `POST admin/decide`, `GET admin/tokens`, `DELETE admin/tokens/<id>` (engine key only). The
   desktop app is asked first; the extension asks only when the desktop app has not checked in for
