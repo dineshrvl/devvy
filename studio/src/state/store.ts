@@ -20,6 +20,8 @@ export interface Tab {
   /** slug the tab was opened from (mode or alias) */
   entry?: string;
   title?: string;
+  /** A company edition's business function it was opened from (its page's breadcrumb; platform/editionFunctions.ts). */
+  via?: string;
   /** values per mode id */
   values: Record<string, ModeValues>;
 }
@@ -112,6 +114,8 @@ interface State {
   /** "My team" and "My industry": pinned at the top of the tools list and preselected on Home (core/audiences.ts). */
   myTeam: TeamId | null;
   myIndustry: IndustryId | null;
+  /** A company edition with business functions: the function the tools list shows ('' = all of them). Remembered. */
+  editionFunction: string;
   /**
    * The first-run "What do you work on?" team card was answered or dismissed. A profile saved by an
    * older version (it has data but not this) counts as answered: the card is for fresh profiles only.
@@ -135,7 +139,8 @@ interface State {
   fullscreen: boolean;
   editingUserTool: string | null;
 
-  openEntry(slug: string, opts?: { newTab?: boolean }): void;
+  /** `via`: the edition business function it was picked in (kept on the tab for its breadcrumb). */
+  openEntry(slug: string, opts?: { newTab?: boolean; via?: string }): void;
   closeTab(id: string): void;
   closeOthers(id: string): void;
   activate(id: string): void;
@@ -209,7 +214,7 @@ export const useStore = create<State>()(
       envs: [{ id: 'default', name: 'Default', vars: [] }], activeEnvId: 'default',
       theme: 'dark', activeTheme: 'dark', appTheme: 'dark', darkTheme: 'dark', lightTheme: 'light',
       focus: [], focusAsked: false, treeFocus: false,
-      groupBy: 'category', myTeam: null, myIndustry: null, teamAsked: false,
+      groupBy: 'category', myTeam: null, myIndustry: null, teamAsked: false, editionFunction: '',
       pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new', access: defaultAccess(), accessUnlocked: false,
       backendUp: null, paletteOpen: false, settingsOpen: false, fullscreen: false, editingUserTool: null,
 
@@ -227,12 +232,12 @@ export const useStore = create<State>()(
         const existing = !opts?.newTab && tabs.find((t) => t.toolId === e.tool.id);
         if (existing) {
           set({
-            tabs: tabs.map((t) => (t.id === existing.id ? { ...t, modeId: e.mode?.id ?? t.modeId, entry: slug } : t)),
+            tabs: tabs.map((t) => (t.id === existing.id ? { ...t, modeId: e.mode?.id ?? t.modeId, entry: slug, ...(opts?.via ? { via: opts.via } : {}) } : t)),
             activeTabId: existing.id, recents: nextRecents,
           });
           return;
         }
-        const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, values: {} };
+        const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, ...(opts?.via ? { via: opts.via } : {}), values: {} };
         set({ tabs: [...tabs, tab], activeTabId: tab.id, recents: nextRecents });
       },
       closeTab(id) {
@@ -300,7 +305,7 @@ export const useStore = create<State>()(
         favorites: s.favorites, recents: s.recents, envs: forStorage(s.envs), activeEnvId: s.activeEnvId,
         theme: s.theme, activeTheme: s.activeTheme, appTheme: s.appTheme, darkTheme: s.darkTheme, lightTheme: s.lightTheme,
         focus: s.focus, focusAsked: s.focusAsked, treeFocus: s.treeFocus,
-        groupBy: s.groupBy, myTeam: s.myTeam, myIndustry: s.myIndustry, teamAsked: s.teamAsked,
+        groupBy: s.groupBy, myTeam: s.myTeam, myIndustry: s.myIndustry, teamAsked: s.teamAsked, editionFunction: s.editionFunction,
         pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
         // Kept so a tool's editor tab (VS Code) opens the builder on the tool Settings asked for.
         editingUserTool: s.editingUserTool, access: s.access,
@@ -320,6 +325,7 @@ export const useStore = create<State>()(
           groupBy: cleanGroupBy(p.groupBy), myTeam: cleanTeam(p.myTeam), myIndustry: cleanIndustry(p.myIndustry),
           // Fresh profile (nothing saved): ask. Saved by an older version (data, no answer): never ask.
           teamAsked: typeof p.teamAsked === 'boolean' ? p.teamAsked || !!cleanTeam(p.myTeam) : Object.keys(p).length > 0,
+          editionFunction: typeof p.editionFunction === 'string' ? p.editionFunction : '',
           activeTabId: tabs.some((t) => t.id === p.activeTabId) ? p.activeTabId! : tabs[0]?.id ?? null,
           favorites: Array.isArray(p.favorites) ? p.favorites : [],
           recents: Array.isArray(p.recents) ? p.recents : [],

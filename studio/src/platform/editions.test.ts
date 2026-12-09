@@ -26,6 +26,7 @@ import {
   shows, supportLink, themeCss, type EditionPayload,
 } from './edition';
 import { editionTools, installEditionTools } from './editionTools';
+import { breadcrumb, cleanFunction, functionProblems, functionTree, functionsOf, hasFunctions, resolveFunctions, viaFor } from './editionFunctions';
 import { can, needsPro, planOf, useLicence } from './license';
 
 const load = (id: string): EditionPayload => {
@@ -99,6 +100,8 @@ describe('every edition in editions/', () => {
     for (const pin of p.config.pinnedTools ?? []) expect(findEntry(pin), `pinnedTools: "${pin}" is not a tool`).toBeTruthy();
     // A byline shows "by <logo> <org>": it needs the org's name.
     if (p.config.logoAs === 'byline') expect(p.config.org, 'logoAs "byline" needs "org"').toBeTruthy();
+    // Business functions: every mapped tool exists, and no function is empty.
+    expect(functionProblems()).toEqual([]);
   });
 });
 
@@ -183,6 +186,43 @@ describe('schema and folder checks', () => {
     expect(warnings).toEqual(expect.arrayContaining(['catalogUrl: https://tools.example.internal', 'catalogKey: TODO-key', 'updatePubkey: TODO']));
   });
 
+  it('checks the business functions (schema v1.1)', () => {
+    const dir = tmp();
+    edit(dir, (c) => {
+      c.functions.push(
+        { id: 'engineering', name: 'Dup', categories: [{ id: 'text' }] },
+        { id: 'ops', name: 'Ops', categories: [{ id: 'nowhere' }, { id: 'pdf' }, { id: 'pdf', tools: [] }, { id: 'text', tools: ['fancy-text'] }], pinned: ['fancy-text'] },
+        { id: 'more', name: 'More', categories: [{ id: 'text' }] },
+        { id: 'bare', name: 'Bare', categories: [] },
+        { id: 'Bad Id', name: 'X', categories: [{ id: 'text', extra: 1 }] },
+      );
+    });
+    const all = loadEdition('example', dir).errors.join('\n');
+    expect(all).toMatch(/functions: two functions have the id "engineering"/);
+    expect(all).toMatch(/functions\.ops: no category "nowhere"/);
+    expect(all).toMatch(/functions\.ops: category "pdf" is listed twice/);
+    expect(all).toMatch(/functions\.ops\.pdf: tools is empty/);
+    expect(all).toMatch(/functions\.ops\.text: "fancy-text" is in hiddenTools/);
+    expect(all).toMatch(/functions\.ops\.pinned: "fancy-text" is in hiddenTools/);
+    expect(all).toMatch(/functions\.more: "more" is kept/);
+    expect(all).toMatch(/functions\.bare: has no categories/);
+    expect(all).toMatch(/functions\/\d+\/categories: must NOT have fewer than 1 items/);
+    expect(all).toMatch(/functions\/\d+\/id: must match pattern/);
+    expect(all).toMatch(/must NOT have additional properties \(extra\)/);
+  });
+
+  it('takes an edition with functions and no groups, and one from before functions; not one with neither', () => {
+    const dir = tmp();
+    edit(dir, (c) => { delete c.groups; });
+    expect(loadEdition('example', dir).errors).toEqual([]);
+    edit(dir, (c) => { c.groups = [{ id: 'eng', name: 'Engineering', categories: ['developer'] }]; delete c.functions; });
+    expect(loadEdition('example', dir).errors).toEqual([]);
+    edit(dir, (c) => { delete c.groups; });
+    expect(loadEdition('example', dir).errors.join('\n')).toMatch(/must have required property 'groups'/);
+    edit(dir, (c) => { c.functions = []; });
+    expect(loadEdition('example', dir).errors.join('\n')).toMatch(/functions: give at least one function|must NOT have fewer than 1 items/);
+  });
+
   it('refuses files outside the edition folder', () => {
     const dir = tmp();
     edit(dir, (c) => { c.logo = '../escape.svg'; });
@@ -239,7 +279,7 @@ describe('with an edition', () => {
   it('adds categories of its own and moves public tools into them', () => {
     const p = load('example');
     const config = { ...p.config, categories: [{ id: 'networking', name: 'Networking', icon: 'Network' }],
-      groups: [{ id: 'net', name: 'Networking', categories: ['networking' as never] }, ...p.config.groups], toolCategories: { 'rf-link': 'networking' } };
+      groups: [{ id: 'net', name: 'Networking', categories: ['networking' as never] }, ...(p.config.groups ?? [])], toolCategories: { 'rf-link': 'networking' } };
     const ed = { ...p, config };
     setEditionForTests(ed); installEditionTools(ed);
     expect(getTool('rf-link')?.category).toBe('networking');
@@ -347,4 +387,102 @@ describe('licensing', () => {
     useLicence.setState({ status: null });
   });
 
+});
+
+describe('business functions (two-level grouping)', () => {
+  const use = (patch: (c: EditionPayload['config']) => EditionPayload['config'] = (c) => c) => {
+    const p = load('example');
+    const ed = { ...p, config: patch(p.config) };
+    setEditionForTests(ed); installEditionTools(ed);
+    return ed;
+  };
+
+  it('is off in the public app and in an edition without functions', () => {
+    expect(hasFunctions()).toBe(false);
+    expect(functionTree()).toEqual([]);
+    expect(functionsOf('network-calc')).toEqual([]);
+    expect(breadcrumb('network-calc')).toBeUndefined();
+    use(({ functions: _, ...c }) => c);
+    expect(hasFunctions()).toBe(false);
+    expect(functionTree()).toEqual([]);
+  });
+
+  it('maps one tool definition into several functions', () => {
+    use();
+    const tree = functionTree();
+    expect(tree.map((f) => f.name)).toEqual(['Engineering', 'Networking', 'Product & Design', 'People & HR', 'Finance & Ops', 'Everyday use']);
+    const eng = tree.find((f) => f.id === 'engineering')!;
+    const net = tree.find((f) => f.id === 'networking')!;
+    const inEng = eng.categories.find((c) => c.id === 'developer')!.tools.find((t) => t.id === 'network-calc');
+    const inNet = net.categories.find((c) => c.id === 'developer')!.tools;
+    expect(inNet.map((t) => t.id)).toEqual(['network-calc']);
+    // The same object: a mapping, not a copy.
+    expect(inEng).toBe(getTool('network-calc'));
+    expect(inNet[0]).toBe(getTool('network-calc'));
+    expect(functionsOf('network-calc').map((f) => f.id)).toEqual(['engineering', 'networking']);
+    // An explicit subset keeps its order; the edition's own tool can be mapped too.
+    expect(net.categories[0].tools.map((t) => t.id)).toEqual(['network-diagnostics', 'network-simulators', 'link-calculators', 'rf-link', 'network-test-results', 'status-check']);
+    // The same category under two functions: all of it in one, a subset in the other.
+    expect(tree.find((f) => f.id === 'people')!.categories.find((c) => c.id === 'office')!.tools).toHaveLength(3);
+    expect(tree.find((f) => f.id === 'finance-ops')!.categories.find((c) => c.id === 'office')!).toMatchObject({ name: 'Spreadsheets' });
+    expect(tree.find((f) => f.id === 'finance-ops')!.categories.find((c) => c.id === 'office')!.tools.length).toBe(allTools().filter((t) => t.category === 'office').length);
+    expect(eng.pinned).toEqual(['json-formatter', 'status-check']);
+    // Every tool is somewhere in this edition, so there is no "More".
+    expect(tree.some((f) => f.more)).toBe(false);
+  });
+
+  it('lists tools in no function under More, so none is unreachable', () => {
+    use((c) => ({ ...c, functions: [{ id: 'net', name: 'Networking', categories: [{ id: 'devops', tools: ['rf-link'] }] }] }));
+    const tree = functionTree();
+    expect(tree.map((f) => f.id)).toEqual(['net', 'more']);
+    const more = tree[1];
+    const listed = new Set(more.categories.flatMap((c) => c.tools.map((t) => t.id)));
+    expect(listed.has('rf-link')).toBe(false);
+    expect(listed.size).toBe(allTools().length - 1);
+    expect(functionsOf('json-tools')).toEqual([]);
+    expect(breadcrumb('json-tools')).toMatchObject({ fn: { id: 'more' }, cat: { id: 'data', name: 'Data' } });
+  });
+
+  it('follows tool access: functions resolve over the tools given, empty ones are left out', () => {
+    use();
+    const only = allTools().filter((t) => t.id === 'payroll');
+    const r = resolveFunctions(only);
+    expect(r.map((f) => f.id)).toEqual(['people', 'finance-ops']);
+    expect(r[0].pinned).toEqual(['payroll']);
+  });
+
+  it('gives breadcrumbs for the function a tool was opened from', () => {
+    use();
+    expect(breadcrumb('network-calc', 'networking')).toMatchObject({ fn: { name: 'Networking' }, cat: { name: 'Developer' } });
+    expect(breadcrumb('network-calc', null, 'networking')).toMatchObject({ fn: { id: 'networking' } });
+    // Not in the function it names: its first function instead.
+    expect(breadcrumb('network-calc', 'people')).toMatchObject({ fn: { id: 'engineering' }, cat: { id: 'developer' } });
+    expect(viaFor('payroll', 'finance-ops')).toBe('finance-ops');
+    expect(viaFor('payroll', 'engineering')).toBe('people');
+    // Pinned only: its own category under that function.
+    expect(breadcrumb('status-check', 'engineering')).toMatchObject({ fn: { id: 'engineering' }, cat: { id: 'devops' } });
+    expect(cleanFunction('networking')).toBe('networking');
+    expect(cleanFunction('gone')).toBe('');
+  });
+
+  it('finds tools by the name of their function, and search still covers every tool', () => {
+    use();
+    const ids = searchEntries('networking', 200).map((e) => e.tool.id);
+    expect(ids).toEqual(expect.arrayContaining(['rf-link', 'network-calc', 'status-check']));
+    expect(searchEntries('people hr', 50).some((e) => e.tool.id === 'payroll')).toBe(true);
+    expect(searchEntries('tidy lines')[0].tool.id).toBe('tidy-lines');
+  });
+
+  it('reports mapped tools that do not exist and functions with no tool', () => {
+    use();
+    expect(functionProblems([
+      { id: 'a', name: 'A', categories: [{ id: 'text', tools: ['no-such-tool'] }], pinned: ['nope'] },
+      { id: 'b', name: 'B', categories: [{ id: 'ghost' }] },
+    ])).toEqual([
+      'functions.a.text: "no-such-tool" is not a tool',
+      'functions.a.pinned: "nope" is not a tool',
+      'functions.a: no tool is in it (its categories are empty)',
+      'functions.b: no tool is in it (its categories are empty)',
+    ]);
+  });
 });

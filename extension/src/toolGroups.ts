@@ -3,7 +3,7 @@
  * industry (devvy.tools.groupBy; studio/src/core/audiences.ts). Kept free of the `vscode` module so
  * the tree's shape can be tested on its own (test/unit/toolGroups.test.ts).
  */
-import type { AudienceInfo, CategoryInfo, EntryInfo } from './core';
+import type { AudienceInfo, CategoryInfo, EntryInfo, FunctionInfo } from './core';
 
 export type GroupBy = 'category' | 'team' | 'industry';
 export const GROUP_BY: { id: GroupBy; label: string; detail: string }[] = [
@@ -25,6 +25,27 @@ export interface Group {
   groups?: Group[];
   /** Screen ids it lists (sub-groups list theirs). */
   tools: string[];
+  /** `icon` and `hue` are a lucide icon and a category colour (a category inside a business function). */
+  lucide?: boolean;
+}
+
+/**
+ * A company edition's business functions as the first level, each with its categories inside
+ * (Function ▸ Category ▸ Tool). A mapping: a screen can be in several functions, so its rows are
+ * keyed under each function (`function:hr/office/word-tools`) and stay one tool. Empty ones are
+ * left out.
+ */
+export function functionGroups(fns: FunctionInfo[], tools: EntryInfo[]): Group[] {
+  const shown = new Set(tools.map((t) => t.tool));
+  const out: Group[] = [];
+  for (const f of fns) {
+    const key = `function:${f.id}`;
+    const groups: Group[] = f.categories.map((c) => ({ key: `${key}/${c.id}`, name: c.name, icon: c.icon, hue: c.hue, lucide: true, tools: c.tools.filter((id) => shown.has(id)), count: 0 }))
+      .map((g) => ({ ...g, count: g.tools.length })).filter((g) => g.count);
+    if (!groups.length) continue;
+    out.push({ key, name: f.name, icon: f.icon, hue: 0, count: new Set(groups.flatMap((g) => g.tools)).size, groups, tools: [] });
+  }
+  return out;
 }
 
 /** The top-level folders. Empty groups are left out, so the view never shows an empty folder. */
@@ -59,7 +80,7 @@ export const AUDIENCE_CODICONS: Record<string, string> = {
   'software-saas': 'cloud', healthcare: 'heart', manufacturing: 'tools', 'retail-ecommerce': 'tag', logistics: 'rocket', 'banking-finance': 'credit-card',
   education: 'mortar-board', 'media-creators': 'device-camera-video', 'real-estate': 'home', 'legal-services': 'law', 'government-nonprofit': 'globe',
 };
-export const groupCodicon = (key: string) => AUDIENCE_CODICONS[key.replace(/^[a-z]+:/, '').split('/')[0]] ?? 'folder';
+export const groupCodicon = (key: string) => (key.startsWith('function:') ? (key === 'function:more' ? 'ellipsis' : 'briefcase') : AUDIENCE_CODICONS[key.replace(/^[a-z]+:/, '').split('/')[0]] ?? 'folder');
 
 /** A folder's tool rows, by name (one row per screen). */
 export function groupTools(g: Group, tools: EntryInfo[]): EntryInfo[] {

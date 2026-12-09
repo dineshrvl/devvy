@@ -41,7 +41,8 @@ function appIconNames(): string[] {
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.tsx') && !x.includes('.test.'))) {
     for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/(?:name=|icon[:=] ?)["']([A-Z][A-Za-z0-9]+)["']/g)) names.add(m[1]);
   }
-  for (const g of (loadEdition('example').payload as any).config.groups) if (g.icon) names.add(g.icon);
+  const cfg = (loadEdition('example').payload as any).config;
+  for (const g of [...(cfg.groups ?? []), ...(cfg.functions ?? [])]) if (g.icon) names.add(g.icon);
   return [...names].filter((n) => (LUCIDE as Record<string, unknown>)[n] || (LUCIDE as Record<string, unknown>)[n.replace(/2$/, '')]);
 }
 

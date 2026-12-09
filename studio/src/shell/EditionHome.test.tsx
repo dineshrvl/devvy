@@ -38,10 +38,18 @@ const useExample = () => {
   setEditionForTests(p); installEditionTools(p);
   return p;
 };
+/** The example as an edition from before functions (schema v1): groups only. */
+const useGroupsOnly = () => {
+  const p = loadEdition('example').payload as EditionPayload;
+  const { functions: _, ...config } = p.config;
+  const ed = { ...p, config };
+  setEditionForTests(ed); installEditionTools(ed);
+  return ed;
+};
 const sidebar = () => <ContentPane variables={null} myTools={null} collections={null} />;
 
 describe('edition shell', () => {
-  it('shows the edition home: name, tagline, Add a tool, pinned tools and groups', async () => {
+  it('shows the edition home: name, tagline, Add a tool, pinned tools and a tile per function', async () => {
     useExample();
     const el = await render(<EditionHome />);
     const text = el.textContent!;
@@ -51,12 +59,32 @@ describe('edition shell', () => {
     expect(text).toContain('From a script');
     expect(text).toContain('Import a tool file');
     expect(text).toContain('Tidy Lines');
-    for (const g of ['Engineering', 'Office Utils', 'Everyday use']) expect(text).toContain(g);
+    const tiles = [...el.querySelectorAll('[data-testid="edition-functions"] > section')].map((x) => x.getAttribute('aria-label'));
+    expect(tiles).toEqual(['Engineering', 'Networking', 'Product & Design', 'People & HR', 'Finance & Ops', 'Everyday use']);
+    expect(text).toContain('Browse by function');
     expect(text).not.toMatch(/Devvy|Get Pro/);
   });
 
-  it('groups the sidebar under the edition\'s headings and leaves hidden tools out', async () => {
+  it('a function tile opens that function in the tools list, with the category clicked', async () => {
     useExample();
+    useStore.getState().set({ editionFunction: '', pane: 'favorites', expanded: [] });
+    const el = await render(<EditionHome />);
+    const tile = el.querySelector('[data-testid="edition-functions"] > section[aria-label="Networking"]')!;
+    const chip = [...tile.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Developer'))!;
+    act(() => chip.click());
+    expect(useStore.getState()).toMatchObject({ editionFunction: 'networking', pane: 'tools', sidebarOpen: true });
+    expect(useStore.getState().expanded).toContain('fn:networking/developer');
+  });
+
+  it('an edition from before functions keeps its group tiles on the home', async () => {
+    useGroupsOnly();
+    const el = await render(<EditionHome />);
+    for (const g of ['Engineering', 'Office Utils', 'Everyday use']) expect(el.textContent).toContain(g);
+    expect(el.querySelector('[data-testid="edition-functions"]')).toBeNull();
+  });
+
+  it('groups the sidebar under the edition\'s headings and leaves hidden tools out (no functions)', async () => {
+    useGroupsOnly();
     useStore.getState().set({ sidebarOpen: true, pane: 'tools', expanded: ['text'] });
     const el = await render(sidebar());
     const heads = [...el.querySelectorAll('.eyebrow')].map((x) => x.textContent);

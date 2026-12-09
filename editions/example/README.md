@@ -7,7 +7,7 @@ The template for a company edition. Copy this folder to `editions/<your-id>/` an
 
 | File | Purpose |
 |---|---|
-| `edition.json` | Name, logo, theme (light and dark), menu groups, hidden and pinned tools, home screen, toggles, desktop and VS Code packaging. Schema: `website/public/schemas/devvy-edition-v1.json`. |
+| `edition.json` | Name, logo, theme (light and dark), menu groups, business functions (two-level grouping), hidden and pinned tools, home screen, toggles, desktop and VS Code packaging. Schema: `website/public/schemas/devvy-edition-v1.json`. |
 | `logo.svg` | Placeholder logo. Replace with your own (square SVG or PNG). |
 | `tools/<tool-id>/devvy-tool.json` | One company tool per folder, in the devvy-tool v1 format. The folder name is the tool's id. |
 | `tools/<tool-id>/script.js` | Optional: a script tool's code, if you prefer it out of the JSON. |

@@ -26,8 +26,19 @@ export function setEditionCatalogue(own: Tool[] = [], hiddenIds: string[] = [], 
   const move = (t: Tool): Tool => (Object.prototype.hasOwnProperty.call(moved, t.id) ? { ...t, category: moved[t.id] as Tool['category'] } : t);
   tools.length = 0;
   tools.push(...builtInTools.filter((t) => !hide.has(t.id)).map(move), ...own);
-  entries = null; bySlug = null;
+  entries = null; bySlug = null; version++;
 }
+
+/** Goes up whenever the catalogue changes (an edition, your own tools), so derived lists know to rebuild. */
+let version = 0;
+export const catalogueVersion = (): number => version;
+
+/**
+ * More words a screen is found by, besides its own: a company edition's business functions
+ * (platform/edition.ts), so "finance" finds every tool mapped to Finance. None in the public app.
+ */
+let extraTerms: ((t: Tool) => string) | null = null;
+export function setExtraTerms(fn: ((t: Tool) => string) | null) { extraTerms = fn; entries = null; bySlug = null; }
 
 /** One thing a user can search for: a whole screen, or one mode / alias inside it. */
 export interface Entry { slug: string; name: string; tool: Tool; mode?: Mode; haystack: string; /** Another name for the screen. */ alias?: boolean }
@@ -45,7 +56,7 @@ function build() {
   for (const tool of allTools()) {
     // "bulk" and "batch" find the screens and modes that run on a whole sheet or folder (core/bulk.ts).
     const bulk = toolCanBulk(tool) ? ' bulk batch' : '';
-    const base = [tool.name, tool.category, ...(tool.keywords ?? [])].join(' ');
+    const base = [tool.name, tool.category, ...(tool.keywords ?? []), extraTerms?.(tool) ?? ''].join(' ');
     add({ slug: tool.id, name: tool.name, tool, haystack: `${base} ${tool.description}${bulk}`.toLowerCase() });
     for (const mode of tool.modes ?? []) {
       if (mode.id === tool.id) { bySlug!.set(mode.id, bySlug!.get(tool.id)!); continue; }
@@ -73,7 +84,7 @@ export function allTools(): Tool[] { return extra.length ? [...tools, ...extra] 
 /** Tools that ship with Devvy (not your own tools or tool packs): the only ones usage counts may name. */
 let builtIn: Set<string> | null = null;
 export function isBuiltInTool(id: string): boolean { if (!builtIn) builtIn = new Set(builtInTools.map((t) => t.id)); return builtIn.has(id); }
-export function registerTools(list: Tool[]) { extra.length = 0; extra.push(...list); entries = null; bySlug = null; }
+export function registerTools(list: Tool[]) { extra.length = 0; extra.push(...list); entries = null; bySlug = null; version++; }
 export function getTool(id: string): Tool | undefined { return allTools().find((t) => t.id === id); }
 export function allEntries(): Entry[] { if (!entries) build(); return entries!; }
 /** Resolve any slug (screen id, mode id or alias) to its entry. */

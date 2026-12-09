@@ -25,6 +25,14 @@ export interface AudienceInfo {
   starter?: string[];
   groups?: { id: string; name: string; tools: string[] }[];
 }
+/**
+ * A company edition's business function (edition.json `functions`) with its categories and the
+ * screen ids in each: the Tools view's first level. `more` marks the tools mapped to no function.
+ */
+export interface FunctionInfo {
+  id: string; name: string; icon: string; more?: boolean;
+  categories: { id: string; name: string; icon: string; hue: number; tools: string[] }[];
+}
 export type CoreReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };
 
 export interface Core {
@@ -33,6 +41,8 @@ export interface Core {
   categories?(): CategoryInfo[];
   /** Teams and industries (older cores have none: the tree then groups by category). */
   audiences?(): AudienceInfo[];
+  /** Business functions of a company edition (empty in the public app; older cores have none). */
+  functions?(): FunctionInfo[];
   run(req: { slug: string; text: string; opt?: Record<string, unknown>; timeoutMs?: number }): Promise<CoreReply>;
   /** The backend for backend tools, with the local engine's key when it has one. */
   setBackendUrl(url: string, key?: string): void;
