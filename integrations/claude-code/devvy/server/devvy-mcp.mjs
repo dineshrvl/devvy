@@ -434,9 +434,24 @@ export async function updateIfDue({ data, installed, manifestUrl, f = fetch, now
 
 const mb = (n) => `${Math.max(1, Math.round(n / 1e6))} MB`;
 
+// Engines released before AI-assistant support (#23) stop at once with argparse's
+// "unrecognized arguments: --mcp-stdio" (exit code 2).
+export const isTooOld = (code, stderr) => code === 2 && /unrecognized arguments:.*--mcp-stdio/.test(stderr);
+export const tooOldMessage = (version) => `The Devvy engine${version ? ` ${version}` : ''} on this computer is too old for AI assistants `
+  + '(it has no --mcp-stdio). Update Devvy: the desktop app from https://thedevvy.com, or in VS Code run "Devvy: Set up the engine". '
+  + 'An engine this extension downloaded itself is updated when a newer one is released (it checks once a day).';
+
+/** Pass a child's stderr through to ours, keeping the last few KB to explain a failed start. */
+function keepStderr(child) {
+  const kept = { text: '' };
+  child.stderr?.on('data', (d) => { process.stderr.write(d); kept.text = (kept.text + d).slice(-4000); });
+  return kept;
+}
+
 class Setup {
-  constructor({ env, data, manifestUrl, out, f }) {
-    Object.assign(this, { env, data, manifestUrl, out, f });
+  /** oldEngine: an engine found on this computer that is too old ({ version }), if any. */
+  constructor({ env, data, manifestUrl, out, f, oldEngine }) {
+    Object.assign(this, { env, data, manifestUrl, out, f, oldEngine });
     this.state = 'idle'; // idle | installing | failed | starting | ready
     this.detail = '';
     this.error = '';
@@ -463,18 +478,22 @@ class Setup {
     if (this.state === 'installing' || this.state === 'starting' || this.state === 'ready') return;
     if (parseBool(this.env.DEVVY_AUTO_INSTALL) === false) {
       this.state = 'failed';
-      this.error = 'The Devvy engine is not installed, and downloading it is turned off in this extension\'s settings. Install Devvy '
+      this.error = this.oldEngine ? tooOldMessage(this.oldEngine.version)
+        : 'The Devvy engine is not installed, and downloading it is turned off in this extension\'s settings. Install Devvy '
         + '(the desktop app from https://thedevvy.com, or the VS Code extension and "Devvy: Set up the engine"), or turn on "Download the engine".';
       this.notify('error', this.error);
       return;
     }
     this.state = 'installing';
-    this.detail = 'Downloading the Devvy engine (about 100 MB, once).';
-    this.notify('info', `${this.detail} It is saved in ${this.data} and shared with Devvy's other apps.`);
+    this.detail = 'Getting the Devvy engine ready.';
     installEngine({
       data: this.data, manifestUrl: this.manifestUrl, f: this.f,
       onProgress: (phase, done, total) => {
         if (phase === 'unpack') { this.detail = 'Unpacking the Devvy engine.'; this.notify('info', this.detail); return; }
+        if (!done) {
+          this.detail = 'Downloading the Devvy engine (about 100 MB, once).';
+          this.notify('info', `${this.detail} It is saved in ${this.data} and shared with Devvy's other apps.`);
+        }
         if (!total) return;
         const pct = Math.floor((done / total) * 100);
         this.detail = `Downloading the Devvy engine: ${pct}% (${mb(done)} of ${mb(total)}).`;
@@ -482,7 +501,7 @@ class Setup {
       },
     }).then((eng) => {
       this.notify('info', `The Devvy engine ${eng.version} is installed.`);
-      this.start(eng.bin);
+      this.start(eng.bin, eng.version);
     }, (e) => {
       this.state = 'failed';
       this.error = `Devvy could not set up its engine: ${e.message} Call ${SETUP_TOOL} to try again, or install Devvy from https://thedevvy.com.`;
@@ -491,21 +510,22 @@ class Setup {
   }
 
   /** Start `bin --mcp-stdio`, replay the client's initialize, then pass everything through. */
-  start(bin) {
+  start(bin, version) {
     this.state = 'starting';
     this.detail = 'Starting the Devvy engine.';
     let child;
     try {
-      child = spawn(bin, ['--mcp-stdio'], { stdio: ['pipe', 'pipe', 'inherit'], env: childEnv(this.env), windowsHide: true });
+      child = spawn(bin, ['--mcp-stdio'], { stdio: ['pipe', 'pipe', 'pipe'], env: childEnv(this.env), windowsHide: true });
     } catch (e) {
       this.fail(`Devvy could not start its engine (${bin}): ${e.message}`);
       return;
     }
     this.child = child;
+    const stderr = keepStderr(child);
     child.on('error', (e) => this.fail(`Devvy could not start its engine (${bin}): ${e.message}`));
     child.on('exit', (code) => {
       if (this.state === 'ready') process.exit(code ?? 0);
-      this.fail(`The Devvy engine stopped while starting (exit code ${code}).`);
+      this.fail(isTooOld(code, stderr.text) ? tooOldMessage(version) : `The Devvy engine stopped while starting (exit code ${code}).`);
     });
     const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
     rl.on('line', (line) => {
@@ -599,10 +619,11 @@ class Setup {
 /** Run the engine with this process's stdin and stdout: the common case, nothing in between. */
 function runDirect(bin, env) {
   return new Promise((resolve) => {
-    const child = spawn(bin, ['--mcp-stdio'], { stdio: 'inherit', env: childEnv(env), windowsHide: true });
+    const child = spawn(bin, ['--mcp-stdio'], { stdio: ['inherit', 'inherit', 'pipe'], env: childEnv(env), windowsHide: true });
+    const stderr = keepStderr(child);
     for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { try { child.kill(sig); } catch { /* gone */ } });
     child.on('error', (e) => resolve({ error: e }));
-    child.on('exit', (code, signal) => resolve({ code: code ?? (signal ? 1 : 0) }));
+    child.on('close', (code, signal) => resolve({ code: code ?? (signal ? 1 : 0), tooOld: isTooOld(code, stderr.text) }));
   });
 }
 
@@ -610,6 +631,7 @@ export async function main(env = process.env) {
   const data = dataDir(env);
   const manifestUrl = env.DEVVY_RELEASE_MANIFEST || DEFAULT_MANIFEST_URL;
   const found = findEngine({ env });
+  let oldEngine;
   if (found) {
     log(`using the Devvy engine from the ${found.source}: ${found.bin}`);
     if (found.source === 'data folder') {
@@ -617,11 +639,17 @@ export async function main(env = process.env) {
         (e) => log(`update check: ${e.message}`));
     }
     const r = await runDirect(found.bin, env);
-    if (!r.error) process.exit(r.code);
-    log(`could not start ${found.bin}: ${r.error.message}`);
+    if (r.tooOld) {
+      oldEngine = found;
+      log(`${found.bin} is too old for AI assistants (no --mcp-stdio); trying the latest release`);
+    }
+    else if (!r.error) process.exit(r.code);
+    else log(`could not start ${found.bin}: ${r.error.message}`);
   }
-  // No engine (or it would not start): answer MCP here while one is installed.
-  const setup = new Setup({ env, data, manifestUrl, out: process.stdout, f: fetch });
+  // No engine (or it would not start, or it is too old): answer MCP here while one is installed.
+  // The engine exits before reading stdin when it refuses --mcp-stdio, so the client's first
+  // message is still there to read.
+  const setup = new Setup({ env, data, manifestUrl, out: process.stdout, f: fetch, oldEngine });
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   rl.on('line', (line) => { if (line.trim()) setup.handle(line.trim()); });
   rl.on('close', () => {

@@ -254,6 +254,9 @@ Some catalogue tools are not offered: picture, video and design tools that need 
 - **"VS Code with the Devvy extension is not open"**: the tools that open tabs, and changes to
   saved API requests, variables and My tools, need a VS Code window with Devvy open, using the same
   engine.
+- **"The Devvy engine … is too old for AI assistants"**: the engine on this computer was released
+  before Devvy's AI tools. Update the desktop app, or in VS Code run **Devvy: Set up the engine**.
+  An engine the Claude extension or plugin downloaded is replaced once a newer release is out.
 - **Claude shows only `devvy_setup_status`**: the extension or plugin is downloading the engine;
   ask Claude to call it for the progress. If the download failed (no internet, a proxy, a checksum
   that does not match), it says why, and calling it again tries again. On Linux the download needs

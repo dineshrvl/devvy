@@ -258,6 +258,7 @@ test('answers MCP while it downloads, then hands over to the engine', { skip: !(
   const call = await out.until((m) => m.id === 3);
   assert.equal(call.result.content[0].text, 'allow=devvy_http_request,devvy_run_request write=mocks'); // the settings reached the engine
   assert.ok(!out.lines.some((m) => m.id === 'devvy-launcher-init'), 'the replayed initialize stays inside');
+  s.child.removeAllListeners('exit'); // once ready, the launcher exits with its engine: not this test process
   s.child.kill();
 });
 
@@ -290,7 +291,50 @@ test('never downloads when that is turned off', async () => {
   assert.deepEqual(f.asked, []);
 });
 
+// An engine from before AI-assistant support: argparse refuses --mcp-stdio before reading stdin.
+const OLD_ENGINE = `#!/bin/sh
+echo "usage: devvy-engine [-h] [--port PORT]" >&2
+echo "devvy-engine: error: unrecognized arguments: --mcp-stdio" >&2
+exit 2
+`;
+
+test('says an engine is too old instead of retrying it blindly', { skip: !(posix && process.platform === 'linux' && process.arch === 'x64') && 'needs the linux-x64 asset' }, async () => {
+  const dir = tmp();
+  const src = path.join(dir, 'zipsrc');
+  touch(path.join(src, 'devvy-engine', binaryName()), OLD_ENGINE);
+  const zip = path.join(dir, 'old.zip');
+  execFileSync('python3', ['-I', '-c', 'import sys,zipfile\nz=zipfile.ZipFile(sys.argv[2],"w")\ni=zipfile.ZipInfo("devvy-engine/devvy-engine");i.external_attr=0o755<<16\nz.writestr(i,open(sys.argv[1],"rb").read());z.close()',
+    path.join(src, 'devvy-engine', binaryName()), zip]);
+  const out = collector();
+  const f = mockFetch(fs.readFileSync(zip), { version: '2.0.0' });
+  const s = new Setup({ env: { PATH: process.env.PATH }, data: path.join(dir, 'data'), manifestUrl: MANIFEST, out, f });
+  s.handle(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }));
+  const err = await out.until((m) => m.params?.level === 'error');
+  assert.match(err.params.data, /Devvy engine 2\.0\.0 on this computer is too old for AI assistants/);
+  // Trying again does not download it again, and says only what is true.
+  const before = f.asked.length;
+  s.handle(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'devvy_setup_status', arguments: {} } }));
+  await out.until((m) => m.params?.level === 'error' && m !== err);
+  assert.deepEqual(f.asked.slice(before), [MANIFEST]);
+  assert.equal(out.lines.filter((m) => /Downloading the Devvy engine \(about/.test(m.params?.data ?? '')).length, 1);
+});
+
 // ---------------------------------------------------------------- the launcher as a process
+
+test('a too-old installed engine is reported over MCP, not as a crash', { skip: !posix && 'POSIX' }, () => {
+  const dir = tmp();
+  const bin = touch(path.join(dir, 'devvy-engine'), OLD_ENGINE);
+  const launcher = fileURLToPath(new URL('../claude-code/devvy/server/devvy-mcp.mjs', import.meta.url));
+  const input = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'devvy_list_tools', arguments: {} } },
+  ].map((m) => JSON.stringify(m)).join('\n') + '\n';
+  const stdout = execFileSync(process.execPath, [launcher], { input, stdio: ['pipe', 'pipe', 'ignore'], env: { PATH: process.env.PATH, DEVVY_ENGINE_BIN: bin, DEVVY_DATA_DIR: dir, DEVVY_AUTO_INSTALL: 'false' } }).toString();
+  const replies = stdout.trim().split('\n').map((l) => JSON.parse(l)).filter((m) => m.id !== undefined);
+  assert.equal(replies[0].result.serverInfo.name, 'devvy');
+  assert.equal(replies[1].result.isError, true);
+  assert.match(replies[1].result.content[0].text, /too old for AI assistants/);
+});
 
 test('runs an installed engine with stdin and stdout passed straight through', { skip: !posix && 'POSIX' }, () => {
   const dir = tmp();
