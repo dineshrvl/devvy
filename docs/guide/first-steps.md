@@ -40,7 +40,7 @@ You can also browse: open **Tools** on the left rail and expand a category, or t
 - Opening a tool you already have open switches to its tab. Hold **Cmd** (or **Ctrl**) when you
   click a tool in the sidebar to open a second copy in a new tab.
 - Drag tabs to reorder them. Double-click a tab to rename it. Middle-click closes it.
-- Right-click a tab for **Rename**, **Duplicate**, **Close**, **Close others** and **Close all**.
+- Right-click a tab for **Rename**, **Duplicate**, **Close**, **Close others**, **Close tabs to the left**, **Close tabs to the right** and **Close all**. Each acts on the tab you right-clicked; the active tab stays active if it is still open, otherwise the tab you right-clicked becomes active.
 - **Alt+W** closes the current tab. The **+** at the right of the tab bar opens search.
 - Tabs and what you typed in them are remembered when you close the app. Two exceptions: files
   you added are kept only while the app is open, and very long inputs (over 200,000 characters)

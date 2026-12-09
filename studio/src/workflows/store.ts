@@ -8,16 +8,19 @@ interface WfState {
   loaded: boolean;
   /** A workflow the sidebar asked the screen to open. */
   openRequest: { id: string; at: number } | null;
+  /** The workflow the Workflows screen in front shows: the sidebar's list marks it. */
+  shown: string | null;
   load(): Promise<void>;
   upsert(wf: Workflow, opts?: { version?: boolean; now?: boolean }): void;
   remove(id: string): Promise<void>;
   requestOpen(id: string): void;
+  setShown(id: string | null): void;
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useWorkflows = create<WfState>()((set, get) => ({
-  list: [], loaded: false, openRequest: null,
+  list: [], loaded: false, openRequest: null, shown: null,
   async load() {
     if (get().loaded) return;
     const list = await listWorkflows();
@@ -39,4 +42,5 @@ export const useWorkflows = create<WfState>()((set, get) => ({
     await deleteWorkflow(id).catch(() => undefined);
   },
   requestOpen(id) { set({ openRequest: { id, at: Date.now() } }); },
+  setShown(id) { if (get().shown !== id) set({ shown: id }); },
 }));

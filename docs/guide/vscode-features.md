@@ -11,7 +11,7 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
 | Tabs | One editor tab per tool. Splits, groups and drag to reorder are VS Code's own |
 | Rename a tab | **Devvy: Rename Tab…** (tab right-click, the tab's `…` menu, command palette). The name is kept when the window reloads |
 | Duplicate a tab | **Devvy: Duplicate Tab**: a second tab of the same tool, starting from what the first one shows |
-| Close other tabs | **Devvy: Close Other Devvy Tabs** (Devvy tabs only; your files stay open) |
+| Close other tabs | **Devvy: Close Other Devvy Tabs** (Devvy tabs only; your files and pinned tabs stay open) |
 | Full screen | The tool header's full screen button, the title bar button, or **Devvy: Full Screen**. **Devvy: Zen Mode for the Devvy Tab** hides the rest of VS Code |
 | Favourites | Star in each tool's header, or right-click a tool > **Add to Favorites**. Both stay in step, and the **Favorites** group at the top of the Tools view lists them |
 | Recent tools | **Recent** group in the Tools view; also first in Search Tools |

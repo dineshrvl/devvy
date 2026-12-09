@@ -125,7 +125,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <SettingsPage title="My tools" open={page === 'tools'} onOpenChange={(v) => setPage(v ? 'tools' : null)}><MyToolsManager variant="settings" /></SettingsPage>}
     {!single && <SettingsPage title="Tool access" open={page === 'access'} onOpenChange={(v) => setPage(v ? 'access' : null)}><AccessSettings /></SettingsPage>}
     {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
-      <Button variant="danger" onClick={() => { void askConfirm({ title: 'Close all tabs and clear recent tools?', body: 'Favourites, variables and your tools are kept.', confirmLabel: 'Reset workspace', danger: true }).then((ok) => { if (ok) s.set({ tabs: [], activeTabId: null, recents: [] }); }); }}>Reset workspace</Button>
+      <Button variant="danger" onClick={() => { void askConfirm({ title: 'Close all tabs and clear recent tools?', body: 'Favourites, variables and your tools are kept.', confirmLabel: 'Reset workspace', danger: true }).then((ok) => { if (ok) { s.closeAll(); s.set({ recents: [] }); } }); }}>Reset workspace</Button>
     </Row>}
     {inHost() && <Row title="Export and import" hint={`All your ${shortName()} data in one file: collections, favourites, recent tools, variables, settings, My Tools and each tool's state. Import adds it to what is here.`}>
       <span className="flex gap-1.5">
