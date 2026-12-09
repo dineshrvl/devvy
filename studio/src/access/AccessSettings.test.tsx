@@ -10,6 +10,7 @@ import { defaultAccess, activeRole } from './policy';
 import { AccessSettings, LOCK_DISCLAIMER } from './AccessSettings';
 import { MyToolsManager } from '~/shell/MyTools';
 
+vi.mock('~/components/ask', () => ({ askConfirm: vi.fn(async () => true), askText: vi.fn(async () => null), tell: vi.fn(async () => undefined) }));
 vi.mock('~/workbench/CodeEditor', () => ({ default: () => null }));
 const downloads: { text: string; filename: string }[] = [];
 vi.mock('~/lib/util', async (orig) => ({ ...(await orig<typeof import('~/lib/util')>()), downloadText: (text: string, filename: string) => { downloads.push({ text, filename }); } }));
@@ -33,7 +34,6 @@ beforeAll(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as any;
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 beforeEach(() => { downloads.length = 0; useStore.setState({ access: defaultAccess(), accessUnlocked: false, userTools: [], editingUserTool: null }); useLicence.setState({ status: status('pro') }); useUpgrade.setState({ ask: null }); });
 afterEach(async () => { if (root) await act(async () => { root!.unmount(); }); host?.remove(); root = null; host = null; });

@@ -4,6 +4,7 @@ import { FREE_PITCH, PLAN_NAMES, PRO_PITCH, planOf, supportEnded, useLicence, us
 import { useStore } from '~/state/store';
 import { Badge, Button, Icon, TextInput } from '~/components/ui';
 import type { Tool } from '~/core/types';
+import { askConfirm } from '~/components/ask';
 
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 
@@ -77,7 +78,7 @@ export function LicencePanel() {
       ) : (
         <div className="flex items-center gap-2 px-3 py-2.5">
           <Button disabled={busy} onClick={() => run(refresh, 'Licence is up to date')}><Icon name="RefreshCw" size={13} />Check for changes</Button>
-          <Button variant="danger" disabled={busy} onClick={() => { if (confirm('Release this device? Pro turns off here and the seat becomes free for another computer.')) run(deactivate, 'This device was released'); }}>Release this device</Button>
+          <Button variant="danger" disabled={busy} onClick={() => { void askConfirm({ title: 'Release this device?', body: 'Pro turns off here and the seat becomes free for another computer.', confirmLabel: 'Release', danger: true }).then((ok) => { if (ok) run(deactivate, 'This device was released'); }); }}>Release this device</Button>
         </div>
       )}
       {error && <div className="border-t border-line px-3 py-2 text-xs text-danger" role="alert">{error}</div>}

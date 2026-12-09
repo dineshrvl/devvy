@@ -6,6 +6,7 @@ import { PaneHead } from '~/workbench/Workbench';
 import { cn, formatBytes } from '~/lib/util';
 import { openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRef } from '~/platform/files';
 import { PPTX_TYPE, SlideFrame, droppedDeck, isPptx, useDeck } from './_pptxView';
+import { askConfirm } from '~/components/ask';
 
 interface Item { key: number; src: number }
 
@@ -41,7 +42,7 @@ export default function PptxSlidesView(_: ToolViewProps) {
   }, []);
   const dirty = useMemo(() => items.length !== total || items.some((it, i) => it.src !== i), [items, total]);
   const open = async () => {
-    if (dirty && !window.confirm('The slide changes have not been saved. Open another file and lose them?')) return;
+    if (dirty && !(await askConfirm({ title: 'The slide changes have not been saved. Open another file and lose them?', confirmLabel: 'Open another file', danger: true }))) return;
     try { const o = await openFile([PPTX_TYPE]); if (o) load(o.file, o.ref); } catch (e) { toast.error((e as Error).message); }
   };
 

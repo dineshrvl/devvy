@@ -16,6 +16,7 @@ import { can, requireFeature, useLicence } from '~/platform/license';
 import { openExternal } from '~/platform/host';
 import { importIntoBuilder } from '~/tools/my-tools/_share';
 import { NEW_TOOL, STORAGE_NOTE } from '~/tools/my-tools/_BuilderView';
+import { askConfirm } from '~/components/ask';
 
 export const TOOL_PACKS_DOCS_URL = 'https://github.com/dineshrvl/devvy/blob/main/docs/tool-packs.md';
 const fileName = (name: string) => `${name.replace(/\W+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'tool'}.devvy.json`;
@@ -40,7 +41,7 @@ export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'setti
       if (r.reviewId) edit(r.reviewId);
     } catch (e) { toast.error((e as Error).message); }
   };
-  const remove = (id: string, name: string) => { if (confirm(`Delete "${name || 'Untitled tool'}"? This cannot be undone.`)) s.saveUserTools(s.userTools.filter((t) => t.id !== id)); };
+  const remove = (id: string, name: string) => { void askConfirm({ title: `Delete "${name || 'Untitled tool'}"?`, body: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }).then((ok) => { if (ok) s.saveUserTools(useStore.getState().userTools.filter((t) => t.id !== id)); }); };
   const settings = variant === 'settings';
   return (
     <div className={cn('flex min-h-0 flex-col', !settings && 'flex-1')}>

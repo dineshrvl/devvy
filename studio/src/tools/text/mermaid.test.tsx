@@ -8,6 +8,7 @@ vi.setConfig({ testTimeout: 30000 });
 // Mermaid measures text with the browser's layout engine, which jsdom does not have. The stand-in keeps the
 // contract the app relies on: parse rejects bad text, render returns an <svg> that carries the given id.
 const calls: { init: any[]; rendered: string[] } = { init: [], rendered: [] };
+vi.mock('~/components/ask', () => ({ askConfirm: vi.fn(async () => true), askText: vi.fn(async () => null), tell: vi.fn(async () => undefined) }));
 vi.mock('mermaid', () => ({
   default: {
     initialize: (c: any) => { calls.init.push(c); },
@@ -119,10 +120,8 @@ describe('Mermaid diagram screen', () => {
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(preview().querySelector('svg text')!.textContent).toBe('pie');
     const select = el.querySelector('select[aria-label="Template"]') as HTMLSelectElement;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await act(async () => { select.value = 'gantt'; select.dispatchEvent(new Event('change', { bubbles: true })); });
     await wait(450);
-    confirm.mockRestore();
     expect(preview().querySelector('svg text')!.textContent).toBe('gantt');
     expect(JSON.parse(localStorage.getItem('devvy:mermaid:code')!)).toMatch(/^gantt/);
   });

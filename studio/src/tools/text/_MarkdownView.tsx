@@ -165,7 +165,7 @@ export default function MarkdownView({ entry }: ToolViewProps) {
     } catch (e) { setNote(`The dropped file could not be used: ${String((e as Error)?.message ?? e)}`); }
   };
   /** Replace the whole document with other text, after asking about unsaved changes. */
-  const replaceAll = (text: string) => { if (doc.detach()) setMd(text); };
+  const replaceAll = (text: string) => { void doc.detach().then((ok) => { if (ok) setMd(text); }); };
 
   const editorPane = (
     <div className="flex h-full min-h-0 flex-col">

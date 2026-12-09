@@ -9,6 +9,7 @@ import { ago } from './link';
 import { Modal, Note } from './mount';
 import { accountLabel, connectAccount, disconnectAccount, useConnect } from './store';
 import { PROVIDER_ICON, STATE_LABEL, type ProviderConfigInput, type ProviderInfo, type SyncLink } from './types';
+import { askConfirm } from '~/components/ask';
 
 const SCOPE_HELP: Record<string, string> = {
   google: 'Per-file access: the app can open only files you pick with it or that it created. It cannot see the rest of your Drive.',
@@ -88,7 +89,7 @@ function ProviderCard({ p }: { p: ProviderInfo }) {
     } catch (e) { if ((e as Error).name !== 'AbortError') toast.error((e as Error).message); } finally { setBusy(false); }
   };
   const disconnect = async (id: string, label: string) => {
-    if (!confirm(`Disconnect ${label}? Files stay where they are. Documents linked to this account stop syncing until it is connected again.`)) return;
+    if (!(await askConfirm({ title: `Disconnect ${label}?`, body: 'Files stay where they are. Documents linked to this account stop syncing until it is connected again.', confirmLabel: 'Disconnect', danger: true }))) return;
     try {
       const r = await disconnectAccount(id);
       if (r.revoked) toast.success('Disconnected. The provider has revoked this app\'s access and the saved sign-in was deleted.');
@@ -148,7 +149,7 @@ function LinkRow({ l }: { l: SyncLink }) {
       <Badge tone={l.state === 'in_sync' ? 'accent' : l.state === 'conflict' || l.state === 'error' || l.state === 'reconnect' ? 'warn' : 'muted'}>{STATE_LABEL[l.state] ?? l.state}</Badge>
       {l.local.kind === 'file' && <IconButton label="Sync now" icon="RefreshCw" onClick={() => void act(async () => { const r = await syncFileLink(l); toast.message(OUTCOME[r.state] ?? r.message); })} />}
       <IconButton label={l.paused ? 'Resume automatic sync' : 'Pause automatic sync'} icon={l.paused ? 'Play' : 'Pause'} onClick={() => void act(() => connectApi.linkSettings(l.id, { paused: !l.paused }))} />
-      <IconButton label="Unlink (keeps both files)" icon="Unlink" onClick={() => { if (confirm('Stop syncing? The local document and the cloud file both stay as they are.')) void act(() => connectApi.linkDelete(l.id)); }} />
+      <IconButton label="Unlink (keeps both files)" icon="Unlink" onClick={() => { void askConfirm({ title: 'Stop syncing?', body: 'The local document and the cloud file both stay as they are.', confirmLabel: 'Stop syncing' }).then((ok) => { if (ok) void act(() => connectApi.linkDelete(l.id)); }); }} />
     </li>
   );
 }

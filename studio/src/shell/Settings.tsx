@@ -18,6 +18,7 @@ import { isSingleToolView, request } from '~/platform/host';
 import { MyToolsManager } from './MyTools';
 import { AccessSettings } from '~/access/AccessSettings';
 import { activeRole } from '~/access/policy';
+import { askConfirm } from '~/components/ask';
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -111,7 +112,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <SettingsPage title="My tools" open={page === 'tools'} onOpenChange={(v) => setPage(v ? 'tools' : null)}><MyToolsManager variant="settings" /></SettingsPage>}
     {!single && <SettingsPage title="Tool access" open={page === 'access'} onOpenChange={(v) => setPage(v ? 'access' : null)}><AccessSettings /></SettingsPage>}
     {!single && <Row title="Saved data" hint="Open tabs, favourites, variables and your own tools are stored on this device.">
-      <Button variant="danger" onClick={() => { if (confirm('Close all tabs and clear recent tools? Favourites, variables and your tools are kept.')) s.set({ tabs: [], activeTabId: null, recents: [] }); }}>Reset workspace</Button>
+      <Button variant="danger" onClick={() => { void askConfirm({ title: 'Close all tabs and clear recent tools?', body: 'Favourites, variables and your tools are kept.', confirmLabel: 'Reset workspace', danger: true }).then((ok) => { if (ok) s.set({ tabs: [], activeTabId: null, recents: [] }); }); }}>Reset workspace</Button>
     </Row>}
     <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
       <Button onClick={openLicences}><Icon name="Scale" size={13} />Open-source licences</Button>

@@ -7,11 +7,13 @@ import type { Tool } from '~/core/types';
 import type { CloudFile, SyncLink } from '~/connect/types';
 
 const h = vi.hoisted(() => ({ api: {} as Record<string, any>, downloads: [] as { name: string; text?: string }[], toast: { success: [] as string[], error: [] as string[] } }));
+vi.mock('~/components/ask', () => ({ askConfirm: vi.fn(async () => true), askText: vi.fn(async () => null), tell: vi.fn(async () => undefined) }));
 vi.mock('~/connect/client', async (orig) => ({ ...(await orig<typeof import('~/connect/client')>()), connectApi: h.api }));
 vi.mock('sonner', () => ({ toast: Object.assign((m: string) => h.toast.success.push(m), { success: (m: string) => h.toast.success.push(m), error: (m: string) => h.toast.error.push(m), message: (m: string) => h.toast.success.push(m), warning: () => undefined }), Toaster: () => null }));
 vi.mock('~/lib/util', async (orig) => ({ ...(await orig<typeof import('~/lib/util')>()),
   download: (_b: Blob, name: string) => h.downloads.push({ name }), downloadText: (text: string, name: string) => h.downloads.push({ name, text }), copyText: async (t: string) => { h.downloads.push({ name: 'clipboard', text: t }); } }));
 
+import { askConfirm, askText } from '~/components/ask';
 import { ConnectError } from '~/connect/client';
 import { DocumentLink } from '~/connect/link';
 import { SyncChip } from '~/connect/SyncChip';
@@ -97,9 +99,9 @@ describe('Cloud Files screen', () => {
     await click(button('Copy link'));
     expect(h.api.share).toHaveBeenCalledWith('google:1', 'report.pdf', false);
     expect(h.downloads.at(-1)).toEqual({ name: 'clipboard', text: 'https://example.test/report.pdf' });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(askConfirm).mockClear().mockResolvedValue(false);
     await click(button('Public link'));                                       // asks first; declined, so nothing is shared
-    expect(confirm.mock.calls[0][0]).toContain('anyone who has it');
+    expect((confirm.mock.calls[0][0] as { title: string }).title).toContain('anyone who has it');
     expect(h.api.share).toHaveBeenCalledTimes(1);
   });
 
@@ -121,19 +123,19 @@ describe('Cloud Files screen', () => {
     expect(h.api.list.mock.calls.length).toBeGreaterThan(1);                  // the list is reloaded
 
     await click(document.querySelector('[data-file="report.pdf"]'));
-    vi.spyOn(window, 'prompt').mockReturnValue('final.pdf');
+    vi.mocked(askText).mockResolvedValue('final.pdf');
     h.api.rename = vi.fn(async () => file('final.pdf'));
     await click(button('Rename'));
     expect(h.api.rename).toHaveBeenCalledWith('google:1', 'report.pdf', 'final.pdf');
 
     await click(document.querySelector('[data-file="report.pdf"]'));
     h.api.remove = vi.fn(async () => ({ ok: true, trash: true }));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(askConfirm).mockClear().mockResolvedValue(false);
     await click(button('Delete'));
     expect(h.api.remove).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await click(button('Delete'));
-    expect(confirm.mock.calls[1][0]).toContain('can be restored');
+    expect((confirm.mock.calls[1][0] as { body: string }).body).toContain('can be restored');
     expect(h.api.remove).toHaveBeenCalledWith('google:1', 'report.pdf');
   });
 
@@ -192,14 +194,15 @@ describe('Google Sheets screen', () => {
 
   it('asks before replacing the whole spreadsheet, and before sending over somebody else\'s newer edit', async () => {
     await mount(createElement(GoogleSheetsView, props));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(askConfirm).mockClear().mockResolvedValue(false);
+    const said = (i: number) => { const o = confirm.mock.calls[i][0] as { title: string; body?: string }; return `${o.title} ${o.body ?? ''}`; };
     h.api.sheetsPush = vi.fn(async () => { throw new ConnectError('The Google Sheet changed since it was last read.', 409, 'conflict'); });
     const input = document.querySelector('[data-testid="push-file"]') as HTMLInputElement;
     await choose(input, new File(['PK'], 'all.xlsx'));
-    expect(confirm.mock.calls[0][0]).toContain('Sheets that are not in the file are removed');
+    expect(said(0)).toContain('Sheets that are not in the file are removed');
     expect(h.api.sheetsPush).not.toHaveBeenCalled();
     await choose(input, new File(['a\n'], 'plan.csv'));                       // a conflict: declined, so it reloads instead of sending
-    expect(confirm.mock.calls[1][0]).toContain('edited after it was loaded here');
+    expect(said(1)).toContain('edited after it was loaded here');
     expect(h.api.sheetsPush).toHaveBeenCalledTimes(1);
     expect(h.api.sheetsRead).toHaveBeenCalledTimes(2);
   });
