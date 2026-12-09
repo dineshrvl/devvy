@@ -3,7 +3,8 @@
  * data (variables, settings, My Tools, workflows, each tool's state, the API Client's requests and
  * history: userStore.ts), the app's Collections (appCollections.ts), favourites and recent tools, the
  * API Collections view's requests and the tool access rule (VS Code's global state), Devvy's own
- * VS Code settings, and, only when asked for, the values of secret variables.
+ * VS Code settings, and, only when asked for, the values of secret variables: those VS Code keeps and
+ * those in the engine's keychain.
  *
  * Import adds to what is there: an item in the file replaces the item of the same name here (it is
  * stamped as changed now, so the open Devvy views and the engine's copy take it), and nothing that is
@@ -67,6 +68,35 @@ export function parseExport(text: string): DevvyExport {
     settings: isObj(raw.settings) ? Object.fromEntries(Object.entries(raw.settings).filter(([k]) => (EXPORTED_SETTINGS as readonly string[]).includes(k))) : {},
     ...(secrets && Object.keys(secrets).length ? { secrets } : {}),
   };
+}
+
+/**
+ * The secret values the engine keeps in the operating system's keychain (POST /api/studio/secrets/export,
+ * backend/studio/secrets_routes.py), for an export the person asked to include secret values in (#37).
+ * Undefined when there is no engine or it cannot give them (an older engine, a remote runner).
+ */
+export async function engineSecrets(
+  engine: { url: string; key?: string } | undefined,
+  f: (url: string, key: string | undefined, init: RequestInit) => Promise<Response>,
+): Promise<Record<string, string> | undefined> {
+  if (!engine) return undefined;
+  try {
+    const r = await f(`${engine.url}/api/studio/secrets/export`, engine.key, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ include_values: true }), signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) return undefined;
+    const body = await r.json() as { values?: unknown };
+    if (!isObj(body.values)) return undefined;
+    return Object.fromEntries(Object.entries(body.values).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
+  } catch { return undefined; }
+}
+
+/**
+ * The secret values of an export: those VS Code holds (while no engine ran) and those in the engine's
+ * keychain. The app moves values into the engine once it runs, so the engine's copy is the newer one.
+ */
+export function mergeSecrets(vscodeValues: Record<string, string> | undefined, engineValues: Record<string, string> | undefined): Record<string, string> {
+  return { ...(vscodeValues ?? {}), ...(engineValues ?? {}) };
 }
 
 /** Items to put in a store on import: stamped as changed now, so they win over the copies here. */

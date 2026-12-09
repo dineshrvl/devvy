@@ -133,7 +133,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
   registerTabCommands(context, hub);
   // Export My Data… and Import My Data… (backupCommands.ts).
-  registerBackupCommands(context, { hub, app, refresh: () => { tree.refresh(); appTree.refresh(); apiTree.refresh(); } });
+  registerBackupCommands(context, { hub, app, engine: () => engine.current, refresh: () => { tree.refresh(); appTree.refresh(); apiTree.refresh(); } });
 
   const cmd = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
