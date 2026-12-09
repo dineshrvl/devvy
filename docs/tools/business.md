@@ -1,10 +1,56 @@
 # Business
 
-3 screens, 25 tools. [Back to the index](README.md)
+4 screens, 26 tools. [Back to the index](README.md)
 
+- [AR & AP Ageing](#ar--ap-ageing)
 - [Business Calculators](#business-calculators)
 - [Business Documents](#business-documents)
 - [Marketing Calculators](#marketing-calculators)
+
+## AR & AP Ageing
+
+Receivables or payables ageing from an invoice list: 0-30, 31-60, 61-90 and over 90 days (or your own buckets) per customer or vendor, as of any date.
+
+Search name: `ageing-report` · runs on the device · updates as you type
+
+Turns a list of open invoices into an ageing report: how much each customer (or vendor) owes, split into buckets by days past due or since the invoice date, as of the date you choose. Use it for collections priority, month-end reporting and bad-debt reviews.
+
+1. Paste or choose the open invoice list (CSV or Excel) with customer, invoice date, due date and open amount. Columns are found from their names.
+2. If there is no open-amount column, name it as "Amount - Paid".
+3. Choose the as-of date (empty is today) and whether to age from the due date or the invoice date.
+4. Change the bucket edges if you use others (30, 60, 90, 120). Download the workbook.
+
+Example:
+
+```
+in:  Acme Ltd, due 100 days ago, 4200.00
+out: Acme Ltd: Over 90 = 4200.00
+```
+
+- Without a due date column, the due date is the invoice date plus the credit days you enter.
+- Credit notes (negative amounts) reduce the bucket they fall in. Rows with a zero amount are left out.
+- Amounts with a decimal comma or point, currency signs and brackets, and dates day first, month first or ISO are all read; set them if detection guesses wrong.
+- Read on this device; nothing is uploaded.
+
+Input:
+
+- Invoices (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV or Excel file: one file (.csv, .tsv, .tab, .txt, .xlsx, .xlsm, .xlsb, .xls, .ods, text/csv). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| As of | Empty: today. Date |  |
+| Age from | One of: Due date (days overdue), Invoice date (age of the invoice) | Due date (days overdue) |
+| Bucket edges | Upper edge of each bucket in days. 30, 60, 90 gives 0-30, 31-60, 61-90 and Over 90. Text. Accepts {{variables}}. | 30, 60, 90 |
+| Customer or vendor column | Text. Accepts {{variables}}. |  |
+| Open amount column | One column, or several with spaces around + and -. Empty: found from the headers. Text. Accepts {{variables}}. | Amount - Paid |
+| Invoice date column | Text. Accepts {{variables}}. |  |
+| Due date column | "-" to use the invoice date plus the credit days below. Text. Accepts {{variables}}. |  |
+| Credit days when there is no due date | Number, from 0 to 365 (days) | 30 days |
+| Invoice number column | Text. Accepts {{variables}}. |  |
+| Decimal separator | One of: Detect, Point (1,234.56), Comma (1.234,56) | Detect |
+| Dates with slashes or dots | One of: Detect, Day first (31/03/2024), Month first (03/31/2024) | Detect |
+| Sheet in an Excel file | Text. Accepts {{variables}}. |  |
 
 ## Business Calculators
 
