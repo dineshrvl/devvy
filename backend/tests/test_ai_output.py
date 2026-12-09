@@ -25,7 +25,7 @@ def rpc(method, params=None, id_=1):
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("DEVVY_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("APP_MODE", "desktop")
-    for k in ("DEVVY_SCHEDULES_DB", "DEVVY_PUBLIC", "DEVVY_ENGINE_REMOTE", "DEVVY_ENGINE_KEY"):
+    for k in ("DEVVY_SCHEDULES_DB", "DATABASE_URL", "DEVVY_PUBLIC", "DEVVY_ENGINE_REMOTE", "DEVVY_ENGINE_KEY"):
         monkeypatch.delenv(k, raising=False)
     from studio import studio_router
     app = FastAPI()

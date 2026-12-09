@@ -110,7 +110,8 @@ def test_temp_folder_is_the_engines_own_and_goes_with_it(tmp_path, monkeypatch):
     dead = tmp_path / f"{rt.TEMP_PREFIX}{2 ** 22 + 12345}"  # an engine killed outright
     (dead / "devvy-media-x").mkdir(parents=True)
     (dead / "devvy-media-x" / "big.mp4").write_bytes(b"x" * 1000)
-    live = tmp_path / f"{rt.TEMP_PREFIX}{os.getppid()}"  # another engine still running
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])  # another engine still running
+    live = tmp_path / f"{rt.TEMP_PREFIX}{other.pid}"
     live.mkdir()
     old = tmp_path / "devvy-media-old"  # an older engine's folder, two days old
     old.mkdir()
@@ -130,6 +131,7 @@ def test_temp_folder_is_the_engines_own_and_goes_with_it(tmp_path, monkeypatch):
         assert live.exists() and recent.exists() and mine.exists()
         assert rt.dir_usage(root)["files"] == 1
     finally:
+        other.kill()
         rt.cleanup_temp()
     assert not root.exists()
     assert tempfile.tempdir is None
