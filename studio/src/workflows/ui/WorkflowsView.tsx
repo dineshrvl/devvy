@@ -1,4 +1,4 @@
-/** The Workflows screen: saved workflows and templates, the canvas editor, step inspector and runs. */
+/** The Workflows screen: the canvas editor, step inspector and runs; the start page; the list of workflows only where the app has no sidebar (Pane.tsx). */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
@@ -15,7 +15,7 @@ import { downstream, runWorkflow, stepPorts, validate, type RunResult, type Step
 import { exportFileName, exportWorkflows, importWorkflows } from '../format';
 import { appCatalog, appHost } from '../host';
 import { newWorkflow, uid, type Graph, type Workflow } from '../model';
-import { autoLayout, connect, copySelection, duplicateWorkflow, graphAt, makeStep, paste, removeSteps, renameStep, withGraph, type Clip } from '../ops';
+import { autoLayout, connect, copySelection, graphAt, makeStep, paste, removeSteps, renameStep, withGraph, type Clip } from '../ops';
 import { availableFields, toRecord } from '../runlog';
 import { listVersions, saveRun, type RunRecord, type VersionRecord } from '../storage';
 import { useWorkflows } from '../store';
@@ -27,34 +27,45 @@ import { Canvas, type Selection } from './Canvas';
 import { Inspector } from './Inspector';
 import { RunForm, RunPanel, type PanelTab } from './RunPanel';
 import { SchedulePanel } from './SchedulePanel';
-import { askConfirm } from '~/components/ask';
-import { useHostFullScreen } from '~/platform/host';
+import { isSingleToolView, useHostFullScreen } from '~/platform/host';
+import { showWorkflowsPane, WorkflowList } from './Pane';
 
 const LAST = 'devvy:workflows:last';
-/** Below this width (px) the workflow list is hidden by default. */
+/** Below this width (px) the screen's own workflow list (single-tool view) is hidden by default. */
 const NARROW = 900;
 let clipboard: Clip | null = null;
 
 export default function WorkflowsView({ tabId, fullscreen = false }: ToolViewProps) {
-  const { list, loaded, load, upsert, remove, openRequest } = useWorkflows();
+  const { list, loaded, load, upsert, openRequest, setShown } = useWorkflows();
   const [currentId, setCurrentId] = useState<string | null>(() => { try { return localStorage.getItem(LAST); } catch { return null; } });
-  const [listOpen, setListOpen] = useState(true);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (openRequest) setCurrentId(openRequest.id); }, [openRequest]);
   useEffect(() => { try { if (currentId) localStorage.setItem(LAST, currentId); } catch { /* ignore */ } }, [currentId]);
   const wf = list.find((w) => w.id === currentId) ?? null;
-  // In a narrow tab the list would leave the canvas no room: it starts hidden there, and opening a
-  // workflow hides it again ("Show workflows" brings it back).
+  // The sidebar's list marks the workflow the screen in front shows.
+  const active = useStore((s) => s.activeTabId === tabId);
+  useEffect(() => { if (active) setShown(wf?.id ?? null); }, [active, wf?.id, setShown]);
+
+  // One list of workflows, never two. The full app lists them in its sidebar (the Workflows pane, like
+  // Collections and My tools), so this screen shows only the editor and "Show workflows" opens that
+  // pane. A single-tool view (a VS Code tool tab) has no sidebar: there the screen shows the list itself.
+  const own = isSingleToolView();
+  const sidebarList = useStore((s) => s.sidebarOpen && s.pane === 'workflows');
+  const [ownOpen, setOwnOpen] = useState(true);
+  const listOpen = own ? ownOpen : sidebarList;
+  const showList = own ? () => setOwnOpen(true) : showWorkflowsPane;
+  // In a narrow tab the screen's own list would leave the canvas no room: it starts hidden there, and
+  // opening a workflow hides it again ("Show workflows" brings it back).
   const root = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const el = root.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    if (!own || !el || typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(() => setNarrow(el.clientWidth > 0 && el.clientWidth < NARROW));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  useEffect(() => { if (narrow) setListOpen(false); }, [narrow, currentId]);
+  }, [own]);
+  useEffect(() => { if (narrow) setOwnOpen(false); }, [narrow, currentId]);
 
   const create = (w: Workflow) => { upsert(w, { version: true, now: true }); setCurrentId(w.id); };
   const importRef = useRef<HTMLInputElement>(null);
@@ -70,68 +81,17 @@ export default function WorkflowsView({ tabId, fullscreen = false }: ToolViewPro
   return (
     <div ref={root} className="flex h-full min-h-0">
       <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
-      {listOpen && (
-        <WorkflowList list={list} currentId={currentId} onOpen={setCurrentId} onCreate={create}
-          onImport={() => importRef.current?.click()} onClose={() => setListOpen(false)}
-          onDelete={async (w) => { if (!(await askConfirm({ title: `Delete "${w.name}" and its run history?`, body: 'This cannot be undone. Export it first if you may want it back.', confirmLabel: 'Delete', danger: true }))) return; await remove(w.id); if (w.id === currentId) setCurrentId(null); }}
-          onDuplicate={(w) => create(duplicateWorkflow(w))}
-          onExport={(w) => downloadText(exportWorkflows([w], appCatalog), exportFileName([w]), 'application/json')} />
-      )}
+      {own && ownOpen && <WorkflowList currentId={wf?.id ?? null} onOpen={setCurrentId} onHide={() => setOwnOpen(false)} />}
       <div className="relative min-w-0 flex-1">
         {wf ? (
           <ReactFlowProvider>
-            <Editor key={wf.id} wf={wf} tabId={tabId} fullscreen={fullscreen} listOpen={listOpen} onShowList={() => setListOpen(true)} />
+            <Editor key={wf.id} wf={wf} tabId={tabId} fullscreen={fullscreen} listOpen={listOpen} onShowList={showList} />
           </ReactFlowProvider>
         ) : (
-          <Start loaded={loaded} onCreate={create} onImport={() => importRef.current?.click()} onShowList={listOpen ? undefined : () => setListOpen(true)} />
+          <Start loaded={loaded} onCreate={create} onImport={() => importRef.current?.click()} onShowList={listOpen ? undefined : showList} />
         )}
       </div>
     </div>
-  );
-}
-
-function WorkflowList({ list, currentId, onOpen, onCreate, onImport, onClose, onDelete, onDuplicate, onExport }: {
-  list: Workflow[]; currentId: string | null; onOpen(id: string): void; onCreate(w: Workflow): void; onImport(): void; onClose(): void;
-  onDelete(w: Workflow): void; onDuplicate(w: Workflow): void; onExport(w: Workflow): void;
-}) {
-  const [q, setQ] = useState('');
-  const [showTemplates, setShowTemplates] = useState(false);
-  const shown = list.filter((w) => !q || `${w.name} ${w.description ?? ''}`.toLowerCase().includes(q.toLowerCase()));
-  return (
-    <aside className="flex w-[230px] shrink-0 flex-col border-r border-line bg-panel" aria-label="Workflows">
-      <div className="flex h-8 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1">
-        <span className="eyebrow flex-1">Workflows</span>
-        <IconButton label="New workflow" icon="Plus" onClick={() => onCreate(newWorkflow())} />
-        <IconButton label="Import a workflow file" icon="Upload" onClick={onImport} />
-        <IconButton label="Hide list" icon="PanelLeftClose" onClick={onClose} />
-      </div>
-      <div className="p-2"><TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter workflows" /></div>
-      <div className="min-h-0 flex-1 overflow-auto px-2 pb-2 scroll-thin">
-        {shown.map((w) => (
-          <div key={w.id} className={cn('group mb-0.5 flex items-center rounded-md pr-1 text-xs', w.id === currentId ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
-            <button type="button" onClick={() => onOpen(w.id)} className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 text-left">
-              <Icon name="Workflow" size={13} className="shrink-0 text-fg-subtle" />
-              <span className="truncate">{w.name}</span>
-              {w.needsReview && <Icon name="ShieldAlert" size={12} className="shrink-0 text-warn" aria-label="Needs review" />}
-            </button>
-            <div className="hidden items-center group-hover:flex">
-              <IconButton label="Duplicate" icon="Copy" size={12} onClick={() => onDuplicate(w)} />
-              <IconButton label="Export" icon="Download" size={12} onClick={() => onExport(w)} />
-              <IconButton label="Delete" icon="Trash2" size={12} onClick={() => onDelete(w)} />
-            </div>
-          </div>
-        ))}
-        {!list.length && <div className="px-2 py-3 text-2xs text-fg-subtle">No workflows yet. Start from a template below or press +.</div>}
-        <button type="button" onClick={() => setShowTemplates(!showTemplates)} className="mt-2 flex w-full items-center gap-1.5 px-1 py-1 text-2xs font-medium uppercase tracking-wider text-fg-subtle hover:text-fg">
-          <Icon name="ChevronRight" size={12} className={cn('transition-transform', showTemplates && 'rotate-90')} />Templates ({TEMPLATES.length})
-        </button>
-        {showTemplates && TEMPLATES.map((t) => (
-          <button key={t.id} type="button" title={t.description} onClick={() => onCreate(fromTemplate(t))} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs text-fg-muted hover:bg-raised hover:text-fg">
-            <Icon name="LayoutTemplate" size={13} className="mt-0.5 shrink-0 text-fg-subtle" /><span>{t.name}</span>
-          </button>
-        ))}
-      </div>
-    </aside>
   );
 }
 
@@ -154,7 +114,7 @@ function Start({ loaded, onCreate, onImport, onShowList }: { loaded: boolean; on
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => onCreate(newWorkflow())}><Icon name="Plus" size={13} />Empty workflow</Button>
           <Button onClick={onImport}><Icon name="Upload" size={13} />Import a file</Button>
-          {onShowList && <Button variant="ghost" onClick={onShowList}><Icon name="PanelLeftOpen" size={13} />Show list</Button>}
+          {onShowList && <Button variant="ghost" onClick={onShowList}><Icon name="PanelLeftOpen" size={13} />Show workflows</Button>}
         </div>
 
         <h3 className="eyebrow mt-6">Start with an example</h3>

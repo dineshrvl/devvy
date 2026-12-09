@@ -10,14 +10,14 @@ Build a pipeline from the app's tools, API requests, transforms and control step
 
 A workflow is a set of steps joined by arrows. Each step takes values on its input ports (left), does one job, and puts results on its output ports (right); arrows carry those results to later steps. A step can be any of the app's tools, an API request, a transform such as filter or sort, or a control step such as If / else or For each. Use it for jobs you repeat: clean a file, convert it and save it; call an API and turn the answer into a table; process a folder of files.
 
-1. Choose New workflow (or a template) in the Workflows list on the left. The sidebar's Workflows button lists them too.
+1. Choose New workflow (or a template) in the Workflows list in the sidebar on the left (its Workflows button; Show workflows on this screen opens it), or start from an example on this screen. Open, rename (double-click), duplicate, export and delete workflows there too. In a VS Code tool tab, which has no sidebar, the list is at the left of the screen.
 2. Add steps with the + button, the / key, or a right-click on the canvas, and pick from the palette. Built-in steps come first; every workbench tool follows, grouped by category. Interactive screens (editors, studios) are listed but cannot be steps.
 3. Add a Workflow input step for each value the workflow should ask for (text, number, JSON, yes/no, a choice, or files) and a Workflow output step for each result.
 4. Join steps: drag from an output dot on the right of one step to an input dot on the left of another. Dot colours show the data type: text blue, JSON amber, table green, files purple, number pink, yes/no cyan, anything grey. Values are converted where it is safe: JSON or a table becomes text (a table as CSV), text becomes JSON or a table by parsing it.
 5. Select a step to set it up in the panel on the right. An input without an arrow can take a fixed value or a template such as {{steps.fetch.output.body.items[0].id}}, {{inputs.city}} or {{env.API_KEY}}. Type {{ to see the fields you can use; after a run, the fields inside earlier results are offered too.
 6. Press Run (or Cmd/Ctrl+Enter). If the workflow has inputs, a form asks for them; file inputs can be chosen on this device or, with From cloud, from a connected cloud account. Each step shows its status and time on the canvas; the Run log, Outputs, Problems and History tabs at the bottom give the details. Stop cancels the run.
 7. To try a change without starting over, select a step and use Run from this step (this step and everything after it run again; earlier steps reuse their last output) or Run only this step. Pin output on the Last run tab keeps a step's result fixed for later runs.
-8. Export downloads the workflow as a .devvy-workflow.json file; Import (the upload button above the list) reads one. Versions lists earlier saves to restore.
+8. Export downloads the workflow as a .devvy-workflow.json file; Import (the upload button at the top of the Workflows list) reads one. Versions lists earlier saves to restore.
 
 Example:
 

@@ -186,13 +186,6 @@ function studioLabel(t: Tab): string | undefined {
 
 export function TabBar() {
   const s = useStore();
-  /** Close every tab on one side of this one; this one becomes active if the active tab was closed. */
-  const closeSide = (id: string, side: 'left' | 'right') => {
-    const i = s.tabs.findIndex((x) => x.id === id);
-    if (i < 0) return;
-    const tabs = side === 'left' ? s.tabs.slice(i) : s.tabs.slice(0, i + 1);
-    s.set({ tabs, activeTabId: tabs.some((x) => x.id === s.activeTabId) ? s.activeTabId : id });
-  };
   const [editing, setEditing] = useState<string | null>(null);
   const drag = useRef<number | null>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -209,7 +202,8 @@ export function TabBar() {
             <ContextMenu.Root key={t.id}>
               <ContextMenu.Trigger asChild>
                 <div role="tab" aria-selected={on} data-active={on} draggable
-                  onDragStart={() => { drag.current = i; }} onDragOver={(e) => e.preventDefault()}
+                  onDragStart={() => { drag.current = i; }} onDragEnd={() => { drag.current = null; }} onDragOver={(e) => e.preventDefault()}
+                  // Only a tab dragged from this bar moves; a file or text dropped on a tab does not.
                   onDrop={() => { if (drag.current !== null) s.moveTab(drag.current, i); drag.current = null; }}
                   onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); s.closeTab(t.id); } }}
                   onClick={() => s.activate(t.id)} onDoubleClick={() => setEditing(t.id)}
@@ -231,8 +225,11 @@ export function TabBar() {
               </ContextMenu.Trigger>
               <ContextMenu.Portal>
                 <ContextMenu.Content className="z-[90] min-w-[170px] rounded-lg bg-raised p-1 text-xs shadow-pop">
-                  {([['Rename', () => setEditing(t.id)], ['Duplicate', () => s.duplicateTab(t.id)], ['Close', () => s.closeTab(t.id)], ['Close others', () => s.closeOthers(t.id)], ['Close tabs to the left', () => closeSide(t.id, 'left')], ['Close tabs to the right', () => closeSide(t.id, 'right')], ['Close all', () => s.set({ tabs: [], activeTabId: null })]] as [string, () => void][]).map(([l, fn]) => (
-                    <ContextMenu.Item key={l} onSelect={fn} className="flex h-7 cursor-default items-center rounded-md px-2 text-fg outline-none data-[highlighted]:bg-hover">{l}</ContextMenu.Item>
+                  {/* Each acts on this tab (the one right-clicked), through the store, which reads the tabs as they are when chosen. */}
+                  {([['Rename', () => setEditing(t.id)], ['Duplicate', () => s.duplicateTab(t.id)], ['Close', () => s.closeTab(t.id)],
+                    ['Close others', () => s.closeTabs(t.id, 'others'), s.tabs.length < 2], ['Close tabs to the left', () => s.closeTabs(t.id, 'left'), i === 0],
+                    ['Close tabs to the right', () => s.closeTabs(t.id, 'right'), i === s.tabs.length - 1], ['Close all', () => s.closeAll()]] as [string, () => void, boolean?][]).map(([l, fn, off]) => (
+                    <ContextMenu.Item key={l} onSelect={fn} disabled={off} className="flex h-7 cursor-default items-center rounded-md px-2 text-fg outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover">{l}</ContextMenu.Item>
                   ))}
                 </ContextMenu.Content>
               </ContextMenu.Portal>

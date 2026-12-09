@@ -1,6 +1,6 @@
 /**
  * Commands on Devvy's editor tabs and its collection: rename, duplicate and close the other Devvy tabs
- * (the tab's title bar menu), full screen and zen mode, and opening a saved request of the API Client's
+ * but pinned ones (the tab's title bar menu; tabClose.ts), full screen and zen mode, and opening a saved request of the API Client's
  * collection (the API Collections view, Open Collection…).
  */
 import * as vscode from 'vscode';
@@ -8,6 +8,7 @@ import { ToolPanel } from './toolPanel';
 import { StudioPanel } from './panel';
 import { AppHost } from './appHost';
 import { EXIT_ZEN, FULL_SCREEN_CHOICES, OFF, isMode, observed, stepsFrom, toggled, type FullScreenMode, type FullState, type Observed } from './fullScreen';
+import { panelsToClose, type DevvyPanel, type WebviewTab } from './tabClose';
 import { describeRequest, folderName, screenForRequest, type SyncHub } from './sync';
 
 /** The Devvy tab in front: a tool tab or the Studio panel. */
@@ -48,10 +49,15 @@ export function registerTabCommands(context: vscode.ExtensionContext, hub: SyncH
   cmd('devvy.closeOtherTabs', () => {
     const keep = targetPanel();
     if (!keep) return noTab();
-    let closed = 0;
-    for (const t of ToolPanel.all()) if (t.panel !== keep) { t.panel.dispose(); closed++; }
-    if (StudioPanel.current && StudioPanel.current.panel !== keep) { StudioPanel.current.panel.dispose(); closed++; }
-    return closed;
+    const panels: DevvyPanel<vscode.WebviewPanel>[] = [
+      ...ToolPanel.all().map((t) => t.panel), ...(StudioPanel.current ? [StudioPanel.current.panel] : []),
+    ].map((panel) => ({ panel, viewType: panel.viewType, title: panel.title, column: panel.viewColumn }));
+    // Pinned tabs stay open, as with VS Code's own Close Others.
+    const tabs: WebviewTab[] = vscode.window.tabGroups.all.flatMap((g) => g.tabs.flatMap((t) => (t.input instanceof vscode.TabInputWebview
+      ? [{ viewType: t.input.viewType, label: t.label, column: g.viewColumn, pinned: t.isPinned }] : [])));
+    const close = panelsToClose(panels, keep, tabs);
+    for (const p of close) p.dispose();
+    return close.length;
   });
 
   // Full screen (fullScreen.ts): the tab fills the editor area, the screen, or Zen Mode; Exit Full Screen undoes it.

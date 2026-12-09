@@ -168,6 +168,12 @@ interface State {
   openEntry(slug: string, opts?: { newTab?: boolean; via?: string; studio?: string; section?: string }): void;
   closeTab(id: string): void;
   closeOthers(id: string): void;
+  /**
+   * Close the tabs on one side of a tab (in the order shown), or all but it. The active tab stays active
+   * when it is still open; otherwise this tab becomes active. Nothing happens for a tab that is not open.
+   */
+  closeTabs(id: string, which: 'left' | 'right' | 'others'): void;
+  closeAll(): void;
   activate(id: string): void;
   renameTab(id: string, title: string): void;
   duplicateTab(id: string): void;
@@ -281,10 +287,23 @@ export const useStore = create<State>()(
       closeTab(id) {
         const { tabs, activeTabId } = get();
         const i = tabs.findIndex((t) => t.id === id);
+        if (i < 0) return;
         const next = tabs.filter((t) => t.id !== id);
-        set({ tabs: next, activeTabId: activeTabId === id ? (next[i] ?? next[i - 1] ?? null)?.id ?? null : activeTabId });
+        // The next tab takes the place of a closed active tab, or the one before it at the end.
+        set({ tabs: next, activeTabId: activeTabId === id ? (next[i] ?? next[i - 1] ?? null)?.id ?? null : activeTabId, ...(next.length ? {} : { fullscreen: false }) });
       },
-      closeOthers(id) { set({ tabs: get().tabs.filter((t) => t.id === id), activeTabId: id }); },
+      closeOthers(id) { get().closeTabs(id, 'others'); },
+      closeTabs(id, which) {
+        // Read now, not from a component's render: the tabs may have changed since the menu was drawn.
+        const { tabs, activeTabId } = get();
+        const i = tabs.findIndex((t) => t.id === id);
+        if (i < 0) return;
+        const next = which === 'left' ? tabs.slice(i) : which === 'right' ? tabs.slice(0, i + 1) : [tabs[i]];
+        if (next.length === tabs.length) return;
+        set({ tabs: next, activeTabId: next.some((t) => t.id === activeTabId) ? activeTabId : id });
+      },
+      // No tab is left for full screen to show: the next tool opened must not open full screen.
+      closeAll() { set({ tabs: [], activeTabId: null, fullscreen: false }); },
       activate(id) { set({ activeTabId: id }); },
       renameTab(id, title) { set({ tabs: get().tabs.map((t) => (t.id === id ? { ...t, title: title.trim() || undefined } : t)) }); },
       duplicateTab(id) {
