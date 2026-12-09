@@ -69,7 +69,7 @@ const EXTRA: Record<string, FunctionId[]> = {
   'csv-grid': ['office'], 'data-compare': ['qa', 'backend'], 'data-generator': ['qa', 'backend'], 'json-compare': ['qa'], 'smart-json-diff': ['qa'],
   'yaml-xml': ['devops'], 'data-statistics': ['business'], 'csv-tools': ['office'], 'database-studio': ['backend', 'devops'],
   // developer
-  'ai-assistant': ['writing'], cheatsheets: ['devops'], 'diff-tool': ['qa'], encoders: ['security'], 'git-helpers': ['devops'],
+  cheatsheets: ['devops'], 'diff-tool': ['qa'], encoders: ['security'], 'git-helpers': ['devops'],
   'id-generators': ['qa'], 'mock-data': ['data'], 'regex-studio': ['qa', 'data'], 'semver-tools': ['devops'], 'timestamp-tools': ['data', 'devops'],
   // api
   'ui-recorder': ['frontend'],
@@ -90,12 +90,12 @@ const EXTRA: Record<string, FunctionId[]> = {
   // pdf
   'pdf-form-filler': ['business'], 'pdf-security': ['security'], 'pdf-form-data': ['data'], 'pdf-ocr-tools': ['data'], 'pdf-workspace': ['business'],
   // security
-  hashing: ['backend'], 'jwt-tools': ['backend', 'qa'], 'jwt-inspect': ['backend', 'qa'], 'key-generators': ['devops', 'backend'],
+  hashing: ['backend'], 'jwt-tools': ['backend', 'qa'], 'key-generators': ['devops', 'backend'],
   'photo-metadata': ['design'], 'ssl-cert-generator': ['devops'],
   // text
   'clean-replace': ['data'], 'text-extractors': ['data'], 'latex-studio': ['office'], 'line-tools': ['data', 'backend'],
   'lorem-ipsum': ['frontend', 'design'], 'markdown-studio': ['office'], 'markdown-visualizer': ['frontend'], 'mermaid-studio': ['backend'],
-  'text-compare': ['qa'], 'text-from-files': ['office'],
+  'text-from-files': ['office'],
   // utilities
   'currency-tools': ['business'], 'everyday-money': ['business'], 'loans-interest': ['business'], 'percent-ratio': ['business', 'data'],
   'maths-tools': ['data'], 'dates-time': ['business'], codes: ['business'], 'repayment-calculator': ['business'], calculator: ['data'],

@@ -35,7 +35,7 @@ const viewDir = has('webview') ? path.resolve(arg('webview')) : null;
 const engine = has('engine');
 
 export const TOOLS = [
-  ['json-tools', 'JSON Formatter'], ['text-compare', 'Text Diff'], ['csv-grid', 'CSV Studio'],
+  ['json-tools', 'JSON Formatter'], ['diff-tool', 'Diff'], ['csv-grid', 'CSV Studio'],
   ['sheet-vue', 'SheetVue'], ['excel-viewer', 'Excel Viewer'], ['pdf-workspace', 'PDF Studio'],
   ['word-viewer', 'Word Viewer'], ['rest-api-tester', 'API Client'], ['grpc-tester', 'gRPC Tester'],
   ['regex-studio', 'Regex'], ['image-compressor', 'Image Compressor'],

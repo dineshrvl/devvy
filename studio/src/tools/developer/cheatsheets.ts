@@ -3,6 +3,8 @@ import { CHEATSHEETS, OLD_REFERENCE, cheatAliasId } from './_cheatsheetMeta';
 
 export default defineTool({
   id: 'cheatsheets', name: 'Cheatsheets', category: 'developer', icon: 'BookOpen',
+  // Go, Rust and Java examples run on the engine; everything else runs here.
+  usesBackendWhenAvailable: true,
   description: 'Short, current cheat sheets for 46 languages, tools and formats: Git, Docker, kubectl, SQL, Python, regex, curl, openssl and more. Search every sheet at once, copy any example, and run the safe ones (JavaScript, TypeScript, Python, SQL, regex, jq, JSON, YAML, cron, HTML, CSS, Markdown) right in the browser.',
   help: {
     summary: 'A cheat sheet is a page of the commands and syntax you look up most often. Pick a technology on the left, or search all sheets at once for a task such as "undo commit", "port forward" or "group by".',

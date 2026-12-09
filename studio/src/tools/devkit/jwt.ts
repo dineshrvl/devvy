@@ -1,5 +1,6 @@
 import { defineTool, Idle } from '~/core/types';
 import { fromBase64 } from './_random';
+import { jwtInspectMode } from '~/tools/security/jwt';
 
 export interface DecodedJwt { header: Record<string, any>; payload: Record<string, any>; signature: string; signingInput: string }
 
@@ -138,8 +139,8 @@ const ALG_CHOICES = ['HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'PS25
 
 export default defineTool({
   id: 'jwt-tools', name: 'JWT', category: 'security', icon: 'KeyRound',
-  description: 'Decode, check and sign JSON Web Tokens on this device. Signatures are checked with a shared secret, a PEM key or certificate, a JWK, or a JWKS key set; HS, RS, PS, ES and EdDSA algorithms are supported.',
-  keywords: ['json web token', 'bearer', 'jws'],
+  description: 'Decode, check, review and sign JSON Web Tokens on this device. The security review flags expired, unsigned and weakly signed tokens. Signatures are checked with a shared secret, a PEM key or certificate, a JWK, or a JWKS key set; HS, RS, PS, ES and EdDSA algorithms are supported.',
+  keywords: ['json web token', 'bearer', 'jws', 'jwt inspector', 'jwt security'],
   modes: [
     { id: 'jwt-decoder', name: 'Decode',
       help: {
@@ -192,6 +193,7 @@ export default defineTool({
           { title: 'Signature', output: { kind: 'kv', rows: [{ label: 'Base64URL', value: d.signature || '(empty)' }, { label: 'Hex', value: d.signature ? Array.from(fromBase64(d.signature), (x) => x.toString(16).padStart(2, '0')).join('') : '' }, { label: 'Signed text', value: d.signingInput }] } },
         ] };
       } },
+    jwtInspectMode,
     { id: 'jwt-generator', name: 'Sign',
       help: {
         summary: 'Creates a signed JWT (JSON Web Token) from a JSON payload, for testing an API or a login flow.',

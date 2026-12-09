@@ -12,7 +12,7 @@ import {
   newConnection, parseConnectionsImport, parseHeadersJson, secretState,
 } from '@/devops/core';
 
-const SCREEN_OF = { llm: 'ai-assistant', git: 'code-compare', kafka: 'kafka-topic-viewer', filebeat: 'filebeat-viewer', vector: 'vector-viewer', datasource: 'data-compare', execution: 'code-executor', s3: 's3-visualizer' };
+const SCREEN_OF = { llm: 'openapi-to-tests', git: 'code-compare', kafka: 'kafka-topic-viewer', filebeat: 'filebeat-viewer', vector: 'vector-viewer', datasource: 'data-compare', execution: 'code-executor', s3: 's3-visualizer' };
 
 /** Run the read-only check for a connection. Resolves {{variables}} first. */
 async function runTest(cat, item) {

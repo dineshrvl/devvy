@@ -6,7 +6,8 @@ import gen, {
   randomBytes, randomInt, strength, SYMBOLS, toBase64, toBase64Url, toHex, UPPER,
 } from './generators';
 import { WORDS } from './_words';
-import jwtTool, { b64urlBytes, findWeakSecret, humanTime, inspectJwt, relative, SAMPLE_JWT, verifyHmac } from './jwt';
+import jwtTool from '../devkit/jwt';
+import { b64urlBytes, findWeakSecret, humanTime, inspectJwt, relative, SAMPLE_JWT, verifyHmac } from './jwt';
 import exifTool, { dms, editPolicy, exifDate, exposure, flattenTags, formatValue, gpsOf, mapLink, readMetadata, removalReport, summarise } from './exif';
 import { cleanImage, crc32, detectFormat, dropGroups, editExif, exifBytes, exifOrientation, listBlocks, orientationOnly, parseExif, pngChunk, scanJpeg, serializeExif } from './_strip';
 

@@ -1,4 +1,4 @@
-import { defineTool, type KvRow } from '~/core/types';
+import type { KvRow, Mode } from '~/core/types';
 import { text } from '~/tools/_shared/files';
 
 /** Split a phrase or identifier into words: "parseHTTPResponse_v2" gives parse, HTTP, Response, v2. */
@@ -44,12 +44,8 @@ export function convertCase(s: string, to: keyof typeof CASES): string {
   return PER_LINE.has(to) ? s.split('\n').map((l) => c.fn(l)).join('\n') : c.fn(s);
 }
 
-export default defineTool({
-  id: 'case-converter', name: 'Case Converter', category: 'text', icon: 'CaseSensitive',
-  description: 'See your text in every case at once: upper, lower, title, sentence, camelCase, snake_case, kebab-case and more.',
-  keywords: ['uppercase', 'lowercase', 'camel case', 'snake case', 'kebab case', 'pascal case', 'title case', 'capitalise'],
-  modes: [
-    { id: 'case-converter', name: 'All cases',
+/** Every case at once. A mode of Code Case Converter (developer/case-converter.ts); the former Case Converter screen's id is this mode's id. */
+export const allCasesMode: Mode = { id: 'case-converter', name: 'All cases',
       inputs: [{ id: 'src', kind: 'code', label: 'Text', sample: 'the quick brown fox. it jumps over parseHTTPResponse_v2!' }],
       description: 'Hover a row to copy it. Identifier cases such as camelCase are applied to each line separately.',
       help: {
@@ -61,6 +57,4 @@ export default defineTool({
           'Title Case keeps short joining words such as "a", "of" and "the" in lower case, except at the start of the text or after a full stop, question mark, exclamation mark or colon.',
           'Title Case, Sentence case and Every Word Capitalised first turn everything to lower case, so names and abbreviations such as "NASA" lose their capitals. Sentence case restores only the word "I".',
         ] },
-      run: (ctx) => { const s = text(ctx); return { kind: 'kv', rows: Object.entries(CASES).map(([k, c]): KvRow => ({ label: c.name, hint: c.hint, value: convertCase(s, k) })) }; } },
-  ],
-});
+      run: (ctx) => { const s = text(ctx); return { kind: 'kv', rows: Object.entries(CASES).map(([k, c]): KvRow => ({ label: c.name, hint: c.hint, value: convertCase(s, k) })) }; } };

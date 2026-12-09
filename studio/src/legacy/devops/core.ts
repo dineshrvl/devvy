@@ -600,8 +600,8 @@ const TOKEN: ConnField = { id: 'token', label: 'Token', kind: 'secret', placehol
 
 /** Every connection type. Keys and field ids are the ones devvy v1 wrote, so stored connections keep working. */
 export const CONNECTION_CATEGORIES: ConnCategory[] = [
-  { id: 'llm', name: 'LLM provider', key: 'llm_config', icon: 'Sparkles', single: true, usedBy: 'AI Assistant, OpenAPI to Test Cases',
-    about: 'The model the AI screens call.', fields: [] },
+  { id: 'llm', name: 'LLM provider', key: 'llm_config', icon: 'Sparkles', single: true, usedBy: 'OpenAPI to Test Cases, the AI prompt step in Workflows',
+    about: 'The model that OpenAPI to Test Cases and the AI prompt step in Workflows call.', fields: [] },
   { id: 'git', name: 'Git repositories', key: 'git_repositories', icon: 'GitBranch', usedBy: 'Code Compare',
     about: 'Repositories from which Code Compare can fetch one file at two branches, tags or commits. The name is the repository name.',
     fields: [

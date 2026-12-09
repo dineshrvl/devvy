@@ -9,12 +9,13 @@ describe('screen names', () => {
     expect(twice).toEqual([]);
   });
 
-  // #38: the Developer one was renamed; its id, its modes and the old name still lead to it.
-  it('keeps the renamed Code Case Converter reachable by its id, modes and old name', () => {
-    expect(findEntry('case-tools')?.tool.name).toBe('Code Case Converter');
-    expect(findEntry('case-converter')?.tool.name).toBe('Case Converter');
+  // #38, then the tool audit: the two case converters are one screen; both ids and every mode still lead to it.
+  it('keeps both former case converters reachable by their ids and modes', () => {
+    expect(findEntry('case-tools')?.tool.name).toBe('Case Converter');
+    expect(findEntry('case-converter')?.tool.id).toBe('case-tools');
+    expect(findEntry('case-converter')?.mode?.name).toBe('All cases');
     for (const slug of ['camel-case', 'snake-case', 'kebab-case', 'slug-generator']) expect(findEntry(slug)?.tool.id).toBe('case-tools');
-    const found = searchEntries('case converter').map((e) => e.tool.id);
+    const found = searchEntries('case converter').map((e) => e.slug);
     expect(found).toContain('case-tools');
     expect(found).toContain('case-converter');
   });

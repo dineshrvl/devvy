@@ -4,6 +4,7 @@ import { allTools, findEntry } from '~/core/registry';
 import { runMode } from '~/core/runner';
 import { api } from '~/platform/api';
 import type { Output } from '~/core/types';
+import { CHEATSHEETS, cheatAliasId } from '../developer/_cheatsheetMeta';
 
 const PACK = (partition as Record<string, string[]>)['developer-b'];
 const mine = () => allTools().filter((t) => (t.modes ?? []).some((m) => PACK.includes(m.id)) || (t.aliases ?? []).some((a) => PACK.includes(a.id)));
@@ -27,8 +28,12 @@ it('uses each slug once, and screen ids do not collide with catalogue slugs', ()
   // 'bcrypt-hash' and 'argon2-hash' are newer modes of Hashing, added after the partition, as are the
   // VLSM, CIDR list and EUI-64 modes of Network Calculators.
   const EXTRAS = ['bcrypt-hash', 'argon2-hash', 'vlsm-planner', 'cidr-aggregate', 'cidr-exclude', 'cidr-overlap-check', 'cidr-lookup',
-    'ipv6-eui64', 'ip-address-list', 'react-playground', 'api-client'];
-  expect(seen.filter((s) => !PACK.includes(s))).toEqual(EXTRAS);
+    'ipv6-eui64', 'ip-address-list', 'react-playground', 'api-client',
+    // Developer Reference became Cheatsheets: its id and a search entry per sheet.
+    'dev-reference', ...CHEATSHEETS.map((m) => cheatAliasId(m.id)),
+    // The JWT Inspector screen became a mode of JWT.
+    'jwt-inspect'];
+  expect(seen.filter((s) => !PACK.includes(s)).sort()).toEqual([...EXTRAS].sort());
   expect(seen.length).toBe(PACK.length + EXTRAS.length);
 });
 
