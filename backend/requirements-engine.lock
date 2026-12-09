@@ -29,6 +29,7 @@ asn1crypto==1.5.1
     #   oscrypto
     #   pyhanko
     #   pyhanko-certvalidator
+    #   scramp
 attrs==26.1.0
     # via aiohttp
 bcrypt==4.1.3
@@ -66,7 +67,9 @@ cryptography==51.0.1
     #   pyhanko-certvalidator
     #   secretstorage
 dnspython==2.9.2
-    # via email-validator
+    # via
+    #   email-validator
+    #   pymongo
 docker==7.2.0
     # via -r requirements-engine.txt
 email-validator==2.4.0
@@ -164,16 +167,18 @@ paramiko==5.1.0
     # via -r requirements-engine.txt
 pefile==2023.2.7 ; sys_platform == 'win32'
     # via pyinstaller
+pg8000==1.31.8
+    # via -r requirements-engine.txt
+pi-heif==1.4.0
+    # via -r requirements-engine.txt
 pikepdf==10.18.4
     # via -r requirements-engine.txt
 pillow==13.0.0
     # via
     #   -r requirements-engine.txt
-    #   pikepdf
     #   pi-heif
+    #   pikepdf
     #   python-pptx
-pi-heif==1.4.0
-    # via -r requirements-engine.txt
 propcache==0.5.4
     # via
     #   aiohttp
@@ -203,6 +208,10 @@ pyinstaller==6.16.0
     # via -r requirements-build.txt
 pyinstaller-hooks-contrib==2026.10
     # via pyinstaller
+pymongo==4.20.2
+    # via -r requirements-engine.txt
+pymysql==1.2.4
+    # via -r requirements-engine.txt
 pynacl==1.6.2
     # via paramiko
 pyoxipng==9.1.1
@@ -213,6 +222,7 @@ python-dateutil==2.9.0.post0
     # via
     #   botocore
     #   croniter
+    #   pg8000
 python-docx==1.2.0
     # via -r requirements-engine.txt
 python-dotenv==1.2.4
@@ -229,6 +239,8 @@ pywin32-ctypes==0.2.3 ; sys_platform == 'win32'
     #   pyinstaller
 razorpay==2.0.1
     # via -r requirements-engine.txt
+redis==8.2.0
+    # via -r requirements-engine.txt
 requests==2.34.2
     # via
     #   -r requirements-engine.txt
@@ -241,6 +253,8 @@ rich==15.0.0
     # via typer
 s3transfer==0.19.3
     # via boto3
+scramp==1.5.0
+    # via pg8000
 secretstorage==3.5.0 ; sys_platform == 'linux'
     # via keyring
 setuptools==84.2.1
