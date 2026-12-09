@@ -20,6 +20,7 @@ import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from '~/shell/HostedGate';
 import { ReportButton } from '~/components/ReportButton';
 import { noteToolUse } from '~/platform/usage';
+import { releaseTab, useHeld } from '~/platform/shareHold';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 
@@ -61,7 +62,9 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
 
   const textSize = codeInputs.reduce((n, i) => n + (input[i.id]?.length ?? 0), 0);
   const liveMode = mode.live ?? mode.runsOn !== 'backend';
-  const live = liveMode && textSize <= LIVE_LIMIT;
+  // Opened from a share link (platform/shareReceive.ts): nothing runs until the user presses Run.
+  const held = useHeld(tab.id);
+  const live = liveMode && !held && textSize <= LIVE_LIMIT;
 
   const [result, setResult] = useState<RunResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,13 +80,14 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
     abort.current = ac;
     const my = ++seq.current;
     setBusy(true);
+    releaseTab(tab.id);
     const r = await runMode(mode, { input, opt, files }, vars, api, ac.signal);
     if (my !== seq.current) return;
     setBusy(false);
     setResult(r);
     // The first run that gives a result counts as one use of the tool in this tab (opt-in usage counts, platform/usage.ts).
     if (!counted.current && !r.error && r.idle === undefined && r.output !== undefined) { counted.current = true; noteToolUse(tool.id); }
-  }, [mode, input, opt, files, vars, tool.id]);
+  }, [mode, input, opt, files, vars, tool.id, tab.id]);
 
   // Live modes re-run shortly after any change. Manual modes clear stale output on mode switch only.
   const runRef = useRef(run);
@@ -196,6 +200,15 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
 
   return (
     <ToolFrame tool={tool} favSlug={modes.length > 1 ? mode.id : tool.id} mode={mode} active={active} onPickMode={(id) => store.setMode(tab.id, id)}
+      shareResult={() => ({
+        slug: mode.id, output: result?.output, hasFiles: fileInputs.length > 0,
+        input: Object.fromEntries(codeInputs.map((i) => [i.id, input[i.id] ?? '']).filter(([, v]) => v)),
+        // Only options the user set, never secret ones (keys, passwords, tokens).
+        opt: Object.fromEntries(Object.entries(saved?.opt ?? {}).filter(([k, v]) => {
+          const spec = mode.options?.find((o) => o.id === k);
+          return spec && !(spec.kind === 'text' && spec.secret) && ['string', 'number', 'boolean'].includes(typeof v);
+        })),
+      })}
       middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
       actions={<>
         {mode.runsOn === 'backend' && (gated ? <Badge tone="accent">Desktop app</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
@@ -203,6 +216,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         {!live && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
       </>}>
       <div className="flex h-full min-h-0 flex-col">
+      {held && <div role="status" className="shrink-0 border-b border-line bg-info/[0.08] px-3 py-1.5 text-xs text-fg">Opened from a share link. Check the input, then press <b>Run</b>: nothing runs until you do.</div>}
       {mode.description && <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
       <div className="min-h-0 flex-1">
         <PanelGroup direction="horizontal" autoSaveId={hasInputs ? (hasOptions ? 'wb-3' : 'wb-2') : 'wb-form'}>

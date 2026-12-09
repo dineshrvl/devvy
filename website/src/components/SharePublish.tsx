@@ -3,14 +3,14 @@ import { TeamsWaitlist } from './TeamsWaitlist';
 import { cn } from './ui';
 
 /**
- * "Share and publish" on /features/, with the mobile apps teaser. None of this has shipped yet: every
- * item says "coming soon". The architecture and what the site may claim: docs/design/publish-and-mobile.md.
+ * "Share and publish" on /features/, with the mobile apps teaser. Share links (L0) have shipped; the
+ * rest says "coming soon". The architecture and what the site may claim: docs/design/publish-and-mobile.md.
  */
 const TIERS: { icon: typeof Link2; plan: string; title: string; items: string[]; highlight?: boolean }[] = [
   {
     icon: Link2, plan: 'Free', title: 'Share without uploading',
     items: [
-      'Share links: the tool and your input travel inside the link, nothing is stored on our servers',
+      'Share links, available now: the tool and your input travel inside the link, nothing is stored on our servers',
       'Small end-to-end encrypted links for files: encrypted on your device, the key stays in the link, we keep only data we cannot read, for up to 7 days',
       'Build docs sites, mock API sites, dashboards and forms, and save them as a folder or zip',
       'Every tool, offline and unlimited, as today',
@@ -48,7 +48,7 @@ export function SharePublishPanel() {
           Tools run on your computer and work offline; your files and data never leave it unless you choose to share or publish.
           When you do, links carry the data themselves or are encrypted before they leave your device, and publishing goes to hosting you own.
         </p>
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-0.5 text-2xs font-semibold text-warn">Coming soon: none of this is available yet</p>
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-0.5 text-2xs font-semibold text-warn">Share links are available now; the rest is coming soon</p>
       </div>
       <ul className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
         {TIERS.map(({ icon: I, plan, title, items, highlight }) => (

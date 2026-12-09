@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import { findEntry, isListed, type Entry } from '~/core/registry';
 import { CATEGORIES } from '~/core/types';
@@ -30,6 +30,17 @@ export function Logo({ size = 22 }: { size?: number }) {
   );
 }
 
+const ShareDialog = lazy(() => import('~/components/ShareDialog'));
+
+/** Share Devvy (a link to the website, or your team's page): the dialog loads on the first click. */
+function ShareDevvy() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <IconButton label="Share Devvy" icon="Share2" onClick={() => setOpen(true)} />
+    {open && <Suspense fallback={null}><ShareDialog open={open} onOpenChange={setOpen} initial="devvy" /></Suspense>}
+  </>;
+}
+
 export function TopBar() {
   const s = useStore();
   const licence = useLicence((x) => x.status);
@@ -54,6 +65,7 @@ export function TopBar() {
         <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
         <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} />
         <IconButton label="Settings" icon="Settings" onClick={() => s.set({ settingsOpen: true })} />
+        <ShareDevvy />
         <AccountButton />
       </div>
     </div>

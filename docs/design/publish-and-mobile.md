@@ -1,8 +1,8 @@
 # Design: sharing, publishing, Devvy Cloud and mobile apps
 
 Status: **approved direction, not built** (December 2026). This document is the architecture; the
-features are built in later changes. The one exception is level 0 (link-only shares), which is
-being built in a parallel change (`app.thedevvy.com/open#d=...`).
+features are built in later changes. The one exception is level 0 (link-only shares), which has
+shipped (`app.thedevvy.com/open#d=...`, section 2).
 
 Positioning, unchanged by anything here:
 
@@ -45,13 +45,14 @@ server.** L3 does, which is why it is a different product that people choose exp
 
 ## 2. L0: link-only shares
 
-Being built in a parallel task; recorded here so the levels fit together.
+Shipped: `studio/src/platform/shareLink.ts` (pack, unpack), `shareReceive.ts` (opening), `components/ShareDialog.tsx`.
 
 - **Format:** `https://app.thedevvy.com/open#d=<payload>` where the payload is
-  `base64url(deflate(JSON {v, tool, mode, inputs, options}))`. The fragment is never sent in an
+  `base64url(deflate(JSON {v: 1, t: mode slug, i: text inputs, o: options}))` (short keys: every byte
+  counts in a URL). The fragment is never sent in an
   HTTP request, so neither the static host nor Devvy's analytics sees it.
 - **Size:** practical URL limits (chat apps, email clients, QR codes) put the useful ceiling at
-  roughly 8 KB of fragment; anything larger is offered as an L1 link instead, with the reason shown.
+  roughly 8 KB of link; anything larger is offered as Save as file for now (an L1 link once it exists), with the reason shown.
 - **Opening:** the app decodes, shows a "Shared with you: review before running" banner, and fills
   the tool. Nothing runs on its own: a shared HTTP request, workflow or script is shown, not sent.
 - **No secrets:** secret variables and `{{env.*}}` values are never included; the share dialog lists
