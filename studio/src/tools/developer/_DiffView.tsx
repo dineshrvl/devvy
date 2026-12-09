@@ -344,7 +344,7 @@ export default function DiffView({ entry }: ToolViewProps) {
           <Switch checked={moved} onChange={setMoved} />Moved lines
         </label>
         </>}
-        {layout !== 'merge' && <div className="ml-auto flex items-center gap-1">
+        {layout !== 'merge' && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
           {busy && <Badge>Comparing</Badge>}
           {moved && moves.list.length > 0 && <Badge tone="info">{moves.list.length} moved {moves.list.length === 1 ? 'block' : 'blocks'}</Badge>}
           {stats && !prepared.error && (stats.identical
