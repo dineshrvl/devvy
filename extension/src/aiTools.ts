@@ -20,6 +20,7 @@
  * open tabs: they are MCP tools, and the engine hands them to the extension (aiHost.ts).
  */
 import * as fs from 'node:fs';
+import { writeSetting } from './safeSettings';
 import * as vscode from 'vscode';
 import {
   NotPlainJson, OPT_IN_TOOLS, WRITE_AREAS, apply, clampInlineKB, entryFor, launcherPath, plan, preview, targets, undo, writeAiSettings, writeLauncher,
@@ -289,8 +290,7 @@ export class AiTools implements vscode.Disposable {
       placeHolder: "Ticked means allowed. Every change can be undone (Devvy: Undo the AI's Last Change); deletes ask first.",
     });
     if (!picks) return;
-    const c = vscode.workspace.getConfiguration('devvy.ai');
-    await c.update('write', picks.filter((x) => x.area).map((x) => x.area), vscode.ConfigurationTarget.Global);
-    await c.update('allowedTools', picks.filter((x) => x.tool).map((x) => x.tool), vscode.ConfigurationTarget.Global);
+    await writeSetting('devvy.ai', 'write', picks.filter((x) => x.area).map((x) => x.area));
+    await writeSetting('devvy.ai', 'allowedTools', picks.filter((x) => x.tool).map((x) => x.tool));
   }
 }

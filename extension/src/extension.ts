@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { flushPendingSettings, initSafeSettings, readSetting, writeSetting } from './safeSettings';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { dataDir } from './engineUtil';
@@ -100,16 +101,16 @@ export function activate(context: vscode.ExtensionContext) {
     async deserializeWebviewPanel(panel, state) { await engine.whenDiscovered(); ToolPanel.revive(panel, context, state); },
   }));
   const tree = new ToolsTree(context);
-  tree.setGroupBy(vscode.workspace.getConfiguration('devvy').get('tools.groupBy'));
+  initSafeSettings(context.globalState);
+  void flushPendingSettings();
+  tree.setGroupBy(readSetting('devvy', 'tools.groupBy'));
   // My team and My industry: the settings, the tree's pinned section, and the app in every Devvy tab (myTeam.ts).
   const readMyTeam = (): MyTeam => {
-    const c = vscode.workspace.getConfiguration('devvy');
-    return cleanMyTeam({ team: c.get('myTeam'), industry: c.get('myIndustry') }, tree.audienceList);
+    return cleanMyTeam({ team: readSetting('devvy', 'myTeam'), industry: readSetting('devvy', 'myIndustry') }, tree.audienceList);
   };
   const writeMyTeam = async (v: MyTeam) => {
-    const c = vscode.workspace.getConfiguration('devvy');
-    if ((c.get('myTeam') || null) !== v.team) await c.update('myTeam', v.team ?? '', vscode.ConfigurationTarget.Global);
-    if ((c.get('myIndustry') || null) !== v.industry) await c.update('myIndustry', v.industry ?? '', vscode.ConfigurationTarget.Global);
+    if ((readSetting('devvy', 'myTeam') || null) !== v.team) await writeSetting('devvy', 'myTeam', v.team ?? '');
+    if ((readSetting('devvy', 'myIndustry') || null) !== v.industry) await writeSetting('devvy', 'myIndustry', v.industry ?? '');
     tree.setMyTeam(v);
   };
   tree.setMyTeam(readMyTeam());
@@ -200,7 +201,7 @@ export function activate(context: vscode.ExtensionContext) {
       pick = (await vscode.window.showQuickPick(items, { title: 'Group the Devvy tools by' }))?.id;
     }
     if (!pick) return;
-    await vscode.workspace.getConfiguration('devvy').update('tools.groupBy', cleanGroupBy(pick), vscode.ConfigurationTarget.Global);
+    await writeSetting('devvy', 'tools.groupBy', cleanGroupBy(pick));
     tree.setGroupBy(pick);
   });
   // Devvy: Choose My Team…: a team, then optionally an industry; or clear them.
@@ -310,7 +311,7 @@ export function activate(context: vscode.ExtensionContext) {
     else if (e.affectsConfiguration('devvy.checkBackend')) backend.start();
     // Open views follow devvy.theme at once (studio/src/platform/host.ts).
     if (e.affectsConfiguration('devvy.theme')) AppHost.broadcast({ type: 'theme', setting: settings().theme });
-    if (e.affectsConfiguration('devvy.tools.groupBy')) tree.setGroupBy(vscode.workspace.getConfiguration('devvy').get('tools.groupBy'));
+    if (e.affectsConfiguration('devvy.tools.groupBy')) tree.setGroupBy(readSetting('devvy', 'tools.groupBy'));
     if (e.affectsConfiguration('devvy.myTeam') || e.affectsConfiguration('devvy.myIndustry')) {
       const v = readMyTeam();
       tree.setMyTeam(v);
