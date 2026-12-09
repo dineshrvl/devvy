@@ -302,8 +302,11 @@ export async function renderLatex(input: string): Promise<Rendered> {
     // latex.js reports every package it does not know on the console; that is expected here.
     console.error = (...a: unknown[]) => { if (!/error loading package/.test(String(a[0]))) quiet(...a); };
     const gen = parse(source, { generator: new HtmlGenerator({ hyphenate: false }) }) as any;
-    const doc: Document = gen.htmlDocument();
-    doc.querySelectorAll('script,link').forEach((n) => n.remove());
+    // gen.htmlDocument() without its <base> and the stylesheet links it adds: a <base> is refused where the page's
+    // policy limits base-uri (the editor extension's webview), and only the body and the root's lengths are used.
+    const doc: Document = document.implementation.createHTMLDocument(gen.documentTitle);
+    doc.body.appendChild(gen.domFragment());
+    gen.applyLengthsAndGeometryToDom(doc.documentElement);
     return { ok: true, body: doc.body.innerHTML, rootStyle: doc.documentElement.getAttribute('style') ?? '', title: doc.title || '',
       prepared, documentClass: /\\documentclass(?:\[[^\]]*\])?\{(book|report)\}/.exec(source)?.[1] ?? 'article' };
   } catch (e: any) {
