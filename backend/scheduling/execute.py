@@ -28,7 +28,8 @@ _node_cache: Dict[str, Any] = {}
 
 
 def _here() -> Path:
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    """backend/ from a checkout; devvy-engine/app/ in the packaged engine (runner.mjs is next to it)."""
+    return Path(__file__).resolve().parent.parent
 
 
 def node_version(path: str) -> Optional[Tuple[int, str]]:

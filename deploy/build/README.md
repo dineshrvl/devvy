@@ -3,7 +3,7 @@
 | Where | How | Builds | Time |
 |---|---|---|---|
 | GitHub's machines (main way) | Actions → **Desktop** → Run workflow | Windows .exe, macOS .dmg (Apple Silicon and Intel), Linux .deb, engine zips, .vsix, all in parallel | about 25 min the first time, then about 10 |
-| The VM (fallback) | Actions → **Desktop (VM)** → Run workflow | Windows .exe (cross-compiled, engine under Wine), Linux .deb, engine zips, .vsix | about 60 min if the backend changed, about 20 if not |
+| The VM (fallback) | Actions → **Desktop (VM)** → Run workflow | Windows .exe (cross-compiled, engine under Wine), Linux .deb, engine zips, .vsix | about 10–12 min; about 45 when the engine base is rebuilt (a new package or a new import in the backend) |
 | A Mac (for testing) | `deploy/build/build-mac.sh` | macOS .dmg for that Mac | 10–20 min |
 
 GitHub's machines are free for this public repository, but they refuse every job while the
@@ -29,5 +29,9 @@ To upgrade something, change the pin, run **Desktop** without "publish", install
 
 - The engine (Python + PyInstaller, the slow part) is reused while its inputs are unchanged: most
   builds change only the app. Its inputs are the backend code it bundles and the lock file.
+  On the VM the engine is two layers (docs/engine.md, "Layers"): the base is rebuilt only when the
+  package list or the modules the backend imports change; backend code is copied in as the app layer.
+- On the VM the web app is built once for both apps and the steps run in two lanes; `desktop.sh`
+  prints the time of each step at the end.
 - pip, npm and Rust downloads and compiles are cached between runs.
 - Each platform builds on its own machine at the same time, natively (no Wine).
