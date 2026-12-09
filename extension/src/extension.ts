@@ -23,8 +23,11 @@ import { SyncHub } from './sync';
 import { CollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
 import { treeView } from './views';
+import { Welcome } from './welcome';
 
 export function activate(context: vscode.ExtensionContext) {
+  // Before anything writes to it: an empty global state means a fresh install (welcome.ts).
+  const welcome = new Welcome(context, context.globalState.keys());
   setCoreRoot(context.extensionPath);
   // Favourites and recent tools outlive a reinstall: put back from the data folder if VS Code's state is empty.
   void keepExtensionState(context, [FAVORITES_KEY, RECENT_OPENED_KEY, 'devvy.recentTools', 'devvy.lastTool']).catch(() => undefined);
@@ -53,6 +56,8 @@ export function activate(context: vscode.ExtensionContext) {
   // editors are left alone, since reloading would drop unsaved edits; they use the engine from
   // the next time they are opened.
   context.subscriptions.push(engine.onDidChange((conn) => {
+    // Ticks the walkthrough's engine step.
+    void vscode.commands.executeCommand('setContext', 'devvy.engineReady', !!conn);
     for (const host of [StudioPanel.current?.host, ...ToolPanel.all().map((t) => t.host)]) if (conn && host?.stale(conn)) host.reload();
     void backend.check();
   }));
@@ -67,7 +72,11 @@ export function activate(context: vscode.ExtensionContext) {
   const tree = new ToolsTree(context);
   // Tool access by role: the app sends the active role's rule; the tree, Open Tool and Run on Selection follow it (access.ts).
   AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
-  ToolPanel.onDidOpen = (key) => { void tree.opened(key); };
+  ToolPanel.onDidOpen = (key) => { void tree.opened(key); welcome.noteUse(); };
+  // Ticks the walkthrough's favourite step (a star in a tool's header counts too).
+  const hasFavorites = () => void vscode.commands.executeCommand('setContext', 'devvy.hasFavorites', tree.favorites.length > 0);
+  hasFavorites();
+  context.subscriptions.push(tree.onDidChangeTreeData(hasFavorites));
   context.subscriptions.push(treeView('devvy.tools', { treeDataProvider: tree, showCollapseAll: true }));
   // Favourites and the API Client's collection, in step between the sidebar and every Devvy tab (sync.ts).
   const hub = new SyncHub(context.globalState, (msg, except) => AppHost.broadcast(msg, except));
@@ -105,7 +114,12 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.open', (arg?: unknown) => openTool(arg));
   cmd('devvy.searchTools', () => openTool(undefined));
   cmd('devvy.openToolToSide', (arg?: unknown) => openTool(arg, true));
-  cmd('devvy.addFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, true) : undefined; });
+  cmd('devvy.addFavorite', async (arg?: unknown) => {
+    // No tool given (the walkthrough's button): pick one.
+    if (arg === undefined) { const picked = await pickTool(tree); arg = picked?.slug; }
+    const t = treeTool(arg);
+    return t ? tree.setFavorite(t, true) : undefined;
+  });
   cmd('devvy.removeFavorite', (arg?: unknown) => { const t = treeTool(arg); return t ? tree.setFavorite(t, false, treeSlug(arg)) : undefined; });
   cmd('devvy.clearRecent', () => tree.clearRecent());
   cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
@@ -114,7 +128,9 @@ export function activate(context: vscode.ExtensionContext) {
   cmd('devvy.openMyTools', () => ToolPanel.open(context, '@settings/tools'));
   cmd('devvy.openToolAccess', () => ToolPanel.open(context, '@settings/access'));
 
-  cmd('devvy.runOnSelection', (arg?: unknown) => runOnSelection(context, typeof arg === 'string' ? arg : treeSlug(arg)));
+  cmd('devvy.runOnSelection', (arg?: unknown) => { welcome.noteUse(); return runOnSelection(context, typeof arg === 'string' ? arg : treeSlug(arg)); });
+  cmd('devvy.getStarted', () => welcome.openWalkthrough());
+  cmd('devvy.whatsNew', () => welcome.showAll());
   cmd('devvy.runLast', () => runLast(context));
   cmd('devvy.openSelectionInStudio', () => openSelectionInStudio(context));
   cmd('devvy.backendStatus', () => backend.explain());
@@ -178,6 +194,7 @@ export function activate(context: vscode.ExtensionContext) {
   }));
 
   void vscode.commands.executeCommand('setContext', 'devvy.hasLastTool', !!context.globalState.get('devvy.lastTool'));
+  welcome.start();
   // The extension's API: used by its integration tests (test/vscode), not a public contract.
   return {
     editors: EDITORS.map((e) => e.viewType),
@@ -196,6 +213,7 @@ export function activate(context: vscode.ExtensionContext) {
     tree: () => tree,
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
     engine: () => engine,
+    welcome: () => welcome,
   };
 }
 

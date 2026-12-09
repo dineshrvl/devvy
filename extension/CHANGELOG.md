@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A **Get started with Devvy Studio** walkthrough opens once after installing (**Devvy: Get Started** any time). After an update, one small message says what changed (**Devvy: What's New**, `devvy.showWhatsNew`). After a few days of use, Devvy asks once whether you would rate it (`devvy.askForRating`).
+
 - Every tool opens in an editor tab of its own, with the tool's name and icon and just the tool in it (no app sidebar, tab bar or status bar). Opening an open tool shows its tab. Tool tabs come back after a restart.
 - The Devvy view is a tool browser: Favorites, Recent and every tool by category, with icons. Right-click: Open, Open to the Side, Add to or Remove from Favorites. A search button searches every tool.
 - Settings and Environments and Variables open in tabs of their own.

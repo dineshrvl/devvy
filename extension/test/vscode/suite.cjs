@@ -33,6 +33,70 @@ exports.run = async function run() {
   assert.ok(ext, 'extension installed');
   const api = await ext.activate();
 
+  // Runs first: what the extension did when it was activated, in a fresh profile.
+  const whatsNewDates = () => [...fs.readFileSync(path.join(ext.extensionPath, 'WHATSNEW.md'), 'utf8').matchAll(/^## (\d{4}-\d{2}-\d{2}) /gm)].map((m) => m[1]).sort().reverse();
+  await test('first run: the newest What\'s new date is recorded, with no message', async () => {
+    const w = api.welcome();
+    assert.ok(w.fresh, 'a fresh profile counts as a fresh install');
+    assert.strictEqual(await w.lastWhatsNew, 'record');
+    const st = w.stored();
+    assert.strictEqual(st.seen, whatsNewDates()[0]);
+    assert.strictEqual(st.walkthroughShown, true);
+    assert.strictEqual(st.checkedVersion, ext.packageJSON.version);
+    assert.strictEqual(w.lastRating, 'not yet');
+    // The same version again (the next start) does not even read the file.
+    assert.strictEqual(await w.checkWhatsNew(), 'skipped');
+    return st.seen;
+  });
+
+  await test('after an update: an older seen date shows the message once', async () => {
+    const w = api.welcome();
+    await w.lastWhatsNew;
+    await w.setSeen('2000-01-01');
+    assert.strictEqual(await w.checkWhatsNew({ force: true }), 'show');
+    assert.strictEqual(w.stored().seen, whatsNewDates()[0]);
+    assert.strictEqual(await w.checkWhatsNew({ force: true }), 'none', 'not shown twice for one date');
+    await vscode.commands.executeCommand('notifications.clearAll');
+    // The message's "What's new" button: only the new sections, and a link to the full list.
+    const file = await w.showNew([{ date: '2026-12-09', title: 'Test section', body: '- a bullet\n- another' }]);
+    const md = fs.readFileSync(file.fsPath, 'utf8');
+    assert.ok(md.includes('## Test section') && md.includes('WHATSNEW.md)'), md);
+    await until('the preview tab', () => vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => /whats-new/.test(t.label))), 15000);
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  });
+
+  await test('the walkthrough contribution is valid: every step\'s command exists', async () => {
+    const pkg = ext.packageJSON;
+    const declared = new Set(pkg.contributes.commands.map((c) => c.command));
+    const registered = await vscode.commands.getCommands(true);
+    const wt = pkg.contributes.walkthroughs;
+    assert.ok(Array.isArray(wt) && wt.length === 1 && wt[0].id === 'getStarted', 'one walkthrough, getStarted');
+    assert.ok(wt[0].steps.length >= 6, `${wt[0].steps.length} steps`);
+    for (const step of wt[0].steps) {
+      const cmds = [...step.description.matchAll(/\(command:([\w.]+)/g)].map((m) => m[1]);
+      assert.ok(cmds.length >= 1, `${step.id} has a button`);
+      for (const e of step.completionEvents) { const m = /^onCommand:(.+)$/.exec(e); if (m) cmds.push(m[1]); }
+      for (const c of cmds) { assert.ok(declared.has(c), `${step.id}: ${c} is in package.json`); assert.ok(registered.includes(c), `${step.id}: ${c} is registered`); }
+      assert.ok(step.completionEvents.length >= 1, `${step.id} completes itself`);
+      assert.ok(fs.existsSync(path.join(ext.extensionPath, step.media.markdown)), `${step.id}: ${step.media.markdown}`);
+    }
+    for (const c of ['devvy.getStarted', 'devvy.whatsNew']) assert.ok(registered.includes(c), c);
+    const props = pkg.contributes.configuration.properties;
+    assert.strictEqual(props['devvy.showWhatsNew'].default, true);
+    assert.strictEqual(props['devvy.askForRating'].default, true);
+  });
+
+  await test('Get Started and What\'s New open', async () => {
+    const labels = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => t.label));
+    await vscode.commands.executeCommand('devvy.getStarted');
+    await until('the walkthrough tab', () => labels().some((l) => /welcome|get started/i.test(l)), 15000);
+    await vscode.commands.executeCommand('devvy.whatsNew');
+    await until('the What\'s new preview', () => labels().some((l) => /WHATSNEW/.test(l)), 15000);
+    const shown = labels().join(' | ');
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    return shown;
+  });
+
   await test('commands are registered', async () => {
     const all = await vscode.commands.getCommands(true);
     for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus', 'devvy.searchTools', 'devvy.openToolToSide', 'devvy.addFavorite', 'devvy.removeFavorite', 'devvy.openSettings', 'devvy.openVariables', 'devvy.help', 'devvy.reportIssue'])assert.ok(all.includes(c), c);

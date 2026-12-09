@@ -63,7 +63,60 @@
       { "command": "devvy.renameAppCollectionNode", "title": "Rename…", "category": "Devvy", "icon": "$(edit)" },
       { "command": "devvy.deleteAppCollectionNode", "title": "Delete…", "category": "Devvy", "icon": "$(trash)" },
       { "command": "devvy.refreshCollections", "title": "Refresh Collections", "category": "Devvy", "icon": "$(refresh)" },
-      { "command": "devvy.saveTabToCollection", "title": "Save Tab to Collection…", "category": "Devvy", "icon": "$(bookmark)" }
+      { "command": "devvy.saveTabToCollection", "title": "Save Tab to Collection…", "category": "Devvy", "icon": "$(bookmark)" },
+      { "command": "devvy.getStarted", "title": "Get Started", "category": "Devvy", "icon": "$(rocket)" },
+      { "command": "devvy.whatsNew", "title": "What's New", "category": "Devvy", "icon": "$(megaphone)" }
+    ],
+    "walkthroughs": [
+      {
+        "id": "getStarted",
+        "title": "Get started with Devvy Studio",
+        "description": "850+ developer and document tools in your editor: open them in tabs, run them on your selection, and keep your work in collections.",
+        "steps": [
+          {
+            "id": "engine",
+            "title": "Set up the engine",
+            "description": "The engine runs the heavy tools (video, audio, OCR, Office to PDF) on your computer. Tools that run in the editor work without it. It is downloaded once (about 75 to 105 MB).\n[Set up the engine](command:devvy.engine.setup)",
+            "media": { "markdown": "media/walkthrough/engine.md" },
+            "completionEvents": ["onContext:devvy.engineReady"]
+          },
+          {
+            "id": "openTool",
+            "title": "Open a tool",
+            "description": "Click the Devvy icon in the activity bar to browse every tool by category, or search for one. Each tool opens in an editor tab of its own.\n[Open a tool](command:devvy.openTool)",
+            "media": { "markdown": "media/walkthrough/open-tool.md" },
+            "completionEvents": ["onView:devvy.tools", "onCommand:devvy.openTool", "onCommand:devvy.open", "onCommand:devvy.searchTools"]
+          },
+          {
+            "id": "favorite",
+            "title": "Star a favourite",
+            "description": "Keep the tools you use most at the top of the Devvy view: right-click a tool and choose Add to Favorites, or click the star in a tool's header.\n[Star a tool](command:devvy.addFavorite)",
+            "media": { "markdown": "media/walkthrough/favorite.md" },
+            "completionEvents": ["onCommand:devvy.addFavorite", "onContext:devvy.hasFavorites"]
+          },
+          {
+            "id": "selection",
+            "title": "Run a tool on the selection",
+            "description": "Select some text (JSON, Base64, SQL…) and press Ctrl+Alt+D (Cmd+Alt+D on macOS). The result can replace the selection.\n[Run a tool on the selection](command:devvy.runOnSelection)",
+            "media": { "markdown": "media/walkthrough/selection.md" },
+            "completionEvents": ["onCommand:devvy.runOnSelection"]
+          },
+          {
+            "id": "collection",
+            "title": "Save a tab to a collection",
+            "description": "Keep a tool tab with what you filled in, and reopen it later from the Collections view.\n[Save Tab to Collection](command:devvy.saveTabToCollection)",
+            "media": { "markdown": "media/walkthrough/collection.md" },
+            "completionEvents": ["onCommand:devvy.saveTabToCollection"]
+          },
+          {
+            "id": "studio",
+            "title": "Open Devvy Studio",
+            "description": "The full app in one tab, with its own tabs, sidebar and home page.\n[Open Devvy Studio](command:devvy.openStudio)",
+            "media": { "markdown": "media/walkthrough/studio.md" },
+            "completionEvents": ["onCommand:devvy.openStudio"]
+          }
+        ]
+      }
     ],
     "keybindings": [
       { "command": "devvy.runOnSelection", "key": "ctrl+alt+d", "mac": "cmd+alt+d", "when": "editorTextFocus" },
@@ -97,6 +150,8 @@
         { "command": "devvy.openSettings", "when": "view == devvy.tools", "group": "1_pages@2" },
         { "command": "devvy.openStudio", "when": "view == devvy.tools", "group": "2_app@1" },
         { "command": "devvy.help", "when": "view == devvy.tools", "group": "3_help@1" },
+      { "command": "devvy.getStarted", "when": "view == devvy.tools", "group": "3_help@2" },
+      { "command": "devvy.whatsNew", "when": "view == devvy.tools", "group": "3_help@3" },
         { "command": "devvy.newAppCollection", "when": "view == devvy.collections", "group": "navigation@1" },
         { "command": "devvy.openCollection", "when": "view == devvy.collections", "group": "navigation@2" },
         { "command": "devvy.refreshCollections", "when": "view == devvy.collections", "group": "navigation@3" },
@@ -190,6 +245,16 @@
           "type": "boolean",
           "default": true,
           "description": "Show whether the Devvy backend is running in the status bar."
+        },
+        "devvy.showWhatsNew": {
+          "type": "boolean",
+          "default": true,
+          "description": "After Devvy Studio updates, say what changed (once per update, in a small message)."
+        },
+        "devvy.askForRating": {
+          "type": "boolean",
+          "default": true,
+          "description": "Once, after a few days of use, ask whether you would rate Devvy Studio. Nothing is sent anywhere."
         },
         "devvy.theme": {
           "type": "string",
