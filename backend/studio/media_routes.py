@@ -1527,6 +1527,137 @@ def op_clip_export(r, tmp, srcs, infos, p):
     return _result(out, "video/mp4", width=box["out_w"], height=box["out_h"], start=round(start, 3), end=round(end, 3), captions=ass is not None)
 
 
+# ---------------------------------------------------------------- watermark, join, reframe (studio/video_extras.py)
+
+MAX_WATERMARK_CHARS = 200
+
+
+def _extras_call(fn, *a, **kw):
+    """Run a video_extras builder, turning its setting errors into a 400 with the same message."""
+    from . import video_extras
+    try:
+        return fn(*a, **kw)
+    except video_extras.SpecError as e:
+        raise HTTPException(400, str(e))
+
+
+def op_video_watermark(r, tmp, srcs, infos, p):
+    """A logo (the second uploaded file) or a line of text over the whole video."""
+    from . import video_extras as vx
+    info = infos[0]
+    w, h = _dims(_video(info))
+    total = _length(info)
+    spec = _extras_call(vx.watermark_spec, p, w, h, total)
+    textfile = logo = None
+    if spec["kind"] == "text":
+        text = str(p.get("text") or "").strip()
+        if not text:
+            raise HTTPException(400, "Type the watermark text.")
+        if len(text) > MAX_WATERMARK_CHARS:
+            raise HTTPException(400, f"Keep the watermark text under {MAX_WATERMARK_CHARS} characters.")
+        if not _has_filter("drawtext"):
+            raise HTTPException(501, "The ffmpeg on this machine cannot draw text (it was built without the drawtext filter). Use a logo image instead.")
+        tf = tmp / "watermark.txt"
+        tf.write_text(text, encoding="utf-8")
+        textfile = _filter_path(tf)
+    else:
+        if len(srcs) < 2:
+            raise HTTPException(400, "Add a logo image (PNG with transparency works best).")
+        try:
+            _video(_probe(srcs[1]))
+        except HTTPException:
+            raise HTTPException(400, "The logo could not be read as an image.")
+        logo = srcs[1]
+    ext = _container(srcs[0])
+    out = tmp / f"watermarked.{ext}"
+    r.run(_extras_call(vx.watermark_args, srcs[0], out, spec, _venc(ext, _pi(p, "crf", 20, 0, 51, "CRF")), logo, textfile),
+          duration=total, stage="Adding the watermark")
+    return _result(out, VIDEO_MIME[ext], kind=spec["kind"], position=spec["position"])
+
+
+def op_video_join(r, tmp, srcs, infos, p):
+    """Join clips in the order sent. Copies the streams when every clip matches and no crossfade is asked for;
+    otherwise brings each to one size, frame rate and sound format and encodes once."""
+    from . import video_extras as vx
+    if len(srcs) < 2:
+        raise HTTPException(400, "Add at least two videos to join.")
+    if len(srcs) > vx.MAX_JOIN:
+        raise HTTPException(400, f"Join at most {vx.MAX_JOIN} clips at a time.")
+    all_infos = [infos[0]]
+    for i, src in enumerate(srcs[1:], start=2):
+        try:
+            all_infos.append(_probe(src))
+        except HTTPException as e:
+            raise HTTPException(e.status_code, f"File {i} could not be read: {e.detail}")
+    facts = [vx.clip_facts(i) for i in all_infos]
+    for i, f in enumerate(facts, start=1):
+        if not f["has_video"]:
+            raise HTTPException(400, f"File {i} has no video.")
+    mode = _pc(p, "mode", "auto", ["auto", "copy", "encode"], "Mode")
+    fade = _pf(p, "crossfade", 0, 0, 10, "Crossfade")
+    blocker = vx.copy_blocker(facts)
+    if mode == "copy" and (blocker or fade):
+        raise HTTPException(400, f"These clips cannot be joined without re-encoding: {blocker or 'a crossfade needs re-encoding.'} Choose Automatic.")
+    out = tmp / "joined.mp4"
+    total = vx.joined_length([f["duration"] for f in facts], fade)
+    if mode != "encode" and not blocker and not fade:
+        ext = _container(srcs[0])
+        out = tmp / f"joined.{ext}"
+        lst = tmp / "list.txt"
+        lst.write_text(vx.concat_list(srcs), encoding="utf-8")
+        args = vx.copy_join_args(lst, out)
+        if ext not in ("mp4", "mov"):
+            args.remove("-movflags")
+            args.remove("+faststart")
+        r.run(args, duration=total, stage="Joining (copying, no re-encode)")
+        return _result(out, VIDEO_MIME[ext], copied=True, clips=len(srcs), length=round(total, 3))
+    w, h = _extras_call(vx.join_canvas, str(p.get("size") or "first"), facts)
+    fps = vx.join_fps(p.get("fps"), facts)
+    fit = _pc(p, "fit", "pad", vx.FITS, "Fit")
+    graph = _extras_call(vx.join_graph, facts, w, h, fps, fit, vx.colour(p.get("colour"), "black"), fade)
+    r.run(vx.join_args(srcs, graph, _venc("mp4", _pi(p, "crf", 20, 0, 51, "CRF")), out), duration=total, stage="Joining (re-encoding)")
+    return _result(out, "video/mp4", copied=False, clips=len(srcs), width=w, height=h, fps=fps, length=round(total, 3), reason=blocker or "")
+
+
+def op_video_fit(r, tmp, srcs, infos, p):
+    """Reframe to a size with padding, a blurred background or a crop; optionally cut to a length, cap the frame
+    rate and aim for a file size or a bitrate ceiling. The platform checker's fixes run through here."""
+    from . import video_extras as vx
+    info = infos[0]
+    _video(info)
+    total = _length(info)
+    w = _pi(p, "width", 0, 0, 8192, "Width")
+    h = _pi(p, "height", 0, 0, 8192, "Height")
+    if bool(w) != bool(h):
+        raise HTTPException(400, "Give both a width and a height, or neither.")
+    w, h = (vx.even(w), vx.even(h)) if w else (0, 0)
+    fit = _pc(p, "fit", "pad", vx.FITS, "Fit")
+    max_s = _pf(p, "max_seconds", 0, 0, 86400, "Longest length")
+    fps = _pf(p, "fps", 0, 0, 120, "Frame rate")
+    length = min(total, max_s) if (max_s and total) else (max_s or total)
+    target_mb = _pf(p, "target_mb", 0, 0, 1e6, "Target size")
+    max_kbps = _pi(p, "max_kbps", 0, 0, 500000, "Highest bitrate")
+    akbps = 128
+    if target_mb:
+        if length <= 0:
+            raise HTTPException(400, "The length of this video could not be read, so a target size cannot be worked out.")
+        kbps = int(target_mb * 1024 * 1024 * 8 / length * 0.97 / 1000) - akbps
+        if max_kbps:
+            kbps = min(kbps, max_kbps)
+        if kbps < 40:
+            raise HTTPException(400, f"{target_mb:g} MB is too small for {length:.0f} seconds of video.")
+        venc = [*_vcodec("h264", kbps=kbps), "-maxrate", f"{kbps}k", "-bufsize", f"{kbps * 2}k"]
+    else:
+        venc = _vcodec("h264", _pi(p, "crf", 20, 0, 51, "CRF"))
+        if max_kbps:
+            venc += ["-maxrate", f"{max_kbps}k", "-bufsize", f"{max_kbps * 2}k"]
+    venc += ["-c:a", _aac(), "-b:a", f"{akbps}k", "-ar", "48000", "-movflags", "+faststart"]
+    out = tmp / "fitted.mp4"
+    r.run(_extras_call(vx.fit_args, srcs[0], out, w, h, fit, vx.colour(p.get("colour"), "black"), venc,
+                       max_seconds=max_s, fps=fps, keep_audio=True), duration=length, stage="Encoding")
+    return _result(out, "video/mp4", width=w, height=h, fit=fit, length=round(length, 3))
+
+
 # ---------------------------------------------------------------- tags
 
 TAG_KEYS = ["title", "artist", "album", "album_artist", "date", "track", "disc", "genre", "composer", "comment"]
@@ -1585,6 +1716,7 @@ OPS: Dict[str, Callable] = {
     "video-to-gif": op_video_to_gif, "images-to-gif": op_images_to_gif, "video-frames": op_video_frames, "video-thumbnails": op_video_thumbnails,
     "video-subtitles": op_video_subtitles, "audio-tags": op_audio_tags,
     "transcribe": op_transcribe, "captions-burn": op_captions_burn, "clips-find": op_clips_find, "clip-export": op_clip_export,
+    "video-watermark": op_video_watermark, "video-join": op_video_join, "video-fit": op_video_fit,
 }
 
 

@@ -16,7 +16,7 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Security](security.md) | 11 | 40 |
 | [Images](images.md) | 18 | 98 |
 | [PDF](pdf.md) | 10 | 87 |
-| [Audio & Video](media.md) | 11 | 58 |
+| [Audio & Video](media.md) | 12 | 64 |
 | [Files](files.md) | 6 | 23 |
 | [Design](design.md) | 6 | 40 |
 | [Utilities](utilities.md) | 15 | 103 |
@@ -25,4 +25,4 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Workflows](workflows.md) | 1 | 2 |
 | [My Tools](my-tools.md) | 1 | 1 |
 
-185 screens, 944 tools in total.
+186 screens, 950 tools in total.
