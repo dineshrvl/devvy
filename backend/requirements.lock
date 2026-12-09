@@ -76,6 +76,7 @@ packaging==26.4
 pandas==3.1.2
 paramiko==5.1.0
 pathspec==1.1.1
+pg8000==1.31.8
 pikepdf==10.18.4
 pillow==13.0.0
 platformdirs==4.14.9
@@ -92,6 +93,8 @@ Pygments==2.21.0
 pyHanko==0.38.2
 pyhanko-certvalidator==0.33.0
 PyMatting==1.1.16
+pymongo==4.20.2
+PyMySQL==1.2.4
 PyNaCl==1.6.2
 pyoxipng==9.1.1
 pypdf==7.3.0
@@ -103,6 +106,7 @@ python-multipart==0.0.34
 python-pptx==1.0.2
 pytokens==0.4.1
 razorpay==2.0.1
+redis==8.2.0
 referencing==0.37.0
 rembg==2.0.89
 requests==2.34.2
@@ -112,6 +116,7 @@ rpds-py==2026.9.1
 s3transfer==0.19.3
 scikit-image==0.26.0
 scipy==1.17.1
+scramp==1.5.0
 SecretStorage==3.5.0
 shellingham==1.5.4
 six==1.17.0

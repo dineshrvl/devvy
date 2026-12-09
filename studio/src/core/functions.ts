@@ -66,7 +66,7 @@ const KEYWORDS: [RegExp, FunctionId][] = [
 const EXTRA: Record<string, FunctionId[]> = {
   // data
   'csv-grid': ['office'], 'data-compare': ['qa', 'backend'], 'data-generator': ['qa', 'backend'], 'json-compare': ['qa'], 'smart-json-diff': ['qa'],
-  'yaml-xml': ['devops'], 'data-statistics': ['business'], 'csv-tools': ['office'],
+  'yaml-xml': ['devops'], 'data-statistics': ['business'], 'csv-tools': ['office'], 'database-studio': ['backend', 'devops'],
   // developer
   'ai-assistant': ['writing'], 'dev-reference': ['devops'], 'diff-tool': ['qa'], encoders: ['security'], 'git-helpers': ['devops'],
   'id-generators': ['qa'], 'mock-data': ['data'], 'regex-studio': ['qa', 'data'], 'semver-tools': ['devops'], 'timestamp-tools': ['data', 'devops'],

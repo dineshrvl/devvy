@@ -19,13 +19,20 @@ import engine_layers  # noqa: E402
 backend = engine_layers.BACKEND
 ours = sorted(engine_layers.our_top_names(backend) - {"engine_boot"})
 
-hidden = engine_layers.hidden_imports(backend) + [
+# Standard library that add-ons (addons.py: packages downloaded on first use, such as DuckDB) import.
+# The base must have them because an add-on brings only its own files.
+ADDON_STDLIB = ["uuid", "decimal", "inspect", "ctypes", "secrets", "string", "dataclasses", "fnmatch", "glob",
+                "struct", "numbers", "ipaddress", "zipfile", "lzma", "bz2"]
+
+hidden = engine_layers.hidden_imports(backend) + ADDON_STDLIB + [
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",
     "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on",
     # Standard library for the Run Python step when the computer has no Python (--run-python)
     "csv", "statistics", "decimal", "fractions", "random", "textwrap", "difflib", "pprint", "heapq",
     "bisect", "calendar", "zoneinfo", "sqlite3", "html.parser", "xml.etree.ElementTree", "urllib.request",
-] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends") + collect_submodules("pi_heif")
+] + collect_submodules("pyhanko") + collect_submodules("paramiko") + collect_submodules("keyring.backends") + collect_submodules("pi_heif") \
+    + collect_submodules("pymongo") + collect_submodules("bson") + collect_submodules("dns") \
+    + collect_submodules("redis") + collect_submodules("pg8000") + collect_submodules("pymysql")  # Database Studio drivers
 
 datas = collect_data_files("pyhanko") + collect_data_files("certifi") + collect_data_files("grpc_tools")
 
@@ -45,6 +52,8 @@ a = Analysis(
         "rembg", "onnxruntime",
         # Postgres is for the hosted server only; the engine uses SQLite
         "asyncpg", "psycopg2",
+        # an add-on (addons.py), downloaded on first use: never in the base even if the build machine has it
+        "duckdb",
     ],
     noarchive=False,
 )

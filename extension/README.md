@@ -44,6 +44,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | Word and PowerPoint viewers (read only) | Free |
 | The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
 | Request a tool: goes to the public roadmap, where people vote | Free |
+| Database Studio: connections to PostgreSQL, MySQL and MariaDB, ClickHouse, SQLite, DuckDB (also to query CSV, Parquet and Excel files), MongoDB and Redis; schema browser, query tabs with autocomplete, results export, read-only connections, passwords in the system keychain | Free |
 | Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Free |
 | One-click setup of the engine that runs the heavy tools, started and stopped with VS Code | Free |
 | New tools: early access in Pro, then free for everyone a few weeks later | Free and Pro |
