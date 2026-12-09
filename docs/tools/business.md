@@ -841,7 +841,7 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 
 | Option | What it does | Default |
 |---|---|---|
-| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India | Automatic (last used, or from your language settings) |
+| Region | The country whose tax and contribution rules apply. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), India, United Arab Emirates | Automatic (last used, or from your language settings) |
 | CTC (cost to company) | Everything the employer spends on you in a year: salary, employer PF, gratuity and any bonus. Number, from 0 (₹/yr) | 1200000 ₹/yr |
 | Income tax regime | One of: New regime (FY 2026-27), Old regime (FY 2026-27) | New regime (FY 2026-27) |
 | Basic pay | Under the Code on Wages, basic + DA should be at least half of total pay, so 50% is now the common choice. Number, from 1 to 100 (% of CTC) | 50 % of CTC |
@@ -857,6 +857,12 @@ Gross = 1,00,000 a month − employer PF 3,000 (12% of 25,000) − gratuity 2,40
 | Living in one of the eight 50% cities | Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad (Income-tax Rules, 2026). On or off | On |
 | 80C investments besides PF | ELSS, PPF, life insurance, tuition fees. Capped with PF at 1.5 lakh. Number, from 0 (₹/yr) | 0 ₹/yr |
 | Other deductions | 80D health insurance, home-loan interest, 80CCD(1B) NPS and similar. Number, from 0 (₹/yr) | 0 ₹/yr |
+| Basic salary per month | Number, from 0 (AED) | 15000 AED |
+| Allowances per month (housing, transport, other) | Number, from 0 (AED) | 10000 AED |
+| UAE national (GPSSA pension applies) | On or off | Off |
+| Pension law | One of: Joined from 31 October 2023 (11% employee), Insured before then (5% employee) | Joined from 31 October 2023 (11% employee) |
+| Contribution salary per month (if different) | The salary GPSSA contributions are worked out on, as registered with GPSSA (set each January in the private sector). Left empty, basic plus allowances is used. Number, from 0 (AED) |  |
+| Years of service so far | For the end-of-service gratuity accrual: 21 days of basic pay a year for the first five years, 30 days after. Number, from 0 | 2 |
 
 ### Gratuity and end-of-service pay
 
