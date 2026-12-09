@@ -35,6 +35,22 @@ STARTED = time.time()
 
 # ---------------------------------------------------------------------------------------------- processes
 
+_CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+_PAGE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+
+
+def _ps_time(t: str) -> float:
+    """ps's cputime, [[dd-]hh:]mm:ss[.cc], in seconds."""
+    days = 0
+    if "-" in t:
+        d, t = t.split("-", 1)
+        days = int(d)
+    secs = 0.0
+    for part in t.split(":"):
+        secs = secs * 60 + float(part)
+    return days * 86400 + secs
+
+
 def _table_linux() -> List[dict]:
     out = []
     for name in os.listdir("/proc"):
@@ -47,7 +63,8 @@ def _table_linux() -> List[dict]:
             comm = stat[stat.index("(") + 1:stat.rindex(")")]
             rest = stat[stat.rindex(")") + 2:].split()
             state, ppid, rss_pages = rest[0], int(rest[1]), int(rest[21])
-            out.append({"pid": int(name), "ppid": ppid, "name": comm, "rss": rss_pages * os.sysconf("SC_PAGE_SIZE"), "state": state})
+            cpu = (int(rest[11]) + int(rest[12])) / _CLK_TCK
+            out.append({"pid": int(name), "ppid": ppid, "name": comm, "rss": rss_pages * _PAGE, "state": state, "cpu": cpu})
         except (OSError, ValueError, IndexError):
             continue
     return out
@@ -55,17 +72,17 @@ def _table_linux() -> List[dict]:
 
 def _table_ps() -> List[dict]:
     try:
-        text = subprocess.run(["ps", "-axo", "pid=,ppid=,rss=,state=,comm="], capture_output=True, text=True, timeout=5).stdout
+        text = subprocess.run(["ps", "-axo", "pid=,ppid=,rss=,state=,time=,comm="], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     out = []
     for line in text.splitlines():
-        parts = line.split(None, 4)
-        if len(parts) < 5:
+        parts = line.split(None, 5)
+        if len(parts) < 6:
             continue
         try:
             out.append({"pid": int(parts[0]), "ppid": int(parts[1]), "rss": int(parts[2]) * 1024, "state": parts[3][:1],
-                        "name": os.path.basename(parts[4].strip())})
+                        "cpu": _ps_time(parts[4]), "name": os.path.basename(parts[5].strip())})
         except ValueError:
             continue
     return out
@@ -98,7 +115,7 @@ def _table_windows() -> List[dict]:  # pragma: no cover - Windows only
         e.dwSize = ctypes.sizeof(e)
         ok = k.Process32FirstW(snap, ctypes.byref(e))
         while ok:
-            out.append({"pid": int(e.th32ProcessID), "ppid": int(e.th32ParentProcessID), "name": e.szExeFile, "rss": 0, "state": "R"})
+            out.append({"pid": int(e.th32ProcessID), "ppid": int(e.th32ParentProcessID), "name": e.szExeFile, "rss": 0, "state": "R", "cpu": 0.0})
             ok = k.Process32NextW(snap, ctypes.byref(e))
     finally:
         k.CloseHandle(snap)
@@ -240,6 +257,35 @@ def _reap() -> None:
             return
         if pid == 0:
             return
+
+
+# ---------------------------------------------------------------------------------------------- CPU
+
+def own_cpu_seconds() -> float:
+    t = os.times()
+    return t.user + t.system
+
+
+_cpu_last: Optional[tuple] = None  # (monotonic time, own cpu s, {pid: cpu s})
+
+
+def cpu_percent(kids: List[dict]) -> Dict[str, float]:
+    """CPU use since the last call (100 = one core busy): {engine, helpers, total}. With no recent
+    call to compare with, it measures over half a second (so call it in a thread)."""
+    global _cpu_last
+    now, mine, theirs = time.monotonic(), own_cpu_seconds(), {p["pid"]: p.get("cpu", 0.0) for p in kids}
+    last = _cpu_last
+    if last is None or now - last[0] > 120 or now - last[0] < 0.2:
+        time.sleep(0.5)
+        last = (now, mine, theirs)
+        now, mine = time.monotonic(), own_cpu_seconds()
+        theirs = {p["pid"]: p.get("cpu", 0.0) for p in descendants(os.getpid())}
+    _cpu_last = (now, mine, theirs)
+    wall = max(1e-3, now - last[0])
+    eng = max(0.0, (mine - last[1]) / wall * 100)
+    # A helper that started since the last look counts from zero.
+    helpers = sum(max(0.0, c - last[2].get(pid, 0.0)) for pid, c in theirs.items()) / wall * 100
+    return {"engine": round(eng, 1), "helpers": round(helpers, 1), "total": round(eng + helpers, 1)}
 
 
 # ---------------------------------------------------------------------------------------------- memory

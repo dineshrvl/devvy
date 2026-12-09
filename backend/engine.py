@@ -319,6 +319,7 @@ def main(argv: list[str] | None = None) -> int:
         server.should_exit = True
 
     engine_routes.set_exit(end)
+    engine_routes.start_idle_janitor()
     # The app's own port, and the fixed discovery port for paired web pages (pairing.py): same engine, same guard.
     main_sock = listen(port)
     if main_sock is None:

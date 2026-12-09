@@ -160,3 +160,51 @@ def test_not_on_the_public_server():
     out = subprocess.run([sys.executable, "-c", code], cwd=os.path.dirname(os.path.dirname(__file__)),
                          capture_output=True, text=True, timeout=120)
     assert out.stdout.strip().splitlines()[-1] == "False", out.stderr[-2000:]
+
+
+def test_status_reports_cpu(app):
+    a, _ = app
+    s = req(a, "GET", "/api/engine/status", keyed()).json()
+    assert set(s["cpu"]) == {"engine", "helpers", "total"} and s["cpu"]["total"] >= 0
+
+
+def test_watching_the_engine_does_not_count_as_using_it(app, monkeypatch):
+    a, _ = app
+    monkeypatch.setattr(engine_routes, "_last_request", time.monotonic() - 1000)
+    for path in ("/api/", "/api/engine/status", "/api/license/status"):
+        req(engine_routes.ActivityMiddleware(a), "GET", path, keyed())
+    assert engine_routes.idle_seconds() > 900
+    req(engine_routes.ActivityMiddleware(a), "GET", "/api/studio/store", keyed())
+    assert engine_routes.idle_seconds() < 5
+
+
+def test_an_idle_engine_lets_go_of_caches_once(monkeypatch):
+    calls = []
+    monkeypatch.setattr(engine_routes, "free_memory", lambda: calls.append(1))
+    monkeypatch.setattr(engine_routes, "IDLE_RELEASE_S", 300)
+    monkeypatch.setattr(engine_routes, "_released_at", None)
+    monkeypatch.setattr(engine_routes, "_last_request", time.monotonic() - 10)
+    assert engine_routes.release_if_idle() is False
+    monkeypatch.setattr(engine_routes, "_last_request", time.monotonic() - 400)
+    assert engine_routes.release_if_idle() is True
+    assert engine_routes.release_if_idle() is False  # once per idle spell
+    assert calls == [1]
+
+
+def test_an_idle_scheduler_sleeps_until_the_next_run(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setenv("DEVVY_DATA_DIR", str(tmp_path))
+    from scheduling import scheduler, store
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sch = scheduler.Scheduler(clock=lambda: now)
+    sch.tick()
+    assert sch.sleep_for() == scheduler.MAX_SLEEP_S  # no schedules: once a minute
+    sch.next_due = now + timedelta(seconds=20)
+    assert sch.sleep_for() == 20
+    sch.next_due = now + timedelta(hours=2)
+    assert sch.sleep_for() == scheduler.MAX_SLEEP_S
+    sch.next_due = now - timedelta(seconds=1)
+    assert sch.sleep_for() == scheduler.TICK_S
+    before = store.changes()
+    store.put_schedule({"id": "s1", "enabled": False})
+    assert store.changes() == before + 1  # wakes the sleeping scheduler

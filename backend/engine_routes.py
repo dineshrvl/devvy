@@ -102,7 +102,8 @@ def _paired(request: Request) -> bool:
 def counts() -> dict:
     """What is open in the engine now. A tool package that is not loaded counts as none."""
     out: dict = {"mocks": 0, "mocks_enabled": 0, "websockets": 0, "grpc_streams": 0, "media_jobs_running": 0,
-                 "media_jobs": 0, "media_uploads": 0, "models_loaded": 0, "script_runs": 0}
+                 "media_jobs": 0, "media_uploads": 0, "models_loaded": 0, "script_runs": 0,
+                 "schedules_enabled": 0}
     mods = sys.modules
     try:
         m = mods.get("studio.mock_routes")
@@ -127,6 +128,12 @@ def counts() -> dict:
     m = mods.get("studio.image_routes")
     if m is not None:
         out["models_loaded"] = len(getattr(m, "_sessions", {}))
+    m = mods.get("scheduling.store")
+    if m is not None:
+        try:
+            out["schedules_enabled"] = sum(1 for x in m.list_schedules() if x.get("enabled", True))
+        except Exception:
+            pass
     m = mods.get("studio.exec_routes")
     if m is not None:
         out["script_runs"] = getattr(m, "running_count", lambda: 0)()
@@ -154,6 +161,7 @@ def status() -> dict:
         "idle_s": int(idle_seconds()),
         "platform": sys.platform,
         "memory": {"engine": me, "helpers": children_rss, "total": me + children_rss},
+        "cpu": rt.cpu_percent(kids),
         "helpers": [{k: g[k] for k in ("name", "count", "rss")} for g in rt.group(kids)],
         "processes": [{"pid": p["pid"], "name": p["name"], "label": rt.helper_label(p["name"]), "rss": p["rss"]} for p in kids],
         "open": counts(),
@@ -240,6 +248,47 @@ async def stop(request: Request) -> dict:
     return {"stopping": True, "owner": o}
 
 
+# After this many seconds without a request (DEVVY_IDLE_RELEASE_S), the engine lets go of what it
+# keeps only to be quick next time (free_memory), once per idle spell.
+IDLE_RELEASE_S = float(os.environ.get("DEVVY_IDLE_RELEASE_S") or 300)
+_released_at: Optional[float] = None  # the _last_request value at the last release
+
+
+def release_if_idle() -> bool:
+    """free_memory() once the engine has been idle for IDLE_RELEASE_S. True when it ran."""
+    global _released_at
+    if idle_seconds() < IDLE_RELEASE_S or _released_at == _last_request:
+        return False
+    _released_at = _last_request
+    try:
+        free_memory()
+    except Exception:
+        pass
+    return True
+
+
+def start_idle_janitor() -> None:
+    """A thread that wakes once a minute (no busy polling) to release memory when idle (engine.py)."""
+    import threading
+
+    def loop():
+        while True:
+            time.sleep(min(60.0, max(1.0, IDLE_RELEASE_S / 2)))
+            release_if_idle()
+
+    threading.Thread(target=loop, name="devvy-idle-janitor", daemon=True).start()
+
+
+# Requests the apps send on their own to watch the engine (health checks, this status, the licence
+# shown in the status bar, pairing discovery): they do not count as someone using it.
+QUIET_PATHS = ("/api/", "/api", "/api/license/status")
+QUIET_PREFIXES = ("/api/engine/status", "/api/pair/")
+
+
+def quiet(path: str) -> bool:
+    return path in QUIET_PATHS or path.startswith(QUIET_PREFIXES)
+
+
 class ActivityMiddleware:
     """Notes the time of every request, so idle clean-up (studio.image_routes) knows when to run."""
 
@@ -247,6 +296,6 @@ class ActivityMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] in ("http", "websocket"):
+        if scope["type"] in ("http", "websocket") and not quiet(scope.get("path", "")):
             touch()
         return await self.app(scope, receive, send)
