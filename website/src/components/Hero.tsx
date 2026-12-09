@@ -49,8 +49,8 @@ export function Hero() {
       <div className="pointer-events-none absolute left-1/2 top-[-220px] h-[460px] w-[900px] -translate-x-1/2 rounded-full bg-accent/12 blur-3xl" aria-hidden />
       <Container className="relative pb-12 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-4xl text-center">
-          <a href="/download/" className="chip mx-auto border-accent/30 bg-accent/10 font-mono text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />v2.0 · web · Windows · Linux · VS Code
+          <a href="/ai/" className="chip mx-auto border-accent/30 bg-accent/10 text-accent hover:border-accent/60">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" /><span className="font-semibold">New</span> The AI in your editor can use Devvy’s tools<ArrowRight size={11} />
           </a>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
             Your data never leaves <span className="text-accent">your machine.</span>

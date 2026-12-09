@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Nav } from './components/Nav';
 import { Home } from './components/Home';
 import { Features } from './components/Features';
+import { AiPage } from './components/AiEditor';
 import { Pricing } from './components/Pricing';
 import { Enterprise } from './components/Enterprise';
 import { ContactPage } from './components/Contact';
@@ -13,6 +14,7 @@ import { routeFor, type RouteId } from './routes';
 
 const PAGES: Record<RouteId, () => ReactNode> = {
   home: () => <Home />,
+  ai: () => <AiPage />,
   features: () => <Features />,
   pricing: () => <Pricing />,
   download: () => <Download />,

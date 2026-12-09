@@ -1,7 +1,7 @@
 {
   "name": "devvy",
   "displayName": "Devvy Studio",
-  "description": "850+ developer and document tools inside the editor, and counting: run them on your selection, and open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers.",
+  "description": "850+ developer and document tools inside the editor, and counting: run them on your selection, open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers, and let the AI in your editor (Copilot, Cursor, Claude) use 300 of them over MCP.",
   "version": "0.1.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
@@ -12,8 +12,8 @@
   "bugs": { "url": "https://github.com/dineshrvl/devvy/issues", "email": "admin@thedevvy.com" },
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },
-  "categories": ["Formatters", "Data Science", "Visualization", "Testing", "Other"],
-  "keywords": ["json", "json formatter", "yaml", "xml", "jwt", "base64", "regex", "sql", "sql formatter", "database", "api client", "rest client", "http client", "mock api", "mock server", "graphql", "grpc", "csv", "excel", "pdf", "markdown", "diff", "uuid", "hash", "cron", "timestamp", "converter", "developer tools", "toolkit", "offline"],
+  "categories": ["AI", "Formatters", "Data Science", "Visualization", "Testing", "Other"],
+  "keywords": ["json", "json formatter", "yaml", "xml", "jwt", "base64", "regex", "sql", "sql formatter", "database", "api client", "rest client", "http client", "mock api", "mock server", "graphql", "grpc", "csv", "excel", "pdf", "markdown", "diff", "uuid", "hash", "cron", "timestamp", "converter", "developer tools", "mcp", "offline"],
   "main": "./dist/extension.js",
   "activationEvents": ["onStartupFinished", "onWebviewPanel:devvy.tool", "onWebviewPanel:devvy.studio"],
   "capabilities": {
@@ -85,6 +85,13 @@
             "description": "The engine runs the heavy tools (video, audio, OCR, Office to PDF) on your computer. Tools that run in the editor work without it. It is downloaded once (about 75 to 105 MB).\n[Set up the engine](command:devvy.engine.setup)",
             "media": { "markdown": "media/walkthrough/engine.md" },
             "completionEvents": ["onContext:devvy.engineReady"]
+          },
+          {
+            "id": "ai",
+            "title": "Let your AI use Devvy",
+            "description": "The AI in your editor can use Devvy's tools: ask it to convert JSON to CSV, make a mock API or turn a Word file into a PDF. Copilot agent mode in VS Code finds Devvy by itself. For Cursor, Windsurf, Antigravity, Claude Desktop or Claude Code, connect them here: Devvy shows the entry before it writes anything.\n[Connect AI Assistants](command:devvy.ai.connect)",
+            "media": { "markdown": "media/walkthrough/ai.md" },
+            "completionEvents": ["onCommand:devvy.ai.connect"]
           },
           {
             "id": "openTool",
