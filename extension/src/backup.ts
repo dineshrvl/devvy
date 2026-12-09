@@ -18,7 +18,7 @@ export const EXPORT_FORMAT = 'devvy-vscode-export';
 export const EXPORT_VERSION = 1;
 
 /** Devvy's VS Code settings that travel with an export (package.json, contributes.configuration). */
-export const EXPORTED_SETTINGS = ['selectionResult', 'backendUrl', 'checkBackend', 'showWhatsNew', 'askForRating', 'theme'] as const;
+export const EXPORTED_SETTINGS = ['selectionResult', 'backendUrl', 'checkBackend', 'showWhatsNew', 'askForRating', 'theme', 'tools.groupBy', 'myTeam', 'myIndustry'] as const;
 
 export interface DevvyExport {
   format: typeof EXPORT_FORMAT;

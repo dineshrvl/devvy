@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as ContextMenu from '@radix-ui/react-context-menu';
-import { findEntry, isListed, listedTools, searchEntries, type Entry } from '~/core/registry';
-import { CATEGORIES, type Tool } from '~/core/types';
+import { findEntry, isListed, type Entry } from '~/core/registry';
+import { CATEGORIES } from '~/core/types';
 import { useStore, type Pane, type Tab } from '~/state/store';
-import { Badge, Empty, Icon, IconButton, Kbd, Select, TextInput, Tip } from '~/components/ui';
+import { Badge, Empty, Icon, IconButton, Kbd, Select, Tip } from '~/components/ui';
 import { cn } from '~/lib/util';
-import { FREE_PITCH, PLAN_NAMES, needsPro, planOf, useLicence, useUpgrade } from '~/platform/license';
+import { FREE_PITCH, PLAN_NAMES, planOf, useLicence, useUpgrade } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { AccountButton } from './HostedGate';
 import { localityText } from '~/core/locality';
@@ -16,7 +16,7 @@ import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
-import { focusLabel, inFocus } from '~/core/functions';
+import { EntryRow, ToolsPane } from './ToolsPane';
 import { narrowNow, useNarrow } from '~/components/panels';
 
 export function Logo({ size = 22 }: { size?: number }) {
@@ -103,86 +103,6 @@ function BackendDot() {
         <span className={cn('absolute ml-4 mt-4 h-2 w-2 rounded-full ring-2 ring-canvas', up ? 'bg-ok' : up === false ? 'bg-fg-subtle' : 'bg-warn animate-pulse')} />
       </div>
     </Tip>
-  );
-}
-
-function EntryRow({ slug, name, tool, sub, count, indent }: { slug: string; name: string; tool: Tool; sub?: string; count?: number; indent?: boolean }) {
-  const openEntry = useStore((s) => s.openEntry);
-  const toolClick = useStore((s) => s.toolClick);
-  const active = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId); return !!t && (t.entry === slug || (t.toolId === slug)); });
-  const fav = useStore((s) => s.favorites.includes(slug));
-  const toggleFavorite = useStore((s) => s.toggleFavorite);
-  const isPro = useLicence((x) => needsPro(x.status?.policy, tool) && !x.status?.pro);
-  return (
-    <div className={cn('group flex h-7 items-center rounded-md pr-1 text-xs transition-colors', indent ? 'pl-7' : 'pl-2',
-      active ? 'bg-accent/10 text-fg' : 'text-fg-muted hover:bg-raised hover:text-fg')}>
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        title={`${tool.description}\n${toolClick === 'new' ? 'Opens a new tab. Ctrl/Cmd-click: go to its open tab.' : 'Goes to its open tab. Ctrl/Cmd-click: new tab.'}`}
-        onClick={(e) => openEntry(slug, { newTab: (toolClick !== 'reuse') !== (e.metaKey || e.ctrlKey) })}>
-        {!indent && <Icon name={tool.icon ?? CATEGORIES.find((c) => c.id === tool.category)?.icon} size={13} className="shrink-0 text-fg-subtle" />}
-        <span className="truncate">{name}</span>
-        {sub && <span className="truncate text-2xs text-fg-subtle">{sub}</span>}
-      </button>
-      {isPro && <Icon name="Lock" size={11} className="mr-1 shrink-0 text-warn" aria-label="Pro" />}
-      {count && count > 1 ? <span className="mr-1 font-mono text-[10px] text-fg-subtle group-hover:hidden">{count}</span> : null}
-      <button type="button" aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} onClick={() => toggleFavorite(slug)}
-        className={cn('rounded p-0.5', fav ? 'text-warn' : 'hidden text-fg-subtle hover:text-fg group-hover:block focus:block')}>
-        <Icon name="Star" size={12} className={fav ? 'fill-current' : ''} />
-      </button>
-    </div>
-  );
-}
-
-function ToolsPane() {
-  const s = useStore();
-  const [q, setQ] = useState('');
-  const follow = s.treeFocus && s.focus.length > 0;
-  const groups = useMemo(() => CATEGORIES.map((c) => ({ c, tools: listedTools().filter((t) => t.category === c.id && (!follow || inFocus(t, s.focus))).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.tools.length), [s.userTools, follow, s.focus, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hits = useMemo(() => searchEntries(q, 80), [q, s.access]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <>
-      <div className="p-2">
-        <div className="relative">
-          <Icon name="Search" size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-fg-subtle" />
-          <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter tools" className="pl-7" aria-label="Filter tools" />
-          {q && <button type="button" aria-label="Clear filter" onClick={() => setQ('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-fg-subtle hover:text-fg"><Icon name="X" size={12} /></button>}
-        </div>
-        {s.focus.length > 0 && !q && (
-          <div className="mt-1.5 flex h-6 items-center gap-1 px-1 text-2xs text-fg-subtle">
-            <Icon name="Crosshair" size={11} className={follow ? 'text-accent' : ''} />
-            {follow
-              ? <><span className="min-w-0 truncate">Focus: <span className="text-fg-muted">{focusLabel(s.focus)}</span></span><span aria-hidden>·</span>
-                  <button type="button" onClick={() => s.set({ treeFocus: false })} className="shrink-0 text-accent hover:underline">Show all</button></>
-              : <><span className="shrink-0">All tools</span><span aria-hidden>·</span>
-                  <button type="button" onClick={() => s.set({ treeFocus: true })} title="Show only the tools in your Home focus" className="min-w-0 truncate text-accent hover:underline">Focus: {focusLabel(s.focus)}</button></>}
-          </div>
-        )}
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 scroll-thin">
-        {q ? (hits.length ? hits.map((e) => <EntryRow key={e.slug} slug={e.slug} name={e.name} tool={e.tool} sub={e.mode || e.slug !== e.tool.id ? e.tool.name : undefined} />)
-          : <Empty icon="SearchX" title="No tools match" hint="Try a shorter or different word." />)
-          : groups.map(({ c, tools }) => {
-            const open = s.expanded.includes(c.id);
-            const n = tools.reduce((k, t) => k + Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0)), 0);
-            return (
-              <div key={c.id} className="mb-0.5">
-                <button type="button" onClick={() => s.toggleExpanded(c.id)} aria-expanded={open}
-                  className="flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-xs font-medium text-fg hover:bg-raised">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: `hsl(${c.hue} 70% 50% / 0.14)`, color: `hsl(${c.hue} 75% 62%)` }}>
-                    <Icon name={c.icon} size={12} strokeWidth={2} />
-                  </span>
-                  <span className="flex-1 text-left">{c.name}</span>
-                  <span className="font-mono text-[10px] font-normal text-fg-subtle">{n}</span>
-                  <Icon name="ChevronRight" size={13} className={cn('text-fg-subtle transition-transform', open && 'rotate-90')} />
-                </button>
-                {open && <div className="mb-1.5 ml-[13px] border-l border-line pl-1">
-                  {tools.map((t) => <EntryRow key={t.id} slug={t.id} name={t.name} tool={t} count={(t.modes?.length ?? 0) + (t.aliases?.length ?? 0)} />)}
-                </div>}
-              </div>
-            );
-          })}
-      </div>
-    </>
   );
 }
 

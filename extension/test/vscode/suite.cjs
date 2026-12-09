@@ -683,6 +683,47 @@ exports.run = async function run() {
     await until('the app', async () => (await host.probe()).length > 0, 30000);
   });
 
+  await test('My team: the setting pins a section in the Tools view and the app, and the app\'s choice becomes the setting', async () => {
+    const tree = api.tree();
+    const host = api.panel();
+    await host.whenReady();
+    const cfg = () => vscode.workspace.getConfiguration('devvy');
+    const mine = () => tree.getChildren().find((r) => r.kind === 'section' && r.id === 'mine');
+    assert.ok(!mine(), 'no pinned section with no team set');
+    assert.strictEqual(cfg().inspect('myTeam').globalValue, undefined);
+    // A page that starts with a team while the settings were never set: its team is kept and saved as the settings.
+    let keep = await api.myTeamFromApp({ team: 'marketing', industry: 'healthcare', initial: true });
+    assert.deepStrictEqual(keep, { team: 'marketing', industry: 'healthcare' });
+    await until('the settings', async () => cfg().get('myTeam') === 'marketing' && cfg().get('myIndustry') === 'healthcare', 5000);
+    await until('the pinned section', async () => !!mine(), 5000);
+    const item = tree.getTreeItem(mine());
+    assert.strictEqual(item.label, 'For Marketing & Content');
+    assert.strictEqual(item.description, 'Healthcare');
+    const rows = tree.getChildren(mine());
+    assert.ok(rows.length >= 6 && rows.length <= 12, String(rows.length));
+    assert.ok(rows.some((r) => r.entry.slug === 'social-images'), rows.map((r) => r.entry.slug).join(','));
+    // The open Devvy tabs follow the setting: the app's saved state (in the Devvy data folder) has it.
+    const store = api.userStore();
+    const appTeam = () => { const i = store.list().find((x) => x.ns === 'ls' && x.key === 'devvy-studio-v2'); const st = i && i.value ? JSON.parse(String(i.value)).state : {}; return `${st.myTeam}|${st.myIndustry}`; };
+    let seen = '';
+    await until('My team in Devvy Studio', async () => (seen = appTeam()) === 'marketing|healthcare', 30000)
+      .catch((e) => { throw new Error(`${e.message}; the app has ${seen}`); });
+    // Once set, the settings win over a page that starts with something else; a change made in a page is kept.
+    keep = await api.myTeamFromApp({ team: 'hr', industry: null, initial: true });
+    assert.deepStrictEqual(keep, { team: 'marketing', industry: 'healthcare' });
+    keep = await api.myTeamFromApp({ team: 'hr', industry: null });
+    assert.deepStrictEqual(keep, { team: 'hr', industry: null });
+    await until('the settings', async () => cfg().get('myTeam') === 'hr' && !cfg().get('myIndustry'), 5000);
+    await until('HR in Devvy Studio', async () => appTeam() === 'hr|null', 30000);
+    // Cleared: the view and the app are as before.
+    await cfg().update('myTeam', undefined, vscode.ConfigurationTarget.Global);
+    await cfg().update('myIndustry', undefined, vscode.ConfigurationTarget.Global);
+    await until('no pinned section', async () => !mine(), 5000);
+    await until('no My team in Devvy Studio', async () => appTeam() === 'null|null', 30000);
+    assert.ok((await vscode.commands.getCommands(true)).includes('devvy.chooseMyTeam'));
+    return `${rows.length} pinned tools`;
+  });
+
   const editors = [
     { file: 'people.xlsx', view: 'devvy.spreadsheet', expect: /people\.xlsx/ },
     { file: 'cities.csv', view: 'devvy.csv', expect: /cities\.csv/ },

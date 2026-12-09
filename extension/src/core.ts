@@ -19,6 +19,8 @@ export interface CategoryInfo { id: string; name: string; icon: string; hue: num
 /** A team or industry (studio/src/core/audiences.ts) and the screens in it. Engineering has sub-groups. */
 export interface AudienceInfo {
   kind: 'team' | 'industry'; id: string; name: string; icon: string; tools: string[];
+  /** Its starter set (tool or mode slugs), pinned on top when it is "My team" (myTeam.ts). Older cores have none. */
+  starter?: string[];
   groups?: { id: string; name: string; tools: string[] }[];
 }
 export type CoreReply = { ok: true; output: PlainOutput; ms: number } | { ok: false; error: string; idle?: boolean };

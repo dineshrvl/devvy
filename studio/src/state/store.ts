@@ -5,6 +5,7 @@ import type { Mode, OptValues } from '~/core/types';
 import type { Environment } from '~/core/variables';
 import { forStorage, withSecretValues } from '~/core/secretValues';
 import { cleanFocus, type FunctionId } from '~/core/functions';
+import { cleanGroupBy, cleanIndustry, cleanTeam, type GroupBy, type IndustryId, type TeamId } from '~/core/audiences';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
 import { hostInstance, hostTool, inHost, isSingleToolView } from '~/platform/host';
 import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
@@ -90,8 +91,19 @@ interface State {
   focusAsked: boolean;
   /** The side panel's tools tree follows the focus (off by default: it shows every tool). */
   treeFocus: boolean;
+  /** How the side panel's tools list is grouped: by category (the default), team or industry. */
+  groupBy: GroupBy;
+  /** "My team" and "My industry": pinned at the top of the tools list and preselected on Home (core/audiences.ts). */
+  myTeam: TeamId | null;
+  myIndustry: IndustryId | null;
+  /**
+   * The first-run "What do you work on?" team card was answered or dismissed. A profile saved by an
+   * older version (it has data but not this) counts as answered: the card is for fresh profiles only.
+   */
+  teamAsked: boolean;
   pane: Pane;
   sidebarOpen: boolean;
+  /** Open folders of the tools list: category ids, `team:<id>`, `industry:<id>`, `team:engineering/<group>`; `~mine` marks the pinned section closed. */
   expanded: string[];
   userTools: UserToolDef[];
   /** What clicking a tool in the side panel does: open a new tab (default) or go to its open tab. Ctrl/Cmd-click does the other. */
@@ -181,6 +193,7 @@ export const useStore = create<State>()(
       envs: [{ id: 'default', name: 'Default', vars: [] }], activeEnvId: 'default',
       theme: 'dark', activeTheme: 'dark', appTheme: 'dark', darkTheme: 'dark', lightTheme: 'light',
       focus: [], focusAsked: false, treeFocus: false,
+      groupBy: 'category', myTeam: null, myIndustry: null, teamAsked: false,
       pane: 'tools', sidebarOpen: true, expanded: ['developer'], userTools: [], toolClick: 'new', access: defaultAccess(), accessUnlocked: false,
       backendUp: null, paletteOpen: false, settingsOpen: false, fullscreen: false, editingUserTool: null,
 
@@ -271,6 +284,7 @@ export const useStore = create<State>()(
         favorites: s.favorites, recents: s.recents, envs: forStorage(s.envs), activeEnvId: s.activeEnvId,
         theme: s.theme, activeTheme: s.activeTheme, appTheme: s.appTheme, darkTheme: s.darkTheme, lightTheme: s.lightTheme,
         focus: s.focus, focusAsked: s.focusAsked, treeFocus: s.treeFocus,
+        groupBy: s.groupBy, myTeam: s.myTeam, myIndustry: s.myIndustry, teamAsked: s.teamAsked,
         pane: s.pane, sidebarOpen: s.sidebarOpen, expanded: s.expanded, userTools: s.userTools, toolClick: s.toolClick,
         // Kept so a tool's editor tab (VS Code) opens the builder on the tool Settings asked for.
         editingUserTool: s.editingUserTool, access: s.access,
@@ -287,6 +301,9 @@ export const useStore = create<State>()(
         return {
           ...current, ...p, tabs, ...look, ...resolved(look),
           focus: cleanFocus(p.focus), focusAsked: p.focusAsked === true, treeFocus: p.treeFocus === true,
+          groupBy: cleanGroupBy(p.groupBy), myTeam: cleanTeam(p.myTeam), myIndustry: cleanIndustry(p.myIndustry),
+          // Fresh profile (nothing saved): ask. Saved by an older version (data, no answer): never ask.
+          teamAsked: typeof p.teamAsked === 'boolean' ? p.teamAsked || !!cleanTeam(p.myTeam) : Object.keys(p).length > 0,
           activeTabId: tabs.some((t) => t.id === p.activeTabId) ? p.activeTabId! : tabs[0]?.id ?? null,
           favorites: Array.isArray(p.favorites) ? p.favorites : [],
           recents: Array.isArray(p.recents) ? p.recents : [],

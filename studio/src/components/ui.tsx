@@ -165,12 +165,12 @@ export function Switch({ checked, onChange, id }: { checked: boolean; onChange: 
 
 /** Radix reads an empty value as "nothing chosen" and shows a blank box, so a choice with the value '' goes by this name inside. */
 const EMPTY_CHOICE = '\u0000empty';
-export function Select({ value, onChange, choices, className, id }: {
-  value: string; onChange: (v: string) => void; choices: { value: string; label: string }[]; className?: string; id?: string }) {
+export function Select({ value, onChange, choices, className, id, 'aria-label': ariaLabel }: {
+  value: string; onChange: (v: string) => void; choices: { value: string; label: string }[]; className?: string; id?: string; 'aria-label'?: string }) {
   const hasEmpty = choices.some((c) => c.value === '');
   return (
     <SelectP.Root value={value === '' && hasEmpty ? EMPTY_CHOICE : value} onValueChange={(v) => onChange(v === EMPTY_CHOICE ? '' : v)}>
-      <SelectP.Trigger id={id}
+      <SelectP.Trigger id={id} aria-label={ariaLabel}
         className={cn('flex h-7 w-full items-center justify-between gap-2 rounded-md border border-line bg-raised px-2 text-xs text-fg',
           'hover:border-line-strong data-[state=open]:border-accent/60', className)}>
         <span className="min-w-0 truncate"><SelectP.Value /></span>

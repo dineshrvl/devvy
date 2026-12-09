@@ -39,6 +39,14 @@ describe('export and import of the user data', () => {
     expect(e.secrets).toEqual({ a: 'x' });
   });
 
+  it('carries My team, My industry and the Tools view grouping, in the settings and in the app data', () => {
+    const app = JSON.stringify({ state: { myTeam: 'marketing', myIndustry: 'healthcare', groupBy: 'team', teamAsked: true }, version: 1 });
+    const e = buildExport({ store: [item('ls', 'devvy-studio-v2', app)], collections: [], state: {}, settings: { myTeam: 'marketing', myIndustry: 'healthcare', 'tools.groupBy': 'team' } });
+    const back = parseExport(JSON.stringify(e));
+    expect(back.settings).toEqual({ myTeam: 'marketing', myIndustry: 'healthcare', 'tools.groupBy': 'team' });
+    expect(JSON.parse(back.store[0].value as string).state).toMatchObject({ myTeam: 'marketing', myIndustry: 'healthcare', groupBy: 'team' });
+  });
+
   it('stamps imported items as new so they win, and merges id lists file first', () => {
     expect(stamped([item('ls', 'a', 1, 5)], 99)).toEqual([item('ls', 'a', 1, 99)]);
     expect(mergeIds(['a', 'b'], ['b', 'c', 3])).toEqual(['a', 'b', 'c']);

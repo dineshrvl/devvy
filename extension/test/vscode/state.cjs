@@ -77,12 +77,20 @@ exports.run = async function run() {
       const vars = (st.state.envs || []).flatMap((e) => e.vars || []);
       assert.ok(vars.some((v) => v.key === VAR.key && v.value === VAR.value), JSON.stringify(vars));
       assert.strictEqual(st.state.toolClick, 'reuse');
+      // The app's side panel: grouped by team, with My team.
+      assert.strictEqual(st.state.groupBy, 'team');
+      assert.strictEqual(st.state.myTeam, 'marketing');
       assert.ok((st.state.userTools || []).some((t) => t.id === MY_TOOL.id), 'the tool of my own');
       await myToolOpens();
       await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
     });
     await test('Devvy\'s VS Code settings are kept', async () => {
       assert.strictEqual(vscode.workspace.getConfiguration('devvy').get('askForRating'), false);
+      // My team and My industry, and the Tools view's pinned section.
+      assert.strictEqual(vscode.workspace.getConfiguration('devvy').get('myTeam'), 'marketing');
+      assert.strictEqual(vscode.workspace.getConfiguration('devvy').get('myIndustry'), 'healthcare');
+      const mine = await until('the pinned section', () => api.tree().getChildren().find((r) => r.kind === 'section' && r.id === 'mine'), 10000);
+      assert.strictEqual(api.tree().getTreeItem(mine).label, 'For Marketing & Content');
     });
     await test('a tool tab opened again has its input', async () => {
       await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
@@ -94,6 +102,8 @@ exports.run = async function run() {
     await test('make one of everything', async () => {
       await hub.setFavorites(['base64']);
       await vscode.workspace.getConfiguration('devvy').update('askForRating', false, vscode.ConfigurationTarget.Global);
+      await vscode.workspace.getConfiguration('devvy').update('myTeam', 'marketing', vscode.ConfigurationTarget.Global);
+      await vscode.workspace.getConfiguration('devvy').update('myIndustry', 'healthcare', vscode.ConfigurationTarget.Global);
       await hub.collectionFromApp({ collection: { folders: [], requests: [{ id: 'st1', name: REQUEST, request: { method: 'GET', url: 'http://127.0.0.1:9/state' } }] } });
       // A tool tab with input, saved to a collection.
       await vscode.commands.executeCommand('devvy.openTool', 'json-formatter');
@@ -111,6 +121,7 @@ exports.run = async function run() {
       const env = st.state.envs.find((e) => e.id === st.state.activeEnvId) || st.state.envs[0];
       env.vars = [...(env.vars || []).filter((v) => v.key !== VAR.key), VAR];
       st.state.toolClick = 'reuse';
+      Object.assign(st.state, { groupBy: 'team', myTeam: 'marketing', myIndustry: 'healthcare', teamAsked: true });
       st.state.userTools = [...(st.state.userTools || []).filter((t) => t.id !== MY_TOOL.id), MY_TOOL];
       await store.put([{ ns: 'ls', key: 'devvy-studio-v2', value: JSON.stringify(st), updated: Date.now() + 1000 }]);
       api.myTools().noteShared('devvy-studio-v2', JSON.stringify(st));

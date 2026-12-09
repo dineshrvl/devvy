@@ -10,6 +10,7 @@ import { StudioPanel } from './panel';
 import { openSelectionInStudio, runLast, runOnSelection } from './selection';
 import { ToolsTree, type Node } from './tree';
 import { GROUP_BY, cleanGroupBy } from './toolGroups';
+import { cleanMyTeam, resolveMyTeam, sameTeam, type MyTeam } from './myTeam';
 import { ToolPanel } from './toolPanel';
 import { favoriteEntry, pickRows, screenEntry } from './browse';
 import { AppHost, openViews } from './appHost';
@@ -100,6 +101,25 @@ export function activate(context: vscode.ExtensionContext) {
   }));
   const tree = new ToolsTree(context);
   tree.setGroupBy(vscode.workspace.getConfiguration('devvy').get('tools.groupBy'));
+  // My team and My industry: the settings, the tree's pinned section, and the app in every Devvy tab (myTeam.ts).
+  const readMyTeam = (): MyTeam => {
+    const c = vscode.workspace.getConfiguration('devvy');
+    return cleanMyTeam({ team: c.get('myTeam'), industry: c.get('myIndustry') }, tree.audienceList);
+  };
+  const writeMyTeam = async (v: MyTeam) => {
+    const c = vscode.workspace.getConfiguration('devvy');
+    if ((c.get('myTeam') || null) !== v.team) await c.update('myTeam', v.team ?? '', vscode.ConfigurationTarget.Global);
+    if ((c.get('myIndustry') || null) !== v.industry) await c.update('myIndustry', v.industry ?? '', vscode.ConfigurationTarget.Global);
+    tree.setMyTeam(v);
+  };
+  tree.setMyTeam(readMyTeam());
+  AppHost.onMyTeam = async (params) => {
+    const c = vscode.workspace.getConfiguration('devvy');
+    const explicit = c.inspect('myTeam')?.globalValue !== undefined || c.inspect('myIndustry')?.globalValue !== undefined;
+    const keep = resolveMyTeam(readMyTeam(), explicit, cleanMyTeam(params, tree.audienceList), params.initial === true);
+    if (!sameTeam(keep, readMyTeam()) || (!explicit && (keep.team || keep.industry))) await writeMyTeam(keep);
+    return keep;
+  };
   // Tool access by role: the app sends the active role's rule; the tree, Open Tool and Run on Selection follow it (access.ts).
   AppHost.onToolAccess = (rule) => { void tree.setAccess(rule); };
   ToolPanel.onDidOpen = (key) => { void tree.opened(key); welcome.noteUse(); };
@@ -182,6 +202,26 @@ export function activate(context: vscode.ExtensionContext) {
     if (!pick) return;
     await vscode.workspace.getConfiguration('devvy').update('tools.groupBy', cleanGroupBy(pick), vscode.ConfigurationTarget.Global);
     tree.setGroupBy(pick);
+  });
+  // Devvy: Choose My Team…: a team, then optionally an industry; or clear them.
+  cmd('devvy.chooseMyTeam', async () => {
+    const list = tree.audienceList ?? [];
+    const cur = readMyTeam();
+    type Pick = vscode.QuickPickItem & { id: string | null };
+    const teams: Pick[] = [
+      ...list.filter((a) => a.kind === 'team').map((a) => ({ label: a.name, id: a.id as string | null, description: a.id === cur.team ? '(current)' : '' })),
+      { label: '', kind: vscode.QuickPickItemKind.Separator, id: null },
+      { label: 'No team', id: null, detail: 'Clear My team and My industry: the Tools view lists every tool as before.' },
+    ];
+    const team = await vscode.window.showQuickPick(teams, { title: 'Choose My Team (1/2)', placeHolder: 'Its tools are pinned at the top of the Devvy Tools view' });
+    if (!team) return;
+    if (!team.id) { await writeMyTeam({ team: null, industry: null }); return; }
+    const industries: Pick[] = [
+      { label: 'Skip: no industry', id: null, description: cur.industry ? '' : '(current)' },
+      ...list.filter((a) => a.kind === 'industry').map((a) => ({ label: a.name, id: a.id as string | null, description: a.id === cur.industry ? '(current)' : '' })),
+    ];
+    const industry = await vscode.window.showQuickPick(industries, { title: 'Choose My Industry (2/2, optional)', placeHolder: 'Adds its tools to the pinned section' });
+    await writeMyTeam({ team: team.id, industry: industry ? industry.id : cur.industry });
   });
   cmd('devvy.openSettings', () => ToolPanel.open(context, '@settings'));
   cmd('devvy.openVariables', () => ToolPanel.open(context, '@settings/variables'));
@@ -271,6 +311,11 @@ export function activate(context: vscode.ExtensionContext) {
     // Open views follow devvy.theme at once (studio/src/platform/host.ts).
     if (e.affectsConfiguration('devvy.theme')) AppHost.broadcast({ type: 'theme', setting: settings().theme });
     if (e.affectsConfiguration('devvy.tools.groupBy')) tree.setGroupBy(vscode.workspace.getConfiguration('devvy').get('tools.groupBy'));
+    if (e.affectsConfiguration('devvy.myTeam') || e.affectsConfiguration('devvy.myIndustry')) {
+      const v = readMyTeam();
+      tree.setMyTeam(v);
+      AppHost.broadcast({ type: 'myTeam', ...v });
+    }
   }));
 
   void vscode.commands.executeCommand('setContext', 'devvy.hasLastTool', !!context.globalState.get('devvy.lastTool'));
@@ -285,6 +330,8 @@ export function activate(context: vscode.ExtensionContext) {
     editors: EDITORS.map((e) => e.viewType),
     core: () => loadCore(),
     panel: () => StudioPanel.current?.host,
+    /** What a page's My team request gets (myTeam.ts): the values to keep, saved as the settings. */
+    myTeamFromApp: (params: Record<string, unknown>) => AppHost.onMyTeam?.(params),
     /** The tool tab for a slug, if open. */
     tool: (slug: string) => ToolPanel.find(slug)?.host,
     toolTabs: () => ToolPanel.all().map((t) => ({ key: t.key, title: t.panel.title })),

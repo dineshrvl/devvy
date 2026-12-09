@@ -68,16 +68,19 @@ export interface AppCollectionsMsg { type: 'appCollections' }
 export interface TabDataMsg { type: 'tabData'; id: string }
 /** Devvy's full screen mode changed (fullScreen.ts): the tool header shows Full screen or Exit full screen. */
 export interface FullScreenMsg { type: 'fullscreen'; mode: 'off' | 'tab' | 'window' | 'zen' }
-export type ToApp = FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
+/** devvy.myTeam / devvy.myIndustry changed (myTeam.ts): the page's My team follows. */
+export interface MyTeamMsg { type: 'myTeam'; team: string | null; industry: string | null }
+export type ToApp = MyTeamMsg | FullScreenMsg | OpenMsg | RunMsg | ReplyMsg | ThemeMsg | ProbeMsg | SelfTestMsg | SharedMsg | FavoritesMsg | CollectionMsg | OpenSavedMsg | SnapshotMsg | TabStateMsg | AppCollectionsMsg | TabDataMsg | StoreChangedMsg;
 
 // ---- app → extension ----
 // 'secrets': secret variable values kept in VS Code's SecretStorage while no engine runs (secretVars.ts).
 export interface ReadyMsg { type: 'ready' }
 // 'favorites', 'collection': the page's copy (sync.ts); 'openCollectionItem': a saved request to open in its tab;
+// 'myTeam': the page's My team and My industry (myTeam.ts), answered with the values to keep;
 // 'fullscreen': full screen ({mode}: 'tab', 'window', 'zen', 'exit'; none: ask how, or leave it); 'appCollections': the app's Collections (appCollections.ts).
 export interface RequestMsg {
   type: 'request'; id: string;
-  method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup';
+  method: 'openDialog' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam';
   params: Record<string, unknown>;
 }
 export interface RunResultMsg {

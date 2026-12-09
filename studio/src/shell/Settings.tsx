@@ -17,6 +17,7 @@ import { THEMES, type ThemeDef } from '~/state/themes';
 import { cn } from '~/lib/util';
 import { inHost, isSingleToolView, request } from '~/platform/host';
 import { MyToolsManager } from './MyTools';
+import { MyTeamFields } from './MyTeam';
 import { AccessSettings } from '~/access/AccessSettings';
 import { activeRole } from '~/access/policy';
 import { askConfirm } from '~/components/ask';
@@ -89,6 +90,9 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     <LicencePanel />
     <ToolPacksSection />
     <BrandSection />
+    <Row title="My team" hint="Its tools are pinned at the top of the tool list.">
+      <MyTeamFields />
+    </Row>
     {!single && <Row title="Clicking a tool" hint="In the side panel. Ctrl/Cmd-click does the other. Duplicate a tab from its menu.">
       <Segmented value={s.toolClick ?? 'new'} onChange={(v) => s.set({ toolClick: v })} items={[{ value: 'new', label: 'New tab' }, { value: 'reuse', label: 'Its open tab' }]} />
     </Row>}
