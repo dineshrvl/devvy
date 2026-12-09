@@ -4,6 +4,15 @@
 #
 #   deploy/build/build-mac.sh
 #
+# Only the engine (what the VS Code extension downloads), published so the extension can set it up
+# on Macs:
+#
+#   deploy/build/build-mac.sh --engine --upload
+#
+# --upload needs the GitHub CLI signed in with write access to the repository (gh auth login). It puts
+# the engine zip and engine-macos.json in the "engine-macos" release (a prerelease, never "latest");
+# every release built on the VM (desktop-vm.yml) lists that engine in its engine.json.
+#
 # Needs: Xcode Command Line Tools (the script asks for them) and Homebrew (https://brew.sh).
 # Installs if missing: Python 3.13, Node 22, Rust. Takes 10-20 minutes the first time.
 # Result: out/Devvy-Studio_<arch>.dmg and out/devvy-engine-<version>-macos-<arch>.zip
@@ -11,6 +20,14 @@
 # The app is not signed yet. To install the .dmg the way a user would, see docs/testing-desktop.md.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+ENGINE_ONLY=0 UPLOAD=0
+for a in "$@"; do
+  case "$a" in
+    --engine) ENGINE_ONLY=1 ;;
+    --upload) UPLOAD=1 ;;
+    *) echo "Unknown option: $a (use --engine and/or --upload)"; exit 2 ;;
+  esac
+done
 ROOT=$PWD
 say() { printf '\n==> %s\n' "$*"; }
 
@@ -28,7 +45,7 @@ command -v pkg-config >/dev/null || brew install pkg-config
 BREW=$(brew --prefix)
 export CPATH="$BREW/include${CPATH:+:$CPATH}" LIBRARY_PATH="$BREW/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
 export PKG_CONFIG_PATH="$BREW/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-if ! command -v cargo >/dev/null; then
+if [ "$ENGINE_ONLY" = 0 ] && ! command -v cargo >/dev/null; then
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
   . "$HOME/.cargo/env"
 fi
@@ -51,6 +68,26 @@ deactivate
 cp "$ROOT/studio/dist-runner/runner.mjs" dist/devvy-engine/runner.mjs
 (cd dist && rm -f "$ROOT/out/devvy-engine-$VERSION-$PLAT.zip" && ditto -c -k --keepParent devvy-engine "$ROOT/out/devvy-engine-$VERSION-$PLAT.zip")
 cd "$ROOT"
+
+if [ "$UPLOAD" = 1 ]; then
+  say "Upload the engine to the engine-macos release"
+  command -v gh >/dev/null || brew install gh
+  gh auth status >/dev/null 2>&1 || { echo "Sign in first: gh auth login"; exit 1; }
+  REPO=dineshrvl/devvy TAG=engine-macos ZIP="out/devvy-engine-$VERSION-$PLAT.zip"
+  if ! gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+    gh release create "$TAG" -R "$REPO" --prerelease --latest=false --target main \
+      --title "Devvy engine for macOS" \
+      --notes "The macOS engines the VS Code extension downloads, built on a Mac (deploy/build/build-mac.sh --engine --upload). Every release built on the VM lists them in its engine.json."
+  fi
+  gh release upload "$TAG" -R "$REPO" --clobber "$ZIP"
+  # The list of engines in this release: every macOS zip it holds, with its checksum.
+  rm -rf out/engine-macos && mkdir -p out/engine-macos
+  gh release download "$TAG" -R "$REPO" -p 'devvy-engine-*-macos-*.zip' -D out/engine-macos
+  python3.13 deploy/build/engine_macos_list.py "$REPO" "$TAG" out/engine-macos
+  gh release upload "$TAG" -R "$REPO" --clobber out/engine-macos/engine-macos.json
+  echo "Uploaded. The next release built on the VM lists it (Actions > Desktop (VM) > Run workflow publishes one now)."
+fi
+[ "$ENGINE_ONLY" = 1 ] && { say "Done"; ls -lh out; exit 0; }
 
 say "App"
 rm -rf studio/src-tauri/engine/devvy-engine
