@@ -7,6 +7,7 @@ import { ForEveryTeam } from './Solutions';
 import { AiHomeSection } from './AiEditor';
 import { FeatureRow, featureById } from './Features';
 import { PlanGrid } from './Pricing';
+import { MobileTeaser } from './SharePublish';
 import { FaqList, HOME_FAQ } from './Faq';
 import { Band, Container, SectionHead } from './ui';
 
@@ -111,6 +112,7 @@ function Everywhere() {
           </li>
         ))}
       </ul>
+      <MobileTeaser className="mx-auto max-w-6xl" />
     </Band>
   );
 }

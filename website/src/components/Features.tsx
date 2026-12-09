@@ -9,6 +9,7 @@ import { WorkflowMock } from './mockups/WorkflowMock';
 import { VscodeMock } from './mockups/VscodeMock';
 import { OfficeMock } from './mockups/OfficeMock';
 import { AppShell, SheetsSyncView, TOUR, useShell } from './mockups/AppShell';
+import { SharePublishPanel } from './SharePublish';
 import { Container, SectionHead, Steps, Window, cn } from './ui';
 
 export interface Feature { id: string; eyebrow: string; title: string; body: ReactNode; steps: string[]; mock: ReactNode; hint?: string; label?: string }
@@ -79,6 +80,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: 'office', label: 'Office' },
   { id: 'api', label: 'API client' },
   { id: 'vscode', label: 'VS Code & desktop' },
+  { id: 'share', label: 'Share & publish' },
   { id: 'privacy', label: 'Privacy' },
 ];
 
@@ -231,6 +233,7 @@ export function Features() {
         <Section id="office"><FeatureRow f={featureById('office')} flip /></Section>
         <Section id="api"><FeatureRow f={featureById('api')} /></Section>
         <Section id="vscode"><FeatureRow f={featureById('vscode')} flip extra={<a href="/download/" className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Get the extension or the desktop app<ArrowRight size={14} /></a>} /></Section>
+        <Section id="share"><SharePublishPanel /></Section>
         <Section id="privacy"><PrivacyPanel /></Section>
       </Container>
 
