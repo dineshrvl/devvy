@@ -105,6 +105,8 @@ export interface Tool {
   /** Set when a custom screen works on the device but sends data to the backend when it is running. */
   usesBackendWhenAvailable?: boolean;
   help?: HelpDoc;
+  /** Roles (ids or names) that may use this tool, from an onboarded tool's manifest (access.roles). Missing means every role. */
+  roles?: string[];
 }
 
 export const defineTool = (t: Tool): Tool => t;

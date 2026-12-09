@@ -660,6 +660,9 @@ def bundle(tool_id: str) -> Dict[str, Any]:
         want += [f for f in list_files(root) if folder in ("", ".") or f.startswith(folder + "/")]
     if m["backend"].get("script"):
         want.append(m["backend"]["script"])
+        # The app runs a client-side tool's contract tests itself (the live test panel).
+        if m.get("tests") and (root / m["tests"]).is_file():
+            want.append(m["tests"])
     out: Dict[str, str] = {}
     size = 0
     for rel in sorted(set(want)):

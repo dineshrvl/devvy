@@ -5,6 +5,8 @@ import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
 import { runUserCode } from './sandbox';
 import { asOutput, buildHttpRequest, mapReply, sendHttp } from './http';
+import { packageToTool } from './pkg/tool';
+import { getTool } from '~/core/registry';
 
 export { exportTools, importTools } from './format';
 
@@ -32,6 +34,7 @@ export const KIND_INFO: Record<UserToolKind, { label: string; icon: string; blur
   script: { label: 'Script', icon: 'Code', blurb: 'JavaScript that turns the input into the output. Runs in a sandbox on this device.' },
   http: { label: 'HTTP service', icon: 'Send', blurb: 'Your own backend does the work: the tool sends the input to your service and shows the reply.' },
   webapp: { label: 'Web app', icon: 'AppWindow', blurb: 'A standalone tool with its own frontend and backend, shown in its own tab.' },
+  package: { label: 'Onboarded', icon: 'Package', blurb: 'A tool from a devvy-tool.json: its own form or web app, and a backend in any language (a command, a service or a container).' },
 };
 
 export const newUserTool = (kind: UserToolKind = 'script'): UserToolDef => {
@@ -88,6 +91,7 @@ export function toTool(def: UserToolDef): Tool {
       : o.kind === 'number' ? { id: o.id, label: o.label, kind: 'number', default: Number(o.default ?? 0) }
         : { id: o.id, label: o.label, kind: 'text', default: o.default ?? '' });
   const base = { id: def.id, name: def.name || 'Untitled tool', description: def.description || 'Your own tool', category: 'my-tools' as const, icon: kind === 'script' ? 'Wrench' : KIND_INFO[kind].icon };
+  if (kind === 'package' && def.pkg) return packageToTool(def, (id) => getTool(id)?.view);
   if (kind === 'webapp') return { ...base, view: webAppView };
   return {
     ...base,

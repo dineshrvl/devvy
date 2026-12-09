@@ -24,6 +24,8 @@ import { askConfirm } from '~/components/ask';
 
 // Usage counts, email updates and the Discord: loaded when Settings opens (keeps app-main small).
 const StayInTouch = lazy(() => import('./StayInTouch'));
+// Company tool catalogs (onboarded tools from a hosted Devvy): loaded when Settings opens.
+const ToolCatalogsSection = lazy(() => import('~/usertools/pkg/CatalogSection'));
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -92,6 +94,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     <ThemePicker />
     <LicencePanel />
     <ToolPacksSection />
+    <Suspense fallback={null}><ToolCatalogsSection /></Suspense>
     <BrandSection />
     <Row title="My team" hint="Its tools are pinned at the top of the tool list.">
       <MyTeamFields />

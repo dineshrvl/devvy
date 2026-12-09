@@ -358,7 +358,7 @@ def make_zip(files, checksums=True):
 
 
 FORM_TOOL = {"devvy-tool.json": json.dumps({**BASE, "frontend": {"type": "webapp", "entry": "web/index.html"}, "backend": {"type": "none", "script": "web/main.js"}}),
-             "web/index.html": "<p>hi</p>", "web/main.js": "async function run(){return {outputs:{}}}"}
+             "web/index.html": "<p>hi</p>", "web/main.js": "async function run(){return {outputs:{}}}", "tests/contract.json": "{\"cases\": []}"}
 
 
 def test_zip_install_checks_checksums_sha256_and_paths(client):
@@ -366,7 +366,7 @@ def test_zip_install_checks_checksums_sha256_and_paths(client):
     t = client.post("/api/studio/toolhost/install", json={"source": {"kind": "zip", "base64": base64.b64encode(data).decode(), "sha256": hashlib.sha256(data).hexdigest()}}).json()["tool"]
     assert t["source"]["checksums"] is True and t["linked"] is False
     files = client.get("/api/studio/toolhost/tools/demo/bundle").json()["files"]
-    assert set(files) == {"web/index.html", "web/main.js"}
+    assert set(files) == {"web/index.html", "web/main.js", "tests/contract.json"}  # the app runs the client-side tests
     r = client.post("/api/studio/toolhost/tools/demo/run", json={})
     assert r.status_code == 400 and r.json()["detail"]["code"] == "client_side"
     bad = client.post("/api/studio/toolhost/install", json={"source": {"kind": "zip", "base64": base64.b64encode(data).decode(), "sha256": "0" * 64}})

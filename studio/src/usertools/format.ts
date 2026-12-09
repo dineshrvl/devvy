@@ -69,9 +69,21 @@ export function toPortable(def: UserToolDef): PortableTool {
   return out;
 }
 
-/** One tool as a file, or several as a bundle. Permissions are never written. */
+/** Whether a file is a devvy-tool.json of manifest version 2 (an onboarded tool: usertools/pkg), not format 1. */
+export function isManifestV2(json: string): boolean {
+  try { const d = JSON.parse(json); return isObj(d) && d.manifestVersion !== undefined; } catch { return false; }
+}
+
+/**
+ * One tool as a file, or several as a bundle. Permissions are never written. An onboarded tool
+ * (kind package) exports as its devvy-tool.json; a bundle leaves onboarded tools out (each has its
+ * own manifest and files: share its folder, zip or Git repository instead).
+ */
 export function exportTools(defs: UserToolDef[]): string {
-  if (defs.length === 1) return JSON.stringify({ $schema: SCHEMA_URL, format: FORMAT_ONE, version: FORMAT_VERSION, ...toPortable(defs[0]) }, null, 2);
+  if (defs.length === 1 && defs[0].kind === 'package' && defs[0].pkg) return JSON.stringify(defs[0].pkg.manifest, null, 2);
+  const many = defs.length > 1;
+  defs = defs.filter((d) => d.kind !== 'package');
+  if (!many && defs.length === 1) return JSON.stringify({ $schema: SCHEMA_URL, format: FORMAT_ONE, version: FORMAT_VERSION, ...toPortable(defs[0]) }, null, 2);
   return JSON.stringify({ $schema: SCHEMA_URL, format: FORMAT_BUNDLE, version: FORMAT_VERSION, tools: defs.map(toPortable) }, null, 2);
 }
 
@@ -200,6 +212,7 @@ export function parseToolFile(json: string): ParsedFile {
   let data: any;
   try { data = JSON.parse(json); } catch { throw new ToolFileError([], 'This file is not valid JSON'); }
   if (!isObj(data)) throw new ToolFileError([], 'This is not a Devvy tool file');
+  if (data.manifestVersion !== undefined) throw new ToolFileError(['manifestVersion: this is a devvy-tool.json for an onboarded tool. Add it with Tool Builder > New tool > Add a tool'], 'This is a tool manifest, not a tools export');
   if (data.kind === LEGACY_KIND && Array.isArray(data.tools)) return { tools: readLegacy(data), migrated: true };
   if (data.format !== FORMAT_ONE && data.format !== FORMAT_BUNDLE) {
     throw new ToolFileError([`format: must be "${FORMAT_ONE}" (one tool) or "${FORMAT_BUNDLE}" (several); see ${SCHEMA_URL}`], 'This is not a Devvy tool file');

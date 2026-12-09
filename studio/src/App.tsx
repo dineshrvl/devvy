@@ -61,6 +61,14 @@ export default function App() {
   useEffect(() => { void useBrand.getState().load(enterprise); }, [enterprise]);
   useEffect(() => { applyBrand(brand); }, [brand]);
   useEffect(() => { startToolPacks(); }, []);
+  // Company tool catalogs (usertools/pkg/catalog.ts): loaded only on a device that subscribes to one.
+  useEffect(() => {
+    let has = false;
+    try { const v = localStorage.getItem('devvy-tool-catalogs'); has = !!v && v !== '[]'; } catch { /* storage blocked */ }
+    if (!has) return;
+    const t = setTimeout(() => { void import('~/usertools/pkg/catalog').then((m) => m.startCatalogs()); }, 5_000);
+    return () => clearTimeout(t);
+  }, []);
   // Opt-in usage counts (off by default): yesterday's counts, a little after start, at most once a day.
   useEffect(() => { const t = setTimeout(() => { void sendUsageCounts(); }, 30_000); return () => clearTimeout(t); }, []);
   // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.

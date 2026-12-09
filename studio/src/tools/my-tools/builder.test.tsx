@@ -68,6 +68,7 @@ describe('Tool Builder screen', () => {
   let root: Root | null = null;
   let host: HTMLElement | null = null;
   const wait = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const until = async (ok: () => boolean, ms = 5000) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await wait(25); expect(ok()).toBe(true); };
   const button = (label: string) => [...host!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement | undefined;
   const mount = async () => {
     const View = (await builder.view!()).default;
@@ -162,6 +163,34 @@ describe('Tool Builder screen', () => {
     // export still works: the user's tools are never held back
     await act(async () => { button('Export')!.click(); });
     expect(downloads).toHaveLength(1);
+  });
+
+  it('adds an onboarded tool from a manifest and shows its page with trust and the live test panel', async () => {
+    await mount();
+    await act(async () => { button('New tool')!.click(); });
+    await act(async () => { (host!.querySelector('[aria-label="Add a tool from a folder, zip, Git URL or manifest"]') as HTMLButtonElement).click(); });
+    await until(() => !!host!.querySelector('textarea[aria-label="devvy-tool.json"]') || [...host!.querySelectorAll('button')].some((b) => b.textContent === 'Manifest'));
+    expect(host!.textContent).toContain('Add a tool');
+    await act(async () => { ([...host!.querySelectorAll('[role="tab"], button')].find((b) => b.textContent === 'Manifest') as HTMLButtonElement).click(); });
+    const area = host!.querySelector('textarea[aria-label="devvy-tool.json"]') as HTMLTextAreaElement;
+    const manifest = { manifestVersion: 2, id: 'remote-hash', name: 'Remote hash', version: '1.0.0', description: 'Hash text on a remote service.', category: 'security', icon: 'Hash',
+      owner: { name: 'Platform team' }, inputs: [{ id: 'text', kind: 'text' }], outputs: [{ id: 'sha256', kind: 'text' }],
+      frontend: { type: 'form' }, backend: { type: 'http', url: 'https://hash.example.com', hosts: ['hash.example.com'] } };
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    await act(async () => { setter.call(area, '{ "manifestVersion": 2, "id": "Bad" }'); area.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(host!.textContent).toMatch(/name:/);
+    await act(async () => { setter.call(area, JSON.stringify(manifest)); area.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(host!.textContent).toContain('✓ Valid: Remote hash 1.0.0');
+    await act(async () => { button('Add')!.click(); });
+    await until(() => host!.textContent!.includes('Live test'));
+    const t = useStore.getState().userTools[0];
+    expect(t).toMatchObject({ id: 'pkg-remote-hash', kind: 'package' });
+    expect(t.pkg!.manifest.backend.url).toBe('https://hash.example.com');
+    expect(useStore.getState().editingUserTool).toBe('pkg-remote-hash');
+    expect(host!.textContent).toContain('What you trust');
+    expect(host!.textContent).toContain('Sends your input to: https://hash.example.com');
+    expect(host!.textContent).toContain('Live test');
+    expect(host!.textContent).toContain('devvy-tool.mjs publish --to');
   });
 
   it('makes each kind of tool from the kind picker', async () => {
