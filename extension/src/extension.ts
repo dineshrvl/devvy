@@ -25,6 +25,7 @@ import { ApiCollectionsTree, AppCollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
 import { treeView } from './views';
 import { Welcome } from './welcome';
+import { AiTools } from './aiTools';
 
 export function activate(context: vscode.ExtensionContext) {
   // Before anything writes to it: an empty global state means a fresh install (welcome.ts).
@@ -62,6 +63,10 @@ export function activate(context: vscode.ExtensionContext) {
     for (const host of [StudioPanel.current?.host, ...ToolPanel.all().map((t) => t.host)]) if (conn && host?.stale(conn)) host.reload();
     void backend.check();
   }));
+
+  // Devvy's tools for AI assistants: VS Code's MCP list, and the Connect AI Assistants command (aiTools.ts).
+  const aiTools = new AiTools(context, engine);
+  context.subscriptions.push(aiTools);
 
   registerEditors(context);
   context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(StudioPanel.viewType, {
@@ -206,6 +211,8 @@ export function activate(context: vscode.ExtensionContext) {
   welcome.start();
   // The extension's API: used by its integration tests (test/vscode), not a public contract.
   return {
+    /** Devvy's tools for AI assistants (aiTools.ts): whether VS Code took the MCP provider, and its definitions now. */
+    ai: () => ({ registered: aiTools.registered, definitions: () => aiTools.definitions() }),
     editors: EDITORS.map((e) => e.viewType),
     core: () => loadCore(),
     panel: () => StudioPanel.current?.host,

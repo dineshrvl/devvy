@@ -65,7 +65,13 @@
       { "command": "devvy.refreshCollections", "title": "Refresh Collections", "category": "Devvy", "icon": "$(refresh)" },
       { "command": "devvy.saveTabToCollection", "title": "Save Tab to Collection…", "category": "Devvy", "icon": "$(bookmark)" },
       { "command": "devvy.getStarted", "title": "Get Started", "category": "Devvy", "icon": "$(rocket)" },
-      { "command": "devvy.whatsNew", "title": "What's New", "category": "Devvy", "icon": "$(megaphone)" }
+      { "command": "devvy.whatsNew", "title": "What's New", "category": "Devvy", "icon": "$(megaphone)" },
+      { "command": "devvy.ai.connect", "title": "Connect AI Assistants…", "category": "Devvy", "icon": "$(sparkle)" },
+      { "command": "devvy.ai.undoConnect", "title": "Undo Connecting AI Assistants", "category": "Devvy" },
+      { "command": "devvy.ai.allowTools", "title": "Choose Which AI Tools May Reach the Network or Run Code…", "category": "Devvy" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "devvy.tools", "label": "Devvy" }
     ],
     "walkthroughs": [
       {
@@ -266,6 +272,18 @@
           "enum": ["auto", "light", "dark"],
           "default": "auto",
           "description": "Devvy's colours: follow the editor theme, or always light or dark."
+        },
+        "devvy.ai.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer Devvy's tools to AI assistants (MCP): Copilot agent mode in VS Code, and the editors connected with Devvy: Connect AI Assistants. Turn off to give them no tools."
+        },
+        "devvy.ai.allowedTools": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["devvy_http_request", "devvy_run_workflow"], "enumDescriptions": ["Send HTTP requests to any address", "Run saved workflows (their steps may run code or shell commands and reach the network)"] },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "Devvy tools that reach the network or run code, which AI assistants may use. Off unless listed here. The other tools work on this computer only and never reach the network. See [AI assistants](https://github.com/dineshrvl/devvy/blob/main/docs/guide/ai-assistants.md)."
         }
       }
     }

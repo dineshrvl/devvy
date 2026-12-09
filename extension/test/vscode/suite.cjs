@@ -102,6 +102,69 @@ exports.run = async function run() {
     for (const c of ['devvy.openStudio', 'devvy.openTool', 'devvy.runOnSelection', 'devvy.runLast', 'devvy.openWithDevvy', 'devvy.backendStatus', 'devvy.searchTools', 'devvy.openToolToSide', 'devvy.addFavorite', 'devvy.removeFavorite', 'devvy.openSettings', 'devvy.openVariables', 'devvy.help', 'devvy.reportIssue'])assert.ok(all.includes(c), c);
   });
 
+  // Devvy's tools for AI assistants (aiTools.ts, backend/mcp_server.py).
+  const mcpSupported = typeof (vscode.lm && vscode.lm.registerMcpServerDefinitionProvider) === 'function';
+  await test('AI assistants: commands, the settings file and the MCP provider', async () => {
+    const all = await vscode.commands.getCommands(true);
+    for (const c of ['devvy.ai.connect', 'devvy.ai.undoConnect', 'devvy.ai.allowTools']) assert.ok(all.includes(c), c);
+    assert.deepStrictEqual(ext.packageJSON.contributes.mcpServerDefinitionProviders, [{ id: 'devvy.tools', label: 'Devvy' }]);
+    const file = path.join(process.env.DEVVY_DATA_DIR, 'ai-tools.json');
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+    await until('ai-tools.json', () => fs.existsSync(file), 10000);
+    assert.deepStrictEqual(read(), { enabled: true, allow: [] });
+    const cfg = () => vscode.workspace.getConfiguration('devvy.ai');
+    await cfg().update('allowedTools', ['devvy_http_request'], vscode.ConfigurationTarget.Global);
+    await until('the allowed tool written for the engine', () => read().allow.includes('devvy_http_request'), 10000);
+    await cfg().update('allowedTools', undefined, vscode.ConfigurationTarget.Global);
+    await until('back to nothing allowed', () => read().allow.length === 0, 10000);
+    assert.strictEqual(api.ai().registered, mcpSupported, 'the provider is registered exactly when VS Code has the API');
+    if (mcpSupported) {
+      const [def] = api.ai().definitions();
+      assert.ok(def instanceof vscode.McpHttpServerDefinition, 'an HTTP (Streamable HTTP) definition');
+      assert.strictEqual(def.label, 'Devvy');
+      assert.ok(/\/mcp$/.test(def.uri.toString()), def.uri.toString());
+      await cfg().update('enabled', false, vscode.ConfigurationTarget.Global);
+      await until('no definitions when turned off', () => api.ai().definitions().length === 0, 10000);
+      await until('ai-tools.json says off', () => read().enabled === false, 10000);
+      await cfg().update('enabled', undefined, vscode.ConfigurationTarget.Global);
+      await until('on again', () => read().enabled === true, 10000);
+    }
+    return `VS Code ${vscode.version}: MCP server definition provider ${mcpSupported ? 'registered' : 'not supported by this version'}`;
+  });
+
+  await test('AI assistants: the MCP definition reaches a running engine and speaks MCP', async () => {
+    const engineScript = path.resolve(ext.extensionPath, '..', 'backend', 'engine.py');
+    if (!mcpSupported) return 'skipped: this VS Code has no MCP provider API';
+    if (!fs.existsSync(engineScript)) return 'skipped: no backend checkout next to the extension';
+    const { spawn } = require('node:child_process');
+    const env = { ...process.env, DEVVY_PAIR: '0' };
+    delete env.DEVVY_ENGINE_KEY;
+    const child = spawn(process.env.DEVVY_PYTHON || 'python3', [engineScript, '--port', '0', '--owner', 'test'], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      let out = '';
+      child.stdout.on('data', (b) => { out += b; });
+      await until('the engine to start', () => /"ready": true/.test(out), 60000);
+      const conn = await api.engine().discover();
+      assert.ok(conn && conn.key, 'the extension found the engine through engine.json');
+      const [def] = api.ai().definitions();
+      assert.strictEqual(def.uri.toString(), `${conn.url}/mcp`);
+      assert.strictEqual(def.headers['X-Devvy-Key'], conn.key);
+      const rpc = (body, headers) => fetch(def.uri.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers }, body: JSON.stringify(body) });
+      const init = await (await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'vscode-suite', version: '1' } } }, def.headers)).json();
+      assert.strictEqual(init.result.serverInfo.name, 'devvy');
+      const list = await (await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, def.headers)).json();
+      const names = list.result.tools.map((t) => t.name);
+      assert.ok(names.includes('devvy_run_tool') && !names.includes('devvy_http_request'), names.join(', '));
+      const call = await (await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'devvy_mock_list', arguments: {} } }, def.headers)).json();
+      assert.strictEqual(call.result.isError, false, JSON.stringify(call));
+      assert.strictEqual((await rpc({ jsonrpc: '2.0', id: 4, method: 'ping' }, {})).status, 401, 'no key, no tools');
+      return `${init.result.protocolVersion}, ${names.length} tools`;
+    } finally {
+      child.kill();
+      await until('the engine to stop', async () => !(await api.engine().discover()), 30000).catch(() => undefined);
+    }
+  });
+
   await test('headless core lists tools', async () => {
     const core = api.core();
     assert.ok(core.textModes().length > 100, `text modes: ${core.textModes().length}`);
