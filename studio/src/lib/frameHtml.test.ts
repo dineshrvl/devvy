@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { frameDocument, withNonce } from './frameHtml';
+import { frameDocument, renameHandlers, withNonce } from './frameHtml';
 
 describe('frame documents under a webview policy', () => {
   afterEach(() => { delete (window as { __DEVVY_HOST__?: unknown }).__DEVVY_HOST__; document.head.innerHTML = ''; });
@@ -14,6 +14,11 @@ describe('frame documents under a webview policy', () => {
     expect(b.hasAttribute('onclick')).toBe(false);
     expect(b.getAttribute('data-devvy-onclick')).toBe('go()');
     expect(out.startsWith('<!DOCTYPE html>')).toBe(true);
+  });
+
+  it('renames handlers only where they are attributes', () => {
+    expect(renameHandlers('<a title="say onclick=1" onClick=\'go()\' href=x>t</a> onload=1 <p\n onmouseover="a>b">'))
+      .toBe('<a title="say onclick=1" data-devvy-onclick=\'go()\' href=x>t</a> onload=1 <p\n data-devvy-onmouseover="a>b">');
   });
 
   it('leaves the document alone outside an editor webview', () => {

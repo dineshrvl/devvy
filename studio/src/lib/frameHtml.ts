@@ -31,7 +31,9 @@ document.addEventListener('DOMContentLoaded',function(){all(document.documentEle
 
 /** The document ready for a frame under the webview's policy: its scripts carry `nonce`, its handlers become listeners. */
 export function withNonce(html: string, nonce: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // Handlers are renamed in the text first: parsing an onclick="…" here, even into an inert document, makes the
+  // browser report a policy violation in the app's own console.
+  const doc = new DOMParser().parseFromString(renameHandlers(html), 'text/html');
   for (const s of Array.from(doc.querySelectorAll('script'))) s.setAttribute('nonce', nonce);
   for (const el of Array.from(doc.querySelectorAll('*'))) {
     for (const a of Array.from(el.attributes)) {
@@ -46,6 +48,12 @@ export function withNonce(html: string, nonce: string): string {
   doc.head.insertBefore(shim, doc.head.firstChild);
   const doctype = doc.doctype ? `<!DOCTYPE ${doc.doctype.name}>` : '';
   return doctype + doc.documentElement.outerHTML;
+}
+
+const TAG = /<[a-zA-Z][^\s/>]*(?:"[^"]*"|'[^']*'|[^'">])*>/g;
+/** on…= attributes in start tags become data-devvy-on…=; quoted values are left alone. */
+export function renameHandlers(html: string): string {
+  return html.replace(TAG, (tag) => tag.replace(/("[^"]*"|'[^']*')|(\s)on([a-zA-Z]+)(?=\s*=)/g, (m, quoted, sp, name) => (quoted ? m : `${sp}data-devvy-on${name.toLowerCase()}`)));
 }
 
 /** `html` as a frame's srcdoc should be here: unchanged, or with the nonce where the page has one. */
