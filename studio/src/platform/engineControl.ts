@@ -133,7 +133,7 @@ export async function freeMemory(): Promise<ActionResult & { freed?: number }> {
 
 export function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '?';
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  if (n < 1024 * 1024) return `${n > 0 ? Math.max(1, Math.round(n / 1024)) : 0} KB`;
   if (n < 1024 ** 3) return `${Math.round(n / (1024 * 1024))} MB`;
   return `${(n / 1024 ** 3).toFixed(1)} GB`;
 }
