@@ -33,6 +33,8 @@ Decided 7 December 2026: every tool is free; Pro is for automation and comfort a
 | Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression) | ✓ | ✓ | ✓ |
 | SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ | ✓ |
 | Office and Google Sheets linked to local files (desktop) | ✓ | ✓ | ✓ |
+| Works offline: tools run on your computer and your files and data never leave it (desktop app and VS Code) | ✓ | ✓ | ✓ |
+| Anonymous daily usage counts (the only optional network use, besides update checks; [privacy.md](privacy.md)) | Off unless you turn them on | Off unless you turn them on | Off unless you turn them on |
 | New tools in the app, no reinstall | A few weeks after Pro | Early access | Early access |
 | Prioritised support | | ✓ (email) | ✓ (contracted, SLA) |
 | Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |

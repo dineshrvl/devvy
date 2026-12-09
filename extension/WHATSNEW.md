@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-09.7 — New-tool updates by email, and optional anonymous usage counts
+
+- **Get new-tool updates by email.** Run **Devvy: Get New-Tool Updates by Email…** (also in Get Help and in the app's Settings). Nothing is sent until you enter your address, and every email has a one-click unsubscribe link. Questions? Join the Devvy Discord.
+- **Optional anonymous usage counts, off by default.** After you have used tools on 3 different days, Devvy asks once whether to share them. If you say yes, it sends one message a day: which built-in tools you used and how many times, with the date, the app, its version and your OS family.
+- **Never your files.** The counts never include file names, contents, paths, what you typed, results, or any user or machine ID. Offline, the day's counts are dropped, not queued.
+- **Never while VS Code telemetry is off,** whatever the setting says. Turn it on or off with **devvy.usageCounts** or in Settings, and see the exact message with **Devvy: Show What Usage Counts Send**.
+- **Get Devvy for your team.** Join the teams waitlist from Home, next to Browse by team.
+
 ## 2026-12-09.5 — Browse by team and industry, and about 100 new tools for work
 
 - **Your team's tools first.** Group the tool list by Category, Team or Industry, and pick your team (and industry) to pin its starter tools at the top. Run **Devvy: Choose My Team…** or use Settings.

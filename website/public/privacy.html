@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy · Devvy Studio</title><link rel="icon" href="/favicon.png"><style>body{font:15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#1d2125;background:#fff}h1{font-size:28px}h2{font-size:18px;margin-top:28px}a{color:#0e7490}.muted{color:#666;font-size:13px}@media(prefers-color-scheme:dark){body{background:#16181b;color:#e6e8ea}.muted{color:#999}a{color:#22d3ee}}</style></head><body><p><a href="/">← Devvy Studio</a></p><h1>Privacy</h1>
 <p class="muted">Last updated: 9 December 2026</p>
 <p>Devvy Studio is built so that your files and data stay with you. This page says exactly what leaves your device, and when.</p>
+<p><b>In short, for the desktop app and the VS Code extension:</b> tools run on your computer and work offline. Your files and data never leave it. The only optional network use is anonymous daily usage counts, off unless you turn them on. The apps also check for updates (new versions, tool packs and, in VS Code, the engine).</p>
 
 <h2>Tools run on your device</h2>
 <p>In the web app (app.thedevvy.com), browser tools run inside your browser and upload nothing. A few tools can also send a file to our server, either to do the work (heavy tools) or for a better result with some files; each says so where you drop the file and in its help, and the file is deleted as soon as the result is sent back (see Server tool trial below). Connected to Devvy on your computer, the web app sends those files there instead. In the desktop app and the VS Code extension, every tool runs on your own computer, including the heavy tools (the local engine listens only on your computer and answers only the Devvy apps).</p>
@@ -8,12 +9,12 @@
 <h2>What we receive</h2>
 <ul>
 <li><b>Website and web app visits.</b> Our server sees the requests your browser makes (IP address, the page asked for, browser type), as any website does. We keep these logs for at most 30 days, for security and to fix faults. We use no advertising or tracking cookies, and no third-party analytics.</li>
-<li><b>Update checks.</b> The desktop app and the extension check thedevvy.com for new versions and tool packs about once a day. That request carries no personal data beyond what any web request carries.</li>
+<li><b>Update checks.</b> The desktop app asks thedevvy.com for its newest version (releases/latest.json) at most once a day. Every app asks thedevvy.com for new tool packs (packs/index.json) when it starts and at most every six hours. Once its engine is set up, the VS Code extension asks for the engine's release list (releases/engine.json, served from our GitHub releases) at most once a day, and downloads an engine update from GitHub when there is one. These requests carry no personal data beyond what any web request carries, and are skipped when you are offline.</li>
 <li><b>Licences.</b> When you activate Pro or Enterprise, the app sends your licence key, a random device id and your computer's name, so the licence can be limited to your devices. When you buy, we keep your name, email and the order details to issue and support the licence.</li>
 <li><b>Payments.</b> Payments are handled by our payment provider (Razorpay). We never see or store your card details.</li>
 <li><b>Accounts (web app, optional).</b> If you create an account, we store your email address to sign you in. Accounts are provided by Supabase.</li>
 <li><b>Server tool trial (web app, optional).</b> If you use a heavy tool on our servers while signed in, the file you choose is uploaded to process it and deleted as soon as the result is sent back.</li>
-<li><b>Tool requests and email.</b> "Request a tool" opens an email to us; we receive what you write.</li>
+<li><b>Forms you send.</b> "Request a tool", "Get new-tool updates by email" and "Get Devvy for your team" send what you type in them (and, for a tool request, your plan) to our licence server at api.thedevvy.com when you press the button, never before. We keep it to answer you; an email address given for updates is used only for those emails, and every email has a one-click unsubscribe link. If a tool request cannot reach the server, the app offers to send it by email instead.</li>
 </ul>
 
 <h2>Visit counting</h2>
@@ -23,7 +24,18 @@
 <li><b>No cookies, nothing stored on your device.</b> No cookie, local storage or device identifier is used.</li>
 <li><b>No IP addresses stored.</b> To count each visitor once a day, your IP address and browser name are combined with a random value that changes every day and turned into a one-way code (a hash). Only the code is kept, and only until the day ends; then it and the day's random value are deleted, so visits cannot be linked across days or back to you.</li>
 <li><b>Do Not Track is respected.</b> If your browser sends Do Not Track or Global Privacy Control, nothing is counted. Automated visitors (bots) are not counted either.</li>
-<li>The desktop app and the VS Code extension count nothing. For GitHub and the extension marketplaces we read only the public totals those services show us (stars, forks, downloads, page views).</li>
+<li>The desktop app and the VS Code extension count nothing unless you turn on anonymous usage counts (below). For GitHub and the extension marketplaces we read only the public totals those services show us (stars, forks, downloads, page views).</li>
+</ul>
+
+<h2>Anonymous usage counts (optional, off by default)</h2>
+<p>To learn which tools to improve, the apps can send us one small, anonymous message a day. It is off unless you turn it on. The apps ask once, after you have used tools on three different days, and never ask again whatever you answer.</p>
+<ul>
+<li><b>What is sent:</b> the date (a UTC day), which built-in tools you used and how many times, the app (VS Code, desktop or web), its version and your operating system family (Windows, macOS or Linux). Your own tools are never named.</li>
+<li><b>What is never sent:</b> file names, file contents, paths, what you typed, results, any user or machine ID, or cookies. We do not store your IP address; our server uses it only in memory to limit how often one address can send.</li>
+<li><b>At most once a day</b>, to app.thedevvy.com, for the days that have ended. If you are offline, those counts are dropped: nothing is queued to send later.</li>
+<li><b>Never while VS Code telemetry is off.</b> In VS Code, if telemetry is off, Devvy never asks and never sends, whatever its own setting says. In a browser, Do Not Track or Global Privacy Control has the same effect.</li>
+<li><b>See it, turn it off.</b> In VS Code run "Devvy: Show What Usage Counts Send" (setting devvy.usageCounts); in the app, Settings shows the exact message that would be sent next. Turning it off deletes the counts kept so far.</li>
+<li>We keep only daily totals per tool, app, version and operating system family.</li>
 </ul>
 
 <h2>Google, Microsoft and Dropbox accounts</h2>
