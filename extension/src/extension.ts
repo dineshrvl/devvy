@@ -18,14 +18,16 @@ import { applyBackendUrl } from './configChange';
 import { listPaired, pairPortProblem, revokePaired, startPrompter } from './pairPrompt';
 import { registerHelp } from './help';
 import { keepExtensionState, userStore, UserStore } from './userStore';
+import { openExternalUrl } from './report';
 import { MyTools, setMyTools } from './myTools';
 import { AppCollections } from './appCollections';
 import { registerAppCollectionCommands, savedToolTarget } from './appCollectionCommands';
 import { treeIcon } from './toolPanel';
-import { FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
+import { categoryName, FAVORITES_KEY, RECENT_OPENED_KEY } from './browse';
 import { SyncHub } from './sync';
 import { ApiCollectionsTree, AppCollectionsTree } from './collectionsTree';
 import { registerTabCommands } from './tabCommands';
+import { registerBackupCommands } from './backupCommands';
 import { treeView } from './views';
 import { Welcome } from './welcome';
 import { AiTools } from './aiTools';
@@ -130,6 +132,8 @@ export function activate(context: vscode.ExtensionContext) {
   registerAppCollectionCommands(context, app, appTree);
   // Rename, duplicate, close other Devvy tabs, full screen, and opening saved requests (tabCommands.ts).
   registerTabCommands(context, hub);
+  // Export My Data… and Import My Data… (backupCommands.ts).
+  registerBackupCommands(context, { hub, app, refresh: () => { tree.refresh(); appTree.refresh(); apiTree.refresh(); } });
 
   const cmd = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
@@ -208,7 +212,7 @@ export function activate(context: vscode.ExtensionContext) {
     const tool = await vscode.window.showInputBox({ title: 'Request a tool', prompt: 'Which tool do you need? The request opens on thedevvy.com to send.', placeHolder: 'For example: CSV to Parquet' });
     if (!tool?.trim()) return;
     const q = new URLSearchParams({ tool: tool.trim().slice(0, 120), plan: backend.plan });
-    void vscode.env.openExternal(vscode.Uri.parse(`${SITE_URL}/?${q.toString()}#request`));
+    void openExternalUrl(`${SITE_URL}/?${q.toString()}#request`);
   });
 
   cmd('devvy.diagnostics', async () => {
@@ -275,6 +279,9 @@ export function activate(context: vscode.ExtensionContext) {
     editor: (uri: vscode.Uri) => openEditors.get(uri.toString()),
     engine: () => engine,
     welcome: () => welcome,
+    /** The app's saved data (userStore.ts) and a VS Code global state value. */
+    userStore: () => userStore(),
+    globalState: (key: string) => context.globalState.get(key),
   };
 }
 
@@ -303,8 +310,9 @@ function pickTool(tree: ToolsTree): Promise<{ slug: string; toSide: boolean } | 
   // Only the tools the active role may use (access.ts).
   const entries = allowedOnly(tree.access, loadCore().entries());
   const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
+  const cats = loadCore().categories?.();
   const item = (e: (typeof entries)[number]): ToolPick => ({
-    label: e.name, description: e.name === e.toolName ? e.category : `${e.toolName} · ${e.category}`, detail: e.description, slug: e.slug, buttons: [side],
+    label: e.name, description: e.name === e.toolName ? categoryName(e.category, cats) : `${e.toolName} · ${categoryName(e.category, cats)}`, detail: e.description, slug: e.slug, buttons: [side],
   });
   const pinned = (ids: string[]) => ids.map((id) => favoriteEntry(entries, id)).filter((e): e is (typeof entries)[number] => !!e).map(item);
   const favs = pinned(tree.favorites), recent = pinned(tree.recent.filter((r) => !tree.favorites.includes(r)));

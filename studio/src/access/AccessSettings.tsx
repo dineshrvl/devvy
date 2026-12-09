@@ -14,6 +14,7 @@ import { can, requireFeature, useLicence } from '~/platform/license';
 import { activeRole, describeRole, exportPolicy, parsePolicyFile, roleAllows, roleId, type Role, type RoleMode } from './policy';
 import { applyPolicy, applySignedPolicy, clearPin, lockNow, removeSignedPolicy, resetAccess, saveRoles, setActiveRole, setPin, unlock } from './runtime';
 import { MIN_PIN } from './lock';
+import { askConfirm } from '~/components/ask';
 
 const MODES: { value: RoleMode; label: string }[] = [
   { value: 'all', label: 'Every tool' }, { value: 'allow', label: 'Only these' }, { value: 'block', label: 'All except these' },
@@ -67,7 +68,7 @@ export function AccessSettings() {
         <div role="status" className="rounded-lg border border-info/30 bg-info/10 p-3 text-xs text-fg">
           <div className="flex items-center gap-2 font-medium"><Icon name="BadgeCheck" size={14} className="text-info" />Company policy{signed.org ? ` from ${signed.org}` : ''}: {signed.name ?? signed.id}</div>
           <div className="mt-1 text-2xs text-fg-muted">Version {signed.version}, issued {signed.issued}, signed with the company key "{signed.kid}". Its roles cannot be changed on this device; only a newer edition signed with the same key replaces it.</div>
-          {access.lock && open && <Button variant="ghost" className="mt-1.5" onClick={() => { if (confirm('Remove the company policy from this device? Every tool becomes available again.')) void run(removeSignedPolicy, 'Company policy removed.'); }}>Remove company policy</Button>}
+          {access.lock && open && <Button variant="ghost" className="mt-1.5" onClick={() => { void askConfirm({ title: 'Remove the company policy from this device?', body: 'Every tool becomes available again.', confirmLabel: 'Remove', danger: true }).then((ok) => { if (ok) void run(removeSignedPolicy, 'Company policy removed.'); }); }}>Remove company policy</Button>}
         </div>
       )}
 
@@ -120,7 +121,7 @@ export function AccessSettings() {
                   <div className="truncate text-2xs text-fg-subtle">{describeRole(r)}</div>
                 </div>
                 {editable && <IconButton label={editing === r.id ? 'Done' : `Edit ${r.name}`} icon={editing === r.id ? 'Check' : 'Pencil'} onClick={() => setEditing(editing === r.id ? null : r.id)} />}
-                {editable && access.roles.length > 1 && <IconButton label={`Delete ${r.name}`} icon="Trash2" onClick={() => { if (confirm(`Delete the role "${r.name}"?`)) void run(() => saveRoles(access.roles.filter((x) => x.id !== r.id))); }} />}
+                {editable && access.roles.length > 1 && <IconButton label={`Delete ${r.name}`} icon="Trash2" onClick={() => { void askConfirm({ title: `Delete the role "${r.name}"?`, confirmLabel: 'Delete', danger: true }).then((ok) => { if (ok) void run(() => saveRoles(access.roles.filter((x) => x.id !== r.id))); }); }} />}
               </div>
               {editable && editing === r.id && <RoleEditor role={r} onChange={(p) => updateRole(r.id, p)} />}
             </div>
@@ -132,7 +133,7 @@ export function AccessSettings() {
         <Button onClick={() => downloadText(exportPolicy(access, { includeLock: withLock }), 'devvy-tool-policy.json', 'application/json')}><Icon name="Download" size={13} />Export policy</Button>
         <Button disabled={!feature || (!open && !signed)} onClick={() => file.current?.click()} title={enterprise ? 'A policy file, or a company policy signed with your company pack key' : 'A policy file exported from Devvy'}><Icon name="Upload" size={13} />Import policy</Button>
         {access.lock && <label className="flex items-center gap-1.5 text-2xs text-fg-muted"><input type="checkbox" checked={withLock} onChange={(e) => setWithLock(e.target.checked)} className="accent-[rgb(var(--accent))]" />Include the admin lock (its hash, not the PIN)</label>}
-        {!signed && open && (access.roles.length > 1 || access.roles[0]?.mode !== 'all' || access.lock) && <Button variant="danger" className="ml-auto" onClick={() => { if (confirm('Go back to one role, Everyone, with every tool and no admin lock?')) void run(resetAccess, 'Tool access reset.'); }}>Reset</Button>}
+        {!signed && open && (access.roles.length > 1 || access.roles[0]?.mode !== 'all' || access.lock) && <Button variant="danger" className="ml-auto" onClick={() => { void askConfirm({ title: 'Go back to one role, Everyone, with every tool and no admin lock?', confirmLabel: 'Reset', danger: true }).then((ok) => { if (ok) void run(resetAccess, 'Tool access reset.'); }); }}>Reset</Button>}
         <input ref={file} type="file" hidden aria-label="Tool policy to import" accept=".json,.devvypolicy,application/json,text/plain" onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ''; }} />
         <p className="w-full text-2xs leading-4 text-fg-subtle">The policy is stored on this device only. To give a team the same policy, export it and import it on each device{enterprise ? ', or sign it with your company pack key (backend/scripts/sign_toolpolicy.py) so it is applied locked and only a newer signed edition can replace it' : ''}.</p>
       </section>

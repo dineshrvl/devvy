@@ -96,7 +96,7 @@ export default function LatexView(_: ToolViewProps) {
   const slow = useDebounced(src, 200);
 
   const doc = useDocFile({ types: [FILE_TYPES.latex, FILE_TYPES.text], version: src, getData: () => src, onOpen: async (f) => setSrc(await f.text()), suggestedName: 'document.tex' });
-  const replaceAll = (text: string) => { if (doc.detach()) setSrc(text); };
+  const replaceAll = (text: string) => { void doc.detach().then((ok) => { if (ok) setSrc(text); }); };
 
   // Preview engine: latex.js on this device, as you type.
   useEffect(() => {

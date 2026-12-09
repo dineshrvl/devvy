@@ -5,17 +5,11 @@
  */
 import * as vscode from 'vscode';
 import { loadCore, type CategoryInfo, type EntryInfo } from './core';
-import { FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, favoriteEntry, pushRecent, setFavorite, toolContext } from './browse';
+import { CATEGORY_NAMES, FAVORITES_KEY, IN_SETTINGS, RECENT_OPENED_KEY, favoriteEntry, pushRecent, setFavorite, toolContext } from './browse';
 import type { SyncHub } from './sync';
 import { ACCESS_KEY, allowedOnly, roleAllows, type ToolAccessRule } from './access';
 import { treeIcon } from './toolPanel';
 
-/** Categories for a core without categories() (the names the app uses). */
-const CATEGORY_NAMES: Record<string, string> = {
-  developer: 'Developer', data: 'Data', text: 'Text', api: 'API', devops: 'DevOps', office: 'Sheets & Office',
-  security: 'Security', images: 'Images', pdf: 'PDF', media: 'Audio & Video', files: 'Files', design: 'Design',
-  utilities: 'Utilities', business: 'Business', social: 'Social', workflows: 'Workflows', 'my-tools': 'My Tools',
-};
 
 export type Node =
   | { kind: 'section'; id: 'favorites' | 'recent' }
@@ -68,6 +62,9 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     await this.context.globalState.update(RECENT_OPENED_KEY, pushRecent(this.recent, tool));
     this.changed.fire(undefined);
   }
+
+  /** Read the favourites, recent tools and tool access again (after Import, backup.ts). */
+  refresh() { this.changed.fire(undefined); }
 
   async clearRecent() {
     await this.context.globalState.update(RECENT_OPENED_KEY, []);

@@ -20,14 +20,29 @@ fs.writeFileSync(path.join(settingsDir, 'settings.json'), JSON.stringify({ 'devv
 // Chromium refuses to start as root without --no-sandbox (CI containers run as root).
 const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 
+const launch = (suite, user, env) => runTests({
+  version: process.env.VSCODE_VERSION ?? 'stable',
+  extensionDevelopmentPath: ext,
+  extensionTestsPath: path.join(ext, 'test', 'vscode', suite),
+  launchArgs: [fixtures, '--disable-extensions', '--disable-gpu', ...(asRoot ? ['--no-sandbox'] : []), `--user-data-dir=${path.join(work, user)}`],
+  extensionTestsEnv: { DEVVY_FIXTURES: fixtures, DEVVY_REPORT: path.join(ext, 'test-results.json'), DEVVY_ONLY: process.env.DEVVY_ONLY ?? '', ...env },
+});
+const only = process.env.DEVVY_ONLY ? new RegExp(process.env.DEVVY_ONLY) : null;
+
 try {
-  await runTests({
-    version: process.env.VSCODE_VERSION ?? 'stable',
-    extensionDevelopmentPath: ext,
-    extensionTestsPath: path.join(ext, 'test', 'vscode', 'suite.cjs'),
-    launchArgs: [fixtures, '--disable-extensions', '--disable-gpu', ...(asRoot ? ['--no-sandbox'] : []), `--user-data-dir=${path.join(work, 'user')}`],
-    extensionTestsEnv: { DEVVY_DATA_DIR: path.join(work, 'devvy-data'), DEVVY_FIXTURES: fixtures, DEVVY_REPORT: path.join(ext, 'test-results.json'), DEVVY_ONLY: process.env.DEVVY_ONLY ?? '' },
-  });
+  if (!only || !only.test('state')) await launch('suite.cjs', 'user', { DEVVY_DATA_DIR: path.join(work, 'devvy-data') });
+  // What the user keeps: made in one profile, still there after a restart, then exported and imported
+  // into a clean profile with an empty data folder (test/vscode/state.cjs).
+  if (!only || only.test('state')) {
+    const exported = path.join(work, 'devvy-export.json');
+    for (const [phase, user, data] of [['seed', 'state-user', 'state-data'], ['restart', 'state-user', 'state-data'], ['imported', 'clean-user', 'clean-data']]) {
+      fs.mkdirSync(path.join(work, user, 'User'), { recursive: true });
+      const settingsFile = path.join(work, user, 'User', 'settings.json');
+      if (!fs.existsSync(settingsFile)) fs.copyFileSync(path.join(settingsDir, 'settings.json'), settingsFile);
+      console.log(`State, ${phase}:`);
+      await launch('state.cjs', user, { DEVVY_DATA_DIR: path.join(work, data), DEVVY_PHASE: phase, DEVVY_EXPORT: exported });
+    }
+  }
   console.log('VS Code tests passed');
 } catch (e) {
   console.error('VS Code tests failed', e);

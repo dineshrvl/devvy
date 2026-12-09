@@ -105,10 +105,10 @@ export default function CsvStudioView(_: ToolViewProps) {
   // Tables that do not come from a file (sample, pasted text, the restored last table) start clean and unattached.
   const cleanNext = useRef(false);
   useEffect(() => { if (cleanNext.current) { cleanNext.current = false; doc.markSaved(); } }, [dataV]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openText = async (text: string, name: string) => { if (!doc.detach()) return; await open(text, name); cleanNext.current = true; setDataV((v) => v + 1); };
+  const openText = async (text: string, name: string) => { if (!(await doc.detach())) return; await open(text, name); cleanNext.current = true; setDataV((v) => v + 1); };
   // Bring back the last small table.
   useEffect(() => { if (saved.trim()) openText(saved, savedName || 'data.csv'); return () => abort.current?.abort(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const close = () => { if (!doc.detach()) return; abort.current?.abort(); table.current = { columns: [], rows: [] }; undo.current = []; redo.current = []; setLoaded(false); setSaved(''); setSavedName(''); setDraft(''); setOrder(new Int32Array(0)); };
+  const close = async () => { if (!(await doc.detach())) return; abort.current?.abort(); table.current = { columns: [], rows: [] }; undo.current = []; redo.current = []; setLoaded(false); setSaved(''); setSavedName(''); setDraft(''); setOrder(new Int32Array(0)); };
 
   // ---------- types, filters, sort ----------
   const infos: ColumnInfo[] = useMemo(() => detectTypes(table.current).map((info, i) => (overrides[i] ? { ...info, type: overrides[i]! } : info)), [viewV, overrides]); // eslint-disable-line react-hooks/exhaustive-deps

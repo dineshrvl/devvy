@@ -14,6 +14,7 @@ import { Note } from '~/connect/mount';
 import { accountLabel, useConnect } from '~/connect/store';
 import { STATE_LABEL, type CloudFile, type SyncLink } from '~/connect/types';
 import { colName, sheetToCsv, sheetToGrid, type CloudWorkbook } from '~/connect/workbook';
+import { askConfirm } from '~/components/ask';
 
 interface Loaded { account: string; file: CloudFile; workbook: CloudWorkbook }
 const LAST = 'devvy:google-sheets:last';
@@ -77,18 +78,18 @@ export default function GoogleSheetsView(_: ToolViewProps) {
   const preview = useMemo(() => (sheet ? sheetToGrid(sheet, 200, 40) : null), [sheet]);
   const links = doc ? s.links.filter((l) => l.remote_id === doc.file.id) : [];
 
-  const pushFile = (files: FileList | null) => {
+  const pushFile = async (files: FileList | null) => {
     const f = files?.[0];
     if (!f || !doc || !sheet) return;
     const whole = /\.xlsx$/i.test(f.name);
-    if (whole && !confirm(`Make "${doc.file.name}" match ${f.name}? Sheets that are not in the file are removed from the Google Sheet. Only cells that differ are rewritten; Google keeps its version history.`)) return;
+    if (whole && !(await askConfirm({ title: `Make "${doc.file.name}" match ${f.name}?`, body: 'Sheets that are not in the file are removed from the Google Sheet. Only cells that differ are rewritten; Google keeps its version history.', confirmLabel: 'Send', danger: true }))) return;
     void act('push', async () => {
       const send = (ifRevision: string | null) => connectApi.sheetsPush(doc.account, { data: f, name: f.name }, { id: doc.file.id, sheet: whole ? undefined : sheet.name, ifRevision });
       let r;
       try { r = await send(doc.file.revision); }
       catch (e) {
         if (!isConflict(e)) throw e;
-        if (!confirm('The Google Sheet was edited after it was loaded here. Send the file anyway? Press Cancel to reload and look first.')) { await load(doc.account, doc.file.id); return; }
+        if (!(await askConfirm({ title: 'The Google Sheet was edited after it was loaded here. Send the file anyway?', body: 'Press Cancel to reload and look first.', confirmLabel: 'Send anyway', danger: true }))) { await load(doc.account, doc.file.id); return; }
         r = await send(null);
       }
       await load(doc.account, doc.file.id);
@@ -119,7 +120,7 @@ export default function GoogleSheetsView(_: ToolViewProps) {
     return OUTCOME[r.state];
   });
   const settings = (l: SyncLink, v: { paused?: boolean; interval?: number }) => void act('settings', async () => { useConnect.getState().setLink(await connectApi.linkSettings(l.id, v)); });
-  const unlink = (l: SyncLink) => { if (confirm('Stop syncing? The local file and the Google Sheet both stay as they are.')) void act('unlink', async () => { await connectApi.linkDelete(l.id); useConnect.getState().removeLink(l.id); }); };
+  const unlink = (l: SyncLink) => { void askConfirm({ title: 'Stop syncing?', body: 'The local file and the Google Sheet both stay as they are.', confirmLabel: 'Stop syncing' }).then((ok) => { if (ok) void act('unlink', async () => { await connectApi.linkDelete(l.id); useConnect.getState().removeLink(l.id); }); }); };
 
   if (s.loaded && !accounts.length) {
     return (

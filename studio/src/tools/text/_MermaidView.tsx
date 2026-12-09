@@ -52,7 +52,7 @@ export default function MermaidView({ entry }: ToolViewProps) {
     return () => { live = false; };
   }, [slow, theme]);
 
-  const pick = (id: string) => { const t = MERMAID_TEMPLATES.find((x) => x.id === id); if (t && doc.detach()) setCode(t.code); };
+  const pick = (id: string) => { const t = MERMAID_TEMPLATES.find((x) => x.id === id); if (t) void doc.detach().then((ok) => { if (ok) setCode(t.code); }); };
   const background = theme === 'dark' ? '#1f2020' : '#ffffff';
   const exportSvg = () => download(new Blob([standaloneSvg(svg)], { type: 'image/svg+xml' }), `${doc.name.replace(/\.[^.]+$/, '') || 'diagram'}.svg`);
   const exportPng = async () => {

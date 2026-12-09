@@ -20,6 +20,7 @@ import {
   loadRemote, ProRequired, rotateWebhook, runScheduleNow, saveRemote, saveSchedule, scheduleBody, schedulerStatus, toTrigger,
   webhookAddress, WEEKDAYS, type RunnerTarget, type Schedule, type ScheduleRun, type SchedulerStatus, type Simple,
 } from '../schedules';
+import { askConfirm } from '~/components/ask';
 
 type Kind = Simple['kind'];
 const KINDS: { value: Kind; label: string }[] = [
@@ -138,7 +139,7 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
     catch (e) { toast.error((e as Error).message); }
   };
   const remove = async () => {
-    if (!current || !window.confirm(`Delete the schedule "${current.name}" and its history?`)) return;
+    if (!current || !(await askConfirm({ title: `Delete the schedule "${current.name}" and its history?`, confirmLabel: 'Delete', danger: true }))) return;
     try { await deleteSchedule(target, current.id); const jobs = await reload(); fill(jobs[0] ?? null); toast.success('Schedule deleted'); }
     catch (e) { toast.error((e as Error).message); }
   };

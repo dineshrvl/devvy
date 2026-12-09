@@ -9,6 +9,7 @@ import { ConnectionsDialog } from './Connections';
 import { Modal, Note, openDialog } from './mount';
 import { accountLabel, accountsOf, useConnect } from './store';
 import { PROVIDER_ICON, PROVIDER_LABEL, type CloudAccount, type CloudFile } from './types';
+import { askConfirm } from '~/components/ask';
 
 const RECENT_KEY = 'devvy:connect:recent';
 export interface RecentEntry { account: string; id: string; name: string; at: number }
@@ -256,10 +257,10 @@ export function CloudBrowserDialog({ mode, types = [], title, suggestedName = ''
     if (mode === 'open') onClose({ mode: 'open', account, file, exportAs: exportFor(file, types) });
     else setName(file.name);
   };
-  const save = () => {
+  const save = async () => {
     if (!loc.account || !name.trim()) return;
     const same = selected && selected.kind === 'file' && selected.name === name.trim() && !selected.native ? selected : undefined;
-    if (same && !confirm(`Replace ${same.name} in the cloud with this document?`)) return;
+    if (same && !(await askConfirm({ title: `Replace ${same.name} in the cloud with this document?`, confirmLabel: 'Replace', danger: true }))) return;
     onClose({ mode: 'save', account: loc.account, parent: loc.folder && loc.folder.id !== 'shared' ? loc.folder.id : null, name: name.trim(), asGoogleSheet: canGsheet && gsheet, replace: same });
   };
   const usable = selected && selected.kind === 'file' && matchesTypes(selected, types);
