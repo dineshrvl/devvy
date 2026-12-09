@@ -14,6 +14,7 @@ import { PaneHead, Handle } from '~/workbench/Workbench';
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
 import { BACKEND_URL } from '@/lib/http';
 import { KEEP_SECRETS_KEY, SECRET_KEY, type LegacyTab } from './tabState';
+import { ReportButton } from '~/components/ReportButton';
 
 export { Badge, Button, Empty, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput, Tip, inputCls, PaneHead, Handle };
 export { cn, copyText, download, downloadText, formatBytes, BACKEND_URL };
@@ -336,6 +337,7 @@ export function NotConnected({ icon = 'PlugZap', title, children, steps, onRetry
 export function BackendOffline({ onRetry, feature }: { onRetry?: () => void; feature: string }) {
   return (
     <NotConnected icon="ServerOff" title="The Devvy backend is not running" onRetry={onRetry}
+      action={<ReportButton error={`The Devvy backend is not running (${feature} needs it).`} />}
       steps={[<>Start the desktop app's backend service (it listens on <code className="font-mono">{BACKEND_URL}</code>).</>, 'Then choose Try again.']}>
       {feature} runs through the local backend service.
     </NotConnected>

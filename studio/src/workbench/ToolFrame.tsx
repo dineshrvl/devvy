@@ -5,6 +5,7 @@ import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
 import { isSingleToolView, isToolView, request } from '~/platform/host';
+import { ReportToolProvider } from '~/components/ReportButton';
 
 const NarrowHeader = createContext(false);
 /** True while the tool's header is narrow (a narrow editor tab or window): its actions should take less room. */
@@ -43,6 +44,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
     return () => ro.disconnect();
   }, []);
   return (
+    <ReportToolProvider tool={{ id: tool.id, name: tool.name }}>
     <div className="flex h-full min-h-0 flex-col bg-panel">
       <header ref={head} className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-3">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
@@ -71,6 +73,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
       <div className="min-h-0 flex-1">{children}</div>
       <HelpPanel tool={tool} mode={mode} open={help} onOpenChange={setHelp} onPickMode={onPickMode} />
     </div>
+    </ReportToolProvider>
   );
 }
 

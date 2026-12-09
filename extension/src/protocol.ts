@@ -23,6 +23,8 @@ export interface HostConfig {
   title?: string;
   /** For a duplicated tool tab: the tab it starts from, as the source tab's page gave it (snapshot). */
   seed?: unknown;
+  /** The editor, its version and this extension's, for "Report this" (studio/src/platform/report.ts). */
+  editor?: { name: string; version: string; extension?: string };
 }
 
 export type PlainOutput =

@@ -18,6 +18,7 @@ import { unlocked, useLicence } from '~/platform/license';
 import { ProLock } from '~/shell/Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from '~/shell/HostedGate';
+import { ReportButton } from '~/components/ReportButton';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 
@@ -175,7 +176,10 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
               <div className="min-w-0">
                 <div className="text-xs font-medium text-danger">Could not produce a result</div>
                 <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{result.error}</div>
-                {backendDown && <Button className="mt-2" onClick={async () => { store.set({ backendUp: await api.health() }); run(); }}>Retry</Button>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {backendDown && <Button onClick={async () => { store.set({ backendUp: await api.health() }); run(); }}>Retry</Button>}
+                  <ReportButton error={result.error} tool={{ id: mode.id, name: modes.length > 1 && mode.name !== tool.name ? `${tool.name}: ${mode.name}` : tool.name }} />
+                </div>
               </div>
             </div>
           </div>

@@ -6,6 +6,7 @@ import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, Text
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText } from '~/lib/util';
 import { engineDownHint } from '~/platform/host';
+import { ReportButton } from '~/components/ReportButton';
 import {
   CONTENT_KINDS, DEFAULT_HOSTED_EXPIRY, EXAMPLE, HOSTED_EXPIRY, LIMITS, METHODS,
   bodyWarning, curlFor, draftProblems, exampleUrl, expiryFromChoice, findEndpoint, headersToText, hosted, isPast, loadHosted, local,
@@ -286,7 +287,8 @@ export default function MockApiView(_: ToolViewProps) {
               </div>
 
               {edit.where === 'local' && HOSTED && <Note tone="warn">Mocks on this computer need the Devvy desktop app or the VS Code extension. On the web, use a shareable link.</Note>}
-              {edit.where === 'local' && !HOSTED && backendUp === false && <Note tone="warn">Mocks on this computer are served by the Devvy engine. {engineDownHint()} Or use a shareable link.</Note>}
+              {edit.where === 'local' && !HOSTED && backendUp === false && <Note tone="warn">Mocks on this computer are served by the Devvy engine. {engineDownHint()} Or use a shareable link.
+                <div className="mt-1"><ReportButton error={`The Devvy engine is not running. ${engineDownHint()}`} /></div></Note>}
               {edit.where === 'hosted' && !edit.key && <Note>The mock runs on api.thedevvy.com and anyone with the link can call it until it expires. Do not put real customer data, passwords or keys in it. Free, no account: up to {LIMITS.hosted.endpoints} endpoints and 64 KB per body.</Note>}
               {error && <Note tone="danger">{error}</Note>}
               {msg && <div className="flex items-center gap-1.5 text-xs text-accent"><Icon name="CircleCheck" size={13} />{msg}</div>}

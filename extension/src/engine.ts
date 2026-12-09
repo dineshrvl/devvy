@@ -34,6 +34,7 @@ import {
   type EngineAsset, type Installed,
 } from './engineUtil';
 import { settings } from './settings';
+import { REPORT_ACTION, openReport } from './report';
 
 export const MANIFEST_URL = `${SITE_URL}/releases/engine.json`;
 /** Where a person can download the engine themselves (shown when setting it up fails). */
@@ -359,8 +360,9 @@ export class EngineManager implements vscode.Disposable {
   }
 
   private showStartError(e: Error) {
-    void vscode.window.showErrorMessage(e.message, 'Try again', 'Set up again', 'Show log').then((pick) => {
+    void vscode.window.showErrorMessage(e.message, 'Try again', 'Set up again', 'Show log', REPORT_ACTION).then((pick) => {
       if (pick === 'Show log') this.output.show();
+      else if (pick === REPORT_ACTION) openReport(e.message, { id: 'engine-start', name: 'Devvy engine (start)' });
       else if (pick === 'Try again') void this.restart();
       else if (pick === 'Set up again') void this.setup({ force: true });
     });
@@ -405,7 +407,7 @@ export class EngineManager implements vscode.Disposable {
       if (err.name === 'AbortError') { this.log('setup cancelled'); return undefined; }
       this.log(`setup failed: ${err.message}`);
       const noBuild = err.name === 'NoEngineBuild';
-      const actions = noBuild ? ['Use my own backend', 'Show log'] : ['Try again', 'Show log', 'Open download page'];
+      const actions = noBuild ? ['Use my own backend', 'Show log'] : ['Try again', 'Show log', 'Open download page', REPORT_ACTION];
       const text = noBuild
         ? `${err.message} Tools that run in the editor still work; tools that need the engine say so instead of running. Check again later: setup will find it once it is released.`
         : `Devvy engine setup failed: ${err.message}`;
@@ -413,6 +415,7 @@ export class EngineManager implements vscode.Disposable {
         if (pick === 'Show log') this.output.show();
         else if (pick === 'Try again') void this.setup({ force: true });
         else if (pick === 'Open download page') void vscode.env.openExternal(vscode.Uri.parse(RELEASES_URL));
+        else if (pick === REPORT_ACTION) openReport(err.message, { id: 'engine-setup', name: 'Devvy engine setup' });
         else if (pick === 'Use my own backend') void vscode.commands.executeCommand('workbench.action.openSettings', 'devvy.backendUrl');
       });
       return undefined;
