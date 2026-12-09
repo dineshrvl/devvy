@@ -148,7 +148,9 @@ exports.run = async function run() {
     const file = path.join(process.env.DEVVY_DATA_DIR, 'ai-tools.json');
     const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
     await until('ai-tools.json', () => fs.existsSync(file), 10000);
-    assert.deepStrictEqual(read(), { enabled: true, allow: [], write: [] });
+    const { inlineLimitKB, ...rest } = read();
+    assert.deepStrictEqual(rest, { enabled: true, allow: [], write: [] });
+    assert.ok(Number.isInteger(inlineLimitKB) && inlineLimitKB > 0, `inlineLimitKB ${inlineLimitKB}`);
     const cfg = () => vscode.workspace.getConfiguration('devvy.ai');
     await cfg().update('allowedTools', ['devvy_http_request'], vscode.ConfigurationTarget.Global);
     await until('the allowed tool written for the engine', () => read().allow.includes('devvy_http_request'), 10000);
