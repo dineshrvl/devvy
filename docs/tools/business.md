@@ -1,12 +1,16 @@
 # Business
 
-6 screens, 45 tools. [Back to the index](README.md)
+10 screens, 64 tools. [Back to the index](README.md)
 
 - [Bank and Tax ID Validator](#bank-and-tax-id-validator)
 - [Business Calculators](#business-calculators)
 - [Business Documents](#business-documents)
+- [Contact List Cleaner](#contact-list-cleaner)
+- [Email Signature Generator](#email-signature-generator)
+- [Inventory and Shipping Calculators](#inventory-and-shipping-calculators)
 - [Marketing Calculators](#marketing-calculators)
 - [Salary and Payroll](#salary-and-payroll)
+- [Survey Scores (NPS, CSAT, CES)](#survey-scores-nps-csat-ces)
 - [TDS Calculator (India)](#tds-calculator-india)
 
 ## Bank and Tax ID Validator
@@ -364,6 +368,322 @@ Makes business documents as PDF files: you fill in a form on the left and see th
 
 Also found by searching for: Invoice generator (`invoice-generator`), Invoice from hours (`invoice-hours`), Proforma invoice generator (`proforma-invoice`), Quote generator (`quote-generator`), Purchase order generator (`purchase-order`), Receipt generator (`receipt-generator`), Credit note generator (`credit-note`), Packing slip generator (`packing-slip`), Bill generator (`bill-generator`), Expense report generator (`expense-report`).
 
+## Contact List Cleaner
+
+Clean a contact CSV on this device: phone numbers to E.164, email checks (syntax, typo domains, role and disposable addresses), first and last name split, company domain from email, duplicate merging and SHA-256 hashing for ad audiences.
+
+### Clean a contact list
+
+Search name: `contact-list-cleaner` · runs on the device · updates as you type
+
+Paste or open a contact CSV. Phone numbers become E.164 (+14155552671), emails are lower-cased and checked, names are split into first, middle and last, and rows with the same email or phone are merged (blanks in the first row are filled from the later ones). The original columns are kept; status columns are added.
+
+1. Paste the CSV or choose the export.
+2. Pick the country most numbers without a +code belong to.
+3. Check the Issues list, then copy or download the cleaned CSV.
+
+Example:
+
+```
+in:  "Smith, John", John.Smith@Acme.com, (415) 555-2671 and "john smith", john.smith@acme.com, 415-555-2671 (US)
+out: One row: John Smith, john.smith@acme.com, +14155552671, company domain acme.com
+```
+
+- Email checks are offline: syntax, likely typos of popular providers (gmial.com), role addresses (info@, sales@) and a short list of disposable services. They cannot tell whether a mailbox exists.
+- Phone numbers are checked with libphonenumber-js (Google's numbering data, minimal set): it knows each country's lengths and prefixes but not whether a number is in service.
+- Everything runs on this device: no address or number is sent anywhere, and nothing is checked against a mail server.
+
+Input:
+
+- Contacts (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Default country for phone numbers | Used for numbers written without a + country code. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), Australia, Austria, Belgium, Brazil, Bulgaria, Canada, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, India, Indonesia, Ireland, Italy, Japan, Latvia, Lithuania, Luxembourg, Malaysia, Malta, Mexico, Netherlands, New Zealand, Norway, Philippines, Poland, Portugal, Romania, Saudi Arabia, Singapore, Slovakia, Slovenia, South Africa, South Korea, Spain, Sweden, Switzerland, Thailand, United Arab Emirates, United Kingdom, United States, Vietnam, Other (enter the code) | Automatic (last used, or from your language settings) |
+| Country code (2 letters) | Text. Accepts {{variables}}. |  |
+| Merge duplicates | One of: Same email or same phone, Same email, Same phone, Keep every row | Same email or same phone |
+| Add first, middle and last name | On or off | On |
+| Add company domain from work emails | On or off | On |
+| Remove rows with an invalid email | On or off | Off |
+| Email column | Text. Accepts {{variables}}. |  |
+| Phone columns | Names or numbers, separated by commas. Text. Accepts {{variables}}. |  |
+| Full name column | Text. Accepts {{variables}}. |  |
+
+### Phone numbers to E.164
+
+Search name: `phone-to-e164` · runs on the device · updates as you type
+
+E.164 is the international format used by SMS, WhatsApp and ad platforms: a + then the country code and number, with no spaces (+14155552671). Numbers without a + use the default country.
+
+Example:
+
+```
+in:  (415) 555-2671 with country United States
+out: +14155552671
+```
+
+- A leading 00 is read as the international prefix (0044... becomes +44...).
+- Valid means the number fits the country's numbering plan, not that it is in service.
+- Everything runs on this device: no address or number is sent anywhere, and nothing is checked against a mail server.
+
+Input:
+
+- Phone numbers, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Default country for phone numbers | Used for numbers written without a + country code. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), Australia, Austria, Belgium, Brazil, Bulgaria, Canada, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, India, Indonesia, Ireland, Italy, Japan, Latvia, Lithuania, Luxembourg, Malaysia, Malta, Mexico, Netherlands, New Zealand, Norway, Philippines, Poland, Portugal, Romania, Saudi Arabia, Singapore, Slovakia, Slovenia, South Africa, South Korea, Spain, Sweden, Switzerland, Thailand, United Arab Emirates, United Kingdom, United States, Vietnam, Other (enter the code) | Automatic (last used, or from your language settings) |
+| Country code (2 letters) | Text. Accepts {{variables}}. |  |
+
+### Email list checker
+
+Search name: `email-list-checker` · runs on the device · updates as you type
+
+Checks each address on this device: syntax, likely typos of popular domains (gmial.com, hotmail.con), role addresses (info@, sales@) that reach a team rather than a person, and well-known disposable services.
+
+Example:
+
+```
+in:  raj@gmial.com
+out: Possible typo (did you mean raj@gmail.com?)
+```
+
+- This cannot tell whether a mailbox exists; that needs a mail server check, which would send the addresses elsewhere.
+- The disposable list is short and built in; new services appear all the time.
+- Everything runs on this device: no address or number is sent anywhere, and nothing is checked against a mail server.
+
+Input:
+
+- Email addresses, one per line: text. Type, paste, drop a file or open one.
+
+### Split full names
+
+Search name: `name-splitter` · runs on the device · updates as you type
+
+Splits each name into title, first, middle, last and suffix. "Last, First" is turned round, titles (Dr, Mrs, Shri) and suffixes (Jr, PhD) are set apart, and surname particles stay with the surname (van der Berg, de la Cruz, bin Ahmad).
+
+Example:
+
+```
+in:  MARIA VAN DER BERG
+out: First Maria, Last van der Berg
+```
+
+- Names do not always follow a first-last order (for example many East Asian names are written family name first). Check the result for names from cultures with other conventions.
+
+Input:
+
+- Full names, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Fix ALL CAPS and lower-case names | On or off | On |
+
+### Hash a column (SHA-256)
+
+Search name: `hash-column-sha256` · runs on the device · updates as you type
+
+Replaces each value in the chosen columns with its SHA-256 hash (64 hex characters), after normalising it the way ad platforms ask, so that the hashes match theirs. Empty cells stay empty.
+
+Example:
+
+```
+in:   John.Smith@Acme.com (email normalising)
+out: SHA-256 of "john.smith@acme.com"
+```
+
+- Hashing is not anonymisation: a known address can be hashed and matched. Upload only lists you have consent to use.
+- Google Ads Customer Match: emails lower case and trimmed; phones in E.164 with +. Meta: emails the same; phones digits only with the country code. Check each platform's current guide.
+- Everything runs on this device: no address or number is sent anywhere, and nothing is checked against a mail server.
+
+Input:
+
+- Contacts (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Columns to hash | Names or numbers, separated by commas. Text. Accepts {{variables}}. | Email |
+| Normalise before hashing | One of: Email: trim and lower case, Phone: E.164 with + (Google Ads), Phone: digits with country code, no + (Meta), Trim spaces only, Nothing: hash exactly as written | Email: trim and lower case |
+| Default country for phone numbers | Used for numbers written without a + country code. Starts on the region you picked last time, or the one in your browser's language settings. One of: Automatic (last used, or from your language settings), Australia, Austria, Belgium, Brazil, Bulgaria, Canada, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, India, Indonesia, Ireland, Italy, Japan, Latvia, Lithuania, Luxembourg, Malaysia, Malta, Mexico, Netherlands, New Zealand, Norway, Philippines, Poland, Portugal, Romania, Saudi Arabia, Singapore, Slovakia, Slovenia, South Africa, South Korea, Spain, Sweden, Switzerland, Thailand, United Arab Emirates, United Kingdom, United States, Vietnam, Other (enter the code) | Automatic (last used, or from your language settings) |
+| Country code (2 letters) | Text. Accepts {{variables}}. |  |
+| Keep the original columns | Off: the values are replaced by their hashes, so the file can be uploaded as it is. On or off | Off |
+
+## Email Signature Generator
+
+Make an HTML email signature with logo, contact details, social links and a booking button that keeps its layout in Gmail, Outlook and Apple Mail. Copy it as rich text and paste it in.
+
+Search name: `email-signature-generator` · runs on the device · updates as you type
+
+Fills a signature layout with your name, role, contact details, logo, links and an optional booking button. The HTML uses tables and inline styles only, which is what Gmail, Outlook and Apple Mail all display the same way.
+
+1. Fill in the fields. Leave any you do not need empty.
+2. For a logo, give the address of an image that is already online (your website or a public file link). Email programs cannot use an image on your computer.
+3. Choose a style and an accent colour, then press Copy on the Preview tab and paste into your email program (see the Install steps tab).
+
+- Links are limited to web addresses, email addresses and phone numbers; anything else is left out.
+- Outlook ignores rounded corners, so the booking button is square there. Web fonts are not used because Outlook replaces them.
+- Some email programs block images until the reader allows them; the name and details still show as text.
+- Use the HTML tab to paste the code into tools that take HTML (HubSpot, Zendesk, Google Workspace admin signatures).
+
+| Option | What it does | Default |
+|---|---|---|
+| Name | Text. Accepts {{variables}}. | Asha Rao |
+| Job title | Text. Accepts {{variables}}. | Head of Sales |
+| Company | Text. Accepts {{variables}}. | Example Ltd |
+| Phone | Text. Accepts {{variables}}. | +44 20 7946 0000 |
+| Mobile | Text. Accepts {{variables}}. |  |
+| Email | Text. Accepts {{variables}}. | asha@example.com |
+| Website | Text. Accepts {{variables}}. | example.com |
+| Address | Text. Accepts {{variables}}. |  |
+| Logo or photo URL | An image that is already online. PNG or JPG, about twice the shown width for sharp screens. Text. Accepts {{variables}}. |  |
+| Logo width | Number, from 32 to 240 (px) | 96 px |
+| Links | One per line: a label, a colon and the address. Text. Accepts {{variables}}. | LinkedIn: https://www.linkedin.com/company/example |
+| Booking link | Adds a "Book a meeting" button. Text. Accepts {{variables}}. |  |
+| Button text | Text. Accepts {{variables}}. | Book a meeting |
+| Style | One of: Logo left, coloured divider, Logo on top, Text only | Logo left, coloured divider |
+| Accent colour | Colour | #2563eb |
+| Font | One of: Arial, Verdana, Trebuchet MS, Georgia, Tahoma | Arial |
+| Disclaimer (optional) | Text. Accepts {{variables}}. |  |
+
+## Inventory and Shipping Calculators
+
+Reorder point, safety stock, economic order quantity (EOQ), volumetric and chargeable weight for courier divisors, and CBM with a container fill estimate for 20 ft, 40 ft and 40 ft high cube.
+
+### Reorder point
+
+Search name: `reorder-point` · runs on the device · updates as you type
+
+Reorder point = average daily demand × lead time in days + safety stock. When stock on hand (plus anything already on order) falls to this level, place the next order.
+
+Example:
+
+```
+in:  Demand 20 a day, lead time 5 days, safety stock 33
+out: Reorder point 133 units
+```
+
+- Use the Safety stock mode to work out the safety stock from a service level.
+- Use the same unit of time for demand and lead time.
+
+| Option | What it does | Default |
+|---|---|---|
+| Average demand per day | Number, from 0 (units) | 20 units |
+| Lead time | Number, from 0 (days) | 5 days |
+| Safety stock | Number, from 0 (units) | 33 units |
+| Stock on hand and on order (optional) | Number, from 0 (units) |  |
+
+### Safety stock
+
+Search name: `safety-stock` · runs on the device · updates as you type
+
+Safety stock covers demand above average during the lead time. With demand variability only: z × σ(daily demand) × √(lead time). With lead time variability too: z × √(lead time × σd² + average demand² × σL²). The z-score comes from the service level: the chance of not running out in a cycle (95% is z = 1.645).
+
+Example:
+
+```
+in:  95% service level, σ of daily demand 10, lead time 4 days
+out: Safety stock 33 units (z 1.645 × 10 × √4 = 32.9)
+```
+
+- The formulas assume demand is roughly normally distributed and days are independent. For lumpy or seasonal demand, treat the result as a starting point.
+- The max-minus-average method needs no statistics: (maximum daily demand × longest lead time) − (average daily demand × average lead time).
+
+| Option | What it does | Default |
+|---|---|---|
+| Method | One of: Demand varies (z × σd × √L), Demand and lead time vary, Max minus average (no statistics) | Demand varies (z × σd × √L) |
+| Service level | One of: 90%, 95%, 97.5%, 98%, 99%, 99.5%, 99.9% | 95% |
+| Average demand per day | Number, from 0 (units) | 20 units |
+| Standard deviation of daily demand | Number, from 0 (units) | 10 units |
+| Average lead time | Number, from 0 (days) | 4 days |
+| Standard deviation of lead time | Number, from 0 (days) | 1 days |
+| Maximum daily demand | Number, from 0 (units) | 35 units |
+| Longest lead time | Number, from 0 (days) | 6 days |
+
+### Economic order quantity (EOQ)
+
+Search name: `eoq-calculator` · runs on the device · updates as you type
+
+EOQ = √(2 × annual demand × cost per order ÷ holding cost per unit per year). At this order size the yearly cost of placing orders equals the yearly cost of holding stock, and their total is lowest.
+
+Example:
+
+```
+in:  Annual demand 1000, cost per order 10, holding cost 0.50 per unit a year
+out: EOQ 200 units, 5 orders a year, total cost 100.00
+```
+
+- Holding cost can be entered as a percentage of the unit cost (often 20 to 30% a year: storage, capital, insurance, shrinkage).
+- EOQ assumes steady demand, a fixed cost per order and no quantity discounts.
+
+| Option | What it does | Default |
+|---|---|---|
+| Annual demand | Number, from 0 (units) | 1000 units |
+| Cost per order | Number, from 0 | 10 |
+| Holding cost given as | One of: Amount per unit per year, Percentage of unit cost per year | Amount per unit per year |
+| Holding cost per unit per year | Number, from 0 | 0.5 |
+| Unit cost | Number, from 0 | 2.5 |
+| Holding cost | Number, from 0 (% a year) | 20 % a year |
+
+### Volumetric and chargeable weight
+
+Search name: `volumetric-weight` · runs on the device · updates as you type
+
+Couriers charge for the greater of the actual weight and the volumetric (dimensional) weight. Volumetric weight = length × width × height ÷ divisor. Express services use 5000 cm³/kg, air freight 6000, and US domestic services 139 or 166 in³/lb.
+
+Example:
+
+```
+in:  60 × 40 × 40 cm, 12 kg, divisor 5000
+out: Chargeable weight 19.5 kg (volumetric 19.2 kg, rounded up to the next 0.5 kg)
+```
+
+- Divisors differ by carrier, service and contract. Check your rate card; choose Custom to enter yours.
+- Measure the longest points of the box, including bulges. Carriers round each dimension up to the next whole cm or inch.
+- The divisor works in its own units: dimensions in inches with a cm divisor (or the reverse) are converted first.
+
+| Option | What it does | Default |
+|---|---|---|
+| Dimensions in | One of: cm, inches | cm |
+| Length | Number, from 0 | 60 |
+| Width | Number, from 0 | 40 |
+| Height | Number, from 0 | 40 |
+| Weight in | One of: kg, lb | kg |
+| Actual weight per box | Number, from 0 | 12 |
+| Boxes | Number, from 1 | 1 |
+| Divisor | One of: 5000 cm³/kg: express (DHL Express, FedEx, UPS international), 6000 cm³/kg: air freight (IATA) and many domestic couriers, 4000 cm³/kg: some road and economy services, 139 in³/lb: FedEx and UPS in the US (daily rates), 166 in³/lb: UPS retail rates, USPS, Custom | 5000 cm³/kg: express (DHL Express, FedEx, UPS international) |
+| Custom divisor | In cm³ per kg when dimensions are in cm, in³ per lb when in inches. Number, from 1 | 5000 |
+| Round up to | One of: No rounding, Next 0.5 (kg or lb), Next whole kg or lb | Next 0.5 (kg or lb) |
+
+### CBM and container load
+
+Search name: `cbm-calculator` · runs on the device · updates as you type
+
+CBM (cubic metres) = length × width × height in metres × number of cartons. The container estimate shows how full a 20 ft, 40 ft and 40 ft high cube would be, and how many of these cartons fit by straight stacking in the best orientation.
+
+Example:
+
+```
+in:  500 cartons of 60 × 40 × 40 cm, 12 kg each
+out: Total 48 CBM, 6,000 kg. 20 ft: does not fit (33.2 m³). 40 ft: 71% full by volume
+```
+
+- Container sizes are typical inside dimensions of ISO dry containers; each shipping line's spec differs slightly. Payload limits vary too, and road weight limits can be lower.
+- Real loads rarely use more than 85 to 90% of the volume because of gaps, pallets and dunnage; the fill estimate shows the volume share and the stacking count side by side.
+- Sea freight LCL is charged per revenue ton: the greater of CBM and tonnes (1 CBM = 1,000 kg).
+
+| Option | What it does | Default |
+|---|---|---|
+| Dimensions in | One of: cm, inches, metres | cm |
+| Carton length | Number, from 0 | 60 |
+| Carton width | Number, from 0 | 40 |
+| Carton height | Number, from 0 | 40 |
+| Cartons | Number, from 1 | 500 |
+| Weight in | One of: kg, lb | kg |
+| Weight per carton | Number, from 0 | 12 |
+| Keep cartons upright (this side up) | On or off | Off |
+
 ## Marketing Calculators
 
 ROAS, cost per click, CPM, click-through rate and conversion rate.
@@ -654,6 +974,128 @@ Per day 2,000.00
 | Monthly pay | Number, from 0 | 60000 |
 | Days in the basis | Calendar days in the month, 30, or working days (26). Number, from 1 to 31 | 30 |
 | Days paid | Days from joining to the month end, or days in the month minus unpaid leave. Number, from 0 to 31 | 19 |
+
+## Survey Scores (NPS, CSAT, CES)
+
+Net Promoter Score, employee NPS, CSAT and Customer Effort Score from a CSV export, with segment breakdowns, a distribution chart and NPS margin of error.
+
+### Net Promoter Score (NPS)
+
+Search name: `nps-calculator` · runs on the device · updates as you type
+
+Paste or open a CSV of survey answers. NPS = % promoters (9-10) − % detractors (0-6), from −100 to +100. The margin of error shows how much the score could move by chance with this many answers.
+
+1. Paste the CSV or choose the export file.
+2. Check the score column it found, or type the column name.
+3. Optionally enter a column to break the score down by (plan, region, team).
+
+Example:
+
+```
+in:  The sample: 12 answers, 6 promoters, 3 passives, 3 detractors
+out: NPS 25, margin of error ±46.9 points
+```
+
+- Passives count in the total but in neither group, so they pull the score towards zero.
+- With fewer than about 100 answers the margin of error is wide; compare segments with care.
+- Answers are read on this device and are not uploaded.
+
+Input:
+
+- Survey answers (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Score column | Column name or number. Left empty, a column named for the score (NPS, CSAT, effort...) or the first column of scores is used. Text. Accepts {{variables}}. |  |
+| Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
+
+### Customer satisfaction (CSAT)
+
+Search name: `csat-calculator` · runs on the device · updates as you type
+
+CSAT = satisfied answers ÷ all answers × 100. Satisfied usually means the top two points of the scale (4 and 5 on 1-5). The average score is shown too.
+
+Example:
+
+```
+in:  The sample CSAT column (1-5), satisfied from 4
+out: CSAT 75%, average 4 of 5
+```
+
+- Some teams report the average instead of the top-box share; say which one you use when comparing.
+- Answers are read on this device and are not uploaded.
+
+Input:
+
+- Survey answers (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Score column | Column name or number. Left empty, a column named for the score (NPS, CSAT, effort...) or the first column of scores is used. Text. Accepts {{variables}}. |  |
+| Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
+| Scale | One of: 1 to 5, 1 to 7, 1 to 10 | 1 to 5 |
+| Satisfied from | Answers at or above this count as satisfied. The usual choice is the top two points: 4 on a 5-point scale. Number, from 1 to 10 | 4 |
+
+### Customer Effort Score (CES)
+
+Search name: `ces-calculator` · runs on the device · updates as you type
+
+CES asks how much the customer agrees that "the company made it easy to handle my issue". The score is the average answer; higher means less effort. The share who agree (5-7 on a 7-point scale, 4-5 on a 5-point scale) is shown too.
+
+Example:
+
+```
+in:  The sample CES column (1-7)
+out: Average 5.25, 75% agree
+```
+
+- If your survey asks "how much effort" with 1 as the least effort, lower is better: reverse the scale before comparing with CES 2.0 benchmarks.
+- Answers are read on this device and are not uploaded.
+
+Input:
+
+- Survey answers (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Score column | Column name or number. Left empty, a column named for the score (NPS, CSAT, effort...) or the first column of scores is used. Text. Accepts {{variables}}. |  |
+| Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
+| Scale | One of: 1 to 7 (CES 2.0: strongly disagree to strongly agree), 1 to 5 | 1 to 7 (CES 2.0: strongly disagree to strongly agree) |
+
+### Employee NPS (eNPS)
+
+Search name: `enps-calculator` · runs on the device · updates as you type
+
+Paste or open a CSV of staff survey answers to "How likely are you to recommend this company as a place to work?" eNPS uses the same 0-10 groups as NPS: % promoters (9-10) − % detractors (0-6).
+
+1. Paste the CSV or choose the export file.
+2. Check the score column it found, or type the column name.
+3. Optionally enter a column to break the score down by (plan, region, team).
+
+Example:
+
+```
+in:  The sample: 12 answers, 6 promoters, 3 passives, 3 detractors
+out: NPS 25, margin of error ±46.9 points
+```
+
+- Passives count in the total but in neither group, so they pull the score towards zero.
+- With fewer than about 100 answers the margin of error is wide; compare segments with care.
+- Report eNPS only for groups large enough that people cannot be identified (often at least 5 to 10 answers).
+- Answers are read on this device and are not uploaded.
+
+Input:
+
+- Survey answers (CSV): text (csv). Type, paste, drop a file or open one.
+- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Score column | Column name or number. Left empty, a column named for the score (NPS, CSAT, effort...) or the first column of scores is used. Text. Accepts {{variables}}. |  |
+| Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
 
 ## TDS Calculator (India)
 

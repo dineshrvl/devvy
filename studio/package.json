@@ -119,6 +119,7 @@
     "katex": "^0.19.1",
     "latex.js": "^0.13.2",
     "libarchive.js": "^2.0.2",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.88.0",
     "luckysheet": "^2.1.13",
     "mammoth": "^1.13.1",

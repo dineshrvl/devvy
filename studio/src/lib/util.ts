@@ -9,6 +9,29 @@ export async function copyText(text: string, what = 'Copied') {
   catch { toast.error('Copy failed. Select the text and copy it manually.'); }
 }
 
+/** Copies HTML as rich text (pasted into an email editor it keeps its formatting), with plain text for other targets. */
+export async function copyHtml(html: string, plain: string, what = 'Copied as rich text') {
+  try {
+    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('no rich clipboard');
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
+    toast.success(what);
+  } catch {
+    // Fallback: select the rendered HTML in a hidden element and use the legacy copy command, which keeps formatting.
+    try {
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      Object.assign(div.style, { position: 'fixed', left: '-9999px', top: '0' });
+      document.body.appendChild(div);
+      const range = document.createRange(); range.selectNodeContents(div);
+      const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(range);
+      const ok = document.execCommand('copy');
+      sel?.removeAllRanges(); div.remove();
+      if (!ok) throw new Error('copy refused');
+      toast.success(what);
+    } catch { toast.error('Copy failed. Open the preview, select the signature and copy it manually.'); }
+  }
+}
+
 export async function copyBlob(blob: Blob) {
   try {
     const png = blob.type === 'image/png' ? blob : await toPng(blob);

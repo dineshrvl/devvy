@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { zipSync } from 'fflate';
 import type { Output } from '~/core/types';
 import { Button, FitTabs, Icon, IconButton } from '~/components/ui';
-import { cn, copyBlob, copyText, download, downloadText, EXT, formatBytes, toCsv } from '~/lib/util';
+import { cn, copyBlob, copyHtml, copyText, download, downloadText, EXT, formatBytes, toCsv } from '~/lib/util';
 import { SandboxFrame } from '~/components/SandboxFrame';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
@@ -20,10 +20,16 @@ export function outputActions(o: Output | undefined): { copy?: () => void; save?
     case 'table': return { copy: () => copyText(toCsv(o.columns, o.rows), 'Copied as CSV'), save: () => downloadText(toCsv(o.columns, o.rows), o.filename ?? 'table.csv', 'text/csv'), saveLabel: 'CSV' };
     case 'image': return { copy: () => copyBlob(o.blob), save: () => download(o.blob, o.filename) };
     case 'media': return { save: () => download(o.blob, o.filename) };
-    case 'html': return { copy: () => copyText(o.source ?? o.html), save: () => downloadText(o.source ?? o.html, o.filename ?? 'output.html', 'text/html') };
+    case 'html': return { copy: () => (o.richCopy ? copyHtml(o.source ?? o.html, htmlToText(o.source ?? o.html)) : copyText(o.source ?? o.html)), save: () => downloadText(o.source ?? o.html, o.filename ?? 'output.html', 'text/html') };
     case 'files': return o.files.length === 1 ? { save: () => download(o.files[0].blob, o.files[0].filename) } : { save: () => zipAll(o.files), saveLabel: 'ZIP' };
     default: return {};
   }
+}
+
+/** The text of an HTML fragment, line by line, for the plain-text part of a rich copy. */
+function htmlToText(html: string): string {
+  const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h\d)>/gi, '$&\n'), 'text/html');
+  return (doc.body.textContent ?? '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
 }
 
 async function zipAll(files: { blob: Blob; filename: string }[]) {
