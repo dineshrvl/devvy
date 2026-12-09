@@ -1,14 +1,13 @@
 # Developer
 
-24 screens, 137 tools. [Back to the index](README.md)
+23 screens, 188 tools. [Back to the index](README.md)
 
-- [AI Assistant](#ai-assistant)
 - [Browser Tools](#browser-tools)
-- [Code Case Converter](#code-case-converter)
+- [Case Converter](#case-converter)
+- [Cheatsheets](#cheatsheets)
 - [Colour Tools](#colour-tools)
 - [Cron Helper](#cron-helper)
 - [CSS Units and Layout](#css-units-and-layout)
-- [Developer Reference](#developer-reference)
 - [Diff](#diff)
 - [Encode & Decode](#encode--decode)
 - [Git Helpers](#git-helpers)
@@ -26,21 +25,6 @@
 - [Semantic Versions](#semantic-versions)
 - [Timestamps](#timestamps)
 - [URL Tools](#url-tools)
-
-## AI Assistant
-
-Shows whether an AI provider is configured in Connections and how to set one. Chatting here is not available yet: to send prompts to a model with your own key, use the AI prompt step in Workflows.
-
-A status screen for the AI provider (the service that runs a language model, such as OpenAI, Anthropic, Azure OpenAI or a local Ollama server). It shows whether one is set up in Connections and explains how to set one. It cannot chat yet; the AI prompt step in Workflows is the place to send a prompt to a model with your own key.
-
-1. Choose Open Connections (LLM / AI).
-2. Pick a provider and a model, then enter its API key. For a local server such as Ollama, or another OpenAI-compatible endpoint, enter the API URL instead of a key.
-3. Return here: the screen shows the provider, the model and whether a key is set.
-
-- The message box and the Send button are disabled: chatting on this screen is not available yet. Nothing you type is sent to any model or to the backend.
-- To use a model now, add an AI prompt step to a workflow. It sends the prompt to the provider (Anthropic, OpenAI, an OpenAI-compatible server or Ollama) with your own key, read from a secret variable.
-- The API key itself is never shown here, only whether one is set and whether it comes from a variable.
-- A key typed directly into Connections stays in memory for the session only. To keep it between sessions, store it in a secret variable and enter it as {{name}}.
 
 ## Browser Tools
 
@@ -122,9 +106,33 @@ Input:
 | Sharpness (on-device only) | Higher is crisper but makes a larger file and takes longer. Has no effect with the browser engine. One of: Draft, Normal, High | Normal |
 | File name | Text. Accepts {{variables}}. | document.pdf |
 
-## Code Case Converter
+## Case Converter
 
-Convert text between camelCase, snake_case, kebab-case, Title Case and other styles, or make a URL slug.
+See text in every case at once, or convert it to one: camelCase, snake_case, kebab-case, Title Case, Sentence case, UPPER and lower case, or a URL slug.
+
+### All cases
+
+Search name: `case-converter` · runs on the device · updates as you type
+
+Shows your text in 16 letter-case styles at once, from UPPER CASE and Title Case to the styles programmers use for names, such as camelCase and snake_case. Hover a row to copy that version.
+
+Example:
+
+```
+in:  the quick brown fox. it jumps over parseHTTPResponse_v2!
+out: Sentence case   The quick brown fox. It jumps over parsehttpresponse_v2!
+camelCase       theQuickBrownFoxItJumpsOverParseHttpResponseV2
+snake_case      the_quick_brown_fox_it_jumps_over_parse_http_response_v2
+```
+
+- The programming styles (camelCase, PascalCase, snake_case, CONSTANT_CASE, kebab-case, Train-Case, COBOL-CASE, dot.case, path/case) drop all punctuation and work on each line separately, so a list of names can be converted in one go.
+- Words are split at spaces, punctuation and changes from lower to upper case, so "parseHTTPResponse" becomes parse, HTTP, Response.
+- Title Case keeps short joining words such as "a", "of" and "the" in lower case, except at the start of the text or after a full stop, question mark, exclamation mark or colon.
+- Title Case, Sentence case and Every Word Capitalised first turn everything to lower case, so names and abbreviations such as "NASA" lose their capitals. Sentence case restores only the word "I".
+
+Input:
+
+- Text: text. Type, paste, drop a file or open one.
 
 ### camelCase
 
@@ -359,6 +367,13 @@ Search name: `lowercase` · runs on the device · updates as you type
 
 Changes every letter to lower case. Digits, punctuation and line breaks are left as they are.
 
+Example:
+
+```
+in:  Hello World, NASA
+out: hello world, nasa
+```
+
 Input:
 
 - Text: text. Type, paste, drop a file or open one.
@@ -368,6 +383,13 @@ Input:
 Search name: `uppercase` · runs on the device · updates as you type
 
 Changes every letter to upper case. Digits, punctuation and line breaks are left as they are.
+
+Example:
+
+```
+in:  Hello World, nasa
+out: HELLO WORLD, NASA
+```
 
 - Some letters grow when upper-cased: the German "ß" becomes "SS".
 
@@ -402,6 +424,26 @@ Input:
 | Write & as "and" | On or off | On |
 | Maximum length | 0 means no limit. Long slugs are cut at a word boundary. Number, from 0 to 500 (chars) | 0 chars |
 | Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
+
+## Cheatsheets
+
+Short, current cheat sheets for 46 languages, tools and formats: Git, Docker, kubectl, SQL, Python, regex, curl, openssl and more. Search every sheet at once, copy any example, and run the safe ones (JavaScript, TypeScript, Python, SQL, regex, jq, JSON, YAML, cron, HTML, CSS, Markdown) right in the browser.
+
+A cheat sheet is a page of the commands and syntax you look up most often. Pick a technology on the left, or search all sheets at once for a task such as "undo commit", "port forward" or "group by".
+
+1. Choose a sheet from the list on the left, grouped into Languages, Web, Tools, Data, Cloud, Networking and Formats. Jump to a section with the buttons at the top.
+2. Or type in the search box: every word must appear in an example, its title, its note or its section. Results come from all sheets.
+3. Copy an example with the copy button beside it.
+4. Where an example has a Run, Test, Preview or Next runs button, open it to edit the example and see its result.
+
+- JavaScript runs in a sandboxed worker; TypeScript is compiled first. Python and the SQL examples (in SQLite) run in the browser with Pyodide, which is downloaded the first time.
+- The SQL and pandas sheets use a small sample data set, shown under "Sample data the examples use". Postgres and MySQL specific syntax is copy only.
+- Regex examples open a live tester, jq examples run on the sample JSON, cron examples list the next runs in your time zone, and HTML and CSS examples render in a sandboxed preview.
+- Go, Rust and Java programs run on the Devvy engine with the compiler installed on your computer.
+- Shell, Git, Docker, kubectl, cloud CLI and network commands are never run: copy them and run them yourself. Read commands that delete or overwrite before you run them.
+- Each sheet is loaded only when you open it, and the last sheet you viewed is reopened next time.
+
+Also found by searching for: Developer Reference (`dev-reference`), HTTP status codes (`http-status`), HTTP headers (`http-headers-reference`), MIME types (`mime-lookup`), Git commands (`git-commands`), JavaScript cheat sheet (`javascript-cheatsheet`), TypeScript cheat sheet (`typescript-cheatsheet`), Python cheat sheet (`python-cheatsheet`), Go cheat sheet (`go-cheatsheet`), Rust cheat sheet (`rust-cheatsheet`), Java cheat sheet (`java-cheatsheet`), C# cheat sheet (`csharp-cheatsheet`), Bash cheat sheet (`bash-cheatsheet`), SQL cheat sheet (`sql-cheatsheet`), Regex cheat sheet (`regex-cheatsheet`), HTML cheat sheet (`html-cheatsheet`), CSS, Flexbox and Grid cheat sheet (`css-cheatsheet`), HTTP status codes and headers cheat sheet (`http-cheatsheet`), REST APIs cheat sheet (`rest-cheatsheet`), GraphQL cheat sheet (`graphql-cheatsheet`), JSON and YAML cheat sheet (`json-yaml-cheatsheet`), MIME types cheat sheet (`mime-cheatsheet`), Git cheat sheet (`git-cheatsheet`), Docker cheat sheet (`docker-cheatsheet`), Kubernetes (kubectl) cheat sheet (`kubernetes-cheatsheet`), Helm cheat sheet (`helm-cheatsheet`), Terraform cheat sheet (`terraform-cheatsheet`), Linux and shell cheat sheet (`linux-cheatsheet`), SSH cheat sheet (`ssh-cheatsheet`), Vim cheat sheet (`vim-cheatsheet`), tmux cheat sheet (`tmux-cheatsheet`), npm and pnpm cheat sheet (`npm-cheatsheet`), pip and uv cheat sheet (`pip-cheatsheet`), Make cheat sheet (`make-cheatsheet`), PostgreSQL and MySQL cheat sheet (`postgres-cheatsheet`), MongoDB cheat sheet (`mongodb-cheatsheet`), Redis cheat sheet (`redis-cheatsheet`), jq cheat sheet (`jq-cheatsheet`), Pandas cheat sheet (`pandas-cheatsheet`), AWS CLI cheat sheet (`aws-cheatsheet`), Google Cloud (gcloud) cheat sheet (`gcloud-cheatsheet`), Azure CLI (az) cheat sheet (`azure-cheatsheet`), tcpdump and Wireshark filters cheat sheet (`tcpdump-cheatsheet`), ip, ss and netstat cheat sheet (`ip-ss-cheatsheet`), curl cheat sheet (`curl-cheatsheet`), OpenSSL cheat sheet (`openssl-cheatsheet`), dig and DNS cheat sheet (`dig-cheatsheet`), nmap basics cheat sheet (`nmap-cheatsheet`), iperf3 cheat sheet (`iperf-cheatsheet`), Markdown cheat sheet (`markdown-cheatsheet`), Cron cheat sheet (`cron-cheatsheet`), Semantic versioning cheat sheet (`semver-cheatsheet`).
 
 ## Colour Tools
 
@@ -623,93 +665,6 @@ Smaller part 366.69px
 | Scale ratio | One of: Golden ratio (1.618), Square root of it (1.272), Perfect fifth (1.5), Perfect fourth (1.333), Major third (1.25), Minor third (1.2) | Golden ratio (1.618) |
 | Round sizes to whole px | On or off | Off |
 
-## Developer Reference
-
-Searchable tables of HTTP status codes, HTTP headers, MIME types and Git commands.
-
-### HTTP status codes
-
-Search name: `http-status` · runs on the device · updates as you type
-
-A searchable list of HTTP status codes, the three-digit numbers a web server sends back to say how a request went (200 OK, 404 Not Found, 500 Internal Server Error), each with its name and what it means.
-
-Example:
-
-```
-in:  Filter: 404
-out: 404  Not Found  Client error
-```
-
-- The first digit gives the class: 1xx information, 2xx success, 3xx redirect, 4xx a problem with the request, 5xx a problem on the server.
-- The filter matches any column, and every word you type must appear somewhere in the row. Try "rate limit" or "redirect".
-- This is a reference table. It does not check a live URL; use the API Client for that.
-
-| Option | What it does | Default |
-|---|---|---|
-| Filter | Text. Accepts {{variables}}. |  |
-| Class | One of: All, 1xx Informational, 2xx Success, 3xx Redirection, 4xx Client error, 5xx Server error | All |
-
-### HTTP headers
-
-Search name: `http-headers-reference` · runs on the device · updates as you type
-
-A searchable list of common HTTP headers, the name: value lines sent with every web request and response to control caching, content type, cookies, security and cross-origin access (CORS). Each has its meaning and an example value.
-
-1. Type a word in Filter, such as cache, cors or cookie.
-2. Narrow the list by whether the header is sent in requests or responses, or by topic.
-3. Copy a row, or download the table as CSV.
-
-- The list covers the headers in everyday use, not every registered header.
-- Headers marked for both directions appear whichever direction you choose.
-
-| Option | What it does | Default |
-|---|---|---|
-| Filter | Text. Accepts {{variables}}. |  |
-| Sent in | One of: Any, Requests, Responses | Any |
-| Topic | One of: All, Authentication, Body, CORS, Caching, Conditionals, Connection, Content negotiation, Cookies, Fetch metadata, General, Proxies, Range requests, Rate limiting, Routing, Security, WebSocket | All |
-
-### MIME types
-
-Search name: `mime-lookup` · runs on the device · updates as you type
-
-A MIME type (also called media type or content type) is the label, such as image/png or application/json, that tells browsers and servers what kind of file something is. Look one up by file extension, or find the extensions that belong to a type.
-
-Example:
-
-```
-in:  json
-out: application/json  .json .map
-```
-
-- Type an extension (png or .png), a whole file name (report.pdf) or part of a type (image/).
-- When several types share an extension, officially registered types are listed first and vendor (vnd.) and experimental (x-) types last.
-- With the box empty, every type that has a file extension is listed.
-- "Compressible" says whether gzip or Brotli compression is worth applying to that type.
-- The data is the public mime-db list bundled with the app. The type is looked up from the name only; no file is examined.
-
-| Option | What it does | Default |
-|---|---|---|
-| Extension, file name or type | Text. Accepts {{variables}}. | json |
-| Only types with a file extension | On or off | Off |
-
-### Git commands
-
-Search name: `git-commands` · runs on the device · updates as you type
-
-A searchable cheat sheet of Git commands grouped by task: starting a repository, branching, undoing changes, stashing, rebasing and more. Each row gives the command and what it does.
-
-1. Type what you want to do in Filter, such as undo, branch or stash.
-2. Or choose a topic to see the commands for that task.
-3. Copy the command and replace the placeholder names with your own.
-
-- Commands are shown for you to copy. Nothing is run.
-- Some commands rewrite history or discard work (reset --hard, push --force, clean). Read the description before running them.
-
-| Option | What it does | Default |
-|---|---|---|
-| Filter | Text. Accepts {{variables}}. |  |
-| Topic | One of: All, Setup, Start, Stage and commit, Branches, Merge and rebase, Remotes, History, Compare, Undo, Stash, Tags, Find, Advanced | All |
-
 ## Diff
 
 Compare two texts side by side or inline with syntax colours and word or character highlighting, detect moved blocks, and merge three versions with conflict resolution. Ignore case, whitespace or blank lines, copy single changes across to merge, export a unified patch, and see added, changed and removed lines in a summary. The JSON-aware option ignores key order and formatting. Large texts are compared in the background.
@@ -723,6 +678,7 @@ Shows exactly what differs between two versions of a text: which lines were adde
 5. Copy or download the result as a unified patch, the format used by git and the patch command.
 6. To merge two edits of the same text, choose "3-way merge". Put the common starting version in Base, your edit in Mine and the other edit in Theirs. Changes made on one side only are merged for you; for each conflict choose Accept mine, Accept theirs, both in either order, or Keep base. Copy or download the Result.
 
+- "Markdown diff" opens with Markdown colours and its own pair of texts; "JSON diff" does the same for JSON. Texts kept by the former separate Text Diff screen open here the first time.
 - To compare JSON (the "JSON diff" tool), turn on JSON-aware. Both sides are parsed, their keys sorted and the text re-indented before comparing, so key order and formatting are not reported as changes. Both sides must be valid JSON. Array order still counts.
 - With JSON-aware on, merging a change replaces both sides with the sorted, re-indented JSON.
 - Whitespace, Ignore case and Ignore blank lines decide what counts as a difference. "No differences with these options" means the texts differ only in ways you chose to ignore.
@@ -733,7 +689,7 @@ Shows exactly what differs between two versions of a text: which lines were adde
 - The Summary lists show at most the first 2,000 lines of each kind.
 - Both texts and your settings are remembered in this browser for next time, unless together they are longer than about 400,000 characters. Use Clear to remove them.
 
-Also found by searching for: Diff checker (`diff-checker`), JSON diff (`json-diff`), Three-way merge (`three-way-merge`).
+Also found by searching for: Diff checker (`diff-checker`), JSON diff (`json-diff`), Text Diff (`text-compare`), Text diff (`text-diff`), Markdown diff (`markdown-diff`), Three-way merge (`three-way-merge`).
 
 ## Encode & Decode
 
@@ -1643,6 +1599,15 @@ Generates Nano IDs: short random identifiers that are safe to put in URLs. At th
 2. Pick an alphabet, or type your own characters.
 3. Check the Strength tab before shortening the length: it shows how many IDs you can make before a clash becomes likely.
 
+Example:
+
+```
+out: 8UkvZZk7C8PHrom1gG8I7
+QVWvLO6j_eJwXv8cTbR5I
+```
+
+Random each time: 21 characters from A-Z a-z 0-9 _ -, 126 bits each.
+
 - Shorter IDs and smaller alphabets collide sooner. "IDs for a 1% collision chance" is the number of IDs after which there is a 1 in 100 chance that two are the same.
 - The standard alphabet includes _ and -, so an ID can start or end with either. Choose "Letters and digits" if that is a problem.
 - Repeated characters in a custom alphabet are counted once.
@@ -1663,6 +1628,15 @@ Generates random strings from the kinds of characters you choose. Use it for tok
 1. Set the length and how many strings.
 2. Turn the character sets on or off, or type the exact characters to use.
 3. Copy the strings. The Strength tab shows the entropy, a measure of how hard a string is to guess.
+
+Example:
+
+```
+out: tNwEnhUVUSgU9mR5E5uFSckC
+K2K33D6RPG4mcx1Xr9EQi3MD
+```
+
+Random each time: 24 letters and digits, about 143 bits each.
 
 - Each character is picked independently, so a string is not guaranteed to contain one of every chosen kind. If a password rule demands a digit and a symbol, check the result or generate again.
 - As a rough guide, 128 bits of entropy or more is strong enough for any secret.

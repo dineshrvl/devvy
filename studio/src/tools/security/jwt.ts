@@ -1,4 +1,4 @@
-import { defineTool, type KvRow, type Output } from '~/core/types';
+import type { KvRow, Mode, Output } from '~/core/types';
 import { text } from '~/tools/_shared/files';
 
 export const SAMPLE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJzdWIiOiJ1c2VyXzg0MjEiLCJhdWQiOiJkZXZ2eS1hcGkiLCJuYW1lIjoiU2FtIENhcnRlciIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTc2NzIyNTYwMCwibmJmIjoxNzY3MjI1NjAwLCJleHAiOjE3NjcyMjkyMDAsImp0aSI6ImI3ZjNjMmExIn0.76cfiCZuO4ro7NPpb2G3zxuQkQyE7spLm7EDIOVHOn4';
@@ -160,12 +160,9 @@ export async function verifyWith(token: string, r: JwtReport, key: string): Prom
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
 const ORDER: Severity[] = ['High', 'Medium', 'Low', 'Info'];
 
-export default defineTool({
-  id: 'jwt-inspect', name: 'JWT Inspector', category: 'security', icon: 'ScanSearch',
-  description: 'Decode a JSON Web Token, read its claims with real dates, and see what is expired, unsigned or risky.',
-  keywords: ['jwt', 'json web token', 'decode', 'bearer', 'claims', 'oauth'],
-  modes: [
-    { id: 'jwt-inspect', name: 'Inspect JWT',
+/** The security review of a token. A mode of the JWT screen (devkit/jwt.ts); the former JWT Inspector screen's id is this mode's id. */
+export const jwtInspectMode: Mode = { id: 'jwt-inspect', name: 'Security review',
+      keywords: ['jwt inspector', 'inspect jwt', 'jwt security', 'weak secret', 'claims', 'oauth'],
       help: {
         summary: 'Opens up a JWT (JSON Web Token) and shows what is inside. A JWT is the long string, usually starting with "eyJ", that websites and APIs use to prove who you are after signing in. This tool decodes its contents, turns the dates into readable times, and lists anything expired, unsigned or risky. Use it to debug a login problem or to review how tokens are issued.',
         steps: [
@@ -225,6 +222,4 @@ export default defineTool({
         ];
         if (r.payload) parts.push({ title: 'Payload', output: { kind: 'code', language: 'json', value: JSON.stringify(r.payload, null, 2), filename: 'jwt-payload.json' } });
         return { kind: 'multi', parts };
-      } },
-  ],
-});
+      } };

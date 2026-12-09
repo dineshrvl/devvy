@@ -115,6 +115,8 @@ const src = [{ id: 'src', kind: 'code' as const, label: 'Text', sample: SAMPLE }
 const kv = (rows: [string, string | number, string?][], hero = true): Output =>
   ({ kind: 'kv', hero, rows: rows.map(([label, value, hint]): KvRow => ({ label, value: typeof value === 'number' ? fmt(value) : value, hint })) });
 const avg = (a: number, b: number) => (b ? a / b : 0);
+/** "1 word", "12 words". */
+const count = (n: number, unit: string) => `${fmt(n)} ${unit}${n === 1 ? '' : 's'}`;
 
 export default defineTool({
   id: 'text-statistics', name: 'Text Statistics', category: 'text', icon: 'ChartNoAxesColumn',
@@ -124,6 +126,7 @@ export default defineTool({
     { id: 'word-counter', name: 'Word count', inputs: src,
       help: {
         summary: 'Counts the words in a text, together with characters, sentences, paragraphs and lines, and estimates how long it takes to read. Use it to check an essay, article or post against a length limit.',
+        example: { input: 'The quick brown fox jumps over the lazy dog.\n\nIt was a dark and stormy night.', output: 'Words        16\nUnique words 15\nCharacters   77\nSentences    2\nParagraphs   2' },
         notes: [
           'A word is a run of letters and digits. Apostrophes and hyphens inside a word keep it together, so "don\'t" and "well-known" are one word each, but "3.5" counts as two.',
           'Unique words ignores capital letters, so "The" and "the" are one word.',
@@ -169,7 +172,7 @@ export default defineTool({
         const lens = l.map((x) => graphemeCount(x));
         const longest = lens.indexOf(Math.max(...lens));
         return kv([['Lines', l.length], ['Lines with text', l.filter((x) => x.trim()).length], ['Empty lines', l.filter((x) => !x.trim()).length],
-          ['Longest line', `${fmt(lens[longest])} characters`, `line ${longest + 1}`], ['Average line length', `${fmt(avg(lens.reduce((a, b) => a + b, 0), l.length), 1)} characters`]]);
+          ['Longest line', count(lens[longest], 'character'), `line ${longest + 1}`], ['Average line length', `${fmt(avg(lens.reduce((a, b) => a + b, 0), l.length), 1)} characters`]]);
       } },
     { id: 'sentence-counter', name: 'Sentence count', inputs: src,
       help: {
@@ -186,12 +189,13 @@ export default defineTool({
         const wc = sn.map((x) => wordsOf(x).length);
         const hi = wc.indexOf(Math.max(...wc)), lo = wc.indexOf(Math.min(...wc));
         return kv([['Sentences', sn.length], ['Average sentence length', `${fmt(avg(wc.reduce((a, b) => a + b, 0), sn.length), 1)} words`],
-          ['Longest sentence', `${wc[hi]} words`, sn[hi].slice(0, 80)], ['Shortest sentence', `${wc[lo]} words`, sn[lo].slice(0, 80)],
+          ['Longest sentence', count(wc[hi], 'word'), sn[hi].slice(0, 80)], ['Shortest sentence', count(wc[lo], 'word'), sn[lo].slice(0, 80)],
           ['Questions', sn.filter((x) => /\?["'”’)\]]*$/.test(x)).length], ['Exclamations', sn.filter((x) => /!["'”’)\]]*$/.test(x)).length]]);
       } },
     { id: 'paragraph-counter', name: 'Paragraph count', inputs: src, description: 'Paragraphs are blocks of text separated by an empty line.',
       help: {
         summary: 'Counts the paragraphs in a text and shows their average, longest and shortest length in words. A paragraph is a block of text separated from the next by an empty line.',
+        example: { input: 'One paragraph here.\n\nA second one,\nover two lines.\n\nThird.', output: 'Paragraphs          3\nLongest paragraph   6 words\nShortest paragraph  1 word' },
         notes: [
           'Lines that follow each other with no empty line between them belong to the same paragraph. Text that uses one line break per paragraph is counted as a single paragraph.',
           'Headings and list blocks set apart by empty lines count as paragraphs too.',
@@ -201,7 +205,7 @@ export default defineTool({
         const wc = p.map((x) => wordsOf(x).length), sc = p.map((x) => sentencesOf(x).length);
         return kv([['Paragraphs', p.length], ['Average words per paragraph', fmt(avg(wc.reduce((a, b) => a + b, 0), p.length), 1)],
           ['Average sentences per paragraph', fmt(avg(sc.reduce((a, b) => a + b, 0), p.length), 1)],
-          ['Longest paragraph', `${fmt(Math.max(0, ...wc))} words`], ['Shortest paragraph', `${fmt(wc.length ? Math.min(...wc) : 0)} words`]]);
+          ['Longest paragraph', count(Math.max(0, ...wc), 'word')], ['Shortest paragraph', count(wc.length ? Math.min(...wc) : 0, 'word')]]);
       } },
     { id: 'reading-time', name: 'Reading time', inputs: src, keywords: ['speaking time', 'minutes'],
       help: {
@@ -225,6 +229,7 @@ export default defineTool({
     { id: 'text-analyzer', name: 'Full analysis', inputs: src, keywords: ['word frequency', 'density', 'character frequency'],
       help: {
         summary: 'Gives every count in one place and lists how often each word and each character is used. Use it to find overused words or to check keyword share in an article.',
+        example: { input: 'The cat sat on the mat. The cat was happy.', output: 'Words 10, unique words 7 (70% of all words), 2 sentences\nWords table: cat 2 (20%), happy 1, mat 1, sat 1 (common words such as "the" left out)' },
         steps: [
           'Paste the text.',
           'Read the Summary tab for the totals.',

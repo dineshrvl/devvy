@@ -91,6 +91,7 @@ export default defineTool({
       keywords: ['argon2', 'argon2id', 'argon2i', 'argon2d', 'argon2 verify', 'password hash', 'phc', 'kdf'],
       help: {
         summary: 'Argon2 is the password hash recommended by OWASP for new systems. It uses a set amount of memory for every guess, which slows down attacks with graphics cards. Make an encoded hash, or paste one and check a password against it.',
+        example: { input: 'correct horse battery staple', output: '$argon2id$v=19$m=19456,t=2,p=1$<random salt>$<hash>', note: 'The defaults follow the OWASP minimum (19 MiB, 2 passes). The salt is new each time, so the hash differs on every run.' },
         steps: ['Type the password.', 'To make a hash, keep the defaults (Argon2id, 19 MiB, 2 passes, 1 lane) or adjust them, and press Run.', 'To check a password, switch Action to Verify and paste the hash that starts with $argon2.'],
         notes: [
           'The output is the standard encoded form ($argon2id$v=19$m=…,t=…,p=…$salt$hash) that libraries such as argon2-cffi, libsodium and the PHP password functions read.',

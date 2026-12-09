@@ -1,8 +1,7 @@
 # Text
 
-15 screens, 74 tools. [Back to the index](README.md)
+13 screens, 70 tools. [Back to the index](README.md)
 
-- [Case Converter](#case-converter)
 - [Clean and Replace](#clean-and-replace)
 - [Encrypt Text](#encrypt-text)
 - [Extract from Text](#extract-from-text)
@@ -14,35 +13,8 @@
 - [Markdown Tools](#markdown-tools)
 - [Markdown Visualizer](#markdown-visualizer)
 - [Mermaid Diagram](#mermaid-diagram)
-- [Text Diff](#text-diff)
 - [Text from Files](#text-from-files)
 - [Text Statistics](#text-statistics)
-
-## Case Converter
-
-See your text in every case at once: upper, lower, title, sentence, camelCase, snake_case, kebab-case and more.
-
-Search name: `case-converter` · runs on the device · updates as you type
-
-Shows your text in 16 letter-case styles at once, from UPPER CASE and Title Case to the styles programmers use for names, such as camelCase and snake_case. Hover a row to copy that version.
-
-Example:
-
-```
-in:  the quick brown fox. it jumps over parseHTTPResponse_v2!
-out: Sentence case   The quick brown fox. It jumps over parsehttpresponse_v2!
-camelCase       theQuickBrownFoxItJumpsOverParseHttpResponseV2
-snake_case      the_quick_brown_fox_it_jumps_over_parse_http_response_v2
-```
-
-- The programming styles (camelCase, PascalCase, snake_case, CONSTANT_CASE, kebab-case, Train-Case, COBOL-CASE, dot.case, path/case) drop all punctuation and work on each line separately, so a list of names can be converted in one go.
-- Words are split at spaces, punctuation and changes from lower to upper case, so "parseHTTPResponse" becomes parse, HTTP, Response.
-- Title Case keeps short joining words such as "a", "of" and "the" in lower case, except at the start of the text or after a full stop, question mark, exclamation mark or colon.
-- Title Case, Sentence case and Every Word Capitalised first turn everything to lower case, so names and abbreviations such as "NASA" lose their capitals. Sentence case restores only the word "I".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
 
 ## Clean and Replace
 
@@ -1058,17 +1030,27 @@ Placeholder text by the paragraph, sentence, word or list item.
 
 Search name: `lorem-ipsum` · runs on the device · updates as you type
 
-Makes placeholder text: nonsense Latin words used to fill a page design before the real writing exists. Choose paragraphs, sentences, single words or list items.
+Makes placeholder text: nonsense Latin words used to fill a page design before the real writing exists. Choose paragraphs, sentences, single words, an exact number of characters or list items.
+
+Example:
+
+```
+in:  Make: Sentences, How many: 1
+out: Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+```
+
+With "Start with Lorem ipsum" on, the first sentence is always the classic one.
 
 - The text is random and changes each time an option changes. Enter a seed to get the same text again.
-- The most you can make is 500 paragraphs, sentences or list items, or 20,000 words. Larger counts are cut to these limits.
+- Characters makes text of exactly that many characters, spaces included, ending with a full stop: handy for testing a field's length limit. The last word may be cut short.
+- The most you can make is 500 paragraphs, sentences or list items, 20,000 words or 100,000 characters. Larger counts are cut to these limits.
 - HTML wraps each paragraph in <p> tags and puts list items in a <ul> list. Markdown adds a "- " in front of list items; paragraphs, sentences and words look the same as plain text.
 - Sentences have 6 to 16 words and paragraphs have 4 to 7 sentences.
 
 | Option | What it does | Default |
 |---|---|---|
-| Make | One of: Paragraphs, Sentences, Words, List items | Paragraphs |
-| How many | Number, from 1 to 20000 | 3 |
+| Make | One of: Paragraphs, Sentences, Words, Characters (exact length), List items | Paragraphs |
+| How many | Number, from 1 to 100000 | 3 |
 | Format | One of: Plain text, HTML, Markdown | Plain text |
 | Start with "Lorem ipsum dolor sit amet" | On or off | On |
 | Seed | The same seed always gives the same text. Text. Accepts {{variables}}. |  |
@@ -1356,28 +1338,6 @@ out: A left-to-right flowchart: Start, a decision diamond, and Done, with a loop
 
 Also found by searching for: Mermaid live editor (`mermaid-editor`), Flowchart from text (`flowchart-maker`), Sequence diagram from text (`sequence-diagram`), Gantt chart from text (`gantt-chart`).
 
-## Text Diff
-
-Compare two texts side by side or inline, count the changes and copy a unified diff.
-
-Shows exactly what changed between two versions of a text. Put the older version on the left and the newer one on the right: added and removed lines are highlighted, with the changed words picked out. "Text diff" opens it for plain text and "Markdown diff" opens the same screen with Markdown colouring for comparing two versions of a .md file.
-
-1. Paste, type, drop or open the first version under Original and the second under Changed.
-2. Read the Differences pane below. Its header counts the lines and words added and removed and gives a rough "% alike" figure.
-3. Choose a layout: Side by side, Inline (one column, with removed and added lines one after the other) or Unified diff.
-4. Use Copy diff or .patch to take the changes away in unified diff format, the text format used by Git and the patch command.
-
-- "Ignore case" and "Ignore spacing" apply to the counts and to the unified diff only. The side-by-side and inline views always highlight every difference.
-- "Ignore spacing" treats lines as equal when they differ only in the amount of white space or in spaces at the ends.
-- The comparison is line by line. A paragraph typed as one long line counts as one changed line even if a single word differs.
-- "% alike" is the share of lines that are the same in both versions.
-- Word counts are skipped when the two texts together are longer than 400,000 characters.
-- Markdown diff compares the Markdown source, not the rendered page. The text and Markdown screens keep their own separate pair of texts.
-- Both texts are saved on this device and are still there when you come back. Texts over about 400,000 characters are kept only while the app stays open.
-- Swap exchanges the two sides. Hide inputs gives the comparison the whole screen.
-
-Also found by searching for: Text diff (`text-diff`), Markdown diff (`markdown-diff`).
-
 ## Text from Files
 
 Pull the text out of a PDF, including scanned pages through OCR, or turn a picture into ASCII art.
@@ -1453,6 +1413,19 @@ Count words, characters, lines, sentences and paragraphs, estimate reading time 
 Search name: `word-counter` · runs on the device · updates as you type
 
 Counts the words in a text, together with characters, sentences, paragraphs and lines, and estimates how long it takes to read. Use it to check an essay, article or post against a length limit.
+
+Example:
+
+```
+in:  The quick brown fox jumps over the lazy dog.
+
+It was a dark and stormy night.
+out: Words        16
+Unique words 15
+Characters   77
+Sentences    2
+Paragraphs   2
+```
 
 - A word is a run of letters and digits. Apostrophes and hyphens inside a word keep it together, so "don't" and "well-known" are one word each, but "3.5" counts as two.
 - Unique words ignores capital letters, so "The" and "the" are one word.
@@ -1532,6 +1505,20 @@ Search name: `paragraph-counter` · runs on the device · updates as you type
 
 Counts the paragraphs in a text and shows their average, longest and shortest length in words. A paragraph is a block of text separated from the next by an empty line.
 
+Example:
+
+```
+in:  One paragraph here.
+
+A second one,
+over two lines.
+
+Third.
+out: Paragraphs          3
+Longest paragraph   6 words
+Shortest paragraph  1 word
+```
+
 - Lines that follow each other with no empty line between them belong to the same paragraph. Text that uses one line break per paragraph is counted as a single paragraph.
 - Headings and list blocks set apart by empty lines count as paragraphs too.
 
@@ -1574,6 +1561,14 @@ Gives every count in one place and lists how often each word and each character 
 1. Paste the text.
 2. Read the Summary tab for the totals.
 3. Open the Words tab to see each word with its count and its share of all words. The Characters tab does the same for letters and digits.
+
+Example:
+
+```
+in:  The cat sat on the mat. The cat was happy.
+out: Words 10, unique words 7 (70% of all words), 2 sentences
+Words table: cat 2 (20%), happy 1, mat 1, sat 1 (common words such as "the" left out)
+```
 
 - Capital letters are ignored in both tables.
 - Share in the Words table is measured against every word in the text, including the common words that are left out of the list.

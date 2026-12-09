@@ -193,6 +193,7 @@ export default defineTool({
       keywords: ['strong password', 'random password', 'pronounceable password', 'bulk passwords'],
       help: {
         summary: 'Makes a random password from the kinds of character you allow, and shows how hard it would be to guess. Use it whenever a site asks you to create a password, ideally together with a password manager so you do not have to remember it.',
+        example: { output: 'ZM_1^t4QZVg4Z3FI_zWm\nEntropy 128.9 bits, Very strong', note: 'Random each time.' },
         steps: [
           'Set the length. Longer is stronger; 16 to 20 characters is plenty for most accounts.',
           'Turn off any kind of character the site does not accept, or list the symbols it does accept under "Only these symbols".',
@@ -244,6 +245,7 @@ export default defineTool({
       keywords: ['diceware', 'word password', 'memorable password', 'bulk passphrases'],
       help: {
         summary: 'Makes a passphrase: several unrelated random words in a row, joined by hyphens or spaces. A passphrase is as strong as a random password but far easier to remember and type. Use it for the few secrets you must keep in your head, such as a password manager or a computer login.',
+        example: { output: 'cider-crew-roll-parcel-absorb-tell\nEntropy 67.6 bits, Good', note: 'Random each time: six words from a list of 7,776.' },
         steps: [
           'Choose the number of words. Six is a good default; use more for something that must stay safe for many years.',
           'Pick what goes between the words.',
@@ -282,6 +284,7 @@ export default defineTool({
       keywords: ['pin code', 'numeric code'],
       help: {
         summary: 'Makes a random PIN, a short code made only of digits, for a phone lock, a bank card, a door code or a voicemail box. A random PIN avoids the birthdays and patterns that people choose and thieves try first.',
+        example: { output: '347415\n1,000,000 possible PINs (19.9 bits)', note: 'Random each time; easily guessed PINs such as 123456 are skipped when that option is on.' },
         notes: [
           'A PIN is short, so it is only safe where wrong guesses are limited, for example a card that locks after three tries. Never use a PIN where unlimited guessing is possible; use a password or passphrase there.',
           'With "Skip easy-to-guess PINs" on, the tool rejects one digit repeated (0000), straight runs up or down (1234, 9876), repeated halves (1212, 123123), four-digit codes that read the same backwards (1221) and four-digit years from 1930 to 2039.',

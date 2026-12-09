@@ -14,6 +14,7 @@ export default defineTool({
       'To merge two edits of the same text, choose "3-way merge". Put the common starting version in Base, your edit in Mine and the other edit in Theirs. Changes made on one side only are merged for you; for each conflict choose Accept mine, Accept theirs, both in either order, or Keep base. Copy or download the Result.',
     ],
     notes: [
+      '"Markdown diff" opens with Markdown colours and its own pair of texts; "JSON diff" does the same for JSON. Texts kept by the former separate Text Diff screen open here the first time.',
       'To compare JSON (the "JSON diff" tool), turn on JSON-aware. Both sides are parsed, their keys sorted and the text re-indented before comparing, so key order and formatting are not reported as changes. Both sides must be valid JSON. Array order still counts.',
       'With JSON-aware on, merging a change replaces both sides with the sorted, re-indented JSON.',
       'Whitespace, Ignore case and Ignore blank lines decide what counts as a difference. "No differences with these options" means the texts differ only in ways you chose to ignore.',
@@ -30,6 +31,9 @@ export default defineTool({
   aliases: [
     { id: 'diff-checker', name: 'Diff checker', keywords: ['compare text', 'text diff', 'compare files'] },
     { id: 'json-diff', name: 'JSON diff', keywords: ['compare json', 'json compare'] },
+    { id: 'text-compare', name: 'Text Diff', keywords: ['compare two texts', 'compare documents', 'what changed'] },
+    { id: 'text-diff', name: 'Text diff', keywords: ['compare text', 'difference'] },
+    { id: 'markdown-diff', name: 'Markdown diff', keywords: ['compare markdown', 'md'] },
     { id: 'three-way-merge', name: 'Three-way merge', keywords: ['3-way merge', 'diff3', 'merge conflict', 'resolve conflicts', 'base mine theirs', 'kdiff3'] },
   ],
 });

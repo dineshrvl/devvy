@@ -62,11 +62,19 @@ describe('JSON Formatter modes', () => {
     expect(min.parts[1].output.rows[0].label).toBe('Saved');
     expect(run('json-sort-keys', '{"b":1,"a":2}', { order: 'desc', indent: '2' }).value).toBe('{\n  "b": 1,\n  "a": 2\n}');
   });
-  it('validates', () => {
-    expect(run('json-validator', '[1,2]').rows[0].value).toBe('Valid JSON');
-    const bad = run('json-validator', '{"a": 1,}');
-    expect(bad.rows[0].value).toBe('Not valid JSON');
-    expect(bad.rows.find((r: any) => r.label === 'Line').value).toBe('1');
+  it('validates, and offers a repaired copy of broken JSON', async () => {
+    expect((await run('json-validator', '[1,2]')).rows[0].value).toBe('Valid JSON');
+    const bad = await run('json-validator', '{"a": 1,}');
+    const verdict = bad.parts[0].output;
+    expect(verdict.rows[0].value).toBe('Not valid JSON');
+    expect(verdict.rows.find((r: any) => r.label === 'Line').value).toBe('1');
+    expect(bad.parts[1]).toMatchObject({ title: 'Repaired', output: { kind: 'code', value: '{\n  "a": 1\n}', filename: 'repaired.json' } });
+    expect(bad.parts[2].output.rows.length).toBeGreaterThan(0);
+    const py = await run('json-validator', "{'ok': True, 'n': None, 'list': [1, 2,]}");
+    expect(JSON.parse(py.parts[1].output.value)).toEqual({ ok: true, n: null, list: [1, 2] });
+    // Beyond repair: the verdict alone.
+    const hopeless = await run('json-validator', '{"a": }}}');
+    expect(hopeless.kind === 'kv' ? hopeless.rows[0].value : hopeless.parts[0].output.rows[0].value).toBe('Not valid JSON');
   });
   it('unescape pretty-prints embedded JSON', () => {
     expect(run('json-unescape', '"{\\"a\\":1}"', { pretty: true }).value).toBe('{\n  "a": 1\n}');
@@ -84,14 +92,14 @@ describe('JSON Formatter modes', () => {
     expect(run('json-sort-keys', '{"b":18446744073709551615,"a":1}', { order: 'asc', indent: '2' }).value).toBe('{\n  "a": 1,\n  "b": 18446744073709551615\n}');
     expect(restoreNumbers('"\\u0001n12"')).toBe('12');
   });
-  it('finds duplicate keys and lossy numbers', () => {
+  it('finds duplicate keys and lossy numbers', async () => {
     const scan = scanJson('{"a": 1,\n "b": {"a": 2, "c": [{"a": 1}, {"a": 2}]},\n "a": 99999999999999999999, "t": "a\\": 1, \\"a"}');
     expect(scan.duplicates).toEqual([{ key: 'a', line: 3 }]);
     expect(scan.bigNumbers).toEqual([{ text: '99999999999999999999', line: 3 }]);
-    const ok = run('json-validator', '{"a":1,"a":2,"n":9007199254740993}');
+    const ok = await run('json-validator', '{"a":1,"a":2,"n":9007199254740993}');
     expect(ok.rows.find((r: any) => r.label === 'Duplicate keys').value).toBe('"a" (line 1)');
     expect(ok.rows.find((r: any) => r.label === 'Numbers that lose precision').value).toContain('9007199254740993');
-    expect(run('json-validator', '[1]').rows.find((r: any) => r.label === 'Duplicate keys').value).toBe('None');
+    expect((await run('json-validator', '[1]')).rows.find((r: any) => r.label === 'Duplicate keys').value).toBe('None');
   });
   it('formats with Prettier, including JSON with comments and JSON5', async () => {
     expect((await run('json-formatter', '{"a":[1,2,3],"b":{"c":true}}', { style: 'prettier', indent: '2', printWidth: 80, syntax: 'json' })).value).toBe('{ "a": [1, 2, 3], "b": { "c": true } }\n');

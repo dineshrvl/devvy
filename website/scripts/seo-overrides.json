@@ -35,5 +35,11 @@
   "image-convert": { "name": "Image format converter", "title": "Image converter: PNG, JPG, WebP, AVIF, HEIC" },
   "video-compress": { "name": "Video compressor", "title": "Video compressor: shrink MP4 files, free" },
   "markdown-studio": { "name": "Markdown editor with live preview", "title": "Markdown editor with live preview, free" },
-  "colour-picker": { "name": "Colour picker", "title": "Color picker: HEX, RGB, HSL, OKLCH, free" }
+  "colour-picker": { "name": "Colour picker", "title": "Color picker: HEX, RGB, HSL, OKLCH, free" },
+  "cheatsheets": {"name": "Developer cheat sheets", "title": "Developer cheat sheets: Git, Docker, SQL, regex and more", "description": "Current cheat sheets for 46 languages and tools. Search them all at once, copy examples, and run JavaScript, Python, SQL, regex and jq in your browser."},
+  "git-cheatsheet": {"name": "Git cheat sheet", "title": "Git cheat sheet: commands for branches, undo and rebase", "description": "The Git commands you look up most: setup, branching, undoing commits, stash, rebase, remotes and recovery, with notes on the ones that rewrite history.", "canonical": "self"},
+  "docker-cheatsheet": {"name": "Docker cheat sheet", "title": "Docker cheat sheet: images, containers and Compose", "description": "Docker commands to build images, run and debug containers, manage volumes and networks, clean up and use Compose, with a multi-stage Dockerfile.", "canonical": "self"},
+  "kubernetes-cheatsheet": {"name": "kubectl cheat sheet", "title": "kubectl cheat sheet: Kubernetes commands with examples", "description": "kubectl commands for contexts, pods, deployments, logs, exec, port-forward, rollouts, scaling and debugging, plus manifest snippets for common objects.", "canonical": "self"},
+  "sql-cheatsheet": {"name": "SQL cheat sheet", "title": "SQL cheat sheet with runnable examples", "description": "SQL you can run in your browser: filtering, joins, GROUP BY, CTEs, window functions, upserts and transactions, on a small sample database. No install.", "canonical": "self"},
+  "regex-cheatsheet": {"name": "Regex cheat sheet", "title": "Regex cheat sheet with a live tester", "description": "Regular expression syntax with a live tester for every example: classes, quantifiers, groups, lookarounds, flags and Unicode, in JavaScript syntax.", "canonical": "self"}
 }

@@ -219,7 +219,7 @@ describe('enforcement', () => {
     expect(getTool('json-tools')).toBeTruthy();
     expect(blockedById('json-tools')).toBe(blockedText('Support'));
     expect(blockedText('Support')).toBe("Turned off for your role (Support) by your organisation's tool policy.");
-    expect(blockedReason(getTool('case-converter'))).toBeNull();
+    expect(blockedReason(getTool('case-tools'))).toBeNull();
   });
   it('refuses a turned-off tool as a workflow step', () => {
     saveRoles([support]);

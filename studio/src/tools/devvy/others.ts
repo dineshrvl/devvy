@@ -77,24 +77,4 @@ export default [
       ],
     },
   }),
-  defineTool({
-    id: 'ai-assistant', name: 'AI Assistant', category: 'developer', icon: 'Sparkles',
-    description: 'Shows whether an AI provider is configured in Connections and how to set one. Chatting here is not available yet: to send prompts to a model with your own key, use the AI prompt step in Workflows.',
-    keywords: ['ai', 'chat', 'assistant', 'llm', 'ask', 'gpt', 'help', 'provider', 'api key'],
-    view: () => import('./_views/AIChat'),
-    help: {
-      summary: 'A status screen for the AI provider (the service that runs a language model, such as OpenAI, Anthropic, Azure OpenAI or a local Ollama server). It shows whether one is set up in Connections and explains how to set one. It cannot chat yet; the AI prompt step in Workflows is the place to send a prompt to a model with your own key.',
-      steps: [
-        'Choose Open Connections (LLM / AI).',
-        'Pick a provider and a model, then enter its API key. For a local server such as Ollama, or another OpenAI-compatible endpoint, enter the API URL instead of a key.',
-        'Return here: the screen shows the provider, the model and whether a key is set.',
-      ],
-      notes: [
-        'The message box and the Send button are disabled: chatting on this screen is not available yet. Nothing you type is sent to any model or to the backend.',
-        'To use a model now, add an AI prompt step to a workflow. It sends the prompt to the provider (Anthropic, OpenAI, an OpenAI-compatible server or Ollama) with your own key, read from a secret variable.',
-        'The API key itself is never shown here, only whether one is set and whether it comes from a variable.',
-        'A key typed directly into Connections stays in memory for the session only. To keep it between sessions, store it in a secret variable and enter it as {{name}}.',
-      ],
-    },
-  }),
 ];

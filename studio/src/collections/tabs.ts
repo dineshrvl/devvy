@@ -32,6 +32,9 @@ export const TAB_FORMAT = 'devvy.tab';
 export interface ScreenTabData { format: 'devvy.screen'; version: 1; state: ScreenState }
 export const SCREEN_FORMAT = 'devvy.screen';
 
+/** The screen a saved tool id opens now: itself, or the screen it was merged into (its id is an alias or mode there). */
+const currentTool = (id: string): Tool | undefined => getTool(id) ?? findEntry(id)?.tool;
+
 /** A tool whose tabs save the workbench's mode and values, or its screen's published state. */
 const savableTool = (tool: Tool) => (tool.view ? tool.savesState === true : !!tool.modes?.length);
 
@@ -74,7 +77,7 @@ export function tabSaveData(tab: Tab): { tool_id: string; tool_data: Record<stri
 export function screenForItem(toolId: string): string | undefined {
   const legacy = screenForSavedTool(toolId);
   if (legacy) return legacy;
-  const tool = getTool(toolId);
+  const tool = currentTool(toolId);
   return tool && savableTool(tool) ? tool.id : undefined;
 }
 
@@ -104,7 +107,7 @@ export function tabFromItem(item: Pick<SavedItem, 'id' | 'name' | 'tool_id' | 't
       },
     };
   }
-  const tool = getTool(item.tool_id);
+  const tool = currentTool(item.tool_id);
   if (!tool || !savableTool(tool)) return undefined;
   if (tool.view) {
     const screen = data.format === SCREEN_FORMAT && isObj(data.state) ? structuredClone(data.state) : {};

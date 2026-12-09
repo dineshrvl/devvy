@@ -142,15 +142,17 @@ export default defineTool({
     { id: 'json-validator', name: 'Validate',
       help: {
         summary: 'Checks whether text is valid JSON. If it is not, it gives the line and column of the first problem and says what is wrong in plain words. If it is, it reports size, counts and two things that are legal but risky: repeated keys and numbers that will lose digits.',
+        example: { input: '{"name": "Devvy", "tags": ["a", "b",]}', output: 'Result  Not valid JSON: there is a comma before this closing bracket. Remove the trailing comma\nLine    1\nColumn  37\nRepaired  {"name": "Devvy", "tags": ["a", "b"]}, laid out over several lines' },
         notes: [
           'Only the first syntax error is reported. Fix it and the next one, if any, appears.',
           'This checks syntax against the JSON standard. It does not check the data against a JSON Schema.',
           '"Numbers that lose precision" lists integers above 9007199254740991 and decimals with more than 17 significant digits. Most parsers round these.',
+          'When the text is not valid but the damage is of a common kind (trailing commas, comments, single quotes, unquoted keys, Python True/None, a missing closing bracket or quote, a Markdown code fence), a Repaired tab gives a corrected copy and Fixes lists what was changed. Check it before use: a repair is a best guess.',
         ],
       },
       keywords: ['lint', 'check', 'syntax'],
       description: 'Checks the syntax and reports where the first problem is.', inputs: src,
-      run: ({ input }) => {
+      run: async ({ input }) => {
         const s = input.src ?? '';
         if (!s.trim()) throw new Idle();
         let v: unknown;
@@ -158,10 +160,20 @@ export default defineTool({
         catch (e) {
           const p = jsonErrorPosition(s, e as Error);
           const line = p ? s.split('\n')[p.line - 1] ?? '' : '';
-          return { kind: 'kv', hero: true, rows: [
+          const verdict: Output = { kind: 'kv', hero: true, rows: [
             { label: 'Result', value: 'Not valid JSON', hint: findJsonError(s)?.message ?? (e as Error).message },
             ...(p ? [{ label: 'Line', value: String(p.line) }, { label: 'Column', value: String(p.column) },
               { label: 'Near', value: line.slice(Math.max(0, p.column - 31), p.column + 29) || '(end of input)' }] : []),
+          ] };
+          // Offer a mended copy when the damage is the common kind: trailing commas, comments, single quotes, Python literals, missing brackets.
+          const { parseLenient } = await import('./_jsonLenient');
+          let fixed: { value: unknown; notes: string[] } | null = null;
+          try { fixed = parseLenient(s, true); } catch { /* beyond repair */ }
+          if (!fixed) return verdict;
+          return { kind: 'multi', parts: [
+            { title: 'Result', output: verdict },
+            { title: 'Repaired', output: { kind: 'code', language: 'json', value: JSON.stringify(fixed.value, null, 2), filename: 'repaired.json' } },
+            { title: `Fixes (${fixed.notes.length})`, output: { kind: 'kv', rows: fixed.notes.map((n, i) => ({ label: String(i + 1), value: n })) } },
           ] };
         }
         const st = jsonStats(v);

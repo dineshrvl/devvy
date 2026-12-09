@@ -1,6 +1,6 @@
 # Manual test checklist
 
-Generated from the tool registry by `npm run checklist` in `studio/`. 172 screens.
+Generated from the tool registry by `npm run checklist` in `studio/`. 196 screens.
 Automated tests already run every text and option tool with its sample input, so those
 are the least likely to be broken. This list is ordered by what automation cannot reach.
 
@@ -12,7 +12,7 @@ Build once in `studio/` with `npx vite build && npm run build:runner`, then run 
 They need Chrome or Chromium (`CHROME=<path>` if it is not on the PATH) and Python with the backend requirements plus grpcio-tools and grpcio-reflection.
 `E2E_SHOTS=<folder>` keeps the screenshots and `E2E_HEADED=1` shows the browser. Each prints PASS or FAIL per scenario and exits non-zero on a failure.
 
-## 1. Screens with their own interface (84)
+## 1. Screens with their own interface (85)
 
 These need a person: dragging, drawing, canvases, editors. Nothing else can check them.
 
@@ -25,6 +25,7 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **Cloud Files** — `5 entry points`
 - [ ] **Google Sheets** — `4 entry points`
 - [ ] **SheetVue** — `whole screen`
+- [ ] **Certificate Generator** — `2 entry points`
 - [ ] **Excel Viewer** — `4 entry points`
 - [ ] **Mail Merge** — `3 entry points`
 - [ ] **Office to PDF (batch)** — `4 entry points`
@@ -56,12 +57,12 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 ### Developer
 
-- [ ] **Diff** — `4 entry points`
+- [ ] **Cheatsheets** — `53 entry points`
+- [ ] **Diff** — `7 entry points`
 - [ ] **Regex** — `6 entry points`
 - [ ] **Cron Helper** — `2 entry points`
 - [ ] **Keyboard Tester** — `2 entry points`
 - [ ] **HTML, CSS, JS, TypeScript and React Playground** — `5 entry points`
-- [ ] **AI Assistant** — `whole screen`
 
 ### API
 
@@ -87,12 +88,11 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **Shell Script Executor** — `whole screen`
 - [ ] **Code Executor** — `whole screen`
 - [ ] **Vector Viewer** — `whole screen`
-- [ ] **Connections** — `whole screen`
+- [ ] **Connections** — `2 entry points`
 
 ### Text
 
 - [ ] **Markdown Visualizer** — `whole screen`
-- [ ] **Text Diff** — `3 entry points`
 - [ ] **LaTeX Editor** — `2 entry points`
 - [ ] **Markdown Editor** — `3 entry points`
 - [ ] **Mermaid Diagram** — `5 entry points`
@@ -118,6 +118,7 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **Image Compare** — `2 entry points`
 - [ ] **Image Compressor** — `3 entry points`
 - [ ] **Crop, Redact, Text and Watermark** — `6 entry points`
+- [ ] **Passport Photo Maker** — `3 entry points`
 - [ ] **Photo Editor** — `2 entry points`
 - [ ] **Pixel Art Maker** — `2 entry points`
 - [ ] **Remove Background** — `2 entry points`
@@ -151,9 +152,19 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 - [ ] **Workflows** — `2 entry points`
 
-## 2. Tools that take a file (238)
+## 2. Tools that take a file (264)
 
 Give each a real file of its kind. Check the result opens correctly elsewhere.
+
+### Business
+
+- [ ] **AR & AP Ageing** — `ageing-report`
+- [ ] **Contact List Cleaner · Clean a contact list** — `contact-list-cleaner`
+- [ ] **Contact List Cleaner · Hash a column (SHA-256)** — `hash-column-sha256`
+- [ ] **Survey Scores (NPS, CSAT, CES) · Net Promoter Score (NPS)** — `nps-calculator`
+- [ ] **Survey Scores (NPS, CSAT, CES) · Customer satisfaction (CSAT)** — `csat-calculator`
+- [ ] **Survey Scores (NPS, CSAT, CES) · Customer Effort Score (CES)** — `ces-calculator`
+- [ ] **Survey Scores (NPS, CSAT, CES) · Employee NPS (eNPS)** — `employee-nps`
 
 ### Data
 
@@ -171,6 +182,15 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **CSV Tools · Merge columns** — `csv-merge-columns`
 - [ ] **CSV Tools · Split a column** — `csv-split-column`
 - [ ] **CSV Tools · Analyse columns** — `csv-analyzer`
+- [ ] **CSV Tools · Join two files** — `csv-join`
+- [ ] **Reconcile & Match · Bank reconciliation** — `bank-reconciliation`
+- [ ] **Reconcile & Match · Vendor or customer statement** — `vendor-statement-reconciliation`
+- [ ] **Reconcile & Match · GSTR-2B vs purchase register (India)** — `gstr-2b-reconciliation`
+- [ ] **Reconcile & Match · Stock count vs system** — `stock-count-reconciliation`
+- [ ] **Reconcile & Match · Marketplace settlement vs orders** — `marketplace-settlement-reconciliation`
+- [ ] **Reconcile & Match · Reconcile two tables** — `reconcile-tables`
+- [ ] **Reconcile & Match · Fuzzy match two lists** — `fuzzy-match`
+- [ ] **Reconcile & Match · Fuzzy dedupe and cluster** — `fuzzy-dedupe`
 
 ### Design
 
@@ -189,9 +209,16 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Image Generators · Link preview image** — `og-image-maker`
 - [ ] **Image Generators · Sprite sheet** — `sprite-sheet-generator`
 
+### API
+
+- [ ] **HAR Viewer · HAR viewer** — `har-viewer`
+- [ ] **HAR Viewer · HAR sanitiser** — `har-sanitizer`
+
 ### Security
 
 - [ ] **Hash Generator · File checksum** — `file-hash`
+- [ ] **Email Tools · .eml and .msg viewer** — `eml-viewer`
+- [ ] **Email Tools · DMARC report reader** — `dmarc-report-reader`
 - [ ] **Photo Metadata · View and edit metadata** — `exif-viewer`
 - [ ] **Photo Metadata · Remove metadata** — `exif-remover`
 - [ ] **ID and Card Checker · Mask card, account and ID numbers** — `mask-account-numbers`
@@ -279,6 +306,7 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Audio Editor · Stereo to mono** — `stereo-to-mono`
 - [ ] **Audio Editor · Speed (tape style)** — `audio-speed`
 - [ ] **Audio Editor · Convert format** — `audio-converter`
+- [ ] **Social Video · Check for a platform** — `platform-check`
 - [ ] **Subtitles · SRT / VTT converter** — `subtitle-converter`
 - [ ] **Subtitles · Shift / resync** — `subtitle-shift`
 - [ ] **Subtitles · Burn subtitles into video** — `burn-subtitles`
@@ -291,6 +319,10 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Video Tools · Remove sound** — `mute-video`
 - [ ] **Video Tools · Extract audio** — `extract-audio`
 - [ ] **Video Tools · Video to GIF** — `video-to-gif`
+
+### DevOps
+
+- [ ] **Packet Capture Viewer** — `pcap-viewer`
 
 ### Sheets & Office
 
@@ -398,6 +430,8 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **PDF Page Layout · Flatten** — `pdf-flatten`
 - [ ] **PDF Organise · Merge** — `pdf-merge`
 - [ ] **PDF Organise · Split** — `pdf-split`
+- [ ] **PDF Organise · Split by text** — `pdf-split-text`
+- [ ] **PDF Organise · Split by size** — `pdf-split-size`
 - [ ] **PDF Organise · Extract pages** — `pdf-extract`
 - [ ] **PDF Organise · Delete pages** — `pdf-delete-pages`
 - [ ] **PDF Organise · Reorder** — `pdf-reorder`
@@ -412,6 +446,7 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **PDF Security and Size · Search and redact** — `pdf-search-redact`
 - [ ] **PDF Security and Size · Remove metadata** — `pdf-remove-metadata`
 - [ ] **PDF Security and Size · Compress** — `pdf-compress`
+- [ ] **PDF Security and Size · Compress to a size** — `pdf-compress-target`
 
 ### Text
 
@@ -425,8 +460,9 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **QR and Barcodes · QR code** — `qr-generator`
 - [ ] **QR and Barcodes · Wi-Fi QR code** — `wifi-qr`
 - [ ] **QR and Barcodes · Contact QR code** — `vcard-qr`
+- [ ] **QR and Barcodes · Label sheet from a list** — `barcode-labels`
 
-## 3. Tools that use the backend (16)
+## 3. Tools that use the backend (27)
 
 Confirm the backend is connected first. Check the error message when it is stopped.
 
@@ -434,10 +470,23 @@ Confirm the backend is connected first. Check the error message when it is stopp
 
 - [ ] **Audio Editor · Pitch (keep length)** — `audio-pitch`
 - [ ] **Audio Editor · Tempo (keep pitch)** — `audio-tempo`
+- [ ] **Social Video · Watermark** — `video-watermark`
+- [ ] **Social Video · Join videos** — `video-join`
+- [ ] **Social Video · Reframe** — `video-reframe`
+- [ ] **Social Video · Fix for a platform** — `platform-fix`
 - [ ] **Video Tools · Images to GIF** — `gif-maker-media`
 - [ ] **Video Tools · Extract frames** — `video-frames`
 - [ ] **Video Tools · Thumbnails** — `video-thumbnails`
 - [ ] **Video Tools · Inspector** — `video-inspector`
+
+### DevOps
+
+- [ ] **Network Diagnostics · Ping** — `ping-host`
+- [ ] **Network Diagnostics · Traceroute** — `traceroute-host`
+- [ ] **Network Diagnostics · DNS lookup** — `dns-lookup`
+- [ ] **Network Diagnostics · TCP port check** — `tcp-port-check`
+- [ ] **Network Diagnostics · TLS certificate check** — `tls-certificate-check`
+- [ ] **Network Diagnostics · Network interfaces** — `network-interfaces`
 
 ### Sheets & Office
 
@@ -454,8 +503,9 @@ Confirm the backend is connected first. Check the error message when it is stopp
 - [ ] **PDF Security and Size · Sign with certificate** — `pdf-sign-certificate`
 - [ ] **PDF Security and Size · Verify signatures** — `pdf-verify-signatures`
 - [ ] **PDF Security and Size · Create a test certificate** — `pdf-test-certificate`
+- [ ] **PDF Security and Size · Protect each file from a list** — `pdf-protect-bulk`
 
-## 4. Tools that run as you type (290)
+## 4. Tools that run as you type (375)
 
 Automated tests cover these with sample input. Spot-check and look at the layout.
 
@@ -466,11 +516,56 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Business Calculators · Break-even** — `break-even-calculator`
 - [ ] **Business Calculators · Commission** — `commission-calculator`
 - [ ] **Business Calculators · Revenue** — `revenue-calculator`
+- [ ] **Contact List Cleaner · Phone numbers to E.164** — `phone-to-e164`
+- [ ] **Contact List Cleaner · Email list checker** — `email-list-checker`
+- [ ] **Contact List Cleaner · Split full names** — `name-splitter`
+- [ ] **Depreciation · Depreciation schedule** — `depreciation-schedule`
+- [ ] **Depreciation · MACRS depreciation (US)** — `macrs-depreciation`
+- [ ] **Depreciation · Depreciation for India (IT Act and Companies Act)** — `india-depreciation`
+- [ ] **Email Signature Generator** — `email-signature-generator`
+- [ ] **Grant Budget** — `grant-budget`
+- [ ] **Bank and Tax ID Validator · IBAN** — `iban-validator`
+- [ ] **Bank and Tax ID Validator · BIC / SWIFT code** — `bic-validator`
+- [ ] **Bank and Tax ID Validator · EU VAT number** — `eu-vat-number`
+- [ ] **Bank and Tax ID Validator · UK sort code** — `uk-sort-code`
+- [ ] **Bank and Tax ID Validator · US routing number (ABA)** — `aba-routing`
+- [ ] **Bank and Tax ID Validator · Canadian transit number** — `canada-transit`
+- [ ] **Bank and Tax ID Validator · Australian BSB** — `au-bsb`
+- [ ] **Bank and Tax ID Validator · Australian ABN** — `abn-validator`
+- [ ] **Bank and Tax ID Validator · GSTIN (India)** — `gstin-validator`
+- [ ] **Bank and Tax ID Validator · PAN (India)** — `pan-validator`
+- [ ] **Bank and Tax ID Validator · IFSC (India)** — `ifsc-validator`
+- [ ] **Bank and Tax ID Validator · HSN / SAC code lookup** — `hsn-sac-lookup`
+- [ ] **Inventory and Shipping Calculators · Reorder point** — `reorder-point`
+- [ ] **Inventory and Shipping Calculators · Safety stock** — `safety-stock`
+- [ ] **Inventory and Shipping Calculators · Economic order quantity (EOQ)** — `eoq-calculator`
+- [ ] **Inventory and Shipping Calculators · Volumetric and chargeable weight** — `volumetric-weight`
+- [ ] **Inventory and Shipping Calculators · CBM and container load** — `cbm-calculator`
 - [ ] **Marketing Calculators · ROAS** — `roas-calculator`
 - [ ] **Marketing Calculators · CPC** — `cpc-calculator`
 - [ ] **Marketing Calculators · CPM** — `cpm-calculator`
 - [ ] **Marketing Calculators · CTR** — `ctr-calculator`
 - [ ] **Marketing Calculators · Conversion rate** — `conversion-rate`
+- [ ] **Marketing Calculators · A/B test sample size** — `ab-test-sample-size`
+- [ ] **Marketing Calculators · A/B test significance** — `ab-test-significance`
+- [ ] **Salary and Payroll · Take-home pay** — `take-home-pay`
+- [ ] **Salary and Payroll · Gratuity and end-of-service pay** — `gratuity-calculator`
+- [ ] **Salary and Payroll · HRA exemption (India)** — `hra-exemption`
+- [ ] **Salary and Payroll · Full and final settlement** — `full-final-settlement`
+- [ ] **Salary and Payroll · Pro-rata salary** — `pro-rata-salary`
+- [ ] **Property Calculators · Rental deal analyser** — `rental-property-calculator`
+- [ ] **Property Calculators · Home loan affordability** — `home-loan-affordability`
+- [ ] **Property Calculators · Seller net sheet** — `seller-net-sheet`
+- [ ] **Property Calculators · Construction cost and materials** — `construction-cost-estimator`
+- [ ] **Property Calculators · Stamp duty and transfer tax** — `stamp-duty-calculator`
+- [ ] **Quality and SPC · AQL sampling plan** — `aql-sampling-plan`
+- [ ] **Quality and SPC · Process capability (Cpk)** — `process-capability`
+- [ ] **Quality and SPC · Pareto chart** — `pareto-chart`
+- [ ] **Quality and SPC · OEE** — `oee-calculator`
+- [ ] **Quality and SPC · SPC control chart** — `control-chart`
+- [ ] **Quality and SPC · 8D report** — `8d-report`
+- [ ] **TDS Calculator (India) · TDS on a payment** — `tds-calculator`
+- [ ] **TDS Calculator (India) · TDS rate chart** — `tds-rate-chart`
 
 ### Data
 
@@ -483,6 +578,7 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **JSON Convert · YAML and JSON** — `yaml-json`
 - [ ] **JSON Convert · JSONPath and JMESPath query** — `json-path`
 - [ ] **JSON Convert · JSON Schema** — `json-schema`
+- [ ] **JSON Convert · Config converter** — `config-convert`
 - [ ] **JSON Formatter · Format** — `json-formatter`
 - [ ] **JSON Formatter · Minify** — `json-minifier`
 - [ ] **JSON Formatter · Validate** — `json-validator`
@@ -534,18 +630,19 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 
 ### Developer
 
-- [ ] **Code Case Converter · camelCase** — `camel-case`
-- [ ] **Code Case Converter · PascalCase** — `pascal-case`
-- [ ] **Code Case Converter · snake_case** — `snake-case`
-- [ ] **Code Case Converter · kebab-case** — `kebab-case`
-- [ ] **Code Case Converter · CONSTANT_CASE** — `constant-case`
-- [ ] **Code Case Converter · dot.case** — `dot-case`
-- [ ] **Code Case Converter · path/case** — `path-case`
-- [ ] **Code Case Converter · Sentence case** — `sentence-case`
-- [ ] **Code Case Converter · Title Case** — `title-case`
-- [ ] **Code Case Converter · lowercase** — `lowercase`
-- [ ] **Code Case Converter · UPPERCASE** — `uppercase`
-- [ ] **Code Case Converter · URL slug** — `slug-generator`
+- [ ] **Case Converter · All cases** — `case-converter`
+- [ ] **Case Converter · camelCase** — `camel-case`
+- [ ] **Case Converter · PascalCase** — `pascal-case`
+- [ ] **Case Converter · snake_case** — `snake-case`
+- [ ] **Case Converter · kebab-case** — `kebab-case`
+- [ ] **Case Converter · CONSTANT_CASE** — `constant-case`
+- [ ] **Case Converter · dot.case** — `dot-case`
+- [ ] **Case Converter · path/case** — `path-case`
+- [ ] **Case Converter · Sentence case** — `sentence-case`
+- [ ] **Case Converter · Title Case** — `title-case`
+- [ ] **Case Converter · lowercase** — `lowercase`
+- [ ] **Case Converter · UPPERCASE** — `uppercase`
+- [ ] **Case Converter · URL slug** — `slug-generator`
 - [ ] **Encode & Decode · Base64 decode** — `base64-decode`
 - [ ] **Encode & Decode · Base32** — `base32-encoder`
 - [ ] **Encode & Decode · Hex encode** — `hex-encoder`
@@ -606,11 +703,14 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Network Calculators · Range to CIDR** — `ip-range-to-cidr`
 - [ ] **Network Calculators · IP formats** — `ip-converter`
 - [ ] **Network Calculators · IPv6** — `ipv6-calculator`
+- [ ] **Network Calculators · VLSM planner** — `vlsm-planner`
+- [ ] **Network Calculators · Merge CIDR list** — `cidr-aggregate`
+- [ ] **Network Calculators · Exclude from CIDR list** — `cidr-exclude`
+- [ ] **Network Calculators · Overlap check** — `cidr-overlap-check`
+- [ ] **Network Calculators · Address in prefix list** — `cidr-lookup`
+- [ ] **Network Calculators · EUI-64** — `ipv6-eui64`
+- [ ] **Network Calculators · Address list** — `ip-address-list`
 - [ ] **Network Calculators · chmod** — `chmod-calculator`
-- [ ] **Developer Reference · HTTP status codes** — `http-status`
-- [ ] **Developer Reference · HTTP headers** — `http-headers-reference`
-- [ ] **Developer Reference · MIME types** — `mime-lookup`
-- [ ] **Developer Reference · Git commands** — `git-commands`
 - [ ] **HTTP Request Code · Convert curl** — `curl-converter`
 - [ ] **HTTP Request Code · curl** — `curl-generator`
 - [ ] **HTTP Request Code · fetch** — `fetch-generator`
@@ -618,16 +718,25 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **HTTP Request Code · HTTPie** — `httpie-generator`
 - [ ] **Semantic Versions · Parse** — `semver-parser`
 - [ ] **Semantic Versions · Compare and ranges** — `semver-calculator`
+- [ ] **LLM Token Counter** — `llm-token-counter`
 
 ### Security
 
 - [ ] **Hash Generator · Text hash** — `hash-generator`
+- [ ] **Hash Generator · bcrypt hash and verify** — `bcrypt-hash`
+- [ ] **Hash Generator · Argon2 hash and verify** — `argon2-hash`
 - [ ] **JWT · Decode** — `jwt-decoder`
+- [ ] **JWT · Security review** — `jwt-inspect`
 - [ ] **JWT · Sign** — `jwt-generator`
 - [ ] **Key and Secret Generators · Key pair** — `key-pair-generator`
 - [ ] **Key and Secret Generators · RSA key** — `rsa-key-generator`
 - [ ] **Key and Secret Generators · SSH key** — `ssh-key-generator`
 - [ ] **Key and Secret Generators · Secret** — `secret-generator`
+- [ ] **Email Tools · Email header analyzer** — `email-header-analyzer`
+- [ ] **Email Tools · SPF record builder** — `spf-record-builder`
+- [ ] **Email Tools · DKIM record builder** — `dkim-record-builder`
+- [ ] **Email Tools · DMARC record builder** — `dmarc-record-builder`
+- [ ] **Email Tools · SPF, DKIM and DMARC checker** — `email-record-checker`
 - [ ] **Password and Key Generators · Password** — `password-generator`
 - [ ] **Password and Key Generators · Passphrase** — `passphrase-generator`
 - [ ] **Password and Key Generators · PIN** — `pin-generator`
@@ -635,13 +744,39 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Password and Key Generators · Random Base64** — `random-base64`
 - [ ] **ID and Card Checker · Check card numbers** — `card-number-checker`
 - [ ] **ID and Card Checker · Check national ID numbers** — `national-id-checker`
-- [ ] **JWT Inspector** — `jwt-inspect`
+- [ ] **SAML Decoder** — `saml-decoder`
 
 ### Audio & Video
 
 - [ ] **Sound Generators · Binaural beats** — `binaural-beats`
 - [ ] **Sound Generators · DTMF dial tones** — `dtmf-generator`
 - [ ] **Sound Generators · Frequency sweep** — `frequency-sweep`
+
+### DevOps
+
+- [ ] **Link & Transport Calculators · Bandwidth-delay product** — `bandwidth-delay-product`
+- [ ] **Link & Transport Calculators · TCP throughput** — `tcp-throughput`
+- [ ] **Link & Transport Calculators · Window for a target rate** — `tcp-window-size`
+- [ ] **Link & Transport Calculators · Delay budget** — `network-delay`
+- [ ] **Link & Transport Calculators · Transfer time** — `transfer-time`
+- [ ] **Link & Transport Calculators · Protocol overhead and MTU** — `protocol-overhead`
+- [ ] **Link & Transport Calculators · IP fragmentation** — `ip-fragmentation`
+- [ ] **Network Simulators · Queueing delay** — `queue-calculator`
+- [ ] **Network Simulators · Bottleneck simulation** — `bottleneck-simulator`
+- [ ] **Network Simulators · Impairment profile (tc/netem)** — `netem-builder`
+- [ ] **Packet & Checksum Tools · Packet header decoder** — `packet-decoder`
+- [ ] **Packet & Checksum Tools · Internet checksum** — `internet-checksum`
+- [ ] **Packet & Checksum Tools · CRC calculator** — `crc-calculator`
+- [ ] **Packet & Checksum Tools · MAC address formatter** — `mac-address-tools`
+- [ ] **RF & Satellite Link · Free-space path loss** — `free-space-path-loss`
+- [ ] **RF & Satellite Link · Link budget** — `satellite-link-budget`
+- [ ] **RF & Satellite Link · Slant range and delay** — `satellite-slant-range`
+- [ ] **RF & Satellite Link · LEO Doppler** — `satellite-doppler`
+- [ ] **RF & Satellite Link · dB and dBm** — `db-calculator`
+- [ ] **Network Test Results · Ping output** — `ping-output-parser`
+- [ ] **Network Test Results · Traceroute output** — `traceroute-parser`
+- [ ] **Network Test Results · mtr report** — `mtr-parser`
+- [ ] **Network Test Results · iperf3 results** — `iperf3-reader`
 
 ### Sheets & Office
 
@@ -657,7 +792,6 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 
 ### Text
 
-- [ ] **Case Converter** — `case-converter`
 - [ ] **Clean and Replace · Clean text** — `text-cleaner`
 - [ ] **Clean and Replace · Find and replace** — `find-replace`
 - [ ] **Clean and Replace · Smart quotes** — `smart-quotes`
@@ -688,6 +822,7 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Line Tools · Add line numbers** — `line-numbers`
 - [ ] **Line Tools · Trim white space** — `trim-whitespace`
 - [ ] **Line Tools · Remove extra spaces** — `remove-extra-spaces`
+- [ ] **Line Tools · Compare two lists** — `compare-lists`
 - [ ] **Lorem Ipsum** — `lorem-ipsum`
 - [ ] **Markdown Tools · Markdown to HTML** — `markdown-to-html`
 - [ ] **Markdown Tools · HTML to Markdown** — `html-to-markdown`
@@ -735,6 +870,8 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Loans and Interest · Rule of 72** — `rule-of-72`
 - [ ] **Loans and Interest · Inflation** — `inflation-calculator`
 - [ ] **Loans and Interest · Savings goal** — `savings-goal`
+- [ ] **GPA and CGPA · GPA calculator** — `gpa-calculator`
+- [ ] **GPA and CGPA · CGPA to percentage** — `cgpa-to-percentage`
 - [ ] **Body and Fitness · Pace** — `pace-calculator`
 - [ ] **Body and Fitness · BMI** — `bmi-calculator`
 - [ ] **Body and Fitness · Calories** — `calorie-calculator`
@@ -752,7 +889,8 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Everyday Money · Tip** — `tip-calculator`
 - [ ] **Everyday Money · Split bill** — `split-bill`
 - [ ] **Everyday Money · Discount** — `discount-calculator`
-- [ ] **Everyday Money · VAT / sales tax** — `vat-calculator`
+- [ ] **Everyday Money · VAT / GST / Sales tax** — `vat-calculator`
+- [ ] **Everyday Money · Invoice tax (several lines)** — `tax-invoice-calculator`
 - [ ] **Everyday Money · Unit price** — `unit-price`
 - [ ] **Everyday Money · Salary** — `salary-calculator`
 - [ ] **Everyday Money · Freelance rate** — `freelance-rate-calculator`

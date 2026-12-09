@@ -40,6 +40,10 @@ const TEXT_SAMPLE: [string, string] = [
   'Shopping list\n\n- 2 apples\n- 1 loaf of bread\n- milk\n- coffee beans\n\nPick up before 6 pm.\n',
   'Shopping list\n\n- 3 apples\n- 1 loaf of bread\n- oat milk\n- coffee beans\n- dark chocolate\n\nPick up before 5 pm.\n',
 ];
+const MD_SAMPLE: [string, string] = [
+  '# Release notes\n\n## Added\n- Dark theme\n- Export to PDF\n\n## Fixed\n- Crash on start\n',
+  '# Release notes\n\n## Added\n- Dark theme\n- Export to **PDF** and HTML\n- Keyboard shortcuts\n\n## Fixed\n- Crash on start\n- Slow search\n',
+];
 const JSON_SAMPLE: [string, string] = [
   '{"name":"devvy","version":"1.4.0","private":true,"scripts":{"dev":"vite","build":"vite build"},"dependencies":{"react":"^18.2.0","zod":"^3.22.0"}}',
   '{\n  "version": "1.5.0",\n  "name": "devvy",\n  "private": true,\n  "dependencies": { "zod": "^3.25.0", "react": "^18.2.0", "zustand": "^5.0.0" },\n  "scripts": { "build": "vite build", "dev": "vite", "test": "vitest run" }\n}',
@@ -68,11 +72,24 @@ function Side({ title, value, onChange, language }: { title: string; value: stri
 
 type Layout = 'side' | 'inline' | 'summary' | 'merge';
 interface Saved { left: string; right: string; language: string; moves?: boolean; layout: Layout; json: boolean; trim?: boolean; whitespace: Whitespace; ignoreCase: boolean; ignoreBlank: boolean; granularity: Granularity }
-function load(key: string, jsonFlavour: boolean): Saved {
-  const [left, right] = jsonFlavour ? JSON_SAMPLE : TEXT_SAMPLE;
-  const base: Saved = { left, right, language: jsonFlavour ? 'json' : 'plaintext', layout: 'side', json: jsonFlavour, whitespace: 'exact', ignoreCase: false, ignoreBlank: false, granularity: 'word' };
+type Flavour = 'text' | 'json' | 'markdown';
+const SAMPLES: Record<Flavour, [string, string]> = { text: TEXT_SAMPLE, json: JSON_SAMPLE, markdown: MD_SAMPLE };
+/** Texts the separate Text Diff screen (now merged into this one) kept, so they are not lost. */
+function oldTextDiff(flavour: Flavour): [string, string] | null {
+  if (flavour === 'json') return null;
+  const ns = `devvy:text-diff:${flavour === 'markdown' ? 'md' : 'text'}`;
   try {
-    const saved = { ...base, ...JSON.parse(localStorage.getItem(key) ?? '{}') } as Saved;
+    const a = JSON.parse(localStorage.getItem(`${ns}:a`) ?? '""'), b = JSON.parse(localStorage.getItem(`${ns}:b`) ?? '""');
+    return typeof a === 'string' && typeof b === 'string' && (a || b) ? [a, b] : null;
+  } catch { return null; }
+}
+function load(key: string, flavour: Flavour): Saved {
+  const [left, right] = SAMPLES[flavour];
+  const base: Saved = { left, right, language: flavour === 'text' ? 'plaintext' : flavour, layout: 'side', json: flavour === 'json', whitespace: 'exact', ignoreCase: false, ignoreBlank: false, granularity: 'word' };
+  try {
+    const stored = localStorage.getItem(key);
+    const old = stored === null ? oldTextDiff(flavour) : null;
+    const saved = { ...base, ...(old ? { left: old[0], right: old[1] } : {}), ...JSON.parse(stored ?? '{}') } as Saved;
     if (saved.trim && saved.whitespace === 'exact') saved.whitespace = 'trailing'; // setting from the earlier version
     return saved;
   } catch { return base; }
@@ -178,9 +195,9 @@ function SummaryList({ title, tone, count, shown, text, children }: { title: str
 }
 
 export default function DiffView({ entry }: ToolViewProps) {
-  const jsonFlavour = entry === 'json-diff';
-  const key = jsonFlavour ? 'devvy:diff:json' : 'devvy:diff:text';
-  const initial = useMemo(() => load(key, jsonFlavour), [key, jsonFlavour]);
+  const flavour: Flavour = entry === 'json-diff' ? 'json' : entry === 'markdown-diff' ? 'markdown' : 'text';
+  const key = `devvy:diff:${flavour}`;
+  const initial = useMemo(() => load(key, flavour), [key, flavour]);
   const [left, setLeft] = useState(initial.left);
   const [right, setRight] = useState(initial.right);
   const [language, setLanguage] = useState(initial.language);
@@ -287,7 +304,7 @@ export default function DiffView({ entry }: ToolViewProps) {
     setJump({ index: layout === 'inline' ? inline.hunkAt[next] ?? 0 : diff!.hunks[next].row, n: Date.now() });
   };
   useEffect(() => { setCurrent(-1); }, [diff]);
-  const sample = () => { const [l, r] = json ? JSON_SAMPLE : TEXT_SAMPLE; setLeft(l); setRight(r); };
+  const sample = () => { const [l, r] = json ? JSON_SAMPLE : language === 'markdown' ? MD_SAMPLE : TEXT_SAMPLE; setLeft(l); setRight(r); };
   const canPatch = !prepared.error && !!stats && !stats.identical;
 
   const sideRow = (i: number) => {

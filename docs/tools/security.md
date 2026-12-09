@@ -1,12 +1,11 @@
 # Security
 
-11 screens, 40 tools. [Back to the index](README.md)
+10 screens, 40 tools. [Back to the index](README.md)
 
 - [Email Tools](#email-tools)
 - [Hash Generator](#hash-generator)
 - [ID and Card Checker](#id-and-card-checker)
 - [JWT](#jwt)
-- [JWT Inspector](#jwt-inspector)
 - [Key and Secret Generators](#key-and-secret-generators)
 - [Password and Key Generators](#password-and-key-generators)
 - [Photo Metadata](#photo-metadata)
@@ -274,6 +273,15 @@ Argon2 is the password hash recommended by OWASP for new systems. It uses a set 
 2. To make a hash, keep the defaults (Argon2id, 19 MiB, 2 passes, 1 lane) or adjust them, and press Run.
 3. To check a password, switch Action to Verify and paste the hash that starts with $argon2.
 
+Example:
+
+```
+in:  correct horse battery staple
+out: $argon2id$v=19$m=19456,t=2,p=1$<random salt>$<hash>
+```
+
+The defaults follow the OWASP minimum (19 MiB, 2 passes). The salt is new each time, so the hash differs on every run.
+
 - The output is the standard encoded form ($argon2id$v=19$m=…,t=…,p=…$salt$hash) that libraries such as argon2-cffi, libsodium and the PHP password functions read.
 - Verifying reads the settings from the hash itself, so the memory, passes and lanes options do not apply.
 - A random 16-byte salt is made for every hash. The password is hashed on this device with WebAssembly.
@@ -397,7 +405,7 @@ Input:
 
 ## JWT
 
-Decode, check and sign JSON Web Tokens on this device. Signatures are checked with a shared secret, a PEM key or certificate, a JWK, or a JWKS key set; HS, RS, PS, ES and EdDSA algorithms are supported.
+Decode, check, review and sign JSON Web Tokens on this device. The security review flags expired, unsigned and weakly signed tokens. Signatures are checked with a shared secret, a PEM key or certificate, a JWK, or a JWKS key set; HS, RS, PS, ES and EdDSA algorithms are supported.
 
 ### Decode
 
@@ -408,6 +416,18 @@ A JWT (JSON Web Token) is the long three-part string, separated by dots, that ma
 1. Paste the token. A leading "Bearer " and any line breaks are ignored.
 2. Read Summary for the expiry status, algorithm and standard claims. Payload and Header show the full JSON.
 3. To check the signature, enter the shared secret (for HS256, HS384, HS512) or paste the public key, certificate, JWK or JWKS (for RS, PS, ES and EdDSA).
+
+Example:
+
+```
+in:  The sample token (signed with the sample secret)
+out: Status     Valid, expires 2100-01-01
+Signature  Not checked (add a secret or public key)
+Algorithm  HS256
+Subject    1234567890
+```
+
+Enter the sample secret shown under the Secret option to see "Signature is valid".
 
 - Anyone can read a JWT: the contents are only Base64URL-encoded, not encrypted. Decoding one proves nothing about who made it. Only a valid signature does.
 - Signature and Status are separate checks. A token can have a valid signature and still be expired; a server would reject it.
@@ -426,39 +446,7 @@ Input:
 | Secret is Base64 | Turn on if the secret you were given is Base64 text that stands for raw bytes. Leave off to use the characters as typed. On or off | Off |
 | Public key: PEM, certificate, JWK or JWKS | From a JWKS (the JSON served at /.well-known/jwks.json) the key matching the token's kid is used. Text. Accepts {{variables}}. |  |
 
-### Sign
-
-Search name: `jwt-generator` · runs on the device · updates as you type
-
-Creates a signed JWT (JSON Web Token) from a JSON payload, for testing an API or a login flow.
-
-1. Write the payload as a JSON object, for example {"sub": "123", "role": "admin"}.
-2. Choose the algorithm. HS256 uses one shared secret. The RS, PS, ES and EdDSA families need a private key, which you can make in Key and Secret Generators.
-3. Set how long the token should last, then copy the token or the ready Authorization header from Details.
-
-- The token is only accepted by a server that holds the same secret or the matching public key.
-- iat (issued at) and exp (expiry) are added for you unless the payload already has them.
-- For HS algorithms the secret should be at least as long as the hash: 32 bytes for HS256, 48 for HS384, 64 for HS512. Details shows whether yours is.
-- The default secret is a public sample value. Replace it for anything real.
-- A new token is made on every run because iat changes.
-
-Input:
-
-- Payload (JSON): text (json). Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Algorithm | HS: one shared secret signs and checks. RS, PS, ES and EdDSA: a private key signs and the public key checks. One of: HS256, HS384, HS512, RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512, EdDSA | HS256 |
-| Secret | Text. Accepts {{variables}}. | change-this-secret-change-this-secret |
-| Secret is Base64 | On or off | Off |
-| Private key (PEM or JWK) | PKCS#8, PKCS#1 for RSA, or a private JWK. Make one in Key Generators. Text. Accepts {{variables}}. |  |
-| Add issued-at (iat) | On or off | On |
-| Expires after | 0 adds no expiry. An exp in the payload is kept. Number, from 0 (min) | 60 min |
-| Key ID (kid) | Written into the header so a verifier with several keys knows which one to use. Text. Accepts {{variables}}. |  |
-
-## JWT Inspector
-
-Decode a JSON Web Token, read its claims with real dates, and see what is expired, unsigned or risky.
+### Security review
 
 Search name: `jwt-inspect` · runs on the device · updates as you type
 
@@ -485,6 +473,46 @@ Input:
 |---|---|---|
 | Secret or public key (optional) | Checks the signature on this device. Leave empty to only decode. It stays in memory with this tab and is not saved. Text. Accepts {{variables}}. |  |
 | Test well-known weak secrets | For HMAC tokens, tries secrets such as "secret" and "password". On or off | On |
+
+### Sign
+
+Search name: `jwt-generator` · runs on the device · updates as you type
+
+Creates a signed JWT (JSON Web Token) from a JSON payload, for testing an API or a login flow.
+
+1. Write the payload as a JSON object, for example {"sub": "123", "role": "admin"}.
+2. Choose the algorithm. HS256 uses one shared secret. The RS, PS, ES and EdDSA families need a private key, which you can make in Key and Secret Generators.
+3. Set how long the token should last, then copy the token or the ready Authorization header from Details.
+
+Example:
+
+```
+in:  {"sub": "1234567890", "name": "Ada Lovelace", "role": "admin"}  with HS256 and a secret
+out: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIi...
+Expiry  Valid, expires in 59m 59s
+```
+
+iat and exp are added from the options; the Authorization header is shown ready to copy.
+
+- The token is only accepted by a server that holds the same secret or the matching public key.
+- iat (issued at) and exp (expiry) are added for you unless the payload already has them.
+- For HS algorithms the secret should be at least as long as the hash: 32 bytes for HS256, 48 for HS384, 64 for HS512. Details shows whether yours is.
+- The default secret is a public sample value. Replace it for anything real.
+- A new token is made on every run because iat changes.
+
+Input:
+
+- Payload (JSON): text (json). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Algorithm | HS: one shared secret signs and checks. RS, PS, ES and EdDSA: a private key signs and the public key checks. One of: HS256, HS384, HS512, RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512, EdDSA | HS256 |
+| Secret | Text. Accepts {{variables}}. | change-this-secret-change-this-secret |
+| Secret is Base64 | On or off | Off |
+| Private key (PEM or JWK) | PKCS#8, PKCS#1 for RSA, or a private JWK. Make one in Key Generators. Text. Accepts {{variables}}. |  |
+| Add issued-at (iat) | On or off | On |
+| Expires after | 0 adds no expiry. An exp in the payload is kept. Number, from 0 (min) | 60 min |
+| Key ID (kid) | Written into the header so a verifier with several keys knows which one to use. Text. Accepts {{variables}}. |  |
 
 ## Key and Secret Generators
 
@@ -595,6 +623,15 @@ Makes a random password from the kinds of character you allow, and shows how har
 2. Turn off any kind of character the site does not accept, or list the symbols it does accept under "Only these symbols".
 3. Copy the password. Press Cmd or Ctrl + Enter for a different one.
 
+Example:
+
+```
+out: ZM_1^t4QZVg4Z3FI_zWm
+Entropy 128.9 bits, Very strong
+```
+
+Random each time.
+
 - Entropy, in bits, measures how many possibilities an attacker has to try. Each extra bit doubles the work. Around 80 bits or more is a sound choice for an important account.
 - The time-to-guess rows are averages for four kinds of attack, from a login form that limits tries to a stolen database with weak protection. They assume the attacker knows your settings but not the password.
 - Pronounceable passwords are built from syllables with digits and a symbol at the end, which makes them easier to read out and type but weaker than random characters of the same length. The result shows both figures; add length to compensate.
@@ -630,6 +667,15 @@ Makes a passphrase: several unrelated random words in a row, joined by hyphens o
 3. If the site insists on a capital, digit or symbol, turn on the matching option.
 4. Copy the passphrase. Press Cmd or Ctrl + Enter for a different one.
 
+Example:
+
+```
+out: cider-crew-roll-parcel-absorb-tell
+Entropy 67.6 bits, Good
+```
+
+Random each time: six words from a list of 7,776.
+
 - The strength comes from the words being picked at random, not from the words themselves. Do not swap words for ones you like better, and do not make up your own phrase: both are much easier to guess.
 - Entropy, in bits, measures how many possibilities an attacker has to try. Each extra bit doubles the work. Around 80 bits or more is a sound choice for an important account.
 - The words are common English words of 3 to 9 letters. Narrowing the word length shrinks the list, and each word then adds less strength. The tool refuses to run with fewer than 256 usable words.
@@ -653,6 +699,15 @@ Makes a passphrase: several unrelated random words in a row, joined by hyphens o
 Search name: `pin-generator` · runs on the device · updates as you type
 
 Makes a random PIN, a short code made only of digits, for a phone lock, a bank card, a door code or a voicemail box. A random PIN avoids the birthdays and patterns that people choose and thieves try first.
+
+Example:
+
+```
+out: 347415
+1,000,000 possible PINs (19.9 bits)
+```
+
+Random each time; easily guessed PINs such as 123456 are skipped when that option is on.
 
 - A PIN is short, so it is only safe where wrong guesses are limited, for example a card that locks after three tries. Never use a PIN where unlimited guessing is possible; use a password or passphrase there.
 - With "Skip easy-to-guess PINs" on, the tool rejects one digit repeated (0000), straight runs up or down (1234, 9876), repeated halves (1212, 123123), four-digit codes that read the same backwards (1221) and four-digit years from 1930 to 2039.
