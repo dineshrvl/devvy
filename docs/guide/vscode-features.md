@@ -33,6 +33,7 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
 | Licence, Pro | Devvy Settings > General; **Devvy: Get Devvy Pro** |
 | Request a tool | **Devvy: Request a Tool…** |
 | Diagnostics | **Devvy: Diagnostics** |
+| Getting started, what's new | The **Get started with Devvy Studio** walkthrough opens once after installing; **Devvy: Get Started** opens it again. After an update one message names what changed; **Devvy: What's New** shows every update (`extension/WHATSNEW.md`; `devvy.showWhatsNew` to turn the message off) |
 
 ## Gaps
 

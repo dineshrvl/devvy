@@ -4,6 +4,8 @@
 
 Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Free and open source (AGPL-3.0). The text tools run on your computer, and nothing is sent anywhere.
 
+**Getting started:** after installing, the **Get started with Devvy Studio** walkthrough opens once and ticks off each step as you do it (set up the engine, open a tool, star a favourite, run a tool on the selection, save a tab to a collection). Open it again any time with **Devvy: Get Started**; **Devvy: What's New** shows what changed in each update.
+
 <!-- SCREENSHOT: run-on-selection.gif (select JSON, Ctrl+Alt+D, pick "JSON formatter", result replaces the selection) -->
 
 ## Features
@@ -88,6 +90,8 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
 | **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |
 | **Devvy: Diagnostics** | Runs a self-test and shows the results, for bug reports. |
+| **Devvy: Get Started** | Opens the getting-started walkthrough. |
+| **Devvy: What's New** | Shows what changed in each update. |
 
 ## Settings
 
@@ -96,6 +100,8 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | `devvy.selectionResult` | `ask` | What Run Tool on Selection does with the result: `ask`, `replace`, `insertBelow`, `newTab` or `copy`. |
 | `devvy.backendUrl` | `http://127.0.0.1:8001` | Address of the Devvy backend. Media, OCR, LaTeX and Office to PDF tools need it; everything else runs without it. Reopen Devvy views after changing it. |
 | `devvy.checkBackend` | `true` | Show your Devvy plan and whether the backend is running in the status bar. |
+| `devvy.showWhatsNew` | `true` | After an update, one small message says what changed, with a **What's new** button. |
+| `devvy.askForRating` | `true` | Once, after a few days of use, asks whether you would rate Devvy Studio (a second "Not now" ends it). Nothing is sent anywhere. |
 | `devvy.theme` | `auto` | Devvy's colours: follow the editor theme, or always `light` or `dark`. |
 
 ## Heavy tools and the backend
@@ -122,6 +128,8 @@ Missing a tool? Run **Devvy: Request a Tool…**. Free requests go to the [publi
 - **Questions and ideas:** [Discord](https://discord.gg/N4AWwxfkE)
 - **Bugs and tool requests:** [GitHub issues](https://github.com/dineshrvl/devvy/issues)
 - **Email:** admin@thedevvy.com
+
+If Devvy helps you, a rating or a GitHub star helps others find it: [rate it on the Marketplace](https://marketplace.visualstudio.com/items?itemName=Devvy.devvy&ssr=false#review-details) (or [on Open VSX](https://open-vsx.org/extension/Devvy/devvy/reviews)) and [star it on GitHub](https://github.com/dineshrvl/devvy).
 
 ## Links
 

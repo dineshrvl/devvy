@@ -37,6 +37,11 @@ approves it.
 | Desktop apps and engines (GitHub release) | Nightly when the app changed, or by hand | Owner |
 | VS Code extension (Marketplace, Open VSX) | By hand, and with the nightly release | Owner |
 
+Each user-visible release of the VS Code extension adds a section at the top of
+`extension/WHATSNEW.md`: `## YYYY-MM-DD — Title`, 2 to 6 plain bullets, and an optional
+"**Do this:**" line. Users who update see the title once, keyed by that date (versions are made at
+publish time), so never reuse or change a released date. Fixes nobody would notice need no section.
+
 Each deploy job checks that the owner started it (`github.triggering_actor`), so a collaborator
 cannot start one even by hand.
 
