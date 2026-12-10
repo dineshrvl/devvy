@@ -20,6 +20,8 @@ import { download } from '~/lib/util';
 import type { CloudLocation } from '~/connect/types';
 import { inHost, request as hostRequest, type HostFile } from './host';
 
+import { isMobile } from './surface';
+
 export interface FileType { description: string; extensions: string[]; mime?: string }
 export interface FileRef {
   name: string;
@@ -34,7 +36,8 @@ export interface FileRef {
 }
 export interface OpenedFile { ref: FileRef; bytes: Uint8Array; file: File }
 
-export const isDesktop = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+/** The desktop app (Tauri on a computer). The Android and iOS apps are Tauri too, but are the mobile edition: no engine, no desktop dialogs. */
+export const isDesktop = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && !isMobile();
 /** A page shown inside a frame from another site (an embed, a preview pane) may not open the pickers. */
 const inCrossOriginFrame = (): boolean => {
   try { return window.top !== window && !window.top?.location.href; } catch { return true; }

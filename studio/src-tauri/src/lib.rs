@@ -1,12 +1,42 @@
+// The desktop app runs the local engine, a tray icon and (in a company edition) an updater. The mobile
+// app (Android and iOS, docs/guide/mobile.md) has none of them: its tools run in the WebView, and its
+// window is the one the system gives it.
+#[cfg(desktop)]
 mod engine;
+#[cfg(desktop)]
 mod tray;
+#[cfg(desktop)]
 mod updater;
 
+#[cfg(desktop)]
 use std::sync::Arc;
 
+#[cfg(desktop)]
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Android and iOS: the mobile edition (built with VITE_SURFACE=mobile into dist-mobile). Saving goes
+/// through the dialog plugin's save picker and the fs plugin; sharing uses the WebView's share sheet.
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
+pub fn run() {
+  tauri::Builder::default()
+    .plugin(tauri_plugin_dialog::init())
+    .plugin(tauri_plugin_fs::init())
+    .setup(|app| {
+      if cfg!(debug_assertions) {
+        app.handle().plugin(
+          tauri_plugin_log::Builder::default()
+            .level(log::LevelFilter::Info)
+            .build(),
+        )?;
+      }
+      Ok(())
+    })
+    .run(tauri::generate_context!())
+    .expect("error while running the Devvy mobile app");
+}
+
+#[cfg(desktop)]
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())

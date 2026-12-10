@@ -1,4 +1,5 @@
 /** Client for the backend's media job API: start, follow progress, cancel, download. No UI in here. */
+import { isMobile } from '~/platform/surface';
 import { BackendDown, type ApiClient } from '~/platform/api';
 
 export const MEDIA = '/studio/media';
@@ -102,6 +103,7 @@ export async function runJob(api: ApiClient, op: string, input: JobInput, params
 let caps: Promise<Capabilities> | null = null;
 /** What the backend's ffmpeg can do. Cached after the first successful answer. */
 export function capabilities(api: ApiClient, signal?: AbortSignal): Promise<Capabilities> {
+  if (isMobile()) return Promise.reject(new Error('No engine on a phone'));
   if (!caps) {
     caps = api.json<Capabilities>('GET', `${MEDIA}/capabilities`, undefined, signal);
     caps.catch(() => { caps = null; });

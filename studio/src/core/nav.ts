@@ -193,9 +193,10 @@ const DEFS: Def[] = [
     ] },
   { id: 'word', name: 'Word & Documents', category: 'office', icon: 'FileType',
     description: 'View, edit, convert and inspect Word files; mail merge and certificates.',
-    keywords: ['word', 'docx', 'document'], tools: ['word-viewer', 'word-tools', 'word-convert', 'mail-merge', 'certificate-generator', 'office-inspector', 'office-to-pdf-batch'],
+    keywords: ['word', 'docx', 'document'], tools: ['word-viewer', 'word-tools', 'word-convert', 'mail-merge', 'certificate-generator', 'office-inspector', 'office-to-pdf-batch', 'resume-builder'],
     sections: [
       ['view', 'View', ['word-viewer']],
+      ['resume', 'Résumé & cover letter', ['resume-builder']],
       ['tools', 'Word tools', ['word-tools']],
       ['convert', 'Convert', ['word-convert', 'office-to-pdf-batch']],
       ['merge', 'Mail merge', ['mail-merge', 'certificate-generator']],
@@ -266,9 +267,10 @@ const DEFS: Def[] = [
   // PDF
   { id: 'pdf', name: 'PDF Studio', category: 'pdf', icon: 'FileText',
     description: 'View and edit, organise, page layout, security and size, convert, forms, OCR and inspect.',
-    keywords: ['pdf'], tools: ['pdf-workspace', 'pdf-organise', 'pdf-layout', 'pdf-security', 'pdf-convert', 'pdf-form-filler', 'pdf-form-data', 'pdf-ocr-tools', 'pdf-ocr-languages', 'pdf-inspect'],
+    keywords: ['pdf'], tools: ['pdf-workspace', 'pdf-organise', 'pdf-layout', 'pdf-security', 'pdf-convert', 'pdf-form-filler', 'pdf-form-data', 'pdf-ocr-tools', 'pdf-ocr-languages', 'pdf-inspect', 'doc-scanner'],
     sections: [
       ['edit', 'View & edit', ['pdf-workspace']],
+      ['scan', 'Scan', ['doc-scanner']],
       ['organise', 'Organise', ['pdf-organise']],
       ['layout', 'Page layout', ['pdf-layout']],
       ['security', 'Security & size', ['pdf-security']],
@@ -373,9 +375,10 @@ const DEFS: Def[] = [
   // Business
   { id: 'business-docs', name: 'Business Documents', category: 'business', icon: 'FileSignature',
     description: 'Invoices, quotes, receipts and more; email signatures; mail merge and certificates.',
-    keywords: ['invoice', 'document'], tools: ['business-documents', 'email-signature'],
+    keywords: ['invoice', 'document'], tools: ['business-documents', 'email-signature', 'card-maker'],
     sections: [
       ['documents', 'Documents', ['business-documents']],
+      ['cards', 'Cards & menus', ['card-maker']],
       ['signature', 'Email signature', ['email-signature']],
       ['merge', 'Mail merge', ['mail-merge', 'certificate-generator']],
     ] },

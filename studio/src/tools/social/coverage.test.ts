@@ -4,7 +4,7 @@ import { findEntry } from '~/core/registry';
 import { runMode } from '~/core/runner';
 import text from './social-text';
 import images from './social-images';
-import { PRESETS, presetForEntry } from './_compose';
+import { ENTRY_STARTS, PRESETS, presetForEntry } from './_compose';
 
 const slugs = (partition as Record<string, string[]>)['social'];
 
@@ -14,7 +14,7 @@ it('covers every slug in the pack', () => {
 
 it('opens each image alias on its own size', () => {
   const aliases = images.aliases!.map((a) => a.id);
-  for (const id of aliases) if (id !== 'social-image-resizer') expect(presetForEntry(id).id).toBe(id);
+  for (const id of aliases) if (id !== 'social-image-resizer') expect(presetForEntry(id).id).toBe(ENTRY_STARTS[id]?.preset ?? id);
   expect(presetForEntry('youtube-banner-image')).toMatchObject({ w: 2560, h: 1440 });
   expect(presetForEntry('instagram-story-image')).toMatchObject({ w: 1080, h: 1920 });
   expect(presetForEntry('x-header-image')).toMatchObject({ w: 1500, h: 500 });

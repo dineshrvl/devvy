@@ -1,6 +1,6 @@
 # Sheets & Office
 
-18 screens, 115 tools. [Back to the index](README.md)
+19 screens, 118 tools. [Back to the index](README.md)
 
 - [Certificate Generator](#certificate-generator)
 - [Cloud Files](#cloud-files)
@@ -15,6 +15,7 @@
 - [PowerPoint Convert](#powerpoint-convert)
 - [PowerPoint Tools](#powerpoint-tools)
 - [PowerPoint Viewer](#powerpoint-viewer)
+- [Résumé and CV Builder](#résumé-and-cv-builder)
 - [SheetVue](#sheetvue)
 - [Slide Organiser](#slide-organiser)
 - [Word Convert](#word-convert)
@@ -1482,6 +1483,26 @@ Opens a PowerPoint deck (.pptx) for reading and presenting on a computer without
 - To change slides use the Slide Organiser (reorder, duplicate, delete) and PowerPoint Tools (merge, split, find and replace, watermark and more).
 
 Also found by searching for: PPTX viewer (`pptx-viewer`), Present a PowerPoint (slide show) (`pptx-presenter`), Read speaker notes (`pptx-notes-viewer`).
+
+## Résumé and CV Builder
+
+Write a résumé or CV and a matching cover letter from simple sections, pick a template and colour, see it as you type and save a PDF with real, selectable text. Everything stays on this device.
+
+Builds a one- or two-page résumé (or CV) and a cover letter for job and internship applications. Fill in the sections, choose one of four templates and a colour, check the live preview and save a PDF. The PDF has real text, so job sites and applicant tracking systems can read it.
+
+1. Press the flask button to see an example, or start typing in About you.
+2. Add jobs, courses and projects. Write one point per line under each job: start with a verb and add a number where you can ("Grew followers from 800 to 6,000").
+3. Open Design to pick Classic, Modern, Sidebar or Compact, a colour and the paper size.
+4. On a phone, switch between Edit and Preview at the top.
+5. Press PDF to save or share it. Copy gives plain text for sites that ask you to paste your résumé.
+6. Switch to Cover letter, fill in the role and company, and press "Draft from my résumé" for a first draft to edit.
+
+- Everything you type is kept on this device (in this browser or app) and comes back next time. Nothing is uploaded.
+- The cover letter draft is a fill-in template made from your résumé on this device. It does not use AI and sends nothing anywhere.
+- Sidebar puts contact details, skills, certifications and languages in a coloured side column. Some applicant tracking systems read two columns less well: use Classic or Compact when applying through large job portals.
+- The PDF uses Noto Sans, which covers Latin, Greek and Cyrillic letters. Names in other scripts may need a different tool.
+
+Also found by searching for: CV maker (`cv-maker`), Cover letter (`cover-letter`).
 
 ## SheetVue
 

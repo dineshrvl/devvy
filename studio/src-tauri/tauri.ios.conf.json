@@ -1,0 +1,27 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Devvy",
+  "identifier": "com.devvy.mobile",
+  "build": {
+    "frontendDist": "../dist-mobile",
+    "devUrl": "http://localhost:5175/?surface=mobile",
+    "beforeDevCommand": "VITE_SURFACE=mobile npm run dev -- --host",
+    "beforeBuildCommand": "npm run build:mobile"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Devvy"
+      }
+    ]
+  },
+  "bundle": {
+    "resources": null,
+    "category": "Productivity",
+    "shortDescription": "PDF, office, photo and business tools that run on your phone",
+    "iOS": {
+      "minimumSystemVersion": "14.0"
+    }
+  }
+}

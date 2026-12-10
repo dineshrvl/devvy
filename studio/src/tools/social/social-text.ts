@@ -1,5 +1,6 @@
 import { defineTool } from '~/core/types';
 import { text } from '~/tools/_shared/files';
+import { HASHTAG_PLATFORMS, suggestHashtags } from './_hashtags';
 
 /* ---------- counting ---------- */
 
@@ -402,6 +403,52 @@ export default defineTool({
           { title: `Hashtags (${tags.length})`, output: { kind: 'code', value, filename: 'hashtags.txt' } },
           { title: 'Lengths', output: { kind: 'table', columns: ['Hashtag', 'Characters'], rows: tags.map((t) => [t, charCount(t)]), filename: 'hashtags.csv' } },
           { title: 'Check', output: { kind: 'kv', rows: [{ label: 'Hashtags', value: String(tags.length) }, { label: 'Total characters', value: String(charCount(value)), hint: 'Including the spaces between them' }] } },
+        ] };
+      } },
+
+    { id: 'hashtag-helper', name: 'Caption and hashtag helper',
+      description: 'Hashtags suggested from your caption, and checks against the platform\'s limits, ready to copy.',
+      keywords: ['hashtag suggestions', 'hashtag ideas', 'caption checker', 'instagram hashtags', 'reel caption', 'linkedin hashtags', 'caption helper'],
+      help: {
+        summary: 'Reads your caption and suggests hashtags from its own words and from a built-in list of common topics (food, travel, small business, students and more), then checks the caption and hashtags against the platform\'s limits and puts them together ready to copy.',
+        steps: ['Write or paste the caption.', 'Pick the platform; add any words the post is about but does not say.', 'Copy the Ready to post tab, or pick tags from Suggestions.'],
+        notes: [
+          'Everything happens on this device. It does not look anything up, so it cannot tell which hashtags are trending or how many posts use them.',
+          'Specific tags (#PuneCafe) usually do better than very broad ones (#Food). Edit the suggestions to fit.',
+        ],
+      },
+      inputs: [{ id: 'src', kind: 'code', label: 'Caption', language: 'plaintext', placeholder: 'Write your caption', sample: 'New on the menu this week: masala chai cake! Baked fresh every morning in our little Pune cafe. Come try a slice with your evening chai.' }],
+      options: [
+        { id: 'platform', label: 'Platform', kind: 'select', default: 'instagram', choices: Object.entries(HASHTAG_PLATFORMS).map(([value, p]) => ({ value, label: p.platform })) },
+        { id: 'extra', label: 'Also about', kind: 'text', default: '', placeholder: 'pune, bakery', help: 'Words the post is about but the caption does not say.' },
+        { id: 'count', label: 'Hashtags to add', kind: 'number', default: 0, min: 0, max: 30, help: '0 uses the platform\'s usual number.' },
+      ],
+      run: (ctx) => {
+        const caption = text(ctx).trim();
+        if (!caption) throw new Error('Write a caption first.');
+        const plan = HASHTAG_PLATFORMS[String(ctx.opt.platform)] ?? HASHTAG_PLATFORMS.instagram;
+        const s = suggestHashtags(caption, String(ctx.opt.extra ?? ''));
+        const already = findHashtags(caption);
+        const want = Math.max(0, (Number(ctx.opt.count) || plan.limit) - already.length);
+        const extraTags = String(ctx.opt.extra ?? '').split(/[,\n]+/).map((x) => toHashtag(x.trim())).filter(Boolean);
+        const pickFrom = [...extraTags, ...s.fromWords.slice(0, 3), ...s.fromTopics, ...s.fromWords.slice(3)];
+        const picked: string[] = [];
+        for (const t of pickFrom) if (picked.length < want && !picked.some((p) => p.toLowerCase() === t.toLowerCase()) && !already.some((a) => a.toLowerCase() === t.toLowerCase())) picked.push(t);
+        const ready = picked.length ? `${caption}\n\n${picked.join(' ')}` : caption;
+        const total = already.length + picked.length;
+        const firstLine = caption.split('\n')[0];
+        return { kind: 'multi', parts: [
+          { title: 'Ready to post', output: { kind: 'code', value: ready, filename: 'caption.txt' } },
+          { title: 'Suggestions', output: { kind: 'code', value: [
+            extraTags.length ? `Your words: ${extraTags.join(' ')}` : '',
+            s.fromWords.length ? `From the caption: ${s.fromWords.join(' ')}` : '',
+            s.fromTopics.length ? `Topics (${s.topics.slice(0, 3).join(', ')}): ${s.fromTopics.join(' ')}` : 'No common topic recognised: try the Also about box.',
+          ].filter(Boolean).join('\n\n'), filename: 'hashtags.txt' } },
+          { title: 'Checks', output: { kind: 'kv', rows: [
+            { label: 'Caption length', value: `${charCount(ready).toLocaleString()} / ${plan.captionLimit.toLocaleString()}`, hint: charCount(ready) > plan.captionLimit ? 'Too long for this platform' : 'Fits' },
+            { label: 'Hashtags', value: `${total} (${plan.platform}: ${plan.limit})`, hint: total > plan.limit ? 'More than recommended' : plan.advice },
+            { label: 'First line', value: `${charCount(firstLine)} characters`, hint: charCount(firstLine) > plan.fold ? `Only about ${plan.fold} characters show before "more": put the hook first` : 'Shows in full before "more"' },
+          ] } },
         ] };
       } },
 

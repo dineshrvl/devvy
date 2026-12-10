@@ -4,6 +4,7 @@ import type { Tool } from '~/core/types';
 import { stateKey, tabStudio, useStore, type Tab } from '~/state/store';
 import { studioById, studioView, type StudioView } from '~/core/nav';
 import { hostStudio, isSingleToolView } from '~/platform/host';
+import { isMobile } from '~/platform/surface';
 import { StudioBar } from './StudioBar';
 import { Button, Empty } from '~/components/ui';
 import { ToolFrame } from '~/workbench/ToolFrame';
@@ -65,7 +66,8 @@ function ViewTool({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean
 export function useTabStudio(tab: Tab): StudioView | undefined {
   useStore((s) => s.access);
   const id = tabStudio(tab);
-  if (!id || (isSingleToolView() && !hostStudio())) return undefined;
+  // A phone shows one tool at a time, without its studio's section bar.
+  if (!id || (isSingleToolView() && !hostStudio()) || isMobile()) return undefined;
   const s = studioById(id);
   const v = s && studioView(s);
   return v && !v.single ? v : undefined;

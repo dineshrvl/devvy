@@ -305,13 +305,13 @@ async function connect(r: Remote, waitMs: number): Promise<void> {
  * always there), then with the engine, waiting up to `waitMs` for it. If the engine is not there yet
  * the app starts from what it has and the exchange is tried again every 15 seconds.
  */
-export async function startPersistence(opts: { waitMs?: number; enabled?: boolean; editor?: boolean } = {}): Promise<void> {
+export async function startPersistence(opts: { waitMs?: number; enabled?: boolean; editor?: boolean; engine?: boolean } = {}): Promise<void> {
   if (opts.enabled === false || HOSTED || !g.localStorage) { readyResolve(); return; }
   started = true;
   loadMeta();
   watchLocalStorage();
   if (opts.editor ?? inHost()) await connect(editor, 3000);
-  await connect(engine, opts.waitMs ?? 1500);
+  if (opts.engine !== false) await connect(engine, opts.waitMs ?? 1500); // the mobile edition has no engine
   readyResolve();
 }
 

@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 // A company edition (VITE_EDITION=<id>, editions/<id>/): defines __EDITION__; null for the public app.
 import { editionPlugin } from './scripts/edition.mjs';
+// The mobile edition's installable web app (VITE_SURFACE=mobile only; docs/guide/mobile.md).
+import { pwaPlugin } from './scripts/pwa.mjs';
 
 /**
  * main.tsx waits for saved data (and, in VS Code, secret values) before it imports the app itself
@@ -49,7 +51,7 @@ function preloadApp(): Plugin {
 // `~/` is the new studio code. `@/` is the carried-over devvy code in src/legacy,
 // which keeps the import paths it was written with.
 export default defineConfig({
-  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp(), editionPlugin()],
+  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp(), editionPlugin(), pwaPlugin()],
   resolve: {
     alias: {
       '~': path.resolve(__dirname, 'src'),
