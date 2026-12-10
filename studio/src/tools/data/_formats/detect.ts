@@ -84,13 +84,15 @@ export async function detectSource(s: Src, chosen?: string): Promise<Detection> 
     }
     if (byExt === 'text' && text) { const sniff = await sniffText(s.text(), s); if (sniff.score >= 60) return done(sniff.id, 'content', `A .${ext} file that holds ${sourceLabel(sniff.id)}.`); }
     // A text file with a binary format's extension (a TypeScript .ts is not a video stream).
-    const binaryKind = ['audio', 'video', 'archive', 'docx', 'pptx', 'pdf', 'msgpack', 'cbor', 'bson', 'avro', 'parquet'].includes(byExt);
+    const binaryKind = ['audio', 'video', 'archive', 'docx', 'pptx', 'pdf', 'epub', 'mobi', 'msgpack', 'cbor', 'bson', 'avro', 'parquet'].includes(byExt);
     if (binaryKind && text && b.length > 16) { const sniff = await sniffText(s.text(), s); const id = sniff.score >= 50 ? sniff.id : 'text'; return done(id, 'content', `The .${ext} file holds text: ${sourceLabel(id)}.`); }
     return done(byExt, 'extension');
   }
 
   // Binary content: magic bytes.
   for (const id of ['parquet', 'avro', 'plist', 'cbor'] as DataFormat[]) if (ADAPTERS[id].detect!(s) >= 90) return done(id, 'content');
+  // Kindle books: a Palm database whose type and creator say BOOKMOBI (or a Topaz book, refused when converted).
+  if (b.length > 68 && String.fromCharCode(...b.subarray(60, 68)) === 'BOOKMOBI') return done('mobi', 'content');
   if (!text || b[0] === 0x25 /* %PDF */) {
     const { detectType } = await import('~/tools/files/_detect');
     const d = detectType(b.subarray(0, 65536));
@@ -99,6 +101,7 @@ export async function detectSource(s: Src, chosen?: string): Promise<Detection> 
       if (d.ext === 'xlsx' || d.ext === 'xls' || d.ext === 'ods') return done('xlsx', 'content');
       if (d.ext === 'pptx' || d.ext === 'ppt' || d.ext === 'odp') return done('pptx', 'content');
       if (d.ext === 'pdf') return done('pdf', 'content');
+      if (d.ext === 'epub') return done('epub', 'content');
       if (d.group === 'image' || d.group === 'audio' || d.group === 'video' || d.group === 'archive') return done(d.group, 'content', d.label);
       if (d.ext === 'svg') return done('image', 'content', 'SVG picture');
     }

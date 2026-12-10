@@ -14,7 +14,7 @@ export const OCR_LANGUAGES: { value: string; label: string }[] = [
   { value: 'other', label: 'Other or several (type the codes)' },
 ];
 
-const langOpts: OptionSpec[] = [
+export const langOpts: OptionSpec[] = [
   { id: 'lang', label: 'Language of the text', kind: 'select', default: 'eng', choices: OCR_LANGUAGES, help: 'English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed.' },
   { id: 'codes', label: 'Tesseract language codes', kind: 'text', default: 'eng', placeholder: 'eng+deu', help: 'Join several with +, for example eng+deu for a document in English and German.', showIf: (o) => o.lang === 'other' },
   { id: 'more', label: 'More languages on the same pages', kind: 'text', placeholder: 'For example: Hindi, deu', help: 'For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy.', showIf: (o) => o.lang !== 'other' },

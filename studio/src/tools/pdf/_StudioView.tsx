@@ -12,18 +12,20 @@ import { changedValues, type FieldInfo, type FieldValue, type FormValues } from 
 import { FieldBoxes, FieldList } from './_formUi';
 import { buildQueries, DEVICE_REASON, describeOutcome, findText, PATTERNS, type Engine, type RedactOutcome } from './_redact';
 import { clampRect, History, layoutColumn, moveItem, normRect, toOutputRect, toPagePoint, visibleRect, type Annot, type PageState, type Rect } from './_studioSave';
+import { addToLibrary, copyToPages, DATE_FORMATS, formatDate, handleAngle, loadLibrary, normAngle, remembers, rotatedCorners, saveLibrary, type SavedSig, type SigKind } from './_signatures';
+import { SignPad } from './_SignPad';
 
 type ToolId = 'select' | 'text' | 'draw' | 'highlight' | 'sign' | 'redact' | 'crop' | 'capture' | 'form' | 'certify';
 type Zoom = number | 'width' | 'page';
 interface Size { w: number; h: number }
 interface Loaded { name: string; bytes: Uint8Array; pdf: J.PDFDocumentProxy; sizes: Size[]; fields: FieldInfo[] }
 interface CertForm { file: File | null; password: string; name: string; reason: string; location: string; tsa: string; picture: boolean }
-interface Signature { src: string; w: number; h: number }
 interface Hit { page: string; src: number; rect: Rect }
 interface Snapshot { pages: PageState[]; annots: Annot[] }
 interface Region { page: string; rect: Rect }
 type Drag =
   | { kind: 'annot'; id: string; start: { x: number; y: number }; orig: Annot; resize: boolean; saved: boolean }
+  | { kind: 'rotate'; id: string; orig: Annot; saved: boolean }
   | { kind: 'region'; start: { x: number; y: number }; orig: Rect; corner: number }
   | { kind: 'new-region'; start: { x: number; y: number } };
 
@@ -32,7 +34,7 @@ const TOOLS: { value: ToolId; label: string; key: string }[] = [
   { value: 'highlight', label: 'Highlight', key: 'H' }, { value: 'sign', label: 'Sign', key: 'S' }, { value: 'redact', label: 'Redact', key: 'X' },
   { value: 'crop', label: 'Crop', key: 'C' }, { value: 'capture', label: 'Capture', key: 'A' }, { value: 'form', label: 'Form', key: 'F' }, { value: 'certify', label: 'Certificate', key: 'K' },
 ];
-const START: Record<string, ToolId> = { 'pdf-editor': 'text', 'pdf-annotate': 'draw', 'pdf-sign': 'sign', 'pdf-redact': 'redact', 'pdf-crop': 'crop', 'pdf-screenshot': 'capture',
+const START: Record<string, ToolId> = { 'pdf-editor': 'text', 'pdf-annotate': 'draw', 'pdf-sign': 'sign', 'sign-pdf': 'sign', 'esign-pdf': 'sign', 'add-signature-to-pdf': 'sign', 'fill-and-sign': 'sign', 'pdf-redact': 'redact', 'pdf-crop': 'crop', 'pdf-screenshot': 'capture',
   'pdf-studio-form': 'form', 'pdf-search-redact-studio': 'redact', 'pdf-sign-certificate-place': 'certify' };
 const FIND_KINDS = [{ value: 'text', label: 'Word or phrase' }, ...Object.entries(PATTERNS).map(([value, p]) => ({ value, label: p.label })), { value: 'regex', label: 'Pattern (regex)' }];
 const METHODS: { value: Engine; label: string }[] = [{ value: 'auto', label: 'Remove text (backend), else picture' }, { value: 'backend', label: 'Remove text: Devvy backend only' }, { value: 'device', label: 'Page becomes a picture: this device' }];
@@ -41,7 +43,7 @@ const HINTS: Record<ToolId, string> = {
   text: 'Click on the page where the text should start.',
   draw: 'Drag on the page to draw.',
   highlight: 'Drag across the area to highlight.',
-  sign: 'Click on the page to place your signature, then drag it or its corner.',
+  sign: 'Pick a signature, initials or the date, then click on the page to place it. Drag it, its corner or its round handle to move, resize or turn it.',
   redact: 'Drag over what must be hidden, or search below to mark every match. Nothing is removed until you save.',
   crop: 'Drag on the page to mark the area to keep, adjust it with the corners or the numbers, then apply.',
   capture: 'Drag on the page to mark an area, or leave it empty for the whole page, then save or copy the picture.',
@@ -56,8 +58,6 @@ const SHORTCUTS: [string, string][] = [
   ['R  ⇧R', 'Rotate the current page right or left'], ['Delete', 'Remove the selected item'], ['Arrows', 'Nudge the selected item (Shift for 10 pt)'],
   ['G', 'Page grid'], ['P', 'Present full screen'], ['Esc', 'Deselect or go back to Select'], ['?', 'This list'],
 ];
-const SIG_KEY = 'devvy:pdf-studio:signature';
-const SIG_FONTS = ['"Snell Roundhand", "Brush Script MT", "Segoe Script", cursive', '"Bradley Hand", "Lucida Handwriting", cursive', 'Georgia, "Times New Roman", serif'];
 const GAP = 16, PAD = 24;
 let seq = 0;
 const uid = () => `${Date.now().toString(36)}-${(seq++).toString(36)}`;
@@ -69,6 +69,10 @@ function bounds(a: Annot): Rect {
   if (a.type === 'draw') {
     const xs = a.points.map((p) => p.x), ys = a.points.map((p) => p.y);
     return { x: Math.min(...xs) - a.width, y: Math.min(...ys) - a.width, w: Math.max(...xs) - Math.min(...xs) + 2 * a.width, h: Math.max(...ys) - Math.min(...ys) + 2 * a.width };
+  }
+  if (a.type === 'image' && a.rot) {
+    const c = rotatedCorners(a, a.rot), xs = c.map((p) => p.x), ys = c.map((p) => p.y);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   }
   return normRect(a);
 }
@@ -122,7 +126,7 @@ function shape(a: Annot, props: React.SVGAttributes<SVGElement> = {}) {
   }
   const r = normRect(a);
   if (a.type === 'highlight') return <rect key={a.id} {...p} x={r.x} y={r.y} width={r.w} height={r.h} fill={a.color} opacity={0.4} style={{ mixBlendMode: 'multiply', ...(props.style ?? {}) }} />;
-  if (a.type === 'image') return <image key={a.id} {...p} href={a.src} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="none" />;
+  if (a.type === 'image') return <image key={a.id} {...p} href={a.src} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="none" transform={a.rot ? `rotate(${a.rot} ${r.x + r.w / 2} ${r.y + r.h / 2})` : undefined} />;
   return <rect key={a.id} {...p} x={r.x} y={r.y} width={r.w} height={r.h} fill="#000" />;
 }
 
@@ -177,88 +181,6 @@ const Thumb = memo(function Thumb({ url, size, page, width, label, active, annot
     </div>
   );
 });
-
-/** Crop a canvas to its inked area and return a transparent PNG. */
-function trimCanvas(c: HTMLCanvasElement): Signature | null {
-  const ctx = c.getContext('2d')!;
-  const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
-  let x0 = width, y0 = height, x1 = -1, y1 = -1;
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) return null;
-  const pad = 6;
-  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(width - 1, x1 + pad); y1 = Math.min(height - 1, y1 + pad);
-  const out = document.createElement('canvas');
-  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
-  out.getContext('2d')!.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-  return { src: out.toDataURL('image/png'), w: out.width, h: out.height };
-}
-
-function SignaturePad({ onUse, onClose }: { onUse: (s: Signature) => void; onClose: () => void }) {
-  const [mode, setMode] = useState<'draw' | 'type'>('draw');
-  const [name, setName] = useState('');
-  const [font, setFont] = useState(0);
-  const [ink, setInk] = useState('#111827');
-  const ref = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
-  const [empty, setEmpty] = useState(true);
-  const clear = useCallback(() => { const c = ref.current; if (c) c.getContext('2d')!.clearRect(0, 0, c.width, c.height); setEmpty(true); }, []);
-  useEffect(() => {
-    if (mode !== 'type') return;
-    const c = ref.current; if (!c) return;
-    const ctx = c.getContext('2d')!;
-    ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = ink; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    let size = 110;
-    do { ctx.font = `${size}px ${SIG_FONTS[font]}`; size -= 6; } while (ctx.measureText(name).width > c.width - 60 && size > 20);
-    ctx.fillText(name, c.width / 2, c.height / 2);
-    setEmpty(!name.trim());
-  }, [mode, name, font, ink]);
-  const at = (e: React.PointerEvent) => { const c = ref.current!; const r = c.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height }; };
-  const down = (e: React.PointerEvent) => {
-    if (mode !== 'draw') return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drawing.current = true;
-    const ctx = ref.current!.getContext('2d')!;
-    const p = at(e);
-    ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.1, p.y + 0.1); ctx.stroke();
-    setEmpty(false);
-  };
-  const move = (e: React.PointerEvent) => { if (!drawing.current) return; const ctx = ref.current!.getContext('2d')!; const p = at(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-  return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-[560px] rounded-xl border border-line bg-panel shadow-pop">
-        <div className="flex h-10 items-center gap-2 border-b border-line px-3">
-          <span className="text-[13px] font-medium text-fg">Your signature</span>
-          <Segmented value={mode} onChange={(m) => { setMode(m); clear(); }} items={[{ value: 'draw', label: 'Draw' }, { value: 'type', label: 'Type' }]} className="ml-auto" />
-          <IconButton label="Close" icon="X" onClick={onClose} />
-        </div>
-        <div className="space-y-2 p-3">
-          {mode === 'type' && (
-            <div className="flex gap-2">
-              <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Type your name" />
-              <Segmented value={String(font)} onChange={(v) => setFont(Number(v))} items={[{ value: '0', label: 'Script' }, { value: '1', label: 'Hand' }, { value: '2', label: 'Serif' }]} />
-            </div>
-          )}
-          <div className="checker overflow-hidden rounded-lg border border-line">
-            <canvas ref={ref} width={1000} height={360} className={cn('block w-full touch-none bg-white/90', mode === 'draw' && 'cursor-crosshair')} style={{ aspectRatio: '1000 / 360' }}
-              onPointerDown={down} onPointerMove={move} onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-fg-muted">Ink</span>
-            {['#111827', '#1d4ed8', '#b91c1c'].map((c) => (
-              <button key={c} type="button" aria-label={`Ink ${c}`} onClick={() => { setInk(c); if (mode === 'draw') clear(); }} className={cn('h-5 w-5 rounded-full border', ink === c ? 'ring-2 ring-accent' : 'border-line-strong')} style={{ background: c }} />))}
-            <span className="ml-2 text-2xs text-fg-subtle">{mode === 'draw' ? 'Sign with your mouse, trackpad or finger.' : 'Your name is drawn in a handwriting font.'}</span>
-            <div className="ml-auto flex gap-2">
-              {mode === 'draw' && <Button variant="ghost" onClick={clear}>Clear</Button>}
-              <Button variant="primary" disabled={empty} onClick={() => { const s = ref.current && trimCanvas(ref.current); if (s) onUse(s); }}>Use signature</Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /** Full-window slide view with keyboard navigation. Shows pages as they are now, with unsaved edits. */
 function Presenter({ doc, pages, annots, start, onClose }: { doc: Loaded; pages: PageState[]; annots: Annot[]; start: number; onClose: (at: number) => void }) {
@@ -354,7 +276,10 @@ async function paintAnnots(ctx: CanvasRenderingContext2D, annots: Annot[], k: nu
       const r = normRect(a);
       if (a.type === 'highlight') { ctx.globalAlpha = 0.4; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = a.color; ctx.fillRect(r.x * k, r.y * k, r.w * k, r.h * k); }
       else if (a.type === 'redact') { ctx.fillStyle = '#000'; ctx.fillRect(r.x * k, r.y * k, r.w * k, r.h * k); }
-      else { const im = await loadImage(a.src); if (im) ctx.drawImage(im, r.x * k, r.y * k, r.w * k, r.h * k); }
+      else {
+        const im = await loadImage(a.src);
+        if (im) { ctx.translate((r.x + r.w / 2) * k, (r.y + r.h / 2) * k); ctx.rotate(((a.rot ?? 0) * Math.PI) / 180); ctx.drawImage(im, (-r.w / 2) * k, (-r.h / 2) * k, r.w * k, r.h * k); }
+      }
     }
     ctx.restore();
   }
@@ -378,8 +303,12 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
   const [draft, setDraft] = useState<Annot | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
   const [editor, setEditor] = useState<{ page: string; id: string | null; x: number; y: number; value: string } | null>(null);
-  const [signature, setSignature] = useState<Signature | null>(() => { try { return JSON.parse(localStorage.getItem(SIG_KEY) ?? 'null'); } catch { return null; } });
-  const [pad, setPad] = useState(false);
+  const [library, setLibrary] = useState<SavedSig[]>(loadLibrary);
+  const [keepSigs, setKeepSigs] = useState(remembers);
+  const [activeSig, setActiveSig] = useState<string | null>(null);
+  const [placeDate, setPlaceDate] = useState(false);
+  const [dateFormat, setDateFormat] = useState(() => { try { return localStorage.getItem('devvy:sign:date-format') ?? 'iso'; } catch { return 'iso'; } });
+  const [pad, setPad] = useState<SigKind | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [help, setHelp] = useState(false);
   const [query, setQuery] = useState('');
@@ -400,6 +329,7 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
   const [findKind, setFindKind] = useState('text');
   const [cert, setCert] = useState<CertForm>({ file: null, password: '', name: '', reason: '', location: '', tsa: '', picture: false });
   const [, bump] = useState(0);
+  const signature = library.find((s) => s.id === activeSig) ?? library.find((s) => s.kind === 'signature') ?? library[0] ?? null;
 
   const history = useRef(new History<Snapshot>());
   const state = useRef<Snapshot>({ pages, annots });
@@ -627,10 +557,18 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
       return;
     }
     if (tool === 'sign') {
-      if (!signature) { setPad(true); return; }
+      e.preventDefault();
+      if (placeDate) {
+        remember();
+        const id = uid(), size = sizes.text;
+        setAnnots((as) => [...as, { id, page: pg.id, type: 'text', x: p.x, y: p.y - size * 0.6, text: formatDate(new Date(), dateFormat), size, color: colors.text }]);
+        setSel(id); setPlaceDate(false);
+        return;
+      }
+      if (!signature) { setPad('signature'); return; }
       remember();
-      const w = Math.min(170, dims[i].view.w * 0.4), h = (w * signature.h) / signature.w, id = uid();
-      setAnnots((as) => [...as, { id, page: pg.id, type: 'image', src: signature.src, x: p.x - w / 2, y: p.y - h / 2, w, h }]);
+      const w = Math.min(signature.kind === 'initials' ? 70 : 170, dims[i].view.w * 0.4), h = (w * signature.h) / signature.w, id = uid();
+      setAnnots((as) => [...as, { id, page: pg.id, type: 'image', kind: signature.kind, src: signature.src, x: p.x - w / 2, y: p.y - h / 2, w, h }]);
       setSel(id); setTool('select');
       return;
     }
@@ -644,6 +582,12 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     const d = drag.current;
     if (d) {
       const p = point(e, i);
+      if (d.kind === 'rotate') {
+        if (!d.saved) { d.saved = true; remember(); }
+        const angle = handleAngle(d.orig as Rect, p, e.shiftKey ? 15 : 0);
+        setAnnots((as) => as.map((a) => (a.id === d.id && a.type === 'image' ? { ...a, rot: angle } : a)));
+        return;
+      }
       const dx = p.x - d.start.x, dy = p.y - d.start.y;
       if (d.kind === 'new-region') { setRegion({ page: pages[i].id, rect: { x: d.start.x, y: d.start.y, w: dx, h: dy } }); return; }
       if (d.kind === 'region') {
@@ -703,6 +647,13 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     if (i !== cur) setCur(i);
     drag.current = { kind: 'annot', id: a.id, start: point(e, i), orig: a, resize, saved: false };
   };
+  const grabRotate = (e: React.PointerEvent, a: Annot, i: number) => {
+    if (e.button !== 0 || a.type !== 'image') return;
+    e.stopPropagation();
+    capture(e);
+    if (i !== cur) setCur(i);
+    drag.current = { kind: 'rotate', id: a.id, orig: a, saved: false };
+  };
   const grabRegion = (e: React.PointerEvent, i: number, corner: number) => {
     if (e.button !== 0 || !region) return;
     e.stopPropagation();
@@ -710,7 +661,19 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
     drag.current = { kind: 'region', start: point(e, i), orig: region.rect, corner };
   };
   const deleteSelected = () => { if (!sel) return; remember(); setAnnots((as) => as.filter((a) => a.id !== sel)); setSel(null); };
-  const pickTool = (t: ToolId) => { if (editor) commitEditor(); setTool(t); setSel(null); setRegion(null); setGrid(false); if (t === 'sign' && !signature) setPad(true); };
+  const pickTool = (t: ToolId) => { if (editor) commitEditor(); setTool(t); setSel(null); setRegion(null); setGrid(false); setPlaceDate(false); if (t === 'sign' && !signature) setPad('signature'); };
+  const useSig = (sig: SavedSig, keep: boolean) => {
+    const next = addToLibrary(library, sig);
+    setLibrary(next); setKeepSigs(keep); setActiveSig(sig.id);
+    if (!saveLibrary(next, keep)) setNotice('Your signatures are too large to keep in this browser. They work until you close this tab.');
+    setPad(null); setPlaceDate(false); setTool('sign'); rootRef.current?.focus();
+  };
+  const forgetSig = (id: string) => {
+    const next = library.filter((s) => s.id !== id);
+    setLibrary(next); saveLibrary(next, keepSigs);
+    if (activeSig === id) setActiveSig(null);
+  };
+  const toggleKeep = (keep: boolean) => { setKeepSigs(keep); saveLibrary(library, keep); setNotice(keep ? 'Your signatures and initials are kept in this browser for next time.' : 'Signatures are no longer kept in this browser; the ones kept were deleted.'); };
 
   const applyCrop = (all: boolean) => {
     if (!region || !doc) return;
@@ -1014,6 +977,19 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
   const cropped = pages.filter((p) => p.crop).length;
   const regionIndex = region ? pages.findIndex((p) => p.id === region.page) : -1;
   const handle = 5 / scale;
+  /** Initials (or a signature) on every other page, at the same place. */
+  const onEveryPage = () => {
+    if (!doc || !selected || selected.type !== 'image') return;
+    remember();
+    const copies = copyToPages(selected, pages, doc.sizes, uid);
+    setAnnots((as) => [...as, ...copies]);
+    setNotice(`Placed on ${copies.length} more page${copies.length === 1 ? '' : 's'}. Undo removes them all.`);
+  };
+  const setAngle = (deg: number) => {
+    if (!selected || selected.type !== 'image' || !isFinite(deg)) return;
+    remember();
+    setAnnots((as) => as.map((a) => (a.id === selected.id && a.type === 'image' ? { ...a, rot: normAngle(deg) } : a)));
+  };
   const setSelectedRect = (r: Rect) => {
     if (!selected) return;
     setAnnots((as) => as.map((a) => {
@@ -1054,6 +1030,14 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
               <rect x={sBox.x - 2 / scale} y={sBox.y - 2 / scale} width={sBox.w + 4 / scale} height={sBox.h + 4 / scale} fill="none" stroke="#2563eb" strokeWidth={1 / scale} strokeDasharray={`${4 / scale} ${3 / scale}`} pointerEvents="none" />
               {selected.type !== 'draw' && <rect x={sBox.x + sBox.w - handle} y={sBox.y + sBox.h - handle} width={handle * 2} height={handle * 2} fill="#fff" stroke="#2563eb" strokeWidth={1 / scale}
                 style={{ cursor: 'nwse-resize' }} onPointerDown={(e) => grab(e, selected, i, true)} />}
+              {selected.type === 'image' && tool === 'select' && (
+                <g>
+                  <line x1={sBox.x + sBox.w / 2} y1={sBox.y - 2 / scale} x2={sBox.x + sBox.w / 2} y2={sBox.y - 16 / scale} stroke="#2563eb" strokeWidth={1 / scale} pointerEvents="none" />
+                  <circle cx={sBox.x + sBox.w / 2} cy={sBox.y - 20 / scale} r={handle} fill="#fff" stroke="#2563eb" strokeWidth={1 / scale} style={{ cursor: 'grab' }} onPointerDown={(e) => grabRotate(e, selected, i)}>
+                    <title>Drag to turn (hold Shift for 15° steps)</title>
+                  </circle>
+                </g>
+              )}
             </g>
           )}
           {reg && (
@@ -1123,7 +1107,25 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
               <span>pt</span>
             </label>
           )}
-          {tool === 'sign' && <Button onClick={() => setPad(true)}><Icon name="PenLine" size={13} />{signature ? 'Change signature' : 'Create signature'}</Button>}
+          {tool === 'sign' && (
+            <>
+              {library.map((s) => (
+                <span key={s.id} className={cn('group relative flex h-7 items-center rounded-md border bg-white px-1', !placeDate && signature?.id === s.id ? 'border-accent ring-2 ring-accent/40' : 'border-line-strong')}>
+                  <button type="button" title={s.kind === 'initials' ? 'Place these initials' : 'Place this signature'} onClick={() => { setActiveSig(s.id); setPlaceDate(false); }} className="flex h-full items-center">
+                    <img src={s.src} alt={s.kind} className="max-h-5 max-w-[72px] object-contain" />
+                  </button>
+                  <button type="button" aria-label="Remove" onClick={() => forgetSig(s.id)} className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full border border-line bg-panel text-fg-muted group-hover:flex"><Icon name="X" size={10} /></button>
+                </span>
+              ))}
+              <Button onClick={() => setPad('signature')}><Icon name="PenLine" size={13} />{library.some((s) => s.kind === 'signature') ? 'New signature' : 'Create signature'}</Button>
+              <Button onClick={() => setPad('initials')}><Icon name="Signature" size={13} />Initials</Button>
+              <Button variant={placeDate ? 'primary' : undefined} onClick={() => setPlaceDate(!placeDate)} title="Click on the page to place today's date"><Icon name="CalendarDays" size={13} />Date</Button>
+              {placeDate && <Select value={dateFormat} onChange={(v) => { setDateFormat(v); try { localStorage.setItem('devvy:sign:date-format', v); } catch { /* optional */ } }} className="w-[132px]" choices={DATE_FORMATS} />}
+              <Button onClick={() => pickTool('text')} title="Type a name, title or any text on the page"><Icon name="Type" size={13} />Text</Button>
+              <label className="flex items-center gap-1 text-2xs text-fg-muted" title="Keep your signatures and initials in this browser for next time. Off: they are forgotten when you close the tab."><input type="checkbox" checked={keepSigs} onChange={(e) => toggleKeep(e.target.checked)} />Remember</label>
+              <Button variant="ghost" onClick={() => pickTool('certify')} title="Also add a certificate signature that proves the file has not changed (needs the Devvy backend)"><Icon name="ShieldCheck" size={13} />Certificate</Button>
+            </>
+          )}
           <span className="min-w-[10rem] flex-1 truncate text-2xs text-fg-subtle">{HINTS[tool]}</span>
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <IconButton label="Rotate this page left" keys="⇧R" icon="RotateCcw" onClick={() => rotate(cur, -90)} />
@@ -1206,8 +1208,19 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
           )}
           {tool !== 'crop' && tool !== 'capture' && tool !== 'certify' && selected && selected.type !== 'draw' && (
             <>
-              <span className="eyebrow">{selected.type === 'image' ? 'Signature' : selected.type === 'redact' ? 'Redaction' : selected.type === 'highlight' ? 'Highlight' : 'Text'}</span>
+              <span className="eyebrow">{selected.type === 'image' ? (selected.kind === 'initials' ? 'Initials' : 'Signature') : selected.type === 'redact' ? 'Redaction' : selected.type === 'highlight' ? 'Highlight' : 'Text'}</span>
               <RectFields rect={isRect(selected) ? normRect(selected) : { x: selected.x, y: selected.y, w: 0, h: 0 }} size={isRect(selected)} onStart={remember} onChange={setSelectedRect} />
+              {selected.type === 'image' && (
+                <>
+                  <label className="flex items-center gap-1 text-2xs text-fg-muted">Turn
+                    <TextInput key={`${selected.id}-${selected.rot ?? 0}`} type="number" className="w-16" step={1} defaultValue={selected.rot ?? 0}
+                      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') setAngle(parseFloat(e.currentTarget.value)); }} onBlur={(e) => { const v = parseFloat(e.currentTarget.value); if (v !== (selected.rot ?? 0)) setAngle(v); }} />°
+                  </label>
+                  <IconButton label="Turn left 90°" icon="RotateCcw" onClick={() => setAngle((selected.rot ?? 0) - 90)} />
+                  <IconButton label="Turn right 90°" icon="RotateCw" onClick={() => setAngle((selected.rot ?? 0) + 90)} />
+                  {pages.length > 1 && <Button onClick={onEveryPage} title="Put a copy at the same place on every other page"><Icon name="Copy" size={13} />{selected.kind === 'initials' ? 'Initial every page' : 'On every page'}</Button>}
+                </>
+              )}
               <Button variant="danger" onClick={deleteSelected}><Icon name="Trash2" size={13} />Delete</Button>
             </>
           )}
@@ -1272,7 +1285,7 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
           <div className="mt-2 text-2xs text-fg-subtle">On Windows and Linux use Ctrl where ⌘ is shown.</div>
         </div>
       )}
-      {pad && <SignaturePad onClose={() => setPad(false)} onUse={(s) => { setSignature(s); try { localStorage.setItem(SIG_KEY, JSON.stringify(s)); } catch { /* too large to keep */ } setPad(false); setTool('sign'); rootRef.current?.focus(); }} />}
+      {pad && <SignPad kind={pad} remember={keepSigs} onClose={() => setPad(null)} onUse={useSig} />}
       {presenting && <Presenter doc={doc} pages={pages} annots={annots} start={cur} onClose={(at) => { setPresenting(false); goTo(at); rootRef.current?.focus(); }} />}
     </div>
   );

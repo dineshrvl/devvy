@@ -36,6 +36,83 @@ export const PYODIDE = {
 
 export const vendorDir = (root = STUDIO) => path.join(root, 'vendor', 'pyodide', PYODIDE.version);
 
+/**
+ * Text recognition on the device (Image to text, docs/tools): Tesseract compiled to WebAssembly
+ * (tesseract.js and tesseract.js-core, Apache-2.0) with the English model (Apache-2.0, packaged as
+ * @tesseract.js-data/eng, MIT). Copied into the hosted web app and the mobile app, where there is no
+ * engine; the desktop app and VS Code use Tesseract on the engine. Each file comes from its npm package,
+ * checked against the package's published sha512 integrity. Only one of the three cores is fetched by
+ * a browser: the worker picks the fastest one it supports.
+ */
+export const TESSERACT = {
+  version: '7.0.0',
+  packages: [
+    { npm: 'https://registry.npmjs.org/tesseract.js/-/tesseract.js-7.0.0.tgz',
+      integrity: 'sha512-exPBkd+z+wM1BuMkx/Bjv43OeLBxhL5kKWsz/9JY+DXcXdiBjiAch0V49QR3oAJqCaL5qURE0vx9Eo+G5YE7mA==',
+      files: { 'dist/tesseract.esm.min.js': 'tesseract.esm.min.js', 'dist/worker.min.js': 'worker.min.js', 'LICENSE.md': 'LICENSE-tesseract.js.md' } },
+    { npm: 'https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-7.0.0.tgz',
+      integrity: 'sha512-WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==',
+      files: { 'tesseract-core-lstm.wasm.js': 'tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js': 'tesseract-core-simd-lstm.wasm.js',
+        'tesseract-core-relaxedsimd-lstm.wasm.js': 'tesseract-core-relaxedsimd-lstm.wasm.js', 'LICENSE': 'LICENSE-tesseract.js-core' } },
+    { npm: 'https://registry.npmjs.org/@tesseract.js-data/eng/-/eng-1.0.0.tgz',
+      integrity: 'sha512-mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg==',
+      files: { '4.0.0_best_int/eng.traineddata.gz': 'lang/eng.traineddata.gz' } },
+  ],
+  /** Languages on the device; the rest need Tesseract on the engine. */
+  languages: ['eng'],
+};
+export const ocrDir = (root = STUDIO) => path.join(root, 'vendor', 'tesseract', TESSERACT.version);
+
+/** Download and check the OCR runtime into vendor/tesseract/<version>/. */
+export async function vendorOcr(root = STUDIO, log = console.log) {
+  const dir = ocrDir(root);
+  for (const pkg of TESSERACT.packages) {
+    const names = Object.values(pkg.files);
+    const stamp = path.join(dir, `.ok-${crypto.createHash('sha1').update(pkg.npm).digest('hex').slice(0, 10)}`);
+    if (fs.existsSync(stamp) && names.every((n) => fs.existsSync(path.join(dir, n)))) continue;
+    log(`runtimes: downloading ${pkg.npm.split('/').pop()}`);
+    const tgz = await get(pkg.npm);
+    const got = `sha512-${crypto.createHash('sha512').update(tgz).digest('base64')}`;
+    if (got !== pkg.integrity) throw new Error(`${pkg.npm} does not match its pinned checksum (${got}).`);
+    const files = untar(tgz);
+    for (const [from, to] of Object.entries(pkg.files)) {
+      const b = files.get(`package/${from}`);
+      if (!b) throw new Error(`${pkg.npm} has no ${from}.`);
+      fs.mkdirSync(path.dirname(path.join(dir, to)), { recursive: true });
+      fs.writeFileSync(path.join(dir, to), b);
+    }
+    fs.writeFileSync(stamp, pkg.integrity);
+  }
+  const manifest = ocrManifest(root);
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 1));
+  return { dir, manifest };
+}
+
+/** manifest.json for the OCR runtime: its files and sizes, the languages it has, and how much one first use downloads. */
+export function ocrManifest(root = STUDIO) {
+  const dir = ocrDir(root);
+  const files = TESSERACT.packages.flatMap((p) => Object.values(p.files)).map((name) => ({ name, size: fs.statSync(path.join(dir, name)).size }));
+  const size = (n) => files.find((f) => f.name === n)?.size ?? 0;
+  const firstUse = size('tesseract.esm.min.js') + size('worker.min.js') + size('tesseract-core-simd-lstm.wasm.js') + size('lang/eng.traineddata.gz');
+  return { version: TESSERACT.version, languages: TESSERACT.languages, files, firstUse };
+}
+
+/** The OCR runtime's files to serve, or null when it has not been downloaded. */
+export function ocrVendored(root = STUDIO) {
+  const dir = ocrDir(root);
+  const m = path.join(dir, 'manifest.json');
+  if (!fs.existsSync(m)) return null;
+  const manifest = JSON.parse(fs.readFileSync(m, 'utf8'));
+  if (!manifest.files.every((f) => fs.existsSync(path.join(dir, f.name)))) return null;
+  return { dir, manifest, files: [...manifest.files.map((f) => f.name), 'manifest.json'] };
+}
+
+/** Whether a build copies the OCR runtime: the hosted web app and the mobile app (no engine there), or VITE_OCR_RUNTIME=1; never with VITE_OCR_RUNTIME=0. */
+export function wantsOcrRuntime(env = process.env) {
+  if (env.VITE_OCR_RUNTIME === '0') return false;
+  return env.VITE_SURFACE === 'mobile' || ['1', 'true'].includes(env.VITE_HOSTED ?? '') || ['1', 'true'].includes(env.VITE_OCR_RUNTIME ?? '');
+}
+
 async function get(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GET ${url}: ${res.status} ${res.statusText}`);
@@ -151,12 +228,21 @@ export function wantsRuntime(env = process.env) {
 export function runtimesPlugin(env = process.env) {
   let outDir = 'dist', root = STUDIO;
   const prefix = `/runtimes/pyodide/${PYODIDE.version}/`;
+  const ocrPrefix = `/runtimes/tesseract/${TESSERACT.version}/`;
   return {
     name: 'devvy-runtimes',
     configResolved(c) { outDir = path.resolve(c.root, c.build.outDir); root = c.root; },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = (req.url ?? '').split('?')[0];
+        if (url.startsWith(ocrPrefix)) {
+          const v = ocrVendored(root);
+          const f = decodeURIComponent(url.slice(ocrPrefix.length));
+          if (!v || !v.files.includes(f)) { res.statusCode = 404; res.end('Not vendored: run node scripts/runtimes.mjs --ocr'); return; }
+          res.setHeader('Content-Type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+          fs.createReadStream(path.join(v.dir, f)).pipe(res);
+          return;
+        }
         if (!url.startsWith(prefix)) return next();
         const v = vendored(root);
         const f = decodeURIComponent(url.slice(prefix.length));
@@ -166,6 +252,13 @@ export function runtimesPlugin(env = process.env) {
       });
     },
     async writeBundle() {
+      if (wantsOcrRuntime(env)) {
+        let o = ocrVendored(root);
+        if (!o) { await vendorOcr(root); o = ocrVendored(root); }
+        const dest = path.join(outDir, 'runtimes', 'tesseract', TESSERACT.version);
+        for (const f of o.files) { fs.mkdirSync(path.dirname(path.join(dest, f)), { recursive: true }); fs.copyFileSync(path.join(o.dir, f), path.join(dest, f)); }
+        console.log(`runtimes: Tesseract ${TESSERACT.version} copied to ${path.relative(root, dest)} (${(o.manifest.firstUse / 1e6).toFixed(1)} MB fetched by the page on first use)`);
+      }
       if (!wantsRuntime(env)) return;
       let v = vendored(root);
       if (!v) { await vendor(root); v = vendored(root); }
@@ -179,7 +272,10 @@ export function runtimesPlugin(env = process.env) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (process.argv.includes('--check')) {
+  if (process.argv.includes('--ocr')) {
+    const { dir, manifest } = await vendorOcr();
+    console.log(`runtimes: Tesseract ${manifest.version} ready in ${dir} (${(manifest.firstUse / 1e6).toFixed(1)} MB on first use)`);
+  } else if (process.argv.includes('--check')) {
     const v = vendored();
     if (!v) { console.error('runtimes: not vendored; run node scripts/runtimes.mjs'); process.exit(1); }
     console.log(`runtimes: ${v.files.length} files in ${v.dir}`);

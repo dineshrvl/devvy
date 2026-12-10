@@ -349,10 +349,12 @@ async def remove_language(code: str):
 
 
 @router.post("/image")
-async def ocr_image(file: UploadFile = File(...), lang: str = Form("eng"), psm: int = Form(3)):
+async def ocr_image(file: UploadFile = File(...), lang: str = Form("eng"), psm: int = Form(3), tsv: bool = Form(False)):
     """Recognise text in one image (PNG, JPEG, WebP, TIFF). Returns plain text.
 
-    `lang` is one Tesseract language code or several joined with + (eng+deu)."""
+    `lang` is one Tesseract language code or several joined with + (eng+deu). With `tsv`, the answer
+    also has "tsv": Tesseract's table of every word with its box and confidence, from the same run
+    (Image to text rebuilds the layout and tables from it)."""
     exe = _find_tesseract()
     if not exe:
         raise HTTPException(501, "Tesseract is not installed on this computer (it is the OCR engine). Install it, then try again: Windows: winget install UB-Mannheim.TesseractOCR · macOS: brew install tesseract · Linux: sudo apt install tesseract-ocr")
@@ -366,6 +368,13 @@ async def ocr_image(file: UploadFile = File(...), lang: str = Form("eng"), psm: 
             suffix = ".png"
         src = Path(work) / f"in{suffix}"
         await save_capped(file, src, _MAX_BYTES, "This image is too large for text recognition (limit 40 MB).")
+        if tsv:
+            base = Path(work) / "out"
+            code, _, err = await _run([exe, str(src), str(base), *_lang_args(exe), "-l", lang, "--psm", str(psm), "txt", "tsv"])
+            if code != 0:
+                raise HTTPException(400, f"Text recognition failed: {_failure(err)}")
+            read = lambda ext: (Path(f"{base}.{ext}").read_bytes() if Path(f"{base}.{ext}").exists() else b"").decode("utf-8", "replace")
+            return {"text": read("txt"), "tsv": read("tsv")}
         code, out, err = await _run([exe, str(src), "stdout", *_lang_args(exe), "-l", lang, "--psm", str(psm)])
         if code != 0:
             raise HTTPException(400, f"Text recognition failed: {_failure(err)}")

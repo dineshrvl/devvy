@@ -2,6 +2,7 @@
 import { BlendMode, LineCapStyle, PDFDocument, PDFImage, PDFPage, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { hexToRgb01 } from './_pages';
 import { drawImageV, drawTextV, embedFontFor, loadDoc, pageView, setBox } from './_pdf';
+import { rotatedPlacement } from './_signatures';
 
 /** `crop` is the area that stays visible, in the same coordinates as annotations. */
 export interface PageState { id: string; src: number; rot: number; crop?: Rect }
@@ -12,7 +13,8 @@ export type Annot =
   | (Base & { type: 'text'; x: number; y: number; text: string; size: number; color: string })
   | (Base & { type: 'draw'; points: { x: number; y: number }[]; color: string; width: number })
   | (Base & Rect & { type: 'highlight'; color: string })
-  | (Base & Rect & { type: 'image'; src: string })
+  /** `rot`: turned this many degrees clockwise about its centre. `kind` says what it is in the side bar. */
+  | (Base & Rect & { type: 'image'; src: string; rot?: number; kind?: 'signature' | 'initials' | 'picture' })
   | (Base & Rect & { type: 'redact' });
 
 export interface Raster { data: Uint8Array; width: number; height: number }
@@ -132,8 +134,8 @@ async function drawAnnot(doc: PDFDocument, page: PDFPage, a: Annot, font: Awaite
     const [r, g, b] = hexToRgb01(a.color);
     page.drawRectangle({ x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), width: Math.abs(p.x - q.x), height: Math.abs(p.y - q.y), color: rgb(r, g, b), opacity: 0.4, blendMode: BlendMode.Multiply });
   } else if (a.type === 'image') {
-    const n = normRect(a);
-    drawImageV(page, await embed(doc, dataUrlBytes(a.src)), n.x, up(n.y + n.h), n.w, n.h);
+    const at = rotatedPlacement(a, a.rot ?? 0, v.vh);
+    drawImageV(page, await embed(doc, dataUrlBytes(a.src)), at.x, at.y, at.w, at.h, { angle: at.angle });
   }
 }
 
