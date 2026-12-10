@@ -267,6 +267,7 @@ const DEFS: Def[] = [
     description: 'Collages, memes, screenshots, mockups, icons and placeholders, passport photos, pixel art and GIFs.',
     keywords: ['make', 'create', 'graphics'], tools: ['screenshot-beautifier', 'device-mockups', 'image-generators', 'passport-photo', 'pixel-art-editor', 'gif-tools', 'collage-maker', 'meme-maker'],
     sections: [
+      ['design', 'Design Studio', ['design-studio']],
       ['collage', 'Collage', ['collage-maker']],
       ['meme', 'Meme', ['meme-maker']],
       ['screenshot', 'Screenshots', ['screenshot-beautifier']],
@@ -341,10 +342,11 @@ const DEFS: Def[] = [
       ['convert', 'Shades & contrast', ['color-tools', 'contrast-checker']],
       ['palettes', 'Palettes', ['colour-palettes']],
     ] },
-  { id: 'web-design', name: 'Web Design', category: 'design', icon: 'Ruler',
-    description: 'CSS generators, units and layout, typography, backgrounds and SVG.',
-    keywords: ['css', 'design'], tools: ['css-generators', 'css-units', 'type-layout', 'background-images', 'svg-studio'],
+  { id: 'web-design', name: 'Design', category: 'design', also: ['social'], icon: 'LayoutTemplate',
+    description: 'Design Studio for posters, posts, invitations, cards and slides; CSS generators, units and layout, typography, backgrounds and SVG.',
+    keywords: ['css', 'design', 'graphic design', 'templates'], tools: ['design-studio', 'css-generators', 'css-units', 'type-layout', 'background-images', 'svg-studio'],
     sections: [
+      ['studio', 'Design Studio', ['design-studio']],
       ['css', 'CSS generators', ['css-generators']],
       ['units', 'Units & layout', ['css-units']],
       ['type', 'Typography', ['type-layout']],

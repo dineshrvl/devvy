@@ -103,7 +103,7 @@ export const TEAMS: Audience[] = [
     pain: 'Every post needs the right size, the right link and the right length, and the tools for each are scattered across ad-filled sites.',
     terms: ['marketing', 'marketer', 'marketers', 'content', 'seo', 'social media', 'campaign', 'campaigns', 'copywriter', 'copywriting', 'brand', 'growth'],
     jobs: [
-      { outcome: 'Make post images, banners, collages, memes, carousels and SVG logos at each network’s exact size', tools: ['social-images', 'og-image-maker', 'collage-maker', 'meme-maker', 'post-splitter', 'image-to-svg', 'image-transformer'] },
+      { outcome: 'Design posters, flyers, posts and slides from templates in your brand, and make banners, collages, memes and carousels at each network’s exact size', tools: ['design-studio', 'social-images', 'og-image-maker', 'collage-maker', 'meme-maker', 'post-splitter', 'image-to-svg', 'image-transformer'] },
       { outcome: 'Track campaigns with clean, tagged links and QR codes, one at a time or in bulk from a sheet', tools: ['utm-builder', 'url-cleaner', 'qr-generator', 'barcode-labels'] },
       { outcome: 'Fit copy to the limit: count characters, split threads, check reading time', tools: ['social-character-counter', 'thread-splitter', 'text-analyzer'] },
       { outcome: 'Compress and convert images so pages load fast', tools: ['image-compressor', 'image-converter', 'image-batch'], workflow: 'images-zip' },
@@ -473,6 +473,7 @@ const INDUSTRY_KEYWORDS: [RegExp, IndustryId][] = [
 
 /** Teams and industries added to a screen on top of the defaults (tools no job lists, mostly). */
 const EXTRA: Record<string, AudienceId[]> = {
+  'design-studio': ['media-creators', 'marketing', 'retail-ecommerce', 'education', 'sales', 'product-design', 'government-nonprofit'],
   'collage-maker': ['media-creators', 'marketing', 'retail-ecommerce', 'education'],
   'meme-maker': ['media-creators', 'marketing', 'education'],
   'post-splitter': ['media-creators', 'marketing', 'retail-ecommerce'],

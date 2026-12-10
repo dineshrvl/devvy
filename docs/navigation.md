@@ -405,6 +405,7 @@ Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-p
 
 | Section | Items |
 |---|---|
+| Design Studio (`design`) | Design Studio `design-studio` |
 | Collage (`collage`) | Collage Maker `collage-maker` |
 | Meme (`meme`) | Meme Maker `meme-maker` |
 | Screenshots (`screenshot`) | Screenshot Studio `screenshot-beautifier` |
@@ -489,12 +490,13 @@ Owns: `colour-picker`, `colour-palettes`
 | Shades & contrast (`convert`) | Shades and tokens `color-tools`, Contrast checker `contrast-checker` |
 | Palettes (`palettes`) | Colour Palettes `colour-palettes` |
 
-**Web Design** `web-design`: CSS generators, units and layout, typography, backgrounds and SVG.
+**Design** `web-design` (also under Social): Design Studio for posters, posts, invitations, cards and slides; CSS generators, units and layout, typography, backgrounds and SVG.
 
-Owns: `css-generators`, `css-units`, `type-layout`, `background-images`, `svg-studio`
+Owns: `design-studio`, `css-generators`, `css-units`, `type-layout`, `background-images`, `svg-studio`
 
 | Section | Items |
 |---|---|
+| Design Studio (`studio`) | Design Studio `design-studio` |
 | CSS generators (`css`) | CSS Generators `css-generators` |
 | Units & layout (`units`) | CSS Units and Layout `css-units` |
 | Typography (`type`) | Typography and Layout `type-layout` |
