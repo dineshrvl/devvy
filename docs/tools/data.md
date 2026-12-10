@@ -1,6 +1,6 @@
 # Data
 
-20 screens, 85 tools. [Back to the index](README.md)
+24 screens, 89 tools. [Back to the index](README.md)
 
 - [Anonymise Columns](#anonymise-columns)
 - [Code Compare](#code-compare)
@@ -9,7 +9,9 @@
 - [CSV Tools](#csv-tools)
 - [Data Compare](#data-compare)
 - [Data Generator](#data-generator)
+- [Data Profiler](#data-profiler)
 - [Database Studio](#database-studio)
+- [DataFrame Studio](#dataframe-studio)
 - [JSON Aggregator](#json-aggregator)
 - [JSON Compare](#json-compare)
 - [JSON Convert](#json-convert)
@@ -17,9 +19,11 @@
 - [JSON Formatter](#json-formatter)
 - [JSON Path](#json-path)
 - [JSON Studio](#json-studio)
+- [Notebook Viewer](#notebook-viewer)
 - [Reconcile & Match](#reconcile--match)
 - [Smart JSON Diff](#smart-json-diff)
 - [SQL](#sql)
+- [SQL on Files](#sql-on-files)
 - [Statistics](#statistics)
 - [YAML & XML](#yaml--xml)
 
@@ -742,6 +746,32 @@ Input:
 
 Also found by searching for: Ready-made data sets (`mock-data-generator`), CSV from columns (`mock-csv`).
 
+## Data Profiler
+
+Profile a CSV, Excel, JSON or JSON Lines file: type, missing share, distinct values, min, max, mean, median, standard deviation, top values and a histogram for each column, a correlation matrix, and a one-file HTML report.
+
+A quick first look at a dataset before you analyse it. For every column you see what kind of data it holds, how much is missing, how many different values there are and how the numbers are spread, with a histogram and the most common values. Numeric columns also get a correlation matrix. It all runs on this device, with no Python, so it works in the browser, the desktop app, VS Code and on a phone.
+
+1. Open or drop a file (CSV, TSV, Excel, JSON or JSON Lines), paste a table from a spreadsheet, or try the sample.
+2. Read the totals at the top: rows, columns, missing cells and rows that appear more than once.
+3. Each column card shows its type and statistics. Numbers get min, max, mean, median, standard deviation, quartiles and a histogram; dates the earliest and latest; text the shortest and longest length. Hover over a bar to see its range and count.
+4. The correlation matrix at the bottom compares every pair of numeric columns: red for columns that rise together, blue for one that falls as the other rises.
+5. Download the HTML report to share the profile: one file, readable in any browser, with nothing loaded from the internet. JSON copies the raw numbers.
+
+Example:
+
+```
+in:  salary column: 52000, 61000, (empty), 75000
+out: Type integer, 1 missing (25%), mean 62,666.67, median 61,000, std 11,590.23
+```
+
+- The statistics follow pandas: the standard deviation is the sample one (divided by n - 1), quartiles are interpolated, and correlation is Pearson's over the rows where both columns have a number. Results match df.describe() and df.corr().
+- Missing means an empty cell or one of NA, N/A, null, NaN, None and -. Missing cells are left out of every statistic.
+- A column is a number column when at least 95% of its values are numbers; the others are counted under "Not of this type", so one stray word does not hide the statistics.
+- Large files are read and profiled in a background worker, so the page stays responsive. The whole file is read into memory, so files of a few hundred MB need a computer with enough memory.
+- Parquet is binary: open it in DataFrame Studio or SQL on Files, which read Parquet, and export it as CSV to profile it here.
+- The correlation matrix covers up to 40 numeric columns.
+
 ## Database Studio
 
 Connect to PostgreSQL, MySQL or MariaDB, ClickHouse, SQLite, DuckDB, MongoDB and Redis, browse the schema, and run queries in tabs with autocomplete. Results in a grid with paging, sorting, copy and export to CSV, JSON or Excel. Passwords stay in the system keychain; read-only connections and a confirmation before destructive statements.
@@ -769,6 +799,33 @@ A database client in one screen. Save connections to your databases, browse thei
 - If the connection drops, Devvy opens a new one. A query that only reads is run again; one that changes data is not, and the message says so, so you can check whether it was applied.
 - SSH tunnel: the database server and port are as seen from the SSH server, often localhost. Sign in with an SSH agent, a key file, a pasted key or a password. New SSH servers are remembered; a server whose key changed is refused.
 - TLS: Required encrypts the connection without checking the certificate; Verify certificate also checks it, against the CA file you give or the system certificates.
+
+## DataFrame Studio
+
+Load CSV, Excel, JSON or Parquet into a pandas DataFrame and work on it in Python cells, or with buttons that write the pandas code: profile, filter, sort, group, pivot, merge, clean and change types. Results as a table or a chart; export CSV, Excel, JSON, Parquet or a .py script.
+
+A small pandas notebook for files. Load one or more data files, and the first becomes df. Write Python in cells, as in Jupyter, or use Actions to filter, sort, group, pivot, merge and clean without writing code: each action adds the pandas code it used as a new cell, so you can read it, change it and keep it.
+
+1. Add or drop files: CSV, TSV, Excel, JSON, JSON Lines or Parquet. The first becomes df and the others get names from their file names (orders.csv becomes orders). A cell that loads them is added and run.
+2. The first time, Devvy asks to download Python for data once (the size is shown). In the desktop app and VS Code the engine downloads pandas from the Python Package Index; on the web, the browser downloads Python from this site and keeps it.
+3. Write pandas code in a cell and press Run or Ctrl+Enter. The value of the last line is shown: a DataFrame or Series as a table (switch to Chart to plot it), anything else as text. print() output and errors appear above it.
+4. Actions writes the code for you: Profile, Filter rows, Sort, Group by and aggregate, Pivot, Merge two DataFrames, Fill or drop missing values, Change a column type, Rename and Drop columns.
+5. The left side lists the files, the DataFrames with their size and columns (click a column to copy its name), and Export: save a DataFrame as CSV, Excel, JSON or Parquet.
+6. The file button at the top saves every cell as a .py script that runs on its own; History brings back code you ran before.
+
+Example:
+
+```
+in:  df.groupby("region", as_index=False)["units"].sum()
+out: A table with one row per region and its total units
+```
+
+- Each cell has a time limit (2 minutes by default; up to 10 in the side panel). Stop ends a long run at once. Either way Python is restarted and variables are gone: Run all runs the cells again from the top.
+- Tables show the first 1,000 rows of a result; Export always writes every row.
+- Desktop app and VS Code: Python runs on this computer in its own process, with as much memory as the computer has, and reads the files directly. pandas and numpy are about 21 to 28 MB to download, depending on the computer; Parquet adds pyarrow (29 to 55 MB). They are checked against their published checksums and kept in the app data folder.
+- Web app: Python runs in the browser (Pyodide), about 21 MB the first time and nothing after that; Parquet adds pyarrow (about 10 MB). Browsers limit memory, so files of a few hundred MB are better opened in the desktop app. Excel files are read by the page and handed to pandas as CSV.
+- Your data never leaves this device in either case.
+- The cells (not their results) are kept between visits on this device.
 
 ## JSON Aggregator
 
@@ -1350,6 +1407,23 @@ A workspace for one JSON document. Paste or open JSON on the left; on the right,
 - Documents under about 500,000 characters are remembered in this browser for next time. Clear the editor to remove the saved copy.
 
 Also found by searching for: JSON Studio (`json-studio`), Query JSON (`json-query`), jq playground (`jq-playground`), JSONata playground (`jsonata-playground`), JSON viewer (`json-viewer`).
+
+## Notebook Viewer
+
+Read a Jupyter notebook (.ipynb) without Jupyter: markdown, highlighted code and outputs (tables, charts, images, errors), with code and outputs shown or hidden, and export to HTML, PDF or a script.
+
+Opens a Jupyter notebook the way Jupyter shows it, so you can read one you were sent, or turn it into a report, without installing Python. Nothing in the notebook runs.
+
+1. Open or drop an .ipynb file, or try the sample. In VS Code, right-click a notebook and choose Open With, Devvy Notebook Viewer.
+2. Markdown cells are rendered, code cells are highlighted with their In [n] number, and outputs appear below them: printed text, tables, charts and images, and errors with their traceback.
+3. Use the Code and Outputs switches to hide the code (a report for readers) or the outputs (just the code). In/Out hides the cell numbers.
+4. HTML saves the notebook as it is shown, as one file. PDF prints it with page numbers. Script saves the code cells as a .py file, with the markdown as comments.
+
+- The notebook is shown in a sandboxed frame: scripts in the notebook or in its HTML outputs never run, and HTML outputs are cleaned (no scripts, forms or frames). Interactive widgets and JavaScript charts (Plotly, Bokeh) need a running notebook: their picture is shown if the notebook saved one, otherwise a note.
+- Images from the internet in markdown cells are not loaded, so opening a notebook never contacts another site. Images attached to cells or produced by the code are shown.
+- LaTeX math is shown as written ($x^2$), not typeset.
+- PDF: with the Devvy engine running (desktop app or VS Code), a browser engine prints it with selectable text. Without it the pages are drawn on this device as pictures.
+- Notebook formats 4 and 3 are read. Files over 200 MB are not opened.
 
 ## Reconcile & Match
 
@@ -2018,6 +2092,31 @@ Input:
 | Detect numbers and booleans | On: 42, 3.5, true and null are written without quotes and get matching column types. Off: every column is text. On or off | On |
 | Empty cells become NULL | On or off | On |
 | Rows per INSERT | 1 writes a separate statement for each row. A higher number groups rows, which loads faster. Number, from 1 to 1000 | 1 |
+
+## SQL on Files
+
+Drop CSV, JSON, Parquet or Excel files and query them with SQL: each file becomes a table, joins across files work, and results go to a grid or a chart with export to CSV, JSON or Excel. DuckDB, on this computer or in the browser.
+
+Ask questions of data files with SQL, without importing them into a database. Each file you add becomes a table named after it, so SELECT * FROM sales reads sales.csv, and one query can join several files. It is the same DuckDB as Database Studio's file connections, in a screen made for files you drop.
+
+1. Add or drop files: CSV, TSV, JSON, JSON Lines, Parquet or Excel. Each one is listed on the left as a table with its columns and their types.
+2. The first time, Devvy asks to download DuckDB once (the size is shown).
+3. Write a query (DuckDB's SQL: GROUP BY ALL, QUALIFY, PIVOT, list functions and the rest) and press Run or Ctrl+Enter. Select part of the text to run only that.
+4. Results appear in a grid: click a heading to sort, click a cell to copy it, and Export for CSV, JSON or Excel. Chart plots the result.
+5. Click a table name to start a query for it; the X removes a table.
+
+Example:
+
+```
+in:  SELECT region, sum(units * unit_price) AS revenue FROM sales GROUP BY ALL ORDER BY revenue DESC
+out: Revenue per region, largest first
+```
+
+- Desktop app and VS Code: DuckDB runs on the engine and is downloaded once (16 to 25 MB depending on the computer), the same add-on Database Studio uses. For a .duckdb database file or files you want to keep as a saved connection, use Database Studio.
+- Web app: DuckDB runs in the browser with Python (about 22 MB the first time, kept by the browser). Your files never leave this device.
+- Excel: the first sheet is read by the page and handed to DuckDB as CSV.
+- A result shows up to the row limit chosen at the top (1,000 by default). Queries have a 5-minute time limit; Stop ends one at once.
+- The query text is kept between visits on this device; the files are not.
 
 ## Statistics
 

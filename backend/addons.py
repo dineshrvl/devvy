@@ -87,10 +87,11 @@ ADDONS: Dict[str, Dict[str, Any]] = {
 
 # whisper.cpp (MIT) through its Python binding pywhispercpp (MIT), for Auto captions and Auto clips.
 # cp313 wheels: the binding is a pybind11 module, built per Python version. numpy (BSD-3-Clause) is
-# what the binding takes audio in. No wheel for Intel Macs on cp313, so it is unavailable there.
+# what the binding takes audio in, and what pandas is built on. whisper.cpp has no wheel for Intel
+# Macs on cp313, so it is unavailable there (numpy itself has one, for pandas).
 ADDONS["numpy"] = {
     "title": "numpy", "version": "2.5.5", "module": "numpy", "licence": "BSD-3-Clause", "python": "3.13",
-    "purpose": "Number arrays, used by the speech-to-text engine.",
+    "purpose": "Number arrays, used by pandas and the speech-to-text engine.",
     "wheels": {
         "linux-x86_64": {"file": "numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", "size": 15713899,
                          "sha256": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4",
@@ -101,9 +102,15 @@ ADDONS["numpy"] = {
         "macos-arm64": {"file": "numpy-2.5.5-cp313-cp313-macosx_11_0_arm64.whl", "size": 10744599,
                         "sha256": "7e71ac4284c700afa654e2d15b1b174166710dca932f24045e5dc92001b5bda0",
                         "url": "/packages/d4/9a/01a332ebb0899ddb14d782f86ed66d080463e5387a8778029462d1902019/"},
+        "macos-x86_64": {"file": "numpy-2.5.5-cp313-cp313-macosx_10_13_x86_64.whl", "size": 14747053,
+                         "sha256": "228e3d90e967495d61ddc79dd64e95267aae3bcf1b1c516a6186429106a0b444",
+                         "url": "/packages/0f/fa/4ae71d860267f2f9eaf7640516f693acf61c9575d48157cdea459c0215aa/"},
         "windows-amd64": {"file": "numpy-2.5.5-cp313-cp313-win_amd64.whl", "size": 12573354,
                           "sha256": "e0608d1585557b68dcb6a70a41654f7536567960afad79d91752d2863b242b68",
                           "url": "/packages/45/74/bb9161943fb65caf24e4bb04c788f5c7815e6cb78ac595e7f46781033c82/"},
+        "windows-arm64": {"file": "numpy-2.5.5-cp313-cp313-win_arm64.whl", "size": 10528296,
+                          "sha256": "e0b87886bb45621d9279dad4ab9f2d154b5db0b019d378c107b8f71527b06a4a",
+                          "url": "/packages/ac/b0/792631d03588912e948c1249c03a78ca9af0c548670f8fd63ea014cbc14a/"},
     },
 }
 ADDONS["whispercpp"] = {
@@ -123,6 +130,60 @@ ADDONS["whispercpp"] = {
         "windows-amd64": {"file": "pywhispercpp-1.5.1-cp313-cp313-win_amd64.whl", "size": 1376108,
                           "sha256": "d1d31e95972416a089769db2c8db9661c639a1c8be4ecdd97f0712d9e8e77b08",
                           "url": "/packages/53/f8/8649f3d284c673f431fd8455ba86df039163f6c0e1d71b3de9e2ca57c861/"},
+    },
+}
+
+# pandas (BSD-3-Clause) and pyarrow (Apache-2.0), for DataFrame Studio (studio/dataframe_routes.py).
+# cp313 wheels (both are compiled per Python version). pandas needs numpy (above); python-dateutil,
+# six and tzdata, its other requirements, are already in the engine (requirements-engine.lock).
+# pyarrow reads and writes Parquet; it is asked for only when a Parquet file is opened or saved. It
+# has no Windows-on-Arm wheel for cp313, so Parquet is unavailable there (CSV, Excel and JSON work).
+# The server (requirements.txt) has pandas installed; the engine does not, and gets it from here.
+ADDONS["pandas"] = {
+    "title": "pandas", "version": "3.1.2", "module": "pandas", "licence": "BSD-3-Clause", "python": "3.13",
+    "requires": ["numpy"],
+    "purpose": "DataFrames for DataFrame Studio: load CSV, Excel and JSON files and run pandas code on them.",
+    "wheels": {
+        "linux-x86_64": {"file": "pandas-3.1.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", "size": 11989029,
+                        "sha256": "8b019b0f4875226840cd5ccaed037214f3498f11a28429b62e0d484686ca194f",
+                        "url": "/packages/74/7e/2bfa9e23353796bd3a2bae1056916de6bcf03eeef7f1dde9d01964d36f22/"},
+        "linux-aarch64": {"file": "pandas-3.1.2-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", "size": 11437841,
+                         "sha256": "e15d65b03cd50a3fbb8a5853f1464ab46a601c0268f3ea62bc50ef1a8e57b5b4",
+                         "url": "/packages/1a/b2/d39ef624f5f7391b907febfd2a929406f01b6db9c9c5ed2e637325a5fd44/"},
+        "macos-arm64": {"file": "pandas-3.1.2-cp313-cp313-macosx_11_0_arm64.whl", "size": 11193677,
+                       "sha256": "7993f966066ad8d33e0011bc13937205e1a679fde3dae97a2f46c712dffce375",
+                       "url": "/packages/f9/cc/1fa91d968ecf5a4f44b38dbbd1d1387138c60a0f1eee8b409c7d58999278/"},
+        "macos-x86_64": {"file": "pandas-3.1.2-cp313-cp313-macosx_10_13_x86_64.whl", "size": 11617739,
+                        "sha256": "4ffd517536ead91a84586d13e402b2b69407a6f33461e29a52d7b8a95d29fa9c",
+                        "url": "/packages/ed/a1/21c8015572410662079c4dad29ea3398e7b8d92a196229ab5770328bd344/"},
+        "windows-amd64": {"file": "pandas-3.1.2-cp313-cp313-win_amd64.whl", "size": 10667825,
+                         "sha256": "e76df95f47c5ea3b95267c0b7c155f0ee2837cdeb61d6404a593230ec3a20f3f",
+                         "url": "/packages/70/87/f27f8e3bc9d53e69f1cd8b9eba0914659b86af556f012f182e4ff4e7971a/"},
+        "windows-arm64": {"file": "pandas-3.1.2-cp313-cp313-win_arm64.whl", "size": 10112949,
+                         "sha256": "a3c26bee2650d283ac3ddca61a8f19c6c810bcff596b27af5bceac91b8faa555",
+                         "url": "/packages/87/f6/33144cd14719c2660daca86abb081549c9992a15e1e8fc966804f0294704/"},
+    },
+}
+ADDONS["pyarrow"] = {
+    "title": "pyarrow", "version": "26.0.1", "module": "pyarrow", "licence": "Apache-2.0", "python": "3.13",
+    "requires": ["pandas"],
+    "purpose": "Reads and writes Parquet files in DataFrame Studio.",
+    "wheels": {
+        "linux-x86_64": {"file": "pyarrow-26.0.1-cp313-cp313-manylinux_2_28_x86_64.whl", "size": 55038406,
+                        "sha256": "f71221bbc7707e3fad920d0478db9350791d4714ec445299ee0d56559fbc156c",
+                        "url": "/packages/96/54/33c2df56948d88a4d83a52999a4a81a4871b2de481ff25ccd6f5ccd2589a/"},
+        "linux-aarch64": {"file": "pyarrow-26.0.1-cp313-cp313-manylinux_2_28_aarch64.whl", "size": 51815955,
+                         "sha256": "a3a79661404ba3d41b7c9a45cb56113246a244b38cb1393fadae289bc66b91b4",
+                         "url": "/packages/31/02/d9462d1ae4e54c3964af38316a802b29c28970b7d375722ef190af736640/"},
+        "macos-arm64": {"file": "pyarrow-26.0.1-cp313-cp313-macosx_12_0_arm64.whl", "size": 37292947,
+                       "sha256": "4cb739ccb87292c673e1f69819b68432a73bb8bb456e8599641bba9183a8a1dd",
+                       "url": "/packages/15/b8/c31c51fbe7df901817d88c73eeec25079d0da5f7c7b67fc0bf071f6a2df5/"},
+        "macos-x86_64": {"file": "pyarrow-26.0.1-cp313-cp313-macosx_12_0_x86_64.whl", "size": 39767535,
+                        "sha256": "50b40aea92f43b2b6da3427548a5337741b4b93b92e8015a8a3eefc0e75acca2",
+                        "url": "/packages/fd/63/0c2559ae33ce59d2ca5ce74117676f8ff8da4cf102729a158ea46415eb50/"},
+        "windows-amd64": {"file": "pyarrow-26.0.1-cp313-cp313-win_amd64.whl", "size": 28989592,
+                         "sha256": "8196f36a2f4cb8d2d6ef3651941b80e5ccf125d7653657d99af5bb298e7a7026",
+                         "url": "/packages/c1/9e/b6c8afec2ffc06bbd00a88326826f9d66e4bbca752c0837ee8e2dbf2238f/"},
     },
 }
 

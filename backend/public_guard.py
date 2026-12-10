@@ -51,8 +51,9 @@ STATS_MAX_BYTES = 4096
 # (Database Studio, studio/db_routes.py: it connects to databases and keeps their passwords) and
 # addons (packages the engine downloads on first use, addons.py), net (ping, traceroute, DNS,
 # port and TLS checks from this computer, studio/net_routes.py) and toolhost (onboarded tools: it
-# starts programs and containers, studio/toolhost.py).
-NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net", "toolhost")
+# starts programs and containers, studio/toolhost.py) and dataframe (DataFrame Studio and SQL on
+# Files run Python on this computer, studio/dataframe_routes.py).
+NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net", "toolhost", "dataframe")
 # An organisation's tool catalog (catalog_server.py), served only when DEVVY_CATALOG_DIR is set:
 # reading is public (the catalog is signed), publishing needs the catalog's own token.
 CATALOG_PREFIX = "/api/catalog"
