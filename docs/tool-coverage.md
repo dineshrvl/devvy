@@ -78,6 +78,8 @@ Still open from those items:
 - Takt time, MTBF and MTTR.
 - 5 Whys, A3 and fishbone templates.
 
+Also built outside the list: **Convert Anything** (`convert-anything`), one screen that detects any dropped file or pasted text and converts it. Data formats convert any to any on the device: JSON, JSON5, JSONC, NDJSON, YAML, TOML, XML, INI, .env, .properties, HCL, plist, CSV, TSV, Excel, Markdown and HTML tables, MessagePack, CBOR, BSON, Avro, Parquet and Protobuf, plus SQL INSERT output. Documents, pictures, sound, video and archives go to the existing converter modes. Pairs such as `xml-to-json`, `parquet-to-csv` and `avro-to-json` are aliases of it. It serves the format-conversion jobs of Engineering and Data & Analytics; the counts above predate it.
+
 | # | Build | Serves | Eff | Reach | Pain | Score |
 |---:|---|---|:-:|:-:|:-:|---:|
 | 1 | **Anonymise columns** in CSV or Excel: salted hash, mask, fake, drop, date shift, generalise (ZIP3, age bands), small-cell suppression | Data, HR, Healthcare, Government | S | H | 3 | 9 |

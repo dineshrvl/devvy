@@ -66,7 +66,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   // ---- Data (on: CSV and JSON work runs on the device; the database client needs the engine) ----
   'database-studio': off('Database client: needs the engine and a database server'),
   'anonymise-columns': on(DATA), 'code-compare': on(DEV), 'csv-charts': on('Charts from a CSV'), 'csv-grid': on('View and edit a CSV'),
-  'csv-tools': on(DATA), 'data-compare': on(DATA), 'data-generator': on(DEV), 'json-aggregator': on(DEV),
+  'convert-anything': on('Convert files and pasted data on the device'), 'csv-tools': on(DATA), 'data-compare': on(DATA), 'data-generator': on(DEV), 'json-aggregator': on(DEV),
   'json-compare': on(DEV), 'json-convert': on(DEV), 'json-explorer': on('Format and browse JSON'), 'json-filter': on(DEV),
   'json-path-finder': on(DEV), 'json-tools': on('JSON format, validate and convert'),
   reconcile: on(DATA), 'smart-json-diff': on(DEV), 'sql-tools': on('Format SQL'),

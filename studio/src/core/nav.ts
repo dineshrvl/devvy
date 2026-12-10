@@ -41,9 +41,10 @@ interface Def extends Omit<Studio, 'sections'> { sections: Sec[] }
 const DEFS: Def[] = [
   // Hub first: conversions it names open here ("json to csv" → Converters › JSON from/to).
   { id: 'converters', name: 'Converters', category: 'data', also: ['utilities', 'developer'], icon: 'ArrowLeftRight', claims: true,
-    description: 'Convert between formats: JSON, CSV, Excel, YAML, documents, images, media, units, number bases and time zones.',
-    keywords: ['convert', 'converter', 'from', 'to'], tools: ['units'],
+    description: 'Convert between formats: any file in one place, or JSON, CSV, Excel, YAML, documents, images, media, units, number bases and time zones.',
+    keywords: ['convert', 'converter', 'from', 'to'], tools: ['units', 'convert-anything'],
     sections: [
+      ['anything', 'Any format', ['convert-anything']],
       ['json', 'JSON from/to', ['json-to-csv', 'csv-to-json', 'yaml-json', 'config-convert', 'json-to-xlsx', 'xlsx-to-json', 'json-to-sql', 'json-to-typescript']],
       ['csv', 'CSV & Excel', ['csv-delimiter-converter', 'csv-to-xlsx', 'xlsx-to-csv', 'excel-convert']],
       ['yaml', 'YAML & config', ['yaml-json', 'config-convert']],

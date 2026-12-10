@@ -76,6 +76,8 @@ export interface Entry {
   opt?: OptValues;
   /** Where the folded mode's own option ids are now: under this prefix (ToolAlias.prefix). */
   prefix?: string;
+  /** Only another name, not a tool of its own in counts (ToolAlias.nameOnly). */
+  nameOnly?: boolean;
 }
 
 /** Option values saved for a folded mode, under the ids its options have now (ToolAlias.prefix). */
@@ -115,7 +117,7 @@ function build() {
   }
   function addAlias(tool: Tool, a: ToolAlias) {
     const mode = a.mode ? tool.modes?.find((m) => m.id === a.mode) : undefined;
-    add({ slug: a.id, name: a.name, tool, alias: true, ...(mode ? { mode } : {}), ...(a.opt ? { opt: a.opt } : {}), ...(a.prefix ? { prefix: a.prefix } : {}),
+    add({ slug: a.id, name: a.name, tool, alias: true, ...(mode ? { mode } : {}), ...(a.opt ? { opt: a.opt } : {}), ...(a.prefix ? { prefix: a.prefix } : {}), ...(a.nameOnly ? { nameOnly: true } : {}),
       haystack: [a.name, a.id.replace(/-/g, ' '), ...(a.keywords ?? []), tool.name].join(' ').toLowerCase() });
   }
 }

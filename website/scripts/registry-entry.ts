@@ -47,7 +47,8 @@ export function websiteTools() {
     toolName: e.tool.name,
     category: e.tool.category,
     description: e.mode?.description ?? e.tool.description,
-    kind: e.mode ? 'mode' : e.slug === e.tool.id ? 'screen' : 'alias',
+    // A name only (xml-to-json opens Convert anything with From and To set) is not a tool of its own, though it opens a mode.
+    kind: e.nameOnly ? 'alias' : e.mode ? 'mode' : e.slug === e.tool.id ? 'screen' : 'alias',
     needsBackend: e.mode ? e.mode.runsOn === 'backend' || !!e.tool.needsBackend : !!e.tool.needsBackend,
     desktopOnly: desktopOnly(e.tool),
     // The same rule as the app's help and file drop (studio/src/core/locality.ts): a mode's own flag decides for it.

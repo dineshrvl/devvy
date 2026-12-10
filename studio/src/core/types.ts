@@ -119,6 +119,11 @@ export interface ToolAlias {
   id: string; name: string; keywords?: string[]; mode?: string; opt?: OptValues;
   /** The folded mode's own options are this mode's options with this prefix: a value saved as `radius` is read as `blur_radius`. */
   prefix?: string;
+  /**
+   * Only a name for search and a website page, never counted as a tool, even with `mode` set (the format pairs
+   * of Convert anything, such as xml-to-json). Ids of folded modes leave it unset: they were tools of their own.
+   */
+  nameOnly?: boolean;
 }
 
 export interface ToolViewProps {

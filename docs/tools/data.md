@@ -1,9 +1,10 @@
 # Data
 
-20 screens, 85 tools. [Back to the index](README.md)
+21 screens, 143 tools. [Back to the index](README.md)
 
 - [Anonymise Columns](#anonymise-columns)
 - [Code Compare](#code-compare)
+- [Convert Anything](#convert-anything)
 - [CSV Chart](#csv-chart)
 - [CSV Studio](#csv-studio)
 - [CSV Tools](#csv-tools)
@@ -94,6 +95,82 @@ Shows the differences between two pieces of text or code, line by line. It can a
 - A file that exists on only one side is shown as added or removed. The file list of a very large repository can be incomplete; type the path instead.
 - Files over 5 MB are not opened, whether chosen with Open or dropped. In Git mode, a file over 3 MB is not fetched. The language for colouring is detected from the file name or content and can be set by hand.
 - The two sides are remembered with the tab only when together they are under 300,000 characters.
+
+## Convert Anything
+
+Drop any file or paste text: its format is detected and it converts to any format it can become. Data formats (JSON, YAML, TOML, XML, CSV, Excel, Parquet, Avro, MessagePack, CBOR, BSON, Protobuf and more) convert here, any to any; documents, pictures, sound, video and archives go through the screen that converts them.
+
+Search name: `convert-anything` · runs on the device · updates as you type
+
+One screen for converting files and text. Drop a file (or several) or paste text: the format is detected from the extension and the content, and it converts to the format you choose. The result says what was detected and lists every format the input can become.
+
+1. Drop one or more files, or paste text in the box.
+2. Check "Detected format" in the result. If it is wrong, choose the right one under "From".
+3. Choose the target under "To". If the input cannot become it, the result lists the formats it can become.
+4. Copy or download the result. Several files come back as one ZIP, with a report of what happened to each.
+
+Example:
+
+```
+in:  id,name,address.city
+1,Ada,London
+out: [
+  {
+    "id": 1,
+    "name": "Ada",
+    "address": {
+      "city": "London"
+    }
+  }
+]
+```
+
+CSV to JSON: the dotted column becomes a nested object.
+
+- Data formats convert here, any to any: JSON, JSON5, JSONC, JSON Lines (NDJSON), YAML (several documents too), TOML, XML, INI, .env, .properties, HCL, plist (XML and binary), CSV, TSV, Excel, Markdown tables, HTML tables, MessagePack, CBOR, BSON, Avro, Parquet and Protocol Buffers; SQL INSERT statements are written only.
+- Documents (Word, PowerPoint, PDF, Markdown, HTML, text), pictures, sound and video are converted by the screen that converts them (Word Convert, PDF Convert, Image Converter, Audio Editor, Video Tools and so on), with the same results. A target that needs the engine says so in the list.
+- Archives (ZIP, TAR, TAR.GZ, 7z, RAR and the others the Archives screen opens) can be repacked as ZIP, TAR or TAR.GZ.
+- Documents and tables meet in records: a table is a list of records, one per row; a column named address.city becomes city inside address, and nested objects written to a table become dotted columns. Lists inside records are written to a table as JSON text.
+- XML: attributes are keys with the prefix (default @), element text next to attributes is under #text, and a repeated element becomes a list. Choose "XML elements as lists: Always" for the same shape whatever the count.
+- Binary values (bytes) are Base64 text in the text formats; 64-bit integers stay exact in the binary formats and become text in JSON when they are too large for a JavaScript number. Dates are ISO 8601 text in formats without a date type.
+- Protocol Buffers needs the .proto text and the message type: choose Protocol Buffers under From or To to fill them in.
+- Parquet is read when uncompressed or Snappy-compressed, and written with Snappy. Avro reads null, deflate and snappy containers and writes null or deflate, with the schema worked out from the data.
+- Comments in YAML, TOML, INI, JSONC and HCL are not carried over.
+- Everything runs on this device. The libraries for each format load only when that format is used.
+
+Input:
+
+- Files: one or more files. Drop, browse or paste.
+- Or paste text: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| From | Detect looks at the file extension and the content. The result says what was found; choose here when it is wrong. One of: Detect, JSON, JSON5, JSON with comments (JSONC), JSON Lines / NDJSON, YAML, TOML, XML, INI, .env, Java .properties, HCL (Terraform), Property list (plist), CSV, TSV, Excel workbook, Markdown table, HTML table, MessagePack, CBOR, BSON, Avro container file, Parquet, Protocol Buffers (binary), Word document, PowerPoint deck, PDF, Markdown document, HTML page, Plain text, Picture, Audio, Video, Archive | Detect |
+| To | If the input cannot become this format, the result lists what it can become. One of: JSON, JSON5, JSON with comments (JSONC), JSON Lines / NDJSON, YAML, TOML, XML, INI, .env, Java .properties, HCL (Terraform), Property list (plist), CSV, TSV, Excel workbook, Markdown table, HTML table, SQL INSERT statements, MessagePack, CBOR, BSON, Avro container file, Parquet, Protocol Buffers (binary), PDF, Word document (.docx), PowerPoint deck (.pptx), HTML page, Markdown document, Plain text, PNG picture, JPEG picture, WEBP picture, AVIF picture, JPEG XL picture, GIF picture, TIFF picture, BMP picture, ICO picture, MP3 audio, WAV audio, M4A audio, OPUS audio, OGG audio, FLAC audio, MP4 video, MKV video, MOV video, WEBM video, ZIP archive, TAR archive, TAR.GZ archive | JSON |
+| Read numbers and true/false in text | CSV, TSV, tables, INI, .env, .properties and XML hold only text. On, 42 and true become a number and a boolean; values with leading zeros stay text. On or off | On |
+| First row holds column names | For CSV, TSV and Excel, read and written. On or off | On |
+| CSV separator in the input | One of: Detect, Comma ,, Semicolon ;, Pipe \| | Detect |
+| Sheet | For an Excel input: the sheet name or its number, counting from 1. Text. Accepts {{variables}}. |  |
+| Table number | For Markdown and HTML with several tables. Number, from 1 | 1 |
+| Nest dotted column names | From a table to a document: the column address.city becomes "city" inside "address". Nested data written to a table is flattened the same way. On or off | On |
+| Indentation | One of: 2 spaces, 4 spaces, Tab, Compact (JSON, XML) | 2 spaces |
+| CSV separator | One of: Comma ,, Semicolon ;, Pipe \| | Comma , |
+| Quote every value | On or off | Off |
+| YAML style | One of: Block (one value per line), Block, short lists and maps inline, Flow ({ } and [ ] everywhere) | Block (one value per line) |
+| A list as separate documents (---) | On or off | Off |
+| XML attribute prefix | Keys that start with this are attributes: {"@id": 1} is id="1". Text. Accepts {{variables}}. | @ |
+| XML text key | The key for an element's text when it also has attributes or children. Text. Accepts {{variables}}. | #text |
+| XML elements as lists | One of: Only when repeated, Always (same shape every time) | Only when repeated |
+| XML root element | Used when the data has no single top-level key to be the root. Text. Accepts {{variables}}. | root |
+| Name for list items | The element (XML) or key (TOML, INI, HCL) that items of a top-level list go under. Text. Accepts {{variables}}. | item |
+| SQL table name | Text. Accepts {{variables}}. | data |
+| SQL dialect | One of: PostgreSQL, MySQL / MariaDB, SQLite, SQL Server | PostgreSQL |
+| Include CREATE TABLE | On or off | On |
+| Avro compression | One of: Deflate, None | Deflate |
+| Proto definition | The .proto text that describes the message. Imports of other files are not followed; google/protobuf well-known types are built in. Text. Accepts {{variables}}. |  |
+| Message type | Its name, with or without the package. Text. Accepts {{variables}}. |  |
+
+Also found by searching for: XML to JSON (`xml-to-json`), JSON to XML (`json-to-xml`), XML to YAML (`xml-to-yaml`), YAML to XML (`yaml-to-xml`), XML to CSV (`xml-to-csv`), CSV to XML (`csv-to-xml`), TOML to YAML (`toml-to-yaml`), YAML to TOML (`yaml-to-toml`), TOML to JSON (`toml-to-json`), JSON to TOML (`json-to-toml`), CSV to YAML (`csv-to-yaml`), YAML to CSV (`yaml-to-csv`), JSON to Parquet (`json-to-parquet`), Parquet to JSON (`parquet-to-json`), CSV to Parquet (`csv-to-parquet`), Parquet to CSV (`parquet-to-csv`), Parquet to Excel (`parquet-to-xlsx`), Excel to Parquet (`xlsx-to-parquet`), NDJSON to CSV (`ndjson-to-csv`), CSV to NDJSON (`csv-to-ndjson`), NDJSON to JSON (`ndjson-to-json`), JSON to NDJSON (`json-to-ndjson`), MessagePack to JSON (`msgpack-to-json`), JSON to MessagePack (`json-to-msgpack`), CBOR to JSON (`cbor-to-json`), JSON to CBOR (`json-to-cbor`), BSON to JSON (`bson-to-json`), JSON to BSON (`json-to-bson`), Avro to JSON (`avro-to-json`), JSON to Avro (`json-to-avro`), Avro to CSV (`avro-to-csv`), CSV to Avro (`csv-to-avro`), plist to JSON (`plist-to-json`), JSON to plist (`json-to-plist`), HCL to JSON (`hcl-to-json`), JSON to HCL (`json-to-hcl`), HCL to YAML (`hcl-to-yaml`), Protobuf to JSON (`protobuf-to-json`), JSON to Protobuf (`json-to-protobuf`), Markdown table to CSV (`markdown-table-to-csv`), CSV to Markdown table (`csv-to-markdown-table`), Markdown table to JSON (`markdown-table-to-json`), JSON to Markdown table (`json-to-markdown-table`), HTML table to CSV (`html-table-to-csv`), CSV to HTML table (`csv-to-html-table`), HTML table to JSON (`html-table-to-json`), JSON5 to JSON (`json5-to-json`), JSON to JSON5 (`json-to-json5`), JSONC to JSON (`jsonc-to-json`), TSV to JSON (`tsv-to-json`), JSON to TSV (`json-to-tsv`), INI to YAML (`ini-to-yaml`), .env to YAML (`env-to-yaml`), Properties to YAML (`properties-to-yaml`), Excel to YAML (`xlsx-to-yaml`), YAML to Excel (`yaml-to-xlsx`), XML to Excel (`xml-to-xlsx`).
 
 ## CSV Chart
 
