@@ -36,7 +36,9 @@ xcode-select -p >/dev/null 2>&1 || { echo "Installing the Xcode Command Line Too
 command -v brew >/dev/null || { echo "Homebrew is needed: https://brew.sh (one command), then run this again."; exit 1; }
 
 say "Tools"
-command -v python3.13 >/dev/null || brew install python@3.13
+# The engine is built on a standalone Python from uv, not Homebrew's: Homebrew's Python links
+# Homebrew libraries (libintl) that users' Macs do not have, and the engine then fails to start.
+command -v uv >/dev/null || brew install uv
 command -v node >/dev/null || brew install node@22
 # pikepdf (PDF tools) ships wheels only for recent macOS; on older versions pip builds it from
 # source, which needs the qpdf library and its headers.
@@ -50,17 +52,22 @@ if [ "$ENGINE_ONLY" = 0 ] && ! command -v cargo >/dev/null; then
   . "$HOME/.cargo/env"
 fi
 ARCH=$(uname -m); [ "$ARCH" = arm64 ] && PLAT=macos-arm64 DMG=aarch64 || PLAT=macos-x64 DMG=x64
-VERSION=$(python3.13 -c "import json;print(json.load(open('studio/src-tauri/tauri.conf.json'))['version'])")
+VERSION=$(python3 -c "import json;print(json.load(open('studio/src-tauri/tauri.conf.json'))['version'])")
 mkdir -p out
 
 say "Engine ($PLAT)"
 cd backend
-python3.13 -m venv .venv-build
+rm -rf .venv-build
+uv venv --seed --python 3.13 --python-preference only-managed .venv-build
 . .venv-build/bin/activate
+python -c "import sys; print('Python', sys.version.split()[0], sys.prefix)"
 pip install -q --upgrade pip
 pip install -q -r requirements-engine.lock
 rm -rf dist build
 pyinstaller engine.spec --noconfirm
+# Nothing in the engine may link Homebrew: it would start here and fail on users' Macs.
+bad=$(find dist/devvy-engine -type f \( -name '*.dylib' -o -name '*.so' -o -perm -u+x \) -exec otool -L {} + 2>/dev/null | grep -E '/opt/homebrew|/usr/local/(opt|Cellar)' || true)
+[ -z "$bad" ] || { echo "The engine links Homebrew libraries:"; echo "$bad"; exit 1; }
 python scripts/engine_smoke.py dist/devvy-engine/devvy-engine
 deactivate
 # The workflow runner for scheduled workflows sits next to the engine (docs/workflows-scheduling.md).
