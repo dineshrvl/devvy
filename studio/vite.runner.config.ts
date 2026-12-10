@@ -5,6 +5,8 @@ import headless from './vite.headless.config';
 // it runs with `node runner.mjs` and no node_modules. Same plugins as the headless core (no React
 // screens, static JSON for css-tree). Used by scheduled workflows, the remote runner image and
 // exported GitHub Actions or crontab jobs (docs/workflows-scheduling.md).
+// Set here, not as `NODE_ENV=production vite build` in package.json: that form fails on Windows (cmd).
+process.env.NODE_ENV = 'production';
 const base = headless as Record<string, any>;
 
 export default defineConfig({
