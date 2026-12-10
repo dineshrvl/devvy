@@ -57,10 +57,18 @@ class UnsafeDestination(HTTPException):
 # ---------------------------------------------------------------------------------------- policy
 
 def restricted(scope: Optional[dict] = None) -> bool:
-    """Whether this caller is limited to public addresses (public server, or a paired website)."""
-    if os.environ.get("DEVVY_PUBLIC") == "1":
+    """Whether this caller is limited to checked addresses (public server, a paired website, or anyone
+    on a company server, where `company_private_ok` decides about the company's own network)."""
+    if os.environ.get("DEVVY_PUBLIC") == "1" or os.environ.get("DEVVY_COMPANY_SERVER") == "1":
         return True
     return bool(scope) and scope.get("devvy_auth") == "pair"
+
+
+def company_private_ok() -> bool:
+    """A company server may reach the company's private network (its internal services are what its
+    tools are for) unless DEVVY_COMPANY_PRIVATE_NETWORK=0; never loopback (the server itself and the
+    tool services it started), link-local (cloud metadata), multicast or unspecified addresses."""
+    return os.environ.get("DEVVY_COMPANY_SERVER") == "1" and os.environ.get("DEVVY_COMPANY_PRIVATE_NETWORK", "1") != "0"
 
 
 def _embedded_v4(ip: ipaddress.IPv6Address) -> Optional[ipaddress.IPv4Address]:
@@ -85,6 +93,9 @@ def blocked_ip(addr: Any) -> bool:
             return blocked_ip(inner)
     if ip in _METADATA:
         return True
+    if (company_private_ok() and ip.is_private and not (ip.is_loopback or ip.is_link_local or ip.is_multicast
+                                                      or ip.is_unspecified or ip.is_reserved)):
+        return False
     return (not ip.is_global or ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_multicast
             or ip.is_unspecified or ip.is_reserved)
 

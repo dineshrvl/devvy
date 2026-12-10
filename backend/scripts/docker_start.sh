@@ -10,4 +10,10 @@ if [ -z "${DEVVY_PUBLIC+set}" ]; then
   exit 64
 fi
 mkdir -p "$HOME" "$TMPDIR" "$U2NET_HOME"
+if [ "${DEVVY_COMPANY_SERVER:-}" = "1" ]; then
+  # Company server: the real peer address must reach the app, because the reverse-proxy sign-in
+  # header is believed only from DEVVY_COMPANY_TRUSTED_PROXIES (company/guard.py reads
+  # X-Forwarded-For itself, from those addresses only). So uvicorn must not rewrite it.
+  exec uvicorn server:app --host 0.0.0.0 --port 8000 --workers 1 --no-proxy-headers --timeout-keep-alive 75
+fi
 exec uvicorn server:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 75

@@ -232,11 +232,18 @@ import engine_guard
 if engine_guard.enabled():
     app.add_middleware(engine_guard.EngineGuard)
 
+# Company server (DEVVY_COMPANY_SERVER=1): sign-in, roles, per-user data; see company/__init__.py and
+# docs/guide/company-server.md. company.install() refuses to start without sign-in configured.
+import company
+_company = company.install(app, api_router) if company.enabled() else None
+
 # Local mocks being called have their own CORS setting (engine_guard.MockAwareCORS).
+# A company server allows only its own origin (cookies) and the desktop app and VS Code (bearer tokens).
 app.add_middleware(
     engine_guard.MockAwareCORS,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=_company.cfg.origins() if _company else os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origin_regex=company.config.CLIENT_ORIGIN_REGEX if _company else None,
     allow_methods=["*"],
     allow_headers=["*"],
 )
