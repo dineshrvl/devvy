@@ -14,6 +14,6 @@ export default defineTool({
       'Inside the Devvy VS Code extension only the default server can be reached; the Devvy Net Perf extension tests any server.',
     ],
   },
-  view: () => import('./_SpeedTestView'),
+  view: () => import('./_SpeedView'),
   aliases: [{ id: 'bufferbloat-test', name: 'Bufferbloat test', nameOnly: true, keywords: ['latency under load', 'loaded latency'] }],
 });

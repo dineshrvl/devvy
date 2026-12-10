@@ -147,7 +147,7 @@ async function timedPing(t: SpeedTransport, timeoutMs: number, signal: AbortSign
 }
 
 /** Run the whole test. Throws only when cancelled or when no byte could be moved at all. */
-export async function runSpeedTest(t: SpeedTransport, cfgIn: Partial<SpeedConfig>, onProgress: (p: Progress) => void, signal: AbortSignal, server = '', clock: Clock = realClock): Promise<SpeedResult> {
+export async function measureSpeed(t: SpeedTransport, cfgIn: Partial<SpeedConfig>, onProgress: (p: Progress) => void, signal: AbortSignal, server = '', clock: Clock = realClock): Promise<SpeedResult> {
   const cfg = { ...DEFAULT_CONFIG, ...cfgIn };
   const t0 = clock.now();
   const pings: PingSample[] = [];

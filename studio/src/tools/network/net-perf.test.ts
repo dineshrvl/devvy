@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { buildCurlCommand, curlArgs, LINE_TEMPLATE, parseCurlOutput, phasesOf, statsOf, summarize, urlList, waterfallSvg } from './_curlTiming';
-import { bloatGrade, downUrl, gaugePos, gaugeSvg, historyCsv, latencyStats, runSpeedTest, serverTimingMs, speedChartSvg, summaryText, throughput, type SpeedTransport } from './_speed';
+import { bloatGrade, downUrl, gaugePos, gaugeSvg, historyCsv, latencyStats, measureSpeed, serverTimingMs, speedChartSvg, summaryText, throughput, type SpeedTransport } from './_speed';
 import { timingOutput } from './_httpTimingRun';
 import { findEntry } from '~/core/registry';
 
@@ -225,7 +225,7 @@ describe('speed test arithmetic', () => {
   it('runs the whole test over fake streams and gets the link\'s speed, latency and bufferbloat', async () => {
     const link = fakeLink(80, 15, 40);
     const phases = new Set<string>();
-    const r = await runSpeedTest(link, { durationMs: 1500, streams: 3, pings: 4, sampleMs: 20, warmup: 0.3, maxChunk: 400_000 }, (p) => phases.add(p.phase), new AbortController().signal, 'fake');
+    const r = await measureSpeed(link, { durationMs: 1500, streams: 3, pings: 4, sampleMs: 20, warmup: 0.3, maxChunk: 400_000 }, (p) => phases.add(p.phase), new AbortController().signal, 'fake');
     expect([...phases]).toEqual(['latency', 'download', 'upload', 'done']);
     expect(r.downloadMbps).toBeGreaterThan(60);
     expect(r.downloadMbps).toBeLessThan(100);
@@ -243,17 +243,17 @@ describe('speed test arithmetic', () => {
   }, 15_000);
 
   it('counts failed small requests, skips upload when asked, and can be stopped', async () => {
-    const r = await runSpeedTest(fakeLink(20, 5, 0, 3), { durationMs: 600, streams: 2, pings: 9, sampleMs: 20, skipUpload: true }, () => undefined, new AbortController().signal);
+    const r = await measureSpeed(fakeLink(20, 5, 0, 3), { durationMs: 600, streams: 2, pings: 9, sampleMs: 20, skipUpload: true }, () => undefined, new AbortController().signal);
     expect(r.idle.lost).toBeGreaterThanOrEqual(3);
     expect(r.lossPct).toBeGreaterThan(0);
     expect(r.uploadMbps).toBeNaN();
     const ac = new AbortController();
     setTimeout(() => ac.abort(), 150);
-    await expect(runSpeedTest(fakeLink(20, 5), { durationMs: 5000, pings: 3, sampleMs: 20 }, () => undefined, ac.signal)).rejects.toThrow(/stopped/);
+    await expect(measureSpeed(fakeLink(20, 5), { durationMs: 5000, pings: 3, sampleMs: 20 }, () => undefined, ac.signal)).rejects.toThrow(/stopped/);
   }, 15_000);
 
   it('says so when the server sends nothing', async () => {
     const dead: SpeedTransport = { download: async () => { throw new Error('CORS'); }, upload: async () => { throw new Error('CORS'); }, ping: async () => 5 };
-    await expect(runSpeedTest(dead, { durationMs: 400, pings: 1, sampleMs: 20 }, () => undefined, new AbortController().signal)).rejects.toThrow(/No data could be downloaded/);
+    await expect(measureSpeed(dead, { durationMs: 400, pings: 1, sampleMs: 20 }, () => undefined, new AbortController().signal)).rejects.toThrow(/No data could be downloaded/);
   });
 });

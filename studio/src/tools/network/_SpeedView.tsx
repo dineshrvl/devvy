@@ -6,13 +6,13 @@ import { askConfirm } from '~/components/ask';
 import { PaneHead } from '~/workbench/Workbench';
 import { copyText, download, downloadText } from '~/lib/util';
 import {
-  bloatGrade, CLOUDFLARE, compact, drawSummary, fmtMbps, gaugeSvg, historyCsv, runSpeedTest, SELF_HOST_NODE, speedChartSvg, summaryText,
+  bloatGrade, CLOUDFLARE, compact, drawSummary, fmtMbps, gaugeSvg, historyCsv, measureSpeed, SELF_HOST_NODE, speedChartSvg, summaryText,
   type Progress, type SpeedResult, type SpeedServer,
 } from './_speed';
 import { browserTransport } from './_speedBrowser';
 
-const HISTORY = 'devvy.speedTest.history';
-const SETTINGS = 'devvy.speedTest.settings';
+const HISTORY = 'devvy.speed.history';
+const SETTINGS = 'devvy.speed.settings';
 interface Settings { server: 'cloudflare' | 'custom'; down: string; up: string; streams: string; seconds: string; upload: boolean }
 const DEFAULTS: Settings = { server: 'cloudflare', down: 'http://localhost:8080/down?bytes={bytes}', up: 'http://localhost:8080/up', streams: '6', seconds: '10', upload: true };
 
@@ -37,7 +37,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   </div>;
 }
 
-export default function SpeedTestView(_: ToolViewProps) {
+export default function SpeedView(_: ToolViewProps) {
   const [s, setS] = useState<Settings>(() => ({ ...DEFAULTS, ...load<Partial<Settings>>(SETTINGS, {}) }));
   const [history, setHistory] = useState<SpeedResult[]>(() => load<SpeedResult[]>(HISTORY, []));
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -57,7 +57,7 @@ export default function SpeedTestView(_: ToolViewProps) {
     setError(''); setResult(null);
     setProgress({ phase: 'latency', done: 0, down: [], up: [], pings: [] });
     try {
-      const r = await runSpeedTest(browserTransport(server), { streams: Number(s.streams) || 6, durationMs: (Number(s.seconds) || 10) * 1000, skipUpload: !s.upload },
+      const r = await measureSpeed(browserTransport(server), { streams: Number(s.streams) || 6, durationMs: (Number(s.seconds) || 10) * 1000, skipUpload: !s.upload },
         (p) => setProgress({ ...p, down: [...p.down], up: [...p.up], pings: [...p.pings] }), ac.signal, server.label);
       setResult(r);
       const next = [compact(r), ...history].slice(0, 100);

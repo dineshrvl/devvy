@@ -21,7 +21,7 @@ const fake: SpeedTransport = {
 vi.mock('./_speedBrowser', () => ({ browserTransport: () => fake }));
 vi.mock('./_speed', async (importOriginal) => {
   const real = await importOriginal<typeof import('./_speed')>();
-  return { ...real, runSpeedTest: (t: SpeedTransport, cfg: object, ...rest: [never, never, never]) => real.runSpeedTest(t, { ...cfg, durationMs: 300, pings: 2, sampleMs: 20 }, ...rest) };
+  return { ...real, measureSpeed: (t: SpeedTransport, cfg: object, ...rest: [never, never, never]) => real.measureSpeed(t, { ...cfg, durationMs: 300, pings: 2, sampleMs: 20 }, ...rest) };
 });
 
 let root: Root | null = null, host: HTMLDivElement;
@@ -41,7 +41,7 @@ it('runs a test, shows the result and keeps it in this browser\'s history', asyn
   expect(host.textContent).toContain('Test again');
   expect(host.textContent).toMatch(/Download[\d.]+ Mbit\/s/);
   expect(host.textContent).toContain('Latency (idle)12 ms');
-  const saved = JSON.parse(localStorage.getItem('devvy.speedTest.history')!);
+  const saved = JSON.parse(localStorage.getItem('devvy.speed.history')!);
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ server: 'Cloudflare (speed.cloudflare.com)', down: [], up: [] });
   expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
