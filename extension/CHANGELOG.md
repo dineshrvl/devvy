@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Convert anything**: one screen that converts data, documents, images, audio, video and archives between formats, any to any where possible.
+- **Data science**: DataFrame Studio (pandas), SQL on Files (DuckDB), Data Profiler and Notebook Viewer (also under Open With for .ipynb). pandas, pyarrow and DuckDB install on first use.
+- **Tool list clean-up**: duplicate tools merged, presets folded into their screen, a few novelty modes removed; every old id still opens. About 190 tools and 640 modes.
+
 - **My team**: set `devvy.myTeam` (and optionally `devvy.myIndustry`), or run **Devvy: Choose My Team…**, and a pinned "For <team>" section with that team's starter tools tops the Tools view. The Devvy app in its tabs shows the same section and keeps the same choice, both ways. Both settings, and `devvy.tools.groupBy`, go with Export / Import.
 - A **Get started with Devvy Studio** walkthrough opens once after installing (**Devvy: Get Started** any time). After an update, one small message says what changed (**Devvy: What's New**, `devvy.showWhatsNew`). After a few days of use, Devvy asks once whether you would rate it (`devvy.askForRating`).
 

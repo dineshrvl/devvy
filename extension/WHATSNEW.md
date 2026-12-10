@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-10.1 — Convert anything, data science tools, and a cleaner tool list
+
+- **Convert anything.** Drop a file or paste data and pick what it should become: JSON, YAML, TOML, XML, CSV, Excel, Parquet, Avro, MessagePack, Protobuf and more, any to any. Word, PDF, PowerPoint, images, audio, video and archives go through the existing converters. Drop many files to get a ZIP back.
+- **Data science.** **DataFrame Studio** runs pandas on your CSV, Excel, JSON or Parquet file, with one-click group by, pivot, merge and clean-up that write the code for you. **SQL on Files** queries files with DuckDB. **Data Profiler** shows types, gaps, statistics and correlations and saves an HTML report. **Notebook Viewer** opens .ipynb files.
+- **Installed only when you need them.** pandas, pyarrow and DuckDB download the first time a tool asks, after you agree, so the install stays small.
+- **A cleaner tool list.** Duplicates are merged and preset-only entries are folded into one screen (for example, Case Converter is now one screen). Old names still find the same tool, and saved tabs, favourites and workflows keep working.
+- **Fixes.** The résumé builder's "replace with example" and "clear" questions now show inside the app, so they work in VS Code.
+
 ## 2026-12-09.9 — Run tools in bulk from a spreadsheet or a folder
 
 - **Run in bulk.** Tools marked **Bulk** have a **Run in bulk** tab: add a CSV, Excel or ODS sheet (or paste a list) and the tool runs once per row, or add many files or a folder and it runs once per file.
