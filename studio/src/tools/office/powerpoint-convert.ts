@@ -128,8 +128,19 @@ const BUILD_OPTIONS = [
 
 export default defineTool({
   id: 'powerpoint-convert', name: 'PowerPoint Convert', category: 'office', icon: 'Presentation',
-  description: 'Convert PowerPoint decks to images, PDF, text, Markdown and speaker notes, and build decks from Markdown, outlines, pictures and PDFs.',
-  keywords: ['pptx', 'powerpoint', 'slides', 'deck', 'presentation', 'convert', 'keynote'],
+  description: 'Convert PowerPoint decks to images, PDF, video, GIF, text, Markdown and speaker notes, and build decks from Markdown, outlines, pictures and PDFs. Also converts older .ppt, OpenDocument (.odp) and Keynote presentations.',
+  keywords: ['pptx', 'powerpoint', 'slides', 'deck', 'presentation', 'convert', 'keynote', 'odp', 'ppt', 'mp4', 'video', 'gif'],
+  aliases: ([
+    ['pptx-to-mp4', 'PowerPoint to MP4', 'pptx-to-video', { format: 'mp4' }, ['pptx to video', 'slides to video', 'ppt to mp4']],
+    ['pptx-to-gif', 'PowerPoint to GIF', 'pptx-to-video', { format: 'gif' }, ['slides to gif', 'animated gif']],
+    ['ppt-to-pptx', 'PPT to PPTX', 'presentation-convert', { to: 'pptx' }, ['old powerpoint', 'powerpoint 97']],
+    ['ppt-to-pdf', 'PPT to PDF', 'presentation-convert', { to: 'pdf' }, []],
+    ['odp-to-pptx', 'ODP to PowerPoint', 'presentation-convert', { to: 'pptx' }, ['impress', 'opendocument presentation']],
+    ['odp-to-pdf', 'ODP to PDF', 'presentation-convert', { to: 'pdf' }, []],
+    ['odp-to-png', 'ODP to PNG', 'presentation-convert', { to: 'png' }, ['odp to images']],
+    ['pptx-to-odp', 'PowerPoint to ODP', 'presentation-convert', { to: 'odp' }, ['pptx to impress']],
+    ['keynote-to-pptx', 'Keynote to PowerPoint', 'presentation-convert', { to: 'pptx' }, ['key to pptx']],
+  ] as [string, string, string, Record<string, string>, string[]][]).map(([id, name, mode, opt, keywords]) => ({ id, name, mode, opt, nameOnly: true, keywords: [name.toLowerCase(), ...keywords] })),
   modes: [
     { id: 'pptx-to-images', name: 'PowerPoint to images', live: false, description: 'Save each slide as a PNG or JPG picture.', keywords: ['pptx to png', 'pptx to jpg', 'slides to images', 'export slides'],
       inputs: [PPTX_IN],
@@ -171,6 +182,49 @@ export default defineTool({
       keywords: ['pptx to pdf', 'slides to pdf', 'handout', ...(pptxToPdfMode.keywords ?? [])],
       help: { ...pptxToPdfMode.help, notes: [...(pptxToPdfMode.help?.notes ?? []),
         'Animations and transitions do not exist in a PDF; each slide appears in its final state. Hidden slides are included.'] } },
+
+    { id: 'pptx-to-video', name: 'PowerPoint to video or GIF', live: false, usesBackendWhenAvailable: true,
+      description: 'Turn a deck into an MP4 video or an animated GIF, one slide after another, with the slide timings from the deck or your own.',
+      keywords: ['pptx to mp4', 'pptx to video', 'pptx to gif', 'slides to video', 'slideshow video', 'presentation video', 'export video'],
+      inputs: [{ ...PPTX_IN, accept: '.pptx,.pptm,.ppsx,application/vnd.openxmlformats-officedocument.presentationml.presentation' }],
+      options: [
+        { id: 'format', label: 'Format', kind: 'select', default: 'mp4', choices: [{ value: 'mp4', label: 'MP4 video (H.264)' }, { value: 'gif', label: 'Animated GIF' }] },
+        { id: 'timing', label: 'Slide times', kind: 'select', default: 'deck', choices: [{ value: 'deck', label: 'From the deck ("advance after"), else the time below' }, { value: 'fixed', label: 'The same for every slide' }, { value: 'list', label: 'A list of times' }] },
+        { id: 'seconds', label: 'Seconds per slide', kind: 'number', default: 5, min: 0.2, max: 600, step: 0.5, unit: 's', showIf: (o) => o.timing !== 'list' },
+        { id: 'list', label: 'Times', kind: 'text', default: '', placeholder: '5, 3, 8', help: 'Seconds for each slide in order, separated by commas. Slides after the end of the list use the last time.', showIf: (o) => o.timing === 'list' },
+        { id: 'width', label: 'Width', kind: 'number', default: 1280, min: 160, max: 3840, step: 10, unit: 'px', help: 'The height follows from the slide shape. GIFs are best at 800 px or less.' },
+        { id: 'fps', label: 'Frames per second', kind: 'number', default: 30, min: 1, max: 60, showIf: (o) => o.format !== 'gif' },
+        { id: 'loop', label: 'Loop forever', kind: 'toggle', default: true, showIf: (o) => o.format === 'gif' },
+        { id: 'hidden', label: 'Include hidden slides', kind: 'toggle', default: false },
+        { id: 'engine', label: 'Encode with', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'This device, else the Devvy engine' }, { value: 'device', label: 'This device only' }, { value: 'engine', label: 'ffmpeg on the Devvy engine' }], showIf: (o) => o.format !== 'gif' },
+      ],
+      help: {
+        summary: 'Makes a video or GIF of the slides, for posting where a deck cannot go. Each slide is drawn on this device and shown for its time; the "advance after" times set in PowerPoint\'s Transitions tab are used when they are there.',
+        steps: ['Add the .pptx.', 'Pick MP4 or GIF and how long each slide stays.', 'Press Run, then play or download the result.'],
+        notes: [
+          'MP4 is encoded on this device with the browser\'s H.264 encoder (current Chrome, Edge, Safari and Firefox). When the browser has none, the drawn slides go to ffmpeg on the Devvy engine (the desktop app). GIF is always made on this device.',
+          'Animations, transitions, audio and embedded videos are not included: each slide appears in its final state.',
+          'Slides are drawn the same way as PowerPoint to images, so unusual fonts and effects can differ a little from PowerPoint.',
+          'For .ppt, .odp or Keynote files, convert to .pptx first with "Other presentations".',
+        ],
+      },
+      run: async (ctx) => (await import('./_pptxVideo')).runPptxToVideo(ctx) },
+
+    { id: 'presentation-convert', name: 'Other presentations (PPT, ODP, Keynote)', live: false, usesBackendWhenAvailable: true,
+      description: 'Convert older PowerPoint (.ppt), OpenDocument (.odp) and Keynote (.key) presentations to PowerPoint, ODP, PDF or slide pictures, and PowerPoint to ODP or .ppt.',
+      keywords: ['ppt to pptx', 'odp to pptx', 'odp to pdf', 'pptx to odp', 'keynote to pptx', 'key to pdf', 'impress', 'libreoffice impress', 'powerpoint 97'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.ppt,.pps,.pot,.pptx,.pptm,.ppsx,.odp,.fodp,.otp,.key,application/vnd.ms-powerpoint,application/vnd.oasis.opendocument.presentation', label: 'Presentation (.ppt, .odp, .key or .pptx)' }],
+      options: [{ id: 'to', label: 'To', kind: 'select', default: 'pptx', choices: [{ value: 'pptx', label: 'PowerPoint (.pptx)' }, { value: 'odp', label: 'OpenDocument (.odp)' }, { value: 'ppt', label: 'PowerPoint 97-2003 (.ppt)' }, { value: 'pdf', label: 'PDF' }, { value: 'png', label: 'PNG pictures' }, { value: 'jpg', label: 'JPEG pictures' }] }],
+      help: {
+        summary: 'Converts between presentation formats: PowerPoint 97-2003 (.ppt), LibreOffice and Google Slides exports (.odp), Keynote (.key) and PowerPoint (.pptx).',
+        notes: [
+          'Changing the format of a presentation needs LibreOffice on the Devvy engine (the desktop app). Without it nothing is converted and the result says what is missing.',
+          'Without LibreOffice, .pptx files can still become PDF or pictures on this device, and a Keynote file gives the preview saved inside it (often only the first slide).',
+          'LibreOffice keeps text, pictures, tables, shapes and notes closely. Some animations, SmartArt and Keynote effects change.',
+        ],
+      },
+      run: async (ctx) => (await import('./_slidesConvert')).runPresentationConvert(ctx) },
 
     { id: 'pptx-to-text', name: 'PowerPoint to text outline', description: 'The titles and bullet text of every slide as an indented outline.', keywords: ['pptx to txt', 'extract text', 'outline', 'slides text'],
       inputs: [PPTX_IN],

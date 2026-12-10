@@ -86,7 +86,7 @@ const EXTRA: Record<string, FunctionId[]> = {
   'cloud-files': ['business'], 'excel-convert': ['data'], 'excel-tools': ['data', 'business'], 'excel-viewer': ['data', 'business'],
   'google-sheets': ['data', 'business'], 'mail-merge': ['business', 'writing'], 'office-inspector': ['security'], 'pdf-to-excel': ['data'],
   'powerpoint-convert': ['business'], 'powerpoint-tools': ['business'], 'powerpoint-viewer': ['business'], 'powerpoint-slides': ['business'],
-  'sheet-vue': ['data', 'business'], 'word-convert': ['writing'], 'word-tools': ['writing'], 'word-viewer': ['writing'],
+  'sheet-vue': ['data', 'business'], 'word-convert': ['writing'], 'email-convert': ['writing', 'business'], 'contacts-calendar': ['business'], 'word-tools': ['writing'], 'word-viewer': ['writing'],
   'ebook-converter': ['writing'], 'epub-reader': ['writing'],
   // pdf
   'pdf-form-filler': ['business'], 'pdf-security': ['security'], 'pdf-form-data': ['data'], 'pdf-ocr-tools': ['data'], 'image-to-text': ['data'], 'pdf-workspace': ['business'],

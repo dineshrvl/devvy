@@ -1,10 +1,12 @@
 # Sheets & Office
 
-21 screens, 142 tools. [Back to the index](README.md)
+23 screens, 216 tools. [Back to the index](README.md)
 
 - [Certificate Generator](#certificate-generator)
 - [Cloud Files](#cloud-files)
+- [Contacts & Calendar](#contacts--calendar)
 - [Ebook Converter](#ebook-converter)
+- [Email Converter](#email-converter)
 - [EPUB Reader](#epub-reader)
 - [Excel Convert](#excel-convert)
 - [Excel Tools](#excel-tools)
@@ -77,6 +79,135 @@ A file manager for the cloud accounts you connect to Devvy Studio. Use it to mov
 - SharePoint sites appear for a Microsoft account only when the SharePoint option is turned on in Connections, which usually needs an administrator's approval.
 
 Also found by searching for: Google Drive files (`google-drive-files`), OneDrive and SharePoint files (`onedrive-files`), Dropbox files (`dropbox-files`), Cloud connections (`cloud-connections`).
+
+## Contacts & Calendar
+
+Turn spreadsheets of contacts into vCards (.vcf) and back, in the layouts Google Contacts and Outlook import; make a calendar (.ics) from a sheet of events; and list an .ics calendar as a CSV, Excel or PDF agenda.
+
+### Sheet to vCard
+
+Search name: `csv-to-vcf` · runs on the device · press Run
+
+Turns a spreadsheet of contacts into a vCard file that phones and address books import in one go. Columns are recognised by their usual names, including the exports of Google Contacts and Outlook.
+
+1. Add the CSV or Excel file (the first sheet is used), or paste CSV.
+2. Check the Columns tab: it shows how each column was read. Fix any with Column mapping.
+3. Press Run and download the .vcf. On a phone, open it to import; in Google Contacts use Import.
+
+Example:
+
+```
+in:  Name,Email,Mobile
+Ada Lovelace,ada@example.com,+44 7700 900123
+out: BEGIN:VCARD
+VERSION:3.0
+FN:Ada Lovelace
+N:;Ada Lovelace;;;
+EMAIL;TYPE=INTERNET:ada@example.com
+TEL;TYPE=CELL:+44 7700 900123
+END:VCARD
+```
+
+- Commas, semicolons and line breaks in values are escaped, and long lines are folded at 75 bytes, as the vCard standard requires, so names and notes with punctuation import intact.
+- Several emails or phone numbers in one cell can be separated with ";" or Google's ":::".
+- Photos: a Photo column may hold the file name of a picture added under Photos, a data: URL, or a web address (linked, not downloaded). Pictures are embedded as they are; keep them small (under about 200 KB) for phones.
+- Birthdays are read from ISO dates, Excel dates, and d/m/y or m/d/y with a four-digit year.
+- Everything runs on this device.
+
+Input:
+
+- Contacts sheet (CSV or Excel): one file (.csv, .tsv, .txt, .xlsx, .xls, .xlsm, .ods, text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/vnd.oasis.opendocument.spreadsheet). Drop, browse or paste.
+- Or paste CSV: text (csv). Type, paste, drop a file or open one.
+- Photos (optional): one or more files (image/jpeg, image/png, image/gif, image/webp). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| vCard version | One of: 3.0 (works everywhere), 4.0 (newest) | 3.0 (works everywhere) |
+| One file per contact (ZIP) | Off: one .vcf with every contact, which phones and Google Contacts import at once. On or off | Off |
+| Column mapping | Only needed for column names that are not recognised (see the Columns tab). One per line: column = field. Fields: fn, given, family, middle, prefix, suffix, nickname, org, department, title, email, email-work, email-home, phone, mobile, phone-work, phone-home, fax, street, city, region, postal, country, street-work, city-work, region-work, postal-work, country-work, url, bday, note, categories, photo, skip. Text. Accepts {{variables}}. |  |
+
+### vCard to sheet
+
+Search name: `vcf-to-csv` · runs on the device · press Run
+
+Opens vCard files from iPhone, Android, Google, Outlook or any address book as a spreadsheet. Choose Google Contacts or Outlook columns to move contacts between them.
+
+- vCard 2.1, 3.0 and 4.0 are read, including quoted-printable names from older phones and Apple's custom labels.
+- Several .vcf files are combined into one sheet.
+- Everything runs on this device.
+
+Input:
+
+- vCard files (.vcf): one or more files (.vcf, .vcard, text/vcard, text/x-vcard). Drop, browse or paste.
+- Or paste vCards: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Columns | One of: Simple (any spreadsheet), Google Contacts CSV, Outlook CSV | Simple (any spreadsheet) |
+| File | One of: CSV, Excel (.xlsx) | CSV |
+| Photos as a ZIP | Saves embedded photos as picture files, named in the Photo column (simple layout). On or off | On |
+
+### Sheet to calendar (.ics)
+
+Search name: `excel-to-ics` · runs on the device · press Run
+
+Turns a spreadsheet of events (a rota, a class timetable, a list of deadlines) into one calendar file that imports every event at once.
+
+1. Add the sheet or paste CSV. The first row names the columns; Title and Start (or Date) are enough.
+2. Set the time zone the times are written in.
+3. Press Run and import the .ics into your calendar.
+
+Example:
+
+```
+in:  Title,Start,Repeat,Reminder
+Stand-up,2026-01-05 09:30,weekdays,10
+out: A 09:30 event every weekday with a reminder 10 minutes before
+```
+
+- Columns read: Title, Start (date, or date and time), Start time, End, End time, Duration (minutes, "1h30"), All day (yes/no), Location, Description, Repeat, Repeat until, Repeat count, Reminder ("15", "1 hour", "2 days"), Time zone, Attendees (emails), URL, Category. A start without a time makes an all-day event.
+- Repeat understands daily, weekly, every 2 weeks, fortnightly, weekdays, weekly on Mon and Thu, monthly, every 3 months, yearly, or any RRULE such as FREQ=MONTHLY;BYDAY=-1FR (the last Friday).
+- Times keep their clock time in their zone through daylight-saving changes: the file carries the zone's rules (VTIMEZONE) from this browser's time-zone data.
+- Each event gets a UID made from its title, start and place, so importing a corrected sheet again updates events in most calendars instead of duplicating them.
+- Rows that cannot be read are listed in Skipped rows with the reason; the rest are still written.
+
+Input:
+
+- Events sheet (CSV or Excel): one file (.csv, .tsv, .txt, .xlsx, .xls, .xlsm, .ods, text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/vnd.oasis.opendocument.spreadsheet). Drop, browse or paste.
+- Or paste CSV: text (csv). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Time zone | An IANA name such as Europe/London, America/New_York or Asia/Tokyo (Windows names like "Pacific Standard Time" also work). Empty: this device's zone. Text. Accepts {{variables}}. |  |
+| Length when no end is given | Number, from 1 to 10080 (min) | 60 min |
+| Reminder when the sheet has none | One of: None, At the start, 5 minutes before, 10 minutes before, 15 minutes before, 30 minutes before, 1 hour before, 1 day before | None |
+| Dates like 03/04/2026 are | Only matters for dates written with slashes where both numbers are 12 or less. ISO dates (2026-04-03) and Excel dates are always clear. One of: Month first (US), Day first (UK, Europe) | Month first (US) |
+| Calendar name | Text. Accepts {{variables}}. |  |
+
+### Calendar (.ics) to agenda
+
+Search name: `ics-to-csv` · runs on the device · press Run
+
+Opens a calendar export (Google Calendar, Outlook, Apple Calendar, a booking system) as a list you can sort, filter, total or print.
+
+- Repeating events are expanded into one row per occurrence, with skipped dates (EXDATE), extra dates (RDATE) and moved occurrences taken into account. Daily, weekly, monthly and yearly rules are supported, with BYDAY (such as the second Tuesday), BYMONTHDAY, BYMONTH and BYSETPOS.
+- Time zones are read by IANA name, by Windows name (Outlook), or from the file's own definition; times are shown in the zone you choose. A zone this browser does not know uses its standard offset, and Notes says so.
+- The PDF agenda has a heading per day. It is printed by the Devvy engine's browser when the desktop app runs, and drawn as page pictures otherwise.
+- Everything runs on this device.
+
+Input:
+
+- Calendar files (.ics): one or more files (.ics, .ical, .ifb, .icalendar, text/calendar). Drop, browse or paste.
+- Or paste a calendar: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| File | One of: CSV, Excel (.xlsx), PDF agenda | CSV |
+| Show times in | An IANA name such as Europe/London, America/New_York or Asia/Tokyo (Windows names like "Pacific Standard Time" also work). Empty: this device's zone. Text. Accepts {{variables}}. |  |
+| From | Text. Accepts {{variables}}. |  |
+| To | Repeating events without an end are listed up to this date; empty means a year after the last one-off event. Text. Accepts {{variables}}. |  |
+
+Also found by searching for: CSV to vCard (`csv-to-vcf`), Excel to vCard (`excel-to-vcf`), vCard to CSV (`vcf-to-csv`), vCard to Excel (`vcf-to-excel`), vCard to Google Contacts CSV (`vcf-to-google-csv`), vCard to Outlook CSV (`vcf-to-outlook-csv`), Excel to calendar (.ics) (`excel-to-ics`), CSV to calendar (.ics) (`csv-to-ics`), ICS to CSV (`ics-to-csv`), ICS to Excel (`ics-to-excel`), ICS to PDF agenda (`ics-to-pdf`).
 
 ## Ebook Converter
 
@@ -246,6 +377,60 @@ Input:
 
 Also found by searching for: PDF to EPUB (`pdf-to-epub`), Word to EPUB (`word-to-epub`), DOCX to EPUB (`docx-to-epub`), Markdown to EPUB (`markdown-to-epub`), HTML to EPUB (`html-to-epub`), Text to EPUB (`txt-to-epub`), EPUB to text (`epub-to-txt`), EPUB to Markdown (`epub-to-markdown`), EPUB to HTML (`epub-to-html`), AZW3 to EPUB (`azw3-to-epub`), Kindle book to EPUB (`kindle-to-epub`), Change an EPUB cover (`epub-cover-editor`), Edit EPUB title and author (`edit-epub-metadata`).
 
+## Email Converter
+
+Save emails (.eml and Outlook .msg) as PDF or HTML with their attachments in a ZIP, and open MBOX mailboxes: list, search, read and export messages as EML files, one PDF or CSV.
+
+### Email to PDF or HTML
+
+Search name: `email-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Keeps an email in a form anyone can open: a PDF or a single web page with the sender, recipients, date and subject at the top, the message as it was written, and the pictures in it. Attached files are saved beside it in a ZIP.
+
+- Both the standard .eml (MIME) format and Outlook's .msg are read, including Outlook messages written in rich text (RTF).
+- Scripts never run and nothing is loaded from the internet: pictures that the message links to on the web are left out, and pictures attached to the message are shown.
+- The PDF is printed by the Devvy engine's browser when the desktop app is running (real, selectable text) and drawn as page pictures otherwise. The HTML web page is always made on this device.
+- To inspect headers, authentication results and the delivery path, use Email Tools.
+
+Input:
+
+- Email (.eml or .msg): one file (.eml, .msg, .mht, message/rfc822, application/vnd.ms-outlook). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Save as | One of: PDF, HTML web page | PDF |
+| Show From, To, Date and Subject | On or off | On |
+| Attachments as a ZIP | On or off | On |
+
+### MBOX viewer
+
+Search name: `mbox-viewer` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Reads a whole mailbox exported from Gmail (Google Takeout), Thunderbird, Apple Mail or a mail server. The list shows every message; Search narrows it; Open message number shows one with its attachments; Export saves the list.
+
+1. Add the .mbox file and press Run to see the list.
+2. Type words in Search to narrow it, and a number in Open message number to read one.
+3. Choose an Export and press Run again to save the messages.
+
+- The mailbox is read on this device; only a PDF export goes to the Devvy engine's browser, when the desktop app runs. Very large mailboxes (several gigabytes) may not fit in the browser's memory; split them first or use the desktop app.
+- Messages are split at the "From " lines MBOX uses between messages, and ">From " lines inside a message are restored.
+- One PDF holds up to 200 messages, each starting on a new page; search first to pick them. It is printed by the Devvy engine's browser when the desktop app runs.
+- The CSV has a row per message with the date, sender, recipients, subject, number of attachments and the text.
+
+Input:
+
+- Mailbox (.mbox): one file (.mbox, .mbx, .mbs, application/mbox). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Search | Text. Accepts {{variables}}. |  |
+| Order | One of: As in the file, Newest first, Oldest first | As in the file |
+| Open message number | The number in the # column. 0 shows only the list. Number, from 0 | 0 |
+| Export | One of: Nothing, EML files in a ZIP, One PDF, CSV with the text | Nothing |
+| Export which | One of: Every message in the list (after Search), Only the open message | Every message in the list (after Search) |
+
+Also found by searching for: EML to PDF (`eml-to-pdf`), MSG to PDF (`msg-to-pdf`), EML to HTML (`eml-to-html`), MSG to HTML (`msg-to-html`), MBOX viewer (`mbox-viewer`), MBOX to CSV (`mbox-to-csv`), MBOX to EML (`mbox-to-eml`), MBOX to PDF (`mbox-to-pdf`).
+
 ## EPUB Reader
 
 Read EPUB, MOBI and AZW3 books on this device: contents, chapter to chapter, text size, serif or sans, and light, sepia or dark pages.
@@ -271,7 +456,7 @@ Also found by searching for: Ebook reader (`ebook-reader`), MOBI and AZW3 reader
 
 ## Excel Convert
 
-Convert Excel workbooks to CSV, TSV, JSON, HTML, Markdown, SQL, XML and PDF, and build .xlsx files from CSV, TSV, JSON, HTML tables and Markdown tables.
+Convert Excel workbooks to CSV, TSV, JSON, HTML, Markdown, SQL, XML and PDF, build .xlsx files from CSV, TSV, JSON, HTML tables, Markdown tables and Word tables, and change between Excel, XLS, OpenDocument (.ods) and Apple Numbers.
 
 ### Excel to CSV
 
@@ -611,6 +796,52 @@ Input:
 | Add filter buttons to the header | On or off | On |
 | Fit column widths to the content | On or off | On |
 
+### Excel, XLS, ODS and Numbers formats
+
+Search name: `spreadsheet-convert` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Saves a workbook in another spreadsheet format: OpenDocument for LibreOffice, Excel 97-2003 for old software, .xlsx from .xls, .ods or Apple Numbers, or CSV.
+
+- On this device (SheetJS): values, formulas, sheet names and number formats are carried over; cell colours, borders, column widths, charts, pictures, comments and macros are not.
+- With the Devvy desktop app running and LibreOffice installed, Best available converts with LibreOffice, which keeps the formatting, merged cells and charts. CSV and TSV input is always read on this device.
+- Apple Numbers files are read on this device for recent versions; when one cannot be read, LibreOffice on the engine usually can.
+- CSV gives one file per sheet chosen under Sheets, encoded as UTF-8 with a byte-order mark so Excel opens accents correctly.
+
+Input:
+
+- Spreadsheet (.xlsx, .xls, .ods, .numbers, .csv): one file (.xlsx, .xlsm, .xlsb, .xls, .ods, .fods, .numbers, .csv, .tsv, application/vnd.oasis.opendocument.spreadsheet, application/vnd.ms-excel). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: Excel (.xlsx), OpenDocument (.ods), Excel 97-2003 (.xls), CSV | Excel (.xlsx) |
+| Sheets | One of: First sheet, All sheets, One sheet by name or number | First sheet |
+| Sheet name or number | The name on the sheet tab, or its position counting from 1. Text. Accepts {{variables}}. |  |
+| Convert with | Best available uses LibreOffice on the Devvy engine when it is installed, which keeps formatting and charts, and this device otherwise. This device only never sends the file anywhere. One of: Best available, This device only, LibreOffice on the Devvy engine | Best available |
+
+### Word tables to Excel
+
+Search name: `docx-tables-to-xlsx` · runs on the device · press Run
+
+Copies the tables out of a Word document into a workbook, one sheet per table, so the figures can be sorted, filtered and added up.
+
+- Cells merged across or down stay merged in the sheet. A cell with several paragraphs keeps them as lines in one cell. A table inside a table cell gets its own sheet.
+- A sheet is named after the caption above its table when that starts with "Table", otherwise Table 1, Table 2 and so on.
+- Everything runs on this device. For tables in a PDF use PDF to Excel; for a picture of a table use Image to Excel in Image to Text.
+
+Input:
+
+- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| First row holds column names | On or off | On |
+| Detect numbers, dates and TRUE/FALSE | On: 1234.5, 1,234.50, 12%, 2024-03-31 and TRUE become real numbers, dates and booleans. Values with leading zeros (007) and numbers longer than 15 digits always stay text so they are not damaged. Off: every cell is text. On or off | On |
+| Dates written as 31/03/2024 | ISO dates (2024-03-31) are always recognised. Slash and dot dates are ambiguous, so say which order the file uses or leave them as text. One of: Leave as text, Read as day/month/year, Read as month/day/year | Leave as text |
+| Bold, shaded header row | On or off | On |
+| Freeze the header row | On or off | On |
+| Add filter buttons to the header | On or off | On |
+| Fit column widths to the content | On or off | On |
+
 ### Markdown table to Excel
 
 Search name: `markdown-table-to-xlsx` · runs on the device · updates as you type
@@ -633,6 +864,8 @@ Input:
 | Freeze the header row | On or off | On |
 | Add filter buttons to the header | On or off | On |
 | Fit column widths to the content | On or off | On |
+
+Also found by searching for: ODS to Excel (`ods-to-xlsx`), Excel to ODS (`xlsx-to-ods`), XLS to XLSX (`xls-to-xlsx`), XLSX to XLS (`xlsx-to-xls`), Numbers to Excel (`numbers-to-xlsx`), Numbers to CSV (`numbers-to-csv`), ODS to CSV (`ods-to-csv`), CSV to ODS (`csv-to-ods`), ODS to PDF (`ods-to-pdf`), Word table to Excel (`word-table-to-excel`), Word to Excel (`docx-to-xlsx`).
 
 ## Excel Tools
 
@@ -1160,7 +1393,7 @@ Also found by searching for: PDF to XLSX (`pdf-to-xlsx`), Extract tables from a 
 
 ## PowerPoint Convert
 
-Convert PowerPoint decks to images, PDF, text, Markdown and speaker notes, and build decks from Markdown, outlines, pictures and PDFs.
+Convert PowerPoint decks to images, PDF, video, GIF, text, Markdown and speaker notes, and build decks from Markdown, outlines, pictures and PDFs. Also converts older .ppt, OpenDocument (.odp) and Keynote presentations.
 
 ### PowerPoint to images
 
@@ -1210,6 +1443,55 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Convert with | Best available tries LibreOffice when it is installed, then the browser engine (real text, all scripts), then page images made on this device. Slides are drawn from the file's shapes, text, pictures, tables and charts; animations, SmartArt effects and fonts missing on this machine may look different. One of: Best available, Browser engine (needs the Devvy backend), This device only, LibreOffice on the Devvy backend, if installed | Best available |
+
+### PowerPoint to video or GIF
+
+Search name: `pptx-to-video` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Makes a video or GIF of the slides, for posting where a deck cannot go. Each slide is drawn on this device and shown for its time; the "advance after" times set in PowerPoint's Transitions tab are used when they are there.
+
+1. Add the .pptx.
+2. Pick MP4 or GIF and how long each slide stays.
+3. Press Run, then play or download the result.
+
+- MP4 is encoded on this device with the browser's H.264 encoder (current Chrome, Edge, Safari and Firefox). When the browser has none, the drawn slides go to ffmpeg on the Devvy engine (the desktop app). GIF is always made on this device.
+- Animations, transitions, audio and embedded videos are not included: each slide appears in its final state.
+- Slides are drawn the same way as PowerPoint to images, so unusual fonts and effects can differ a little from PowerPoint.
+- For .ppt, .odp or Keynote files, convert to .pptx first with "Other presentations".
+
+Input:
+
+- Presentation (.pptx): one file (.pptx, .pptm, .ppsx, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Format | One of: MP4 video (H.264), Animated GIF | MP4 video (H.264) |
+| Slide times | One of: From the deck ("advance after"), else the time below, The same for every slide, A list of times | From the deck ("advance after"), else the time below |
+| Seconds per slide | Number, from 0.2 to 600 (s) | 5 s |
+| Times | Seconds for each slide in order, separated by commas. Slides after the end of the list use the last time. Text. Accepts {{variables}}. |  |
+| Width | The height follows from the slide shape. GIFs are best at 800 px or less. Number, from 160 to 3840 (px) | 1280 px |
+| Frames per second | Number, from 1 to 60 | 30 |
+| Loop forever | On or off | On |
+| Include hidden slides | On or off | Off |
+| Encode with | One of: This device, else the Devvy engine, This device only, ffmpeg on the Devvy engine | This device, else the Devvy engine |
+
+### Other presentations (PPT, ODP, Keynote)
+
+Search name: `presentation-convert` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Converts between presentation formats: PowerPoint 97-2003 (.ppt), LibreOffice and Google Slides exports (.odp), Keynote (.key) and PowerPoint (.pptx).
+
+- Changing the format of a presentation needs LibreOffice on the Devvy engine (the desktop app). Without it nothing is converted and the result says what is missing.
+- Without LibreOffice, .pptx files can still become PDF or pictures on this device, and a Keynote file gives the preview saved inside it (often only the first slide).
+- LibreOffice keeps text, pictures, tables, shapes and notes closely. Some animations, SmartArt and Keynote effects change.
+
+Input:
+
+- Presentation (.ppt, .odp, .key or .pptx): one file (.ppt, .pps, .pot, .pptx, .pptm, .ppsx, .odp, .fodp, .otp, .key, application/vnd.ms-powerpoint, application/vnd.oasis.opendocument.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: PowerPoint (.pptx), OpenDocument (.odp), PowerPoint 97-2003 (.ppt), PDF, PNG pictures, JPEG pictures | PowerPoint (.pptx) |
 
 ### PowerPoint to text outline
 
@@ -1408,6 +1690,8 @@ Input:
 | Slide size | One of: Widescreen 16:9, Standard 4:3 | Widescreen 16:9 |
 | Slide numbers | On or off | On |
 | Speaker notes marker | A line that starts with this text becomes speaker notes instead of slide content. Text. Accepts {{variables}}. | Notes: |
+
+Also found by searching for: PowerPoint to MP4 (`pptx-to-mp4`), PowerPoint to GIF (`pptx-to-gif`), PPT to PPTX (`ppt-to-pptx`), PPT to PDF (`ppt-to-pdf`), ODP to PowerPoint (`odp-to-pptx`), ODP to PDF (`odp-to-pdf`), ODP to PNG (`odp-to-png`), PowerPoint to ODP (`pptx-to-odp`), Keynote to PowerPoint (`keynote-to-pptx`).
 
 ## PowerPoint Tools
 
@@ -1762,7 +2046,7 @@ Also found by searching for: Reorder slides (`pptx-reorder-slides`), Delete slid
 
 ## Word Convert
 
-Convert Word documents to PDF, HTML, Markdown, text and page images, and make Word documents from Markdown, HTML, text and PDF.
+Convert Word documents to PDF, HTML, Markdown, text and page images, and make Word documents from Markdown, HTML, text and PDF. Also converts OpenDocument (.odt), RTF, older Word (.doc), WordPerfect and Pages files.
 
 ### Word to PDF
 
@@ -1951,6 +2235,50 @@ Input:
 | Font | The body and heading font. Word substitutes another font on a computer that does not have this one. One of: Calibri, Arial, Times New Roman, Georgia, Cambria, Verdana, Courier New | Calibri |
 | Text size | Body text size. Headings scale with it. Number, from 7 to 24 (pt) | 11 pt |
 
+### ODT, RTF and older Word files
+
+Search name: `document-convert` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Converts the other word-processor formats: OpenDocument text from LibreOffice and Google Docs (.odt), Rich Text (.rtf) from WordPad and TextEdit, older Word 97-2003 files (.doc), WordPerfect (.wpd), Works (.wps) and Apple Pages. Word files (.docx) can also be turned into ODT or RTF here.
+
+1. Add the file.
+2. Choose what it should become under To.
+3. Press Run. The Notes tab says how it was converted; Content preview shows what was read.
+
+- With "This device only" (nothing uploaded), ODT and RTF are read and written with headings, paragraphs, bold, italic, underline, strikethrough, colours, links, bulleted and numbered lists, tables (merged cells too), pictures and footnotes. Page size, margins, fonts, text boxes, headers and footers are not kept. PDF made this way is printed by the Devvy engine's browser when it runs, and drawn as page pictures otherwise.
+- With the Devvy desktop app running and LibreOffice installed, Best available sends Word, PDF, ODT and RTF conversions to LibreOffice, which keeps the layout closely. HTML, Markdown and text are always made on this device from ODT, RTF and Word files.
+- Older Word (.doc and .dot), WordPerfect (.wpd), Works (.wps) and Apple Pages (.pages) files can only be read by LibreOffice on the Devvy engine. Without it the result says what is missing; for a Pages file, PDF Convert can still give its preview PDF.
+- RTF pictures in PNG and JPEG are kept; Windows metafile pictures are left out. Footnotes from ODT files are numbered and placed at the end.
+
+Input:
+
+- Document (.odt, .rtf, .doc, .docx, .wpd, .pages): one file (.odt, .fodt, .ott, .rtf, .doc, .dot, .docx, .docm, .wpd, .wps, .pages, application/vnd.oasis.opendocument.text, application/rtf, text/rtf, application/msword). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: Word (.docx), PDF, OpenDocument text (.odt), Rich Text (.rtf), HTML, Markdown, Plain text | Word (.docx) |
+| Convert with | Best available uses LibreOffice on the Devvy engine when it is installed, for Word, PDF, ODT and RTF results, and this device otherwise. This device only never sends the file anywhere. Older .doc, WordPerfect and Pages files can only be read by LibreOffice. One of: Best available, This device only, LibreOffice on the Devvy engine | Best available |
+
+### Markdown, HTML or text to ODT or RTF
+
+Search name: `to-odt-rtf` · runs on the device · updates as you type
+
+Builds an .odt for LibreOffice, Google Docs and Word, or an .rtf for WordPad, TextEdit and any word processor, from Markdown, HTML or text. Headings, lists, tables, links, bold and italic become real document structure.
+
+- Everything runs on this device.
+- Pictures are kept when they are data URLs in the HTML or Markdown; pictures given as web addresses or file paths are left out.
+- For a Word file use Markdown to Word, HTML to Word or Text to Word.
+
+Input:
+
+- Markdown, HTML or text: text (markdown). Type, paste, drop a file or open one.
+- Or a file: one file (.md, .markdown, .html, .htm, .txt, text/markdown, text/html, text/plain). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: OpenDocument text (.odt), Rich Text (.rtf) | OpenDocument text (.odt) |
+| Read as | Detect goes by the file extension, and by whether pasted text starts with an HTML tag. One of: Detect, Markdown, HTML, Plain text | Detect |
+
 ### PDF to Word
 
 Search name: `pdf-to-docx` · runs on the device · press Run
@@ -1980,6 +2308,8 @@ Input:
 | Remove repeated headers, footers and page numbers | Lines that repeat at the top or bottom of at least half the pages are left out so they do not interrupt the text. Needs three pages or more. On or off | On |
 | Start a new page for each PDF page | Off lets the text flow, which is easier to edit. On keeps each PDF page's content on its own page. On or off | Off |
 | PDF password | Only needed for a PDF that asks for a password to open. Text. Accepts {{variables}}. |  |
+
+Also found by searching for: ODT to Word (`odt-to-docx`), ODT to PDF (`odt-to-pdf`), ODT to HTML (`odt-to-html`), ODT to Markdown (`odt-to-markdown`), ODT to text (`odt-to-txt`), Word to ODT (`docx-to-odt`), RTF to Word (`rtf-to-docx`), RTF to PDF (`rtf-to-pdf`), RTF to text (`rtf-to-txt`), RTF to HTML (`rtf-to-html`), Word to RTF (`docx-to-rtf`), DOC to DOCX (`doc-to-docx`), DOC to PDF (`doc-to-pdf`), WordPerfect to Word (`wpd-to-docx`), Pages to Word (`pages-to-docx`), Markdown to ODT (`markdown-to-odt`), HTML to ODT (`html-to-odt`), Text to ODT (`txt-to-odt`), Markdown to RTF (`markdown-to-rtf`), HTML to RTF (`html-to-rtf`), Text to RTF (`txt-to-rtf`).
 
 ## Word Tools
 

@@ -1,6 +1,6 @@
 # PDF
 
-12 screens, 100 tools. [Back to the index](README.md)
+12 screens, 121 tools. [Back to the index](README.md)
 
 - [Document Scanner](#document-scanner)
 - [Fill PDF Form](#fill-pdf-form)
@@ -61,7 +61,9 @@ Also found by searching for: Fill PDF form (`pdf-fill-form`), Flatten PDF form (
 
 ## Image to Text
 
-Copy the text out of photos, screenshots and scans (OCR). Paste a screenshot, drop pictures or take a photo; get the text, the layout, a table as CSV or a searchable PDF.
+Copy the text out of photos, screenshots and scans (OCR). Paste a screenshot, drop pictures or take a photo; get the text, the layout, a table as CSV, a searchable PDF, or a Word or Excel file.
+
+### Image to text
 
 Search name: `image-to-text` · runs on the device, or on the Devvy engine when it is running · press Run
 
@@ -104,7 +106,50 @@ Input:
 | Searchable PDF | Also make a PDF of the pictures, one per page, with the recognised text invisible behind them so it can be searched and copied. On or off | Off |
 | Where to read | This device: nothing leaves it, English only for now, and the first run downloads the recogniser (about 7 MB) from this app. The engine (desktop app) reads more than 120 languages. One of: Devvy engine if running, else this device, This device only, Devvy engine only | Devvy engine if running, else this device |
 
-Also found by searching for: OCR an image (`ocr-image`), Screenshot to text (`screenshot-to-text`), Photo to text (`photo-to-text`), Extract text from image (`extract-text-from-image`).
+### Image to Word
+
+Search name: `image-to-docx` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Turns a photo or scan of a page into a Word document you can edit. The text is read exactly as Image to text reads it, then written as paragraphs; several pictures give a heading per picture.
+
+- The words are kept, not the look: fonts, columns, tables and pictures from the page are not rebuilt. For a table, use Image to Excel.
+- Where it runs and which languages can be read are the same as Image to text.
+
+Input:
+
+- Pictures: one or more files (image/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Language of the text | English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed. One of: English, Hindi, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, Afrikaans, Albanian, Amharic, Armenian, Assamese, Azerbaijani, Azerbaijani (Cyrillic), Basque, Belarusian, Bosnian, Breton, Bulgarian, Burmese, Catalan, Cebuano, Cherokee, Chinese (Simplified, vertical), Chinese (Traditional, vertical), Corsican, Croatian, Czech, Danish, Dhivehi, Dutch, Dzongkha, English (Middle), Esperanto, Estonian, Faroese, Filipino, Finnish, French (Middle), Galician, Georgian, Georgian (Old), German (Fraktur), Greek, Greek (Ancient), Haitian Creole, Hebrew, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian (Old), Japanese (vertical), Javanese, Kazakh, Khmer, Korean (vertical), Kurdish (Kurmanji), Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Maltese, Maori, Mongolian, Nepali, Norwegian, Occitan, Odia, Pashto, Persian, Polish, Quechua, Romanian, Sanskrit, Scottish Gaelic, Serbian, Serbian (Latin), Sindhi, Sinhala, Slovak, Slovenian, Spanish (Old), Sundanese, Swahili, Swedish, Syriac, Tajik, Tatar, Thai, Tibetan, Tigrinya, Tongan, Turkish, Ukrainian, Uyghur, Uzbek, Uzbek (Cyrillic), Vietnamese, Welsh, Western Frisian, Yiddish, Yoruba, Other or several (type the codes) | English |
+| Tesseract language codes | Join several with +, for example eng+deu for a document in English and German. Text. Accepts {{variables}}. | eng |
+| More languages on the same pages | For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy. Text. Accepts {{variables}}. |  |
+| Download missing languages | When a chosen language is not installed, fetch its data (about 1 to 15 MB each) from the Tesseract project on GitHub to your Devvy backend before recognising. It stays installed for next time. On or off | Off |
+| Where to read | One of: Devvy engine if running, else this device, This device only, Devvy engine only | Devvy engine if running, else this device |
+
+### Image to Excel
+
+Search name: `image-to-xlsx` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Turns a screenshot or photo of a table into a workbook: rows and columns are rebuilt from where the words are, and numbers become number cells. Several pictures give a sheet each.
+
+- Check the result: a table without lines between columns is split where the gaps between words are wide, and merged or wrapped cells can land in the wrong column.
+- For tables in a PDF use PDF to Excel; for a scanned PDF, make it searchable with PDF OCR first.
+
+Input:
+
+- Pictures: one or more files (image/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Language of the text | English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed. One of: English, Hindi, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, Afrikaans, Albanian, Amharic, Armenian, Assamese, Azerbaijani, Azerbaijani (Cyrillic), Basque, Belarusian, Bosnian, Breton, Bulgarian, Burmese, Catalan, Cebuano, Cherokee, Chinese (Simplified, vertical), Chinese (Traditional, vertical), Corsican, Croatian, Czech, Danish, Dhivehi, Dutch, Dzongkha, English (Middle), Esperanto, Estonian, Faroese, Filipino, Finnish, French (Middle), Galician, Georgian, Georgian (Old), German (Fraktur), Greek, Greek (Ancient), Haitian Creole, Hebrew, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian (Old), Japanese (vertical), Javanese, Kazakh, Khmer, Korean (vertical), Kurdish (Kurmanji), Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Maltese, Maori, Mongolian, Nepali, Norwegian, Occitan, Odia, Pashto, Persian, Polish, Quechua, Romanian, Sanskrit, Scottish Gaelic, Serbian, Serbian (Latin), Sindhi, Sinhala, Slovak, Slovenian, Spanish (Old), Sundanese, Swahili, Swedish, Syriac, Tajik, Tatar, Thai, Tibetan, Tigrinya, Tongan, Turkish, Ukrainian, Uyghur, Uzbek, Uzbek (Cyrillic), Vietnamese, Welsh, Western Frisian, Yiddish, Yoruba, Other or several (type the codes) | English |
+| Tesseract language codes | Join several with +, for example eng+deu for a document in English and German. Text. Accepts {{variables}}. | eng |
+| More languages on the same pages | For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy. Text. Accepts {{variables}}. |  |
+| Download missing languages | When a chosen language is not installed, fetch its data (about 1 to 15 MB each) from the Tesseract project on GitHub to your Devvy backend before recognising. It stays installed for next time. On or off | Off |
+| Page layout | One of: Automatic, One block (most tables), Scattered text | One block (most tables) |
+| Where to read | One of: Devvy engine if running, else this device, This device only, Devvy engine only | Devvy engine if running, else this device |
+
+Also found by searching for: OCR an image (`ocr-image`), Screenshot to text (`screenshot-to-text`), Photo to text (`photo-to-text`), Extract text from image (`extract-text-from-image`), Image to Word (`image-to-word`), Image to Excel (`image-to-excel`).
 
 ## OCR Languages
 
@@ -129,7 +174,7 @@ Also found by searching for: OCR language packs (`ocr-language-packs`).
 
 ## PDF Convert
 
-Turn PDF pages into images, HTML or plain text (with OCR for scanned pages), and turn images, HTML and web pages into PDF. Word and PowerPoint to PDF are in Word Convert and PowerPoint Convert.
+Turn PDF pages into images, HTML or plain text (with OCR for scanned pages), and turn images, HTML and web pages into PDF. Also turns XPS, Apple Pages, Numbers and Keynote, Visio and Publisher files into PDF or images. Word and PowerPoint to PDF are in Word Convert and PowerPoint Convert.
 
 ### PDF to images
 
@@ -275,7 +320,84 @@ Input:
 | Mark where each page starts | Adds a line such as "--- Page 3 ---" before each page, with "(OCR)" when the page was read by text recognition. On or off | On |
 | Password | Text. Accepts {{variables}}. |  |
 
-Also found by searching for: PDF to PNG (`pdf-to-png`), PDF to JPG (`pdf-to-jpg`), PDF to WebP (`pdf-to-webp`).
+### Pages, Numbers and Keynote to PDF
+
+Search name: `iwork-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Opens Apple iWork files on any computer. Pages, Numbers and Keynote usually save a preview inside the file; on this device that preview becomes the PDF or pictures, and the text is read from the document itself.
+
+1. Add the file. A file saved as a package (a folder) must first be saved as a single file in the app: File > Advanced > Change File Type > Single File.
+2. Choose PDF, pictures or text.
+3. Press Run. Notes says what the result was made from.
+
+- On this device nothing is re-drawn: the result is the preview the app saved. Most files have a preview PDF with every page. Some only have a preview picture of the first page or slide, and the Notes tab says so plainly. Files saved with "Include preview in document" off have no preview at all.
+- Text is read from the document on this device (Pages, Numbers and Keynote 2013 and later, and iWork '09), in the order it is stored, without formatting.
+- With the Devvy desktop app and LibreOffice installed, the whole document is drawn by LibreOffice instead. The layout is close but not exact, because LibreOffice does not have Apple's fonts and effects.
+- To edit the document, use Word Convert (Pages to Word) with LibreOffice, or export from the Apple app.
+
+Input:
+
+- Pages, Numbers or Keynote file: one file (.pages, .numbers, .key). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: PDF, PNG pictures, JPEG pictures, Text | PDF |
+| Convert with | Best available uses LibreOffice on the Devvy engine when it is installed, which draws the whole document, and the preview saved inside the file otherwise. One of: Best available, This device only (the preview), LibreOffice on the Devvy engine | Best available |
+
+### XPS to PDF
+
+Search name: `xps-to-pdf` · runs on the device · press Run
+
+XPS is Microsoft's fixed-page format, made by "Microsoft XPS Document Writer" and Windows printing. This reads every page and draws it again as a vector PDF, pictures or SVG, entirely on this device.
+
+- Shapes, lines, pictures (PNG and JPEG), clipping, transparency and text are drawn. The text uses the fonts saved in the file and can be selected and searched in the PDF.
+- Gradient fills are drawn in their middle colour. Pictures in TIFF or HD Photo and visual brushes are left out; the Notes tab counts anything not drawn exactly.
+- LibreOffice cannot open XPS, so the Devvy engine is not used here.
+
+Input:
+
+- XPS or OXPS file: one file (.xps, .oxps, application/vnd.ms-xpsdocument, application/oxps). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: PDF, PNG pictures, JPEG pictures, SVG, one per page | PDF |
+
+### Visio to PDF
+
+Search name: `visio-to-pdf` · runs on the Devvy engine · press Run
+
+Opens Visio drawings without Visio. LibreOffice on the Devvy engine draws each page; the pictures are then made on this device from its PDF.
+
+- This needs the Devvy desktop app with LibreOffice installed. Without it nothing is converted and the result says what is missing. No Visio reader with a suitable licence runs in a browser.
+- SVG gives the first page only. Choose PDF or pictures for every page.
+- Shapes, connectors, text and themes are drawn closely; a few stencil effects and fonts can differ.
+
+Input:
+
+- Visio drawing: one file (.vsdx, .vsd, .vdx, .vsdm, application/vnd.visio, application/vnd.ms-visio.drawing). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: PDF (every page), PNG pictures (every page), JPEG pictures (every page), SVG (first page) | PDF (every page) |
+
+### Publisher to PDF
+
+Search name: `publisher-to-pdf` · runs on the Devvy engine · press Run
+
+Opens Publisher files without Publisher. LibreOffice on the Devvy engine draws the pages.
+
+- This needs the Devvy desktop app with LibreOffice installed. Without it nothing is converted and the result says what is missing.
+- Publisher 98 to 2016 files are read. Complex layouts, WordArt and some fonts can move a little.
+
+Input:
+
+- Publisher file (.pub): one file (.pub, application/x-mspublisher, application/vnd.ms-publisher). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| To | One of: PDF, PNG pictures, JPEG pictures | PDF |
+
+Also found by searching for: PDF to PNG (`pdf-to-png`), PDF to JPG (`pdf-to-jpg`), PDF to WebP (`pdf-to-webp`), Pages to PDF (`pages-to-pdf`), Numbers to PDF (`numbers-to-pdf`), Keynote to PDF (`keynote-to-pdf`), Pages to JPG (`pages-to-jpg`), Pages to text (`pages-to-text`), XPS to PDF (`xps-to-pdf`), OXPS to PDF (`oxps-to-pdf`), XPS to JPG (`xps-to-jpg`), XPS to PNG (`xps-to-png`), Visio to PDF (`vsdx-to-pdf`), Visio to PNG (`vsdx-to-png`), Visio to SVG (`vsdx-to-svg`), Publisher to PDF (`pub-to-pdf`).
 
 ## PDF Form Data
 

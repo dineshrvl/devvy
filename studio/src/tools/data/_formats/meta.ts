@@ -10,7 +10,8 @@ export type DataFormat =
   | 'csv' | 'tsv' | 'xlsx' | 'markdown-table' | 'html-table' | 'sql' | 'msgpack' | 'cbor' | 'bson' | 'avro' | 'parquet' | 'protobuf';
 
 /** Files that other screens convert (documents, pictures, sound, video, archives): routes.ts sends them there. */
-export type FileKind = 'docx' | 'pptx' | 'pdf' | 'markdown' | 'html' | 'text' | 'image' | 'audio' | 'video' | 'archive' | 'epub' | 'mobi';
+export type FileKind = 'docx' | 'pptx' | 'pdf' | 'markdown' | 'html' | 'text' | 'image' | 'audio' | 'video' | 'archive' | 'epub' | 'mobi'
+  | 'odt' | 'rtf' | 'doc' | 'iwork' | 'xps' | 'visio' | 'publisher' | 'email' | 'mbox' | 'vcf' | 'ics';
 
 export type SourceId = DataFormat | FileKind;
 
@@ -67,6 +68,17 @@ export const FILE_KINDS: { id: FileKind; label: string; ext: string[]; dataVia?:
   { id: 'pdf', label: 'PDF', ext: ['pdf'] },
   { id: 'epub', label: 'EPUB e-book', ext: ['epub'] },
   { id: 'mobi', label: 'Kindle e-book (MOBI, AZW3)', ext: ['mobi', 'azw', 'azw3', 'prc'] },
+  { id: 'odt', label: 'OpenDocument text', ext: ['odt', 'fodt', 'ott'] },
+  { id: 'rtf', label: 'Rich Text document', ext: ['rtf'] },
+  { id: 'doc', label: 'Older Word, WordPerfect or Works document', ext: ['doc', 'dot', 'wpd', 'wps'] },
+  { id: 'iwork', label: 'Apple Pages, Numbers or Keynote file', ext: ['pages', 'numbers', 'key'] },
+  { id: 'xps', label: 'XPS document', ext: ['xps', 'oxps'] },
+  { id: 'visio', label: 'Visio drawing', ext: ['vsdx', 'vsd', 'vdx', 'vsdm'] },
+  { id: 'publisher', label: 'Publisher file', ext: ['pub'] },
+  { id: 'email', label: 'Email message', ext: ['eml', 'msg'] },
+  { id: 'mbox', label: 'MBOX mailbox', ext: ['mbox', 'mbx'] },
+  { id: 'vcf', label: 'vCard contacts', ext: ['vcf', 'vcard'] },
+  { id: 'ics', label: 'iCalendar calendar', ext: ['ics', 'ical', 'icalendar'] },
   // Markdown and HTML documents also offer the data targets, through the tables in them.
   { id: 'markdown', label: 'Markdown document', ext: ['md', 'markdown'], dataVia: 'markdown-table' },
   { id: 'html', label: 'HTML page', ext: ['html', 'htm', 'xhtml'], dataVia: 'html-table' },
@@ -89,6 +101,14 @@ export const FILE_TARGETS: { id: string; label: string; ext: string }[] = [
   { id: 'markdown', label: 'Markdown document', ext: 'md' },
   { id: 'text', label: 'Plain text', ext: 'txt' },
   { id: 'epub', label: 'EPUB e-book', ext: 'epub' },
+  { id: 'odt', label: 'OpenDocument text (.odt)', ext: 'odt' },
+  { id: 'rtf', label: 'Rich Text (.rtf)', ext: 'rtf' },
+  { id: 'ods', label: 'OpenDocument spreadsheet (.ods)', ext: 'ods' },
+  { id: 'xls', label: 'Excel 97-2003 workbook (.xls)', ext: 'xls' },
+  { id: 'odp', label: 'OpenDocument presentation (.odp)', ext: 'odp' },
+  { id: 'vcf', label: 'vCard contacts (.vcf)', ext: 'vcf' },
+  { id: 'ics', label: 'iCalendar calendar (.ics)', ext: 'ics' },
+  { id: 'svg', label: 'SVG drawing', ext: 'svg' },
   ...['png', 'jpg', 'webp', 'avif', 'jxl', 'gif', 'tiff', 'bmp', 'ico'].map((x) => ({ id: x, label: x === 'jpg' ? 'JPEG picture' : x === 'jxl' ? 'JPEG XL picture' : `${x.toUpperCase()} picture`, ext: x })),
   ...['mp3', 'wav', 'm4a', 'opus', 'ogg', 'flac'].map((x) => ({ id: x, label: `${x.toUpperCase()} audio`, ext: x })),
   ...['mp4', 'mkv', 'mov', 'webm'].map((x) => ({ id: x, label: `${x.toUpperCase()} video`, ext: x })),

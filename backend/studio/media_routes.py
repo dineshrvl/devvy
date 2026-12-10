@@ -1193,6 +1193,54 @@ def op_images_to_gif(r, tmp, srcs, infos, p):
     return _result(out, ANIM_MIME[fmt], frames=len(srcs))
 
 
+def slide_durations(text: str, count: int, default: float) -> List[float]:
+    """Seconds each picture stays on screen: a comma-separated list, the last value repeated, or `default` for all."""
+    vals: List[float] = []
+    for part in (text or "").replace(";", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            v = float(part)
+        except ValueError:
+            raise HTTPException(400, f"Slide times must be numbers of seconds, separated by commas (not \"{part}\").")
+        if not 0.1 <= v <= 3600:
+            raise HTTPException(400, "Each slide time must be between 0.1 and 3600 seconds.")
+        vals.append(v)
+    if not vals:
+        vals = [default]
+    return [vals[i] if i < len(vals) else vals[-1] for i in range(count)]
+
+
+def op_images_to_video(r, tmp, srcs, infos, p):
+    """An MP4 slideshow from still pictures (the slides of a deck), each shown for its own number of seconds."""
+    if not srcs:
+        raise HTTPException(400, "Add at least one picture.")
+    if len(srcs) > 1000:
+        raise HTTPException(400, "Use 1000 pictures or fewer.")
+    fps = _pi(p, "fps", 30, 1, 60, "Frame rate")
+    default = _pf(p, "seconds", 5, 0.1, 3600, "Seconds per slide")
+    times = slide_durations(str(p.get("durations") or ""), len(srcs), default)
+    fw, fh = _dims(_video(infos[0]))
+    if not fw or not fh:
+        raise HTTPException(400, "The first picture could not be read.")
+    width = _pi(p, "width", 0, 0, 7680, "Width")
+    w = _even(width or fw)
+    h = _even(w * fh / fw)
+    # The concat list shows each picture for its time; the last one is listed twice so its time is kept.
+    lines = []
+    for src, t in zip(srcs, times):
+        lines += [f"file '{src.name}'", f"duration {t:.3f}"]
+    lines.append(f"file '{srcs[-1].name}'")
+    (tmp / "slides.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    vf = f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,fps={fps},format=yuv420p"
+    out = tmp / "slides.mp4"
+    total = sum(times)
+    r.run(["-f", "concat", "-safe", "0", "-i", str(tmp / "slides.txt"), "-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+           "-tune", "stillimage", "-movflags", "+faststart", "-t", f"{total:.3f}", str(out)], duration=total, stage="Making the video")
+    return _result(out, "video/mp4", slides=len(srcs), seconds=round(total, 3))
+
+
 def op_video_frames(r, tmp, srcs, infos, p):
     """One image every `interval` seconds, as a zip."""
     info = infos[0]
@@ -1713,7 +1761,7 @@ OPS: Dict[str, Callable] = {
     "audio-convert": op_audio_convert, "extract-audio": op_extract_audio, "audio-stretch": op_audio_stretch, "audio-normalize": op_audio_normalize,
     "mute-video": op_mute_video, "video-convert": op_video_convert, "video-compress": op_video_compress, "video-trim": op_video_trim,
     "video-crop": op_video_crop, "video-resize": op_video_resize, "video-rotate": op_video_rotate, "video-speed": op_video_speed,
-    "video-to-gif": op_video_to_gif, "images-to-gif": op_images_to_gif, "video-frames": op_video_frames, "video-thumbnails": op_video_thumbnails,
+    "video-to-gif": op_video_to_gif, "images-to-gif": op_images_to_gif, "images-to-video": op_images_to_video, "video-frames": op_video_frames, "video-thumbnails": op_video_thumbnails,
     "video-subtitles": op_video_subtitles, "audio-tags": op_audio_tags,
     "transcribe": op_transcribe, "captions-burn": op_captions_burn, "clips-find": op_clips_find, "clip-export": op_clip_export,
     "video-watermark": op_video_watermark, "video-join": op_video_join, "video-fit": op_video_fit,
@@ -2241,6 +2289,12 @@ def video_to_gif(file: UploadFile = File(...), fps: float = Form(12), width: int
 def images_to_gif(files: List[UploadFile] = File(...), delay_ms: int = Form(500), width: int = Form(480), background: str = Form("white"),
                   loop: bool = Form(True), format: str = Form("gif")):
     return _sync("images-to-gif", list(files), dict(delay_ms=delay_ms, width=width, background=background, loop=loop, format=format))
+
+
+@router.post("/images-to-video")
+def images_to_video(files: List[UploadFile] = File(...), seconds: float = Form(5), durations: str = Form(""), fps: int = Form(30), width: int = Form(0)):
+    """An MP4 from pictures in upload order: PowerPoint to video sends the drawn slides here when the browser cannot encode video."""
+    return _sync("images-to-video", list(files), dict(seconds=seconds, durations=durations, fps=fps, width=width))
 
 
 @router.post("/video-frames")

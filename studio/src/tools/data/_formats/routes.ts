@@ -21,6 +21,7 @@ export interface Route {
 const R = (from: Route['from'], to: string, mode: string, input = 'file', opt?: OptValues, inputKind: Route['inputKind'] = 'file'): Route => ({ from, to, mode, input, inputKind, ...(opt ? { opt } : {}) });
 const IMAGE_OUT = ['png', 'jpg', 'webp', 'avif', 'jxl', 'gif', 'tiff', 'bmp', 'ico'];
 const AUDIO_OUT = ['mp3', 'wav', 'm4a', 'opus', 'ogg', 'flac'];
+const DOC_TO = ['docx', 'pdf', 'html', 'markdown', 'text'];
 
 export const ROUTES: Route[] = [
   // Word
@@ -61,6 +62,34 @@ export const ROUTES: Route[] = [
   R(['pdf', 'docx', 'markdown', 'html', 'text'], 'epub', 'make-epub'),
   // Spreadsheets to PDF
   R(['xlsx', 'csv', 'tsv'], 'pdf', 'xlsx-to-pdf'),
+  // Other office formats: OpenDocument, RTF, older Word, iWork, XPS, Visio, Publisher
+  ...DOC_TO.map((x) => R(['odt', 'rtf', 'doc'], x, 'document-convert', 'file', { to: x })),
+  R(['odt', 'doc', 'docx'], 'rtf', 'document-convert', 'file', { to: 'rtf' }),
+  R(['rtf', 'doc', 'docx'], 'odt', 'document-convert', 'file', { to: 'odt' }),
+  ...(['odt', 'rtf'] as const).flatMap((x) => [
+    R(['markdown'], x, 'to-odt-rtf', 'src', { to: x, from: 'markdown' }, 'text'),
+    R(['html'], x, 'to-odt-rtf', 'src', { to: x, from: 'html' }, 'text'),
+    R(['text'], x, 'to-odt-rtf', 'src', { to: x, from: 'text' }, 'text'),
+  ]),
+  R(['docx'], 'xlsx', 'docx-tables-to-xlsx'),
+  ...['ods', 'xls'].map((x) => R(['xlsx', 'csv', 'tsv'], x, 'spreadsheet-convert', 'file', { to: x })),
+  R(['pptx'], 'odp', 'presentation-convert', 'file', { to: 'odp' }),
+  R(['pptx'], 'mp4', 'pptx-to-video', 'file', { format: 'mp4' }),
+  R(['pptx'], 'gif', 'pptx-to-video', 'file', { format: 'gif' }),
+  ...['pdf', 'png', 'jpg', 'text'].map((x) => R(['iwork'], x, 'iwork-to-pdf', 'file', { to: x })),
+  ...['pdf', 'png', 'jpg', 'svg'].map((x) => R(['xps'], x, 'xps-to-pdf', 'file', { to: x })),
+  ...['pdf', 'png', 'jpg', 'svg'].map((x) => R(['visio'], x, 'visio-to-pdf', 'file', { to: x })),
+  ...['pdf', 'png', 'jpg'].map((x) => R(['publisher'], x, 'publisher-to-pdf', 'file', { to: x })),
+  // Email, contacts and calendars
+  ...['pdf', 'html'].map((x) => R(['email'], x, 'email-to-pdf', 'file', { to: x })),
+  R(['mbox'], 'csv', 'mbox-viewer', 'file', { export: 'csv' }),
+  ...['csv', 'xlsx'].map((x) => R(['vcf'], x, 'vcf-to-csv', 'file', { format: x })),
+  R(['xlsx', 'csv', 'tsv'], 'vcf', 'csv-to-vcf'),
+  R(['xlsx', 'csv', 'tsv'], 'ics', 'excel-to-ics'),
+  ...['csv', 'xlsx', 'pdf'].map((x) => R(['ics'], x, 'ics-to-csv', 'file', { format: x })),
+  // Pictures to Word and Excel (OCR)
+  R(['image'], 'docx', 'image-to-docx'),
+  R(['image'], 'xlsx', 'image-to-xlsx'),
   // Pictures
   ...IMAGE_OUT.map((x) => R(['image'], x, 'image-convert', 'file', { target: x })),
   R(['image'], 'pdf', 'images-to-pdf', 'files'),

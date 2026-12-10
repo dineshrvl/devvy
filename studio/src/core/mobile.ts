@@ -160,6 +160,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'powerpoint-viewer': on('Open a deck you were sent'),
   'sheet-vue': on('Edit a spreadsheet offline: part of the phone office'),
   'word-convert': on('Word to PDF and back'),
+  'email-convert': on('Save an email as PDF'), 'contacts-calendar': on('Contacts to vCard, events to a calendar'),
   'word-tools': on('Merge, compare and clean Word files'),
   'word-viewer': on('Open a Word file you were sent'),
   'ebook-converter': on('Make an EPUB, or turn one into PDF or text'),

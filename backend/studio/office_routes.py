@@ -1,6 +1,8 @@
 """Office documents.
 
 - `/office/status`, `/office/to-pdf`: conversion to PDF through LibreOffice when it is installed (optional).
+- `/office/convert`: any document LibreOffice opens (Word, OpenDocument, RTF, older .doc/.xls/.ppt, Apple
+  Pages, Numbers and Keynote, Publisher, Visio, WordPerfect) to another format of the same family.
 - `/office/word/*`, `/office/excel/*`, `/office/pptx/*`: jobs done with python-docx, openpyxl, python-pptx
   and Pillow. None of these need LibreOffice.
 """
@@ -21,7 +23,52 @@ from engine_runtime import run_helper
 
 router = APIRouter(prefix="/office")
 
-_ALLOWED = {".docx", ".doc", ".odt", ".rtf", ".pptx", ".ppt", ".odp", ".xlsx", ".xls", ".ods"}
+_ALLOWED = {".docx", ".doc", ".odt", ".rtf", ".pptx", ".ppt", ".odp", ".xlsx", ".xls", ".ods",
+            ".docm", ".dot", ".dotx", ".ott", ".fodt", ".wpd", ".wps", ".pages", ".numbers", ".key",
+            ".xlsm", ".xlsb", ".fods", ".pps", ".ppsx", ".fodp", ".pub", ".vsd", ".vsdx", ".vdx", ".odg"}
+
+# What LibreOffice opens each kind of file as, and what it can write for that kind.
+_FAMILY = {
+    **dict.fromkeys((".docx", ".doc", ".docm", ".dot", ".dotx", ".odt", ".ott", ".fodt", ".rtf", ".wpd", ".wps", ".pages"), "text"),
+    **dict.fromkeys((".xlsx", ".xls", ".xlsm", ".xlsb", ".ods", ".fods", ".numbers"), "sheet"),
+    **dict.fromkeys((".pptx", ".ppt", ".pps", ".ppsx", ".odp", ".fodp", ".key"), "slides"),
+    **dict.fromkeys((".pub", ".vsd", ".vsdx", ".vdx", ".odg"), "drawing"),
+}
+# target: (LibreOffice --convert-to value, file extension it writes, media type)
+_TARGETS = {
+    "text": {
+        "pdf": ("pdf:writer_pdf_Export", "pdf", "application/pdf"),
+        "docx": ("docx:MS Word 2007 XML", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "odt": ("odt:writer8", "odt", "application/vnd.oasis.opendocument.text"),
+        "rtf": ("rtf:Rich Text Format", "rtf", "application/rtf"),
+        "txt": ("txt:Text (encoded):UTF8", "txt", "text/plain; charset=utf-8"),
+        "html": ("html:XHTML Writer File:UTF8", "html", "text/html; charset=utf-8"),
+        "doc": ("doc:MS Word 97", "doc", "application/msword"),
+    },
+    "sheet": {
+        "pdf": ("pdf:calc_pdf_Export", "pdf", "application/pdf"),
+        "xlsx": ("xlsx:Calc MS Excel 2007 XML", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "ods": ("ods:calc8", "ods", "application/vnd.oasis.opendocument.spreadsheet"),
+        "csv": ("csv:Text - txt - csv (StarCalc):44,34,76,1", "csv", "text/csv; charset=utf-8"),
+        "xls": ("xls:MS Excel 97", "xls", "application/vnd.ms-excel"),
+        "html": ("html:HTML (StarCalc)", "html", "text/html; charset=utf-8"),
+    },
+    "slides": {
+        "pdf": ("pdf:impress_pdf_Export", "pdf", "application/pdf"),
+        "pptx": ("pptx:Impress MS PowerPoint 2007 XML", "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "odp": ("odp:impress8", "odp", "application/vnd.oasis.opendocument.presentation"),
+        "ppt": ("ppt:MS PowerPoint 97", "ppt", "application/vnd.ms-powerpoint"),
+        "png": ("png:impress_png_Export", "png", "image/png"),
+        "svg": ("svg:impress_svg_Export", "svg", "image/svg+xml"),
+    },
+    "drawing": {
+        "pdf": ("pdf:draw_pdf_Export", "pdf", "application/pdf"),
+        "png": ("png:draw_png_Export", "png", "image/png"),
+        "svg": ("svg:draw_svg_Export", "svg", "image/svg+xml"),
+        "odg": ("odg:draw8", "odg", "application/vnd.oasis.opendocument.graphics"),
+    },
+}
+_FAMILY_NAME = {"text": "a text document", "sheet": "a spreadsheet", "slides": "a presentation", "drawing": "a drawing"}
 _MAX_BYTES = 200 * 1024 * 1024
 _TIMEOUT = 180  # seconds
 _MAC_PATHS = ["/Applications/LibreOffice.app/Contents/MacOS/soffice"]
@@ -43,14 +90,16 @@ def find_soffice() -> Optional[str]:
     return None
 
 
-def _convert(soffice: str, data: bytes, ext: str) -> bytes:
+def _convert(soffice: str, data: bytes, ext: str, target: str = "pdf", out_ext: str = "pdf") -> bytes:
     with tempfile.TemporaryDirectory(prefix="devvy-office-") as tmp:
         src = os.path.join(tmp, f"input{ext}")
         with open(src, "wb") as f:
             f.write(data)
+        outdir = os.path.join(tmp, "out")
+        os.makedirs(outdir, exist_ok=True)
         # A private profile directory lets conversions run while the user's own LibreOffice is open.
         profile = "file://" + os.path.join(tmp, "profile").replace("\\", "/")
-        cmd = [soffice, f"-env:UserInstallation={profile}", "--headless", "--norestore", "--convert-to", "pdf", "--outdir", tmp, src]
+        cmd = [soffice, f"-env:UserInstallation={profile}", "--headless", "--norestore", "--convert-to", target, "--outdir", outdir, src]
         try:
             # In a process group of its own: soffice starts soffice.bin, which must end with it.
             done = run_helper(cmd, timeout=_TIMEOUT)
@@ -58,7 +107,7 @@ def _convert(soffice: str, data: bytes, ext: str) -> bytes:
             raise HTTPException(status_code=504, detail=f"LibreOffice took longer than {_TIMEOUT} seconds and was stopped.")
         except OSError as e:
             raise HTTPException(status_code=500, detail=f"LibreOffice could not be started: {e}")
-        out = os.path.join(tmp, "input.pdf")
+        out = os.path.join(outdir, f"input.{out_ext}")
         if not os.path.exists(out):
             reason = (done.stderr or done.stdout or b"").decode("utf-8", "replace").strip()[-400:]
             raise HTTPException(status_code=422, detail=f"LibreOffice could not convert this file.{' ' + reason if reason else ''}")
@@ -77,7 +126,7 @@ async def to_pdf(file: UploadFile = File(...)):
     """Convert a DOCX, PPTX or other Office document to PDF."""
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in _ALLOWED:
-        raise HTTPException(status_code=400, detail="Choose a Word, PowerPoint or OpenDocument file (.docx, .pptx, .odt, .odp).")
+        raise HTTPException(status_code=400, detail="Choose a Word, Excel, PowerPoint or OpenDocument file (.docx, .xlsx, .pptx, .odt, .ods, .odp), or another document LibreOffice opens.")
     soffice = find_soffice()
     if not soffice:
         raise HTTPException(status_code=501, detail=MISSING)
@@ -88,6 +137,36 @@ async def to_pdf(file: UploadFile = File(...)):
         raise HTTPException(status_code=413, detail="This file is larger than 200 MB.")
     pdf = await asyncio.to_thread(_convert, soffice, data, ext)
     return Response(content=pdf, media_type="application/pdf")
+
+
+def convert_target(filename: str, to: str) -> tuple:
+    """The LibreOffice target for converting `filename` to `to`, or an HTTP error saying what is possible."""
+    ext = os.path.splitext(filename or "")[1].lower()
+    family = _FAMILY.get(ext)
+    if not family:
+        raise HTTPException(status_code=400, detail="Choose a document LibreOffice opens: Word, OpenDocument, RTF, older .doc/.xls/.ppt, "
+                            "Apple Pages, Numbers or Keynote, Publisher (.pub), Visio (.vsd, .vsdx) or WordPerfect.")
+    targets = _TARGETS[family]
+    to = (to or "").lower().lstrip(".")
+    if to not in targets:
+        raise HTTPException(status_code=400, detail=f"A {ext} file is {_FAMILY_NAME[family]}; it can become {', '.join(sorted(targets))}, not {to or 'nothing'}.")
+    return (ext, *targets[to])
+
+
+@router.post("/convert")
+async def convert(file: UploadFile = File(...), to: str = Form("pdf")):
+    """Convert a document LibreOffice opens to another format of the same family (text, spreadsheet, slides, drawing)."""
+    ext, target, out_ext, mime = convert_target(file.filename or "", to)
+    soffice = find_soffice()
+    if not soffice:
+        raise HTTPException(status_code=501, detail=MISSING.replace("Office to PDF uses", "This conversion uses"))
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > _MAX_BYTES:
+        raise HTTPException(status_code=413, detail="This file is larger than 200 MB.")
+    out = await asyncio.to_thread(_convert, soffice, data, ext, target, out_ext)
+    return Response(content=out, media_type=mime)
 
 
 # ---------------------------------------------------------------------------------------------

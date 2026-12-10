@@ -182,7 +182,7 @@ Owns: `units`, `convert-anything`
 | JSON from/to (`json`) | JSON to CSV `json-to-csv`, CSV to JSON `csv-to-json`, YAML and JSON `yaml-json`, Config converter `config-convert`, JSON to Excel `json-to-xlsx`, Excel to JSON `xlsx-to-json`, JSON to SQL `json-to-sql`, JSON to types `json-to-typescript` |
 | CSV & Excel (`csv`) | Change separator `csv-delimiter-converter`, CSV or TSV to Excel `csv-to-xlsx`, Excel to CSV `xlsx-to-csv`, Excel Convert `excel-convert` |
 | YAML & config (`yaml`) | YAML and JSON `yaml-json`, Config converter `config-convert` |
-| Documents (`documents`) | Word Convert `word-convert`, PowerPoint Convert `powerpoint-convert`, PDF Convert `pdf-convert`, Office to PDF (batch) `office-to-pdf-batch`, PDF to Excel `pdf-to-excel`, Markdown to HTML `markdown-to-html`, HTML to Markdown `html-to-markdown`, Markdown to PDF `markdown-to-pdf`, HTML to PDF `html-to-pdf`, Ebook Converter `ebook-converter` |
+| Documents (`documents`) | Word Convert `word-convert`, PowerPoint Convert `powerpoint-convert`, PDF Convert `pdf-convert`, Office to PDF (batch) `office-to-pdf-batch`, PDF to Excel `pdf-to-excel`, Markdown to HTML `markdown-to-html`, HTML to Markdown `html-to-markdown`, Markdown to PDF `markdown-to-pdf`, HTML to PDF `html-to-pdf`, Ebook Converter `ebook-converter`, Email Converter `email-convert`, Contacts & Calendar `contacts-calendar` |
 | Images (`images`) | Image Converter `image-converter`, SVG to PNG `svg-to-png`, Image to Base64 `image-to-base64` |
 | Audio & video (`media`) | Convert format `video-converter`, Convert format `audio-converter`, Video to GIF `video-to-gif`, SRT / VTT converter `subtitle-converter` |
 | Units (`units`) | Unit Converter `units` |
@@ -328,9 +328,9 @@ Owns: `sheet-vue`, `excel-viewer`, `excel-tools`, `excel-convert`, `google-sheet
 | Google Sheets (`google`) | Google Sheets `google-sheets` |
 | From PDF (`from-pdf`) | PDF to Excel `pdf-to-excel` |
 
-**Word & Documents** `word`: View, edit, convert and inspect Word files; mail merge and certificates; read and make ebooks.
+**Word & Documents** `word`: View, edit, convert and inspect Word files and the other document formats (ODT, RTF, older .doc, Pages); mail merge and certificates; emails, mailboxes, contacts and calendars; read and make ebooks.
 
-Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-generator`, `office-inspector`, `office-to-pdf-batch`, `resume-builder`, `epub-reader`, `ebook-converter`
+Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-generator`, `office-inspector`, `office-to-pdf-batch`, `resume-builder`, `epub-reader`, `ebook-converter`, `email-convert`, `contacts-calendar`
 
 | Section | Items |
 |---|---|
@@ -339,6 +339,7 @@ Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-ge
 | Word tools (`tools`) | Word Tools `word-tools` |
 | Convert (`convert`) | Word Convert `word-convert`, Office to PDF (batch) `office-to-pdf-batch` |
 | Mail merge (`merge`) | Mail Merge `mail-merge`, Certificate Generator `certificate-generator` |
+| Email, contacts & calendars (`email`) | Email Converter `email-convert`, Contacts & Calendar `contacts-calendar` |
 | Inspect (`inspect`) | Office File Inspector `office-inspector` |
 | Ebooks (`ebooks`) | EPUB Reader `epub-reader`, Ebook Converter `ebook-converter` |
 
@@ -375,7 +376,7 @@ Owns: `email-tools`, `photo-metadata`
 
 | Section | Items |
 |---|---|
-| Email security (`email`) | Email Tools `email-tools` |
+| Email security (`email`) | Email Tools `email-tools`, Email Converter `email-convert` |
 | Photo metadata (`metadata`) | Photo Metadata `photo-metadata`, Remove metadata `exif-remover` |
 | Cards & IDs (`ids`) | Check card numbers `card-number-checker`, Check national ID numbers `national-id-checker`, Mask card, account and ID numbers `mask-account-numbers` |
 | Redact & scan (`redact`) | Redact private details `text-redactor`, Find secrets and tokens `secret-scanner`, Search and redact `pdf-search-redact` |
@@ -579,7 +580,7 @@ Owns: `marketing-calculators`, `contact-cleaner`, `survey-scores`, `inventory-sh
 | Section | Items |
 |---|---|
 | Marketing (`marketing`) | Marketing Calculators `marketing-calculators` |
-| Contact lists (`contacts`) | Contact List Cleaner `contact-cleaner` |
+| Contact lists (`contacts`) | Contact List Cleaner `contact-cleaner`, Contacts & Calendar `contacts-calendar` |
 | Surveys (`surveys`) | Survey Scores (NPS, CSAT, CES) `survey-scores` |
 | Inventory & shipping (`inventory`) | Inventory and Shipping Calculators `inventory-shipping` |
 | Quality & SPC (`quality`) | Quality and SPC `quality-tools` |

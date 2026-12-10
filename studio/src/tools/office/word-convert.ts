@@ -2,6 +2,37 @@ import { docxToPdfMode } from '~/tools/pdf/convert';
 import { defineTool, Idle, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { oneFile, rename } from '~/tools/_shared/files';
 import { ACCEPT, blobOf, fileOut, safeName, zipFiles } from './_ooxml';
+import type { ToolAlias } from '~/core/types';
+
+const DOC_TARGETS = [
+  { value: 'docx', label: 'Word (.docx)' }, { value: 'pdf', label: 'PDF' }, { value: 'odt', label: 'OpenDocument text (.odt)' }, { value: 'rtf', label: 'Rich Text (.rtf)' },
+  { value: 'html', label: 'HTML' }, { value: 'markdown', label: 'Markdown' }, { value: 'text', label: 'Plain text' },
+];
+/** The format pairs people search for: each opens a mode of this screen with "To" (and "Read as") set. */
+const pair = (id: string, name: string, mode: string, opt: Record<string, string>, keywords: string[] = []): ToolAlias => ({ id, name, mode, opt, nameOnly: true, keywords: [name.toLowerCase(), ...keywords] });
+const DOC_PAIRS: ToolAlias[] = [
+  pair('odt-to-docx', 'ODT to Word', 'document-convert', { to: 'docx' }, ['odt to doc', 'opendocument to word']),
+  pair('odt-to-pdf', 'ODT to PDF', 'document-convert', { to: 'pdf' }),
+  pair('odt-to-html', 'ODT to HTML', 'document-convert', { to: 'html' }),
+  pair('odt-to-markdown', 'ODT to Markdown', 'document-convert', { to: 'markdown' }),
+  pair('odt-to-txt', 'ODT to text', 'document-convert', { to: 'text' }),
+  pair('docx-to-odt', 'Word to ODT', 'document-convert', { to: 'odt' }, ['doc to odt']),
+  pair('rtf-to-docx', 'RTF to Word', 'document-convert', { to: 'docx' }),
+  pair('rtf-to-pdf', 'RTF to PDF', 'document-convert', { to: 'pdf' }),
+  pair('rtf-to-txt', 'RTF to text', 'document-convert', { to: 'text' }),
+  pair('rtf-to-html', 'RTF to HTML', 'document-convert', { to: 'html' }),
+  pair('docx-to-rtf', 'Word to RTF', 'document-convert', { to: 'rtf' }),
+  pair('doc-to-docx', 'DOC to DOCX', 'document-convert', { to: 'docx' }, ['old word', 'word 97', 'word 2003']),
+  pair('doc-to-pdf', 'DOC to PDF', 'document-convert', { to: 'pdf' }),
+  pair('wpd-to-docx', 'WordPerfect to Word', 'document-convert', { to: 'docx' }),
+  pair('pages-to-docx', 'Pages to Word', 'document-convert', { to: 'docx' }, ['apple pages']),
+  pair('markdown-to-odt', 'Markdown to ODT', 'to-odt-rtf', { to: 'odt', from: 'markdown' }),
+  pair('html-to-odt', 'HTML to ODT', 'to-odt-rtf', { to: 'odt', from: 'html' }),
+  pair('txt-to-odt', 'Text to ODT', 'to-odt-rtf', { to: 'odt', from: 'text' }),
+  pair('markdown-to-rtf', 'Markdown to RTF', 'to-odt-rtf', { to: 'rtf', from: 'markdown' }),
+  pair('html-to-rtf', 'HTML to RTF', 'to-odt-rtf', { to: 'rtf', from: 'html' }),
+  pair('txt-to-rtf', 'Text to RTF', 'to-odt-rtf', { to: 'rtf', from: 'text' }),
+];
 
 const DOCX_IN = { id: 'file', kind: 'file' as const, accept: ACCEPT.docx, label: 'Word document (.docx)' };
 const FONTS = ['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Cambria', 'Verdana', 'Courier New'].map((f) => ({ value: f, label: f }));
@@ -75,8 +106,9 @@ async function toMarkdown(html: string): Promise<string> {
 
 export default defineTool({
   id: 'word-convert', name: 'Word Convert', category: 'office', icon: 'FileType2', usesBackendWhenAvailable: true,
-  description: 'Convert Word documents to PDF, HTML, Markdown, text and page images, and make Word documents from Markdown, HTML, text and PDF.',
-  keywords: ['word', 'docx', 'convert', 'markdown', 'html', 'pdf', 'doc', 'document'],
+  description: 'Convert Word documents to PDF, HTML, Markdown, text and page images, and make Word documents from Markdown, HTML, text and PDF. Also converts OpenDocument (.odt), RTF, older Word (.doc), WordPerfect and Pages files.',
+  keywords: ['word', 'docx', 'convert', 'markdown', 'html', 'pdf', 'doc', 'document', 'odt', 'rtf', 'opendocument', 'libreoffice', 'wordpad'],
+  aliases: DOC_PAIRS,
   modes: [
     // The full Word to PDF (every engine, page images or re-flowed text on this device), under this screen's id.
     { ...docxToPdfMode, id: 'word-to-pdf-office', name: 'Word to PDF', live: false,
@@ -257,6 +289,44 @@ export default defineTool({
         const r = await B.htmlToDocx(html, buildOpts(ctx.opt), ctx.signal);
         return built(r, name === 'document.txt' ? 'document.docx' : rename(name, '', 'docx'));
       } },
+
+    { id: 'document-convert', name: 'ODT, RTF and older Word files', live: false, usesBackendWhenAvailable: true,
+      description: 'Convert OpenDocument text (.odt), RTF, older Word (.doc), WordPerfect and Pages files to Word, PDF, ODT, RTF, HTML, Markdown or text, and Word files to ODT or RTF.',
+      keywords: ['odt to docx', 'odt to pdf', 'rtf to docx', 'rtf to pdf', 'doc to docx', 'docx to odt', 'docx to rtf', 'opendocument', 'libreoffice writer', 'wordpad', 'rich text', 'wordperfect', 'pages to word'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.odt,.fodt,.ott,.rtf,.doc,.dot,.docx,.docm,.wpd,.wps,.pages,application/vnd.oasis.opendocument.text,application/rtf,text/rtf,application/msword', label: 'Document (.odt, .rtf, .doc, .docx, .wpd, .pages)' }],
+      options: [
+        { id: 'to', label: 'To', kind: 'select', default: 'docx', choices: DOC_TARGETS },
+        { id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Best available' }, { value: 'device', label: 'This device only' }, { value: 'libreoffice', label: 'LibreOffice on the Devvy engine' }],
+          help: 'Best available uses LibreOffice on the Devvy engine when it is installed, for Word, PDF, ODT and RTF results, and this device otherwise. This device only never sends the file anywhere. Older .doc, WordPerfect and Pages files can only be read by LibreOffice.' },
+      ],
+      help: {
+        summary: 'Converts the other word-processor formats: OpenDocument text from LibreOffice and Google Docs (.odt), Rich Text (.rtf) from WordPad and TextEdit, older Word 97-2003 files (.doc), WordPerfect (.wpd), Works (.wps) and Apple Pages. Word files (.docx) can also be turned into ODT or RTF here.',
+        steps: ['Add the file.', 'Choose what it should become under To.', 'Press Run. The Notes tab says how it was converted; Content preview shows what was read.'],
+        notes: [
+          'With "This device only" (nothing uploaded), ODT and RTF are read and written with headings, paragraphs, bold, italic, underline, strikethrough, colours, links, bulleted and numbered lists, tables (merged cells too), pictures and footnotes. Page size, margins, fonts, text boxes, headers and footers are not kept. PDF made this way is printed by the Devvy engine\'s browser when it runs, and drawn as page pictures otherwise.',
+          'With the Devvy desktop app running and LibreOffice installed, Best available sends Word, PDF, ODT and RTF conversions to LibreOffice, which keeps the layout closely. HTML, Markdown and text are always made on this device from ODT, RTF and Word files.',
+          'Older Word (.doc and .dot), WordPerfect (.wpd), Works (.wps) and Apple Pages (.pages) files can only be read by LibreOffice on the Devvy engine. Without it the result says what is missing; for a Pages file, PDF Convert can still give its preview PDF.',
+          'RTF pictures in PNG and JPEG are kept; Windows metafile pictures are left out. Footnotes from ODT files are numbered and placed at the end.',
+        ],
+      },
+      run: async (ctx) => (await import('./_docConvert')).runDocumentConvert(ctx) },
+
+    { id: 'to-odt-rtf', name: 'Markdown, HTML or text to ODT or RTF',
+      description: 'Make an OpenDocument text (.odt) or Rich Text (.rtf) file from Markdown, HTML or plain text, on this device.',
+      keywords: ['markdown to odt', 'html to odt', 'text to odt', 'markdown to rtf', 'html to rtf', 'txt to rtf', 'make odt', 'make rtf'],
+      bulk: { input: 'both', output: 'files' },
+      inputs: [{ id: 'src', kind: 'code', language: 'markdown', label: 'Markdown, HTML or text', sample: '# Meeting notes\n\nHeld on **Monday**. See the [agenda](https://example.com/agenda).\n\n- Budget approved\n- Next review in May\n\n| Action | Owner |\n|---|---|\n| Send summary | Lin |\n' },
+        { id: 'file', kind: 'file', accept: '.md,.markdown,.html,.htm,.txt,text/markdown,text/html,text/plain', label: 'Or a file' }],
+      options: [
+        { id: 'to', label: 'To', kind: 'select', default: 'odt', choices: [{ value: 'odt', label: 'OpenDocument text (.odt)' }, { value: 'rtf', label: 'Rich Text (.rtf)' }] },
+        { id: 'from', label: 'Read as', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Detect' }, { value: 'markdown', label: 'Markdown' }, { value: 'html', label: 'HTML' }, { value: 'text', label: 'Plain text' }], help: 'Detect goes by the file extension, and by whether pasted text starts with an HTML tag.' },
+      ],
+      help: {
+        summary: 'Builds an .odt for LibreOffice, Google Docs and Word, or an .rtf for WordPad, TextEdit and any word processor, from Markdown, HTML or text. Headings, lists, tables, links, bold and italic become real document structure.',
+        notes: ['Everything runs on this device.', 'Pictures are kept when they are data URLs in the HTML or Markdown; pictures given as web addresses or file paths are left out.', 'For a Word file use Markdown to Word, HTML to Word or Text to Word.'],
+      },
+      run: async (ctx) => (await import('./_docConvert')).runToOdtRtf(ctx) },
 
     { id: 'pdf-to-docx', name: 'PDF to Word', live: false, description: 'Rebuild an editable DOCX from a PDF: paragraphs, headings, lists, tables and pictures.', keywords: ['pdf to word', 'pdf docx', 'edit pdf text', 'pdf to doc'],
       inputs: [{ id: 'file', kind: 'file', accept: ACCEPT.pdf, label: 'PDF' }],

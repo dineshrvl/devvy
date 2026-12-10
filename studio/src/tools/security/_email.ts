@@ -295,7 +295,7 @@ export const readBinary = async (f: Blob) => { const b = new Uint8Array(await f.
 // ---------- Outlook .msg ----------
 
 /** An Outlook .msg file: a compound file whose streams are MAPI properties (MS-OXMSG). */
-export async function parseMsg(bytes: Uint8Array): Promise<ParsedEmail & { recipients: { name: string; address: string }[] }> {
+export async function parseMsg(bytes: Uint8Array): Promise<ParsedEmail & { recipients: { name: string; address: string }[]; rtf?: Uint8Array }> {
   const { CFB } = await import('xlsx');
   let cfb: any;
   try { cfb = CFB.read(bytes, { type: 'array' }); } catch { throw new Error('This is not an Outlook .msg file: it is not a compound document.'); }
@@ -335,7 +335,8 @@ export async function parseMsg(bytes: Uint8Array): Promise<ParsedEmail & { recip
     const cid = prop(d, '3712');
     attachments.push({ filename, type: prop(d, '370E') ?? 'application/octet-stream', size: data.length, data, contentId: cid, inline: !!cid });
   }
-  return { headers, text: prop('', '1000') ?? '', html: html ? decodeBytes(html, 'utf-8') : (prop('', '1013') ?? ''), attachments, recipients };
+  // PR_RTF_COMPRESSED: the body of messages written in Outlook's rich-text editor (decompressed by the caller).
+  return { headers, text: prop('', '1000') ?? '', html: html ? decodeBytes(html, 'utf-8') : (prop('', '1013') ?? ''), attachments, recipients, rtf: bin('', '1009') };
 }
 
 /** Is this the start of a compound file (an Outlook .msg)? */

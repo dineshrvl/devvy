@@ -84,7 +84,7 @@ export async function detectSource(s: Src, chosen?: string): Promise<Detection> 
     }
     if (byExt === 'text' && text) { const sniff = await sniffText(s.text(), s); if (sniff.score >= 60) return done(sniff.id, 'content', `A .${ext} file that holds ${sourceLabel(sniff.id)}.`); }
     // A text file with a binary format's extension (a TypeScript .ts is not a video stream).
-    const binaryKind = ['audio', 'video', 'archive', 'docx', 'pptx', 'pdf', 'epub', 'mobi', 'msgpack', 'cbor', 'bson', 'avro', 'parquet'].includes(byExt);
+    const binaryKind = ['audio', 'video', 'archive', 'docx', 'pptx', 'pdf', 'epub', 'mobi', 'msgpack', 'cbor', 'bson', 'avro', 'parquet', 'odt', 'doc', 'iwork', 'xps', 'visio', 'publisher'].includes(byExt);
     if (binaryKind && text && b.length > 16) { const sniff = await sniffText(s.text(), s); const id = sniff.score >= 50 ? sniff.id : 'text'; return done(id, 'content', `The .${ext} file holds text: ${sourceLabel(id)}.`); }
     return done(byExt, 'extension');
   }
@@ -98,6 +98,8 @@ export async function detectSource(s: Src, chosen?: string): Promise<Detection> 
     const d = detectType(b.subarray(0, 65536));
     if (d) {
       if (d.ext === 'docx' || d.ext === 'docm') return done('docx', 'content');
+      if (d.ext === 'odt') return done('odt', 'content');
+      if (d.ext === 'rtf') return done('rtf', 'content');
       if (d.ext === 'xlsx' || d.ext === 'xls' || d.ext === 'ods') return done('xlsx', 'content');
       if (d.ext === 'pptx' || d.ext === 'ppt' || d.ext === 'odp') return done('pptx', 'content');
       if (d.ext === 'pdf') return done('pdf', 'content');

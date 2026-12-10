@@ -455,13 +455,23 @@ export const pptxToPdfMode: Mode = { id: 'pptx-to-pdf', name: 'PowerPoint to PDF
 
 export default defineTool({
   id: 'pdf-convert', name: 'PDF Convert', category: 'pdf', icon: 'FileOutput',
-  description: 'Turn PDF pages into images, HTML or plain text (with OCR for scanned pages), and turn images, HTML and web pages into PDF. Word and PowerPoint to PDF are in Word Convert and PowerPoint Convert.',
-  keywords: ['pdf', 'convert', 'export', 'image', 'html', 'pdf to png', 'pdf to jpg', 'pdf to webp', 'pdf to text', 'extract text', 'html to pdf', 'web page to pdf'],
+  description: 'Turn PDF pages into images, HTML or plain text (with OCR for scanned pages), and turn images, HTML and web pages into PDF. Also turns XPS, Apple Pages, Numbers and Keynote, Visio and Publisher files into PDF or images. Word and PowerPoint to PDF are in Word Convert and PowerPoint Convert.',
+  keywords: ['pdf', 'convert', 'export', 'image', 'html', 'pdf to png', 'pdf to jpg', 'pdf to webp', 'pdf to text', 'extract text', 'html to pdf', 'web page to pdf', 'xps', 'oxps', 'pages', 'numbers', 'keynote', 'visio', 'publisher'],
   // PDF to PNG, JPG and WebP were modes of their own: PDF to images with the format picked.
   aliases: [
     { id: 'pdf-to-png', name: 'PDF to PNG', keywords: ['lossless', 'crisp'], mode: 'pdf-to-images', opt: { format: 'png' } },
     { id: 'pdf-to-jpg', name: 'PDF to JPG', keywords: ['jpeg'], mode: 'pdf-to-images', opt: { format: 'jpg' } },
     { id: 'pdf-to-webp', name: 'PDF to WebP', keywords: ['web'], mode: 'pdf-to-images', opt: { format: 'webp' } },
+    ...([
+      ['pages-to-pdf', 'Pages to PDF', 'iwork-to-pdf', { to: 'pdf' }, ['apple pages']], ['numbers-to-pdf', 'Numbers to PDF', 'iwork-to-pdf', { to: 'pdf' }, ['apple numbers']],
+      ['keynote-to-pdf', 'Keynote to PDF', 'iwork-to-pdf', { to: 'pdf' }, ['apple keynote', 'key to pdf']], ['pages-to-jpg', 'Pages to JPG', 'iwork-to-pdf', { to: 'jpg' }, []],
+      ['pages-to-text', 'Pages to text', 'iwork-to-pdf', { to: 'text' }, ['extract text from pages']],
+      ['xps-to-pdf', 'XPS to PDF', 'xps-to-pdf', { to: 'pdf' }, ['microsoft xps document writer']], ['oxps-to-pdf', 'OXPS to PDF', 'xps-to-pdf', { to: 'pdf' }, ['openxps']],
+      ['xps-to-jpg', 'XPS to JPG', 'xps-to-pdf', { to: 'jpg' }, []], ['xps-to-png', 'XPS to PNG', 'xps-to-pdf', { to: 'png' }, []],
+      ['vsdx-to-pdf', 'Visio to PDF', 'visio-to-pdf', { to: 'pdf' }, ['vsd to pdf', 'vsdx']], ['vsdx-to-png', 'Visio to PNG', 'visio-to-pdf', { to: 'png' }, ['vsdx to png']],
+      ['vsdx-to-svg', 'Visio to SVG', 'visio-to-pdf', { to: 'svg' }, ['vsdx to svg']],
+      ['pub-to-pdf', 'Publisher to PDF', 'publisher-to-pdf', { to: 'pdf' }, ['pub file', 'microsoft publisher']],
+    ] as [string, string, string, Record<string, string>, string[]][]).map(([id, name, mode, opt, keywords]) => ({ id, name, mode, opt, nameOnly: true, keywords: [name.toLowerCase(), ...keywords] })),
   ],
   modes: [
     imageMode('pdf-to-images', 'PDF to images', null, 'Save each page as a PNG, JPEG or WebP image.', {
@@ -579,5 +589,71 @@ export default defineTool({
 
     htmlToPdfMode,
     pdfToTextMode,
+
+    { id: 'iwork-to-pdf', name: 'Pages, Numbers and Keynote to PDF', live: false, usesBackendWhenAvailable: true,
+      description: 'Turn an Apple Pages, Numbers or Keynote file into a PDF, page pictures or text: from the preview saved inside it on this device, or in full with LibreOffice on the engine.',
+      keywords: ['pages to pdf', 'numbers to pdf', 'keynote to pdf', 'iwork', 'apple', 'mac', '.pages', '.numbers', '.key', 'open pages file on windows'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.pages,.numbers,.key', label: 'Pages, Numbers or Keynote file' }],
+      options: [
+        { id: 'to', label: 'To', kind: 'select', default: 'pdf', choices: [{ value: 'pdf', label: 'PDF' }, { value: 'png', label: 'PNG pictures' }, { value: 'jpg', label: 'JPEG pictures' }, { value: 'text', label: 'Text' }] },
+        { id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Best available' }, { value: 'device', label: 'This device only (the preview)' }, { value: 'libreoffice', label: 'LibreOffice on the Devvy engine' }],
+          help: 'Best available uses LibreOffice on the Devvy engine when it is installed, which draws the whole document, and the preview saved inside the file otherwise.', showIf: (o) => o.to !== 'text' },
+      ],
+      help: {
+        summary: 'Opens Apple iWork files on any computer. Pages, Numbers and Keynote usually save a preview inside the file; on this device that preview becomes the PDF or pictures, and the text is read from the document itself.',
+        steps: ['Add the file. A file saved as a package (a folder) must first be saved as a single file in the app: File > Advanced > Change File Type > Single File.', 'Choose PDF, pictures or text.', 'Press Run. Notes says what the result was made from.'],
+        notes: [
+          'On this device nothing is re-drawn: the result is the preview the app saved. Most files have a preview PDF with every page. Some only have a preview picture of the first page or slide, and the Notes tab says so plainly. Files saved with "Include preview in document" off have no preview at all.',
+          'Text is read from the document on this device (Pages, Numbers and Keynote 2013 and later, and iWork \'09), in the order it is stored, without formatting.',
+          'With the Devvy desktop app and LibreOffice installed, the whole document is drawn by LibreOffice instead. The layout is close but not exact, because LibreOffice does not have Apple\'s fonts and effects.',
+          'To edit the document, use Word Convert (Pages to Word) with LibreOffice, or export from the Apple app.',
+        ],
+      },
+      run: async (ctx) => (await import('./_fixedFormats')).runIworkConvert(ctx) },
+
+    { id: 'xps-to-pdf', name: 'XPS to PDF', live: false,
+      description: 'Turn an XPS or OpenXPS (.oxps) document into a PDF with real text, or into page pictures or SVG, on this device.',
+      keywords: ['xps to pdf', 'oxps to pdf', 'openxps', 'xps viewer', 'microsoft xps document writer', 'xps to jpg', 'xps to png', 'xps to svg'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.xps,.oxps,application/vnd.ms-xpsdocument,application/oxps', label: 'XPS or OXPS file' }],
+      options: [{ id: 'to', label: 'To', kind: 'select', default: 'pdf', choices: [{ value: 'pdf', label: 'PDF' }, { value: 'png', label: 'PNG pictures' }, { value: 'jpg', label: 'JPEG pictures' }, { value: 'svg', label: 'SVG, one per page' }] }],
+      help: {
+        summary: 'XPS is Microsoft\'s fixed-page format, made by "Microsoft XPS Document Writer" and Windows printing. This reads every page and draws it again as a vector PDF, pictures or SVG, entirely on this device.',
+        notes: [
+          'Shapes, lines, pictures (PNG and JPEG), clipping, transparency and text are drawn. The text uses the fonts saved in the file and can be selected and searched in the PDF.',
+          'Gradient fills are drawn in their middle colour. Pictures in TIFF or HD Photo and visual brushes are left out; the Notes tab counts anything not drawn exactly.',
+          'LibreOffice cannot open XPS, so the Devvy engine is not used here.',
+        ],
+      },
+      run: async (ctx) => (await import('./_fixedFormats')).runXpsConvert(ctx) },
+
+    { id: 'visio-to-pdf', name: 'Visio to PDF', live: false, runsOn: 'backend',
+      description: 'Turn a Visio drawing (.vsdx, .vsd) into PDF, PNG or SVG with LibreOffice on the Devvy engine.',
+      keywords: ['vsdx to pdf', 'vsd to pdf', 'visio to png', 'visio to svg', 'visio viewer', 'diagram', 'flowchart'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.vsdx,.vsd,.vdx,.vsdm,application/vnd.visio,application/vnd.ms-visio.drawing', label: 'Visio drawing' }],
+      options: [{ id: 'to', label: 'To', kind: 'select', default: 'pdf', choices: [{ value: 'pdf', label: 'PDF (every page)' }, { value: 'png', label: 'PNG pictures (every page)' }, { value: 'jpg', label: 'JPEG pictures (every page)' }, { value: 'svg', label: 'SVG (first page)' }] }],
+      help: {
+        summary: 'Opens Visio drawings without Visio. LibreOffice on the Devvy engine draws each page; the pictures are then made on this device from its PDF.',
+        notes: [
+          'This needs the Devvy desktop app with LibreOffice installed. Without it nothing is converted and the result says what is missing. No Visio reader with a suitable licence runs in a browser.',
+          'SVG gives the first page only. Choose PDF or pictures for every page.',
+          'Shapes, connectors, text and themes are drawn closely; a few stencil effects and fonts can differ.',
+        ],
+      },
+      run: async (ctx) => (await import('./_fixedFormats')).runDrawingConvert(ctx, 'visio') },
+
+    { id: 'publisher-to-pdf', name: 'Publisher to PDF', live: false, runsOn: 'backend',
+      description: 'Turn a Microsoft Publisher file (.pub) into a PDF or page pictures with LibreOffice on the Devvy engine.',
+      keywords: ['pub to pdf', 'publisher to pdf', 'open pub file', 'microsoft publisher', 'flyer', 'newsletter'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.pub,application/x-mspublisher,application/vnd.ms-publisher', label: 'Publisher file (.pub)' }],
+      options: [{ id: 'to', label: 'To', kind: 'select', default: 'pdf', choices: [{ value: 'pdf', label: 'PDF' }, { value: 'png', label: 'PNG pictures' }, { value: 'jpg', label: 'JPEG pictures' }] }],
+      help: {
+        summary: 'Opens Publisher files without Publisher. LibreOffice on the Devvy engine draws the pages.',
+        notes: ['This needs the Devvy desktop app with LibreOffice installed. Without it nothing is converted and the result says what is missing.', 'Publisher 98 to 2016 files are read. Complex layouts, WordArt and some fonts can move a little.'],
+      },
+      run: async (ctx) => (await import('./_fixedFormats')).runDrawingConvert(ctx, 'publisher') },
   ],
 });

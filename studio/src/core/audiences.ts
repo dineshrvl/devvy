@@ -491,6 +491,7 @@ const EXTRA: Record<string, AudienceId[]> = {
   'pdf-to-excel': ['data-analytics'],
   'word-tools': ['hr'],
   'word-convert': ['hr', 'legal'],
+  'email-convert': ['legal', 'hr'], 'contacts-calendar': ['sales', 'hr'],
   'mail-merge': ['hr', 'sales', 'operations'],
   'business-documents': ['operations', 'retail-ecommerce', 'logistics'],
   'sheet-vue': ['finance', 'operations', 'data-analytics'],

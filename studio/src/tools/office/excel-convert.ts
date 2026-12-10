@@ -38,7 +38,7 @@ const BUILD_OPTIONS: OptionSpec[] = [
 ];
 const detectOf = (opt: Record<string, any>): Detect | false => (opt.detect === false ? false : { numbers: true, dates: true, booleans: true, dayFirst: opt.dates === 'dmy' ? true : opt.dates === 'mdy' ? false : undefined });
 
-async function buildOut(ctx: RunContext, tables: { name: string; rows: (string | Plain)[][] }[], filename: string): Promise<Output> {
+async function buildOut(ctx: RunContext, tables: { name: string; rows: (string | Plain)[][]; merges?: { s: { r: number; c: number }; e: { r: number; c: number } }[] }[], filename: string): Promise<Output> {
   const E = await import('./_excel');
   const X = await E.loadXlsx();
   const detect = detectOf(ctx.opt);
@@ -54,6 +54,7 @@ async function buildOut(ctx: RunContext, tables: { name: string; rows: (string |
       return c;
     }));
     const ws: WorkSheet = E.cellsToSheet(X, grid);
+    if (t.merges?.length) ws['!merges'] = t.merges;
     if (ctx.opt.widths !== false) E.autoWidths(X, ws);
     if (ctx.opt.filter !== false && header) E.setFilter(X, ws);
     X.utils.book_append_sheet(wb, ws, E.sheetName(t.name, wb.SheetNames));
@@ -80,8 +81,15 @@ async function sourceText(ctx: RunContext, what: string): Promise<{ text: string
 
 export default defineTool({
   id: 'excel-convert', name: 'Excel Convert', category: 'office', icon: 'FileSpreadsheet', usesBackendWhenAvailable: true,
-  description: 'Convert Excel workbooks to CSV, TSV, JSON, HTML, Markdown, SQL, XML and PDF, and build .xlsx files from CSV, TSV, JSON, HTML tables and Markdown tables.',
-  keywords: ['excel', 'xlsx', 'xls', 'ods', 'spreadsheet', 'workbook', 'convert', 'csv', 'json', 'sql', 'xml', 'markdown', 'pdf'],
+  description: 'Convert Excel workbooks to CSV, TSV, JSON, HTML, Markdown, SQL, XML and PDF, build .xlsx files from CSV, TSV, JSON, HTML tables, Markdown tables and Word tables, and change between Excel, XLS, OpenDocument (.ods) and Apple Numbers.',
+  keywords: ['excel', 'xlsx', 'xls', 'ods', 'spreadsheet', 'workbook', 'convert', 'csv', 'json', 'sql', 'xml', 'markdown', 'pdf', 'numbers', 'opendocument', 'word table'],
+  aliases: [
+    ...([['ods', 'xlsx', 'ODS', 'Excel'], ['xlsx', 'ods', 'Excel', 'ODS'], ['xls', 'xlsx', 'XLS', 'XLSX'], ['xlsx', 'xls', 'XLSX', 'XLS'], ['numbers', 'xlsx', 'Numbers', 'Excel'], ['numbers', 'csv', 'Numbers', 'CSV'], ['ods', 'csv', 'ODS', 'CSV'], ['csv', 'ods', 'CSV', 'ODS']] as const)
+      .map(([a, b, x, y]) => ({ id: `${a}-to-${b}`, name: `${x} to ${y}`, mode: 'spreadsheet-convert', opt: { to: b }, nameOnly: true, keywords: [`${x.toLowerCase()} to ${y.toLowerCase()}`, `convert ${x.toLowerCase()}`] })),
+    { id: 'ods-to-pdf', name: 'ODS to PDF', mode: 'xlsx-to-pdf', nameOnly: true, keywords: ['opendocument spreadsheet to pdf'] },
+    { id: 'word-table-to-excel', name: 'Word table to Excel', mode: 'docx-tables-to-xlsx', nameOnly: true, keywords: ['docx table to xlsx', 'word to excel', 'copy table from word'] },
+    { id: 'docx-to-xlsx', name: 'Word to Excel', mode: 'docx-tables-to-xlsx', nameOnly: true, keywords: ['docx to excel'] },
+  ],
   modes: [
     { id: 'xlsx-to-csv', name: 'Excel to CSV', description: 'One CSV file per sheet, or every sheet at once.', keywords: ['xls to csv', 'ods to csv', 'export csv', 'semicolon'],
       inputs: [BOOK_INPUT],
@@ -271,6 +279,49 @@ export default defineTool({
         const tables = htmlTables(src.text);
         if (!tables.length) throw new Error('No <table> with content was found in this HTML.');
         return buildOut(ctx, tables, `${baseName(src.name) || 'tables'}.xlsx`);
+      } },
+    { id: 'spreadsheet-convert', name: 'Excel, XLS, ODS and Numbers formats', live: false, usesBackendWhenAvailable: true,
+      description: 'Change a workbook between Excel (.xlsx), Excel 97-2003 (.xls), OpenDocument (.ods), Apple Numbers and CSV.',
+      keywords: ['ods to xlsx', 'xlsx to ods', 'xls to xlsx', 'xlsx to xls', 'numbers to excel', 'numbers to csv', 'opendocument spreadsheet', 'libreoffice calc', 'old excel', 'save as xls'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: '.xlsx,.xlsm,.xlsb,.xls,.ods,.fods,.numbers,.csv,.tsv,application/vnd.oasis.opendocument.spreadsheet,application/vnd.ms-excel', label: 'Spreadsheet (.xlsx, .xls, .ods, .numbers, .csv)' }],
+      options: [
+        { id: 'to', label: 'To', kind: 'select', default: 'xlsx', choices: [{ value: 'xlsx', label: 'Excel (.xlsx)' }, { value: 'ods', label: 'OpenDocument (.ods)' }, { value: 'xls', label: 'Excel 97-2003 (.xls)' }, { value: 'csv', label: 'CSV' }] },
+        ...SHEET_OPTIONS,
+        { id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Best available' }, { value: 'device', label: 'This device only' }, { value: 'libreoffice', label: 'LibreOffice on the Devvy engine' }],
+          help: 'Best available uses LibreOffice on the Devvy engine when it is installed, which keeps formatting and charts, and this device otherwise. This device only never sends the file anywhere.' },
+      ],
+      help: {
+        summary: 'Saves a workbook in another spreadsheet format: OpenDocument for LibreOffice, Excel 97-2003 for old software, .xlsx from .xls, .ods or Apple Numbers, or CSV.',
+        notes: [
+          'On this device (SheetJS): values, formulas, sheet names and number formats are carried over; cell colours, borders, column widths, charts, pictures, comments and macros are not.',
+          'With the Devvy desktop app running and LibreOffice installed, Best available converts with LibreOffice, which keeps the formatting, merged cells and charts. CSV and TSV input is always read on this device.',
+          'Apple Numbers files are read on this device for recent versions; when one cannot be read, LibreOffice on the engine usually can.',
+          'CSV gives one file per sheet chosen under Sheets, encoded as UTF-8 with a byte-order mark so Excel opens accents correctly.',
+        ],
+      },
+      run: async (ctx) => (await import('./_sheetConvert')).runSpreadsheetConvert(ctx) },
+    { id: 'docx-tables-to-xlsx', name: 'Word tables to Excel', live: false,
+      description: 'Every table in a Word document becomes a sheet, with merged cells kept merged.',
+      keywords: ['word table to excel', 'docx table to xlsx', 'extract tables from word', 'word to excel'],
+      bulk: { input: 'files', output: 'files', target: 'file' },
+      inputs: [{ id: 'file', kind: 'file', accept: ACCEPT.docx, label: 'Word document (.docx)' }],
+      options: [HEADER, ...BUILD_OPTIONS],
+      help: {
+        summary: 'Copies the tables out of a Word document into a workbook, one sheet per table, so the figures can be sorted, filtered and added up.',
+        notes: [
+          'Cells merged across or down stay merged in the sheet. A cell with several paragraphs keeps them as lines in one cell. A table inside a table cell gets its own sheet.',
+          'A sheet is named after the caption above its table when that starts with "Table", otherwise Table 1, Table 2 and so on.',
+          'Everything runs on this device. For tables in a PDF use PDF to Excel; for a picture of a table use Image to Excel in Image to Text.',
+        ],
+      },
+      run: async (ctx) => {
+        const f = ctx.files.file?.[0];
+        if (!f) throw new Idle('Choose a Word document');
+        const { docxTables } = await import('./_sheetConvert');
+        const tables = await docxTables(f);
+        if (!tables.length) throw new Error('This Word document has no tables.');
+        return buildOut(ctx, tables, `${baseName(f.name) || 'tables'}.xlsx`);
       } },
     { id: 'markdown-table-to-xlsx', name: 'Markdown table to Excel', description: 'Pipe tables in Markdown text become sheets.', keywords: ['md table to excel', 'github table to excel'],
       inputs: [{ id: 'file', kind: 'file', accept: '.md,.markdown,.txt,text/markdown,text/plain', label: 'Markdown file' }, { id: 'src', kind: 'code', label: 'or paste Markdown', language: 'markdown', placeholder: '| Name | Score |\n| ---- | ----: |\n| Ada  | 91.5 |' }],

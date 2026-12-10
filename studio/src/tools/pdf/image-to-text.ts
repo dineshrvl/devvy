@@ -3,13 +3,15 @@ import { langOpts, wantedLanguages } from './ocr';
 
 export default defineTool({
   id: 'image-to-text', name: 'Image to Text', category: 'pdf', icon: 'ScanText',
-  description: 'Copy the text out of photos, screenshots and scans (OCR). Paste a screenshot, drop pictures or take a photo; get the text, the layout, a table as CSV or a searchable PDF.',
-  keywords: ['ocr', 'image to text', 'picture to text', 'text recognition', 'tesseract', 'screenshot', 'photo', 'scan', 'copy text from image'],
+  description: 'Copy the text out of photos, screenshots and scans (OCR). Paste a screenshot, drop pictures or take a photo; get the text, the layout, a table as CSV, a searchable PDF, or a Word or Excel file.',
+  keywords: ['ocr', 'image to text', 'picture to text', 'text recognition', 'tesseract', 'screenshot', 'photo', 'scan', 'copy text from image', 'image to word', 'image to excel'],
   aliases: [
     { id: 'ocr-image', name: 'OCR an image', keywords: ['ocr png', 'ocr jpg', 'read text in picture'] },
     { id: 'screenshot-to-text', name: 'Screenshot to text', keywords: ['paste screenshot', 'clipboard image', 'copy text from screenshot'] },
     { id: 'photo-to-text', name: 'Photo to text', keywords: ['camera', 'phone photo', 'picture of a document', 'sign', 'whiteboard'] },
     { id: 'extract-text-from-image', name: 'Extract text from image', keywords: ['get text from image', 'image text extractor', 'jpg to text', 'png to text'] },
+    { id: 'image-to-word', name: 'Image to Word', mode: 'image-to-docx', nameOnly: true, keywords: ['image to word', 'jpg to word', 'png to docx', 'photo to word', 'scan to word'] },
+    { id: 'image-to-excel', name: 'Image to Excel', mode: 'image-to-xlsx', nameOnly: true, keywords: ['image to excel', 'jpg to excel', 'picture of table to excel', 'screenshot to excel', 'photo to spreadsheet'] },
   ],
   modes: [{
     id: 'image-to-text', name: 'Image to text', live: false, usesBackendWhenAvailable: true,
@@ -46,5 +48,29 @@ export default defineTool({
       const { imageToText } = await import('./_imageOcr');
       return imageToText(ctx, wantedLanguages(ctx.opt));
     },
-  }],
+  },
+  { id: 'image-to-docx', name: 'Image to Word', live: false, usesBackendWhenAvailable: true,
+    description: 'Read the text in pictures (OCR) and get an editable Word document.',
+    keywords: ['image to word', 'jpg to docx', 'png to word', 'scan to word', 'photo to word', 'ocr to word'],
+    bulk: { input: 'files', output: 'files', target: 'file' },
+    inputs: [{ id: 'file', kind: 'file', accept: 'image/*', multiple: true, label: 'Pictures', hint: 'PNG, JPEG, WebP, BMP or GIF. Paste a screenshot with Ctrl+V (Cmd+V).' }],
+    options: [...langOpts, { id: 'engine', label: 'Where to read', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Devvy engine if running, else this device' }, { value: 'device', label: 'This device only' }, { value: 'engine', label: 'Devvy engine only' }] }],
+    help: {
+      summary: 'Turns a photo or scan of a page into a Word document you can edit. The text is read exactly as Image to text reads it, then written as paragraphs; several pictures give a heading per picture.',
+      notes: ['The words are kept, not the look: fonts, columns, tables and pictures from the page are not rebuilt. For a table, use Image to Excel.', 'Where it runs and which languages can be read are the same as Image to text.'],
+    },
+    run: async (ctx) => (await import('./_imageOffice')).imageToOffice(ctx, wantedLanguages(ctx.opt), 'docx') },
+  { id: 'image-to-xlsx', name: 'Image to Excel', live: false, usesBackendWhenAvailable: true,
+    description: 'Read a table in a picture (OCR) and get it as an Excel workbook.',
+    keywords: ['image to excel', 'jpg to xlsx', 'table from photo', 'screenshot to excel', 'price list to excel', 'ocr to excel'],
+    bulk: { input: 'files', output: 'files', target: 'file' },
+    inputs: [{ id: 'file', kind: 'file', accept: 'image/*', multiple: true, label: 'Pictures', hint: 'A screenshot or photo of a table. PNG, JPEG, WebP, BMP or GIF.' }],
+    options: [...langOpts, { id: 'psm', label: 'Page layout', kind: 'select', default: '6', choices: [{ value: '3', label: 'Automatic' }, { value: '6', label: 'One block (most tables)' }, { value: '11', label: 'Scattered text' }] },
+      { id: 'engine', label: 'Where to read', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Devvy engine if running, else this device' }, { value: 'device', label: 'This device only' }, { value: 'engine', label: 'Devvy engine only' }] }],
+    help: {
+      summary: 'Turns a screenshot or photo of a table into a workbook: rows and columns are rebuilt from where the words are, and numbers become number cells. Several pictures give a sheet each.',
+      notes: ['Check the result: a table without lines between columns is split where the gaps between words are wide, and merged or wrapped cells can land in the wrong column.', 'For tables in a PDF use PDF to Excel; for a scanned PDF, make it searchable with PDF OCR first.'],
+    },
+    run: async (ctx) => (await import('./_imageOffice')).imageToOffice(ctx, wantedLanguages(ctx.opt), 'xlsx') },
+  ],
 });

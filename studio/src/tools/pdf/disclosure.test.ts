@@ -13,7 +13,8 @@ it('says so on every device mode that sends the file to the backend when it is r
   // PDF to text reads scanned pages with the backend's OCR when it runs.
   // Image to text reads pictures with the backend's Tesseract when it runs, and with tesseract.js on this device otherwise.
   // Word and PowerPoint to PDF (LibreOffice, then the browser engine) are modes of Word Convert and PowerPoint Convert in office/.
-  expect(flagged).toEqual(['html-to-pdf', 'image-to-text', 'pdf-compress', 'pdf-compress-target', 'pdf-search-redact', 'pdf-to-text']);
+  // Image to Word and Image to Excel read the same way. Pages, Numbers and Keynote to PDF uses LibreOffice on the backend when it runs, and the file's own preview otherwise.
+  expect(flagged).toEqual(['html-to-pdf', 'image-to-docx', 'image-to-text', 'image-to-xlsx', 'iwork-to-pdf', 'pdf-compress', 'pdf-compress-target', 'pdf-search-redact', 'pdf-to-text']);
   for (const t of tools) for (const m of t.modes ?? []) if (m.usesBackendWhenAvailable) expect(m.runsOn, m.id).not.toBe('backend');
   // PDF Studio is a custom screen: its true redaction and certificate signing send the PDF to the backend.
   expect(tools.filter((t) => t.usesBackendWhenAvailable).map((t) => t.id)).toEqual(['pdf-workspace']);
