@@ -1,6 +1,6 @@
 # DevOps
 
-16 screens, 46 tools. [Back to the index](README.md)
+23 screens, 98 tools. [Back to the index](README.md)
 
 - [Code Executor](#code-executor)
 - [Connections](#connections)
@@ -17,6 +17,13 @@
 - [RF & Satellite Link](#rf--satellite-link)
 - [S3 Visualizer](#s3-visualizer)
 - [Shell Script Executor](#shell-script-executor)
+- [SSH Command Builder](#ssh-command-builder)
+- [SSH Config Tools](#ssh-config-tools)
+- [SSH Connection Test](#ssh-connection-test)
+- [SSH File Browser](#ssh-file-browser)
+- [SSH Host Files](#ssh-host-files)
+- [SSH Key Inspector](#ssh-key-inspector)
+- [SSH Multi-host Runner](#ssh-multi-host-runner)
 - [Vector Viewer](#vector-viewer)
 
 ## Code Executor
@@ -958,6 +965,307 @@ Runs a script on the machine where the Devvy backend runs and shows what it prin
 - The working directory must be an absolute path that exists on the backend's machine. Empty means the backend's own directory.
 - Values of variables named like a secret (TOKEN, PASSWORD, KEY) are kept in memory only and are not saved with the tab or with saved scripts, unless you turn on remembering them. A {{variable}} reference is saved as written.
 - History holds the last 30 runs in memory and is gone when the app closes. Open file accepts files up to 2 MB.
+
+## SSH Command Builder
+
+Paste any ssh, scp, rsync, sftp, sshfs, ssh-keygen or autossh command to have it explained flag by flag, or build one from a form: tunnels with a live diagram, jump hosts, keys, certificates, agents and known hosts, for Linux, macOS and Windows.
+
+A catalogue of everyday SSH commands with a form for each, and a box that reads any pasted SSH-family command. The command is built as you type, for Linux, macOS or Windows PowerShell, with every flag explained and warnings for risky combinations. Nothing is run and nothing leaves this device.
+
+1. To understand a command, paste it in "Paste a command" at the top. Each flag is explained, unknown flags are listed (not dropped), risky or deprecated options are flagged, and the command is loaded into its form below.
+2. Or pick a task in the catalogue on the left (search it by name, flag or problem, such as "frozen" or "fingerprint") and fill in the form. "More options" shows the advanced flags.
+3. Choose Linux, macOS or Windows above the command: quoting, paths and Windows-only steps change to match.
+4. Use Convert to switch between equivalent forms: short flags or -o options, -J or ProxyCommand, plain ssh or autossh, scp or rsync.
+5. Copy the command, or save it as a snippet to find it again in the catalogue.
+
+Example:
+
+```
+in:  ssh -J admin@bastion -L 8080:localhost:80 -fN deploy@app
+out: A diagram of the two hops and the forward, "Open http://localhost:8080 on this computer: it reaches localhost:80 as seen from app", and one line per flag.
+```
+
+- Tunnels show a diagram of where each port listens and where traffic goes, and a plain sentence per forward.
+- rsync warns about --delete with a trailing-slash mismatch (which can empty the wrong folder) and suggests --dry-run; scp warns when it would overwrite files without asking.
+- Windows output is PowerShell: OpenSSH ships with Windows 10 and 11. ssh-copy-id, sshfs and autossh do not exist there; their Windows equivalents are shown instead.
+- Passphrases typed in a form end up in your shell history and the process list: the builder warns where that happens.
+- Snippets are kept in this browser only.
+
+Also found by searching for: Explain an SSH command (`explain-ssh-command`), SSH command parser (`ssh-command-parser`), rsync command explainer (`rsync-command-explainer`), SSH command builder (`ssh-command-builder`), SSH command generator (`ssh-command-generator`), SSH jump host command (`ssh-jump-host-command`), SSH tunnel builder (`ssh-tunnel-builder`), SSH port forwarding (`ssh-port-forwarding`), SSH SOCKS proxy (`ssh-socks-proxy`), autossh command (`autossh-command`), scp command generator (`scp-command-generator`), rsync command generator (`rsync-command-generator`), SFTP batch script (`sftp-batch-script`), sshfs mount command (`sshfs-mount-command`), ssh-keygen command (`ssh-keygen-command`), SSH certificate signing (`ssh-certificate-signing`), ssh-copy-id command (`ssh-copy-id-command`), ssh-agent and ssh-add (`ssh-agent-command`), ssh-keyscan command (`ssh-keyscan-command`), Remove a host from known_hosts (`ssh-keygen-remove-host`), SSH ControlMaster (`ssh-controlmaster`), SSH escape sequences (`ssh-escape-sequences`).
+
+## SSH Config Tools
+
+Check ~/.ssh/config and see which settings win for a host (like ssh -G), add or edit Host blocks cleanly, audit sshd_config with a score and fixes, and rate SSH algorithms.
+
+Tools for SSH configuration files, on this device: a linter and visualiser for the client config, a Host block builder, a hardening audit for the server config and an algorithm explainer.
+
+- Nothing is sent anywhere. Include lines are not followed: paste the included files too.
+
+### Check ~/.ssh/config
+
+Search name: `ssh-config-lint` · runs on the device · updates as you type
+
+Reads the file the way ssh does: for every setting the first value found wins, so the order of blocks matters. Shows the result for a host name, every Host block in a table, and a tidied copy.
+
+1. Paste your ~/.ssh/config.
+2. Type a host name under "Test a host name" to see the settings ssh would use for it and where each one comes from.
+3. Read the findings, then copy the tidied file if you want consistent indentation and keyword names.
+
+- Warns about Host * before specific blocks (its settings then override them), settings that never take effect, blocks that never match, ForwardAgent yes for every host, StrictHostKeyChecking no, UserKnownHostsFile /dev/null, unknown or deprecated keywords and weak algorithms.
+- Match blocks with host, originalhost, user, localuser and all are evaluated; exec, localnetwork and others depend on your computer and are treated as not matching (a note says so).
+- The tidied copy drops comments.
+
+Input:
+
+- ~/.ssh/config: text (properties). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Test a host name | Shows the settings that win for it, like ssh -G, and which blocks apply. Text. Accepts {{variables}}. | app-db |
+| User on the command line (optional) | For Match user blocks. Text. Accepts {{variables}}. |  |
+
+### Add a Host block
+
+Search name: `ssh-config-host` · runs on the device · updates as you type
+
+Writes a clean Host block and puts it in your config: a new block goes before any Host * block so nothing shadows it, and a block with the same name is replaced. The rest of the file is kept as it is. The result is checked by the linter.
+
+- Save the result as ~/.ssh/config (on Windows %USERPROFILE%\.ssh\config). On Linux and macOS it must not be writable by others: chmod 600 ~/.ssh/config.
+
+Input:
+
+- Your ~/.ssh/config (optional): text (properties). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Host (the short name) | Text. Accepts {{variables}}. | web |
+| HostName (real address) | Text. Accepts {{variables}}. | web.example.com |
+| User | Text. Accepts {{variables}}. | deploy |
+| Port | Number, from 1 to 65535 | 22 |
+| IdentityFile | Text. Accepts {{variables}}. | ~/.ssh/id_ed25519 |
+| Only offer this key (IdentitiesOnly) | On or off | On |
+| ProxyJump (through these hosts) | Text. Accepts {{variables}}. |  |
+| ForwardAgent | Only for servers you trust: root there can use your keys while you are connected. On or off | Off |
+| ServerAliveInterval (s) | Number, from 0 to 3600 | 0 |
+| Share connections (ControlMaster) | On or off | Off |
+| LocalForward | One per line: local-port host:port. Text. Accepts {{variables}}. |  |
+| More settings | One Keyword value per line. Text. Accepts {{variables}}. |  |
+
+### Audit sshd_config
+
+Search name: `sshd-audit` · runs on the device · updates as you type
+
+Reads the server's config with OpenSSH's defaults for anything not set, gives a score out of 100, lists the findings from most to least serious and writes a snippet with the recommended lines.
+
+1. Paste /etc/ssh/sshd_config, or better the output of sudo sshd -T (which includes the defaults and the files in sshd_config.d).
+2. Read the findings and the recommended snippet.
+3. Put the snippet in /etc/ssh/sshd_config.d/00-hardening.conf, test with sudo sshd -t and reload sshd while keeping your current session open.
+
+- The first value of a setting wins, as in sshd. Match blocks are listed and checked for settings that weaken the rest.
+- Turning passwords off locks out anyone without a working key: check yours first.
+
+Input:
+
+- sshd_config, or the output of sudo sshd -T: text (properties). Type, paste, drop a file or open one.
+
+### Algorithm explainer
+
+Search name: `ssh-algorithms` · runs on the device · updates as you type
+
+Finds the algorithm names in whatever you paste and says how each one stands today (good, acceptable, weak or broken) and why, from OpenSSH's deprecations and the usual hardening guides. Leave the box empty to list every algorithm it knows.
+
+Input:
+
+- ssh -Q output, ssh-audit output or a comma list (empty: all known): text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Show | One of: Every kind, Key exchange, Ciphers, MACs, Host key / signature | Every kind |
+
+Also found by searching for: SSH config validator (`ssh-config-validator`), SSH config visualiser (`ssh-config-visualizer`), SSH config generator (`ssh-config-generator`), sshd_config audit (`sshd-config-audit`), ssh-audit explainer (`ssh-audit-explainer`).
+
+## SSH Connection Test
+
+Test an SSH server step by step: TCP port, banner and version, host key fingerprint against known_hosts, login methods offered, algorithms and latency, with fixes for common failures.
+
+_needs the backend_
+
+Search name: `ssh-connection-check` · runs on the Devvy engine · press Run
+
+Runs the checks ssh -v would show you, one by one, and stops at the first that fails with what usually causes it: nothing listening, a firewall, a name that does not resolve, a changed host key, a server that does not accept your login method or has no algorithm in common.
+
+1. Enter the server and run: the port, handshake, host key and login methods are checked without logging in.
+2. If the server is new, compare its fingerprint with the one from its administrator.
+3. To test your login, turn on "Also try to log in", choose how to sign in and paste the checked fingerprint under "Trust this fingerprint".
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website.
+- Host keys are checked before any password or key is sent. A new server shows its fingerprint and is trusted only after you confirm it; a server whose key has changed is refused.
+- Without "Also try to log in" the test does not log in: the server is told only the user name, to list the login methods it accepts.
+
+| Option | What it does | Default |
+|---|---|---|
+| Server | Text. Accepts {{variables}}. |  |
+| User | Text. Accepts {{variables}}. |  |
+| Port | Number, from 1 to 65535 | 22 |
+| Also try to log in | On or off | Off |
+| Sign in with | One of: ssh-agent and ~/.ssh, Key file, Password | ssh-agent and ~/.ssh |
+| Key file | Text. Accepts {{variables}}. |  |
+| Password | Text. Accepts {{variables}}. |  |
+| Key passphrase | Text. Accepts {{variables}}. |  |
+| Trust this fingerprint | For a new server: paste the fingerprint shown by the first test once you have checked it. Login is refused if the key differs. Text. Accepts {{variables}}. |  |
+| Time limit | Number, from 1 to 60 (s) | 10 s |
+
+Also found by searching for: SSH connection test (`ssh-connection-test`).
+
+## SSH File Browser
+
+Browse a server's files over SFTP: open folders, upload by drag and drop, download, rename, delete, create folders, change permissions and edit text files.
+
+_needs the backend_
+
+A file manager for a server you reach over SSH. Choose a saved server or type user@host, connect, and work with its files.
+
+1. Choose a server (or type user@host:port and how to sign in) and Connect. You start in your home folder.
+2. Click a folder to open it, or type a path and press Enter.
+3. Drop files onto the list (or use Upload) to put them in the open folder.
+4. Click a text file to edit it; Save writes it back.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website.
+- Host keys are checked before any password or key is sent. A new server shows its fingerprint and is trusted only after you confirm it; a server whose key has changed is refused.
+- Uploads and downloads go up to 200 MB a file; the editor opens text files up to 1 MB.
+- Delete removes files and empty folders only, after a confirmation, and never the root or home folder.
+- Renaming onto a name that exists is refused rather than overwriting it.
+
+Also found by searching for: SFTP client (`sftp-client`).
+
+## SSH Host Files
+
+Edit and lint authorized_keys (options, restrictions, duplicates, weak keys) and inspect known_hosts: find a host even in hashed lines, spot duplicates and conflicts, and get the removal commands.
+
+The two files that decide who may log in to a server (authorized_keys) and which servers you trust (known_hosts).
+
+- Everything runs on this device; nothing is uploaded.
+
+### authorized_keys
+
+Search name: `authorized-keys` · runs on the device · updates as you type
+
+Reads ~/.ssh/authorized_keys from a server: one row per key with its type, size, comment, SHA256 fingerprint and options. Findings cover duplicates, weak keys (RSA below 3072 bits, DSA), unknown or malformed options, expired keys and command= without restrict.
+
+1. Paste the file.
+2. Check the findings.
+3. To lock keys down, choose the lines and the restrictions: the edited file appears first, ready to copy.
+
+- Everything runs on this device; nothing is uploaded.
+- restrict is written first, so options after it (such as port-forwarding) re-allow a single thing.
+- The edited file keeps comments and every line you did not choose exactly as they were.
+
+Input:
+
+- authorized_keys: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Restrict these lines | Lines the restrictions below are added to (empty: all). Text. Accepts {{variables}}. |  |
+| restrict (turn off forwarding, pty, X11, agent) | On or off | Off |
+| from= (only from these addresses) | Text. Accepts {{variables}}. |  |
+| command= (always run this) | Text. Accepts {{variables}}. |  |
+| expiry-time= (stop working after) | Date |  |
+| permitopen= (allowed -L targets) | Text. Accepts {{variables}}. |  |
+| no-port-forwarding | On or off | Off |
+| no-agent-forwarding | On or off | Off |
+| no-X11-forwarding | On or off | Off |
+| no-pty | On or off | Off |
+
+### known_hosts
+
+Search name: `known-hosts` · runs on the device · updates as you type
+
+Shows which lines name a host, including hashed |1| lines (which cannot be read, only tested), wildcard and negated patterns and [host]:port entries, with the commands that remove them on Linux, macOS and Windows.
+
+- Everything runs on this device; nothing is uploaded.
+- Two lines with different keys of the same type for one host are reported as a conflict: ssh then refuses with "REMOTE HOST IDENTIFICATION HAS CHANGED".
+- Hashing hides host names from anyone who reads the file; ssh still finds them.
+
+Input:
+
+- known_hosts: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Find host | Text. Accepts {{variables}}. | github.com |
+| Port | Number, from 1 to 65535 | 22 |
+| Hash the file (ssh-keygen -H) | On or off | Off |
+
+Also found by searching for: authorized_keys editor (`authorized-keys-editor`), known_hosts checker (`known-hosts-checker`).
+
+## SSH Key Inspector
+
+Inspect any SSH key (OpenSSH, PEM, PKCS#8, PuTTY .ppk, RFC 4716, certificates): type, size, fingerprints, randomart, encryption. Convert between OpenSSH, PEM and PuTTY.
+
+Read and convert SSH keys in the browser, the way ssh-keygen and PuTTYgen do.
+
+- Keys are read and converted on this device only: they are never uploaded. Encrypted keys need their passphrase, which stays in memory with the tab.
+
+### Inspect a key
+
+Search name: `ssh-key-inspect` · runs on the device · updates as you type
+
+Paste a public key line, a private key, a PuTTY .ppk file, an RFC 4716 key or a certificate (-cert.pub). Shows what ssh-keygen -lv would, plus the MD5 fingerprint, whether a private key is protected by a passphrase and how strong the key is.
+
+- Keys are read and converted on this device only: they are never uploaded. Encrypted keys need their passphrase, which stays in memory with the tab.
+- Fingerprints of an encrypted OpenSSH key are shown without the passphrase (the file carries the public key); PEM and .ppk files need it.
+- RSA below 3072 bits is flagged as weak for new keys and DSA as broken.
+
+Input:
+
+- Public or private key: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Passphrase (if the key has one) | Used only on this device to decrypt the key. It is never saved or sent. Text. Accepts {{variables}}. |  |
+
+### Convert a key
+
+Search name: `ssh-key-convert` · runs on the device · updates as you type
+
+Reads the key in any supported format and writes it in another, like ssh-keygen -e/-i/-p -m and PuTTYgen's import and export.
+
+- Keys are read and converted on this device only: they are never uploaded. Encrypted keys need their passphrase, which stays in memory with the tab.
+- Converted private keys are written without a passphrase: add one before storing them (ssh-keygen -p, or Key passphrase in PuTTYgen).
+- Ed25519 keys have no PKCS#1 form: PEM output for them is PKCS#8.
+
+Input:
+
+- Key to convert: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Convert to | One of: OpenSSH public key (.pub), RFC 4716 / SSH2 public key, PEM public key (SPKI), PEM RSA public key (PKCS#1), OpenSSH private key, PEM private key (PKCS#1 / SEC1), PEM private key (PKCS#8), PuTTY .ppk version 3, PuTTY .ppk version 2 | RFC 4716 / SSH2 public key |
+| Passphrase (if the key has one) | Used only on this device to decrypt the key. It is never saved or sent. Text. Accepts {{variables}}. |  |
+
+Also found by searching for: SSH key fingerprint (`ssh-key-fingerprint`), PPK to OpenSSH (`ppk-to-openssh`), OpenSSH to PPK (`openssh-to-ppk`), PEM to OpenSSH key (`pem-to-openssh`).
+
+## SSH Multi-host Runner
+
+Run one command on many servers at once over SSH, with a concurrency and time limit, results side by side, identical outputs grouped, CSV and JSON export, and re-run of the failures.
+
+_needs the backend_
+
+Pick servers saved in Connections, or paste a list (user@host:port per line, or CSV with a host column), type a command and run it everywhere. Each server's exit code, time and output appear as they finish.
+
+1. Tick saved servers, or paste more in the box (with a default user and sign-in method).
+2. Type the command and set how many servers run at once and the time limit.
+3. Run. Click a row to see its full output, or switch to Grouped to see which servers printed the same thing.
+4. Re-run the failed ones, or export the results as CSV or JSON.
+
+- Runs from this computer through the Devvy engine, in the desktop app or VS Code. It is never available on the public website.
+- Host keys are checked before any password or key is sent. A new server shows its fingerprint and is trusted only after you confirm it; a server whose key has changed is refused.
+- Passwords typed here stay in memory and are never saved. Saved servers can use {{variables}} for secrets.
+- Output is capped at 5 MB per stream per server.
+- For runs on a schedule, use the SSH command step in Workflows.
+
+Also found by searching for: Parallel SSH (`parallel-ssh`).
 
 ## Vector Viewer
 

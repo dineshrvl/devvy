@@ -7,8 +7,9 @@
  * and creator kits, and the developer tools that are handy on a phone (JSON/YAML, encoders, JWT, hashes,
  * UUIDs, regex, diff, colours, timestamps, cheatsheets).
  * OFF only for:
- * - infrastructure and DevOps tools that make no sense on a phone (Kafka, gRPC, SSH and shells, database
- *   clients, Docker, network simulators and packet captures, workflows and schedulers, the tool builder);
+ * - infrastructure and DevOps tools that make no sense on a phone (Kafka, gRPC, SSH sessions and shells, database
+ *   clients, Docker, network simulators and packet captures, workflows and schedulers, the tool builder),
+ *   except the SSH helpers that run on the device (command builder, config, key and host-file checks);
  * - anything that needs the local engine: phones have no engine, so everything on mobile runs in the
  *   browser or WebView and files never leave the device;
  * - the two folder tools, because a phone cannot hand a whole folder to an app.
@@ -102,6 +103,13 @@ export const MOBILE: Record<string, MobileDecision> = {
   'packet-tools': off(DEVOPS), 'pcap-viewer': off(DEVOPS), 'rf-link': off(DEVOPS), 's3-visualizer': off(DEVOPS),
   'shell-executor': off(DEVOPS), 'vector-viewer': off(DEVOPS), workflows: off('Workflows chain tools on a schedule: desktop automation'),
   'tool-builder': off('Building your own tools is a desktop developer feature'),
+  // SSH: the offline helpers are on (look up a flag, check a fingerprint or a config when paged at night);
+  // the tools that connect to servers need the engine.
+  'ssh-commands': on('Build or decode an ssh, scp or rsync command on the go: runs on the device'),
+  'ssh-config': on('Check an ssh_config or sshd_config you were sent: runs on the device'),
+  'ssh-keys': on('Check a key fingerprint or convert a key: on the device, never uploaded'),
+  'ssh-host-files': on('Read authorized_keys and known_hosts: runs on the device'),
+  'ssh-runner': off(ENGINE), 'sftp-browser': off(ENGINE), 'ssh-diagnostics': off(ENGINE),
 
   // ---- Files ----
   'batch-file-tools': off(FOLDER), 'folder-analysis': off(FOLDER),

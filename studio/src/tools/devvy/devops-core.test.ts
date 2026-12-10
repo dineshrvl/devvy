@@ -235,7 +235,7 @@ describe('connections', () => {
 
   it('keeps the v1 storage keys and field names', () => {
     const byId = Object.fromEntries(CONNECTION_CATEGORIES.map((c) => [c.id, c]));
-    expect(CONNECTION_CATEGORIES.map((c) => c.key)).toEqual(['llm_config', 'git_repositories', 'kafka_configs', 'filebeat_configs', 'vector_configs', 'datasource_configs', 'execution_configs', 's3_profiles']);
+    expect(CONNECTION_CATEGORIES.map((c) => c.key)).toEqual(['llm_config', 'git_repositories', 'kafka_configs', 'filebeat_configs', 'vector_configs', 'datasource_configs', 'execution_configs', 's3_profiles', 'ssh_hosts']);
     expect(byId.git.fields.map((f) => f.id)).toEqual(['owner', 'apiUrl', 'token']);
     expect(byId.kafka.fields.map((f) => f.id)).toEqual(['apiUrl', 'token']);
     expect(byId.datasource.fields.map((f) => f.id)).toEqual(['type', 'apiUrl', 'token', 'host', 'port', 'username', 'password']);

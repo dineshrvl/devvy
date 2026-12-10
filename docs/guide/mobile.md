@@ -59,13 +59,17 @@ convert), the offline office (Word, Excel, PowerPoint viewing and editing, sheet
 media, the résumé builder, the business kit, the creator kit, everyday utilities and handy developer
 tools (JSON/YAML, Base64/URL, JWT, hashes, UUIDs, regex, diff, colours, timestamps, cheatsheets).
 
-**Off (30):**
+**SSH (December 2026):** the SSH helpers that run on the device are on (command builder and
+explainer, ssh_config and sshd_config checks, key inspector and converter, authorized_keys and
+known_hosts); the runner, file browser and connection test need the engine and are off.
+
+**Off (33):**
 
 | Why | Tools |
 |---|---|
 | Infrastructure / DevOps: needs servers, a terminal or a network the phone is not on | Kafka viewer, gRPC tester, Docker, shell and code executors, cron manager, Filebeat and vector viewers, S3 visualiser, connections, network simulators, diagnostics, packet tools, PCAP viewer, RF link and link calculators, network test results, mock API server, UI recorder |
 | Workflows and schedulers; building your own tools | Workflows, Tool builder |
-| Needs the local engine | Database studio, OCR tools and languages, auto captions, auto clips, cloud files, Google Sheets |
+| Needs the local engine | Database studio, OCR tools and languages, auto captions, auto clips, cloud files, Google Sheets, SSH multi-host runner, SSH file browser, SSH connection test |
 | A phone cannot hand a folder to an app | Batch file tools, Folder analysis |
 
 The exact list, each with its reason, is `studio/src/core/mobile.ts`. A new tool must be added there:
