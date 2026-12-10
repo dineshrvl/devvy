@@ -92,6 +92,17 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-engine.lock
 
+      # pikepdf ships no Intel-Mac wheel since 10.x, so pip builds it from source there; that needs
+      # qpdf's headers. PyInstaller copies libqpdf and its libraries into the engine, so users need nothing.
+      - name: qpdf for building pikepdf (Intel Mac)
+        if: steps.engine.outputs.cache-hit != 'true' && matrix.platform == 'macos-x64'
+        run: |
+          brew install qpdf pkg-config
+          B=$(brew --prefix)
+          echo "CPATH=$B/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$B/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$B/lib/pkgconfig" >> "$GITHUB_ENV"
+
       - name: Build the engine (Windows, macOS)
         if: steps.engine.outputs.cache-hit != 'true' && matrix.family != 'linux'
         working-directory: backend
