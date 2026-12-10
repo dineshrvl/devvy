@@ -14,7 +14,7 @@ it('covers every slug in the pack', () => {
 });
 
 // Modes that draw on a canvas or need a file cannot run under jsdom.
-const SKIP = new Set(['image-palette', 'color-extractor', 'font-inspector', 'text-favicon', 'svg-to-png']);
+const SKIP = new Set(['image-palette', 'color-extractor', 'font-inspector', 'text-favicon', 'svg-to-png', 'image-to-svg']);
 const flat = (o: Output): Output[] => (o.kind === 'multi' ? o.parts.flatMap((p) => flat(p.output)) : [o]);
 
 for (const tool of [css, colour, type_, svg] as Tool[]) for (const mode of tool.modes ?? []) {

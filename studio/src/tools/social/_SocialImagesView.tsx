@@ -7,10 +7,11 @@ import { cn, copyBlob, download, formatBytes } from '~/lib/util';
 import { canvasBlob, loadBitmap, makeCanvas } from '~/tools/_shared/image';
 import { rename } from '~/tools/_shared/files';
 import {
-  ENTRY_STARTS, FONTS, PRESETS, SHAPES, STICKERS, TEMPLATES, canvasMeasure, commit, defaultDesign, exportName, historyOf, hitTest, makeTemplate, newId, presetForEntry, presetLabel,
+  ENTRY_STARTS, FONTS, OVERLAYS, PRESETS, SHAPES, STICKERS, TEMPLATES, canvasMeasure, commit, defaultDesign, encodeUnder, exportName, historyOf, hitTest, makeTemplate, newId, photoLayer, presetForEntry, presetLabel,
   redo, render, renderResize, reviveDesign, shapeLayer, snap, stickerLayer, textLayer, undo,
-  type Design, type History, type Layer, type LogoPos, type Preset,
+  type Design, type History, type Layer, type LogoPos, type OverlayKind, type Preset, type Source,
 } from './_compose';
+import { loadWebFont, webFontsIn } from '~/tools/_shared/webFonts';
 
 const STORE = 'devvy:social-images:design';
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -81,8 +82,9 @@ const safeColor = (v: string, fallback: string) => (HEX.test(v) ? v : fallback);
 /* ---------- compose ---------- */
 
 type Pic = { bmp: ImageBitmap; name: string };
-const layerName = (l: Layer) => (l.type === 'text' ? l.text.replace(/\s+/g, ' ').slice(0, 28) || 'Empty text' : l.type === 'sticker' ? `Sticker ${l.emoji}` : SHAPES.find((s) => s.value === l.shape)?.label ?? 'Shape');
-const layerIcon = (l: Layer) => (l.type === 'text' ? 'Type' : l.type === 'sticker' ? 'Smile' : 'Shapes');
+const layerName = (l: Layer) => (l.type === 'text' ? l.text.replace(/\s+/g, ' ').slice(0, 28) || 'Empty text' : l.type === 'sticker' ? `Sticker ${l.emoji}` : l.type === 'photo' ? l.name : SHAPES.find((s) => s.value === l.shape)?.label ?? 'Shape');
+const layerIcon = (l: Layer) => (l.type === 'text' ? 'Type' : l.type === 'sticker' ? 'Smile' : l.type === 'photo' ? 'Image' : 'Shapes');
+type PhotoAsset = { src: Source; file: File; cut?: 'model' | 'colour' };
 const clampPct = (v: number) => Math.max(-20, Math.min(120, v));
 
 function Compose({ entry }: { entry?: string }) {
@@ -102,6 +104,11 @@ function Compose({ entry }: { entry?: string }) {
   const [dragging, setDragging] = useState(false);
   const [snapLines, setSnapLines] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [stickers, setStickers] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, PhotoAsset>>({});
+  const [cutting, setCutting] = useState<string | null>(null);
+  const [fontTick, setFontTick] = useState(0);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const replaceFor = useRef<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ id: string; px: number; py: number; x: number; y: number } | null>(null);
 
@@ -116,12 +123,14 @@ function Compose({ entry }: { entry?: string }) {
     ? { id: 'custom', platform: 'Any', name: 'Custom', w: Math.min(8000, Math.max(16, Math.round(custom.w) || 16)), h: Math.min(8000, Math.max(16, Math.round(custom.h) || 16)) }
     : PRESETS.find((p) => p.id === presetId) ?? PRESETS[0], [presetId, custom]);
 
+  const photoSrc = useMemo(() => Object.fromEntries(Object.entries(photos).map(([k, v]) => [k, v.src])), [photos]);
   // Colours typed by hand may be half-finished; draw with a valid stand-in rather than failing.
   const drawable = useMemo<Design>(() => ({
-    ...d, color: safeColor(d.color, '#000000'), from: safeColor(d.from, '#000000'), to: safeColor(d.to, '#000000'),
+    ...d, color: safeColor(d.color, '#000000'), from: safeColor(d.from, '#000000'), to: safeColor(d.to, '#000000'), overlayColor: safeColor(d.overlayColor ?? '', '#000000'),
     layers: d.layers.map((l) => (l.type === 'text'
       ? { ...l, color: safeColor(l.color, '#ffffff'), color2: l.color2 && HEX.test(l.color2) ? l.color2 : '', shadowColor: safeColor(l.shadowColor, '#000000'), strokeColor: safeColor(l.strokeColor, '#000000'), boxColor: safeColor(l.boxColor, '#000000') }
-      : l.type === 'shape' ? { ...l, fill: safeColor(l.fill, '#000000'), strokeColor: safeColor(l.strokeColor, '#000000') } : l)),
+      : l.type === 'shape' ? { ...l, fill: safeColor(l.fill, '#000000'), strokeColor: safeColor(l.strokeColor, '#000000') }
+      : l.type === 'photo' ? { ...l, outlineColor: safeColor(l.outlineColor, '#ffffff') } : l)),
   }), [d]);
 
   useEffect(() => {
@@ -130,8 +139,16 @@ function Compose({ entry }: { entry?: string }) {
     if (c.width !== preset.w) c.width = preset.w;
     if (c.height !== preset.h) c.height = preset.h;
     const ctx = c.getContext('2d');
-    if (ctx) render(ctx, preset.w, preset.h, drawable, { bg: bg?.bmp, logo: logo?.bmp }, { guides, circle, preset, selected, snapX: snapLines.x, snapY: snapLines.y });
-  }, [preset, drawable, bg, logo, guides, circle, selected, snapLines]);
+    if (ctx) render(ctx, preset.w, preset.h, drawable, { bg: bg?.bmp, logo: logo?.bmp, photos: photoSrc }, { guides, circle, preset, selected, snapX: snapLines.x, snapY: snapLines.y });
+  }, [preset, drawable, bg, logo, guides, circle, selected, snapLines, photoSrc, fontTick]);
+
+  // Bundled fonts (Anton) are fetched the first time a layer uses one; redraw when it arrives.
+  const fontsUsed = webFontsIn(d.layers.map((l) => (l.type === 'text' ? l.font : undefined))).join();
+  useEffect(() => {
+    let live = true;
+    for (const id of fontsUsed.split(',').filter(Boolean)) loadWebFont(id).then((ok) => { if (ok && live) setFontTick((n) => n + 1); });
+    return () => { live = false; };
+  }, [fontsUsed]);
 
   useEffect(() => {
     const t = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(d)); } catch { /* storage full or blocked */ } }, 400);
@@ -146,22 +163,54 @@ function Compose({ entry }: { entry?: string }) {
   const pickLogo = async (f: File) => {
     try { setLogo({ bmp: await loadBitmap(f), name: f.name }); } catch (e) { toast.error((e as Error).message); }
   };
-  const exportBlob = async () => {
+  /** The finished image. A size with a file limit (YouTube's 2 MB) is kept under it: JPG and WebP lower their quality, PNG becomes JPG. */
+  const exportBlob = async (): Promise<{ blob: Blob; ext: string; note?: string }> => {
+    await Promise.all(fontsUsed.split(',').filter(Boolean).map(loadWebFont));
     const { canvas, ctx } = makeCanvas(preset.w, preset.h);
-    render(ctx, preset.w, preset.h, drawable, { bg: bg?.bmp, logo: logo?.bmp });
-    return canvasBlob(canvas, format, 0.92);
+    render(ctx, preset.w, preset.h, drawable, { bg: bg?.bmp, logo: logo?.bmp, photos: photoSrc });
+    const blob = await canvasBlob(canvas, format, 0.92);
+    if (!preset.maxBytes || blob.size <= preset.maxBytes) return { blob, ext: format };
+    const lossy = format === 'png' ? 'jpg' : format;
+    const r = await encodeUnder((q) => canvasBlob(canvas, lossy, q), preset.maxBytes);
+    const limit = formatBytes(preset.maxBytes);
+    return { blob: r.blob, ext: lossy, note: r.fits
+      ? `${format === 'png' ? 'Saved as JPG' : `Quality lowered to ${Math.round(r.quality * 100)}%`} to stay under the ${limit} limit.`
+      : `Still over the ${limit} limit at the lowest quality. Simplify the background.` };
   };
   const run = async (what: 'save' | 'copy') => {
     setBusy(true);
     try {
-      const blob = await exportBlob();
-      if (what === 'save') { download(blob, exportName(preset, format)); toast.success(`Saved ${preset.w} × ${preset.h} ${format.toUpperCase()} (${formatBytes(blob.size)})`); }
+      const { blob, ext, note } = await exportBlob();
+      if (what === 'save') { download(blob, exportName(preset, ext)); toast.success(`Saved ${preset.w} × ${preset.h} ${ext.toUpperCase()} (${formatBytes(blob.size)})`, note ? { description: note } : undefined); }
       else await copyBlob(blob);
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   };
 
   const add = (l: Layer) => { change((p) => ({ ...p, layers: [...p.layers, l] })); setSelected(l.id); };
+  const pickPhoto = async (f: File) => {
+    try {
+      const bmp = await loadBitmap(f), target = replaceFor.current;
+      replaceFor.current = null;
+      if (target) { setPhotos((m) => ({ ...m, [target]: { src: bmp, file: f } })); patch(target, { aspect: bmp.height / bmp.width, name: f.name }); return; }
+      const l = photoLayer({ aspect: bmp.height / bmp.width, name: f.name, w: Math.min(60, Math.max(20, (45 * preset.h) / preset.w / Math.max(0.5, bmp.height / bmp.width))) });
+      setPhotos((m) => ({ ...m, [l.id]: { src: bmp, file: f } }));
+      add(l);
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  const cutPhoto = async (id: string) => {
+    const a = photos[id];
+    if (!a) return;
+    setCutting(id);
+    try {
+      const { cutOut } = await import('~/tools/_shared/cutout');
+      const r = await cutOut(a.file);
+      setPhotos((m) => ({ ...m, [id]: { ...a, src: r.canvas, cut: r.how } }));
+      patch(id, { aspect: r.canvas.height / r.canvas.width, outline: 1.2, shadow: true });
+      toast.success(r.how === 'model' ? 'Background removed with the segmentation model on the Devvy backend.' : 'Background removed on this device by its colour. For busy backgrounds, start the Devvy backend.');
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setCutting(null); }
+  };
   const remove = (id: string) => { change((p) => ({ ...p, layers: p.layers.filter((l) => l.id !== id) })); if (selected === id) setSelected(null); };
   const duplicate = (id: string) => {
     const src = d.layers.find((l) => l.id === id);
@@ -263,6 +312,11 @@ function Compose({ entry }: { entry?: string }) {
             <Slider label="Blur" value={d.blur} onChange={(v) => set('blur', v)} min={0} max={40} unit=" px" />
             {d.fit === 'contain' && <ColorField label="Colour around the image" value={d.color} onChange={(v) => set('color', v)} />}
           </>}
+          <Field label="Shade for legibility"><Select value={d.overlay ?? 'none'} onChange={(v) => set('overlay', v as OverlayKind)} choices={OVERLAYS} /></Field>
+          {d.overlay && d.overlay !== 'none' && <>
+            <ColorField label="Shade colour" value={d.overlayColor} onChange={(v) => set('overlayColor', v)} />
+            <Slider label="Shade strength" value={d.overlayStrength} onChange={(v) => set('overlayStrength', v)} min={0} max={100} unit="%" />
+          </>}
         </Section>
 
         <Section title="Layers" right={<span className="text-2xs text-fg-subtle">{d.layers.length}</span>}>
@@ -270,13 +324,15 @@ function Compose({ entry }: { entry?: string }) {
             <Button onClick={() => add(textLayer({ y: 50 }))} className="flex-1 justify-center"><Icon name="Type" size={13} />Text</Button>
             <Button onClick={() => add(shapeLayer())} className="flex-1 justify-center"><Icon name="Shapes" size={13} />Shape</Button>
             <Button onClick={() => setStickers((v) => !v)} className="flex-1 justify-center" aria-expanded={stickers}><Icon name="Smile" size={13} />Sticker</Button>
+            <Button onClick={() => { replaceFor.current = null; photoRef.current?.click(); }} className="flex-1 justify-center" aria-label="Add a photo layer"><Icon name="Image" size={13} />Photo</Button>
           </div>
+          <input ref={photoRef} type="file" accept="image/*" className="hidden" aria-label="Photo file" onChange={(e) => { const f = e.target.files?.[0]; if (f) pickPhoto(f); e.target.value = ''; }} />
           {stickers && (
             <div className="grid grid-cols-8 gap-0.5 rounded-md border border-line bg-raised p-1">
               {STICKERS.map((s) => <button key={s} type="button" aria-label={`Add sticker ${s}`} className="rounded py-0.5 text-base hover:bg-hover" onClick={() => add(stickerLayer({ emoji: s }))}>{s}</button>)}
             </div>
           )}
-          {!d.layers.length && <p className="text-2xs text-fg-subtle">No layers yet. Add text, a shape or a sticker.</p>}
+          {!d.layers.length && <p className="text-2xs text-fg-subtle">No layers yet. Add text, a shape, a sticker or a photo.</p>}
           <ul className="space-y-0.5">
             {[...d.layers].reverse().map((l) => (
               <li key={l.id} className={cn('flex items-center gap-1 rounded-md border px-1.5 py-1', l.id === selected ? 'border-accent/60 bg-accent/10' : 'border-transparent hover:bg-raised')}>
@@ -335,6 +391,21 @@ function Compose({ entry }: { entry?: string }) {
             <Placement l={sel} set={p} />
           </Section>
         )}
+        {sel?.type === 'photo' && (
+          <Section title="Selected photo">
+            {!photos[sel.id] && <p className="text-2xs text-warn">Photos are not saved with the design. Choose the picture again.</p>}
+            <div className="flex gap-1.5">
+              <Button onClick={() => { replaceFor.current = sel.id; photoRef.current?.click(); }} className="flex-1 justify-center"><Icon name="ImagePlus" size={13} />Replace</Button>
+              <Button onClick={() => cutPhoto(sel.id)} disabled={!photos[sel.id] || cutting === sel.id} className="flex-1 justify-center"><Icon name="Eraser" size={13} />{cutting === sel.id ? 'Cutting out' : 'Remove background'}</Button>
+            </div>
+            <p className="text-2xs leading-4 text-fg-subtle">Remove background cuts out a face or object with the model on the Devvy backend when it is running, and otherwise by colour on this device (plain backgrounds only).</p>
+            <Slider label="Width" value={Math.round(sel.w)} onChange={p('w')} min={5} max={150} unit="%" />
+            <Slider label="Outline" value={sel.outline} onChange={p('outline')} min={0} max={5} step={0.1} unit="%" />
+            {sel.outline > 0 && <ColorField label="Outline colour" value={sel.outlineColor} onChange={p('outlineColor')} />}
+            <div className="grid grid-cols-2 gap-2"><Toggle label="Shadow" checked={sel.shadow} onChange={p('shadow')} /><Toggle label="Mirror" checked={sel.flip} onChange={p('flip')} /></div>
+            <Placement l={sel} set={p} />
+          </Section>
+        )}
         {sel?.type === 'sticker' && (
           <Section title="Selected sticker">
             <Field label="Emoji or symbol"><TextInput value={sel.emoji} onChange={(e) => patch(sel.id, { emoji: e.target.value })} aria-label="Sticker character" /></Field>
@@ -357,7 +428,7 @@ function Compose({ entry }: { entry?: string }) {
         <Section title="Preview aids">
           <Toggle label="Safe-area guides" checked={guides} onChange={setGuides} hint="Blue is the area that is always visible. Red is covered by the platform. Guides are never exported." />
           <Toggle label="Circle crop preview" checked={circle} onChange={setCircle} hint="Shows how a round profile crop will look." />
-          <Button variant="ghost" onClick={() => { change(() => defaultDesign(!!preset.circle)); setSelected(null); setBg(null); setLogo(null); }}><Icon name="RotateCcw" size={13} />Reset design</Button>
+          <Button variant="ghost" onClick={() => { change(() => defaultDesign(!!preset.circle)); setSelected(null); setBg(null); setLogo(null); setPhotos({}); }}><Icon name="RotateCcw" size={13} />Reset design</Button>
         </Section>
       </aside>
 

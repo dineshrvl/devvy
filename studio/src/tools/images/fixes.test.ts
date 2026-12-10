@@ -14,8 +14,9 @@ describe('backend disclosure', () => {
   it('flags every custom screen that opens image files, and only those', () => {
     const flagged = tools.filter((t) => t.view && t.usesBackendWhenAvailable).map((t) => t.id).sort();
     expect(flagged).toEqual(['background-remover', 'image-batch', 'image-compare-view', 'image-compressor', 'image-markup', 'photo-editor-view', 'screenshot-beautifier']);
-    // The pixel art editor never reads a file through the decoder; the passport photo maker opens JPEG and PNG in the browser only.
-    expect(tools.filter((t) => t.view && !t.usesBackendWhenAvailable).map((t) => t.id).sort()).toEqual(['passport-photo', 'pixel-art-editor']);
+    // The pixel art editor never reads a file through the decoder; the passport photo maker, collage maker and meme maker open
+    // pictures in the browser only.
+    expect(tools.filter((t) => t.view && !t.usesBackendWhenAvailable).map((t) => t.id).sort()).toEqual(['collage-maker', 'meme-maker', 'passport-photo', 'pixel-art-editor']);
   });
 });
 

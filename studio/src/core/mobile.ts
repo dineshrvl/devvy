@@ -110,6 +110,8 @@ export const MOBILE: Record<string, MobileDecision> = {
   'zip-tools': on('Open ZIP and RAR files you were sent, or zip photos to send'),
 
   // ---- Images ----
+  'collage-maker': on('Photo collages for posts, stories and prints'),
+  'meme-maker': on('Memes from your own photos and GIFs'),
   'background-keyer': on('Lift a signature off paper; colour key for plain backgrounds'),
   'background-remover': on('The on-device colour method; the automatic model needs the engine and is off'),
   'device-mockups': on('Put an app screenshot in a phone frame for a post'),
@@ -136,6 +138,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'auto-captions': off(ENGINE), 'auto-clips': off(ENGINE),
   recorders: on('Voice recorder (screen recording depends on the phone\'s browser)'),
   'social-video': on('Check a video against each platform\'s limits (the fixes need the engine)'),
+  'teleprompter': on('Read a script while filming with the phone camera'),
   'sound-generators': on('White noise, tones and other generated sounds'),
   'subtitle-tools': on('Convert and shift subtitles for reels and videos'),
   'video-studio': on('Trim and crop a video on the device'),
@@ -180,6 +183,7 @@ export const MOBILE: Record<string, MobileDecision> = {
 
   // ---- Social ----
   'social-images': on('Post, story, reel cover, thumbnail and banner images: the creator kit'),
+  'post-splitter': on('Instagram profile grids and panorama carousels'),
   'social-text': on('Captions, hashtags and threads for posts'),
 
   // ---- Text ----
