@@ -4,6 +4,7 @@ import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Segmented } from '~/components/ui';
 import { cn, copyText, download } from '~/lib/util';
 import { useNarrow } from '~/components/panels';
+import { askConfirm } from '~/components/ask';
 import {
   TEMPLATES, contactLine, dates, draftLetter, emptyLetter, emptyResume, fileBase, letterPdf, lines, metrics, newJob, newProject, newSchool,
   resumePdf, resumeText, sampleResume, splitList, type Letter, type Resume,
@@ -41,8 +42,8 @@ export default function ResumeView({ entry }: ToolViewProps) {
     finally { setBusy(false); }
   };
   const copy = () => copyText(doc === 'resume' ? resumeText(resume) : [letter.greeting, letter.body, letter.closing, resume.name].filter((x) => x.trim()).join('\n\n'), 'Copied as text');
-  const example = () => { if (!resume.name.trim() || confirm('Replace what you have typed with the example?')) setAll((s) => ({ ...s, resume: sampleResume(), letter: { ...s.letter, company: 'Sunrise Retail', role: 'Junior Marketing Executive', body: draftLetter(sampleResume(), { ...s.letter, company: 'Sunrise Retail', role: 'Junior Marketing Executive' }) } })); };
-  const clear = () => { if (confirm(doc === 'resume' ? 'Clear the résumé?' : 'Clear the cover letter?')) setAll((s) => (doc === 'resume' ? { ...s, resume: { ...emptyResume(), template: s.resume.template, accent: s.resume.accent } } : { ...s, letter: emptyLetter() })); };
+  const example = async () => { if (!resume.name.trim() || await askConfirm('Replace what you have typed with the example?')) setAll((s) => ({ ...s, resume: sampleResume(), letter: { ...s.letter, company: 'Sunrise Retail', role: 'Junior Marketing Executive', body: draftLetter(sampleResume(), { ...s.letter, company: 'Sunrise Retail', role: 'Junior Marketing Executive' }) } })); };
+  const clear = async () => { if (await askConfirm(doc === 'resume' ? 'Clear the résumé?' : 'Clear the cover letter?')) setAll((s) => (doc === 'resume' ? { ...s, resume: { ...emptyResume(), template: s.resume.template, accent: s.resume.accent } } : { ...s, letter: emptyLetter() })); };
 
   const editor = doc === 'resume' ? <ResumeForm r={resume} set={setR} /> : <LetterForm r={resume} l={letter} set={setL} />;
   const preview = <Preview>{doc === 'resume' ? <ResumePage r={resume} /> : <LetterPage r={resume} l={letter} />}</Preview>;
@@ -184,7 +185,7 @@ function LetterForm({ r, l, set }: { r: Resume; l: Letter; set: (p: Partial<Lett
       <Section title="Letter" open>
         <F label="Greeting" value={l.greeting} onChange={(v) => set({ greeting: v })} />
         <F label="Body (blank line between paragraphs)" multi rows={10} value={l.body} onChange={(v) => set({ body: v })} />
-        <Button onClick={() => { if (!l.body.trim() || confirm('Replace the body with a fresh draft?')) set({ body: draftLetter(r, l) }); }}><Icon name="WandSparkles" size={14} />Draft from my résumé</Button>
+        <Button onClick={async () => { if (!l.body.trim() || await askConfirm('Replace the body with a fresh draft?')) set({ body: draftLetter(r, l) }); }}><Icon name="WandSparkles" size={14} />Draft from my résumé</Button>
         <F label="Closing" value={l.closing} onChange={(v) => set({ closing: v })} />
         <p className="text-xs text-fg-subtle">The name and contact details come from the résumé. The draft is a fill-in template made on this device; no AI, nothing sent.</p>
       </Section>

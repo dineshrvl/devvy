@@ -7,7 +7,7 @@
 import { create } from 'zustand';
 import { keepFile } from './files';
 
-interface BeforeInstallPromptEvent extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
+interface BeforeInstallPromptEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
 interface PwaState {
   installable: boolean;

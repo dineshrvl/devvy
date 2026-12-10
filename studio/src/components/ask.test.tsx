@@ -89,7 +89,7 @@ describe('no browser dialogs in the app', () => {
       text.split('\n').forEach((line, i) => {
         if (/^\s*(\*|\/\*)/.test(line)) return;
         const code = line.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""').replace(/\/\/.*$/, '');
-        for (const m of code.matchAll(/(?<![\w$])(window\.|globalThis\.|self\.)?(confirm|alert|prompt)\s*\(/g)) {
+        for (const m of code.matchAll(/(?<![\w$.])(window\.|globalThis\.|self\.)?(confirm|alert|prompt)\s*\(/g)) {
           if (!m[1] && own(m[2])) continue;
           found.push(`${path.relative(root, f)}:${i + 1}: ${line.trim().slice(0, 120)}`);
         }
