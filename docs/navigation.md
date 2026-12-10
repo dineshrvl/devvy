@@ -182,7 +182,7 @@ Owns: `units`, `convert-anything`
 | JSON from/to (`json`) | JSON to CSV `json-to-csv`, CSV to JSON `csv-to-json`, YAML and JSON `yaml-json`, Config converter `config-convert`, JSON to Excel `json-to-xlsx`, Excel to JSON `xlsx-to-json`, JSON to SQL `json-to-sql`, JSON to types `json-to-typescript` |
 | CSV & Excel (`csv`) | Change separator `csv-delimiter-converter`, CSV or TSV to Excel `csv-to-xlsx`, Excel to CSV `xlsx-to-csv`, Excel Convert `excel-convert` |
 | YAML & config (`yaml`) | YAML and JSON `yaml-json`, Config converter `config-convert` |
-| Documents (`documents`) | Word Convert `word-convert`, PowerPoint Convert `powerpoint-convert`, PDF Convert `pdf-convert`, Office to PDF (batch) `office-to-pdf-batch`, PDF to Excel `pdf-to-excel`, Markdown to HTML `markdown-to-html`, HTML to Markdown `html-to-markdown`, Markdown to PDF `markdown-to-pdf`, HTML to PDF `html-to-pdf` |
+| Documents (`documents`) | Word Convert `word-convert`, PowerPoint Convert `powerpoint-convert`, PDF Convert `pdf-convert`, Office to PDF (batch) `office-to-pdf-batch`, PDF to Excel `pdf-to-excel`, Markdown to HTML `markdown-to-html`, HTML to Markdown `html-to-markdown`, Markdown to PDF `markdown-to-pdf`, HTML to PDF `html-to-pdf`, Ebook Converter `ebook-converter` |
 | Images (`images`) | Image Converter `image-converter`, SVG to PNG `svg-to-png`, Image to Base64 `image-to-base64` |
 | Audio & video (`media`) | Convert format `video-converter`, Convert format `audio-converter`, Video to GIF `video-to-gif`, SRT / VTT converter `subtitle-converter` |
 | Units (`units`) | Unit Converter `units` |
@@ -328,9 +328,9 @@ Owns: `sheet-vue`, `excel-viewer`, `excel-tools`, `excel-convert`, `google-sheet
 | Google Sheets (`google`) | Google Sheets `google-sheets` |
 | From PDF (`from-pdf`) | PDF to Excel `pdf-to-excel` |
 
-**Word & Documents** `word`: View, edit, convert and inspect Word files; mail merge and certificates.
+**Word & Documents** `word`: View, edit, convert and inspect Word files; mail merge and certificates; read and make ebooks.
 
-Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-generator`, `office-inspector`, `office-to-pdf-batch`, `resume-builder`
+Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-generator`, `office-inspector`, `office-to-pdf-batch`, `resume-builder`, `epub-reader`, `ebook-converter`
 
 | Section | Items |
 |---|---|
@@ -340,6 +340,7 @@ Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-ge
 | Convert (`convert`) | Word Convert `word-convert`, Office to PDF (batch) `office-to-pdf-batch` |
 | Mail merge (`merge`) | Mail Merge `mail-merge`, Certificate Generator `certificate-generator` |
 | Inspect (`inspect`) | Office File Inspector `office-inspector` |
+| Ebooks (`ebooks`) | EPUB Reader `epub-reader`, Ebook Converter `ebook-converter` |
 
 **PowerPoint** `slides`: View, organise, edit and convert presentations.
 
@@ -417,7 +418,7 @@ Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-p
 
 **PDF Studio** `pdf`: View and edit, organise, page layout, security and size, convert, forms, OCR and inspect.
 
-Owns: `pdf-workspace`, `pdf-organise`, `pdf-layout`, `pdf-security`, `pdf-convert`, `pdf-form-filler`, `pdf-form-data`, `pdf-ocr-tools`, `pdf-ocr-languages`, `pdf-inspect`, `doc-scanner`
+Owns: `pdf-workspace`, `pdf-organise`, `pdf-layout`, `pdf-security`, `pdf-convert`, `pdf-form-filler`, `pdf-form-data`, `pdf-ocr-tools`, `pdf-ocr-languages`, `image-to-text`, `pdf-inspect`, `doc-scanner`
 
 | Section | Items |
 |---|---|
@@ -428,7 +429,7 @@ Owns: `pdf-workspace`, `pdf-organise`, `pdf-layout`, `pdf-security`, `pdf-conver
 | Security & size (`security`) | PDF Security and Size `pdf-security` |
 | Convert (`convert`) | PDF Convert `pdf-convert` |
 | Forms (`forms`) | Fill PDF Form `pdf-form-filler`, PDF Form Data `pdf-form-data` |
-| OCR (`ocr`) | PDF OCR `pdf-ocr-tools`, OCR Languages `pdf-ocr-languages` |
+| OCR (`ocr`) | Image to Text `image-to-text`, PDF OCR `pdf-ocr-tools`, OCR Languages `pdf-ocr-languages` |
 | Inspect (`inspect`) | PDF Inspect `pdf-inspect` |
 
 ### Audio & Video

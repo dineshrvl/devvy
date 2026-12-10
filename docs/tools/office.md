@@ -1,9 +1,11 @@
 # Sheets & Office
 
-19 screens, 120 tools. [Back to the index](README.md)
+21 screens, 142 tools. [Back to the index](README.md)
 
 - [Certificate Generator](#certificate-generator)
 - [Cloud Files](#cloud-files)
+- [Ebook Converter](#ebook-converter)
+- [EPUB Reader](#epub-reader)
 - [Excel Convert](#excel-convert)
 - [Excel Tools](#excel-tools)
 - [Excel Viewer](#excel-viewer)
@@ -75,6 +77,197 @@ A file manager for the cloud accounts you connect to Devvy Studio. Use it to mov
 - SharePoint sites appear for a Microsoft account only when the SharePoint option is turned on in Connections, which usually needs an administrator's approval.
 
 Also found by searching for: Google Drive files (`google-drive-files`), OneDrive and SharePoint files (`onedrive-files`), Dropbox files (`dropbox-files`), Cloud connections (`cloud-connections`).
+
+## Ebook Converter
+
+Make EPUB books from PDF, Word, Markdown, HTML or text; turn EPUB into PDF, text, Markdown or HTML; convert Kindle MOBI and AZW3 books to EPUB; change a book's title, author and cover.
+
+### EPUB to PDF
+
+Search name: `epub-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Turns an EPUB into a PDF for printing or for reading where EPUB does not open. Every chapter starts on a new page after a title page with the book's title and author.
+
+1. Drop an .epub file, or several to convert one after another.
+2. Choose the page size and text size.
+3. Run, then download the PDF.
+
+Example:
+
+```
+in:  novel.epub (24 chapters, 3 pictures)
+out: novel.pdf: title page, then each chapter from a new page, pictures in place
+```
+
+- With the Devvy engine running, its browser prints the book, keeping tables, pictures and page breaks closely. Without it, the PDF is drawn on this device with real, selectable text; the book's own fonts and colours are not kept.
+- Books with DRM (copy protection, as sold by most e-book shops) are refused with a message saying so. Nothing here removes DRM.
+
+Input:
+
+- EPUB book: one file (.epub, application/epub+zip). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Page size | Used when the PDF is made on this device. The Devvy engine prints A5, the usual size of a paperback. One of: A5 (book), A4, US Letter | A5 (book) |
+| Text size | Number, from 8 to 18 (pt) | 11 pt |
+
+### EPUB to text, Markdown or HTML
+
+Search name: `epub-to-text` · runs on the device · press Run
+
+Takes the text out of an EPUB in reading order. Plain text suits word counts and search; Markdown keeps headings, lists, emphasis and links; HTML is the whole book as one page with pictures inside it.
+
+1. Drop an .epub file.
+2. Choose the format.
+3. Run, then copy or download the result.
+
+Example:
+
+```
+in:  guide.epub
+out: # Guide
+
+## Chapter 1
+
+Text of the first chapter...
+```
+
+- The book's own styling is left out: what is kept is the structure (headings, paragraphs, lists, tables, links).
+- Links between chapters point inside the HTML page. Links to websites are kept.
+- Books with DRM (copy protection, as sold by most e-book shops) are refused with a message saying so. Nothing here removes DRM.
+
+Input:
+
+- EPUB book: one file (.epub, application/epub+zip). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Format | One of: Plain text, Markdown, HTML (one page) | Plain text |
+| Pictures | On: pictures are listed as files to save in an images folder beside the Markdown, which links to them. On or off | On |
+| Contents at the top | On or off | On |
+
+### Make an EPUB
+
+Search name: `make-epub` · runs on the device · press Run
+
+Makes a reflowable EPUB 3 book that opens in Apple Books, Kobo, Google Play Books, Kindle (through Send to Kindle) and any other reader. Chapters come from the headings of a document, or one per file when several are given.
+
+1. Drop the files, or write Markdown in the editor (the sample is a short book).
+2. Fill in the title and author, and add a cover picture if you have one.
+3. Choose where chapters start, then Run and download the .epub.
+
+Example:
+
+```
+in:  # Chapter 1
+Text...
+# Chapter 2
+More text...
+out: book.epub with a contents page listing Chapter 1 and Chapter 2
+```
+
+- Word documents keep headings, emphasis, lists, tables, links and pictures. Markdown and HTML keep the same; pictures linked by web address are left out, pictures embedded as data are kept.
+- PDF has no chapters or paragraphs, only text placed on pages, so they are rebuilt: lines are joined into paragraphs and larger type becomes headings. Pictures, columns and page layout are not kept, and a scanned PDF needs PDF OCR first.
+- The book has an EPUB 2 contents file too, so older readers show the contents.
+
+Input:
+
+- Files: one or more files (.pdf, .docx, .docm, .md, .markdown, .html, .htm, .xhtml, .txt, application/pdf, text/markdown, text/html, text/plain). Drop, browse or paste.
+- Cover picture (optional): one file (image/jpeg, image/png, image/gif). Drop, browse or paste.
+- Or write Markdown: text (markdown). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Title | Text. Accepts {{variables}}. |  |
+| Author | Text. Accepts {{variables}}. |  |
+| Language | A language tag. Readers use it to choose hyphenation and the voice for reading aloud. Text. Accepts {{variables}}. | en |
+| Publisher | Text. Accepts {{variables}}. |  |
+| Description | Text. Accepts {{variables}}. |  |
+| Chapters | Where a new chapter starts. "At the top headings" uses heading 1, or heading 2 when the document has no heading 1. Text before the first heading becomes an opening chapter. One of: At the top headings, At each heading 1, At each heading 1 and 2, One chapter per file | At the top headings |
+
+### Kindle (MOBI, AZW3) to EPUB
+
+Search name: `mobi-to-epub` · runs on the device · press Run
+
+Converts a Kindle book file to EPUB so it opens in other readers. The text, chapters, pictures, cover, title and author are carried over.
+
+1. Drop the .mobi or .azw3 file.
+2. Run, then download the .epub.
+
+Example:
+
+```
+in:  story.mobi
+out: story.epub
+```
+
+- Books bought from the Kindle store are protected by DRM and are refused with a message saying so; nothing here removes DRM. Personal documents, free books and books from DRM-free shops convert.
+- Chapters are found from the page breaks the book marks. KF8 (AZW3) books keep their text and pictures but not their styling; KFX and Topaz books are not supported.
+
+Input:
+
+- Kindle book: one file (.mobi, .azw, .azw3, .prc, application/x-mobipocket-ebook). Drop, browse or paste.
+
+### EPUB title, author and cover
+
+Search name: `epub-metadata` · runs on the device · press Run
+
+Fixes the details a reader or library shows for a book: title, author, language, publisher, date, subjects and description, and puts in a new cover picture. The chapters are not touched.
+
+1. Drop an .epub file.
+2. Fill in only the fields to change; empty fields are left as they are.
+3. Add a cover picture to replace or add the cover.
+4. Run: the Details tab shows each value before and after. Download the new .epub.
+
+Example:
+
+```
+in:  Author: Jane Austen
+out: Author: (none) → Jane Austen
+```
+
+- Some readers keep their own copy of the details: remove the book from the library and add it again to see the change.
+- Books with DRM (copy protection, as sold by most e-book shops) are refused with a message saying so. Nothing here removes DRM.
+
+Input:
+
+- EPUB book: one file (.epub, application/epub+zip). Drop, browse or paste.
+- New cover (optional): one file (image/jpeg, image/png, image/gif). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Title | Text. Accepts {{variables}}. |  |
+| Author | Text. Accepts {{variables}}. |  |
+| Language | Text. Accepts {{variables}}. |  |
+| Publisher | Text. Accepts {{variables}}. |  |
+| Date | Text. Accepts {{variables}}. |  |
+| Subjects | Text. Accepts {{variables}}. |  |
+| Description | Text. Accepts {{variables}}. |  |
+
+Also found by searching for: PDF to EPUB (`pdf-to-epub`), Word to EPUB (`word-to-epub`), DOCX to EPUB (`docx-to-epub`), Markdown to EPUB (`markdown-to-epub`), HTML to EPUB (`html-to-epub`), Text to EPUB (`txt-to-epub`), EPUB to text (`epub-to-txt`), EPUB to Markdown (`epub-to-markdown`), EPUB to HTML (`epub-to-html`), AZW3 to EPUB (`azw3-to-epub`), Kindle book to EPUB (`kindle-to-epub`), Change an EPUB cover (`epub-cover-editor`), Edit EPUB title and author (`edit-epub-metadata`).
+
+## EPUB Reader
+
+Read EPUB, MOBI and AZW3 books on this device: contents, chapter to chapter, text size, serif or sans, and light, sepia or dark pages.
+
+Opens an e-book for reading in the browser, without installing a reader app. Nothing is uploaded: the book is read on this device.
+
+1. Choose Open or drop an .epub, .mobi or .azw3 file on the screen.
+2. Use the contents on the left to jump to a chapter, or the arrows to go to the previous or next one. The counter shows the chapter and how far through the book you are.
+3. Change the text size with the A buttons, and choose serif or sans, a narrow or wide line, and light, sepia or dark pages. These settings are remembered on this device.
+
+Example:
+
+```
+in:  novel.epub
+out: The book in one scrolling page, with its contents beside it
+```
+
+- The book's own fonts, colours and layout are replaced by the reading style chosen here, so every book reads the same way. Pictures and tables are kept.
+- Scripts in a book never run. Links to websites open in a new tab.
+- Kindle books are converted to EPUB in memory first (see Ebook Converter). Books with DRM cannot be opened.
+
+Also found by searching for: Ebook reader (`ebook-reader`), MOBI and AZW3 reader (`mobi-reader`).
 
 ## Excel Convert
 

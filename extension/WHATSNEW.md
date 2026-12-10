@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-10.2 — Sign PDFs, image to text, ebooks and creator tools
+
+- **Sign a PDF.** In PDF Studio, draw, type or upload your signature, add initials, dates and text, place them on any page (or every page) and save a flattened PDF. Saved signatures stay on your device only if you ask.
+- **Image to text.** Paste a screenshot or drop photos and get the text, a searchable PDF or a table as CSV. Works in bulk.
+- **Ebooks.** Read EPUBs (and MOBI/AZW3), convert EPUB to PDF, text, Markdown or HTML, make an EPUB from Word, PDF, Markdown or HTML, turn MOBI/AZW3 into EPUB, and edit an ebook's title, author and cover. DRM-protected books are refused.
+- **For creators.** Image to SVG (logos, line art, Cricut), a collage maker, a meme maker that keeps GIFs animated, YouTube thumbnails under 2 MB with a face cut-out, an Instagram grid and carousel splitter, and a teleprompter with mirror mode and remote-key control.
+- Everything runs on your device; the text-recognition model downloads once, the first time you use it.
+
 ## 2026-12-10.1 — Convert anything, data science tools, and a cleaner tool list
 
 - **Convert anything.** Drop a file or paste data and pick what it should become: JSON, YAML, TOML, XML, CSV, Excel, Parquet, Avro, MessagePack, Protobuf and more, any to any. Word, PDF, PowerPoint, images, audio, video and archives go through the existing converters. Drop many files to get a ZIP back.

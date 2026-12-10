@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Sign PDF** in PDF Studio: drawn, typed or uploaded signatures, initials, dates, on every page, flattened.
+- **Image to Text** (OCR for photos and screenshots), **EPUB Reader** and **Ebook Converter** (EPUB, MOBI/AZW3, PDF, Word, Markdown, HTML).
+- **Creator tools**: Image to SVG, Collage Maker, Meme Maker, thumbnail and cover templates, Instagram grid and carousel splitter, Teleprompter.
+
 - **Convert anything**: one screen that converts data, documents, images, audio, video and archives between formats, any to any where possible.
 - **Data science**: DataFrame Studio (pandas), SQL on Files (DuckDB), Data Profiler and Notebook Viewer (also under Open With for .ipynb). pandas, pyarrow and DuckDB install on first use.
 - **Tool list clean-up**: duplicate tools merged, presets folded into their screen, a few novelty modes removed; every old id still opens. About 190 tools and 640 modes.

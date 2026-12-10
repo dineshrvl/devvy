@@ -1,9 +1,10 @@
 # PDF
 
-11 screens, 91 tools. [Back to the index](README.md)
+12 screens, 100 tools. [Back to the index](README.md)
 
 - [Document Scanner](#document-scanner)
 - [Fill PDF Form](#fill-pdf-form)
+- [Image to Text](#image-to-text)
 - [OCR Languages](#ocr-languages)
 - [PDF Convert](#pdf-convert)
 - [PDF Form Data](#pdf-form-data)
@@ -57,6 +58,53 @@ Fills in a PDF that has real form fields (an AcroForm, the kind you can click in
 - Password-protected PDFs must be unlocked first (Unlock in PDF Security and Size).
 
 Also found by searching for: Fill PDF form (`pdf-fill-form`), Flatten PDF form (`pdf-flatten-form`).
+
+## Image to Text
+
+Copy the text out of photos, screenshots and scans (OCR). Paste a screenshot, drop pictures or take a photo; get the text, the layout, a table as CSV or a searchable PDF.
+
+Search name: `image-to-text` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Copies the text out of a picture: a screenshot, a photo of a page, a sign or a whiteboard, a scan. OCR (optical character recognition) means reading letters from an image. You can keep the layout, rebuild a table as CSV, or make a searchable PDF.
+
+1. Paste a screenshot (Ctrl+V or Cmd+V), drop pictures, or choose them. On a phone, take a photo with Camera.
+2. Choose the language of the text.
+3. Press Run, then copy or download the text from the Text tab.
+4. For columns that must stay lined up, turn on Keep the layout. For a table, turn on Find a table and download the CSV. For a PDF you can search, turn on Searchable PDF.
+
+Example:
+
+```
+in:  A screenshot of an error dialog
+out: Could not save "report.xlsx".
+The file is open in another program.
+```
+
+Paste the screenshot and press Run.
+
+- Where it runs: with the Devvy desktop app running, its engine reads the pictures with Tesseract on this computer, in any of more than 120 languages (download more in OCR Languages). Without it (the web app, the mobile app), Tesseract runs on this device in WebAssembly and nothing is uploaded; the first run downloads the recogniser and the English model (about 7 MB) from this app and the browser keeps them for next time. On the device only English is available for now.
+- Accuracy depends on the picture. Sharp, straight, well-lit text reads well; handwriting, blur, low contrast, curved pages and decorative fonts read poorly. Small screenshots are enlarged before reading. Check names and numbers by eye.
+- Keep the layout and Find a table work from the position of each word, so they need a picture that is not skewed. A table without lines between columns is split where the gaps between words are wide.
+- Several pictures are read one after another: the text comes in one document with a heading per picture, the table has a File column, and the searchable PDF has one page per picture. Bulk runs the tool once per file for large batches.
+- HEIC and TIFF pictures cannot be read here; convert them to PNG or JPEG first with Image Converter. For scanned PDFs, use PDF OCR.
+
+Input:
+
+- Pictures: one or more files (image/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Language of the text | English comes with Tesseract. Other languages are downloaded to the Devvy backend once, here or in OCR Languages, and then work in every OCR tool. The result lists which ones are installed. One of: English, Hindi, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, Afrikaans, Albanian, Amharic, Armenian, Assamese, Azerbaijani, Azerbaijani (Cyrillic), Basque, Belarusian, Bosnian, Breton, Bulgarian, Burmese, Catalan, Cebuano, Cherokee, Chinese (Simplified, vertical), Chinese (Traditional, vertical), Corsican, Croatian, Czech, Danish, Dhivehi, Dutch, Dzongkha, English (Middle), Esperanto, Estonian, Faroese, Filipino, Finnish, French (Middle), Galician, Georgian, Georgian (Old), German (Fraktur), Greek, Greek (Ancient), Haitian Creole, Hebrew, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian (Old), Japanese (vertical), Javanese, Kazakh, Khmer, Korean (vertical), Kurdish (Kurmanji), Kyrgyz, Lao, Latin, Latvian, Lithuanian, Luxembourgish, Macedonian, Malay, Maltese, Maori, Mongolian, Nepali, Norwegian, Occitan, Odia, Pashto, Persian, Polish, Quechua, Romanian, Sanskrit, Scottish Gaelic, Serbian, Serbian (Latin), Sindhi, Sinhala, Slovak, Slovenian, Spanish (Old), Sundanese, Swahili, Swedish, Syriac, Tajik, Tatar, Thai, Tibetan, Tigrinya, Tongan, Turkish, Ukrainian, Uyghur, Uzbek, Uzbek (Cyrillic), Vietnamese, Welsh, Western Frisian, Yiddish, Yoruba, Other or several (type the codes) | English |
+| Tesseract language codes | Join several with +, for example eng+deu for a document in English and German. Text. Accepts {{variables}}. | eng |
+| More languages on the same pages | For documents that mix languages. Type names or codes separated by commas. Each extra language slows recognition a little, and unrelated ones lower accuracy. Text. Accepts {{variables}}. |  |
+| Download missing languages | When a chosen language is not installed, fetch its data (about 1 to 15 MB each) from the Tesseract project on GitHub to your Devvy backend before recognising. It stays installed for next time. On or off | Off |
+| Page layout | How the text is arranged. Automatic suits most pictures; "One block" often reads screenshots of a paragraph better. One of: Automatic, One column of text, One block of text, Scattered text (receipts, labels), A single line | Automatic |
+| Keep the layout | Place each word where it is on the picture, with spaces, so columns of a form, receipt or code screenshot stay lined up. Off: plain paragraphs. On or off | Off |
+| Find a table (CSV) | Rebuild rows and columns from where the words are, for a table in a screenshot or a photo of a price list. Shown in a Table tab that downloads as CSV. Check it: merged cells and wrapped text can land in the wrong column. On or off | Off |
+| Searchable PDF | Also make a PDF of the pictures, one per page, with the recognised text invisible behind them so it can be searched and copied. On or off | Off |
+| Where to read | This device: nothing leaves it, English only for now, and the first run downloads the recogniser (about 7 MB) from this app. The engine (desktop app) reads more than 120 languages. One of: Devvy engine if running, else this device, This device only, Devvy engine only | Devvy engine if running, else this device |
+
+Also found by searching for: OCR an image (`ocr-image`), Screenshot to text (`screenshot-to-text`), Photo to text (`photo-to-text`), Extract text from image (`extract-text-from-image`).
 
 ## OCR Languages
 
@@ -1603,7 +1651,8 @@ One screen for working directly on the pages of a PDF: read and search it, reord
 - PDF Editor: the Text tool (T) adds new text where you click. Enter finishes, Shift+Enter starts a new line, and a double-click with Select reopens it. Text that is already in the PDF cannot be changed.
 - PDF Organizer: open the grid (G), drag pages to reorder them, and hover a page to rotate or delete it. The thumbnails at the side work the same way, and R rotates the current page.
 - Annotate PDF: Draw (D) is a freehand pen and Highlight (H) marks a rectangle you drag, each in a colour you choose. A highlight is an area on the page, not attached to the words under it.
-- Sign PDF: Sign (S) asks you once to draw your signature or type your name, then each click places it; drag it or its corner to move and resize it. The signature is remembered in this browser for next time. It is a picture of a signature. For a signature that proves the file has not changed, use Certificate (K).
+- Sign PDF: Sign (S) asks you to make a signature: draw it with a mouse, finger or pen (strokes are smoothed, and a pen draws thicker when pressed harder), type your name in one of four handwriting fonts, or add a photo or scan of your signature on paper, whose paper becomes transparent. Make initials the same way. Pick a signature or initials in the bar and click on the page to place it; with Select, drag it to move it, its corner to resize it and its round handle to turn it (Shift for 15° steps), or type the angle. Initial every page puts a copy at the same place on every other page. Date places today's date in the layout you choose, and Text types a name, title or anything else. Saving draws everything into the pages (flattened), so the result opens the same in every reader. It is a picture of a signature, not a certificate signature: for one that proves the file has not changed, press Certificate afterwards (or K).
+- Saved signatures: only when Remember is ticked are your signatures and initials kept, in this browser on this device (local storage), never uploaded; untick it to delete them. Without it they are forgotten when the tab closes. The handwriting fonts (Dancing Script, Great Vibes, Sacramento and Caveat, under the SIL Open Font License) are downloaded from this app the first time you open Type.
 - Redact PDF: Redact (X) covers areas with black boxes that are applied when you save. With the method "Remove text", the PDF is sent to your Devvy backend, which takes the covered letters, pictures, vector shapes, links, comments and form fields out of the file and leaves the rest of the page as real text you can still select and search. With "Page becomes a picture", or when the backend is not running, each affected page is rebuilt on this device as a 200 DPI picture: the covered content is gone, and so is the selectable text of that page. A page the backend cannot edit safely (for example text in a legacy Asian encoding or a picture format it cannot rewrite) is also rebuilt as a picture, and the message after saving says which pages and why.
 - Search and redact: with Redact chosen, pick Word or phrase, a ready pattern (email addresses, phone numbers, card numbers, US social security numbers, IBANs, dates) or your own regular expression, and press Mark matches. Every match becomes a pending black box. Review them: with Select, click a box and press Delete to keep that text, or Undo to remove them all. Nothing is removed until you save. The search runs on this device, which estimates positions from the width of each line, so the boxes are slightly larger. Only with the method "Remove text: Devvy backend only" is the PDF sent to the backend to search, which finds each match from the exact position of each letter. Ready patterns ignore capitals. A very long list stops at the first 5000 matches and the message says so. Card numbers are marked only when their check digit is valid. Scanned pages have no text to search, and a phrase is found only where the PDF stores its letters in reading order.
 - Remove metadata leaves the title, author and other document information out of the saved file. Remove hidden layers (backend only) deletes the content of layers that are switched off. Redaction does not look inside bookmarks, attachments or the names of form fields; check those separately. A certificate signature already on the file stops being valid once the file is changed.
@@ -1617,4 +1666,4 @@ One screen for working directly on the pages of a PDF: read and search it, reord
 - PDFs of up to 3,000 pages can be opened here; split a longer one first with the PDF Organizer.
 - Press ? for the full list of keyboard shortcuts.
 
-Also found by searching for: PDF Studio (`pdf-studio`), PDF Viewer (`pdf-viewer`), PDF Editor (`pdf-editor`), PDF Organizer (`pdf-organizer`), Annotate PDF (`pdf-annotate`), Sign PDF (`pdf-sign`), Redact PDF (`pdf-redact`), Crop PDF (`pdf-crop`), Page screenshot (`pdf-screenshot`), Present PDF (`pdf-presentation`), Fill form fields in PDF Studio (`pdf-studio-form`), Search and redact on the page (`pdf-search-redact-studio`), Sign with certificate: place on the page (`pdf-sign-certificate-place`).
+Also found by searching for: PDF Studio (`pdf-studio`), PDF Viewer (`pdf-viewer`), PDF Editor (`pdf-editor`), PDF Organizer (`pdf-organizer`), Annotate PDF (`pdf-annotate`), Sign PDF (`pdf-sign`), Sign a PDF (`sign-pdf`), E-sign PDF (`esign-pdf`), Add signature to PDF (`add-signature-to-pdf`), Fill and sign (`fill-and-sign`), Redact PDF (`pdf-redact`), Crop PDF (`pdf-crop`), Page screenshot (`pdf-screenshot`), Present PDF (`pdf-presentation`), Fill form fields in PDF Studio (`pdf-studio-form`), Search and redact on the page (`pdf-search-redact-studio`), Sign with certificate: place on the page (`pdf-sign-certificate-place`).
