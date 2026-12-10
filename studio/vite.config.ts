@@ -7,6 +7,10 @@ import path from 'node:path';
 import { editionPlugin } from './scripts/edition.mjs';
 // The mobile edition's installable web app (VITE_SURFACE=mobile only; docs/guide/mobile.md).
 import { pwaPlugin } from './scripts/pwa.mjs';
+// Python for the web app's data tools (Pyodide, pandas, DuckDB): copied into dist/runtimes/ by the
+// hosted web build only and fetched by the page on first use; never in the JS bundle, the desktop app
+// or the VS Code extension (scripts/runtimes.mjs).
+import { runtimesPlugin } from './scripts/runtimes.mjs';
 
 /**
  * main.tsx waits for saved data (and, in VS Code, secret values) before it imports the app itself
@@ -51,7 +55,7 @@ function preloadApp(): Plugin {
 // `~/` is the new studio code. `@/` is the carried-over devvy code in src/legacy,
 // which keeps the import paths it was written with.
 export default defineConfig({
-  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp(), editionPlugin(), pwaPlugin()],
+  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp(), editionPlugin(), pwaPlugin(), runtimesPlugin()],
   resolve: {
     alias: {
       '~': path.resolve(__dirname, 'src'),

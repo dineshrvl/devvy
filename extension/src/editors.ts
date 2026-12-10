@@ -1,5 +1,5 @@
 /**
- * Spreadsheets, PDFs, Word documents and presentations open in Devvy's viewers inside the editor.
+ * Spreadsheets, PDFs, Word documents, presentations and (under Open With) Jupyter notebooks open in Devvy's viewers inside the editor.
  * Spreadsheets save back to the file (Ctrl/Cmd+S in the sheet, or its Save button).
  */
 import * as vscode from 'vscode';
@@ -22,6 +22,8 @@ export const EDITORS: EditorKind[] = [
   { viewType: 'devvy.pdf', slug: 'pdf-workspace', writable: false },
   { viewType: 'devvy.word', slug: 'word-viewer', writable: false },
   { viewType: 'devvy.slides', slug: 'powerpoint-viewer', writable: false },
+  // Notebooks keep VS Code's own notebook editor by default; this read-only view is under Open With.
+  { viewType: 'devvy.notebook', slug: 'notebook-viewer', writable: false },
 ];
 
 /** The editor for a file name, by extension. */
@@ -33,6 +35,7 @@ export function editorFor(fileName: string): EditorKind | undefined {
   if (ext === 'pdf') return by('devvy.pdf');
   if (['docx', 'docm', 'dotx'].includes(ext)) return by('devvy.word');
   if (ext === 'pptx') return by('devvy.slides');
+  if (ext === 'ipynb') return by('devvy.notebook');
   return undefined;
 }
 

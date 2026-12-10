@@ -72,6 +72,12 @@ export const MOBILE: Record<string, MobileDecision> = {
   reconcile: on(DATA), 'smart-json-diff': on(DEV), 'sql-tools': on('Format SQL'),
   'yaml-xml': on('YAML and XML format and convert'),
   'data-statistics': on('Mean, median and standard deviation for students'),
+  // Data science: reading a notebook or profiling a file works on a phone; writing pandas code or SQL
+  // needs a keyboard and a large screen, and Python in the browser is a 20+ MB download.
+  'data-profiler': on('Profile a CSV or spreadsheet you were sent: runs on the device'),
+  'notebook-viewer': on('Read a Jupyter notebook you were sent'),
+  'dataframe-studio': off('A Python notebook: needs a keyboard, a large screen and a 20+ MB download'),
+  'sql-on-files': off('An SQL editor: needs a keyboard, a large screen and a 20+ MB download'),
 
   // ---- Design ----
   'background-images': on('Wallpapers and textures for posts and stories'),

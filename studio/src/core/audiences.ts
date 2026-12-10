@@ -223,11 +223,11 @@ export const TEAMS: Audience[] = [
   T({
     id: 'data-analytics', name: 'Data & Analytics', icon: 'ChartColumn', audience: 'data and analytics teams',
     pain: 'Analysts spend more time cleaning and converting data than analysing it.',
-    terms: ['data', 'analyst', 'analysts', 'analytics', 'bi', 'business intelligence', 'reporting', 'data science', 'data scientist'],
+    terms: ['data', 'analyst', 'analysts', 'analytics', 'bi', 'business intelligence', 'reporting', 'data science', 'data scientist', 'pandas', 'jupyter'],
     jobs: [
       { outcome: 'Open a huge CSV and filter it on your laptop', tools: ['csv-grid', 'csv-tools'], workflow: 'csv-filter-sort' },
-      { outcome: 'Query databases and export the results', tools: ['database-studio', 'sql-tools'] },
-      { outcome: 'Chart a dataset, describe its columns and test whether a difference is significant', tools: ['csv-charts', 'sheet-vue', 'data-statistics', 'ab-test-significance', 'ab-test-sample-size'] },
+      { outcome: 'Query databases, or CSV, Parquet and Excel files, with SQL, or work on a file with pandas without installing Python', tools: ['database-studio', 'sql-on-files', 'dataframe-studio', 'sql-tools'] },
+      { outcome: 'Profile and chart a dataset, read a Jupyter notebook, and test whether a difference is significant', tools: ['data-profiler', 'csv-charts', 'notebook-viewer', 'sheet-vue', 'data-statistics', 'ab-test-significance', 'ab-test-sample-size'] },
       { outcome: 'Convert between CSV, JSON, Excel and SQL', tools: ['csv-to-json', 'json-to-csv', 'xlsx-to-csv', 'json-convert'], workflow: 'csv-clean-json' },
       { outcome: 'Anonymise or pseudonymise a dataset before it is shared (GDPR, HIPAA)', tools: ['anonymise-columns'] },
       { outcome: 'Pull data from an API into a table', tools: ['rest-api-tester'], workflow: 'api-to-csv' },

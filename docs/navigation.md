@@ -220,6 +220,17 @@ Owns: `csv-grid`, `csv-tools`, `csv-charts`, `anonymise-columns`, `data-statisti
 | Compare (`compare`) | Data Compare `data-compare` |
 | Mock (`mock`) | JSON from a template `mock-json` |
 
+**Data Science** `data-science`: pandas DataFrames, SQL over files with DuckDB, data profiles and Jupyter notebooks, without installing Python.
+
+Owns: `dataframe-studio`, `sql-on-files`, `data-profiler`, `notebook-viewer`
+
+| Section | Items |
+|---|---|
+| DataFrames (pandas) (`dataframes`) | DataFrame Studio `dataframe-studio` |
+| SQL on files (DuckDB) (`sql`) | SQL on Files `sql-on-files` |
+| Profile (`profile`) | Data Profiler `data-profiler` |
+| Notebooks (`notebooks`) | Notebook Viewer `notebook-viewer` |
+
 **SQL & Databases** `sql`: Query databases, format and minify SQL, and turn data into INSERT statements.
 
 Owns: `database-studio`, `sql-tools`

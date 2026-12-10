@@ -18,6 +18,9 @@ fs.writeFileSync(path.join(dist, '_headers'), `# Cloudflare Pages response heade
 /pdfjs/*
   Cache-Control: public, max-age=604800
 
+/runtimes/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /fonts/*
   Cache-Control: public, max-age=604800
 

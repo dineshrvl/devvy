@@ -9,3 +9,5 @@ dist-runner/
 # Company edition desktop builds (scripts/edition-tauri.mjs)
 src-tauri/tauri.edition.conf.json
 src-tauri/icons-edition/
+# Pyodide and its wheels for the hosted web app, downloaded by scripts/runtimes.mjs
+vendor/

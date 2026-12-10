@@ -40,7 +40,8 @@ describe('mobile catalogue (core/mobile.ts)', () => {
       expect(mobileDecision(getTool(id)!).on, id).toBe(false);
     }
     const offOutsideInfra = builtIn().filter((t) => !onMobile(t) && !t.needsBackend && !['devops', 'workflows', 'my-tools', 'api'].includes(t.category)).map((t) => t.id).sort();
-    expect(offOutsideInfra).toEqual(['batch-file-tools', 'database-studio', 'folder-analysis'].filter((id) => !getTool(id)?.needsBackend).sort());
+    // The data science editors (pandas cells, SQL) need a keyboard, a large screen and a big download.
+    expect(offOutsideInfra).toEqual(['batch-file-tools', 'database-studio', 'dataframe-studio', 'folder-analysis', 'sql-on-files'].filter((id) => !getTool(id)?.needsBackend).sort());
   });
 
   it('keeps the developer tools that are handy on a phone on', () => {

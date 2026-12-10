@@ -155,10 +155,10 @@
         { "command": "devvy.openSelectionInStudio", "group": "devvy@2", "when": "editorTextFocus" }
       ],
       "explorer/context": [
-        { "command": "devvy.openWithDevvy", "group": "navigation@20", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
+        { "command": "devvy.openWithDevvy", "group": "navigation@20", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx|ipynb)$/i" }
       ],
       "editor/title/context": [
-        { "command": "devvy.openWithDevvy", "group": "3_open@20", "when": "resourceExtname =~ /^\\.(csv|tsv)$/i" },
+        { "command": "devvy.openWithDevvy", "group": "3_open@20", "when": "resourceExtname =~ /^\\.(csv|tsv|ipynb)$/i" },
         { "command": "devvy.renameTab", "group": "1_devvy@1", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.duplicateTab", "group": "1_devvy@2", "when": "activeWebviewPanelId == 'devvy.tool'" },
         { "command": "devvy.closeOtherTabs", "group": "1_devvy@3", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
@@ -221,7 +221,7 @@
         { "command": "devvy.toggleZenMode", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
         { "command": "devvy.fullScreen", "when": "activeWebviewPanelId == 'devvy.tool' || activeWebviewPanelId == 'devvy.studio'" },
         { "command": "devvy.exitFullScreen", "when": "devvy.fullScreen || inZenMode" },
-        { "command": "devvy.openWithDevvy", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx)$/i" }
+        { "command": "devvy.openWithDevvy", "when": "resourceExtname =~ /^\\.(xlsx|xlsm|xls|ods|csv|tsv|pdf|docx|docm|dotx|pptx|ipynb)$/i" }
       ]
     },
     "viewsContainers": {
@@ -269,6 +269,12 @@
         "displayName": "Devvy PowerPoint Viewer",
         "selector": [{ "filenamePattern": "*.pptx" }],
         "priority": "default"
+      },
+      {
+        "viewType": "devvy.notebook",
+        "displayName": "Devvy Notebook Viewer",
+        "selector": [{ "filenamePattern": "*.ipynb" }],
+        "priority": "option"
       }
     ],
     "configuration": {

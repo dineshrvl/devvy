@@ -116,8 +116,10 @@ def test_imports_by_a_variable_name_are_listed():
     """`__import__(name)` with a name the scan cannot read: its modules must be in DYNAMIC. When this
     fails, add the module names that code imports to engine_layers.DYNAMIC, then the file here."""
     # studio/dbstudio/__init__.py imports its own provider modules (ours, in the app layer); addons.py
-    # imports downloaded add-ons, which are deliberately not in the base.
-    known = {"studio/__init__.py", "studio/image_routes.py", "studio/dbstudio/__init__.py", "addons.py"}
+    # imports downloaded add-ons, which are deliberately not in the base, and so does DataFrame Studio's
+    # kernel (pandas and duckdb, in its own process).
+    known = {"studio/__init__.py", "studio/image_routes.py", "studio/dbstudio/__init__.py", "addons.py",
+             "studio/dataframe_kernel.py"}
     found = set()
     for rel in layers.app_sources():
         for node in ast.walk(ast.parse((BACKEND / rel).read_text())):

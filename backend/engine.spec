@@ -24,7 +24,13 @@ ours = sorted(engine_layers.our_top_names(backend) - {"engine_boot"})
 ADDON_STDLIB = ["uuid", "decimal", "inspect", "ctypes", "secrets", "string", "dataclasses", "fnmatch", "glob",
                 "struct", "numbers", "ipaddress", "zipfile", "lzma", "bz2",
                 # numpy and whisper.cpp's binding (the speech-to-text add-on, studio/speech.py)
-                "pickle", "sysconfig", "ast", "dis", "tokenize", "textwrap", "platform", "warnings"]
+                "pickle", "sysconfig", "ast", "dis", "tokenize", "textwrap", "platform", "warnings",
+                # pandas and pyarrow (DataFrame Studio, studio/dataframe_routes.py); python-dateutil,
+                # six and tzdata are already in the base (botocore and scheduling import them)
+                "csv", "gzip", "mmap", "locale", "fractions", "pprint", "sqlite3", "zoneinfo", "calendar",
+                "unicodedata", "tarfile", "contextvars", "concurrent.futures", "importlib.metadata",
+                "importlib.resources", "html", "xml.etree.ElementTree", "cProfile", "pstats", "shlex",
+                "dateutil", "dateutil.parser", "dateutil.tz", "dateutil.relativedelta", "dateutil.easter", "six", "tzdata"]
 
 hidden = engine_layers.hidden_imports(backend) + ADDON_STDLIB + [
     "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.http.h11_impl",
@@ -55,7 +61,7 @@ a = Analysis(
         # Postgres is for the hosted server only; the engine uses SQLite
         "asyncpg", "psycopg2",
         # an add-on (addons.py), downloaded on first use: never in the base even if the build machine has it
-        "duckdb",
+        "duckdb", "pandas", "pyarrow",
     ],
     noarchive=False,
 )

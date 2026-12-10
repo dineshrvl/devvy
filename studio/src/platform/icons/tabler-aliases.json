@@ -28,6 +28,7 @@
   "CaseSensitive": "LetterCase",
   "CaseUpper": "LetterCaseUpper",
   "ChartColumn": "ChartBar",
+  "ChartColumnBig": "ChartBar",
   "ChartNoAxesColumn": "ChartBar",
   "ChartSpline": "ChartLine",
   "ChevronsDownUp": "ArrowsMinimize",
