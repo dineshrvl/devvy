@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-10.3 — More office formats, email, contacts and calendars
+
+- **More document formats.** Convert OpenDocument (ODT, ODS, ODP), RTF, older Word, Excel and PowerPoint files, Apple Pages, Numbers and Keynote, XPS, Visio and Publisher files to Word, Excel, PowerPoint, PDF or pictures. Some older formats need the desktop app.
+- **Email.** Turn EML and Outlook MSG emails into PDF or HTML with their attachments, and open MBOX archives to search, read and export messages.
+- **Contacts and calendars.** Make vCards from a spreadsheet (Google and Outlook columns understood) and back, build a calendar (.ics) from a sheet with repeats and reminders, and turn any .ics into a sheet or a PDF agenda.
+- **Slides to video.** Turn a PowerPoint into an MP4 or GIF with each slide's timing.
+- **Pictures to Word or Excel.** Text recognition can now give you a Word document or an Excel table.
+
 ## 2026-12-10.2 — Sign PDFs, image to text, ebooks and creator tools
 
 - **Sign a PDF.** In PDF Studio, draw, type or upload your signature, add initials, dates and text, place them on any page (or every page) and save a flattened PDF. Saved signatures stay on your device only if you ask.

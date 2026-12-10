@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Office formats**: ODT/ODS/ODP, RTF, DOC/XLS/PPT, Pages/Numbers/Keynote, XPS, Visio and Publisher conversions; PowerPoint to MP4/GIF; image to Word/Excel.
+- **Email Converter** (EML/MSG to PDF/HTML, MBOX viewer) and **Contacts & Calendar** (CSV/Excel ↔ vCard, sheet ↔ ICS).
+
 - **Sign PDF** in PDF Studio: drawn, typed or uploaded signatures, initials, dates, on every page, flattened.
 - **Image to Text** (OCR for photos and screenshots), **EPUB Reader** and **Ebook Converter** (EPUB, MOBI/AZW3, PDF, Word, Markdown, HTML).
 - **Creator tools**: Image to SVG, Collage Maker, Meme Maker, thumbnail and cover templates, Instagram grid and carousel splitter, Teleprompter.
