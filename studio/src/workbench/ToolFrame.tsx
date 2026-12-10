@@ -12,6 +12,7 @@ import { ReportToolProvider } from '~/components/ReportButton';
 import { categoryInfo, hidesDevvy } from '~/platform/edition';
 import { breadcrumb } from '~/platform/editionFunctions';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
+import { isMobile } from '~/platform/surface';
 
 // The last error each tool showed, for "Report an issue": toasts and uncaught errors count too.
 captureToolErrors(toast);
@@ -44,6 +45,12 @@ function Crumbs({ toolId, fallback }: { toolId: string; fallback?: string }) {
 }
 
 const NarrowHeader = createContext(false);
+
+/** The phone's Back: through the browser history, so the system Back button and this one agree (mobile/MobileApp.tsx). */
+function goBack() {
+  if ((window.history.state as { devvyTool?: boolean } | null)?.devvyTool) window.history.back();
+  else useStore.getState().set({ tabs: [], activeTabId: null });
+}
 /** True while the tool's header is narrow (a narrow editor tab or window): its actions should take less room. */
 export const useNarrowHeader = () => useContext(NarrowHeader);
 
@@ -89,9 +96,30 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const mobile = isMobile();
   return (
     <ReportToolProvider tool={{ id: tool.id, name: tool.name }}>
     <div className="flex h-full min-h-0 flex-col bg-panel">
+      {mobile ? (
+        // The phone: Back, the tool's name, star and help; its mode picker and actions on a row of their own.
+        <header ref={head} className="shrink-0 border-b border-line">
+          <div className="flex h-14 items-center gap-1 px-1">
+            <button type="button" aria-label="Back" data-testid="tool-back" onClick={goBack}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg active:bg-hover"><Icon name="ArrowLeft" size={22} /></button>
+            <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-fg">{tool.name}</h1>
+            <button type="button" aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={fav} onClick={() => toggleFavorite(favSlug)}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-hover ${fav ? 'text-warn' : 'text-fg-muted'}`}><Icon name="Star" size={20} className={fav ? 'fill-current' : ''} /></button>
+            <button type="button" aria-label="About this tool" onClick={() => setHelp(true)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-hover"><Icon name="Info" size={20} /></button>
+          </div>
+          {(middle || actions) && (
+            <div className="flex min-h-[48px] items-center gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none]" data-testid="tool-bar">
+              <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
+              <div className="flex shrink-0 items-center gap-1"><NarrowHeader.Provider value>{actions}</NarrowHeader.Provider></div>
+            </div>
+          )}
+        </header>
+      ) : (
       <header ref={head} className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-3">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
           style={{ background: `hsl(${cat?.hue ?? 160} 70% 50% / 0.14)`, color: `hsl(${cat?.hue ?? 160} 75% 62%)` }}>
@@ -117,10 +145,11 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
             onClick={() => set({ fullscreen: !fullscreen })} />}
         </div>
       </header>
+      )}
       <div ref={area} className="min-h-0 flex-1">{children}</div>
       {/* Its own row under the tool, so it never covers the tool's controls; not in print. */}
       {/* A company edition has no public issue tracker to report to. */}
-      {!hidesDevvy() && <div data-report-link className="flex h-5 shrink-0 items-center justify-end overflow-hidden px-2 print:hidden">
+      {!hidesDevvy() && !mobile && <div data-report-link className="flex h-5 shrink-0 items-center justify-end overflow-hidden px-2 print:hidden">
         <button type="button" onClick={() => setReport(true)} title="Tell us what went wrong in this tool. Opens a GitHub issue for you to check; nothing is sent automatically."
           className="truncate rounded px-1 text-[10.5px] leading-4 text-fg-subtle hover:text-fg hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent">Report an issue</button>
       </div>}

@@ -4,6 +4,7 @@ import type { Output } from '~/core/types';
 import { Button, FitTabs, Icon, IconButton } from '~/components/ui';
 import { cn, copyBlob, copyHtml, copyText, download, downloadText, EXT, formatBytes, toCsv } from '~/lib/util';
 import { SandboxFrame } from '~/components/SandboxFrame';
+import { isMobile } from '~/platform/surface';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 
@@ -44,7 +45,10 @@ async function zipAll(files: { blob: Blob; filename: string }[]) {
 
 export function OutputView({ output }: { output: Output }) {
   switch (output.kind) {
-    case 'code': return <Suspense fallback={null}><CodeEditor value={output.value} language={output.language} readOnly /></Suspense>;
+    // The phone: plain wrapped text (selectable with the system handles) instead of the code editor.
+    case 'code': return isMobile()
+      ? <pre data-testid="mobile-code-output" className="h-full overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[13px] leading-5 text-fg">{output.value}</pre>
+      : <Suspense fallback={null}><CodeEditor value={output.value} language={output.language} readOnly /></Suspense>;
     case 'kv': return <KvView rows={output.rows} hero={output.hero} />;
     case 'table': return <TableView columns={output.columns} rows={output.rows} />;
     case 'image': return <ImageView blob={output.blob} filename={output.filename} />;

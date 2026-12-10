@@ -22,6 +22,8 @@ import { ReportButton } from '~/components/ReportButton';
 import { noteToolUse } from '~/platform/usage';
 import { bulkKey, canBulk } from '~/core/bulk';
 import { releaseTab, useHeld } from '~/platform/shareHold';
+import { isMobile } from '~/platform/surface';
+import { Sheet } from '~/mobile/Sheet';
 
 const CodeEditor = lazy(() => import('./CodeEditor'));
 // Bulk (core/bulk.ts): its screen, runner and exports load when it is opened.
@@ -172,6 +174,57 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
   }
 
   const optionsBody = hasOptions && <Fields specs={mode.options!} values={opt} onChange={setOpt} dense={hasInputs} />;
+  const mobile = isMobile();
+  const [optsOpen, setOptsOpen] = useState(false);
+
+  /** The phone: one column that scrolls (input, options, output), options of a tool with an input in a sheet. */
+  function renderMobileInput(spec: NonNullable<Mode['inputs']>[number]) {
+    if (spec.kind === 'file') {
+      return (
+        <div className="flex min-h-[220px] flex-col">
+          <FileDrop spec={spec} tool={tool} mode={mode} files={files[spec.id] ?? []} onFiles={(f) => tabFiles.set(fileKey, spec.id, f)} active={active && fileInputs[0]?.id === spec.id} />
+        </div>
+      );
+    }
+    const val = input[spec.id] ?? '';
+    return (
+      <div className="p-3">
+        <div className="mb-1.5 flex items-center gap-1">
+          <span className="eyebrow flex-1">{spec.label ?? 'Input'}</span>
+          <IconButton label="Paste" icon="ClipboardPaste" onClick={async () => { try { setInput(spec.id, await navigator.clipboard.readText()); } catch { /* denied */ } }} />
+          <OpenFile onText={(t) => setInput(spec.id, t)} />
+        </div>
+        <textarea value={val} onChange={(e) => setInput(spec.id, e.target.value)} rows={7} spellCheck
+          placeholder={spec.placeholder ?? 'Type or paste here'} aria-label={spec.label ?? 'Input'}
+          className="w-full resize-y rounded-xl border border-line-strong bg-raised p-3 text-[15px] leading-6 text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none" />
+      </div>
+    );
+  }
+  const optCount = (mode.options ?? []).filter((o) => !o.showIf || o.showIf(opt)).length;
+  const mobileBody = () => (
+    <div className="h-full overflow-y-auto overscroll-contain" data-testid="mobile-workbench">
+      {hasInputs && mode.inputs!.map((spec) => <div key={spec.id} className="border-b border-line">{renderMobileInput(spec)}</div>)}
+      {hasOptions && !hasInputs && <div className="border-b border-line p-4">{optionsBody}</div>}
+      {(hasOptions && hasInputs || !live) && (
+        <div className="flex gap-2 p-3">
+          {hasOptions && hasInputs && (
+            <button type="button" onClick={() => setOptsOpen(true)} data-testid="options-button"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-line-strong bg-raised text-sm font-medium text-fg active:bg-hover">
+              <Icon name="SlidersHorizontal" size={18} />Options<span className="text-fg-subtle">{optCount}</span>
+            </button>
+          )}
+          {!live && (
+            <button type="button" onClick={run} disabled={busy || locked}
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-accent-fg disabled:opacity-50">
+              <Icon name={busy ? 'LoaderCircle' : 'Play'} size={18} className={busy ? 'animate-spin' : ''} />{busy ? 'Working' : 'Run'}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="flex h-[70dvh] min-h-[320px] flex-col border-t border-line">{outputPanel}</div>
+      <Sheet open={optsOpen} onOpenChange={setOptsOpen} title="Options" full>{optionsBody}</Sheet>
+    </div>
+  );
 
   const outputPanel = (
     <div className="flex h-full min-h-0 flex-col">
@@ -221,7 +274,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         {mode.runsOn === 'backend' && (gated ? <Badge tone="accent">Desktop app</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
         {bulkable && <BulkSwitch on={bulk} onChange={setBulk} />}
         {!bulk && <SampleAndClear onSample={hasSample ? loadSample : undefined} onClear={clear} />}
-        {!live && !bulk && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
+        {!live && !bulk && !mobile && <Button variant="primary" onClick={run} disabled={busy || locked}><Icon name={busy ? 'LoaderCircle' : 'Play'} size={13} className={busy ? 'animate-spin' : ''} />Run</Button>}
       </>}>
       <div className="flex h-full min-h-0 flex-col">
       {held && <div role="status" className="shrink-0 border-b border-line bg-info/[0.08] px-3 py-1.5 text-xs text-fg">Opened from a share link. Check the input, then press <b>Run</b>: nothing runs until you do.</div>}
@@ -230,7 +283,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         {bulk ? (
           gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} />
             : <Suspense fallback={<Empty icon="Layers" title="Opening Bulk…" />}><BulkView tool={tool} mode={mode} tab={tab} locked={locked} /></Suspense>
-        ) : (
+        ) : mobile ? mobileBody() : (
         <PanelGroup direction="horizontal" autoSaveId={hasInputs ? (hasOptions ? 'wb-3' : 'wb-2') : 'wb-form'}>
           {hasInputs ? (
             <>

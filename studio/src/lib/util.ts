@@ -48,7 +48,12 @@ async function toPng(blob: Blob): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/png'));
 }
 
+/** Where downloads go instead of the browser's own (the mobile edition's share sheet, mobile/install.ts). */
+let downloadHandler: ((blob: Blob, filename: string) => void) | null = null;
+export function setDownloadHandler(fn: ((blob: Blob, filename: string) => void) | null) { downloadHandler = fn; }
+
 export function download(blob: Blob, filename: string) {
+  if (downloadHandler) { downloadHandler(blob, filename); return; }
   // Inside an editor, webviews cannot download: the editor shows a save dialog instead.
   const host = (globalThis as { __DEVVY_HOST__?: unknown }).__DEVVY_HOST__;
   if (host) { void import('~/platform/host').then((h) => h.hostDownload(blob, filename)); return; }

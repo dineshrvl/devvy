@@ -20,6 +20,7 @@ import { connectSecretsToStore } from './state/secrets';
 import { watchConnectionSecrets } from './legacy/lib/connections';
 import { startEdition } from './platform/editionStart';
 import { startCompany } from './platform/companyServer';
+import { isMobile } from './platform/surface';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
@@ -63,7 +64,13 @@ if (!inHost() && /(^|\/)open\/?$/.test(window.location.pathname) && window.locat
 // One tool in its own VS Code editor tab: that tool's tab, restored or new (nothing elsewhere).
 initToolView();
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /><HostedChrome /></React.StrictMode>);
+const render = (root: React.ReactNode) => ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{root}</React.StrictMode>);
+// The mobile edition (platform/surface.ts): its own shell and the phone's catalogue, loaded only there.
+if (isMobile()) {
+  void import('./mobile/boot').then(({ installMobile, MobileApp }) => { installMobile(); render(<MobileApp />); });
+} else {
+  render(<><App /><HostedChrome /></>);
+}
 
 // Handle for driving the app from the console and automated checks: the dev server, or a test build
 // made with `vite build --mode smoke`. Never in a production build (whatever its environment says).

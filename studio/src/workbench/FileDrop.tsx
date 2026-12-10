@@ -3,6 +3,10 @@ import type { InputSpec, Mode, Tool } from '~/core/types';
 import { useLocality } from '~/core/useLocality';
 import { Icon, Kbd, Button } from '~/components/ui';
 import { cn, formatBytes } from '~/lib/util';
+import { isMobile } from '~/platform/surface';
+
+/** Whether a file input takes photos, so the phone offers its camera too. */
+export const takesPhotos = (accept?: string): boolean => !!accept && /image\/|\.(jpe?g|png|webp|heic)\b/i.test(accept);
 
 type FileSpec = Extract<InputSpec, { kind: 'file' }>;
 
@@ -41,10 +45,35 @@ export function FileDrop({ spec, tool, mode, files, onFiles, active }: { spec: F
     onDragLeave: () => setOver(false),
     onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); take([...e.dataTransfer.files]); },
   };
-  const input = (
+  const camRef = useRef<HTMLInputElement>(null);
+  const camera = isMobile() && takesPhotos(spec.accept);
+  const input = (<>
     <input ref={ref} type="file" hidden accept={spec.accept} multiple={spec.multiple}
       onChange={(e) => { take([...(e.target.files ?? [])]); e.target.value = ''; }} />
-  );
+    {/* The phone's camera, straight into the tool (a photo of a document, a receipt, a face for an ID photo). */}
+    {camera && <input ref={camRef} type="file" hidden accept="image/*" capture="environment" data-testid="camera-input"
+      onChange={(e) => { take([...(e.target.files ?? [])]); e.target.value = ''; }} />}
+  </>);
+
+  if (!files.length && isMobile()) {
+    return (
+      <div className="m-3 flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line-strong bg-raised/40 p-5 text-center">
+        {input}
+        <div className="text-[15px] font-medium text-fg">{spec.label ?? (spec.multiple ? 'Choose files' : 'Choose a file')}</div>
+        {spec.hint && <div className="text-xs text-fg-subtle">{spec.hint}</div>}
+        <div className="grid w-full grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <button type="button" onClick={() => ref.current?.click()} className={cn('flex h-12 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-accent-fg', !camera && 'min-[360px]:col-span-2')}>
+            <Icon name="FolderOpen" size={18} />{spec.multiple ? 'Choose files' : 'Choose file'}
+          </button>
+          {camera && <button type="button" onClick={() => camRef.current?.click()} className="flex h-12 items-center justify-center gap-2 rounded-xl border border-line-strong bg-panel text-sm font-semibold text-fg">
+            <Icon name="Camera" size={18} />Camera
+          </button>}
+        </div>
+        {rejected && <div className="text-xs text-warn">{rejected}</div>}
+        <div className="flex items-center gap-1.5 text-xs text-fg-subtle"><Icon name="ShieldCheck" size={13} />Stays on this phone</div>
+      </div>
+    );
+  }
 
   if (!files.length) {
     return (
@@ -78,6 +107,7 @@ export function FileDrop({ spec, tool, mode, files, onFiles, active }: { spec: F
       </div>
       <div className="flex items-center gap-2 border-t border-line px-3 py-2">
         <Button onClick={() => ref.current?.click()}><Icon name={spec.multiple ? 'Plus' : 'Replace'} size={13} />{spec.multiple ? 'Add files' : 'Replace'}</Button>
+        {camera && <Button onClick={() => camRef.current?.click()}><Icon name="Camera" size={13} />Camera</Button>}
         <Button variant="ghost" onClick={() => onFiles([])}>Clear</Button>
         <span className="ml-auto text-2xs text-fg-subtle">{files.length} file{files.length > 1 ? 's' : ''} · {formatBytes(files.reduce((n, f) => n + f.size, 0))}</span>
       </div>

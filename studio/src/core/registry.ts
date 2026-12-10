@@ -22,10 +22,36 @@ const builtInTools = [...tools];
  * to go back to the public catalogue.
  */
 export function setEditionCatalogue(own: Tool[] = [], hiddenIds: string[] = [], moved: Record<string, string> = {}) {
+  editionArgs = { own, hiddenIds, moved };
+  applyCatalogue();
+}
+let editionArgs: { own: Tool[]; hiddenIds: string[]; moved: Record<string, string> } = { own: [], hiddenIds: [], moved: {} };
+
+/**
+ * A surface's catalogue (platform/surface.ts): the mobile edition keeps only the tools, and the modes
+ * of them, that make sense on a phone (core/mobile.ts). Like a hidden edition tool, a tool it drops
+ * leaves the app entirely; a dropped mode leaves its screen's mode list and search. Null: everything.
+ */
+export interface SurfaceFilter { tool: (t: Tool) => boolean; mode: (t: Tool, m: Mode) => boolean }
+let surfaceFilter: SurfaceFilter | null = null;
+export function setSurfaceFilter(f: SurfaceFilter | null) { surfaceFilter = f; applyCatalogue(); }
+
+function applyCatalogue() {
+  const { own, hiddenIds, moved } = editionArgs;
   const hide = new Set(hiddenIds);
   const move = (t: Tool): Tool => (Object.prototype.hasOwnProperty.call(moved, t.id) ? { ...t, category: moved[t.id] as Tool['category'] } : t);
+  let list = [...builtInTools.filter((t) => !hide.has(t.id)).map(move), ...own];
+  const f = surfaceFilter;
+  if (f) {
+    list = list.filter(f.tool).flatMap((t) => {
+      if (!t.modes) return [t];
+      const modes = t.modes.filter((m) => f.mode(t, m));
+      if (!modes.length) return [];
+      return [modes.length === t.modes.length ? t : { ...t, modes }];
+    });
+  }
   tools.length = 0;
-  tools.push(...builtInTools.filter((t) => !hide.has(t.id)).map(move), ...own);
+  tools.push(...list);
   entries = null; bySlug = null; version++;
 }
 
@@ -84,7 +110,7 @@ export function allTools(): Tool[] { return extra.length ? [...tools, ...extra] 
 /** Tools that ship with Devvy (not your own tools or tool packs): the only ones usage counts may name. */
 let builtIn: Set<string> | null = null;
 export function isBuiltInTool(id: string): boolean { if (!builtIn) builtIn = new Set(builtInTools.map((t) => t.id)); return builtIn.has(id); }
-export function registerTools(list: Tool[]) { extra.length = 0; extra.push(...list); entries = null; bySlug = null; version++; }
+export function registerTools(list: Tool[]) { extra.length = 0; extra.push(...(surfaceFilter ? list.filter(surfaceFilter.tool) : list)); entries = null; bySlug = null; version++; }
 export function getTool(id: string): Tool | undefined { return allTools().find((t) => t.id === id); }
 export function allEntries(): Entry[] { if (!entries) build(); return entries!; }
 /** Resolve any slug (screen id, mode id or alias) to its entry. */
