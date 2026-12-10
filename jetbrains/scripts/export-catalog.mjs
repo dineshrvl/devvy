@@ -19,12 +19,16 @@ const core = require(path.resolve(corePath));
 const entries = core.entries().map((e) => ({
   slug: e.slug, name: e.name, tool: e.tool, toolName: e.toolName, category: e.category,
   description: (e.description ?? '').slice(0, 400), icon: e.icon, hue: e.hue, bulk: !!e.bulk,
+  // Where the app opens it (core/nav.ts placeOf): the IDE opens it there and says so in its breadcrumb.
+  ...(e.studio ? { studio: e.studio, section: e.section } : {}),
 }));
 const catalog = {
   format: 'devvy-jetbrains-catalog',
   version: 1,
   categories: core.categories(),
   functions: core.functions?.() ?? [],
+  // The edition's functions as configured, to place the tools installed at run time (ToolTreeBuilder.kt).
+  functionConfig: core.functionConfig?.() ?? { functions: [], ownCategories: [] },
   nav: core.nav?.() ?? [],
   entries,
   textModes: core.textModes().map((m) => ({ id: m.id, tool: m.tool, name: m.name, language: m.inputs[0]?.language ?? null, needsBackend: !!m.needsBackend })),

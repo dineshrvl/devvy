@@ -215,15 +215,49 @@ val bundleEngine by tasks.registering {
     }
 }
 
-/** The edition's plugin icon (Settings > Plugins). */
-val editionIcon by tasks.registering(Copy::class) {
-    onlyIf { jb["icon"] != null }
-    (jb["icon"] as String?)?.let { from(File(repoRoot, "editions/$editionId/$it")) { rename { "pluginIcon.svg" } } }
-    into(genDir.get().dir("icon/META-INF"))
+/** An icon recoloured for dark themes: every colour of a single-colour SVG becomes #AFB1B3 (the IDE's dark icon grey). */
+fun darkIcon(svg: String): String = svg
+    .replace(Regex("""\b(stroke|fill)="(?!none")[^"]*""""), "$1=\"#AFB1B3\"")
+    .replace(Regex("""\b(stroke|fill)\s*:\s*(?!none)[^;"']+"""), "$1:#AFB1B3")
+/** currentColor means nothing to the IDE's icon loader: the light theme's grey. */
+fun lightIcon(svg: String): String = svg.replace("currentColor", "#6E6E6E")
+
+/**
+ * An edition's icons: the plugin icon (Settings > Plugins, jetbrains.icon) and the 13x13 icon of the
+ * tool window's stripe, the tool tree's toolbar and the Tools menu (jetbrains.toolWindowIcon, and
+ * toolWindowIconDark or the light one recoloured). What the edition does not give is a neutral
+ * toolbox glyph (neutral-icons/), so an edition never shows the Devvy mark. The public plugin keeps
+ * its own icons; the folder is emptied, so an earlier edition build leaves nothing behind.
+ */
+val editionIcons by tasks.registering {
+    val out = genDir.get().dir("icon").asFile
+    val neutral = file("neutral-icons")
+    val editionDir = editionId?.let { File(repoRoot, "editions/$it") }
+    fun editionFile(key: String): File? = (jb[key] as String?)?.let { File(editionDir, it) }
+    inputs.property("icons", listOf(editionId ?: "", jb["icon"] ?: "", jb["toolWindowIcon"] ?: "", jb["toolWindowIconDark"] ?: "").joinToString("|"))
+    inputs.files(listOfNotNull(editionFile("icon"), editionFile("toolWindowIcon"), editionFile("toolWindowIconDark"))).withPropertyName("editionIcons")
+    inputs.dir(neutral).withPropertyName("neutralIcons")
+    outputs.dir(out)
+    doLast {
+        out.deleteRecursively()
+        out.mkdirs()
+        if (edition == null) return@doLast
+        fun read(f: File?, what: String): String? = f?.let { require(it.isFile) { "editions/$editionId: $what ${it.name} not found" }; it.readText() }
+        val plugin = read(editionFile("icon"), "jetbrains.icon") ?: File(neutral, "pluginIcon.svg").readText()
+        val light = lightIcon(read(editionFile("toolWindowIcon"), "jetbrains.toolWindowIcon") ?: File(neutral, "toolWindow.svg").readText())
+        val dark = read(editionFile("toolWindowIconDark"), "jetbrains.toolWindowIconDark")?.let(::lightIcon) ?: darkIcon(light)
+        File(out, "META-INF").mkdirs()
+        File(out, "META-INF/pluginIcon.svg").writeText(plugin)
+        File(out, "icons").mkdirs()
+        for (name in listOf("toolWindow", "devvy")) {
+            File(out, "icons/$name.svg").writeText(light)
+            File(out, "icons/${name}_dark.svg").writeText(dark)
+        }
+    }
 }
 
 tasks.processResources {
-    dependsOn(writeBrand, bundleEngine, editionIcon)
+    dependsOn(writeBrand, bundleEngine, editionIcons)
     if (prebuiltApp == null) dependsOn(buildStudioApp)
     if (prebuiltCatalog == null) dependsOn(exportCatalog)
     from(prebuiltApp?.let { File(it) } ?: appOut) { into("devvy-app") }
@@ -252,7 +286,10 @@ val offlineCheck by tasks.registering(Exec::class) {
         "--app", layout.buildDirectory.dir("resources/main/devvy-app").get().asFile.absolutePath,
         "--plugin", file("src/main").absolutePath,
         "--plugin-xml", layout.buildDirectory.file("tmp/patchPluginXml/plugin.xml").get().asFile.absolutePath)
-    if (editionId != null) args += listOf("--brand", brandShort, "--edition", editionId)
+    // An edition: its wording, and none of the Devvy icons in what goes in the jar.
+    if (editionId != null) args += listOf("--brand", brandShort, "--edition", editionId,
+        "--resources", layout.buildDirectory.dir("resources/main").get().asFile.absolutePath,
+        "--devvy-icons", file("src/main/resources").absolutePath)
     commandLine(args)
 }
 // The edition's wording in the plugin.xml that goes in the jar (patchPluginXml's output).

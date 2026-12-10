@@ -5,8 +5,11 @@ package com.thedevvy.studio.catalog
  * toolGroups.ts): Favourites and Recent first, then Category ▸ Studio ▸ Section ▸ tool, or, for a
  * company edition with business functions, Function ▸ Category ▸ Studio ▸ Section. Pure data, so it
  * is unit-tested without the IDE (ToolTreeBuilderTest); ui/ToolTreePanel.kt shows it in a Swing tree.
+ *
+ * Tools installed in the app at run time (Catalog.withRuntime) are placed like any other: under their
+ * category, and under every function that lists that category (or them by id, or pins them).
  */
-enum class NodeKind { FAVORITES, RECENT, FUNCTION, CATEGORY, STUDIO, SECTION, TOOL }
+enum class NodeKind { FAVORITES, RECENT, FUNCTION, CATEGORY, STUDIO, SECTION, TOOL, EMPTY }
 
 data class NavNode(
     /** Unique in the tree (the path of ids), so selection and expansion survive a rebuild. */
@@ -21,6 +24,9 @@ data class NavNode(
     /** The lucide icon name the app uses (ui/DevvyIcons maps it to an IDE icon). */
     val icon: String? = null,
     val children: List<NavNode> = emptyList(),
+    /** The studio and section the row opens in (a row under a studio's section); null: where the app places the slug. */
+    val studio: String? = null,
+    val section: String? = null,
 ) {
     val isLeaf: Boolean get() = children.isEmpty() && slug != null
     override fun toString(): String = label
@@ -34,7 +40,11 @@ class ToolTreeBuilder(private val catalog: Catalog) {
         val out = mutableListOf<NavNode>()
         sectionOf(NodeKind.FAVORITES, "Favorites", favorites, allowed)?.let { out += it }
         sectionOf(NodeKind.RECENT, "Recent", recent, allowed)?.let { out += it }
-        out += if (catalog.functions.isNotEmpty()) functionFolders(screens) else categoryFolders(screens)
+        out += when {
+            catalog.functionLayout.functions.isNotEmpty() -> configuredFunctions(screens, allowed)
+            catalog.functions.isNotEmpty() -> functionFolders(screens)
+            else -> categoryFolders(screens)
+        }
         return out
     }
 
@@ -48,9 +58,9 @@ class ToolTreeBuilder(private val catalog: Catalog) {
         )
     }
 
-    private fun toolRow(e: EntryInfo, parent: String, label: String? = null, hint: String? = null) = NavNode(
+    private fun toolRow(e: EntryInfo, parent: String, label: String? = null, hint: String? = null, studio: String? = null, section: String? = null) = NavNode(
         id = "$parent/${e.slug}", label = label ?: e.name, kind = NodeKind.TOOL, slug = e.slug, hint = hint,
-        tooltip = e.description.ifEmpty { null }, icon = e.icon,
+        tooltip = e.description.ifEmpty { null }, icon = e.icon, studio = studio, section = section,
     )
 
     /** Category folders with studios (tree.ts studioCategories): each category with a studio or a screen no studio owns. */
@@ -68,10 +78,17 @@ class ToolTreeBuilder(private val catalog: Catalog) {
             if (children.isEmpty()) continue
             out += NavNode(id = key, label = c.name, kind = NodeKind.CATEGORY, hint = children.size.toString(), icon = c.icon, children = children)
         }
+        // Tools installed at run time in a category this build does not know.
+        val known = catalog.categories.map { it.id }.toSet()
+        val odd = screens.filter { it.category !in known }.sortedBy { it.name.lowercase() }
+        if (odd.isNotEmpty()) {
+            val key = "category:${OTHER_ID}"
+            out += NavNode(id = key, label = Catalog.OTHER_NAME, kind = NodeKind.CATEGORY, hint = odd.size.toString(), icon = "Folder", children = odd.map { toolRow(it, key) })
+        }
         return out
     }
 
-    /** Function ▸ Category folders (toolGroups.ts functionGroups); empty ones are left out. */
+    /** Function ▸ Category folders as exported, resolved at build time (an older catalogue); empty ones are left out. */
     private fun functionFolders(screens: List<EntryInfo>): List<NavNode> {
         val shown = screens.map { it.tool }.toSet()
         return catalog.functions.mapNotNull { f ->
@@ -88,6 +105,67 @@ class ToolTreeBuilder(private val catalog: Catalog) {
         }
     }
 
+    /**
+     * Function ▸ Category folders from the edition's configuration (platform/editionFunctions.ts
+     * resolveFunctions), over every screen the role allows, those installed at run time included:
+     * a category lists the tools it names, or every tool of the category; the function's pinned tools
+     * come first. An edition's own category with nothing in it yet stays, with a hint, so people see
+     * where its tools will go. Tools no function maps are listed last under "More".
+     */
+    private fun configuredFunctions(screens: List<EntryInfo>, allowed: (EntryInfo) -> Boolean): List<NavNode> {
+        val layout = catalog.functionLayout
+        val shown = screens.map { it.tool }.toSet()
+        val own = layout.ownCategories.toSet()
+        val mapped = HashSet<String>()
+        val out = mutableListOf<NavNode>()
+        for (f in layout.functions) {
+            val key = "function:${f.id}"
+            val cats = mutableListOf<NavNode>()
+            for (c in f.categories) {
+                val ck = "$key/${c.id}"
+                val tools = c.tools?.filter { it in shown }?.distinct()
+                    ?: screens.filter { it.category == c.id }.sortedBy { it.name.lowercase() }.map { it.tool }
+                val name = c.name.ifEmpty { catalog.category(c.id)?.name ?: c.id }
+                val icon = c.icon.ifEmpty { catalog.category(c.id)?.icon ?: "Folder" }
+                if (tools.isEmpty()) {
+                    if (c.id in own) cats += emptyCategory(ck, name, icon)
+                    continue
+                }
+                mapped += tools
+                val children = folderChildren(ck, tools, shown, null, screens)
+                if (children.isNotEmpty()) cats += NavNode(id = ck, label = name, kind = NodeKind.CATEGORY, hint = children.size.toString(), icon = icon, children = children)
+            }
+            val pinned = f.pinned.mapNotNull { catalog.favoriteEntry(it) }.filter { it.tool in shown && allowed(it) }.distinctBy { it.slug }
+            mapped += pinned.map { it.tool }
+            if (cats.isEmpty() && pinned.isEmpty()) continue
+            val rows = pinned.map { toolRow(it, "$key/pinned", label = if (it.isScreen || it.toolName.isEmpty()) null else "${it.toolName} › ${it.name}", hint = "pinned") } + cats
+            out += NavNode(id = key, label = f.name, kind = NodeKind.FUNCTION, hint = cats.size.toString(), icon = f.icon.ifEmpty { "Briefcase" }, children = rows)
+        }
+        // Everything else, by category in menu order, then "Other": reachable, and plainly not part of a function.
+        val rest = screens.filter { it.tool !in mapped }
+        if (rest.isNotEmpty()) {
+            val key = "function:$MORE_ID"
+            val cats = mutableListOf<NavNode>()
+            val known = catalog.categories.map { it.id }.toSet()
+            val groups = catalog.categories.map { c -> c to rest.filter { it.category == c.id } } +
+                listOf(CategoryInfo(OTHER_ID, Catalog.OTHER_NAME, "Folder") to rest.filter { it.category !in known })
+            for ((c, list) in groups) {
+                if (list.isEmpty()) continue
+                val ck = "$key/${c.id}"
+                val children = folderChildren(ck, list.sortedBy { it.name.lowercase() }.map { it.tool }, shown, null, screens)
+                if (children.isNotEmpty()) cats += NavNode(id = ck, label = c.name, kind = NodeKind.CATEGORY, hint = children.size.toString(), icon = c.icon, children = children)
+            }
+            if (cats.isNotEmpty()) out += NavNode(id = key, label = "More", kind = NodeKind.FUNCTION, hint = cats.size.toString(), icon = "Ellipsis", children = cats)
+        }
+        return out
+    }
+
+    private fun emptyCategory(id: String, name: String, icon: String) = NavNode(
+        id = id, label = name, kind = NodeKind.CATEGORY, hint = "0", icon = icon,
+        tooltip = "No tools in $name yet. Tools added in the app (Tool Builder, packages, tool packs) appear here.",
+        children = listOf(NavNode(id = "$id/$EMPTY_ID", label = NONE_YET, kind = NodeKind.EMPTY)),
+    )
+
     /** A folder's rows: its studios (a studio of one screen as that screen), then the screens no studio owns. */
     private fun folderChildren(parent: String, tools: List<String>, shown: Set<String>, category: String?, screens: List<EntryInfo>): List<NavNode> {
         val (studios, loose) = studiosIn(tools, shown, category)
@@ -96,7 +174,9 @@ class ToolTreeBuilder(private val catalog: Catalog) {
             if (one != null) toolRow(one, parent) else studioNode(s, parent)
         }
         val looseIds = loose.toSet()
-        val looseRows = screens.filter { it.tool in looseIds }.sortedBy { it.name.lowercase() }.map { toolRow(it, parent) }
+        // Keep the order asked for (a function's own list), else by name.
+        val bySlug = screens.filter { it.tool in looseIds }.associateBy { it.tool }
+        val looseRows = (if (category == null) loose.mapNotNull { bySlug[it] } else bySlug.values.sortedBy { it.name.lowercase() }).map { toolRow(it, parent) }
         return rows + looseRows
     }
 
@@ -105,13 +185,14 @@ class ToolTreeBuilder(private val catalog: Catalog) {
         val sections = s.sections.map { x ->
             val sid = "$id/${x.id}"
             if (x.items.size == 1) {
-                NavNode(id = sid, label = x.name, kind = NodeKind.SECTION, slug = x.items[0].slug, tooltip = "${s.name} › ${x.name}")
+                NavNode(id = sid, label = x.name, kind = NodeKind.SECTION, slug = x.items[0].slug, tooltip = "${s.name} › ${x.name}", studio = s.id, section = x.id)
             } else {
                 NavNode(id = sid, label = x.name, kind = NodeKind.SECTION, hint = x.items.size.toString(), tooltip = "${s.name} › ${x.name}",
-                    children = x.items.mapNotNull { i -> catalog.entry(i.slug)?.let { toolRow(it, sid, label = i.name) } })
+                    children = x.items.mapNotNull { i -> catalog.entry(i.slug)?.let { toolRow(it, sid, label = i.name, studio = s.id, section = x.id) } },
+                    studio = s.id, section = x.id)
             }
         }
-        return NavNode(id = id, label = s.name, kind = NodeKind.STUDIO, hint = s.sections.size.toString(), tooltip = s.description.ifEmpty { null }, icon = s.icon, children = sections)
+        return NavNode(id = id, label = s.name, kind = NodeKind.STUDIO, hint = s.sections.size.toString(), tooltip = s.description.ifEmpty { null }, icon = s.icon, children = sections, studio = s.id)
     }
 
     /**
@@ -137,6 +218,14 @@ class ToolTreeBuilder(private val catalog: Catalog) {
         }
         val loose = tools.filter { t -> val o = owner[t]; o == null || (category == null && o.id !in picked) }
         return picked.values.sortedBy { it.name.lowercase() } to loose
+    }
+
+    companion object {
+        const val MORE_ID = "more"
+        const val OTHER_ID = "other"
+        const val EMPTY_ID = "(empty)"
+        /** The row under an edition's own category that has no tools yet. */
+        const val NONE_YET = "(none installed yet)"
     }
 }
 

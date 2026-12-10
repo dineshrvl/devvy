@@ -39,12 +39,17 @@ To uninstall: **Settings > Plugins > Installed > Devvy Studio > Uninstall**.
   (Category ▸ Studio ▸ Section; in an edition with business functions, Function ▸ Category ▸ Studio
   ▸ Section), with **Favourites** and **Recent** at the top. Type to search. Double-click or press
   **Enter** to open a tool; right-click for **Open**, **Open in New Tab**, **Add to Favourites** and
-  **Copy Link**.
-- **Editor tabs**: each tool opens in its own tab, like a file. Split, pin, drag to another window
-  and close it like any other tab. **Tools > Devvy Studio > Open Devvy Studio** opens the whole app in
-  a tab.
+  **Copy Link**. Tools you add in the app (Tool Builder, a package added from a folder, a tool pack)
+  appear here too, under their category; the tree remembers them, so they are there from the next
+  start of the IDE before the app has loaded. In an edition, a category of the edition's own that
+  has no tools yet shows *(none installed yet)*.
+- **Editor tabs**: a tool opens in its studio's tab, on the section and item you picked, as in the
+  app (the tab is named after the studio, for example *JSON Studio*); a tool no studio lists opens in
+  its own tab. Split, pin, drag to another window and close it like any other tab. **Tools > Devvy
+  Studio > Open Devvy Studio** opens the whole app in a tab.
 - **Search Everywhere** (press Shift twice): the **Devvy Tools** tab finds tools by name, with where they
-  are in the menu (for example *Data › Converters › JSON*).
+  are in the menu (for example *Data › JSON Studio › Compare*); choosing one opens it there, and the
+  tab says the same. Two names for the same thing are listed once.
 - **Status bar**: whether the engine is running. Click it to start or stop it.
 
 ## Run a tool on your selection
@@ -52,6 +57,11 @@ To uninstall: **Settings > Plugins > Installed > Devvy Studio > Uninstall**.
 1. Select some text, for example a line of minified JSON.
 2. Press **Ctrl+Alt+D** (**Cmd+Alt+D** on a Mac), or right-click and choose **Run Tool on Selection…**.
 3. Pick a tool. It opens in a tab with your selection as its input; the result is there to copy.
+
+The list puts the tools you ran on a selection last at the top, then the ones for the file's type
+(for a JSON file: *JSON Formatter › Format*, Minify, Validate…), then the rest by name. Type to
+filter: the tool's name, the mode's and where it lives all count, so *json format* finds
+*JSON Formatter › Format*.
 
 Nothing selected? The tool gets the whole file. **Ctrl+Alt+Shift+D** opens the last tool again with
 the new selection. **Open Selection in Devvy Studio** opens the app's own tool search instead, with
@@ -151,6 +161,7 @@ listed there with the reason they are not used.
   "vendor": "Example Org",
   "description": "The team's internal tools inside JetBrains IDEs.",
   "icon": "jetbrains-icon.svg",
+  "toolWindowIcon": "jetbrains-toolwindow.svg",
   "hostedUrl": "https://toolbox.intranet.example",
   "repositoryUrl": "https://plugins.intranet.example/toolbox"
 }
@@ -161,6 +172,12 @@ settings page, notifications) says the edition's name; action ids stay `Devvy.*`
 over. The build fails if the plugin still says "Devvy" anywhere people read it. The zip is
 `<id>-studio-<version>.zip`. `hostedUrl` fills in the hosted address (the bundled app stays the
 default).
+
+Icons: `icon` is the plugin's icon in **Settings > Plugins** (a 40×40 SVG). `toolWindowIcon` is the
+small icon of the tool window's stripe button, the tool tree's toolbar and the **Tools** menu: a 13×13
+SVG in one colour, drawn in `#6E6E6E` for light themes. For dark themes the build recolours it to
+`#AFB1B3`, or takes `toolWindowIconDark` if you give one. Whatever the edition leaves out is a neutral
+toolbox glyph, never the Devvy logo, and the build fails if a Devvy icon would end up in the plugin.
 
 ## Same as VS Code, and different
 

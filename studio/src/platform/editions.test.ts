@@ -223,6 +223,20 @@ describe('schema and folder checks', () => {
     expect(loadEdition('example', dir).errors.join('\n')).toMatch(/functions: give at least one function|must NOT have fewer than 1 items/);
   });
 
+  it('takes the JetBrains plugin\'s icons as SVG files in the edition folder', () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'example', 'tw.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13"/>');
+    edit(dir, (c) => { c.jetbrains.toolWindowIcon = 'tw.svg'; c.jetbrains.toolWindowIconDark = 'tw.svg'; });
+    expect(loadEdition('example', dir).errors).toEqual([]);
+    edit(dir, (c) => { c.jetbrains.toolWindowIcon = 'logo.png'; c.jetbrains.toolWindowIconDark = 'missing.svg'; });
+    fs.writeFileSync(path.join(dir, 'example', 'logo.png'), 'png');
+    const all = loadEdition('example', dir).errors.join('\n');
+    expect(all).toMatch(/jetbrains.toolWindowIcon: logo.png must be .svg/);
+    expect(all).toMatch(/jetbrains.toolWindowIconDark: missing.svg not found/);
+    edit(dir, (c) => { delete c.jetbrains.toolWindowIcon; c.jetbrains.toolWindowIconDark = 'tw.svg'; });
+    expect(loadEdition('example', dir).errors.join('\n')).toMatch(/give jetbrains.toolWindowIcon too/);
+  });
+
   it('refuses files outside the edition folder', () => {
     const dir = tmp();
     edit(dir, (c) => { c.logo = '../escape.svg'; });

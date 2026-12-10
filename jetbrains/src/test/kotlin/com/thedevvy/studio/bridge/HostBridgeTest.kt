@@ -31,7 +31,9 @@ class HostBridgeTest {
         }
         override fun shared(name: String, value: String, bridge: HostBridge) { shared += name to value }
         override fun ready(bridge: HostBridge) { readyCalls++ }
+        override fun tools(list: JsonArray, bridge: HostBridge) { toolLists += list }
     }
+    private val toolLists = mutableListOf<JsonArray>()
     private val bridge = HostBridge(actions) { posted += JsonParser.parseString(it).asJsonObject }
 
     @Test fun `messages to the page wait until it is ready, in order`() {
@@ -112,6 +114,23 @@ class HostBridgeTest {
         assertArrayEquals("text".toByteArray(), HostBridge.bytesOf(com.google.gson.JsonPrimitive("text")))
         assertNull(HostBridge.bytesOf(JsonObject().apply { addProperty("\$bytes", "***") }))
         assertNull(HostBridge.bytesOf(null))
+    }
+
+    @Test fun `the app's run-time tools reach the IDE, before or after ready, and anything else is ignored`() {
+        bridge.onMessage("""{"type":"tools","tools":[{"id":"pkg-a","name":"A","category":"my-tools"}]}""")
+        bridge.onMessage("""{"type":"tools","tools":"nope"}""")
+        bridge.onMessage("""{"type":"tools"}""")
+        assertEquals(1, toolLists.size)
+        assertEquals("pkg-a", toolLists[0][0].asJsonObject.str("id"))
+    }
+
+    @Test fun `open names the studio and section when the tab is a studio's`() {
+        bridge.onMessage("""{"type":"ready"}""")
+        bridge.open("json-diff", studio = "json-studio", section = "compare")
+        assertEquals("json-studio", posted.last().str("studio"))
+        assertEquals("compare", posted.last().str("section"))
+        bridge.open("json-diff")
+        assertFalse(posted.last().has("studio"))
     }
 }
 

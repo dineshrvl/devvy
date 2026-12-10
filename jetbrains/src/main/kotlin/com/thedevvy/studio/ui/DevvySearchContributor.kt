@@ -9,7 +9,6 @@ import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.Processor
 import com.thedevvy.studio.Brand
-import com.thedevvy.studio.catalog.Catalog
 import com.thedevvy.studio.catalog.SearchHit
 import com.thedevvy.studio.catalog.ToolSearch
 import javax.swing.JList
@@ -20,7 +19,7 @@ import javax.swing.ListCellRenderer
  * lives (Category › Studio › Section); choosing one opens it in its studio and section, in its tab.
  */
 class DevvySearchContributor(private val project: Project) : SearchEverywhereContributor<SearchHit> {
-    private val search = ToolSearch(Catalog.bundled)
+    private val search = ToolSearch(DevvyCatalog.current())
 
     override fun getSearchProviderId(): String = ID
     override fun getGroupName(): String = "${Brand.shortName} Tools"
@@ -35,6 +34,7 @@ class DevvySearchContributor(private val project: Project) : SearchEverywhereCon
         }
     }
 
+    /** Opens where the breadcrumb says: the studio and section the app places it in (DevvyEditors.openTool). */
     override fun processSelectedItem(selected: SearchHit, modifiers: Int, searchText: String): Boolean {
         DevvyEditors.openTool(project, selected.entry.slug)
         return true

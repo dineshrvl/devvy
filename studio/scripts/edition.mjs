@@ -85,6 +85,10 @@ export function loadEdition(id, dir = editionsDir) {
   for (const [i, f] of (config.desktop?.icons ?? []).entries()) file(f, `desktop.icons[${i}]`);
   if (config.extension?.icon) file(config.extension.icon, 'extension.icon', ['.png']);
   if (config.jetbrains?.icon) file(config.jetbrains.icon, 'jetbrains.icon', ['.svg']);
+  // The IDE's tool window stripe, the tool tree's toolbar and the Tools menu (13x13, one colour).
+  if (config.jetbrains?.toolWindowIcon) file(config.jetbrains.toolWindowIcon, 'jetbrains.toolWindowIcon', ['.svg']);
+  if (config.jetbrains?.toolWindowIconDark) file(config.jetbrains.toolWindowIconDark, 'jetbrains.toolWindowIconDark', ['.svg']);
+  if (config.jetbrains?.toolWindowIconDark && !config.jetbrains?.toolWindowIcon) errors.push('jetbrains.toolWindowIconDark: give jetbrains.toolWindowIcon too (the light theme\'s icon)');
 
   // A category belongs to at most one group.
   const seen = new Map();

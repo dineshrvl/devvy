@@ -18,9 +18,11 @@
  * a connection the person adds) start only from what the person enters.
  *
  * With --brand <name> --edition <id> it also checks the edition's wording: plugin.xml must not say
- * "Devvy" (the brand replaces it) unless the brand is Devvy.
+ * "Devvy" (the brand replaces it) unless the brand is Devvy. With --resources <the jar's resources>
+ * --devvy-icons <src/main/resources> it checks the edition's icons: none of the Devvy icons (the plugin
+ * icon, the tool window's, the tree's and the Tools menu's) may be in the jar, as a copy or as the mark.
  *
- *   node scripts/offline-check.mjs --app <dir> --plugin <src/main> --plugin-xml <file> [--brand X --edition id]
+ *   node scripts/offline-check.mjs --app <dir> --plugin <src/main> --plugin-xml <file> [--brand X --edition id [--resources <dir> --devvy-icons <dir>]]
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -127,6 +129,24 @@ export function checkBrand(pluginXml, brand) {
   return out;
 }
 
+/** The Devvy "d/" mark's strokes, as the Devvy icons draw it (src/main/resources/icons, META-INF/pluginIcon.svg). */
+export const DEVVY_MARK = [/M12\.5 5v13\.5/, /M20 5l-3\.5 13\.5/, /M12\.05 5\.7v11\.6/, /M15\.5 17\.6l3\.1-11\.2/];
+const squash = (s) => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * An edition's jar must not show the Devvy logo: `icons` are the SVGs that go in the jar ({path, text}),
+ * `devvy` the Devvy icons' texts. A copy of one, or an icon drawing the mark, is a problem.
+ */
+export function checkIcons(icons, devvy) {
+  const own = new Set(devvy.map(squash));
+  const out = [];
+  for (const { path, text } of icons) {
+    if (own.has(squash(text))) out.push(`${path}: is the Devvy icon (give jetbrains.icon / jetbrains.toolWindowIcon, or let the build use its neutral icon)`);
+    else if (DEVVY_MARK.some((re) => re.test(text))) out.push(`${path}: draws the Devvy mark`);
+  }
+  return out;
+}
+
 function main(argv) {
   const arg = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   const app = arg('--app'); const plugin = arg('--plugin'); const pluginXml = arg('--plugin-xml'); const brand = arg('--brand');
@@ -146,6 +166,16 @@ function main(argv) {
     problems.push(...checkPluginText(xml.replace(/<!--[\s\S]*?-->/g, ''), 'plugin.xml'));
     problems.push(...checkBrand(xml, brand));
     scanned++;
+  }
+  const resources = arg('--resources'); const devvyIcons = arg('--devvy-icons');
+  if (brand && resources && devvyIcons) {
+    // The plugin's own icons: icons/*.svg and META-INF/pluginIcon*.svg at the top of the jar (not the app's).
+    const svgs = (dir) => [...files(dir, (p) => /^(icons|META-INF)[\\/][^\\/]+\.svg$/i.test(relative(dir, p)))];
+    const devvy = svgs(devvyIcons).map((f) => readFileSync(f, 'utf8'));
+    const icons = svgs(resources).map((f) => ({ path: `jar/${relative(resources, f)}`, text: readFileSync(f, 'utf8') }));
+    if (!icons.length) problems.push(`${resources}: no icons (the edition build has none)`);
+    problems.push(...checkIcons(icons, devvy));
+    scanned += icons.length;
   }
   if (app) {
     if (!existsSync(join(app, 'index.html'))) problems.push(`${app}: no index.html (the app was not bundled)`);

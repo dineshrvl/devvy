@@ -42,6 +42,9 @@ object FileTools {
         for (e in listOf("txt", "log", "text")) put(e, "plaintext")
     }
 
+    /** The text tools' language for a file extension ("json", "yaml"…), or null. */
+    fun languageOf(extension: String?): String? = extension?.lowercase()?.let { LANGUAGE[it] }
+
     /** Extensions some tool opens (for the action's visibility). */
     fun handles(extension: String?): Boolean {
         val e = extension?.lowercase() ?: return false

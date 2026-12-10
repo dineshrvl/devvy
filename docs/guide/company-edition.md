@@ -323,8 +323,10 @@ cd jetbrains
 ```
 
 The optional `jetbrains` block in `edition.json` sets the plugin's id, name, vendor, description,
-icon (40×40 SVG), hosted address and private repository address. The build fails if the plugin
-still says "Devvy" where people read it. See [JetBrains IDEs](jetbrains.md#company-editions).
+icon (`icon`, 40×40 SVG), tool window icon (`toolWindowIcon`, 13×13 one-colour SVG, and optionally
+`toolWindowIconDark`), hosted address and private repository address. Icons the edition leaves out
+are a neutral toolbox glyph, never the Devvy logo. The build fails if the plugin still says "Devvy"
+where people read it, or carries a Devvy icon. See [JetBrains IDEs](jetbrains.md#company-editions).
 
 ## 8. Keeping the fork in sync
 

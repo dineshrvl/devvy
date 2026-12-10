@@ -8,7 +8,7 @@ import { forStorage, withSecretValues } from '~/core/secretValues';
 import { cleanFocus, type FunctionId } from '~/core/functions';
 import { cleanGroupBy, cleanIndustry, cleanTeam, type GroupBy, type IndustryId, type TeamId } from '~/core/audiences';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
-import { hostInstance, hostTool, inHost, isSingleToolView } from '~/platform/host';
+import { hostInstance, hostStudio, hostTool, inHost, isSingleToolView } from '~/platform/host';
 import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
 import { cleanAccess, defaultAccess, type AccessState } from '~/access/policy';
 import { setActiveToolLookup } from '~/platform/files';
@@ -208,7 +208,7 @@ const STORE_NAME = 'devvy-studio-v2';
 /** Told when what every window shares changes here (inside an editor only: platform/hostApp.ts sends it to the other tabs). */
 export const sharedStateWrites: { send?: (name: string, value: string) => void } = {};
 const hostStorage = inHost() ? notifyingStorage(
-  single ? splitStorage(localStore, hostTool() ? panelTabsKey(toolIdOf(hostTool()!), hostInstance()) : null) : localStore,
+  single ? splitStorage(localStore, hostTool() ? panelTabsKey(hostStudio() ? `studio:${hostStudio()!.studio}` : toolIdOf(hostTool()!), hostInstance()) : null) : localStore,
   (name, value) => sharedStateWrites.send?.(name, value),
 ) : undefined;
 const safeStorage = createJSONStorage(() => hostStorage?.storage ?? localStore);

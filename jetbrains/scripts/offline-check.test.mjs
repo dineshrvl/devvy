@@ -1,7 +1,7 @@
 // node --test scripts/offline-check.test.mjs: the offline check finds what it must and passes what it may.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkAppAsset, checkAppCode, checkBrand, checkPluginText, chunkName, stripKotlinComments } from './offline-check.mjs';
+import { checkAppAsset, checkAppCode, checkBrand, checkIcons, checkPluginText, chunkName, stripKotlinComments } from './offline-check.mjs';
 
 test('chunk names drop Vite hashes, dashes included', () => {
   assert.equal(chunkName('luckysheet.umd-DIWlv5aA.js'), 'luckysheet.umd');
@@ -45,4 +45,14 @@ test('an edition plugin.xml must not say Devvy where people read it', () => {
   assert.deepEqual(checkBrand(xml, 'Toolbox'), []);
   assert.equal(checkBrand(xml.replace('Open Toolbox', 'Open Devvy Studio'), 'Toolbox').length, 1);
   assert.deepEqual(checkBrand(xml.replace('Open Toolbox', 'Open Devvy Studio'), 'Devvy'), []);
+});
+
+test('an edition jar must not carry the Devvy icons, as a copy or as the mark', () => {
+  const devvy = ['<svg width="13"><circle cx="8.5" cy="14.5" r="4"/><path d="M12.5 5v13.5"/><path d="M20 5l-3.5 13.5"/></svg>'];
+  const neutral = { path: 'jar/icons/toolWindow.svg', text: '<svg width="13"><rect x="2.5" y="8" width="19" height="12.5" rx="2"/></svg>' };
+  assert.deepEqual(checkIcons([neutral], devvy), []);
+  assert.match(checkIcons([{ path: 'jar/icons/devvy.svg', text: `  ${devvy[0]}\n` }], devvy)[0], /is the Devvy icon/);
+  // The plugin icon draws the mark at another size: found by its strokes.
+  const plugin = '<svg width="40"><path d="M12.05 5.7v11.6"/><path d="M15.5 17.6l3.1-11.2"/></svg>';
+  assert.match(checkIcons([{ path: 'jar/META-INF/pluginIcon.svg', text: plugin }], devvy)[0], /draws the Devvy mark/);
 });

@@ -17,7 +17,7 @@ import { categoryInfo, categoryList, edition } from '~/platform/edition';
 import { setEditionCatalogue } from '~/core/registry';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 import { functionTree, installFunctionTerms } from '~/platform/editionFunctions';
-import { STUDIOS, studioCategories, studioView } from '~/core/nav';
+import { placeOf, STUDIOS, studioCategories, studioView } from '~/core/nav';
 
 // Office files, SVG and other XML: a DOMParser for Node (HTML still needs the app).
 installNodeDom();
@@ -85,14 +85,40 @@ export function categories(): { id: string; name: string; icon: string; hue: num
  * Every searchable entry (screens, modes and aliases), for opening the app on one. `icon` is the
  * screen's lucide icon name (its category's when it has none) and `hue` its category's colour.
  */
-export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number; bulk: boolean }[] {
+export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number; bulk: boolean; studio?: string; section?: string }[] {
   return allEntries().map((e: Entry) => {
     const cat = categoryInfo(e.tool.category);
+    // Where the app opens it (core/nav.ts placeOf): its studio and section, for breadcrumbs that say where it opens.
+    const place = placeOf(e.slug);
     return { slug: e.slug, name: e.name, tool: e.tool.id, toolName: e.tool.name, category: e.tool.category, description: e.mode?.description ?? e.tool.description,
       icon: e.tool.icon ?? cat?.icon ?? 'Box', hue: cat?.hue ?? 160,
       // Runs in bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…" lists these.
-      bulk: e.mode ? canBulk(e.mode) : toolCanBulk(e.tool) };
+      bulk: e.mode ? canBulk(e.mode) : toolCanBulk(e.tool),
+      ...(place ? { studio: place.studio.id, section: place.section.id } : {}) };
   });
+}
+
+/**
+ * A company edition's business functions as configured (edition.json `functions`), not resolved
+ * against the catalogue: for hosts that add the tools installed at run time (the JetBrains tool
+ * tree), whose categories and pinned tools are not in the catalogue the host was built with.
+ * `ownCategories`: the edition's own categories (edition.json `categories`).
+ */
+export function functionConfig(): {
+  functions: { id: string; name: string; icon: string; pinned: string[]; categories: { id: string; name: string; icon: string; hue: number; tools?: string[] }[] }[];
+  ownCategories: string[];
+} {
+  const cfg = edition()?.config;
+  return {
+    functions: (cfg?.functions ?? []).map((f) => ({
+      id: f.id, name: f.name, icon: f.icon ?? 'Briefcase', pinned: [...(f.pinned ?? [])],
+      categories: f.categories.map((c) => {
+        const info = categoryInfo(c.id);
+        return { id: c.id, name: info?.name ?? c.id, icon: info?.icon ?? 'Folder', hue: info?.hue ?? 250, ...(c.tools ? { tools: [...c.tools] } : {}) };
+      }),
+    })),
+    ownCategories: (cfg?.categories ?? []).map((c) => c.id),
+  };
 }
 
 export { findMode };

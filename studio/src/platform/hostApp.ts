@@ -5,12 +5,14 @@
 import { create } from 'zustand';
 import { setBulkOn } from '~/state/bulkTab';
 import { applySharedState, entryRouter, secretOptionIds, sharedStateWrites, stateKey, useStore, type Tab } from '~/state/store';
-import { findEntry } from '~/core/registry';
+import { allTools, catalogueVersion, findEntry, isBuiltInTool } from '~/core/registry';
+import { studioById, type Studio } from '~/core/nav';
+import type { Tool } from '~/core/types';
 import { runMode, withDefaults } from '~/core/runner';
 import { toPlain } from '~/core/plain';
 import { api } from './api';
 import { blockedReason } from '~/access/runtime';
-import { hostConfig, hostTool, inHost, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
+import { hostConfig, hostStudio, hostTool, inHost, inJetBrains, isDocumentView, isToolView, post, request, setLaunchFile, startHost, type OpenMessage, type RunMessage } from './host';
 import { openSavedItem, startHostSync, syncIncoming } from './hostSync';
 import { applyTeam, startTeamSync } from './hostTeam';
 import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabState';
@@ -102,13 +104,57 @@ function ownToolId(): string | undefined {
   return t && !hostPage() ? findEntry(t)?.tool.id : undefined;
 }
 
+/** The studio a studio's editor tab is for (JetBrains), if it still exists. */
+function ownStudio(): Studio | undefined {
+  const s = hostStudio();
+  return s ? studioById(s.studio) : undefined;
+}
+
+/** Every screen a studio lists in its sections: they all open in the studio's tab. */
+export function studioScreens(studio: Studio): Set<string> {
+  const out = new Set<string>();
+  for (const sec of studio.sections) for (const item of sec.items) { const e = findEntry(item.slug); if (e) out.add(e.tool.id); }
+  return out;
+}
+
+/**
+ * Open `slug` once the catalogue has it: a tool added at run time (a package, a tool pack) is
+ * registered a moment after the page starts. Gives up after a while.
+ */
+function openWhenKnown(slug: string, open: () => void, waitMs = 15_000) {
+  if (findEntry(slug)) { open(); return; }
+  const started = Date.now();
+  const off = useStore.subscribe(() => {
+    if (findEntry(slug)) { off(); open(); } else if (Date.now() - started > waitMs) off();
+  });
+}
+
 /**
  * A tool tab (one tool in its own editor tab): keep exactly one tab, for its tool, restoring the one
  * it had; and send any other tool the app opens (a link from one tool to another) to the editor,
  * which opens it in a tab of its own. Call before the app renders. Does nothing elsewhere.
+ *
+ * A studio's tab (the JetBrains plugin opens a search result or a tree row where it lives): one tab
+ * for the studio, showing its sections; every screen the studio lists opens in it, any other in a
+ * tab of its own.
  */
 export function initToolView() {
   if (!isToolView()) return;
+  const studio = ownStudio();
+  if (studio) {
+    const st = useStore.getState();
+    const mine = st.tabs.filter((t) => t.studio === studio.id).slice(0, 1);
+    useStore.setState({ tabs: mine, activeTabId: mine[0]?.id ?? null, fullscreen: false, paletteOpen: false });
+    entryRouter.route = (slug, toolId) => {
+      if (studioScreens(studio).has(toolId)) return false;
+      void request('openTool', { slug }).catch(() => undefined);
+      return true;
+    };
+    // The item asked for, in its section (the restored tab switches to it in place).
+    const slug = hostTool();
+    if (slug) openWhenKnown(slug, () => useStore.getState().openEntry(slug, { studio: studio.id, section: hostStudio()?.section }));
+    return;
+  }
   const own = ownToolId();
   const st = useStore.getState();
   let mine = own ? st.tabs.filter((t) => t.toolId === own).slice(0, 1) : [];
@@ -129,6 +175,9 @@ export function initToolView() {
     void request('openTool', { slug }).catch(() => undefined);
     return true;
   };
+  // A tool added at run time (your own, a package, a tool pack) may not be registered yet: open it once it is.
+  const slug = hostTool();
+  if (!own && slug && !hostPage()) openWhenKnown(slug, () => { if (!useStore.getState().tabs.length) useStore.getState().openEntry(slug, { newTab: true }); });
 }
 
 function open(msg: OpenMessage) {
@@ -142,15 +191,16 @@ function open(msg: OpenMessage) {
   if (!entry) { console.warn(`[devvy] no tool called ${msg.slug}`); return; }
   if (isToolView()) {
     // This tab's tool, perhaps another of its modes: switch to it in the one tab (another tool is
-    // routed back to the editor by entryRouter).
-    st.openEntry(msg.slug);
+    // routed back to the editor by entryRouter). A studio's tab switches to the section asked for.
+    const studio = msg.studio ?? hostStudio()?.studio;
+    st.openEntry(msg.slug, studio ? { studio, ...(msg.section ? { section: msg.section } : {}) } : undefined);
   } else if (isDocumentView()) {
     // One document per editor tab: no other tabs, no app chrome.
     useStore.setState({ tabs: [], activeTabId: null });
     st.openEntry(msg.slug, { newTab: true });
     useStore.setState({ fullscreen: true });
   } else {
-    st.openEntry(msg.slug, { newTab: !!msg.file });
+    st.openEntry(msg.slug, { newTab: !!msg.file, ...(msg.studio ? { studio: msg.studio, ...(msg.section ? { section: msg.section } : {}) } : {}) });
   }
   const tabId = useStore.getState().activeTabId;
   if (!tabId) return;
@@ -191,6 +241,61 @@ async function run(msg: RunMessage) {
   return { output: await toPlain(r.output), ms: r.ms };
 }
 
+/**
+ * A tool added at run time, for the IDE's native views (the JetBrains tool tree, Search Everywhere,
+ * Run Tool on Selection): your own tools, packages, tool packs and an edition's own tools are not in
+ * the catalogue the plugin was built with. `modes`: the ones that take text (for the selection).
+ */
+export interface HostToolInfo {
+  id: string; name: string; category: string; description: string; icon?: string;
+  modes: { id: string; name: string; language?: string }[];
+}
+
+const textOnly = (m: NonNullable<Tool['modes']>[number]): boolean => !!m.inputs?.length && m.inputs.every((i) => i.kind === 'code');
+
+/** The tools of the catalogue that are not built in (they came after the plugin was built). */
+export function runtimeTools(tools: Tool[] = allTools()): HostToolInfo[] {
+  return tools.filter((t) => !isBuiltInTool(t.id)).map((t) => ({
+    id: t.id, name: t.name, category: t.category, description: (t.description ?? '').slice(0, 300),
+    ...(t.icon ? { icon: t.icon } : {}),
+    modes: (t.modes ?? []).filter(textOnly).map((m) => {
+      const first = m.inputs?.[0];
+      const language = first && first.kind === 'code' ? first.language : undefined;
+      return { id: m.id, name: m.name, ...(language ? { language } : {}) };
+    }),
+  }));
+}
+
+/**
+ * Tell the JetBrains plugin which tools were added at run time: now, and whenever they change (your
+ * own tools, a package added from a folder, a tool pack). The plugin keeps the last list, so its tool
+ * tree and search show them from the next start on, before any page has loaded. Returns a stop function.
+ */
+export function startToolSync(send: (tools: HostToolInfo[]) => void = (tools) => post({ type: 'tools', tools }), delayMs = 300): () => void {
+  let last = '';
+  let version = -1;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const push = () => {
+    timer = undefined;
+    const tools = runtimeTools();
+    const json = JSON.stringify(tools);
+    if (json === last) return;
+    last = json;
+    try { send(tools); } catch { /* not in the IDE */ }
+  };
+  const check = () => {
+    const v = catalogueVersion();
+    if (v === version) return;
+    version = v;
+    // The registry changes a moment before the store is nudged: let both settle, then send once.
+    clearTimeout(timer);
+    timer = setTimeout(push, delayMs);
+  };
+  check();
+  const off = useStore.subscribe(check);
+  return () => { off(); clearTimeout(timer); };
+}
+
 export function connectHost() {
   // Changes to what every window shares go to the other editor tabs, through the extension.
   if (inHost()) sharedStateWrites.send = (name, value) => { try { post({ type: 'shared', name, value }); } catch { /* not in an editor */ } };
@@ -223,4 +328,6 @@ export function connectHost() {
   if (inHost() && !isDocumentView()) startHostSync({ request });
   // My team and My industry, the same as the editor's devvy.myTeam / devvy.myIndustry (platform/hostTeam.ts).
   if (inHost() && !isDocumentView()) startTeamSync({ request });
+  // The tools added at run time, for the IDE's tool tree and search (JetBrains).
+  if (inJetBrains() && !isDocumentView()) startToolSync();
 }

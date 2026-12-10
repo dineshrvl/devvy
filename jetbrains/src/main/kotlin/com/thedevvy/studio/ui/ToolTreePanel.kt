@@ -63,7 +63,7 @@ class DevvyToolWindowFactory : ToolWindowFactory, com.intellij.openapi.project.D
  * searches the tree; right-click: Open, Open in New Tab, Add to / Remove from Favorites, Copy Link.
  */
 class ToolTreePanel(private val project: Project) : SimpleToolWindowPanel(true, true), Disposable {
-    private val catalog = Catalog.bundled
+    private val catalog: Catalog get() = DevvyCatalog.current()
     private val root = DefaultMutableTreeNode("root")
     private val model = DefaultTreeModel(root)
     val tree = Tree(model)
@@ -115,9 +115,10 @@ class ToolTreePanel(private val project: Project) : SimpleToolWindowPanel(true, 
 
     fun selectedNode(): NavNode? = (tree.selectionPath?.lastPathComponent as? DefaultMutableTreeNode)?.userObject as? NavNode
 
+    /** A row under a studio's section opens in that studio and section; any other where the app places it. */
     private fun open(n: NavNode, newTab: Boolean = false) {
         val slug = n.slug ?: return
-        if (newTab) DevvyEditors.openToolInNewTab(project, slug) else DevvyEditors.openTool(project, slug)
+        if (newTab) DevvyEditors.openToolInNewTab(project, slug, n.studio, n.section) else DevvyEditors.openTool(project, slug, studio = n.studio, section = n.section)
     }
 
     override fun uiDataSnapshot(sink: DataSink) {
@@ -187,7 +188,9 @@ class ToolTreePanel(private val project: Project) : SimpleToolWindowPanel(true, 
                 NodeKind.STUDIO -> AllIcons.Nodes.Module
                 NodeKind.SECTION -> if (n.children.isEmpty()) DevvyIcons.forLucide(n.icon) else AllIcons.Nodes.Package
                 NodeKind.TOOL -> DevvyIcons.forLucide(n.icon)
+                NodeKind.EMPTY -> null
             }
+            if (n.kind == NodeKind.EMPTY) { append(n.label, SimpleTextAttributes.GRAYED_ITALIC_ATTRIBUTES); toolTipText = null; return }
             append(n.label, if (n.kind == NodeKind.FAVORITES || n.kind == NodeKind.RECENT) SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES else SimpleTextAttributes.REGULAR_ATTRIBUTES)
             n.hint?.let { append("  $it", SimpleTextAttributes.GRAYED_ATTRIBUTES) }
             toolTipText = n.tooltip

@@ -37,6 +37,12 @@ export interface HostConfig {
   theme?: 'auto' | 'light' | 'dark';
   /** For 'tool': a second (third…) tab of the same tool, which keeps its state apart ('2', '3'…). */
   instance?: string;
+  /**
+   * JetBrains, for 'tool': the tab is a studio's (core/nav.ts), opened on `tool` in `section`: it shows
+   * the studio's sections, and every screen the studio lists opens in this tab (the IDE keys the tab by studio).
+   */
+  studio?: string;
+  section?: string;
   /** For a duplicated tool tab: the tab it starts from (`TabSeed`, platform/hostApp.ts). */
   seed?: unknown;
   /** The editor, its version and the extension's ("Cursor", "1.2.3", "0.4.0"), for "Report this" (platform/report.ts). */
@@ -89,6 +95,12 @@ export const isToolView = (): boolean => hostConfig()?.view === 'tool';
 export const isSingleToolView = (): boolean => isDocumentView() || isToolView();
 /** The slug or page a tool tab shows. */
 export const hostTool = (): string | undefined => (isToolView() ? hostConfig()?.tool : undefined);
+/** For a studio's editor tab (JetBrains): the studio's id and the section it opened on. */
+export const hostStudio = (): { studio: string; section?: string } | undefined => {
+  const c = isToolView() ? hostConfig() : undefined;
+  const ok = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
+  return c && ok(c.studio) ? { studio: c.studio, ...(ok(c.section) ? { section: c.section } : {}) } : undefined;
+};
 /** Which tab of its tool this is, for a duplicated tool tab ('' for the first). */
 export const hostInstance = (): string => {
   const i = isToolView() ? hostConfig()?.instance : undefined;
@@ -256,6 +268,9 @@ export interface OpenMessage {
   workflow?: string;
   /** Open the tool in Bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…". */
   bulk?: boolean;
+  /** JetBrains: open it in this studio and section (where the IDE's search and tool tree placed it). */
+  studio?: string;
+  section?: string;
 }
 export interface RunMessage { type: 'run'; id: string; slug: string; text: string; opt?: Record<string, unknown> }
 

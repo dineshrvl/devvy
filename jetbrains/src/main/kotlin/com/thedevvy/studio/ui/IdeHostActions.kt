@@ -65,6 +65,8 @@ class IdeHostActions(private val project: Project, private val view: DevvyBrowse
 
     override fun shared(name: String, value: String, bridge: HostBridge) = DevvyViews.shared(view, name, value)
 
+    override fun tools(list: com.google.gson.JsonArray, bridge: HostBridge) = ApplicationManager.getApplication().invokeLater { DevvyCatalog.setRuntime(list) }
+
     override fun request(method: String, params: JsonObject, bridge: HostBridge): CompletableFuture<Any?> = when (method) {
         "openDialog" -> onEdt { openDialog(params) }
         "openFiles" -> onEdt { openFiles(params.bool("folder")) }

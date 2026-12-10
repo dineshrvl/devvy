@@ -18,7 +18,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.thedevvy.studio.Brand
 import com.thedevvy.studio.bridge.HostBridge
-import com.thedevvy.studio.catalog.Catalog
 import java.beans.PropertyChangeListener
 import javax.swing.Icon
 import javax.swing.JComponent
@@ -30,8 +29,11 @@ import javax.swing.JComponent
  * on them as on any file.
  */
 class DevvyToolFile(val spec: ViewSpec, title: String) : LightVirtualFile(title, PlainTextFileType.INSTANCE, "") {
-    /** The tab's key: one tab per tool (its screen), one for the whole app, one for Settings. */
-    val key: String = when (spec.view) { "panel" -> "@app"; else -> (spec.tool?.let { DevvyEditors.keyOf(it) } ?: "@app") + (spec.instance?.let { "#$it" } ?: "") }
+    /** The tab's key: one tab per studio or per tool (its screen), one for the whole app, one for Settings. */
+    val key: String = when (spec.view) {
+        "panel" -> "@app"
+        else -> (spec.studio?.let { DevvyEditors.studioKey(it) } ?: spec.tool?.let { DevvyEditors.keyOf(it) } ?: "@app") + (spec.instance?.let { "#$it" } ?: "")
+    }
     init { isWritable = false }
     override fun toString(): String = "Devvy: $name"
 }
@@ -60,16 +62,40 @@ class DevvyFileEditor(project: Project, private val file: DevvyToolFile) : UserD
 /** The tab icon: Devvy's for the whole app, a tool's for a tool tab. */
 class DevvyFileIconProvider : FileIconProvider {
     override fun getIcon(file: VirtualFile, @Iconable.IconFlags flags: Int, project: Project?): Icon? =
-        (file as? DevvyToolFile)?.let { if (it.spec.view == "panel") DevvyIcons.App else DevvyIcons.forLucide(Catalog.bundled.entry(it.spec.tool ?: "")?.icon) }
+        (file as? DevvyToolFile)?.let { f ->
+            if (f.spec.view == "panel") DevvyIcons.App
+            else DevvyIcons.forLucide(DevvyCatalog.current().studio(f.spec.studio)?.icon ?: DevvyCatalog.current().entry(f.spec.tool ?: "")?.icon)
+        }
 }
 
 object DevvyEditors {
     /** One tab per screen: a mode or alias opens in its tool's tab. */
-    fun keyOf(slug: String): String = if (slug.startsWith("@")) slug.substringBefore('/') else Catalog.bundled.entry(slug)?.tool ?: slug
+    fun keyOf(slug: String): String = if (slug.startsWith("@")) slug.substringBefore('/') else DevvyCatalog.current().entry(slug)?.tool ?: slug
+
+    /** One tab per studio. */
+    fun studioKey(studio: String): String = "@studio:$studio"
 
     private fun titleOf(slug: String): String = when {
         slug.startsWith("@settings") || slug == "@variables" -> "${Brand.shortName} Settings"
-        else -> Catalog.bundled.entry(slug)?.let { e -> Catalog.bundled.entry(e.tool)?.name ?: e.name } ?: slug
+        else -> DevvyCatalog.current().let { c -> c.entry(slug)?.let { e -> c.entry(e.tool)?.name ?: e.name } } ?: slug
+    }
+
+    /**
+     * Where a slug opens: the studio and section asked for (a tree row under a section), else where the
+     * app places it (catalog placeOf, the same place its breadcrumb names). Null: its own tool tab (a
+     * page, a tool no studio lists, a studio of one screen).
+     */
+    fun placementOf(slug: String, studio: String? = null, section: String? = null): Pair<String, String>? {
+        if (slug.startsWith("@")) return null
+        val c = DevvyCatalog.current()
+        val asked = c.studio(studio)
+        val place = if (asked != null) {
+            val x = asked.sections.firstOrNull { it.id == section } ?: asked.sections.firstOrNull { s -> s.items.any { it.slug == slug } }
+                ?: asked.sections.firstOrNull { s -> s.items.any { it.tool == c.entry(slug)?.tool } }
+            x?.let { com.thedevvy.studio.catalog.Place(asked, it) }
+        } else c.placeOf(slug)
+        if (!c.opensAsStudio(place)) return null
+        return place!!.studio.id to place.section.id
     }
 
     /** The whole app in an editor tab ("Open Devvy Studio"). */
@@ -82,28 +108,36 @@ object DevvyEditors {
 
     /**
      * Open a tool (screen, mode or alias slug, or a page such as '@settings') in its own tab, or switch
-     * its open tab to it. `input`: text for its first input; `file`: a HostFile for it to open.
+     * its open tab to it. A slug a studio lists opens in that studio's tab with its section and item
+     * selected, so the tab and the page say what search and the tree said. `studio`/`section`: the
+     * place asked for (a row under a studio's section); else where the app places it.
+     * `input`: text for its first input; `file`: a HostFile for it to open.
      */
-    fun openTool(project: Project, slug: String, input: String? = null, file: JsonObject? = null) {
+    fun openTool(project: Project, slug: String, input: String? = null, file: JsonObject? = null, studio: String? = null, section: String? = null) {
         val fem = FileEditorManager.getInstance(project)
-        val key = keyOf(slug)
+        val place = placementOf(slug, studio, section)
+        val key = place?.let { studioKey(it.first) } ?: keyOf(slug)
         val existing = fem.openFiles.filterIsInstance<DevvyToolFile>().firstOrNull { it.key == key }
-        val vf = existing ?: DevvyToolFile(ViewSpec("tool", tool = slug), titleOf(slug))
+        val vf = existing ?: DevvyToolFile(ViewSpec("tool", tool = slug, studio = place?.first, section = place?.second), tabTitle(slug, place))
         fem.openFile(vf, true)
         DevvyViews.opened(slug)
-        // A new tab opens its tool itself; an open one is switched to the mode, and either gets the text or file.
+        // A new tab opens its tool itself; an open one is switched to the mode (and section), and either gets the text or file.
         if (existing != null || input != null || file != null) {
-            editorOf(project, vf)?.view?.whenReady { it.open(slug, input, file) }
+            editorOf(project, vf)?.view?.whenReady { it.open(slug, input, file, place?.first, place?.second) }
         }
     }
 
-    /** A second (third…) tab of the same tool, which keeps its own state (VS Code's Duplicate Tab / open to the side). */
-    fun openToolInNewTab(project: Project, slug: String) {
+    private fun tabTitle(slug: String, place: Pair<String, String>?): String =
+        place?.let { DevvyCatalog.current().studio(it.first)?.name } ?: titleOf(slug)
+
+    /** A second (third…) tab of the same tool or studio, which keeps its own state (VS Code's Duplicate Tab / open to the side). */
+    fun openToolInNewTab(project: Project, slug: String, studio: String? = null, section: String? = null) {
         val fem = FileEditorManager.getInstance(project)
-        val key = keyOf(slug)
+        val place = placementOf(slug, studio, section)
+        val key = place?.let { studioKey(it.first) } ?: keyOf(slug)
         val taken = fem.openFiles.filterIsInstance<DevvyToolFile>().map { it.key }.toSet()
-        val n = (2..99).firstOrNull { "$key#$it" !in taken } ?: return openTool(project, slug)
-        fem.openFile(DevvyToolFile(ViewSpec("tool", tool = slug, instance = n.toString()), "${titleOf(slug)} ($n)"), true)
+        val n = (2..99).firstOrNull { "$key#$it" !in taken } ?: return openTool(project, slug, studio = studio, section = section)
+        fem.openFile(DevvyToolFile(ViewSpec("tool", tool = slug, instance = n.toString(), studio = place?.first, section = place?.second), "${tabTitle(slug, place)} ($n)"), true)
         DevvyViews.opened(slug)
     }
 

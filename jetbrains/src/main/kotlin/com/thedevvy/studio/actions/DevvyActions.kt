@@ -19,13 +19,15 @@ import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.thedevvy.studio.Brand
 import com.thedevvy.studio.bridge.HostBridge
-import com.thedevvy.studio.catalog.Catalog
+import com.thedevvy.studio.catalog.Recents
+import com.thedevvy.studio.catalog.SelectionTools
 import com.thedevvy.studio.catalog.FileTool
 import com.thedevvy.studio.catalog.FileTools
 import com.thedevvy.studio.catalog.ToolSearch
 import com.thedevvy.studio.engine.EngineManager
 import com.thedevvy.studio.engine.EngineUtil
 import com.thedevvy.studio.settings.DevvySettings
+import com.thedevvy.studio.ui.DevvyCatalog
 import com.thedevvy.studio.ui.DevvyEditors
 import com.thedevvy.studio.ui.DevvyIcons
 import com.thedevvy.studio.ui.DevvyNotifications
@@ -33,14 +35,14 @@ import com.thedevvy.studio.ui.DevvyViews
 import java.io.File
 import javax.swing.JList
 
-/** A row of a tool chooser: what to open and where it lives. */
-data class ToolChoice(val slug: String, val name: String, val where: String, val icon: String?)
+/** A row of a tool chooser: what to open and where it lives; `filter`: the words typing matches (default: name and where). */
+data class ToolChoice(val slug: String, val name: String, val where: String, val icon: String?, val filter: String = "$name $where")
 
 private fun chooseTool(project: Project, title: String, choices: List<ToolChoice>, onChosen: (ToolChoice) -> Unit) {
     if (choices.isEmpty()) { Messages.showInfoMessage(project, "No ${Brand.shortName} tool takes this.", title); return }
     JBPopupFactory.getInstance().createPopupChooserBuilder(choices)
         .setTitle(title)
-        .setNamerForFiltering { "${it.name} ${it.where}" }
+        .setNamerForFiltering { it.filter }
         .setRenderer(object : ColoredListCellRenderer<ToolChoice>() {
             override fun customizeCellRenderer(list: JList<out ToolChoice>, value: ToolChoice, index: Int, selected: Boolean, hasFocus: Boolean) {
                 icon = DevvyIcons.forLucide(value.icon)
@@ -54,7 +56,7 @@ private fun chooseTool(project: Project, title: String, choices: List<ToolChoice
         .showCenteredInCurrentWindow(project)
 }
 
-private fun allowed(slug: String): Boolean = Catalog.bundled.entry(slug)?.let { DevvyViews.allows(it.tool, it.category) } ?: false
+private fun allowed(slug: String): Boolean = DevvyCatalog.current().entry(slug)?.let { DevvyViews.allows(it.tool, it.category) } ?: false
 
 /** Tools > Open Devvy Studio: the whole app in an editor tab. */
 class OpenStudioAction : DumbAwareAction() {
@@ -69,10 +71,10 @@ class OpenToolAction : DumbAwareAction() {
     override fun update(e: AnActionEvent) { e.presentation.isEnabled = e.project != null }
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        val hits = ToolSearch(Catalog.bundled).search("", limit = 5000, allowed = { DevvyViews.allows(it.tool, it.category) })
+        val hits = ToolSearch(DevvyCatalog.current()).search("", limit = 5000, allowed = { DevvyViews.allows(it.tool, it.category) })
         val recent = DevvySettings.get().state.recent.toList()
         val ordered = hits.sortedWith(compareBy({ val i = recent.indexOf(it.entry.slug); if (i < 0) Int.MAX_VALUE else i }, { it.entry.name.lowercase() }))
-        chooseTool(project, "Open ${Brand.shortName} Tool", ordered.map { ToolChoice(it.entry.slug, it.entry.name, it.breadcrumb, it.entry.icon) }) { DevvyEditors.openTool(project, it.slug) }
+        chooseTool(project, "Open ${Brand.shortName} Tool", ordered.map { ToolChoice(it.entry.slug, it.entry.name, it.breadcrumb, it.entry.icon, "${it.entry.toolName} ${it.entry.name} ${it.breadcrumb}") }) { DevvyEditors.openTool(project, it.slug) }
     }
 }
 
@@ -80,8 +82,9 @@ class OpenToolAction : DumbAwareAction() {
 internal fun selectionOf(editor: Editor): String = editor.selectionModel.selectedText?.takeIf { it.isNotEmpty() } ?: editor.document.text
 
 /**
- * Run Tool on Selection… (editor menu, Ctrl+Alt+D): the text tools, the last one used first; the one
- * picked opens in its tab with the selection (or the whole file) as its input.
+ * Run Tool on Selection… (editor menu, Ctrl+Alt+D): the text tools, the ones picked last first, then
+ * those for the file's type (SelectionTools); the one picked opens in its tab (its studio's, where it
+ * has one) with the selection (or the whole file) as its input.
  */
 class RunOnSelectionAction : DumbAwareAction() {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
@@ -90,13 +93,14 @@ class RunOnSelectionAction : DumbAwareAction() {
         val project = e.project ?: return
         val editor = e.getData(CommonDataKeys.EDITOR) ?: return
         val text = selectionOf(editor)
-        val cat = Catalog.bundled
-        val last = DevvySettings.get().state.lastTool.orEmpty()
-        val recent = DevvySettings.get().state.recent.toList()
-        val modes = cat.textModes.filter { allowed(it.id) }
-            .sortedWith(compareBy({ if (it.id == last) -1 else recent.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))
-        chooseTool(project, "Run ${Brand.shortName} Tool on Selection", modes.map { ToolChoice(it.id, it.name, cat.breadcrumb(it.id), cat.entry(it.id)?.icon) }) { c ->
-            DevvySettings.get().state.lastTool = c.slug
+        val file = e.getData(CommonDataKeys.VIRTUAL_FILE) ?: com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().getFile(editor.document)
+        val ext = file?.extension ?: file?.fileType?.defaultExtension
+        val st = DevvySettings.get().state
+        val recent = (listOfNotNull(st.lastTool?.takeIf { it.isNotEmpty() }) + st.selectionRecent).distinct()
+        val choices = SelectionTools.choices(DevvyCatalog.current(), ext, recent) { DevvyViews.allows(it.tool, it.category) }
+        chooseTool(project, "Run ${Brand.shortName} Tool on Selection", choices.map { ToolChoice(it.slug, it.label, it.where, it.icon, it.filterText) }) { c ->
+            st.lastTool = c.slug
+            st.selectionRecent = Recents.push(st.selectionRecent.toList(), c.slug, 8).toMutableList()
             DevvyEditors.openTool(project, c.slug, input = text)
         }
     }
@@ -140,8 +144,9 @@ class OpenWithToolAction : DumbAwareAction() {
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
         val f = e.getData(CommonDataKeys.VIRTUAL_FILE) ?: return
-        val tools = FileTools.forExtension(f.extension, Catalog.bundled).filter { allowed(it.slug) }
-        chooseTool(project, "Open ${f.name} With", tools.map { ToolChoice(it.slug, it.name + if (it.kind == FileTool.Kind.VIEWER) "  (viewer)" else "", it.breadcrumb, Catalog.bundled.entry(it.slug)?.icon) }) { c ->
+        val catalog = DevvyCatalog.current()
+        val tools = FileTools.forExtension(f.extension, catalog).filter { allowed(it.slug) }
+        chooseTool(project, "Open ${f.name} With", tools.map { ToolChoice(it.slug, it.name + if (it.kind == FileTool.Kind.VIEWER) "  (viewer)" else "", it.breadcrumb, catalog.entry(it.slug)?.icon) }) { c ->
             openFileWith(project, f, tools.first { it.slug == c.slug })
         }
     }

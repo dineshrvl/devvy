@@ -31,6 +31,13 @@ class DevvySettings : SimplePersistentStateComponent<DevvySettings.S>(S()) {
         var recent by list<String>()
         /** The last tool run on a selection (offered first). */
         var lastTool by string("")
+        /** The tools run on a selection, newest first (offered first in "Run Tool on Selection…"). */
+        var selectionRecent by list<String>()
+        /**
+         * The tools the app installed at run time, as JSON (ui/DevvyCatalog.kt): the tool tree and search
+         * show them before the app has loaded.
+         */
+        var runtimeTools by string("")
     }
 
     val hosted: Boolean get() = state.mode == "hosted" && hostedAddress() != null

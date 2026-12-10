@@ -31,6 +31,8 @@ interface HostActions {
     fun shared(name: String, value: String, bridge: HostBridge) {}
     /** The page is ready for messages. */
     fun ready(bridge: HostBridge) {}
+    /** The tools the app installed at run time (your own, packages, tool packs), for the tool tree and search. */
+    fun tools(list: JsonArray, bridge: HostBridge) {}
 }
 
 class HostBridge(private val actions: HostActions, private val post: (String) -> Unit) {
@@ -68,6 +70,10 @@ class HostBridge(private val actions: HostActions, private val post: (String) ->
                 val value = o.str("value") ?: return
                 actions.shared(name, value, this)
             }
+            "tools" -> {
+                val list = o.get("tools")?.takeIf { it.isJsonArray }?.asJsonArray ?: return
+                actions.tools(list, this)
+            }
             "runResult" -> {
                 val id = o.str("id") ?: return
                 runs.remove(id)?.complete(o)
@@ -91,9 +97,15 @@ class HostBridge(private val actions: HostActions, private val post: (String) ->
         send(o)
     }
 
-    /** Open a tool, optionally with text for its first input or a file (OpenMsg). */
-    fun open(slug: String, input: String? = null, file: JsonObject? = null) =
-        send("open", buildMap { put("slug", slug); if (input != null) put("input", input); if (file != null) put("file", file) })
+    /**
+     * Open a tool, optionally with text for its first input or a file (OpenMsg); in a studio's tab,
+     * in that studio and section.
+     */
+    fun open(slug: String, input: String? = null, file: JsonObject? = null, studio: String? = null, section: String? = null) =
+        send("open", buildMap {
+            put("slug", slug); if (input != null) put("input", input); if (file != null) put("file", file)
+            if (studio != null) put("studio", studio); if (section != null) put("section", section)
+        })
 
     /** Show the app's tool search; the tool picked opens with `input` (the IDE's "Run Tool on Selection…"). */
     fun pick(input: String? = null, query: String? = null) =

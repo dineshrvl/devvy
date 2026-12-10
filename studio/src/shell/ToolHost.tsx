@@ -3,7 +3,7 @@ import { getTool } from '~/core/registry';
 import type { Tool } from '~/core/types';
 import { stateKey, tabStudio, useStore, type Tab } from '~/state/store';
 import { studioById, studioView, type StudioView } from '~/core/nav';
-import { isSingleToolView } from '~/platform/host';
+import { hostStudio, isSingleToolView } from '~/platform/host';
 import { StudioBar } from './StudioBar';
 import { Button, Empty } from '~/components/ui';
 import { ToolFrame } from '~/workbench/ToolFrame';
@@ -61,11 +61,11 @@ function ViewTool({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean
   );
 }
 
-/** The studio a tab shows, when it has more than one place to go (core/nav.ts); not in a tool's own editor tab. */
+/** The studio a tab shows, when it has more than one place to go (core/nav.ts); not in a tool's own editor tab (a studio's editor tab in the IDE shows it). */
 export function useTabStudio(tab: Tab): StudioView | undefined {
   useStore((s) => s.access);
   const id = tabStudio(tab);
-  if (!id || isSingleToolView()) return undefined;
+  if (!id || (isSingleToolView() && !hostStudio())) return undefined;
   const s = studioById(id);
   const v = s && studioView(s);
   return v && !v.single ? v : undefined;

@@ -118,7 +118,9 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 60 },
         "vendor": { "type": "string", "minLength": 1, "maxLength": 60 },
         "description": { "type": "string", "maxLength": 300 },
-        "icon": { "$ref": "#/$defs/file", "description": "A 40x40 SVG (pluginIcon.svg), shown in Settings > Plugins." },
+        "icon": { "$ref": "#/$defs/file", "description": "A 40x40 SVG (pluginIcon.svg), shown in Settings > Plugins. Without it an edition build uses a neutral toolbox glyph, never the Devvy mark." },
+        "toolWindowIcon": { "$ref": "#/$defs/file", "description": "A 13x13 single-colour SVG for the tool window's stripe button, the tool tree's toolbar and the Tools menu (light themes; draw it in #6E6E6E). Without it an edition build uses a neutral toolbox glyph, never the Devvy mark." },
+        "toolWindowIconDark": { "$ref": "#/$defs/file", "description": "Optional: the same icon for dark themes (#AFB1B3). Without it the light icon is recoloured to #AFB1B3." },
         "hostedUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Optional: the company's hosted app, offered as the plugin's second content source (off by default; the bundled app is used)." },
         "repositoryUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Optional: where the company serves updatePlugins.xml and the plugin zip (a private plugin repository on the intranet)." }
       },

@@ -34,9 +34,10 @@ import javax.swing.JPanel
 
 /**
  * What a Devvy view shows: `panel` the whole app (Open Devvy Studio), `tool` one tool in its own
- * editor tab (the app without its chrome), as the VS Code extension's panel and tool tabs.
+ * editor tab (the app without its chrome), as the VS Code extension's panel and tool tabs. With
+ * `studio`: the tab is that studio's, opened on `tool` in `section` (where search and the tree place it).
  */
-data class ViewSpec(val view: String, val tool: String? = null, val instance: String? = null)
+data class ViewSpec(val view: String, val tool: String? = null, val instance: String? = null, val studio: String? = null, val section: String? = null)
 
 /**
  * One JCEF view of the app with its bridge (HostBridge ↔ studio/src/platform/jetbrains.ts).
@@ -142,6 +143,8 @@ class DevvyBrowser(val project: Project, val spec: ViewSpec) : Disposable {
         addProperty("view", spec.view)
         spec.tool?.let { addProperty("tool", it) }
         spec.instance?.let { addProperty("instance", it) }
+        spec.studio?.let { addProperty("studio", it) }
+        spec.section?.let { addProperty("section", it) }
         addProperty("theme", DevvySettings.get().state.theme ?: "auto")
         addProperty("ideTheme", if (JBColor.isBright()) "light" else "dark")
         addProperty("offline", true)

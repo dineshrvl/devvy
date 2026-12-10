@@ -5,7 +5,8 @@ import { HelpPanel } from './Help';
 import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
-import { isSingleToolView, isToolView, onShareRequest, request, requestFullScreen, useHostFullScreen } from '~/platform/host';
+import { hostStudio, isSingleToolView, isToolView, onShareRequest, request, requestFullScreen, useHostFullScreen } from '~/platform/host';
+import { studioById, studioCategories, studioView } from '~/core/nav';
 import type { ShareResultSource } from '~/components/ShareDialog';
 import { isBuiltInTool } from '~/core/registry';
 import { ReportToolProvider } from '~/components/ReportButton';
@@ -26,7 +27,15 @@ const ShareDialog = lazy(() => import('~/components/ShareDialog'));
  */
 function Crumbs({ toolId, fallback }: { toolId: string; fallback?: string }) {
   const via = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId && x.toolId === toolId) ?? s.tabs.find((x) => x.toolId === toolId); return t?.via; });
+  // A studio's editor tab in the IDE: where the tab is, as the IDE's search and tool tree say it.
+  const place = useStore((s) => {
+    if (!hostStudio()) return undefined;
+    const t = s.tabs.find((x) => x.id === s.activeTabId && x.toolId === toolId) ?? s.tabs.find((x) => x.toolId === toolId);
+    return t?.studio ? `${t.studio}/${t.section ?? ''}` : undefined;
+  });
   const current = useStore((s) => s.editionFunction);
+  const where = place ? studioCrumb(place.split('/')[0], place.split('/')[1]) : undefined;
+  if (where) return <div data-testid="tool-breadcrumb" className="eyebrow truncate leading-3">{where}</div>;
   const crumb = breadcrumb(toolId, via, current);
   if (!crumb) return <div className="eyebrow leading-3">{fallback}</div>;
   const show = () => {
@@ -41,6 +50,21 @@ function Crumbs({ toolId, fallback }: { toolId: string; fallback?: string }) {
       <span className="truncate">{crumb.cat.name}</span>
     </nav>
   );
+}
+
+/**
+ * "Category › Studio › Section" for a studio and section: the breadcrumb the IDE's Search Everywhere
+ * and tool tree show for what opens there (jetbrains/…/catalog/Catalog.kt breadcrumb).
+ */
+export function studioCrumb(studioId: string | undefined, sectionId?: string): string | undefined {
+  const s = studioById(studioId);
+  if (!s) return undefined;
+  const v = studioView(s, () => true);
+  const cat = v ? studioCategories(v)[0] : s.category;
+  const parts = [categoryInfo(cat)?.name ?? cat, s.name];
+  const sec = s.sections.find((x) => x.id === sectionId);
+  if (sec && s.sections.length > 1 && sec.name !== s.name) parts.push(sec.name);
+  return parts.join(' › ');
 }
 
 const NarrowHeader = createContext(false);

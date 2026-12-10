@@ -19,9 +19,9 @@ afterEach(() => {
 const appTabs = [{ id: 'a1', toolId: 'base64', values: {} }, { id: 'a2', toolId: 'uuid', values: {} }];
 
 /** Start the app as the extension does for a tool tab, with the full app's tabs already saved. */
-async function startToolTab(tool: string) {
+async function startToolTab(tool: string, extra: { studio?: string; section?: string } = {}) {
   localStorage.setItem('devvy-studio-v2', JSON.stringify({ state: { tabs: appTabs, activeTabId: 'a1', favorites: [] }, version: 1 }));
-  window.__DEVVY_HOST__ = { kind: 'vscode', view: 'tool', tool };
+  window.__DEVVY_HOST__ = { kind: 'vscode', view: 'tool', tool, ...extra };
   window.acquireVsCodeApi = () => ({ postMessage: (m: unknown) => { posted.push(m as Record<string, unknown>); } });
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
   const { initToolView } = await import('~/platform/hostApp');
@@ -103,6 +103,49 @@ describe('one tool in an editor tab (VS Code tool tabs)', () => {
     expect(useStore.getState().envs[0].vars[0].value).toBe('b');
     expect(useStore.getState().tabs.map((t) => t.toolId)).toEqual(['json-tools']);
     expect(posted.filter((m) => m.type === 'shared')).toHaveLength(1);
+  });
+});
+
+/** The JetBrains plugin opens a search result or a tree row in its studio's tab, where its breadcrumb says. */
+describe('a studio in an editor tab (JetBrains)', () => {
+  it('opens the studio on the section and item asked for, and says where it is', async () => {
+    await startToolTab('json-diff', { studio: 'json', section: 'compare' });
+    const { useStore } = await import('~/state/store');
+    const tabs = useStore.getState().tabs;
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0]).toMatchObject({ studio: 'json', section: 'compare', toolId: 'diff-tool', entry: 'json-diff' });
+    const bar = host.querySelector('[data-testid="studio-bar"]')!;
+    expect(bar.getAttribute('data-studio')).toBe('json');
+    expect(bar.querySelector('[aria-selected="true"][data-section]')?.getAttribute('data-section')).toBe('compare');
+    expect(bar.querySelector('[aria-selected="true"][data-item]')?.getAttribute('data-item')).toBe('json-diff');
+    expect(host.querySelector('[data-testid="tool-breadcrumb"]')?.textContent).toBe('Data › JSON Studio › Compare');
+    // Its own saved tab, apart from the full app's and from the screen's own tab.
+    expect(JSON.parse(localStorage.getItem('devvy:panel:tabs:studio:json')!).tabs[0].studio).toBe('json');
+  });
+
+  it('switches to another screen of the studio in place, and sends any other tool to the editor', async () => {
+    await startToolTab('json-diff', { studio: 'json', section: 'compare' });
+    const { useStore } = await import('~/state/store');
+    await act(async () => { useStore.getState().openEntry('json-formatter', { studio: 'json', section: 'format' }); });
+    expect(useStore.getState().tabs).toHaveLength(1);
+    expect(useStore.getState().tabs[0]).toMatchObject({ studio: 'json', section: 'format', toolId: 'json-tools' });
+    expect(posted.some((m) => m.type === 'request' && m.method === 'openTool')).toBe(false);
+    act(() => { useStore.getState().openEntry('base64'); });
+    expect(useStore.getState().tabs.map((t) => t.toolId)).toEqual(['json-tools']);
+    expect(posted.some((m) => m.type === 'request' && m.method === 'openTool' && (m.params as { slug: string }).slug === 'base64')).toBe(true);
+  });
+
+  it('goes to the section the editor asks for in an open studio tab', async () => {
+    await startToolTab('json-formatter', { studio: 'json', section: 'format' });
+    const { useStore } = await import('~/state/store');
+    await act(async () => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'open', slug: 'json-diff', studio: 'json', section: 'compare' } })); await new Promise((r) => setTimeout(r, 20)); });
+    expect(useStore.getState().tabs).toHaveLength(1);
+    expect(useStore.getState().tabs[0]).toMatchObject({ studio: 'json', section: 'compare', entry: 'json-diff' });
+  });
+
+  it('a plain tool tab still shows no studio', async () => {
+    await startToolTab('json-diff');
+    expect(host.querySelector('[data-testid="studio-bar"]')).toBeNull();
   });
 });
 
