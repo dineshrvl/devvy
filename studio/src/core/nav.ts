@@ -48,7 +48,7 @@ const DEFS: Def[] = [
       ['json', 'JSON from/to', ['json-to-csv', 'csv-to-json', 'yaml-json', 'config-convert', 'json-to-xlsx', 'xlsx-to-json', 'json-to-sql', 'json-to-typescript']],
       ['csv', 'CSV & Excel', ['csv-delimiter-converter', 'csv-to-xlsx', 'xlsx-to-csv', 'excel-convert']],
       ['yaml', 'YAML & config', ['yaml-json', 'config-convert']],
-      ['documents', 'Documents', ['word-convert', 'powerpoint-convert', 'pdf-convert', 'office-to-pdf-batch', 'pdf-to-excel', 'markdown-to-html', 'html-to-markdown', 'markdown-to-pdf', 'html-to-pdf']],
+      ['documents', 'Documents', ['word-convert', 'powerpoint-convert', 'pdf-convert', 'office-to-pdf-batch', 'pdf-to-excel', 'markdown-to-html', 'html-to-markdown', 'markdown-to-pdf', 'html-to-pdf', 'ebook-converter']],
       ['images', 'Images', ['image-converter', 'svg-to-png', 'image-to-base64']],
       ['media', 'Audio & video', ['video-converter', 'audio-converter', 'video-to-gif', 'subtitle-converter']],
       ['units', 'Units', ['units']],
@@ -203,8 +203,8 @@ const DEFS: Def[] = [
       ['from-pdf', 'From PDF', ['pdf-to-excel']],
     ] },
   { id: 'word', name: 'Word & Documents', category: 'office', icon: 'FileType',
-    description: 'View, edit, convert and inspect Word files; mail merge and certificates.',
-    keywords: ['word', 'docx', 'document'], tools: ['word-viewer', 'word-tools', 'word-convert', 'mail-merge', 'certificate-generator', 'office-inspector', 'office-to-pdf-batch', 'resume-builder'],
+    description: 'View, edit, convert and inspect Word files; mail merge and certificates; read and make ebooks.',
+    keywords: ['word', 'docx', 'document', 'ebook', 'epub'], tools: ['word-viewer', 'word-tools', 'word-convert', 'mail-merge', 'certificate-generator', 'office-inspector', 'office-to-pdf-batch', 'resume-builder', 'epub-reader', 'ebook-converter'],
     sections: [
       ['view', 'View', ['word-viewer']],
       ['resume', 'Résumé & cover letter', ['resume-builder']],
@@ -212,6 +212,7 @@ const DEFS: Def[] = [
       ['convert', 'Convert', ['word-convert', 'office-to-pdf-batch']],
       ['merge', 'Mail merge', ['mail-merge', 'certificate-generator']],
       ['inspect', 'Inspect', ['office-inspector']],
+      ['ebooks', 'Ebooks', ['epub-reader', 'ebook-converter']],
     ] },
   { id: 'slides', name: 'PowerPoint', category: 'office', icon: 'Presentation',
     description: 'View, organise, edit and convert presentations.',
@@ -277,7 +278,7 @@ const DEFS: Def[] = [
   // PDF
   { id: 'pdf', name: 'PDF Studio', category: 'pdf', icon: 'FileText',
     description: 'View and edit, organise, page layout, security and size, convert, forms, OCR and inspect.',
-    keywords: ['pdf'], tools: ['pdf-workspace', 'pdf-organise', 'pdf-layout', 'pdf-security', 'pdf-convert', 'pdf-form-filler', 'pdf-form-data', 'pdf-ocr-tools', 'pdf-ocr-languages', 'pdf-inspect', 'doc-scanner'],
+    keywords: ['pdf'], tools: ['pdf-workspace', 'pdf-organise', 'pdf-layout', 'pdf-security', 'pdf-convert', 'pdf-form-filler', 'pdf-form-data', 'pdf-ocr-tools', 'pdf-ocr-languages', 'image-to-text', 'pdf-inspect', 'doc-scanner'],
     sections: [
       ['edit', 'View & edit', ['pdf-workspace']],
       ['scan', 'Scan', ['doc-scanner']],
@@ -286,7 +287,7 @@ const DEFS: Def[] = [
       ['security', 'Security & size', ['pdf-security']],
       ['convert', 'Convert', ['pdf-convert']],
       ['forms', 'Forms', ['pdf-form-filler', 'pdf-form-data']],
-      ['ocr', 'OCR', ['pdf-ocr-tools', 'pdf-ocr-languages']],
+      ['ocr', 'OCR', ['image-to-text', 'pdf-ocr-tools', 'pdf-ocr-languages']],
       ['inspect', 'Inspect', ['pdf-inspect']],
     ] },
 

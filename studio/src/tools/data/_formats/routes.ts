@@ -52,6 +52,13 @@ export const ROUTES: Route[] = [
   R(['html'], 'docx', 'html-to-docx', 'src', undefined, 'text'),
   R(['text'], 'pdf', 'text-to-pdf', 'src', undefined, 'text'),
   R(['text'], 'docx', 'text-to-docx', 'src', undefined, 'text'),
+  // E-books
+  R(['epub'], 'pdf', 'epub-to-pdf'),
+  R(['epub'], 'text', 'epub-to-text', 'file', { format: 'text' }),
+  R(['epub'], 'markdown', 'epub-to-text', 'file', { format: 'markdown' }),
+  R(['epub'], 'html', 'epub-to-text', 'file', { format: 'html' }),
+  R(['mobi'], 'epub', 'mobi-to-epub'),
+  R(['pdf', 'docx', 'markdown', 'html', 'text'], 'epub', 'make-epub'),
   // Spreadsheets to PDF
   R(['xlsx', 'csv', 'tsv'], 'pdf', 'xlsx-to-pdf'),
   // Pictures

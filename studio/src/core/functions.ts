@@ -87,8 +87,9 @@ const EXTRA: Record<string, FunctionId[]> = {
   'google-sheets': ['data', 'business'], 'mail-merge': ['business', 'writing'], 'office-inspector': ['security'], 'pdf-to-excel': ['data'],
   'powerpoint-convert': ['business'], 'powerpoint-tools': ['business'], 'powerpoint-viewer': ['business'], 'powerpoint-slides': ['business'],
   'sheet-vue': ['data', 'business'], 'word-convert': ['writing'], 'word-tools': ['writing'], 'word-viewer': ['writing'],
+  'ebook-converter': ['writing'], 'epub-reader': ['writing'],
   // pdf
-  'pdf-form-filler': ['business'], 'pdf-security': ['security'], 'pdf-form-data': ['data'], 'pdf-ocr-tools': ['data'], 'pdf-workspace': ['business'],
+  'pdf-form-filler': ['business'], 'pdf-security': ['security'], 'pdf-form-data': ['data'], 'pdf-ocr-tools': ['data'], 'image-to-text': ['data'], 'pdf-workspace': ['business'],
   // security
   hashing: ['backend'], 'jwt-tools': ['backend', 'qa'], 'key-generators': ['devops', 'backend'],
   'photo-metadata': ['design'], 'ssl-cert-generator': ['devops'],

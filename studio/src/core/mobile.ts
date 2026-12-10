@@ -159,11 +159,14 @@ export const MOBILE: Record<string, MobileDecision> = {
   'word-convert': on('Word to PDF and back'),
   'word-tools': on('Merge, compare and clean Word files'),
   'word-viewer': on('Open a Word file you were sent'),
+  'ebook-converter': on('Make an EPUB, or turn one into PDF or text'),
+  'epub-reader': on('Read an EPUB or Kindle book'),
 
   // ---- PDF ----
   'pdf-convert': on('Photos to PDF, PDF to images, and the text out of a PDF'),
   'pdf-form-data': on('Read or fill PDF form data'),
   'pdf-form-filler': on('Fill in a PDF form'),
+  'image-to-text': on('Copy the text out of a photo or screenshot'),
   'pdf-inspect': on('Page count, size, fonts and word count of a PDF'),
   'pdf-layout': on('Page numbers, watermarks, margins and resizing'),
   'pdf-ocr-languages': off(ENGINE), 'pdf-ocr-tools': off(ENGINE),
@@ -249,6 +252,7 @@ export const MOBILE_GROUPS: MobileGroup[] = [
     { slug: 'word-to-pdf-office', label: 'Word to PDF', icon: 'FileType' },
     { slug: 'pdf-to-images', label: 'PDF to images', icon: 'Image' },
     { slug: 'pdf-form-filler', label: 'Fill a form', icon: 'TextCursorInput' },
+    { slug: 'image-to-text', label: 'Photo to text', icon: 'ScanText' },
     { slug: 'pdf-page-numbers', label: 'Page numbers', icon: 'ListOrdered' },
     { slug: 'word-viewer', label: 'Open Word file', icon: 'FileText' },
     { slug: 'excel-viewer', label: 'Open Excel file', icon: 'Table2' },
