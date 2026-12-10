@@ -7,7 +7,7 @@ import { cn, copyBlob, download, formatBytes } from '~/lib/util';
 import { canvasBlob, loadBitmap, makeCanvas } from '~/tools/_shared/image';
 import { rename } from '~/tools/_shared/files';
 import {
-  FONTS, PRESETS, SHAPES, STICKERS, TEMPLATES, canvasMeasure, commit, defaultDesign, exportName, historyOf, hitTest, makeTemplate, newId, presetForEntry, presetLabel,
+  ENTRY_STARTS, FONTS, PRESETS, SHAPES, STICKERS, TEMPLATES, canvasMeasure, commit, defaultDesign, exportName, historyOf, hitTest, makeTemplate, newId, presetForEntry, presetLabel,
   redo, render, renderResize, reviveDesign, shapeLayer, snap, stickerLayer, textLayer, undo,
   type Design, type History, type Layer, type LogoPos, type Preset,
 } from './_compose';
@@ -89,7 +89,8 @@ function Compose({ entry }: { entry?: string }) {
   const start = useMemo(() => presetForEntry(entry), [entry]);
   const [presetId, setPresetId] = useState(start.id);
   const [custom, setCustom] = useState({ w: 1200, h: 1200 });
-  const [hist, setHist] = useState<History<Design>>(() => historyOf(loadDesign(!!start.circle)));
+  // A template entry (Quote card, Poster…) starts from that template; otherwise the design kept from last time.
+  const [hist, setHist] = useState<History<Design>>(() => historyOf(entry && ENTRY_STARTS[entry] ? makeTemplate(ENTRY_STARTS[entry].template) : loadDesign(!!start.circle)));
   const d = hist.present;
   const [selected, setSelected] = useState<string | null>(null);
   const [bg, setBg] = useState<Pic | null>(null);

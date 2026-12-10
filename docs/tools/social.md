@@ -1,6 +1,6 @@
 # Social
 
-2 screens, 18 tools. [Back to the index](README.md)
+2 screens, 23 tools. [Back to the index](README.md)
 
 - [Social Images](#social-images)
 - [Social Text](#social-text)
@@ -27,7 +27,7 @@ Makes images for social media at the exact pixel size each platform expects. Com
 - Sizes and safe areas follow each platform's published guidance as checked in December 2026. Platforms change them from time to time. Custom size takes any size from 16 to 8000 px.
 - Everything is drawn on this device. Images are not uploaded.
 
-Also found by searching for: Social image maker (`social-image-maker`), Social image resizer (`social-image-resizer`), Instagram post image (`instagram-post-image`), Instagram story image (`instagram-story-image`), LinkedIn post image (`linkedin-post-image`), LinkedIn banner image (`linkedin-banner-image`), X post image (`x-post-image`), X header image (`x-header-image`), YouTube thumbnail (`youtube-thumbnail-image`), YouTube banner (`youtube-banner-image`), Profile picture maker (`profile-picture-maker`).
+Also found by searching for: Social image maker (`social-image-maker`), Social image resizer (`social-image-resizer`), Instagram post image (`instagram-post-image`), Instagram story image (`instagram-story-image`), LinkedIn post image (`linkedin-post-image`), LinkedIn banner image (`linkedin-banner-image`), X post image (`x-post-image`), X header image (`x-header-image`), YouTube thumbnail (`youtube-thumbnail-image`), YouTube banner (`youtube-banner-image`), Profile picture maker (`profile-picture-maker`), Quote card maker (`quote-card-maker`), Poster maker (`poster-maker`), WhatsApp status image (`whatsapp-status-image`), Reel cover (`reel-cover-image`).
 
 ## Social Text
 
@@ -173,6 +173,29 @@ Input:
 | Layout | One line is ready to paste into a post. One per line is easier to review or keep in a list. One of: One line, One per line | One line |
 | Order | One of: As entered, A to Z, Shortest first | As entered |
 | Most hashtags | 0 means no cap. Instagram has allowed 5 per post since December 2025 (it was 30); TikTok and LinkedIn have no fixed cap. Number, from 0 | 0 |
+
+### Caption and hashtag helper
+
+Search name: `hashtag-helper` · runs on the device · updates as you type
+
+Reads your caption and suggests hashtags from its own words and from a built-in list of common topics (food, travel, small business, students and more), then checks the caption and hashtags against the platform's limits and puts them together ready to copy.
+
+1. Write or paste the caption.
+2. Pick the platform; add any words the post is about but does not say.
+3. Copy the Ready to post tab, or pick tags from Suggestions.
+
+- Everything happens on this device. It does not look anything up, so it cannot tell which hashtags are trending or how many posts use them.
+- Specific tags (#PuneCafe) usually do better than very broad ones (#Food). Edit the suggestions to fit.
+
+Input:
+
+- Caption: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Platform | One of: Instagram, LinkedIn, X, TikTok, YouTube, Facebook | Instagram |
+| Also about | Words the post is about but the caption does not say. Text. Accepts {{variables}}. |  |
+| Hashtags to add | 0 uses the platform's usual number. Number, from 0 to 30 | 0 |
 
 ### Thread splitter
 

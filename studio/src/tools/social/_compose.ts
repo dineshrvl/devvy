@@ -46,7 +46,14 @@ export const PRESETS: Preset[] = [
 ];
 export const presetLabel = (p: Preset) => `${p.platform === 'Any' ? '' : `${p.platform} · `}${p.name} · ${p.w} × ${p.h}`;
 /** The preset an alias slug opens with. Unknown slugs get the general link-preview size. */
-export const presetForEntry = (entry?: string): Preset => PRESETS.find((p) => p.id === entry) ?? PRESETS[0];
+/** Search entries that open Compose at a size with a template (social-images.ts aliases). */
+export const ENTRY_STARTS: Record<string, { preset: string; template: string }> = {
+  'quote-card-maker': { preset: 'instagram-post-image', template: 'quote' },
+  'poster-maker': { preset: 'instagram-portrait', template: 'event' },
+  'whatsapp-status-image': { preset: 'whatsapp-status', template: 'caption' },
+  'reel-cover-image': { preset: 'instagram-story-image', template: 'thumbnail' },
+};
+export const presetForEntry = (entry?: string): Preset => PRESETS.find((p) => p.id === (entry && ENTRY_STARTS[entry] ? ENTRY_STARTS[entry].preset : entry)) ?? PRESETS[0];
 export function safeBox(p: { w: number; h: number; safe?: Box }): Box {
   if (p.safe) return p.safe;
   const m = Math.round(Math.min(p.w, p.h) * 0.05);

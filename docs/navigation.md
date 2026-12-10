@@ -319,11 +319,12 @@ Owns: `sheet-vue`, `excel-viewer`, `excel-tools`, `excel-convert`, `google-sheet
 
 **Word & Documents** `word`: View, edit, convert and inspect Word files; mail merge and certificates.
 
-Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-generator`, `office-inspector`, `office-to-pdf-batch`
+Owns: `word-viewer`, `word-tools`, `word-convert`, `mail-merge`, `certificate-generator`, `office-inspector`, `office-to-pdf-batch`, `resume-builder`
 
 | Section | Items |
 |---|---|
 | View (`view`) | Word Viewer `word-viewer` |
+| Résumé & cover letter (`resume`) | Résumé and CV Builder `resume-builder` |
 | Word tools (`tools`) | Word Tools `word-tools` |
 | Convert (`convert`) | Word Convert `word-convert`, Office to PDF (batch) `office-to-pdf-batch` |
 | Mail merge (`merge`) | Mail Merge `mail-merge`, Certificate Generator `certificate-generator` |
@@ -404,11 +405,12 @@ Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-p
 
 **PDF Studio** `pdf`: View and edit, organise, page layout, security and size, convert, forms, OCR and inspect.
 
-Owns: `pdf-workspace`, `pdf-organise`, `pdf-layout`, `pdf-security`, `pdf-convert`, `pdf-form-filler`, `pdf-form-data`, `pdf-ocr-tools`, `pdf-ocr-languages`, `pdf-inspect`
+Owns: `pdf-workspace`, `pdf-organise`, `pdf-layout`, `pdf-security`, `pdf-convert`, `pdf-form-filler`, `pdf-form-data`, `pdf-ocr-tools`, `pdf-ocr-languages`, `pdf-inspect`, `doc-scanner`
 
 | Section | Items |
 |---|---|
 | View & edit (`edit`) | PDF Studio `pdf-workspace` |
+| Scan (`scan`) | Document Scanner `doc-scanner` |
 | Organise (`organise`) | PDF Organise `pdf-organise` |
 | Page layout (`layout`) | PDF Page Layout `pdf-layout` |
 | Security & size (`security`) | PDF Security and Size `pdf-security` |
@@ -534,11 +536,12 @@ Owns: `codes`, `qr-reader`
 
 **Business Documents** `business-docs`: Invoices, quotes, receipts and more; email signatures; mail merge and certificates.
 
-Owns: `business-documents`, `email-signature`
+Owns: `business-documents`, `email-signature`, `card-maker`
 
 | Section | Items |
 |---|---|
 | Documents (`documents`) | Business Documents `business-documents` |
+| Cards & menus (`cards`) | Visiting Cards and Menus `card-maker` |
 | Email signature (`signature`) | Email Signature Generator `email-signature` |
 | Mail merge (`merge`) | Mail Merge `mail-merge`, Certificate Generator `certificate-generator` |
 

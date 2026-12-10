@@ -1,6 +1,6 @@
 # Business
 
-15 screens, 85 tools. [Back to the index](README.md)
+16 screens, 88 tools. [Back to the index](README.md)
 
 - [AR & AP Ageing](#ar--ap-ageing)
 - [Bank and Tax ID Validator](#bank-and-tax-id-validator)
@@ -17,6 +17,7 @@
 - [Salary and Payroll](#salary-and-payroll)
 - [Survey Scores (NPS, CSAT, CES)](#survey-scores-nps-csat-ces)
 - [TDS Calculator (India)](#tds-calculator-india)
+- [Visiting Cards and Menus](#visiting-cards-and-menus)
 
 ## AR & AP Ageing
 
@@ -1784,3 +1785,64 @@ Search name: `tds-rate-chart` · runs on the device · updates as you type
 The common TDS sections with their 2025 Act reference, threshold and rates for individuals and others, as built into the calculator, and how each figure was checked.
 
 - Rates as of 9 December 2026. Re-check after each Union Budget.
+
+## Visiting Cards and Menus
+
+Make a visiting card with a QR code that saves your contact, ready to print on an A4 sheet, and a menu card or price list for a shop, cafe or salon, as a picture to share and a PDF to print.
+
+### Visiting card
+
+Search name: `visiting-card` · runs on the device · updates as you type
+
+Makes a visiting card at print resolution (300 dpi) with an optional QR code: scanning it saves your contact on the other person's phone, or opens your website.
+
+1. Type your details.
+2. Pick a design, a colour and the card size used where you live.
+3. Share the Front picture on WhatsApp, or download the print sheet: an A4 PDF of cards with thin cut lines.
+
+- For double-sided cards, turn on Back side: page 2 of the sheet has the backs mirrored so they line up when printed on both sides.
+- Made on this device; nothing is uploaded.
+
+| Option | What it does | Default |
+|---|---|---|
+| Name | Text. Accepts {{variables}}. | Ravi Kumar |
+| Job title | Text. Accepts {{variables}}. | Owner |
+| Business name | Text. Accepts {{variables}}. | Kumar Electricals |
+| Phone | Text. Accepts {{variables}}. | +91 98765 43210 |
+| Email | Text. Accepts {{variables}}. | ravi@example.com |
+| Website | Text. Accepts {{variables}}. | kumarelectricals.example.com |
+| Address | Text. Accepts {{variables}}. | Shop 12, MG Road, Pune |
+| Design | One of: Clean, Colour band, Centred, Dark | Clean |
+| Colour | Colour | #0e7490 |
+| QR code | One of: Save my contact, Open my website, No QR code | Save my contact |
+| Card size | One of: 3.5 x 2 in (US, India, Canada), 85 x 55 mm (Europe), 91 x 55 mm (Japan) | 3.5 x 2 in (US, India, Canada) |
+| Back side | Your business name on your colour, on page 2 of the print sheet. On or off | Off |
+| Tagline on the back | Text. Accepts {{variables}}. |  |
+
+### Menu card or price list
+
+Search name: `menu-card` · runs on the device · updates as you type
+
+Turns a simple list into a printable menu card or price list with section headings, dotted leaders and prices lined up.
+
+1. Write one item per line as "Name | price | note" (the note is optional). Start a section with "# Starters".
+2. Set the title, currency and design.
+3. Share the picture, or print the PDF.
+
+- A price that is only a number gets the currency symbol; anything else ("Market price") is shown as typed.
+- Long menus continue on more pages; Two columns fits more on a page.
+
+Input:
+
+- Items: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Title | Text. Accepts {{variables}}. | Chai & Bites |
+| Subtitle | Text. Accepts {{variables}}. | Fresh every day |
+| Currency symbol | Text. Accepts {{variables}}. | ₹ |
+| Design | One of: Classic, Modern, Chalkboard | Classic |
+| Colour | Colour | #b45309 |
+| Columns | One of: One, Two | One |
+| Paper | One of: A4, A5, Letter | A4 |
+| Footer | Text. Accepts {{variables}}. | Prices include GST · Call 98765 43210 to order |
