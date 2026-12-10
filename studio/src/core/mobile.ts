@@ -111,6 +111,9 @@ export const MOBILE: Record<string, MobileDecision> = {
   'ssh-keys': on('Check a key fingerprint or convert a key: on the device, never uploaded'),
   'ssh-host-files': on('Read authorized_keys and known_hosts: runs on the device'),
   'ssh-runner': off(ENGINE), 'sftp-browser': off(ENGINE), 'ssh-diagnostics': off(ENGINE),
+  // Network performance: the speed test and reading curl timings run on the phone; timing URLs with curl needs the engine (that mode is off by itself).
+  'speed-test': on('Test the Wi-Fi or mobile connection speed from the phone'),
+  'http-timing': on('Build a curl timing command and read its output: runs on the device'),
 
   // ---- Files ----
   'batch-file-tools': off(FOLDER), 'folder-analysis': off(FOLDER),

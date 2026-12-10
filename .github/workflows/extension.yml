@@ -1,6 +1,8 @@
 name: Extension
 # Build only the VS Code extension and publish it to the VS Code Marketplace and Open VSX
 # (secrets VSCE_PAT and OVSX_PAT). A few minutes, against the hour of the full desktop build.
+# The same run builds and publishes the second extension, Devvy Net Perf (extension-net-perf/), at
+# the version in its package.json: a store that already has that version is skipped.
 # Manual only; it runs on the VM's runner, so it waits while another job is running there.
 on:
   workflow_dispatch:
@@ -42,3 +44,15 @@ jobs:
           STORES: ${{ inputs.stores }}
           OVSX_TRUSTED: ${{ vars.OVSX_TRUSTED }}
         run: deploy/build/publish-extension.sh
+      # Devvy Net Perf: its own steps, run even when the main extension's publish failed.
+      - name: Build the Net Perf extension
+        if: ${{ !cancelled() }}
+        run: deploy/build/net-perf-extension.sh build
+      - name: Publish the Net Perf extension (skipped where its version is already published)
+        if: ${{ !cancelled() }}
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          STORES: ${{ inputs.stores }}
+          OVSX_TRUSTED: ${{ vars.OVSX_TRUSTED }}
+        run: deploy/build/net-perf-extension.sh publish

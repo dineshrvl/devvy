@@ -6,6 +6,12 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-10.6 — Internet Speed Test and HTTP Timing (curl)
+
+- **Internet Speed Test.** Download, upload, latency and jitter, plus latency under load (bufferbloat grade). Uses Cloudflare's public speed servers or your own. Live gauge, a result you can copy or save as a picture, and history with CSV export. Works on phones.
+- **HTTP Timing (curl).** DNS, connect, TLS, time to first byte, transfer and total, over many runs and several URLs: min, median, p95, jitter and a waterfall. The desktop app runs curl for you; anywhere, it builds the curl command and reads what curl prints.
+- **New VS Code extension: Devvy Net Perf.** The speed test and HTTP timing inside VS Code, "time the URL under the cursor", and the last result in the status bar. Small, no telemetry.
+
 ## 2026-12-10.5 — SSH toolkit: build, explain and check SSH commands, configs and keys
 
 - **SSH Command Builder.** Pick a task (tunnel, jump host, copy files, rsync, keys…), fill in the values and get the exact command for Linux, macOS or Windows, with every flag explained and a live tunnel diagram.

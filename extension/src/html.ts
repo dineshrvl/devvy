@@ -30,12 +30,14 @@ export function makeNonce(): string {
  * Hosts the app itself calls from the page (everything else goes through the engine's proxy):
  * licences and shareable mock APIs (studio/src/platform/license.ts, tools/devkit/_mockApi.ts), the
  * update check (platform/version.ts), exchange rates (tools/utilities/_rates.ts), and the Python,
- * Ruby, Lua and R runtimes of the API client's script runners (legacy/apitools/runner.ts).
+ * Ruby, Lua and R runtimes of the API client's script runners (legacy/apitools/runner.ts), and the
+ * Speed Test's default server (tools/network/_speed.ts: Cloudflare's public speed endpoints).
  */
 export const DIRECT_HOSTS = [
   'https://api.thedevvy.com', 'https://thedevvy.com',
   'https://api.frankfurter.dev', 'https://api.frankfurter.app',
   'https://cdn.jsdelivr.net', 'https://webr.r-wasm.org',
+  'https://speed.cloudflare.com',
 ];
 
 /**

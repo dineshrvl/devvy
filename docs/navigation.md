@@ -303,13 +303,15 @@ Owns: `shell-executor`, `code-executor`, `ssh-commands`, `ssh-config`, `ssh-keys
 | Scheduled jobs (`jobs`) | Cron Manager `cron-manager`, Cron Helper `cron-studio` |
 | Connections (`connections`) | Connections `devvy-connections` |
 
-**Network Studio** `network`: Subnets and IPs, diagnostics, test results, packets and captures, links and RF.
+**Network Studio** `network`: Subnets and IPs, speed test, HTTP timing, diagnostics, test results, packets and captures, links and RF.
 
-Owns: `network-calc`, `network-diagnostics`, `network-test-results`, `packet-tools`, `pcap-viewer`, `link-calculators`, `network-simulators`, `rf-link`
+Owns: `network-calc`, `speed-test`, `http-timing`, `network-diagnostics`, `network-test-results`, `packet-tools`, `pcap-viewer`, `link-calculators`, `network-simulators`, `rf-link`
 
 | Section | Items |
 |---|---|
 | IP & subnets (`ip`) | Network Calculators `network-calc` |
+| Speed test (`speed`) | Internet Speed Test `speed-test` |
+| HTTP timing (curl) (`http-timing`) | HTTP Timing (curl) `http-timing` |
 | Diagnostics (`diagnose`) | Network Diagnostics `network-diagnostics` |
 | Test results (`results`) | Network Test Results `network-test-results` |
 | Packets & captures (`packets`) | Packet & Checksum Tools `packet-tools`, Packet Capture Viewer `pcap-viewer` |

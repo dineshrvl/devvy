@@ -6,6 +6,7 @@ POST /api/studio/net/dns         {name, type, server}        DNS lookup (dnspyth
 POST /api/studio/net/tcp         {host, port, timeout}       can a TCP connection be opened, and how fast
 POST /api/studio/net/tls         {host, port, sni}           the server's TLS certificate and handshake
 GET  /api/studio/net/interfaces                              this computer's network interfaces
+POST /api/studio/net/curl        {urls, repeats, method, ...} time URLs with curl's -w variables (HTTP Timing)
 
 These reach other machines from the user's computer, so they exist only on the local engine, for the
 desktop app and VS Code: public_guard.py lists "net" in NEVER_PUBLIC, and every route refuses when
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import time
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -45,7 +47,8 @@ MAX_OUTPUT = 256 * 1024
 
 # Per kind of check: probes that send many packets are limited more tightly.
 _limits = {"ping": Limiter(20, 60), "traceroute": Limiter(6, 60), "dns": Limiter(120, 60), "tcp": Limiter(120, 60),
-           "tls": Limiter(60, 60), "interfaces": Limiter(60, 60)}
+           "tls": Limiter(60, 60), "interfaces": Limiter(60, 60),
+           "curl": Limiter(20, 60)}
 
 
 def check_host(host: str) -> str:
@@ -392,3 +395,85 @@ def _prefix(mask: str) -> Any:
 async def interfaces(request: Request):
     _gate("interfaces", request)
     return {"interfaces": await run_in_threadpool(list_interfaces)}
+
+
+# ---------- HTTP timing with curl (HTTP Timing screen, studio/src/tools/network/http-timing.ts) ----------
+
+# The -w variables, one "name=value" line each and a blank line after the run: the same template as
+# studio/src/tools/network/_curlTiming.ts (LINE_TEMPLATE), which reads the output. All exist in curl 7.52+.
+CURL_VARS = ("url_effective", "http_code", "http_version", "scheme", "remote_ip", "remote_port", "num_connects", "num_redirects",
+             "time_namelookup", "time_connect", "time_appconnect", "time_pretransfer", "time_redirect", "time_starttransfer", "time_total",
+             "size_download", "size_header", "size_request", "speed_download", "content_type")
+CURL_TEMPLATE = "\\n".join(f"{v}=%{{{v}}}" for v in CURL_VARS) + "\\n\\n"
+CURL_BUDGET_S = 300  # all runs of one request together
+_BAD_URL = re.compile(r"[\s\"'`\\<>\x00-\x1f\x7f]")
+_curl_version: Optional[str] = None
+
+
+def check_url(url: str) -> str:
+    """An http(s) URL whose host passes check_host, with no spaces, quotes or control characters, else a 400."""
+    u = (url or "").strip()
+    if not re.match(r"^https?://", u, re.I) or len(u) > 2000 or _BAD_URL.search(u):
+        raise HTTPException(400, f"'{u[:80]}' is not an http:// or https:// URL.")
+    try:
+        host = urlsplit(u).hostname
+    except ValueError:
+        host = None
+    if not host:
+        raise HTTPException(400, f"'{u[:80]}' has no host.")
+    check_host(host)
+    return u
+
+
+def curl_args(url: str, method: str, follow: bool, http: str, max_time: float) -> List[str]:
+    """curl's arguments, no shell: -q first (no .curlrc), only http and https (also when redirected), the URL via --url."""
+    args = ["curl", "-q", "-s", "-S", "-o", os.devnull, "--proto", "=http,https", "--proto-redir", "=http,https"]
+    if method == "HEAD":
+        args.append("-I")
+    if follow:
+        args += ["-L", "--max-redirs", "10"]
+    if http != "default":
+        args.append({"1.1": "--http1.1", "2": "--http2", "3": "--http3"}[http])
+    args += ["--max-time", f"{max_time:g}", "--connect-timeout", f"{min(max_time, 15):g}", "-w", CURL_TEMPLATE, "--url", url]
+    return args
+
+
+def curl_version() -> str:
+    global _curl_version
+    if _curl_version is None:
+        r = _run(["curl", "--version"], 10)
+        first = (r["stdout"].splitlines() or ["curl"])[0].split()
+        _curl_version = first[1] if len(first) > 1 else "unknown"
+    return _curl_version
+
+
+class CurlReq(BaseModel):
+    urls: List[str] = Field(min_length=1, max_length=5)
+    repeats: int = Field(10, ge=1, le=50)
+    method: str = Field("GET", pattern="^(GET|HEAD)$")
+    follow: bool = True
+    http: str = Field("default", pattern=r"^(default|1\.1|2|3)$")
+    maxTime: float = Field(30, ge=1, le=120)
+
+
+def curl_runs(urls: List[str], req: CurlReq) -> Dict[str, Any]:
+    """Each URL in turn, `repeats` times (interleaved, so every URL sees the same conditions), one curl each: a new connection per run."""
+    version = curl_version()
+    t0, runs, stopped = time.monotonic(), [], None
+    for _ in range(req.repeats):
+        for url in urls:
+            if time.monotonic() - t0 > CURL_BUDGET_S:
+                stopped = f"Stopped after {CURL_BUDGET_S} s with {len(runs)} runs done."
+                break
+            r = _run(curl_args(url, req.method, req.follow, req.http, req.maxTime), req.maxTime + 5)
+            runs.append({"url": url, "output": r["stdout"], "stderr": r["stderr"][:2000], "exitCode": r["exitCode"], "timedOut": r["timedOut"]})
+        if stopped:
+            break
+    return {"curlVersion": version, "runs": runs, **({"stopped": stopped} if stopped else {})}
+
+
+@router.post("/curl")
+async def curl(req: CurlReq, request: Request):
+    _gate("curl", request)
+    urls = [check_url(u) for u in req.urls]
+    return await run_in_threadpool(curl_runs, urls, req)
