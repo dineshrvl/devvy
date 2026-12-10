@@ -11,6 +11,7 @@ import { ToolPage } from './pages/ToolPage';
 import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
 import { AudienceHub, AudiencePage } from './pages/Audience';
 import { audiencePath } from './data/tools';
+import TOOL_REDIRECTS from './data/tool-redirects.json';
 
 import { STATIC_SCRIPT as BASE_STATIC_SCRIPT } from './pages/Layout';
 import { tryScript } from './try';
@@ -53,9 +54,13 @@ export function redirectPages(): { path: string; html: string }[] {
   });
 }
 
-/** Every moved page: src/routes.ts REDIRECTS, and the old "tools by role" pages, now team pages (ROLE_REDIRECTS). */
+/**
+ * Every moved page: src/routes.ts REDIRECTS, the old "tools by role" pages, now team pages (ROLE_REDIRECTS), and the
+ * pages of tools that were merged into another screen or removed (data/tool-redirects.json, from scripts/tools.mjs).
+ */
 export const allRedirects = (): { from: string; to: string }[] => [
   ...REDIRECTS,
+  ...(TOOL_REDIRECTS as { from: string; to: string }[]),
   ...Object.entries(ROLE_REDIRECTS).map(([fn, to]) => ({ from: oldRolePath(fn), to })),
 ];
 

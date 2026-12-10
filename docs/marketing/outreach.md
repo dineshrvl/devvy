@@ -4,7 +4,7 @@ Keep it short, personal and free of hype. Ask for a look, not a post. Never pay 
 
 ## 1. Creators who posted about a similar tool (e.g. JellyKit)
 
-> Hi team, I saw your post about JellyKit. For the past year I've been building something in the same space: Devvy, a workbench of 850+ developer and document tools for individuals and companies. It goes wider than a toolkit: a VS Code-style interface, workflows, collections and Google Sheets sync, and it runs on your own machine, so nothing gets uploaded. The core is open source.
+> Hi team, I saw your post about JellyKit. For the past year I've been building something in the same space: Devvy, a workbench of 1,050+ developer and document tools for individuals and companies. It goes wider than a toolkit: a VS Code-style interface, workflows, collections and Google Sheets sync, and it runs on your own machine, so nothing gets uploaded. The core is open source.
 >
 > Would you be open to taking a look? Happy to set you up with Pro for free.
 >
@@ -12,7 +12,7 @@ Keep it short, personal and free of hype. Ask for a look, not a post. Never pay 
 
 ## 2. Creators who haven't posted about a similar tool
 
-> Hi [name], I enjoy your posts on [topic: dev tools / productivity / VS Code]. I've spent the past year building Devvy: 850+ developer and document tools (JSON, regex, PDFs, images, Excel, API testing and more) in one VS Code-style app. It runs in the browser, on the desktop and inside VS Code. Most tools work offline and nothing gets uploaded. The core is open source.
+> Hi [name], I enjoy your posts on [topic: dev tools / productivity / VS Code]. I've spent the past year building Devvy: 1,050+ developer and document tools (JSON, regex, PDFs, images, Excel, API testing and more) in one VS Code-style app. It runs in the browser, on the desktop and inside VS Code. Most tools work offline and nothing gets uploaded. The core is open source.
 >
 > If it looks useful to your audience, I'd love for you to try it. I can give you Pro for free, and I'm happy to answer questions or record a short demo.
 >
@@ -20,7 +20,7 @@ Keep it short, personal and free of hype. Ask for a look, not a post. Never pay 
 
 ### Short version (X / LinkedIn DM)
 
-> Hi [name], I'm building Devvy: 850+ dev and document tools in one VS Code-style app (web, desktop, VS Code), local-first and open source at its core. Would you try it? I can give you free Pro. https://thedevvy.com
+> Hi [name], I'm building Devvy: 1,050+ dev and document tools in one VS Code-style app (web, desktop, VS Code), local-first and open source at its core. Would you try it? I can give you free Pro. https://thedevvy.com
 
 ## If they ask for money
 

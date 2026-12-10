@@ -11,9 +11,36 @@ import { FUNCTIONS, functionsOf } from '~/core/functions';
 import { TEMPLATES } from '~/workflows/templates';
 import { AUDIENCES, ROLE_REDIRECTS, groupName, inAudience, industriesOf, teamsOf } from '~/core/audiences';
 import { canBulk, toolCanBulk } from '~/core/bulk';
+import { LEGACY_IDS } from '~/core/legacyIds';
+import type { Entry } from '~/core/registry';
+
+/** Old ids that only open another screen (studio/src/core/legacyIds.ts): a redirect each, not a page of their own. */
+const retired = (e: Entry) => !!e.alias && LEGACY_IDS.some((a) => a.id === e.slug) && !(e.tool.aliases ?? []).some((a) => a.id === e.slug);
+/** Not in the app's lists: a Settings page kept for old links, or a step only workflows use. */
+const unlisted = (e: Entry) => !!e.tool.unlisted || !!e.mode?.unlisted;
+/** The entries the site has a page for. */
+const siteEntries = () => allEntries().filter((e) => !retired(e) && !unlisted(e));
+const siteTools = () => allTools().filter((t) => !t.unlisted);
+
+/**
+ * Pages of tools and modes that were merged, moved or removed: each sends its visitors to the page of
+ * the screen or mode that took it over (or to the tools index for a page that moved into Settings).
+ */
+/** Unlisted steps whose page belongs with a screen elsewhere: Batch images (a workflow step) is the Batch Images screen. */
+const MOVED_TO: Record<string, string> = { 'batch-images': 'image-batch' };
+
+export function toolRedirects(): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (const e of allEntries()) {
+    if (!retired(e) && !unlisted(e)) continue;
+    const target = MOVED_TO[e.slug] ?? (e.mode && !e.mode.unlisted && e.mode.id !== e.slug ? e.mode.id : !e.tool.unlisted ? e.tool.id : '');
+    out.push({ from: `/tools/${e.slug}/`, to: target ? `/tools/${target}/` : '/tools/' });
+  }
+  return out.sort((a, b) => a.from.localeCompare(b.from));
+}
 
 export function websiteTools() {
-  return allEntries().map((e) => ({
+  return siteEntries().map((e) => ({
     slug: e.slug,
     name: e.name,
     tool: e.tool.id,
@@ -48,7 +75,7 @@ export const studios = () => STUDIOS.map((s) => ({ id: s.id, name: s.name, categ
  */
 export function toolPages() {
   const pages: Record<string, { help: unknown; keywords: string[]; icon?: string; functions: string[]; teams: string[]; industries: string[] }> = {};
-  for (const e of allEntries()) {
+  for (const e of siteEntries()) {
     if (pages[e.slug]) continue;
     const alias = !e.mode && e.slug !== e.tool.id;
     pages[e.slug] = {
@@ -67,12 +94,12 @@ export const categories = () => CATEGORIES.map(({ id, name }) => ({ id, name }))
 
 /** The functions (personas) a screen can belong to, with how many screens each has. */
 export const functions = () => FUNCTIONS.map(({ id, name, blurb, audience }) => ({
-  id, name, blurb, audience, screens: allTools().filter((t) => functionsOf(t).includes(id)).length,
+  id, name, blurb, audience, screens: siteTools().filter((t) => functionsOf(t).includes(id)).length,
 }));
 
 /** Teams and industries with how many screens each has, for the site's menus and chips (tools.json). */
 export const audienceList = () => AUDIENCES.map(({ kind, id, name, icon, pain }) => ({
-  kind, id, name, icon, pain, screens: allTools().filter((t) => inAudience(t, id)).length,
+  kind, id, name, icon, pain, screens: siteTools().filter((t) => inAudience(t, id)).length,
 }));
 
 /**

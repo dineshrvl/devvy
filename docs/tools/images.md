@@ -1,13 +1,13 @@
 # Images
 
-18 screens, 98 tools. [Back to the index](README.md)
+17 screens, 96 tools. [Back to the index](README.md)
 
 - [Batch Images](#batch-images)
-- [Caption and Metadata](#caption-and-metadata)
 - [Colour Key and Signature](#colour-key-and-signature)
 - [Combine and Split](#combine-and-split)
 - [Crop, Redact, Text and Watermark](#crop-redact-text-and-watermark)
 - [GIF Maker](#gif-maker)
+- [Image Caption](#image-caption)
 - [Image Compare](#image-compare)
 - [Image Compressor](#image-compressor)
 - [Image Converter](#image-converter)
@@ -19,7 +19,6 @@
 - [Remove Background](#remove-background)
 - [Resize and Rotate](#resize-and-rotate)
 - [Screenshot Studio](#screenshot-studio)
-- [Webcam Photo](#webcam-photo)
 
 ## Batch Images
 
@@ -56,71 +55,6 @@ Apply one operation with one set of settings to many images at once: compress, c
 - Backend offline: files that need the backend are handled one by one. TIFF or HEIC input is marked as failed with a message, a GIF sent to Compress is returned unchanged, and an animated WebP or PNG keeps only its first frame, with a note on its row. The other files finish as normal. A note in the settings panel shows whether the backend is available, with a button to check again.
 
 Also found by searching for: Batch compress (`batch-compress`), Batch convert (`batch-convert`), Batch resize (`batch-resize`), Batch crop (`batch-crop`), Batch rotate (`batch-rotate`).
-
-## Caption and Metadata
-
-Add a caption bar above or below an image, and strip EXIF, GPS and other metadata. Text, watermarks, memes and redaction are on the Crop, Redact, Text and Watermark screen.
-
-- TIFF and HEIC are the only inputs that need the Devvy backend: the browser cannot open them, so the file is sent to the backend to be decoded and the work then runs on this device, with the same result as for any other format. With the backend offline these two formats stop with a message asking you to start it.
-
-### Add caption
-
-Search name: `add-caption` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Add a strip of colour above or below an image with a line or two of text in it. The picture itself is not covered, so nothing is hidden. Use it for credits, figure captions and labelled screenshots.
-
-1. Add an image.
-2. Type the caption. Press Enter for a new line; long lines wrap to the image width.
-3. Choose the place, font, size and colours.
-4. Download the result.
-
-- The image gets taller by the height of the caption bar. Its width does not change.
-- Text size is a share of the image width, so the same setting looks alike on small and large pictures.
-- An empty caption adds no bar.
-- PNG, JPG and WebP files keep their format; other inputs are saved as PNG.
-- To write on top of the picture instead, use the Crop, Redact, Text and Watermark screen.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Caption | Text. Accepts {{variables}}. | A short caption for this image |
-| Place | One of: Below, Above | Below |
-| Font | One of: Sans serif, Serif, Monospace, Impact, Handwriting | Sans serif |
-| Text size | Share of the image width. Slider from 1 to 15 % | 3.5 % |
-| Align | One of: Left, Centre, Right | Centre |
-| Bold | On or off | Off |
-| Text colour | Colour | #111111 |
-| Bar colour | Colour | #ffffff |
-| Padding | Share of the text size. Slider from 20 to 300 % | 90 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Remove metadata
-
-Search name: `remove-metadata` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Remove the hidden information stored inside an image before you share it: GPS location, date and time, camera and phone model, editing software, comments and embedded captions.
-
-1. Add an image.
-2. Open the What was removed tab to see what the file contained.
-3. Download the clean image. The original file on disk is not changed.
-
-- EXIF is the block a camera or phone writes (settings, date, location). XMP and IPTC hold captions, credits and editing history.
-- JPEG, PNG and WebP files are cleaned by cutting the metadata out of the file. The picture data is not touched, so there is no quality loss and the Quality setting is ignored.
-- A JPEG that stores its rotation in EXIF (common for phone photos taken upright) is re-encoded so it still appears the right way up. This costs a little quality; raise Quality to limit it.
-- Other formats (GIF, AVIF, BMP, TIFF, HEIC) are redrawn and saved as PNG, which drops all metadata. An animated file keeps only its first frame.
-- The colour profile (ICC) is kept when the file is cleaned without re-encoding, because removing it would change how the colours look.
-- Only data stored inside the file is removed. Anything visible in the picture, and the file name, are not changed.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Quality | Only used when the image has to be re-encoded (formats other than JPEG, PNG and WebP, or a JPEG with stored rotation). Slider from 1 to 100 % | 95 % |
 
 ## Colour Key and Signature
 
@@ -464,6 +398,44 @@ Input:
 |---|---|---|
 | Background | What goes behind see-through parts of each frame. Choose white or black if the frames will be used somewhere that does not support transparency. One of: Transparent, White, Black | Transparent |
 
+## Image Caption
+
+Add a caption bar above or below an image. Text, watermarks, memes and redaction are on the Crop, Redact, Text and Watermark screen; removing EXIF, GPS and other metadata is in Photo Metadata.
+
+- TIFF and HEIC are the only inputs that need the Devvy backend: the browser cannot open them, so the file is sent to the backend to be decoded and the work then runs on this device, with the same result as for any other format. With the backend offline these two formats stop with a message asking you to start it.
+
+Search name: `add-caption` · runs on the device, or on the Devvy engine when it is running · updates as you type
+
+Add a strip of colour above or below an image with a line or two of text in it. The picture itself is not covered, so nothing is hidden. Use it for credits, figure captions and labelled screenshots.
+
+1. Add an image.
+2. Type the caption. Press Enter for a new line; long lines wrap to the image width.
+3. Choose the place, font, size and colours.
+4. Download the result.
+
+- The image gets taller by the height of the caption bar. Its width does not change.
+- Text size is a share of the image width, so the same setting looks alike on small and large pictures.
+- An empty caption adds no bar.
+- PNG, JPG and WebP files keep their format; other inputs are saved as PNG.
+- To write on top of the picture instead, use the Crop, Redact, Text and Watermark screen.
+
+Input:
+
+- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Caption | Text. Accepts {{variables}}. | A short caption for this image |
+| Place | One of: Below, Above | Below |
+| Font | One of: Sans serif, Serif, Monospace, Impact, Handwriting | Sans serif |
+| Text size | Share of the image width. Slider from 1 to 15 % | 3.5 % |
+| Align | One of: Left, Centre, Right | Centre |
+| Bold | On or off | Off |
+| Text colour | Colour | #111111 |
+| Bar colour | Colour | #ffffff |
+| Padding | Share of the text size. Slider from 20 to 300 % | 90 % |
+| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
+
 ## Image Compare
 
 Compare two images with a draggable before/after slider, side by side, or as a pixel difference map.
@@ -533,8 +505,6 @@ Convert between PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP and ICO, and open 
 - JPEG XL (.jxl) is written by libjxl. It is as small as AVIF for photos, faster to encode, and has a strong lossless mode. Safari opens it; Chrome and Firefox do not yet without a setting, so use it for archives and for programs you know can read it. This app opens .jxl files itself with its own decoder.
 - If one of these encoders cannot be loaded, the browser's own encoder writes the file instead and the Details tab says so; that file is larger. JPEG XL has no such fallback. AVIF falls back to the backend when it is running.
 
-### Any format
-
 Search name: `image-convert` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
 Change an image from one file format to another. It opens PNG, JPG, WebP, AVIF, JPEG XL, GIF, BMP, SVG, TIFF and HEIC (the format iPhones use) and saves PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP or ICO. Use it when a site or program will not accept the format you have.
@@ -543,6 +513,7 @@ Change an image from one file format to another. It opens PNG, JPG, WebP, AVIF, 
 2. Choose the format under Convert to.
 3. For JPG, WebP, AVIF or JPEG XL set the quality, or turn on Lossless for WebP, AVIF and JPEG XL. For JPG or BMP choose the colour that replaces transparent areas.
 4. Download the result from the Image tab. The Details tab names the encoder that wrote it.
+5. From a GIF to PNG, choose under GIF input whether you want one PNG or every frame as its own PNG file.
 
 - Which to choose: JPG for photos that must open everywhere; PNG for screenshots, logos and anything with transparency; WebP for small files on the web; AVIF for the smallest files where it is supported; JPEG XL for archives and for programs you know can read it.
 - On this device: PNG, JPG, WebP, AVIF, JPEG XL, GIF, BMP, ICO and uncompressed TIFF are written here, in a background worker, and the file is not uploaded. JPG is written by MozJPEG, PNG by OxiPNG, WebP by libwebp, AVIF by libavif and JPEG XL by libjxl. GIF is limited to 256 colours with on-or-off transparency, and BMP is 24-bit with no transparency.
@@ -554,7 +525,12 @@ Change an image from one file format to another. It opens PNG, JPG, WebP, AVIF, 
 - Colour profile: a file with an embedded profile other than sRGB (Display P3 from a phone, Adobe RGB from a camera) is kept as it is by default: the colour values are left alone and the profile is stored in the JPG, PNG or WebP result. Choose Convert to sRGB for the web or for programs that ignore profiles. Limits: the conversion is the browser's, at 8 bits per channel, and colours outside sRGB are clipped; AVIF, JPEG XL, GIF, BMP, ICO and TIFF results written on this device are always converted, because this app cannot store a profile in them; CMYK files are always converted; and a browser that cannot open a picture without converting its colours converts too. The Details tab says what happened.
 - An animated GIF, WebP or PNG stays animated when the target is GIF, WebP, PNG or AVIF and Animated input is set to Keep every frame. Other targets hold one picture and get the first frame.
 - SVG is always drawn on this device, at the size the file declares unless you set Width for SVG input, and then encoded here. Only if the AVIF encoder cannot be loaded is the drawing (a PNG, not the SVG file) sent to the backend to be encoded. For ICO the SVG is drawn separately at each icon size.
-- For ICO, see the Image to ICO mode for what the size switches mean.
+- To JPG: Save a PNG as a JPG, which is much smaller for photos and accepted almost everywhere. Use it when an upload form rejects PNG or the file is too large. JPG has no transparency. See-through areas are filled with the background colour you choose, white by default. JPG is lossy: fine detail is simplified to save space. Sharp text and flat colour in screenshots show faint smudges at lower quality; 90 or more keeps them clean, and so does setting Colour detail to Full resolution. Encoder: the JPG is written on this device by MozJPEG, the encoder Squoosh uses. It is smaller than a browser or camera JPG at the same quality. Progressive JPG, Colour detail and Extra size search are its settings; the defaults suit photos. An animated PNG gives its first frame.
+- To PNG: Save a JPG as a PNG. PNG is lossless, so the picture will not degrade further when edited and saved again. Use it before repeated editing, or when a program requires PNG. The PNG is usually several times larger than the JPG and looks the same: compression marks already in the JPG are kept. Encoder: the PNG is written on this device by OxiPNG, a lossless optimiser. It tries different ways to pack the same pixels and keeps the smallest, so the picture is exact. PNG packing effort trades time for a few percent. The result has no transparent areas. To make a background transparent use Remove Background or Colour Key and Signature.
+- To WebP: Save a PNG as WebP, a newer format that is usually much smaller and still supports transparency. Use it to speed up web pages. WebP is lossy by default. At 90% the difference is hard to see; lower the quality for smaller files, or turn on Lossless for an exact copy that is still usually smaller than the PNG. Encoder: the WebP is written on this device by libwebp, Google's own encoder. Encoder effort changes how long it searches for a smaller file, not how the picture looks. Device or backend: a still PNG is converted on this device. An animated PNG is sent to the Devvy backend, which writes an animated WebP with every frame. Backend offline: an animated PNG gives only its first frame, with a note in the Details tab. Still PNGs are unaffected. Very old browsers and some desktop programs cannot open WebP.
+- GIF to PNG: Turn a GIF into PNG: every frame as its own file, the first frame only, or one animated PNG that keeps the motion. Use it to pull a still out of a GIF or to move an animation to a format with full colour and smooth transparency. Each frame is drawn complete, as it appears on screen, and saved with a transparent background where the GIF has one. Files are numbered, for example name-frame-01.png. Device or backend: Every frame as a PNG file and First frame only run on this device. One animated PNG is written by the Devvy backend, so the GIF is uploaded to it. Backend offline: the animated PNG option stops with a message; the other two options work as normal. Converting does not add colours. Each GIF frame had at most 256 and the PNG shows the same picture. Encoder: the frames are written as plain PNG by the browser. They are not passed through OxiPNG; send them to the Image Compressor if size matters. For frame timings as well, use Animation to frames on the GIF Maker screen.
+- To ICO: Make an ICO file from an image. An ICO holds the same picture at several sizes in one file and is used for website favicons (the small icon in a browser tab) and Windows program icons. An image that is not square is centred on a transparent square, not stretched or cropped. For PNG, JPG and other pixel images each size is scaled from your image, so sizes larger than the image are blurred. Fine detail disappears at 16 px, so check the small sizes. The sizes are stored as PNG inside the ICO, which Windows Vista and later and every browser can read. Some very old software cannot. Encoder: each size is stored as a plain PNG written by the browser. Icon files are a few kilobytes, so the PNG optimiser is not used here. An SVG is drawn separately at each icon size straight from the vector file, so every size is sharp. Other inputs are scaled from the one picture, as described above. This runs on this device for every input except TIFF and HEIC, which the Devvy backend opens and converts. With the backend offline those two formats stop with a message asking you to start it.
+- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
 
 Input:
 
@@ -580,270 +556,14 @@ Input:
 | 128 x 128 px | On or off | Off |
 | 256 x 256 px | On or off | On |
 | Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
+| GIF input | For a GIF: one PNG file (animated when Animated input is Keep every frame and the backend is running), or every frame drawn as it appears on screen, each as its own PNG, on this device. One of: One PNG (animated, or first frame), Every frame as its own PNG file | One PNG (animated, or first frame) |
 | Width for SVG input | SVG is vector, so it can be drawn at any size. 0 uses the size the file declares. Not used for ICO, where the SVG is drawn at each icon size. Number, from 0 (px) | 0 px |
 
-### PNG to JPG
-
-Search name: `png-to-jpg` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a PNG as a JPG, which is much smaller for photos and accepted almost everywhere. Use it when an upload form rejects PNG or the file is too large.
-
-- JPG has no transparency. See-through areas are filled with the background colour you choose, white by default.
-- JPG is lossy: fine detail is simplified to save space. Sharp text and flat colour in screenshots show faint smudges at lower quality; 90 or more keeps them clean, and so does setting Colour detail to Full resolution.
-- Encoder: the JPG is written on this device by MozJPEG, the encoder Squoosh uses. It is smaller than a browser or camera JPG at the same quality. Progressive JPG, Colour detail and Extra size search are its settings; the defaults suit photos.
-- An animated PNG gives its first frame.
-- Colour profile: a file with an embedded profile other than sRGB (Display P3 from a phone, Adobe RGB from a camera) is kept as it is by default: the colour values are left alone and the profile is stored in the JPG, PNG or WebP result. Choose Convert to sRGB for the web or for programs that ignore profiles. Limits: the conversion is the browser's, at 8 bits per channel, and colours outside sRGB are clipped; AVIF, JPEG XL, GIF, BMP, ICO and TIFF results written on this device are always converted, because this app cannot store a profile in them; CMYK files are always converted; and a browser that cannot open a picture without converting its colours converts too. The Details tab says what happened.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-
-Input:
-
-- Image: one file (image/png, .png). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Quality | For JPG, WebP, AVIF and JPEG XL. Lower values give a smaller file with more visible loss of detail. 80 to 90 suits most photos; AVIF and JPEG XL look good from about 60. Slider from 1 to 100 % | 90 % |
-| Progressive JPG | The picture appears blurred at once and sharpens as it loads, and the file is usually a little smaller. Turn it off only for old devices that cannot read progressive files. On or off | On |
-| Colour detail | JPG can store colour at half the resolution of brightness (called chroma subsampling), which the eye rarely notices in photos. Choose full resolution for red text, thin coloured lines and screenshots, where half resolution smears edges. One of: Automatic, Half resolution (4:2:0, smaller), Full resolution (4:4:4) | Automatic |
-| Extra size search | Turns on MozJPEG's multipass trellis search. Encoding takes longer and the file is typically 1 to 3% smaller at the same quality. On or off | Off |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Background for transparent areas | This format has no transparency, so see-through pixels are filled with this colour. Colour | #ffffff |
-
-### JPG to PNG
-
-Search name: `jpg-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a JPG as a PNG. PNG is lossless, so the picture will not degrade further when edited and saved again. Use it before repeated editing, or when a program requires PNG.
-
-- The PNG is usually several times larger than the JPG and looks the same: compression marks already in the JPG are kept.
-- Encoder: the PNG is written on this device by OxiPNG, a lossless optimiser. It tries different ways to pack the same pixels and keeps the smallest, so the picture is exact. PNG packing effort trades time for a few percent.
-- The result has no transparent areas. To make a background transparent use Remove Background or Colour Key and Signature.
-- Colour profile: a file with an embedded profile other than sRGB (Display P3 from a phone, Adobe RGB from a camera) is kept as it is by default: the colour values are left alone and the profile is stored in the JPG, PNG or WebP result. Choose Convert to sRGB for the web or for programs that ignore profiles. Limits: the conversion is the browser's, at 8 bits per channel, and colours outside sRGB are clipped; AVIF, JPEG XL, GIF, BMP, ICO and TIFF results written on this device are always converted, because this app cannot store a profile in them; CMYK files are always converted; and a browser that cannot open a picture without converting its colours converts too. The Details tab says what happened.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-
-Input:
-
-- Image: one file (image/jpeg, .jpg, .jpeg, image/heic, image/heif, .heic, .heif, .hif). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| PNG packing effort | How hard OxiPNG tries to pack the pixels. The picture is identical at every level. 2 is quick; 4 and above are slow on large images and gain a few percent more. Slider from 1 to 6 | 2 |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
-
-### PNG to WebP
-
-Search name: `png-to-webp` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a PNG as WebP, a newer format that is usually much smaller and still supports transparency. Use it to speed up web pages.
-
-- WebP is lossy by default. At 90% the difference is hard to see; lower the quality for smaller files, or turn on Lossless for an exact copy that is still usually smaller than the PNG.
-- Encoder: the WebP is written on this device by libwebp, Google's own encoder. Encoder effort changes how long it searches for a smaller file, not how the picture looks.
-- Device or backend: a still PNG is converted on this device. An animated PNG is sent to the Devvy backend, which writes an animated WebP with every frame.
-- Backend offline: an animated PNG gives only its first frame, with a note in the Details tab. Still PNGs are unaffected.
-- Very old browsers and some desktop programs cannot open WebP.
-
-Input:
-
-- Image: one file (image/png, image/apng, .png, .apng). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Quality | For JPG, WebP, AVIF and JPEG XL. Lower values give a smaller file with more visible loss of detail. 80 to 90 suits most photos; AVIF and JPEG XL look good from about 60. Slider from 1 to 100 % | 90 % |
-| Lossless | Stores every pixel exactly, as PNG does, instead of discarding detail. The file is larger than a lossy one but usually smaller than a PNG. Quality is not used. On or off | Off |
-| Encoder effort | How long the encoder searches for a smaller file. The picture quality is the same; only the time and the size change. Smallest can take a minute or more for a large AVIF. One of: Fast, Balanced, Smallest file (slow) | Balanced |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
-
-### JPG to WebP
-
-Search name: `jpg-to-webp` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a JPG as WebP, which is usually smaller than JPG at the same visual quality. Use it to speed up web pages.
-
-- Both formats are lossy, so each conversion loses a little. Convert from the best original you have and avoid very low quality settings. Lossless keeps the JPG exactly as it now looks but makes a much larger file.
-- Encoder: the WebP is written on this device by libwebp, Google's own encoder. Encoder effort changes how long it searches for a smaller file, not how the picture looks.
-- Very old browsers and some desktop programs cannot open WebP.
-- Colour profile: a file with an embedded profile other than sRGB (Display P3 from a phone, Adobe RGB from a camera) is kept as it is by default: the colour values are left alone and the profile is stored in the JPG, PNG or WebP result. Choose Convert to sRGB for the web or for programs that ignore profiles. Limits: the conversion is the browser's, at 8 bits per channel, and colours outside sRGB are clipped; AVIF, JPEG XL, GIF, BMP, ICO and TIFF results written on this device are always converted, because this app cannot store a profile in them; CMYK files are always converted; and a browser that cannot open a picture without converting its colours converts too. The Details tab says what happened.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-
-Input:
-
-- Image: one file (image/jpeg, .jpg, .jpeg, image/heic, image/heif, .heic, .heif, .hif). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Quality | For JPG, WebP, AVIF and JPEG XL. Lower values give a smaller file with more visible loss of detail. 80 to 90 suits most photos; AVIF and JPEG XL look good from about 60. Slider from 1 to 100 % | 90 % |
-| Lossless | Stores every pixel exactly, as PNG does, instead of discarding detail. The file is larger than a lossy one but usually smaller than a PNG. Quality is not used. On or off | Off |
-| Encoder effort | How long the encoder searches for a smaller file. The picture quality is the same; only the time and the size change. Smallest can take a minute or more for a large AVIF. One of: Fast, Balanced, Smallest file (slow) | Balanced |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
-
-### WebP to PNG
-
-Search name: `webp-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a WebP image as PNG, which every image program can open. Use it when a WebP downloaded from the web will not open or upload elsewhere.
-
-- Transparency is kept. The PNG is usually much larger than the WebP.
-- Encoder: the PNG is written on this device by OxiPNG, a lossless optimiser. It tries different ways to pack the same pixels and keeps the smallest, so the picture is exact. PNG packing effort trades time for a few percent.
-- Device or backend: a still WebP is converted on this device. An animated WebP is sent to the Devvy backend, which writes an animated PNG (APNG, one PNG file that holds every frame). Browsers play APNG; many other programs show only its first frame.
-- Backend offline: an animated WebP gives only its first frame, with a note in the Details tab. Still images are unaffected.
-- Set Animated input to First frame only to get a plain still PNG from an animation.
-
-Input:
-
-- Image: one file (image/webp, .webp). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| PNG packing effort | How hard OxiPNG tries to pack the pixels. The picture is identical at every level. 2 is quick; 4 and above are slow on large images and gain a few percent more. Slider from 1 to 6 | 2 |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
-
-### WebP to JPG
-
-Search name: `webp-to-jpg` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a WebP image as JPG, which opens everywhere. Use it when a program or site does not accept WebP.
-
-- JPG has no transparency. See-through areas are filled with the background colour you choose.
-- Encoder: the JPG is written on this device by MozJPEG, the encoder Squoosh uses. It is smaller than a browser or camera JPG at the same quality. Progressive JPG, Colour detail and Extra size search are its settings; the defaults suit photos.
-- JPG holds a single picture, so an animated WebP gives its first frame.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-
-Input:
-
-- Image: one file (image/webp, .webp). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Quality | For JPG, WebP, AVIF and JPEG XL. Lower values give a smaller file with more visible loss of detail. 80 to 90 suits most photos; AVIF and JPEG XL look good from about 60. Slider from 1 to 100 % | 90 % |
-| Progressive JPG | The picture appears blurred at once and sharpens as it loads, and the file is usually a little smaller. Turn it off only for old devices that cannot read progressive files. On or off | On |
-| Colour detail | JPG can store colour at half the resolution of brightness (called chroma subsampling), which the eye rarely notices in photos. Choose full resolution for red text, thin coloured lines and screenshots, where half resolution smears edges. One of: Automatic, Half resolution (4:2:0, smaller), Full resolution (4:4:4) | Automatic |
-| Extra size search | Turns on MozJPEG's multipass trellis search. Encoding takes longer and the file is typically 1 to 3% smaller at the same quality. On or off | Off |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Background for transparent areas | This format has no transparency, so see-through pixels are filled with this colour. Colour | #ffffff |
-
-### AVIF to PNG
-
-Search name: `avif-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save an AVIF image as PNG, which every image program can open. Use it when an AVIF downloaded from the web will not open or upload elsewhere.
-
-- The AVIF is opened on this device: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-- Transparency is kept. The PNG is usually many times larger than the AVIF.
-- Encoder: the PNG is written on this device by OxiPNG, a lossless optimiser. It tries different ways to pack the same pixels and keeps the smallest, so the picture is exact. PNG packing effort trades time for a few percent.
-- An animated AVIF gives its first frame.
-
-Input:
-
-- Image: one file (image/avif, .avif). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| PNG packing effort | How hard OxiPNG tries to pack the pixels. The picture is identical at every level. 2 is quick; 4 and above are slow on large images and gain a few percent more. Slider from 1 to 6 | 2 |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
-
-### AVIF to JPG
-
-Search name: `avif-to-jpg` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save an AVIF image as JPG, which opens everywhere. Use it when a program or site does not accept AVIF.
-
-- The AVIF is opened on this device: by the browser, or by the AVIF decoder built into this app when the browser is too old to have one.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-- Encoder: the JPG is written on this device by MozJPEG, the encoder Squoosh uses. It is smaller than a browser or camera JPG at the same quality. Progressive JPG, Colour detail and Extra size search are its settings; the defaults suit photos.
-- JPG has no transparency. See-through areas are filled with the background colour you choose.
-
-Input:
-
-- Image: one file (image/avif, .avif). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Quality | For JPG, WebP, AVIF and JPEG XL. Lower values give a smaller file with more visible loss of detail. 80 to 90 suits most photos; AVIF and JPEG XL look good from about 60. Slider from 1 to 100 % | 90 % |
-| Progressive JPG | The picture appears blurred at once and sharpens as it loads, and the file is usually a little smaller. Turn it off only for old devices that cannot read progressive files. On or off | On |
-| Colour detail | JPG can store colour at half the resolution of brightness (called chroma subsampling), which the eye rarely notices in photos. Choose full resolution for red text, thin coloured lines and screenshots, where half resolution smears edges. One of: Automatic, Half resolution (4:2:0, smaller), Full resolution (4:4:4) | Automatic |
-| Extra size search | Turns on MozJPEG's multipass trellis search. Encoding takes longer and the file is typically 1 to 3% smaller at the same quality. On or off | Off |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Background for transparent areas | This format has no transparency, so see-through pixels are filled with this colour. Colour | #ffffff |
-
-### BMP to PNG
-
-Search name: `bmp-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Save a BMP (Windows bitmap) as PNG. Both are lossless, so the picture is identical, but the PNG is far smaller and opens in more places.
-
-- Encoder: the PNG is written on this device by OxiPNG, a lossless optimiser. It tries different ways to pack the same pixels and keeps the smallest, so the picture is exact. PNG packing effort trades time for a few percent.
-- A file the browser can open is converted on this device and is not uploaded. Only a file it cannot open (for example a TIFF or HEIC given to this mode by mistake) is sent to the Devvy backend to be decoded, when the backend is running.
-
-Input:
-
-- Image: one file (image/bmp, image/x-ms-bmp, .bmp). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| PNG packing effort | How hard OxiPNG tries to pack the pixels. The picture is identical at every level. 2 is quick; 4 and above are slow on large images and gain a few percent more. Slider from 1 to 6 | 2 |
-| Colour profile | Only matters for a file with an embedded colour profile other than sRGB, for example a Display P3 photo from a phone or an Adobe RGB photo from a camera. Keep leaves the colour values alone and stores the profile in the result (JPG, PNG and WebP only). Convert to sRGB changes the colours to the standard every screen and program assumes, which is the safe choice for the web. One of: Keep the embedded profile, Convert to sRGB | Keep the embedded profile |
-| Animated input | An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend. One of: Keep every frame, First frame only | Keep every frame |
-
-### GIF to PNG
-
-Search name: `gif-to-png` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Turn a GIF into PNG: every frame as its own file, the first frame only, or one animated PNG that keeps the motion. Use it to pull a still out of a GIF or to move an animation to a format with full colour and smooth transparency.
-
-- Each frame is drawn complete, as it appears on screen, and saved with a transparent background where the GIF has one. Files are numbered, for example name-frame-01.png.
-- Device or backend: Every frame as a PNG file and First frame only run on this device. One animated PNG is written by the Devvy backend, so the GIF is uploaded to it.
-- Backend offline: the animated PNG option stops with a message; the other two options work as normal.
-- Converting does not add colours. Each GIF frame had at most 256 and the PNG shows the same picture.
-- Encoder: the frames are written as plain PNG by the browser. They are not passed through OxiPNG; send them to the Image Compressor if size matters.
-- For frame timings as well, use Animation to frames on the GIF Maker screen.
-
-Input:
-
-- GIF: one file (image/gif, .gif). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Save | An animated PNG (APNG) is one PNG file that holds every frame and plays like a GIF. It needs the backend. One of: Every frame as a PNG file, First frame only, One animated PNG (backend) | Every frame as a PNG file |
-
-### Image to ICO
-
-Search name: `image-to-ico` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Make an ICO file from an image. An ICO holds the same picture at several sizes in one file and is used for website favicons (the small icon in a browser tab) and Windows program icons.
-
-1. Add a square image, ideally 256 px or larger. A simple logo works best.
-2. Turn on the sizes you need. 16, 32 and 48 px cover favicons; add 256 px for Windows.
-3. Download the result and, for a website, save it as favicon.ico.
-
-- An image that is not square is centred on a transparent square, not stretched or cropped.
-- For PNG, JPG and other pixel images each size is scaled from your image, so sizes larger than the image are blurred. Fine detail disappears at 16 px, so check the small sizes.
-- The sizes are stored as PNG inside the ICO, which Windows Vista and later and every browser can read. Some very old software cannot.
-- Encoder: each size is stored as a plain PNG written by the browser. Icon files are a few kilobytes, so the PNG optimiser is not used here.
-- An SVG is drawn separately at each icon size straight from the vector file, so every size is sharp. Other inputs are scaled from the one picture, as described above.
-- This runs on this device for every input except TIFF and HEIC, which the Devvy backend opens and converts. With the backend offline those two formats stop with a message asking you to start it.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| 16 x 16 px | On or off | On |
-| 24 x 24 px | On or off | Off |
-| 32 x 32 px | On or off | On |
-| 48 x 48 px | On or off | On |
-| 64 x 64 px | On or off | Off |
-| 128 x 128 px | On or off | Off |
-| 256 x 256 px | On or off | On |
+Also found by searching for: PNG to JPG (`png-to-jpg`), JPG to PNG (`jpg-to-png`), PNG to WebP (`png-to-webp`), JPG to WebP (`jpg-to-webp`), WebP to PNG (`webp-to-png`), WebP to JPG (`webp-to-jpg`), AVIF to PNG (`avif-to-png`), AVIF to JPG (`avif-to-jpg`), BMP to PNG (`bmp-to-png`), GIF to PNG (`gif-to-png`), Image to ICO (`image-to-ico`).
 
 ## Image Filters
 
-Colour filters, blur, sharpen, edge and stylised effects. Runs on the device and previews as you adjust.
+Looks and colour filters (grayscale, sepia, blur, sharpen, duotone…) and stylised effects (sketch, halftone, pixelate, vignette…). Runs on the device and previews as you adjust.
 
 - PNG, JPG and WebP files are saved in the format they came in. Any other input (GIF, AVIF, BMP, SVG, TIFF, HEIC) is saved as PNG.
 - The filter runs on the full-size image each time a setting changes, so very large photos update with a short delay.
@@ -855,15 +575,26 @@ Colour filters, blur, sharpen, edge and stylised effects. Runs on the device and
 
 Search name: `image-filters` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
-Give a photo a ready-made look such as Vivid, Warm, Noir or Vintage, then fine-tune brightness, contrast, saturation and warmth. Use it for a quick colour treatment without opening the full Photo Editor.
+Give a photo a ready-made look such as Vivid, Warm, Noir or Vintage and fine-tune brightness, contrast, saturation and warmth, or apply one colour or tone filter: grayscale, sepia, invert, blur, sharpen, threshold, hue shift, gamma, colorize, duotone or a colour blindness preview.
 
 1. Add an image.
-2. Pick a Look. Lower Look strength to blend it with the original.
-3. Adjust the four sliders if needed. They are applied on top of the look.
+2. Under Filter, keep "Look and adjust" or pick one filter.
+3. For a look, lower Look strength to blend it with the original and adjust the four sliders on top. For a filter, set its own options.
 4. Download the result.
 
 - Set Look to None to use only the sliders.
 - Warmth shifts colours towards orange (positive) or blue (negative).
+- Grayscale: Remove colour and leave shades of grey. Brightness is weighted the way the eye sees it (green counts most, blue least), so the result looks natural rather than flat. Amounts below 100% keep some of the original colour. The file is still stored as a colour image, so the file size does not drop much.
+- Sepia: Give the image the warm brown tone of an old photograph. Lower the amount for a subtler tint.
+- Invert: Swap every colour for its opposite, like a photographic negative: black becomes white, blue becomes yellow. Useful for turning a dark screenshot light, or for viewing scanned film negatives. Transparency is left as it is unless you turn on Invert transparency too, which makes solid areas see-through and see-through areas solid. A JPG cannot store transparency. If you invert transparency on a JPG the areas that become see-through are saved as black; convert the image to PNG first.
+- Blur: Soften the whole image with a Gaussian blur, the smooth blur that looks like an out-of-focus lens. Use it for backgrounds, or to hide fine detail. The whole picture is blurred. To blur one area only, use Redact on the Crop, Redact, Text and Watermark screen. Blurred text can sometimes be recovered. Use a solid redaction box to hide anything sensitive.
+- Sharpen: Make edges and fine detail crisper. Unsharp mask compares the image with a blurred copy of itself and strengthens the differences, which suits photos. The 3x3 kernel looks only at each pixel's immediate neighbours and gives a harder result that suits screenshots and line art. Sharpening cannot recover detail that was never captured. It makes a slightly soft image look crisper; it does not fix a badly out-of-focus one. High amounts create bright halos along edges and make noise more visible.
+- Threshold (two colours): Reduce the image to two colours: every pixel brighter than a chosen level becomes the light colour and the rest become the dark colour. Use it to clean up scans of text, signatures and line drawings. Pick the level automatically uses Otsu's method, which examines the spread of brightness in the image and chooses the level that best separates the dark group from the light group. It works well when the image has two clear groups, such as ink and paper. Uneven lighting, such as a shadow across a page, cannot be fixed with one level. Part of the page will turn dark. Transparency is kept as it is.
+- Hue shift: Rotate every colour around the colour wheel by the same angle, so reds become greens, greens become blues and so on. Use it to recolour an icon or illustration without redrawing it. Greys, black and white have no hue and do not change. 180° gives the opposite colours without inverting brightness. Brightness can shift slightly for strongly saturated colours, as it does with the CSS hue-rotate filter, which uses the same calculation.
+- Gamma: Brighten or darken the mid-tones while pure black and pure white stay where they are. Use it when a photo looks too dark or washed out overall but brightness would clip the highlights or shadows. 1 leaves the image unchanged.
+- Colorize: Tint the whole image with one colour while keeping its light and shade. Dark areas go towards black, mid-tones take the chosen colour and highlights go towards white. Lower Strength to mix the tint with the original colours. For two colours instead of one, use Duotone.
+- Duotone: Redraw the image using only two colours: one for the shadows and one for the highlights, with a smooth blend between them. This is the bold two-colour look used on posters and album covers. Pick a dark colour for Shadows and a light one for Highlights to keep the picture readable. Swapping them gives a negative. The original colours are discarded; only brightness is used.
+- Colour blindness simulator: Show roughly how the image looks to someone with a colour vision deficiency (colour blindness). Use it to check that charts, maps and interface designs do not rely on colours that some people cannot tell apart. Protanopia and deuteranopia are the two forms of red-green colour blindness and are by far the most common. Tritanopia (blue-yellow) and achromatopsia (no colour at all) are rare. Severity below 100% imitates the milder, more common forms, in which the colours are weakened rather than missing. This is a standard published model (Machado, Oliveira and Fernandes, 2009), not an exact reproduction of any one person's vision. Screens and individuals vary.
 
 Input:
 
@@ -871,23 +602,58 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Filter | One of: Look and adjust, Grayscale, Sepia, Invert, Blur, Sharpen, Threshold (two colours), Hue shift, Gamma, Colorize, Duotone, Colour blindness simulator | Look and adjust |
 | Look | One of: None, Vivid, Warm, Cool, Fade, Noir, Vintage, Dramatic, Matte, Sunset | Vivid |
 | Look strength | Slider from 0 to 100 % | 100 % |
 | Brightness | Slider from -100 to 100 | 0 |
 | Contrast | Slider from -100 to 100 | 0 |
 | Saturation | Slider from -100 to 100 | 0 |
 | Warmth | Slider from -100 to 100 | 0 |
+| Amount | Slider from 0 to 100 % | 100 % |
+| Amount | Slider from 0 to 100 % | 100 % |
+| Invert transparency too | On or off | Off |
+| Radius | How far each pixel is spread. Larger is blurrier. 0 leaves the image unchanged. Slider from 0 to 100 px | 8 px |
+| Method | One of: Unsharp mask, 3x3 kernel | Unsharp mask |
+| Amount | How strongly edges are emphasised. Above about 150% halos and noise start to show. Slider from 0 to 300 % | 100 % |
+| Radius | Width of the edges that are sharpened. 1 to 2 px suits most photos; larger values add local contrast instead of fine detail. Slider from 0.5 to 10 px | 1.5 px |
+| Pick the level automatically | Uses Otsu's method. On or off | Off |
+| Level | Brightness from 0 (black) to 255 (white). Raise it to turn more of the image dark. Slider from 0 to 255 | 128 |
+| Dark colour | Colour | #000000 |
+| Light colour | Colour | #ffffff |
+| Hue | Slider from -180 to 180 ° | 90 ° |
+| Saturation | Slider from -100 to 100 | 0 |
+| Gamma | Above 1 brightens, below 1 darkens. Slider from 0.1 to 4 | 1.6 |
+| Colour | Colour | #2f80ed |
+| Strength | Slider from 0 to 100 % | 100 % |
+| Shadows | Colour | #1b0b6e |
+| Highlights | Colour | #ffd166 |
+| Contrast | Pushes mid-tones towards one of the two colours. 0 gives the smoothest blend. Slider from 0 to 100 % | 20 % |
+| Type | One of: Protanopia (no red cones), Deuteranopia (no green cones), Tritanopia (no blue cones), Achromatopsia (no colour) | Deuteranopia (no green cones) |
+| Severity | Below 100% approximates the milder anomalous forms by blending with normal vision. Slider from 0 to 100 % | 100 % |
 | Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
 
 ### Effects
 
 Search name: `image-effects` · runs on the device, or on the Devvy engine when it is running · updates as you type
 
-Twelve stylised effects with one strength slider: pencil sketch, emboss, edges, neon edges, pixelate, posterize, solarize, halftone, film grain, vignette, soft glow and thermal. Use it to try effects quickly.
+Stylised effects with one strength slider: pencil sketch, emboss, edges, neon edges, pixelate, posterize, solarize, halftone, film grain, vignette, soft glow and thermal. Turn on More settings for the full controls of an effect, such as the halftone dot shape or the vignette colour.
 
-- Most of these effects also have their own mode on this screen with more settings, for example Halftone, Vignette and Photo to sketch.
+1. Add an image.
+2. Pick an effect and set its strength.
+3. For finer control, turn on More settings (sketch, emboss, edges, pixelate, posterize, solarize, halftone, film grain and vignette have it).
+4. Download the result.
+
 - Pixelate and Halftone scale their block and dot size to the image, so the same strength looks similar on small and large pictures.
-- Film grain here always uses the same pattern. Use the Film grain mode to change it.
+- Film grain with one strength always uses the same pattern; More settings lets you change it.
+- Emboss: Turn the image into a raised relief, as if pressed into grey metal or paper and lit from one side. Flat areas become mid-grey and edges become highlights and shadows. Light from sets which side of each edge is bright. Turn Grey relief off to keep a trace of the original colours.
+- Edges: Draw only the outlines in an image: bright lines where brightness changes sharply, black elsewhere. Use it to make line art from a photo or to check where an image has real detail. Turn on Dark lines on white for a result that looks like a drawing. Noisy or textured photos produce many small speckles. Raise Smooth first to remove them. The result is always grey: colour is ignored.
+- Posterize: Reduce the number of shades in the image so smooth gradients become flat bands of colour, like a screen-printed poster. This changes how the picture looks, not how it is stored. To make a PNG smaller by limiting its colours, use the Image Compressor with the palette option.
+- Solarize: Invert only the bright parts of the image and leave the dark parts alone. This imitates a darkroom effect where over-exposed areas flip to dark, giving a surreal, partly negative look.
+- Pixelate: Replace the image with large square blocks, each filled with the average colour of the pixels it covers. Use it for a mosaic look or to make a face or detail unrecognisable. The whole picture is pixelated. To cover one area only, use Redact on the Crop, Redact, Text and Watermark screen. Pixelated text and numbers can sometimes be reconstructed. Use a solid redaction box for anything sensitive. The image keeps its pixel dimensions; only the detail is removed.
+- Halftone: Redraw the image as a pattern of dots whose size follows how dark the picture is, the way newspapers and comics print photographs with one ink. One colour draws ink-coloured dots on the paper colour. Image colours gives each dot the colour of the picture underneath it. Detail smaller than the dot spacing is lost. Use a small spacing for small images. Transparent areas of the original stay transparent.
+- Film grain: Add fine random speckle like the grain of photographic film. It gives digital photos texture and helps hide banding in smooth gradients. The same Pattern number always gives the same grain, so a result can be reproduced. Grain makes JPG and WebP files larger, because noise does not compress well.
+- Vignette: Darken (or tint) the corners and edges so the eye is drawn to the centre of the picture. The effect is centred on the middle of the image and cannot be moved. Choose white as the colour for a faded, light-edged look.
+- Pencil sketch: Turn a photo into something that looks like a pencil drawing: dark lines along edges on white paper. Works best on photos with clear outlines and good contrast. Busy textures such as grass or hair turn into dense scribble. Coloured pencil keeps a tint of the original colours. Raise Darkness if the lines look too faint.
 
 Input:
 
@@ -896,401 +662,37 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Effect | One of: Pencil sketch, Emboss, Edges, Neon edges, Pixelate, Posterize, Solarize, Halftone, Film grain, Vignette, Soft glow, Thermal | Pencil sketch |
+| More settings | The full controls of this effect instead of one strength slider. On or off | Off |
 | Strength | Slider from 0 to 100 % | 50 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Grayscale
-
-Search name: `grayscale-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Remove colour and leave shades of grey. Brightness is weighted the way the eye sees it (green counts most, blue least), so the result looks natural rather than flat.
-
-- Amounts below 100% keep some of the original colour.
-- The file is still stored as a colour image, so the file size does not drop much.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Amount | Slider from 0 to 100 % | 100 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Sepia
-
-Search name: `sepia-filter` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Give the image the warm brown tone of an old photograph. Lower the amount for a subtler tint.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Amount | Slider from 0 to 100 % | 100 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Invert
-
-Search name: `invert-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Swap every colour for its opposite, like a photographic negative: black becomes white, blue becomes yellow. Useful for turning a dark screenshot light, or for viewing scanned film negatives.
-
-- Transparency is left as it is unless you turn on Invert transparency too, which makes solid areas see-through and see-through areas solid.
-- A JPG cannot store transparency. If you invert transparency on a JPG the areas that become see-through are saved as black; convert the image to PNG first.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Invert transparency too | On or off | Off |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Blur
-
-Search name: `blur-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Soften the whole image with a Gaussian blur, the smooth blur that looks like an out-of-focus lens. Use it for backgrounds, or to hide fine detail.
-
-- The whole picture is blurred. To blur one area only, use Redact on the Crop, Redact, Text and Watermark screen.
-- Blurred text can sometimes be recovered. Use a solid redaction box to hide anything sensitive.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Radius | How far each pixel is spread. Larger is blurrier. 0 leaves the image unchanged. Slider from 0 to 100 px | 8 px |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Sharpen
-
-Search name: `sharpen-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Make edges and fine detail crisper. Unsharp mask compares the image with a blurred copy of itself and strengthens the differences, which suits photos. The 3x3 kernel looks only at each pixel's immediate neighbours and gives a harder result that suits screenshots and line art.
-
-- Sharpening cannot recover detail that was never captured. It makes a slightly soft image look crisper; it does not fix a badly out-of-focus one.
-- High amounts create bright halos along edges and make noise more visible.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Method | One of: Unsharp mask, 3x3 kernel | Unsharp mask |
-| Amount | How strongly edges are emphasised. Above about 150% halos and noise start to show. Slider from 0 to 300 % | 100 % |
-| Radius | Width of the edges that are sharpened. 1 to 2 px suits most photos; larger values add local contrast instead of fine detail. Slider from 0.5 to 10 px | 1.5 px |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Emboss
-
-Search name: `emboss-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Turn the image into a raised relief, as if pressed into grey metal or paper and lit from one side. Flat areas become mid-grey and edges become highlights and shadows.
-
-- Light from sets which side of each edge is bright.
-- Turn Grey relief off to keep a trace of the original colours.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Strength | Slider from 10 to 300 % | 100 % |
 | Light from | One of: Top left, Top, Top right, Right, Bottom right, Bottom, Bottom left, Left | Top left |
 | Grey relief | Off keeps a trace of the original colours. On or off | On |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Edge detection
-
-Search name: `edge-detection` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Draw only the outlines in an image: bright lines where brightness changes sharply, black elsewhere. Use it to make line art from a photo or to check where an image has real detail.
-
-- Turn on Dark lines on white for a result that looks like a drawing.
-- Noisy or textured photos produce many small speckles. Raise Smooth first to remove them.
-- The result is always grey: colour is ignored.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Operator | The formula used to find edges. Sobel is a good default. Scharr is more even across directions, Prewitt is slightly softer, and Laplacian gives thin lines and picks up more noise. One of: Sobel, Prewitt, Scharr, Laplacian | Sobel |
 | Strength | Brightness of the lines. Raise it to bring out faint edges. Slider from 10 to 500 % | 100 % |
 | Smooth first | A little blur before detection hides noise and texture. Slider from 0 to 5 px | 0 px |
 | Dark lines on white | On or off | Off |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Posterize
-
-Search name: `posterize-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Reduce the number of shades in the image so smooth gradients become flat bands of colour, like a screen-printed poster.
-
-- This changes how the picture looks, not how it is stored. To make a PNG smaller by limiting its colours, use the Image Compressor with the palette option.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Levels per channel | How many shades of red, green and blue are kept. 2 gives at most 8 colours, 4 gives at most 64. Slider from 2 to 16 | 4 |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Solarize
-
-Search name: `solarize-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Invert only the bright parts of the image and leave the dark parts alone. This imitates a darkroom effect where over-exposed areas flip to dark, giving a surreal, partly negative look.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Threshold | Tones at or above this brightness (0 is black, 255 is white) are inverted. Lower values invert more of the image. Slider from 0 to 255 | 128 |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Threshold
-
-Search name: `threshold-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Reduce the image to two colours: every pixel brighter than a chosen level becomes the light colour and the rest become the dark colour. Use it to clean up scans of text, signatures and line drawings.
-
-- Pick the level automatically uses Otsu's method, which examines the spread of brightness in the image and chooses the level that best separates the dark group from the light group. It works well when the image has two clear groups, such as ink and paper.
-- Uneven lighting, such as a shadow across a page, cannot be fixed with one level. Part of the page will turn dark.
-- Transparency is kept as it is.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Pick the level automatically | Uses Otsu's method. On or off | Off |
-| Level | Brightness from 0 (black) to 255 (white). Raise it to turn more of the image dark. Slider from 0 to 255 | 128 |
-| Dark colour | Colour | #000000 |
-| Light colour | Colour | #ffffff |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Pixelate
-
-Search name: `image-pixelate` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Replace the image with large square blocks, each filled with the average colour of the pixels it covers. Use it for a mosaic look or to make a face or detail unrecognisable.
-
-- The whole picture is pixelated. To cover one area only, use Redact on the Crop, Redact, Text and Watermark screen.
-- Pixelated text and numbers can sometimes be reconstructed. Use a solid redaction box for anything sensitive.
-- The image keeps its pixel dimensions; only the detail is removed.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Block size | Slider from 2 to 200 px | 12 px |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Hue shift
-
-Search name: `hue-shift` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Rotate every colour around the colour wheel by the same angle, so reds become greens, greens become blues and so on. Use it to recolour an icon or illustration without redrawing it.
-
-- Greys, black and white have no hue and do not change.
-- 180° gives the opposite colours without inverting brightness.
-- Brightness can shift slightly for strongly saturated colours, as it does with the CSS hue-rotate filter, which uses the same calculation.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Hue | Slider from -180 to 180 ° | 90 ° |
-| Saturation | Slider from -100 to 100 | 0 |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Gamma
-
-Search name: `gamma-correction` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Brighten or darken the mid-tones while pure black and pure white stay where they are. Use it when a photo looks too dark or washed out overall but brightness would clip the highlights or shadows.
-
-Example:
-
-```
-in:  Gamma 1.6
-out: A mid-grey of 128 becomes about 166. Black (0) and white (255) are unchanged.
-```
-
-- 1 leaves the image unchanged.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Gamma | Above 1 brightens, below 1 darkens. Slider from 0.1 to 4 | 1.6 |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Colorize
-
-Search name: `colorize-image` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Tint the whole image with one colour while keeping its light and shade. Dark areas go towards black, mid-tones take the chosen colour and highlights go towards white.
-
-- Lower Strength to mix the tint with the original colours.
-- For two colours instead of one, use Duotone.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Colour | Colour | #2f80ed |
-| Strength | Slider from 0 to 100 % | 100 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Duotone
-
-Search name: `duotone-generator` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Redraw the image using only two colours: one for the shadows and one for the highlights, with a smooth blend between them. This is the bold two-colour look used on posters and album covers.
-
-- Pick a dark colour for Shadows and a light one for Highlights to keep the picture readable. Swapping them gives a negative.
-- The original colours are discarded; only brightness is used.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Shadows | Colour | #1b0b6e |
-| Highlights | Colour | #ffd166 |
-| Contrast | Pushes mid-tones towards one of the two colours. 0 gives the smoothest blend. Slider from 0 to 100 % | 20 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Halftone
-
-Search name: `halftone-generator` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Redraw the image as a pattern of dots whose size follows how dark the picture is, the way newspapers and comics print photographs with one ink.
-
-- One colour draws ink-coloured dots on the paper colour. Image colours gives each dot the colour of the picture underneath it.
-- Detail smaller than the dot spacing is lost. Use a small spacing for small images.
-- Transparent areas of the original stay transparent.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Dot spacing | Distance between dot centres. Larger spacing gives bigger, coarser dots. Slider from 3 to 60 px | 10 px |
 | Screen angle | Rotation of the grid of dots. 45° is the usual choice in print because the pattern is least noticeable. Slider from 0 to 90 ° | 45 ° |
 | Shape | One of: Dots, Squares, Lines | Dots |
 | Ink | One of: One colour, Image colours | One colour |
 | Ink colour | Colour | #111111 |
 | Paper colour | Colour | #ffffff |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Film grain
-
-Search name: `film-grain` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Add fine random speckle like the grain of photographic film. It gives digital photos texture and helps hide banding in smooth gradients.
-
-- The same Pattern number always gives the same grain, so a result can be reproduced.
-- Grain makes JPG and WebP files larger, because noise does not compress well.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Amount | Slider from 0 to 100 % | 25 % |
 | Coloured grain | On or off | Off |
 | Pattern | Change the number for a different grain pattern. Number, from 1 | 1 |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Vignette
-
-Search name: `vignette-effect` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Darken (or tint) the corners and edges so the eye is drawn to the centre of the picture.
-
-- The effect is centred on the middle of the image and cannot be moved.
-- Choose white as the colour for a faded, light-edged look.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Strength | Slider from 0 to 100 % | 60 % |
 | Clear centre | How far from the centre the image stays untouched, as a share of the distance to the corners. Slider from 0 to 100 % | 35 % |
 | Softness | Width of the fade from clear to full strength. Low values give a hard-edged oval. Slider from 1 to 100 % | 65 % |
 | Colour | Colour | #000000 |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
-
-### Photo to sketch
-
-Search name: `photo-to-sketch` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Turn a photo into something that looks like a pencil drawing: dark lines along edges on white paper.
-
-- Works best on photos with clear outlines and good contrast. Busy textures such as grass or hair turn into dense scribble.
-- Coloured pencil keeps a tint of the original colours.
-- Raise Darkness if the lines look too faint.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Line weight | Low values give thin outlines only. High values add broad shading. Slider from 1 to 40 px | 8 px |
 | Darkness | Slider from 50 to 400 % | 150 % |
 | Coloured pencil | On or off | Off |
 | Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
 
-### Colour blindness simulator
-
-Search name: `image-color-blindness` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Show roughly how the image looks to someone with a colour vision deficiency (colour blindness). Use it to check that charts, maps and interface designs do not rely on colours that some people cannot tell apart.
-
-- Protanopia and deuteranopia are the two forms of red-green colour blindness and are by far the most common. Tritanopia (blue-yellow) and achromatopsia (no colour at all) are rare.
-- Severity below 100% imitates the milder, more common forms, in which the colours are weakened rather than missing.
-- This is a standard published model (Machado, Oliveira and Fernandes, 2009), not an exact reproduction of any one person's vision. Screens and individuals vary.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Type | One of: Protanopia (no red cones), Deuteranopia (no green cones), Tritanopia (no blue cones), Achromatopsia (no colour) | Deuteranopia (no green cones) |
-| Severity | Below 100% approximates the milder anomalous forms by blending with normal vision. Slider from 0 to 100 % | 100 % |
-| Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
+Also found by searching for: Grayscale (`grayscale-image`), Sepia (`sepia-filter`), Invert (`invert-image`), Blur (`blur-image`), Sharpen (`sharpen-image`), Threshold (`threshold-image`), Hue shift (`hue-shift`), Gamma (`gamma-correction`), Colorize (`colorize-image`), Duotone (`duotone-generator`), Colour blindness simulator (`image-color-blindness`), Emboss (`emboss-image`), Edge detection (`edge-detection`), Posterize (`posterize-image`), Solarize (`solarize-image`), Pixelate (`image-pixelate`), Halftone (`halftone-generator`), Film grain (`film-grain`), Vignette (`vignette-effect`), Photo to sketch (`photo-to-sketch`).
 
 ## Mockups and Frames
 
@@ -1758,22 +1160,6 @@ Input:
 |---|---|---|
 | Print resolution | Dots per inch: how many pixels are printed along each inch of paper. 300 is the usual standard for photos and documents; 150 is enough for posters viewed from a distance. Number, from 1 (dpi) | 300 dpi |
 
-### Metadata
-
-Search name: `image-metadata` · runs on the device · updates as you type
-
-Read the hidden information stored inside a photo: camera and lens, exposure settings, date taken, GPS location, caption and copyright. Use it to check what a photo reveals before you share it.
-
-- EXIF is the block a camera or phone writes (settings, date, location). IPTC holds caption, credit and copyright fields used by publishers. XMP is a newer format that editing software uses for the same kinds of information.
-- If the photo records where it was taken, a Location row with the coordinates appears at the top.
-- This mode only reads. To remove the data, use Remove metadata on the Caption and Metadata screen.
-- Screenshots, images saved from messaging apps and most downloaded pictures have little or no metadata, because it was never written or has already been removed.
-- Long values are cut at 400 characters and binary blocks are shown as a byte count. Dates are shown in this device's time zone.
-
-Input:
-
-- Image: one file (image/*, .heic, .heif, .tif, .tiff, .svg, .avif, .jxl). Drop, browse or paste.
-
 ### Viewer
 
 Search name: `image-viewer` · runs on the device, or on the Devvy engine when it is running · updates as you type
@@ -1814,25 +1200,3 @@ Make a plain screenshot presentable for a post, slide or README. It places the s
 - Everything is drawn on this device. TIFF and HEIC files are the exception: they are sent to the Devvy backend to be decoded, and cannot be opened while it is offline.
 
 Also found by searching for: Screenshot studio (`screenshot-studio`).
-
-## Webcam Photo
-
-Take photos with the camera of this device and download them. The video never leaves the device.
-
-Take still photos with the camera of this device and save them as files. Use it for a quick profile photo, a picture of a document or object, or to test that a camera works.
-
-1. Press Start camera and allow camera access when the browser or system asks.
-2. If there is more than one camera, pick one under Camera.
-3. Press Take photo. Set the timer to 3 or 10 seconds first if you need time to get into position.
-4. Click a photo in the list to view it, then download or copy it.
-
-- Photos are kept only in memory. They are lost when you close this tool, so download the ones you want.
-- With Mirror like a selfie on, the preview and the saved photo are both flipped, like a mirror. Turn it off when photographing text or anything that must read the right way round.
-- The camera is asked for up to 1920 x 1080 px. The actual size depends on the camera and is shown above the preview.
-- JPG gives smaller files; PNG is lossless and larger.
-- Only pictures are captured: no video is recorded and the microphone is not used. To record video, use the Recorders screen under Audio & Video.
-- The camera is released when you press Stop camera or close the tool.
-- If access was blocked, allow the camera for this app in the browser or system privacy settings and press Try again. If the camera is busy, close other apps that use it.
-- Nothing is uploaded. The video and the photos stay on this device.
-
-Also found by searching for: Webcam photo (`webcam-photo`).

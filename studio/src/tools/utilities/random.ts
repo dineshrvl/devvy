@@ -12,63 +12,6 @@ export function randomInts(min: number, max: number, count: number, unique: bool
   return [...seen];
 }
 
-export interface DiceTerm { sign: 1 | -1; count: number; sides: number; keep?: { high: boolean; n: number } }
-/** "2d6+1d4-1", "4d6kh3", "d20", "d%". A term with sides 0 is a constant. */
-export function parseDice(src: string): DiceTerm[] {
-  const s = String(src ?? '').toLowerCase().replace(/\s+/g, '');
-  if (!s) throw new Idle('Enter dice such as 2d6+3');
-  const terms: DiceTerm[] = [];
-  const re = /([+-]?)(?:(\d*)d(\d+|%)(?:(kh|kl|k|dl|dh)(\d+))?|(\d+))/gy;
-  let pos = 0, m: RegExpExecArray | null;
-  while (pos < s.length && (m = re.exec(s))) {
-    if (m[0] === '' || (pos > 0 && !m[1])) break;
-    pos = re.lastIndex;
-    const sign = m[1] === '-' ? -1 : 1;
-    if (m[6] !== undefined) { terms.push({ sign, count: Number(m[6]), sides: 0 }); continue; }
-    const count = m[2] ? Number(m[2]) : 1, sides = m[3] === '%' ? 100 : Number(m[3]);
-    if (count < 1 || count > 1000) throw new Error('Roll between 1 and 1000 dice at a time.');
-    if (sides < 2 || sides > 1000000) throw new Error('A die needs between 2 and 1,000,000 sides.');
-    let keep: DiceTerm['keep'];
-    if (m[4]) {
-      const n = Number(m[5]);
-      if (n < 1 || n >= count) throw new Error(`"${m[0]}" keeps or drops ${n} dice, which does not fit ${count} dice.`);
-      keep = m[4] === 'kh' || m[4] === 'k' ? { high: true, n } : m[4] === 'kl' ? { high: false, n } : m[4] === 'dl' ? { high: true, n: count - n } : { high: false, n: count - n };
-    }
-    terms.push({ sign, count, sides, keep });
-  }
-  if (pos !== s.length || !terms.length) throw new Error(`"${src}" is not dice notation. Examples: d20, 2d6+3, 4d6kh3 (keep the highest 3), d%.`);
-  return terms;
-}
-export function rollDice(terms: DiceTerm[], rng: (sides: number) => number = (n) => 1 + randomBelow(n)) {
-  let total = 0;
-  const detail: string[] = [], dice: number[] = [];
-  for (const t of terms) {
-    if (t.sides === 0) { total += t.sign * t.count; detail.push(`${t.sign < 0 ? '-' : '+'} ${t.count}`); continue; }
-    const rolls = Array.from({ length: t.count }, () => rng(t.sides));
-    dice.push(...rolls);
-    let kept = rolls.map(() => true);
-    if (t.keep) {
-      const order = rolls.map((v, i) => ({ v, i })).sort((a, b) => (t.keep!.high ? b.v - a.v : a.v - b.v));
-      kept = rolls.map(() => false);
-      for (const o of order.slice(0, t.keep.n)) kept[o.i] = true;
-    }
-    const sum = rolls.reduce((a, v, i) => a + (kept[i] ? v : 0), 0);
-    total += t.sign * sum;
-    detail.push(`${t.sign < 0 ? '-' : '+'} [${rolls.map((v, i) => (kept[i] ? String(v) : `(${v})`)).join(', ')}]`);
-  }
-  return { total, detail: detail.join(' ').replace(/^\+ /, ''), dice };
-}
-export function diceRange(terms: DiceTerm[]) {
-  let min = 0, max = 0, mean = 0;
-  for (const t of terms) {
-    if (t.sides === 0) { min += t.sign * t.count; max += t.sign * t.count; mean += t.sign * t.count; continue; }
-    const n = t.keep?.n ?? t.count, lo = n, hi = n * t.sides;
-    min += t.sign > 0 ? lo : -hi; max += t.sign > 0 ? hi : -lo;
-    mean += t.keep ? NaN : (t.sign * t.count * (t.sides + 1)) / 2;
-  }
-  return { min, max, mean };
-}
-
 export function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   s /= 100; l /= 100;
   const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
@@ -84,18 +27,6 @@ export function rgbToHsl(r: number, g: number, b: number): [number, number, numb
   return [Math.round(h * 60) % 360, Math.round(s * 100), Math.round(l * 100)];
 }
 export const toHex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-
-const between = (lo: number, hi: number) => lo + randomBelow(hi - lo + 1);
-function randomRgb(kind: string): [number, number, number] {
-  switch (kind) {
-    case 'pastel': return hslToRgb(randomBelow(360), between(45, 80), between(78, 90));
-    case 'vivid': return hslToRgb(randomBelow(360), between(80, 100), between(45, 58));
-    case 'dark': return hslToRgb(randomBelow(360), between(30, 80), between(12, 28));
-    case 'light': return hslToRgb(randomBelow(360), between(20, 70), between(88, 96));
-    case 'grey': { const v = randomBelow(256); return [v, v, v]; }
-    default: return [randomBelow(256), randomBelow(256), randomBelow(256)];
-  }
-}
 
 const LOCALES: Record<string, () => Promise<{ faker: any }>> = {
   en: () => import('@faker-js/faker/locale/en'), en_GB: () => import('@faker-js/faker/locale/en_GB'), en_IN: () => import('@faker-js/faker/locale/en_IN'),

@@ -43,6 +43,19 @@ object Fixture {
 }
 
 class CatalogTest {
+    @Test fun `keeps unlisted entries out of the tree and search, but can still open them`() {
+        val c = Catalog.parse("""
+            {"format":"devvy-jetbrains-catalog","version":1,"categories":[],"entries":[
+              {"slug":"pdf-convert","name":"PDF Convert","tool":"pdf-convert","toolName":"PDF Convert","category":"pdf","description":"Convert PDF"},
+              {"slug":"ocr-languages","name":"OCR languages","tool":"ocr-languages","toolName":"OCR languages","category":"pdf","description":"OCR language packs","unlisted":true}
+            ]}
+        """.trimIndent())
+        assertEquals(listOf("pdf-convert"), c.screens.map { it.slug })
+        assertTrue(ToolSearch(c).search("ocr languages").none { it.entry.slug == "ocr-languages" })
+        assertNotNull(c.entry("ocr-languages"))
+        assertFalse(c.entry("pdf-convert")!!.unlisted)
+    }
+
     @Test fun `parses the export and leaves out Settings pages`() {
         val c = Fixture.catalog()
         assertEquals(8, c.entries.size)

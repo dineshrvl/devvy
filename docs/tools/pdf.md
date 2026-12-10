@@ -1,6 +1,6 @@
 # PDF
 
-11 screens, 90 tools. [Back to the index](README.md)
+11 screens, 91 tools. [Back to the index](README.md)
 
 - [Document Scanner](#document-scanner)
 - [Fill PDF Form](#fill-pdf-form)
@@ -81,7 +81,7 @@ Also found by searching for: OCR language packs (`ocr-language-packs`).
 
 ## PDF Convert
 
-Turn PDF pages into images or HTML, and turn images, Word and PowerPoint files into PDF.
+Turn PDF pages into images, HTML or plain text (with OCR for scanned pages), and turn images, HTML and web pages into PDF. Word and PowerPoint to PDF are in Word Convert and PowerPoint Convert.
 
 ### PDF to images
 
@@ -105,71 +105,6 @@ Input:
 | Resolution | 72 DPI is actual size on screen. 150 suits sharing, 300 suits print. Number, from 18 to 1200 (DPI) | 150 DPI |
 | Quality | Lower gives smaller files with more visible smudging around text and edges. Slider from 10 to 100 % | 90 % |
 | Transparent background | Leaves the parts of the page that nothing is drawn on clear instead of white. On or off | Off |
-| Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
-
-### PDF to PNG
-
-Search name: `pdf-to-png` · runs on the device · updates as you type
-
-Renders each page as a PNG picture. PNG is lossless, so text and line art stay crisp; choose it for screenshots of documents, diagrams and anything you will edit further.
-
-- DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.
-- PNG files of scanned or photo-heavy pages are large. Use PDF to JPG for those.
-- Transparent background leaves the parts of the page that nothing is drawn on clear instead of white.
-- A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.
-- Each picture is named after the PDF with the page number added, for example report-page-03.
-
-Input:
-
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Resolution | 72 DPI is actual size on screen. 150 suits sharing, 300 suits print. Number, from 18 to 1200 (DPI) | 150 DPI |
-| Transparent background | Leaves the parts of the page that nothing is drawn on clear instead of white. On or off | Off |
-| Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
-
-### PDF to JPG
-
-Search name: `pdf-to-jpg` · runs on the device · updates as you type
-
-Renders each page as a JPEG picture. JPEG files are small and open everywhere; choose it for scans, photos and sharing.
-
-- DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.
-- JPEG is lossy: at low quality, small text shows smudges around the letters. It has no transparency, so pages always get a white background.
-- A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.
-- Each picture is named after the PDF with the page number added, for example report-page-03.
-
-Input:
-
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Resolution | 72 DPI is actual size on screen. 150 suits sharing, 300 suits print. Number, from 18 to 1200 (DPI) | 150 DPI |
-| Quality | Lower gives smaller files with more visible smudging around text and edges. Slider from 10 to 100 % | 90 % |
-| Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
-
-### PDF to WebP
-
-Search name: `pdf-to-webp` · runs on the device · updates as you type
-
-Renders each page as a WebP picture. WebP gives smaller files than JPEG at similar quality and suits web pages.
-
-- DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.
-- WebP opens in every current browser but is not accepted by some older apps and upload forms. Use PDF to JPG or PDF to PNG for those.
-- Pages always get a white background.
-- A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.
-- Each picture is named after the PDF with the page number added, for example report-page-03.
-
-Input:
-
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Resolution | 72 DPI is actual size on screen. 150 suits sharing, 300 suits print. Number, from 18 to 1200 (DPI) | 150 DPI |
-| Quality | Lower gives smaller files with more visible smudging around text and edges. Slider from 10 to 100 % | 90 % |
 | Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
 
 ### Images to PDF
@@ -225,57 +160,74 @@ Input:
 | Include pictures | On or off | On |
 | Pages | Leave empty for every page, or list pages such as 1-3, 7, 10-. Text. Accepts {{variables}}. |  |
 
-### Word to PDF
+### HTML to PDF
 
-Search name: `docx-to-pdf` · runs on the device, or on the Devvy engine when it is running · updates as you type
+Search name: `html-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
 
-Converts a Word document (.docx) to PDF. The best method available is chosen for you, and the Notes tab says which one was used.
+Turns an HTML document into a PDF file. With the Devvy backend running, a real browser engine prints it, giving the same result as "Save as PDF" in Chrome. Without the backend, the page is drawn on this device and each PDF page is a picture.
 
-1. Add the .docx file and press Run with Convert with left on Best available.
-2. Read "Converted with" in the Notes tab.
-3. If you got page images and need selectable text, start the Devvy backend and run again, or set On this device, make to Selectable text.
+1. Paste the HTML or choose an HTML file.
+2. Set the page size, orientation and margins, or let the document's own @page CSS decide.
+3. If the HTML refers to images, fonts or stylesheets by relative paths, set Base URL to the address they should be loaded from.
+4. Press Run and download the PDF. The Details tab says which engine made it.
 
-- LibreOffice on the backend (tried first when it is installed there): the layout is closest to Word and text is selectable. The file is uploaded to the backend.
-- Browser engine on the backend: the document is laid out on this device with its fonts, tables, pictures, headers and footers, then printed to PDF by the backend. Text is selectable and every script (for example Arabic, Hindi or Chinese) is kept. Page breaks can differ from Word, and fonts that are not installed are substituted.
-- This device, page images: the same on-device layout, saved as one picture per page. Every script is kept, but text cannot be selected or searched, the file is larger, and long documents take a while.
-- This device, selectable text: the text is laid out again with a built-in font on the page size and margin you set. Text is selectable and the file is small, but columns, headers, footers and the original fonts are not kept, and characters outside the built-in fonts are replaced with "?".
-- When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available still produces a PDF on this device, as page images or re-flowed text according to On this device, make; choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine; choosing LibreOffice stops and says it is not installed there. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and this device otherwise; choosing Browser engine stops and says so. Whenever Best available did not use its first choice, "Why this method" in the Notes tab gives the reason.
-- Only .docx files are accepted. Save an older .doc file as .docx first.
-
-Input:
-
-- Word document (.docx): one file (.docx, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert with | Best available tries LibreOffice when it is installed, then the browser engine (real text, all scripts), then page images made on this device. One of: Best available, Browser engine (needs the Devvy backend), This device only, LibreOffice on the Devvy backend, if installed | Best available |
-| On this device, make | Used only when neither LibreOffice nor the browser engine is available. One of: Page images that look like the document (any script), Selectable text, re-flowed (Latin scripts) | Page images that look like the document (any script) |
-| Page size | One of: A3, A4, A5, A6, B5, Letter, Legal, Tabloid, Executive | A4 |
-| Margin | Number, from 5 to 60 (mm) | 20 mm |
-| Font | One of: Helvetica (sans serif), Times (serif) | Helvetica (sans serif) |
-
-### PowerPoint to PDF
-
-Search name: `pptx-to-pdf` · runs on the device, or on the Devvy engine when it is running · updates as you type
-
-Converts a PowerPoint presentation to PDF, one slide per page at the slide size of the deck.
-
-1. Add the presentation and press Run with Convert with left on Best available.
-2. Read "Converted with" in the Notes tab to see which method produced the PDF.
-
-- LibreOffice on the backend (tried first when it is installed there): closest to PowerPoint, with selectable text. It is the only method that reads older .ppt and OpenDocument .odp files. The file is uploaded to the backend.
-- Browser engine on the backend: the slides are drawn on this device from their shapes, text, pictures, tables and charts, then printed to PDF by the backend. Text is selectable.
-- This device only: the same drawing, saved as one picture per slide. Text cannot be selected and the file is larger.
-- In both on-device drawings, animations and transitions are dropped, SmartArt and effects may look different, and fonts missing on this machine are substituted.
-- When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available falls back to page images made on this device for .pptx files, and choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and page images made on this device otherwise. "Why this method" in the Notes tab gives the reason. .ppt and .odp files cannot be converted without LibreOffice on the backend; the message says whether the backend is offline or LibreOffice is missing.
+- When the backend is available, the HTML is sent to your Devvy backend to be printed. It goes nowhere else. Without the backend nothing leaves this device.
+- On-device rendering produces images of the page: text cannot be selected or searched, links do not work, pages are cut at fixed heights (which can split a line of text), and the file is larger.
+- Page numbers, header text, @page rules and scripts need the browser engine. The Details tab lists any that were not applied.
+- On-device rendering removes scripts and refuses very long documents at high sharpness. Choose Draft or split the HTML.
+- Images and fonts on other sites must be reachable from wherever the rendering happens, and on-device they must also allow cross-origin use, or they are left out.
 
 Input:
 
-- Presentation (.pptx): one file (.pptx, .ppt, .odp, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+- HTML: text (html). Type, paste, drop a file or open one.
+- Or an HTML file: one file (.html, .htm, .xhtml, text/html). Drop, browse or paste.
 
 | Option | What it does | Default |
 |---|---|---|
-| Convert with | Best available tries LibreOffice when it is installed, then the browser engine (real text, all scripts), then page images made on this device. Slides are drawn from the file's shapes, text, pictures, tables and charts; animations, SmartArt effects and fonts missing on this machine may look different. One of: Best available, Browser engine (needs the Devvy backend), This device only, LibreOffice on the Devvy backend, if installed | Best available |
+| Page size | One of: A4, US Letter, US Legal, Tabloid, A3, A5 | A4 |
+| Landscape | On or off | Off |
+| Margins | Number, from 0 to 50 (mm) | 15 mm |
+| Use the document's own @page rules | Page size and margins come from the CSS in the document. Browser engine only. On or off | Off |
+| Run scripts | Lets JavaScript in the document run before printing, for charts and pages that build themselves. Browser engine only; on-device rendering always removes scripts. On or off | Off |
+| Page numbers | Printed in the bottom margin, so margins must be at least 8 mm. Browser engine only. One of: None, Bottom centre: 1 / 3, Bottom right: 1 / 3, Bottom centre: Page 1 of 3 | None |
+| Header text | Browser engine only. Text. Accepts {{variables}}. |  |
+| Base URL | Where relative links to images, fonts and stylesheets should be loaded from. Text. Accepts {{variables}}. |  |
+| Sharpness (on-device only) | Higher is crisper but makes a larger file and takes longer. Has no effect with the browser engine. One of: Draft, Normal, High | Normal |
+| File name | Text. Accepts {{variables}}. | document.pdf |
+
+### PDF to text
+
+Search name: `pdf-to-text` · runs on the device, or on the Devvy engine when it is running · press Run
+
+Copies the text out of a PDF into plain text you can edit, search or paste elsewhere. Pages that are only pictures, such as scans, are read with OCR (optical character recognition: software that recognises letters in an image).
+
+1. Drop or choose a PDF.
+2. To read only part of it, list the pages, for example 1-3, 5, 8- (8- means page 8 to the end).
+3. For a scan in another language, enter its OCR language code.
+4. Press Run. The Pages tab shows, page by page, whether the text came from the PDF itself or from OCR.
+
+- Text stored in the PDF is read on this device. Only pages that need OCR leave it: each is drawn as a picture and sent to the Devvy backend, which runs the Tesseract OCR engine. Set "Text recognition (OCR)" to off to keep every page on this device.
+- Without the backend, or without Tesseract installed on it, scanned pages are skipped and listed under "Pages with no text". If no page has text, the tool reports an error.
+- OCR makes mistakes, most often in names, numbers, small print and handwriting. Check anything important against the original.
+- Text comes out in the order it is stored in the file. Columns, tables, headers and footers can be mixed together or out of order.
+- A page counts as having text when it holds at least three letters or digits. A scan with an invisible text layer added by a scanner is read from that layer; choose "Every page" to ignore it and run OCR instead.
+- DPI means dots per inch: how finely each page is drawn before OCR. Higher values help with small print and take longer.
+- A password-protected PDF needs its password. Only the "open" password is asked for.
+
+Input:
+
+- File: one file (application/pdf, .pdf). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Pages | Text. Accepts {{variables}}. |  |
+| Text recognition (OCR) | When to read a page as a picture instead of using the text stored in the PDF. Needs the Devvy backend. One of: Pages without text, Every page (ignore the text layer), Off | Pages without text |
+| OCR language | Tesseract language codes, joined with + for mixed text (eng+deu). The error message lists the languages installed on the backend. Text. Accepts {{variables}}. | eng |
+| OCR resolution | One of: 200 DPI (faster), 300 DPI (recommended), 400 DPI (small print) | 300 DPI (recommended) |
+| Mark where each page starts | Adds a line such as "--- Page 3 ---" before each page, with "(OCR)" when the page was read by text recognition. On or off | On |
+| Password | Text. Accepts {{variables}}. |  |
+
+Also found by searching for: PDF to PNG (`pdf-to-png`), PDF to JPG (`pdf-to-jpg`), PDF to WebP (`pdf-to-webp`).
 
 ## PDF Form Data
 
@@ -364,55 +316,35 @@ Look inside a PDF: properties, pages, fonts, images, attachments, structure, siz
 
 Search name: `pdf-inspector` · runs on the device · updates as you type
 
-Shows the basic facts about a PDF: page count, version, title, author, the software that made it, dates, page size, and whether it has form fields, bookmarks or attachments. Fill in any of the New boxes to get a copy with those properties changed.
+Shows the basic facts about a PDF: page count, version, title, author, the software that made it, dates, the size of every page, and whether it has form fields, bookmarks or attachments, and can count its words. Fill in any of the New boxes to get a copy with those properties changed. Add several PDFs to count the pages in all of them.
 
-1. Add a PDF to read its properties.
-2. To change the title, author, subject or keywords, type the new value. Boxes left empty keep the current value.
-3. Download the copy from the Updated PDF tab. Its name ends in -edited.
+1. Add a PDF to read its properties. The Pages tab lists the size of every page.
+2. Turn on Count words for the word and character count per page, the reading time and the text.
+3. To change the title, author, subject or keywords, type the new value. Boxes left empty keep the current value. Download the copy from the Updated PDF tab; its name ends in -edited.
+4. Add several PDFs to get a page count per file and in total.
 
-- For a password-protected PDF the title, author and other document information stay hidden, and nothing can be changed until it is unlocked.
+- For a password-protected PDF the title, author and other document information stay hidden, and nothing can be changed until it is unlocked. Pages are still counted.
 - A property cannot be emptied here, only replaced. To clear them all, use Remove metadata in PDF Security and Size.
 - "Tagged for accessibility" means the file carries the structure information screen readers use. "Fast web view" means the file is arranged so that a browser can show the first page before the whole file has arrived.
 - Dates are shown in UTC.
+- Version: it can be written in two places, the file header and the document catalog; the higher of the two applies. This is the version the file declares, not a check that it uses only features of that version. A compressed cross-reference (the index of objects in the file) can only be read by software that supports PDF 1.5 or later.
+- Page sizes are of the page as a reader shows it, after any cropping and with rotation applied, in points (1/72 of an inch), millimetres and inches. A paper name is given when the page is within 2 points of a standard size (A3 to A6, B5, Letter, Legal, Tabloid, Executive); anything else is Custom.
+- Page count of several files: a file that cannot be read is listed as "Could not be read" and left out of the total. The per-file table downloads as CSV.
+- Word count: only real text is counted. A scanned page is a picture of text and counts as zero; run PDF OCR on it first. A word is a run of letters or digits; hyphenated words and words with an apostrophe count as one. Headers, footers and page numbers are counted.
 
 Input:
 
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
+- PDF: one or more files (.pdf, application/pdf). Drop, browse or paste.
 
 | Option | What it does | Default |
 |---|---|---|
+| Show | Everything, or one part on its own (to save it or chain it in a workflow). One of: Everything, Page count, Page sizes, Version, Word count | Everything |
+| Count words | Adds a word and character count per page, the reading time and the text itself. Reading all the text takes a moment on a long PDF. On or off | Off |
+| Reading speed | Used for the reading time. Around 230 is typical for an adult reading silently. Number, from 50 to 1000 (words/min) | 230 words/min |
 | New title | Fill any of these boxes to get a copy of the PDF with the new values. Text. Accepts {{variables}}. |  |
 | New author | Text. Accepts {{variables}}. |  |
 | New subject | Text. Accepts {{variables}}. |  |
 | New keywords | Text. Accepts {{variables}}. |  |
-
-### Page count
-
-Search name: `pdf-page-counter` · runs on the device · updates as you type
-
-Counts the pages in one PDF or in many at once, with a total and a table per file.
-
-- Password-protected files are counted too.
-- A file that cannot be read is listed as "Could not be read" and left out of the total.
-- The per-file table downloads as CSV, a plain table file that any spreadsheet app opens.
-
-Input:
-
-- PDFs: one or more files (.pdf, application/pdf). Drop, browse or paste.
-
-### Page sizes
-
-Search name: `pdf-page-dimensions` · runs on the device · updates as you type
-
-Lists the size of every page in points, millimetres and inches, with the nearest standard paper size, the orientation and the rotation. Use it to find odd-sized or sideways pages before printing.
-
-- A point (pt) is 1/72 of an inch, the unit PDF files use.
-- Sizes are of the page as a reader shows it: after any cropping and with rotation applied.
-- A paper name is given when the page is within 2 points of a standard size (A3 to A6, B5, Letter, Legal, Tabloid, Executive). Anything else is Custom.
-
-Input:
-
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
 
 ### Fonts
 
@@ -487,20 +419,6 @@ Input:
 |---|---|---|
 | Tree depth | How many levels of nested objects the object tree opens up. Deeper is more complete and much longer. Slider from 1 to 8 levels | 4 levels |
 
-### Version
-
-Search name: `pdf-version` · runs on the device · updates as you type
-
-Shows which version of the PDF format a file says it uses and which Acrobat release first supported it. Use it when a system accepts only certain versions, for example "PDF 1.4 or lower".
-
-- The version can be written in two places, the file header and the document catalog. The higher of the two applies.
-- This is the version the file declares. It is not a check that the file uses only features of that version.
-- "Cross-reference" is the index of objects in the file. A compressed one can only be read by software that supports PDF 1.5 or later.
-
-Input:
-
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
-
 ### Size breakdown
 
 Search name: `pdf-size-analyzer` · runs on the device · updates as you type
@@ -516,25 +434,6 @@ Breaks the file size down into images, fonts, page content, attachments and othe
 Input:
 
 - PDF: one file (.pdf, application/pdf). Drop, browse or paste.
-
-### Word count
-
-Search name: `pdf-word-counter` · runs on the device · updates as you type
-
-Counts the words and characters in the text of a PDF, in total and per page, estimates the reading time and gives you the text itself.
-
-- Only real text is counted. A scanned page is a picture of text and counts as zero; run PDF OCR on it first.
-- A word is a run of letters or digits. Hyphenated words and words with an apostrophe count as one.
-- Reading time is the word count divided by the reading speed you set.
-- Headers, footers and page numbers are part of the text and are counted.
-
-Input:
-
-- PDF: one file (.pdf, application/pdf). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Reading speed | Used for the reading time. Around 230 is typical for an adult reading silently. Number, from 50 to 1000 (words/min) | 230 words/min |
 
 ### Colour spaces
 
@@ -581,6 +480,8 @@ Input:
 | Ignore colour differences up to | Raise this when the two files were exported by different apps and edges are smoothed slightly differently. Slider from 0 to 50 % | 10 % |
 | Ignore spacing differences in text | Treats any run of spaces as one space and skips empty lines, so text that was only re-spaced is not reported. On or off | On |
 | Unchanged lines to show around changes | Number, from 0 to 20 | 2 |
+
+Also found by searching for: PDF page count (`pdf-page-counter`), PDF page sizes (`pdf-page-dimensions`), PDF version (`pdf-version`), PDF word count (`pdf-word-counter`).
 
 ## PDF OCR
 

@@ -1,6 +1,6 @@
 # Sheets & Office
 
-19 screens, 118 tools. [Back to the index](README.md)
+19 screens, 120 tools. [Back to the index](README.md)
 
 - [Certificate Generator](#certificate-generator)
 - [Cloud Files](#cloud-files)
@@ -994,23 +994,29 @@ Input:
 | JPG quality | Slider from 40 to 100 % | 90 % |
 | Slides | Leave empty for every slide, or list them: 1-3, 7, 10- (10 to the end), odd, even, last. Text. Accepts {{variables}}. |  |
 
-### PowerPoint to PDF (best available)
+### PowerPoint to PDF
 
 Search name: `pptx-to-pdf-office` · runs on the device, or on the Devvy engine when it is running · press Run
 
-Converts a .pptx deck to a PDF with one slide per page at the deck's own slide size. The best engine that can be reached is used, and the Summary tab says which one.
+Converts a PowerPoint presentation to PDF, one slide per page at the slide size of the deck.
 
-1. Add the .pptx file and press Run.
-2. Read the Summary tab to see which engine made the PDF.
+1. Add the presentation and press Run with Convert with left on Best available.
+2. Read "Converted with" in the Notes tab to see which method produced the PDF.
 
-- Three engines, tried in this order. LibreOffice on the Devvy backend, when installed there: closest to PowerPoint, selectable text. Otherwise the slides are drawn on this device and printed by the backend's browser engine: selectable text, some effects and fonts differ. With the backend not running, the slides are drawn on this device and stored as page images: the text cannot be selected or searched.
-- With the backend running, the file (or the drawn slides) is sent to it; the backend is normally on this same computer.
-- The PDF category has "PowerPoint to PDF" with a choice of engine and support for .ppt and .odp through LibreOffice. This mode is the same conversion without the choices.
+- LibreOffice on the backend (tried first when it is installed there): closest to PowerPoint, with selectable text. It is the only method that reads older .ppt and OpenDocument .odp files. The file is uploaded to the backend.
+- Browser engine on the backend: the slides are drawn on this device from their shapes, text, pictures, tables and charts, then printed to PDF by the backend. Text is selectable.
+- This device only: the same drawing, saved as one picture per slide. Text cannot be selected and the file is larger.
+- In both on-device drawings, animations and transitions are dropped, SmartArt and effects may look different, and fonts missing on this machine are substituted.
+- When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available falls back to page images made on this device for .pptx files, and choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and page images made on this device otherwise. "Why this method" in the Notes tab gives the reason. .ppt and .odp files cannot be converted without LibreOffice on the backend; the message says whether the backend is offline or LibreOffice is missing.
 - Animations and transitions do not exist in a PDF; each slide appears in its final state. Hidden slides are included.
 
 Input:
 
-- Presentation (.pptx): one file (.pptx, .pptm, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+- Presentation (.pptx): one file (.pptx, .ppt, .odp, application/vnd.openxmlformats-officedocument.presentationml.presentation). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Convert with | Best available tries LibreOffice when it is installed, then the browser engine (real text, all scripts), then page images made on this device. Slides are drawn from the file's shapes, text, pictures, tables and charts; animations, SmartArt effects and fonts missing on this machine may look different. One of: Best available, Browser engine (needs the Devvy backend), This device only, LibreOffice on the Devvy backend, if installed | Best available |
 
 ### PowerPoint to text outline
 
@@ -1569,25 +1575,32 @@ Convert Word documents to PDF, HTML, Markdown, text and page images, and make Wo
 
 Search name: `word-to-pdf-office` · runs on the device, or on the Devvy engine when it is running · press Run
 
-Converts a Word document (.docx) to PDF. The Summary tab says which method was used, because the method decides how close the PDF is to what Word would print.
+Converts a Word document (.docx) to PDF. The best method available is chosen for you, and the Notes tab says which one was used.
 
-1. Add the .docx file.
-2. Press Run. Leave Convert with on Best available unless the document must not leave this device.
-3. Download the PDF and check the Summary tab for the method used.
+1. Add the .docx file and press Run with Convert with left on Best available.
+2. Read "Converted with" in the Notes tab.
+3. If you got page images and need selectable text, start the Devvy backend and run again, or set On this device, make to Selectable text.
 
-- Three methods, best first. LibreOffice on the backend, when it is installed there: closest to Word, selectable text. Otherwise the document is rendered on this device and printed by the backend's browser engine: fonts, tables, pictures, headers and footers are kept and text is selectable, but page breaks can fall in slightly different places than in Word. With no backend the rendered pages become images: the look is kept, text cannot be selected.
+- LibreOffice on the backend (tried first when it is installed there): the layout is closest to Word and text is selectable. The file is uploaded to the backend.
+- Browser engine on the backend: the document is laid out on this device with its fonts, tables, pictures, headers and footers, then printed to PDF by the backend. Text is selectable and every script (for example Arabic, Hindi or Chinese) is kept. Page breaks can differ from Word, and fonts that are not installed are substituted.
+- This device, page images: the same on-device layout, saved as one picture per page. Every script is kept, but text cannot be selected or searched, the file is larger, and long documents take a while.
+- This device, selectable text: the text is laid out again with a built-in font on the page size and margin you set. Text is selectable and the file is small, but columns, headers, footers and the original fonts are not kept, and characters outside the built-in fonts are replaced with "?".
+- When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available still produces a PDF on this device, as page images or re-flowed text according to On this device, make; choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine; choosing LibreOffice stops and says it is not installed there. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and this device otherwise; choosing Browser engine stops and says so. Whenever Best available did not use its first choice, "Why this method" in the Notes tab gives the reason.
+- Only .docx files are accepted. Save an older .doc file as .docx first.
 - Fonts that are not installed on this computer and not embedded in the document are replaced, which can move line and page breaks.
 - Tracked changes are shown as accepted. Comments are not printed. Fields such as a table of contents show the values saved in the file; they are not recalculated.
-- The PDF category has the same conversion with more engine choices (Word to PDF), and tools to merge, compress and protect the result.
-- Only .docx is accepted. Open an older .doc in Word or another editor and save it as .docx first.
 
 Input:
 
-- Word document (.docx): one file (.docx, .docm, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
+- Word document (.docx): one file (.docx, application/vnd.openxmlformats-officedocument.wordprocessingml.document). Drop, browse or paste.
 
 | Option | What it does | Default |
 |---|---|---|
-| Convert with | Best available sends the document to the Devvy backend on this machine when it is running, which gives a PDF with selectable text. This device only never sends the file anywhere; the result is page images. One of: Best available, This device only (nothing is uploaded) | Best available |
+| Convert with | Best available tries LibreOffice when it is installed, then the browser engine (real text, all scripts), then page images made on this device. One of: Best available, Browser engine (needs the Devvy backend), This device only, LibreOffice on the Devvy backend, if installed | Best available |
+| On this device, make | Used only when neither LibreOffice nor the browser engine is available. One of: Page images that look like the document (any script), Selectable text, re-flowed (Latin scripts) | Page images that look like the document (any script) |
+| Page size | One of: A3, A4, A5, A6, B5, Letter, Legal, Tabloid, Executive | A4 |
+| Margin | Number, from 5 to 60 (mm) | 20 mm |
+| Font | One of: Helvetica (sans serif), Times (serif) | Helvetica (sans serif) |
 
 ### Word to HTML
 

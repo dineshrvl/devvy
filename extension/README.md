@@ -44,7 +44,7 @@ The assistant can also build things in Devvy for you, once you allow it (**Devvy
 
 ## Everything else
 
-**850+ developer and document tools inside your editor, and counting.** Format JSON, decode a JWT, convert YAML or change case on the text you have selected, without leaving the editor. Open Excel, CSV, PDF, Word and PowerPoint files in Devvy's own editors. Open the full Devvy Studio app in a tab when you need more.
+**1,050+ developer and document tools inside your editor, and counting.** Format JSON, decode a JWT, convert YAML or change case on the text you have selected, without leaving the editor. Open Excel, CSV, PDF, Word and PowerPoint files in Devvy's own editors. Open the full Devvy Studio app in a tab when you need more.
 
 Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Free and open source (AGPL-3.0). The text tools run on your computer, and nothing is sent anywhere.
 
@@ -56,7 +56,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 
 | | Plan |
 |---|---|
-| Run 136 text tools on your selection (JSON, Base64, JWT, SQL, YAML, case conversion and more) | Free |
+| Run 140+ text tools on your selection (JSON, Base64, JWT, SQL, YAML, case conversion and more) | Free |
 | SheetVue spreadsheet editor for `.xlsx`, `.xlsm`, `.xls`, `.ods` (`.xlsx` saves back to the file, the others save as a new `.xlsx`); `.csv` and `.tsv` on request | Free |
 | PDF Studio: view, annotate, fill forms, reorder pages, sign | Free |
 | Word and PowerPoint viewers (read only) | Free |
@@ -85,7 +85,7 @@ Select some text and press **Ctrl+Alt+D** (**Cmd+Alt+D** on macOS), or right-cli
 
 Nothing selected? The tool runs on the whole file. Each of several selections is processed on its own. **Ctrl+Alt+Shift+D** runs the last tool again. Set `devvy.selectionResult` to stop being asked what to do with the result.
 
-136 text tools run directly in the editor, with no window and nothing sent anywhere. The few that need a browser engine (SVG tools, Markdown to HTML, HTML cleaning) run in the tool's own tab, which opens beside your editor.
+About 140 text tools run directly in the editor, with no window and nothing sent anywhere. The few that need a browser engine (SVG tools, Markdown to HTML, HTML cleaning) run in the tool's own tab, which opens beside your editor.
 
 ## Open documents in Devvy's viewers
 

@@ -2,6 +2,8 @@
 
 Every screen and mode in Devvy Studio, scored and given a verdict (December 2026). 196 screens and 666 modes after the changes below; 5 screens were merged or removed. Generated from the registry, the test sources and the verdicts written for this audit; re-score after large changes.
 
+> **Since then:** the tool quality pass (December 2026) merged and removed more: 188 screens (185 listed) and 643 modes. Many ids below are now aliases or open another screen; [`studio/src/core/legacyIds.ts`](../studio/src/core/legacyIds.ts) lists where each removed id goes. This audit is kept as it was scored.
+
 ## How the score works
 
 Each mode scores 0 to 5, one point for each of:

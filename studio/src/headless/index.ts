@@ -84,8 +84,10 @@ export function categories(): { id: string; name: string; icon: string; hue: num
 /**
  * Every searchable entry (screens, modes and aliases), for opening the app on one. `icon` is the
  * screen's lucide icon name (its category's when it has none) and `hue` its category's colour.
+ * `listed: false`: kept out of tool lists and pickers (a Settings page kept for old links, a mobile-only
+ * screen or mode, a workflow-only step); its slug still opens it.
  */
-export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number; bulk: boolean; studio?: string; section?: string }[] {
+export function entries(): { slug: string; name: string; tool: string; toolName: string; category: string; description: string; icon: string; hue: number; bulk: boolean; listed: boolean; studio?: string; section?: string }[] {
   return allEntries().map((e: Entry) => {
     const cat = categoryInfo(e.tool.category);
     // Where the app opens it (core/nav.ts placeOf): its studio and section, for breadcrumbs that say where it opens.
@@ -94,6 +96,7 @@ export function entries(): { slug: string; name: string; tool: string; toolName:
       icon: e.tool.icon ?? cat?.icon ?? 'Box', hue: cat?.hue ?? 160,
       // Runs in bulk (core/bulk.ts): VS Code's "Run a Tool in Bulk…" lists these.
       bulk: e.mode ? canBulk(e.mode) : toolCanBulk(e.tool),
+      listed: !e.tool.unlisted && !e.tool.mobileOnly && !e.mode?.unlisted && !e.mode?.mobileOnly,
       ...(place ? { studio: place.studio.id, section: place.section.id } : {}) };
   });
 }

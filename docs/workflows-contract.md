@@ -56,7 +56,7 @@ HTML is not parsed there (xmldom is not an HTML parser and would get it wrong qu
 parses or sanitises HTML says so plainly instead of crashing: "This step needs the Devvy app: it runs
 when the workflow runs in the app, not in scheduled or command-line runs" (`NeedsAppError` in
 `studio/src/platform/page.ts`). Those steps are counted as needs-device: `markdown-to-html`,
-`markdown-to-pdf`, `html-to-pdf`, `docx-to-pdf`, `html-table-to-xlsx`, `markdown-to-docx`,
+`markdown-to-pdf`, `html-to-pdf`, `html-table-to-xlsx`, `markdown-to-docx`,
 `html-to-docx`, `text-to-docx`, `word-to-pdf-office`, `docx-to-images`, `code-to-image`.
 `strip-html-tags` and `text-cleaner` work without a page: their result is plain text, so tags are
 removed by pattern there.

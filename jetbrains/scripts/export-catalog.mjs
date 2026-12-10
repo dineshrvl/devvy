@@ -19,6 +19,8 @@ const core = require(path.resolve(corePath));
 const entries = core.entries().map((e) => ({
   slug: e.slug, name: e.name, tool: e.tool, toolName: e.toolName, category: e.category,
   description: (e.description ?? '').slice(0, 400), icon: e.icon, hue: e.hue, bulk: !!e.bulk,
+  // Kept out of the tree and search (a Settings page kept for old links, a mobile-only screen); its slug still opens it.
+  ...(e.listed === false ? { unlisted: true } : {}),
   // Where the app opens it (core/nav.ts placeOf): the IDE opens it there and says so in its breadcrumb.
   ...(e.studio ? { studio: e.studio, section: e.section } : {}),
 }));

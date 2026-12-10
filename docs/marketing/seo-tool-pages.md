@@ -14,7 +14,7 @@ or VS Code, not in the browser). The rest of this document is the original plan,
 
 People search for the job, not the product: "cron expression explained", "decode jwt", "merge pdf
 without uploading". Today the website is one prerendered page (`dist/index.html`) and every tool
-link goes straight to the app (`https://app.thedevvy.com/?tool=<slug>`), so none of the 857 tools
+link goes straight to the app (`https://app.thedevvy.com/?tool=<slug>`), so none of the 1,050+ tools
 can rank on its own. A static, prerendered page per tool, written from the same registry the app
 uses, gives each job a page that works without JavaScript, links into the app, and cannot drift from
 the app because it is generated.
@@ -25,7 +25,7 @@ From `allEntries()` in `studio/src/core/registry` (what `registry-entry.ts` alre
 
 | Field | Source | Notes |
 |---|---|---|
-| `slug` | screen id, mode id or alias id | 857 unique, all `[a-z0-9-]+` |
+| `slug` | screen id, mode id or alias id | 1,056 unique (December 2026), all `[a-z0-9-]+` |
 | `name` | mode or alias name, else screen name | 159 modes have one-word names ("Decode", "Merge", "Compress") |
 | `toolName` | the screen's name | "JWT", "PDF Organise" |
 | `category` | screen category | 17 categories |
@@ -104,7 +104,7 @@ H2 Good to know           {help.notes} as a list (omit if none)
 H2 More in {toolName}     links to the screen page and every sibling mode (modes and screens only)
 H2 Related tools          up to 8 links: same category first, ranked by keyword overlap, then by FEATURED order
                           from website/src/data/tools.ts; then 2 links into other categories with keyword overlap
-Footer strip:             "857 tools, free and open source" -> /tools ; "Request a tool" -> /#request?tool={seoName}
+Footer strip:             "1,050+ tools, free and open source" -> /tools ; "Request a tool" -> /#request?tool={seoName}
 ```
 
 ### Name and title rules
@@ -245,7 +245,7 @@ The alias `/tools/cron-helper` ("Cron expression builder") canonicalises here.
 > - [Diff](/tools/diff-tool): compare two texts and merge three versions
 > - [All Developer tools](/tools/category/developer)
 >
-> 857 tools, free and open source. [Browse all tools](/tools) · [Request a tool](/#request)
+> 1,050+ tools, free and open source. [Browse all tools](/tools) · [Request a tool](/#request)
 
 JSON-LD:
 
@@ -346,7 +346,7 @@ caveat) would make a poor meta description; this is why the rule prefers `help.s
 > - [Base64 decode](/tools/base64-decode): decode Base64 text or files
 > - [All Security tools](/tools/category/security)
 >
-> 857 tools, free and open source. [Browse all tools](/tools) · [Request a tool](/#request)
+> 1,050+ tools, free and open source. [Browse all tools](/tools) · [Request a tool](/#request)
 
 JSON-LD: `SoftwareApplication` as in example 1 with `name` "JWT decoder", `applicationCategory`
 `DeveloperApplication`, `featureList` `["jwt debugger", "jwt verify", "token expiry", "json web token",
@@ -403,7 +403,7 @@ Override: `{ "pdf-merge": { "name": "Merge PDF files", "title": "Merge PDF files
 > - [PDF Convert](/tools/pdf-convert): pages to images, images and Office files to PDF
 > - [All PDF tools](/tools/category/pdf)
 >
-> 857 tools, free and open source. [Browse all tools](/tools) · [Request a tool](/#request)
+> 1,050+ tools, free and open source. [Browse all tools](/tools) · [Request a tool](/#request)
 
 JSON-LD: `SoftwareApplication` with `name` "Merge PDF files", `applicationCategory`
 `UtilitiesApplication`, free offer, `featureList` `["combine", "join", "concatenate"]` (add
@@ -509,4 +509,4 @@ Today it imports `render` from `dist-ssr/entry-server.js`, replaces `<!--app-htm
   `/tools/nope` (must be a 404, not the home page).
 - View source with JavaScript disabled: the whole page is there.
 - Rich Results Test on the three examples; Lighthouse SEO score on one page.
-- Count: `dist/tools/*.html` = 857, sitemap URLs = 703 + index + 17 categories + home.
+- Count (December 2026): 1,056 tool pages (846 indexed, 210 alias pages), sitemap 898 URLs; 36 retired tool pages redirect (`_redirects`).

@@ -1,6 +1,6 @@
 // Run functions of video.ts, loaded on first use so the tool list stays small (docs/perf/tool-load.md).
 import { type KvRow, type OptValues, type Output, type RunContext } from '~/core/types';
-import { manyFiles, num, oneFile, rename } from '~/tools/_shared/files';
+import { num, oneFile, rename } from '~/tools/_shared/files';
 import { formatBytes } from '~/lib/util';
 import { api as sharedApi } from '~/platform/api';
 import { animateOnDevice, canEncodeWebpStills } from './_animate';
@@ -226,15 +226,6 @@ export async function runVideoToGif(ctx: RunContext): Promise<Output> {
     { title: 'Animation', output: { kind: 'image', blob, filename: rename(f.name, '', o.format === 'apng' ? 'png' : String(o.format)) } },
     details(choice, [], rows),
   ] };
-}
-
-export async function runGifMakerMedia(ctx: RunContext): Promise<Output> {
-  const files = manyFiles(ctx, 'files', 2);
-  if (files.length > 300) throw new Error('Use 300 images or fewer.');
-  const fmt = String(ctx.opt.format);
-  const { blob } = await job(ctx, 'Building animation', 'images-to-gif', { files }, { format: fmt, delay_ms: Math.round(n(ctx.opt.delay, 'a time per image', 20, 10000)),
-    width: Math.round(n(ctx.opt.width, 'a width', 16, 4000)), background: ctx.opt.background, loop: !!ctx.opt.loop });
-  return { kind: 'image', blob, filename: `animation.${fmt === 'apng' ? 'png' : fmt}` };
 }
 
 export async function runVideoFrames(ctx: RunContext): Promise<Output> {

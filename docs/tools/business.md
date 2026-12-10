@@ -1,15 +1,14 @@
 # Business
 
-16 screens, 88 tools. [Back to the index](README.md)
+15 screens, 93 tools. [Back to the index](README.md)
 
 - [AR & AP Ageing](#ar--ap-ageing)
-- [Bank and Tax ID Validator](#bank-and-tax-id-validator)
 - [Business Calculators](#business-calculators)
 - [Business Documents](#business-documents)
 - [Contact List Cleaner](#contact-list-cleaner)
 - [Depreciation](#depreciation)
 - [Email Signature Generator](#email-signature-generator)
-- [Grant Budget](#grant-budget)
+- [ID Validator](#id-validator)
 - [Inventory and Shipping Calculators](#inventory-and-shipping-calculators)
 - [Marketing Calculators](#marketing-calculators)
 - [Property Calculators](#property-calculators)
@@ -64,202 +63,11 @@ Input:
 | Dates with slashes or dots | One of: Detect, Day first (31/03/2024), Month first (03/31/2024) | Detect |
 | Sheet in an Excel file | Text. Accepts {{variables}}. |  |
 
-## Bank and Tax ID Validator
-
-Check IBAN, BIC/SWIFT, EU VAT numbers, UK sort codes, US routing numbers, Canadian transit numbers, Australian BSB and ABN, and India's GSTIN, PAN and IFSC, one at a time or in bulk. Also looks up HSN and SAC codes.
-
-### IBAN
-
-Search name: `iban-validator` · runs on the device · updates as you type
-
-Checks International Bank Account Numbers for every country in the SWIFT IBAN Registry: the country code, the length for that country and the mod-97 check digits (ISO 13616). Paste one or thousands, one per line.
-
-Example:
-
-```
-in:  GB82 WEST 1234 5698 7654 32
-out: Valid: GB82 WEST 1234 5698 7654 32
-```
-
-- Spaces and the word IBAN are ignored. The result is grouped in fours, as printed on statements.
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- IBANs, one per line: text. Type, paste, drop a file or open one.
-
-### BIC / SWIFT code
-
-Search name: `bic-validator` · runs on the device · updates as you type
-
-Checks that a BIC (SWIFT code) has the right shape: 4 characters for the bank, a 2-letter ISO country code, 2 for the location and an optional 3-character branch. BICs have no check digit.
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- BIC or SWIFT codes, one per line: text. Type, paste, drop a file or open one.
-
-### EU VAT number
-
-Search name: `eu-vat-number` · runs on the device · updates as you type
-
-Checks a VAT identification number against the format of its country: the 27 EU states (EL for Greece), XI for Northern Ireland, GB, Switzerland (CHE) and Norway. For Germany, Belgium, France, Italy and the UK it also tests the check digit.
-
-- Whether a number is registered and active can only be confirmed with the EU's VIES service or HMRC; this tool does not go online.
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- VAT numbers, one per line: text. Type, paste, drop a file or open one.
-
-### UK sort code
-
-Search name: `uk-sort-code` · runs on the device · updates as you type
-
-Checks that a UK sort code has 6 digits and writes it as 12-34-56.
-
-- Banks validate the sort code and account number together with Pay.UK's modulus tables, which are not built in, so this is a format check only.
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- sort codes, one per line: text. Type, paste, drop a file or open one.
-
-### US routing number (ABA)
-
-Search name: `aba-routing` · runs on the device · updates as you type
-
-Checks a 9-digit US ABA routing transit number: the Federal Reserve prefix and the check digit (weights 3, 7 and 1, modulus 10).
-
-Example:
-
-```
-in:  011000015
-out: Valid check digit. Federal Reserve district 1.
-```
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- routing numbers, one per line: text. Type, paste, drop a file or open one.
-
-### Canadian transit number
-
-Search name: `canada-transit` · runs on the device · updates as you type
-
-Reads a Canadian bank routing number in cheque form (5-digit transit, 3-digit institution) or the 9-digit electronic form, names the major institutions and converts between the two.
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- routing numbers, one per line: text. Type, paste, drop a file or open one.
-
-### Australian BSB
-
-Search name: `au-bsb` · runs on the device · updates as you type
-
-Checks that an Australian BSB (bank-state-branch) has 6 digits, writes it as 123-456 and names the major banks from the first two digits.
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- BSB numbers, one per line: text. Type, paste, drop a file or open one.
-
-### Australian ABN
-
-Search name: `abn-validator` · runs on the device · updates as you type
-
-Checks an 11-digit Australian Business Number with the ATO's check-digit rule: subtract 1 from the first digit, weight the digits 10, 1, 3, 5 ... 19, and the total must divide by 89.
-
-Example:
-
-```
-in:  51 824 753 556
-out: Valid ABN check digits.
-```
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- ABNs, one per line: text. Type, paste, drop a file or open one.
-
-### GSTIN (India)
-
-Search name: `gstin-validator` · runs on the device · updates as you type
-
-Checks India's 15-character GST identification number: the state code, the PAN inside it and the mod-36 check character, and shows the state and the type of business. Paste a whole column to check a vendor list.
-
-Example:
-
-```
-in:  27AAPFU0939F1ZV
-out: Valid check character. State: Maharashtra (27). PAN AAPFU0939F (Firm or LLP).
-```
-
-- A GSTIN with a valid check character can still be cancelled or suspended. Check its status on the GST portal (services.gst.gov.in) before claiming input tax credit.
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- GSTINs, one per line: text. Type, paste, drop a file or open one.
-
-### PAN (India)
-
-Search name: `pan-validator` · runs on the device · updates as you type
-
-Checks the format of an Indian Permanent Account Number (5 letters, 4 digits, a letter) and reads the holder type from the 4th letter: P individual, C company, H HUF, F firm or LLP, A AOP, T trust, B BOI, L local authority, J artificial juridical person, G government.
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- PANs, one per line: text. Type, paste, drop a file or open one.
-
-### IFSC (India)
-
-Search name: `ifsc-validator` · runs on the device · updates as you type
-
-Checks the format of an Indian Financial System Code (4-letter bank code, a zero, 6-character branch code) and names the bank for the common bank codes.
-
-- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
-
-Input:
-
-- IFSC codes, one per line: text. Type, paste, drop a file or open one.
-
-### HSN / SAC code lookup
-
-Search name: `hsn-sac-lookup` · runs on the device · updates as you type
-
-Looks up the chapter of an HSN code (goods) or the heading of a SAC code (services) used on Indian GST invoices, or searches the chapter and heading names by words. Enter one code or search per line.
-
-Example:
-
-```
-in:  8471
-998314
-furniture
-out: 84 HSN chapter: Machinery, boilers, mechanical appliances, computers
-9983 SAC heading: Other professional, technical and business services
-94 HSN chapter: Furniture, bedding, lamps, prefabricated buildings
-```
-
-- This is a small bundled list at chapter (2-digit HSN) and heading (4-digit SAC) level only. It is not the full tariff schedule and does not give GST rates, which depend on the full 6 or 8-digit code. Use the CBIC rate schedules for those.
-
-Input:
-
-- Codes or words, one per line: text. Type, paste, drop a file or open one.
-
 ## Business Calculators
 
 Profit margin, markup, break-even point, sales commission and revenue growth.
 
-### Profit margin
+### Margin and markup
 
 Search name: `profit-margin` · runs on the device · updates as you type
 
@@ -277,35 +85,18 @@ out: Profit margin 40.00% · Profit per unit 40.00 · Markup 66.67% · Price for
 - A selling price below cost gives a negative margin, which is a loss.
 - A target margin of 100% or more cannot be reached at any price.
 - Amounts have no currency. Enter every figure in the same currency and read the results in it.
+- Markup percentage: Markup is not the same as margin. A 50% markup gives a 33.33% margin, and a 100% markup gives a 50% margin. Use the Profit margin tool to work from a target margin.
+- Markup percentage: Sales tax is added on top of the selling price and is not part of your profit.
+- Markup percentage: A negative markup gives a price below cost.
+- Markup percentage: Amounts have no currency. Enter every figure in the same currency and read the results in it.
 
 | Option | What it does | Default |
 |---|---|---|
+| Work from | Selling price: enter cost and price to get margin and markup. Markup: enter cost and a markup to get the price. One of: Selling price, Markup percentage | Selling price |
 | Cost | Number, from 0 | 60 |
 | Selling price | Number, from 0 | 100 |
 | Units sold | Number, from 0 | 1 |
 | Target margin | Shows the price needed to reach this margin. Number (%) | 50 % |
-
-### Markup
-
-Search name: `markup-calculator` · runs on the device · updates as you type
-
-Sets a selling price by adding a percentage to what an item costs you. That percentage is the markup. Use it when you price by a rule such as "cost plus 50%".
-
-Example:
-
-```
-in:  Cost 40, Markup 50%
-out: Selling price 60.00 · Profit 20.00 · Profit margin 33.33%
-```
-
-- Markup is not the same as margin. A 50% markup gives a 33.33% margin, and a 100% markup gives a 50% margin. Use the Profit margin tool to work from a target margin.
-- Sales tax is added on top of the selling price and is not part of your profit.
-- A negative markup gives a price below cost.
-- Amounts have no currency. Enter every figure in the same currency and read the results in it.
-
-| Option | What it does | Default |
-|---|---|---|
-| Cost | Number, from 0 | 40 |
 | Markup | Number (%) | 50 % |
 | Sales tax | Added on top of the selling price. Number, from 0 (%) | 0 % |
 
@@ -393,6 +184,8 @@ out: Monthly revenue now 9,800.00 · Monthly revenue in 12 months 17,599.39 · C
 | Average price | Number, from 0 | 49 |
 | Monthly growth | Number (%) | 5 % |
 | Months ahead | Number, from 1 to 120 | 12 |
+
+Also found by searching for: Markup calculator (`markup-calculator`).
 
 ## Business Documents
 
@@ -690,50 +483,295 @@ Fills a signature layout with your name, role, contact details, logo, links and 
 | Font | One of: Arial, Verdana, Trebuchet MS, Georgia, Tahoma | Arial |
 | Disclaimer (optional) | Text. Accepts {{variables}}. |  |
 
-## Grant Budget
+## ID Validator
 
-Grant budget with direct costs, fringe and indirect costs on the right base: US federal MTDC with the 15% de minimis rate (2 CFR 200), a negotiated rate, Horizon Europe 25%, or any funder's base and rate.
+Check payment card numbers (Luhn and network), national ID numbers from many countries, IBAN, BIC/SWIFT, EU VAT numbers, UK sort codes, US routing numbers, Canadian transit numbers, Australian BSB and ABN, and India's GSTIN, PAN and IFSC, one at a time or in bulk; mask card, account and ID numbers; and look up HSN and SAC codes.
 
-Search name: `grant-budget` · runs on the device · updates as you type
+### Check card numbers
 
-Adds up a grant budget and works out the indirect (overhead, F&A) costs on the base the funder uses. For US federal awards the base is usually modified total direct costs (MTDC), which leaves out equipment, rent, tuition, participant support, patient care and each subaward above $50,000.
+Search name: `card-number-checker` · runs on the device · updates as you type
 
-1. Pick the funder rule. It sets the base and the usual rate; change the rate to your negotiated one.
-2. Enter the direct costs by category, and each subaward or subcontract on its own line.
-3. Read the total, the base and the indirect costs; the table lists every line for the budget justification.
+Checks payment card numbers: the Luhn check digit, the card network from the first digits (Visa, Mastercard, American Express, RuPay, Discover, JCB, UnionPay, Diners Club, Mir, Maestro, Verve) and whether the length suits that network. Use it to catch typing mistakes before a number goes into a form or a file.
+
+1. Paste card numbers, one per line. Spaces and dashes are fine.
+2. Read the Valid column; the Problem column says what is wrong.
 
 Example:
 
 ```
-in:  US de minimis 15%: salaries 100,000, fringe 30%, travel 5,000, equipment 20,000, supplies 8,000, participant support 10,000, subawards 80,000 and 30,000
-out: Direct 283,000 · MTDC 223,000 · indirect 33,450 · total 316,450
+in:  4111 1111 1111 1111
+out: Visa, 16 digits, Luhn passes: valid. Shown as 411111••••••1111.
 ```
 
-MTDC = 100,000 + 30,000 + 5,000 + 8,000 + 50,000 + 30,000; equipment, participant support and 30,000 of the first subaward are left out.
+- A valid number is one that could exist. It does not mean the card is real, active or has funds: only the issuer can say that.
+- Numbers are shown with the first 6 and last 4 digits, the most PCI DSS allows on screen, unless "Show full numbers" is on.
+- Networks are told apart by their published number ranges. Co-branded cards (RuPay with JCB, Discover with UnionPay) are named after the range they fall in.
+- Nothing is uploaded or stored.
 
-- The 15% de minimis rate is for organisations without a negotiated rate, for US federal awards made on or after 1 October 2024 (10% before). Agencies and pass-through entities can set their own terms: follow the notice of award.
-- Equipment here means items of $10,000 or more per unit (2 CFR 200.1); cheaper items are supplies.
-- Amounts have no currency. One budget period; repeat for each year with that year's figures.
+Input:
+
+- Card numbers, one per line: text. Type, paste, drop a file or open one.
 
 | Option | What it does | Default |
 |---|---|---|
-| Funder rule | One of: US federal de minimis: 15% of MTDC (2 CFR 200), US negotiated rate on MTDC (enter your rate), Horizon Europe: 25% flat rate, Other funder (choose the base and rate) | US federal de minimis: 15% of MTDC (2 CFR 200) |
-| Indirect cost base | One of: Total direct costs (TDC), Modified total direct costs (MTDC), Salaries and wages, Salaries, wages and fringe, Direct costs less subcontracts | Total direct costs (TDC) |
-| Indirect cost rate | Set by the rule; enter your negotiated rate for a negotiated or other funder rule. Number, from 0 to 100 (%) | 15 % |
-| Salaries and wages | Number, from 0 | 100000 |
-| Fringe benefits | Number, from 0 (% of salaries) | 30 % of salaries |
-| Travel | Number, from 0 | 5000 |
-| Equipment | Items of $10,000 or more each, for US federal awards. Number, from 0 | 20000 |
-| Materials and supplies | Number, from 0 | 8000 |
-| Services (consultants, publication, testing) | Number, from 0 | 0 |
-| Other direct costs in the base | Number, from 0 | 0 |
-| Participant support costs | Stipends, travel and fees for participants (not staff) at conferences or trainings. Number, from 0 | 10000 |
-| Rental costs | Number, from 0 | 0 |
-| Tuition remission, scholarships and fellowships | Number, from 0 | 0 |
-| Patient care | Number, from 0 | 0 |
-| Other costs outside the base | For example financial support to third parties under Horizon Europe. Number, from 0 | 0 |
-| Subawards and subcontracts, one per line | A name and an amount, or just the amount. Text. Accepts {{variables}}. | University partner, 80000 Field survey contractor, 30000 |
-| Subaward amount counted in MTDC | The first $50,000 of each subaward under 2 CFR 200 (2024 revision); $25,000 before. Number, from 0 | 50000 |
+| Show full numbers | On or off | Off |
+
+### Check national ID numbers
+
+Search name: `national-id-checker` · runs on the device · updates as you type
+
+Checks national ID and tax numbers from 28 countries against their published rules: the check digit where one is published, and the exact format otherwise. Leave the type on "Any country" to find which formats a number fits, or pick one to see why a number fails.
+
+1. Paste numbers, one per line. Spaces, dots and dashes are fine.
+2. Pick the ID type, or leave "Any country".
+3. The Formats tab lists every supported type, its rule and where the rule comes from.
+
+Example:
+
+```
+in:  2341 2341 2346
+out: India, Aadhaar number: valid (check digit verified). Shown masked as ••••••••2346.
+```
+
+- A valid number is one that could have been issued. It does not mean it was issued, or to whom.
+- Some formats have no published check digit (US SSN and ITIN, UK National Insurance number, India PAN, South Korea since 2020, UAE): only the format is checked, so many mistyped numbers still look valid.
+- With "Any country" a short number can fit several formats (9 digits can be a Canadian SIN and a Dutch BSN); each one it fits is listed.
+- Left out because no public rule could be confirmed: Australia TFN and Medicare, Saudi national ID and Iqama, Nigeria NIN, Indonesia NIK, Philippines, passport numbers and driving licences.
+- Numbers are shown masked unless "Show full numbers" is on. Nothing is uploaded or stored.
+
+Input:
+
+- ID numbers, one per line: text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| ID type | One of: Any country (find the type), Argentina: CUIT / CUIL, Belgium: National register number, Brazil: CPF, Brazil: CNPJ (company number), Canada: Social Insurance Number (SIN), Chile: RUT / RUN, China: Resident identity card number, Finland: Personal identity code (HETU), France: Social security number (NIR), Germany: Tax ID (Steuer-ID), India: Aadhaar number, India: PAN (Permanent Account Number), Ireland: PPS number, Israel: Identity number (Teudat Zehut), Italy: Codice fiscale, Japan: Individual Number (My Number), Mexico: CURP, Netherlands: BSN (citizen service number), Norway: Fødselsnummer, Poland: PESEL, Portugal: NIF (tax number), Singapore: NRIC or FIN, South Africa: ID number, South Korea: Resident registration number, Spain: DNI, Spain: NIE (foreigner number), Sweden: Personnummer, Türkiye: T.C. Kimlik No, United Arab Emirates: Emirates ID number, United Kingdom: National Insurance number, United Kingdom: NHS number, United States: Social Security number (SSN), United States: Individual Taxpayer Identification Number (ITIN) | Any country (find the type) |
+| Show full numbers | On or off | Off |
+
+### Mask card, account and ID numbers
+
+Search name: `mask-account-numbers` · runs on the device · updates as you type
+
+Masks card numbers, IBANs, national ID numbers and other account numbers in a text so only the last few characters show, the way banks and UIDAI's masked Aadhaar show them: XXXX XXXX 2346. Use it before sharing statements, tickets or exports.
+
+1. Paste the text or choose a file.
+2. Choose a preset: the last 4, the first 6 and last 4 (cards), or your own counts.
+3. Check the result: only numbers that pass their checks are masked, except under "Other long numbers".
+
+Example:
+
+```
+in:  Card: 4111 1111 1111 1111, Aadhaar: 2341 2341 2346
+out: Card: XXXX XXXX XXXX 1111, Aadhaar: XXXX XXXX 2346
+```
+
+- Spaces and dashes stay where they were, so a masked number keeps its familiar shape.
+- Short values are never shown in full: at least half of the characters are always hidden.
+- "Other long numbers" masks any run of 8 or more digits (account numbers, policy numbers). It does not check them, so dates written without separators and order numbers are masked too.
+- For names, emails and phone numbers as well, use Redact private details. Nothing is uploaded.
+
+Input:
+
+- Text: text. Type, paste, drop a file or open one.
+- Or a log or text file: one file (.log, .txt, .text, .out, .csv, .tsv, .json, .jsonl, .ndjson, .xml, .yaml, .yml, .env, .ini, .conf, .cfg, .properties, .md, .sql, .har, text/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Show | One of: The last 4 (masked Aadhaar, SSN, accounts), The first 6 and last 4 (cards, PCI DSS), The last 2, Nothing, My own counts | The last 4 (masked Aadhaar, SSN, accounts) |
+| Keep first | Number, from 0 to 12 | 0 |
+| Keep last | Number, from 0 to 12 | 4 |
+| Mask character | Text. Accepts {{variables}}. | X |
+| Card numbers | On or off | On |
+| IBANs | On or off | On |
+| National ID numbers | One of: None, All countries (distinctive formats), Argentina, Belgium, Brazil, Canada, Chile, China, Finland, France, Germany, India, Ireland, Israel, Italy, Japan, Mexico, Netherlands, Norway, Poland, Portugal, Singapore, South Africa, South Korea, Spain, Sweden, Türkiye, United Arab Emirates, United Kingdom, United States | All countries (distinctive formats) |
+| Other long numbers | Any run of 8 or more digits, checked or not. On or off | Off |
+
+### IBAN
+
+Search name: `iban-validator` · runs on the device · updates as you type
+
+Checks International Bank Account Numbers for every country in the SWIFT IBAN Registry: the country code, the length for that country and the mod-97 check digits (ISO 13616). Paste one or thousands, one per line.
+
+Example:
+
+```
+in:  GB82 WEST 1234 5698 7654 32
+out: Valid: GB82 WEST 1234 5698 7654 32
+```
+
+- Spaces and the word IBAN are ignored. The result is grouped in fours, as printed on statements.
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- IBANs, one per line: text. Type, paste, drop a file or open one.
+
+### BIC / SWIFT code
+
+Search name: `bic-validator` · runs on the device · updates as you type
+
+Checks that a BIC (SWIFT code) has the right shape: 4 characters for the bank, a 2-letter ISO country code, 2 for the location and an optional 3-character branch. BICs have no check digit.
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- BIC or SWIFT codes, one per line: text. Type, paste, drop a file or open one.
+
+### EU VAT number
+
+Search name: `eu-vat-number` · runs on the device · updates as you type
+
+Checks a VAT identification number against the format of its country: the 27 EU states (EL for Greece), XI for Northern Ireland, GB, Switzerland (CHE) and Norway. For Germany, Belgium, France, Italy and the UK it also tests the check digit.
+
+- Whether a number is registered and active can only be confirmed with the EU's VIES service or HMRC; this tool does not go online.
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- VAT numbers, one per line: text. Type, paste, drop a file or open one.
+
+### UK sort code
+
+Search name: `uk-sort-code` · runs on the device · updates as you type
+
+Checks that a UK sort code has 6 digits and writes it as 12-34-56.
+
+- Banks validate the sort code and account number together with Pay.UK's modulus tables, which are not built in, so this is a format check only.
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- sort codes, one per line: text. Type, paste, drop a file or open one.
+
+### US routing number (ABA)
+
+Search name: `aba-routing` · runs on the device · updates as you type
+
+Checks a 9-digit US ABA routing transit number: the Federal Reserve prefix and the check digit (weights 3, 7 and 1, modulus 10).
+
+Example:
+
+```
+in:  011000015
+out: Valid check digit. Federal Reserve district 1.
+```
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- routing numbers, one per line: text. Type, paste, drop a file or open one.
+
+### Canadian transit number
+
+Search name: `canada-transit` · runs on the device · updates as you type
+
+Reads a Canadian bank routing number in cheque form (5-digit transit, 3-digit institution) or the 9-digit electronic form, names the major institutions and converts between the two.
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- routing numbers, one per line: text. Type, paste, drop a file or open one.
+
+### Australian BSB
+
+Search name: `au-bsb` · runs on the device · updates as you type
+
+Checks that an Australian BSB (bank-state-branch) has 6 digits, writes it as 123-456 and names the major banks from the first two digits.
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- BSB numbers, one per line: text. Type, paste, drop a file or open one.
+
+### Australian ABN
+
+Search name: `abn-validator` · runs on the device · updates as you type
+
+Checks an 11-digit Australian Business Number with the ATO's check-digit rule: subtract 1 from the first digit, weight the digits 10, 1, 3, 5 ... 19, and the total must divide by 89.
+
+Example:
+
+```
+in:  51 824 753 556
+out: Valid ABN check digits.
+```
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- ABNs, one per line: text. Type, paste, drop a file or open one.
+
+### GSTIN (India)
+
+Search name: `gstin-validator` · runs on the device · updates as you type
+
+Checks India's 15-character GST identification number: the state code, the PAN inside it and the mod-36 check character, and shows the state and the type of business. Paste a whole column to check a vendor list.
+
+Example:
+
+```
+in:  27AAPFU0939F1ZV
+out: Valid check character. State: Maharashtra (27). PAN AAPFU0939F (Firm or LLP).
+```
+
+- A GSTIN with a valid check character can still be cancelled or suspended. Check its status on the GST portal (services.gst.gov.in) before claiming input tax credit.
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- GSTINs, one per line: text. Type, paste, drop a file or open one.
+
+### PAN (India)
+
+Search name: `pan-validator` · runs on the device · updates as you type
+
+Checks the format of an Indian Permanent Account Number (5 letters, 4 digits, a letter) and reads the holder type from the 4th letter: P individual, C company, H HUF, F firm or LLP, A AOP, T trust, B BOI, L local authority, J artificial juridical person, G government.
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- PANs, one per line: text. Type, paste, drop a file or open one.
+
+### IFSC (India)
+
+Search name: `ifsc-validator` · runs on the device · updates as you type
+
+Checks the format of an Indian Financial System Code (4-letter bank code, a zero, 6-character branch code) and names the bank for the common bank codes.
+
+- Runs on your device. It checks the structure and the check digits only; it cannot tell whether the number is registered, active or belongs to who you think. Use the official lookup for that.
+
+Input:
+
+- IFSC codes, one per line: text. Type, paste, drop a file or open one.
+
+### HSN / SAC code lookup
+
+Search name: `hsn-sac-lookup` · runs on the device · updates as you type
+
+Looks up the chapter of an HSN code (goods) or the heading of a SAC code (services) used on Indian GST invoices, or searches the chapter and heading names by words. Enter one code or search per line.
+
+Example:
+
+```
+in:  8471
+998314
+furniture
+out: 84 HSN chapter: Machinery, boilers, mechanical appliances, computers
+9983 SAC heading: Other professional, technical and business services
+94 HSN chapter: Furniture, bedding, lamps, prefabricated buildings
+```
+
+- This is a small bundled list at chapter (2-digit HSN) and heading (4-digit SAC) level only. It is not the full tariff schedule and does not give GST rates, which depend on the full 6 or 8-digit code. Use the CBIC rate schedules for those.
+
+Input:
+
+- Codes or words, one per line: text. Type, paste, drop a file or open one.
 
 ## Inventory and Shipping Calculators
 
@@ -874,128 +912,47 @@ out: Total 48 CBM, 6,000 kg. 20 ft: does not fit (33.2 m³). 40 ft: 71% full by 
 
 ## Marketing Calculators
 
-ROAS, cost per click, CPM, click-through rate, conversion rate, and A/B test sample size and significance.
+Ad metrics in one place (ROAS, cost per click, CPM, click-through rate, conversion rate), and A/B test sample size and significance.
 
-### ROAS
+### Ad metrics
 
-Search name: `roas-calculator` · runs on the device · updates as you type
+Search name: `ad-metrics` · runs on the device · updates as you type
 
-Works out ROAS, return on ad spend: how much revenue each unit of money spent on advertising brought in. A ROAS of 4x means 4 earned for every 1 spent. Use it to judge whether a campaign pays for itself.
+One calculator for ad campaigns. Enter any of spend, impressions, clicks, conversions and revenue, and it shows every metric those numbers allow: ROAS (revenue per unit of ad spend) with break-even ROAS and profit, CPC (cost per click), CPM (cost per 1,000 impressions), CTR (click-through rate) and conversion rate with cost per conversion. Leave a value at 0 when you do not have it.
+
+1. Enter the numbers you have. Leave the others at 0.
+2. Read every metric that can be worked out. A hint under each says how it was calculated.
+3. To get one metric on its own (to save it or use it in a workflow), pick it under Show. CPM can then also be solved for the cost or the impressions.
 
 Example:
 
 ```
-in:  Revenue from ads 12000, Ad spend 3000, Gross margin 40%
-out: ROAS 4.00x · Break-even ROAS 2.50x · Profit after ad spend 1,800.00 · ROI on ad spend 60.00%
+in:  Spend 3000, Impressions 150000, Clicks 3000, Conversions 120, Revenue 12000, Gross margin 40%
+out: ROAS 4.00x · Break-even ROAS 2.50x · CPC 1.00 · CPM 20.00 · CTR 2.00% · Conversion rate 4.00% · Cost per conversion 25.00
 ```
 
-- ROAS looks at revenue, not profit. A campaign can have a ROAS above 1 and still lose money once the cost of the goods is counted, which is what break-even ROAS shows.
-- Gross margin is the share of revenue left after the direct cost of what you sold. Break-even ROAS is 100 divided by that margin.
+- ROAS looks at revenue, not profit. A campaign can have a ROAS above 1 and still lose money once the cost of the goods is counted, which is what break-even ROAS shows. Gross margin is the share of revenue left after the direct cost of what you sold; break-even ROAS is 100 divided by it.
 - ROI here is profit after ad spend divided by ad spend. Other costs, such as agency fees and salaries, are not included.
+- An impression is one showing of the ad. CPM measures the cost of being seen, not of being clicked.
+- Conversion rate uses Visitors when you enter them, and otherwise the clicks. Count visitors and conversions the same way and over the same period. Cost per conversion is also called cost per acquisition (CPA).
+- The 95% confidence ranges (Wilson intervals) show how far the true rate could plausibly be from the measured one. With few impressions or visitors the range is wide, so do not read much into small differences.
+- Clicks for a planned budget assume the same cost per click; in practice the cost usually rises as spend increases. A cost per click below 1 is shown with four decimal places.
 - The result is only as good as the revenue figure. Ad platforms differ in which sales they credit to an ad.
 
 | Option | What it does | Default |
 |---|---|---|
-| Revenue from ads | Number, from 0 | 12000 |
-| Ad spend | Number, from 0 | 3000 |
-| Gross margin | Used for profit and the break-even ROAS. Number, from 0 to 100 (%) | 40 % |
-
-### CPC
-
-Search name: `cpc-calculator` · runs on the device · updates as you type
-
-Works out CPC, cost per click: what you paid on average each time someone clicked an ad. Use it to compare campaigns or keywords, and to estimate how many clicks a budget will buy.
-
-Example:
-
-```
-in:  Ad spend 500, Clicks 1250, Impressions 50000, Planned budget 2000
-out: Cost per click 0.4000 · Click-through rate 2.50% · CPM 10.00 · Clicks for the planned budget 5,000
-```
-
-- An impression is one showing of the ad. Enter impressions to also get the click-through rate and CPM (cost per thousand impressions). Set it to 0 to leave them out.
-- The estimate for a planned budget assumes the same cost per click. In practice the cost usually rises as spend increases.
-- A cost per click below 1 is shown with four decimal places.
-
-| Option | What it does | Default |
-|---|---|---|
-| Ad spend | Number, from 0 | 500 |
-| Clicks | Number, from 0 | 1250 |
-| Impressions (optional) | Number, from 0 | 50000 |
-| Planned budget (optional) | Estimates clicks at the same cost per click. Number, from 0 | 2000 |
-
-### CPM
-
-Search name: `cpm-calculator` · runs on the device · updates as you type
-
-Works with CPM, the cost of 1,000 impressions of an ad (the M stands for mille, Latin for thousand). An impression is one showing of the ad. Give any two of cost, impressions and CPM, and the tool finds the third.
-
-1. Choose what to solve for: the CPM, the total cost or the number of impressions.
-2. Fill in the two values that remain.
-
-Example:
-
-```
-in:  Solve for CPM, Total cost 750, Impressions 150000
-out: CPM 5.00 · Cost per impression 0.00500
-```
-
-- Solving for cost answers "what will 150,000 impressions cost at this CPM?". Solving for impressions answers "how many impressions does this budget buy?", rounded down.
-- CPM measures the cost of being seen, not of being clicked. Use CPC or ROAS to judge results.
-
-| Option | What it does | Default |
-|---|---|---|
+| Show | One of: Every metric, ROAS, CPC, CPM, CTR, Conversion rate | Every metric |
 | Solve for | One of: CPM, Cost, Impressions | CPM |
-| Total cost | Number, from 0 | 750 |
+| Ad spend | Number, from 0 | 3000 |
 | Impressions | Number, from 0 | 150000 |
-| CPM | Number, from 0 | 5 |
-
-### CTR
-
-Search name: `ctr-calculator` · runs on the device · updates as you type
-
-Works out CTR, click-through rate: the percentage of times an ad or link was shown that led to a click. Use it to compare how well different ads, subject lines or search listings attract attention.
-
-Example:
-
-```
-in:  Clicks 420, Impressions 18000
-out: Click-through rate 2.33%
-```
-
-- The 95% confidence range shows how far the true rate could plausibly be from the measured one. With few impressions the range is wide, so do not read much into small differences between two ads.
-- Clicks cannot be higher than impressions.
-- What counts as a good rate varies a great deal between channels, so compare like with like.
-
-| Option | What it does | Default |
-|---|---|---|
-| Clicks | Number, from 0 | 420 |
-| Impressions | Number, from 0 | 18000 |
-
-### Conversion rate
-
-Search name: `conversion-rate` · runs on the device · updates as you type
-
-Works out the conversion rate: the percentage of visitors who did what you wanted, such as buying, signing up or filling in a form. Add an order value and a spend to see the revenue per visitor and the cost of each conversion.
-
-Example:
-
-```
-in:  Conversions 130, Visitors 5200, Average order value 60, Spend 1500
-out: Conversion rate 2.50% · Revenue 7,800.00 · Revenue per visitor 1.50 · Cost per conversion 11.54 · Cost per visitor 0.29
-```
-
-- The 95% confidence range shows how uncertain the rate is for this number of visitors. Before deciding that one page beats another, check that their ranges do not overlap heavily.
-- Count visitors and conversions the same way and over the same period. Mixing visits with unique visitors gives a misleading rate.
-- Cost per conversion is also called cost per acquisition (CPA).
-- Set the order value or the spend to 0 to leave those rows out.
-
-| Option | What it does | Default |
-|---|---|---|
-| Conversions | Number, from 0 | 130 |
-| Visitors | Number, from 0 | 5200 |
-| Average order value (optional) | Number, from 0 | 60 |
-| Spend (optional) | Number, from 0 | 1500 |
+| CPM | A known CPM: gives the cost of the impressions, or the impressions the spend buys, when one of them is 0. Number, from 0 | 0 |
+| Clicks | Number, from 0 | 3000 |
+| Conversions | Number, from 0 | 120 |
+| Visitors (optional) | For the conversion rate. 0 uses the clicks. Number, from 0 | 0 |
+| Revenue from ads | 0 works it out from the conversions and the average order value, when you give one. Number, from 0 | 12000 |
+| Average order value (optional) | Number, from 0 | 0 |
+| Gross margin | Used for profit and the break-even ROAS. Number, from 0 to 100 (%) | 40 % |
+| Planned budget (optional) | Estimates clicks at the same cost per click. Number, from 0 | 0 |
 
 ### A/B test sample size
 
@@ -1058,6 +1015,8 @@ out: Lift +16.00%, p-value 0.0123: significant at 95%
 | Conversions B | Number, from 0 | 580 |
 | Significance level | One of: 90%, 95%, 99% | 95% |
 | Test | One of: Two-sided, One-sided (B better) | Two-sided |
+
+Also found by searching for: ROAS calculator (`roas-calculator`), CPC calculator (`cpc-calculator`), CPM calculator (`cpm-calculator`), CTR calculator (`ctr-calculator`), Conversion rate (`conversion-rate`).
 
 ## Property Calculators
 
@@ -1640,6 +1599,7 @@ out: NPS 25, margin of error ±46.9 points
 
 - Passives count in the total but in neither group, so they pull the score towards zero.
 - With fewer than about 100 answers the margin of error is wide; compare segments with care.
+- Set Asked to Employees for an employee NPS (eNPS) from a staff survey, broken down by team. Report eNPS only for groups large enough that people cannot be identified (often at least 5 to 10 answers).
 - Answers are read on this device and are not uploaded.
 
 Input:
@@ -1649,6 +1609,7 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Asked | Customers give the Net Promoter Score; staff asked about the company as a place to work give the employee NPS (eNPS). The groups are the same; the column found and the labels differ. One of: Customers (NPS), Employees (eNPS) | Customers (NPS) |
 | Score column | Column name or number. Left empty, a column named for the score (NPS, CSAT, effort...) or the first column of scores is used. Text. Accepts {{variables}}. |  |
 | Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
 
@@ -1707,37 +1668,7 @@ Input:
 | Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
 | Scale | One of: 1 to 7 (CES 2.0: strongly disagree to strongly agree), 1 to 5 | 1 to 7 (CES 2.0: strongly disagree to strongly agree) |
 
-### Employee NPS (eNPS)
-
-Search name: `employee-nps` · runs on the device · updates as you type
-
-Paste or open a CSV of staff survey answers to "How likely are you to recommend this company as a place to work?" eNPS uses the same 0-10 groups as NPS: % promoters (9-10) − % detractors (0-6).
-
-1. Paste the CSV or choose the export file.
-2. Check the score column it found, or type the column name.
-3. Optionally enter a column to break the score down by (plan, region, team).
-
-Example:
-
-```
-in:  The sample: 12 answers, 6 promoters, 3 passives, 3 detractors
-out: NPS 25, margin of error ±46.9 points
-```
-
-- Passives count in the total but in neither group, so they pull the score towards zero.
-- With fewer than about 100 answers the margin of error is wide; compare segments with care.
-- Report eNPS only for groups large enough that people cannot be identified (often at least 5 to 10 answers).
-- Answers are read on this device and are not uploaded.
-
-Input:
-
-- Survey answers (CSV): text (csv). Type, paste, drop a file or open one.
-- Or a CSV file: one file (.csv, .tsv, .txt, text/csv, text/plain). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Score column | Column name or number. Left empty, a column named for the score (NPS, CSAT, effort...) or the first column of scores is used. Text. Accepts {{variables}}. |  |
-| Break down by column (optional) | Shows the score for each value in this column, such as plan, region or team. Text. Accepts {{variables}}. |  |
+Also found by searching for: Employee NPS (eNPS) (`employee-nps`).
 
 ## TDS Calculator (India)
 

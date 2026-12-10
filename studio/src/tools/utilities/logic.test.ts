@@ -11,7 +11,7 @@ import datesTool, { isoForms, parseAnyDate, plural, relativeText } from './dates
 import { cdAdd, cdLeft, cdNew, cdToggle, clock, lapRows, nextPhase, spanParts, swElapsed, swLap, swNew, swToggle, tapTempo, tempoName } from './_clocks';
 import { applyFade, encodeWav, makeLoop, nearestNote, renderNoise, renderTone } from './_audio';
 import { randomBelow, randomFloat, shuffle, sig } from './_util';
-import { diceRange, hslToRgb, parseDice, randomInts, rgbToHsl, rollDice, toHex } from './random';
+import { hslToRgb, randomInts, rgbToHsl, toHex } from './random';
 import { describeQr } from './codes';
 import { checkEan, checkUpc, contrastRatio, gs1CheckDigit, vcard, wifiPayload } from './_codesRun';
 import { createEngine, normalise } from './_calcEngine';
@@ -435,24 +435,6 @@ describe('random', () => {
     expect(() => randomInts(1, 5, 6, true)).toThrow(/only 5/);
     expect(randomInts(5, 5, 3, false)).toEqual([5, 5, 5]);
     expect(shuffle([1, 2, 3, 4]).sort()).toEqual([1, 2, 3, 4]);
-  });
-  it('parses dice notation', () => {
-    expect(parseDice('2d6+3')).toEqual([{ sign: 1, count: 2, sides: 6, keep: undefined }, { sign: 1, count: 3, sides: 0 }]);
-    expect(parseDice('d20')[0]).toMatchObject({ count: 1, sides: 20 });
-    expect(parseDice('d%')[0].sides).toBe(100);
-    expect(parseDice('4d6kh3')[0].keep).toEqual({ high: true, n: 3 });
-    expect(parseDice('4d6dl1')[0].keep).toEqual({ high: true, n: 3 });
-    expect(parseDice('2d20kl1 - 1d4')[1]).toMatchObject({ sign: -1, count: 1, sides: 4 });
-    for (const bad of ['banana', '2d', '2d6+', 'd1', '2d6x3', '4d6kh4']) expect(() => parseDice(bad)).toThrow();
-  });
-  it('rolls and totals', () => {
-    const seq = [6, 1, 4, 3];
-    const r = rollDice(parseDice('4d6kh3+2'), () => seq.shift()!);
-    expect(r.total).toBe(15);
-    expect(r.detail).toBe('[6, (1), 4, 3] + 2');
-    expect(diceRange(parseDice('2d6+3'))).toEqual({ min: 5, max: 15, mean: 10 });
-    expect(diceRange(parseDice('1d20-1d4'))).toMatchObject({ min: -3, max: 19 });
-    for (let i = 0; i < 200; i++) { const t = rollDice(parseDice('3d6')).total; expect(t).toBeGreaterThanOrEqual(3); expect(t).toBeLessThanOrEqual(18); }
   });
   it('converts colours', () => {
     expect(hslToRgb(0, 100, 50)).toEqual([255, 0, 0]);

@@ -1,6 +1,6 @@
 # Data
 
-22 screens, 78 tools. [Back to the index](README.md)
+20 screens, 85 tools. [Back to the index](README.md)
 
 - [Anonymise Columns](#anonymise-columns)
 - [Code Compare](#code-compare)
@@ -15,10 +15,8 @@
 - [JSON Convert](#json-convert)
 - [JSON Filter](#json-filter)
 - [JSON Formatter](#json-formatter)
-- [JSON Path Extract](#json-path-extract)
-- [JSON Path Finder](#json-path-finder)
+- [JSON Path](#json-path)
 - [JSON Studio](#json-studio)
-- [JSON Tree View](#json-tree-view)
 - [Reconcile & Match](#reconcile--match)
 - [Smart JSON Diff](#smart-json-diff)
 - [SQL](#sql)
@@ -293,6 +291,7 @@ Quotes are added or removed as the new separator requires, so no value is split 
 
 - Every row is converted as it is, the first row included. Empty lines are dropped.
 - Only the separator changes. Decimal commas inside numbers are not converted to decimal points.
+- Choose Tab under To for TSV (tab-separated values), which pastes straight into spreadsheet cells, or Tab under From to turn cells copied from a spreadsheet into CSV. A value that itself contains a tab or a line break is put in quotes; some simple TSV readers do not understand quotes.
 - A file chosen under "Or a CSV file" is used instead of the pasted text. Remove the file to go back to the text.
 
 Input:
@@ -304,61 +303,6 @@ Input:
 |---|---|---|
 | From | The character between values. Leave on Detect unless the columns come out wrong. One of: Detect, Comma ,, Semicolon ;, Tab, Pipe \| | Detect |
 | To | One of: Comma ,, Semicolon ;, Tab, Pipe \| | Semicolon ; |
-| Quote every value | On or off | Off |
-
-### CSV to TSV
-
-Search name: `csv-to-tsv` · runs on the device · updates as you type
-
-Converts CSV to TSV (tab-separated values), where a tab character sits between the values. Tab-separated text pastes straight into the cells of a spreadsheet, each value in its own cell.
-
-Example:
-
-```
-in:  name,note
-Ada,"likes tea, coffee"
-out: name<Tab>note
-Ada<Tab>likes tea, coffee
-```
-
-<Tab> stands for one tab character.
-
-- The separator of the input is detected, so semicolon and pipe files work too.
-- A value that itself contains a tab or a line break is put in quotes. Some simple TSV readers do not understand quotes.
-- A file chosen under "Or a CSV file" is used instead of the pasted text. Remove the file to go back to the text.
-
-Input:
-
-- CSV: text (csv). Type, paste, drop a file or open one.
-- Or a CSV file: one file (.csv, .tsv, .tab, .txt, text/csv, text/tab-separated-values, text/plain). Drop, browse or paste.
-
-### TSV to CSV
-
-Search name: `tsv-to-csv` · runs on the device · updates as you type
-
-Converts tab-separated text to comma-separated CSV. Cells copied from a spreadsheet are tab-separated, so this turns a copied range into a CSV file.
-
-Example:
-
-```
-in:  city<Tab>population
-Lisbon<Tab>545,000
-out: city,population
-Lisbon,"545,000"
-```
-
-<Tab> stands for one tab character. The value with a comma is quoted so it stays one value.
-
-- The input must be separated by tabs. Text aligned with spaces is read as one column.
-- A file chosen under "Or a TSV file" is used instead of the pasted text.
-
-Input:
-
-- TSV: text. Type, paste, drop a file or open one.
-- Or a TSV file: one file (.csv, .tsv, .tab, .txt, text/csv, text/tab-separated-values, text/plain). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
 | Quote every value | On or off | Off |
 
 ### CSV to JSON
@@ -702,6 +646,8 @@ Input:
 | Sheet in Excel file A | Text. Accepts {{variables}}. |  |
 | Sheet in Excel file B | Text. Accepts {{variables}}. |  |
 
+Also found by searching for: CSV to TSV (`csv-to-tsv`), TSV to CSV (`tsv-to-csv`).
+
 ## Data Compare
 
 Compare the schema and rows of two tables on this device, from CSV, TSV, Excel or JSON files or pasted from a spreadsheet: column types, changed cells by key, and rows found on one side only. Compares files and pasted tables only; it does not connect to databases.
@@ -724,6 +670,10 @@ Compares two tables: which columns each has and what type of data is in them (th
 
 Generate realistic test data from fields or a JSON Schema, up to a million rows, as JSON, JSON Lines, CSV, TSV, SQL, XML, YAML or Excel, with locales and a seed for repeatable output.
 
+### Fields or JSON Schema
+
+Search name: `generate-data` · runs on the device · updates as you type
+
 Makes rows of realistic fake data (names, emails, addresses, dates, numbers, ids) for testing and demos. Describe the columns as a list of fields or as a JSON Schema, and choose how many rows and which file format.
 
 1. Pick a template or add fields. Give each field a name and a type; the wand button picks a type for each field from its name.
@@ -739,6 +689,58 @@ Makes rows of realistic fake data (names, emails, addresses, dates, numbers, ids
 - Excel output is limited to 250,000 rows. Its preview is shown as CSV; Download gives the .xlsx file.
 - For large outputs the pane shows only the beginning; Download gives the whole file.
 - Saved templates are kept in this browser.
+
+### JSON from a template
+
+Search name: `mock-json` · runs on the device · updates as you type
+
+Generates made-up JSON in exactly the shape you need. You write one example object as a template, and every placeholder in it (an @ sign followed by a data type, such as "@email" or "@int(18,80)") is replaced with a generated value. Everything else is kept exactly as written. Use it to mock an API response.
+
+1. Write the template as JSON. Where a value should be generated, write @ and a type name as the whole string: {"name": "@fullName", "age": "@int(18,80)"}.
+2. For a list, write an array with one example item. ["@word", 3] gives exactly 3 items; without a number you get 1 to 3.
+3. Set how many records to make and how to wrap them.
+4. The Types tab lists every type name and what it produces.
+
+Example:
+
+```
+in:  { "id": "@uuid", "plan": "@oneOf(free|pro)", "type": "name", "tags": ["@word", 2] }
+out: [
+  {
+    "id": "0b8f2c1e-6d0a-4f5e-9a3b-7c2d1e4f5a6b",
+    "plan": "pro",
+    "type": "name",
+    "tags": [
+      "alias",
+      "vero"
+    ]
+  }
+]
+```
+
+Generated values are random, so yours will differ. "name" has no @ sign, so it is kept as text.
+
+- Only a string that is a placeholder and nothing else is replaced: "@email" is, "name", "date", "url" and "Contact: @email" are not. Plain strings, numbers, true, false and null are copied as they are.
+- The @ sign is used so that placeholders do not clash with {{variables}}. To get text that itself starts with @, double it: "@@ada" gives "@ada".
+- An @word that is not a known type, such as "@ada", is kept as text and listed in a Not replaced tab so that a mistyped type name is noticed.
+- "Also replace bare type names" brings back the older behaviour, where a string that is exactly a type name is replaced without the @ sign. With it on, ordinary values such as "name", "text", "date", "color" and "url" are replaced too, so leave it off unless a template was written for that behaviour.
+- A list can have at most 100 items.
+- All values are invented. Names and addresses are English-style, emails use example.com, example.org and example.net, and IBANs and phone numbers are not real.
+- Set a Seed other than 0 to get the same data every time.
+
+Input:
+
+- Template: text (json). Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Rows | Number, from 1 to 10000 | 5 |
+| Seed | 0 gives new data on every run. Any other number repeats the same data. Number, from 0 | 0 |
+| Wrap in | Array: a plain list. { data, total }: the list inside an object, as many APIs return it. JSON Lines: one record per line. One of: Array, { data, total }, JSON Lines | Array |
+| Minify | On or off | Off |
+| Also replace bare type names (older templates) | Off: only "@type" placeholders are replaced. On: a string that is exactly a type name, such as "email" or "int(1,9)", is replaced too. This also replaces ordinary values such as "name", "date" and "url". On or off | Off |
+
+Also found by searching for: Ready-made data sets (`mock-data-generator`), CSV from columns (`mock-csv`).
 
 ## Database Studio
 
@@ -1285,25 +1287,13 @@ Input:
 | Key separator | One of: Dot  a.b.c, Slash  a/b/c, Underscore  a_b_c, Double underscore  a__b__c | Dot  a.b.c |
 | Indentation | One of: 2 spaces, 4 spaces, Tab | 2 spaces |
 
-## JSON Path Extract
+## JSON Path
 
-Pull data out of JSON with one or more named JSONPath expressions (filters, recursive descent, slices, unions) and export values, paths or pointers as JSON, NDJSON or CSV, with examples and a history. To find the path of a value, use JSON Path Finder.
+Find where a value lives in JSON and get its JSONPath, JSON Pointer, JavaScript accessor or jq path; test an expression; and pull data out with several named JSONPath expressions, exported as JSON, NDJSON or CSV.
 
-Pulls values out of a JSON document with one or more JSONPath expressions and gives them back as a new document. JSONPath is a query language for JSON: $.orders[*].total means "the total of every order".
+### Find
 
-1. Paste JSON or open a file.
-2. Write an expression, for example $.items[*].name, and give it an output name. Choose "Add expression" for more; Examples and History insert ready-made ones.
-3. Choose what to return: Values, Paths, Pointers (JSON Pointer, the /a/0/b notation) or Path + value.
-4. Pick the output format (JSON, Minified, NDJSON or CSV) and copy or download the result.
-
-- The result is an object with one key per expression, each holding a list of matches. "First only" returns the first match instead of a list. "Unwrap single" outputs the result directly when there is only one expression.
-- Filters such as [?(@.price > 10)], recursive descent (..), slices and unions are supported.
-- The expression history is kept in this browser and is shared by all JSON Path Extract tabs.
-- The output pane shows the first 1.5 MB of a long result; Copy and Download give all of it.
-
-## JSON Path Finder
-
-Find where a value lives: click a node or search keys and values in a tree to get its JSONPath, JSON Pointer, JavaScript accessor and jq path, and test an expression to see which nodes it selects. To pull data out with several expressions, use JSON Path Extract.
+Search name: `json-path-find` · runs on the device · updates as you type
 
 Tells you the path to a value inside a JSON document, so you can paste it into code or a query. It also tests a JSONPath expression and shows which nodes it selects.
 
@@ -1315,6 +1305,22 @@ Tells you the path to a value inside a JSON document, so you can paste it into c
 - A JSONPath expression starts with $, the root of the document. Filters such as $.items[?(@.price > 10)], recursive descent (..), slices and unions are supported.
 - Search can match case, use a regular expression, and be limited to keys or to values. At most 5,000 matches are listed.
 - The document is parsed in a background worker and the tree loads rows a page at a time, so large files stay usable.
+
+### Extract
+
+Search name: `json-path-extract` · runs on the device · updates as you type
+
+Pulls values out of a JSON document with one or more JSONPath expressions and gives them back as a new document. JSONPath is a query language for JSON: $.orders[*].total means "the total of every order".
+
+1. Paste JSON or open a file.
+2. Write an expression, for example $.items[*].name, and give it an output name. Choose "Add expression" for more; Examples and History insert ready-made ones.
+3. Choose what to return: Values, Paths, Pointers (JSON Pointer, the /a/0/b notation) or Path + value.
+4. Pick the output format (JSON, Minified, NDJSON or CSV) and copy or download the result.
+
+- The result is an object with one key per expression, each holding a list of matches. "First only" returns the first match instead of a list. "Unwrap single" outputs the result directly when there is only one expression.
+- Filters such as [?(@.price > 10)], recursive descent (..), slices and unions are supported.
+- The expression history is kept in this browser and is shared by all JSON Path tabs.
+- The output pane shows the first 1.5 MB of a long result; Copy and Download give all of it.
 
 ## JSON Studio
 
@@ -1328,6 +1334,7 @@ A workspace for one JSON document. Paste or open JSON on the left; on the right,
 4. Query: choose jq, JSONata, JSONPath or JMESPath and type an expression. The result updates as you type. Examples fills in a working expression for the sample document; Cheat sheet lists the syntax (click an entry to copy it); Save keeps the expression under a name in this browser. "Use as document" replaces the document with the result.
 
 - Search finds keys and values anywhere in the document. Step through the matches with the arrows beside the box.
+- Expand all, Collapse all and "Expand to level" above the tree open the whole document or just its first levels. Select a row to copy its path as JSONPath, JSON Pointer or a JavaScript accessor.
 - Format, Sort keys, Copy and Download in the left header act on the whole document.
 - Besides strict JSON it reads JSON5 and JSONC (comments, trailing commas, unquoted keys, single quotes) and JSON Lines (one JSON value per line, shown as one array). A note says when the input was not strict JSON. Format rewrites it as strict JSON, which removes comments.
 - If the text is broken (a missing bracket or quote, for example) the error is shown with its line and column. Where a repair is possible, "Repair and load" lists what it will change. Check the repaired data: a repair is a best guess.
@@ -1343,22 +1350,6 @@ A workspace for one JSON document. Paste or open JSON on the left; on the right,
 - Documents under about 500,000 characters are remembered in this browser for next time. Clear the editor to remove the saved copy.
 
 Also found by searching for: JSON Studio (`json-studio`), Query JSON (`json-query`), jq playground (`jq-playground`), JSONata playground (`jsonata-playground`), JSON viewer (`json-viewer`).
-
-## JSON Tree View
-
-Explore JSON as a collapsible tree that stays fast on very large files: search keys and values with next and previous, show only matching branches, expand to a level, sort keys, page long arrays, and copy any path, key or value. Accepts JSON, JSON Lines and JSON with comments.
-
-Shows a JSON document as a tree you can open and close branch by branch. Use it to find your way around a file that is too large or too deeply nested to read as text.
-
-1. Paste JSON or open or drop a file. JSON Lines (one value per line) and JSON with comments or trailing commas are accepted.
-2. Open branches by clicking them, or use "Expand to the chosen level" and "Collapse all".
-3. Search keys and values, step through the matches with Previous and Next, and turn on "Only matches" to hide every branch without a match.
-4. Click a row to see its JSONPath, JSON Pointer, JavaScript accessor, jq path and value, each with a copy button.
-
-- The file is parsed in a background worker and the tree asks for one page of rows at a time. Long arrays and objects are paged.
-- Expanding to a level opens at most 3,000 containers at once; open the rest as you go. Search lists at most 5,000 matches.
-- A file over 2 MB is not put in the editor: only its beginning is shown as text, but the whole file is in the tree.
-- "Sort keys" changes the order shown, not the document.
 
 ## Reconcile & Match
 
@@ -2032,8 +2023,6 @@ Input:
 
 Mean, median, spread, confidence interval, percentiles, z-scores and a frequency table for a list of numbers.
 
-### Summary statistics
-
 Search name: `statistics-calculator` · runs on the device · updates as you type
 
 Describes a list of numbers: the average, the middle value, how spread out the values are and which ones are unusually far from the rest. Use it for test scores, measurements, prices or any column of figures.
@@ -2057,6 +2046,16 @@ out: Mean 17.75 · Median 16 · Mode 15 · Smallest 11 · Largest 30 · Standard
 - A z-score says how many standard deviations a value is from the mean. Skewness measures lopsidedness and excess kurtosis how heavy the tails are; both are 0 for a perfect bell curve.
 - Geometric and harmonic means are "not defined" when any number is zero or negative.
 - Anything that cannot be read as a number is skipped and listed at the bottom of the summary.
+- Standard deviation, step by step: Choose "A sample" when the numbers are part of a larger group you want to draw conclusions about, which is the usual case. Choose "The whole population" when you have every value. The sample figure is always slightly larger.
+- Standard deviation, step by step: A sample needs at least two numbers.
+- Standard deviation, step by step: Variance is the standard deviation squared. Coefficient of variation is the standard deviation as a percentage of the mean, for comparing spread between sets with different units or sizes.
+- Standard deviation, step by step: The "about 68%" and "about 95%" hints hold only for bell-shaped data.
+- Standard deviation, step by step: Separate the numbers with commas, spaces, semicolons or new lines. A leading currency sign and a trailing % are ignored, so 15% is read as 15.
+- Percentiles and percentile rank: There is no single agreed formula for percentiles, which is why there are three methods. They agree closely on large lists and can differ noticeably on small ones.
+- Percentiles and percentile rank: The two interpolated methods can return a value between two numbers in the list. Nearest rank always returns a number from the list.
+- Percentiles and percentile rank: The exclusive method is "not defined" for percentiles too close to 0 or 100 for the length of the list.
+- Percentiles and percentile rank: The Common percentiles tab lists the 1st to the 99th with the chosen method.
+- Percentiles and percentile rank: Separate the numbers with commas, spaces, semicolons or new lines. A leading currency sign and a trailing % are ignored, so 15% is read as 15.
 
 Input:
 
@@ -2064,75 +2063,16 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Show | Full summary covers everything at once. The other two focus on one measure with its working and extra settings. One of: Full summary, Standard deviation, step by step, Percentiles and percentile rank | Full summary |
 | Decimal places | The most decimal places shown in results. Trailing zeros are not shown. Slider from 0 to 10 | 4 |
 | Commas inside numbers are thousands separators | Turn on for values such as 1,234,567. Separate the numbers with spaces or new lines. On or off | Off |
 | Confidence level | How sure the interval for the mean should be. A higher level gives a wider interval. One of: 90%, 95%, 99% | 95% |
-
-### Standard deviation
-
-Search name: `standard-deviation` · runs on the device · updates as you type
-
-Works out the standard deviation of a list of numbers: a single figure for how far the values typically are from their average. A small value means the numbers are close together. The Working tab shows every step, which helps with homework and with checking a result by hand.
-
-Example:
-
-```
-in:  2, 4, 4, 4, 5, 5, 7, 9
-out: Sample: 2.1381 (variance 4.5714) · Population: 2 (variance 4) · Mean 5
-```
-
-- Choose "A sample" when the numbers are part of a larger group you want to draw conclusions about, which is the usual case. Choose "The whole population" when you have every value. The sample figure is always slightly larger.
-- A sample needs at least two numbers.
-- Variance is the standard deviation squared. Coefficient of variation is the standard deviation as a percentage of the mean, for comparing spread between sets with different units or sizes.
-- The "about 68%" and "about 95%" hints hold only for bell-shaped data.
-- Separate the numbers with commas, spaces, semicolons or new lines. A leading currency sign and a trailing % are ignored, so 15% is read as 15.
-
-Input:
-
-- Numbers: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
 | The numbers are | Decides whether the sum of squared differences is divided by n - 1 or by n. One of: A sample (divide by n - 1), The whole population (divide by n) | A sample (divide by n - 1) |
-| Decimal places | The most decimal places shown in results. Trailing zeros are not shown. Slider from 0 to 10 | 4 |
-| Commas inside numbers are thousands separators | Turn on for values such as 1,234,567. Separate the numbers with spaces or new lines. On or off | Off |
-
-### Percentiles
-
-Search name: `percentile-calculator` · runs on the device · updates as you type
-
-Finds the value below which a chosen share of the numbers fall. The 90th percentile is the value that 90% of the numbers do not exceed. It also works the other way round and tells you where a particular value ranks. Use it for response times, exam marks or salaries.
-
-1. Type or paste the numbers.
-2. Move the Percentile slider to the share you want, for example 90.
-3. To rank a value, enter it under "Find the rank of this value".
-
-Example:
-
-```
-in:  12, 15, 11, 18, 22, 15, 19, 25, 15, 30, 14, 17   (90th percentile)
-out: 24.7 with the inclusive method, 28.5 exclusive, 25 nearest rank
-```
-
-The percentile rank of 20 in this list is 75%: 9 of the 12 numbers are at or below it.
-
-- There is no single agreed formula for percentiles, which is why there are three methods. They agree closely on large lists and can differ noticeably on small ones.
-- The two interpolated methods can return a value between two numbers in the list. Nearest rank always returns a number from the list.
-- The exclusive method is "not defined" for percentiles too close to 0 or 100 for the length of the list.
-- The Common percentiles tab lists the 1st to the 99th with the chosen method.
-- Separate the numbers with commas, spaces, semicolons or new lines. A leading currency sign and a trailing % are ignored, so 15% is read as 15.
-
-Input:
-
-- Numbers: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
 | Percentile | Slider from 0 to 100 th | 90 th |
 | Method | Use the inclusive method unless you need to match another program or a textbook. One of: Interpolated, inclusive (spreadsheet PERCENTILE.INC), Interpolated, exclusive (PERCENTILE.EXC), Nearest rank (always a value from the list) | Interpolated, inclusive (spreadsheet PERCENTILE.INC) |
 | Find the rank of this value | Shows the percent of numbers at or below it. Number | 20 |
-| Decimal places | The most decimal places shown in results. Trailing zeros are not shown. Slider from 0 to 10 | 4 |
-| Commas inside numbers are thousands separators | Turn on for values such as 1,234,567. Separate the numbers with spaces or new lines. On or off | Off |
+
+Also found by searching for: Standard deviation calculator (`standard-deviation`), Percentile calculator (`percentile-calculator`).
 
 ## YAML & XML
 

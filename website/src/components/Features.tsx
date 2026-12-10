@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, HardDrive, Keyboard, Layers, Lock, MousePointerClick, Share2, WifiOff } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS } from '../data/tools';
+import { TOOLS, TOOLS_COUNT } from '../data/tools';
 import { SheetMock } from './mockups/SheetMock';
 import { PdfMock } from './mockups/PdfMock';
 import { ApiMock } from './mockups/ApiMock';
@@ -48,7 +48,7 @@ const FEATURES: Feature[] = [
   },
   {
     id: 'workflows', eyebrow: 'Workflows', title: 'Automate with APIs, code and AI',
-    body: 'Connect steps on a canvas: call several APIs at once, reshape the data with JavaScript, Python or a shell command, ask an AI model to summarise it, check servers over SSH, and use any of the 850+ tools in between. Run it by hand, or schedule it on your computer or a server.',
+    body: `Connect steps on a canvas: call several APIs at once, reshape the data with JavaScript, Python or a shell command, ask an AI model to summarise it, check servers over SSH, and use any of the ${TOOLS_COUNT} tools in between. Run it by hand, or schedule it on your computer or a server.`,
     steps: ['Start from a template (several APIs, API to Python to CSV, AI summary, SSH health check) or an empty canvas.', 'Add steps and connect outputs to inputs. Keep API keys and passwords in secret variables.', 'Press Run and watch each step. Save it, then run it again or put it on a schedule.'],
     mock: <WorkflowMock />, hint: 'Switch between example workflows.',
   },

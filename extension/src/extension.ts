@@ -444,7 +444,7 @@ type ToolPick = vscode.QuickPickItem & { slug?: string };
 /** Search every tool, mode and alias: favourites and recent first. Each row can open to the side. */
 function pickTool(tree: ToolsTree, o: { bulk?: boolean } = {}): Promise<{ slug: string; toSide: boolean } | undefined> {
   // Only the tools the active role may use (access.ts); for Run a Tool in Bulk…, only those that run in bulk.
-  const entries = allowedOnly(tree.access, loadCore().entries()).filter((e) => !o.bulk || e.bulk);
+  const entries = allowedOnly(tree.access, loadCore().entries()).filter((e) => e.listed !== false && (!o.bulk || e.bulk));
   const side: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
   const cats = loadCore().categories?.();
   const item = (e: (typeof entries)[number]): ToolPick => ({

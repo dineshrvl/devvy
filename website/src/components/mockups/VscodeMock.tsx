@@ -64,7 +64,7 @@ export function VscodeMock() {
         <button type="button" onClick={next} className="flex items-center gap-1.5 rounded bg-[#0078d4] px-2.5 py-1 font-medium text-white hover:bg-[#026ec1]">
           <Play size={11} />{step === 0 ? 'Press Ctrl+Alt+D' : step === 1 ? 'Pick the tool' : 'Start over'}
         </button>
-        <span className="truncate text-[#9d9d9d]">{['Select text, then run a tool on it', 'Search 136 text tools that run in the editor', 'Result written back. Nothing left your machine.'][step]}</span>
+        <span className="truncate text-[#9d9d9d]">{['Select text, then run a tool on it', 'Search 140+ text tools that run in the editor', 'Result written back. Nothing left your machine.'][step]}</span>
       </div>
     </div>
   );

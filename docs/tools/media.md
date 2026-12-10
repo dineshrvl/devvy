@@ -1,6 +1,6 @@
 # Audio & Video
 
-12 screens, 64 tools. [Back to the index](README.md)
+12 screens, 69 tools. [Back to the index](README.md)
 
 - [Audio Analyser](#audio-analyser)
 - [Audio Cutter](#audio-cutter)
@@ -624,7 +624,25 @@ Input:
 
 ## Sound Generators
 
-Make binaural beats, telephone dial tones and frequency sweeps on this device. Save as WAV, or as MP3, M4A, Opus, OGG or FLAC through the backend.
+Play a steady tone or white, pink or brown noise, and make binaural beats, telephone dial tones and frequency sweeps on this device. Save as WAV, or as MP3, M4A, Opus, OGG or FLAC through the backend.
+
+### Tone and noise
+
+Search name: `tone-and-noise` · runs on the device · updates as you type
+
+Plays a steady tone at a frequency you choose, or continuous white, pink or brown noise, and saves either as a WAV audio file. Use a tone to test speakers and hearing range or to tune an instrument, and noise to mask background sound or test audio equipment.
+
+1. Tone: choose the Tone tab, set the frequency in Hz (hertz, vibrations per second) by typing, dragging the slider or picking a preset, choose a waveform, and press Play.
+2. Noise: choose the Noise tab, pick a colour and press Play.
+3. Set the volume with the slider. Changes apply while the sound plays.
+4. To save a file, set its length in seconds and press Download WAV.
+
+- Start quietly, especially with headphones. Loud steady tones can damage hearing and small speakers.
+- Tones cover 20 Hz to 20,000 Hz, roughly the range of human hearing. Laptop and phone speakers cannot reproduce the lowest notes, and many adults cannot hear the highest.
+- The nearest musical note is shown with how far off it is in cents (hundredths of a semitone), taking A4 as 440 Hz. Snap moves to that note exactly, and ÷2 and ×2 move down or up an octave.
+- Waveform changes the character of a tone: sine is pure, triangle is slightly brighter, and square and sawtooth are harsh and buzzy.
+- White noise is a bright hiss, pink noise is softer and more even like steady rain, and brown noise is a deep rumble.
+- Files are 16-bit WAV at 44.1 kHz and up to 600 seconds long. Tones are mono; noise can be stereo. The expected file size is shown before you download.
 
 ### Binaural beats
 
@@ -719,6 +737,8 @@ Makes a pure tone that glides smoothly from one pitch to another. Use it to test
 | Bitrate / quality | VBR spends bits where the sound needs them (MP3 V0 / V2 / V4, Vorbis q9 / q7 / q5). Opus is always variable; 96 to 128 kbps is transparent for most music. One of: VBR, best quality, VBR, high quality, VBR, medium (smaller), 320 kbps, 256 kbps, 192 kbps, 160 kbps, 128 kbps, 96 kbps, 64 kbps, 48 kbps, 32 kbps | 192 kbps |
 | Bit depth | 16-bit is CD quality and opens everywhere. 24-bit keeps more headroom for further editing. 32-bit float keeps the samples exactly as they were computed, including levels above full scale. One of: 16-bit, 24-bit, 32-bit float | 16-bit |
 | Bit depth | FLAC stores whole-number samples, 16-bit or 24-bit here. It has no floating-point format, so 32-bit float is offered for WAV only. One of: 16-bit, 24-bit | 16-bit |
+
+Also found by searching for: Tone generator (`tone-generator`), Noise generator (`noise-generator`).
 
 ## Subtitles
 
@@ -1098,33 +1118,6 @@ Input:
 | Lossless WebP | On or off | Off |
 | Speed | Slider from 0.25 to 4 x | 1 x |
 | Play backwards | On or off | Off |
-
-### Images to GIF
-
-Search name: `gif-maker-media` · runs on the Devvy engine · press Run
-
-Builds an animation from a set of still pictures, shown one after another like a slideshow or flip book. Use it for stop-motion, step-by-step screenshots or a simple product slideshow.
-
-1. Add two or more images. They play in the order listed.
-2. Set how long each image stays on screen and the width of the result.
-3. Press Run.
-
-- The first image sets the shape of the animation. Images of a different shape are fitted inside it, with white or black filling the spare space.
-- Every image is shown for the same time. Up to 300 images.
-- GIF is limited to 256 colours, so photographs lose some colour; WebP and APNG keep full colour. APNG is saved with a .png extension.
-- The images are uploaded to the Devvy backend, which runs ffmpeg. If the backend is not running nothing is produced.
-
-Input:
-
-- Images: one or more files (image/*). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Save as | One of: GIF, Animated WebP, APNG | GIF |
-| Time per image | Number, from 20 to 10000 (ms) | 500 ms |
-| Width | Number, from 16 to 4000 (px) | 480 px |
-| Fill behind smaller images | One of: White, Black | White |
-| Loop forever | On or off | On |
 
 ### Extract frames
 

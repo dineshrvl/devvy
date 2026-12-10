@@ -286,7 +286,7 @@ const ALL_MODES: Mode[] = [
       } },
 ];
 
-const MERGED = withMerged(ALL_MODES, {"id": "show", "label": "Show", "help": "Full summary covers everything at once. The other two focus on one measure with its working and extra settings."}, [{"id": "statistics-calculator", "key": "summary", "label": "Full summary"}, {"id": "standard-deviation", "key": "sd", "label": "Standard deviation, step by step", "name": "Standard deviation calculator"}, {"id": "percentile-calculator", "key": "pct", "label": "Percentiles and percentile rank", "name": "Percentile calculator"}], { name: "Statistics" });
+const MERGED = withMerged(ALL_MODES, {"id": "show", "label": "Show", "help": "Full summary covers everything at once. The other two focus on one measure with its working and extra settings."}, [{"id": "statistics-calculator", "key": "summary", "label": "Full summary"}, {"id": "standard-deviation", "key": "sd", "label": "Standard deviation, step by step", "name": "Standard deviation calculator"}, {"id": "percentile-calculator", "key": "pct", "label": "Percentiles and percentile rank", "name": "Percentile calculator"}], { name: "Summary statistics" });
 
 export default defineTool({
   id: 'data-statistics', name: 'Statistics', category: 'data', icon: 'Sigma',

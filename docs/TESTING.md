@@ -1,6 +1,6 @@
 # Manual test checklist
 
-Generated from the tool registry by `npm run checklist` in `studio/`. 196 screens.
+Generated from the tool registry by `npm run checklist` in `studio/`. 188 screens.
 Automated tests already run every text and option tool with its sample input, so those
 are the least likely to be broken. This list is ordered by what automation cannot reach.
 
@@ -12,7 +12,7 @@ Build once in `studio/` with `npx vite build && npm run build:runner`, then run 
 They need Chrome or Chromium (`CHROME=<path>` if it is not on the PATH) and Python with the backend requirements plus grpcio-tools and grpcio-reflection.
 `E2E_SHOTS=<folder>` keeps the screenshots and `E2E_HEADED=1` shows the browser. Each prints PASS or FAIL per scenario and exits non-zero on a failure.
 
-## 1. Screens with their own interface (85)
+## 1. Screens with their own interface (84)
 
 These need a person: dragging, drawing, canvases, editors. Nothing else can check them.
 
@@ -32,6 +32,7 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **PDF to Excel** — `4 entry points`
 - [ ] **Slide Organiser** — `4 entry points`
 - [ ] **PowerPoint Viewer** — `4 entry points`
+- [ ] **Résumé and CV Builder** — `3 entry points`
 - [ ] **Word Viewer** — `4 entry points`
 
 ### Data
@@ -44,16 +45,15 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **JSON Compare** — `whole screen`
 - [ ] **JSON Filter** — `whole screen`
 - [ ] **JSON Aggregator** — `whole screen`
-- [ ] **JSON Path Finder** — `whole screen`
-- [ ] **JSON Path Extract** — `whole screen`
-- [ ] **JSON Tree View** — `whole screen`
-- [ ] **Data Generator** — `whole screen`
+- [ ] **JSON Path · Find** — `json-path-find`
+- [ ] **JSON Path · Extract** — `json-path-extract`
+- [ ] **Data Generator · Fields or JSON Schema** — `generate-data`
 - [ ] **Data Compare** — `whole screen`
 - [ ] **Code Compare** — `whole screen`
 
 ### Design
 
-- [ ] **Colour Picker** — `4 entry points`
+- [ ] **Colour Picker · Pick and convert** — `pick-colour`
 
 ### Developer
 
@@ -92,9 +92,8 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 ### Text
 
-- [ ] **Markdown Visualizer** — `whole screen`
-- [ ] **LaTeX Editor** — `2 entry points`
 - [ ] **Markdown Editor** — `3 entry points`
+- [ ] **LaTeX Editor** — `2 entry points`
 - [ ] **Mermaid Diagram** — `5 entry points`
 
 ### Utilities
@@ -103,13 +102,12 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **Scientific Calculator** — `3 entry points`
 - [ ] **Clocks and Timers** — `7 entry points`
 - [ ] **QR Scanner** — `3 entry points`
-- [ ] **Tone and Noise** — `3 entry points`
 
 ### Files
 
-- [ ] **File Compare** — `2 entry points`
 - [ ] **File Encryption** — `3 entry points`
 - [ ] **Folder Analyzer** — `3 entry points`
+- [ ] **File Inspector · Compare two files** — `file-compare`
 - [ ] **Archives (ZIP, 7z, RAR, TAR)** — `7 entry points`
 
 ### Images
@@ -123,7 +121,6 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **Pixel Art Maker** — `2 entry points`
 - [ ] **Remove Background** — `2 entry points`
 - [ ] **Screenshot Studio** — `2 entry points`
-- [ ] **Webcam Photo** — `2 entry points`
 
 ### Audio & Video
 
@@ -132,6 +129,7 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 - [ ] **Auto Captions** — `4 entry points`
 - [ ] **Auto Clips** — `3 entry points`
 - [ ] **Recorders** — `4 entry points`
+- [ ] **Sound Generators · Tone and noise** — `tone-and-noise`
 - [ ] **Video Trim & Crop** — `4 entry points`
 
 ### My Tools
@@ -140,19 +138,20 @@ These need a person: dragging, drawing, canvases, editors. Nothing else can chec
 
 ### PDF
 
+- [ ] **Document Scanner** — `3 entry points`
 - [ ] **Fill PDF Form** — `3 entry points`
 - [ ] **OCR Languages** — `2 entry points`
 - [ ] **PDF Studio** — `14 entry points`
 
 ### Social
 
-- [ ] **Social Images** — `12 entry points`
+- [ ] **Social Images** — `16 entry points`
 
 ### Workflows
 
 - [ ] **Workflows** — `2 entry points`
 
-## 2. Tools that take a file (264)
+## 2. Tools that take a file (218)
 
 Give each a real file of its kind. Check the result opens correctly elsewhere.
 
@@ -161,10 +160,10 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **AR & AP Ageing** — `ageing-report`
 - [ ] **Contact List Cleaner · Clean a contact list** — `contact-list-cleaner`
 - [ ] **Contact List Cleaner · Hash a column (SHA-256)** — `hash-column-sha256`
+- [ ] **ID Validator · Mask card, account and ID numbers** — `mask-account-numbers`
 - [ ] **Survey Scores (NPS, CSAT, CES) · Net Promoter Score (NPS)** — `nps-calculator`
 - [ ] **Survey Scores (NPS, CSAT, CES) · Customer satisfaction (CSAT)** — `csat-calculator`
 - [ ] **Survey Scores (NPS, CSAT, CES) · Customer Effort Score (CES)** — `ces-calculator`
-- [ ] **Survey Scores (NPS, CSAT, CES) · Employee NPS (eNPS)** — `employee-nps`
 
 ### Data
 
@@ -173,8 +172,6 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **CSV Tools · Validate** — `csv-validator`
 - [ ] **CSV Tools · Clean** — `csv-cleaner`
 - [ ] **CSV Tools · Change separator** — `csv-delimiter-converter`
-- [ ] **CSV Tools · CSV to TSV** — `csv-to-tsv`
-- [ ] **CSV Tools · TSV to CSV** — `tsv-to-csv`
 - [ ] **CSV Tools · CSV to JSON** — `csv-to-json`
 - [ ] **CSV Tools · Duplicates** — `csv-duplicates`
 - [ ] **CSV Tools · Missing values** — `csv-missing`
@@ -203,7 +200,6 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Encode & Decode · Base64 encode** — `base64`
 - [ ] **Encode & Decode · Image to Base64** — `image-to-base64`
 - [ ] **Number Bases & Characters · Hex viewer** — `hex-viewer`
-- [ ] **Browser Tools · HTML to PDF** — `html-to-pdf`
 - [ ] **Image Generators · Favicon** — `favicon-generator`
 - [ ] **Image Generators · App icon set** — `app-icon-generator`
 - [ ] **Image Generators · Link preview image** — `og-image-maker`
@@ -221,7 +217,6 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Email Tools · DMARC report reader** — `dmarc-report-reader`
 - [ ] **Photo Metadata · View and edit metadata** — `exif-viewer`
 - [ ] **Photo Metadata · Remove metadata** — `exif-remover`
-- [ ] **ID and Card Checker · Mask card, account and ID numbers** — `mask-account-numbers`
 
 ### Files
 
@@ -234,8 +229,7 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 
 ### Images
 
-- [ ] **Caption and Metadata · Add caption** — `add-caption`
-- [ ] **Caption and Metadata · Remove metadata** — `remove-metadata`
+- [ ] **Image Caption** — `add-caption`
 - [ ] **Colour Key and Signature · Remove white background** — `remove-white-background`
 - [ ] **Colour Key and Signature · Green screen** — `green-screen-remover`
 - [ ] **Colour Key and Signature · Signature extractor** — `signature-extractor`
@@ -243,40 +237,9 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Combine and Split · Stitch horizontally** — `screenshot-stitch-horizontal`
 - [ ] **Combine and Split · Stitch vertically** — `screenshot-stitch-vertical`
 - [ ] **Combine and Split · Split into grid** — `image-split`
-- [ ] **Image Converter · Any format** — `image-convert`
-- [ ] **Image Converter · PNG to JPG** — `png-to-jpg`
-- [ ] **Image Converter · JPG to PNG** — `jpg-to-png`
-- [ ] **Image Converter · PNG to WebP** — `png-to-webp`
-- [ ] **Image Converter · JPG to WebP** — `jpg-to-webp`
-- [ ] **Image Converter · WebP to PNG** — `webp-to-png`
-- [ ] **Image Converter · WebP to JPG** — `webp-to-jpg`
-- [ ] **Image Converter · AVIF to PNG** — `avif-to-png`
-- [ ] **Image Converter · AVIF to JPG** — `avif-to-jpg`
-- [ ] **Image Converter · BMP to PNG** — `bmp-to-png`
-- [ ] **Image Converter · GIF to PNG** — `gif-to-png`
-- [ ] **Image Converter · Image to ICO** — `image-to-ico`
+- [ ] **Image Converter** — `image-convert`
 - [ ] **Image Filters · Filters** — `image-filters`
 - [ ] **Image Filters · Effects** — `image-effects`
-- [ ] **Image Filters · Grayscale** — `grayscale-image`
-- [ ] **Image Filters · Sepia** — `sepia-filter`
-- [ ] **Image Filters · Invert** — `invert-image`
-- [ ] **Image Filters · Blur** — `blur-image`
-- [ ] **Image Filters · Sharpen** — `sharpen-image`
-- [ ] **Image Filters · Emboss** — `emboss-image`
-- [ ] **Image Filters · Edge detection** — `edge-detection`
-- [ ] **Image Filters · Posterize** — `posterize-image`
-- [ ] **Image Filters · Solarize** — `solarize-image`
-- [ ] **Image Filters · Threshold** — `threshold-image`
-- [ ] **Image Filters · Pixelate** — `image-pixelate`
-- [ ] **Image Filters · Hue shift** — `hue-shift`
-- [ ] **Image Filters · Gamma** — `gamma-correction`
-- [ ] **Image Filters · Colorize** — `colorize-image`
-- [ ] **Image Filters · Duotone** — `duotone-generator`
-- [ ] **Image Filters · Halftone** — `halftone-generator`
-- [ ] **Image Filters · Film grain** — `film-grain`
-- [ ] **Image Filters · Vignette** — `vignette-effect`
-- [ ] **Image Filters · Photo to sketch** — `photo-to-sketch`
-- [ ] **Image Filters · Colour blindness simulator** — `image-color-blindness`
 - [ ] **GIF Maker · Images to GIF** — `gif-maker`
 - [ ] **GIF Maker · Animation to frames** — `gif-frames`
 - [ ] **Mockups and Frames · Browser window** — `browser-mockup`
@@ -292,7 +255,6 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Resize and Rotate · Free transform** — `image-transform`
 - [ ] **Resize and Rotate · Border** — `image-border`
 - [ ] **Resize and Rotate · Dimensions** — `image-dimensions`
-- [ ] **Resize and Rotate · Metadata** — `image-metadata`
 - [ ] **Resize and Rotate · Viewer** — `image-viewer`
 
 ### Audio & Video
@@ -354,7 +316,7 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **Excel Tools · Workbook properties and metadata removal** — `xlsx-properties`
 - [ ] **Office File Inspector** — `office-file-inspector`
 - [ ] **PowerPoint Convert · PowerPoint to images** — `pptx-to-images`
-- [ ] **PowerPoint Convert · PowerPoint to PDF (best available)** — `pptx-to-pdf-office`
+- [ ] **PowerPoint Convert · PowerPoint to PDF** — `pptx-to-pdf-office`
 - [ ] **PowerPoint Convert · PowerPoint to text outline** — `pptx-to-text`
 - [ ] **PowerPoint Convert · PowerPoint to Markdown** — `pptx-to-markdown`
 - [ ] **PowerPoint Convert · Speaker notes to document** — `pptx-to-notes`
@@ -397,26 +359,19 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 ### PDF
 
 - [ ] **PDF Convert · PDF to images** — `pdf-to-images`
-- [ ] **PDF Convert · PDF to PNG** — `pdf-to-png`
-- [ ] **PDF Convert · PDF to JPG** — `pdf-to-jpg`
-- [ ] **PDF Convert · PDF to WebP** — `pdf-to-webp`
 - [ ] **PDF Convert · Images to PDF** — `images-to-pdf`
 - [ ] **PDF Convert · PDF to HTML** — `pdf-to-html`
-- [ ] **PDF Convert · Word to PDF** — `docx-to-pdf`
-- [ ] **PDF Convert · PowerPoint to PDF** — `pptx-to-pdf`
+- [ ] **PDF Convert · HTML to PDF** — `html-to-pdf`
+- [ ] **PDF Convert · PDF to text** — `pdf-to-text`
 - [ ] **PDF Form Data · List form fields** — `pdf-form-fields`
 - [ ] **PDF Form Data · Export form values** — `pdf-form-export`
 - [ ] **PDF Form Data · Fill form from JSON** — `pdf-form-import`
 - [ ] **PDF Inspect · Properties** — `pdf-inspector`
-- [ ] **PDF Inspect · Page count** — `pdf-page-counter`
-- [ ] **PDF Inspect · Page sizes** — `pdf-page-dimensions`
 - [ ] **PDF Inspect · Fonts** — `pdf-fonts`
 - [ ] **PDF Inspect · Images** — `pdf-images`
 - [ ] **PDF Inspect · Attachments** — `pdf-attachments`
 - [ ] **PDF Inspect · Structure** — `pdf-structure`
-- [ ] **PDF Inspect · Version** — `pdf-version`
 - [ ] **PDF Inspect · Size breakdown** — `pdf-size-analyzer`
-- [ ] **PDF Inspect · Word count** — `pdf-word-counter`
 - [ ] **PDF Inspect · Colour spaces** — `pdf-color-space`
 - [ ] **PDF Inspect · Compare** — `pdf-compare`
 - [ ] **PDF Page Layout · Trim edges** — `pdf-trim-margins`
@@ -452,8 +407,6 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 
 - [ ] **Clean and Replace · Redact private details** — `text-redactor`
 - [ ] **Clean and Replace · Find secrets and tokens** — `secret-scanner`
-- [ ] **Text from Files · PDF to text** — `pdf-to-text`
-- [ ] **Text from Files · Image to ASCII art** — `image-to-ascii`
 
 ### Utilities
 
@@ -462,7 +415,7 @@ Give each a real file of its kind. Check the result opens correctly elsewhere.
 - [ ] **QR and Barcodes · Contact QR code** — `vcard-qr`
 - [ ] **QR and Barcodes · Label sheet from a list** — `barcode-labels`
 
-## 3. Tools that use the backend (27)
+## 3. Tools that use the backend (26)
 
 Confirm the backend is connected first. Check the error message when it is stopped.
 
@@ -474,7 +427,6 @@ Confirm the backend is connected first. Check the error message when it is stopp
 - [ ] **Social Video · Join videos** — `video-join`
 - [ ] **Social Video · Reframe** — `video-reframe`
 - [ ] **Social Video · Fix for a platform** — `platform-fix`
-- [ ] **Video Tools · Images to GIF** — `gif-maker-media`
 - [ ] **Video Tools · Extract frames** — `video-frames`
 - [ ] **Video Tools · Thumbnails** — `video-thumbnails`
 - [ ] **Video Tools · Inspector** — `video-inspector`
@@ -505,17 +457,18 @@ Confirm the backend is connected first. Check the error message when it is stopp
 - [ ] **PDF Security and Size · Create a test certificate** — `pdf-test-certificate`
 - [ ] **PDF Security and Size · Protect each file from a list** — `pdf-protect-bulk`
 
-## 4. Tools that run as you type (375)
+## 4. Tools that run as you type (323)
 
 Automated tests cover these with sample input. Spot-check and look at the layout.
 
 ### Business
 
-- [ ] **Business Calculators · Profit margin** — `profit-margin`
-- [ ] **Business Calculators · Markup** — `markup-calculator`
+- [ ] **Business Calculators · Margin and markup** — `profit-margin`
 - [ ] **Business Calculators · Break-even** — `break-even-calculator`
 - [ ] **Business Calculators · Commission** — `commission-calculator`
 - [ ] **Business Calculators · Revenue** — `revenue-calculator`
+- [ ] **Visiting Cards and Menus · Visiting card** — `visiting-card`
+- [ ] **Visiting Cards and Menus · Menu card or price list** — `menu-card`
 - [ ] **Contact List Cleaner · Phone numbers to E.164** — `phone-to-e164`
 - [ ] **Contact List Cleaner · Email list checker** — `email-list-checker`
 - [ ] **Contact List Cleaner · Split full names** — `name-splitter`
@@ -523,29 +476,26 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Depreciation · MACRS depreciation (US)** — `macrs-depreciation`
 - [ ] **Depreciation · Depreciation for India (IT Act and Companies Act)** — `india-depreciation`
 - [ ] **Email Signature Generator** — `email-signature-generator`
-- [ ] **Grant Budget** — `grant-budget`
-- [ ] **Bank and Tax ID Validator · IBAN** — `iban-validator`
-- [ ] **Bank and Tax ID Validator · BIC / SWIFT code** — `bic-validator`
-- [ ] **Bank and Tax ID Validator · EU VAT number** — `eu-vat-number`
-- [ ] **Bank and Tax ID Validator · UK sort code** — `uk-sort-code`
-- [ ] **Bank and Tax ID Validator · US routing number (ABA)** — `aba-routing`
-- [ ] **Bank and Tax ID Validator · Canadian transit number** — `canada-transit`
-- [ ] **Bank and Tax ID Validator · Australian BSB** — `au-bsb`
-- [ ] **Bank and Tax ID Validator · Australian ABN** — `abn-validator`
-- [ ] **Bank and Tax ID Validator · GSTIN (India)** — `gstin-validator`
-- [ ] **Bank and Tax ID Validator · PAN (India)** — `pan-validator`
-- [ ] **Bank and Tax ID Validator · IFSC (India)** — `ifsc-validator`
-- [ ] **Bank and Tax ID Validator · HSN / SAC code lookup** — `hsn-sac-lookup`
+- [ ] **ID Validator · Check card numbers** — `card-number-checker`
+- [ ] **ID Validator · Check national ID numbers** — `national-id-checker`
+- [ ] **ID Validator · IBAN** — `iban-validator`
+- [ ] **ID Validator · BIC / SWIFT code** — `bic-validator`
+- [ ] **ID Validator · EU VAT number** — `eu-vat-number`
+- [ ] **ID Validator · UK sort code** — `uk-sort-code`
+- [ ] **ID Validator · US routing number (ABA)** — `aba-routing`
+- [ ] **ID Validator · Canadian transit number** — `canada-transit`
+- [ ] **ID Validator · Australian BSB** — `au-bsb`
+- [ ] **ID Validator · Australian ABN** — `abn-validator`
+- [ ] **ID Validator · GSTIN (India)** — `gstin-validator`
+- [ ] **ID Validator · PAN (India)** — `pan-validator`
+- [ ] **ID Validator · IFSC (India)** — `ifsc-validator`
+- [ ] **ID Validator · HSN / SAC code lookup** — `hsn-sac-lookup`
 - [ ] **Inventory and Shipping Calculators · Reorder point** — `reorder-point`
 - [ ] **Inventory and Shipping Calculators · Safety stock** — `safety-stock`
 - [ ] **Inventory and Shipping Calculators · Economic order quantity (EOQ)** — `eoq-calculator`
 - [ ] **Inventory and Shipping Calculators · Volumetric and chargeable weight** — `volumetric-weight`
 - [ ] **Inventory and Shipping Calculators · CBM and container load** — `cbm-calculator`
-- [ ] **Marketing Calculators · ROAS** — `roas-calculator`
-- [ ] **Marketing Calculators · CPC** — `cpc-calculator`
-- [ ] **Marketing Calculators · CPM** — `cpm-calculator`
-- [ ] **Marketing Calculators · CTR** — `ctr-calculator`
-- [ ] **Marketing Calculators · Conversion rate** — `conversion-rate`
+- [ ] **Marketing Calculators · Ad metrics** — `ad-metrics`
 - [ ] **Marketing Calculators · A/B test sample size** — `ab-test-sample-size`
 - [ ] **Marketing Calculators · A/B test significance** — `ab-test-significance`
 - [ ] **Salary and Payroll · Take-home pay** — `take-home-pay`
@@ -570,9 +520,7 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 ### Data
 
 - [ ] **CSV Tools · JSON to CSV** — `json-to-csv`
-- [ ] **Statistics · Summary statistics** — `statistics-calculator`
-- [ ] **Statistics · Standard deviation** — `standard-deviation`
-- [ ] **Statistics · Percentiles** — `percentile-calculator`
+- [ ] **Statistics** — `statistics-calculator`
 - [ ] **JSON Convert · JSON to types** — `json-to-typescript`
 - [ ] **JSON Convert · JSON to SQL** — `json-to-sql`
 - [ ] **JSON Convert · YAML and JSON** — `yaml-json`
@@ -596,12 +544,15 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **YAML & XML · Validate YAML** — `yaml-validator`
 - [ ] **YAML & XML · Format XML** — `xml-formatter`
 - [ ] **YAML & XML · Validate XML** — `xml-validator`
+- [ ] **Data Generator · JSON from a template** — `mock-json`
 
 ### Design
 
 - [ ] **Backgrounds and Textures · Pattern image** — `pattern-generator`
 - [ ] **Backgrounds and Textures · Noise texture** — `noise-texture-generator`
 - [ ] **Backgrounds and Textures · Wallpaper** — `background-generator`
+- [ ] **Colour Picker · Shades and tokens** — `color-tools`
+- [ ] **Colour Picker · Contrast checker** — `contrast-checker`
 - [ ] **Colour Palettes · Palette from a colour** — `palette-generator`
 - [ ] **Colour Palettes · Colour blindness check** — `color-blindness-simulator`
 - [ ] **CSS Generators · Gradient** — `gradient-generator`
@@ -627,22 +578,11 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Typography and Layout · DPI and print size** — `dpi-calculator`
 - [ ] **Typography and Layout · Font pairing** — `font-pairing`
 - [ ] **Typography and Layout · Text favicon** — `text-favicon`
+- [ ] **Typography and Layout · Screen resolution** — `resolution-calculator`
 
 ### Developer
 
-- [ ] **Case Converter · All cases** — `case-converter`
-- [ ] **Case Converter · camelCase** — `camel-case`
-- [ ] **Case Converter · PascalCase** — `pascal-case`
-- [ ] **Case Converter · snake_case** — `snake-case`
-- [ ] **Case Converter · kebab-case** — `kebab-case`
-- [ ] **Case Converter · CONSTANT_CASE** — `constant-case`
-- [ ] **Case Converter · dot.case** — `dot-case`
-- [ ] **Case Converter · path/case** — `path-case`
-- [ ] **Case Converter · Sentence case** — `sentence-case`
-- [ ] **Case Converter · Title Case** — `title-case`
-- [ ] **Case Converter · lowercase** — `lowercase`
-- [ ] **Case Converter · UPPERCASE** — `uppercase`
-- [ ] **Case Converter · URL slug** — `slug-generator`
+- [ ] **Case Converter** — `case-converter`
 - [ ] **Encode & Decode · Base64 decode** — `base64-decode`
 - [ ] **Encode & Decode · Base32** — `base32-encoder`
 - [ ] **Encode & Decode · Hex encode** — `hex-encoder`
@@ -651,12 +591,8 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Encode & Decode · URL decode** — `url-decoder`
 - [ ] **Encode & Decode · HTML entities encode** — `html-entities`
 - [ ] **Encode & Decode · HTML entities decode** — `html-decode`
-- [ ] **Encode & Decode · ROT13 and Caesar** — `rot13`
-- [ ] **Encode & Decode · Morse code** — `morse-code`
 - [ ] **Number Bases & Characters · Number base converter** — `number-base-converter`
-- [ ] **Number Bases & Characters · Text and binary** — `binary-converter`
-- [ ] **Number Bases & Characters · Text and octal** — `octal-converter`
-- [ ] **Number Bases & Characters · Text and ASCII codes** — `ascii-converter`
+- [ ] **Number Bases & Characters · Text to codes** — `text-to-codes`
 - [ ] **Number Bases & Characters · ASCII table** — `ascii-table`
 - [ ] **Number Bases & Characters · Unicode escapes** — `unicode-converter`
 - [ ] **Number Bases & Characters · Code points** — `code-point-converter`
@@ -677,10 +613,7 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **HTML, CSS & JavaScript · Minify HTML** — `html-minifier`
 - [ ] **HTML, CSS & JavaScript · Minify CSS** — `css-minifier`
 - [ ] **HTML, CSS & JavaScript · Minify JavaScript** — `javascript-minifier`
-- [ ] **Browser Tools · This browser** — `browser-info`
-- [ ] **Browser Tools · User-Agent parser** — `user-agent`
-- [ ] **Colour Tools · Convert and shades** — `color-tools`
-- [ ] **Colour Tools · Contrast checker** — `contrast-checker`
+- [ ] **User-Agent Parser** — `user-agent`
 - [ ] **CSS Units and Layout · px, rem and em** — `px-to-rem`
 - [ ] **CSS Units and Layout · Fluid clamp()** — `clamp-generator`
 - [ ] **CSS Units and Layout · Viewport units** — `viewport-calculator`
@@ -689,15 +622,9 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **ID and String Generators · UUID and ULID** — `uuid-generator`
 - [ ] **ID and String Generators · Nano ID** — `nanoid-generator`
 - [ ] **ID and String Generators · Random string** — `random-string`
-- [ ] **Git Helpers · Branch name** — `git-branch-name`
-- [ ] **Git Helpers · Commit message** — `conventional-commit`
-- [ ] **Git Helpers · .gitignore** — `gitignore-generator`
-- [ ] **Git Helpers · GitHub address** — `github-url-parser`
+- [ ] **.gitignore Generator** — `gitignore-generator`
 - [ ] **Image Generators · Placeholder image** — `placeholder-image`
 - [ ] **Image Generators · Code screenshot** — `code-to-image`
-- [ ] **Mock Data · Ready-made sets** — `mock-data-generator`
-- [ ] **Mock Data · JSON from a template** — `mock-json`
-- [ ] **Mock Data · CSV from columns** — `mock-csv`
 - [ ] **Network Calculators · Subnet** — `subnet-calculator`
 - [ ] **Network Calculators · Split CIDR** — `cidr-splitter`
 - [ ] **Network Calculators · Range to CIDR** — `ip-range-to-cidr`
@@ -742,8 +669,6 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Password and Key Generators · PIN** — `pin-generator`
 - [ ] **Password and Key Generators · Random hex** — `random-hex`
 - [ ] **Password and Key Generators · Random Base64** — `random-base64`
-- [ ] **ID and Card Checker · Check card numbers** — `card-number-checker`
-- [ ] **ID and Card Checker · Check national ID numbers** — `national-id-checker`
 - [ ] **SAML Decoder** — `saml-decoder`
 
 ### Audio & Video
@@ -786,8 +711,7 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 
 - [ ] **Social Text · Character limits** — `social-character-counter`
 - [ ] **Social Text · Caption formatter** — `caption-formatter`
-- [ ] **Social Text · Line break keeper** — `line-break-formatter`
-- [ ] **Social Text · Hashtag formatter** — `hashtag-formatter`
+- [ ] **Social Text · Hashtags** — `hashtag-formatter`
 - [ ] **Social Text · Thread splitter** — `thread-splitter`
 
 ### Text
@@ -806,13 +730,6 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Extract from Text · Mentions** — `extract-mentions`
 - [ ] **Extract from Text · Markdown links** — `markdown-link-extractor`
 - [ ] **Fancy Text · All styles** — `fancy-text-generator`
-- [ ] **Fancy Text · Bold** — `bold-text-generator`
-- [ ] **Fancy Text · Italic** — `italic-text-generator`
-- [ ] **Fancy Text · Cursive** — `cursive-text-generator`
-- [ ] **Fancy Text · Bubble** — `bubble-text`
-- [ ] **Fancy Text · Small caps** — `small-caps-text`
-- [ ] **Fancy Text · Strikethrough** — `strikethrough-text`
-- [ ] **Fancy Text · Upside down** — `upside-down-text`
 - [ ] **Fancy Text · Back to plain text** — `fancy-to-plain-text`
 - [ ] **Line Tools · Sort lines** — `sort-lines`
 - [ ] **Line Tools · Reverse lines** — `reverse-lines`
@@ -830,12 +747,6 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Markdown Tools · Table of contents** — `markdown-toc`
 - [ ] **Markdown Tools · Markdown to PDF** — `markdown-to-pdf`
 - [ ] **Markdown Tools · Text to PDF** — `text-to-pdf`
-- [ ] **Text Statistics · Word count** — `word-counter`
-- [ ] **Text Statistics · Character count** — `character-counter`
-- [ ] **Text Statistics · Line count** — `line-counter`
-- [ ] **Text Statistics · Sentence count** — `sentence-counter`
-- [ ] **Text Statistics · Paragraph count** — `paragraph-counter`
-- [ ] **Text Statistics · Reading time** — `reading-time`
 - [ ] **Text Statistics · Full analysis** — `text-analyzer`
 - [ ] **Text Statistics · Duplicate words** — `duplicate-word-finder`
 - [ ] **Text Statistics · Repeated phrases** — `repeated-phrase-finder`
@@ -859,9 +770,7 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Dates and Time · Relative time** — `relative-time`
 - [ ] **Dates and Time · ISO 8601 and formats** — `iso-8601-formatter`
 - [ ] **Dates and Time · Time zones** — `timezone-converter`
-- [ ] **Loans and Interest · Loan** — `loan-calculator`
-- [ ] **Loans and Interest · EMI** — `emi-calculator`
-- [ ] **Loans and Interest · Mortgage** — `mortgage-calculator`
+- [ ] **Loans and Interest · Loan, EMI and mortgage** — `loan-calculator`
 - [ ] **Loans and Interest · Simple interest** — `simple-interest`
 - [ ] **Loans and Interest · Compound interest** — `compound-interest`
 - [ ] **Loans and Interest · SIP** — `sip-calculator`
@@ -877,10 +786,6 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Body and Fitness · Calories** — `calorie-calculator`
 - [ ] **Maths · GCD and LCM** — `gcd-lcm`
 - [ ] **Maths · Prime check** — `prime-checker`
-- [ ] **Maths · Factorial** — `factorial-calculator`
-- [ ] **Maths · Powers and roots** — `exponent-calculator`
-- [ ] **Maths · Logarithm** — `logarithm-calculator`
-- [ ] **Maths · Modulo** — `modulo-calculator`
 - [ ] **Maths · Quadratic equation** — `quadratic-solver`
 - [ ] **Maths · Fractions** — `fraction-calculator`
 - [ ] **Maths · Roman numerals** — `roman-numerals`
@@ -900,14 +805,9 @@ Automated tests cover these with sample input. Spot-check and look at the layout
 - [ ] **Percentages and Ratios · Percentage change** — `percentage-change`
 - [ ] **Percentages and Ratios · Ratio** — `ratio-calculator`
 - [ ] **Percentages and Ratios · Proportion** — `proportion-calculator`
-- [ ] **Percentages and Ratios · Average** — `average-calculator`
 - [ ] **Percentages and Ratios · Weighted average** — `weighted-average`
-- [ ] **Percentages and Ratios · Screen resolution** — `resolution-calculator`
 - [ ] **Random · Number** — `random-number`
 - [ ] **Random · Pick from a list** — `random-picker`
-- [ ] **Random · Name** — `random-name`
-- [ ] **Random · Colour** — `random-color`
-- [ ] **Random · Dice** — `dice-roller`
 - [ ] **Unit Converter · Any unit** — `unit-converter`
 - [ ] **Unit Converter · Length** — `length-converter`
 - [ ] **Unit Converter · Weight** — `weight-converter`

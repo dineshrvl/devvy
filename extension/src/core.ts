@@ -16,6 +16,8 @@ export interface EntryInfo {
   icon?: string; hue?: number;
   /** Runs in bulk (studio/src/core/bulk.ts): Run a Tool in Bulk… lists these. Older cores have none. */
   bulk?: boolean;
+  /** False for entries kept out of lists (a Settings page kept for old links, a mobile-only screen); their slug still opens them. Older cores have none. */
+  listed?: boolean;
 }
 export interface CategoryInfo { id: string; name: string; icon: string; hue: number }
 /** A team or industry (studio/src/core/audiences.ts) and the screens in it. Engineering has sub-groups. */

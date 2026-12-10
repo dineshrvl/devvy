@@ -7,7 +7,7 @@ connector in claude.ai, Desktop and Claude Code (§5 step 2), the portal submiss
 `docs/claude-directory-listing.md`), and phase 2 (OAuth, file tools). What was built, against this
 design:
 
-- Tools: `devvy_list_tools`, `devvy_run_tool` (the 136 or so modes whose inputs are all text and that
+- Tools: `devvy_list_tools`, `devvy_run_tool` (the 140 or so modes whose inputs are all text and that
   need no engine, derived from the catalogue at start-up) and `devvy_status` (§1's suggestion: the
   server version, the tool count and the limits). All three are annotated read-only, not
   destructive, closed world.

@@ -1,38 +1,38 @@
 # Devvy Studio: positioning
 
 Source of truth for plans and prices: [`docs/plans.md`](../plans.md). Numbers below come from
-`website/src/data/tools.json` (generated from the tool registry on 2026-12-06): **857 tools in 167
-screens: 826 run in the browser (626 entirely, 200 can hand some files to the Devvy engine) and 31 need the local backend**, in 17
+`website/src/data/tools.json` (generated from the tool registry on 2026-12-10): **1,056 tools in 186
+screens: 1,008 run in the browser (758 entirely, 250 can hand some files to the Devvy engine) and 48 need the local backend**, in 17
 categories. Regenerate with `npm run tools` in `website/` and update the numbers here when it changes.
 
-How "857 tools" is counted, so nobody is caught out: it is the number of entries search can find.
+How "1,050+ tools" is counted, so nobody is caught out: it is the number of entries search can find.
 A screen such as *Encode & Decode* holds several modes (*Base64 encode*, *URL decode*, ...), and each
 mode is counted, as are a few alternative names for a screen (*Cron expression builder* opens *Cron
-Helper*). 167 screens, 536 modes, 154 alternative names. Say "857 tools" in headlines and be ready to
-explain it; never say "857 apps" or "857 screens".
+Helper*). 186 screens, 655 modes, 215 alternative names. Say "1,050+ tools" in headlines and be ready to
+explain it; never say "1,050+ apps" or "1,050+ screens".
 
 ---
 
 ## One-liner
 
-**857 developer and document tools in one workbench that runs in your browser, on your desktop and
+**1,050+ developer and document tools in one workbench that runs in your browser, on your desktop and
 in VS Code. Free and open source.**
 
 Alternatives for tight spaces:
 - "The tools you open ten times a day, in one window." (site copy)
-- "857 tools. One workbench." (site hero)
+- "1,050+ tools. One workbench." (site hero)
 - "More than a toolkit: one workbench for the small jobs and the big ones."
 
 ## 25 words
 
-Devvy Studio puts 857 developer and document tools (JSON, regex, JWT, PDFs, spreadsheets, images,
+Devvy Studio puts 1,050+ developer and document tools (JSON, regex, JWT, PDFs, spreadsheets, images,
 an API client) into one VS Code-style workbench. Most run in your browser. Free, open source.
 
 ## 50 words
 
 Devvy Studio is one workbench for the tools developers reach for every day: JSON, regex, JWTs, cron,
-diffs, hashes, PDFs, Excel files, images and an API client, 857 in all. It works like your editor,
-with tabs, favourites and a ⌘K palette. 626 tools run entirely in your browser. Web, desktop and VS
+diffs, hashes, PDFs, Excel files, images and an API client, 1,050+ in all. It works like your editor,
+with tabs, favourites and a ⌘K palette. 750+ tools run entirely in your browser. Web, desktop and VS
 Code. Free and AGPL.
 
 ---
@@ -80,7 +80,7 @@ and a ⌘K / Ctrl+K palette that finds the tool and mode, not just a category ("
 "merge pdf", "emi").
 
 Proof points:
-- 857 tools in 167 screens across 17 categories (Developer, Data, Text, API, DevOps, Sheets &
+- 1,050+ tools in 186 screens across 17 categories (Developer, Data, Text, API, DevOps, Sheets &
   Office, Security, Images, PDF, Audio & Video, Files, Design, Utilities, Business, Social,
   Workflows, My Tools).
 - Every tool has the same input and output panes, a fullscreen view, copy and download on every
@@ -89,7 +89,7 @@ Proof points:
   inputs on the device.
 
 ### 2. Private by default: most tools never leave your browser
-626 of the 857 tools never send anything anywhere, and 200 more run in the browser but can hand some files to the Devvy engine for a better result (or the desktop app's web view). The heavy ones
+750+ of the 1,050+ tools never send anything anywhere, and 250 more run in the browser but can hand some files to the Devvy engine for a better result (or the desktop app's web view). The heavy ones
 (video, OCR, Office to PDF, background removal, PDF compression) run on a local backend on your own
 machine, not on our servers.
 
@@ -118,7 +118,7 @@ The same tools on app.thedevvy.com (no signup), as a desktop app for Windows, ma
 an extension for VS Code, Cursor, Windsurf and VSCodium.
 
 Proof points:
-- Extension: select text, press **Ctrl+Alt+D** (Cmd+Alt+D), pick one of 136 text tools; the result
+- Extension: select text, press **Ctrl+Alt+D** (Cmd+Alt+D), pick one of 140+ text tools; the result
   replaces the selection, goes below it, opens in a tab or is copied. They run in the extension
   host, with no window and nothing sent anywhere.
 - Extension: .xlsx/.xls/.ods open in SheetVue and save back; .pdf opens in PDF Studio; .docx and
@@ -177,14 +177,14 @@ Often you should, for a one-off that nothing else does. But for the jobs you rep
   assistants over MCP is part of Enterprise (early access).
 
 ### "Is my data really not uploaded?"
-- 626 of 857 tools run entirely in the browser or the desktop app. Open the network panel and check.
+- 750+ of 1,050+ tools run entirely in the browser or the desktop app. Open the network panel and check.
 - The heavy tools run on a backend on your own computer (desktop app or VS Code), not on our servers.
 - Cloud tools (Google Drive and Sheets, OneDrive, SharePoint, Dropbox) talk directly to the
   provider you connect; sign-in is OAuth with PKCE in your system browser, and Devvy never sees your
   password.
 - No account needed for the browser tools, no ads, no selling data. The code is open for anyone to
   check.
-- Be precise in public: say "most tools" or "626 of 857", never "everything", and do not imply that
+- Be precise in public: say "most tools" or "750+ of 1,050+", never "everything", and do not imply that
   the hosted web app runs the heavy tools on the visitor's machine.
 
 ### "Why would I pay?"
@@ -213,7 +213,7 @@ own documentation says so; say "check where your files go" instead.
 
 ### vs single-purpose web tool sites (JSON formatter sites, PDF converters, regex testers)
 - **They do well**: instant, nothing to install, often very good at their one job.
-- **Devvy differs**: one consistent layout for all of them, tabs, favourites and search across 857
+- **Devvy differs**: one consistent layout for all of them, tabs, favourites and search across 1,050+
   tools; most tools run on the device, so you are not trusting a different privacy policy per site;
   works offline in the desktop app and extension; no ads.
 - **Line**: "Keep the sites you love. Devvy is for when you are tired of finding a new one for every

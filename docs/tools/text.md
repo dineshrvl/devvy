@@ -1,6 +1,6 @@
 # Text
 
-13 screens, 70 tools. [Back to the index](README.md)
+11 screens, 67 tools. [Back to the index](README.md)
 
 - [Clean and Replace](#clean-and-replace)
 - [Encrypt Text](#encrypt-text)
@@ -11,9 +11,7 @@
 - [Lorem Ipsum](#lorem-ipsum)
 - [Markdown Editor](#markdown-editor)
 - [Markdown Tools](#markdown-tools)
-- [Markdown Visualizer](#markdown-visualizer)
 - [Mermaid Diagram](#mermaid-diagram)
-- [Text from Files](#text-from-files)
 - [Text Statistics](#text-statistics)
 
 ## Clean and Replace
@@ -518,34 +516,25 @@ Write in bold, italic, cursive, bubble and other Unicode letter styles, or turn 
 
 Search name: `fancy-text-generator` · runs on the device · updates as you type
 
-Shows your text in 24 letter styles at once, such as bold, italic, cursive, bubble and upside down. Hover a row to copy that version and paste it where ordinary formatting is not available.
-
-- These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.
-- Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
-- Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits change only in the styles that have their own digits.
-- A device without a font for a style shows empty boxes instead. Check how the text looks where you post it.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Bold
-
-Search name: `bold-text-generator` · runs on the device · updates as you type
-
-Writes your text in bold letters that stay bold when pasted into places with no formatting, such as a social media profile or post.
+Shows your text in 24 letter styles at once, such as bold, italic, cursive, bubble, small caps, strikethrough and upside down. Click a row to copy that version and paste it where ordinary formatting is not available, or pick one style to get just that one.
 
 Example:
 
 ```
 in:  Hello World 123
-out: 𝗛𝗲𝗹𝗹𝗼 𝗪𝗼𝗿𝗹𝗱 𝟭𝟮𝟯
+out: Bold (sans)   𝗛𝗲𝗹𝗹𝗼 𝗪𝗼𝗿𝗹𝗱 𝟭𝟮𝟯
+Bubble        Ⓗⓔⓛⓛⓞ Ⓦⓞⓡⓛⓓ ①②③
 ```
 
 - These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.
-- Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are.
-- Digits become bold in the two plain bold styles. The bold italic styles leave digits unchanged.
 - Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
+- Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits change only in the styles that have their own digits (bold, double-struck, monospace, bubble, full width); Unicode has no italic or cursive digits.
+- Cursive letters do not join up as real handwriting does, and they are hard to read in long passages.
+- Only the plain Bubble style has lower-case letters; the filled and squared styles turn everything into capitals. Some apps draw a few filled squared letters (A, B, O and P) as coloured emoji.
+- Small caps: Unicode has no small capital for x, so it stays an ordinary x, and q uses a look-alike letter. Capitals and digits stay as typed.
+- Strikethrough, slashed and underline styles keep the letters and add an invisible "combining" mark after every character, spaces included. The result has twice as many characters, which matters where there is a length limit, and the line can look broken in some fonts. They work with any alphabet.
+- Upside down writes each line backwards with look-alike characters for the rotated letters, so it reads correctly when the screen is turned half a turn. English letters, digits and common punctuation are flipped; lines stay in order.
+- A device without a font for a style shows empty boxes instead. Check how the text looks where you post it. Use "Back to plain text" to undo any style.
 
 Input:
 
@@ -553,155 +542,7 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
-| Style | One of: Bold (sans), Bold (serif), Bold italic (sans), Bold italic (serif) | Bold (sans) |
-
-### Italic
-
-Search name: `italic-text-generator` · runs on the device · updates as you type
-
-Writes your text in slanted letters that stay italic when pasted into places with no formatting, such as a social media profile or post.
-
-Example:
-
-```
-in:  Hello
-out: 𝘏𝘦𝘭𝘭𝘰
-```
-
-- These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.
-- Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits are unchanged, because Unicode has no italic digits.
-- Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Style | One of: Italic (sans), Italic (serif), Bold italic (sans), Bold italic (serif) | Italic (sans) |
-
-### Cursive
-
-Search name: `cursive-text-generator` · runs on the device · updates as you type
-
-Writes your text in flowing, handwriting-style letters that can be pasted anywhere text is accepted.
-
-Example:
-
-```
-in:  Hello
-out: ℋℯ𝓁𝓁ℴ
-```
-
-- These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.
-- Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits are unchanged.
-- The letters do not join up as real handwriting does, and they are hard to read in long passages.
-- Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Style | One of: Cursive, Cursive bold | Cursive |
-
-### Bubble
-
-Search name: `bubble-text` · runs on the device · updates as you type
-
-Puts each letter inside a circle or a square. Use it for headings and short labels in posts and profiles.
-
-Example:
-
-```
-in:  Hello 10
-out: Ⓗⓔⓛⓛⓞ ①⓪
-```
-
-- Only the plain Bubble style has lower-case letters. The filled and squared styles turn everything into capitals.
-- Digits are circled in the two Bubble styles and left as they are in the two Squared styles.
-- Some apps draw a few of the filled squared letters (A, B, O and P) as coloured emoji.
-- Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are.
-- Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Style | One of: Bubble, Bubble (filled), Squared, Squared (filled) | Bubble |
-
-### Small caps
-
-Search name: `small-caps-text` · runs on the device · updates as you type
-
-Replaces lower-case letters with small capital letters, the height of a lower-case letter. Capitals and digits stay as typed.
-
-Example:
-
-```
-in:  Hello World 123
-out: Hᴇʟʟᴏ Wᴏʀʟᴅ 123
-```
-
-- Unicode has no small capital for x, so it stays an ordinary x, and q uses a look-alike letter.
-- Turning the text back to plain gives lower-case letters.
-- These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.
-- Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Strikethrough
-
-Search name: `strikethrough-text` · runs on the device · updates as you type
-
-Draws a line through or under your text so it looks crossed out or underlined, even where no formatting is available.
-
-Example:
-
-```
-in:  Hello
-out: H̶e̶l̶l̶o̶
-```
-
-- The letters stay the same. An invisible "combining" mark is added after every character, spaces included, and draws the line.
-- The result has twice as many characters as the original, which matters where there is a length limit.
-- How even the line looks depends on the font. In some apps it is broken or sits off-centre.
-- Works with any alphabet. Use "Back to plain text" to remove the marks.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Style | One of: Strikethrough, Slashed, Underline, Double underline | Strikethrough |
-
-### Upside down
-
-Search name: `upside-down-text` · runs on the device · updates as you type
-
-Turns text upside down so it reads correctly when the screen is rotated half a turn. Each line is written backwards using look-alike characters for the rotated letters.
-
-Example:
-
-```
-in:  Hello World 123
-out: ƐᄅƖ plɹoM ollǝH
-```
-
-- There are no real upside-down letters in Unicode. Look-alikes from other alphabets are used, so some letters are closer matches than others.
-- English letters, digits and common punctuation are flipped. Anything else is kept as it is, in its reversed position.
-- Each line is flipped separately, so the lines stay in the same order from top to bottom.
-- Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
+| Style | All styles lists every one; click a row to copy it. Pick one to get only that style, ready to copy, save or use in a workflow. One of: All styles, Bold (serif), Bold (sans), Italic (serif), Italic (sans), Bold italic (serif), Bold italic (sans), Cursive, Cursive bold, Gothic, Gothic bold, Double-struck, Sans serif, Monospace, Bubble, Bubble (filled), Squared, Squared (filled), Full width, Small caps, Strikethrough, Slashed, Underline, Double underline, Upside down | All styles |
 
 ### Back to plain text
 
@@ -729,6 +570,8 @@ Input:
 | Option | What it does | Default |
 |---|---|---|
 | Upside-down text | Detect decides from the text. Flip back always reverses and un-flips it. Leave never does. One of: Detect, Flip back, Leave | Detect |
+
+Also found by searching for: Bold text (`bold-text-generator`), Italic text (`italic-text-generator`), Cursive text (`cursive-text-generator`), Bubble text (`bubble-text`), Small caps (`small-caps-text`), Strikethrough text (`strikethrough-text`), Upside down text (`upside-down-text`).
 
 ## LaTeX Editor
 
@@ -1057,26 +900,23 @@ With "Start with Lorem ipsum" on, the first sentence is always the classic one.
 
 ## Markdown Editor
 
-Write Markdown with a live preview beside it. Export the result as HTML or keep the Markdown file.
+Markdown editor with a live preview: GitHub-flavoured Markdown, footnotes, KaTeX maths, Mermaid diagrams, highlighted code, heading anchors, contents, front matter, synced scrolling and pasted images. Exports .md, a standalone .html and PDF (text PDF through the backend browser engine, page images on the device when it is offline).
 
-A writing screen for Markdown, a plain-text way of writing formatted documents (# for a heading, **bold**, - for a list). You type on the left and see the finished page on the right as you go. "Markdown editor" opens it for writing; "Markdown preview" is the same screen used as a viewer: open or paste a .md file such as a README and switch to Preview to read it.
+Write Markdown (a plain-text way of marking headings, lists, links and tables) on the left and see the formatted page on the right. Use it to draft a README or a document, then export it as a web page or a PDF.
 
-1. Type in the left pane, or open a file with the folder button (Ctrl/Cmd+O). You can also drop a .md or text file on the editor.
-2. Use the toolbar above the editor for bold, headings, lists, links, tables and code blocks if you do not know the Markdown signs. For bold, italic, strikethrough and inline code, pressing the button again removes it.
-3. Choose Editor, Split or Preview to show one pane or both.
-4. Save the Markdown file (Ctrl/Cmd+S), or use Copy HTML, Export HTML or Export PDF for the finished page.
+1. Type in the editor, or choose Open (or drop a .md or .txt file on the editor). The buttons above the editor insert bold, headings, lists, links, tables, code blocks and maths blocks.
+2. To add a picture, paste it from the clipboard, drop an image file on the editor, or use the Image button. It is stored inside the document, so the saved file needs no separate image files.
+3. Switch between Split, Editor and Preview. The Contents button in the preview lists the headings; click one to jump to it in both panes.
+4. Save (Ctrl/Cmd+S) writes the Markdown back to the opened file. Export HTML writes one self-contained page in the chosen page theme; Export PDF uses the chosen paper size.
 
-- The text is saved on this device as you type and is there when you come back. That is separate from saving to a file: a dot beside the file name marks changes not yet written to the file.
-- In browsers that cannot write to files directly, Save becomes Download and gives you a copy.
-- The preview supports GitHub-style tables, task lists, strikethrough, footnotes and coloured code. Scripts and unsafe HTML in the document are not run.
-- Mermaid diagrams: a fenced code block that starts with ```mermaid is drawn as a diagram in the preview and in Copy HTML, Export HTML and Export PDF (as inline SVG, so it stays a vector drawing). If the diagram text has a mistake, a box with the error message and the source appears in its place and the rest of the page is unaffected. The Mermaid library is loaded the first time a document needs it. The Mermaid diagram screen has templates for each diagram type.
-- "Line breaks" makes every line break start a new line, as chat apps do. Standard Markdown joins lines inside a paragraph.
-- Dropping a picture on the editor puts it inside the document at the cursor, as a long block of encoded text. A picture of 1.5 MB or more is first scaled down on this device so it stays a reasonable size, and a line above the editor says so. To keep a large picture at full quality, link to it by address instead.
-- A dropped file that is neither text nor a picture, such as a PDF or a zip file, is refused and the document is left as it was.
-- Export PDF is printed by the Devvy backend when it is running, which sends the document to it. Writing, the preview and the other exports stay on this device. Otherwise it is drawn on this device with a simpler layout, and characters outside Latin, Greek and Cyrillic show as "?".
-- Copy HTML gives only the body of the page. Export HTML gives a complete file with styles that opens on its own.
-- Paste, Sample and New replace the whole document, after asking if there are unsaved changes.
-- Shortcuts in the editor: Ctrl/Cmd+B bold, I italic, K link, E inline code, Shift+X strikethrough.
+- Export PDF asks the Devvy backend to print the page, which gives a PDF with selectable text. When the backend is not running, the PDF is made on this device as pictures of the pages: the text cannot be selected or searched, and it is always portrait. The Print button is an alternative: the print dialog of the browser can save a text PDF.
+- PDF and Print always use the light page. The page theme choice applies to Export HTML only.
+- Maths is written between $ signs (or $$ on their own lines for a block) and can be turned off with the Maths switch. Line breaks: when on, a single line break in the text starts a new line in the preview; when off, it takes a blank line to start a new paragraph, as on GitHub.
+- A block of YAML between --- lines at the top (front matter) is shown as a table above the preview. Its title, when set, is used as the title of the exports.
+- The preview removes scripts and other unsafe HTML written in the Markdown.
+- Mermaid diagrams: a fenced code block that starts with ```mermaid is drawn as a diagram in the preview and the exports (as inline SVG). If the diagram text has a mistake, a box with the error message and the source appears in its place. The Mermaid library is loaded the first time a document needs it.
+- Unsaved changes are kept as a draft and offered back after a reload. The tab itself remembers documents up to about 400,000 characters and pasted images up to about 1 MB; beyond that, save to a file to keep the work.
+- In browsers that cannot write to files the Save button reads Download and gives a copy instead.
 
 Also found by searching for: Markdown editor (`markdown-editor`), Markdown preview (`markdown-preview`).
 
@@ -1287,25 +1127,6 @@ Input:
 | Page numbers | On or off | On |
 | File name | Also used as the document title. When empty, Markdown to PDF uses the first heading and Text to PDF uses "document". Text. Accepts {{variables}}. |  |
 
-## Markdown Visualizer
-
-Markdown editor with a live preview: GitHub-flavoured Markdown, footnotes, KaTeX maths, highlighted code, heading anchors, contents, front matter, synced scrolling and pasted images. Exports .md, a standalone .html and PDF (text PDF through the backend browser engine, page images on the device when it is offline).
-
-Write Markdown (a plain-text way of marking headings, lists, links and tables) on the left and see the formatted page on the right. Use it to draft a README or a document, then export it as a web page or a PDF.
-
-1. Type in the editor, or choose Open (or drop a .md or .txt file on the editor). The buttons above the editor insert bold, headings, lists, links, tables, code blocks and maths blocks.
-2. To add a picture, paste it from the clipboard, drop an image file on the editor, or use the Image button. It is stored inside the document, so the saved file needs no separate image files.
-3. Switch between Split, Editor and Preview. The Contents button in the preview lists the headings; click one to jump to it in both panes.
-4. Save (Ctrl/Cmd+S) writes the Markdown back to the opened file. Export HTML writes one self-contained page in the chosen page theme; Export PDF uses the chosen paper size.
-
-- Export PDF asks the Devvy backend to print the page, which gives a PDF with selectable text. When the backend is not running, the PDF is made on this device as pictures of the pages: the text cannot be selected or searched, and it is always portrait. The Print button is an alternative: the print dialog of the browser can save a text PDF.
-- PDF and Print always use the light page. The page theme choice applies to Export HTML only.
-- Maths is written between $ signs (or $$ on their own lines for a block) and can be turned off with the Maths switch. Line breaks: when on, a single line break in the text starts a new line in the preview; when off, it takes a blank line to start a new paragraph, as on GitHub.
-- A block of YAML between --- lines at the top (front matter) is shown as a table above the preview. Its title, when set, is used as the title of the exports.
-- The preview removes scripts and other unsafe HTML written in the Markdown.
-- Unsaved changes are kept as a draft and offered back after a reload. The tab itself remembers documents up to about 400,000 characters and pasted images up to about 1 MB; beyond that, save to a file to keep the work.
-- In browsers that cannot write to files the Save button reads Download and gives a copy instead.
-
 ## Mermaid Diagram
 
 Write a diagram as text in the Mermaid language and see it drawn as you type: flowcharts, sequence, class, state and ER diagrams, Gantt charts, pie charts, mind maps, timelines and more. Export SVG or PNG.
@@ -1338,229 +1159,20 @@ out: A left-to-right flowchart: Start, a decision diamond, and Done, with a loop
 
 Also found by searching for: Mermaid live editor (`mermaid-editor`), Flowchart from text (`flowchart-maker`), Sequence diagram from text (`sequence-diagram`), Gantt chart from text (`gantt-chart`).
 
-## Text from Files
-
-Pull the text out of a PDF, including scanned pages through OCR, or turn a picture into ASCII art.
-
-### PDF to text
-
-Search name: `pdf-to-text` · runs on the device, or on the Devvy engine when it is running · press Run
-
-Copies the text out of a PDF into plain text you can edit, search or paste elsewhere. Pages that are only pictures, such as scans, are read with OCR (optical character recognition: software that recognises letters in an image).
-
-1. Drop or choose a PDF.
-2. To read only part of it, list the pages, for example 1-3, 5, 8- (8- means page 8 to the end).
-3. For a scan in another language, enter its OCR language code.
-4. Press Run. The Pages tab shows, page by page, whether the text came from the PDF itself or from OCR.
-
-- Text stored in the PDF is read on this device. Only pages that need OCR leave it: each is drawn as a picture and sent to the Devvy backend, which runs the Tesseract OCR engine. Set "Text recognition (OCR)" to off to keep every page on this device.
-- Without the backend, or without Tesseract installed on it, scanned pages are skipped and listed under "Pages with no text". If no page has text, the tool reports an error.
-- OCR makes mistakes, most often in names, numbers, small print and handwriting. Check anything important against the original.
-- Text comes out in the order it is stored in the file. Columns, tables, headers and footers can be mixed together or out of order.
-- A page counts as having text when it holds at least three letters or digits. A scan with an invisible text layer added by a scanner is read from that layer; choose "Every page" to ignore it and run OCR instead.
-- DPI means dots per inch: how finely each page is drawn before OCR. Higher values help with small print and take longer.
-- A password-protected PDF needs its password. Only the "open" password is asked for.
-
-Input:
-
-- File: one file (application/pdf, .pdf). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Pages | Text. Accepts {{variables}}. |  |
-| Text recognition (OCR) | When to read a page as a picture instead of using the text stored in the PDF. Needs the Devvy backend. One of: Pages without text, Every page (ignore the text layer), Off | Pages without text |
-| OCR language | Tesseract language codes, joined with + for mixed text (eng+deu). The error message lists the languages installed on the backend. Text. Accepts {{variables}}. | eng |
-| OCR resolution | One of: 200 DPI (faster), 300 DPI (recommended), 400 DPI (small print) | 300 DPI (recommended) |
-| Mark where each page starts | Adds a line such as "--- Page 3 ---" before each page, with "(OCR)" when the page was read by text recognition. On or off | On |
-| Password | Text. Accepts {{variables}}. |  |
-
-### Image to ASCII art
-
-Search name: `image-to-ascii` · runs on the device · updates as you type
-
-Redraws a picture using text characters, where dense characters such as @ stand for dark areas and spaces for light ones. This is called ASCII art. Use it for a README banner, a code comment or a terminal greeting.
-
-1. Drop or choose a picture.
-2. Set the width in characters. More characters give more detail and a wider block of text.
-3. If the text will be shown light on dark, as in most terminals, turn on "For a dark background".
-4. Copy the result and paste it somewhere that uses a fixed-width font.
-
-- The result only looks right in a fixed-width (monospace) font with normal line spacing. In an ordinary font the picture is distorted.
-- Colour is not kept. Each character is chosen from the brightness of its part of the picture, and transparent areas count as white.
-- Pictures with strong contrast and a simple subject work best. Raise Contrast for flat or dull pictures.
-- If the result looks stretched or squashed, change "Character shape".
-- Block shading uses characters outside basic ASCII, which some fonts and old terminals cannot show.
-
-Input:
-
-- File: one file (image/*). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Width | Slider from 20 to 300  chars | 100  chars |
-| Characters | The set of characters used as shades, from light to dark. More shades give smoother tones. One of: Standard (10 shades), Detailed (70 shades), Simple (5 shades), Block shading, Zeros and ones, My own | Standard (10 shades) |
-| My characters, lightest first | Text. Accepts {{variables}}. |  .:oO8@ |
-| For a dark background | Uses dense characters for the bright parts of the picture. On or off | Off |
-| Contrast | Slider from -50 to 100 % | 0 % |
-| Character shape | Width of one character divided by its height. 0.5 suits most fixed-width fonts. Slider from 0.3 to 1 | 0.5 |
-
 ## Text Statistics
 
 Count words, characters, lines, sentences and paragraphs, estimate reading time and find repeated words and phrases.
-
-### Word count
-
-Search name: `word-counter` · runs on the device · updates as you type
-
-Counts the words in a text, together with characters, sentences, paragraphs and lines, and estimates how long it takes to read. Use it to check an essay, article or post against a length limit.
-
-Example:
-
-```
-in:  The quick brown fox jumps over the lazy dog.
-
-It was a dark and stormy night.
-out: Words        16
-Unique words 15
-Characters   77
-Sentences    2
-Paragraphs   2
-```
-
-- A word is a run of letters and digits. Apostrophes and hyphens inside a word keep it together, so "don't" and "well-known" are one word each, but "3.5" counts as two.
-- Unique words ignores capital letters, so "The" and "the" are one word.
-- Languages written without spaces between words, such as Chinese or Japanese, are not counted correctly: a whole run of characters counts as one word.
-- Reading time assumes 230 words per minute. Use the Reading time tool to set your own speed.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Character count
-
-Search name: `character-counter` · runs on the device · updates as you type
-
-Counts the characters in a text and shows how many are left before a limit, such as the length allowed for a post, a text message or a form field. It also breaks the count down into letters, digits, spaces and punctuation.
-
-Example:
-
-```
-in:  Hello, world!
-It is 5 o'clock.
-out: Characters 30 · Left before the limit 250 · Without spaces 25 · Letters 20 · Digits 1 · Spaces and line breaks 5 · Punctuation 4
-```
-
-- A character is what you see as one symbol. An emoji or an accented letter counts as one, even when it is stored as several code units.
-- Some services count differently. For example, a few count every link as a fixed length or an emoji as two, so treat the limit as a guide.
-- Size in UTF-8 is the number of bytes the text takes when saved in the most common text encoding. Use it for limits given in bytes.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Character limit | The result shows how many characters are left, or how far over you are. Set to 0 for no limit. Number, from 0 | 280 |
-
-### Line count
-
-Search name: `line-counter` · runs on the device · updates as you type
-
-Counts the lines in a text, how many are empty, and finds the longest line. Use it to check a list, a log or a file with a line-length rule.
-
-- A line break at the very end of the text counts as one more, empty, line.
-- A line with only spaces or tabs counts as empty.
-- Lines are counted as typed. A long paragraph that wraps on screen is still one line.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Sentence count
-
-Search name: `sentence-counter` · runs on the device · updates as you type
-
-Counts the sentences in a text and shows the average, longest and shortest sentence in words, plus how many are questions or exclamations. Use it to spot writing with very long sentences.
-
-Example:
-
-```
-in:  Dr. Smith arrived at 3 p.m. He said hello. Is it true? Yes!
-out: Sentences 4 · Questions 1 · Exclamations 1
-```
-
-The full stops in "Dr." and "p.m." do not end a sentence.
-
-- A sentence ends at a full stop, question mark, exclamation mark or ellipsis that is followed by a space or the end of a paragraph.
-- Common abbreviations (Mr., Dr., etc., e.g., i.e. and similar) and single capital initials are not treated as sentence ends. Other abbreviations are, so the count is an estimate.
-- A paragraph or heading with no closing punctuation counts as one sentence.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Paragraph count
-
-Search name: `paragraph-counter` · runs on the device · updates as you type
-
-Counts the paragraphs in a text and shows their average, longest and shortest length in words. A paragraph is a block of text separated from the next by an empty line.
-
-Example:
-
-```
-in:  One paragraph here.
-
-A second one,
-over two lines.
-
-Third.
-out: Paragraphs          3
-Longest paragraph   6 words
-Shortest paragraph  1 word
-```
-
-- Lines that follow each other with no empty line between them belong to the same paragraph. Text that uses one line break per paragraph is counted as a single paragraph.
-- Headings and list blocks set apart by empty lines count as paragraphs too.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Reading time
-
-Search name: `reading-time` · runs on the device · updates as you type
-
-Estimates how long a text takes to read silently and to speak aloud. Use it to label an article ("4 min read") or to time a speech or presentation.
-
-Example:
-
-```
-in:  A text of 460 words
-out: Reading time 2 min · Speaking time 3 min 32 s · Rounded up 2 min read
-```
-
-- The time is the word count divided by the speed, nothing more. Pictures, tables, pauses and difficult material are not allowed for.
-- 230 words per minute is a typical adult reading speed and 130 a comfortable speaking pace. Change them to match your reader or speaker.
-- "Rounded up" is the whole number of minutes used on article labels, never less than 1.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Reading speed | Number, from 50 to 1000 (wpm) | 230 wpm |
-| Speaking speed | Number, from 50 to 400 (wpm) | 130 wpm |
 
 ### Full analysis
 
 Search name: `text-analyzer` · runs on the device · updates as you type
 
-Gives every count in one place and lists how often each word and each character is used. Use it to find overused words or to check keyword share in an article.
+Gives every count in one place: words, characters (and how many are left before a limit), sentences, paragraphs, lines and reading and speaking time, and lists how often each word and each character is used. Use it to check an essay, article or post against a length limit, or to find overused words.
 
 1. Paste the text.
-2. Read the Summary tab for the totals.
+2. Read the Summary tab for the totals. Set a character limit to see how many characters are left, and your own reading and speaking speeds.
 3. Open the Words tab to see each word with its count and its share of all words. The Characters tab does the same for letters and digits.
+4. To get one count on its own (to save it or chain it in a workflow), pick it under Show.
 
 Example:
 
@@ -1570,6 +1182,23 @@ out: Words 10, unique words 7 (70% of all words), 2 sentences
 Words table: cat 2 (20%), happy 1, mat 1, sat 1 (common words such as "the" left out)
 ```
 
+- A word is a run of letters and digits. Apostrophes and hyphens inside a word keep it together, so "don't" and "well-known" are one word each, but "3.5" counts as two.
+- Unique words ignores capital letters, so "The" and "the" are one word.
+- Languages written without spaces between words, such as Chinese or Japanese, are not counted correctly: a whole run of characters counts as one word.
+- A character is what you see as one symbol. An emoji or an accented letter counts as one, even when it is stored as several code units.
+- Some services count differently. For example, a few count every link as a fixed length or an emoji as two, so treat the limit as a guide.
+- Size in UTF-8 is the number of bytes the text takes when saved in the most common text encoding. Use it for limits given in bytes.
+- A line break at the very end of the text counts as one more, empty, line.
+- A line with only spaces or tabs counts as empty.
+- Lines are counted as typed. A long paragraph that wraps on screen is still one line.
+- A sentence ends at a full stop, question mark, exclamation mark or ellipsis that is followed by a space or the end of a paragraph.
+- Common abbreviations (Mr., Dr., etc., e.g., i.e. and similar) and single capital initials are not treated as sentence ends. Other abbreviations are, so the count is an estimate.
+- A paragraph or heading with no closing punctuation counts as one sentence.
+- Lines that follow each other with no empty line between them belong to the same paragraph. Text that uses one line break per paragraph is counted as a single paragraph.
+- Headings and list blocks set apart by empty lines count as paragraphs too.
+- The time is the word count divided by the speed, nothing more. Pictures, tables, pauses and difficult material are not allowed for.
+- 230 words per minute is a typical adult reading speed and 130 a comfortable speaking pace. Change them to match your reader or speaker.
+- "Rounded up" is the whole number of minutes used on article labels, never less than 1.
 - Capital letters are ignored in both tables.
 - Share in the Words table is measured against every word in the text, including the common words that are left out of the list.
 - The Characters table covers letters and digits only. Spaces and punctuation are not listed.
@@ -1581,6 +1210,10 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Show | One of: Everything, Word count, Character count, Line count, Sentence count, Paragraph count, Reading time | Everything |
+| Character limit | Shows how many characters are left, or how far over you are. 0 means no limit. Number, from 0 | 0 |
+| Reading speed | Number, from 50 to 1000 (wpm) | 230 wpm |
+| Speaking speed | Number, from 50 to 400 (wpm) | 130 wpm |
 | Leave out common words | Skips words such as "the" and "and" in the word table. On or off | On |
 | Shortest word to list | Words with fewer letters than this are left out of the word table. Number, from 1 to 20 (chars) | 1 chars |
 
@@ -1639,3 +1272,5 @@ Input:
 |---|---|---|
 | Words per phrase | Slider from 2 to 8 | 2 |
 | Used at least | Number, from 2 (times) | 2 times |
+
+Also found by searching for: Word count (`word-counter`), Character count (`character-counter`), Line count (`line-counter`), Sentence count (`sentence-counter`), Paragraph count (`paragraph-counter`), Reading time (`reading-time`).

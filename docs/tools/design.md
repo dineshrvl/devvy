@@ -1,6 +1,6 @@
 # Design
 
-6 screens, 40 tools. [Back to the index](README.md)
+6 screens, 45 tools. [Back to the index](README.md)
 
 - [Backgrounds and Textures](#backgrounds-and-textures)
 - [Colour Palettes](#colour-palettes)
@@ -203,7 +203,7 @@ Input:
 
 ## Colour Picker
 
-Pick a colour from anywhere on the screen with the eyedropper, tune it in OKLCH, and copy it as hex, RGB, HSL, OKLCH, OKLAB, LAB, LCH or Display P3, with gamut warnings and WCAG 2 and APCA contrast.
+Pick a colour from anywhere on the screen with the eyedropper, tune it in OKLCH, and copy it as hex, RGB, HSL, OKLCH, OKLAB, LAB, LCH or Display P3, with gamut warnings; build shades with Tailwind, SCSS and Figma token exports, and check WCAG 2 and APCA contrast.
 
 Picks a colour and gives it in every common format. Take the colour from anywhere on the screen with the eyedropper, from a pixel of an image, from the system colour dialog or by typing it; fine-tune it with the Lightness, Chroma and Hue sliders; then copy it as hex, RGB, HSL, OKLCH and more.
 
@@ -220,6 +220,64 @@ Picks a colour and gives it in every common format. Take the colour from anywher
 - CMYK is a plain conversion with no printer profile, so treat it as a rough guide for print.
 - Images larger than 1600 px are scaled down for picking, which can blend neighbouring pixels slightly.
 - Recent colours (up to 24) are kept on this device. Nothing is uploaded.
+
+### Pick and convert
+
+Search name: `pick-colour` · runs on the device · updates as you type
+
+### Shades and tokens
+
+Search name: `color-tools` · runs on the device · updates as you type
+
+Takes one colour and shows it in every common notation (hex, RGB, HSL, OKLCH and more), then builds a scale of eleven lighter and darker shades and a set of matching colours from it. Use it to translate a colour between design tools and code, or to start a palette from a brand colour.
+
+1. Pick a colour, or type any CSS colour such as #3b82f6, rgb(59 130 246), hsl(217 91% 60%) or teal.
+2. Copy the notation you need from the Formats tab.
+3. Open Shades for the scale from 50 (lightest) to 950 (darkest), and the tabs after it for the same scale as CSS variables and design-tool exports.
+4. Open Harmonies for colours that go with it: complementary, analogous, triadic and others.
+
+- The typed colour, when filled in, is used instead of the picker.
+- Shades and harmonies are worked out in OKLCH, a colour model where equal steps look equally different to the eye. The scale is similar in spirit to Tailwind's 50 to 950 steps but is not a copy of any Tailwind palette, and your input colour may not appear in it exactly.
+- Gamut says whether ordinary (sRGB) screens can show the colour. If it is outside, the hex and RGB values are the nearest colour that can be shown.
+- CMYK is a simple calculation without a print profile. Do not use it for print work that needs exact colour.
+
+| Option | What it does | Default |
+|---|---|---|
+| Colour | Colour | #3b82f6 |
+| Or any CSS colour | When filled in, this is used instead of the picker. Text. Accepts {{variables}}. |  |
+| Name for CSS variables | Used in the exports, for example --brand-500. Text. Accepts {{variables}}. | brand |
+
+### Contrast checker
+
+Search name: `contrast-checker` · runs on the device · updates as you type
+
+Measures how readable text of one colour is on a background of another, and says whether the pair meets the WCAG accessibility guidelines. Use it before choosing text, button and link colours.
+
+1. Choose the text colour and the background colour, or type any CSS colour for either.
+2. Read the ratio and the pass or fail for each WCAG level. Preview shows real text in the two colours.
+3. If it fails, the result suggests the nearest lighter or darker text colour that passes.
+
+Example:
+
+```
+in:  Text #6b7280 on background #ffffff
+out: Contrast ratio 4.83:1
+Passes AA
+```
+
+- WCAG 2 ratios run from 1:1 (no contrast) to 21:1 (black on white). AA needs 4.5:1 for normal text and 3:1 for large text; AAA needs 7:1 and 4.5:1.
+- APCA is a newer method proposed for WCAG 3 that models perception more closely. It is shown for guidance and does not count for WCAG 2 conformance. A negative Lc value means light text on a dark background.
+- A partly transparent text colour is blended over the background first. Transparency in the background colour is ignored.
+- The suggested fix changes lightness only and keeps the hue.
+- A ratio does not cover font weight, very thin fonts or text over images. Check those by eye.
+
+| Option | What it does | Default |
+|---|---|---|
+| Text colour | Colour | #6b7280 |
+| Background colour | Colour | #ffffff |
+| Or any CSS text colour | Used instead of the picker when filled in. A translucent colour is blended over the background. Text. Accepts {{variables}}. |  |
+| Or any CSS background | Text. Accepts {{variables}}. |  |
+| Swap the two colours | On or off | Off |
 
 Also found by searching for: Colour picker (`color-picker`), Eyedropper (`eyedropper`), OKLCH picker (`oklch-picker`).
 
@@ -689,7 +747,7 @@ Input:
 
 ## Typography and Layout
 
-Type scales, fluid font sizes, spacing tokens, ratios, print resolution, font pairing, font file details and text favicons.
+Type scales, fluid font sizes, spacing tokens, ratios, print and screen resolution, font pairing, font file details and text favicons.
 
 ### Type scale
 
@@ -929,3 +987,29 @@ Makes a favicon, the small icon shown in a browser tab and in bookmarks, from on
 | Font weight | Slider from 100 to 900 | 700 |
 | Text size | Size of the letters as a share of the icon. Slider from 20 to 110 % | 58 % |
 | Transparent background | On or off | Off |
+
+### Screen resolution
+
+Search name: `resolution-calculator` · runs on the device · updates as you type
+
+Describes a screen or image from its pixel size: the aspect ratio (its shape, such as 16 : 9), megapixels (width × height ÷ 1,000,000) and, when you give the diagonal, the pixel density in PPI (pixels per inch), which is the diagonal in pixels ÷ the diagonal in inches.
+
+Example:
+
+```
+in:  Width 2560 px, height 1440 px, diagonal 27 in
+out: Aspect ratio 16 : 9
+Megapixels 3.686 MP
+Pixel density 108.79 PPI
+```
+
+- The diagonal in pixels is √(width² + height²). Square pixels are assumed.
+- The diagonal is the screen measured corner to corner, the size screens are sold by. Set it to 0 for an image, which has no physical size.
+- Dot pitch is the distance between the centres of two pixels.
+
+| Option | What it does | Default |
+|---|---|---|
+| Width | Number, from 1 (px) | 2560 px |
+| Height | Number, from 1 (px) | 1440 px |
+| Screen diagonal | Leave at 0 if you only need the ratio and megapixels. Number, from 0 (in) | 27 in |
+| Resize to width | Shows the height that keeps the same shape at this width. Leave at 0 to skip. Number, from 0 (px) | 1280 px |

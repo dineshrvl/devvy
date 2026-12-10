@@ -1,16 +1,14 @@
 # Developer
 
-23 screens, 188 tools. [Back to the index](README.md)
+21 screens, 181 tools. [Back to the index](README.md)
 
-- [Browser Tools](#browser-tools)
+- [.gitignore Generator](#gitignore-generator)
 - [Case Converter](#case-converter)
 - [Cheatsheets](#cheatsheets)
-- [Colour Tools](#colour-tools)
 - [Cron Helper](#cron-helper)
 - [CSS Units and Layout](#css-units-and-layout)
 - [Diff](#diff)
 - [Encode & Decode](#encode--decode)
-- [Git Helpers](#git-helpers)
 - [HTML, CSS & JavaScript](#html-css--javascript)
 - [HTML, CSS, JS, TypeScript and React Playground](#html-css-js-typescript-and-react-playground)
 - [HTTP Request Code](#http-request-code)
@@ -18,103 +16,48 @@
 - [Image Generators](#image-generators)
 - [Keyboard Tester](#keyboard-tester)
 - [LLM Token Counter](#llm-token-counter)
-- [Mock Data](#mock-data)
 - [Network Calculators](#network-calculators)
 - [Number Bases & Characters](#number-bases--characters)
 - [Regex](#regex)
 - [Semantic Versions](#semantic-versions)
 - [Timestamps](#timestamps)
 - [URL Tools](#url-tools)
+- [User-Agent Parser](#user-agent-parser)
 
-## Browser Tools
+## .gitignore Generator
 
-What this browser supports, User-Agent and Client Hints parsing, and HTML to PDF with a real browser engine.
+Build a .gitignore file from ready-made rule sets for your languages, frameworks, editors and operating systems.
 
-### This browser
+Search name: `gitignore-generator` · runs on the device · updates as you type
 
-Search name: `browser-info` · runs on the device · updates as you type
+Builds a .gitignore file, the list that tells Git which files not to track (dependencies, build output, editor settings, secrets), by combining ready-made rule sets for your languages, tools and operating system.
 
-Reports what this browser and device are: browser and version, operating system, screen and window size, language, time zone and which web features are supported. Use it to check your own setup or to send exact details with a bug report.
+1. Type the template names separated by commas, for example "node, macos, vscode". The Templates option lists every name available.
+2. Add any project-specific patterns under "Your own rules".
+3. Download the result and save it as .gitignore in the root folder of the repository.
 
-1. Open the tabs to read each group of details.
-2. In Features, choose a group or turn on "Only show what is missing" to see what this browser cannot do.
-3. Download the feature table as CSV to attach to a report.
-
-- Browsers deliberately report less than they used to, so some values are frozen or rounded: macOS always shows as 10.15.7 in the User-Agent, and Windows 11 looks like Windows 10. The Client Hints tab gives the real versions on Chrome and Edge. Firefox and Safari do not provide Client Hints.
-- A feature marked Yes means the browser offers it. It may still need permission or a secure (https) page to work.
-- The values are a snapshot. Run again after resizing the window or moving it to another screen.
-
-| Option | What it does | Default |
-|---|---|---|
-| Feature group | One of: All, Storage, Workers, Graphics, Code, Network, Device, Sign-in, Media, Page | All |
-| Only show what is missing | Lists only the features this browser does not support. On or off | Off |
-
-### User-Agent parser
-
-Search name: `user-agent` · runs on the device · updates as you type
-
-A User-Agent is the line of text a browser or program sends to every website to say what it is. This reads one and tells you the browser, operating system, device type and whether it is a bot. Use it to make sense of entries in server logs or analytics.
-
-1. Paste one User-Agent string, or several with one per line. A leading "User-Agent:" is ignored.
-2. One string gives a detail view. Several give a table, plus a detail tab for each of the first six.
-3. Leave the input empty to read this browser's own User-Agent.
-
-- A User-Agent is whatever the sender chooses to send. It is easy to fake, so do not use it for security decisions.
-- Modern browsers send reduced information: Chrome reports only its major version, Chrome on Android always says "Android 10; K", and Windows 11 cannot be told from Windows 10. The hints beside the rows say when this applies.
-- Client Hints can only be read for this browser, not for pasted strings.
-
-Input:
-
-- User-Agent strings (one per line): text. Type, paste, drop a file or open one.
+- The templates are built in and cover common cases. They are not the full github/gitignore collection, and nothing is downloaded.
+- An unknown template name stops with an error that lists the valid names.
+- A rule that appears in several templates is written once unless you choose to keep repeats.
+- Adding a file to .gitignore does not remove it from Git if it was already committed. Run git rm --cached on it first.
 
 | Option | What it does | Default |
 |---|---|---|
-| Use this browser's User-Agent | Also used whenever the input is empty. Adds a Client Hints tab. On or off | Off |
-
-### HTML to PDF
-
-Search name: `html-to-pdf` · runs on the device, or on the Devvy engine when it is running · press Run
-
-Turns an HTML document into a PDF file. With the Devvy backend running, a real browser engine prints it, giving the same result as "Save as PDF" in Chrome. Without the backend, the page is drawn on this device and each PDF page is a picture.
-
-1. Paste the HTML or choose an HTML file.
-2. Set the page size, orientation and margins, or let the document's own @page CSS decide.
-3. If the HTML refers to images, fonts or stylesheets by relative paths, set Base URL to the address they should be loaded from.
-4. Press Run and download the PDF. The Details tab says which engine made it.
-
-- When the backend is available, the HTML is sent to your Devvy backend to be printed. It goes nowhere else. Without the backend nothing leaves this device.
-- On-device rendering produces images of the page: text cannot be selected or searched, links do not work, pages are cut at fixed heights (which can split a line of text), and the file is larger.
-- Page numbers, header text, @page rules and scripts need the browser engine. The Details tab lists any that were not applied.
-- On-device rendering removes scripts and refuses very long documents at high sharpness. Choose Draft or split the HTML.
-- Images and fonts on other sites must be reachable from wherever the rendering happens, and on-device they must also allow cross-origin use, or they are left out.
-
-Input:
-
-- HTML: text (html). Type, paste, drop a file or open one.
-- Or an HTML file: one file (.html, .htm, .xhtml, text/html). Drop, browse or paste.
-
-| Option | What it does | Default |
-|---|---|---|
-| Page size | One of: A4, US Letter, US Legal, Tabloid, A3, A5 | A4 |
-| Landscape | On or off | Off |
-| Margins | Number, from 0 to 50 (mm) | 15 mm |
-| Use the document's own @page rules | Page size and margins come from the CSS in the document. Browser engine only. On or off | Off |
-| Run scripts | Lets JavaScript in the document run before printing, for charts and pages that build themselves. Browser engine only; on-device rendering always removes scripts. On or off | Off |
-| Page numbers | Printed in the bottom margin, so margins must be at least 8 mm. Browser engine only. One of: None, Bottom centre: 1 / 3, Bottom right: 1 / 3, Bottom centre: Page 1 of 3 | None |
-| Header text | Browser engine only. Text. Accepts {{variables}}. |  |
-| Base URL | Where relative links to images, fonts and stylesheets should be loaded from. Text. Accepts {{variables}}. |  |
-| Sharpness (on-device only) | Higher is crisper but makes a larger file and takes longer. Has no effect with the browser engine. One of: Draft, Normal, High | Normal |
-| File name | Text. Accepts {{variables}}. | document.pdf |
+| Templates (comma separated) | Available: node, react, nextjs, python, django, java, kotlin, go, rust, c, dotnet, ruby, rails, php, laravel, swift, flutter, terraform, docker, unity, macos, windows, linux, vscode, jetbrains, vim, secrets. Text. Accepts {{variables}}. | node, macos, vscode |
+| Your own rules | Text. Accepts {{variables}}. |  |
+| Keep rules repeated across templates | On or off | Off |
 
 ## Case Converter
 
-See text in every case at once, or convert it to one: camelCase, snake_case, kebab-case, Title Case, Sentence case, UPPER and lower case, or a URL slug.
-
-### All cases
+See text in every case at once and click one to copy it, or convert it to one: camelCase, snake_case, kebab-case, Title Case, Sentence case, UPPER and lower case, or a URL slug.
 
 Search name: `case-converter` · runs on the device · updates as you type
 
-Shows your text in 16 letter-case styles at once, from UPPER CASE and Title Case to the styles programmers use for names, such as camelCase and snake_case. Hover a row to copy that version.
+Shows your text in every letter-case style at once, from UPPER CASE and Title Case to the styles programmers use for names, such as camelCase and snake_case, and a URL slug. Click a row to copy that version, or pick one case under "Convert to" to get just that one.
+
+1. Type or paste text. Every case is listed as you type.
+2. Click a row to copy it.
+3. To get one case only (to save it, run it in bulk or use it in a workflow), pick it under "Convert to". Title Case and URL slug then show their own options.
 
 Example:
 
@@ -125,293 +68,12 @@ camelCase       theQuickBrownFoxItJumpsOverParseHttpResponseV2
 snake_case      the_quick_brown_fox_it_jumps_over_parse_http_response_v2
 ```
 
-- The programming styles (camelCase, PascalCase, snake_case, CONSTANT_CASE, kebab-case, Train-Case, COBOL-CASE, dot.case, path/case) drop all punctuation and work on each line separately, so a list of names can be converted in one go.
-- Words are split at spaces, punctuation and changes from lower to upper case, so "parseHTTPResponse" becomes parse, HTTP, Response.
-- Title Case keeps short joining words such as "a", "of" and "the" in lower case, except at the start of the text or after a full stop, question mark, exclamation mark or colon.
-- Title Case, Sentence case and Every Word Capitalised first turn everything to lower case, so names and abbreviations such as "NASA" lose their capitals. Sentence case restores only the word "I".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### camelCase
-
-Search name: `camel-case` · runs on the device · updates as you type
-
-Joins the words with no separator, first word lower case and each later word capitalised. The usual style for variable and function names in JavaScript and Java.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: userProfileImageUrl
-xmlHttpRequest
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### PascalCase
-
-Search name: `pascal-case` · runs on the device · updates as you type
-
-Joins the words with no separator and capitalises every word. The usual style for class and type names.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: UserProfileImageUrl
-XmlHttpRequest
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### snake_case
-
-Search name: `snake-case` · runs on the device · updates as you type
-
-Lower-cases the words and joins them with underscores. The usual style for Python names and database columns.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: user_profile_image_url
-xml_http_request
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### kebab-case
-
-Search name: `kebab-case` · runs on the device · updates as you type
-
-Lower-cases the words and joins them with hyphens. The usual style for CSS classes, file names and URL paths.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: user-profile-image-url
-xml-http-request
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### CONSTANT_CASE
-
-Search name: `constant-case` · runs on the device · updates as you type
-
-Upper-cases the words and joins them with underscores. The usual style for constants and environment variables.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: USER_PROFILE_IMAGE_URL
-XML_HTTP_REQUEST
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### dot.case
-
-Search name: `dot-case` · runs on the device · updates as you type
-
-Lower-cases the words and joins them with dots, as used for configuration keys and property names.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: user.profile.image.url
-xml.http.request
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### path/case
-
-Search name: `path-case` · runs on the device · updates as you type
-
-Lower-cases the words and joins them with forward slashes, to make a path from a name.
-
-Example:
-
-```
-in:  user profile image URL
-XMLHttpRequest
-out: user/profile/image/url
-xml/http/request
-```
-
-- Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.
-- Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
-
-### Sentence case
-
-Search name: `sentence-case` · runs on the device · updates as you type
-
-Lower-cases the text, then capitalises the first letter of each line and of each sentence (after a full stop, question mark or exclamation mark). Use it to fix text typed in capitals.
-
-Example:
-
-```
-in:  the quick brown fox. it was a dark night! NASA launched at dawn
-out: The quick brown fox. It was a dark night! Nasa launched at dawn
-```
-
-- Everything else is lower-cased, so names and acronyms lose their capitals ("NASA" becomes "nasa", or "Nasa" at the start of a sentence). The English word "I" on its own is kept capital.
-- A line that is a single identifier such as get_user_by_id is split into words first: "Get user by id".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### Title Case
-
-Search name: `title-case` · runs on the device · updates as you type
-
-Capitalises the first letter of each word, as in a headline. Short joining words such as "of" and "the" can stay lower case.
-
-Example:
-
-```
-in:  the quick brown fox jumps over the lazy dog
-out: The Quick Brown Fox Jumps Over the Lazy Dog
-```
-
-- Words written in capitals (NASA) or mixed case (iPhone) are kept as written, unless the whole line is in capitals, in which case every word is re-cased.
-- A small word is still capitalised when it is first or last on the line, or follows a colon or the end of a sentence.
-- The small-word list is English: a, an, and, as, at, but, by, en, for, if, in, nor, of, on, or, per, the, to, v, vs, via.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Keep small words lowercase | a, an, the, and, or, of, in, on, to and similar, except at the start or end. On or off | On |
-
-### lowercase
-
-Search name: `lowercase` · runs on the device · updates as you type
-
-Changes every letter to lower case. Digits, punctuation and line breaks are left as they are.
-
-Example:
-
-```
-in:  Hello World, NASA
-out: hello world, nasa
-```
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### UPPERCASE
-
-Search name: `uppercase` · runs on the device · updates as you type
-
-Changes every letter to upper case. Digits, punctuation and line breaks are left as they are.
-
-Example:
-
-```
-in:  Hello World, nasa
-out: HELLO WORLD, NASA
-```
-
+- The programming styles (camelCase, PascalCase, snake_case, CONSTANT_CASE, kebab-case, Train-Case, COBOL-CASE, dot.case, path/case) drop all punctuation. With "Convert each line on its own" on, every line is a separate name, so a list of names converts in one go; off, line breaks become word breaks.
+- Words are split at spaces, punctuation and changes from lower to upper case, so "XMLHttpRequest" is read as XML, Http, Request. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".
+- Title Case keeps short joining words such as "a", "of" and "the" in lower case, except first or last on a line or after a colon or the end of a sentence. Words written in capitals (NASA) or mixed case (iPhone) are kept as written unless the whole line is in capitals. The small-word list is English.
+- Sentence case lower-cases everything, then capitalises the first letter of each line and sentence; it keeps the word "I". A line that is a single identifier such as get_user_by_id is split into words first.
 - Some letters grow when upper-cased: the German "ß" becomes "SS".
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-### URL slug
-
-Search name: `slug-generator` · runs on the device · updates as you type
-
-Turns a title into a slug: the short, readable part of a web address, such as "my-first-post". Accents are removed, punctuation is dropped and the words are joined with a separator.
-
-Example:
-
-```
-in:  10 Tips & Tricks for Café Owners — 2025 Edition!
-out: 10-tips-and-tricks-for-cafe-owners-2025-edition
-```
-
-- Letters from non-Latin scripts (Cyrillic, Chinese, Arabic and so on) are kept, not transliterated. Emoji and symbols are dropped.
-- A few letters with no accent-free form are spelled out: ß becomes ss, æ becomes ae, ø becomes o.
+- URL slug removes accents, drops punctuation and joins the words with a separator: "10 Tips & Tricks for Café Owners" becomes 10-tips-and-tricks-for-cafe-owners. Letters from non-Latin scripts are kept; ß becomes ss, æ becomes ae, ø becomes o.
 
 Input:
 
@@ -419,11 +81,15 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Convert to | All cases lists every case; click one to copy it. Pick one to get only that case, ready to copy, save or chain in a workflow. One of: All cases, UPPERCASE, lowercase, Title Case, Sentence case, Every Word Capitalised, camelCase, PascalCase, snake_case, CONSTANT_CASE, kebab-case, Train-Case, COBOL-CASE, dot.case, path/case, aLtErNaTiNg, iNVERTED cASE, URL slug | All cases |
+| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
+| Keep small words lowercase | a, an, the, and, or, of, in, on, to and similar, except at the start or end. On or off | On |
 | Separator | One of: Hyphen  my-post, Underscore  my_post, Dot  my.post | Hyphen  my-post |
 | Lowercase | On or off | On |
 | Write & as "and" | On or off | On |
 | Maximum length | 0 means no limit. Long slugs are cut at a word boundary. Number, from 0 to 500 (chars) | 0 chars |
-| Convert each line on its own | On: every line is a separate name. Off: the whole text is treated as one name, so line breaks become word breaks. On or off | On |
+
+Also found by searching for: camelCase (`camel-case`), PascalCase (`pascal-case`), snake_case (`snake-case`), kebab-case (`kebab-case`), CONSTANT_CASE (`constant-case`), dot.case (`dot-case`), path/case (`path-case`), Sentence case (`sentence-case`), Title Case (`title-case`), lowercase (`lowercase`), UPPERCASE (`uppercase`), URL slug (`slug-generator`).
 
 ## Cheatsheets
 
@@ -444,64 +110,6 @@ A cheat sheet is a page of the commands and syntax you look up most often. Pick 
 - Each sheet is loaded only when you open it, and the last sheet you viewed is reopened next time.
 
 Also found by searching for: Developer Reference (`dev-reference`), HTTP status codes (`http-status`), HTTP headers (`http-headers-reference`), MIME types (`mime-lookup`), Git commands (`git-commands`), JavaScript cheat sheet (`javascript-cheatsheet`), TypeScript cheat sheet (`typescript-cheatsheet`), Python cheat sheet (`python-cheatsheet`), Go cheat sheet (`go-cheatsheet`), Rust cheat sheet (`rust-cheatsheet`), Java cheat sheet (`java-cheatsheet`), C# cheat sheet (`csharp-cheatsheet`), Bash cheat sheet (`bash-cheatsheet`), SQL cheat sheet (`sql-cheatsheet`), Regex cheat sheet (`regex-cheatsheet`), HTML cheat sheet (`html-cheatsheet`), CSS, Flexbox and Grid cheat sheet (`css-cheatsheet`), HTTP status codes and headers cheat sheet (`http-cheatsheet`), REST APIs cheat sheet (`rest-cheatsheet`), GraphQL cheat sheet (`graphql-cheatsheet`), JSON and YAML cheat sheet (`json-yaml-cheatsheet`), MIME types cheat sheet (`mime-cheatsheet`), Git cheat sheet (`git-cheatsheet`), Docker cheat sheet (`docker-cheatsheet`), Kubernetes (kubectl) cheat sheet (`kubernetes-cheatsheet`), Helm cheat sheet (`helm-cheatsheet`), Terraform cheat sheet (`terraform-cheatsheet`), Linux and shell cheat sheet (`linux-cheatsheet`), SSH cheat sheet (`ssh-cheatsheet`), Vim cheat sheet (`vim-cheatsheet`), tmux cheat sheet (`tmux-cheatsheet`), npm and pnpm cheat sheet (`npm-cheatsheet`), pip and uv cheat sheet (`pip-cheatsheet`), Make cheat sheet (`make-cheatsheet`), PostgreSQL and MySQL cheat sheet (`postgres-cheatsheet`), MongoDB cheat sheet (`mongodb-cheatsheet`), Redis cheat sheet (`redis-cheatsheet`), jq cheat sheet (`jq-cheatsheet`), Pandas cheat sheet (`pandas-cheatsheet`), AWS CLI cheat sheet (`aws-cheatsheet`), Google Cloud (gcloud) cheat sheet (`gcloud-cheatsheet`), Azure CLI (az) cheat sheet (`azure-cheatsheet`), tcpdump and Wireshark filters cheat sheet (`tcpdump-cheatsheet`), ip, ss and netstat cheat sheet (`ip-ss-cheatsheet`), curl cheat sheet (`curl-cheatsheet`), OpenSSL cheat sheet (`openssl-cheatsheet`), dig and DNS cheat sheet (`dig-cheatsheet`), nmap basics cheat sheet (`nmap-cheatsheet`), iperf3 cheat sheet (`iperf-cheatsheet`), Markdown cheat sheet (`markdown-cheatsheet`), Cron cheat sheet (`cron-cheatsheet`), Semantic versioning cheat sheet (`semver-cheatsheet`).
-
-## Colour Tools
-
-Convert colours between hex, RGB, HSL, OKLCH, OKLAB, LAB, LCH and Display P3 with gamut warnings, build shades with Tailwind, SCSS and Figma token exports, and check WCAG 2 and APCA contrast.
-
-### Convert and shades
-
-Search name: `color-tools` · runs on the device · updates as you type
-
-Takes one colour and shows it in every common notation (hex, RGB, HSL, OKLCH and more), then builds a scale of eleven lighter and darker shades and a set of matching colours from it. Use it to translate a colour between design tools and code, or to start a palette from a brand colour.
-
-1. Pick a colour, or type any CSS colour such as #3b82f6, rgb(59 130 246), hsl(217 91% 60%) or teal.
-2. Copy the notation you need from the Formats tab.
-3. Open Shades for the scale from 50 (lightest) to 950 (darkest), and the tabs after it for the same scale as CSS variables and design-tool exports.
-4. Open Harmonies for colours that go with it: complementary, analogous, triadic and others.
-
-- The typed colour, when filled in, is used instead of the picker.
-- Shades and harmonies are worked out in OKLCH, a colour model where equal steps look equally different to the eye. The scale is similar in spirit to Tailwind's 50 to 950 steps but is not a copy of any Tailwind palette, and your input colour may not appear in it exactly.
-- Gamut says whether ordinary (sRGB) screens can show the colour. If it is outside, the hex and RGB values are the nearest colour that can be shown.
-- CMYK is a simple calculation without a print profile. Do not use it for print work that needs exact colour.
-
-| Option | What it does | Default |
-|---|---|---|
-| Colour | Colour | #3b82f6 |
-| Or any CSS colour | When filled in, this is used instead of the picker. Text. Accepts {{variables}}. |  |
-| Name for CSS variables | Used in the exports, for example --brand-500. Text. Accepts {{variables}}. | brand |
-
-### Contrast checker
-
-Search name: `contrast-checker` · runs on the device · updates as you type
-
-Measures how readable text of one colour is on a background of another, and says whether the pair meets the WCAG accessibility guidelines. Use it before choosing text, button and link colours.
-
-1. Choose the text colour and the background colour, or type any CSS colour for either.
-2. Read the ratio and the pass or fail for each WCAG level. Preview shows real text in the two colours.
-3. If it fails, the result suggests the nearest lighter or darker text colour that passes.
-
-Example:
-
-```
-in:  Text #6b7280 on background #ffffff
-out: Contrast ratio 4.83:1
-Passes AA
-```
-
-- WCAG 2 ratios run from 1:1 (no contrast) to 21:1 (black on white). AA needs 4.5:1 for normal text and 3:1 for large text; AAA needs 7:1 and 4.5:1.
-- APCA is a newer method proposed for WCAG 3 that models perception more closely. It is shown for guidance and does not count for WCAG 2 conformance. A negative Lc value means light text on a dark background.
-- A partly transparent text colour is blended over the background first. Transparency in the background colour is ignored.
-- The suggested fix changes lightness only and keeps the hue.
-- A ratio does not cover font weight, very thin fonts or text over images. Check those by eye.
-
-| Option | What it does | Default |
-|---|---|---|
-| Text colour | Colour | #6b7280 |
-| Background colour | Colour | #ffffff |
-| Or any CSS text colour | Used instead of the picker when filled in. A translucent colour is blended over the background. Text. Accepts {{variables}}. |  |
-| Or any CSS background | Text. Accepts {{variables}}. |  |
-| Swap the two colours | On or off | Off |
 
 ## Cron Helper
 
@@ -693,7 +301,7 @@ Also found by searching for: Diff checker (`diff-checker`), JSON diff (`json-dif
 
 ## Encode & Decode
 
-Base64, Base32, hex, URL and HTML encoding, ROT13, Morse code and image data URIs.
+Base64, Base32, hex, URL and HTML encoding, and image data URIs.
 
 ### Base64 encode
 
@@ -933,63 +541,6 @@ Input:
 |---|---|---|
 | Decode until nothing changes | For text that was escaped more than once, such as &amp;amp;lt;. On or off | Off |
 
-### ROT13 and Caesar
-
-Search name: `rot13` · runs on the device · updates as you type
-
-Simple letter-shifting ciphers. ROT13 moves each letter 13 places along the alphabet and is used to hide spoilers and puzzle answers. Caesar does the same with a shift you choose.
-
-1. Paste the text and choose a cipher.
-2. To decode ROT13, ROT5, ROT18 or ROT47, run the encoded text through the same cipher again.
-3. To decode a Caesar shift, use the opposite shift: -3 undoes 3.
-
-Example:
-
-```
-in:  Hello, World!
-out: Uryyb, Jbeyq!
-```
-
-ROT13.
-
-- These give no security at all. Do not use them to protect anything.
-- Only the unaccented letters A to Z and the digits are moved. Accented letters and other scripts pass through unchanged.
-
-Input:
-
-- Text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Cipher | One of: ROT13 (letters), ROT5 (digits), ROT18 (letters and digits), ROT47 (all printable ASCII), Caesar with a custom shift | ROT13 (letters) |
-| Shift | Slider from -25 to 25 | 3 |
-
-### Morse code
-
-Search name: `morse-code` · runs on the device · updates as you type
-
-Converts text to Morse code (dots and dashes) and Morse code back to text.
-
-Example:
-
-```
-in:  SOS
-out: ... --- ...
-```
-
-- With "Detect automatically", input made only of dots, dashes, spaces and slashes is decoded; anything else is encoded.
-- When encoding, accents are removed and characters with no Morse code are left out without a warning.
-- When decoding, separate letters with a space and words with " / ", "|" or three spaces. The result is in capitals. A code that is not recognised shows as �.
-
-Input:
-
-- Text or Morse: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Direction | One of: Detect automatically, Text to Morse, Morse to text | Detect automatically |
-| Symbols | One of: . and -, · and − | . and - |
-
 ### Image to Base64
 
 Search name: `image-to-base64` · runs on the device · updates as you type
@@ -1006,125 +557,6 @@ Turns an image file into a data URI: the whole image written as text that can be
 Input:
 
 - Image: one file (image/*). Drop, browse or paste.
-
-## Git Helpers
-
-Branch names, Conventional Commit messages, .gitignore files and GitHub address parsing.
-
-### Branch name
-
-Search name: `git-branch-name` · runs on the device · updates as you type
-
-Turns a task title into a tidy Git branch name: lower case, no spaces or special characters, with an optional type prefix and ticket number. Also gives the commands to create and push the branch.
-
-Example:
-
-```
-in:  Title "Add OAuth login for Google & GitHub accounts", type feature, ticket PROJ-142
-out: feature/PROJ-142-add-oauth-login-for-google-github-accounts
-```
-
-- Accents are removed (é becomes e) and every other character that is not a letter or digit becomes the separator. Text in non-Latin scripts is dropped, so give such titles an English summary.
-- The ticket ID keeps its capitals. The title is lower-cased unless "Keep capital letters" is on.
-- A name over the maximum length is cut at a word boundary where possible. The prefix counts towards the length.
-- The commands are for you to copy. Nothing is run and no repository is touched.
-
-| Option | What it does | Default |
-|---|---|---|
-| Task or ticket title | Text. Accepts {{variables}}. | Add OAuth login for Google & GitHub accounts |
-| Type | One of: feature/, feat/, fix/, bugfix/, hotfix/, chore/, docs/, refactor/, test/, release/, No prefix | feature/ |
-| Ticket ID | Text. Accepts {{variables}}. | PROJ-142 |
-| User prefix | Put in front of everything, for teams that name branches ada/feature/... Text. Accepts {{variables}}. |  |
-| Word separator | One of: Hyphen, Underscore | Hyphen |
-| Maximum length | Number, from 10 to 200 (chars) | 60 chars |
-| Keep capital letters | On or off | Off |
-
-### Commit message
-
-Search name: `conventional-commit` · runs on the device · updates as you type
-
-Writes a commit message in the Conventional Commits format, type(scope): summary, which many projects require and which release tools read to work out the next version number and the changelog.
-
-1. Choose the type of change and, if useful, a scope: the part of the project it touches.
-2. Write a one-line summary and, optionally, a longer body.
-3. Add issue numbers, co-authors, or mark a breaking change.
-4. Copy the Message, or the ready git commit command from the Command tab.
-
-Example:
-
-```
-in:  Type fix, scope api, summary "handle empty response", issues 142
-out: fix(api): handle empty response
-
-Refs: #142
-```
-
-- The first letter of the summary is lower-cased and a final full stop is removed, as the convention asks.
-- Body lines are wrapped at 72 characters.
-- A breaking change adds "!" after the type and a "BREAKING CHANGE:" footer. Release tools treat that as a major version.
-- The Checks tab warns when the first line is longer than 72 characters and shows the usual version effect of the type.
-- Nothing is committed. Paste the message or command into your own terminal.
-
-| Option | What it does | Default |
-|---|---|---|
-| Type | One of: feat: a new feature, fix: a bug fix, docs: documentation only, style: formatting, no code change, refactor: neither fixes a bug nor adds a feature, perf: a performance improvement, test: adding or fixing tests, build: build system or dependencies, ci: CI configuration, chore: other maintenance, revert: reverts an earlier commit | feat: a new feature |
-| Scope | The part of the project the change touches. Shown in brackets after the type. Text. Accepts {{variables}}. | auth |
-| Summary | Imperative mood, no full stop: "add", not "added". Text. Accepts {{variables}}. | add OAuth login for Google accounts |
-| Body | Text. Accepts {{variables}}. | Users can now sign in with a Google account. Existing password accounts are linked by email address. |
-| Breaking change | Turn on when people who use the code must change something after this commit. On or off | Off |
-| What breaks | Text. Accepts {{variables}}. |  |
-| Issues | Numbers become "Refs: #142". Write Closes #150 to close one. Text. Accepts {{variables}}. | 142 |
-| Co-authors (Name <email> per line) | Text. Accepts {{variables}}. |  |
-
-### .gitignore
-
-Search name: `gitignore-generator` · runs on the device · updates as you type
-
-Builds a .gitignore file, the list that tells Git which files not to track (dependencies, build output, editor settings, secrets), by combining ready-made rule sets for your languages, tools and operating system.
-
-1. Type the template names separated by commas, for example "node, macos, vscode". The Templates option lists every name available.
-2. Add any project-specific patterns under "Your own rules".
-3. Download the result and save it as .gitignore in the root folder of the repository.
-
-- The templates are built in and cover common cases. They are not the full github/gitignore collection, and nothing is downloaded.
-- An unknown template name stops with an error that lists the valid names.
-- A rule that appears in several templates is written once unless you choose to keep repeats.
-- Adding a file to .gitignore does not remove it from Git if it was already committed. Run git rm --cached on it first.
-
-| Option | What it does | Default |
-|---|---|---|
-| Templates (comma separated) | Available: node, react, nextjs, python, django, java, kotlin, go, rust, c, dotnet, ruby, rails, php, laravel, swift, flutter, terraform, docker, unity, macos, windows, linux, vscode, jetbrains, vim, secrets. Text. Accepts {{variables}}. | node, macos, vscode |
-| Your own rules | Text. Accepts {{variables}}. |  |
-| Keep rules repeated across templates | On or off | Off |
-
-### GitHub address
-
-Search name: `github-url-parser` · runs on the device · updates as you type
-
-Reads any GitHub address (a file page, pull request, raw file, clone address or just owner/repo) and breaks it into owner, repository, branch, path and line numbers. It then gives you the other forms of the same address: HTTPS and SSH clone addresses, the raw file link, the API link and a ZIP download.
-
-Example:
-
-```
-in:  https://github.com/facebook/react/blob/main/packages/react/index.js#L10-L24
-out: Kind: File
-Owner: facebook
-Repository: react
-Branch, tag or commit: main
-Path: packages/react/index.js
-Lines: 10-24
-Raw file: https://raw.githubusercontent.com/facebook/react/main/packages/react/index.js
-```
-
-Some of the rows.
-
-- The address is only read as text. GitHub is not contacted, so the tool cannot tell whether the repository, branch or file exists.
-- If a branch name contains a slash (feature/login), only the part before the slash is taken as the branch and the rest is treated as the path. The address alone does not say where one ends.
-- The generated links use the host from the address. For a GitHub Enterprise host such as github.example.com, the clone, raw, API and download links all point to that host (the API at /api/v3, or api.NAME.ghe.com for ghe.com addresses). Any host other than github.com is assumed to be GitHub Enterprise; the tool cannot check.
-
-| Option | What it does | Default |
-|---|---|---|
-| GitHub address | Text. Accepts {{variables}}. | https://github.com/facebook/react/blob/main/packages/react/index.js#L10-L24 |
 
 ## HTML, CSS & JavaScript
 
@@ -1885,124 +1317,6 @@ Input:
 | Expected answer length | Number, from 0 (tokens) | 500 tokens |
 | Number of requests | Number, from 1 | 1 |
 
-## Mock Data
-
-Realistic made-up records as JSON, CSV, SQL or TypeScript.
-
-### Ready-made sets
-
-Search name: `mock-data-generator` · runs on the device · updates as you type
-
-Generates realistic-looking but made-up records (users, orders, products and more) for testing, demos and filling a development database. Pick a ready-made data set and get it as JSON, CSV, SQL, TypeScript or JSON Lines.
-
-1. Choose a data set and a format.
-2. Set the number of rows, up to 10,000.
-3. To add columns, write one per line under Extra fields as name: type, for example "notes: sentence". The Types tab lists every type.
-4. Copy or download the Data tab. Press Cmd/Ctrl+Enter for fresh data.
-
-- All values are invented. Names and addresses are English-style, emails use example.com, example.org and example.net, and IBANs and phone numbers are not real.
-- Each field is generated on its own, so values in one row do not agree with each other: the email does not match the name, and the city does not match the postal code.
-- Set a Seed other than 0 to get exactly the same data every time, for repeatable tests.
-- SQL output is a simple CREATE TABLE with one multi-row INSERT in generic SQL. Column types are guessed from the first row; adjust them for your database.
-
-| Option | What it does | Default |
-|---|---|---|
-| Data set | One of: Users, Orders, Products, Companies, Blog posts, Addresses, Transactions, Access logs | Users |
-| Format | One of: JSON, CSV, SQL inserts, TypeScript, JSON Lines | JSON |
-| Rows | Number, from 1 to 10000 | 10 |
-| Seed | 0 gives new data on every run. Any other number repeats the same data. Number, from 0 | 0 |
-| Extra fields (name: type per line) | Text. Accepts {{variables}}. |  |
-
-### JSON from a template
-
-Search name: `mock-json` · runs on the device · updates as you type
-
-Generates made-up JSON in exactly the shape you need. You write one example object as a template, and every placeholder in it (an @ sign followed by a data type, such as "@email" or "@int(18,80)") is replaced with a generated value. Everything else is kept exactly as written. Use it to mock an API response.
-
-1. Write the template as JSON. Where a value should be generated, write @ and a type name as the whole string: {"name": "@fullName", "age": "@int(18,80)"}.
-2. For a list, write an array with one example item. ["@word", 3] gives exactly 3 items; without a number you get 1 to 3.
-3. Set how many records to make and how to wrap them.
-4. The Types tab lists every type name and what it produces.
-
-Example:
-
-```
-in:  { "id": "@uuid", "plan": "@oneOf(free|pro)", "type": "name", "tags": ["@word", 2] }
-out: [
-  {
-    "id": "0b8f2c1e-6d0a-4f5e-9a3b-7c2d1e4f5a6b",
-    "plan": "pro",
-    "type": "name",
-    "tags": [
-      "alias",
-      "vero"
-    ]
-  }
-]
-```
-
-Generated values are random, so yours will differ. "name" has no @ sign, so it is kept as text.
-
-- Only a string that is a placeholder and nothing else is replaced: "@email" is, "name", "date", "url" and "Contact: @email" are not. Plain strings, numbers, true, false and null are copied as they are.
-- The @ sign is used so that placeholders do not clash with {{variables}}. To get text that itself starts with @, double it: "@@ada" gives "@ada".
-- An @word that is not a known type, such as "@ada", is kept as text and listed in a Not replaced tab so that a mistyped type name is noticed.
-- "Also replace bare type names" brings back the older behaviour, where a string that is exactly a type name is replaced without the @ sign. With it on, ordinary values such as "name", "text", "date", "color" and "url" are replaced too, so leave it off unless a template was written for that behaviour.
-- A list can have at most 100 items.
-- All values are invented. Names and addresses are English-style, emails use example.com, example.org and example.net, and IBANs and phone numbers are not real.
-- Set a Seed other than 0 to get the same data every time.
-
-Input:
-
-- Template: text (json). Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Rows | Number, from 1 to 10000 | 5 |
-| Seed | 0 gives new data on every run. Any other number repeats the same data. Number, from 0 | 0 |
-| Wrap in | Array: a plain list. { data, total }: the list inside an object, as many APIs return it. JSON Lines: one record per line. One of: Array, { data, total }, JSON Lines | Array |
-| Minify | On or off | Off |
-| Also replace bare type names (older templates) | Off: only "@type" placeholders are replaced. On: a string that is exactly a type name, such as "email" or "int(1,9)", is replaced too. This also replaces ordinary values such as "name", "date" and "url". On or off | Off |
-
-### CSV from columns
-
-Search name: `mock-csv` · runs on the device · updates as you type
-
-Generates a CSV file of made-up data from a list of columns you define. Use it to test a spreadsheet import, a data pipeline or a table view.
-
-1. Write one column per line as name: type, for example "age: int(18,80)" or "plan: oneOf(free|pro|team)".
-2. Set the number of rows (up to 10,000) and the delimiter.
-3. Download the CSV. The Types tab lists every type.
-
-Example:
-
-```
-in:  id: id
-plan: oneOf(free|pro)
-age: int(18,80)
-out: id,plan,age
-1,pro,42
-2,free,67
-```
-
-With 2 rows. Values are random, so yours will differ.
-
-- A line with only a name guesses the type from the name (email, city, phone and so on) and falls back to a random word.
-- Lines starting with # or // are ignored.
-- All values are invented. Names and addresses are English-style, emails use example.com, example.org and example.net, and IBANs and phone numbers are not real.
-- Each field is generated on its own, so values in one row do not agree with each other: the email does not match the name, and the city does not match the postal code.
-- Set a Seed other than 0 to get the same data every time.
-
-Input:
-
-- Columns: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Rows | Number, from 1 to 10000 | 25 |
-| Seed | 0 gives new data on every run. Any other number repeats the same data. Number, from 0 | 0 |
-| Delimiter | One of: Comma, Semicolon, Tab, Pipe | Comma |
-| Header row | On or off | On |
-
 ## Network Calculators
 
 IPv4 and IPv6 subnets, VLSM plans, CIDR lists (merge, exclude, overlap, lookup), EUI-64, address formats and file permissions.
@@ -2366,83 +1680,33 @@ Base 36: 73
 | Group digits | Binary in fours, hex in fours, decimal in thousands. On or off | Off |
 | Uppercase letters | On or off | Off |
 
-### Text and binary
+### Text to codes
 
-Search name: `binary-converter` · runs on the device · updates as you type
+Search name: `text-to-codes` · runs on the device · updates as you type
 
-Writes text as the ones and zeros a computer stores it as, eight binary digits for each byte, and turns such binary back into text.
-
-Example:
-
-```
-in:  Hi
-out: 01001000 01101001
-```
-
-- With "Detect automatically", input made only of groups of 8 (or 16, 24...) ones and zeros is decoded; anything else is encoded.
-- Text is stored as UTF-8, so characters outside ASCII (accented letters, emoji) take two to four bytes each.
-- To convert a number, not text, to binary, use Number base converter.
-
-Input:
-
-- Text or binary: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Direction | One of: Detect automatically, Text to binary, Binary to text | Detect automatically |
-| Separator | One of: Space, Comma, New line, None | Space |
-| Pad to 8 digits | On or off | On |
-
-### Text and octal
-
-Search name: `octal-converter` · runs on the device · updates as you type
-
-Writes each byte of the text as an octal (base 8) number from 000 to 377, and turns such numbers back into text. Octal byte values appear in escape sequences such as \110 in C and shell strings.
+Writes each byte of the text as a number in binary (eight ones and zeros), octal (000 to 377) or decimal (the ASCII code, 0 to 127 for plain ASCII), and turns such numbers back into text. Octal byte values appear in escape sequences such as \110 in C and shell strings.
 
 Example:
 
 ```
 in:  Hi
-out: 110 151
+out: Binary 01001000 01101001 · Octal 110 151 · Decimal 72 105
 ```
 
-- With "Detect automatically", input is decoded only if it is two or more three-digit octal numbers. Set Direction yourself for a single value.
-- To convert a number, not text, to octal, use Number base converter.
+- With "Detect automatically", binary input made only of groups of 8 (or 16, 24...) ones and zeros is decoded; octal and decimal input is decoded only when it is two or more numbers in range. Set Direction yourself for a single value, or to encode text that is itself only numbers, such as "10 20".
+- Text is stored as UTF-8, so characters outside ASCII (accented letters, emoji) take two to four bytes each: "é" gives 195 169 in decimal. For Unicode numbers, use Code points.
+- To convert a number, not text, to another base, use Number base converter.
 
 Input:
 
-- Text or octal: text. Type, paste, drop a file or open one.
+- Text or codes: text. Type, paste, drop a file or open one.
 
 | Option | What it does | Default |
 |---|---|---|
-| Direction | One of: Detect automatically, Text to octal, Octal to text | Detect automatically |
-| Separator | One of: Space, Comma, New line, None | Space |
-| Pad to 3 digits | On or off | On |
-
-### Text and ASCII codes
-
-Search name: `ascii-converter` · runs on the device · updates as you type
-
-Writes each character of the text as its ASCII code, a number from 0 to 127 that stands for a letter, digit or symbol, and turns a list of such codes back into text.
-
-Example:
-
-```
-in:  Hi
-out: 72 105
-```
-
-- With "Detect automatically", input made of two or more numbers from 0 to 255 is decoded to text. To encode text that is itself only numbers, such as "10 20", set Direction to "Text to decimal".
-- Characters outside ASCII are shown as their UTF-8 bytes, so "é" gives 195 169. For Unicode numbers, use Code points.
-
-Input:
-
-- Text or decimal: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Direction | One of: Detect automatically, Text to decimal, Decimal to text | Detect automatically |
-| Separator | One of: Space, Comma, New line | Space |
+| Codes in | One of: Binary (8 digits per byte), Octal (000 to 377), Decimal / ASCII codes (0 to 255) | Binary (8 digits per byte) |
+| Direction | One of: Detect automatically, Text to codes, Codes to text | Detect automatically |
+| Separator | One of: Space, Comma, New line, None (binary and octal only) | Space |
+| Pad to a fixed width | 8 digits per byte in binary, 3 in octal. On or off | On |
 
 ### ASCII table
 
@@ -2590,6 +1854,8 @@ Input:
 |---|---|---|
 | Mark ordinary spaces | On or off | On |
 | Mark line endings | On or off | On |
+
+Also found by searching for: Text and binary (`binary-converter`), Text and octal (`octal-converter`), Text and ASCII codes (`ascii-converter`).
 
 ## Regex
 
@@ -2939,3 +2205,27 @@ out: https://example.com/?id=7&gclid=abc
 Input:
 
 - URLs: text. Type, paste, drop a file or open one.
+
+## User-Agent Parser
+
+Read User-Agent strings and this browser's Client Hints: browser, engine, operating system, device, CPU and crawlers.
+
+Search name: `user-agent` · runs on the device · updates as you type
+
+A User-Agent is the line of text a browser or program sends to every website to say what it is. This reads one and tells you the browser, operating system, device type and whether it is a bot. Use it to make sense of entries in server logs or analytics.
+
+1. Paste one User-Agent string, or several with one per line. A leading "User-Agent:" is ignored.
+2. One string gives a detail view. Several give a table, plus a detail tab for each of the first six.
+3. Leave the input empty to read this browser's own User-Agent.
+
+- A User-Agent is whatever the sender chooses to send. It is easy to fake, so do not use it for security decisions.
+- Modern browsers send reduced information: Chrome reports only its major version, Chrome on Android always says "Android 10; K", and Windows 11 cannot be told from Windows 10. The hints beside the rows say when this applies.
+- Client Hints can only be read for this browser, not for pasted strings.
+
+Input:
+
+- User-Agent strings (one per line): text. Type, paste, drop a file or open one.
+
+| Option | What it does | Default |
+|---|---|---|
+| Use this browser's User-Agent | Also used whenever the input is empty. Adds a Client Hints tab. On or off | Off |

@@ -19,6 +19,7 @@ const studio = path.resolve(here, '../../studio');
 const out = path.resolve(here, '../src/data/tools.json');
 const pagesOut = path.resolve(here, '../src/data/tool-pages.json');
 const audiencesOut = path.resolve(here, '../src/data/audiences.json');
+const redirectsOut = path.resolve(here, '../src/data/tool-redirects.json');
 
 const requireFromStudio = createRequire(path.join(studio, 'package.json'));
 const { build } = await import(pathToFileURL(requireFromStudio.resolve('vite')).href);
@@ -65,6 +66,10 @@ try {
   const indexable = tools.filter((t) => t.kind !== 'alias');
   const noHelp = indexable.filter((t) => !pages[t.slug]?.help).length;
   console.log(`tool-pages.json: ${indexable.length} indexable tool pages (+${tools.length - indexable.length} alias pages), ${noHelp} without help text`);
+  // Pages of merged, moved and removed tools: a redirect each (scripts/prerender.mjs writes them to _redirects).
+  const redirects = mod.toolRedirects();
+  writeFileSync(redirectsOut, JSON.stringify(redirects, null, 0) + '\n');
+  console.log(`tool-redirects.json: ${redirects.length} old tool pages redirected`);
   // Teams and industries with their jobs (studio/src/core/audiences.ts) for /teams/ and /industries/. Server-only.
   const aud = mod.audiencePages();
   writeFileSync(audiencesOut, JSON.stringify(aud, null, 0) + '\n');

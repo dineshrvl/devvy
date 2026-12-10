@@ -20,7 +20,7 @@ class ToolSearch(private val catalog: Catalog) {
         val words = q.split(Regex("\\s+")).filter { it.isNotEmpty() }
         val out = ArrayList<SearchHit>()
         for (e in catalog.entries) {
-            if (Catalog.inSettings(e) || !allowed(e)) continue
+            if (e.unlisted || Catalog.inSettings(e) || !allowed(e)) continue
             if (only != null && e.slug !in only) continue
             val s = score(e, q, words)
             if (s > 0) out += SearchHit(e, crumb(e.slug), s)

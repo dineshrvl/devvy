@@ -84,6 +84,11 @@ Cleans up a caption for Instagram and similar apps: fixes stray spaces, keeps yo
 - Blank lines are kept by putting an invisible character on each one. It adds one character per line to the length. If an app shows it as a box or strips it, choose a visible dot or dash.
 - Tidy spacing removes double spaces, spaces before punctuation, and runs of more than one blank line.
 - The length is checked against Instagram's 2,200-character caption limit.
+- Only keep blank lines: Spaces at the ends of lines are removed too, because a space before a line break makes some apps drop the break.
+- Only keep blank lines: Blank lines at the very start and end of the text are removed.
+- Only keep blank lines: Each protected line adds one character to the length of the post.
+- Only keep blank lines: If an app strips the invisible character or shows it as a box, choose the visible dot or dash.
+- Only keep blank lines: Screen readers may announce the invisible character. For the most accessible post, use a visible dot or fewer blank lines.
 
 Input:
 
@@ -91,51 +96,16 @@ Input:
 
 | Option | What it does | Default |
 |---|---|---|
+| Do | Format the caption tidies spacing, keeps blank lines and gathers the hashtags. Only keep blank lines changes nothing else. One of: Format the caption, Only keep blank lines | Format the caption |
 | Tidy spacing | Removes double spaces, stray spaces before punctuation and extra blank lines. On or off | On |
 | Keep blank lines | Puts an invisible character on empty lines so apps do not collapse them. On or off | On |
 | Blank line character | One of: Invisible blank (U+2800), Zero-width space (U+200B), Visible dot, Visible dash | Invisible blank (U+2800) |
 | Hashtag lines | Only lines made up entirely of hashtags are moved. Hashtags inside sentences stay put. One of: Leave where they are, Group at the end, Take out for the first comment | Group at the end |
 | Dot lines before hashtags | 1 leaves a single blank line. More adds a column of dots to push the hashtags down. Slider from 1 to 6 | 1 |
 | Most hashtags to keep | Instagram has allowed 5 per post since December 2025 (it was 30). Use 0 for no cap. Number, from 0 | 5 |
-
-### Line break keeper
-
-Search name: `line-break-formatter` · runs on the device · updates as you type
-
-Keeps the blank lines in a post on apps that remove them, such as Instagram captions and bios. It puts an invisible character on each empty line so the app treats the line as not empty.
-
-1. Paste the post with the blank lines where you want them.
-2. Copy the Formatted tab and paste it into the app.
-
-Example:
-
-```
-in:  First paragraph.
-
-Second paragraph.
-out: First paragraph.
-⠀
-Second paragraph.
-```
-
-The middle line holds an invisible blank character (U+2800), so it only looks empty.
-
-- Spaces at the ends of lines are removed too, because a space before a line break makes some apps drop the break.
-- Blank lines at the very start and end of the text are removed.
-- Each protected line adds one character to the length of the post.
-- If an app strips the invisible character or shows it as a box, choose the visible dot or dash.
-- Screen readers may announce the invisible character. For the most accessible post, use a visible dot or fewer blank lines.
-
-Input:
-
-- Post text: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
-| Blank line character | The invisible blank works in Instagram captions and bios. Use a visible mark if an app strips it. One of: Invisible blank (U+2800), Zero-width space (U+200B), Visible dot, Visible dash | Invisible blank (U+2800) |
 | Most blank lines in a row | 0 keeps as many as you typed. Slider from 0 to 5 | 0 |
 
-### Hashtag formatter
+### Hashtags
 
 Search name: `hashtag-formatter` · runs on the device · updates as you type
 
@@ -162,37 +132,20 @@ The second "Content Marketing" is a duplicate and is left out.
 - Letters and digits from any language and underscores are kept; everything else is removed. A phrase made only of digits is skipped, because a hashtag needs a letter.
 - Short all-capital words such as UX stay as typed. Longer all-capital words inside a phrase are lowered after the first letter.
 - This formats the words you give it. It does not suggest hashtags or check how popular they are.
+- Suggest hashtags for a caption: Everything happens on this device. It does not look anything up, so it cannot tell which hashtags are trending or how many posts use them.
+- Suggest hashtags for a caption: Specific tags (#PuneCafe) usually do better than very broad ones (#Food). Edit the suggestions to fit.
 
 Input:
 
-- Words or phrases: text. Type, paste, drop a file or open one.
+- Words, phrases or a caption: text. Type, paste, drop a file or open one.
 
 | Option | What it does | Default |
 |---|---|---|
+| Do | Format turns your words into clean hashtags. Suggest reads a caption and adds hashtags that fit it and the platform. One of: Format words as hashtags, Suggest hashtags for a caption | Format words as hashtags |
 | Capitals | CamelCase hashtags are easier to read and work better with screen readers. One of: CamelCase, lowercase, As typed | CamelCase |
 | Layout | One line is ready to paste into a post. One per line is easier to review or keep in a list. One of: One line, One per line | One line |
 | Order | One of: As entered, A to Z, Shortest first | As entered |
 | Most hashtags | 0 means no cap. Instagram has allowed 5 per post since December 2025 (it was 30); TikTok and LinkedIn have no fixed cap. Number, from 0 | 0 |
-
-### Caption and hashtag helper
-
-Search name: `hashtag-helper` · runs on the device · updates as you type
-
-Reads your caption and suggests hashtags from its own words and from a built-in list of common topics (food, travel, small business, students and more), then checks the caption and hashtags against the platform's limits and puts them together ready to copy.
-
-1. Write or paste the caption.
-2. Pick the platform; add any words the post is about but does not say.
-3. Copy the Ready to post tab, or pick tags from Suggestions.
-
-- Everything happens on this device. It does not look anything up, so it cannot tell which hashtags are trending or how many posts use them.
-- Specific tags (#PuneCafe) usually do better than very broad ones (#Food). Edit the suggestions to fit.
-
-Input:
-
-- Caption: text. Type, paste, drop a file or open one.
-
-| Option | What it does | Default |
-|---|---|---|
 | Platform | One of: Instagram, LinkedIn, X, TikTok, YouTube, Facebook | Instagram |
 | Also about | Words the post is about but the caption does not say. Text. Accepts {{variables}}. |  |
 | Hashtags to add | 0 uses the platform's usual number. Number, from 0 to 30 | 0 |
@@ -224,3 +177,5 @@ Input:
 | Character limit | Number, from 10 | 280 |
 | Numbering | The counter added to each post, so readers can follow the order. Its length is taken off the room for text. One of: 1/5, (1/5), 1., None | 1/5 |
 | Number position | One of: End of post, Start of post | End of post |
+
+Also found by searching for: Line break keeper (`line-break-formatter`), Caption and hashtag helper (`hashtag-helper`).

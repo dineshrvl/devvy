@@ -1,6 +1,6 @@
 # Utilities
 
-16 screens, 106 tools. [Back to the index](README.md)
+15 screens, 101 tools. [Back to the index](README.md)
 
 - [Body and Fitness](#body-and-fitness)
 - [Clocks and Timers](#clocks-and-timers)
@@ -16,7 +16,6 @@
 - [Random](#random)
 - [Repayment Calculator](#repayment-calculator)
 - [Scientific Calculator](#scientific-calculator)
-- [Tone and Noise](#tone-and-noise)
 - [Unit Converter](#unit-converter)
 
 ## Body and Fitness
@@ -959,15 +958,16 @@ out: 81.70%
 
 Loan repayments with dated schedules, prepayment comparisons and balance charts; interest, investment growth and savings plans. Amounts can be shown in international or Indian (lakh, crore) grouping.
 
-### Loan
+### Loan, EMI and mortgage
 
 Search name: `loan-calculator` · runs on the device · updates as you type
 
 Works out the fixed monthly payment on a loan, the total interest, and a month-by-month repayment schedule. Uses the standard reducing-balance method: each month the interest is the outstanding balance times the yearly rate divided by 12, and the rest of the payment reduces the balance. The payment is P × r × (1 + r)^n ÷ ((1 + r)^n − 1), where P is the loan, r the monthly rate and n the number of months.
 
-1. Enter the loan amount, the yearly interest rate and the term in years.
-2. To see what paying extra saves, enter an extra monthly or yearly payment or a one-off lump sum, then choose whether prepayments shorten the loan or lower the instalment.
-3. Open By year or By month for the schedule, Chart for the balance over time, and Prepayment comparison for the saving.
+1. Choose the loan type: Loan, EMI or Mortgage.
+2. Enter the loan amount, the yearly interest rate and the term in years.
+3. To see what paying extra saves, enter an extra monthly or yearly payment or a one-off lump sum, then choose whether prepayments shorten the loan or lower the instalment.
+4. Open By year or By month for the schedule, Chart for the balance over time, and Prepayment comparison for the saving.
 
 Example:
 
@@ -982,10 +982,15 @@ Total interest 5,056.92
 - Extra payments go straight to the balance. The yearly extra is paid with every twelfth instalment. The headline payment includes the monthly extra.
 - Due dates are shown by month (YYYY-MM). The first instalment falls in the month after the start date.
 - This is an estimate. Lenders round and count days in their own ways, so their figures can differ slightly.
+- EMI: The APR is the yearly rate at which your instalments would repay the amount you actually receive (the loan minus the fee). It is found by trial and is higher than the quoted rate whenever there is a fee.
+- Mortgage: Monthly cost = principal and interest + property tax ÷ 12 + insurance ÷ 12 + other fees + mortgage insurance.
+- Mortgage: Mortgage insurance (PMI, private mortgage insurance) is charged as the original loan amount times its yearly rate, divided by 12, and only when the down payment is below 20 %.
+- Mortgage: PMI is assumed to stop once the balance has fallen to 80 % of the home price, the level at which a borrower in the United States can ask the lender to remove it. It is charged with every instalment up to and including the one that reaches that level, and not after. The result shows the month it ends, the total paid, and the monthly cost before and after. Prepayments bring that month forward.
 - The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
 
 | Option | What it does | Default |
 |---|---|---|
+| Loan type | Loan asks for the term in years. EMI asks for the tenure in months and a processing fee, and shows the APR. Mortgage starts from the home price and adds property tax, insurance, mortgage insurance and fees. One of: Loan (term in years), EMI (tenure in months, with fee and APR), Mortgage (home price, tax and insurance) | Loan (term in years) |
 | Loan amount | Number, from 0 | 25000 |
 | Interest rate | Number, from 0 (%/yr) | 7.5 %/yr |
 | Term | Number, from 0 (years) | 5 years |
@@ -995,94 +1000,14 @@ Total interest 5,056.92
 | Lump sum paid with instalment | The instalment number, counted from the first. 12 means together with the twelfth monthly payment. Number, from 1 (no.) | 12 no. |
 | Prepayments | Shorten the loan keeps the instalment the same and ends the loan sooner. Lower the instalment keeps the end date and works out a smaller instalment after each prepayment. One of: Shorten the loan, Lower the instalment | Shorten the loan |
 | Loan start date | The first instalment falls one month later. Blank means today. Date |  |
-| Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
-| Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
-
-### EMI
-
-Search name: `emi-calculator` · runs on the device · updates as you type
-
-Works out the EMI (equated monthly instalment), the fixed amount paid every month on a home, car or personal loan, with the term given in months. Uses the standard reducing-balance method: each month the interest is the outstanding balance times the yearly rate divided by 12, and the rest of the payment reduces the balance. EMI = P × r × (1 + r)^n ÷ ((1 + r)^n − 1), where P is the loan, r the monthly rate and n the number of months. It also shows the APR, the true yearly cost once the processing fee is counted.
-
-1. Enter the loan amount, the yearly interest rate and the tenure in months.
-2. Enter the processing fee as a percentage of the loan, or 0 if there is none.
-3. Add part-prepayments if you plan any, then read the saving in the Summary and in Prepayment comparison.
-
-Example:
-
-```
-in:  Loan amount 500000, interest rate 9.5 %/yr, tenure 36 months, processing fee 1 %
-out: EMI 16,016.47
-Processing fee 5,000.00
-APR including the fee 10.190 %
-Total interest 76,593.10
-```
-
-- The APR is the yearly rate at which your instalments would repay the amount you actually receive (the loan minus the fee). It is found by trial and is higher than the quoted rate whenever there is a fee.
-- Assumes a fixed rate, monthly instalments and a fee deducted from the amount paid out. Taxes on the fee, insurance and late charges are not included.
-- Floating-rate loans change when the lender changes the rate. Run the calculation again with the new rate and the remaining balance.
-- The tenure cannot be longer than 1200 months.
-- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
-
-| Option | What it does | Default |
-|---|---|---|
-| Loan amount | Number, from 0 | 500000 |
-| Interest rate | Number, from 0 (%/yr) | 9.5 %/yr |
 | Tenure | Number, from 1 (months) | 36 months |
 | Processing fee | A percentage of the loan amount, assumed to be taken out of the money you receive. Number, from 0 (%) | 1 % |
-| Extra payment each month | Goes straight to the balance. Number, from 0 | 0 |
-| Extra payment once a year | Paid with every twelfth instalment, for example from a bonus. Number, from 0 | 0 |
-| One-off lump sum | A single extra payment that goes straight to the balance. Number, from 0 | 0 |
-| Lump sum paid with instalment | The instalment number, counted from the first. 12 means together with the twelfth monthly payment. Number, from 1 (no.) | 12 no. |
-| Prepayments | Shorten the loan keeps the instalment the same and ends the loan sooner. Lower the instalment keeps the end date and works out a smaller instalment after each prepayment. One of: Shorten the loan, Lower the instalment | Shorten the loan |
-| Loan start date | The first instalment falls one month later. Blank means today. Date |  |
-| Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
-| Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
-
-### Mortgage
-
-Search name: `mortgage-calculator` · runs on the device · updates as you type
-
-Estimates the full monthly cost of a home loan: the loan payment plus property tax, home insurance, mortgage insurance and other fees. The loan is the home price minus the down payment, and its payment is worked out by the standard reducing-balance formula, P × r × (1 + r)^n ÷ ((1 + r)^n − 1), with r the yearly rate divided by 12 and n the number of months.
-
-1. Enter the home price, the down payment as a percentage, the interest rate and the term.
-2. Enter the yearly property tax and insurance, and any monthly fees.
-3. If your down payment is under 20 %, enter the mortgage insurance rate your lender quotes. The Summary then shows when it ends and what it costs in all.
-4. Add prepayments to see how much sooner the loan ends and how much interest they save.
-
-Example:
-
-```
-in:  Home price 400000, down payment 20 %, rate 6.5 %/yr, term 30 years, property tax 4800 /yr, insurance 1500 /yr
-out: Monthly cost 2,547.62
-Principal and interest 2,022.62
-Loan amount 320,000.00
-```
-
-- Monthly cost = principal and interest + property tax ÷ 12 + insurance ÷ 12 + other fees + mortgage insurance.
-- Mortgage insurance (PMI, private mortgage insurance) is charged as the original loan amount times its yearly rate, divided by 12, and only when the down payment is below 20 %.
-- PMI is assumed to stop once the balance has fallen to 80 % of the home price, the level at which a borrower in the United States can ask the lender to remove it. It is charged with every instalment up to and including the one that reaches that level, and not after. The result shows the month it ends, the total paid, and the monthly cost before and after. Prepayments bring that month forward.
-- If you do not ask, United States lenders must end PMI automatically when the balance is scheduled to reach 78 % of the original value. That later date is shown too; it follows the original schedule and ignores prepayments. Lenders can refuse the 80 % request after late payments or a fall in the home's value, and FHA loans and other countries follow different rules.
-- Total interest and Total repaid cover the loan only, not tax, insurance or fees.
-- Assumes a fixed rate and that tax and insurance stay the same every year. Closing costs are not included.
-- The Chart tab is interactive: move the pointer over it to read every series at that point, click a name in the legend to hide or show that series, scroll or pinch to zoom in on a range of years and double-click to reset. "Chart (PNG)" beside it is the same chart as a 2400 x 1200 picture to download; it always shows every series. Copy and Download on the Chart tab give the chart as an SVG. The chart is drawn by ECharts, loaded from the app itself; if it cannot load, a plain SVG chart is shown instead.
-
-| Option | What it does | Default |
-|---|---|---|
 | Home price | Number, from 0 | 400000 |
 | Down payment | The share of the home price you pay yourself. The loan is the rest. Number, from 0 to 100 (%) | 20 % |
-| Interest rate | Number, from 0 (%/yr) | 6.5 %/yr |
-| Term | Number, from 0 (years) | 30 years |
 | Property tax | Number, from 0 (/yr) | 4800 /yr |
 | Home insurance | Number, from 0 (/yr) | 1500 /yr |
 | Mortgage insurance (PMI) | Private mortgage insurance, charged when the down payment is under 20 %. It is assumed to stop once the balance has fallen to 80 % of the home price. Number, from 0 (% of loan/yr) | 0 % of loan/yr |
 | Other fees | For example a homeowner association or service charge. Number, from 0 (/mo) | 0 /mo |
-| Extra payment each month | Goes straight to the balance. Number, from 0 | 0 |
-| Extra payment once a year | Paid with every twelfth instalment, for example from a bonus. Number, from 0 | 0 |
-| One-off lump sum | A single extra payment that goes straight to the balance. Number, from 0 | 0 |
-| Lump sum paid with instalment | The instalment number, counted from the first. 12 means together with the twelfth monthly payment. Number, from 1 (no.) | 12 no. |
-| Prepayments | Shorten the loan keeps the instalment the same and ends the loan sooner. Lower the instalment keeps the end date and works out a smaller instalment after each prepayment. One of: Shorten the loan, Lower the instalment | Shorten the loan |
-| Loan start date | The first instalment falls one month later. Blank means today. Date |  |
 | Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
 | Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
 
@@ -1315,9 +1240,11 @@ out: Deposit each month 662.08
 | Number format | How digits are grouped in the results. The Indian format also describes large amounts in lakh and crore. One of: International: 1,234,567.89, Indian: 12,34,567.89, European: 1.234.567,89, SI: 1 234 567.89, No grouping: 1234567.89 | International: 1,234,567.89 |
 | Currency symbol (optional) | Shown in front of every amount, up to 6 characters. It does not convert between currencies. Text. Accepts {{variables}}. |  |
 
+Also found by searching for: EMI calculator (`emi-calculator`), Mortgage calculator (`mortgage-calculator`).
+
 ## Maths
 
-Whole-number tools, powers and logs, equations, fractions, Roman numerals and numbers in words.
+GCD and LCM, prime checks, quadratic equations, fractions, Roman numerals and numbers in words. For powers, roots, logarithms, factorials and remainders, use the Scientific Calculator.
 
 ### GCD and LCM
 
@@ -1367,104 +1294,6 @@ Prime factorisation 71 × 839 × 1471 × 6857
 |---|---|---|
 | Whole number | Any number of digits. You can also write powers and sums, such as 2^127 - 1 or 10^40 + 1. Text. Accepts {{variables}}. | 600851475143 |
 | Time limit for factoring | Finding the factors of a large number can take very long. When the time runs out you get the factors found so far. Number, from 1 to 600 (s) | 20 s |
-
-### Factorial
-
-Search name: `factorial-calculator` · runs on the device · updates as you type
-
-Works out n! (n factorial), the product of every whole number from 1 to n, for example 5! = 1 × 2 × 3 × 4 × 5 = 120. Factorials count the ways to arrange n things in order.
-
-Example:
-
-```
-in:  n = 25
-out: 25! = 15,511,210,043,330,985,984,000,000
-Digits 26
-Trailing zeros 6
-```
-
-- Every digit is given for n up to 1,000,000. Large values take a while and run in the background; press Stop to cancel.
-- When the result has more than 60 digits the Summary shows it rounded. Open "All digits" for the exact value; above 200,000 digits it is offered as a text file.
-- Above 1,000,000 you get an estimate (leading digits and the power of ten), the number of digits and the exact count of trailing zeros.
-- n must be a whole number that is zero or more. 0! is 1.
-
-| Option | What it does | Default |
-|---|---|---|
-| n | Number, from 0 | 25 |
-
-### Powers and roots
-
-Search name: `exponent-calculator` · runs on the device · updates as you type
-
-Raises a number to a power and, from the same two inputs, takes the root of that degree. With base 2 and exponent 10 it gives 2 to the power 10 and the 10th root of 2. The square root and cube root of the base are always shown too.
-
-Example:
-
-```
-in:  Base 2, exponent 10
-out: 2 to the power 10: 1,024
-Root of degree 10 of 2: 1.07177346254
-```
-
-- Decimal and negative exponents work: 0.5 is a square root and −1 is one divided by the base.
-- A negative base with a fractional exponent has no real answer and shows "Not a real number". Odd roots of negative numbers do work, for example the cube root of −8 is −2.
-- Results carry about 15 significant digits. When base and exponent are whole numbers and the result is longer than that, the exact value is added on its own row.
-- Results beyond about 1.8 × 10^308, the largest number the calculator can hold, read "Too large to display". Zero raised to a negative power is a division by zero and reads "Not defined".
-
-| Option | What it does | Default |
-|---|---|---|
-| Base | Number | 2 |
-| Exponent / root degree | Used twice: as the power to raise the base to, and as the degree of the root (2 for a square root, 3 for a cube root). Number | 10 |
-
-### Logarithm
-
-Search name: `logarithm-calculator` · runs on the device · updates as you type
-
-Finds the logarithm of a number: the power the base must be raised to in order to give that number. Log base 10 of 1000 is 3 because 10³ = 1000. For any base, log = ln(number) ÷ ln(base).
-
-Example:
-
-```
-in:  Number 10, base 10
-out: Log base 10 of 10: 1
-Natural log (ln): 2.30258509299
-Log base 2: 3.32192809489
-10 to the power 10: 10,000,000,000
-```
-
-- The number must be greater than zero. The base must be greater than zero and not 1.
-- ln is the logarithm in base e (about 2.71828).
-- The last row is the reverse operation (the antilog), the base raised to the power of your number: 10 to the power 3 is 1,000. It grows very quickly, and reads "Too large to display" once the result passes about 1.8 × 10^308, the largest number the calculator can hold. That happens for 10 to the power 309.
-
-| Option | What it does | Default |
-|---|---|---|
-| Number | Number | 10 |
-| Base | One of: 10, e, 2, Other | 10 |
-| Other base | Number | 5 |
-
-### Modulo
-
-Search name: `modulo-calculator` · runs on the device · updates as you type
-
-Gives the remainder after dividing one number by another, the operation written "mod" or %. For positive numbers there is one answer; for negative numbers programming languages disagree, so all three conventions are shown.
-
-Example:
-
-```
-in:  Dividend -17, divisor 5
-out: -17 mod 5: 3 (floored, as in Python)
-Remainder (truncated): -2 (as in C, Java, JavaScript)
-Euclidean remainder: 3
-```
-
-- Floored: the result takes the sign of the divisor. Truncated: it takes the sign of the dividend. Euclidean: it is never negative.
-- The Check row confirms the answer: quotient × divisor + remainder = dividend.
-- The divisor cannot be zero. Decimals are accepted. Whole numbers beyond about 9 quadrillion lose exactness.
-
-| Option | What it does | Default |
-|---|---|---|
-| Dividend (a) | Number | -17 |
-| Divisor (n) | Number | 5 |
 
 ### Quadratic equation
 
@@ -1595,7 +1424,7 @@ out: One Hundred Twenty-Five Thousand Four Hundred Thirty Dollars and Seventy-Fi
 
 ## Percentages and Ratios
 
-Percentages, percentage change, ratios, proportions, averages and screen resolution.
+Percentages, percentage change, ratios, proportions and weighted averages.
 
 ### Percentage
 
@@ -1699,30 +1528,6 @@ out: D = 16
 | C | Number | 12 |
 | D | Number | 16 |
 
-### Average
-
-Search name: `average-calculator` · runs on the device · updates as you type
-
-Gives the mean, median, mode and measures of spread for a list of numbers. The mean is the sum divided by the count; the median is the middle value when sorted; the mode is the value that appears most often.
-
-Example:
-
-```
-in:  12, 15, 15, 18, 21, 24, 30
-out: Mean 19.28571429
-Median 18
-Mode 15
-```
-
-- Two standard deviations are shown. Use Population when the list is the whole group, and Sample (which divides by n − 1) when it is a sample from a larger group. The variance shown is the population one.
-- Mode says None when no value is repeated. When several values tie for the most appearances, all of them are listed.
-- Quartiles are found by linear interpolation between the sorted values, the same method as QUARTILE.INC in spreadsheets.
-- The geometric and harmonic means need every number to be above zero.
-
-| Option | What it does | Default |
-|---|---|---|
-| Numbers | Separate with commas, spaces or new lines. Text. Accepts {{variables}}. | 12, 15, 15, 18, 21, 24, 30 |
-
 ### Weighted average
 
 Search name: `weighted-average` · runs on the device · updates as you type
@@ -1750,32 +1555,6 @@ Plain average 85.75
 | Option | What it does | Default |
 |---|---|---|
 | Value and weight, one pair per line | For example a grade followed by its credits. Text. Accepts {{variables}}. | 85, 3 92, 4 78, 2 88, 1 |
-
-### Screen resolution
-
-Search name: `resolution-calculator` · runs on the device · updates as you type
-
-Describes a screen or image from its pixel size: the aspect ratio (its shape, such as 16 : 9), megapixels (width × height ÷ 1,000,000) and, when you give the diagonal, the pixel density in PPI (pixels per inch), which is the diagonal in pixels ÷ the diagonal in inches.
-
-Example:
-
-```
-in:  Width 2560 px, height 1440 px, diagonal 27 in
-out: Aspect ratio 16 : 9
-Megapixels 3.686 MP
-Pixel density 108.79 PPI
-```
-
-- The diagonal in pixels is √(width² + height²). Square pixels are assumed.
-- The diagonal is the screen measured corner to corner, the size screens are sold by. Set it to 0 for an image, which has no physical size.
-- Dot pitch is the distance between the centres of two pixels.
-
-| Option | What it does | Default |
-|---|---|---|
-| Width | Number, from 1 (px) | 2560 px |
-| Height | Number, from 1 (px) | 1440 px |
-| Screen diagonal | Leave at 0 if you only need the ratio and megapixels. Number, from 0 (in) | 27 in |
-| Resize to width | Shows the height that keeps the same shape at this width. Leave at 0 to skip. Number, from 0 (px) | 1280 px |
 
 ## QR and Barcodes
 
@@ -2267,7 +2046,7 @@ Also found by searching for: Read a QR code (`qr-scanner`), Barcode scanner (`ba
 
 ## Random
 
-Random numbers, picks from a list, names, colours and dice, drawn from the system’s secure random source.
+Random numbers and picks from a list, drawn from the system’s secure random source.
 
 ### Number
 
@@ -2322,64 +2101,6 @@ Input:
 | Number of teams | Number, from 2 | 2 |
 | Ignore duplicate lines | Off, an item listed twice has twice the chance. On, each different line counts once. On or off | Off |
 
-### Name
-
-Search name: `random-name` · runs on the device · updates as you type
-
-Makes up realistic names, usernames and email addresses for test data, mock-ups and placeholders, in the style of ten regions.
-
-- Names are combined at random from lists of common first and last names, so one can match a real person by chance.
-- Usernames are built from the name. Email addresses use example.com, a domain reserved for examples that never receives mail.
-- Up to 5,000 at a time. "Name, username and email" gives a table you can download as CSV.
-
-| Option | What it does | Default |
-|---|---|---|
-| Generate | One of: Full name, First name, Last name, Username, Name, username and email | Full name |
-| Names typical for | One of: Anyone, Women, Men | Anyone |
-| Region | One of: English, British, Indian, German, French, Spanish, Italian, Brazilian, Dutch, Japanese | English |
-| How many | Number, from 1 to 5000 | 10 |
-
-### Colour
-
-Search name: `random-color` · runs on the device · updates as you type
-
-Generates random colours and shows them as swatches with their HEX, RGB and HSL codes, plus a ready-made block of CSS variables. Use it for placeholder palettes, chart colours or inspiration.
-
-- Kind narrows the range: Vivid is strongly saturated, Pastel is pale and soft, Light and Dark stay near white and black, and Grey has no hue.
-- HEX, RGB and HSL are three ways of writing the same colour. HSL values are rounded to whole numbers, so they can be off by a shade when converted back.
-- The colours are independent picks, not a matched palette. Up to 200 at a time.
-
-| Option | What it does | Default |
-|---|---|---|
-| How many | Number, from 1 to 200 | 6 |
-| Kind | One of: Any colour, Vivid, Pastel, Light, Dark, Grey | Any colour |
-
-### Dice
-
-Search name: `dice-roller` · runs on the device · updates as you type
-
-Rolls dice written in the notation used by tabletop games: 2d6 means two six-sided dice added together, and 2d6+3 adds 3 to the total. Any number of sides works, so it also serves as a coin (d2) or percentile die (d%).
-
-Example:
-
-```
-in:  4d6kh3
-out: Total 14
-Dice [6, 5, (2), 3]
-```
-
-Your roll will differ. The die in brackets was dropped.
-
-- Join terms with + or -, for example 2d6+1d4-1. A d on its own means one die, and d% is a 100-sided die.
-- kh keeps the highest dice and kl the lowest: 4d6kh3 rolls four and keeps the best three. dl and dh drop the lowest or highest instead.
-- Limits: 1 to 1,000 dice per term, 2 to 1,000,000 sides, and up to 1,000 rolls.
-- The average over many rolls is not shown when dice are kept or dropped.
-
-| Option | What it does | Default |
-|---|---|---|
-| Dice | kh3 keeps the highest 3 dice, kl1 keeps the lowest, dl1 drops the lowest. Text. Accepts {{variables}}. | 2d6+3 |
-| Number of rolls | Rolls the whole expression this many times and lists each total. Number, from 1 to 1000 | 1 |
-
 ## Repayment Calculator
 
 Loan repayments with a full amortisation schedule on real dates: weekly to yearly payments, compounding, interest-only periods, balloon, extra repayments, fees and rate changes. Solves for payment, amount, rate or term, shows the APR, compares two scenarios, and exports CSV, Excel, PDF and JSON.
@@ -2430,26 +2151,6 @@ In Degrees mode, where sin(30) is 0.5.
 - History (the last 200 lines), variables and graph curves are saved on this device and return next time. Functions you define are not saved.
 
 Also found by searching for: Scientific calculator (`scientific-calculator`), Scientific calculator with history and memory (`scientific-calculator-pro`).
-
-## Tone and Noise
-
-Play a steady tone or white, pink or brown noise, and save either as a WAV file.
-
-Plays a steady tone at a frequency you choose, or continuous white, pink or brown noise, and saves either as a WAV audio file. Use a tone to test speakers and hearing range or to tune an instrument, and noise to mask background sound or test audio equipment.
-
-1. Tone: choose the Tone tab, set the frequency in Hz (hertz, vibrations per second) by typing, dragging the slider or picking a preset, choose a waveform, and press Play.
-2. Noise: choose the Noise tab, pick a colour and press Play.
-3. Set the volume with the slider. Changes apply while the sound plays.
-4. To save a file, set its length in seconds and press Download WAV.
-
-- Start quietly, especially with headphones. Loud steady tones can damage hearing and small speakers.
-- Tones cover 20 Hz to 20,000 Hz, roughly the range of human hearing. Laptop and phone speakers cannot reproduce the lowest notes, and many adults cannot hear the highest.
-- The nearest musical note is shown with how far off it is in cents (hundredths of a semitone), taking A4 as 440 Hz. Snap moves to that note exactly, and ÷2 and ×2 move down or up an octave.
-- Waveform changes the character of a tone: sine is pure, triangle is slightly brighter, and square and sawtooth are harsh and buzzy.
-- White noise is a bright hiss, pink noise is softer and more even like steady rain, and brown noise is a deep rumble.
-- Files are 16-bit WAV at 44.1 kHz and up to 600 seconds long. Tones are mono; noise can be stereo. The expected file size is shown before you download.
-
-Also found by searching for: Tone generator (`tone-generator`), Noise generator (`noise-generator`).
 
 ## Unit Converter
 

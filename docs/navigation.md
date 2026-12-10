@@ -76,14 +76,13 @@ None of the screens were merged in this change: the navigation layer gives one p
 |---|---|---|
 | Key and Secret Generators (`key-generators`) into Password and Key Generators (`secure-generators`) | `secret-generator` repeats `random-hex` and `random-base64` | Low: mode ids unchanged, old screen id as an alias |
 | Timestamps (`timestamp-tools`) into Dates and Time (`dates-time`) | `timestamp-converter` overlaps `iso-8601-formatter` | Low |
-| Colour Tools (`colour-tools`) into Colour Palettes (`colour-palettes`) | two small colour screens | Low |
-| Sound Generators (`sound-generators`) and Tone and Noise (`sound-generator`) | audit: one screen with modes | Medium: a custom screen and a workbench screen |
 | JSON Compare, Smart JSON Diff and Diff's JSON flavour | three JSON diffs | Medium: v1 screens with saved items |
-| Data Generator (`data-generator`) and Mock Data (`mock-data`) | audit | Medium |
-| Markdown Visualizer and Markdown Editor; JSON Tree View and JSON Studio's tree; Repayment Calculator and Loans | v1 screens kept until their saved items migrate | Medium |
-| Cron Manager's editor and Cron Helper; Webcam Photo and Recorders | audit | Medium |
+| Repayment Calculator and Loans | a v1 screen kept until its saved items migrate | Medium |
+| Cron Manager's editor and Cron Helper | audit | Medium |
 
 Until then each pair sits side by side in one section of its studio, so the overlap costs one click, not a hunt.
+
+Done in the tool quality pass (December 2026), each old id still opening its new home (`studio/src/core/legacyIds.ts`): Colour Tools into Colour Picker (`colour-picker`); Tone and Noise into Sound Generators (`sound-generators`); Mock Data into Data Generator (`data-generator`); the Markdown editor into one Markdown Editor (`markdown-visualizer`), with Mermaid; JSON Tree View into JSON Studio (`json-explorer`); Webcam Photo removed (Recorders, `recorders`, records the camera).
 
 ## Map
 
@@ -109,9 +108,9 @@ Owns: `code-playground`, `request-code`, `git-helpers`, `semver-tools`, `browser
 |---|---|
 | Playground (`playground`) | HTML, CSS, JS, TypeScript and React Playground `code-playground` |
 | HTTP request code (`http`) | HTTP Request Code `request-code` |
-| Git (`git`) | Git Helpers `git-helpers` |
+| Git (`git`) | .gitignore Generator `git-helpers` |
 | Versions (`versions`) | Semantic Versions `semver-tools` |
-| Browser & keyboard (`browser`) | Browser Tools `browser-tools`, Keyboard Tester `key-events` |
+| Browser & keyboard (`browser`) | User-Agent Parser `browser-tools`, Keyboard Tester `key-events` |
 | LLM tokens (`tokens`) | LLM Token Counter `llm-token-counter` |
 
 **Regex** `regex`: Test, explain and reuse regular expressions.
@@ -132,7 +131,7 @@ Owns: `cheatsheets`
 
 **Diff & Compare** `compare` (also under Data): Compare text, code, JSON, tables, documents, files, images and lists.
 
-Owns: `diff-tool`, `code-compare`, `data-compare`, `file-comparison`, `image-compare-view`
+Owns: `diff-tool`, `code-compare`, `data-compare`, `image-compare-view`
 
 | Section | Items |
 |---|---|
@@ -141,18 +140,18 @@ Owns: `diff-tool`, `code-compare`, `data-compare`, `file-comparison`, `image-com
 | JSON (`json`) | JSON diff `json-diff`, Smart JSON Diff `smart-json-diff`, JSON Compare `json-compare` |
 | Tables (`tables`) | Data Compare `data-compare`, Compare two workbooks `xlsx-compare` |
 | Documents (`documents`) | Compare two documents `docx-compare`, Compare `pdf-compare` |
-| Files (`files`) | File Compare `file-comparison` |
+| Files (`files`) | Compare two files `file-compare` |
 | Images (`images`) | Image Compare `image-compare-view` |
 | Lists (`lists`) | Compare two lists `compare-lists` |
 
 **Generators** `generators`: IDs, mock data, passwords and keys, lorem ipsum, random values and placeholder images.
 
-Owns: `id-generators`, `mock-data`, `data-generator`, `random-tools`, `lorem-ipsum`
+Owns: `id-generators`, `data-generator`, `random-tools`, `lorem-ipsum`
 
 | Section | Items |
 |---|---|
 | IDs & strings (`ids`) | ID and String Generators `id-generators` |
-| Mock data (`mock`) | Mock Data `mock-data`, Data Generator `data-generator` |
+| Mock data (`mock`) | Data Generator `data-generator`, JSON from a template `mock-json` |
 | Passwords & keys (`passwords`) | Password and Key Generators `secure-generators`, Key and Secret Generators `key-generators` |
 | Lorem ipsum (`lorem`) | Lorem Ipsum `lorem-ipsum` |
 | Random (`random`) | Random `random-tools` |
@@ -180,26 +179,26 @@ Owns: `units`
 | Section | Items |
 |---|---|
 | JSON from/to (`json`) | JSON to CSV `json-to-csv`, CSV to JSON `csv-to-json`, YAML and JSON `yaml-json`, Config converter `config-convert`, JSON to Excel `json-to-xlsx`, Excel to JSON `xlsx-to-json`, JSON to SQL `json-to-sql`, JSON to types `json-to-typescript` |
-| CSV & Excel (`csv`) | CSV to TSV `csv-to-tsv`, TSV to CSV `tsv-to-csv`, Change separator `csv-delimiter-converter`, CSV or TSV to Excel `csv-to-xlsx`, Excel to CSV `xlsx-to-csv`, Excel Convert `excel-convert` |
+| CSV & Excel (`csv`) | Change separator `csv-delimiter-converter`, CSV or TSV to Excel `csv-to-xlsx`, Excel to CSV `xlsx-to-csv`, Excel Convert `excel-convert` |
 | YAML & config (`yaml`) | YAML and JSON `yaml-json`, Config converter `config-convert` |
 | Documents (`documents`) | Word Convert `word-convert`, PowerPoint Convert `powerpoint-convert`, PDF Convert `pdf-convert`, Office to PDF (batch) `office-to-pdf-batch`, PDF to Excel `pdf-to-excel`, Markdown to HTML `markdown-to-html`, HTML to Markdown `html-to-markdown`, Markdown to PDF `markdown-to-pdf`, HTML to PDF `html-to-pdf` |
 | Images (`images`) | Image Converter `image-converter`, SVG to PNG `svg-to-png`, Image to Base64 `image-to-base64` |
 | Audio & video (`media`) | Convert format `video-converter`, Convert format `audio-converter`, Video to GIF `video-to-gif`, SRT / VTT converter `subtitle-converter` |
 | Units (`units`) | Unit Converter `units` |
-| Number bases (`numbers`) | Number base converter `number-base-converter`, Text and binary `binary-converter`, Text and octal `octal-converter`, Text and ASCII codes `ascii-converter`, Roman numerals `roman-numerals`, Number to words `number-to-words` |
+| Number bases (`numbers`) | Number base converter `number-base-converter`, Text to codes `text-to-codes`, Roman numerals `roman-numerals`, Number to words `number-to-words` |
 | Time zones & timestamps (`time`) | Timestamp converter `timestamp-converter`, Time zones `timezone-converter` |
-| Colour (`colour`) | Convert and shades `color-tools` |
+| Colour (`colour`) | Shades and tokens `color-tools` |
 | Currency (`currency`) | Convert currency `currency-converter` |
 
 **JSON Studio** `json`: Everything JSON in one place: explore, format and validate, query, compare, schema and types, convert and mock.
 
-Owns: `json-explorer`, `json-tools`, `json-convert`, `json-filter`, `json-aggregator`, `json-path-finder`, `json-path-extract`, `json-tree-view`, `smart-json-diff`, `json-compare`
+Owns: `json-explorer`, `json-tools`, `json-convert`, `json-filter`, `json-aggregator`, `json-path-finder`, `smart-json-diff`, `json-compare`
 
 | Section | Items |
 |---|---|
-| Explore (`explore`) | JSON Studio `json-explorer`, Tree view (classic) `json-tree-view` |
+| Explore (`explore`) | JSON Studio `json-explorer` |
 | Format & validate (`format`) | JSON Formatter `json-tools` |
-| Query (`query`) | JSONPath and JMESPath query `json-path`, JSON Filter `json-filter`, JSON Path Finder `json-path-finder`, JSON Path Extract `json-path-extract`, JSON Aggregator `json-aggregator` |
+| Query (`query`) | JSONPath and JMESPath query `json-path`, JSON Filter `json-filter`, JSON Path `json-path-finder`, Extract `json-path-extract`, JSON Aggregator `json-aggregator` |
 | Compare (`compare`) | JSON diff `json-diff`, Smart JSON Diff `smart-json-diff`, JSON Compare `json-compare` |
 | Schema & types (`schema`) | JSON Schema `json-schema`, JSON to types `json-to-typescript` |
 | Convert (`convert`) | JSON to CSV `json-to-csv`, CSV to JSON `csv-to-json`, YAML and JSON `yaml-json`, Config converter `config-convert`, JSON to SQL `json-to-sql`, JSON to Excel `json-to-xlsx`, Excel to JSON `xlsx-to-json` |
@@ -215,10 +214,10 @@ Owns: `csv-grid`, `csv-tools`, `csv-charts`, `anonymise-columns`, `data-statisti
 | Clean & validate (`clean`) | Format `csv-formatter`, Validate `csv-validator`, Clean `csv-cleaner`, Duplicates `csv-duplicates`, Missing values `csv-missing` |
 | Transform (`transform`) | Sort and filter `csv-sort-filter`, Merge columns `csv-merge-columns`, Split a column `csv-split-column`, Join two files `csv-join`, Change separator `csv-delimiter-converter` |
 | Analyse & chart (`analyse`) | Analyse columns `csv-analyzer`, CSV Chart `csv-charts`, Statistics `data-statistics` |
-| Convert (`convert`) | CSV to JSON `csv-to-json`, JSON to CSV `json-to-csv`, CSV to TSV `csv-to-tsv`, TSV to CSV `tsv-to-csv`, CSV to SQL `csv-to-sql`, CSV or TSV to Excel `csv-to-xlsx` |
+| Convert (`convert`) | CSV to JSON `csv-to-json`, JSON to CSV `json-to-csv`, Change separator `csv-delimiter-converter`, CSV to SQL `csv-to-sql`, CSV or TSV to Excel `csv-to-xlsx` |
 | Anonymise (`anonymise`) | Anonymise Columns `anonymise-columns` |
 | Compare (`compare`) | Data Compare `data-compare` |
-| Mock (`mock`) | CSV from columns `mock-csv` |
+| Mock (`mock`) | JSON from a template `mock-json` |
 
 **SQL & Databases** `sql`: Query databases, format and minify SQL, and turn data into INSERT statements.
 
@@ -232,9 +231,9 @@ Owns: `database-studio`, `sql-tools`
 
 ### Text
 
-**Text Studio** `text`: Clean and replace, lines, case, counts, extract, fancy text, lorem ipsum and text from files.
+**Text Studio** `text`: Clean and replace, lines, case, counts, extract, fancy text and lorem ipsum.
 
-Owns: `clean-replace`, `line-tools`, `case-tools`, `text-statistics`, `text-extractors`, `fancy-text`, `text-from-files`
+Owns: `clean-replace`, `line-tools`, `case-tools`, `text-statistics`, `text-extractors`, `fancy-text`
 
 | Section | Items |
 |---|---|
@@ -245,15 +244,15 @@ Owns: `clean-replace`, `line-tools`, `case-tools`, `text-statistics`, `text-extr
 | Extract (`extract`) | Extract from Text `text-extractors` |
 | Fancy text (`fancy`) | Fancy Text `fancy-text` |
 | Lorem ipsum (`lorem`) | Lorem Ipsum `lorem-ipsum` |
-| From files (`from-files`) | Text from Files `text-from-files` |
+| From files (`from-files`) | PDF to text `pdf-to-text` |
 
 **Markdown & Diagrams** `markdown`: Write and preview Markdown, convert it, draw Mermaid diagrams and typeset LaTeX.
 
-Owns: `markdown-studio`, `markdown-visualizer`, `markdown-tools`, `mermaid-studio`, `latex-studio`
+Owns: `markdown-visualizer`, `markdown-tools`, `mermaid-studio`, `latex-studio`
 
 | Section | Items |
 |---|---|
-| Editor (`editor`) | Markdown Editor `markdown-studio`, Preview (classic) `markdown-visualizer` |
+| Editor (`editor`) | Markdown Editor `markdown-visualizer` |
 | Convert (`convert`) | Markdown Tools `markdown-tools` |
 | Diagrams (`diagrams`) | Mermaid Diagram `mermaid-studio` |
 | LaTeX (`latex`) | LaTeX Editor `latex-studio` |
@@ -359,13 +358,13 @@ Owns: `hashing`, `jwt-tools`, `secure-generators`, `key-generators`, `ssl-cert-g
 
 **Email & Privacy** `privacy`: Email authentication records and headers, photo metadata, card and ID checks, redaction.
 
-Owns: `email-tools`, `photo-metadata`, `id-card-checker`
+Owns: `email-tools`, `photo-metadata`
 
 | Section | Items |
 |---|---|
 | Email security (`email`) | Email Tools `email-tools` |
-| Photo metadata (`metadata`) | Photo Metadata `photo-metadata`, Remove metadata `remove-metadata` |
-| Cards & IDs (`ids`) | ID and Card Checker `id-card-checker` |
+| Photo metadata (`metadata`) | Photo Metadata `photo-metadata`, Remove metadata `exif-remover` |
+| Cards & IDs (`ids`) | Check card numbers `card-number-checker`, Check national ID numbers `national-id-checker`, Mask card, account and ID numbers `mask-account-numbers` |
 | Redact & scan (`redact`) | Redact private details `text-redactor`, Find secrets and tokens `secret-scanner`, Search and redact `pdf-search-redact` |
 
 ### Images
@@ -385,11 +384,11 @@ Owns: `photo-editor-view`, `image-transformer`, `image-markup`, `image-compresso
 | Background (`background`) | Remove Background `background-remover`, Colour Key and Signature `background-keyer` |
 | Combine & split (`combine`) | Combine and Split `image-joiner` |
 | Batch (`batch`) | Batch Images `image-batch` |
-| Metadata (`metadata`) | Remove metadata `remove-metadata`, View and edit metadata `exif-viewer`, Remove metadata `exif-remover` |
+| Metadata (`metadata`) | View and edit metadata `exif-viewer`, Remove metadata `exif-remover` |
 
-**Image Maker** `image-maker`: Screenshots, mockups, icons and placeholders, passport photos, pixel art, GIFs and webcam photos.
+**Image Maker** `image-maker`: Screenshots, mockups, icons and placeholders, passport photos, pixel art and GIFs.
 
-Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-photo`, `pixel-art-editor`, `gif-tools`, `webcam-camera`
+Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-photo`, `pixel-art-editor`, `gif-tools`
 
 | Section | Items |
 |---|---|
@@ -399,7 +398,6 @@ Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-p
 | Passport photo (`passport`) | Passport Photo Maker `passport-photo` |
 | Pixel art (`pixel`) | Pixel Art Maker `pixel-art-editor` |
 | GIF (`gif`) | GIF Maker `gif-tools` |
-| Webcam (`camera`) | Webcam Photo `webcam-camera` |
 
 ### PDF
 
@@ -423,7 +421,7 @@ Owns: `pdf-workspace`, `pdf-organise`, `pdf-layout`, `pdf-security`, `pdf-conver
 
 **Audio Studio** `audio`: Cut and join, effects and conversion, analysis, tags, tones and sounds.
 
-Owns: `audio-studio`, `audio-edit`, `audio-analyse`, `audio-tag-editor`, `sound-generator`, `sound-generators`
+Owns: `audio-studio`, `audio-edit`, `audio-analyse`, `audio-tag-editor`, `sound-generators`
 
 | Section | Items |
 |---|---|
@@ -431,7 +429,7 @@ Owns: `audio-studio`, `audio-edit`, `audio-analyse`, `audio-tag-editor`, `sound-
 | Effects & convert (`edit`) | Audio Editor `audio-edit` |
 | Analyse (`analyse`) | Audio Analyser `audio-analyse` |
 | Tags (`tags`) | Audio Tag Editor `audio-tag-editor` |
-| Tones & sounds (`generate`) | Tone and Noise `sound-generator`, Sound Generators `sound-generators` |
+| Tones & sounds (`generate`) | Tone and noise `tone-and-noise`, Sound Generators `sound-generators` |
 | Record (`record`) | Voice recorder `voice-recorder` |
 
 **Video Studio** `video`: Trim and crop, convert and edit, social video, captions and subtitles, clips and recording.
@@ -460,19 +458,19 @@ Owns: `zip-tools`, `file-inspection`, `folder-analysis`, `file-encryption`, `bat
 | Folders (`folders`) | Folder Analyzer `folder-analysis` |
 | Encrypt (`encrypt`) | File Encryption `file-encryption` |
 | Batch (`batch`) | Batch Tools `batch-file-tools` |
-| Compare (`compare`) | File Compare `file-comparison` |
+| Compare (`compare`) | Compare two files `file-compare` |
 | Cloud files (`cloud`) | Cloud Files `cloud-files` |
 
 ### Design
 
 **Colour** `colour` (also under Developer): Pick, convert and check colours; palettes.
 
-Owns: `colour-picker`, `colour-tools`, `colour-palettes`
+Owns: `colour-picker`, `colour-palettes`
 
 | Section | Items |
 |---|---|
 | Picker (`picker`) | Colour Picker `colour-picker` |
-| Convert & contrast (`convert`) | Colour Tools `colour-tools` |
+| Shades & contrast (`convert`) | Shades and tokens `color-tools`, Contrast checker `contrast-checker` |
 | Palettes (`palettes`) | Colour Palettes `colour-palettes` |
 
 **Web Design** `web-design`: CSS generators, units and layout, typography, backgrounds and SVG.
@@ -547,7 +545,7 @@ Owns: `business-documents`, `email-signature`, `card-maker`
 
 **Finance & Accounting** `finance`: Reconciliation, ageing, payroll and TDS, depreciation, bank and tax IDs, budgets and margins.
 
-Owns: `reconcile`, `ageing-report`, `payroll`, `tds-india`, `depreciation`, `id-validators`, `grant-budget`, `business-calculators`
+Owns: `reconcile`, `ageing-report`, `payroll`, `tds-india`, `depreciation`, `id-validators`, `business-calculators`
 
 | Section | Items |
 |---|---|
@@ -555,8 +553,7 @@ Owns: `reconcile`, `ageing-report`, `payroll`, `tds-india`, `depreciation`, `id-
 | Ageing (`ageing`) | AR & AP Ageing `ageing-report` |
 | Payroll & TDS (`payroll`) | Salary and Payroll `payroll`, TDS Calculator (India) `tds-india` |
 | Depreciation (`depreciation`) | Depreciation `depreciation` |
-| Bank & tax IDs (`ids`) | Bank and Tax ID Validator `id-validators` |
-| Grant budget (`budget`) | Grant Budget `grant-budget` |
+| Bank & tax IDs (`ids`) | ID Validator `id-validators` |
 | Margins & break-even (`margins`) | Business Calculators `business-calculators` |
 
 **Sales & Operations** `sales-ops`: Marketing maths, contact lists, surveys, inventory and shipping, quality and property.

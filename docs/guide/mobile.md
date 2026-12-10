@@ -49,8 +49,8 @@ Tauri app), or **Do more** (open it in another tool). A copy is kept in **Files*
 The rule (from the owner): **on by default**. A tool is off only if it is infrastructure or DevOps that
 makes no sense on a phone, or if it needs the local engine, which phones do not have.
 
-Count when this was written: **199 tools, 169 on, 30 off.** Search entries (tools, modes and aliases):
-1,086 on the desktop, 986 on the phone; the difference is the off tools plus single modes that need
+Count when this was written (December 2026, after the tool quality pass): **186 tools, 158 on, 28 off.**
+Search entries (tools, modes and aliases): 1,081 on the desktop, 993 on the phone; the difference is the off tools plus single modes that need
 the engine (PDF passwords and certificate signing, a few video and audio modes that need ffmpeg on
 the engine, removing an Excel open-password).
 
@@ -159,7 +159,7 @@ built here; run the `init` commands above on a machine with the SDKs.
 - **Name:** Devvy: PDF, Office & Scanner
 - **Short description (80):** Scan, sign and merge PDFs, edit Office files, make CVs and invoices. Offline.
 - **Full description:**
-  Devvy puts 160+ everyday tools on your phone, and none of them upload your files.
+  Devvy puts 150+ everyday tools on your phone, and none of them upload your files.
   - PDF: read, sign, fill forms, merge, split, compress, add page numbers, photos to PDF, PDF to images.
   - Scan documents with the camera: edges found and straightened automatically, one clean PDF.
   - Office, offline: open and edit Word, Excel and PowerPoint files; convert them to PDF.

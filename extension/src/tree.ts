@@ -110,7 +110,7 @@ export class ToolsTree implements vscode.TreeDataProvider<Node> {
     const core = loadCore();
     this.textTools = new Set(core.textModes().map((m) => m.tool));
     // One row per screen: entries whose slug is the tool's own id.
-    this.tools = core.entries().filter((e) => e.slug === e.tool && !IN_SETTINGS(e));
+    this.tools = core.entries().filter((e) => e.slug === e.tool && e.listed !== false && !IN_SETTINGS(e));
     this.cats = core.categories?.() ?? Object.entries(CATEGORY_NAMES).map(([id, name]) => ({ id, name, icon: '', hue: 0 }));
     this.audiences = core.audiences?.();
     this.functions = core.functions?.() ?? [];

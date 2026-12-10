@@ -29,7 +29,7 @@ A few things that help:
 - Tired of being asked what to do with the result? Set `devvy.selectionResult` to `replace`,
   `insertBelow`, `newTab` or `copy`.
 
-About 136 text tools run directly in the editor. The few that need a browser engine (SVG tools,
+About 140 text tools run directly in the editor. The few that need a browser engine (SVG tools,
 Markdown to HTML, HTML cleaning) open in the Devvy panel beside your editor instead.
 
 **Want to change options first?** Use **Devvy: Open Selection in a Tool…**. It opens the tool in

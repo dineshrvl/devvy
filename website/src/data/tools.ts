@@ -45,7 +45,7 @@ export interface ToolData {
 
 /** Shown first when the list is not searched or filtered; the rest follow alphabetically. */
 const FEATURED = ['json-tools', 'sheet-vue', 'pdf-studio', 'rest-api-tester', 'workflow-builder', 'pdf-merge', 'regex-studio', 'jwt-tools',
-  'image-compress', 'remove-background', 'docx-to-pdf', 'pdf-to-docx', 'xlsx-to-csv', 'pdf-redact', 'pdf-sign', 'diff-tool',
+  'image-compress', 'remove-background', 'word-to-pdf-office', 'pdf-to-docx', 'xlsx-to-csv', 'pdf-redact', 'pdf-sign', 'diff-tool',
   'base64', 'qr-generator', 'uuid-generator', 'hashing', 'timestamp-converter', 'cron-helper', 'loan-calculator', 'mail-merge'];
 const raw = data as ToolData;
 const rank = (slug: string) => { const i = FEATURED.indexOf(slug); return i < 0 ? FEATURED.length : i; };

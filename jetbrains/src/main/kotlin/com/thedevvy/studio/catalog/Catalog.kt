@@ -41,6 +41,8 @@ data class EntryInfo(
     val slug: String = "", val name: String = "", val tool: String = "", val toolName: String = "", val category: String = "",
     val description: String = "", val icon: String = "", val hue: Int = 0, val bulk: Boolean = false,
     val studio: String = "", val section: String = "", val runtime: Boolean = false,
+    /** Kept out of the tree and search (a Settings page kept for old links, a mobile-only screen); its slug still opens it. */
+    val unlisted: Boolean = false,
 ) {
     val isScreen: Boolean get() = slug == tool
 }
@@ -67,7 +69,7 @@ class Catalog(
     fun studio(id: String?): StudioInfo? = id?.let { studioById[it] }
 
     /** One row per screen, without the pages that live in Settings (extension/src/browse.ts IN_SETTINGS). */
-    val screens: List<EntryInfo> by lazy { entries.filter { it.isScreen && !inSettings(it) } }
+    val screens: List<EntryInfo> by lazy { entries.filter { it.isScreen && !it.unlisted && !inSettings(it) } }
 
     /** A favourite or recent id as an entry: the slug itself, else the screen of that tool. */
     fun favoriteEntry(id: String): EntryInfo? = bySlug[id] ?: entries.firstOrNull { it.tool == id && it.isScreen }

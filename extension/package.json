@@ -1,7 +1,7 @@
 {
   "name": "devvy",
   "displayName": "Devvy Studio",
-  "description": "850+ developer and document tools inside the editor, and counting: run them on your selection, open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers, and let the AI in your editor (Copilot, Cursor, Claude) use 300 of them over MCP.",
+  "description": "1,050+ developer and document tools inside the editor, and counting: run them on your selection, open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers, and let the AI in your editor (Copilot, Cursor, Claude) use 300 of them over MCP.",
   "version": "0.1.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
@@ -91,7 +91,7 @@
       {
         "id": "getStarted",
         "title": "Get started with Devvy Studio",
-        "description": "850+ developer and document tools in your editor: open them in tabs, run them on your selection, and keep your work in collections.",
+        "description": "1,050+ developer and document tools in your editor: open them in tabs, run them on your selection, and keep your work in collections.",
         "steps": [
           {
             "id": "engine",

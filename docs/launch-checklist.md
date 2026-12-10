@@ -44,7 +44,7 @@ Status as of 8 December 2026. **Owner** marks what only you can do.
 
 ## Ready now
 
-- **Web app** (app.thedevvy.com): 825 browser tools, no signup, nothing uploaded.
+- **Web app** (app.thedevvy.com): 1,000+ browser tools, no signup, nothing uploaded.
   - Every tool is free (Free is unlimited, for life); only Pro features (batch and automation, AI
     authoring, sync, split view) say "Pro", and most of them are still "coming soon".
   - Desktop-only tools say "free in the desktop app".
