@@ -83,6 +83,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'background-images': on('Wallpapers and textures for posts and stories'),
   'colour-palettes': on('Palettes from a photo for creators and brands'),
   'colour-picker': on('Pick a colour from a photo, convert it and check contrast'),
+  'design-studio': on('Posters, flyers, posts, invitations and cards from templates: the creator and small-business kit'),
   'css-generators': on(DEV), 'svg-studio': on('View and tidy SVG files'), 'type-layout': on('Type scales for designers'),
 
   // ---- Developer (on: they run in the browser and are handy on a phone) ----

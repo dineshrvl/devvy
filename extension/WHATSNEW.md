@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-10.4 — Design Studio: posters, posts, flyers and more, on your device
+
+- **Design Studio.** Make posters, flyers, Instagram posts and stories, YouTube thumbnails, invitations, certificates, business cards, menus, logos, résumés and slides. Start from 50 original templates or a blank page.
+- **A real editor.** Layers, text with effects and curved text, shapes, icons, emoji, picture frames, QR codes, tables and charts; snapping, alignment, grouping, undo; several pages per design.
+- **Your brand in one click.** Save your colours, fonts and logo, then apply them to any design. 32 fonts download only when you use them.
+- **Magic resize and export.** Turn a post into a story or a thumbnail, and export PNG, JPG, print-ready PDF with bleed and crop marks, SVG, GIF or MP4 slideshows.
+- **Bulk create.** Fill a design from a spreadsheet: one certificate, badge or card per row. Designs are saved on your device and work offline.
+
 ## 2026-12-10.3 — More office formats, email, contacts and calendars
 
 - **More document formats.** Convert OpenDocument (ODT, ODS, ODP), RTF, older Word, Excel and PowerPoint files, Apple Pages, Numbers and Keynote, XPS, Visio and Publisher files to Word, Excel, PowerPoint, PDF or pictures. Some older formats need the desktop app.

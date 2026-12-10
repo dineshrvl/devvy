@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Design Studio**: a template-based design editor (50 templates, brand kit, magic resize, PNG/JPG/PDF/SVG/GIF/MP4 export, bulk create from a sheet).
+
 - **Office formats**: ODT/ODS/ODP, RTF, DOC/XLS/PPT, Pages/Numbers/Keynote, XPS, Visio and Publisher conversions; PowerPoint to MP4/GIF; image to Word/Excel.
 - **Email Converter** (EML/MSG to PDF/HTML, MBOX viewer) and **Contacts & Calendar** (CSV/Excel ↔ vCard, sheet ↔ ICS).
 

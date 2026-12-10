@@ -41,8 +41,6 @@ export default defineTool({
     { id: 'youtube-thumbnail-image', name: 'YouTube thumbnail', keywords: ['1280x720', 'video thumbnail'] },
     { id: 'youtube-banner-image', name: 'YouTube banner', keywords: ['channel art', '2560x1440'] },
     { id: 'profile-picture-maker', name: 'Profile picture maker', keywords: ['avatar', 'pfp', 'circle crop', 'initials'] },
-    { id: 'quote-card-maker', name: 'Quote card maker', keywords: ['quote image', 'quote post', 'thought of the day', 'text on image'] },
-    { id: 'poster-maker', name: 'Poster maker', keywords: ['event poster', 'flyer', 'sale poster', 'announcement poster'] },
     { id: 'whatsapp-status-image', name: 'WhatsApp status image', keywords: ['status picture', '1080x1920 status'] },
     { id: 'reel-cover-image', name: 'Reel cover', keywords: ['reels cover', 'reel thumbnail', 'tiktok cover'] },
     { id: 'youtube-thumbnail-maker', name: 'YouTube thumbnail maker', keywords: ['thumbnail maker', 'thumbnail with face', 'clickbait thumbnail', 'video cover', 'face cutout', 'under 2 mb'] },

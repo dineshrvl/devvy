@@ -56,8 +56,6 @@ export const presetLabel = (p: Preset) => `${p.platform === 'Any' ? '' : `${p.pl
 /** The preset an alias slug opens with. Unknown slugs get the general link-preview size. */
 /** Search entries that open Compose at a size with a template (social-images.ts aliases). */
 export const ENTRY_STARTS: Record<string, { preset: string; template: string }> = {
-  'quote-card-maker': { preset: 'instagram-post-image', template: 'quote' },
-  'poster-maker': { preset: 'instagram-portrait', template: 'event' },
   'whatsapp-status-image': { preset: 'whatsapp-status', template: 'caption' },
   'reel-cover-image': { preset: 'instagram-story-image', template: 'thumbnail' },
   'youtube-thumbnail-maker': { preset: 'youtube-thumbnail-image', template: 'yt-face' },

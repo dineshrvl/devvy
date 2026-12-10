@@ -1,6 +1,6 @@
 # Social
 
-3 screens, 32 tools. [Back to the index](README.md)
+3 screens, 30 tools. [Back to the index](README.md)
 
 - [Grid and Carousel Splitter](#grid-and-carousel-splitter)
 - [Social Images](#social-images)
@@ -112,7 +112,7 @@ Makes images for social media at the exact pixel size each platform expects. Com
 - Sizes and safe areas follow each platform's published guidance as checked in December 2026. Platforms change them from time to time. Custom size takes any size from 16 to 8000 px.
 - Everything is drawn on this device. Images are not uploaded.
 
-Also found by searching for: Social image maker (`social-image-maker`), Social image resizer (`social-image-resizer`), Instagram post image (`instagram-post-image`), Instagram story image (`instagram-story-image`), LinkedIn post image (`linkedin-post-image`), LinkedIn banner image (`linkedin-banner-image`), X post image (`x-post-image`), X header image (`x-header-image`), YouTube thumbnail (`youtube-thumbnail-image`), YouTube banner (`youtube-banner-image`), Profile picture maker (`profile-picture-maker`), Quote card maker (`quote-card-maker`), Poster maker (`poster-maker`), WhatsApp status image (`whatsapp-status-image`), Reel cover (`reel-cover-image`), YouTube thumbnail maker (`youtube-thumbnail-maker`), Podcast cover maker (`podcast-cover-maker`), Twitch banner maker (`twitch-banner-maker`), Facebook cover maker (`facebook-cover-maker`).
+Also found by searching for: Social image maker (`social-image-maker`), Social image resizer (`social-image-resizer`), Instagram post image (`instagram-post-image`), Instagram story image (`instagram-story-image`), LinkedIn post image (`linkedin-post-image`), LinkedIn banner image (`linkedin-banner-image`), X post image (`x-post-image`), X header image (`x-header-image`), YouTube thumbnail (`youtube-thumbnail-image`), YouTube banner (`youtube-banner-image`), Profile picture maker (`profile-picture-maker`), WhatsApp status image (`whatsapp-status-image`), Reel cover (`reel-cover-image`), YouTube thumbnail maker (`youtube-thumbnail-maker`), Podcast cover maker (`podcast-cover-maker`), Twitch banner maker (`twitch-banner-maker`), Facebook cover maker (`facebook-cover-maker`).
 
 ## Social Text
 

@@ -1,11 +1,12 @@
 # Design
 
-6 screens, 51 tools. [Back to the index](README.md)
+7 screens, 65 tools. [Back to the index](README.md)
 
 - [Backgrounds and Textures](#backgrounds-and-textures)
 - [Colour Palettes](#colour-palettes)
 - [Colour Picker](#colour-picker)
 - [CSS Generators](#css-generators)
+- [Design Studio](#design-studio)
 - [SVG Tools](#svg-tools)
 - [Typography and Layout](#typography-and-layout)
 
@@ -638,6 +639,36 @@ Adds a film-grain texture to a flat colour using a tiny SVG built into the CSS. 
 | Noise type | One of: Fine grain, Turbulence | Fine grain |
 | Blend mode | One of: normal, multiply, overlay, soft-light, screen | normal |
 | Monochrome grain | On or off | On |
+
+## Design Studio
+
+Make posters, flyers, social posts and stories, invitations, certificates, business cards, menus, thumbnails, slides, logos and resumes from 50 templates, with layers, brand kit, Magic resize, bulk create and print-ready PDF. Runs on this device.
+
+A general design editor in the browser. Start from a template or a blank size, change the text, colours, fonts and pictures, and download a PNG, JPG, SVG, PDF for print, a GIF or an MP4. Designs are saved on this device and work offline.
+
+1. On the home screen, pick a template (filter by kind: Instagram post, story, poster, invitation, certificate, business card, menu, thumbnail, slide, logo, resume, worksheet and more) or a blank size. Recent designs are listed underneath.
+2. Click an element to select it; Shift-click or drag a box on empty space to select several. Drag to move, pull the corner handles to resize and the round handle to rotate. Elements snap to the page edges, its centre and each other, and pink guides show the match.
+3. Double-click a text box to type in it. The panel on the right sets font, size, weight, colour, spacing, line height, alignment, curve, outline, shadow and highlight.
+4. Add more from the left: text, shapes, lines and arrows, picture frames, icons (search the whole Tabler set), emoji, simple illustrations, QR codes and barcodes, tables and charts from pasted CSV, and your own pictures.
+5. Pictures: drop one on a frame to fill it, then set the crop and zoom, the mask shape (circle, star, arch, blob…), filters, border and corner radius. Remove background cuts out a person or product.
+6. Pages: add, duplicate, reorder and delete pages in the strip under the canvas. Each page can have its own duration for a GIF or video.
+7. Brand kit: save your colours, heading and body fonts and logo. Apply brand recolours and refonts the whole design in one step.
+8. Resize makes a copy at another size (post to story, thumbnail or A4) and moves everything to fit.
+9. Bulk create: write {{Name}} in a text box (or bind a text box, picture frame or QR code to a column), choose a CSV or Excel sheet, and get one design per row as a ZIP of pictures or one PDF.
+10. Download: PNG (1×, 2× or 3×, optionally transparent), JPG, SVG, PDF (with bleed and crop marks for print), GIF or MP4 slideshow of the pages, or every page in a ZIP. Save as .devvy-design to keep an editable copy or share it.
+
+- Keyboard: Ctrl or ⌘ with Z / Shift+Z undo and redo, C / V / D copy, paste and duplicate, G / Shift+G group and ungroup, A selects all; Delete removes; arrow keys nudge (Shift for 10 px); [ and ] move back and forward; + and - zoom; hold Space and drag to pan.
+- On a phone: tap to select, drag with one finger, pinch with two fingers to zoom the page, and the panels open as sheets from the bottom.
+- Fonts: 32 free fonts under the SIL Open Font License are built in and download the first time a design uses them. Fonts on this device can be added where the browser allows it (Chrome and Edge, after asking).
+- PDF: text in the built-in fonts stays real, selectable text. Text with effects (outline, curve, shadow, highlight, letter spacing or italic), text in fonts that are only on this device, and pictures are placed as high-resolution images. Bleed adds 3 mm on each side; crop marks go outside it.
+- Platform limits: for a YouTube thumbnail, downloads are kept under 2 MB by lowering JPG quality and then size, and the note says so.
+- MP4 needs a browser that can encode H.264 video (WebCodecs: recent Chrome, Edge and Safari). Elsewhere the GIF works everywhere. There are no per-element animations: each page is one frame or scene.
+- Remove background uses the segmentation model of the Remove Background screen on the Devvy backend when it is running, and otherwise removes a plain background by colour on this device.
+- Templates are original designs made only from shapes, text and Tabler icons (MIT). There are no stock photos: picture frames wait for your own pictures.
+- Designs, pictures in them and the brand kit stay in this browser. Clearing site data removes them, so download important designs as .devvy-design files.
+- Related tools: Collage Maker for photo grids, Meme Maker, Social Images for exact platform sizes with safe areas, Card Maker, Certificate Generator, Resume Builder, SVG Studio and Colour Palettes. Design Studio links to them from its home screen.
+
+Also found by searching for: Canva alternative (`canva-alternative`), Design templates (`design-templates`), Poster maker (`poster-maker`), Flyer maker (`flyer-maker`), Invitation maker (`invitation-maker`), Logo maker (`logo-maker`), Instagram post maker (`instagram-post-maker`), Instagram story maker (`instagram-story-maker`), Business card maker (`business-card-maker`), Banner maker (`banner-maker`), Infographic maker (`infographic-maker`), Presentation maker (`presentation-maker`), Quote card maker (`quote-card-maker`).
 
 ## SVG Tools
 
