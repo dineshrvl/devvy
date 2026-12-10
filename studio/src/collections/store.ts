@@ -53,7 +53,7 @@ export interface CollectionsStore {
 
 /* ---------------------------------------------------------------- local ---------------------------------------------------------------- */
 
-type Table = 'collections' | 'folders' | 'items';
+export type Table = 'collections' | 'folders' | 'items';
 const TABLES: Table[] = ['collections', 'folders', 'items'];
 
 /** The key-value tables the local store needs. IndexedDB in the app, in memory in tests. */
@@ -223,9 +223,34 @@ function deviceBackend(): LocalBackend {
   };
 }
 
+/**
+ * Told of every change to the collections on this device (collections/sync.ts sends them to the
+ * company server through platform/persist.ts). Unset: nothing is told.
+ */
+export const deviceWrites: { onPut?: (table: Table, value: { id: string }) => void; onDel?: (table: Table, ids: string[]) => void } = {};
+
+let device: LocalBackend | null = null;
+/** This device's collection tables themselves (changes made here are not reported to deviceWrites). */
+export const deviceStorage = (): LocalBackend => device ??= deviceBackend();
+
+function observed(b: LocalBackend): LocalBackend {
+  return {
+    get persistent() { return b.persistent; },
+    getAll: (t) => b.getAll(t), get: (t, id) => b.get(t, id),
+    put: async (t, v) => { await b.put(t, v); deviceWrites.onPut?.(t, v); },
+    del: async (t, ids) => { await b.del(t, ids); if (ids.length) deviceWrites.onDel?.(t, ids); },
+  };
+}
+
 let local: LocalStore | null = null;
 /** The collections saved on this device (one per app). */
-export const localStore = (): LocalStore => local ??= createLocalStore(deviceBackend());
+export const localStore = (): LocalStore => local ??= createLocalStore(observed(deviceStorage()));
+
+/**
+ * The company server keeps this person's collections (collections/sync.ts): use the device's
+ * collections, which are kept in step with it, even where a local engine serves its own.
+ */
+export const collectionsPrefs = { preferDevice: false };
 
 /* --------------------------------------------------------------- backend --------------------------------------------------------------- */
 
@@ -362,6 +387,7 @@ export function createStoreSelector(opts: {
     async select(backendUp) {
       const ed = getEditor();
       if (ed) return answer(ed);
+      if (collectionsPrefs.preferDevice) return answer(getLocal());
       const u = url();
       if (known.get(u) === 'yes') return answer(backend);
       if (backendUp === null) return answer(null);

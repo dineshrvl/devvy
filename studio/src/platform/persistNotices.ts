@@ -9,11 +9,13 @@ import { useWorkflows } from '~/workflows/store';
 import { onRemoteChange } from './persist';
 
 export function startPersistenceNotices(): void {
-  onRemoteChange((items) => {
+  onRemoteChange((items, from) => {
     if (items.some((i) => i.ns === 'ls' && i.key === 'devvy-studio-v2')) void useStore.persist.rehydrate();
     if (items.some((i) => i.ns.startsWith('wf.'))) { useWorkflows.setState({ loaded: false }); void useWorkflows.getState().load(); }
-    toast('Loaded your saved data from this computer', {
-      description: 'Collections, workflows and settings saved by Devvy on this computer. Reload to see them in every open screen.',
+    const company = from === 'company';
+    toast(company ? 'Loaded your saved data from the company server' : 'Loaded your saved data from this computer', {
+      description: company ? 'Collections, favourites and settings kept for you on the company server. Reload to see them in every open screen.'
+        : 'Collections, workflows and settings saved by Devvy on this computer. Reload to see them in every open screen.',
       action: { label: 'Reload', onClick: () => window.location.reload() },
       duration: 10000,
     });

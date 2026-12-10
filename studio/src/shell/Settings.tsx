@@ -9,6 +9,8 @@ import { ToolPacksSection } from '~/toolpacks/ToolPacksSection';
 import { useStore } from '~/state/store';
 import { backendUrl } from '~/platform/api';
 import { useLocalEngine } from '~/platform/localEngine';
+import { HOSTED } from '~/platform/hosted';
+import { COMPANY_WEB } from '~/platform/companyState';
 import { Button, Icon, IconButton, Kbd, Segmented } from '~/components/ui';
 import { RestartEngine } from './RestartEngine';
 import { ConnectedWebsites, HostedLocalRow } from './LocalEngine';
@@ -27,6 +29,8 @@ import { edition, hidesDevvy, licensingOff, productName, shortName, shows } from
 const StayInTouch = lazy(() => import('./StayInTouch'));
 // Company tool catalogs (onboarded tools from a hosted Devvy): loaded when Settings opens.
 const ToolCatalogsSection = lazy(() => import('~/usertools/pkg/CatalogSection'));
+// Where tools run: this computer or the company server (platform/companyServer.ts).
+const CompanyServerSection = lazy(() => import('./CompanyServer'));
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -107,6 +111,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
       <span className="flex items-center gap-1.5 text-xs text-fg-muted"><span className={`h-2 w-2 rounded-full ${s.backendUp ? 'bg-ok' : 'bg-fg-subtle'}`} />{s.backendUp ? 'Connected' : 'Offline'}<RestartEngine className="ml-1 text-xs" /></span>
     </Row>
     <EngineSection />
+    {(!HOSTED || COMPANY_WEB) && <Suspense fallback={null}><CompanyServerSection /></Suspense>}
     <HostedLocalRow />
     <ConnectedWebsites />
     {/* In an editor tab these are sections of the Settings page itself (shell/SingleTool). */}

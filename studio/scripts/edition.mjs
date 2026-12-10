@@ -178,7 +178,7 @@ export function placeholders(config) {
     if (typeof v === 'string') { if (/^TODO/.test(v) || /^https:\/\/[^/]*\bexample\.(internal|com|org)\b/.test(v)) out.push(`${at}: ${v}`); return; }
     if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== '$comment') walk(x, at ? `${at}.${k}` : k);
   };
-  walk({ supportUrl: config.supportUrl, catalogUrl: config.catalogUrl, catalogKey: config.catalogKey, updateUrl: config.updateUrl, updatePubkey: config.updatePubkey, home: config.home }, '');
+  walk({ supportUrl: config.supportUrl, catalogUrl: config.catalogUrl, companyServer: config.companyServer, catalogKey: config.catalogKey, updateUrl: config.updateUrl, updatePubkey: config.updatePubkey, home: config.home }, '');
   return out;
 }
 
