@@ -73,7 +73,10 @@ def test_argument_list():
 
 def test_template_matches_the_app():
     """The engine prints the variables the app's reader expects (_curlTiming.ts TEMPLATE_VARS)."""
-    ts = (Path(__file__).resolve().parents[2] / "studio/src/tools/network/_curlTiming.ts").read_text()
+    src = Path(__file__).resolve().parents[2] / "studio/src/tools/network/_curlTiming.ts"
+    if not src.exists():
+        pytest.skip("no studio checkout (server image)")
+    ts = src.read_text()
     block = re.search(r"export const TEMPLATE_VARS = \[(.*?)\] as const", ts, re.S).group(1)
     assert tuple(re.findall(r"'([a-z_]+)'", block)) == CURL_VARS
     assert CURL_TEMPLATE.startswith("url_effective=%{url_effective}\\n") and CURL_TEMPLATE.endswith("\\n\\n")
