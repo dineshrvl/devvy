@@ -199,17 +199,21 @@ val writeBrand by tasks.registering {
 
 /** The engine for one platform, checked against its sha256 before it goes in the plugin. */
 val bundleEngine by tasks.registering {
-    onlyIf { enginePlatform != null }
     val out = genDir.get().dir("engine/devvy-engine").asFile
+    // Which engine (none for a build without -Pplatform): a build for another platform, or without one,
+    // must not reuse the engine an earlier build staged here.
+    inputs.property("engine", "${enginePlatform ?: ""}|${engineSha ?: ""}")
     outputs.dir(out)
     doLast {
+        out.deleteRecursively()
+        out.mkdirs()
+        if (enginePlatform == null) return@doLast
         val zip = File(engineZip!!)
         require(zip.isFile) { "-PengineZip: $zip not found" }
         val md = MessageDigest.getInstance("SHA-256")
         zip.inputStream().use { s -> val buf = ByteArray(1 shl 16); while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
         val actual = md.digest().joinToString("") { "%02x".format(it) }
         require(actual == engineSha) { "The engine zip's sha256 is $actual, not $engineSha: not bundling it." }
-        out.mkdirs()
         zip.copyTo(File(out, "$enginePlatform.zip"), overwrite = true)
         File(out, "$enginePlatform.sha256").writeText(actual)
     }
