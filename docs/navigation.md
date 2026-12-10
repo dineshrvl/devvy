@@ -398,12 +398,14 @@ Owns: `photo-editor-view`, `image-transformer`, `image-markup`, `image-compresso
 | Batch (`batch`) | Batch Images `image-batch` |
 | Metadata (`metadata`) | View and edit metadata `exif-viewer`, Remove metadata `exif-remover` |
 
-**Image Maker** `image-maker`: Screenshots, mockups, icons and placeholders, passport photos, pixel art and GIFs.
+**Image Maker** `image-maker`: Collages, memes, screenshots, mockups, icons and placeholders, passport photos, pixel art and GIFs.
 
-Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-photo`, `pixel-art-editor`, `gif-tools`
+Owns: `screenshot-beautifier`, `device-mockups`, `image-generators`, `passport-photo`, `pixel-art-editor`, `gif-tools`, `collage-maker`, `meme-maker`
 
 | Section | Items |
 |---|---|
+| Collage (`collage`) | Collage Maker `collage-maker` |
+| Meme (`meme`) | Meme Maker `meme-maker` |
 | Screenshots (`screenshot`) | Screenshot Studio `screenshot-beautifier` |
 | Mockups & frames (`mockups`) | Mockups and Frames `device-mockups` |
 | Icons & placeholders (`generate`) | Image Generators `image-generators` |
@@ -446,7 +448,7 @@ Owns: `audio-studio`, `audio-edit`, `audio-analyse`, `audio-tag-editor`, `sound-
 
 **Video Studio** `video`: Trim and crop, convert and edit, social video, captions and subtitles, clips and recording.
 
-Owns: `video-studio`, `video-tools`, `social-video`, `auto-captions`, `subtitle-tools`, `auto-clips`, `recorders`
+Owns: `video-studio`, `video-tools`, `social-video`, `auto-captions`, `subtitle-tools`, `auto-clips`, `recorders`, `teleprompter`
 
 | Section | Items |
 |---|---|
@@ -456,6 +458,7 @@ Owns: `video-studio`, `video-tools`, `social-video`, `auto-captions`, `subtitle-
 | Captions & subtitles (`captions`) | Auto Captions `auto-captions`, Subtitles `subtitle-tools` |
 | Clips (`clips`) | Auto Clips `auto-clips` |
 | Record (`record`) | Recorders `recorders` |
+| Teleprompter (`prompter`) | Teleprompter `teleprompter` |
 
 ### Files
 
@@ -583,13 +586,14 @@ Owns: `marketing-calculators`, `contact-cleaner`, `survey-scores`, `inventory-sh
 
 ### Social
 
-**Social Studio** `social`: Social images and post text.
+**Social Studio** `social`: Social images, thumbnails, grids and carousels, and post text.
 
-Owns: `social-images`, `social-text`
+Owns: `social-images`, `post-splitter`, `social-text`
 
 | Section | Items |
 |---|---|
 | Images (`images`) | Social Images `social-images` |
+| Grid & carousel (`split`) | Grid and Carousel Splitter `post-splitter` |
 | Text (`text`) | Social Text `social-text` |
 
 ### Workflows

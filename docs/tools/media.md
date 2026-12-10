@@ -1,6 +1,6 @@
 # Audio & Video
 
-12 screens, 69 tools. [Back to the index](README.md)
+13 screens, 73 tools. [Back to the index](README.md)
 
 - [Audio Analyser](#audio-analyser)
 - [Audio Cutter](#audio-cutter)
@@ -12,6 +12,7 @@
 - [Social Video](#social-video)
 - [Sound Generators](#sound-generators)
 - [Subtitles](#subtitles)
+- [Teleprompter](#teleprompter)
 - [Video Tools](#video-tools)
 - [Video Trim & Crop](#video-trim--crop)
 
@@ -889,6 +890,33 @@ Input:
 | Shift | Positive makes the subtitles appear later, negative earlier. Use it when the subtitles are early or late by the same amount all the way through. Number, from -36000 to 36000 (s) | 0 s |
 | Speed correction | Use it when the subtitles start in sync and drift further out as the video goes on. That happens when they were timed for a version of the film at a different frame rate. One of: No change, Timed for 23.976 fps, video is 25 fps (PAL speed-up), Timed for 25 fps, video is 23.976 fps, Timed for 24 fps, video is 25 fps, Timed for 25 fps, video is 24 fps, Timed for 23.976 fps, video is 24 fps, Timed for 24 fps, video is 23.976 fps, Custom factor | No change |
 | Factor | Every time is multiplied by this before the shift is added. Above 1 stretches the subtitles out. Number, from 0.5 to 2 | 1 |
+
+## Teleprompter
+
+Scroll a script at a steady speaking pace while you read to camera: words-per-minute speed, text size, mirror mode for prompter glass, countdown, full screen, keyboard, remote and foot-pedal control, and your camera behind the text with an optional recording.
+
+A teleprompter in the app. Paste your script, set a speaking pace in words per minute, and the text scrolls past a reading line so you can look at the camera while you read. Mirror it for teleprompter glass, control it from the keyboard, a presentation remote or a foot pedal, and show your camera behind the text to frame and record yourself.
+
+1. Paste or type your script on the Script tab. Leave an empty line between paragraphs. Notes in [square brackets], such as [pause], are shown smaller and not counted as words.
+2. Set the speed, text size and width. The header shows the word count and the reading time at that speed.
+3. Press Start. After the countdown the text scrolls past the reading line.
+4. Use Space to pause and resume, Up and Down to change speed, and Page Up and Page Down to jump a paragraph. Press F or double-click for full screen.
+5. To record yourself, turn on Camera behind the text and press Record. The video is saved when you press Stop recording.
+
+Example:
+
+```
+in:  A 300-word script at 150 words per minute
+out: Reads in 2:00; the text scrolls at a constant speed so the last line reaches the reading line after two minutes.
+```
+
+- Speed is in words per minute, so changing the text size or width keeps the same pace: the scroll speed is worked out from the height of the text and the number of words. A natural speaking pace is about 130 to 160 words a minute.
+- Remotes and pedals: presentation clickers and Bluetooth foot pedals usually send Page Down and Page Up (next and previous paragraph), the arrow keys, or B and full stop (start and pause), and all of these work. Click the prompter once first so it has the keyboard focus.
+- Mirror left to right is for beam-splitter glass rigs, which show the screen reflected. Flip upside down suits rigs with the screen mounted above the lens.
+- The camera is shown mirrored, like a mirror. A recording is saved as the browser records it, usually WebM (MP4 in Safari), with the microphone. Convert or trim it with the Video Studio or the Recorders screen.
+- Your script and settings are kept on this device for next time. Nothing is uploaded.
+
+Also found by searching for: Teleprompter app (`teleprompter-online`), Script scroller (`script-scroller`), Mirrored teleprompter (`mirror-teleprompter`).
 
 ## Video Tools
 

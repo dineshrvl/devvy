@@ -1,6 +1,6 @@
 # Design
 
-6 screens, 45 tools. [Back to the index](README.md)
+6 screens, 51 tools. [Back to the index](README.md)
 
 - [Backgrounds and Textures](#backgrounds-and-textures)
 - [Colour Palettes](#colour-palettes)
@@ -641,7 +641,55 @@ Adds a film-grain texture to a flat colour using a tiny SVG built into the CSS. 
 
 ## SVG Tools
 
-Optimise, inspect, convert and rasterise SVG files.
+Trace a picture into an SVG, and optimise, inspect, convert and rasterise SVG files.
+
+### Image to SVG
+
+Search name: `image-to-svg` · runs on the device · updates as you type
+
+Traces a picture (PNG, JPG, WebP and other image formats) into an SVG made of filled shapes, so it can be scaled to any size, edited in a vector app or sent to a cutting machine. Presets suit logos, line art, photo posters and Cricut-style cut files. It runs on this device; the picture is not uploaded.
+
+1. Choose or drop a picture.
+2. Pick a preset: Logo or icon for flat artwork, Line art for drawings and signatures, Photo poster for photos, Cricut and cutting machines for one-colour cut files.
+3. Adjust the number of colours, or for black and white the threshold, and leave out the background if you want it transparent.
+4. Check the Compare tab: the trace is laid over the original so you can see what was kept.
+5. Download the SVG (already optimised) or the PDF, or copy the code.
+
+Example:
+
+```
+in:  logo.png, 600 × 400 px, a black wordmark and a red circle on white, preset Logo or icon
+out: logo.svg with two filled paths (black and red), no background, viewBox 0 0 600 400 at the original size; logo.pdf with the same vector shapes.
+```
+
+- Tracing finds edges between areas of colour. It works best on flat artwork with clear edges. Photos come out as bands of flat colour (a poster look), never as a photo-realistic vector.
+- Each colour becomes one compound path, so a cutting machine sees one layer per colour. The Cricut preset traces one colour only and drops small specks; in Design Space use Attach or Weld as usual.
+- Detail traces a larger copy of the picture (up to 2000 px on the longest side) and follows smaller corners. More detail means bigger files and slower tracing.
+- Remove specks drops shapes whose outline is shorter than the given length in pixels of the traced copy. Raise it for scanned or noisy pictures.
+- Smoothing blurs the picture slightly before tracing, which removes JPEG noise and rounds jagged edges.
+- "Close gaps between colours" paints a hairline of each colour around its own edge so no white seams show where colours meet. Turn it off for cutting or if you will recolour the shapes.
+- The SVG is cleaned with SVGO, the same optimiser as the Optimise mode. Turn off Optimise to get the raw trace.
+- The PDF holds the same paths as vectors, one page at the picture's size.
+- Tracing uses imagetracerjs (public domain). Large pictures can take several seconds.
+
+Input:
+
+- Picture: one file (image/*). Drop, browse or paste.
+
+| Option | What it does | Default |
+|---|---|---|
+| Preset | One of: Logo or icon (colour), Line art or drawing (black and white), Photo poster (many colours), Cricut and cutting machines (one colour), Custom | Logo or icon (colour) |
+| Colours or black and white | One of: Colour, Black and white | Colour |
+| Number of colours | Counts the background colour too. Auto uses the preset: 4 for a logo, 12 for a poster, 8 for Custom. One of: Auto, 2, 3, 4, 5, 6, 8, 12, 16, 24, 32 | Auto |
+| Threshold | Pixels darker than this are traced. Raise it to pick up lighter lines. Slider from 1 to 254 | 128 |
+| Invert (trace the light parts) | On or off | Off |
+| Shape colour | Colour | #000000 |
+| Detail | Higher follows smaller corners and curves, and traces a larger copy. Slider from 1 to 100 | 50 |
+| Smoothing | Blurs a little before tracing. Removes noise and jagged edges. Slider from 0 to 5 | 0 |
+| Remove specks smaller than | Slider from 0 to 100  px | 8  px |
+| Close gaps between colours | On or off | On |
+| Leave out the background | Drops the colour around the edges (white paper in black and white), so the SVG is transparent. On or off | On |
+| Optimise the SVG | On or off | On |
 
 ### Optimise
 
@@ -744,6 +792,8 @@ Input:
 | Base64 data URI | Off gives a shorter URL-encoded URI that works in CSS and HTML. On or off | Off |
 | Component name | Must start with a capital letter and use only letters and digits. Anything else falls back to Icon. Text. Accepts {{variables}}. | Icon |
 | TypeScript component | On or off | Off |
+
+Also found by searching for: PNG to SVG (`png-to-svg`), JPG to SVG (`jpg-to-svg`), Vectorize image (`vectorize-image`), Logo to SVG (`logo-to-svg`), SVG for Cricut (`cricut-svg`).
 
 ## Typography and Layout
 

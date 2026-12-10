@@ -1,8 +1,9 @@
 # Images
 
-17 screens, 96 tools. [Back to the index](README.md)
+19 screens, 104 tools. [Back to the index](README.md)
 
 - [Batch Images](#batch-images)
+- [Collage Maker](#collage-maker)
 - [Colour Key and Signature](#colour-key-and-signature)
 - [Combine and Split](#combine-and-split)
 - [Crop, Redact, Text and Watermark](#crop-redact-text-and-watermark)
@@ -12,6 +13,7 @@
 - [Image Compressor](#image-compressor)
 - [Image Converter](#image-converter)
 - [Image Filters](#image-filters)
+- [Meme Maker](#meme-maker)
 - [Mockups and Frames](#mockups-and-frames)
 - [Passport Photo Maker](#passport-photo-maker)
 - [Photo Editor](#photo-editor)
@@ -55,6 +57,35 @@ Apply one operation with one set of settings to many images at once: compress, c
 - Backend offline: files that need the backend are handled one by one. TIFF or HEIC input is marked as failed with a message, a GIF sent to Compress is returned unchanged, and an animated WebP or PNG keeps only its first frame, with a note on its row. The other files finish as normal. A note in the settings panel shows whether the backend is available, with a button to check again.
 
 Also found by searching for: Batch compress (`batch-compress`), Batch convert (`batch-convert`), Batch resize (`batch-resize`), Batch crop (`batch-crop`), Batch rotate (`batch-rotate`).
+
+## Collage Maker
+
+Lay photos out in a grid, a mosaic or freely on an Instagram, Facebook, Pinterest or A4 page. Drag to pan and swap, set spacing, rounded corners, a background and captions, and save a sharp PNG, JPG or PDF.
+
+Makes a photo collage on this device. Pick a page size and a layout (grids of 2 to 9 photos, mosaics, or freeform), drop photos into the cells, move and zoom each photo inside its cell, and add captions. Save as PNG, JPG or a print-ready PDF.
+
+1. Choose a page size: Instagram square, portrait or story, Facebook, Pinterest, A4 for printing, or wide 16:9.
+2. Add photos. They fill the cells in order, and a grid follows the number of photos until you choose a layout yourself.
+3. Drag inside a cell to choose which part of the photo shows, scroll (or use the Zoom slider) to zoom in, and drag a photo onto another cell to swap them. Drop a file on a cell, or double-click it, to replace its photo.
+4. Set the spacing, outer margin and rounded corners, and a colour, gradient or picture behind the photos.
+5. Add captions and drag them into place.
+6. Choose JPG, PNG or PDF and a scale, then Download.
+
+Example:
+
+```
+in:  Four holiday photos, Instagram square, 2 × 2 grid, spacing 16 px, corners 12 px, scale 2×
+out: collage-ig-square.jpg, 2160 × 2160 px
+```
+
+- Each photo always fills its cell; nothing is stretched. Zoom crops in further and dragging chooses which part shows.
+- Freeform places photos in a loose cascade at their own shape. Drag them anywhere and set each one's size; later photos lie on top.
+- Scale 2× or 3× saves the collage at two or three times the page size, for sharp results on high-resolution screens. A4 sizes are already 300 dpi and are saved at that size; their PDF is an A4 page.
+- Spacing, margins, corners and caption sizes are in pixels of the page at 1×, so they stay in proportion at every scale.
+- Photos are not saved: the collage is lost when the tab closes. Captions can use Anton, a bundled free display font that is downloaded the first time it is used.
+- For a quick strip or grid without editing, see Combine and Split. Everything here runs on this device.
+
+Also found by searching for: Photo collage maker (`photo-collage`), Photo grid maker (`photo-grid`), Photo mosaic layout (`photo-mosaic`), Freeform collage (`freeform-collage`).
 
 ## Colour Key and Signature
 
@@ -309,7 +340,7 @@ Edit a picture by working directly on it. Five tabs: Crop cuts the picture down 
 - Shapes are drawn over redactions and under text and the watermark. Stroke width is in pixels of the full image. Shapes cannot be rotated, and a freehand stroke cannot be edited point by point: delete it and draw it again.
 - Add text to image: press Add text, type in the box on the right and drag the block into place. Drag its side handles to change where the lines wrap, and the round handle above it to turn it (hold Shift for steps of 15°; it settles on level and upright when close). Each block has its own font, size, colour, outline, background box, opacity and rotation. A turned block can be moved but not resized until it is level again; use the Width field instead.
 - Your own font: Load a font file takes a TTF, OTF, WOFF or WOFF2 file and adds it to the Font list for text and for the watermark. The file is read on this device and is not uploaded. It stays available until you close or reload the app, and is not remembered after that. Bold and italic are simulated by the browser unless the file you loaded is itself the bold or italic cut.
-- Meme generator: on the Text tab press Meme layout for outlined capital letters at the top and bottom, then replace the two example lines. This replaces any text blocks already on the picture.
+- Meme layout: on the Text tab press Meme layout for outlined capital letters at the top and bottom, then replace the two example lines. This replaces any text blocks already on the picture. For captions above the picture, animated GIFs and blank layouts, use the Meme Maker screen.
 - Watermark image: turn on Show a watermark, then use text or choose a logo image (a PNG with a transparent background works best). Set opacity and size, drag it or pick one of the nine positions, and turn it with the round handle above it or the Rotate slider. Repeat across the whole image tiles it so it cannot be cropped out. A visible watermark discourages reuse but a determined person can still remove it.
 - Redaction is permanent in the exported file: the hidden pixels are replaced, not covered by a removable layer. The exported file also carries none of the original's metadata. Share the exported file, not the original.
 - Undo and redo cover the last 80 changes (Ctrl or Cmd+Z, with Shift to redo). Edits are not saved between visits.
@@ -323,7 +354,7 @@ Edit a picture by working directly on it. Five tabs: Crop cuts the picture down 
 - Colour profiles: a picture with an embedded profile such as Display P3 is converted to sRGB by the browser when it is opened, and the export is sRGB with no profile. Colours outside sRGB are clipped. To keep a profile use the Image Compressor or the Image Converter.
 - Everything happens on this device. TIFF and HEIC files are the exception: the browser cannot open them, so they are sent to the Devvy backend to be decoded, and cannot be opened while it is offline.
 
-Also found by searching for: Crop image (`image-crop`), Redact image (`image-redact`), Add text to image (`add-text-to-image`), Watermark image (`image-watermark`), Meme generator (`meme-generator`).
+Also found by searching for: Crop image (`image-crop`), Redact image (`image-redact`), Add text to image (`add-text-to-image`), Watermark image (`image-watermark`).
 
 ## GIF Maker
 
@@ -693,6 +724,34 @@ Input:
 | Quality | For JPEG, WebP, AVIF and JPEG XL output. PNG is lossless and ignores this. Slider from 1 to 100 % | 92 % |
 
 Also found by searching for: Grayscale (`grayscale-image`), Sepia (`sepia-filter`), Invert (`invert-image`), Blur (`blur-image`), Sharpen (`sharpen-image`), Threshold (`threshold-image`), Hue shift (`hue-shift`), Gamma (`gamma-correction`), Colorize (`colorize-image`), Duotone (`duotone-generator`), Colour blindness simulator (`image-color-blindness`), Emboss (`emboss-image`), Edge detection (`edge-detection`), Posterize (`posterize-image`), Solarize (`solarize-image`), Pixelate (`image-pixelate`), Halftone (`halftone-generator`), Film grain (`film-grain`), Vignette (`vignette-effect`), Photo to sketch (`photo-to-sketch`).
+
+## Meme Maker
+
+Make a meme from your own picture or GIF: classic top and bottom text in an Impact-style font, or a caption above the picture, with as many draggable text boxes as you like. Animated GIFs stay animated.
+
+Puts text on a picture the way memes do: outlined capitals at the top and bottom, or a plain caption in a white bar above the picture. Add more text boxes and drag them anywhere. Works with your own photos, screenshots and animated GIFs, on this device.
+
+1. Upload a picture or a GIF, or start from one of the blank layouts.
+2. Choose Text on the picture (classic) or Caption above.
+3. Type the text. Click a text box on the preview or in the list to edit it, and drag it to move it. Add more boxes with Add.
+4. Set the font, size, outline, shadow and colour.
+5. Choose JPG, PNG or GIF and download, or copy the picture.
+
+Example:
+
+```
+in:  cat.jpg, 1200 × 900 px, Text on the picture, "When the build passes" / "On the first try"
+out: cat-meme.jpg, 1200 × 900 px with white outlined capitals at the top and bottom
+```
+
+- The classic lettering uses Anton, a free font under the SIL Open Font License that looks like Impact. It is bundled with the app and downloaded the first time it is used, so memes look the same on every device.
+- Long lines shrink to fit their box (to just under half the set size) before they wrap onto more lines.
+- An animated GIF keeps its animation when saved as GIF: the text is drawn on every frame. Saving it as JPG or PNG keeps the first frame. GIF has 256 colours per frame, so photos can look slightly grainy.
+- Blank layouts are drawn by the app with emoji from your device; no copyrighted meme pictures are included. Use your own pictures, or ones you have the right to use.
+- Large pictures are reduced to 2000 px on the longest side. GIFs keep their size.
+- Nothing is uploaded.
+
+Also found by searching for: Meme generator (`meme-generator`), GIF meme maker (`gif-meme-maker`), Caption meme (`caption-meme`).
 
 ## Mockups and Frames
 
