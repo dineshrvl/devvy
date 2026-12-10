@@ -21,6 +21,9 @@ pages are gone from the file too.
 
 Engine only: refused on the public server (DEVVY_PUBLIC=1), which never keeps anyone's data, and
 not on its allowlist (public_guard.py NEVER_PUBLIC).
+
+On a company server (DEVVY_COMPANY_SERVER=1) the same two routes keep the signed-in person's own items
+(company/store.py), so the apps sync with it as with the engine; /compact is not served there.
 """
 from __future__ import annotations
 
@@ -30,9 +33,10 @@ import sqlite3
 import threading
 from typing import Any, List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+import company
 from .exec_routes import refuse_public
 
 router = APIRouter(prefix="/store", tags=["studio-store"])
@@ -79,8 +83,11 @@ class Batch(BaseModel):
 
 
 @router.get("")
-async def read(since: float = 0):
+async def read(request: Request, since: float = 0):
     refuse_public()
+    if company.active():
+        from company import store
+        return {"items": await asyncio.to_thread(store.read, company.user_of(request)["id"], since)}
 
     def go(con):
         rows = con.execute("SELECT ns, key, value, updated, deleted FROM devvy_app_store WHERE updated > ? ORDER BY updated",
@@ -90,8 +97,12 @@ async def read(since: float = 0):
 
 
 @router.post("")
-async def write(b: Batch):
+async def write(b: Batch, request: Request):
     refuse_public()
+    if company.active():
+        from company import store
+        uid = company.user_of(request)["id"]
+        return await asyncio.to_thread(store.write, uid, [(it.ns, it.key, it.value, it.updated) for it in b.items])
     rows = []
     skipped = []
     for it in b.items:
@@ -118,6 +129,8 @@ async def write(b: Batch):
 async def compact():
     """Leave no old copies of replaced values in the database file (after secrets moved out)."""
     refuse_public()
+    if company.active():
+        raise HTTPException(404, "Not found")
 
     def go():
         with _lock:

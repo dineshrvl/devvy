@@ -19,6 +19,7 @@ import { initToolView } from './platform/hostApp';
 import { connectSecretsToStore } from './state/secrets';
 import { watchConnectionSecrets } from './legacy/lib/connections';
 import { startEdition } from './platform/editionStart';
+import { startCompany } from './platform/companyServer';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
@@ -53,6 +54,8 @@ installAccess();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });
 openToolFromUrl();
+// The company server (Settings › Where tools run): is this device signed in to it? Never blocks the app.
+void startCompany();
 // A result shared as a link (/open#d=…): decoded and checked on this device, loaded only then (platform/shareReceive.ts).
 if (!inHost() && /(^|\/)open\/?$/.test(window.location.pathname) && window.location.hash.startsWith('#d=')) {
   void import('./platform/shareReceive').then((m) => { m.receiveSharedLink(); }).catch((e) => console.warn('[devvy] could not open the share link', e));

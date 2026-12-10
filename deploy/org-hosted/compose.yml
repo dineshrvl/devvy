@@ -8,6 +8,15 @@
 # /etc/devvy/org.env holds DEVVY_HOST and the three catalog secrets (never commit it):
 #   DEVVY_CATALOG_PRIVATE_KEY, DEVVY_CATALOG_KEY_ID   from `devvy-tool keygen acme-1`
 #   DEVVY_CATALOG_PUBLISH_TOKEN                       a long random string; CI sends it as a Bearer token
+#
+# Two ways to run the backend (docs/guide/company-server.md):
+#   - catalog and file tools only (default): public mode, no sign-in, no programs run here.
+#   - company server: add to org.env
+#       DEVVY_PUBLIC=0  DEVVY_COMPANY_SERVER=1  DEVVY_COMPANY_SECRET_KEY=<48 random bytes>
+#       DEVVY_COMPANY_AUTH=oidc  DEVVY_OIDC_ISSUER=…  DEVVY_OIDC_CLIENT_ID=…  DEVVY_OIDC_CLIENT_SECRET=…
+#       (or DEVVY_COMPANY_AUTH=proxy behind oauth2-proxy), DEVVY_COMPANY_ADMINS=it@example.com
+#     People sign in, and onboarded tools run here for them; each person's favourites, collections and
+#     settings are kept in /data/company/company.db (the `data` volume: back it up, with the key).
 name: devvy-org
 
 services:
@@ -15,9 +24,10 @@ services:
     build: ../../backend
     restart: unless-stopped
     environment:
-      # Public mode (backend/public_guard.py): reachable from the network, so no programs, no shell,
-      # no Docker and no tool host. The catalog paths are allowed because DEVVY_CATALOG_DIR is set.
-      DEVVY_PUBLIC: "1"
+      # Public mode (backend/public_guard.py) unless the company server is on: reachable from the
+      # network, so no programs, no shell, no Docker and no tool host. The catalog paths are allowed
+      # because DEVVY_CATALOG_DIR is set.
+      DEVVY_PUBLIC: ${DEVVY_PUBLIC:-1}
       DEVVY_PUBLIC_ALLOW: ${DEVVY_PUBLIC_ALLOW:-pdf,office,image}
       CORS_ORIGINS: https://${DEVVY_HOST:?set DEVVY_HOST}
       DEVVY_CATALOG_DIR: /data/catalog
@@ -26,9 +36,43 @@ services:
       DEVVY_CATALOG_KEY_ID: ${DEVVY_CATALOG_KEY_ID:?set DEVVY_CATALOG_KEY_ID}
       DEVVY_CATALOG_PRIVATE_KEY: ${DEVVY_CATALOG_PRIVATE_KEY:?set DEVVY_CATALOG_PRIVATE_KEY}
       DEVVY_CATALOG_PUBLISH_TOKEN: ${DEVVY_CATALOG_PUBLISH_TOKEN:?set DEVVY_CATALOG_PUBLISH_TOKEN}
+      # Company server mode (backend/company/): off unless DEVVY_COMPANY_SERVER=1 (and DEVVY_PUBLIC=0).
+      # The backend refuses to start in company mode without sign-in configured.
+      DEVVY_COMPANY_SERVER: ${DEVVY_COMPANY_SERVER:-0}
+      DEVVY_COMPANY_URL: https://${DEVVY_HOST}
+      DEVVY_COMPANY_NAME: ${DEVVY_COMPANY_NAME:-}
+      DEVVY_COMPANY_SECRET_KEY: ${DEVVY_COMPANY_SECRET_KEY:-}
+      DEVVY_COMPANY_AUTH: ${DEVVY_COMPANY_AUTH:-}
+      DEVVY_OIDC_ISSUER: ${DEVVY_OIDC_ISSUER:-}
+      DEVVY_OIDC_CLIENT_ID: ${DEVVY_OIDC_CLIENT_ID:-}
+      DEVVY_OIDC_CLIENT_SECRET: ${DEVVY_OIDC_CLIENT_SECRET:-}
+      DEVVY_OIDC_SCOPES: ${DEVVY_OIDC_SCOPES:-}
+      DEVVY_OIDC_GROUPS_CLAIM: ${DEVVY_OIDC_GROUPS_CLAIM:-}
+      DEVVY_COMPANY_ADMINS: ${DEVVY_COMPANY_ADMINS:-}
+      DEVVY_COMPANY_ALLOWED_DOMAINS: ${DEVVY_COMPANY_ALLOWED_DOMAINS:-}
+      DEVVY_COMPANY_ROLES: ${DEVVY_COMPANY_ROLES:-}
+      # Caddy (the web service) has this fixed address: only it may say who the user is (proxy sign-in)
+      # or where a request came from (X-Forwarded-For).
+      DEVVY_COMPANY_TRUSTED_PROXIES: 172.30.0.2
+      DEVVY_COMPANY_ORIGINS: ${DEVVY_COMPANY_ORIGINS:-}
+      DEVVY_COMPANY_MAX_RUNS_PER_USER: ${DEVVY_COMPANY_MAX_RUNS_PER_USER:-2}
+      DEVVY_COMPANY_MAX_TIMEOUT_S: ${DEVVY_COMPANY_MAX_TIMEOUT_S:-300}
+      DEVVY_COMPANY_MAX_MEMORY_MB: ${DEVVY_COMPANY_MAX_MEMORY_MB:-1024}
+      DEVVY_COMPANY_PRIVATE_NETWORK: ${DEVVY_COMPANY_PRIVATE_NETWORK:-1}
+      DEVVY_COMPANY_DATA: /data/company
     volumes:
+      # Everything else the backend writes: the company server's database in /data/company (users,
+      # saved data, encrypted secrets, audit log), the tools added to it, and temporary files.
+      # Back up /data/company with DEVVY_COMPANY_SECRET_KEY (docs/guide/company-server.md).
+      - data:/data
       - catalog:/data/catalog
+      # Optional roles file: put roles.json in deploy/org-hosted/company/ and set
+      # DEVVY_COMPANY_ROLES=/config/roles.json.
+      - ./company:/config:ro
     expose: ["8000"]
+    networks:
+      devvy:
+        ipv4_address: 172.30.0.3
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]
@@ -43,12 +87,23 @@ services:
     environment:
       DEVVY_HOST: ${DEVVY_HOST}
     ports: ["80:80", "443:443"]
+    networks:
+      devvy:
+        ipv4_address: 172.30.0.2
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      # The hosted web app, built by ci-deploy.yml (VITE_HOSTED=1, VITE_BACKEND_URL=https://$DEVVY_HOST).
+      # The hosted web app, built by ci-deploy.yml (VITE_HOSTED=1, VITE_BACKEND_URL=https://$DEVVY_HOST,
+      # and VITE_COMPANY_SERVER=1 for a company server).
       - ./web/app:/srv/app:ro
       - caddy_data:/data
 
+networks:
+  devvy:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
 volumes:
+  data:
   catalog:
   caddy_data:

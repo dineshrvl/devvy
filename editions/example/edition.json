@@ -9,6 +9,7 @@
   "logo": "logo.svg",
   "favicon": "logo.svg",
   "supportUrl": "https://intranet.example.com/toolbox/help",
+  "companyServer": "https://devvy.example.com",
   "theme": {
     "defaultMode": "light",
     "font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",

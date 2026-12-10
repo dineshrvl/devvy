@@ -7,6 +7,10 @@
  *   http with start    the engine starts the service on this computer, then calls it
  *   http remote        through the engine when it is running; else straight from the browser (hosted
  *                      web app), after trust on this device, only to the declared hosts
+ *   company server     command, container and local http tools run on the company server instead when
+ *                      "Where tools run" says so (platform/companyServer.ts; always in the web app on
+ *                      the company server). The server's administrator added and trusted the tool
+ *                      there; its secrets come from the person's variables, else the server's copy.
  * Request: { devvy: 1, tool, inputs, options } (+ items for bulk). Reply: { outputs } | { files } | { error }.
  */
 import type { KvRow, Output, RunContext } from '~/core/types';
@@ -14,6 +18,7 @@ import { activeVars, useStore, type UserToolDef } from '~/state/store';
 import { valueOf, secretPending, whenSecretsLoaded } from '~/core/secretValues';
 import { api, BackendDown } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
+import { companyCall, companyUrl, setToolRunsOn, toolsRunOn, useCompany } from '~/platform/companyServer';
 import { askConfirm } from '~/components/ask';
 import { runUserCode } from '../sandbox';
 import { checkReply, hostAllowed, LIMITS, type Manifest, type ManifestOutput } from './manifest.mjs';
@@ -30,9 +35,13 @@ export function runsWhere(m: Manifest): 'sandbox' | 'engine' | 'remote' {
   return 'engine';
 }
 
+/** Whether this tool runs on the company server on this device now. */
+export const onCompany = (m: Manifest): boolean => runsWhere(m) === 'engine' && toolsRunOn(m.id) === 'company';
+
 /** Why this tool cannot run here, or null. */
 export function cannotRunHere(m: Manifest, hosted = HOSTED): string | null {
   const where = runsWhere(m);
+  if (where === 'engine' && onCompany(m)) return null;
   if (where === 'engine' && hosted) {
     return m.backend.type === 'http'
       ? 'This tool starts a service on your computer. Use it in the Devvy desktop app or the editor extension, where the local engine can run it.'
@@ -92,6 +101,38 @@ async function trustInEngine(id: string, changed: boolean): Promise<boolean> {
   return true;
 }
 
+/** Values of declared secrets the person has here; the company server fills in the rest from its own copy. */
+async function secretsWeHave(m: Manifest): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!(m.backend.secrets ?? []).length) return out;
+  if (activeVars(useStore.getState()).some(secretPending)) await whenSecretsLoaded(5000);
+  const vars = activeVars(useStore.getState());
+  for (const s of m.backend.secrets ?? []) {
+    const v = vars.find((x) => x.key === (s.variable ?? s.name));
+    const value = v ? valueOf(v) : undefined;
+    if (value !== undefined && value !== '') out[s.name] = value;
+  }
+  return out;
+}
+
+/** On the company server, as the signed-in person (backend/company/runs.py). */
+export async function viaCompany(m: Manifest, req: PackageRequest, files: Record<string, unknown>, signal?: AbortSignal): Promise<Reply> {
+  const st = useCompany.getState();
+  if (st.status !== 'signed-in') {
+    st.set({ dialog: true });
+    throw new Error(`This tool runs on the company server (${companyUrl()}). Sign in to it first: Settings › Where tools run.`);
+  }
+  const secrets = await secretsWeHave(m);
+  try {
+    return await companyCall<Reply>('POST', `/studio/toolhost/tools/${encodeURIComponent(m.id)}/run`, { ...req, files, secrets }, signal);
+  } catch (e) {
+    const err = e as Error & { status?: number; code?: string };
+    if (err.status === 404) throw new Error(`${m.name} is not on the company server. Ask its administrator to add it, or run it on this computer (Settings › Where tools run).`);
+    if (err.code === 'secrets') throw new Error(`${err.message}\nOr keep the value on the company server: Settings › Where tools run › Secret variables.`);
+    throw new Error(err.message);
+  }
+}
+
 async function viaEngine(m: Manifest, req: PackageRequest, files: Record<string, unknown>, signal?: AbortSignal): Promise<Reply> {
   const secrets = await declaredSecrets(m);
   const call = () => api.json<Reply>('POST', `/studio/toolhost/tools/${encodeURIComponent(m.id)}/run`, { ...req, files, secrets }, signal);
@@ -104,6 +145,11 @@ async function viaEngine(m: Manifest, req: PackageRequest, files: Record<string,
       try { return await call(); } catch (e2) { throw new Error(engineError(e2).message); }
     }
     if (err.code === 'not_found' || /not added|no tool/i.test(err.message)) throw new Error(`${err.message}\nAdd it again in the Tool Builder (Add a tool), or install it from your catalog in Settings.`);
+    if (err.code === 'runtime' && companyUrl()) {
+      // This computer lacks what the tool needs (Java, Docker...): the company server may have it.
+      const ok = await askConfirm({ title: 'Run it on the company server?', body: `${err.message}\n\n${m.name} can run on the company server instead. Use the company server for this tool on this device? (Change it any time in Settings › Where tools run.)`, confirmLabel: 'Use the company server' });
+      if (ok) { setToolRunsOn(m.id, 'company'); return viaCompany(m, req, files, signal); }
+    }
     throw new Error(err.message);
   }
 }
@@ -176,6 +222,7 @@ export async function callPackage(def: UserToolDef, req: PackageRequest, files: 
   const where = runsWhere(m);
   if (where === 'sandbox') return viaSandbox(def, req, files, signal);
   if (where === 'remote' && (HOSTED || !def.pkg!.engine || useStore.getState().backendUp === false)) return viaFetch(m, req, files, signal);
+  if (onCompany(m)) return viaCompany(m, req, files, signal);
   return viaEngine(m, req, files, signal);
 }
 

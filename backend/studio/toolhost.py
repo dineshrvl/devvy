@@ -816,7 +816,10 @@ def _decode_files(files: Dict[str, Any]) -> Dict[str, List[Tuple[str, bytes]]]:
     return out
 
 
-def run_command(m: Dict[str, Any], root: Path, req: Dict[str, Any], files: Dict[str, List[Tuple[str, bytes]]], secret_values: Dict[str, str]) -> Dict[str, Any]:
+def run_command(m: Dict[str, Any], root: Path, req: Dict[str, Any], files: Dict[str, List[Tuple[str, bytes]]], secret_values: Dict[str, str],
+                isolate: bool = False) -> Dict[str, Any]:
+    """`isolate` (company server, several people): HOME and TMPDIR point into this run's own folder
+    (mode 0700, removed afterwards), so one person's run never sees another's files."""
     from .exec_routes import run_process
     b = m["backend"]
     tmp = Path(tempfile.mkdtemp(prefix="devvy-tool-"))
@@ -824,6 +827,11 @@ def run_command(m: Dict[str, Any], root: Path, req: Dict[str, Any], files: Dict[
         in_dir, out_dir = tmp / "in", tmp / "out"
         in_dir.mkdir()
         out_dir.mkdir()
+        extra = {"DEVVY_OUTPUT_DIR": str(out_dir)}
+        if isolate:
+            for name in ("home", "tmp"):
+                (tmp / name).mkdir()
+            extra.update(HOME=str(tmp / "home"), TMPDIR=str(tmp / "tmp"), TMP=str(tmp / "tmp"), TEMP=str(tmp / "tmp"))
         inputs = dict(req.get("inputs") or {})
         for k, lst in files.items():
             inputs[k] = []
@@ -833,7 +841,7 @@ def run_command(m: Dict[str, Any], root: Path, req: Dict[str, Any], files: Dict[
                 inputs[k].append({"name": name, "path": str(p)})
         body = {"devvy": 1, "tool": m["id"], **{k: v for k, v in req.items() if k in ("options", "items")}, "inputs": inputs, "outputDir": str(out_dir)}
         argv = _argv(root, b["command"], b.get("commandWindows"))
-        env = backend_env(m, secret_values, {"DEVVY_OUTPUT_DIR": str(out_dir)})
+        env = backend_env(m, secret_values, extra)
         r = run_process(argv, cwd=str((root / (b.get("cwd") or ".")).resolve()), env=env, stdin=json.dumps(body).encode("utf-8"),
                         timeout=float(b["timeoutSeconds"]), preexec=_limits(b["memoryMB"]))
         logs = r["stderr"].strip()
@@ -1070,9 +1078,17 @@ def _http_files(files: Dict[str, List[Tuple[str, bytes]]]) -> Dict[str, Any]:
     return {k: [{"name": n, "base64": base64.b64encode(d).decode("ascii")} for n, d in lst] for k, lst in files.items()}
 
 
-def run_tool(tool_id: str, req: Dict[str, Any], secret_values: Optional[Dict[str, Any]] = None, require_trust: bool = True) -> Dict[str, Any]:
-    """Run an added tool once (or a bulk request {items}). Refused until the tool is trusted as it is now."""
+def run_tool(tool_id: str, req: Dict[str, Any], secret_values: Optional[Dict[str, Any]] = None, require_trust: bool = True,
+             caps: Optional[Dict[str, float]] = None, service_secrets: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Run an added tool once (or a bulk request {items}). Refused until the tool is trusted as it is now.
+
+    Company server (company/runs.py): `caps` lowers the manifest's time and memory limits to the
+    server's ({timeoutSeconds, memoryMB}) and runs commands isolated; `service_secrets` are the only
+    secrets a shared local service or container is started with (organisation secrets: the service
+    serves everyone), while each person's own secrets reach it only as the declared request headers."""
     m, root, _ = load(tool_id)
+    if caps:
+        m = {**m, "backend": dict(m["backend"])}
     b = m["backend"]
     if b["type"] == "none":
         raise ToolError("This tool runs in the app (its backend is client-side JavaScript), not in the engine.", 400, "client_side")
@@ -1081,6 +1097,9 @@ def run_tool(tool_id: str, req: Dict[str, Any], secret_values: Optional[Dict[str
     bad = [r for r in check_runtimes(m.get("runtimes") or []) if not r["ok"]]
     if bad:
         raise ToolError("\n".join(r["message"] for r in bad), 424, "runtime")
+    if caps:
+        b["timeoutSeconds"] = min(float(b["timeoutSeconds"]), float(caps.get("timeoutSeconds", b["timeoutSeconds"])))
+        b["memoryMB"] = min(float(b["memoryMB"]), float(caps.get("memoryMB", b["memoryMB"])))
     secrets_ = _declared_secrets(m, secret_values or {})
     miss = missing_secrets(m, secrets_)
     if miss:
@@ -1089,18 +1108,18 @@ def run_tool(tool_id: str, req: Dict[str, Any], secret_values: Optional[Dict[str
     body = {k: v for k, v in req.items() if k in ("inputs", "options", "items")}
     if isinstance(body.get("items"), list) and not (m.get("bulk") or {}).get("supported"):
         # The backend takes one request at a time: run each item.
-        return {"items": [run_tool(tool_id, {"inputs": it.get("inputs") or {}, "options": it.get("options") or {}}, secret_values, require_trust)
+        return {"items": [run_tool(tool_id, {"inputs": it.get("inputs") or {}, "options": it.get("options") or {}}, secret_values, require_trust, caps, service_secrets)
                           for it in body["items"][:1000] if isinstance(it, dict)]}
     t0 = time.monotonic()
     if b["type"] == "command":
-        reply = run_command(m, root, body, files, secrets_)
+        reply = run_command(m, root, body, files, secrets_, isolate=bool(caps))
     else:
         headers = {s["header"]: f"{s.get('prefix') or ''}{secrets_[s['name']]}" for s in b.get("secrets") or [] if s.get("header") and s["name"] in secrets_}
         http_body = {"devvy": 1, "tool": m["id"], **body, "inputs": {**(body.get("inputs") or {}), **_http_files(files)}}
         if b["type"] == "http" and b.get("url"):
             reply = call_http(b["url"], http_body, headers, float(b["timeoutSeconds"]), hosts=b.get("hosts") or [])
         else:
-            s = services.ensure(m, root, secrets_)
+            s = services.ensure(m, root, secrets_ if service_secrets is None else _declared_secrets(m, service_secrets))
             headers["X-Devvy-Tool-Token"] = s["token"]
             reply = call_http(s["url"], http_body, headers, float(b["timeoutSeconds"]))
             s["last"] = time.time()

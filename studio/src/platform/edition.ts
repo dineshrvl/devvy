@@ -62,6 +62,9 @@ export interface EditionConfig {
   catalogUrl?: string;
   /** The catalog's public key, "kid:publicKey" (devvy-tool keygen), so the apps can check it. */
   catalogKey?: string;
+  /** The company server (backend in company server mode, docs/guide/company-server.md): where tools can
+   *  run instead of this computer, and where each signed-in person's data is kept. */
+  companyServer?: string;
   /** Where the desktop app checks for updates (a Tauri updater latest.json on the company's server). */
   updateUrl?: string;
   /** The Tauri updater public key the desktop app checks downloaded updates with. */
@@ -105,6 +108,9 @@ export function editionCatalog(): { url: string; key?: string; name: string } | 
   const c = current?.config;
   return c?.catalogUrl ? { url: c.catalogUrl, key: c.catalogKey, name: `${c.shortName ?? c.name} tools` } : null;
 }
+
+/** The edition's company server (an https origin), or undefined. */
+export const editionCompanyServer = (): string | undefined => current?.config.companyServer?.replace(/\/+$/, '') || undefined;
 
 /** The edition's own update server for the desktop app, or undefined (the public app uses the website). */
 export const editionUpdateUrl = (): string | undefined => current?.config.updateUrl;

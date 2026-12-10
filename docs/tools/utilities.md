@@ -211,7 +211,7 @@ Days 358
 | Option | What it does | Default |
 |---|---|---|
 | From | Date | today |
-| To | Date | 2027-03-19 |
+| To | Date | 2027-03-20 |
 | Count the last day too | Off counts the nights between the dates (Monday to Friday is 4 days). On counts both end days (5 days). On or off | Off |
 
 ### Add or subtract days
@@ -268,7 +268,7 @@ out: Working days 8
 | Option | What it does | Default |
 |---|---|---|
 | From | Date | today |
-| To | Date | 2027-01-08 |
+| To | Date | 2027-01-09 |
 | Weekend | One of: Saturday and Sunday, Friday and Saturday, Sunday only, Friday only, No weekend | Saturday and Sunday |
 | Count the last day too | On counts both the first and the last date when they are working days. On or off | On |
 | Holidays to skip (optional) | One date per line, as YYYY-MM-DD. Text. Accepts {{variables}}. |  |
@@ -395,7 +395,7 @@ out: 3 days ago
 
 | Option | What it does | Default |
 |---|---|---|
-| Date and time | Date and time | 2026-12-06T09:00 |
+| Date and time | Date and time | 2026-12-07T09:00 |
 | Compared with (blank for now) | The moment the phrase is measured from. Leave it empty to compare with the current time. Date and time |  |
 | Language | One of: English, Spanish, French, German, Portuguese, Italian, Dutch, Hindi, Tamil, Arabic, Japanese, Chinese, Korean, Russian | English |
 | Length | One of: Long, Short, Narrow | Long |

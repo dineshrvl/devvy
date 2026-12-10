@@ -45,6 +45,7 @@ lay the JSON out neatly.
 | [Onboard a tool, in any stack](onboard-a-tool.md) | Bringing a tool written in Python, Java, Go, Node or anything else into Devvy with a `devvy-tool.json`: in the app, or from a GitHub repository with the `devvy-tool` CLI, templates and CI; your company's own catalog; the contracts and the security model. |
 | [Tool access](tool-access.md) | Turning tools off by role on a device, the admin lock, and signed company policies. |
 | [Company editions](company-edition.md) | Enterprise: your own build of the app (name, logo, colours, menus, tools) from one folder, editions/<id>/; building web, desktop and VS Code; keeping a fork in sync. |
+| [Company server](company-server.md) | Your own Devvy server with sign-in (OIDC or a sign-in proxy): tools run there for signed-in people by role, each person's data and secrets sync to their devices, audit log; set-up for Google Workspace and Entra, backups, security model. |
 | [Pro and licences](pro-and-licences.md) | What Free includes, what Pro adds, activating a key, moving it to another computer, refunds, and Enterprise. |
 
 ## Reference

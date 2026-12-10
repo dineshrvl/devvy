@@ -55,9 +55,30 @@ only the ones you pick), and updates them when a newer version is published. Eac
 checked against the signed catalog before it is installed, and tools that run a program or a service
 still ask each person for their trust before their first run.
 
-## What the hosted instance does not do
+## Company server (optional)
 
-It runs in public mode (`DEVVY_PUBLIC=1`): it never runs tools' programs, containers or services, and
+The same host can also be your **company server**: people sign in with your identity provider
+(Google Workspace, Microsoft Entra, Okta, Keycloak, or a sign-in proxy), onboarded tools run here
+for them ("Where tools run: Company server" in the apps), and each person's favourites, collections
+and settings follow them between devices. Turn it on in `/etc/devvy/org.env`:
+
+```bash
+DEVVY_PUBLIC=0
+DEVVY_COMPANY_SERVER=1
+DEVVY_COMPANY_SECRET_KEY=…          # openssl rand -base64 48; keep a copy with your backups
+DEVVY_COMPANY_AUTH=oidc
+DEVVY_OIDC_ISSUER=https://accounts.google.com
+DEVVY_OIDC_CLIENT_ID=…  DEVVY_OIDC_CLIENT_SECRET=…
+DEVVY_COMPANY_ADMINS=it@example.com
+```
+
+and build the web app with `VITE_COMPANY_SERVER=1` as well. The backend refuses to start in company
+mode without sign-in configured. Roles (`company/roles.example.json`), proxy sign-in, backups and the
+security model: [docs/guide/company-server.md](../../docs/guide/company-server.md).
+
+## What the hosted instance does not do (public mode)
+
+Without the company server, it runs in public mode (`DEVVY_PUBLIC=1`): it never runs tools' programs, containers or services, and
 its tool host is off. Tools with a `command`, `container` or local `http` backend run in each person's
 desktop app or editor extension, on their own computer. In the hosted web app, people can use the
 client-side tools and the tools that call a remote https service.

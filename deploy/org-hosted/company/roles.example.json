@@ -1,0 +1,7 @@
+{
+  "roles": [
+    { "id": "admin", "admin": true, "groups": ["devvy-admins"], "tools": ["*"], "areas": ["*"] },
+    { "id": "network", "groups": ["network-team"], "tools": ["*"], "areas": ["http", "net", "ssh"] },
+    { "id": "everyone", "default": true, "tools": ["*"], "areas": ["http"] }
+  ]
+}

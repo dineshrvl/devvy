@@ -14,6 +14,7 @@ import { localityText } from '~/core/locality';
 import { HOSTED } from '~/platform/hosted';
 import { useLocalEngine } from '~/platform/localEngine';
 import { LocalEngineChip } from './LocalEngine';
+import { CompanyChip } from './CompanyChip';
 import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
@@ -293,6 +294,7 @@ export function StatusBar() {
       </span>
       <RestartEngine />
       <LocalEngineChip />
+      <CompanyChip />
       {where && <span className="hidden min-w-0 items-center gap-1.5 truncate md:flex" title={named(where.sentence)}><Icon name={where.icon} size={11} />{named(where.status)}</span>}
       <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex"><Icon name="Variable" size={11} />{env?.name ?? 'No environment'} · {env?.vars.length ?? 0} variable{env?.vars.length === 1 ? '' : 's'}</span>
       <span className="hidden shrink-0 lg:inline">{s.tabs.length} tab{s.tabs.length === 1 ? '' : 's'}</span>

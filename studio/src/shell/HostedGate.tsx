@@ -13,6 +13,7 @@ import { ConnectLocalButton, LocalEngineDialog } from './LocalEngine';
 import {
   DOWNLOAD_URL, HOSTED, accountsAvailable, dismissNudge, signInWithEmail, signInWithGoogle, signOut, useAccount,
 } from '~/platform/hosted';
+import { COMPANY_WEB, signIn as companySignIn, useCompany } from '~/platform/companyServer';
 
 type Kind = 'signup' | 'signin';
 
@@ -88,6 +89,7 @@ export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
   const [kind, setKind] = useState<Kind>('signup');
   const what = mode && tool.modes && tool.modes.length > 1 ? mode.name : tool.name;
   if (desktopOnly(tool)) return <DesktopOnlyGate what={what} />;
+  if (COMPANY_WEB) return <CompanyGate what={what} />;
   return (
     <div className="flex h-full min-h-0 items-start justify-center overflow-auto p-6 scroll-thin sm:items-center">
       <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate" data-reach="heavy">
@@ -107,6 +109,26 @@ export function HostedGate({ tool, mode }: { tool: Tool; mode?: Mode }) {
             <AccountForm kind={kind} onKind={setKind} />
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** The web app on a company server: its tools run there for signed-in people. */
+function CompanyGate({ what }: { what: string }) {
+  const status = useCompany((s) => s.status);
+  return (
+    <div className="flex h-full min-h-0 items-start justify-center overflow-auto p-6 scroll-thin sm:items-center">
+      <div className="w-full max-w-[400px] rounded-2xl border border-line bg-panel p-5 shadow-sm" data-testid="hosted-gate" data-reach="company">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><Icon name="Building2" size={18} /></div>
+        <h2 className="mt-3 text-[15px] font-semibold text-fg">Sign in to use {what}</h2>
+        <p className="mt-1.5 text-xs leading-5 text-fg-muted">
+          {what} runs on your company's server. Sign in with your work account: your favourites, collections and settings are kept for you there too.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="primary" size="md" disabled={status === 'checking'} onClick={() => void companySignIn()}><Icon name="LogIn" size={13} />Sign in</Button>
+        </div>
+        {status === 'offline' && <p className="mt-3 text-xs text-warn">The server did not answer. Check your network and reload.</p>}
       </div>
     </div>
   );

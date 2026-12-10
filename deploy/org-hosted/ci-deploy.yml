@@ -11,6 +11,16 @@
 #   secrets    DEPLOY_SSH_KEY        a key allowed to log in to DEPLOY_HOST
 #              DEVVY_CATALOG_KEY_ID, DEVVY_CATALOG_PRIVATE_KEY   from `node tools/devvy-tool/devvy-tool.mjs keygen acme-1`
 #              DEVVY_CATALOG_PUBLISH_TOKEN                       a long random string (also given to tool repositories)
+# Company server (optional; docs/guide/company-server.md): sign-in, and tools run on this host for
+# signed-in people. Leave DEVVY_COMPANY_SERVER unset for the catalog-only public instance.
+#   variables  DEVVY_COMPANY_SERVER  1
+#              DEVVY_COMPANY_AUTH    oidc (or proxy)
+#              DEVVY_OIDC_ISSUER     e.g. https://accounts.google.com or https://login.microsoftonline.com/<tenant>/v2.0
+#              DEVVY_OIDC_CLIENT_ID
+#              DEVVY_COMPANY_ADMINS  e-mails or group:<name>, comma-separated
+#              DEVVY_COMPANY_ALLOWED_DOMAINS, DEVVY_COMPANY_ROLES   optional
+#   secrets    DEVVY_COMPANY_SECRET_KEY   `openssl rand -base64 48` (keep a copy with the backups)
+#              DEVVY_OIDC_CLIENT_SECRET
 name: Deploy Devvy
 
 on:
@@ -33,6 +43,7 @@ jobs:
           VITE_HOSTED: '1'
           VITE_BACKEND_URL: https://${{ vars.DEVVY_HOST }}
           VITE_SITE_URL: https://${{ vars.DEVVY_HOST }}
+          VITE_COMPANY_SERVER: ${{ vars.DEVVY_COMPANY_SERVER }}
         run: |
           npm ci --no-audit --no-fund
           npx vite build
@@ -46,6 +57,16 @@ jobs:
             DEVVY_CATALOG_KEY_ID=${{ secrets.DEVVY_CATALOG_KEY_ID }}
             DEVVY_CATALOG_PRIVATE_KEY=${{ secrets.DEVVY_CATALOG_PRIVATE_KEY }}
             DEVVY_CATALOG_PUBLISH_TOKEN=${{ secrets.DEVVY_CATALOG_PUBLISH_TOKEN }}
+            DEVVY_PUBLIC=${{ vars.DEVVY_COMPANY_SERVER == '1' && '0' || '1' }}
+            DEVVY_COMPANY_SERVER=${{ vars.DEVVY_COMPANY_SERVER }}
+            DEVVY_COMPANY_AUTH=${{ vars.DEVVY_COMPANY_AUTH }}
+            DEVVY_COMPANY_ADMINS=${{ vars.DEVVY_COMPANY_ADMINS }}
+            DEVVY_COMPANY_ALLOWED_DOMAINS=${{ vars.DEVVY_COMPANY_ALLOWED_DOMAINS }}
+            DEVVY_COMPANY_ROLES=${{ vars.DEVVY_COMPANY_ROLES }}
+            DEVVY_COMPANY_SECRET_KEY=${{ secrets.DEVVY_COMPANY_SECRET_KEY }}
+            DEVVY_OIDC_ISSUER=${{ vars.DEVVY_OIDC_ISSUER }}
+            DEVVY_OIDC_CLIENT_ID=${{ vars.DEVVY_OIDC_CLIENT_ID }}
+            DEVVY_OIDC_CLIENT_SECRET=${{ secrets.DEVVY_OIDC_CLIENT_SECRET }}
         run: |
           install -m 600 /dev/null ~/.ssh_key && printf '%s\n' "$SSH_KEY" > ~/.ssh_key
           ssh_opts="-i $HOME/.ssh_key -o StrictHostKeyChecking=accept-new"

@@ -18,6 +18,13 @@
  * VS Code clearing its own storage, loses nothing. The same rules apply to it (newer wins per item,
  * on first meeting the file wins), and an item that arrives from one copy is passed on to the other.
  *
+ * Company server (platform/companyServer.ts): when the person is signed in to their company's Devvy
+ * server and lets it keep their data, the server is a third copy with the same rules (newer wins per
+ * item, deletions as tombstones): backend/studio/store_routes.py answers there with that person's own
+ * items (backend/company/store.py). It works in the web app on the company's server too, and the
+ * first meeting is only started once the person has agreed to send this device's data
+ * (shell/CompanyServer.tsx asks). `connectCompany` / `disconnectCompany`.
+ *
  * Not used on the public web app (it keeps nothing on the server). With no engine and no editor, the
  * window's own storage is all there is, as before. Credentials typed into a request stay in memory
  * (legacy/tabState). Environment variables are saved like the rest, except the values of secret ones:
@@ -48,7 +55,7 @@ const LS = 'ls';
  * an editor tab's sync marks, and the web app's pairing token for the engine (a credential for this
  * origin only: it is never copied into the engine's database).
  */
-const SKIP = /^devvy:(persist:|panel:(?!tabs:)|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-|^devvy-local-engine$/;
+const SKIP = /^devvy:(persist:|panel:(?!tabs:)|reloadedForDeploy|workflows:runner|video-studio:engine|qr-scanner:source|recorders:prefs)|^devvy-media-(device|job)-|^devvy-local-engine$|^devvy-company$/;
 /**
  * A VS Code tool tab's own tool state (state/panelStorage.ts): kept in the editor's file in the data
  * folder, so it outlives the webview's storage and goes with Export / Import, but not in the engine's
@@ -57,7 +64,7 @@ const SKIP = /^devvy:(persist:|panel:(?!tabs:)|reloadedForDeploy|workflows:runne
 const EDITOR_ONLY = /^devvy:panel:tabs:/;
 export const tracked = (key: string) => /^devvy(-|:|\.|_)/.test(key) && !SKIP.test(key);
 /** Whether a copy keeps this item. */
-const keeps = (r: { name: 'engine' | 'editor' }, ns: string, key: string) => r.name === 'editor' || ns !== LS || !EDITOR_ONLY.test(key);
+const keeps = (r: { name: Remote['name'] }, ns: string, key: string) => r.name === 'editor' || ns !== LS || !EDITOR_ONLY.test(key);
 
 const g = globalThis as { localStorage?: Storage };
 let original: { set: Storage['setItem']; remove: Storage['removeItem'] } | null = null;
@@ -65,7 +72,7 @@ let patched: Storage | null = null;
 let meta: Record<string, number> = {};
 let started = false;
 const adapters = new Map<string, Adapter>();
-const listeners = new Set<(changed: StoreItem[]) => void>();
+const listeners = new Set<(changed: StoreItem[], from: Remote['name']) => void>();
 const connectedListeners = new Set<() => void>();
 let readyResolve: () => void = () => {};
 /** Settles once the first exchange with the database is done, or it was given up for now. */
@@ -78,7 +85,7 @@ function saveMeta() { try { (original?.set ?? g.localStorage!.setItem).call(g.lo
 
 /** A copy the window keeps in step with: the engine's database, or the editor's file. */
 interface Remote {
-  name: 'engine' | 'editor';
+  name: 'engine' | 'editor' | 'company';
   get(): Promise<StoreItem[]>;
   put(items: StoreItem[]): Promise<void>;
   /** Marks that the first meeting is done (the remote wins where both have an item until then). */
@@ -109,7 +116,12 @@ const engine: Remote = fresh('engine', SYNCED,
 const editor: Remote = fresh('editor', `${SYNCED}:editor`,
   async () => (await request<{ items?: StoreItem[] }>('store', { op: 'get' })).items ?? [],
   async (items) => { await request('store', { op: 'put', items }); });
-const remotes = [engine, editor];
+/** The company server (platform/companyServer.ts sets how to reach it); not connected until connectCompany. */
+let companyIo: { get(): Promise<StoreItem[]>; put(items: StoreItem[]): Promise<void> } | null = null;
+const company: Remote = fresh('company', `${SYNCED}:company`,
+  async () => { if (!companyIo) throw new Error('no company server'); return companyIo.get(); },
+  async (items) => { if (!companyIo) throw new Error('no company server'); for (let i = 0; i < items.length; i += 500) await companyIo.put(items.slice(i, i + 500)); });
+const remotes = [engine, editor, company];
 
 /** Note a change and send it soon (to each copy that is there). */
 export function changed(ns: string, key: string, value: unknown): void {
@@ -265,13 +277,13 @@ function scheduleRetry(r: Remote) {
     r.retry = null;
     try {
       const applied = await exchange(r);
-      if (applied.length) listeners.forEach((f) => f(applied));
+      if (applied.length) listeners.forEach((f) => f(applied, r.name));
     } catch { scheduleRetry(r); }
   }, 15_000);
 }
 
 /** Told when a later exchange (the engine came up after the app) brought in newer data. */
-export function onRemoteChange(f: (changed: StoreItem[]) => void): () => void { listeners.add(f); return () => listeners.delete(f); }
+export function onRemoteChange(f: (changed: StoreItem[], from: Remote['name']) => void): () => void { listeners.add(f); return () => listeners.delete(f); }
 
 /** Let another store take part (workflows). Call before startPersistence settles. */
 export function registerAdapter(nsPrefix: string, a: Adapter): void { adapters.set(nsPrefix, a); }
@@ -303,10 +315,47 @@ export async function startPersistence(opts: { waitMs?: number; enabled?: boolea
   readyResolve();
 }
 
+/**
+ * Keep this device in step with the person's data on the company server. `key` names the server and
+ * the person (a first meeting for each). Starts the watching of saved data if the app did not (the
+ * web app). Resolves after the first exchange with what it brought in (also told to onRemoteChange
+ * listeners), or [] when the server is not reachable now (tried again every 15 seconds).
+ */
+export async function connectCompany(io: NonNullable<typeof companyIo>, key: string): Promise<StoreItem[]> {
+  if (!g.localStorage) return [];
+  if (!started) { started = true; loadMeta(); watchLocalStorage(); }
+  disconnectCompany();
+  companyIo = io;
+  company.syncedKey = `${SYNCED}:company:${key}`;
+  company.started = true;
+  try {
+    const applied = await exchange(company);
+    if (applied.length) listeners.forEach((f) => f(applied, 'company'));
+    return applied;
+  } catch { scheduleRetry(company); return []; }
+}
+
+/** Stop sending to the company server (sign-out, or sync turned off). What is on this device stays. */
+export function disconnectCompany(): void {
+  if (company.timer) clearTimeout(company.timer);
+  if (company.retry) clearTimeout(company.retry);
+  Object.assign(company, { connected: false, started: false, timer: null, retry: null });
+  company.queue.clear();
+  companyIo = null;
+}
+
+/** Whether this device has met the person's data on the company server before (`key` as for connectCompany). */
+export function companyMetBefore(key: string): boolean {
+  try { return g.localStorage?.getItem(`${SYNCED}:company:${key}`) === '1'; } catch { return false; }
+}
+
+/** Whether the company server's copy is connected now. */
+export const companyConnected = (): boolean => company.connected;
+
 /** Tests: forget everything and undo the patch. */
 export function resetPersistenceForTests(): void {
   if (original && patched) { patched.setItem = original.set; patched.removeItem = original.remove; }
-  original = null; meta = {}; started = false; adapters.clear(); listeners.clear(); connectedListeners.clear();
+  original = null; meta = {}; started = false; adapters.clear(); listeners.clear(); connectedListeners.clear(); companyIo = null;
   for (const r of remotes) {
     if (r.timer) clearTimeout(r.timer);
     if (r.retry) clearTimeout(r.retry);

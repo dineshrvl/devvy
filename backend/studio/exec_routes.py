@@ -78,6 +78,8 @@ def is_engine_credential(name: str) -> bool:
     upper = name.upper()
     if upper in _ENGINE_SECRETS:
         return True
+    if upper.startswith(("DEVVY_COMPANY_", "DEVVY_OIDC_")):
+        return True  # the company server's own settings and keys (company/config.py)
     return upper.startswith("DEVVY_") and not upper.startswith("DEVVY_SECRET_") and bool(_SECRET_WORDS.search(upper[6:]))
 
 

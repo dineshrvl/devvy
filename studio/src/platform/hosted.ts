@@ -14,6 +14,7 @@ import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import type { Mode, Tool } from '~/core/types';
 import { desktopOnly, needsBackend } from '~/core/reach';
 import { useLocalEngine } from './localEngine';
+import { COMPANY_WEB, useCompany } from './companyState';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
@@ -115,7 +116,9 @@ export function useNeedsAccount(tool: Tool, mode?: Mode): boolean {
   const user = useAccount((s) => s.user);
   // Paired with Devvy on this computer (platform/localEngine.ts): every tool runs there.
   const local = useLocalEngine((s) => s.status === 'connected');
-  return HOSTED && !local && runsOnServer(tool, mode) && (!user || desktopOnly(tool));
+  // The web app on a company server (platform/companyServer.ts): signed in to it is the account.
+  const company = useCompany((s) => s.status === 'signed-in');
+  return HOSTED && !local && runsOnServer(tool, mode) && (!(COMPANY_WEB ? company : user) || desktopOnly(tool));
 }
 
 // ---------------------------------------------------------------------------------------------
