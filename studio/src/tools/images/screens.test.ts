@@ -15,7 +15,7 @@ it('covers all 78 slugs, each exactly once, and nothing else', () => {
   expect(slugs.filter((s) => !ids.includes(s) && !RETIRED_IDS.includes(s))).toEqual([]);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   // Aliases of screens added after the catalogue was partitioned.
-  expect(ids.filter((id) => !slugs.includes(id))).toEqual(['visa-photo', 'id-photo']);
+  expect(ids.filter((id) => !slugs.includes(id)).sort()).toEqual(['caption-meme', 'freeform-collage', 'gif-meme-maker', 'id-photo', 'photo-collage', 'photo-grid', 'photo-mosaic', 'visa-photo']);
 });
 
 it('keeps screen ids apart from every catalogue slug', () => {

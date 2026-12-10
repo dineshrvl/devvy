@@ -103,7 +103,7 @@ export const TEAMS: Audience[] = [
     pain: 'Every post needs the right size, the right link and the right length, and the tools for each are scattered across ad-filled sites.',
     terms: ['marketing', 'marketer', 'marketers', 'content', 'seo', 'social media', 'campaign', 'campaigns', 'copywriter', 'copywriting', 'brand', 'growth'],
     jobs: [
-      { outcome: 'Make post images and banners at each network’s exact size', tools: ['social-images', 'og-image-maker', 'image-transformer'] },
+      { outcome: 'Make post images, banners, collages, memes, carousels and SVG logos at each network’s exact size', tools: ['social-images', 'og-image-maker', 'collage-maker', 'meme-maker', 'post-splitter', 'image-to-svg', 'image-transformer'] },
       { outcome: 'Track campaigns with clean, tagged links and QR codes, one at a time or in bulk from a sheet', tools: ['utm-builder', 'url-cleaner', 'qr-generator', 'barcode-labels'] },
       { outcome: 'Fit copy to the limit: count characters, split threads, check reading time', tools: ['social-character-counter', 'thread-splitter', 'text-analyzer'] },
       { outcome: 'Compress and convert images so pages load fast', tools: ['image-compressor', 'image-converter', 'image-batch'], workflow: 'images-zip' },
@@ -368,8 +368,8 @@ export const INDUSTRIES: Audience[] = [
       { outcome: 'Trim, join, watermark, compress and convert video', tools: ['video-studio', 'video-tools', 'video-join', 'video-watermark'] },
       { outcome: 'Burn in or convert subtitles', tools: ['subtitle-tools'] },
       { outcome: 'Cut and clean up audio', tools: ['audio-studio', 'audio-edit', 'normalize-audio'] },
-      { outcome: 'Thumbnails, post images and videos at each platform’s size and limits', tools: ['social-images', 'video-thumbnails', 'platform-check', 'platform-fix', 'video-reframe'] },
-      { outcome: 'Record your screen and webcam', tools: ['recorders'] },
+      { outcome: 'Thumbnails, collages, memes, grids, carousels and videos at each platform’s size and limits', tools: ['social-images', 'video-thumbnails', 'collage-maker', 'meme-maker', 'post-splitter', 'platform-check', 'platform-fix', 'video-reframe'] },
+      { outcome: 'Record your screen and webcam, reading your script from a teleprompter', tools: ['recorders', 'teleprompter'] },
       { outcome: 'Tag music and podcast files', tools: ['audio-tag-editor'] },
       { outcome: 'Make GIFs from clips', tools: ['video-to-gif', 'gif-tools'] },
       { outcome: 'Transcribe and caption videos, and cut long ones into short vertical clips', tools: ['auto-captions', 'auto-clips'] },
@@ -473,6 +473,11 @@ const INDUSTRY_KEYWORDS: [RegExp, IndustryId][] = [
 
 /** Teams and industries added to a screen on top of the defaults (tools no job lists, mostly). */
 const EXTRA: Record<string, AudienceId[]> = {
+  'collage-maker': ['media-creators', 'marketing', 'retail-ecommerce', 'education'],
+  'meme-maker': ['media-creators', 'marketing', 'education'],
+  'post-splitter': ['media-creators', 'marketing', 'retail-ecommerce'],
+  teleprompter: ['media-creators', 'marketing', 'education'],
+  'svg-studio': ['media-creators', 'marketing', 'retail-ecommerce'],
   'pdf-security': ['legal', 'hr', 'healthcare', 'legal-services', 'banking-finance'],
   'pdf-layout': ['legal', 'legal-services'],
   'pdf-inspect': ['legal'],

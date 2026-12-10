@@ -83,6 +83,9 @@ export const BULK_MODES: Record<string, Spec> = Object.fromEntries([
     browser-mockup macos-window-frame windows-window-frame phone-mockup laptop-mockup image-resize circle-crop rounded-corners image-rotate image-flip
     image-transform image-border favicon-generator app-icon-generator exif-remover`),
   ...list(FILES_TEXT, 'image-dimensions image-palette color-extractor exif-viewer'),
+  // Creator tools: a traced SVG per picture, and a grid or carousel of tiles per picture.
+  ['image-to-svg', { input: 'files', output: 'files', keep: ['SVG'] }],
+  ...list(FILES, 'instagram-grid-maker carousel-splitter'),
   // Audio and video, one file each.
   ...list(FILES, `audio-waveform audio-spectrogram audio-volume normalize-audio reverse-audio stereo-to-mono audio-speed audio-converter audio-pitch audio-tempo
     video-reframe platform-fix video-converter video-compress video-resize video-rotate video-speed mute-video extract-audio video-to-gif video-frames

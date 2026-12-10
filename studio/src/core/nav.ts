@@ -263,9 +263,11 @@ const DEFS: Def[] = [
       ['metadata', 'Metadata', ['exif-viewer', 'exif-remover']],
     ] },
   { id: 'image-maker', name: 'Image Maker', category: 'images', icon: 'Wand2',
-    description: 'Screenshots, mockups, icons and placeholders, passport photos, pixel art and GIFs.',
-    keywords: ['make', 'create', 'graphics'], tools: ['screenshot-beautifier', 'device-mockups', 'image-generators', 'passport-photo', 'pixel-art-editor', 'gif-tools'],
+    description: 'Collages, memes, screenshots, mockups, icons and placeholders, passport photos, pixel art and GIFs.',
+    keywords: ['make', 'create', 'graphics'], tools: ['screenshot-beautifier', 'device-mockups', 'image-generators', 'passport-photo', 'pixel-art-editor', 'gif-tools', 'collage-maker', 'meme-maker'],
     sections: [
+      ['collage', 'Collage', ['collage-maker']],
+      ['meme', 'Meme', ['meme-maker']],
       ['screenshot', 'Screenshots', ['screenshot-beautifier']],
       ['mockups', 'Mockups & frames', ['device-mockups']],
       ['generate', 'Icons & placeholders', ['image-generators']],
@@ -304,7 +306,7 @@ const DEFS: Def[] = [
     ] },
   { id: 'video', name: 'Video Studio', category: 'media', icon: 'Clapperboard',
     description: 'Trim and crop, convert and edit, social video, captions and subtitles, clips and recording.',
-    keywords: ['video'], tools: ['video-studio', 'video-tools', 'social-video', 'auto-captions', 'subtitle-tools', 'auto-clips', 'recorders'],
+    keywords: ['video'], tools: ['video-studio', 'video-tools', 'social-video', 'auto-captions', 'subtitle-tools', 'auto-clips', 'recorders', 'teleprompter'],
     sections: [
       ['trim', 'Trim & crop', ['video-studio']],
       ['tools', 'Convert & edit', ['video-tools']],
@@ -312,6 +314,7 @@ const DEFS: Def[] = [
       ['captions', 'Captions & subtitles', ['auto-captions', 'subtitle-tools']],
       ['clips', 'Clips', ['auto-clips']],
       ['record', 'Record', ['recorders']],
+      ['prompter', 'Teleprompter', ['teleprompter']],
     ] },
 
   // Files
@@ -417,8 +420,8 @@ const DEFS: Def[] = [
 
   // Social
   { id: 'social', name: 'Social Studio', category: 'social', icon: 'Share2',
-    description: 'Social images and post text.', keywords: ['social'], tools: ['social-images', 'social-text'],
-    sections: [['images', 'Images', ['social-images']], ['text', 'Text', ['social-text']]] },
+    description: 'Social images, thumbnails, grids and carousels, and post text.', keywords: ['social'], tools: ['social-images', 'post-splitter', 'social-text'],
+    sections: [['images', 'Images', ['social-images']], ['split', 'Grid & carousel', ['post-splitter']], ['text', 'Text', ['social-text']]] },
 
   // Hubs that reference across studios: placed last so a screen's own studio wins.
   { id: 'compare', name: 'Diff & Compare', category: 'developer', also: ['data'], icon: 'GitCompare',

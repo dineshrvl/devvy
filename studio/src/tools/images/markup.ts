@@ -20,7 +20,7 @@ export default defineTool({
       'Shapes are drawn over redactions and under text and the watermark. Stroke width is in pixels of the full image. Shapes cannot be rotated, and a freehand stroke cannot be edited point by point: delete it and draw it again.',
       'Add text to image: press Add text, type in the box on the right and drag the block into place. Drag its side handles to change where the lines wrap, and the round handle above it to turn it (hold Shift for steps of 15°; it settles on level and upright when close). Each block has its own font, size, colour, outline, background box, opacity and rotation. A turned block can be moved but not resized until it is level again; use the Width field instead.',
       'Your own font: Load a font file takes a TTF, OTF, WOFF or WOFF2 file and adds it to the Font list for text and for the watermark. The file is read on this device and is not uploaded. It stays available until you close or reload the app, and is not remembered after that. Bold and italic are simulated by the browser unless the file you loaded is itself the bold or italic cut.',
-      'Meme generator: on the Text tab press Meme layout for outlined capital letters at the top and bottom, then replace the two example lines. This replaces any text blocks already on the picture.',
+      'Meme layout: on the Text tab press Meme layout for outlined capital letters at the top and bottom, then replace the two example lines. This replaces any text blocks already on the picture. For captions above the picture, animated GIFs and blank layouts, use the Meme Maker screen.',
       'Watermark image: turn on Show a watermark, then use text or choose a logo image (a PNG with a transparent background works best). Set opacity and size, drag it or pick one of the nine positions, and turn it with the round handle above it or the Rotate slider. Repeat across the whole image tiles it so it cannot be cropped out. A visible watermark discourages reuse but a determined person can still remove it.',
       'Redaction is permanent in the exported file: the hidden pixels are replaced, not covered by a removable layer. The exported file also carries none of the original\'s metadata. Share the exported file, not the original.',
       'Undo and redo cover the last 80 changes (Ctrl or Cmd+Z, with Shift to redo). Edits are not saved between visits.',
@@ -38,6 +38,5 @@ export default defineTool({
     { id: 'image-redact', name: 'Redact image', keywords: ['censor', 'hide', 'blur face', 'pixelate region', 'blackout', 'privacy'] },
     { id: 'add-text-to-image', name: 'Add text to image', keywords: ['label', 'title', 'write on image', 'caption'] },
     { id: 'image-watermark', name: 'Watermark image', keywords: ['logo', 'copyright', 'stamp', 'protect', 'tile'] },
-    { id: 'meme-generator', name: 'Meme generator', keywords: ['impact', 'top text', 'bottom text', 'funny'] },
   ],
 });
