@@ -11,8 +11,9 @@ it('says so on every device mode that sends the file to the backend when it is r
   // HTML to PDF tries the backend's browser engine first; Compress (and Compress to a size) tries the backend's engines first.
   // Search and redact removes text on the backend when it runs, and replaces pages with pictures on this device otherwise.
   // PDF to text reads scanned pages with the backend's OCR when it runs.
+  // Image to text reads pictures with the backend's Tesseract when it runs, and with tesseract.js on this device otherwise.
   // Word and PowerPoint to PDF (LibreOffice, then the browser engine) are modes of Word Convert and PowerPoint Convert in office/.
-  expect(flagged).toEqual(['html-to-pdf', 'pdf-compress', 'pdf-compress-target', 'pdf-search-redact', 'pdf-to-text']);
+  expect(flagged).toEqual(['html-to-pdf', 'image-to-text', 'pdf-compress', 'pdf-compress-target', 'pdf-search-redact', 'pdf-to-text']);
   for (const t of tools) for (const m of t.modes ?? []) if (m.usesBackendWhenAvailable) expect(m.runsOn, m.id).not.toBe('backend');
   // PDF Studio is a custom screen: its true redaction and certificate signing send the PDF to the backend.
   expect(tools.filter((t) => t.usesBackendWhenAvailable).map((t) => t.id)).toEqual(['pdf-workspace']);

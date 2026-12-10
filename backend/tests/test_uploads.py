@@ -144,3 +144,18 @@ def test_ocr_image_over_the_limit_is_refused(ocr, monkeypatch):
     monkeypatch.setattr(ocr_routes, "_MAX_BYTES", 1000)
     r = ocr["client"].post("/api/studio/ocr/image", files={"file": ("a.png", b"0" * 5000, "image/png")})
     assert r.status_code == 413
+
+
+def test_ocr_image_can_return_word_boxes_from_the_same_run(ocr, monkeypatch):
+    async def run(args, timeout=120):
+        ocr["calls"].append(args)
+        base = args[2]
+        open(f"{base}.txt", "w").write("Hello world\n")
+        open(f"{base}.tsv", "w").write("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+                                       "5\t1\t1\t1\t1\t1\t10\t20\t50\t12\t96\tHello\n")
+        return 0, b"", b""
+    monkeypatch.setattr(ocr_routes, "_run", run)
+    r = ocr["client"].post("/api/studio/ocr/image", files={"file": ("a.png", b"png", "image/png")}, data={"tsv": "true", "psm": "6"})
+    assert r.status_code == 200, r.text
+    assert r.json()["text"] == "Hello world\n" and "\tHello" in r.json()["tsv"]
+    assert ocr["calls"][0][-2:] == ["txt", "tsv"] and "6" in ocr["calls"][0]
