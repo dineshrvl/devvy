@@ -20,12 +20,12 @@ import { deleteSecret, onSecretsReady, putSecret, secureAvailable } from '~/stat
 
 export const CONNECTION_KEYS = {
   llm: 'llm_config', git: 'git_repositories', kafka: 'kafka_configs', filebeat: 'filebeat_configs',
-  vector: 'vector_configs', datasource: 'datasource_configs', execution: 'execution_configs', s3: 's3_profiles',
+  vector: 'vector_configs', datasource: 'datasource_configs', execution: 'execution_configs', s3: 's3_profiles', ssh: 'ssh_hosts',
 } as const;
 export type ConnectionKey = (typeof CONNECTION_KEYS)[keyof typeof CONNECTION_KEYS];
 
 const KEEP_FLAG = 'devvy:connections:keep-secrets';
-const SECRET_FIELD = /(token|password|passwd|secret|api[-_ ]?key|credential|private[-_ ]?key|authorization)/i;
+const SECRET_FIELD = /(token|password|passwd|passphrase|secret|api[-_ ]?key|credential|private[-_ ]?key|authorization)/i;
 const REFERENCE = /\{\{\s*[A-Za-z_][\w.-]*\s*\}\}/;
 
 export const isSecretField = (name: string) => SECRET_FIELD.test(name);

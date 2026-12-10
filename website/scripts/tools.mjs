@@ -40,7 +40,10 @@ try {
   });
   const req = createRequire(import.meta.url);
   const mod = req(path.join(tmp, 'registry.cjs'));
-  const tools = mod.websiteTools().sort((a, b) => a.name.localeCompare(b.name));
+  // An alternative name spelled like a real mode adds nothing: the mode's own page wins (one page per slug).
+  const all = mod.websiteTools();
+  const real = new Set(all.filter((t) => t.kind !== 'alias').map((t) => t.slug));
+  const tools = all.filter((t) => t.kind !== 'alias' || !real.has(t.slug)).sort((a, b) => a.name.localeCompare(b.name));
   const used = new Set(tools.map((t) => t.category));
   const categories = mod.categories().filter((c) => used.has(c.id)).map((c) => ({ ...c, count: tools.filter((t) => t.category === c.id).length }));
   const data = {

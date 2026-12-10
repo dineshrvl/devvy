@@ -17,8 +17,11 @@ import path from 'node:path';
  * Bytes, uncompressed. Measured at about 240 KB, 2.9 MB and 0.83 MB when set; the head room is for growth, not for new eager libraries.
  * App raised from 3.40 MB to 3.45 MB for the office-format conversions (ODT, RTF, iWork, XPS, Visio, Publisher, email,
  * vCard and iCalendar): about 55 KB of mode definitions and help text in the catalogue, with every reader and writer lazy.
+ * App raised from 3.45 MB to 3.50 MB for the SSH toolkit and the network speed and timing tools: their definitions and help
+ * text in the catalogue (about 30 KB for SSH), with every view, parser and runner lazy. Next step to win room back: load
+ * help text on demand instead of in the catalogue.
  */
-export const BUDGET = { entry: 320_000, app: 3_450_000, startupTotal: 4_600_000 };
+export const BUDGET = { entry: 320_000, app: 3_500_000, startupTotal: 4_600_000 };
 
 /** Bytes an icon set other than lucide adds to the app chunk (Tabler 3.56: about 260 KB measured). */
 export const ICON_SET_BYTES = { lucide: 0, tabler: 300_000 };

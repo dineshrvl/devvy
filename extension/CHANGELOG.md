@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **SSH toolkit**: command builder and explainer, config linter, sshd_config audit, key inspector and converter, authorized_keys and known_hosts editors; multi-host runner, SFTP browser and connection test on the engine.
+
 - **Design Studio**: a template-based design editor (50 templates, brand kit, magic resize, PNG/JPG/PDF/SVG/GIF/MP4 export, bulk create from a sheet).
 
 - **Office formats**: ODT/ODS/ODP, RTF, DOC/XLS/PPT, Pages/Numbers/Keynote, XPS, Visio and Publisher conversions; PowerPoint to MP4/GIF; image to Word/Excel.

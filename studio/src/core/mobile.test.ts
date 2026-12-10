@@ -35,7 +35,10 @@ describe('mobile catalogue (core/mobile.ts)', () => {
   });
 
   it('keeps infrastructure and DevOps off, and nothing else but the engine and folder tools', () => {
-    for (const t of builtIn()) if (['devops', 'workflows', 'my-tools'].includes(t.category)) expect(onMobile(t), t.id).toBe(false);
+    // The SSH helpers that run on the device are the one exception.
+    const sshOffline = ['ssh-commands', 'ssh-config', 'ssh-keys', 'ssh-host-files'];
+    for (const t of builtIn()) if (['devops', 'workflows', 'my-tools'].includes(t.category)) expect(onMobile(t), t.id).toBe(sshOffline.includes(t.id));
+    for (const id of ['ssh-runner', 'sftp-browser', 'ssh-diagnostics']) expect(mobileDecision(getTool(id)!).on, id).toBe(false);
     for (const id of ['kafka-topic-viewer', 'grpc-tester', 'docker-ui', 'database-studio', 'network-simulators', 'workflows', 'shell-executor']) {
       expect(mobileDecision(getTool(id)!).on, id).toBe(false);
     }

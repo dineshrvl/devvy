@@ -1,4 +1,5 @@
 // Design Studio: a home screen (sizes, templates, recent designs, related tools) and the lazy editor.
+import { askConfirm } from '~/components/ask';
 import * as React from 'react';
 import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
@@ -114,7 +115,7 @@ function Home({ entry, narrow, recent, open, refresh }: { entry?: string; narrow
                   <span className="w-full truncate text-[10px] text-fg-muted">{m.w} × {m.h}{m.pages > 1 ? ` · ${m.pages} pages` : ''}</span>
                 </button>
                 <IconButton label={`Delete ${m.name}`} icon="Trash2" size={13} className="absolute right-1 top-1 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                  onClick={() => { if (confirm(`Delete "${m.name}" from this device?`)) deleteDesign(m.id).then(refresh); }} />
+                  onClick={async () => { if (await askConfirm(`Delete "${m.name}" from this device?`)) deleteDesign(m.id).then(refresh); }} />
               </div>
             ))}
           </div>

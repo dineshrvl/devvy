@@ -287,13 +287,16 @@ Owns: `rest-api-tester`, `grpc-tester`, `mock-api`, `openapi-to-tests`, `swagger
 
 ### DevOps
 
-**DevOps Studio** `devops`: Run scripts and code, Docker, logs and streams, S3, scheduled jobs and connections.
+**DevOps Studio** `devops`: Run scripts and code, SSH, Docker, logs and streams, S3, scheduled jobs and connections.
 
-Owns: `shell-executor`, `code-executor`, `docker-ui`, `kafka-topic-viewer`, `filebeat-viewer`, `vector-viewer`, `s3-visualizer`, `cron-manager`, `devvy-connections`
+Owns: `shell-executor`, `code-executor`, `ssh-commands`, `ssh-config`, `ssh-keys`, `ssh-host-files`, `ssh-runner`, `sftp-browser`, `ssh-diagnostics`, `docker-ui`, `kafka-topic-viewer`, `filebeat-viewer`, `vector-viewer`, `s3-visualizer`, `cron-manager`, `devvy-connections`
 
 | Section | Items |
 |---|---|
 | Run code (`run`) | Shell Script Executor `shell-executor`, Code Executor `code-executor` |
+| SSH commands (`ssh`) | SSH Command Builder `ssh-commands` |
+| SSH config & keys (`ssh-files`) | SSH Config Tools `ssh-config`, SSH Key Inspector `ssh-keys`, SSH Host Files `ssh-host-files` |
+| SSH servers (`ssh-servers`) | SSH Multi-host Runner `ssh-runner`, SSH File Browser `sftp-browser`, SSH Connection Test `ssh-diagnostics` |
 | Containers (`containers`) | Docker UI `docker-ui` |
 | Logs & streams (`streams`) | Kafka Topic Viewer `kafka-topic-viewer`, Filebeat Viewer `filebeat-viewer`, Vector Viewer `vector-viewer` |
 | Storage (`storage`) | S3 Visualizer `s3-visualizer` |

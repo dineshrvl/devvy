@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-10.5 — SSH toolkit: build, explain and check SSH commands, configs and keys
+
+- **SSH Command Builder.** Pick a task (tunnel, jump host, copy files, rsync, keys…), fill in the values and get the exact command for Linux, macOS or Windows, with every flag explained and a live tunnel diagram.
+- **Paste a command to understand it.** ssh, scp, rsync, sftp, ssh-keygen and more, explained flag by flag, with risky options flagged.
+- **Config and server checks.** Lint `~/.ssh/config` and see the settings a host really gets; grade an `sshd_config`; rate algorithms.
+- **Keys and host files.** Inspect and convert keys (OpenSSH, PEM, PuTTY PPK); tidy `authorized_keys`; find and remove hosts in `known_hosts`.
+- **On your engine:** run a command on many servers at once, browse and edit files over SFTP, and test a connection step by step.
+
 ## 2026-12-10.4 — Design Studio: posters, posts, flyers and more, on your device
 
 - **Design Studio.** Make posters, flyers, Instagram posts and stories, YouTube thumbnails, invitations, certificates, business cards, menus, logos, résumés and slides. Start from 50 original templates or a blank page.

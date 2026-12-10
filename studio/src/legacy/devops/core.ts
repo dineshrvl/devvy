@@ -644,6 +644,18 @@ export const CONNECTION_CATEGORIES: ConnCategory[] = [
       { id: 'region', label: 'Region', kind: 'text', placeholder: 'us-east-1', def: 'us-east-1' },
       { id: 'endpoint', label: 'Endpoint URL', kind: 'url', placeholder: 'Empty for AWS. http://localhost:4566 for LocalStack', hint: 'Only for S3-compatible stores.' },
     ] },
+  { id: 'ssh', name: 'SSH servers', key: 'ssh_hosts', icon: 'Server', usedBy: 'SSH Multi-host Runner, SSH File Browser, SSH Connection Test',
+    about: 'Servers to reach over SSH from the desktop app or VS Code. The name is how the server is shown. Host keys are checked: a new server shows its fingerprint before it is trusted.',
+    fields: [
+      { id: 'host', label: 'Host', kind: 'text', placeholder: 'server.example.com' },
+      { id: 'port', label: 'Port', kind: 'number', def: 22 },
+      { id: 'user', label: 'User', kind: 'text', placeholder: 'deploy' },
+      { id: 'auth', label: 'Sign in with', kind: 'select', choices: ['agent', 'keyfile', 'password', 'key'], def: 'agent', hint: 'agent: ssh-agent and the keys in ~/.ssh. keyfile: a key file on this computer. key: a private key held in a {{variable}}.' },
+      { id: 'keyFile', label: 'Key file', kind: 'text', placeholder: '~/.ssh/id_ed25519', hint: 'Only with keyfile.' },
+      { id: 'password', label: 'Password', kind: 'secret', placeholder: 'Password, or {{variable}}', hint: 'Only with password.' },
+      { id: 'privateKey', label: 'Private key', kind: 'secret', placeholder: '{{SSH_PRIVATE_KEY}}', hint: 'Only with key: a variable holding the whole key.' },
+      { id: 'passphrase', label: 'Key passphrase', kind: 'secret', placeholder: 'Only if the key has one, or {{variable}}' },
+    ] },
 ];
 
 export const LLM_PROVIDERS: Record<string, { label: string; apiUrl: string; model: string; requestFormat: string; needsKey: boolean }> = {

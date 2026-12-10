@@ -11,7 +11,7 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Data](data.md) | 25 | 147 |
 | [Text](text.md) | 11 | 67 |
 | [API](api.md) | 7 | 11 |
-| [DevOps](devops.md) | 16 | 46 |
+| [DevOps](devops.md) | 23 | 98 |
 | [Sheets & Office](office.md) | 23 | 216 |
 | [Security](security.md) | 9 | 38 |
 | [Images](images.md) | 19 | 104 |
@@ -25,4 +25,4 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Workflows](workflows.md) | 1 | 2 |
 | [My Tools](my-tools.md) | 1 | 1 |
 
-203 screens, 1319 tools in total.
+210 screens, 1371 tools in total.

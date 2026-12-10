@@ -90,7 +90,7 @@ class SSHClient:
                 me.channel = Channel(SSHClient.behaviour.get("channel", {}))
                 return me.channel
         return T()
-    def open_sftp(self): return Sftp()
+    def open_sftp(self): return SSHClient.behaviour.get("sftp") or Sftp()
     def close(self): self.closed = True
 
 
@@ -264,3 +264,149 @@ def test_real_paramiko_reads_a_key_given_as_text():
     key.write_private_key(buf)
     loaded = ssh_routes._load_private_key(paramiko, buf.getvalue(), "")
     assert loaded.get_base64() == key.get_base64()
+
+
+# ---------------------------------------------------------------- expected fingerprint, SFTP browser, probe
+
+def test_new_server_must_have_the_confirmed_fingerprint(client, tmp_path):
+    good = ssh_routes.fingerprint(FakeKey())
+    assert good.startswith("SHA256:")
+    SSHClient.behaviour = {"unknown_host": True}
+    r = client.post("/api/studio/ssh/exec", json={**BASE, "command": "id", "expectFingerprint": "SHA256:somethingelse"})
+    assert r.status_code == 400 and "not the one you confirmed" in r.json()["detail"]
+    assert not (tmp_path / "ssh" / "known_hosts").exists()
+    r = client.post("/api/studio/ssh/exec", json={**BASE, "command": "id", "expectFingerprint": good.removeprefix("SHA256:")})
+    assert r.status_code == 200 and (tmp_path / "ssh" / "known_hosts").exists()
+
+
+class Attr:
+    def __init__(self, name, mode, size=0, mtime=0):
+        self.filename, self.st_mode, self.st_size, self.st_mtime = name, mode, size, mtime
+
+
+class Tree:
+    """An SFTP server's files: path -> bytes for files, None for folders."""
+    def __init__(self):
+        self.fs = {"/home/deploy": None, "/home/deploy/app": None, "/home/deploy/app/.env": b"A=1\n",
+                   "/home/deploy/notes.txt": b"hello\n", "/home/deploy/blob.bin": b"\x00\x01", "/home/deploy/empty": None}
+        self.modes = {}
+    def _abs(self, p):
+        import posixpath
+        return posixpath.normpath(p if p.startswith("/") else posixpath.join("/home/deploy", p))
+    def _attr(self, p):
+        import stat
+        p = self._abs(p)
+        if p not in self.fs:
+            raise FileNotFoundError(2, "No such file", p)
+        v = self.fs[p]
+        return Attr(p.rsplit("/", 1)[1], (stat.S_IFDIR | 0o755) if v is None else (stat.S_IFREG | self.modes.get(p, 0o644)), 0 if v is None else len(v), 1700000000)
+    def normalize(self, p): return self._abs(p)
+    def listdir_attr(self, p):
+        p = self._abs(p)
+        if self.fs.get(p, b"") is not None:
+            raise FileNotFoundError(2, "Not a folder", p)
+        return [self._attr(k) for k in self.fs if k.rsplit("/", 1)[0] == p and k != p]
+    def listdir(self, p): return [a.filename for a in self.listdir_attr(p)]
+    def stat(self, p): return self._attr(p)
+    lstat = stat
+    def readlink(self, p): return ""
+    def mkdir(self, p, mode=0o777):
+        if self._abs(p) in self.fs:
+            raise OSError(4, "Failure")
+        self.fs[self._abs(p)] = None
+    def rename(self, a, b): self.fs[self._abs(b)] = self.fs.pop(self._abs(a))
+    def remove(self, p): del self.fs[self._abs(p)]
+    def rmdir(self, p): del self.fs[self._abs(p)]
+    def chmod(self, p, mode): self.modes[self._abs(p)] = mode
+    def getfo(self, p, buf): buf.write(self.fs[self._abs(p)])
+    def putfo(self, f, p): self.fs[self._abs(p)] = f.read()
+    def close(self): pass
+
+
+def sftp(client, op, **body):
+    return client.post(f"/api/studio/ssh/sftp/{op}", json={**BASE, **body})
+
+
+def test_sftp_browse_edit_and_manage(client):
+    tree = Tree()
+    SSHClient.behaviour = {"sftp": tree}
+    j = sftp(client, "list", path="~").json()
+    assert j["cwd"] == "/home/deploy"
+    assert [e["name"] for e in j["entries"]] == ["app", "empty", "blob.bin", "notes.txt"]  # folders first
+    assert j["entries"][3] == {"name": "notes.txt", "type": "file", "size": 6, "mode": "0644", "mtime": 1700000000}
+    assert sftp(client, "read", path="notes.txt").json()["text"] == "hello\n"
+    assert sftp(client, "read", path="blob.bin").status_code == 415
+    assert sftp(client, "write", path="notes.txt", text="bye\n").json()["size"] == 4 and tree.fs["/home/deploy/notes.txt"] == b"bye\n"
+    assert sftp(client, "mkdir", path="logs").status_code == 200 and tree.fs["/home/deploy/logs"] is None
+    assert sftp(client, "rename", path="notes.txt", to="app/.env").status_code == 409
+    assert sftp(client, "rename", path="notes.txt", to="n.txt").status_code == 200 and "/home/deploy/n.txt" in tree.fs
+    assert sftp(client, "chmod", path="n.txt", mode="600").json()["mode"] == "0600"
+    assert sftp(client, "chmod", path="n.txt", mode="rwx").status_code == 400
+    assert sftp(client, "stat", path="n.txt").json()["mode"] == "0600"
+    r = sftp(client, "delete", path="app")
+    assert r.status_code == 400 and "not empty" in r.json()["detail"]
+    assert sftp(client, "delete", path="empty").status_code == 200 and "/home/deploy/empty" not in tree.fs
+    assert sftp(client, "delete", path="n.txt").status_code == 200
+    r = sftp(client, "list", path="/nope")
+    assert r.status_code == 400 and "Not found" in r.json()["detail"]
+
+
+def test_sftp_path_safety(client):
+    SSHClient.behaviour = {"sftp": Tree()}
+    for p in ("/", "~", ".", "..", "a/.."):
+        r = sftp(client, "delete", path=p)
+        assert r.status_code == 400 and "Refusing" in r.json()["detail"], p
+    assert sftp(client, "read", path="a\x00b").status_code == 400
+    assert sftp(client, "rename", path="x", to="").status_code == 400
+    big = "x" * (ssh_routes.MAX_TEXT + 1)
+    assert sftp(client, "write", path="big.txt", text=big).status_code == 413
+
+
+def test_sftp_and_probe_refused_in_public_mode(client, monkeypatch):
+    monkeypatch.setenv("DEVVY_PUBLIC", "1")
+    for op in ("list", "stat", "mkdir", "rename", "delete", "chmod", "read", "write"):
+        assert sftp(client, op, path="x").status_code == 404
+    assert client.post("/api/studio/ssh/probe", json=BASE).status_code == 404
+
+
+class BadAuthenticationType(AuthenticationException):
+    def __init__(self, msg, types_):
+        super().__init__(msg)
+        self.allowed_types = types_
+
+
+class Transport:
+    def __init__(self, sock):
+        self.remote_version, self.remote_cipher, self.remote_mac, self.host_key_type = "", "", "", ""
+        self.preferred_kex = ("curve25519-sha256",)
+    def start_client(self, timeout=None):
+        self.remote_version = "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13"
+        self.remote_cipher, self.remote_mac, self.host_key_type = "chacha20-poly1305@openssh.com", "", "ssh-ed25519"
+    def get_remote_server_key(self): return FakeKey()
+    def auth_none(self, user): raise BadAuthenticationType("no", ["publickey", "password"])
+    def close(self): pass
+
+
+def test_probe_reports_the_server_and_hints(client, monkeypatch):
+    import socket
+    fake.Transport, fake.BadAuthenticationType, fake.Message = Transport, BadAuthenticationType, object
+
+    class Sock:
+        def getpeername(self): return ("192.0.2.7", 2222)
+    monkeypatch.setattr(socket, "create_connection", lambda addr, timeout=None: Sock())
+    j = client.post("/api/studio/ssh/probe", json=BASE).json()
+    assert [s["id"] for s in j["steps"]] == ["tcp", "ssh", "hostkey", "auth"] and all(s["ok"] for s in j["steps"])
+    assert j["banner"].startswith("SSH-2.0-OpenSSH_9.6")
+    assert j["hostKey"] == {"type": "ssh-ed25519", "fingerprint": ssh_routes.fingerprint(FakeKey()), "known": "new"}
+    assert j["authMethods"] == ["publickey", "password"] and any("PasswordAuthentication no" in h for h in j["hints"])
+    assert j["login"] is None
+
+    j = client.post("/api/studio/ssh/probe", json={**BASE, "login": True, "auth": "password", "password": "pw"}).json()
+    assert j["login"]["ok"] is True
+
+    def refuse(addr, timeout=None):
+        raise ConnectionRefusedError(111, "Connection refused")
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    j = client.post("/api/studio/ssh/probe", json=BASE).json()
+    assert j["steps"][0]["ok"] is False and "Nothing listens" in j["hints"][0]
+    assert client.post("/api/studio/ssh/probe", json={**BASE, "host": "a b"}).status_code == 400

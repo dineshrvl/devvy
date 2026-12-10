@@ -168,10 +168,13 @@ const DEFS: Def[] = [
 
   // DevOps
   { id: 'devops', name: 'DevOps Studio', category: 'devops', icon: 'Container',
-    description: 'Run scripts and code, Docker, logs and streams, S3, scheduled jobs and connections.',
-    keywords: ['devops', 'ops'], tools: ['shell-executor', 'code-executor', 'docker-ui', 'kafka-topic-viewer', 'filebeat-viewer', 'vector-viewer', 's3-visualizer', 'cron-manager', 'devvy-connections'],
+    description: 'Run scripts and code, SSH, Docker, logs and streams, S3, scheduled jobs and connections.',
+    keywords: ['devops', 'ops', 'ssh'], tools: ['shell-executor', 'code-executor', 'ssh-commands', 'ssh-config', 'ssh-keys', 'ssh-host-files', 'ssh-runner', 'sftp-browser', 'ssh-diagnostics', 'docker-ui', 'kafka-topic-viewer', 'filebeat-viewer', 'vector-viewer', 's3-visualizer', 'cron-manager', 'devvy-connections'],
     sections: [
       ['run', 'Run code', ['shell-executor', 'code-executor']],
+      ['ssh', 'SSH commands', ['ssh-commands']],
+      ['ssh-files', 'SSH config & keys', ['ssh-config', 'ssh-keys', 'ssh-host-files']],
+      ['ssh-servers', 'SSH servers', ['ssh-runner', 'sftp-browser', 'ssh-diagnostics']],
       ['containers', 'Containers', ['docker-ui']],
       ['streams', 'Logs & streams', ['kafka-topic-viewer', 'filebeat-viewer', 'vector-viewer']],
       ['storage', 'Storage', ['s3-visualizer']],
