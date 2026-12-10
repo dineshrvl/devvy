@@ -1,10 +1,11 @@
 # API
 
-7 screens, 11 tools. [Back to the index](README.md)
+8 screens, 15 tools. [Back to the index](README.md)
 
 - [API Client](#api-client)
 - [gRPC Tester](#grpc-tester)
 - [HAR Viewer](#har-viewer)
+- [HTTP Timing (curl)](#http-timing-curl)
 - [Mock API](#mock-api)
 - [OpenAPI to Test Cases](#openapi-to-test-cases)
 - [Swagger Payload Builder](#swagger-payload-builder)
@@ -133,6 +134,62 @@ Input:
 | Remove all response bodies | On or off | Off |
 | Remove all request bodies | On or off | Off |
 | Also redact these names | Header, parameter or field names, separated by commas. Text. Accepts {{variables}}. |  |
+
+## HTTP Timing (curl)
+
+Time HTTP requests the way curl measures them: DNS lookup, TCP connect, TLS handshake, time to first byte, content transfer and total, over many runs, with statistics, jitter and a waterfall.
+
+Uses curl's own -w (write-out) variables (time_namelookup, time_connect, time_appconnect, time_pretransfer, time_starttransfer, time_total and more) for DNS lookup, TCP connect, TLS handshake, time to first byte, content transfer and total, and works out min, average, median, 95th percentile, max, standard deviation and jitter (mean |difference| between consecutive runs).
+
+### Time URLs
+
+Search name: `http-timing-run` · runs on the Devvy engine · press Run
+
+Runs the curl installed on this computer once per run (a new connection each time), reads its -w output, and shows statistics, a waterfall and every run.
+
+- Runs from this computer through the Devvy engine (desktop app or VS Code), never on the public website.
+- Only http and https URLs. curl is started without a shell and with -q, so a .curlrc cannot change the measurement; proxy settings in the environment apply, as they would to curl.
+- At most 5 URLs and 50 runs each, with a time limit per run.
+
+| Option | What it does | Default |
+|---|---|---|
+| URLs (one per line, up to 5 to compare) | Text. Accepts {{variables}}. | https://example.com |
+| Runs per URL | Number, from 1 to 50 | 10 |
+| Method | One of: GET, HEAD | GET |
+| Follow redirects | On or off | On |
+| HTTP version | One of: curl's default, HTTP/1.1, HTTP/2, HTTP/3 (if curl has it) | curl's default |
+| Time limit per run | Number, from 1 to 120 (s) | 30 s |
+
+### Build the curl command
+
+Search name: `curl-timing-command` · runs on the device · updates as you type
+
+Writes the command to run in a terminal; paste what it prints into "Paste curl output".
+
+- On Windows use curl.exe: in Windows PowerShell 5.1, curl is another name for Invoke-WebRequest.
+- The %{json} format needs curl 7.70 or later; the line format works with older curl.
+
+| Option | What it does | Default |
+|---|---|---|
+| URLs (one per line, up to 5 to compare) | Text. Accepts {{variables}}. | https://example.com |
+| Runs per URL | Number, from 1 to 50 | 10 |
+| Shell | One of: Linux / macOS (bash, zsh), Windows (PowerShell, curl.exe) | Linux / macOS (bash, zsh) |
+| Output format | One of: name=value lines (any curl), %{json} (curl 7.70+) | name=value lines (any curl) |
+| Method | One of: GET, HEAD | GET |
+| Follow redirects | On or off | On |
+| HTTP version | One of: curl's default, HTTP/1.1, HTTP/2, HTTP/3 (if curl has it) | curl's default |
+
+### Paste curl output
+
+Search name: `curl-timing-parser` · runs on the device · updates as you type
+
+Reads curl -w output (from "Build the curl command", %{json}, or a curl-format.txt with labels) and shows min, average, median, 95th percentile, max, standard deviation and jitter (mean |difference| between consecutive runs) for each URL.
+
+- A new run starts where a variable name comes again. Failed runs (HTTP code 000) are listed but left out of the statistics.
+
+Input:
+
+- curl -w output: text. Type, paste, drop a file or open one.
 
 ## Mock API
 

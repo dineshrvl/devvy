@@ -1,6 +1,6 @@
 # Utilities
 
-15 screens, 101 tools. [Back to the index](README.md)
+16 screens, 103 tools. [Back to the index](README.md)
 
 - [Body and Fitness](#body-and-fitness)
 - [Clocks and Timers](#clocks-and-timers)
@@ -8,6 +8,7 @@
 - [Dates and Time](#dates-and-time)
 - [Everyday Money](#everyday-money)
 - [GPA and CGPA](#gpa-and-cgpa)
+- [Internet Speed Test](#internet-speed-test)
 - [Loans and Interest](#loans-and-interest)
 - [Maths](#maths)
 - [Percentages and Ratios](#percentages-and-ratios)
@@ -953,6 +954,22 @@ out: 81.70%
 | Rule | One of: CBSE (class 10, CCE grading): CGPA × 9.5, VTU: (CGPA − 0.75) × 10, CGPA × 10 (Anna University and others), 10-point CGPA to 4.0 GPA: CGPA ÷ 10 × 4 (rough), My own: (CGPA − offset) × multiplier | CBSE (class 10, CCE grading): CGPA × 9.5 |
 | Multiplier | Number | 10 |
 | Offset | Number | 0 |
+
+## Internet Speed Test
+
+Download and upload speed, latency, jitter and latency under load (bufferbloat) from this device, against a test server you choose.
+
+Measures your connection from this device: latency at idle, then download and upload with several parallel streams, and latency while each runs. The speed is the 90th percentile of one-second windows after a warm-up is discarded, as common speed tests report it.
+
+1. Pick a test server (Cloudflare's public endpoints by default, or your own) and press Start.
+2. Watch the gauge and the graph. The result can be copied as text or saved as a picture, and stays in this browser's history (CSV export).
+
+- The test goes straight from this device to the server shown on the screen. Devvy's servers never take part, and results stay in this browser.
+- A test moves a lot of data (hundreds of MB on a fast line): mind metered or mobile data.
+- "Failed requests" counts small requests that failed or timed out: a rough sign of loss, not a packet-loss measurement.
+- Inside the Devvy VS Code extension only the default server can be reached; the Devvy Net Perf extension tests any server.
+
+Also found by searching for: Bufferbloat test (`bufferbloat-test`).
 
 ## Loans and Interest
 

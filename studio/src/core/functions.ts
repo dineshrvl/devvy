@@ -125,6 +125,8 @@ const ONLY: Record<string, FunctionId[]> = {
   'network-test-results': ['network', 'devops', 'qa'],
   'network-simulators': ['network', 'devops', 'qa'],
   'network-diagnostics': ['network', 'devops'],
+  'speed-test': ['network', 'devops', 'everyday'],
+  'http-timing': ['network', 'backend', 'devops', 'qa'],
   'text-encryption': ['security', 'writing'],
   'background-images': ['design'],
   'pixel-art-editor': ['design'],
