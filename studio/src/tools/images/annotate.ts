@@ -68,27 +68,15 @@ const HELP: Record<string, HelpDoc> = {
       'To write on top of the picture instead, use the Crop, Redact, Text and Watermark screen.',
     ],
   },
-  'remove-metadata': {
-    summary: 'Remove the hidden information stored inside an image before you share it: GPS location, date and time, camera and phone model, editing software, comments and embedded captions.',
-    steps: ['Add an image.', 'Open the What was removed tab to see what the file contained.', 'Download the clean image. The original file on disk is not changed.'],
-    notes: [
-      'EXIF is the block a camera or phone writes (settings, date, location). XMP and IPTC hold captions, credits and editing history.',
-      'JPEG, PNG and WebP files are cleaned by cutting the metadata out of the file. The picture data is not touched, so there is no quality loss and the Quality setting is ignored.',
-      'A JPEG that stores its rotation in EXIF (common for phone photos taken upright) is re-encoded so it still appears the right way up. This costs a little quality; raise Quality to limit it.',
-      'Other formats (GIF, AVIF, BMP, TIFF, HEIC) are redrawn and saved as PNG, which drops all metadata. An animated file keeps only its first frame.',
-      'The colour profile (ICC) is kept when the file is cleaned without re-encoding, because removing it would change how the colours look.',
-      'Only data stored inside the file is removed. Anything visible in the picture, and the file name, are not changed.',
-    ],
-  },
 };
 // Every mode here opens its input through bitmapOf (or a backend encoder), which sends a file the browser cannot
 // decode (TIFF, HEIC) to the backend when it is running. The flag makes the help panel and status bar say so.
 const withHelp = (modes: Mode[]): Mode[] => modes.map((m) => ({ ...m, help: HELP[m.id], usesBackendWhenAvailable: true }));
 
 export default defineTool({
-  id: 'image-annotator', name: 'Caption and Metadata', category: 'images', icon: 'Type',
-  description: 'Add a caption bar above or below an image, and strip EXIF, GPS and other metadata. Text, watermarks, memes and redaction are on the Crop, Redact, Text and Watermark screen.',
-  keywords: ['caption', 'exif', 'metadata', 'gps'],
+  id: 'image-annotator', name: 'Image Caption', category: 'images', icon: 'Type',
+  description: 'Add a caption bar above or below an image. Text, watermarks, memes and redaction are on the Crop, Redact, Text and Watermark screen; removing EXIF, GPS and other metadata is in Photo Metadata.',
+  keywords: ['caption', 'subtitle', 'label'],
   help: TOOL_HELP,
   modes: withHelp([
     { id: 'add-caption', name: 'Add caption', description: 'Add a caption bar above or below the image. The picture itself is not covered.', keywords: ['subtitle', 'label', 'title bar'], inputs: fileInput,
@@ -112,23 +100,6 @@ export default defineTool({
         c.drawImage(bmp, 0, top ? bar : 0);
         if (bar) drawLines(c, lines, o.align === 'left' ? pad : o.align === 'right' ? W - pad : W / 2, (top ? 0 : bmp.height) + pad, s);
         return imageOut(canvas, f, o, '-caption');
-      } },
-    { id: 'remove-metadata', name: 'Remove metadata', description: 'Strip EXIF, GPS location, camera details, comments and XMP from an image. JPEG, PNG and WebP are cleaned without re-encoding the picture, so there is no quality loss.',
-      keywords: ['exif', 'gps', 'privacy', 'strip', 'location'], inputs: fileInput,
-      options: [{ ...quality, default: 95, help: 'Only used when the image has to be re-encoded (formats other than JPEG, PNG and WebP, or a JPEG with stored rotation).' }],
-      run: async (ctx): Promise<Output> => {
-        const f = oneFile(ctx), r = await stripMeta(f, (Number(ctx.opt.quality) || 95) / 100);
-        const counts = new Map<string, number>();
-        r.removed.forEach((x) => counts.set(x, (counts.get(x) ?? 0) + 1));
-        return { kind: 'multi', parts: [
-          { title: 'Clean image', output: { kind: 'image', blob: r.blob, filename: rename(f.name, '-clean', r.ext) } },
-          { title: 'What was removed', output: { kind: 'kv', rows: [
-            { label: 'Removed', value: counts.size ? [...counts].map(([k, n]) => (n > 1 ? `${k} x${n}` : k)).join(', ') : 'Nothing: this file had no metadata blocks' },
-            { label: 'Method', value: r.how },
-            { label: 'Size', value: `${formatBytes(f.size)} to ${formatBytes(r.blob.size)}` },
-            ...(r.how.includes('cut out') ? [{ label: 'Kept', value: 'Colour profile (ICC), which affects how colours look' }] : []),
-          ] } },
-        ] };
       } },
   ]),
 });

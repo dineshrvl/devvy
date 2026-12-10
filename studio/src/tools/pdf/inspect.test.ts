@@ -89,7 +89,8 @@ describe('pdf internals', () => {
 describe('inspect modes', () => {
   it('shows properties and writes edits', async () => {
     const f = { file: [asFile(await makePdf(2, { title: 'Quarterly' }), 'q.pdf')] };
-    const info: any = await run(tool, 'pdf-inspector', f);
+    const out: any = await run(tool, 'pdf-inspector', f);
+    const info = out.kind === 'multi' ? out.parts[0].output : out;
     const get = (l: string) => info.rows.find((r: any) => r.label === l).value;
     expect([get('Pages'), get('Title'), get('Author'), get('Password protected')]).toEqual(['2', 'Quarterly', 'Ada', 'No']);
     expect(get('First page size')).toMatch(/^74\.1 × 105\.8 mm/);
@@ -98,9 +99,9 @@ describe('inspect modes', () => {
     expect([doc.getTitle(), doc.getAuthor()]).toEqual(['Annual', 'Ada']);
   });
   it('counts pages across files', async () => {
-    const one: any = await run(tool, 'pdf-page-counter', { files: [asFile(await makePdf(4))] });
+    const one: any = await run(tool, 'pdf-page-counter', { file: [asFile(await makePdf(4))] });
     expect(one.rows[0].value).toBe('4');
-    const many: any = await run(tool, 'pdf-page-counter', { files: [asFile(await makePdf(4), 'a.pdf'), asFile(await makePdf(3), 'b.pdf')] });
+    const many: any = await run(tool, 'pdf-page-counter', { file: [asFile(await makePdf(4), 'a.pdf'), asFile(await makePdf(3), 'b.pdf')] });
     expect(part(many, 'Total').rows[0].value).toBe('7');
     expect(part(many, 'Per file').rows.map((r: any) => r[1])).toEqual([4, 3]);
   });

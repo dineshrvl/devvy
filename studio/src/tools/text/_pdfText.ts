@@ -1,36 +1,5 @@
-import { defineTool } from '~/core/types';
+import type { Mode } from '~/core/types';
 import { fmt, oneFile, rename } from '~/tools/_shared/files';
-
-export const CHARSETS: Record<string, string> = {
-  standard: ' .:-=+*#%@',
-  detailed: ' .\'`^",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$',
-  blocks: ' ░▒▓█',
-  simple: ' .oO@',
-  binary: ' 01',
-};
-
-/**
- * ASCII art from RGBA pixels. Each output character stands for one pixel of the (already resized) image.
- * The ramp runs from the lightest character to the darkest; `invert` swaps it for dark backgrounds.
- */
-export function pixelsToAscii(data: Uint8ClampedArray | number[], width: number, height: number, ramp: string, invert = false): string {
-  const chars = Array.from(ramp.length >= 2 ? ramp : CHARSETS.standard);
-  if (invert) chars.reverse();
-  const last = chars.length - 1;
-  const rows: string[] = [];
-  for (let y = 0; y < height; y++) {
-    let row = '';
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      const alpha = data[i + 3] / 255;
-      // Transparent pixels count as white paper.
-      const lum = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) * alpha + 255 * (1 - alpha);
-      row += chars[Math.round((1 - lum / 255) * last)];
-    }
-    rows.push(row.replace(/\s+$/, ''));
-  }
-  return rows.join('\n');
-}
 
 /** Parse "1-3, 5, 8-" into page numbers within 1..total. */
 export function parsePages(spec: string, total: number): number[] {
@@ -89,11 +58,8 @@ export function compactPages(pages: number[]): string {
   return out.join(', ');
 }
 
-export default defineTool({
-  id: 'text-from-files', name: 'Text from Files', category: 'text', icon: 'ScanText',
-  description: 'Pull the text out of a PDF, including scanned pages through OCR, or turn a picture into ASCII art.',
-  modes: [
-    { id: 'pdf-to-text', name: 'PDF to text', keywords: ['extract text', 'copy text from pdf', 'ocr', 'scanned pdf'], live: false, usesBackendWhenAvailable: true,
+/** PDF to text, a mode of PDF Convert (it was the Text from Files screen, `text-from-files`). */
+export const pdfToTextMode: Mode = { id: 'pdf-to-text', name: 'PDF to text', keywords: ['extract text', 'copy text from pdf', 'ocr', 'scanned pdf'], live: false, usesBackendWhenAvailable: true,
       inputs: [{ id: 'file', kind: 'file', accept: 'application/pdf,.pdf', hint: 'The PDF is read on this device. Only scanned pages are sent to the Devvy backend on this computer for text recognition.' }],
       description: 'Reads the text stored in the PDF on this device. Pages with no text layer (scans, photos) are drawn and read with Tesseract OCR on the Devvy backend, and marked as such.',
       help: {
@@ -221,50 +187,4 @@ export default defineTool({
             { title: 'Pages', output: { kind: 'table', columns: ['Page', 'Read from', 'Characters'], rows, filename: rename(file.name, '-pages', 'csv') } },
           ] };
         } finally { try { await task.destroy(); } catch { /* already closed */ } }
-      } },
-    { id: 'image-to-ascii', name: 'Image to ASCII art', keywords: ['ascii art', 'text art', 'picture to text'],
-      inputs: [{ id: 'file', kind: 'file', accept: 'image/*' }],
-      help: {
-        summary: 'Redraws a picture using text characters, where dense characters such as @ stand for dark areas and spaces for light ones. This is called ASCII art. Use it for a README banner, a code comment or a terminal greeting.',
-        steps: [
-          'Drop or choose a picture.',
-          'Set the width in characters. More characters give more detail and a wider block of text.',
-          'If the text will be shown light on dark, as in most terminals, turn on "For a dark background".',
-          'Copy the result and paste it somewhere that uses a fixed-width font.',
-        ],
-        notes: [
-          'The result only looks right in a fixed-width (monospace) font with normal line spacing. In an ordinary font the picture is distorted.',
-          'Colour is not kept. Each character is chosen from the brightness of its part of the picture, and transparent areas count as white.',
-          'Pictures with strong contrast and a simple subject work best. Raise Contrast for flat or dull pictures.',
-          'If the result looks stretched or squashed, change "Character shape".',
-          'Block shading uses characters outside basic ASCII, which some fonts and old terminals cannot show.',
-        ] },
-      options: [
-        { id: 'width', label: 'Width', kind: 'range', default: 100, min: 20, max: 300, step: 2, unit: ' chars' },
-        { id: 'charset', label: 'Characters', kind: 'select', default: 'standard', help: 'The set of characters used as shades, from light to dark. More shades give smoother tones.', choices: [
-          { value: 'standard', label: 'Standard (10 shades)' }, { value: 'detailed', label: 'Detailed (70 shades)' }, { value: 'simple', label: 'Simple (5 shades)' },
-          { value: 'blocks', label: 'Block shading' }, { value: 'binary', label: 'Zeros and ones' }, { value: 'custom', label: 'My own' }] },
-        { id: 'custom', label: 'My characters, lightest first', kind: 'text', default: ' .:oO8@', showIf: (o) => o.charset === 'custom' },
-        { id: 'invert', label: 'For a dark background', kind: 'toggle', help: 'Uses dense characters for the bright parts of the picture.' },
-        { id: 'contrast', label: 'Contrast', kind: 'range', default: 0, min: -50, max: 100, unit: '%' },
-        { id: 'ratio', label: 'Character shape', kind: 'range', default: 0.5, min: 0.3, max: 1, step: 0.05, help: 'Width of one character divided by its height. 0.5 suits most fixed-width fonts.' },
-      ],
-      run: async (ctx) => {
-        const file = oneFile(ctx);
-        const { loadBitmap, makeCanvas } = await import('~/tools/_shared/image');
-        const bmp = await loadBitmap(file);
-        const width = Math.max(4, Math.min(600, Number(ctx.opt.width) || 100));
-        const height = Math.max(1, Math.round((bmp.height / bmp.width) * width * (Number(ctx.opt.ratio) || 0.5)));
-        const { canvas, ctx: g } = makeCanvas(width, height);
-        g.fillStyle = '#fff'; g.fillRect(0, 0, width, height);
-        const c = Number(ctx.opt.contrast) || 0;
-        if (c) g.filter = `contrast(${100 + c}%)`;
-        g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-        bmp.close?.();
-        const ramp = ctx.opt.charset === 'custom' ? String(ctx.opt.custom ?? '') : CHARSETS[ctx.opt.charset] ?? CHARSETS.standard;
-        if (ctx.opt.charset === 'custom' && Array.from(ramp).length < 2) throw new Error('Enter at least two characters, from lightest to darkest.');
-        const art = pixelsToAscii(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, ramp, !!ctx.opt.invert);
-        return { kind: 'code', value: art, filename: rename(file.name, '-ascii', 'txt') };
-      } },
-  ],
-});
+      } };

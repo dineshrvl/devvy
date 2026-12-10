@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Tool } from '~/core/types';
 import { rotateJpegLossless, stripJpeg, turnOrientation } from './_codecs';
-import transform, { DEVICE_ONLY_MODES, rotateLoss } from './transform';
+import transform, { rotateLoss } from './transform';
 
 const modules = import.meta.glob<{ default: Tool }>(['./*.ts', '!./*.test.ts', '!./_*'], { eager: true });
 const tools = Object.values(modules).map((m) => m.default).filter(Boolean);
@@ -9,14 +9,13 @@ const tools = Object.values(modules).map((m) => m.default).filter(Boolean);
 describe('backend disclosure', () => {
   it('flags every mode that can send its input to the backend', () => {
     // Every image mode decodes through bitmapOf (TIFF and HEIC go to the backend) except the byte-only readers.
-    for (const t of tools) for (const m of t.modes ?? []) expect(!!m.usesBackendWhenAvailable, m.id).toBe(!DEVICE_ONLY_MODES.includes(m.id));
-    expect(DEVICE_ONLY_MODES).toEqual(['image-metadata']);
+    for (const t of tools) for (const m of t.modes ?? []) expect(!!m.usesBackendWhenAvailable, m.id).toBe(true);
   });
   it('flags every custom screen that opens image files, and only those', () => {
     const flagged = tools.filter((t) => t.view && t.usesBackendWhenAvailable).map((t) => t.id).sort();
     expect(flagged).toEqual(['background-remover', 'image-batch', 'image-compare-view', 'image-compressor', 'image-markup', 'photo-editor-view', 'screenshot-beautifier']);
-    // The pixel art editor and the webcam screen never read a file through the decoder; the passport photo maker opens JPEG and PNG in the browser only.
-    expect(tools.filter((t) => t.view && !t.usesBackendWhenAvailable).map((t) => t.id).sort()).toEqual(['passport-photo', 'pixel-art-editor', 'webcam-camera']);
+    // The pixel art editor never reads a file through the decoder; the passport photo maker opens JPEG and PNG in the browser only.
+    expect(tools.filter((t) => t.view && !t.usesBackendWhenAvailable).map((t) => t.id).sort()).toEqual(['passport-photo', 'pixel-art-editor']);
   });
 });
 

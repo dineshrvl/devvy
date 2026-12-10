@@ -1,4 +1,4 @@
-/** The tree with its search bar and view options. Used by JSON Tree View and JSON Path Finder. */
+/** The tree with its search bar and view options. Used by JSON Path. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton, PaneHead, Select, Switch, TextInput, cn } from '@/kit';
 import type { JsonClient } from './client';

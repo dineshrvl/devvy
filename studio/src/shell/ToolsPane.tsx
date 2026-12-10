@@ -9,7 +9,7 @@
  * tools, then Category ▸ Tool). The choice is remembered; search covers every tool.
  */
 import { useMemo, useState } from 'react';
-import { findEntry, isListed, listedTools, searchEntries, type Entry } from '~/core/registry';
+import { findEntry, isListed, listedTools, screenAliases, searchEntries, type Entry } from '~/core/registry';
 import type { Tool } from '~/core/types';
 import {
   INDUSTRIES, TEAMS, audienceDef, engineeringGroupsOf, groupName, inAudience, industriesOf, pinnedOf, teamsOf,
@@ -93,7 +93,7 @@ function GroupBySwitch() {
   );
 }
 
-const entries = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0));
+const entries = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + screenAliases(t).length);
 
 /**
  * A folder of the list: its header and, when open, its rows. A category folder (`hue`) is drawn exactly
@@ -120,7 +120,7 @@ function Folder({ k, name, icon, hue, n, depth = 0, children }: { k: string; nam
   );
 }
 
-const rows = (list: Tool[], via?: string) => list.map((t) => <EntryRow key={t.id} slug={t.id} name={t.name} tool={t} count={(t.modes?.length ?? 0) + (t.aliases?.length ?? 0)} via={via} />);
+const rows = (list: Tool[], via?: string) => list.map((t) => <EntryRow key={t.id} slug={t.id} name={t.name} tool={t} count={(t.modes?.length ?? 0) + screenAliases(t).length} via={via} />);
 
 /** "Studio › Section" for a slug: where it lives in the list (core/nav.ts). */
 export function crumbText(slug: string): string | undefined {

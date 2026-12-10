@@ -341,16 +341,4 @@ describe('JSON screens with the sample document', () => {
     expect(h.textContent).toContain('$.orders[0].customer.name'); expect(h.textContent).toContain('$.orders[2].customer.name');
     expect(h.querySelectorAll('[role=treeitem]').length).toBeGreaterThan(3);
   });
-  it('Tree View draws rows, expands to the chosen level and shows a picked node', async () => {
-    const h = await mountView(() => import('./_views/JSONTreeView'), 't1');
-    const rows = () => [...h.querySelectorAll('[role=treeitem]')];
-    expect(rows().length).toBeGreaterThan(4);
-    expect(h.textContent).toContain('[ 5 items ]'); expect(h.textContent).toContain('"Northwind"');
-    expect(h.textContent).toMatch(/nodes · depth 5/);
-    const orders = rows().find((r) => r.textContent?.startsWith('orders'))!;
-    await act(async () => { (orders as HTMLElement).click(); }); await settle(300);
-    expect(h.textContent).toContain('$.orders'); expect(h.textContent).toContain('/orders'); expect(h.textContent).toContain('data.orders');
-    await click('Collapse all');
-    expect(rows().length).toBeLessThanOrEqual(4);
-  });
 });

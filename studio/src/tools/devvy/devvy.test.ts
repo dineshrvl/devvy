@@ -15,15 +15,17 @@ describe('devvy v1 screens', () => {
   it('registers every carried-over screen once', () => {
     const ids = screens.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect([...ids].sort()).toEqual(LEGACY_SCREENS.map((s) => s.id).sort());
+    // JSON Path Extract became the second mode of JSON Path; its saved id still maps to that mode.
+    expect([...ids].sort()).toEqual(LEGACY_SCREENS.map((s) => s.id).filter((id) => id !== 'json-path-extract').sort());
   });
 
   it.each(screens.map((s) => [s.id, s] as const))('%s resolves from the registry with a view', (id, screen) => {
     const entry = findEntry(id);
     expect(entry, `${id} is not in the registry`).toBeDefined();
     expect(entry!.tool).toBe(screen);
-    expect(typeof entry!.tool.view).toBe('function');
-    expect(entry!.tool.modes).toBeUndefined();
+    // A screen is either one view, or modes that open with a view of their own (Data Generator also has a plain mock JSON mode).
+    if (entry!.tool.modes) expect(typeof entry!.tool.modes[0].view).toBe('function');
+    else expect(typeof entry!.tool.view).toBe('function');
     expect(CATEGORIES.some((c) => c.id === entry!.tool.category)).toBe(true);
     expect(entry!.tool.description.length).toBeGreaterThan(20);
     expect(entry!.tool.keywords?.length).toBeGreaterThan(0);
@@ -40,7 +42,7 @@ describe('devvy v1 screens', () => {
     expect(cat('sheet-vue')).toBe('office');
     for (const id of ['rest-api-tester', 'grpc-tester', 'openapi-to-tests', 'swagger-payload-builder', 'ui-recorder']) expect(cat(id)).toBe('api');
     for (const id of ['docker-ui', 'kafka-topic-viewer', 'filebeat-viewer', 's3-visualizer', 'cron-manager', 'shell-executor', 'code-executor', 'vector-viewer']) expect(cat(id)).toBe('devops');
-    for (const id of ['smart-json-diff', 'json-compare', 'json-filter', 'json-aggregator', 'json-path-finder', 'json-path-extract', 'json-tree-view', 'data-generator', 'data-compare', 'code-compare']) expect(cat(id)).toBe('data');
+    for (const id of ['smart-json-diff', 'json-compare', 'json-filter', 'json-aggregator', 'json-path-finder', 'json-path-extract', 'data-generator', 'data-compare', 'code-compare']) expect(cat(id)).toBe('data');
     expect(cat('markdown-visualizer')).toBe('text');
     expect(cat('ssl-cert-generator')).toBe('security');
     expect(cat('repayment-calculator')).toBe('utilities');
@@ -86,6 +88,6 @@ describe('devvy v1 screens', () => {
     expect(savableLegacyId('devvy-connections')).toBeUndefined();
     expect(findEntry('ai-assistant')?.tool.id).toBe('devvy-connections');
     expect(savableLegacyId('json')).toBeUndefined();
-    for (const s of LEGACY_SCREENS) expect(findEntry(screenForSavedTool(s.legacyId)!)?.tool.id).toBe(s.id);
+    for (const s of LEGACY_SCREENS) { const e = findEntry(screenForSavedTool(s.legacyId)!); expect(e?.mode?.id === s.id || e?.tool.id === s.id, s.id).toBe(true); }
   });
 });

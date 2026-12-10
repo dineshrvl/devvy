@@ -213,6 +213,8 @@ export default [
     description: 'Endpoints and credentials used by the DevOps, data and AI screens: LLM provider, Git repositories, Kafka, Filebeat, Vector, data sources, code execution hosts and S3 profiles. Tokens and passwords stay in memory unless you opt in or reference a secret variable; export and import leave secrets out.',
     keywords: ['connections', 'environment', 'settings', 'config', 'endpoint', 'token', 'llm', 'git', 'kafka', 'filebeat', 'vector', 'data source', 'execution host', 's3 profile', 'credentials', 'api key'],
     view: () => import('./_views/Connections'),
+    // A Settings page (shell/Settings.tsx, Service connections); the id still opens it as a tab.
+    unlisted: true,
     // The AI Assistant screen only showed whether an LLM provider was set here; it was removed in the tool audit.
     aliases: [{ id: 'ai-assistant', name: 'AI Assistant', keywords: ['ai', 'llm', 'provider', 'chat', 'assistant'] }],
     help: {

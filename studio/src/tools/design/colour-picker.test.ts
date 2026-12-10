@@ -61,6 +61,9 @@ describe('colour picker', () => {
   it('explains a missing eyedropper and registers its aliases', () => {
     expect(eyeDropperProblem({})).toMatch(/Chrome, Edge and Opera/); expect(eyeDropperProblem({ EyeDropper: class {} })).toBe('');
     expect(picker.aliases!.map((a) => a.id)).toEqual(['color-picker', 'eyedropper', 'oklch-picker']);
-    expect(typeof picker.view).toBe('function');
+    // The picker is the first mode, a view of its own; Shades and tokens and the contrast checker follow it.
+    expect(picker.modes![0].id).toBe('pick-colour');
+    expect(typeof picker.modes![0].view).toBe('function');
+    expect(picker.aliases!.every((a) => a.mode === 'pick-colour')).toBe(true);
   });
 });

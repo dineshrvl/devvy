@@ -242,10 +242,10 @@ export async function runTool(req: ToolRequest, outDir: string, timeoutMs = 120_
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const v = validate(mode, req);
+    const v = validate(mode, found.rename ? { ...req, options: found.rename(req.options ?? {}) } : req);
     if (opts.noFiles && Object.keys(v.files).length) throw new Refused(`${mode.name} takes files, which cannot be given here.`);
     const files = await readFiles(v.files);
-    const r = await runMode(mode, { input: v.input, opt: { ...withDefaults(mode), ...v.opt }, files }, [], api, ctl.signal);
+    const r = await runMode(mode, { input: v.input, opt: { ...withDefaults(mode), ...found.opt, ...v.opt }, files }, [], api, ctl.signal);
     if (ctl.signal.aborted) return { ok: false, error: `${mode.name} took longer than ${Math.round(timeoutMs / 1000)} s and was stopped.` };
     if (r.error) return { ok: false, error: r.error, tool: tool.id, mode: mode.id };
     if (!r.output) return { ok: false, idle: true, error: r.idle || 'Nothing to do: give the tool some input.', tool: tool.id, mode: mode.id };

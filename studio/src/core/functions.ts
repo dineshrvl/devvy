@@ -66,17 +66,17 @@ const KEYWORDS: [RegExp, FunctionId][] = [
 /** Functions added to a screen on top of its category's. */
 const EXTRA: Record<string, FunctionId[]> = {
   // data
-  'csv-grid': ['office'], 'data-compare': ['qa', 'backend'], 'data-generator': ['qa', 'backend'], 'json-compare': ['qa'], 'smart-json-diff': ['qa'],
+  'csv-grid': ['office'], 'data-compare': ['qa', 'backend'], 'data-generator': ['qa', 'backend', 'data'], 'json-compare': ['qa'], 'smart-json-diff': ['qa'],
   'yaml-xml': ['devops'], 'data-statistics': ['business'], 'csv-tools': ['office'], 'database-studio': ['backend', 'devops'],
   // developer
   cheatsheets: ['devops'], 'diff-tool': ['qa'], encoders: ['security'], 'git-helpers': ['devops'],
-  'id-generators': ['qa'], 'mock-data': ['data'], 'regex-studio': ['qa', 'data'], 'semver-tools': ['devops'], 'timestamp-tools': ['data', 'devops'],
+  'id-generators': ['qa'], 'regex-studio': ['qa', 'data'], 'semver-tools': ['devops'], 'timestamp-tools': ['data', 'devops'],
   // api
   'ui-recorder': ['frontend'],
   // devops
   'code-executor': ['backend'], 'devvy-connections': ['backend', 'data'], 'docker-ui': ['backend'], 'kafka-topic-viewer': ['backend', 'data'], 's3-visualizer': ['data'],
   // files
-  'zip-tools': ['devops'], 'file-encryption': ['security'], 'batch-file-tools': ['design'], 'file-comparison': ['qa'], 'file-inspection': ['security'], 'folder-analysis': ['devops'],
+  'zip-tools': ['devops'], 'file-encryption': ['security'], 'batch-file-tools': ['design'], 'file-inspection': ['security', 'qa'], 'folder-analysis': ['devops'],
   // images
   'image-annotator': ['writing'], 'background-keyer': ['office'], 'image-markup': ['writing'], 'screenshot-beautifier': ['writing', 'frontend'],
   'image-compressor': ['frontend'], 'image-converter': ['frontend'], 'device-mockups': ['frontend'], 'image-compare-view': ['qa'],
@@ -94,12 +94,11 @@ const EXTRA: Record<string, FunctionId[]> = {
   'photo-metadata': ['design'], 'ssl-cert-generator': ['devops'],
   // text
   'clean-replace': ['data'], 'text-extractors': ['data'], 'latex-studio': ['office'], 'line-tools': ['data', 'backend'],
-  'lorem-ipsum': ['frontend', 'design'], 'markdown-studio': ['office'], 'markdown-visualizer': ['frontend'], 'mermaid-studio': ['backend'],
-  'text-from-files': ['office'],
+  'lorem-ipsum': ['frontend', 'design'], 'markdown-visualizer': ['frontend', 'office'], 'mermaid-studio': ['backend'],
   // utilities
   'currency-tools': ['business'], 'everyday-money': ['business'], 'loans-interest': ['business'], 'percent-ratio': ['business', 'data'],
   'maths-tools': ['data'], 'dates-time': ['business'], codes: ['business'], 'repayment-calculator': ['business'], calculator: ['data'],
-  'sound-generator': ['design'],
+  'sound-generators': ['design'],
   // business
   'business-documents': ['office', 'writing'], 'marketing-calculators': ['writing'],
 };
@@ -113,7 +112,7 @@ const ONLY: Record<string, FunctionId[]> = {
   'css-units': ['frontend'],
   'web-code': ['frontend'],
   'code-playground': ['frontend'],
-  'colour-tools': ['frontend', 'design'],
+  'colour-picker': ['frontend', 'design'],
   'image-generators': ['frontend', 'design'],
   'key-events': ['frontend', 'qa'],
   'cron-studio': ['backend', 'devops'],
@@ -128,7 +127,6 @@ const ONLY: Record<string, FunctionId[]> = {
   'text-encryption': ['security', 'writing'],
   'background-images': ['design'],
   'pixel-art-editor': ['design'],
-  'webcam-camera': ['design'],
   'url-tools': ['frontend', 'backend'],
   'tool-builder': ['backend', 'frontend'],
 };

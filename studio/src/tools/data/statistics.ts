@@ -1,4 +1,5 @@
-import { defineTool, Idle, type Output } from '~/core/types';
+import { withMerged } from '~/tools/_shared/fold';
+import { defineTool, Idle, type Output, type Mode } from '~/core/types';
 import { fmt } from '~/tools/_shared/files';
 
 const SAMPLE = '12, 15, 11, 18, 22, 15, 19, 25, 15, 30, 14, 17';
@@ -167,11 +168,7 @@ function numbers(input: string, thousands = false): number[] {
 }
 const skippedRow = (input: string, thousands = false) => { const { skipped } = parseNumbers(input, thousands); return skipped.length ? [{ label: 'Skipped (not numbers)', value: skipped.slice(0, 20).join(', ') }] : []; };
 
-export default defineTool({
-  id: 'data-statistics', name: 'Statistics', category: 'data', icon: 'Sigma',
-  description: 'Mean, median, spread, confidence interval, percentiles, z-scores and a frequency table for a list of numbers.',
-  keywords: ['average', 'descriptive statistics', 'variance', 'quartile'],
-  modes: [
+const ALL_MODES: Mode[] = [
     { id: 'statistics-calculator', name: 'Summary statistics', inputs: src,
       help: {
         summary: 'Describes a list of numbers: the average, the middle value, how spread out the values are and which ones are unusually far from the rest. Use it for test scores, measurements, prices or any column of figures.',
@@ -287,5 +284,14 @@ export default defineTool({
           { title: 'Common percentiles', output: { kind: 'table', columns: ['Percentile', 'Value'], filename: 'percentiles.csv', rows: [1, 5, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 95, 99].map((q) => [`${q}th`, at(q)]) } },
         ] };
       } },
-  ],
+];
+
+const MERGED = withMerged(ALL_MODES, {"id": "show", "label": "Show", "help": "Full summary covers everything at once. The other two focus on one measure with its working and extra settings."}, [{"id": "statistics-calculator", "key": "summary", "label": "Full summary"}, {"id": "standard-deviation", "key": "sd", "label": "Standard deviation, step by step", "name": "Standard deviation calculator"}, {"id": "percentile-calculator", "key": "pct", "label": "Percentiles and percentile rank", "name": "Percentile calculator"}], { name: "Statistics" });
+
+export default defineTool({
+  id: 'data-statistics', name: 'Statistics', category: 'data', icon: 'Sigma',
+  description: 'Mean, median, spread, confidence interval, percentiles, z-scores and a frequency table for a list of numbers.',
+  keywords: ['average', 'descriptive statistics', 'variance', 'quartile'],
+  aliases: [...MERGED.aliases],
+  modes: MERGED.modes,
 });

@@ -1,7 +1,8 @@
-import { defineTool } from '~/core/types';
+import { Idle, type Mode } from '~/core/types';
 
-export default defineTool({
-  id: 'file-comparison', name: 'File Compare', category: 'files', icon: 'FileDiff',
+/** Compare two files: a mode of File Inspector (it was the File Compare screen, `file-comparison`). */
+export const compareMode: Mode = {
+  id: 'file-compare', name: 'Compare two files', live: true,
   description: 'Check whether two files are identical, see where they first differ, and view a text diff.',
   keywords: ['diff', 'identical', 'checksum', 'binary compare'],
   view: () => import('./_CompareView'),
@@ -21,5 +22,5 @@ export default defineTool({
       'Files of any size work. They are read in pieces on this device and never loaded whole.',
       'Copy report puts the verdict, sizes and checksums on the clipboard as text.',
     ] },
-  aliases: [{ id: 'file-compare', name: 'Compare two files', keywords: ['same file', 'binary diff', 'text diff', 'sha256'] }],
-});
+  run: () => { throw new Idle('Compare two files works on its own screen and cannot run as a step.'); },
+};

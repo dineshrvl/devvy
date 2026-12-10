@@ -1,5 +1,5 @@
 /** Logic behind the colour picker view. Kept free of React so it can be tested. */
-import { colorFormats, contrast, type ColorFormats } from '~/tools/devkit/color';
+import { colorFormats, contrast, type ColorFormats } from '~/tools/devkit/_color';
 
 export interface Oklch { l: number; c: number; h: number }
 export interface Picked extends ColorFormats { input: string; ok: Oklch; onWhite: { ratio: number; apca: number }; onBlack: { ratio: number; apca: number } }

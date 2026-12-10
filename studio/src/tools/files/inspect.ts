@@ -4,6 +4,7 @@ import { formatBytes } from '~/lib/util';
 import { aborted, describeEntropy, extension, hexDump, looksLikeText, pathOf, readBytes, toHex } from './_bytes';
 import { createHasher, findDuplicates } from './_hash';
 import { checkExtension, detectType, type Detected } from './_detect';
+import { compareMode } from './_compare';
 
 /** Above this size only the start of a file is loaded for the preview; hashes still cover every byte. */
 const MEMORY_LIMIT = 64_000_000;
@@ -36,8 +37,8 @@ async function imageSize(f: File): Promise<string | null> {
 
 export default defineTool({
   id: 'file-inspection', name: 'File Inspector', category: 'files', icon: 'FileSearch',
-  description: 'Identify files by their content, read hashes and a hex preview, and find duplicate files.',
-  keywords: ['magic number', 'mime', 'checksum', 'hex', 'signature'],
+  description: 'Identify files by their content, read hashes and a hex preview, find duplicate files, and compare two files byte for byte with a text diff.',
+  keywords: ['magic number', 'mime', 'checksum', 'hex', 'signature', 'diff', 'identical', 'binary compare', 'compare files'],
   modes: [
     { id: 'file-inspector', name: 'Inspect file', description: 'Type by content, size, dates, checksums, entropy and a hex preview of one file. Checksums are computed in chunks in a background worker, so files of many gigabytes work.',
       keywords: ['file info', 'metadata', 'sha256', 'md5', 'hex dump'],
@@ -199,5 +200,6 @@ export default defineTool({
             rows: groups.flatMap((g, i) => g.map((x) => [i + 1, pathOf(x.file), formatBytes(x.size), g.length, x.hash])) } },
         ] };
       } },
+    compareMode,
   ],
 });

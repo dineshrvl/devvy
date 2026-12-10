@@ -28,7 +28,9 @@ export interface KvRow { label: string; value: string; hint?: string }
 export type Output =
   | { kind: 'code'; value: string; language?: string; filename?: string }
   /** Key/value results. The first row is shown as the headline result when `hero` is set. */
-  | { kind: 'kv'; rows: KvRow[]; hero?: boolean }
+  | { kind: 'kv'; rows: KvRow[]; hero?: boolean;
+      /** Clicking anywhere on a row copies its value (a list of versions of one text, such as every letter case). */
+      copyRows?: boolean }
   | { kind: 'table'; columns: string[]; rows: (string | number)[][]; filename?: string }
   | { kind: 'image'; blob: Blob; filename: string }
   | { kind: 'media'; blob: Blob; filename: string; type: 'audio' | 'video' }
@@ -99,7 +101,24 @@ export interface Mode {
   help?: HelpDoc;
   /** Can run in bulk: once per row of a sheet or per file (see BulkSpec). Built-in modes are listed in core/bulk.ts. */
   bulk?: true | BulkSpec;
+  /** Only on the mobile edition (platform/surface.ts). Elsewhere the mode is left out of its screen's list and of search; its id still opens it. */
+  mobileOnly?: boolean;
+  /** Left out of its screen's list and of search on every surface, but still a workflow step and openable by id (a step that an interactive screen covers for people). */
+  unlisted?: boolean;
+  /** An interactive screen shown in place of the input, output and options panes (a player, an editor). `run` then only explains that it cannot run as a step. */
+  view?: () => Promise<{ default: ComponentType<ToolViewProps> }>;
   run(ctx: RunContext): Output | Promise<Output>;
+}
+
+/**
+ * Another name for a screen: a search entry and a slug that opens it. With `mode`, it opens that mode
+ * with `opt` preset (the same values a workflow step or the command-line runner gets), which is how a
+ * mode that was folded into another one keeps its id: `camel-case` opens All cases set to camelCase.
+ */
+export interface ToolAlias {
+  id: string; name: string; keywords?: string[]; mode?: string; opt?: OptValues;
+  /** The folded mode's own options are this mode's options with this prefix: a value saved as `radius` is read as `blur_radius`. */
+  prefix?: string;
 }
 
 export interface ToolViewProps {
@@ -123,14 +142,18 @@ export interface Tool {
   view?: () => Promise<{ default: ComponentType<ToolViewProps> }>;
   /** The custom screen publishes its state and restores it (state/screenState.ts), so its tabs can be saved to a collection. */
   savesState?: boolean;
-  /** Extra search entries for custom screens. */
-  aliases?: { id: string; name: string; keywords?: string[] }[];
+  /** Extra search entries: other names of a custom screen, or the ids of modes folded into one of this screen's (see ToolAlias). */
+  aliases?: ToolAlias[];
   needsBackend?: boolean;
   /** Set when a custom screen works on the device but sends data to the backend when it is running. */
   usesBackendWhenAvailable?: boolean;
   help?: HelpDoc;
   /** Roles (ids or names) that may use this tool, from an onboarded tool's manifest (access.roles). Missing means every role. */
   roles?: string[];
+  /** Only on the mobile edition (platform/surface.ts). Elsewhere it is not listed or searched, but its id still opens it. */
+  mobileOnly?: boolean;
+  /** Not in the catalogue: not listed, searched or documented, but its id still opens it (a Settings page kept for old links). */
+  unlisted?: boolean;
 }
 
 export const defineTool = (t: Tool): Tool => t;

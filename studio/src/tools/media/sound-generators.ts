@@ -1,4 +1,5 @@
 import { defineTool, Idle } from '~/core/types';
+import { toneAndNoiseMode } from '../utilities/_sound';
 import { num } from '~/tools/_shared/files';
 import { binaural, dtmf, dtmfKeys, sweep, DTMF } from './_dsp';
 import { saveOptions } from './_formats';
@@ -16,9 +17,14 @@ const BANDS: Record<string, { beat: number; label: string }> = {
 
 export default defineTool({
   id: 'sound-generators', name: 'Sound Generators', category: 'media', icon: 'AudioWaveform',
-  description: 'Make binaural beats, telephone dial tones and frequency sweeps on this device. Save as WAV, or as MP3, M4A, Opus, OGG or FLAC through the backend.',
-  keywords: ['tone', 'generator', 'sine', 'test tone', 'wav'],
+  description: 'Play a steady tone or white, pink or brown noise, and make binaural beats, telephone dial tones and frequency sweeps on this device. Save as WAV, or as MP3, M4A, Opus, OGG or FLAC through the backend.',
+  keywords: ['tone', 'generator', 'sine', 'test tone', 'wav', 'noise', 'white noise', 'pink noise', 'brown noise', 'frequency', 'hz'],
+  aliases: [
+    { id: 'tone-generator', name: 'Tone generator', mode: 'tone-and-noise', keywords: ['sine wave', 'frequency', 'hz', 'test tone', '440', 'tuning'] },
+    { id: 'noise-generator', name: 'Noise generator', mode: 'tone-and-noise', keywords: ['white noise', 'pink noise', 'brown noise', 'sleep', 'focus', 'masking'] },
+  ],
   modes: [
+    toneAndNoiseMode,
     { id: 'binaural-beats', name: 'Binaural beats', usesBackendWhenAvailable: true, description: 'A slightly different tone in each ear. Through headphones the difference is heard as a slow beat.',
       keywords: ['binaural', 'brainwave', 'alpha', 'theta', 'delta', 'focus', 'sleep'],
       options: [

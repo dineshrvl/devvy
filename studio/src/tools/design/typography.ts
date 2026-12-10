@@ -1,4 +1,5 @@
 import { defineTool, type OptionSpec, type OptValues } from '~/core/types';
+import { resolutionMode } from '~/tools/utilities/percent';
 
 export const n = (id: string, label: string, def: number, unit?: string, extra: Partial<{ min: number; max: number; step: number; showIf: (o: OptValues) => boolean; help: string }> = {}): OptionSpec =>
   ({ id, label, kind: 'number', default: def, ...(unit ? { unit } : {}), ...extra });
@@ -28,7 +29,7 @@ export const sizeChoices = [{ value: 'px', label: 'px' }, { value: 'rem', label:
 
 export default defineTool({
   id: 'type-layout', name: 'Typography and Layout', category: 'design', icon: 'Type',
-  description: 'Type scales, fluid font sizes, spacing tokens, ratios, print resolution, font pairing, font file details and text favicons.',
+  description: 'Type scales, fluid font sizes, spacing tokens, ratios, print and screen resolution, font pairing, font file details and text favicons.',
   keywords: ['typography', 'font', 'layout', 'scale'],
   modes: [
     { id: 'type-scale', name: 'Type scale',
@@ -238,5 +239,6 @@ export default defineTool({
         { id: 'transparent', label: 'Transparent background', kind: 'toggle' },
       ],
       run: async (ctx) => (await import('./_typographyRun')).runTextFavicon(ctx) },
+    resolutionMode,
   ],
 });

@@ -4,6 +4,7 @@ import { type HelpDoc, type InputSpec, type Mode, type OptionSpec, type Tool } f
 import { Badge, Icon, IconButton, Kbd } from '~/components/ui';
 import { cn } from '~/lib/util';
 import { useLocality } from '~/core/useLocality';
+import { listedModes } from '~/core/registry';
 
 /** Live modes stop updating as you type above this much text, and show Run instead (Workbench). */
 export const LIVE_LIMIT = 500_000;
@@ -68,7 +69,7 @@ const H = ({ children }: { children: React.ReactNode }) => <h3 className="eyebro
 export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
   tool: Tool; mode?: Mode; open: boolean; onOpenChange: (v: boolean) => void; onPickMode?: (id: string) => void }) {
   const cat = categoryInfo(tool.category);
-  const modes = tool.modes ?? [];
+  const modes = listedModes(tool, mode?.id);
   const where = useLocality(tool, mode);
   const live = mode ? (mode.live ?? mode.runsOn !== 'backend') : false;
   return (

@@ -1,5 +1,5 @@
-import { defineTool, Idle, type HelpDoc, type Mode, type OptionSpec } from '~/core/types';
-import { allCasesMode } from '~/tools/text/case';
+import { defineTool, Idle, type KvRow, type OptionSpec, type ToolAlias } from '~/core/types';
+import { CASES, convertCase } from '~/tools/text/case';
 
 /** Split any identifier or phrase into words: fooBar, foo_bar, foo-bar, "Foo Bar", XMLHttpRequest, version2Beta. */
 export function words(s: string): string[] {
@@ -44,142 +44,111 @@ export const lines: OptionSpec = { id: 'lines', label: 'Convert each line on its
 export const perLine = (s: string, on: boolean, fn: (t: string) => string) => (on ? s.split('\n').map((l) => (l.trim() ? fn(l) : l)).join('\n') : fn(s));
 export const text = (s: string | undefined) => { if (!s?.trim()) throw new Idle(); return s; };
 
-export const ident = (id: string, name: string, example: string, fn: (s: string) => string, keywords: string[] = [], help?: HelpDoc): Mode => ({
-  id, name, help, description: `Example: ${example}`, keywords, inputs: input(SAMPLE), options: [lines],
-  run: ({ input: i, opt }) => ({ kind: 'code', value: perLine(text(i.src), !!opt.lines, fn) }),
-});
+/** The cases "Convert to" offers, in the order All cases lists them. `ident`: a name style worked out per line. */
+const TO: { value: string; label: string; ident?: (s: string) => string }[] = [
+  { value: 'upper', label: 'UPPERCASE' },
+  { value: 'lower', label: 'lowercase' },
+  { value: 'title', label: 'Title Case' },
+  { value: 'sentence', label: 'Sentence case' },
+  { value: 'capitalized', label: 'Every Word Capitalised' },
+  { value: 'camel', label: 'camelCase', ident: camelCase },
+  { value: 'pascal', label: 'PascalCase', ident: pascalCase },
+  { value: 'snake', label: 'snake_case', ident: snakeCase },
+  { value: 'constant', label: 'CONSTANT_CASE', ident: constantCase },
+  { value: 'kebab', label: 'kebab-case', ident: kebabCase },
+  { value: 'train', label: 'Train-Case' },
+  { value: 'cobol', label: 'COBOL-CASE' },
+  { value: 'dot', label: 'dot.case', ident: dotCase },
+  { value: 'path', label: 'path/case', ident: pathCase },
+  { value: 'alternating', label: 'aLtErNaTiNg' },
+  { value: 'inverse', label: 'iNVERTED cASE' },
+  { value: 'slug', label: 'URL slug' },
+];
+const IDENT = new Set(TO.filter((t) => t.ident).map((t) => t.value));
+const isTo = (v: string) => (o: Record<string, any>) => o.to === v;
+
+/** One case of the text, with the options that case takes. */
+async function convertTo(to: string, s: string, opt: Record<string, any>): Promise<string> {
+  const t = TO.find((x) => x.value === to);
+  if (t?.ident) return perLine(s, !!opt.lines, t.ident);
+  switch (to) {
+    case 'upper': return s.toUpperCase();
+    case 'lower': return s.toLowerCase();
+    case 'sentence': return sentenceCase(s);
+    case 'title': return (await import('./_caseConverterRun')).titleCase(s, { smallWords: opt.small !== false });
+    case 'slug': {
+      const { slugify } = await import('./_caseConverterRun');
+      return perLine(s, !!opt.lines, (l) => slugify(l, { separator: opt.separator, lowercase: opt.lowercase !== false, ampersand: opt.ampersand !== false, maxLength: Number(opt.max) || 0 }));
+    }
+    default: return convertCase(s, to as keyof typeof CASES);
+  }
+}
+
+/**
+ * The old one-case modes (camelCase, snake_case, URL slug…) are aliases of All cases with "Convert to" set,
+ * so their ids keep working in links, favourites, workflows and bulk (core/legacyIds.ts).
+ */
+const OLD: [id: string, name: string, to: string, keywords: string[]][] = [
+  ['camel-case', 'camelCase', 'camel', ['lower camel']],
+  ['pascal-case', 'PascalCase', 'pascal', ['upper camel', 'class name']],
+  ['snake-case', 'snake_case', 'snake', ['underscore']],
+  ['kebab-case', 'kebab-case', 'kebab', ['dash case', 'hyphen', 'css class']],
+  ['constant-case', 'CONSTANT_CASE', 'constant', ['screaming snake', 'env var', 'upper snake']],
+  ['dot-case', 'dot.case', 'dot', ['config key']],
+  ['path-case', 'path/case', 'path', ['slash']],
+  ['sentence-case', 'Sentence case', 'sentence', []],
+  ['title-case', 'Title Case', 'title', ['headline', 'capitalize words']],
+  ['lowercase', 'lowercase', 'lower', ['lower case', 'small letters']],
+  ['uppercase', 'UPPERCASE', 'upper', ['upper case', 'capitals', 'all caps']],
+  ['slug-generator', 'URL slug', 'slug', ['slugify', 'permalink', 'seo url']],
+];
+const aliases: ToolAlias[] = OLD.map(([id, name, to, keywords]) => ({ id, name, keywords, mode: 'case-converter', opt: { to } }));
 
 export default defineTool({
   id: 'case-tools', name: 'Case Converter', category: 'developer', icon: 'CaseSensitive',
-  description: 'See text in every case at once, or convert it to one: camelCase, snake_case, kebab-case, Title Case, Sentence case, UPPER and lower case, or a URL slug.',
-  keywords: ['case', 'case converter', 'naming', 'convert case', 'rename', 'identifier', 'variable name', 'uppercase', 'lowercase', 'title case', 'capitalise'],
-  modes: [
-    allCasesMode,
-    ident('camel-case', 'camelCase', 'userProfileImage', camelCase, ['lower camel'],
-      {
-        summary: 'Joins the words with no separator, first word lower case and each later word capitalised. The usual style for variable and function names in JavaScript and Java.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'userProfileImageUrl\nxmlHttpRequest' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    ident('pascal-case', 'PascalCase', 'UserProfileImage', pascalCase, ['upper camel', 'class name'],
-      {
-        summary: 'Joins the words with no separator and capitalises every word. The usual style for class and type names.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'UserProfileImageUrl\nXmlHttpRequest' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    ident('snake-case', 'snake_case', 'user_profile_image', snakeCase, ['underscore'],
-      {
-        summary: 'Lower-cases the words and joins them with underscores. The usual style for Python names and database columns.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'user_profile_image_url\nxml_http_request' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    ident('kebab-case', 'kebab-case', 'user-profile-image', kebabCase, ['dash case', 'hyphen', 'css class'],
-      {
-        summary: 'Lower-cases the words and joins them with hyphens. The usual style for CSS classes, file names and URL paths.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'user-profile-image-url\nxml-http-request' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    ident('constant-case', 'CONSTANT_CASE', 'USER_PROFILE_IMAGE', constantCase, ['screaming snake', 'env var', 'upper snake'],
-      {
-        summary: 'Upper-cases the words and joins them with underscores. The usual style for constants and environment variables.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'USER_PROFILE_IMAGE_URL\nXML_HTTP_REQUEST' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    ident('dot-case', 'dot.case', 'user.profile.image', dotCase, ['config key'],
-      {
-        summary: 'Lower-cases the words and joins them with dots, as used for configuration keys and property names.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'user.profile.image.url\nxml.http.request' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    ident('path-case', 'path/case', 'user/profile/image', pathCase, ['slash'],
-      {
-        summary: 'Lower-cases the words and joins them with forward slashes, to make a path from a name.',
-        example: { input: 'user profile image URL\nXMLHttpRequest', output: 'user/profile/image/url\nxml/http/request' },
-        notes: [
-          'Words are found at spaces, punctuation, and changes from lower to upper case, so input in any style works: "XMLHttpRequest" is read as XML, Http, Request.',
-          'Apostrophes are removed and all other punctuation is treated as a word break. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
-        ],
-      }),
-    { id: 'sentence-case', name: 'Sentence case',
-      help: {
-        summary: 'Lower-cases the text, then capitalises the first letter of each line and of each sentence (after a full stop, question mark or exclamation mark). Use it to fix text typed in capitals.',
-        example: { input: 'the quick brown fox. it was a dark night! NASA launched at dawn', output: 'The quick brown fox. It was a dark night! Nasa launched at dawn' },
-        notes: [
-          'Everything else is lower-cased, so names and acronyms lose their capitals ("NASA" becomes "nasa", or "Nasa" at the start of a sentence). The English word "I" on its own is kept capital.',
-          'A line that is a single identifier such as get_user_by_id is split into words first: "Get user by id".',
-        ],
-      },
-      description: 'Capitalises the first word of each sentence and lowercases the rest.',
-      inputs: input(PROSE),
-      run: ({ input: i }) => ({ kind: 'code', value: sentenceCase(text(i.src)) }) },
-    { id: 'title-case', name: 'Title Case',
-      help: {
-        summary: 'Capitalises the first letter of each word, as in a headline. Short joining words such as "of" and "the" can stay lower case.',
-        example: { input: 'the quick brown fox jumps over the lazy dog', output: 'The Quick Brown Fox Jumps Over the Lazy Dog' },
-        notes: [
-          'Words written in capitals (NASA) or mixed case (iPhone) are kept as written, unless the whole line is in capitals, in which case every word is re-cased.',
-          'A small word is still capitalised when it is first or last on the line, or follows a colon or the end of a sentence.',
-          'The small-word list is English: a, an, and, as, at, but, by, en, for, if, in, nor, of, on, or, per, the, to, v, vs, via.',
-        ],
-      },
-      description: 'Capitalises each word. Acronyms such as NASA are kept as written.',
-      keywords: ['headline', 'capitalize words'], inputs: input(PROSE),
-      options: [{ id: 'small', label: 'Keep small words lowercase', kind: 'toggle', default: true, help: 'a, an, the, and, or, of, in, on, to and similar, except at the start or end.' }],
-      run: async (ctx) => (await import('./_caseConverterRun')).runTitleCase(ctx) },
-    { id: 'lowercase', name: 'lowercase',
-      help: {
-        summary: 'Changes every letter to lower case. Digits, punctuation and line breaks are left as they are.',
-        example: { input: 'Hello World, NASA', output: 'hello world, nasa' },
-      },
-      keywords: ['lower case', 'small letters'], inputs: input(PROSE),
-      run: ({ input: i }) => ({ kind: 'code', value: text(i.src).toLowerCase() }) },
-    { id: 'uppercase', name: 'UPPERCASE',
-      help: {
-        summary: 'Changes every letter to upper case. Digits, punctuation and line breaks are left as they are.',
-        example: { input: 'Hello World, nasa', output: 'HELLO WORLD, NASA' },
-        notes: [
-          'Some letters grow when upper-cased: the German "ß" becomes "SS".',
-        ],
-      },
-      keywords: ['upper case', 'capitals', 'all caps'], inputs: input(PROSE),
-      run: ({ input: i }) => ({ kind: 'code', value: text(i.src).toUpperCase() }) },
-    { id: 'slug-generator', name: 'URL slug',
-      help: {
-        summary: 'Turns a title into a slug: the short, readable part of a web address, such as "my-first-post". Accents are removed, punctuation is dropped and the words are joined with a separator.',
-        example: { input: '10 Tips & Tricks for Café Owners — 2025 Edition!', output: '10-tips-and-tricks-for-cafe-owners-2025-edition' },
-        notes: [
-          'Letters from non-Latin scripts (Cyrillic, Chinese, Arabic and so on) are kept, not transliterated. Emoji and symbols are dropped.',
-          'A few letters with no accent-free form are spelled out: ß becomes ss, æ becomes ae, ø becomes o.',
-        ],
-      },
-      keywords: ['slugify', 'permalink', 'seo url'],
-      description: 'Makes a URL-safe slug: accents removed, punctuation dropped, words joined with a separator.',
-      inputs: input('10 Tips & Tricks for Café Owners — 2025 Edition!\nÜber uns: Straße und Ærø'),
-      options: [
-        { id: 'separator', label: 'Separator', kind: 'select', default: '-', choices: [{ value: '-', label: 'Hyphen  my-post' }, { value: '_', label: 'Underscore  my_post' }, { value: '.', label: 'Dot  my.post' }] },
-        { id: 'lowercase', label: 'Lowercase', kind: 'toggle', default: true },
-        { id: 'ampersand', label: 'Write & as "and"', kind: 'toggle', default: true },
-        { id: 'max', label: 'Maximum length', kind: 'number', default: 0, min: 0, max: 500, step: 5, unit: 'chars', help: '0 means no limit. Long slugs are cut at a word boundary.' },
-        lines,
+  description: 'See text in every case at once and click one to copy it, or convert it to one: camelCase, snake_case, kebab-case, Title Case, Sentence case, UPPER and lower case, or a URL slug.',
+  keywords: ['case', 'case converter', 'naming', 'convert case', 'rename', 'identifier', 'variable name', 'uppercase', 'lowercase', 'title case', 'capitalise',
+    'camelcase', 'pascalcase', 'snake case', 'kebab case', 'constant case', 'slug', 'slugify', 'sentence case'],
+  aliases,
+  modes: [{
+    id: 'case-converter', name: 'All cases',
+    description: 'Every case at once: click a row to copy it. Or pick one case under "Convert to" for just that one, with its own options.',
+    keywords: ['camelcase', 'snake_case', 'kebab-case', 'pascalcase', 'constant_case', 'dot.case', 'path/case', 'title case', 'sentence case', 'url slug', 'slugify', 'permalink', 'upper case', 'lower case'],
+    inputs: [{ id: 'src', kind: 'code', label: 'Text', sample: 'the quick brown fox. it jumps over parseHTTPResponse_v2!' }],
+    options: [
+      { id: 'to', label: 'Convert to', kind: 'select', default: 'all', choices: [{ value: 'all', label: 'All cases' }, ...TO.map(({ value, label }) => ({ value, label }))],
+        help: 'All cases lists every case; click one to copy it. Pick one to get only that case, ready to copy, save or chain in a workflow.' },
+      { ...lines, showIf: (o) => o.to === 'all' || IDENT.has(o.to) || o.to === 'slug' },
+      { id: 'small', label: 'Keep small words lowercase', kind: 'toggle', default: true, showIf: isTo('title'), help: 'a, an, the, and, or, of, in, on, to and similar, except at the start or end.' },
+      { id: 'separator', label: 'Separator', kind: 'select', default: '-', showIf: isTo('slug'), choices: [{ value: '-', label: 'Hyphen  my-post' }, { value: '_', label: 'Underscore  my_post' }, { value: '.', label: 'Dot  my.post' }] },
+      { id: 'lowercase', label: 'Lowercase', kind: 'toggle', default: true, showIf: isTo('slug') },
+      { id: 'ampersand', label: 'Write & as "and"', kind: 'toggle', default: true, showIf: isTo('slug') },
+      { id: 'max', label: 'Maximum length', kind: 'number', default: 0, min: 0, max: 500, step: 5, unit: 'chars', showIf: isTo('slug'), help: '0 means no limit. Long slugs are cut at a word boundary.' },
+    ],
+    help: {
+      summary: 'Shows your text in every letter-case style at once, from UPPER CASE and Title Case to the styles programmers use for names, such as camelCase and snake_case, and a URL slug. Click a row to copy that version, or pick one case under "Convert to" to get just that one.',
+      steps: [
+        'Type or paste text. Every case is listed as you type.',
+        'Click a row to copy it.',
+        'To get one case only (to save it, run it in bulk or use it in a workflow), pick it under "Convert to". Title Case and URL slug then show their own options.',
       ],
-      run: async (ctx) => (await import('./_caseConverterRun')).runSlugGenerator(ctx) },
-  ],
+      example: { input: 'the quick brown fox. it jumps over parseHTTPResponse_v2!', output: 'Sentence case   The quick brown fox. It jumps over parsehttpresponse_v2!\ncamelCase       theQuickBrownFoxItJumpsOverParseHttpResponseV2\nsnake_case      the_quick_brown_fox_it_jumps_over_parse_http_response_v2' },
+      notes: [
+        'The programming styles (camelCase, PascalCase, snake_case, CONSTANT_CASE, kebab-case, Train-Case, COBOL-CASE, dot.case, path/case) drop all punctuation. With "Convert each line on its own" on, every line is a separate name, so a list of names converts in one go; off, line breaks become word breaks.',
+        'Words are split at spaces, punctuation and changes from lower to upper case, so "XMLHttpRequest" is read as XML, Http, Request. Acronyms are not kept in capitals: "URL" becomes "Url" or "url".',
+        'Title Case keeps short joining words such as "a", "of" and "the" in lower case, except first or last on a line or after a colon or the end of a sentence. Words written in capitals (NASA) or mixed case (iPhone) are kept as written unless the whole line is in capitals. The small-word list is English.',
+        'Sentence case lower-cases everything, then capitalises the first letter of each line and sentence; it keeps the word "I". A line that is a single identifier such as get_user_by_id is split into words first.',
+        'Some letters grow when upper-cased: the German "ß" becomes "SS".',
+        'URL slug removes accents, drops punctuation and joins the words with a separator: "10 Tips & Tricks for Café Owners" becomes 10-tips-and-tricks-for-cafe-owners. Letters from non-Latin scripts are kept; ß becomes ss, æ becomes ae, ø becomes o.',
+      ],
+    },
+    run: async ({ input: i, opt }) => {
+      const s = text(i.src);
+      const to = String(opt.to ?? 'all');
+      if (to !== 'all') return { kind: 'code', value: await convertTo(to, s, opt) };
+      const rows: KvRow[] = [];
+      for (const t of TO) rows.push({ label: t.label, hint: t.value === 'title' ? 'Short joining words stay lower case' : t.value === 'inverse' ? 'Swaps upper and lower' : undefined, value: await convertTo(t.value, s, { ...opt, small: true, lowercase: true, ampersand: true }) });
+      return { kind: 'kv', rows, copyRows: true };
+    },
+  }],
 });

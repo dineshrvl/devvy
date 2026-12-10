@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { extractFootnotes, mdToHtml, prettierMarkdown, printDocument } from './_md';
 import { applyFormat } from './_mdedit';
 import { highlightRuns, markdownToPdf } from './_pdf';
-import { compactPages, hasRealText, tidyOcr } from './convert';
+import { compactPages, hasRealText, tidyOcr } from './_pdfText';
 import { DEFAULT_ITERATIONS, FORMAT_ROWS, FORMAT_ROWS_V1, blockKdf, decryptText, encryptText, fromBase64, toBase64 } from './encrypt';
 import encryptTool from './encrypt';
 import { withDefaults } from '~/core/runner';

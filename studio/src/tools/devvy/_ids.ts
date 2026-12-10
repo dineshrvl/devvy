@@ -26,7 +26,6 @@ export const LEGACY_SCREENS: LegacyScreen[] = [
   { id: 'json-aggregator', legacyId: 'json-aggregator' },
   { id: 'json-path-finder', legacyId: 'json-path-finder' },
   { id: 'json-path-extract', legacyId: 'json-path-extract' },
-  { id: 'json-tree-view', legacyId: 'json-tree-view' },
   { id: 'data-generator', legacyId: 'data-generator' },
   { id: 'data-compare', legacyId: 'data-compare' },
   { id: 'code-compare', legacyId: 'code-compare' },

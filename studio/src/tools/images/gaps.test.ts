@@ -121,9 +121,11 @@ describe('encoder settings', () => {
     expect(opt('lossless').showIf({ target: 'jpg' })).toBe(false); expect(opt('quality').showIf({ target: 'jxl', lossless: true })).toBe(false); expect(opt('quality').showIf({ target: 'jxl' })).toBe(true);
     for (const id of ['progressive', 'chroma', 'trellis']) { expect(opt(id).showIf({ target: 'jpg' })).toBe(true); expect(opt(id).showIf({ target: 'png' })).toBe(false); }
     expect(opt('pngLevel').showIf({ target: 'png' })).toBe(true); expect(opt('colour').showIf({ target: 'webp' })).toBe(true); expect(opt('colour').showIf({ target: 'avif' })).toBe(false);
-    const fixed = (id: string) => convert.modes!.find((m) => m.id === id)!.options!.map((o) => o.id);
-    expect(fixed('png-to-jpg')).toEqual(expect.arrayContaining(['quality', 'bg', 'progressive', 'chroma', 'trellis', 'colour'])); expect(fixed('png-to-jpg')).not.toContain('pngLevel');
-    expect(fixed('jpg-to-png')).toEqual(['pngLevel', 'colour', 'animation']); expect(fixed('jpg-to-webp')).toEqual(expect.arrayContaining(['lossless', 'effort']));
+    // PNG to JPG, JPG to PNG and JPG to WebP open Any format with the target set: the same settings show.
+    const pairs = Object.fromEntries((convert.aliases ?? []).map((a) => [a.id, a.opt as Record<string, unknown>]));
+    for (const id of ['quality', 'bg', 'progressive', 'chroma', 'trellis']) expect(opt(id).showIf(pairs['png-to-jpg']), id).toBe(true);
+    expect(opt('pngLevel').showIf(pairs['png-to-jpg'])).toBe(false); expect(opt('pngLevel').showIf(pairs['jpg-to-png'])).toBe(true);
+    for (const id of ['lossless', 'effort']) expect(opt(id).showIf(pairs['jpg-to-webp']), id).toBe(true);
     const f = (name: string, type = '') => new File(['x'], name, { type });
     expect(sourceFormat(f('a.jxl'))).toBe('jxl'); expect(keepFormat(f('a', 'image/jxl'))).toBe('jxl');
     expect(likeSource(f('a.jxl'))).toBe('jxl'); expect(likeSource(f('a.avif'))).toBe('avif'); expect(likeSource(f('a.gif'))).toBe('png'); expect(likeSource(f('a.heic'))).toBe('jpg'); expect(likeSource(f('a.bmp'))).toBe('png');

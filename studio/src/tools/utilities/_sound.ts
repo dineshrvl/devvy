@@ -1,7 +1,8 @@
-import { defineTool } from '~/core/types';
+import { Idle, type Mode } from '~/core/types';
 
-export default defineTool({
-  id: 'sound-generator', name: 'Tone and Noise', category: 'utilities', icon: 'AudioWaveform',
+/** The tone and noise player, a mode of Sound Generators (it was a screen of its own, `sound-generator`). */
+export const toneAndNoiseMode: Mode = {
+  id: 'tone-and-noise', name: 'Tone and noise', live: true,
   description: 'Play a steady tone or white, pink or brown noise, and save either as a WAV file.',
   keywords: ['sound', 'audio', 'frequency', 'hz', 'wav', 'test tone'],
   help: {
@@ -22,8 +23,5 @@ export default defineTool({
     ],
   },
   view: () => import('./_SoundView'),
-  aliases: [
-    { id: 'tone-generator', name: 'Tone generator', keywords: ['sine wave', 'frequency', 'hz', 'test tone', '440', 'tuning'] },
-    { id: 'noise-generator', name: 'Noise generator', keywords: ['white noise', 'pink noise', 'brown noise', 'sleep', 'focus', 'masking'] },
-  ],
-});
+  run: () => { throw new Idle('Tone and noise plays on its own screen and cannot run as a step.'); },
+};

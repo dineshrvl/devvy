@@ -12,8 +12,9 @@ describe('caption and hashtag helper', () => {
   });
   it('builds a post within the platform limit', async () => {
     const tool = getTool('social-text')!;
-    const mode = tool.modes!.find((m) => m.id === 'hashtag-helper')!;
-    const r = await runMode(mode, { input: { src: 'Morning run by the beach before work. Feeling great!' }, opt: { platform: 'instagram', extra: 'goa' }, files: {} }, [], undefined as never, new AbortController().signal);
+    // The helper is the Hashtags mode set to suggest.
+    const mode = tool.modes!.find((m) => m.id === 'hashtag-formatter')!;
+    const r = await runMode(mode, { input: { src: 'Morning run by the beach before work. Feeling great!' }, opt: { task: 'suggest', platform: 'instagram', extra: 'goa' }, files: {} }, [], undefined as never, new AbortController().signal);
     expect(r.error).toBeUndefined();
     const out = r.output as Extract<NonNullable<typeof r.output>, { kind: 'multi' }>;
     const ready = (out.parts[0].output as { value: string }).value;

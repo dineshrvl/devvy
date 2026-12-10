@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { base32Decode, base32Encode, base64ToBytes, bytesToBase64, bytesToHex, hexToBytes, sniff, utf8, utf8Decode } from './_bytes';
-import { htmlDecode, htmlEncode, looksLikeMorse, morseDecode, morseEncode, rot, urlDecode, urlEncode } from './encoders';
+import { htmlDecode, htmlEncode, urlDecode, urlEncode } from './encoders';
 import tool from './encoders';
 
 const run = (id: string, src: string, opt: Record<string, unknown> = {}, files: Record<string, File[]> = {}) =>
@@ -94,27 +94,5 @@ describe('url and html', () => {
     expect(htmlEncode('a b', { scope: 'all', style: 'decimal' })).toBe('&#97; &#98;');
     expect(htmlDecode('&lt;p&gt;Caf&eacute; &mdash; 5 &euro; &amp;amp; &#169; &#x27;25 &zzz; &copy')).toBe('<p>Café — 5 € &amp; © \'25 &zzz; ©');
     expect(htmlDecode(htmlEncode('<b>x & y</b>'))).toBe('<b>x & y</b>');
-  });
-});
-
-describe('rot and morse', () => {
-  it('rotates and undoes itself', () => {
-    expect(rot('Hello, World! 2025', 'rot13')).toBe('Uryyb, Jbeyq! 2025');
-    expect(rot(rot('Hello', 'rot13'), 'rot13')).toBe('Hello');
-    expect(rot('2025 abc', 'rot5')).toBe('7570 abc');
-    expect(rot('a1', 'rot18')).toBe('n6');
-    expect(rot(rot('Hello, World! ~', 'rot47'), 'rot47')).toBe('Hello, World! ~');
-    expect(rot('xyz ABC', 'caesar', 3)).toBe('abc DEF');
-    expect(rot('abc', 'caesar', -3)).toBe('xyz');
-  });
-  it('translates morse both ways', () => {
-    expect(morseEncode('SOS save é')).toBe('... --- ... / ... .- ...- . / .');
-    expect(morseDecode('... --- ... / ... .- ...- .')).toBe('SOS SAVE');
-    expect(morseDecode('···  −−−')).toBe('SO');
-    expect(morseDecode('.... ..   - .... . .-. .')).toBe('HI THERE');
-    expect(looksLikeMorse('... --- ...')).toBe(true);
-    expect(looksLikeMorse('hello - there')).toBe(false);
-    expect(() => morseEncode('😀')).toThrow(/Morse/);
-    expect(run('morse-code', '.- -...', { direction: 'auto' }).value).toBe('AB');
   });
 });

@@ -32,6 +32,10 @@ export default defineTool({
   id: 'csv-tools', name: 'CSV Tools', category: 'data', icon: 'Table',
   description: 'Format, check, clean, convert, sort, filter, join and reshape CSV text or files, and see what each column holds. Large input is parsed in a background thread on this device.',
   keywords: ['spreadsheet', 'tsv', 'delimited', 'comma separated'],
+  aliases: [
+    { id: 'csv-to-tsv', name: 'CSV to TSV', mode: 'csv-delimiter-converter', keywords: ['tab separated', 'tsv'], opt: { to: 'tab' } },
+    { id: 'tsv-to-csv', name: 'TSV to CSV', mode: 'csv-delimiter-converter', keywords: ['tab separated', 'tsv'], opt: { delimiter: 'tab', to: 'comma' } },
+  ],
   modes: [
     { id: 'csv-formatter', name: 'Format', inputs: src, keywords: ['pretty', 'align', 'beautify'],
       help: {
@@ -88,40 +92,20 @@ export default defineTool({
         { id: 'headers', label: 'Column names', kind: 'select', default: 'keep', help: 'Rewrites the names in the first row. snake_case turns "First Name" and "firstName" into first_name, which suits databases and code.', choices: [{ value: 'keep', label: 'Leave as they are' }, { value: 'snake', label: 'snake_case' }, { value: 'lower', label: 'lower case' }, { value: 'title', label: 'Title Case' }] },
         inDelim],
       run: async (ctx) => (await import('./_csvRun')).runCsvCleaner(ctx) },
-    { id: 'csv-delimiter-converter', name: 'Change separator', inputs: src, keywords: ['delimiter', 'semicolon', 'pipe'],
+    { id: 'csv-delimiter-converter', name: 'Change separator', inputs: src, keywords: ['delimiter', 'semicolon', 'pipe', 'tsv', 'tab separated', 'csv to tsv', 'tsv to csv'],
       help: {
         summary: 'Rewrites a delimited file with a different character between the values: comma, semicolon, tab or pipe (|). Use it when a program expects another separator, for example a spreadsheet set to a European locale, which reads semicolons.',
         example: { input: 'name,note\nAda,"likes tea, coffee"\nLinus,"a;b"', output: 'name;note\nAda;likes tea, coffee\nLinus;"a;b"', note: 'Quotes are added or removed as the new separator requires, so no value is split or joined.' },
         notes: [
           'Every row is converted as it is, the first row included. Empty lines are dropped.',
           'Only the separator changes. Decimal commas inside numbers are not converted to decimal points.',
+          'Choose Tab under To for TSV (tab-separated values), which pastes straight into spreadsheet cells, or Tab under From to turn cells copied from a spreadsheet into CSV. A value that itself contains a tab or a line break is put in quotes; some simple TSV readers do not understand quotes.',
           'A file chosen under "Or a CSV file" is used instead of the pasted text. Remove the file to go back to the text.',
         ] },
       options: [{ ...inDelim, label: 'From' } as OptionSpec,
         { id: 'to', label: 'To', kind: 'select', default: 'semicolon', choices: DELIMITER_CHOICES },
         { id: 'quotes', label: 'Quote every value', kind: 'toggle' }],
       run: async (ctx) => (await import('./_csvRun')).runCsvDelimiterConverter(ctx) },
-    { id: 'csv-to-tsv', name: 'CSV to TSV', inputs: src, keywords: ['tab separated'], description: 'Tab-separated text pastes straight into spreadsheet cells.',
-      help: {
-        summary: 'Converts CSV to TSV (tab-separated values), where a tab character sits between the values. Tab-separated text pastes straight into the cells of a spreadsheet, each value in its own cell.',
-        example: { input: 'name,note\nAda,"likes tea, coffee"', output: 'name<Tab>note\nAda<Tab>likes tea, coffee', note: '<Tab> stands for one tab character.' },
-        notes: [
-          'The separator of the input is detected, so semicolon and pipe files work too.',
-          'A value that itself contains a tab or a line break is put in quotes. Some simple TSV readers do not understand quotes.',
-          'A file chosen under "Or a CSV file" is used instead of the pasted text. Remove the file to go back to the text.',
-        ] },
-      run: async (ctx) => (await import('./_csvRun')).runCsvToTsv(ctx) },
-    { id: 'tsv-to-csv', name: 'TSV to CSV', keywords: ['tab separated'],
-      help: {
-        summary: 'Converts tab-separated text to comma-separated CSV. Cells copied from a spreadsheet are tab-separated, so this turns a copied range into a CSV file.',
-        example: { input: 'city<Tab>population\nLisbon<Tab>545,000', output: 'city,population\nLisbon,"545,000"', note: '<Tab> stands for one tab character. The value with a comma is quoted so it stays one value.' },
-        notes: [
-          'The input must be separated by tabs. Text aligned with spaces is read as one column.',
-          'A file chosen under "Or a TSV file" is used instead of the pasted text.',
-        ] },
-      inputs: [{ id: 'src', kind: 'code', label: 'TSV', sample: 'city\tcountry\tpopulation\nLisbon\tPortugal\t545,000\nOslo\tNorway\t709,000\nLima\tPeru\t10,092,000' }, { ...fileIn, label: 'Or a TSV file' }],
-      options: [{ id: 'quotes', label: 'Quote every value', kind: 'toggle' }],
-      run: async (ctx) => (await import('./_csvRun')).runTsvToCsv(ctx) },
     { id: 'csv-to-json', name: 'CSV to JSON', inputs: src,
       help: {
         summary: 'Converts a CSV table to JSON, the data format most web services and programs exchange. Each row becomes one object whose keys are the column names.',

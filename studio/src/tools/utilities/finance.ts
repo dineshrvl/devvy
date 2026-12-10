@@ -608,9 +608,48 @@ function withInteractiveCharts(m: Mode): Mode {
   return { ...m, help: CHART_MODES.has(m.id) && m.help ? { ...m.help, notes: [...(m.help.notes ?? []), CHART_NOTE] } : m.help, run: (ctx) => { const o = m.run(ctx); if (o instanceof Promise) return o.then((x) => (hasChart(x) ? interactiveCharts(x) : x)); return hasChart(o) ? interactiveCharts(o) : o; } };
 }
 
+/** Loan, EMI and mortgage share one amortisation screen; "Loan type" picks which inputs apply. */
+const LOAN_KINDS: Record<string, { label: string; mode: Mode }> = {
+  loan: { label: 'Loan (term in years)', mode: MODES[0] },
+  emi: { label: 'EMI (tenure in months, with fee and APR)', mode: MODES[1] },
+  mortgage: { label: 'Mortgage (home price, tax and insurance)', mode: MODES[2] },
+};
+function mergedLoan(): Mode {
+  const seen = new Map<string, OptionSpec>();
+  const owners = new Map<string, string[]>();
+  for (const [k, { mode }] of Object.entries(LOAN_KINDS)) for (const o of mode.options ?? []) {
+    if (!seen.has(o.id)) seen.set(o.id, o);
+    owners.set(o.id, [...(owners.get(o.id) ?? []), k]);
+  }
+  const options: OptionSpec[] = [{ id: 'kind', label: 'Loan type', kind: 'select', default: 'loan',
+    choices: Object.entries(LOAN_KINDS).map(([value, x]) => ({ value, label: x.label })),
+    help: 'Loan asks for the term in years. EMI asks for the tenure in months and a processing fee, and shows the APR. Mortgage starts from the home price and adds property tax, insurance, mortgage insurance and fees.' }];
+  for (const [id, o] of seen) {
+    const ks = owners.get(id)!;
+    const all = ks.length === Object.keys(LOAN_KINDS).length;
+    const own = o.showIf;
+    options.push(all ? o : { ...o, showIf: (v, ...rest) => ks.includes(String(v.kind ?? 'loan')) && (!own || (own as any)(v, ...rest)) });
+  }
+  const [loan, emi, mortgage] = [MODES[0], MODES[1], MODES[2]];
+  return { ...loan, name: 'Loan, EMI and mortgage',
+    description: 'Monthly repayment, total interest and a dated amortisation schedule for a loan, an EMI (with fee and APR) or a mortgage (with property tax, insurance and PMI), plus a balance chart and what prepayments save.',
+    keywords: [...new Set([...(loan.keywords ?? []), ...(emi.keywords ?? []), ...(mortgage.keywords ?? []), 'emi', 'mortgage', 'loan'])],
+    help: loan.help && { ...loan.help,
+      steps: ['Choose the loan type: Loan, EMI or Mortgage.', ...(loan.help.steps ?? [])],
+      notes: [...(loan.help.notes ?? []), 'EMI: ' + (emi.help?.notes?.[0] ?? ''), ...(mortgage.help?.notes ?? []).slice(0, 3).map((n) => 'Mortgage: ' + n)] },
+    options,
+    run: (ctx) => (LOAN_KINDS[String(ctx.opt.kind ?? 'loan')] ?? LOAN_KINDS.loan).mode.run(ctx),
+  };
+}
+const LOAN_MODES: Mode[] = [mergedLoan(), ...MODES.slice(3)];
+
 export default defineTool({
   id: 'loans-interest', name: 'Loans and Interest', category: 'utilities', icon: 'Landmark',
+  aliases: [
+    { id: 'emi-calculator', name: 'EMI calculator', mode: 'loan-calculator', keywords: ['emi', 'instalment', 'tenure', 'apr'], opt: { kind: 'emi', amount: 500000, rate: 9.5 } },
+    { id: 'mortgage-calculator', name: 'Mortgage calculator', mode: 'loan-calculator', keywords: ['mortgage', 'home loan', 'pmi', 'piti'], opt: { kind: 'mortgage', rate: 6.5, years: 30 } },
+  ],
   description: 'Loan repayments with dated schedules, prepayment comparisons and balance charts; interest, investment growth and savings plans. Amounts can be shown in international or Indian (lakh, crore) grouping.',
   keywords: ['finance', 'amortisation', 'amortization', 'repayment', 'investment', 'prepayment', 'lakh', 'crore'],
-  modes: MODES.map(formatted).map(withInteractiveCharts),
+  modes: LOAN_MODES.map(formatted).map(withInteractiveCharts),
 });

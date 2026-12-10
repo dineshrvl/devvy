@@ -1,3 +1,4 @@
+import { docxToPdfMode } from '~/tools/pdf/convert';
 import { defineTool, Idle, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { oneFile, rename } from '~/tools/_shared/files';
 import { ACCEPT, blobOf, fileOut, safeName, zipFiles } from './_ooxml';
@@ -77,28 +78,12 @@ export default defineTool({
   description: 'Convert Word documents to PDF, HTML, Markdown, text and page images, and make Word documents from Markdown, HTML, text and PDF.',
   keywords: ['word', 'docx', 'convert', 'markdown', 'html', 'pdf', 'doc', 'document'],
   modes: [
-    { id: 'word-to-pdf-office', name: 'Word to PDF', usesBackendWhenAvailable: true, live: false,
-      description: 'Convert a DOCX to PDF, keeping fonts, tables, pictures, headers, footers and page breaks.', keywords: ['docx to pdf', 'word to pdf', 'doc pdf', 'save as pdf'],
-      inputs: [DOCX_IN],
-      options: [{ id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Best available' }, { value: 'device', label: 'This device only (nothing is uploaded)' }],
-        help: 'Best available sends the document to the Devvy backend on this machine when it is running, which gives a PDF with selectable text. This device only never sends the file anywhere; the result is page images.' }],
-      help: {
-        summary: 'Converts a Word document (.docx) to PDF. The Summary tab says which method was used, because the method decides how close the PDF is to what Word would print.',
-        steps: ['Add the .docx file.', 'Press Run. Leave Convert with on Best available unless the document must not leave this device.', 'Download the PDF and check the Summary tab for the method used.'],
-        notes: [
-          'Three methods, best first. LibreOffice on the backend, when it is installed there: closest to Word, selectable text. Otherwise the document is rendered on this device and printed by the backend\'s browser engine: fonts, tables, pictures, headers and footers are kept and text is selectable, but page breaks can fall in slightly different places than in Word. With no backend the rendered pages become images: the look is kept, text cannot be selected.',
-          'Fonts that are not installed on this computer and not embedded in the document are replaced, which can move line and page breaks.',
-          'Tracked changes are shown as accepted. Comments are not printed. Fields such as a table of contents show the values saved in the file; they are not recalculated.',
-          'The PDF category has the same conversion with more engine choices (Word to PDF), and tools to merge, compress and protect the result.',
-          'Only .docx is accepted. Open an older .doc in Word or another editor and save it as .docx first.',
-        ],
-      },
-      run: async (ctx) => {
-        const f = oneFile(ctx);
-        const { docxToPdfBlob } = await import('./_wordPdf');
-        const r = await docxToPdfBlob(f, ctx.api, ctx.signal, ctx.opt.engine === 'device' ? 'device' : 'auto');
-        return fileOut({ blob: r.blob, filename: rename(f.name, '', 'pdf') }, [{ label: 'Method used', value: r.engine }]);
-      } },
+    // The full Word to PDF (every engine, page images or re-flowed text on this device), under this screen's id.
+    { ...docxToPdfMode, id: 'word-to-pdf-office', name: 'Word to PDF', live: false,
+      keywords: ['docx to pdf', 'word to pdf', 'doc pdf', 'save as pdf', ...(docxToPdfMode.keywords ?? [])],
+      help: { ...docxToPdfMode.help, notes: [...(docxToPdfMode.help?.notes ?? []),
+        'Fonts that are not installed on this computer and not embedded in the document are replaced, which can move line and page breaks.',
+        'Tracked changes are shown as accepted. Comments are not printed. Fields such as a table of contents show the values saved in the file; they are not recalculated.'] } },
 
     { id: 'docx-to-html', name: 'Word to HTML', description: 'Turn a DOCX into clean semantic HTML, or into HTML that looks like the printed page.', keywords: ['docx html', 'word to html', 'web page'],
       inputs: [DOCX_IN],

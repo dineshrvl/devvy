@@ -61,6 +61,42 @@ export function radixMode(id: string, name: string, radix: 2 | 8 | 10, sample: s
     } };
 }
 
+
+
+/** Text to binary, octal or decimal (ASCII) byte values and back, the base picked by an option. */
+export function textCodesMode() {
+  const options: OptionSpec[] = [
+    { id: 'base', label: 'Codes in', kind: 'select', default: '2', choices: [{ value: '2', label: 'Binary (8 digits per byte)' }, { value: '8', label: 'Octal (000 to 377)' }, { value: '10', label: 'Decimal / ASCII codes (0 to 255)' }] },
+    { id: 'direction', label: 'Direction', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Detect automatically' }, { value: 'encode', label: 'Text to codes' }, { value: 'decode', label: 'Codes to text' }] },
+    { id: 'separator', label: 'Separator', kind: 'select', default: 'space', showIf: (o) => o.direction !== 'decode',
+      choices: [{ value: 'space', label: 'Space' }, { value: 'comma', label: 'Comma' }, { value: 'newline', label: 'New line' }, { value: 'none', label: 'None (binary and octal only)' }] },
+    { id: 'pad', label: 'Pad to a fixed width', kind: 'toggle', default: true, help: '8 digits per byte in binary, 3 in octal.', showIf: (o) => String(o.base ?? '2') !== '10' && o.direction !== 'decode' && o.separator !== 'none' },
+  ];
+  return { id: 'text-to-codes', name: 'Text to codes',
+    description: 'Text to binary, octal or decimal (ASCII) byte values, and back to text.',
+    keywords: ['text to binary', 'binary to text', 'bits', 'text to octal', 'octal to text', 'char codes', 'ascii to text', 'decimal bytes', 'ascii codes'],
+    help: {
+      summary: 'Writes each byte of the text as a number in binary (eight ones and zeros), octal (000 to 377) or decimal (the ASCII code, 0 to 127 for plain ASCII), and turns such numbers back into text. Octal byte values appear in escape sequences such as \\110 in C and shell strings.',
+      example: { input: 'Hi', output: 'Binary 01001000 01101001 · Octal 110 151 · Decimal 72 105' },
+      notes: [
+        'With "Detect automatically", binary input made only of groups of 8 (or 16, 24...) ones and zeros is decoded; octal and decimal input is decoded only when it is two or more numbers in range. Set Direction yourself for a single value, or to encode text that is itself only numbers, such as "10 20".',
+        'Text is stored as UTF-8, so characters outside ASCII (accented letters, emoji) take two to four bytes each: "é" gives 195 169 in decimal. For Unicode numbers, use Code points.',
+        'To convert a number, not text, to another base, use Number base converter.',
+      ],
+    },
+    inputs: [{ id: 'src', kind: 'code' as const, label: 'Text or codes', sample: 'Hi there' }], options,
+    run: ({ input, opt }: { input: Record<string, string>; opt: Record<string, any> }): Output => {
+      const radix = (Number(opt.base) === 8 ? 8 : Number(opt.base) === 10 ? 10 : 2) as 2 | 8 | 10;
+      const s = need(input.src);
+      if (!s.trim()) throw new Idle();
+      const decode = opt.direction === 'decode' || (opt.direction === 'auto' && looksLikeRadix(s, radix));
+      if (decode) return code(bytesAsText(radixToBytes(s, radix)));
+      const sepKey = radix === 10 && opt.separator === 'none' ? 'space' : String(opt.separator);
+      const separator = { space: ' ', comma: ', ', newline: '\n', none: '' }[sepKey] ?? ' ';
+      return code(textToRadix(s, radix, { pad: radix !== 10 && (sepKey === 'none' || opt.pad !== false), separator }));
+    } };
+}
+
 // ---------- screen ----------
 
 export const BASE_CHOICES = [{ value: '0', label: 'Detect (0x, 0b, 0o prefix, else decimal)' }, { value: '2', label: 'Binary (2)' }, { value: '8', label: 'Octal (8)' }, { value: '10', label: 'Decimal (10)' }, { value: '16', label: 'Hexadecimal (16)' }, { value: '32', label: 'Base 32' }, { value: '36', label: 'Base 36' }, { value: 'custom', label: 'Another base (2-36)' }];
@@ -69,6 +105,11 @@ export default defineTool({
   id: 'number-bases', name: 'Number Bases & Characters', category: 'developer', icon: 'Binary',
   description: 'Convert numbers between bases, text to binary, octal, ASCII and Unicode code points, and inspect characters and bytes.',
   keywords: ['binary', 'hex', 'octal', 'ascii', 'unicode', 'radix'],
+  aliases: [
+    { id: 'binary-converter', name: 'Text and binary', mode: 'text-to-codes', keywords: ['text to binary', 'binary to text'], opt: { base: '2' } },
+    { id: 'octal-converter', name: 'Text and octal', mode: 'text-to-codes', keywords: ['text to octal', 'octal to text'], opt: { base: '8' } },
+    { id: 'ascii-converter', name: 'Text and ASCII codes', mode: 'text-to-codes', keywords: ['ascii to text', 'char codes'], opt: { base: '10' } },
+  ],
   modes: [
     { id: 'number-base-converter', name: 'Number base converter',
       help: {
@@ -105,35 +146,7 @@ export default defineTool({
       ],
       run: async (ctx) => (await import('./_numberBasesRun')).runNumberBaseConverter(ctx) },
 
-    radixMode('binary-converter', 'Text and binary', 2, 'Hi there', 'Each UTF-8 byte becomes eight binary digits.', ['text to binary', 'binary to text', 'bits'],
-      {
-        summary: 'Writes text as the ones and zeros a computer stores it as, eight binary digits for each byte, and turns such binary back into text.',
-        example: { input: 'Hi', output: '01001000 01101001' },
-        notes: [
-          'With "Detect automatically", input made only of groups of 8 (or 16, 24...) ones and zeros is decoded; anything else is encoded.',
-          'Text is stored as UTF-8, so characters outside ASCII (accented letters, emoji) take two to four bytes each.',
-          'To convert a number, not text, to binary, use Number base converter.',
-        ],
-      }),
-    radixMode('octal-converter', 'Text and octal', 8, 'Hi there', 'Each UTF-8 byte becomes an octal number from 000 to 377.', ['text to octal', 'octal to text'],
-      {
-        summary: 'Writes each byte of the text as an octal (base 8) number from 000 to 377, and turns such numbers back into text. Octal byte values appear in escape sequences such as \\110 in C and shell strings.',
-        example: { input: 'Hi', output: '110 151' },
-        notes: [
-          'With "Detect automatically", input is decoded only if it is two or more three-digit octal numbers. Set Direction yourself for a single value.',
-          'To convert a number, not text, to octal, use Number base converter.',
-        ],
-      }),
-    radixMode('ascii-converter', 'Text and ASCII codes', 10, 'Hi there', 'Each character becomes its decimal byte value. Characters outside ASCII use several UTF-8 bytes.', ['char codes', 'ascii to text', 'decimal bytes'],
-      {
-        summary: 'Writes each character of the text as its ASCII code, a number from 0 to 127 that stands for a letter, digit or symbol, and turns a list of such codes back into text.',
-        example: { input: 'Hi', output: '72 105' },
-        notes: [
-          'With "Detect automatically", input made of two or more numbers from 0 to 255 is decoded to text. To encode text that is itself only numbers, such as "10 20", set Direction to "Text to decimal".',
-          'Characters outside ASCII are shown as their UTF-8 bytes, so "é" gives 195 169. For Unicode numbers, use Code points.',
-        ],
-      }),
-
+    textCodesMode(),
     { id: 'ascii-table', name: 'ASCII table',
       help: {
         summary: 'A reference table of the ASCII character set: each of the 128 basic characters with its number in decimal, hex, octal and binary, its HTML code and its name. Use it to look up a control character or a character code.',

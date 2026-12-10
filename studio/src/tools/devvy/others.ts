@@ -2,10 +2,14 @@ import { defineTool } from '~/core/types';
 
 export default [
   defineTool({
-    id: 'markdown-visualizer', name: 'Markdown Visualizer', category: 'text', icon: 'BookOpenText', usesBackendWhenAvailable: true,
-    description: 'Markdown editor with a live preview: GitHub-flavoured Markdown, footnotes, KaTeX maths, highlighted code, heading anchors, contents, front matter, synced scrolling and pasted images. Exports .md, a standalone .html and PDF (text PDF through the backend browser engine, page images on the device when it is offline).',
-    keywords: ['markdown', 'md', 'preview', 'render', 'gfm', 'readme', 'export pdf', 'export html', 'katex', 'math', 'footnotes', 'table of contents', 'front matter', 'task list', 'syntax highlighting'],
+    id: 'markdown-visualizer', name: 'Markdown Editor', category: 'text', icon: 'BookOpenText', usesBackendWhenAvailable: true,
+    description: 'Markdown editor with a live preview: GitHub-flavoured Markdown, footnotes, KaTeX maths, Mermaid diagrams, highlighted code, heading anchors, contents, front matter, synced scrolling and pasted images. Exports .md, a standalone .html and PDF (text PDF through the backend browser engine, page images on the device when it is offline).',
+    keywords: ['markdown', 'md', 'preview', 'render', 'gfm', 'readme', 'mermaid', 'write', 'notes', 'markdown visualizer', 'export pdf', 'export html', 'katex', 'math', 'footnotes', 'table of contents', 'front matter', 'task list', 'syntax highlighting'],
     view: () => import('./_views/MarkdownVisualizer'),
+    aliases: [
+      { id: 'markdown-editor', name: 'Markdown editor', keywords: ['write markdown', 'md editor'] },
+      { id: 'markdown-preview', name: 'Markdown preview', keywords: ['render markdown', 'view md', 'readme viewer'] },
+    ],
     help: {
       summary: 'Write Markdown (a plain-text way of marking headings, lists, links and tables) on the left and see the formatted page on the right. Use it to draft a README or a document, then export it as a web page or a PDF.',
       steps: [
@@ -20,6 +24,7 @@ export default [
         'Maths is written between $ signs (or $$ on their own lines for a block) and can be turned off with the Maths switch. Line breaks: when on, a single line break in the text starts a new line in the preview; when off, it takes a blank line to start a new paragraph, as on GitHub.',
         'A block of YAML between --- lines at the top (front matter) is shown as a table above the preview. Its title, when set, is used as the title of the exports.',
         'The preview removes scripts and other unsafe HTML written in the Markdown.',
+        'Mermaid diagrams: a fenced code block that starts with ```mermaid is drawn as a diagram in the preview and the exports (as inline SVG). If the diagram text has a mistake, a box with the error message and the source appears in its place. The Mermaid library is loaded the first time a document needs it.',
         'Unsaved changes are kept as a draft and offered back after a reload. The tab itself remembers documents up to about 400,000 characters and pasted images up to about 1 MB; beyond that, save to a file to keep the work.',
         'In browsers that cannot write to files the Save button reads Download and gives a copy instead.',
       ],

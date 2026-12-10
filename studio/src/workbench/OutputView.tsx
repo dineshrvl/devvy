@@ -49,7 +49,7 @@ export function OutputView({ output }: { output: Output }) {
     case 'code': return isMobile()
       ? <pre data-testid="mobile-code-output" className="h-full overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[13px] leading-5 text-fg">{output.value}</pre>
       : <Suspense fallback={null}><CodeEditor value={output.value} language={output.language} readOnly /></Suspense>;
-    case 'kv': return <KvView rows={output.rows} hero={output.hero} />;
+    case 'kv': return <KvView rows={output.rows} hero={output.hero} copyRows={output.copyRows} />;
     case 'table': return <TableView columns={output.columns} rows={output.rows} />;
     case 'image': return <ImageView blob={output.blob} filename={output.filename} />;
     case 'media': return <MediaView blob={output.blob} type={output.type} filename={output.filename} />;
@@ -59,7 +59,7 @@ export function OutputView({ output }: { output: Output }) {
   }
 }
 
-function KvView({ rows, hero }: { rows: { label: string; value: string; hint?: string }[]; hero?: boolean }) {
+function KvView({ rows, hero, copyRows }: { rows: { label: string; value: string; hint?: string }[]; hero?: boolean; copyRows?: boolean }) {
   const [head, ...rest] = rows;
   const list = hero ? rest : rows;
   return (
@@ -77,10 +77,11 @@ function KvView({ rows, hero }: { rows: { label: string; value: string; hint?: s
       )}
       <div className="overflow-hidden rounded-lg border border-line">
         {list.map((r, i) => (
-          <div key={i} className={cn('group flex items-start gap-3 px-3 py-2', i > 0 && 'border-t border-line', 'hover:bg-raised/60')}>
+          <div key={i} className={cn('group flex items-start gap-3 px-3 py-2', i > 0 && 'border-t border-line', 'hover:bg-raised/60', copyRows && 'cursor-pointer')}
+            {...(copyRows ? { onClick: () => copyText(r.value), title: 'Click to copy' } : {})}>
             <div className="w-[38%] min-w-[110px] shrink-0 pt-px text-xs text-fg-muted">{r.label}{r.hint && <div className="text-2xs text-fg-subtle">{r.hint}</div>}</div>
             <div className="min-w-0 flex-1 whitespace-pre-wrap font-mono [overflow-wrap:anywhere] text-xs text-fg">{r.value}</div>
-            <button type="button" aria-label={`Copy ${r.label}`} onClick={() => copyText(r.value)}
+            <button type="button" aria-label={`Copy ${r.label}`} onClick={(e) => { e.stopPropagation(); copyText(r.value); }}
               className="rounded p-1 text-fg-subtle opacity-0 hover:bg-hover hover:text-fg focus:opacity-100 group-hover:opacity-100"><Icon name="Copy" size={12} /></button>
           </div>
         ))}

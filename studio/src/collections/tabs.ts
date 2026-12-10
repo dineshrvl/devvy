@@ -18,7 +18,7 @@
  * Used by the Collections pane and, in VS Code, by the page answering the extension (platform/hostApp.ts).
  */
 import { getTool, findEntry } from '~/core/registry';
-import { secretOptionIds, stateKey, type ModeValues, type Tab } from '~/state/store';
+import { movedTab, secretOptionIds, stateKey, type ModeValues, type Tab } from '~/state/store';
 import { currentLegacyTab, type LegacyTab } from '~/legacy/tabState';
 import { savableLegacyId, screenForSavedTool } from '~/tools/devvy/_ids';
 import { currentScreenState, type ScreenState } from '~/state/screenState';
@@ -114,7 +114,8 @@ export function tabFromItem(item: Pick<SavedItem, 'id' | 'name' | 'tool_id' | 't
     savedFrom.set(tabId, item.id);
     return { tab: { id: tabId, toolId: tool.id, modeId: tool.modes?.[0]?.id, entry: tool.id, title: item.name, values: {} }, legacy: null, screen };
   }
-  const modeId = typeof data.modeId === 'string' && tool.modes!.some((m) => m.id === data.modeId) ? data.modeId : tool.modes![0].id;
+  // A mode that was folded into another one (core/legacyIds.ts) is resolved by movedTab below.
+  const modeId = typeof data.modeId === 'string' && data.modeId ? data.modeId : tool.modes![0].id;
   const values: Record<string, ModeValues> = {};
   if (data.format === TAB_FORMAT && isObj(data.values)) {
     for (const [k, v] of Object.entries(data.values)) {
@@ -124,5 +125,6 @@ export function tabFromItem(item: Pick<SavedItem, 'id' | 'name' | 'tool_id' | 't
     }
   }
   savedFrom.set(tabId, item.id);
-  return { tab: { id: tabId, toolId: tool.id, modeId, entry: modeId, title: item.name, values }, legacy: null };
+  const tab = movedTab({ id: tabId, toolId: tool.id === item.tool_id ? tool.id : item.tool_id, modeId, entry: modeId, title: item.name, values });
+  return { tab: { ...tab, toolId: tool.id }, legacy: null };
 }

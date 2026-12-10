@@ -6,54 +6,47 @@ export default defineTool({
   id: 'pdf-inspect', name: 'PDF Inspect', category: 'pdf', icon: 'FileSearch',
   description: 'Look inside a PDF: properties, pages, fonts, images, attachments, structure, size and text.',
   keywords: ['pdf', 'info', 'metadata', 'analyse', 'properties'],
+  // Page count, Page sizes, Version and Word count were modes of their own: they are parts of Properties now.
+  aliases: [
+    { id: 'pdf-page-counter', name: 'PDF page count', keywords: ['count pages', 'how many pages'], mode: 'pdf-inspector', opt: { show: 'pages' } },
+    { id: 'pdf-page-dimensions', name: 'PDF page sizes', keywords: ['dimensions', 'paper size'], mode: 'pdf-inspector', opt: { show: 'sizes' } },
+    { id: 'pdf-version', name: 'PDF version', keywords: ['pdf 1.4', 'pdf/a version'], mode: 'pdf-inspector', opt: { show: 'version' } },
+    { id: 'pdf-word-counter', name: 'PDF word count', keywords: ['words', 'characters', 'reading time'], mode: 'pdf-inspector', opt: { show: 'words' } },
+  ],
   modes: [
-    { id: 'pdf-inspector', name: 'Properties', description: 'View the document information, and change the title, author, subject or keywords.', keywords: ['metadata', 'info', 'title', 'author', 'edit'],
-      inputs: [pdf],
+    { id: 'pdf-inspector', name: 'Properties', description: 'Document information, version, page count and page sizes, optionally the word count; change the title, author, subject or keywords. Add several PDFs to count their pages.',
+      keywords: ['metadata', 'info', 'title', 'author', 'edit', 'page count', 'count pages', 'how many pages', 'page size', 'dimensions', 'paper size', 'pdf version', 'word count', 'reading time'],
+      inputs: [{ ...pdf, multiple: true, label: 'PDF', hint: 'Add several PDFs to count the pages in all of them.' }],
       options: [
-        { id: 'title', label: 'New title', kind: 'text', placeholder: 'Leave empty to keep', help: 'Fill any of these boxes to get a copy of the PDF with the new values.' },
-        { id: 'author', label: 'New author', kind: 'text', placeholder: 'Leave empty to keep' },
-        { id: 'subject', label: 'New subject', kind: 'text', placeholder: 'Leave empty to keep' },
-        { id: 'keywords', label: 'New keywords', kind: 'text', placeholder: 'Comma separated' },
+        { id: 'show', label: 'Show', kind: 'select', default: 'all', help: 'Everything, or one part on its own (to save it or chain it in a workflow).',
+          choices: [{ value: 'all', label: 'Everything' }, { value: 'pages', label: 'Page count' }, { value: 'sizes', label: 'Page sizes' }, { value: 'version', label: 'Version' }, { value: 'words', label: 'Word count' }] },
+        { id: 'words', label: 'Count words', kind: 'toggle', default: false, showIf: (o) => (o.show ?? 'all') === 'all', help: 'Adds a word and character count per page, the reading time and the text itself. Reading all the text takes a moment on a long PDF.' },
+        { id: 'wpm', label: 'Reading speed', kind: 'number', default: 230, min: 50, max: 1000, unit: 'words/min', showIf: (o) => o.show === 'words' || ((o.show ?? 'all') === 'all' && !!o.words), help: 'Used for the reading time. Around 230 is typical for an adult reading silently.' },
+        { id: 'title', label: 'New title', kind: 'text', placeholder: 'Leave empty to keep', showIf: (o) => (o.show ?? 'all') === 'all', help: 'Fill any of these boxes to get a copy of the PDF with the new values.' },
+        { id: 'author', label: 'New author', kind: 'text', placeholder: 'Leave empty to keep', showIf: (o) => (o.show ?? 'all') === 'all' },
+        { id: 'subject', label: 'New subject', kind: 'text', placeholder: 'Leave empty to keep', showIf: (o) => (o.show ?? 'all') === 'all' },
+        { id: 'keywords', label: 'New keywords', kind: 'text', placeholder: 'Comma separated', showIf: (o) => (o.show ?? 'all') === 'all' },
       ],
       help: {
-        summary: 'Shows the basic facts about a PDF: page count, version, title, author, the software that made it, dates, page size, and whether it has form fields, bookmarks or attachments. Fill in any of the New boxes to get a copy with those properties changed.',
+        summary: 'Shows the basic facts about a PDF: page count, version, title, author, the software that made it, dates, the size of every page, and whether it has form fields, bookmarks or attachments, and can count its words. Fill in any of the New boxes to get a copy with those properties changed. Add several PDFs to count the pages in all of them.',
         steps: [
-          'Add a PDF to read its properties.',
-          'To change the title, author, subject or keywords, type the new value. Boxes left empty keep the current value.',
-          'Download the copy from the Updated PDF tab. Its name ends in -edited.',
+          'Add a PDF to read its properties. The Pages tab lists the size of every page.',
+          'Turn on Count words for the word and character count per page, the reading time and the text.',
+          'To change the title, author, subject or keywords, type the new value. Boxes left empty keep the current value. Download the copy from the Updated PDF tab; its name ends in -edited.',
+          'Add several PDFs to get a page count per file and in total.',
         ],
         notes: [
-          'For a password-protected PDF the title, author and other document information stay hidden, and nothing can be changed until it is unlocked.',
+          'For a password-protected PDF the title, author and other document information stay hidden, and nothing can be changed until it is unlocked. Pages are still counted.',
           'A property cannot be emptied here, only replaced. To clear them all, use Remove metadata in PDF Security and Size.',
           '"Tagged for accessibility" means the file carries the structure information screen readers use. "Fast web view" means the file is arranged so that a browser can show the first page before the whole file has arrived.',
           'Dates are shown in UTC.',
+          'Version: it can be written in two places, the file header and the document catalog; the higher of the two applies. This is the version the file declares, not a check that it uses only features of that version. A compressed cross-reference (the index of objects in the file) can only be read by software that supports PDF 1.5 or later.',
+          'Page sizes are of the page as a reader shows it, after any cropping and with rotation applied, in points (1/72 of an inch), millimetres and inches. A paper name is given when the page is within 2 points of a standard size (A3 to A6, B5, Letter, Legal, Tabloid, Executive); anything else is Custom.',
+          'Page count of several files: a file that cannot be read is listed as "Could not be read" and left out of the total. The per-file table downloads as CSV.',
+          'Word count: only real text is counted. A scanned page is a picture of text and counts as zero; run PDF OCR on it first. A word is a run of letters or digits; hyphenated words and words with an apostrophe count as one. Headers, footers and page numbers are counted.',
         ],
       },
-      run: async (ctx) => (await import('./_inspectRun')).runPdfInspector(ctx) },
-
-    { id: 'pdf-page-counter', name: 'Page count', description: 'Count the pages in one or many PDFs.',
-      inputs: [{ id: 'files', kind: 'file', accept: '.pdf,application/pdf', multiple: true, label: 'PDFs' }],
-      help: {
-        summary: 'Counts the pages in one PDF or in many at once, with a total and a table per file.',
-        notes: [
-          'Password-protected files are counted too.',
-          'A file that cannot be read is listed as "Could not be read" and left out of the total.',
-          'The per-file table downloads as CSV, a plain table file that any spreadsheet app opens.',
-        ],
-      },
-      run: async (ctx) => (await import('./_inspectRun')).runPdfPageCounter(ctx) },
-
-    { id: 'pdf-page-dimensions', name: 'Page sizes', description: 'Width, height, orientation and rotation of every page.', keywords: ['dimensions', 'paper size'],
-      inputs: [pdf],
-      help: {
-        summary: 'Lists the size of every page in points, millimetres and inches, with the nearest standard paper size, the orientation and the rotation. Use it to find odd-sized or sideways pages before printing.',
-        notes: [
-          'A point (pt) is 1/72 of an inch, the unit PDF files use.',
-          'Sizes are of the page as a reader shows it: after any cropping and with rotation applied.',
-          'A paper name is given when the page is within 2 points of a standard size (A3 to A6, B5, Letter, Legal, Tabloid, Executive). Anything else is Custom.',
-        ],
-      },
-      run: async (ctx) => (await import('./_inspectRun')).runPdfPageDimensions(ctx) },
+      run: async (ctx) => (await import('./_inspectRun')).runPdfProperties(ctx) },
 
     { id: 'pdf-fonts', name: 'Fonts', description: 'List the fonts a PDF uses and whether each is embedded.', keywords: ['typeface', 'embedded'],
       inputs: [pdf],
@@ -117,18 +110,6 @@ export default defineTool({
       },
       run: async (ctx) => (await import('./_inspectRun')).runPdfStructure(ctx) },
 
-    { id: 'pdf-version', name: 'Version', description: 'Which PDF version a file declares.',
-      inputs: [pdf],
-      help: {
-        summary: 'Shows which version of the PDF format a file says it uses and which Acrobat release first supported it. Use it when a system accepts only certain versions, for example "PDF 1.4 or lower".',
-        notes: [
-          'The version can be written in two places, the file header and the document catalog. The higher of the two applies.',
-          'This is the version the file declares. It is not a check that the file uses only features of that version.',
-          '"Cross-reference" is the index of objects in the file. A compressed one can only be read by software that supports PDF 1.5 or later.',
-        ],
-      },
-      run: async (ctx) => (await import('./_inspectRun')).runPdfVersion(ctx) },
-
     { id: 'pdf-size-analyzer', name: 'Size breakdown', description: 'See what makes a PDF large: images, fonts or page content.', keywords: ['file size', 'bloat', 'weight'],
       inputs: [pdf],
       help: {
@@ -142,20 +123,6 @@ export default defineTool({
         ],
       },
       run: async (ctx) => (await import('./_inspectRun')).runPdfSizeAnalyzer(ctx) },
-
-    { id: 'pdf-word-counter', name: 'Word count', description: 'Count words and characters in the text of a PDF.',
-      inputs: [pdf],
-      options: [{ id: 'wpm', label: 'Reading speed', kind: 'number', default: 230, min: 50, max: 1000, unit: 'words/min', help: 'Used for the reading time. Around 230 is typical for an adult reading silently.' }],
-      help: {
-        summary: 'Counts the words and characters in the text of a PDF, in total and per page, estimates the reading time and gives you the text itself.',
-        notes: [
-          'Only real text is counted. A scanned page is a picture of text and counts as zero; run PDF OCR on it first.',
-          'A word is a run of letters or digits. Hyphenated words and words with an apostrophe count as one.',
-          'Reading time is the word count divided by the reading speed you set.',
-          'Headers, footers and page numbers are part of the text and are counted.',
-        ],
-      },
-      run: async (ctx) => (await import('./_inspectRun')).runPdfWordCounter(ctx) },
 
     { id: 'pdf-color-space', name: 'Colour spaces', description: 'RGB, CMYK, gray and spot colours used by images and page content, plus annotation types.', keywords: ['color', 'cmyk', 'rgb', 'print', 'prepress', 'annotations'],
       inputs: [pdf],

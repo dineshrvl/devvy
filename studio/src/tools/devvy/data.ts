@@ -1,4 +1,31 @@
-import { defineTool } from '~/core/types';
+import { defineTool, Idle, type Mode } from '~/core/types';
+import { mockJsonMode } from '../devkit/_mock';
+
+/** The generator screen, the first mode of Data Generator. */
+const GENERATOR: Mode = {
+  id: 'generate-data', name: 'Fields or JSON Schema', live: true,
+  description: 'Describe the columns as fields or a JSON Schema, or start from a ready-made set (users, orders, products, companies, posts, addresses, transactions, logs).',
+  help: {
+      summary: 'Makes rows of realistic fake data (names, emails, addresses, dates, numbers, ids) for testing and demos. Describe the columns as a list of fields or as a JSON Schema, and choose how many rows and which file format.',
+      steps: [
+        'Pick a template or add fields. Give each field a name and a type; the wand button picks a type for each field from its name.',
+        'Set Rows (1 to 1,000,000), Locale (the language and country that names and addresses come from) and Format: JSON, JSON Lines, CSV, TSV, SQL, XML, YAML or Excel.',
+        'Up to 2,000 rows the output is rebuilt as you edit. Above that, choose Generate; a progress bar shows the rows done and Cancel stops it.',
+        'Copy or download the output. To reuse the field list, type a template name and choose Save, or save the template as a file and open it later with "Open template".',
+      ],
+      notes: [
+        'Enter a Seed to get the same rows every time. With the seed empty, each run is different. Relative dates such as "1 year ago" are measured from today 00:00 UTC, so they shift from day to day even with a seed.',
+        'Field names shape the output: address.city nests an object, tags[3] makes an array of three, items[1-4].sku an array of one to four objects.',
+        'A Template field builds text from other fields, for example {firstName|lower}@example.com. A Formula field does arithmetic over other fields, for example round(price * qty, 2). A list such as paid:5, pending:2, failed picks one value by weight.',
+        '"Null %" leaves that share of a field\'s values empty.',
+        'SQL output has a dialect (PostgreSQL, MySQL / MariaDB, SQLite, SQL Server, Oracle), an optional CREATE TABLE statement and a number of rows per INSERT.',
+        'Excel output is limited to 250,000 rows. Its preview is shown as CSV; Download gives the .xlsx file.',
+        'For large outputs the pane shows only the beginning; Download gives the whole file.',
+        'Saved templates are kept in this browser.',
+      ],
+    },
+  run: () => { throw new Idle('The generator works on its own screen and cannot run as a step.'); },
+};
 
 export default [
   defineTool({
@@ -91,91 +118,56 @@ export default [
     },
   }),
   defineTool({
-    id: 'json-path-finder', name: 'JSON Path Finder', category: 'data', icon: 'Route',
-    description: 'Find where a value lives: click a node or search keys and values in a tree to get its JSONPath, JSON Pointer, JavaScript accessor and jq path, and test an expression to see which nodes it selects. To pull data out with several expressions, use JSON Path Extract.',
-    keywords: ['jsonpath', 'path', 'find path', 'json pointer', 'rfc 6901', 'selector', 'accessor', 'jq path', 'search json', 'tester'],
-    view: () => import('./_views/JSONPathFinder'),
-    help: {
-      summary: 'Tells you the path to a value inside a JSON document, so you can paste it into code or a query. It also tests a JSONPath expression and shows which nodes it selects.',
-      steps: [
-        'Paste JSON or open a file. It is shown as a tree.',
-        'Click a row, or search for a key or value and step through the matches.',
-        'Copy the path of the picked node in the notation you need: JSONPath ($.items[0].name), JSON Pointer (/items/0/name, RFC 6901), a JavaScript accessor or a jq path.',
-        'To check an expression, type it under "Test an expression" or choose "Use this path in the tester below". The matched values are listed and can be shown in the tree.',
-      ],
-      notes: [
-        'A JSONPath expression starts with $, the root of the document. Filters such as $.items[?(@.price > 10)], recursive descent (..), slices and unions are supported.',
-        'Search can match case, use a regular expression, and be limited to keys or to values. At most 5,000 matches are listed.',
-        'The document is parsed in a background worker and the tree loads rows a page at a time, so large files stay usable.',
-      ],
-    },
-  }),
-  defineTool({
-    id: 'json-path-extract', name: 'JSON Path Extract', category: 'data', icon: 'Scissors',
-    description: 'Pull data out of JSON with one or more named JSONPath expressions (filters, recursive descent, slices, unions) and export values, paths or pointers as JSON, NDJSON or CSV, with examples and a history. To find the path of a value, use JSON Path Finder.',
-    keywords: ['jsonpath', 'extract', 'query', 'pluck', 'select', 'json pointer', 'ndjson', 'csv', 'history', 'multiple expressions'],
-    view: () => import('./_views/JSONPathExtract'),
-    help: {
-      summary: 'Pulls values out of a JSON document with one or more JSONPath expressions and gives them back as a new document. JSONPath is a query language for JSON: $.orders[*].total means "the total of every order".',
-      steps: [
-        'Paste JSON or open a file.',
-        'Write an expression, for example $.items[*].name, and give it an output name. Choose "Add expression" for more; Examples and History insert ready-made ones.',
-        'Choose what to return: Values, Paths, Pointers (JSON Pointer, the /a/0/b notation) or Path + value.',
-        'Pick the output format (JSON, Minified, NDJSON or CSV) and copy or download the result.',
-      ],
-      notes: [
-        'The result is an object with one key per expression, each holding a list of matches. "First only" returns the first match instead of a list. "Unwrap single" outputs the result directly when there is only one expression.',
-        'Filters such as [?(@.price > 10)], recursive descent (..), slices and unions are supported.',
-        'The expression history is kept in this browser and is shared by all JSON Path Extract tabs.',
-        'The output pane shows the first 1.5 MB of a long result; Copy and Download give all of it.',
-      ],
-    },
-  }),
-  defineTool({
-    id: 'json-tree-view', name: 'JSON Tree View', category: 'data', icon: 'ListTree',
-    description: 'Explore JSON as a collapsible tree that stays fast on very large files: search keys and values with next and previous, show only matching branches, expand to a level, sort keys, page long arrays, and copy any path, key or value. Accepts JSON, JSON Lines and JSON with comments.',
-    keywords: ['json tree', 'viewer', 'collapse', 'expand', 'explore', 'hierarchy', 'large json', 'search', 'jsonl', 'ndjson', 'jsonc', 'json pointer'],
-    view: () => import('./_views/JSONTreeView'),
-    help: {
-      summary: 'Shows a JSON document as a tree you can open and close branch by branch. Use it to find your way around a file that is too large or too deeply nested to read as text.',
-      steps: [
-        'Paste JSON or open or drop a file. JSON Lines (one value per line) and JSON with comments or trailing commas are accepted.',
-        'Open branches by clicking them, or use "Expand to the chosen level" and "Collapse all".',
-        'Search keys and values, step through the matches with Previous and Next, and turn on "Only matches" to hide every branch without a match.',
-        'Click a row to see its JSONPath, JSON Pointer, JavaScript accessor, jq path and value, each with a copy button.',
-      ],
-      notes: [
-        'The file is parsed in a background worker and the tree asks for one page of rows at a time. Long arrays and objects are paged.',
-        'Expanding to a level opens at most 3,000 containers at once; open the rest as you go. Search lists at most 5,000 matches.',
-        'A file over 2 MB is not put in the editor: only its beginning is shown as text, but the whole file is in the tree.',
-        '"Sort keys" changes the order shown, not the document.',
-      ],
-    },
+    id: 'json-path-finder', name: 'JSON Path', category: 'data', icon: 'Route',
+    description: 'Find where a value lives in JSON and get its JSONPath, JSON Pointer, JavaScript accessor or jq path; test an expression; and pull data out with several named JSONPath expressions, exported as JSON, NDJSON or CSV.',
+    keywords: [...new Set([...['jsonpath', 'path', 'find path', 'json pointer', 'rfc 6901', 'selector', 'accessor', 'jq path', 'search json', 'tester'], ...['jsonpath', 'extract', 'query', 'pluck', 'select', 'json pointer', 'ndjson', 'csv', 'history', 'multiple expressions']])],
+    modes: [
+      { id: 'json-path-find', name: 'Find', live: true, view: () => import('./_views/JSONPathFinder'),
+        description: 'Find where a value lives: click a node or search keys and values in a tree to get its JSONPath, JSON Pointer, JavaScript accessor and jq path, and test an expression to see which nodes it selects.',
+        help: {
+          summary: 'Tells you the path to a value inside a JSON document, so you can paste it into code or a query. It also tests a JSONPath expression and shows which nodes it selects.',
+          steps: [
+            'Paste JSON or open a file. It is shown as a tree.',
+            'Click a row, or search for a key or value and step through the matches.',
+            'Copy the path of the picked node in the notation you need: JSONPath ($.items[0].name), JSON Pointer (/items/0/name, RFC 6901), a JavaScript accessor or a jq path.',
+            'To check an expression, type it under "Test an expression" or choose "Use this path in the tester below". The matched values are listed and can be shown in the tree.',
+          ],
+          notes: [
+            'A JSONPath expression starts with $, the root of the document. Filters such as $.items[?(@.price > 10)], recursive descent (..), slices and unions are supported.',
+            'Search can match case, use a regular expression, and be limited to keys or to values. At most 5,000 matches are listed.',
+            'The document is parsed in a background worker and the tree loads rows a page at a time, so large files stay usable.',
+          ],
+        },
+        run: () => { throw new Idle('Find works on its own screen and cannot run as a step.'); } },
+      { id: 'json-path-extract', name: 'Extract', live: true, view: () => import('./_views/JSONPathExtract'),
+        description: 'Pull data out of JSON with one or more named JSONPath expressions (filters, recursive descent, slices, unions) and export values, paths or pointers as JSON, NDJSON or CSV, with examples and a history.',
+        help: {
+          summary: 'Pulls values out of a JSON document with one or more JSONPath expressions and gives them back as a new document. JSONPath is a query language for JSON: $.orders[*].total means "the total of every order".',
+          steps: [
+            'Paste JSON or open a file.',
+            'Write an expression, for example $.items[*].name, and give it an output name. Choose "Add expression" for more; Examples and History insert ready-made ones.',
+            'Choose what to return: Values, Paths, Pointers (JSON Pointer, the /a/0/b notation) or Path + value.',
+            'Pick the output format (JSON, Minified, NDJSON or CSV) and copy or download the result.',
+          ],
+          notes: [
+            'The result is an object with one key per expression, each holding a list of matches. "First only" returns the first match instead of a list. "Unwrap single" outputs the result directly when there is only one expression.',
+            'Filters such as [?(@.price > 10)], recursive descent (..), slices and unions are supported.',
+            'The expression history is kept in this browser and is shared by all JSON Path tabs.',
+            'The output pane shows the first 1.5 MB of a long result; Copy and Download give all of it.',
+          ],
+        },
+        run: () => { throw new Idle('Extract works on its own screen and cannot run as a step.'); } },
+    ],
   }),
   defineTool({
     id: 'data-generator', name: 'Data Generator', category: 'data', icon: 'DatabaseZap',
     description: 'Generate realistic test data from fields or a JSON Schema, up to a million rows, as JSON, JSON Lines, CSV, TSV, SQL, XML, YAML or Excel, with locales and a seed for repeatable output.',
-    keywords: ['fake data', 'faker', 'mock data', 'test data', 'sample data', 'seed', 'csv', 'sql insert', 'random', 'mockaroo', 'json schema', 'ndjson', 'excel', 'locale', 'dummy data'],
-    view: () => import('./_views/DataGenerator'),
-    help: {
-      summary: 'Makes rows of realistic fake data (names, emails, addresses, dates, numbers, ids) for testing and demos. Describe the columns as a list of fields or as a JSON Schema, and choose how many rows and which file format.',
-      steps: [
-        'Pick a template or add fields. Give each field a name and a type; the wand button picks a type for each field from its name.',
-        'Set Rows (1 to 1,000,000), Locale (the language and country that names and addresses come from) and Format: JSON, JSON Lines, CSV, TSV, SQL, XML, YAML or Excel.',
-        'Up to 2,000 rows the output is rebuilt as you edit. Above that, choose Generate; a progress bar shows the rows done and Cancel stops it.',
-        'Copy or download the output. To reuse the field list, type a template name and choose Save, or save the template as a file and open it later with "Open template".',
-      ],
-      notes: [
-        'Enter a Seed to get the same rows every time. With the seed empty, each run is different. Relative dates such as "1 year ago" are measured from today 00:00 UTC, so they shift from day to day even with a seed.',
-        'Field names shape the output: address.city nests an object, tags[3] makes an array of three, items[1-4].sku an array of one to four objects.',
-        'A Template field builds text from other fields, for example {firstName|lower}@example.com. A Formula field does arithmetic over other fields, for example round(price * qty, 2). A list such as paid:5, pending:2, failed picks one value by weight.',
-        '"Null %" leaves that share of a field\'s values empty.',
-        'SQL output has a dialect (PostgreSQL, MySQL / MariaDB, SQLite, SQL Server, Oracle), an optional CREATE TABLE statement and a number of rows per INSERT.',
-        'Excel output is limited to 250,000 rows. Its preview is shown as CSV; Download gives the .xlsx file.',
-        'For large outputs the pane shows only the beginning; Download gives the whole file.',
-        'Saved templates are kept in this browser.',
-      ],
-    },
+    keywords: ['fake data', 'faker', 'mock data', 'test data', 'sample data', 'seed', 'csv', 'sql insert', 'random', 'mockaroo', 'json schema', 'ndjson', 'excel', 'locale', 'dummy data', 'fixtures', 'json template', 'api mock'],
+    modes: [{ ...GENERATOR, view: () => import('./_views/DataGenerator') }, mockJsonMode],
+    aliases: [
+      { id: 'mock-data-generator', name: 'Ready-made data sets', mode: 'generate-data', keywords: ['fake users', 'fake orders', 'sample data', 'sql insert'] },
+      { id: 'mock-csv', name: 'CSV from columns', mode: 'generate-data', keywords: ['fake csv', 'csv generator', 'spreadsheet test data'] },
+    ],
   }),
   defineTool({
     id: 'data-compare', name: 'Data Compare', category: 'data', icon: 'DatabaseBackup',

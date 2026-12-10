@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { toast } from 'sonner';
-import { allEntries, findEntry, isListed, listedTools, type Entry } from '~/core/registry';
+import { allEntries, findEntry, isListed, listedTools, screenAliases, type Entry } from '~/core/registry';
 import type { Tool } from '~/core/types';
 import { useStore, type UserToolKind } from '~/state/store';
 import { Button, Icon, Kbd, TextInput } from '~/components/ui';
@@ -20,7 +20,7 @@ import { Byline, Logo } from './Shell';
 import { importToolFile, startNewTool } from './MyTools';
 
 const DEFAULT_SECTIONS: HomeSection[] = ['licence', 'addTool', 'pinned', 'recent', 'groups', 'links'];
-const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0));
+const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + screenAliases(t).length);
 
 export function EditionHome() {
   const ed = edition()!;

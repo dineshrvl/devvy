@@ -1,3 +1,4 @@
+import { ID_CARD_MODES } from '~/tools/security/_idCards';
 import { defineTool, type Mode } from '~/core/types';
 
 /** The check function in _ids.ts, by name: the checks load with the run function, on first use. */
@@ -12,10 +13,11 @@ export const mode = (id: string, name: string, what: string, sample: string, fn:
 });
 
 export default defineTool({
-  id: 'id-validators', name: 'Bank and Tax ID Validator', category: 'business', icon: 'BadgeCheck',
-  description: 'Check IBAN, BIC/SWIFT, EU VAT numbers, UK sort codes, US routing numbers, Canadian transit numbers, Australian BSB and ABN, and India\'s GSTIN, PAN and IFSC, one at a time or in bulk. Also looks up HSN and SAC codes.',
-  keywords: ['validate', 'validator', 'check digit', 'checksum', 'bank details', 'verify'],
+  id: 'id-validators', name: 'ID Validator', category: 'business', icon: 'BadgeCheck',
+  description: 'Check payment card numbers (Luhn and network), national ID numbers from many countries, IBAN, BIC/SWIFT, EU VAT numbers, UK sort codes, US routing numbers, Canadian transit numbers, Australian BSB and ABN, and India\'s GSTIN, PAN and IFSC, one at a time or in bulk; mask card, account and ID numbers; and look up HSN and SAC codes.',
+  keywords: ['validate', 'validator', 'check digit', 'checksum', 'bank details', 'verify', 'luhn', 'card number', 'credit card validator', 'national id', 'aadhaar', 'ssn', 'nino', 'cpf', 'nric', 'mask', 'keep last 4', 'pii', 'id card checker'],
   modes: [
+    ...ID_CARD_MODES,
     mode('iban-validator', 'IBAN', 'IBANs', 'GB82 WEST 1234 5698 7654 32\nDE89370400440532013000\nFR1420041010050500013M02606\nGB82WEST12345698765433', 'checkIban',
       { summary: 'Checks International Bank Account Numbers for every country in the SWIFT IBAN Registry: the country code, the length for that country and the mod-97 check digits (ISO 13616). Paste one or thousands, one per line.',
         example: { input: 'GB82 WEST 1234 5698 7654 32', output: 'Valid: GB82 WEST 1234 5698 7654 32' }, notes: ['Spaces and the word IBAN are ignored. The result is grouped in fours, as printed on statements.'] },

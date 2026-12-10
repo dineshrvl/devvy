@@ -54,7 +54,6 @@ export const MOBILE: Record<string, MobileDecision> = {
   'contact-cleaner': on('Tidy a contact list before importing it'),
   depreciation: on('Asset depreciation for small businesses'),
   'email-signature': on('Make an email signature for a small business'),
-  'grant-budget': on('Grant budgets for students and small organisations'),
   'id-validators': on('Check a customer\'s GSTIN, VAT or bank details on the spot'),
   'inventory-shipping': on('Reorder points and shipping weights for online sellers'),
   'marketing-calculators': on('ROAS, CPC and CTR for creators and sellers running ads'),
@@ -69,23 +68,23 @@ export const MOBILE: Record<string, MobileDecision> = {
   'anonymise-columns': on(DATA), 'code-compare': on(DEV), 'csv-charts': on('Charts from a CSV'), 'csv-grid': on('View and edit a CSV'),
   'csv-tools': on(DATA), 'data-compare': on(DATA), 'data-generator': on(DEV), 'json-aggregator': on(DEV),
   'json-compare': on(DEV), 'json-convert': on(DEV), 'json-explorer': on('Format and browse JSON'), 'json-filter': on(DEV),
-  'json-path-extract': on(DEV), 'json-path-finder': on(DEV), 'json-tools': on('JSON format, validate and convert'),
-  'json-tree-view': on('JSON tree viewer'), reconcile: on(DATA), 'smart-json-diff': on(DEV), 'sql-tools': on('Format SQL'),
+  'json-path-finder': on(DEV), 'json-tools': on('JSON format, validate and convert'),
+  reconcile: on(DATA), 'smart-json-diff': on(DEV), 'sql-tools': on('Format SQL'),
   'yaml-xml': on('YAML and XML format and convert'),
   'data-statistics': on('Mean, median and standard deviation for students'),
 
   // ---- Design ----
   'background-images': on('Wallpapers and textures for posts and stories'),
   'colour-palettes': on('Palettes from a photo for creators and brands'),
-  'colour-picker': on('Pick a colour from a photo'),
+  'colour-picker': on('Pick a colour from a photo, convert it and check contrast'),
   'css-generators': on(DEV), 'svg-studio': on('View and tidy SVG files'), 'type-layout': on('Type scales for designers'),
 
   // ---- Developer (on: they run in the browser and are handy on a phone) ----
   'browser-tools': on(DEV), cheatsheets: on('Cheatsheets to look up on the go'), 'code-playground': on(DEV),
-  'colour-tools': on('Colour conversion and contrast'), 'cron-studio': on('Read and write a cron expression'),
+  'cron-studio': on('Read and write a cron expression'),
   'css-units': on(DEV), 'diff-tool': on('Compare two texts'), encoders: on('Base64, URL and HTML encode and decode'),
   'git-helpers': on(DEV), 'id-generators': on('UUIDs and other IDs'), 'image-generators': on('Placeholder images'),
-  'key-events': on(DEV), 'llm-token-counter': on(DEV), 'mock-data': on(DEV), 'network-calc': on('Subnet calculator'),
+  'key-events': on(DEV), 'llm-token-counter': on(DEV), 'network-calc': on('Subnet calculator'),
   'number-bases': on('Binary, hex and decimal'), 'regex-studio': on('Regex tester'), 'request-code': on(DEV),
   'semver-tools': on(DEV), 'timestamp-tools': on('Unix timestamps and dates'), 'url-tools': on('Parse and build URLs'),
   'web-code': on(DEV), 'case-tools': on('UPPERCASE, Title Case, camelCase and more'),
@@ -100,7 +99,7 @@ export const MOBILE: Record<string, MobileDecision> = {
 
   // ---- Files ----
   'batch-file-tools': off(FOLDER), 'folder-analysis': off(FOLDER),
-  'file-comparison': on('Check two files are the same'), 'file-inspection': on('What kind of file is this, and its checksum'),
+  'file-inspection': on('What kind of file is this, its checksum, and whether two files are the same'),
   'file-encryption': on('Lock a file with a password before sending it'),
   'zip-tools': on('Open ZIP and RAR files you were sent, or zip photos to send'),
 
@@ -122,7 +121,6 @@ export const MOBILE: Record<string, MobileDecision> = {
   'photo-editor-view': on('Exposure, contrast and colour on a photo'),
   'pixel-art-editor': on('Pixel art and stickers for creators'),
   'screenshot-beautifier': on('Make screenshots post-ready'),
-  'webcam-camera': on('Take a photo with the phone camera'),
 
   // ---- Audio and video ----
   'audio-analyse': on('Loudness and spectrum of a recording'),
@@ -132,7 +130,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'auto-captions': off(ENGINE), 'auto-clips': off(ENGINE),
   recorders: on('Voice recorder (screen recording depends on the phone\'s browser)'),
   'social-video': on('Check a video against each platform\'s limits (the fixes need the engine)'),
-  'sound-generators': on('Tones and noise generators'),
+  'sound-generators': on('White noise, tones and other generated sounds'),
   'subtitle-tools': on('Convert and shift subtitles for reels and videos'),
   'video-studio': on('Trim and crop a video on the device'),
   'video-tools': on('Compress, convert, mute and turn video into GIF on the device'),
@@ -157,7 +155,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'word-viewer': on('Open a Word file you were sent'),
 
   // ---- PDF ----
-  'pdf-convert': on('Photos to PDF, PDF to images, Word and PowerPoint to PDF'),
+  'pdf-convert': on('Photos to PDF, PDF to images, and the text out of a PDF'),
   'pdf-form-data': on('Read or fill PDF form data'),
   'pdf-form-filler': on('Fill in a PDF form'),
   'pdf-inspect': on('Page count, size, fonts and word count of a PDF'),
@@ -168,7 +166,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'pdf-workspace': on('Read, sign, annotate and fill a PDF'),
 
   // ---- Security ----
-  'email-tools': on('Check an email address or header'), hashing: on('Hash a text or file'), 'id-card-checker': on(DEV),
+  'email-tools': on('Check an email address or header'), hashing: on('Hash a text or file'),
   'jwt-tools': on('Decode a JWT'), 'key-generators': on(DEV), 'saml-tools': on(DEV), 'ssl-cert-generator': on(DEV),
   totp: on('One-time codes for two-factor sign-in'),
   'photo-metadata': on('Remove the location from a photo before posting it'),
@@ -184,13 +182,11 @@ export const MOBILE: Record<string, MobileDecision> = {
   'latex-studio': on('Maths and LaTeX for students'),
   'line-tools': on('Sort, de-duplicate and number lines'),
   'lorem-ipsum': on('Placeholder text'),
-  'markdown-studio': on('Write notes with a preview'),
   'markdown-tools': on('Markdown convert and tidy'),
-  'markdown-visualizer': on('Preview Markdown'),
+  'markdown-visualizer': on('Write notes and Markdown with a preview'),
   'mermaid-studio': on('Diagrams from text'),
   'text-encryption': on('Lock a private message with a passphrase'),
   'text-extractors': on('Pull phone numbers, emails and links out of a message'),
-  'text-from-files': on('Copy the text out of a PDF'),
   'text-statistics': on('Word and character counts for essays and posts'),
 
   // ---- Utilities (all on: everyday) ----
@@ -206,9 +202,8 @@ export const MOBILE: Record<string, MobileDecision> = {
   'maths-tools': on('Fractions, equations and number tools for students'),
   'percent-ratio': on('Percentages and ratios'),
   'qr-reader': on('Scan QR codes and barcodes with the camera'),
-  'random-tools': on('Pick a winner, roll dice'),
+  'random-tools': on('Pick a winner or a random number'),
   'repayment-calculator': on('Loan repayment schedules'),
-  'sound-generator': on('White noise and tones'),
   units: on('Unit conversion'),
 
   // ---- Mobile-first additions (work on every surface) ----
@@ -245,8 +240,8 @@ export const MOBILE_GROUPS: MobileGroup[] = [
     { slug: 'pdf-merge', label: 'Merge PDFs', icon: 'Combine' },
     { slug: 'pdf-compress', label: 'Compress PDF', icon: 'FileDown' },
     { slug: 'pdf-split', label: 'Split PDF', icon: 'Scissors' },
-    { slug: 'docx-to-pdf', label: 'Word to PDF', icon: 'FileType' },
-    { slug: 'pdf-to-jpg', label: 'PDF to images', icon: 'Image' },
+    { slug: 'word-to-pdf-office', label: 'Word to PDF', icon: 'FileType' },
+    { slug: 'pdf-to-images', label: 'PDF to images', icon: 'Image' },
     { slug: 'pdf-form-filler', label: 'Fill a form', icon: 'TextCursorInput' },
     { slug: 'pdf-page-numbers', label: 'Page numbers', icon: 'ListOrdered' },
     { slug: 'word-viewer', label: 'Open Word file', icon: 'FileText' },
@@ -257,9 +252,9 @@ export const MOBILE_GROUPS: MobileGroup[] = [
     { slug: 'excel-viewer', label: 'Excel workbook', icon: 'Table2' },
     { slug: 'sheet-vue', label: 'Edit a sheet', icon: 'Sheet' },
     { slug: 'powerpoint-viewer', label: 'PowerPoint', icon: 'Presentation' },
-    { slug: 'docx-to-pdf', label: 'Word to PDF', icon: 'FileType' },
+    { slug: 'word-to-pdf-office', label: 'Word to PDF', icon: 'FileType' },
     { slug: 'xlsx-to-pdf', label: 'Excel to PDF', icon: 'FileSpreadsheet' },
-    { slug: 'pptx-to-pdf', label: 'Slides to PDF', icon: 'Presentation' },
+    { slug: 'pptx-to-pdf-office', label: 'Slides to PDF', icon: 'Presentation' },
     { slug: 'docx-find-replace', label: 'Find & replace', icon: 'Replace' },
     { slug: 'docx-merge', label: 'Merge Word files', icon: 'Combine' },
     { slug: 'xlsx-to-csv', label: 'Excel to CSV', icon: 'Table' },
@@ -274,11 +269,11 @@ export const MOBILE_GROUPS: MobileGroup[] = [
     { slug: 'grades', label: 'GPA / CGPA', icon: 'GraduationCap' },
     { slug: 'calculator', label: 'Calculator', icon: 'Calculator' },
     { slug: 'passport-photo', label: 'ID photo', icon: 'SquareUser' },
-    { slug: 'pptx-to-pdf', label: 'Slides to PDF', icon: 'Presentation' },
+    { slug: 'pptx-to-pdf-office', label: 'Slides to PDF', icon: 'Presentation' },
     { slug: 'maths-tools', label: 'Maths', icon: 'Sigma' },
     { slug: 'data-statistics', label: 'Statistics', icon: 'ChartBar' },
     { slug: 'clocks', label: 'Study timer', icon: 'Timer' },
-    { slug: 'markdown-studio', label: 'Notes', icon: 'NotebookPen' },
+    { slug: 'markdown-visualizer', label: 'Notes', icon: 'NotebookPen' },
   ] },
   { id: 'business', name: 'Business', icon: 'Briefcase', blurb: 'Bill, quote and get paid', items: [
     { slug: 'invoice-generator', label: 'Invoice', icon: 'Receipt' },
@@ -335,7 +330,7 @@ export const MOBILE_GROUPS: MobileGroup[] = [
     { slug: 'regex-studio', label: 'Regex tester', icon: 'Regex' },
     { slug: 'text-diff', label: 'Diff', icon: 'GitCompare' },
     { slug: 'unix-timestamp', label: 'Timestamp', icon: 'Clock' },
-    { slug: 'colour-tools', label: 'Colours', icon: 'Palette' },
+    { slug: 'colour-picker', label: 'Colours', icon: 'Palette' },
     { slug: 'cheatsheets', label: 'Cheatsheets', icon: 'BookOpen' },
   ] },
 ];

@@ -23,7 +23,8 @@ describe('test checklist', () => {
       for (const m of t.modes ?? []) {
         const name = (t.modes?.length ?? 0) > 1 ? `${t.name} · ${m.name}` : t.name;
         const hasFile = (m.inputs ?? []).some((i) => i.kind === 'file');
-        if (m.runsOn === 'backend') backend.push({ tool: name, what: m.id, why: 'needs the backend', cat });
+        if (m.view) views.push({ tool: name, what: m.id, why: 'interaction', cat });
+        else if (m.runsOn === 'backend') backend.push({ tool: name, what: m.id, why: 'needs the backend', cat });
         else if (hasFile) files.push({ tool: name, what: m.id, why: 'needs a real file', cat });
         else live.push({ tool: name, what: m.id, why: 'runs as you type', cat });
       }

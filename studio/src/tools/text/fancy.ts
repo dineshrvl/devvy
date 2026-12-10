@@ -1,4 +1,4 @@
-import { defineTool, type HelpDoc, type KvRow } from '~/core/types';
+import { defineTool, type KvRow } from '~/core/types';
 import { text } from '~/tools/_shared/files';
 
 const SAMPLE = 'Hello World 123';
@@ -139,92 +139,48 @@ export function toPlain(s: string, flipped: 'auto' | 'yes' | 'no' = 'auto'): str
   return Array.from(r, (ch) => (/[\u{1D400}-\u{1D7FF}\u{FF01}-\u{FF5E}\u{2460}-\u{24FF}\u{2100}-\u{214F}\u{1F100}-\u{1F1AD}]/u.test(ch) ? ch.normalize('NFKC') : ch)).join('');
 }
 
-const pick = (id: string, label: string, styles: Style[]) => ({ id, label, kind: 'select' as const, default: styles[0], choices: styles.map((s) => ({ value: s, label: STYLES[s].name })) });
-const NOTE = 'Unicode characters, not formatting: the look survives pasting. Screen readers may not read them well.';
-const styled = (id: string, name: string, styles: Style[], help: HelpDoc, keywords?: string[]) => ({
-  id, name, keywords, inputs: src, description: NOTE, help,
-  options: styles.length > 1 ? [pick('style', 'Style', styles)] : undefined,
-  run: (ctx: { input: Record<string, string>; opt: Record<string, any> }) => ({ kind: 'code' as const, value: stylize(text(ctx as any), (ctx.opt.style as Style) ?? styles[0]) }),
-});
+
+/** The old one-style modes ("Bold", "Cursive"): aliases of All styles with a style picked (core/legacyIds.ts). */
+const OLD: [id: string, name: string, style: Style, keywords: string[]][] = [
+  ['bold-text-generator', 'Bold text', 'sansBold', ['bold']],
+  ['italic-text-generator', 'Italic text', 'sansItalic', ['italic']],
+  ['cursive-text-generator', 'Cursive text', 'script', ['script', 'handwriting']],
+  ['bubble-text', 'Bubble text', 'circled', ['circled letters', 'squared']],
+  ['small-caps-text', 'Small caps', 'smallCaps', []],
+  ['strikethrough-text', 'Strikethrough text', 'strike', ['cross out', 'underline', 'slashed']],
+  ['upside-down-text', 'Upside down text', 'upsideDown', ['flip']],
+];
 
 export default defineTool({
   id: 'fancy-text', name: 'Fancy Text', category: 'text', icon: 'Sparkles',
   description: 'Write in bold, italic, cursive, bubble and other Unicode letter styles, or turn styled text back to plain.',
-  keywords: ['unicode', 'font', 'style'],
+  keywords: ['unicode', 'font', 'style', 'bold', 'italic', 'cursive', 'bubble', 'small caps', 'strikethrough', 'upside down', 'instagram bio'],
+  aliases: OLD.map(([id, name, style, keywords]) => ({ id, name, keywords, mode: 'fancy-text-generator', opt: { style } })),
   modes: [
-    { id: 'fancy-text-generator', name: 'All styles', inputs: src, description: 'Every style at once. Hover a row to copy it.',
+    { id: 'fancy-text-generator', name: 'All styles', inputs: src, description: 'Every style at once: click a row to copy it. Or pick one style to get only that one.',
+      keywords: ['bold text', 'italic text', 'cursive', 'script', 'bubble', 'circled', 'squared', 'small caps', 'strikethrough', 'underline', 'upside down', 'flip', 'gothic', 'monospace', 'full width'],
+      options: [{ id: 'style', label: 'Style', kind: 'select', default: 'all', choices: [{ value: 'all', label: 'All styles' }, ...(Object.keys(STYLES) as Style[]).map((k) => ({ value: k, label: STYLES[k].name }))],
+        help: 'All styles lists every one; click a row to copy it. Pick one to get only that style, ready to copy, save or use in a workflow.' }],
       help: {
-        summary: 'Shows your text in 24 letter styles at once, such as bold, italic, cursive, bubble and upside down. Hover a row to copy that version and paste it where ordinary formatting is not available.',
+        summary: 'Shows your text in 24 letter styles at once, such as bold, italic, cursive, bubble, small caps, strikethrough and upside down. Click a row to copy that version and paste it where ordinary formatting is not available, or pick one style to get just that one.',
+        example: { input: 'Hello World 123', output: 'Bold (sans)   \u{1D5DB}\u{1D5F2}\u{1D5F9}\u{1D5F9}\u{1D5FC} \u{1D5EA}\u{1D5FC}\u{1D5FF}\u{1D5F9}\u{1D5F1} \u{1D7ED}\u{1D7EE}\u{1D7EF}\nBubble        Ⓗⓔⓛⓛⓞ Ⓦⓞⓡⓛⓓ ①②③' },
         notes: [
           'These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.',
           'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-          'Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits change only in the styles that have their own digits.',
-          'A device without a font for a style shows empty boxes instead. Check how the text looks where you post it.',
+          'Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits change only in the styles that have their own digits (bold, double-struck, monospace, bubble, full width); Unicode has no italic or cursive digits.',
+          'Cursive letters do not join up as real handwriting does, and they are hard to read in long passages.',
+          'Only the plain Bubble style has lower-case letters; the filled and squared styles turn everything into capitals. Some apps draw a few filled squared letters (A, B, O and P) as coloured emoji.',
+          'Small caps: Unicode has no small capital for x, so it stays an ordinary x, and q uses a look-alike letter. Capitals and digits stay as typed.',
+          'Strikethrough, slashed and underline styles keep the letters and add an invisible "combining" mark after every character, spaces included. The result has twice as many characters, which matters where there is a length limit, and the line can look broken in some fonts. They work with any alphabet.',
+          'Upside down writes each line backwards with look-alike characters for the rotated letters, so it reads correctly when the screen is turned half a turn. English letters, digits and common punctuation are flipped; lines stay in order.',
+          'A device without a font for a style shows empty boxes instead. Check how the text looks where you post it. Use "Back to plain text" to undo any style.',
         ] },
-      run: (ctx) => { const s = text(ctx); return { kind: 'kv', rows: Object.values(STYLES).map((st): KvRow => ({ label: st.name, value: st.fn(s) })) }; } },
-    styled('bold-text-generator', 'Bold', ['sansBold', 'bold', 'sansBoldItalic', 'boldItalic'], {
-      summary: 'Writes your text in bold letters that stay bold when pasted into places with no formatting, such as a social media profile or post.',
-      example: { input: 'Hello World 123', output: '\u{1D5DB}\u{1D5F2}\u{1D5F9}\u{1D5F9}\u{1D5FC} \u{1D5EA}\u{1D5FC}\u{1D5FF}\u{1D5F9}\u{1D5F1} \u{1D7ED}\u{1D7EE}\u{1D7EF}' },
-      notes: [
-        'These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.',
-        'Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are.',
-        'Digits become bold in the two plain bold styles. The bold italic styles leave digits unchanged.',
-        'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-      ] }),
-    styled('italic-text-generator', 'Italic', ['sansItalic', 'italic', 'sansBoldItalic', 'boldItalic'], {
-      summary: 'Writes your text in slanted letters that stay italic when pasted into places with no formatting, such as a social media profile or post.',
-      example: { input: 'Hello', output: '\u{1D60F}\u{1D626}\u{1D62D}\u{1D62D}\u{1D630}' },
-      notes: [
-        'These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.',
-        'Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits are unchanged, because Unicode has no italic digits.',
-        'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-      ] }),
-    styled('cursive-text-generator', 'Cursive', ['script', 'boldScript'], {
-      summary: 'Writes your text in flowing, handwriting-style letters that can be pasted anywhere text is accepted.',
-      example: { input: 'Hello', output: '\u210B\u212F\u{1D4C1}\u{1D4C1}\u2134' },
-      notes: [
-        'These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.',
-        'Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are. Digits are unchanged.',
-        'The letters do not join up as real handwriting does, and they are hard to read in long passages.',
-        'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-      ] }, ['script', 'handwriting']),
-    styled('bubble-text', 'Bubble', ['circled', 'circledDark', 'squared', 'squaredDark'], {
-      summary: 'Puts each letter inside a circle or a square. Use it for headings and short labels in posts and profiles.',
-      example: { input: 'Hello 10', output: '\u24BD\u24D4\u24DB\u24DB\u24DE \u2460\u24EA' },
-      notes: [
-        'Only the plain Bubble style has lower-case letters. The filled and squared styles turn everything into capitals.',
-        'Digits are circled in the two Bubble styles and left as they are in the two Squared styles.',
-        'Some apps draw a few of the filled squared letters (A, B, O and P) as coloured emoji.',
-        'Only the English letters A to Z are changed. Accented letters, other alphabets and punctuation stay as they are.',
-        'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-      ] }, ['circled letters']),
-    styled('small-caps-text', 'Small caps', ['smallCaps'], {
-      summary: 'Replaces lower-case letters with small capital letters, the height of a lower-case letter. Capitals and digits stay as typed.',
-      example: { input: 'Hello World 123', output: 'H\u1D07\u029F\u029F\u1D0F W\u1D0F\u0280\u029F\u1D05 123' },
-      notes: [
-        'Unicode has no small capital for x, so it stays an ordinary x, and q uses a look-alike letter.',
-        'Turning the text back to plain gives lower-case letters.',
-        'These are separate Unicode characters, not formatting, so the look survives when pasted into a social profile, a post or a chat that has no bold or italic button.',
-        'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-      ] }),
-    styled('strikethrough-text', 'Strikethrough', ['strike', 'slash', 'underline', 'doubleUnderline'], {
-      summary: 'Draws a line through or under your text so it looks crossed out or underlined, even where no formatting is available.',
-      example: { input: 'Hello', output: 'H\u0336e\u0336l\u0336l\u0336o\u0336' },
-      notes: [
-        'The letters stay the same. An invisible "combining" mark is added after every character, spaces included, and draws the line.',
-        'The result has twice as many characters as the original, which matters where there is a length limit.',
-        'How even the line looks depends on the font. In some apps it is broken or sits off-centre.',
-        'Works with any alphabet. Use "Back to plain text" to remove the marks.',
-      ] }, ['cross out', 'underline']),
-    styled('upside-down-text', 'Upside down', ['upsideDown'], {
-      summary: 'Turns text upside down so it reads correctly when the screen is rotated half a turn. Each line is written backwards using look-alike characters for the rotated letters.',
-      example: { input: 'Hello World 123', output: '\u0190\u1105\u0196 pl\u0279oM oll\u01DDH' },
-      notes: [
-        'There are no real upside-down letters in Unicode. Look-alikes from other alphabets are used, so some letters are closer matches than others.',
-        'English letters, digits and common punctuation are flipped. Anything else is kept as it is, in its reversed position.',
-        'Each line is flipped separately, so the lines stay in the same order from top to bottom.',
-        'Screen readers may skip the styled letters or read them one at a time, and search does not find them. Avoid them for important information.',
-      ] }, ['flip']),
+      run: (ctx) => {
+        const s = text(ctx);
+        const style = String(ctx.opt.style ?? 'all');
+        if (style !== 'all' && style in STYLES) return { kind: 'code', value: stylize(s, style as Style) };
+        return { kind: 'kv', rows: Object.values(STYLES).map((st): KvRow => ({ label: st.name, value: st.fn(s) })), copyRows: true };
+      } },
     { id: 'fancy-to-plain-text', name: 'Back to plain text', keywords: ['remove formatting', 'normalise unicode'],
       inputs: [{ id: 'src', kind: 'code', label: 'Styled text', sample: `${stylize('Hello World', 'boldScript')} ${stylize('in bubbles', 'circled')} ${stylize('and struck out', 'strike')}` }],
       help: {

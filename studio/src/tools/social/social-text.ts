@@ -1,4 +1,5 @@
-import { defineTool } from '~/core/types';
+import { withMerged } from '~/tools/_shared/fold';
+import { defineTool, type Mode } from '~/core/types';
 import { text } from '~/tools/_shared/files';
 import { HASHTAG_PLATFORMS, suggestHashtags } from './_hashtags';
 
@@ -245,11 +246,7 @@ Three things I learned this week:
 const PRESETS: Record<string, [string, number]> = { x: ['X · 280', 280], bluesky: ['Bluesky · 300', 300], threads: ['Threads · 500', 500], mastodon: ['Mastodon · 500', 500], linkedin: ['LinkedIn · 3,000', 3000], custom: ['Custom limit', 0] };
 const sepChoices = Object.entries(SEPARATORS).map(([value, v]) => ({ value, label: v.label }));
 
-export default defineTool({
-  id: 'social-text', name: 'Social Text', category: 'social', icon: 'MessageSquareText',
-  description: 'Check post lengths, format captions and hashtags, keep line breaks and split long text into threads.',
-  keywords: ['social media', 'post', 'caption'],
-  modes: [
+const ALL_MODES: Mode[] = [
     { id: 'social-character-counter', name: 'Character limits',
       help: {
         summary: 'Checks a post against the length limits of the major platforms at once, counting the way each platform does. Use it before posting the same text in several places.',
@@ -356,10 +353,10 @@ export default defineTool({
       inputs: [{ id: 'src', kind: 'code', label: 'Post text', language: 'plaintext', sample: 'First paragraph of the post. \n\nSecond paragraph, after a blank line.\n\n\nThird paragraph, after two blank lines.' }],
       options: [
         { id: 'sep', label: 'Blank line character', kind: 'select', default: 'braille', choices: sepChoices, help: 'The invisible blank works in Instagram captions and bios. Use a visible mark if an app strips it.' },
-        { id: 'max', label: 'Most blank lines in a row', kind: 'range', min: 0, max: 5, default: 0, help: '0 keeps as many as you typed.' },
+        { id: 'blankMax', label: 'Most blank lines in a row', kind: 'range', min: 0, max: 5, default: 0, help: '0 keeps as many as you typed.' },
       ],
       run: (ctx) => {
-        const out = preserveBreaks(text(ctx), SEPARATORS[ctx.opt.sep]?.char ?? '⠀', ctx.opt.max);
+        const out = preserveBreaks(text(ctx), SEPARATORS[ctx.opt.sep]?.char ?? '⠀', ctx.opt.blankMax);
         const sep = SEPARATORS[ctx.opt.sep]?.char ?? '⠀';
         return { kind: 'multi', parts: [
           { title: 'Formatted', output: { kind: 'code', value: out, filename: 'post.txt' } },
@@ -487,5 +484,22 @@ export default defineTool({
           { title: 'Lengths', output: { kind: 'table', columns: ['#', 'Characters', 'Remaining', 'Post'], rows: posts.map((p, i) => [i + 1, count(p), limit - count(p), p]), filename: 'thread.csv' } },
         ] };
       } },
-  ],
+];
+
+const CAPTION_MERGE = withMerged(ALL_MODES, { id: 'task', label: 'Do', help: 'Format the caption tidies spacing, keeps blank lines and gathers the hashtags. Only keep blank lines changes nothing else.' }, [
+  { id: 'caption-formatter', key: 'caption', label: 'Format the caption' },
+  { id: 'line-break-formatter', key: 'breaks', label: 'Only keep blank lines', name: 'Line break keeper' },
+]);
+const TAGS = withMerged(CAPTION_MERGE.modes, { id: 'task', label: 'Do', help: 'Format turns your words into clean hashtags. Suggest reads a caption and adds hashtags that fit it and the platform.' }, [
+  { id: 'hashtag-formatter', key: 'format', label: 'Format words as hashtags' },
+  { id: 'hashtag-helper', key: 'suggest', label: 'Suggest hashtags for a caption', name: 'Caption and hashtag helper' },
+], { name: 'Hashtags', description: 'Turn words into clean, unique hashtags, or get hashtags suggested from a caption and checked against the platform\'s limits.',
+  inputs: [{ id: 'src', kind: 'code', label: 'Words, phrases or a caption', language: 'plaintext', placeholder: 'One phrase per line, or separated by commas; or a caption to suggest hashtags for', sample: 'content marketing, small business\nbehind the scenes\n#Content Marketing\nUX design\ndon\'t quit, 2025 goals' }] });
+
+export default defineTool({
+  id: 'social-text', name: 'Social Text', category: 'social', icon: 'MessageSquareText',
+  description: 'Check post lengths, format captions and hashtags, keep line breaks and split long text into threads.',
+  keywords: ['social media', 'post', 'caption'],
+  aliases: [...CAPTION_MERGE.aliases, ...TAGS.aliases],
+  modes: TAGS.modes,
 });

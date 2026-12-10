@@ -45,9 +45,11 @@ describe('csv modes with a file', () => {
     expect(table(out, 'Summary').rows[0]).toMatchObject({ label: 'Cells filled by this run', value: '1' });
   });
   it('offers very large results as a file', async () => {
-    const mode = csvTools.modes!.find((m) => m.id === 'csv-to-tsv')!;
+    // CSV to TSV is the delimiter converter set to tabs.
+    const mode = csvTools.modes!.find((m) => m.id === 'csv-delimiter-converter')!;
     const big = `a,b\n${'some text,1234567890\n'.repeat(90_000)}`;
-    const out = await mode.run(ctx(mode, { src: big }, {}));
+    const c = ctx(mode, { src: big }, {});
+    const out = await mode.run({ ...c, opt: { ...c.opt, to: 'tab' } });
     expect(out.kind).toBe('files');
     if (out.kind === 'files') { expect(out.files[0].filename).toBe('data.tsv'); expect(out.files[0].blob.size).toBeGreaterThan(1_500_000); }
   });

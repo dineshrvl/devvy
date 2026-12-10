@@ -34,8 +34,9 @@ describe('ICO from SVG', () => {
     expect(r.rows.find((x) => x.label === 'Sizes')?.hint).toMatch(/separately at each size/);
   });
   it('no longer tells the user to set a width for ICO, or claims more than it does', () => {
-    const ico = tool.modes!.find((m) => m.id === 'image-to-ico')!;
-    expect(ico.options!.some((o) => o.id === 'svgWidth')).toBe(false);
+    // Image to ICO is Any format with the target set to ICO.
+    const ico = tool.modes!.find((m) => m.id === 'image-convert')!;
+    expect(ico.options!.find((o) => o.id === 'svgWidth')!.showIf!({ target: 'ico' })).toBe(false);
     expect(JSON.stringify(ico.help)).toMatch(/drawn separately at each icon size/);
   });
 });

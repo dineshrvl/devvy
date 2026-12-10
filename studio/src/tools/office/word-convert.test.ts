@@ -129,7 +129,8 @@ describe('from Word', () => {
   });
 
   it('PDF without a backend or a canvas still gives a real PDF with the text', async () => {
-    const out = await run(tool, 'word-to-pdf-office', { file: [docx(await rawDocx(body))] });
+    // Word to PDF is the full PDF-category conversion; on this device it re-flows the text when asked (jsdom cannot lay out pages).
+    const out = await run(tool, 'word-to-pdf-office', { file: [docx(await rawDocx(body))] }, { engine: 'device', render: 'text' });
     const f = filesOf(out)[0];
     expect(f.filename).toBe('report.pdf');
     const head = new TextDecoder().decode((new Uint8Array(await f.blob.arrayBuffer())).subarray(0, 5));

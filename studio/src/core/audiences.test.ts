@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { icons } from 'lucide-react';
-import { allEntries, allTools, findEntry, getTool, isListed, searchEntries, type Entry } from './registry';
+import { allEntries, allTools, findEntry, getTool, isListed, modeListed, searchEntries, type Entry } from './registry';
 import { CATEGORIES } from './types';
 import { FUNCTIONS } from './functions';
 import { TEMPLATES } from '~/workflows/templates';
@@ -118,7 +118,7 @@ function legacySearch(query: string, limit = 50): Entry[] {
   const words = q.split(/\s+/);
   const scored: { e: Entry; s: number }[] = [];
   for (const e of allEntries()) {
-    if (!isListed(e.tool)) continue;
+    if (!isListed(e.tool) || (e.mode && !modeListed(e.mode))) continue;
     if (!words.every((w) => e.haystack.includes(w))) continue;
     const name = e.name.toLowerCase();
     let s = 0;

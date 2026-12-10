@@ -13,7 +13,8 @@ const read = async (o: Output | Promise<Output>) => decodeWav16(new Uint8Array(a
 
 describe('Sound Generators', () => {
   it('produces playable audio from the defaults of every mode', async () => {
-    for (const mode of tool.modes!) {
+    // Tone and noise plays live on a screen of its own; the others render a file.
+    for (const mode of tool.modes!.filter((m) => !m.view)) {
       const m = audio(await run(mode.id));
       expect(m.type).toBe('audio'); expect(m.blob.type).toBe('audio/wav'); expect(m.blob.size).toBeGreaterThan(44); expect(m.filename).toMatch(/\.wav$/);
     }

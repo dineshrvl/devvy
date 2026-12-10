@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import tool, { describeHints, marginBoxCss, parseUserAgent, platformRelease, withBase } from './browser';
+import tool, { describeHints, parseUserAgent, platformRelease } from './browser';
+import { htmlToPdfMode, marginBoxCss, withBase } from '../pdf/_htmlToPdf';
 
 const mode = (id: string) => tool.modes!.find((m) => m.id === id)!;
 const ctx = (input: Record<string, string>, opt: Record<string, unknown>, api: any = {}) => ({ input, opt, files: {}, api, signal: new AbortController().signal });
@@ -66,7 +67,7 @@ describe('html to pdf', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => { calls.push({ url, body: JSON.parse(init.body) }); return new Response(pdf, { status: 200 }); }));
     try {
       const api = { base: 'http://backend.test', json: async () => ({ available: true }) };
-      const out = await mode('html-to-pdf').run(ctx({ src: '<h1>Hi</h1>' }, { page: 'letter', landscape: true, margin: 12, scripts: true, cssPage: false, numbers: 'center', header: '', base: '', quality: '2', filename: 'report' }, api)) as any;
+      const out = await htmlToPdfMode.run(ctx({ src: '<h1>Hi</h1>' }, { page: 'letter', landscape: true, margin: 12, scripts: true, cssPage: false, numbers: 'center', header: '', base: '', quality: '2', filename: 'report' }, api)) as any;
       expect(calls[0].url).toBe('http://backend.test/api/studio/html/to-pdf');
       expect(calls[0].body).toMatchObject({ page_size: 'Letter', landscape: true, margin_mm: 12, javascript: true, use_css_page: false });
       expect(calls[0].body.html).toContain('<h1>Hi</h1><style>@page { @bottom-center');

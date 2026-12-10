@@ -142,6 +142,8 @@ export function renderMarkdown(src: string, opts: MdOptions = {}): MdResult {
       },
       code({ text, lang }: Tokens.Code) {
         const name = (lang || '').trim().split(/\s+/)[0];
+        // Left plain for the Mermaid pass (tools/text/_mermaid.ts), which draws it as a diagram.
+        if (name === 'mermaid') return `<pre><code class="language-mermaid">${esc(text)}\n</code></pre>\n`;
         const body = highlight ? highlightCode(text, name) : esc(text);
         return `<pre${name ? ` data-lang="${esc(name)}"` : ''}><code class="hljs${name ? ` language-${esc(name)}` : ''}">${body}\n</code></pre>\n`;
       },
@@ -243,6 +245,8 @@ export const MD_CSS = `
 .devvy-md .hljs-title, .devvy-md .hljs-title.function_, .devvy-md .hljs-title.class_, .devvy-md .hljs-built_in, .devvy-md .hljs-type, .devvy-md .hljs-selector-id, .devvy-md .hljs-selector-class { color: var(--md-hl-title); }
 .devvy-md .hljs-attr, .devvy-md .hljs-property, .devvy-md .hljs-params { color: var(--md-hl-attr); }
 .devvy-md .hljs-deletion { color: var(--md-danger); } .devvy-md .hljs-emphasis { font-style: italic; } .devvy-md .hljs-strong { font-weight: 600; }
+
+figure.mermaid{margin:1em 0;text-align:center;break-inside:avoid}figure.mermaid svg{max-width:100%;height:auto}.mermaid-error{border:1px solid #cf222e;border-radius:6px;padding:10px 12px;margin:1em 0;font-size:.9em}.mermaid-error strong{color:#cf222e}.mermaid-error pre{margin:.5em 0 0;white-space:pre-wrap}
 `;
 
 export const MD_LIGHT = '--md-fg:#16181d;--md-muted:#525866;--md-subtle:#808694;--md-line:#e4e6eb;--md-line-strong:#d0d4dc;--md-accent:#0e7490;--md-code-bg:#f4f5f7;--md-stripe:#fafafb;--md-danger:#dc2626;--md-bg:#ffffff;'

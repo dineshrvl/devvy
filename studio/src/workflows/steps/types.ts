@@ -25,7 +25,7 @@ export interface SettingSpec {
 
 /** What the engine needs to look things up. Injected so the engine runs without the UI. */
 export interface Catalog {
-  mode(id: string): { mode: Mode; tool: Tool } | undefined;
+  mode(id: string): { mode: Mode; tool: Tool; opt?: Record<string, any>; rename?: (o: Record<string, any>) => Record<string, any> } | undefined;
   workflow(id: string): Workflow | undefined;
   /** Requests saved in the API client, for the Saved API request step. */
   savedRequests?(): { id: string; name: string; method: string; url: string; collectionName: string }[];

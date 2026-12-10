@@ -40,6 +40,9 @@ function options(fixed?: string, svg = false): OptionSpec[] {
   if (!fixed || fixed === 'ico') for (const s of ICO_SIZES) out.push({ id: `s${s}`, label: `${s} x ${s} px`, kind: 'toggle', default: [16, 32, 48, 256].includes(s), showIf: (o) => target(o) === 'ico' });
   if (!fixed || ANIMATED_TARGETS.includes(fixed)) out.push({ id: 'animation', label: 'Animated input', kind: 'select', default: 'keep', showIf: (o) => ANIMATED_TARGETS.includes(target(o)),
     choices: [{ value: 'keep', label: 'Keep every frame' }, { value: 'first', label: 'First frame only' }], help: 'An animated GIF, WebP or PNG stays animated in GIF, WebP, PNG (APNG) and AVIF. This needs the backend.' });
+  if (!fixed) out.push({ id: 'gifFrames', label: 'GIF input', kind: 'select', default: 'one', showIf: (o) => target(o) === 'png',
+    choices: [{ value: 'one', label: 'One PNG (animated, or first frame)' }, { value: 'files', label: 'Every frame as its own PNG file' }],
+    help: 'For a GIF: one PNG file (animated when Animated input is Keep every frame and the backend is running), or every frame drawn as it appears on screen, each as its own PNG, on this device.' });
   if (svg) out.push({ id: 'svgWidth', label: 'Width for SVG input', kind: 'number', default: 0, min: 0, step: 1, unit: 'px', showIf: (o) => target(o) !== 'ico', help: 'SVG is vector, so it can be drawn at any size. 0 uses the size the file declares. Not used for ICO, where the SVG is drawn at each icon size.' });
   return out;
 }
@@ -130,6 +133,8 @@ export async function convertFile(ctx: Pick<RunContext, 'opt' | 'signal'>, f: Fi
   return { blob: r.blob, rows };
 }
 
+const isGif = (f: File) => f.type === 'image/gif' || /\.gif$/i.test(f.name);
+
 // iPhone photos: Image Converter takes them, so the JPG modes do too (convertFile sends HEIC to the backend).
 export const HEIC_ACCEPT = 'image/heic,image/heif,.heic,.heif,.hif';
 
@@ -140,6 +145,11 @@ function convert(id: string, name: string, description: string, accept: string, 
     options: options(fixed, !fixed),
     run: async (ctx) => {
       const f = oneFile(ctx), target = fixed ?? String(ctx.opt.target), t = TARGETS[target] ?? TARGETS.png;
+      if (target === 'png' && ctx.opt.gifFrames === 'files' && isGif(f)) {
+        const x = await extractFrames(f, 'transparent', ctx.signal, 0);
+        if (x.files.length === 1) return { kind: 'image', blob: x.files[0].blob, filename: rename(f.name, '', 'png') };
+        return { kind: 'files', files: x.files };
+      }
       const r = await convertFile(ctx, f, target);
       return { kind: 'multi', parts: [
         { title: 'Image', output: { kind: 'image', blob: r.blob, filename: rename(f.name, '', t.ext) } },
@@ -148,25 +158,6 @@ function convert(id: string, name: string, description: string, accept: string, 
     },
   };
 }
-
-const gifToPng: Mode = {
-  id: 'gif-to-png', name: 'GIF to PNG', keywords: ['apng', 'frames'],
-  description: 'Every frame of a GIF as PNG files, drawn as it appears on screen, or just the first frame, or one animated PNG that keeps the motion.',
-  inputs: [{ id: 'file', kind: 'file', accept: 'image/gif,.gif', label: 'GIF' }],
-  options: [{ id: 'frames', label: 'Save', kind: 'select', default: 'all', help: 'An animated PNG (APNG) is one PNG file that holds every frame and plays like a GIF. It needs the backend.', choices: [{ value: 'all', label: 'Every frame as a PNG file' }, { value: 'first', label: 'First frame only' }, { value: 'apng', label: 'One animated PNG (backend)' }] }],
-  run: async (ctx): Promise<Output> => {
-    const f = oneFile(ctx), how = String(ctx.opt.frames);
-    if (how === 'apng') {
-      const r = await serverEncode(f, { format: 'png', animation: 'keep' }, ctx.signal);
-      if (!r) throw new Error('An animated PNG is written by the backend, which is not running. Choose "Every frame as a PNG file" to work on this device.');
-      return { kind: 'multi', parts: [{ title: 'Animated PNG', output: { kind: 'image', blob: r.blob, filename: rename(f.name, '', 'png') } },
-        { title: 'Details', output: details(f, r.blob, [{ label: 'Frames', value: String(r.info.frames ?? 1) }, { label: 'Dimensions', value: `${r.info.width} x ${r.info.height} px` }, { label: 'Engine', value: 'Backend (Pillow)' }]) }] };
-    }
-    const x = await extractFrames(f, 'transparent', ctx.signal, how === 'first' ? 1 : 0);
-    if (how === 'first' || x.files.length === 1) return { kind: 'image', blob: x.files[0].blob, filename: rename(f.name, '', 'png') };
-    return { kind: 'files', files: x.files };
-  },
-};
 
 const first = 'Animated files stay animated when the target can hold an animation; otherwise the first frame is used.';
 
@@ -277,27 +268,42 @@ const HELP: Record<string, HelpDoc> = {
     ],
   },
 };
-// Every mode here opens its input through bitmapOf (or a backend encoder), which sends a file the browser cannot
-// decode (TIFF, HEIC) to the backend when it is running. The flag makes the help panel and status bar say so.
-const withHelp = (modes: Mode[]): Mode[] => modes.map((m) => ({ ...m, help: HELP[m.id], usesBackendWhenAvailable: true }));
+/** The old one-pair modes ("PNG to JPG"): aliases of Any format with the target picked (core/legacyIds.ts). */
+const PAIRS: [id: string, name: string, target: string, keywords: string[], opt?: Record<string, unknown>][] = [
+  ['png-to-jpg', 'PNG to JPG', 'jpg', ['jpeg']],
+  ['jpg-to-png', 'JPG to PNG', 'png', ['jpeg', 'heic']],
+  ['png-to-webp', 'PNG to WebP', 'webp', []],
+  ['jpg-to-webp', 'JPG to WebP', 'webp', ['jpeg', 'heic']],
+  ['webp-to-png', 'WebP to PNG', 'png', []],
+  ['webp-to-jpg', 'WebP to JPG', 'jpg', ['jpeg']],
+  ['avif-to-png', 'AVIF to PNG', 'png', []],
+  ['avif-to-jpg', 'AVIF to JPG', 'jpg', ['jpeg']],
+  ['bmp-to-png', 'BMP to PNG', 'png', ['bitmap']],
+  ['gif-to-png', 'GIF to PNG', 'png', ['apng', 'frames'], { gifFrames: 'files' }],
+  ['image-to-ico', 'Image to ICO', 'ico', ['favicon', 'icon']],
+];
+
+const any = convert('image-convert', 'Any format', `Open PNG, JPG, WebP, AVIF, JPEG XL, GIF, BMP, SVG, TIFF or HEIC and save it as PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP or ICO. ${first} ${ENGINES}`, IMAGE_ACCEPT, undefined,
+  ['heic', 'svg', 'tiff', 'avif', 'jxl', 'jpeg xl', 'iphone photo', ...PAIRS.flatMap(([, name, , k]) => [name.toLowerCase(), ...k])]);
+const h = HELP['image-convert'];
+const pairNote = (id: string, label: string) => `${label}: ${HELP[id].summary} ${(HELP[id].notes ?? []).filter((n) => ![COLOUR_NOTE, DEVICE_ONLY].includes(n)).join(' ')}`;
 
 export default defineTool({
   id: 'image-converter', name: 'Image Converter', category: 'images', icon: 'RefreshCw',
   description: `Convert between PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP and ICO, and open HEIC, TIFF and SVG. ${ENGINES}`,
   keywords: ['convert', 'format', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'jxl', 'jpeg xl', 'bmp', 'ico', 'favicon', 'tiff', 'heic', 'svg', 'gif', 'mozjpeg', 'oxipng'],
   help: TOOL_HELP,
-  modes: withHelp([
-    convert('image-convert', 'Any format', `Open PNG, JPG, WebP, AVIF, JPEG XL, GIF, BMP, SVG, TIFF or HEIC and save it as PNG, JPG, WebP, AVIF, JPEG XL, GIF, TIFF, BMP or ICO. ${first} ${ENGINES}`, IMAGE_ACCEPT, undefined, ['heic', 'svg', 'tiff', 'avif', 'jxl', 'jpeg xl', 'iphone photo']),
-    convert('png-to-jpg', 'PNG to JPG', 'Transparent areas are filled with the background colour you choose.', 'image/png,.png', 'jpg', ['jpeg']),
-    convert('jpg-to-png', 'JPG to PNG', 'Lossless PNG copy of a JPEG. iPhone HEIC photos are accepted too, decoded by the backend.', `image/jpeg,.jpg,.jpeg,${HEIC_ACCEPT}`, 'png', ['jpeg', 'heic']),
-    convert('png-to-webp', 'PNG to WebP', 'Smaller WebP file that keeps transparency. An animated PNG becomes an animated WebP when the backend is running.', 'image/png,image/apng,.png,.apng', 'webp'),
-    convert('jpg-to-webp', 'JPG to WebP', 'WebP is usually smaller than JPEG at the same visual quality. iPhone HEIC photos are accepted too, decoded by the backend.', `image/jpeg,.jpg,.jpeg,${HEIC_ACCEPT}`, 'webp', ['jpeg', 'heic']),
-    convert('webp-to-png', 'WebP to PNG', 'Lossless PNG copy of a WebP image. An animated WebP becomes an animated PNG (APNG) when the backend is running; otherwise the first frame is saved.', 'image/webp,.webp', 'png'),
-    convert('webp-to-jpg', 'WebP to JPG', 'JPEG copy of a WebP image. JPEG holds one picture, so an animated WebP gives its first frame.', 'image/webp,.webp', 'jpg', ['jpeg']),
-    convert('avif-to-png', 'AVIF to PNG', 'Lossless PNG copy of an AVIF image.', 'image/avif,.avif', 'png'),
-    convert('avif-to-jpg', 'AVIF to JPG', 'JPEG copy of an AVIF image.', 'image/avif,.avif', 'jpg', ['jpeg']),
-    convert('bmp-to-png', 'BMP to PNG', 'PNG is lossless like BMP and far smaller.', 'image/bmp,image/x-ms-bmp,.bmp', 'png', ['bitmap']),
-    gifToPng,
-    convert('image-to-ico', 'Image to ICO', 'Windows icon or favicon holding several sizes in one file. Non-square images are centred on a transparent square. SVG input is drawn separately at each icon size.', IMAGE_ACCEPT, 'ico', ['favicon', 'icon']),
-  ]),
+  aliases: PAIRS.map(([id, name, target, keywords, opt]) => ({ id, name, keywords, mode: 'image-convert', opt: { target, ...(opt ?? {}) } })),
+  // Opens its input through bitmapOf (or a backend encoder), which sends a file the browser cannot decode
+  // (TIFF, HEIC) to the backend when it is running. The flag makes the help panel and status bar say so.
+  modes: [{
+    ...any, usesBackendWhenAvailable: true,
+    help: {
+      ...h,
+      steps: [...h.steps!, 'From a GIF to PNG, choose under GIF input whether you want one PNG or every frame as its own PNG file.'],
+      notes: [...h.notes!.filter((n) => !n.startsWith('For ICO, see')),
+        pairNote('png-to-jpg', 'To JPG'), pairNote('jpg-to-png', 'To PNG'), pairNote('png-to-webp', 'To WebP'),
+        pairNote('gif-to-png', 'GIF to PNG'), pairNote('image-to-ico', 'To ICO'), DEVICE_ONLY],
+    },
+  }],
 });

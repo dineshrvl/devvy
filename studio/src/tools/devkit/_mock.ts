@@ -1,4 +1,4 @@
-import { defineTool, Idle, type OptionSpec, type Output } from '~/core/types';
+import { Idle, type Mode, type OptionSpec, type Output } from '~/core/types';
 import { toCsv } from '~/lib/util';
 
 type F = typeof import('@faker-js/faker/locale/en')['faker'];
@@ -187,52 +187,8 @@ const placeholderTable = (): Output => ({ kind: 'table', filename: 'mock-types.c
 const FIELD_SAMPLE = 'id: id\nname: fullName\nemail: email\nage: int(18,80)\ncity: city\nplan: oneOf(free|pro|team)\nsigned_up: date';
 const JSON_SAMPLE = JSON.stringify({ id: '@uuid', name: '@fullName', email: '@email', age: '@int(18,80)', address: { street: '@street', city: '@city', country: '@countryCode' }, tags: ['@word', 3], orders: [{ product: '@product', total: '@price(5,200)' }], source: 'import', type: 'user', active: '@boolean' }, null, 2);
 
-export default defineTool({
-  id: 'mock-data', name: 'Mock Data', category: 'developer', icon: 'Database',
-  description: 'Realistic made-up records as JSON, CSV, SQL or TypeScript.',
-  keywords: ['fake data', 'faker', 'test data', 'seed data', 'dummy data', 'fixtures'],
-  modes: [
-    { id: 'mock-data-generator', name: 'Ready-made sets',
-      help: {
-        summary: 'Generates realistic-looking but made-up records (users, orders, products and more) for testing, demos and filling a development database. Pick a ready-made data set and get it as JSON, CSV, SQL, TypeScript or JSON Lines.',
-        steps: [
-          'Choose a data set and a format.',
-          'Set the number of rows, up to 10,000.',
-          'To add columns, write one per line under Extra fields as name: type, for example "notes: sentence". The Types tab lists every type.',
-          'Copy or download the Data tab. Press Cmd/Ctrl+Enter for fresh data.',
-        ],
-        notes: [
-          'All values are invented. Names and addresses are English-style, emails use example.com, example.org and example.net, and IBANs and phone numbers are not real.',
-          'Each field is generated on its own, so values in one row do not agree with each other: the email does not match the name, and the city does not match the postal code.',
-          'Set a Seed other than 0 to get exactly the same data every time, for repeatable tests.',
-          'SQL output is a simple CREATE TABLE with one multi-row INSERT in generic SQL. Column types are guessed from the first row; adjust them for your database.',
-        ],
-      },
-      description: 'Pick a data set and a format. Press Cmd/Ctrl+Enter for new data.', keywords: ['fake users', 'fake orders', 'sample data', 'sql insert', 'typescript fixtures'],
-      options: [
-        { id: 'preset', label: 'Data set', kind: 'select', default: 'users', choices: Object.entries(PRESETS).map(([value, p]) => ({ value, label: p.name })) },
-        { id: 'format', label: 'Format', kind: 'select', default: 'json', choices: [{ value: 'json', label: 'JSON' }, { value: 'csv', label: 'CSV' }, { value: 'sql', label: 'SQL inserts' }, { value: 'ts', label: 'TypeScript' }, { value: 'ndjson', label: 'JSON Lines' }] },
-        rowsOpt(), seedOpt,
-        { id: 'fields', label: 'Extra fields (name: type per line)', kind: 'text', multiline: true, placeholder: 'notes: sentence' },
-      ],
-      run: async ({ opt }) => {
-        const p = PRESETS[opt.preset] ?? PRESETS.users;
-        const fields = parseFields(`${p.fields}\n${opt.fields ?? ''}`);
-        const rows = await generateRows(fields, nRows(opt.rows), Number(opt.seed));
-        const main: Output = opt.format === 'csv' ? { kind: 'code', language: 'csv', value: rowsToCsv(rows), filename: `${opt.preset}.csv` }
-          : opt.format === 'sql' ? { kind: 'code', language: 'sql', value: toSql(opt.preset, rows), filename: `${opt.preset}.sql` }
-          : opt.format === 'ts' ? { kind: 'code', language: 'typescript', value: toTypeScript(opt.preset, rows), filename: `${opt.preset}.ts` }
-          : opt.format === 'ndjson' ? { kind: 'code', language: 'json', value: rows.map((r) => JSON.stringify(r)).join('\n'), filename: `${opt.preset}.jsonl` }
-          : { kind: 'code', language: 'json', value: JSON.stringify(rows, null, 2), filename: `${opt.preset}.json` };
-        const cols = Object.keys(rows[0]);
-        return { kind: 'multi', parts: [
-          { title: 'Data', output: main },
-          { title: 'Table', output: { kind: 'table', filename: `${opt.preset}.csv`, columns: cols, rows: rows.map((r) => cols.map((c) => flat(r[c]) as string | number)) } },
-          { title: 'Fields', output: { kind: 'code', value: fields.map((f) => `${f.name}: ${f.type}${f.arg !== undefined ? `(${f.arg})` : ''}`).join('\n') } },
-          { title: 'Types', output: typesTable() },
-        ] };
-      } },
-    { id: 'mock-json', name: 'JSON from a template',
+/** JSON from a template, a mode of Data Generator (it was in Mock Data, `mock-data`). */
+export const mockJsonMode: Mode = { id: 'mock-json', name: 'JSON from a template',
       help: {
         summary: 'Generates made-up JSON in exactly the shape you need. You write one example object as a template, and every placeholder in it (an @ sign followed by a data type, such as "@email" or "@int(18,80)") is replaced with a generated value. Everything else is kept exactly as written. Use it to mock an API response.',
         steps: [
@@ -269,38 +225,4 @@ export default defineTool({
         return { kind: 'multi', parts: [{ title: 'JSON', output: { kind: 'code', language: 'json', value, filename: opt.wrap === 'ndjson' ? 'mock.jsonl' : 'mock.json' } },
           ...(unknown.size ? [{ title: `Not replaced (${unknown.size})`, output: { kind: 'kv' as const, rows: [...unknown].map((u) => ({ label: u, value: 'Kept as text', hint: 'This is not a known type. See the Types tab, or write @@ at the start if the text should begin with @.' })) } }] : []),
           { title: 'Types', output: placeholderTable() }] };
-      } },
-    { id: 'mock-csv', name: 'CSV from columns',
-      help: {
-        summary: 'Generates a CSV file of made-up data from a list of columns you define. Use it to test a spreadsheet import, a data pipeline or a table view.',
-        steps: [
-          'Write one column per line as name: type, for example "age: int(18,80)" or "plan: oneOf(free|pro|team)".',
-          'Set the number of rows (up to 10,000) and the delimiter.',
-          'Download the CSV. The Types tab lists every type.',
-        ],
-        example: { input: 'id: id\nplan: oneOf(free|pro)\nage: int(18,80)', output: 'id,plan,age\n1,pro,42\n2,free,67', note: 'With 2 rows. Values are random, so yours will differ.' },
-        notes: [
-          'A line with only a name guesses the type from the name (email, city, phone and so on) and falls back to a random word.',
-          'Lines starting with # or // are ignored.',
-          'All values are invented. Names and addresses are English-style, emails use example.com, example.org and example.net, and IBANs and phone numbers are not real.',
-          'Each field is generated on its own, so values in one row do not agree with each other: the email does not match the name, and the city does not match the postal code.',
-          'Set a Seed other than 0 to get the same data every time.',
-        ],
-      },
-      description: 'One column per line as "name: type". Open the Types tab for every type.', keywords: ['fake csv', 'csv generator', 'spreadsheet test data'],
-      inputs: [{ id: 'src', kind: 'code', label: 'Columns', sample: FIELD_SAMPLE }],
-      options: [rowsOpt(25), seedOpt,
-        { id: 'delimiter', label: 'Delimiter', kind: 'select', default: ',', choices: [{ value: ',', label: 'Comma' }, { value: ';', label: 'Semicolon' }, { value: '\t', label: 'Tab' }, { value: '|', label: 'Pipe' }] },
-        { id: 'header', label: 'Header row', kind: 'toggle', default: true }],
-      run: async ({ input, opt }) => {
-        const fields = parseFields(input.src ?? '');
-        const rows = await generateRows(fields, nRows(opt.rows), Number(opt.seed));
-        const cols = fields.map((f) => f.name);
-        return { kind: 'multi', parts: [
-          { title: 'CSV', output: { kind: 'code', language: 'csv', value: rowsToCsv(rows, opt.delimiter, !!opt.header), filename: opt.delimiter === '\t' ? 'mock.tsv' : 'mock.csv' } },
-          { title: 'Table', output: { kind: 'table', filename: 'mock.csv', columns: cols, rows: rows.map((r) => cols.map((c) => flat(r[c]) as string | number)) } },
-          { title: 'Types', output: typesTable() },
-        ] };
-      } },
-  ],
-});
+      } };

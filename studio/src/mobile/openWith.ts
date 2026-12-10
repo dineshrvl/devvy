@@ -32,7 +32,7 @@ const BY_KIND: Record<FileKind, { slug: string; label: string; icon: string }[]>
     { slug: 'pdf-compress', label: 'Compress', icon: 'FileDown' },
     { slug: 'pdf-merge', label: 'Merge with others', icon: 'Combine' },
     { slug: 'pdf-split', label: 'Split', icon: 'Scissors' },
-    { slug: 'pdf-to-jpg', label: 'Turn into images', icon: 'Image' },
+    { slug: 'pdf-to-images', label: 'Turn into images', icon: 'Image' },
     { slug: 'pdf-page-numbers', label: 'Add page numbers', icon: 'ListOrdered' },
     { slug: 'pdf-watermark', label: 'Watermark', icon: 'Stamp' },
     { slug: 'pdf-to-text', label: 'Copy the text', icon: 'TextInitial' },
@@ -48,12 +48,12 @@ const BY_KIND: Record<FileKind, { slug: string; label: string; icon: string }[]>
   ],
   word: [
     { slug: 'word-viewer', label: 'Read', icon: 'FileText' },
-    { slug: 'docx-to-pdf', label: 'Convert to PDF', icon: 'FileDown' },
+    { slug: 'word-to-pdf-office', label: 'Convert to PDF', icon: 'FileDown' },
     { slug: 'docx-to-text', label: 'Copy the text', icon: 'TextInitial' },
   ],
   slides: [
     { slug: 'powerpoint-viewer', label: 'View slides', icon: 'Presentation' },
-    { slug: 'pptx-to-pdf', label: 'Convert to PDF', icon: 'FileDown' },
+    { slug: 'pptx-to-pdf-office', label: 'Convert to PDF', icon: 'FileDown' },
     { slug: 'pptx-to-images', label: 'Slides to images', icon: 'Images' },
   ],
   sheet: [

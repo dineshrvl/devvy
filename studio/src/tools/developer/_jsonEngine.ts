@@ -46,7 +46,7 @@ export function searchStatus(r: Pick<SearchResult, 'count' | 'positions'>, curso
  * (private helpers, Object.prototype members such as constructor) is refused.
  */
 export const ENGINE_METHODS = new Set([
-  'loadBlob', 'load', 'repair', 'window', 'toggle', 'expandAll', 'collapseAll', 'search', 'pathAt', 'valueText', 'edit', 'sortAllKeys', 'undo', 'redo',
+  'loadBlob', 'load', 'repair', 'window', 'toggle', 'expandAll', 'expandToLevel', 'collapseAll', 'search', 'pathAt', 'valueText', 'edit', 'sortAllKeys', 'undo', 'redo',
   'format', 'serialize', 'blob', 'textParts', 'textPart', 'applyPart', 'query', 'resultBlob', 'resultText', 'useResult', 'tableOpen', 'tableSort', 'tableRows',
   'tableCsv', 'tableApplySort',
 ]);
@@ -310,6 +310,28 @@ export class JsonEngine {
       this.open.add(v);
       const arr = Array.isArray(v), keys = arr ? null : Object.keys(v);
       for (let j = 0; j < n; j++) { const c = arr ? v[j] : (v as any)[keys![j]]; if (isC(c)) queue.push(c); }
+    }
+    this.rebuild();
+    return { ...this.snap(), capped: capped || this.capped };
+  }
+  /** Open the document down to `level` (1 shows the top-level keys), closing everything deeper, within the row budget. */
+  expandToLevel(level: number): Snap {
+    this.open = new Set();
+    let budget = MAX_ROWS / 2, capped = false;
+    let layer: unknown[] = [this.root];
+    for (let d = 0; d < Math.max(1, Math.floor(level)) && layer.length; d++) {
+      const next: unknown[] = [];
+      for (const v of layer) {
+        if (!isC(v)) continue;
+        const n = Math.min(sizeOf(v), this.shown.get(v) ?? CHUNK);
+        if (budget - n < 0) { capped = true; break; }
+        budget -= n;
+        this.open.add(v);
+        const arr = Array.isArray(v), keys = arr ? null : Object.keys(v);
+        for (let j = 0; j < n; j++) { const c = arr ? v[j] : (v as any)[keys![j]]; if (isC(c)) next.push(c); }
+      }
+      if (capped) break;
+      layer = next;
     }
     this.rebuild();
     return { ...this.snap(), capped: capped || this.capped };

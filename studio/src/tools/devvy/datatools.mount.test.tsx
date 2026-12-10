@@ -33,7 +33,7 @@ let host: HTMLElement | null = null;
 
 async function mount(id: string, tabId = `t-${id}`) {
   const screen = screens.find((s) => s.id === id)!;
-  const View = (await screen.view!()).default as ComponentType<ToolViewProps>;
+  const View = (await (screen.view ?? screen.modes![0].view)!()).default as ComponentType<ToolViewProps>;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

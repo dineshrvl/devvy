@@ -1,9 +1,10 @@
-import { defineTool } from '~/core/types';
+import { defineTool, Idle } from '~/core/types';
+import { COLOUR_MODES } from '~/tools/devkit/_color';
 
 export default defineTool({
   id: 'colour-picker', name: 'Colour Picker', category: 'design', icon: 'Pipette',
-  description: 'Pick a colour from anywhere on the screen with the eyedropper, tune it in OKLCH, and copy it as hex, RGB, HSL, OKLCH, OKLAB, LAB, LCH or Display P3, with gamut warnings and WCAG 2 and APCA contrast.',
-  keywords: ['color picker', 'eyedropper', 'pipette', 'screen colour', 'oklch picker', 'display-p3', 'gamut', 'apca'],
+  description: 'Pick a colour from anywhere on the screen with the eyedropper, tune it in OKLCH, and copy it as hex, RGB, HSL, OKLCH, OKLAB, LAB, LCH or Display P3, with gamut warnings; build shades with Tailwind, SCSS and Figma token exports, and check WCAG 2 and APCA contrast.',
+  keywords: ['color picker', 'eyedropper', 'pipette', 'screen colour', 'oklch picker', 'display-p3', 'gamut', 'apca', 'color', 'hex', 'rgb', 'hsl', 'shades', 'palette', 'tailwind', 'scss', 'figma tokens', 'wcag', 'contrast'],
   help: {
     summary: 'Picks a colour and gives it in every common format. Take the colour from anywhere on the screen with the eyedropper, from a pixel of an image, from the system colour dialog or by typing it; fine-tune it with the Lightness, Chroma and Hue sliders; then copy it as hex, RGB, HSL, OKLCH and more.',
     steps: [
@@ -23,10 +24,14 @@ export default defineTool({
       'Recent colours (up to 24) are kept on this device. Nothing is uploaded.',
     ],
   },
-  view: () => import('./_ColourPickerView'),
+  modes: [
+    { id: 'pick-colour', name: 'Pick and convert', live: true, view: () => import('./_ColourPickerView'),
+      run: () => { throw new Idle('The colour picker works on its own screen and cannot run as a step.'); } },
+    ...COLOUR_MODES,
+  ],
   aliases: [
-    { id: 'color-picker', name: 'Colour picker', keywords: ['hex picker', 'colour chooser', 'color wheel'] },
-    { id: 'eyedropper', name: 'Eyedropper', keywords: ['pick colour from screen', 'pipette', 'screen colour picker'] },
-    { id: 'oklch-picker', name: 'OKLCH picker', keywords: ['oklch', 'lightness chroma hue', 'wide gamut'] },
+    { id: 'color-picker', name: 'Colour picker', mode: 'pick-colour', keywords: ['hex picker', 'colour chooser', 'color wheel'] },
+    { id: 'eyedropper', name: 'Eyedropper', mode: 'pick-colour', keywords: ['pick colour from screen', 'pipette', 'screen colour picker'] },
+    { id: 'oklch-picker', name: 'OKLCH picker', mode: 'pick-colour', keywords: ['oklch', 'lightness chroma hue', 'wide gamut'] },
   ],
 });

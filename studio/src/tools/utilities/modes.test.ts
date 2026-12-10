@@ -6,7 +6,7 @@ import codes, { FORMATS } from './codes';
 import { checkEan, checkUpc, vcard, wifiPayload } from './_codesRun';
 import calculator from './calculator';
 import clocks from './clocks';
-import sound from './sound';
+import { toneAndNoiseMode as sound } from './_sound';
 
 const mode = (tool: Tool, id: string) => tool.modes!.find((m) => m.id === id)!;
 const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}, input: Record<string, string> = {}) => {
@@ -39,26 +39,6 @@ describe('random screen', () => {
     const teams = kvRows(await run(random, 'random-picker', { what: 'teams', teams: 4 }, { src }));
     expect(teams.map((t) => t.value.split('\n').length)).toEqual([2, 2, 1, 1]);
     expect(kvRows(await run(random, 'random-picker', { what: 'teams', teams: 2, dedupe: true }, { src: 'a\na\nb' })).flatMap((t) => t.value.split('\n')).sort()).toEqual(['a', 'b']);
-  });
-  it('makes names', async () => {
-    const o = await run(random, 'random-name', { count: 5 });
-    expect(o.kind === 'code' && o.value.split('\n').every((n) => /\S+ \S+/.test(n))).toBe(true);
-    const t = await run(random, 'random-name', { count: 3, type: 'all', locale: 'en_IN', sex: 'female' });
-    expect(t.kind === 'table' && t.rows.length === 3 && t.rows.every((r) => /^[^@\s]+@example\.com$/.test(String(r[2])))).toBe(true);
-    expect(kvRows(await run(random, 'random-name', { count: 1, type: 'user' }))[0].value).toMatch(/^\S+$/);
-  });
-  it('makes colours in the requested family', async () => {
-    const o = await run(random, 'random-color', { count: 8, kind: 'grey' });
-    const table = o.kind === 'multi' ? o.parts.find((p) => p.output.kind === 'table')!.output : null;
-    expect(table && table.kind === 'table' && table.rows.length).toBe(8);
-    if (table && table.kind === 'table') for (const r of table.rows) { expect(String(r[0])).toMatch(/^#([0-9a-f]{2})\1\1$/); expect(String(r[2])).toMatch(/^hsl\(0, 0%, \d+%\)$/); }
-    expect(kvRows(await run(random, 'random-color', { count: 1 }))[0].value).toMatch(/^#[0-9a-f]{6}$/);
-  });
-  it('rolls dice', async () => {
-    for (let i = 0; i < 30; i++) { const t = Number(kvRows(await run(random, 'dice-roller'))[0].value); expect(t).toBeGreaterThanOrEqual(5); expect(t).toBeLessThanOrEqual(15); }
-    const many = await run(random, 'dice-roller', { dice: 'd20', times: 10 });
-    expect(many.kind === 'multi' && many.parts[1].output.kind === 'table' && many.parts[1].output.rows.length).toBe(10);
-    await expect((async () => run(random, 'dice-roller', { dice: 'two dice' }))()).rejects.toThrow(/not dice notation/);
   });
 });
 
@@ -110,7 +90,6 @@ describe('custom screens', () => {
   it('declare a view and their search entries', async () => {
     expect(calculator.aliases!.map((a) => a.id)).toEqual(['scientific-calculator', 'scientific-calculator-pro']);
     expect(clocks.aliases!.map((a) => a.id)).toEqual(['stopwatch', 'timer', 'countdown-timer', 'pomodoro-timer', 'world-clock', 'metronome']);
-    expect(sound.aliases!.map((a) => a.id)).toEqual(['tone-generator', 'noise-generator']);
     for (const t of [calculator, clocks, sound]) expect(typeof (await t.view!()).default).toBe('function');
   }, 30000); // importing three whole screens takes seconds when the other test files are running too
 });

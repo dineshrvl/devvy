@@ -88,6 +88,56 @@ export function runConversionRate({ opt }: RunContext): Output | Promise<Output>
   return { kind: 'kv', hero: true, rows };
 }
 
+/**
+ * Ad metrics: every metric the numbers given allow (0 means not given), or one metric (`show`) worked out as
+ * the old one-metric modes did, with their option values (the ids are the same).
+ */
+export function runAdMetrics(ctx: RunContext): Output | Promise<Output> {
+  const { opt } = ctx;
+  const show = String(opt.show ?? 'all');
+  if (show === 'roas') return runRoasCalculator(ctx);
+  if (show === 'cpc') return runCpcCalculator(ctx);
+  if (show === 'cpm') return runCpmCalculator(ctx);
+  if (show === 'ctr') return runCtrCalculator(ctx);
+  if (show === 'conversion') return runConversionRate({ ...ctx, opt: { ...opt, visitors: Number(opt.visitors) > 0 ? opt.visitors : opt.clicks } });
+  const v = (k: string) => { const n = Number(opt[k]); return isFinite(n) && n > 0 ? n : 0; };
+  let spend = v('spend'), imp = v('impressions');
+  const clicks = v('clicks'), conv = v('conversions'), visitors = v('visitors') || clicks, value = v('value'), margin = v('margin'), budget = v('budget'), knownCpm = v('cpm');
+  const revenue = v('revenue') || conv * value;
+  const rows: { label: string; value: string; hint?: string }[] = [];
+  if (knownCpm && !spend && imp) { spend = imp / 1000 * knownCpm; rows.push({ label: 'Cost of the impressions', value: fixed(spend), hint: `${fmt(imp, 0)} impressions at a CPM of ${fixed(knownCpm)}` }); }
+  if (knownCpm && spend && !imp) { imp = Math.floor(spend / knownCpm * 1000); rows.push({ label: 'Impressions the spend buys', value: fmt(imp, 0), hint: `At a CPM of ${fixed(knownCpm)}` }); }
+  if (revenue && spend) {
+    const r = roas(revenue, spend);
+    rows.push({ label: 'ROAS', value: `${fixed(r)}x`, hint: `${fixed(r * 100, 0)}% of spend returned as revenue` },
+      { label: 'Revenue minus ad spend', value: fixed(revenue - spend) });
+    if (margin) {
+      const profit = revenue * margin / 100 - spend;
+      rows.push({ label: 'Break-even ROAS', value: `${fixed(breakEvenRoas(margin))}x`, hint: 'Below this the ads lose money at your margin' },
+        { label: 'Profit after ad spend', value: fixed(profit), hint: 'Revenue × margin − spend' }, { label: 'ROI on ad spend', value: pct((profit / spend) * 100) });
+    }
+  }
+  if (spend && clicks) {
+    const c = cpc(spend, clicks);
+    rows.push({ label: 'Cost per click (CPC)', value: fixed(c, c < 1 ? 4 : 2) });
+    if (budget && c > 0) rows.push({ label: 'Clicks for the planned budget', value: fmt(Math.floor(budget / c), 0) });
+  }
+  if (spend && imp) { const m = cpm(spend, imp); rows.push({ label: 'CPM', value: fixed(m), hint: 'Cost per 1,000 impressions' }, { label: 'Cost per impression', value: fixed(m / 1000, 5) }); }
+  if (clicks && imp) {
+    if (clicks > imp) throw new Error('Clicks cannot be higher than impressions.');
+    rows.push({ label: 'Click-through rate (CTR)', value: pct(ctr(clicks, imp)), hint: `95% range ${range(clicks, imp)}` }, { label: 'Clicks per 1,000 impressions', value: fmt(ctr(clicks, imp) * 10, 1) });
+  }
+  if (conv && visitors) {
+    if (conv > visitors) throw new Error(`Conversions cannot be higher than ${v('visitors') ? 'visitors' : 'clicks'}.`);
+    rows.push({ label: 'Conversion rate', value: pct(conversionRate(conv, visitors)), hint: `Of ${v('visitors') ? 'visitors' : 'clicks'}; 95% range ${range(conv, visitors)}` },
+      { label: `${v('visitors') ? 'Visitors' : 'Clicks'} per conversion`, value: fmt(visitors / conv, 1) });
+    if (revenue) rows.push({ label: `Revenue per ${v('visitors') ? 'visitor' : 'click'}`, value: fixed(revenue / visitors) });
+    if (spend) rows.push({ label: 'Cost per conversion (CPA)', value: fixed(spend / conv) });
+  }
+  if (!rows.length) throw new Error('Enter at least two numbers that go together, such as the spend and the clicks, or the clicks and the impressions.');
+  return { kind: 'kv', hero: true, rows };
+}
+
 export function runAbTestSampleSize({ opt }: RunContext): Output | Promise<Output> {
   const r = sampleSize({ baseline: num(opt.baseline, 'the baseline rate') / 100, mde: positive(num(opt.mde, 'the effect'), 'The minimum detectable effect') / 100,
     relative: opt.mdeType !== 'absolute', alpha: 1 - Number(opt.confidence ?? 95) / 100, power: Number(opt.power ?? 80) / 100, twoSided: opt.sides !== 'one' });

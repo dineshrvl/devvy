@@ -9,7 +9,7 @@ import { JSONPATH_EXAMPLES, SAMPLE_ORDERS } from '@/json/samples';
 /**
  * JSON Path Finder: find where something lives. Click a node (or search for a key or value)
  * to get its JSONPath, JSON Pointer and JavaScript accessor, and test an expression to see
- * exactly which nodes it selects. To pull data out with several expressions, use JSON Path Extract.
+ * exactly which nodes it selects. To pull data out with several expressions, use the Extract mode of JSON Path.
  */
 function JSONPathFinder({ tab, setTabs }) {
   const client = useJsonClient();

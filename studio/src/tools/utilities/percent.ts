@@ -1,4 +1,4 @@
-import { defineTool, Idle } from '~/core/types';
+import { defineTool, Idle, type Mode } from '~/core/types';
 import { kv, need, parseNumbers, positive, sig } from './_util';
 
 export function gcd(a: number, b: number): number {
@@ -64,9 +64,42 @@ export function weightedMean(items: { value: number; weight: number }[]): number
 
 const pct = (n: number) => `${sig(n, 8)} %`;
 
+/** Screen resolution, a mode of Typography and Layout (it was in Percentages and Ratios). */
+export const resolutionMode: Mode = { id: 'resolution-calculator', name: 'Screen resolution',
+      help: {
+        summary: 'Describes a screen or image from its pixel size: the aspect ratio (its shape, such as 16 : 9), megapixels (width × height ÷ 1,000,000) and, when you give the diagonal, the pixel density in PPI (pixels per inch), which is the diagonal in pixels ÷ the diagonal in inches.',
+        example: { input: 'Width 2560 px, height 1440 px, diagonal 27 in', output: 'Aspect ratio 16 : 9\nMegapixels 3.686 MP\nPixel density 108.79 PPI' },
+        notes: [
+          'The diagonal in pixels is √(width² + height²). Square pixels are assumed.',
+          'The diagonal is the screen measured corner to corner, the size screens are sold by. Set it to 0 for an image, which has no physical size.',
+          'Dot pitch is the distance between the centres of two pixels.',
+        ],
+      },
+      description: 'Aspect ratio, megapixels and pixel density of a screen or image.', keywords: ['aspect ratio', 'ppi', 'dpi', 'megapixels', 'pixel density'],
+      options: [
+        { id: 'w', label: 'Width', kind: 'number', default: 2560, min: 1, step: 1, unit: 'px' }, { id: 'h', label: 'Height', kind: 'number', default: 1440, min: 1, step: 1, unit: 'px' },
+        { id: 'diag', label: 'Screen diagonal', kind: 'number', default: 27, min: 0, step: 0.1, unit: 'in', help: 'Leave at 0 if you only need the ratio and megapixels.' },
+        { id: 'newW', label: 'Resize to width', kind: 'number', default: 1280, min: 0, step: 1, unit: 'px', help: 'Shows the height that keeps the same shape at this width. Leave at 0 to skip.' },
+      ],
+      run: ({ opt }) => {
+        const w = positive(opt, 'w', 'the width'), h = positive(opt, 'h', 'the height');
+        const [rw, rh] = simplifyRatio([w, h]);
+        const rows = [{ label: 'Aspect ratio', value: `${rw} : ${rh}`, hint: `${sig(w / h, 4)} : 1` }, { label: 'Megapixels', value: `${sig((w * h) / 1e6, 4)} MP` }, { label: 'Total pixels', value: (w * h).toLocaleString('en-US') },
+          { label: 'Orientation', value: w === h ? 'Square' : w > h ? 'Landscape' : 'Portrait' }];
+        const d = Number(opt.diag);
+        if (d > 0) {
+          const ppi = Math.hypot(w, h) / d;
+          rows.push({ label: 'Pixel density', value: `${sig(ppi, 5)} PPI` }, { label: 'Dot pitch', value: `${sig(25.4 / ppi, 4)} mm` },
+            { label: 'Physical size', value: `${sig(w / ppi, 4)} x ${sig(h / ppi, 4)} in`, hint: `${sig((w / ppi) * 2.54, 4)} x ${sig((h / ppi) * 2.54, 4)} cm` });
+        }
+        const nw = Number(opt.newW);
+        if (nw > 0) rows.push({ label: `Height at ${nw} px wide`, value: `${Math.round((nw * h) / w)} px`, hint: 'Keeps the aspect ratio' });
+        return kv(rows);
+      } };
+
 export default defineTool({
   id: 'percent-ratio', name: 'Percentages and Ratios', category: 'utilities', icon: 'Percent',
-  description: 'Percentages, percentage change, ratios, proportions, averages and screen resolution.',
+  description: 'Percentages, percentage change, ratios, proportions and weighted averages.',
   keywords: ['percent', 'ratio', 'mean', 'statistics'],
   modes: [
     { id: 'percentage-calculator', name: 'Percentage',
@@ -190,27 +223,6 @@ export default defineTool({
           { label: 'Both sides equal', value: v.b !== 0 ? sig(v.a / v.b) : '-' }, { label: 'Cross products', value: `${sig(v.a * v.d)} = ${sig(v.b * v.c)}` }]);
       } },
 
-    { id: 'average-calculator', name: 'Average',
-      help: {
-        summary: 'Gives the mean, median, mode and measures of spread for a list of numbers. The mean is the sum divided by the count; the median is the middle value when sorted; the mode is the value that appears most often.',
-        example: { input: '12, 15, 15, 18, 21, 24, 30', output: 'Mean 19.28571429\nMedian 18\nMode 15' },
-        notes: [
-          'Two standard deviations are shown. Use Population when the list is the whole group, and Sample (which divides by n − 1) when it is a sample from a larger group. The variance shown is the population one.',
-          'Mode says None when no value is repeated. When several values tie for the most appearances, all of them are listed.',
-          'Quartiles are found by linear interpolation between the sorted values, the same method as QUARTILE.INC in spreadsheets.',
-          'The geometric and harmonic means need every number to be above zero.',
-        ],
-      },
-      description: 'Mean, median, mode, spread and other statistics for a list of numbers.', keywords: ['mean', 'median', 'mode', 'standard deviation', 'statistics'],
-      options: [{ id: 'values', label: 'Numbers', kind: 'text', multiline: true, default: '12, 15, 15, 18, 21, 24, 30', help: 'Separate with commas, spaces or new lines.' }],
-      run: ({ opt }) => {
-        const s = stats(parseNumbers(opt.values));
-        return kv([{ label: 'Mean', value: sig(s.mean) }, { label: 'Median', value: sig(s.median) }, { label: 'Mode', value: s.modes.length ? s.modes.map((m) => sig(m)).join(', ') : 'None' },
-          { label: 'Count', value: String(s.count) }, { label: 'Sum', value: sig(s.sum) }, { label: 'Smallest', value: sig(s.min) }, { label: 'Largest', value: sig(s.max) }, { label: 'Range', value: sig(s.range) },
-          { label: 'Lower quartile', value: sig(s.q1) }, { label: 'Upper quartile', value: sig(s.q3) },
-          { label: 'Standard deviation', value: sig(s.sd), hint: 'Population' }, { label: 'Standard deviation', value: isNaN(s.sampleSd) ? '-' : sig(s.sampleSd), hint: 'Sample' }, { label: 'Variance', value: sig(s.variance), hint: 'Population' },
-          { label: 'Geometric mean', value: isNaN(s.geometric) ? 'Needs positive numbers' : sig(s.geometric) }, { label: 'Harmonic mean', value: isNaN(s.harmonic) ? 'Needs positive numbers' : sig(s.harmonic) }]);
-      } },
 
     { id: 'weighted-average', name: 'Weighted average',
       help: {
@@ -237,36 +249,5 @@ export default defineTool({
         ] };
       } },
 
-    { id: 'resolution-calculator', name: 'Screen resolution',
-      help: {
-        summary: 'Describes a screen or image from its pixel size: the aspect ratio (its shape, such as 16 : 9), megapixels (width × height ÷ 1,000,000) and, when you give the diagonal, the pixel density in PPI (pixels per inch), which is the diagonal in pixels ÷ the diagonal in inches.',
-        example: { input: 'Width 2560 px, height 1440 px, diagonal 27 in', output: 'Aspect ratio 16 : 9\nMegapixels 3.686 MP\nPixel density 108.79 PPI' },
-        notes: [
-          'The diagonal in pixels is √(width² + height²). Square pixels are assumed.',
-          'The diagonal is the screen measured corner to corner, the size screens are sold by. Set it to 0 for an image, which has no physical size.',
-          'Dot pitch is the distance between the centres of two pixels.',
-        ],
-      },
-      description: 'Aspect ratio, megapixels and pixel density of a screen or image.', keywords: ['aspect ratio', 'ppi', 'dpi', 'megapixels', 'pixel density'],
-      options: [
-        { id: 'w', label: 'Width', kind: 'number', default: 2560, min: 1, step: 1, unit: 'px' }, { id: 'h', label: 'Height', kind: 'number', default: 1440, min: 1, step: 1, unit: 'px' },
-        { id: 'diag', label: 'Screen diagonal', kind: 'number', default: 27, min: 0, step: 0.1, unit: 'in', help: 'Leave at 0 if you only need the ratio and megapixels.' },
-        { id: 'newW', label: 'Resize to width', kind: 'number', default: 1280, min: 0, step: 1, unit: 'px', help: 'Shows the height that keeps the same shape at this width. Leave at 0 to skip.' },
-      ],
-      run: ({ opt }) => {
-        const w = positive(opt, 'w', 'the width'), h = positive(opt, 'h', 'the height');
-        const [rw, rh] = simplifyRatio([w, h]);
-        const rows = [{ label: 'Aspect ratio', value: `${rw} : ${rh}`, hint: `${sig(w / h, 4)} : 1` }, { label: 'Megapixels', value: `${sig((w * h) / 1e6, 4)} MP` }, { label: 'Total pixels', value: (w * h).toLocaleString('en-US') },
-          { label: 'Orientation', value: w === h ? 'Square' : w > h ? 'Landscape' : 'Portrait' }];
-        const d = Number(opt.diag);
-        if (d > 0) {
-          const ppi = Math.hypot(w, h) / d;
-          rows.push({ label: 'Pixel density', value: `${sig(ppi, 5)} PPI` }, { label: 'Dot pitch', value: `${sig(25.4 / ppi, 4)} mm` },
-            { label: 'Physical size', value: `${sig(w / ppi, 4)} x ${sig(h / ppi, 4)} in`, hint: `${sig((w / ppi) * 2.54, 4)} x ${sig((h / ppi) * 2.54, 4)} cm` });
-        }
-        const nw = Number(opt.newW);
-        if (nw > 0) rows.push({ label: `Height at ${nw} px wide`, value: `${Math.round((nw * h) / w)} px`, hint: 'Keeps the aspect ratio' });
-        return kv(rows);
-      } },
   ],
 });

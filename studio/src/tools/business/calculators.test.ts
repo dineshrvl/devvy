@@ -6,8 +6,10 @@ import type { Output, Tool } from '~/core/types';
 import { withDefaults } from '~/core/runner';
 
 const run = async (tool: Tool, id: string, opt: Record<string, unknown> = {}) => {
-  const mode = tool.modes!.find((m) => m.id === id)!;
-  return mode.run({ input: {}, files: {}, opt: { ...withDefaults(mode), ...opt }, api: {} as any, signal: new AbortController().signal }) as Promise<Output> | Output;
+  // An id may be an alias of a mode that opens it with some options set (CPM opens Ad metrics showing CPM).
+  const alias = (tool.aliases ?? []).find((a) => a.id === id && a.mode);
+  const mode = tool.modes!.find((m) => m.id === (alias?.mode ?? id))!;
+  return mode.run({ input: {}, files: {}, opt: { ...withDefaults(mode), ...alias?.opt, ...opt }, api: {} as any, signal: new AbortController().signal }) as Promise<Output> | Output;
 };
 
 describe('business calculators', () => {

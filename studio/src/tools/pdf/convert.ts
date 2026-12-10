@@ -1,3 +1,5 @@
+import { pdfToTextMode } from '~/tools/text/_pdfText';
+import { htmlToPdfMode } from './_htmlToPdf';
 import { defineTool, type HelpDoc, type Mode, type OptionSpec, type Output, type RunContext } from '~/core/types';
 import { manyFiles, oneFile, rename } from '~/tools/_shared/files';
 import { MM, PAGE_SIZES, pagesOrAll, SIZE_CHOICES } from './_pages';
@@ -348,10 +350,119 @@ export function htmlParts(html: string, filename: string): { title: string; outp
   ];
 }
 
+/** Word to PDF with every engine choice: a mode of Word Convert (office/word-convert.ts); this screen had it too. */
+export const docxToPdfMode: Mode = { id: 'docx-to-pdf', name: 'Word to PDF', usesBackendWhenAvailable: true, description: 'Convert a DOCX document to PDF with its fonts, tables, pictures, headers, footers and page breaks.', keywords: ['docx', 'word', 'document'],
+      inputs: [{ id: 'file', kind: 'file', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', label: 'Word document (.docx)' }],
+      options: [
+        { id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: ENGINE_CHOICES, help: ENGINE_HELP },
+        { id: 'render', label: 'On this device, make', kind: 'select', default: 'image', choices: [{ value: 'image', label: 'Page images that look like the document (any script)' }, { value: 'text', label: 'Selectable text, re-flowed (Latin scripts)' }],
+          help: 'Used only when neither LibreOffice nor the browser engine is available.', showIf: (o) => o.engine === 'auto' || o.engine === 'device' },
+        { id: 'size', label: 'Page size', kind: 'select', default: 'A4', choices: SIZE_CHOICES, showIf: (o) => (o.engine === 'auto' || o.engine === 'device') && o.render === 'text' },
+        { id: 'margin', label: 'Margin', kind: 'number', default: 20, min: 5, max: 60, unit: 'mm', showIf: (o) => (o.engine === 'auto' || o.engine === 'device') && o.render === 'text' },
+        { id: 'font', label: 'Font', kind: 'select', default: 'helvetica', choices: [{ value: 'helvetica', label: 'Helvetica (sans serif)' }, { value: 'times', label: 'Times (serif)' }], showIf: (o) => (o.engine === 'auto' || o.engine === 'device') && o.render === 'text' },
+      ],
+      help: {
+        summary: 'Converts a Word document (.docx) to PDF. The best method available is chosen for you, and the Notes tab says which one was used.',
+        steps: [
+          'Add the .docx file and press Run with Convert with left on Best available.',
+          'Read "Converted with" in the Notes tab.',
+          'If you got page images and need selectable text, start the Devvy backend and run again, or set On this device, make to Selectable text.',
+        ],
+        notes: [
+          'LibreOffice on the backend (tried first when it is installed there): the layout is closest to Word and text is selectable. The file is uploaded to the backend.',
+          'Browser engine on the backend: the document is laid out on this device with its fonts, tables, pictures, headers and footers, then printed to PDF by the backend. Text is selectable and every script (for example Arabic, Hindi or Chinese) is kept. Page breaks can differ from Word, and fonts that are not installed are substituted.',
+          'This device, page images: the same on-device layout, saved as one picture per page. Every script is kept, but text cannot be selected or searched, the file is larger, and long documents take a while.',
+          'This device, selectable text: the text is laid out again with a built-in font on the page size and margin you set. Text is selectable and the file is small, but columns, headers, footers and the original fonts are not kept, and characters outside the built-in fonts are replaced with "?".',
+          'When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available still produces a PDF on this device, as page images or re-flowed text according to On this device, make; choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine; choosing LibreOffice stops and says it is not installed there. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and this device otherwise; choosing Browser engine stops and says so. Whenever Best available did not use its first choice, "Why this method" in the Notes tab gives the reason.',
+          'Only .docx files are accepted. Save an older .doc file as .docx first.',
+        ],
+      },
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        if (!/\.docx$/i.test(f.name)) throw new Error('Choose a .docx file. Older .doc files need to be saved as .docx first.');
+        const st = await stateFor(ctx);
+        const office = await viaLibreOffice(ctx, f, st);
+        if (office) return office;
+        const wantText = ctx.opt.engine === 'device' && ctx.opt.render === 'text';
+        let rendered: import('./_office').Rendered | null = null;
+        if (!wantText) {
+          try { rendered = await (await import('./_office')).renderDocx(f); }
+          catch (e) { if (/no content/.test((e as Error).message)) throw e; rendered = null; }
+        }
+        if (rendered) {
+          // With no browser engine and "selectable text" chosen, the re-flowed text version below is used instead of images.
+          if (ctx.opt.render !== 'text' || ctx.opt.engine === 'browser' || st?.browser) return printRendered(ctx, f, rendered, true, st);
+          rendered.dispose();
+        }
+        // Second fallback: read the document with mammoth and lay it out again.
+        const [mammoth, D, P] = await Promise.all([import('mammoth'), import('./_docx'), import('./_pdf')]);
+        let html: string;
+        try {
+          const data = await f.arrayBuffer();
+          // mammoth's Node build (used by the tests) reads `buffer`; its browser build reads `arrayBuffer`.
+          const NodeBuffer = (globalThis as { Buffer?: { from(a: ArrayBuffer): unknown } }).Buffer;
+          html = (await (mammoth.default ?? mammoth).convertToHtml((NodeBuffer ? { arrayBuffer: data, buffer: NodeBuffer.from(data) } : { arrayBuffer: data }) as { arrayBuffer: ArrayBuffer })).value;
+        }
+        catch { throw new Error('This file could not be read as a Word document.'); }
+        if (!html.trim()) throw new Error('This document has no content to convert.');
+        if (ctx.opt.engine !== 'device') {
+          const { htmlToPdf } = await import('~/tools/_shared/pdf-export');
+          if (withoutPage()) throw new NeedsAppError('Making HTML safe needs a web page.');
+          const { default: DOMPurify } = await import('dompurify');
+          const page = `<!doctype html><html><head><meta charset="utf-8"><style>${D.DOC_CSS}</style></head><body><div class="devvy-doc">${DOMPurify.sanitize(html)}</div></body></html>`;
+          const blob = await htmlToPdf(ctx.api, page, { pageSize: (['A3', 'A4', 'A5', 'Letter', 'Legal', 'Tabloid'].includes(ctx.opt.size) ? ctx.opt.size : 'A4'), marginMm: Number(ctx.opt.margin) || 20 }, ctx.signal).catch((e) => { if ((e as Error)?.name === 'AbortError') throw e; return null; });
+          if (blob) return officeResult(blob, f, null, `${ENGINES.browser} The document's own page layout could not be read, so its content was re-flowed.`, whyRow(ctx, st, 'browser'));
+        }
+        const size = PAGE_SIZES[ctx.opt.size] ?? PAGE_SIZES.A4, margin = Math.max(5, Number(ctx.opt.margin) || 20) * MM;
+        const r = await D.blocksToPdf(D.htmlToBlocks(html), { pageSize: size, margin, font: ctx.opt.font });
+        const note = r.replaced ? `${ENGINES.text} ${r.replaced} character${r.replaced === 1 ? '' : 's'} outside the built-in fonts were replaced with "?". Choose page images to keep them.` : ENGINES.text;
+        return officeResult(P.toBlob(await r.doc.save()), f, r.doc.getPageCount(), note, whyRow(ctx, st, 'device'));
+      } };
+
+/** PowerPoint to PDF with every engine choice and .ppt/.odp through LibreOffice: a mode of PowerPoint Convert. */
+export const pptxToPdfMode: Mode = { id: 'pptx-to-pdf', name: 'PowerPoint to PDF', usesBackendWhenAvailable: true, description: 'Convert a PPTX presentation to PDF, one slide per page at the deck\'s own slide size.', keywords: ['pptx', 'powerpoint', 'slides', 'presentation', 'deck'],
+      inputs: [{ id: 'file', kind: 'file', accept: '.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation', label: 'Presentation (.pptx)' }],
+      options: [{ id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: ENGINE_CHOICES,
+        help: `${ENGINE_HELP} Slides are drawn from the file's shapes, text, pictures, tables and charts; animations, SmartArt effects and fonts missing on this machine may look different.` }],
+      help: {
+        summary: 'Converts a PowerPoint presentation to PDF, one slide per page at the slide size of the deck.',
+        steps: [
+          'Add the presentation and press Run with Convert with left on Best available.',
+          'Read "Converted with" in the Notes tab to see which method produced the PDF.',
+        ],
+        notes: [
+          'LibreOffice on the backend (tried first when it is installed there): closest to PowerPoint, with selectable text. It is the only method that reads older .ppt and OpenDocument .odp files. The file is uploaded to the backend.',
+          'Browser engine on the backend: the slides are drawn on this device from their shapes, text, pictures, tables and charts, then printed to PDF by the backend. Text is selectable.',
+          'This device only: the same drawing, saved as one picture per slide. Text cannot be selected and the file is larger.',
+          'In both on-device drawings, animations and transitions are dropped, SmartArt and effects may look different, and fonts missing on this machine are substituted.',
+          'When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available falls back to page images made on this device for .pptx files, and choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and page images made on this device otherwise. "Why this method" in the Notes tab gives the reason. .ppt and .odp files cannot be converted without LibreOffice on the backend; the message says whether the backend is offline or LibreOffice is missing.',
+        ],
+      },
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        const st = await stateFor(ctx);
+        const office = await viaLibreOffice(ctx, f, st);
+        if (office) return office;
+        if (!/\.pptx$/i.test(f.name)) {
+          const why = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? `"${ctx.opt.engine === 'device' ? 'This device only' : 'Browser engine'}" was chosen, which cannot read them.`
+            : st?.libreofficeError ? `LibreOffice could not convert this file (${st.libreofficeError}).` : libreOfficeGap(st ?? { up: false, libreoffice: false, browser: false });
+          const fix = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? 'Choose "Best available" with LibreOffice installed on the backend' : st?.up ? (st.libreoffice ? 'Check the file' : 'Install LibreOffice (Windows: winget install TheDocumentFoundation.LibreOffice · macOS: brew install --cask libreoffice · Linux: sudo apt install libreoffice)') : 'Start the backend';
+          throw new Error(`Older .ppt and OpenDocument .odp files need LibreOffice on the Devvy backend. ${why} ${NOTHING} ${fix}, or save the presentation as .pptx and try again.`);
+        }
+        const rendered = await (await import('./_office')).renderPptx(f);
+        return printRendered(ctx, f, rendered, false, st);
+      } };
+
 export default defineTool({
   id: 'pdf-convert', name: 'PDF Convert', category: 'pdf', icon: 'FileOutput',
-  description: 'Turn PDF pages into images or HTML, and turn images, Word and PowerPoint files into PDF.',
-  keywords: ['pdf', 'convert', 'export', 'image', 'word', 'powerpoint'],
+  description: 'Turn PDF pages into images, HTML or plain text (with OCR for scanned pages), and turn images, HTML and web pages into PDF. Word and PowerPoint to PDF are in Word Convert and PowerPoint Convert.',
+  keywords: ['pdf', 'convert', 'export', 'image', 'html', 'pdf to png', 'pdf to jpg', 'pdf to webp', 'pdf to text', 'extract text', 'html to pdf', 'web page to pdf'],
+  // PDF to PNG, JPG and WebP were modes of their own: PDF to images with the format picked.
+  aliases: [
+    { id: 'pdf-to-png', name: 'PDF to PNG', keywords: ['lossless', 'crisp'], mode: 'pdf-to-images', opt: { format: 'png' } },
+    { id: 'pdf-to-jpg', name: 'PDF to JPG', keywords: ['jpeg'], mode: 'pdf-to-images', opt: { format: 'jpg' } },
+    { id: 'pdf-to-webp', name: 'PDF to WebP', keywords: ['web'], mode: 'pdf-to-images', opt: { format: 'webp' } },
+  ],
   modes: [
     imageMode('pdf-to-images', 'PDF to images', null, 'Save each page as a PNG, JPEG or WebP image.', {
         summary: 'Renders each page as a picture in the format you choose. Use it to put pages into slides, documents or messages, or anywhere a PDF cannot go.',
@@ -359,35 +470,6 @@ export default defineTool({
           'DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.',
           'PNG is lossless and keeps text edges crisp, with larger files. JPEG and WebP are lossy and smaller; WebP is not accepted everywhere.',
           'Transparent background (PNG only) leaves the parts of the page that nothing is drawn on clear instead of white.',
-          'A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.',
-          'Each picture is named after the PDF with the page number added, for example report-page-03.',
-        ],
-      }),
-    imageMode('pdf-to-png', 'PDF to PNG', 'png', 'Save each page as a PNG image.', {
-        summary: 'Renders each page as a PNG picture. PNG is lossless, so text and line art stay crisp; choose it for screenshots of documents, diagrams and anything you will edit further.',
-        notes: [
-          'DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.',
-          'PNG files of scanned or photo-heavy pages are large. Use PDF to JPG for those.',
-          'Transparent background leaves the parts of the page that nothing is drawn on clear instead of white.',
-          'A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.',
-          'Each picture is named after the PDF with the page number added, for example report-page-03.',
-        ],
-      }),
-    imageMode('pdf-to-jpg', 'PDF to JPG', 'jpg', 'Save each page as a JPEG image.', {
-        summary: 'Renders each page as a JPEG picture. JPEG files are small and open everywhere; choose it for scans, photos and sharing.',
-        notes: [
-          'DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.',
-          'JPEG is lossy: at low quality, small text shows smudges around the letters. It has no transparency, so pages always get a white background.',
-          'A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.',
-          'Each picture is named after the PDF with the page number added, for example report-page-03.',
-        ],
-      }),
-    imageMode('pdf-to-webp', 'PDF to WebP', 'webp', 'Save each page as a WebP image.', {
-        summary: 'Renders each page as a WebP picture. WebP gives smaller files than JPEG at similar quality and suits web pages.',
-        notes: [
-          'DPI (dots per inch) sets the size in pixels: an A4 page is about 1240 x 1754 pixels at 150 DPI and 2480 x 3508 at 300.',
-          'WebP opens in every current browser but is not accepted by some older apps and upload forms. Use PDF to JPG or PDF to PNG for those.',
-          'Pages always get a white background.',
           'A page may not exceed about 80 million pixels. Lower the DPI if you get an error saying the page is too large to render.',
           'Each picture is named after the PDF with the page number added, for example report-page-03.',
         ],
@@ -495,105 +577,7 @@ export default defineTool({
         } finally { await J.closePdf(view); }
       } },
 
-    { id: 'docx-to-pdf', name: 'Word to PDF', usesBackendWhenAvailable: true, description: 'Convert a DOCX document to PDF with its fonts, tables, pictures, headers, footers and page breaks.', keywords: ['docx', 'word', 'document'],
-      inputs: [{ id: 'file', kind: 'file', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', label: 'Word document (.docx)' }],
-      options: [
-        { id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: ENGINE_CHOICES, help: ENGINE_HELP },
-        { id: 'render', label: 'On this device, make', kind: 'select', default: 'image', choices: [{ value: 'image', label: 'Page images that look like the document (any script)' }, { value: 'text', label: 'Selectable text, re-flowed (Latin scripts)' }],
-          help: 'Used only when neither LibreOffice nor the browser engine is available.', showIf: (o) => o.engine === 'auto' || o.engine === 'device' },
-        { id: 'size', label: 'Page size', kind: 'select', default: 'A4', choices: SIZE_CHOICES, showIf: (o) => (o.engine === 'auto' || o.engine === 'device') && o.render === 'text' },
-        { id: 'margin', label: 'Margin', kind: 'number', default: 20, min: 5, max: 60, unit: 'mm', showIf: (o) => (o.engine === 'auto' || o.engine === 'device') && o.render === 'text' },
-        { id: 'font', label: 'Font', kind: 'select', default: 'helvetica', choices: [{ value: 'helvetica', label: 'Helvetica (sans serif)' }, { value: 'times', label: 'Times (serif)' }], showIf: (o) => (o.engine === 'auto' || o.engine === 'device') && o.render === 'text' },
-      ],
-      help: {
-        summary: 'Converts a Word document (.docx) to PDF. The best method available is chosen for you, and the Notes tab says which one was used.',
-        steps: [
-          'Add the .docx file and press Run with Convert with left on Best available.',
-          'Read "Converted with" in the Notes tab.',
-          'If you got page images and need selectable text, start the Devvy backend and run again, or set On this device, make to Selectable text.',
-        ],
-        notes: [
-          'LibreOffice on the backend (tried first when it is installed there): the layout is closest to Word and text is selectable. The file is uploaded to the backend.',
-          'Browser engine on the backend: the document is laid out on this device with its fonts, tables, pictures, headers and footers, then printed to PDF by the backend. Text is selectable and every script (for example Arabic, Hindi or Chinese) is kept. Page breaks can differ from Word, and fonts that are not installed are substituted.',
-          'This device, page images: the same on-device layout, saved as one picture per page. Every script is kept, but text cannot be selected or searched, the file is larger, and long documents take a while.',
-          'This device, selectable text: the text is laid out again with a built-in font on the page size and margin you set. Text is selectable and the file is small, but columns, headers, footers and the original fonts are not kept, and characters outside the built-in fonts are replaced with "?".',
-          'When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available still produces a PDF on this device, as page images or re-flowed text according to On this device, make; choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine; choosing LibreOffice stops and says it is not installed there. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and this device otherwise; choosing Browser engine stops and says so. Whenever Best available did not use its first choice, "Why this method" in the Notes tab gives the reason.',
-          'Only .docx files are accepted. Save an older .doc file as .docx first.',
-        ],
-      },
-      run: async (ctx) => {
-        const f = oneFile(ctx);
-        if (!/\.docx$/i.test(f.name)) throw new Error('Choose a .docx file. Older .doc files need to be saved as .docx first.');
-        const st = await stateFor(ctx);
-        const office = await viaLibreOffice(ctx, f, st);
-        if (office) return office;
-        const wantText = ctx.opt.engine === 'device' && ctx.opt.render === 'text';
-        let rendered: import('./_office').Rendered | null = null;
-        if (!wantText) {
-          try { rendered = await (await import('./_office')).renderDocx(f); }
-          catch (e) { if (/no content/.test((e as Error).message)) throw e; rendered = null; }
-        }
-        if (rendered) {
-          // With no browser engine and "selectable text" chosen, the re-flowed text version below is used instead of images.
-          if (ctx.opt.render !== 'text' || ctx.opt.engine === 'browser' || st?.browser) return printRendered(ctx, f, rendered, true, st);
-          rendered.dispose();
-        }
-        // Second fallback: read the document with mammoth and lay it out again.
-        const [mammoth, D, P] = await Promise.all([import('mammoth'), import('./_docx'), import('./_pdf')]);
-        let html: string;
-        try {
-          const data = await f.arrayBuffer();
-          // mammoth's Node build (used by the tests) reads `buffer`; its browser build reads `arrayBuffer`.
-          const NodeBuffer = (globalThis as { Buffer?: { from(a: ArrayBuffer): unknown } }).Buffer;
-          html = (await (mammoth.default ?? mammoth).convertToHtml((NodeBuffer ? { arrayBuffer: data, buffer: NodeBuffer.from(data) } : { arrayBuffer: data }) as { arrayBuffer: ArrayBuffer })).value;
-        }
-        catch { throw new Error('This file could not be read as a Word document.'); }
-        if (!html.trim()) throw new Error('This document has no content to convert.');
-        if (ctx.opt.engine !== 'device') {
-          const { htmlToPdf } = await import('~/tools/_shared/pdf-export');
-          if (withoutPage()) throw new NeedsAppError('Making HTML safe needs a web page.');
-          const { default: DOMPurify } = await import('dompurify');
-          const page = `<!doctype html><html><head><meta charset="utf-8"><style>${D.DOC_CSS}</style></head><body><div class="devvy-doc">${DOMPurify.sanitize(html)}</div></body></html>`;
-          const blob = await htmlToPdf(ctx.api, page, { pageSize: (['A3', 'A4', 'A5', 'Letter', 'Legal', 'Tabloid'].includes(ctx.opt.size) ? ctx.opt.size : 'A4'), marginMm: Number(ctx.opt.margin) || 20 }, ctx.signal).catch((e) => { if ((e as Error)?.name === 'AbortError') throw e; return null; });
-          if (blob) return officeResult(blob, f, null, `${ENGINES.browser} The document's own page layout could not be read, so its content was re-flowed.`, whyRow(ctx, st, 'browser'));
-        }
-        const size = PAGE_SIZES[ctx.opt.size] ?? PAGE_SIZES.A4, margin = Math.max(5, Number(ctx.opt.margin) || 20) * MM;
-        const r = await D.blocksToPdf(D.htmlToBlocks(html), { pageSize: size, margin, font: ctx.opt.font });
-        const note = r.replaced ? `${ENGINES.text} ${r.replaced} character${r.replaced === 1 ? '' : 's'} outside the built-in fonts were replaced with "?". Choose page images to keep them.` : ENGINES.text;
-        return officeResult(P.toBlob(await r.doc.save()), f, r.doc.getPageCount(), note, whyRow(ctx, st, 'device'));
-      } },
-
-    { id: 'pptx-to-pdf', name: 'PowerPoint to PDF', usesBackendWhenAvailable: true, description: 'Convert a PPTX presentation to PDF, one slide per page at the deck\'s own slide size.', keywords: ['pptx', 'powerpoint', 'slides', 'presentation', 'deck'],
-      inputs: [{ id: 'file', kind: 'file', accept: '.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation', label: 'Presentation (.pptx)' }],
-      options: [{ id: 'engine', label: 'Convert with', kind: 'select', default: 'auto', choices: ENGINE_CHOICES,
-        help: `${ENGINE_HELP} Slides are drawn from the file's shapes, text, pictures, tables and charts; animations, SmartArt effects and fonts missing on this machine may look different.` }],
-      help: {
-        summary: 'Converts a PowerPoint presentation to PDF, one slide per page at the slide size of the deck.',
-        steps: [
-          'Add the presentation and press Run with Convert with left on Best available.',
-          'Read "Converted with" in the Notes tab to see which method produced the PDF.',
-        ],
-        notes: [
-          'LibreOffice on the backend (tried first when it is installed there): closest to PowerPoint, with selectable text. It is the only method that reads older .ppt and OpenDocument .odp files. The file is uploaded to the backend.',
-          'Browser engine on the backend: the slides are drawn on this device from their shapes, text, pictures, tables and charts, then printed to PDF by the backend. Text is selectable.',
-          'This device only: the same drawing, saved as one picture per slide. Text cannot be selected and the file is larger.',
-          'In both on-device drawings, animations and transitions are dropped, SmartArt and effects may look different, and fonts missing on this machine are substituted.',
-          'When a method is missing, the message or the Notes tab says which of three situations applies. Backend offline: Best available falls back to page images made on this device for .pptx files, and choosing Browser engine or LibreOffice stops with a message asking you to start the backend. Backend running without LibreOffice: Best available uses the browser engine. Backend running without a browser engine (Chrome or Chromium): Best available uses LibreOffice if it is there and page images made on this device otherwise. "Why this method" in the Notes tab gives the reason. .ppt and .odp files cannot be converted without LibreOffice on the backend; the message says whether the backend is offline or LibreOffice is missing.',
-        ],
-      },
-      run: async (ctx) => {
-        const f = oneFile(ctx);
-        const st = await stateFor(ctx);
-        const office = await viaLibreOffice(ctx, f, st);
-        if (office) return office;
-        if (!/\.pptx$/i.test(f.name)) {
-          const why = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? `"${ctx.opt.engine === 'device' ? 'This device only' : 'Browser engine'}" was chosen, which cannot read them.`
-            : st?.libreofficeError ? `LibreOffice could not convert this file (${st.libreofficeError}).` : libreOfficeGap(st ?? { up: false, libreoffice: false, browser: false });
-          const fix = ctx.opt.engine === 'device' || ctx.opt.engine === 'browser' ? 'Choose "Best available" with LibreOffice installed on the backend' : st?.up ? (st.libreoffice ? 'Check the file' : 'Install LibreOffice (Windows: winget install TheDocumentFoundation.LibreOffice · macOS: brew install --cask libreoffice · Linux: sudo apt install libreoffice)') : 'Start the backend';
-          throw new Error(`Older .ppt and OpenDocument .odp files need LibreOffice on the Devvy backend. ${why} ${NOTHING} ${fix}, or save the presentation as .pptx and try again.`);
-        }
-        const rendered = await (await import('./_office')).renderPptx(f);
-        return printRendered(ctx, f, rendered, false, st);
-      } },
+    htmlToPdfMode,
+    pdfToTextMode,
   ],
 });

@@ -13,9 +13,11 @@ import { parseLinks, safeUrl, signatureHtml } from './_emailSignatureRun';
 import { parseCsv } from '~/tools/data/_csv';
 
 const run = async (tool: Tool, id: string, opt: Record<string, unknown> = {}, input: Record<string, string> = {}) => {
-  const m = tool.modes!.find((x) => x.id === id)!;
+  // An id may be an alias of a mode that opens it with some options set (Employee NPS opens NPS for employees).
+  const alias = (tool.aliases ?? []).find((a) => a.id === id && a.mode);
+  const m = tool.modes!.find((x) => x.id === (alias?.mode ?? id))!;
   const sample = Object.fromEntries((m.inputs ?? []).filter((i) => i.kind === 'code').map((i) => [i.id, (i as any).sample ?? '']));
-  return (await m.run({ input: { ...sample, ...input }, files: {}, opt: { ...withDefaults(m), ...opt }, api: {} as any, signal: new AbortController().signal })) as Output;
+  return (await m.run({ input: { ...sample, ...input }, files: {}, opt: { ...withDefaults(m), ...alias?.opt, ...opt }, api: {} as any, signal: new AbortController().signal })) as Output;
 };
 const kv = (o: Output) => (o.kind === 'kv' ? o.rows : o.kind === 'multi' && o.parts[0].output.kind === 'kv' ? o.parts[0].output.rows : []);
 const val = (o: Output, label: string) => kv(o).find((r) => r.label.startsWith(label))?.value;

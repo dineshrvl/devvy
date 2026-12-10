@@ -3,8 +3,6 @@ import type { Output, Tool } from '~/core/types';
 import { withDefaults } from '~/core/runner';
 import depreciation from './depreciation';
 import { assetYears, itBlock, schedule, toFinancialYears } from './_depreciationRun';
-import grant from './grant-budget';
-import { grantBudget } from './_grantBudgetRun';
 import quality from './quality';
 import { MACRS_HALF_YEAR, macrsRates, wdvRate } from '~/tools/_shared/regions/depreciation';
 import { capability } from './_quality';
@@ -77,27 +75,6 @@ describe('India', () => {
       const src = out.kind === 'multi' ? out.parts.find((p) => p.title === 'Sources')!.output : out;
       expect(src.kind === 'kv' && src.rows[0]).toMatchObject({ label: 'Rates as of', value: '9 December 2026' });
     }
-  });
-});
-
-describe('grant budget', () => {
-  it('builds the MTDC base of 2 CFR 200 with the first $50,000 of each subaward', () => {
-    const r = grantBudget({ salaries: 100_000, fringePct: 30, travel: 5_000, equipment: 20_000, supplies: 8_000, services: 0, other: 0, participant: 10_000, rental: 0, tuition: 0, patientCare: 0, excluded: 0,
-      subawards: [80_000, 30_000], base: 'mtdc', ratePct: 15, subawardCap: 50_000 });
-    expect(r.direct).toBe(283_000);
-    expect(r.base).toBe(223_000);
-    expect(r.indirect).toBe(33_450);
-    expect(r.total).toBe(316_450);
-  });
-  it('uses the default example in the screen', async () => {
-    const out = await run(grant, 'grant-budget');
-    const k = out.kind === 'multi' ? out.parts[0].output : out;
-    expect(k.kind === 'kv' && k.rows.slice(0, 3).map((x) => x.value)).toEqual(['316,450.00', '33,450.00', '223,000.00']);
-  });
-  it('Horizon Europe takes 25% of direct costs less subcontracts', () => {
-    const r = grantBudget({ salaries: 100_000, fringePct: 0, travel: 0, equipment: 0, supplies: 0, services: 0, other: 0, participant: 0, rental: 0, tuition: 0, patientCare: 0, excluded: 5_000,
-      subawards: [20_000], base: 'horizon', ratePct: 25, subawardCap: 0 });
-    expect(r.indirect).toBe(25_000);
   });
 });
 

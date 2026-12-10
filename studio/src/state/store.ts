@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
-import { findEntry, type Entry } from '~/core/registry';
+import { findEntry, renameOld, type Entry } from '~/core/registry';
 import { placeOf } from '~/core/nav';
-import type { Mode, OptValues } from '~/core/types';
+import type { Mode, OptValues, Tool } from '~/core/types';
 import type { Environment } from '~/core/variables';
 import { forStorage, withSecretValues } from '~/core/secretValues';
 import { cleanFocus, type FunctionId } from '~/core/functions';
@@ -269,19 +269,19 @@ export const useStore = create<State>()(
             set({ tabs: tabs.map((t) => (t.id === target.id ? switchTo(t, e, slug, sid, place.section.id, opts?.via) : t)), activeTabId: target.id, recents: nextRecents });
             return;
           }
-          const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, studio: sid, section: place.section.id, ...(opts?.via ? { via: opts.via } : {}), values: {} };
+          const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, studio: sid, section: place.section.id, ...(opts?.via ? { via: opts.via } : {}), values: withPreset({}, e) };
           set({ tabs: [...tabs, tab], activeTabId: tab.id, recents: nextRecents });
           return;
         }
         const existing = !opts?.newTab && tabs.find((t) => t.toolId === e.tool.id);
         if (existing) {
           set({
-            tabs: tabs.map((t) => (t.id === existing.id ? { ...t, modeId: e.mode?.id ?? t.modeId, entry: slug, ...(opts?.via ? { via: opts.via } : {}) } : t)),
+            tabs: tabs.map((t) => (t.id === existing.id ? { ...t, modeId: e.mode?.id ?? t.modeId, entry: slug, values: withPreset(t.values, e), ...(opts?.via ? { via: opts.via } : {}) } : t)),
             activeTabId: existing.id, recents: nextRecents,
           });
           return;
         }
-        const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, ...(opts?.via ? { via: opts.via } : {}), values: {} };
+        const tab: Tab = { id: uid(), toolId: e.tool.id, modeId: e.mode?.id ?? e.tool.modes?.[0]?.id, entry: slug, ...(opts?.via ? { via: opts.via } : {}), values: withPreset({}, e) };
         set({ tabs: [...tabs, tab], activeTabId: tab.id, recents: nextRecents });
       },
       closeTab(id) {
@@ -410,16 +410,44 @@ export const useStore = create<State>()(
 export function movedTab(t: Tab): Tab {
   let e: ReturnType<typeof findEntry>;
   try { e = findEntry(t.toolId); } catch { return t; }
-  if (!e || e.tool.id === t.toolId) return t;
+  if (!e) return t;
+  if (e.tool.id === t.toolId) return foldedMode(t, e.tool);
   // A screen whose modes moved into another one keeps its mode and what was typed (values are kept per mode id).
-  const mode = e.tool.modes?.find((m) => m.id === t.modeId) ?? e.mode;
+  const mode = e.tool.modes?.find((m) => m.id === t.modeId);
   if (mode) return { ...t, toolId: e.tool.id, modeId: mode.id };
+  // Its mode was folded into one there (an alias with presets): open that with what was typed.
+  const folded = t.modeId ? safeFind(t.modeId) : undefined;
+  if (folded?.mode && folded.tool.id === e.tool.id) return foldedMode({ ...t, toolId: e.tool.id }, e.tool);
+  if (e.mode) return { ...t, toolId: e.tool.id, modeId: e.mode.id, entry: t.toolId, values: withPreset(moveValues(t.values, t.modeId, e.mode.id, e), e, true) };
   // Otherwise open the screen that took it over, at the mode's alias when the mode has one there.
   const lands = (slug?: string) => !!slug && slug !== t.toolId && safeFind(slug)?.tool.id === e.tool.id;
   const entry = lands(t.entry) ? t.entry : lands(t.modeId) ? t.modeId : t.toolId;
   return { ...t, toolId: e.tool.id, modeId: e.tool.modes?.[0]?.id, entry, values: {} };
 }
 function safeFind(slug: string) { try { return findEntry(slug); } catch { return undefined; } }
+
+/** A tab on a mode that was folded into another mode of its screen (now an alias with presets) moves onto that mode. */
+function foldedMode(t: Tab, tool: Tool): Tab {
+  if (!t.modeId || !tool.modes?.length || tool.modes.some((m) => m.id === t.modeId)) return t;
+  const e = safeFind(t.modeId);
+  if (!e?.mode || e.tool.id !== tool.id) return { ...t, modeId: tool.modes[0].id };
+  return { ...t, modeId: e.mode.id, entry: t.modeId, values: withPreset(moveValues(t.values, t.modeId, e.mode.id, e), e, true) };
+}
+
+/** What was typed in a mode, kept under the mode that took it over (unless that has its own already). */
+function moveValues(values: Record<string, ModeValues>, from: string | undefined, to: string, e: Entry): Record<string, ModeValues> {
+  if (!from || from === to || !values?.[from]) return values ?? {};
+  const { [from]: was, ...rest } = values;
+  return rest[to] ? rest : { ...rest, [to]: { ...was, opt: renameOld(was.opt, e) } };
+}
+
+/** The values of a tab opened on an entry with preset options (an alias of a folded mode): the presets go into its mode. */
+function withPreset(values: Record<string, ModeValues>, e: Pick<Entry, 'mode' | 'opt'>, keep = false): Record<string, ModeValues> {
+  if (!e.opt || !e.mode) return values;
+  const cur = values[e.mode.id] ?? { input: {}, opt: {} };
+  // Opening the entry sets its presets; a saved tab restored onto it (`keep`) keeps what it had chosen.
+  return { ...values, [e.mode.id]: { ...cur, opt: keep ? { ...e.opt, ...cur.opt } : { ...cur.opt, ...e.opt } } };
+}
 
 /**
  * A studio tab switched to another place: the same screen changes mode; another screen takes the tab,
@@ -428,12 +456,12 @@ function safeFind(slug: string) { try { return findEntry(slug); } catch { return
  */
 function switchTo(t: Tab, e: Entry, slug: string, studio: string, section: string, via?: string): Tab {
   const extra = via ? { via } : {};
-  if (t.toolId === e.tool.id) return { ...t, ...extra, studio, section, modeId: e.mode?.id ?? t.modeId, entry: slug };
+  if (t.toolId === e.tool.id) return { ...t, ...extra, studio, section, modeId: e.mode?.id ?? t.modeId, entry: slug, values: withPreset(t.values, e) };
   const others = { ...(t.others ?? {}) };
   others[t.toolId] = { modeId: t.modeId, entry: t.entry, key: t.key ?? t.id, section: t.section };
   const back = others[e.tool.id];
   delete others[e.tool.id];
-  return { ...t, ...extra, studio, section, toolId: e.tool.id, modeId: e.mode?.id ?? back?.modeId ?? e.tool.modes?.[0]?.id, entry: slug,
+  return { ...t, ...extra, studio, section, toolId: e.tool.id, modeId: e.mode?.id ?? back?.modeId ?? e.tool.modes?.[0]?.id, entry: slug, values: withPreset(t.values, e),
     key: back?.key ?? `${t.id}~${Math.random().toString(36).slice(2, 8)}`, others };
 }
 

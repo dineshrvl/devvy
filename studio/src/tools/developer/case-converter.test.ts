@@ -3,8 +3,12 @@ import { camelCase, constantCase, dotCase, kebabCase, pascalCase, pathCase, sent
 import { slugify, titleCase } from './_caseConverterRun';
 import tool from './case-converter';
 
-const run = (id: string, src: string, opt: Record<string, unknown> = {}) =>
-  tool.modes!.find((m) => m.id === id)!.run({ input: { src }, opt, files: {}, api: {} as any, signal: new AbortController().signal }) as any;
+// The old one-case modes are aliases of All cases with "Convert to" preset.
+const run = (id: string, src: string, opt: Record<string, unknown> = {}) => {
+  const a = tool.aliases!.find((x) => x.id === id)!;
+  const m = tool.modes!.find((x) => x.id === a.mode)!;
+  return m.run({ input: { src }, opt: { lines: true, ...a.opt, ...opt }, files: {}, api: {} as any, signal: new AbortController().signal }) as any;
+};
 
 describe('words', () => {
   it('splits every naming style', () => {
@@ -33,11 +37,11 @@ describe('identifier cases', () => {
     expect(camelCase('FONT_SIZE_LARGE')).toBe('fontSizeLarge');
     expect(kebabCase('getUserByID')).toBe('get-user-by-id');
   });
-  it('the modes treat each line as its own name', () => {
-    expect(run('snake-case', 'fooBar\n\nbaz qux', { lines: true }).value).toBe('foo_bar\n\nbaz_qux');
-    expect(run('camel-case', 'foo bar\nbaz qux', { lines: false }).value).toBe('fooBarBazQux');
-    expect(run('uppercase', 'straße').value).toBe('STRASSE');
-    expect(run('lowercase', 'ÀB').value).toBe('àb');
+  it('the modes treat each line as its own name', async () => {
+    expect((await run('snake-case', 'fooBar\n\nbaz qux', { lines: true })).value).toBe('foo_bar\n\nbaz_qux');
+    expect((await run('camel-case', 'foo bar\nbaz qux', { lines: false })).value).toBe('fooBarBazQux');
+    expect((await run('uppercase', 'straße')).value).toBe('STRASSE');
+    expect((await run('lowercase', 'ÀB')).value).toBe('àb');
   });
 });
 

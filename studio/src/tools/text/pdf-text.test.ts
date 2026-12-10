@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARSETS, itemsToText, parsePages, pixelsToAscii } from './convert';
-
-describe('image to ascii', () => {
-  it('maps dark pixels to dense characters', () => {
-    const px = [0, 0, 0, 255, 255, 255, 255, 255, 128, 128, 128, 255, 0, 0, 0, 0];
-    expect(pixelsToAscii(px, 2, 2, CHARSETS.standard)).toBe('@\n=');
-    expect(pixelsToAscii(px, 2, 2, CHARSETS.standard, true)).toBe(' @\n+@');
-    expect(pixelsToAscii(px, 4, 1, ' #')).toBe('#');
-  });
-});
+import { itemsToText, parsePages } from './_pdfText';
 
 describe('pdf to text', () => {
   it('parses page ranges', () => {

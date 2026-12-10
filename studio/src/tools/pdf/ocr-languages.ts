@@ -5,6 +5,8 @@ export default defineTool({
   description: 'See which languages text recognition can read, and download more to the Devvy backend: over 120 languages, each a few megabytes.',
   keywords: ['ocr', 'tesseract', 'language pack', 'traineddata', 'download language', 'hindi', 'tamil', 'chinese', 'japanese', 'arabic', 'german', 'french', 'spanish'],
   needsBackend: true,
+  // A Settings page (shell/Settings.tsx); the id still opens it as a tab.
+  unlisted: true,
   view: () => import('./_OcrLanguagesView'),
   help: {
     summary: 'Manages the languages that OCR (reading text from scans and pictures) can recognise. English comes with Tesseract, the recognition engine on the Devvy backend; every other language is a data file that is downloaded once and then works in all OCR tools: Make searchable, Extract text with OCR, and the image text tools.',

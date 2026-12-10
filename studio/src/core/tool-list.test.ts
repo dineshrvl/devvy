@@ -17,14 +17,15 @@ describe('tool list for the all-tools smoke test', () => {
       if (!e) return { slug, source, missing: true };
       const t = e.tool;
       const mode = e.mode ?? (t.modes?.find((m) => m.id === slug) ?? t.modes?.[0]);
+      const view = !!t.view || !!mode?.view;
       return {
-        slug, source, tool: t.id, name: e.name, screen: t.name, category: t.category, view: !!t.view,
+        slug, source, tool: t.id, name: e.name, screen: t.name, category: t.category, view,
         needsBackend: !!t.needsBackend || mode?.runsOn === 'backend',
-        mode: t.view ? undefined : mode?.id,
-        live: t.view ? undefined : (mode?.live ?? mode?.runsOn !== 'backend'),
-        sample: t.view ? undefined : (mode?.inputs ?? []).some((i) => i.kind === 'code' && !!i.sample),
-        files: t.view ? undefined : (mode?.inputs ?? []).filter((i) => i.kind === 'file').map((i) => ({ accept: (i as { accept?: string }).accept ?? '', multiple: !!(i as { multiple?: boolean }).multiple })),
-        codeInputs: t.view ? undefined : (mode?.inputs ?? []).filter((i) => i.kind === 'code').length,
+        mode: view ? undefined : mode?.id,
+        live: view ? undefined : (mode?.live ?? mode?.runsOn !== 'backend'),
+        sample: view ? undefined : (mode?.inputs ?? []).some((i) => i.kind === 'code' && !!i.sample),
+        files: view ? undefined : (mode?.inputs ?? []).filter((i) => i.kind === 'file').map((i) => ({ accept: (i as { accept?: string }).accept ?? '', multiple: !!(i as { multiple?: boolean }).multiple })),
+        codeInputs: view ? undefined : (mode?.inputs ?? []).filter((i) => i.kind === 'code').length,
       };
     };
     for (const slug of checklist as string[]) { rows.push(describe(slug, 'catalogue')); seen.add(findEntry(slug)?.tool.id ?? slug); }

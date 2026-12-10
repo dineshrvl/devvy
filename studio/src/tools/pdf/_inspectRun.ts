@@ -120,6 +120,29 @@ export async function runPdfInspector(ctx: RunContext): Promise<Output> {
   return { kind: 'multi', parts: [{ title: 'Properties', output: info }, { title: 'Updated PDF', output: await P.pdfOut(doc, rename(f.name, '-edited', 'pdf')) }] };
 }
 
+/** Properties: everything about one PDF, one part of it (Show), or the page count of several. */
+export async function runPdfProperties(ctx: RunContext): Promise<Output> {
+  const files = ctx.files.file ?? [];
+  const show = String(ctx.opt.show ?? 'all');
+  if (files.length > 1 || show === 'pages') return runPdfPageCounter({ ...ctx, files: { files: manyFiles(ctx, 'file') } });
+  if (show === 'sizes') return runPdfPageDimensions(ctx);
+  if (show === 'version') return runPdfVersion(ctx);
+  if (show === 'words') return runPdfWordCounter(ctx);
+  const info = await runPdfInspector(ctx);
+  const parts = info.kind === 'multi' ? info.parts : [{ title: 'Properties', output: info }];
+  const version = await runPdfVersion(ctx);
+  if (version.kind === 'kv' && parts[0].output.kind === 'kv') {
+    const have = new Set(parts[0].output.rows.map((r) => r.label));
+    parts[0] = { ...parts[0], output: { ...parts[0].output, rows: [...parts[0].output.rows, ...version.rows.filter((r) => !have.has(r.label) && r.label !== 'PDF version')] } };
+  }
+  parts.splice(1, 0, { title: 'Pages', output: await runPdfPageDimensions(ctx) });
+  if (ctx.opt.words) {
+    const w = await runPdfWordCounter(ctx);
+    if (w.kind === 'multi') parts.push(...w.parts.map((x) => ({ ...x, title: x.title === 'Totals' ? 'Words' : x.title === 'Per page' ? 'Words per page' : x.title })));
+  }
+  return { kind: 'multi', parts };
+}
+
 export async function runPdfPageCounter(ctx: RunContext): Promise<Output> {
   const files = manyFiles(ctx);
   const P = await import('./_pdf');

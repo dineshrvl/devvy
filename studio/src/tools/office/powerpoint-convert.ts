@@ -1,3 +1,4 @@
+import { pptxToPdfMode } from '~/tools/pdf/convert';
 import { defineTool, Idle, type Output, type RunContext } from '~/core/types';
 import { manyFiles, oneFile, rename } from '~/tools/_shared/files';
 import { ACCEPT, MIME, blobOf, fileOut } from './_ooxml';
@@ -165,24 +166,11 @@ export default defineTool({
         } finally { r.dispose(); }
       } },
 
-    { id: 'pptx-to-pdf-office', name: 'PowerPoint to PDF (best available)', live: false, usesBackendWhenAvailable: true, description: 'Convert a deck to PDF, one slide per page.', keywords: ['pptx to pdf', 'slides to pdf', 'handout'],
-      inputs: [PPTX_IN],
-      help: {
-        summary: 'Converts a .pptx deck to a PDF with one slide per page at the deck\'s own slide size. The best engine that can be reached is used, and the Summary tab says which one.',
-        steps: ['Add the .pptx file and press Run.', 'Read the Summary tab to see which engine made the PDF.'],
-        notes: [
-          'Three engines, tried in this order. LibreOffice on the Devvy backend, when installed there: closest to PowerPoint, selectable text. Otherwise the slides are drawn on this device and printed by the backend\'s browser engine: selectable text, some effects and fonts differ. With the backend not running, the slides are drawn on this device and stored as page images: the text cannot be selected or searched.',
-          'With the backend running, the file (or the drawn slides) is sent to it; the backend is normally on this same computer.',
-          'The PDF category has "PowerPoint to PDF" with a choice of engine and support for .ppt and .odp through LibreOffice. This mode is the same conversion without the choices.',
-          'Animations and transitions do not exist in a PDF; each slide appears in its final state. Hidden slides are included.',
-        ],
-      },
-      run: async (ctx) => {
-        const f = oneFile(ctx);
-        const { pptxToPdfBlob } = await import('./_pptxPdf');
-        const r = await pptxToPdfBlob(f, ctx.api, ctx.signal);
-        return fileOut({ blob: r.blob, filename: rename(f.name, '', 'pdf') }, [{ label: 'Engine', value: r.engine }], 'PDF');
-      } },
+    // The full PowerPoint to PDF (every engine; .ppt and .odp through LibreOffice), under this screen's id.
+    { ...pptxToPdfMode, id: 'pptx-to-pdf-office', name: 'PowerPoint to PDF', live: false,
+      keywords: ['pptx to pdf', 'slides to pdf', 'handout', ...(pptxToPdfMode.keywords ?? [])],
+      help: { ...pptxToPdfMode.help, notes: [...(pptxToPdfMode.help?.notes ?? []),
+        'Animations and transitions do not exist in a PDF; each slide appears in its final state. Hidden slides are included.'] } },
 
     { id: 'pptx-to-text', name: 'PowerPoint to text outline', description: 'The titles and bullet text of every slide as an indented outline.', keywords: ['pptx to txt', 'extract text', 'outline', 'slides text'],
       inputs: [PPTX_IN],

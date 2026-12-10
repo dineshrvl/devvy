@@ -1,7 +1,7 @@
 /**
  * Finding and hiding private details in text: contact details, card and account numbers, national
  * ID numbers, secrets and tokens. Used by Redact private details and Find secrets and tokens
- * (clean.ts) and by the ID and Card Checker. Everything runs on the device.
+ * (clean.ts) and by the ID Validator. Everything runs on the device.
  *
  * Every detector runs over the original text and reports spans; overlapping spans are settled by
  * priority (a token inside a link is a token; digits inside an email are not a phone number), and

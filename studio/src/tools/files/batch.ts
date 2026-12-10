@@ -207,7 +207,8 @@ export default defineTool({
         if (failed.length === files.length) throw new Error('None of these files could be read as an image.');
         return { kind: 'image', blob: await canvasBlob(canvas, o.format, 0.9), filename: `contact-sheet.${o.format}` };
       } },
-    { id: 'batch-images', name: 'Batch images', description: 'Resize, convert and compress many images in one go. Download them one by one or all together as a ZIP.',
+    // Kept for workflows and the API: Batch Images (images/batch.ts) is the screen people use, and it cannot run as a step.
+    { id: 'batch-images', name: 'Batch images', unlisted: true, description: 'Resize, convert and compress many images in one go. Download them one by one or all together as a ZIP.',
       keywords: ['bulk resize', 'convert images', 'compress images', 'webp', 'jpeg'],
       help: {
         summary: 'Resizes, converts and compresses many images with one set of settings. Use it to shrink photos for a website or an email, or to turn a folder of PNG files into JPEG or WebP.',

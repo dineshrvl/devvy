@@ -78,53 +78,6 @@ export function htmlDecode(s: string): string {
   });
 }
 
-// ---------- ROT ----------
-
-export function rot(s: string, variant: 'rot13' | 'rot5' | 'rot18' | 'rot47' | 'caesar', shift = 13): string {
-  const turn = (c: number, base: number, size: number, by: number) => String.fromCharCode(base + ((c - base + by) % size + size) % size);
-  let out = '';
-  for (const ch of s) {
-    const c = ch.charCodeAt(0);
-    const upper = c >= 65 && c <= 90, lower = c >= 97 && c <= 122, digit = c >= 48 && c <= 57;
-    if (ch.length > 1) out += ch;
-    else if (variant === 'rot47') out += c >= 33 && c <= 126 ? turn(c, 33, 94, 47) : ch;
-    else if ((upper || lower) && variant !== 'rot5') out += turn(c, upper ? 65 : 97, 26, variant === 'caesar' ? shift : 13);
-    else if (digit && (variant === 'rot5' || variant === 'rot18')) out += turn(c, 48, 10, 5);
-    else out += ch;
-  }
-  return out;
-}
-
-// ---------- Morse ----------
-
-const MORSE: Record<string, string> = {
-  A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--',
-  N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..',
-  0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.',
-  '.': '.-.-.-', ',': '--..--', '?': '..--..', "'": '.----.', '!': '-.-.--', '/': '-..-.', '(': '-.--.', ')': '-.--.-', '&': '.-...',
-  ':': '---...', ';': '-.-.-.', '=': '-...-', '+': '.-.-.', '-': '-....-', _: '..--.-', '"': '.-..-.', $: '...-..-', '@': '.--.-.',
-};
-const UNMORSE = Object.fromEntries(Object.entries(MORSE).map(([k, v]) => [v, k]));
-
-export const looksLikeMorse = (s: string) => /^[\s.\-·•−–—_/|]+$/.test(s) && /[.\-·•−–—_]/.test(s);
-
-export function morseEncode(s: string, o: { dot?: string; dash?: string; wordGap?: string } = {}): string {
-  const skipped = new Set<string>();
-  const out = s.split(/\r?\n/).map((line) => line.trim().split(/\s+/).filter(Boolean).map((word) =>
-    Array.from(word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()).map((ch) => {
-      const m = MORSE[ch];
-      if (!m) { skipped.add(ch); return ''; }
-      return m.replace(/\./g, o.dot ?? '.').replace(/-/g, o.dash ?? '-');
-    }).filter(Boolean).join(' ')).filter(Boolean).join(o.wordGap ?? ' / ')).join('\n');
-  if (!out.trim() && skipped.size) throw new Error('None of these characters exist in Morse code. Use letters, digits and common punctuation.');
-  return out;
-}
-
-export function morseDecode(s: string): string {
-  return s.split(/\r?\n/).map((line) => line.replace(/[·•]/g, '.').replace(/[−–—_]/g, '-').trim()
-    .split(/\s*[/|]\s*|\s{3,}/).map((word) => word.trim().split(/\s+/).filter(Boolean).map((sym) => UNMORSE[sym] ?? '\ufffd').join('')).join(' ')).join('\n');
-}
-
 // ---------- screen ----------
 
 const direction: OptionSpec = { id: 'direction', label: 'Direction', kind: 'select', default: 'encode', choices: [{ value: 'encode', label: 'Encode' }, { value: 'decode', label: 'Decode' }] };
@@ -146,7 +99,7 @@ const IMAGE_TYPES: Record<string, string> = { svg: 'image/svg+xml', png: 'image/
 
 export default defineTool({
   id: 'encoders', name: 'Encode & Decode', category: 'developer', icon: 'Binary',
-  description: 'Base64, Base32, hex, URL and HTML encoding, ROT13, Morse code and image data URIs.',
+  description: 'Base64, Base32, hex, URL and HTML encoding, and image data URIs.',
   keywords: ['encode', 'decode', 'escape', 'unescape'],
   modes: [
     { id: 'base64', name: 'Base64 encode',
@@ -341,54 +294,7 @@ export default defineTool({
         return code(s, 'html');
       } },
 
-    { id: 'rot13', name: 'ROT13 and Caesar',
-      help: {
-        summary: 'Simple letter-shifting ciphers. ROT13 moves each letter 13 places along the alphabet and is used to hide spoilers and puzzle answers. Caesar does the same with a shift you choose.',
-        steps: [
-          'Paste the text and choose a cipher.',
-          'To decode ROT13, ROT5, ROT18 or ROT47, run the encoded text through the same cipher again.',
-          'To decode a Caesar shift, use the opposite shift: -3 undoes 3.',
-        ],
-        example: { input: 'Hello, World!', output: 'Uryyb, Jbeyq!', note: 'ROT13.' },
-        notes: [
-          'These give no security at all. Do not use them to protect anything.',
-          'Only the unaccented letters A to Z and the digits are moved. Accented letters and other scripts pass through unchanged.',
-        ],
-      },
-      keywords: ['rot47', 'rot5', 'caesar cipher', 'shift'],
-      description: 'ROT13, ROT5, ROT18 and ROT47 undo themselves: run the output through again to get the original back.',
-      inputs: [{ id: 'src', kind: 'code', label: 'Text', sample: 'Hello, World! 2025' }],
-      options: [
-        { id: 'variant', label: 'Cipher', kind: 'select', default: 'rot13', choices: [
-          { value: 'rot13', label: 'ROT13 (letters)' }, { value: 'rot5', label: 'ROT5 (digits)' }, { value: 'rot18', label: 'ROT18 (letters and digits)' },
-          { value: 'rot47', label: 'ROT47 (all printable ASCII)' }, { value: 'caesar', label: 'Caesar with a custom shift' }] },
-        { id: 'shift', label: 'Shift', kind: 'range', default: 3, min: -25, max: 25, step: 1, showIf: (o) => o.variant === 'caesar' },
-      ],
-      run: ({ input, opt }) => code(rot(need(input.src), opt.variant, Number(opt.shift) || 0)) },
 
-    { id: 'morse-code', name: 'Morse code',
-      help: {
-        summary: 'Converts text to Morse code (dots and dashes) and Morse code back to text.',
-        example: { input: 'SOS', output: '... --- ...' },
-        notes: [
-          'With "Detect automatically", input made only of dots, dashes, spaces and slashes is decoded; anything else is encoded.',
-          'When encoding, accents are removed and characters with no Morse code are left out without a warning.',
-          'When decoding, separate letters with a space and words with " / ", "|" or three spaces. The result is in capitals. A code that is not recognised shows as �.',
-        ],
-      },
-      keywords: ['morse translator', 'dots and dashes'],
-      description: 'Letters are separated by a space and words by a slash.',
-      inputs: [{ id: 'src', kind: 'code', label: 'Text or Morse', sample: 'SOS save our ship' }],
-      options: [
-        { id: 'direction', label: 'Direction', kind: 'select', default: 'auto', choices: [{ value: 'auto', label: 'Detect automatically' }, { value: 'encode', label: 'Text to Morse' }, { value: 'decode', label: 'Morse to text' }] },
-        { id: 'symbols', label: 'Symbols', kind: 'select', default: 'ascii', showIf: (o) => o.direction !== 'decode', choices: [{ value: 'ascii', label: '. and -' }, { value: 'pretty', label: '· and −' }] },
-      ],
-      run: ({ input, opt }) => {
-        const s = need(input.src);
-        if (!s.trim()) throw new Idle();
-        const decode = opt.direction === 'decode' || (opt.direction === 'auto' && looksLikeMorse(s));
-        return code(decode ? morseDecode(s) : morseEncode(s, opt.symbols === 'pretty' ? { dot: '·', dash: '−' } : {}));
-      } },
 
     { id: 'image-to-base64', name: 'Image to Base64',
       help: {

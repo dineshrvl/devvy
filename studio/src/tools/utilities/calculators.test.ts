@@ -4,7 +4,7 @@ import type { Mode, Output, Tool } from '~/core/types';
 import finance, { amortise, cagr, growth, monthlyPayment, requiredMonthly, sip } from './finance';
 import money from './money';
 import { freelanceRevenue, litresPer100, parseShares, splitByWeights, toYearly } from './_moneyRun';
-import percent, { parseWeighted, simplifyRatio, stats, weightedMean } from './percent';
+import percent, { resolutionMode, parseWeighted, simplifyRatio, stats, weightedMean } from './percent';
 import maths, { divisions, finiteText, groupIndian, solveQuadratic } from './maths';
 import units, { convert } from './units';
 import dates from './dates';
@@ -12,8 +12,10 @@ import health, { bmi, bmiBand, bmr, riegel } from './health';
 
 /** Options at their defaults, and any text input filled with its sample. */
 const ctx = (mode: Mode, opt: Record<string, unknown> = {}) => ({ input: Object.fromEntries((mode.inputs ?? []).map((i) => [i.id, i.kind === 'code' ? i.sample ?? '' : ''])), files: {}, opt: { ...withDefaults(mode), ...opt }, api: {} as any, signal: new AbortController().signal });
-const mode = (tool: Tool, id: string) => tool.modes!.find((m) => m.id === id)!;
-const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}) => mode(tool, id).run(ctx(mode(tool, id), opt)) as Output;
+// An id may be a mode, or an alias of a mode that opens it with some options set (the mortgage calculator opens the loan calculator).
+const alias = (tool: Tool, id: string) => (tool.aliases ?? []).find((a) => a.id === id && a.mode);
+const mode = (tool: Tool, id: string) => tool.modes!.find((m) => m.id === id) ?? tool.modes!.find((m) => m.id === alias(tool, id)?.mode)!;
+const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}) => mode(tool, id).run(ctx(mode(tool, id), { ...alias(tool, id)?.opt, ...opt })) as Output;
 /** Rows of a kv output, or of the first part of a multi output. */
 function rows(o: Output) {
   const k = o.kind === 'multi' ? o.parts[0].output : o;
@@ -145,7 +147,7 @@ describe('percentages and ratios', () => {
     expect(first(await run(percent, 'percentage-calculator', { form: 'is', x: 30, y: 120 }))).toBe('25 %');
     expect(first(await run(percent, 'percentage-change', { from: 80, to: 100 }))).toBe('25 %');
     expect(first(await run(percent, 'proportion-calculator', { solve: 'd', a: 3, b: 4, c: 12 }))).toBe('16');
-    expect(first(await run(percent, 'resolution-calculator', { w: 1920, h: 1080 }))).toBe('16 : 9');
+    expect(first(await (resolutionMode.run(ctx(resolutionMode, { w: 1920, h: 1080 })) as Output))).toBe('16 : 9');
   });
 });
 
@@ -172,26 +174,7 @@ describe('maths', () => {
     expect(rows(await run(maths, 'gcd-lcm', { values: '4 6' }))[1].value).toBe('12');
     expect(first(await run(maths, 'prime-checker', { n: '97' }))).toBe('Prime');
     expect(rows(await run(maths, 'prime-checker', { n: '600851475143' }))[1].value).toBe('71 × 839 × 1471 × 6857');
-    expect(first(await run(maths, 'factorial-calculator', { n: 20 }))).toBe('2,432,902,008,176,640,000');
-    expect(first(await run(maths, 'exponent-calculator', { base: 2, exp: 10 }))).toBe('1,024');
-    // About 15 significant digits, as the notes say.
-    expect(first(await run(maths, 'exponent-calculator', { base: 2, exp: 0.5 }))).toBe('1.41421356237310'.replace(/0$/, ''));
-    expect(first(await run(maths, 'exponent-calculator', { base: 3, exp: -1 }))).toBe('0.333333333333333');
-    expect(first(await run(maths, 'logarithm-calculator', { x: 1000, base: '10' }))).toBe('3');
-    // The antilog row: finite with the default inputs, and never the word Infinity when it overflows.
-    const log = rows(await run(maths, 'logarithm-calculator'));
-    expect(log[0].value).toBe('1');
-    expect(log[log.length - 1]).toMatchObject({ label: '10 to the power 10', value: '10,000,000,000' });
-    for (const tool of [maths]) for (const m of ['logarithm-calculator', 'exponent-calculator']) expect(rows(await run(tool, m)).map((x) => x.value).join(' ')).not.toMatch(/Infinity|NaN/);
-    const over = rows(await run(maths, 'logarithm-calculator', { x: 1000, base: '10' }));
-    expect(over[over.length - 1].value).toBe('Too large to display');
-    expect(rows(await run(maths, 'logarithm-calculator', { x: 308, base: '10' })).pop()!.value).toBe('1e+308');
-    expect(rows(await run(maths, 'logarithm-calculator', { x: 309, base: '10' })).pop()!.value).toBe('Too large to display');
     expect([finiteText(Infinity), finiteText(-Infinity), finiteText(NaN), finiteText(1024)]).toEqual(['Too large to display', 'Too large to display (negative)', 'Not a real number', '1,024']);
-    expect(first(await run(maths, 'exponent-calculator', { base: 10, exp: 400 }))).toBe('Too large to display');
-    expect(rows(await run(maths, 'exponent-calculator', { base: 10, exp: 400 })).map((x) => x.value).join(' ')).not.toMatch(/Infinity/);
-    expect(first(await run(maths, 'exponent-calculator', { base: 0, exp: -1 }))).toBe('Not defined (division by zero)');
-    expect(first(await run(maths, 'modulo-calculator', { a: -17, b: 5 }))).toBe('3');
     expect(first(await run(maths, 'fraction-calculator', { a: '1 1/2', op: 'add', b: '2/3' }))).toBe('13/6');
     expect(first(await run(maths, 'roman-numerals', { v: '1994' }))).toBe('MCMXCIV');
     expect(first(await run(maths, 'roman-numerals', { v: 'mmxxvi' }))).toBe('2026');

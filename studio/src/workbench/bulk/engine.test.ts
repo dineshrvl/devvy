@@ -18,7 +18,8 @@ async function bulk(id: string, items: Item[], o: { map?: Record<string, Source 
   const mode = modeOf(id);
   const plan = bulkPlan(mode)!;
   const map = o.map ?? autoMap(mode, plan, o.columns ?? Object.keys(items[0]?.row ?? {}));
-  const single = { input: {}, opt: withDefaults(mode, o.opt as never), files: {} };
+  // An alias (camel-case) opens its mode with some options set, as the store does when it opens a tab.
+  const single = { input: {}, opt: withDefaults(mode, { ...findEntry(id)?.opt, ...o.opt } as never), files: {} };
   const b = new Batch(items.length, (i, signal) => runItem({ mode, plan, map, single, item: items[i], source: o.source ?? 'rows', vars: [], api, signal, keep: plan.keep }), 4);
   await b.run();
   return { b, mode, plan, map };

@@ -113,7 +113,7 @@ function howMany(opt: Record<string, any>, max: number): number {
 
 export default defineTool({
   id: 'random-tools', name: 'Random', category: 'utilities', icon: 'Dices',
-  description: 'Random numbers, picks from a list, names, colours and dice, drawn from the system’s secure random source.',
+  description: 'Random numbers and picks from a list, drawn from the system’s secure random source.',
   keywords: ['random', 'generator', 'pick', 'shuffle'],
   modes: [
     { id: 'random-number', name: 'Number',
@@ -203,88 +203,7 @@ export default defineTool({
         return kv([{ label: `${n} picked from ${items.length}`, value: picks.join(', ') }, ...picks.map((p, i) => ({ label: `Pick ${i + 1}`, value: p }))]);
       } },
 
-    { id: 'random-name', name: 'Name',
-      help: {
-        summary: 'Makes up realistic names, usernames and email addresses for test data, mock-ups and placeholders, in the style of ten regions.',
-        notes: [
-          'Names are combined at random from lists of common first and last names, so one can match a real person by chance.',
-          'Usernames are built from the name. Email addresses use example.com, a domain reserved for examples that never receives mail.',
-          'Up to 5,000 at a time. "Name, username and email" gives a table you can download as CSV.',
-        ],
-      },
-      description: 'Made-up names and usernames for test data and placeholders.', keywords: ['fake name', 'username', 'test data', 'placeholder name'],
-      options: [{ id: 'type', label: 'Generate', kind: 'select', default: 'full', choices: [{ value: 'full', label: 'Full name' }, { value: 'first', label: 'First name' }, { value: 'last', label: 'Last name' }, { value: 'user', label: 'Username' }, { value: 'all', label: 'Name, username and email' }] },
-        { id: 'sex', label: 'Names typical for', kind: 'select', default: 'any', choices: [{ value: 'any', label: 'Anyone' }, { value: 'female', label: 'Women' }, { value: 'male', label: 'Men' }] },
-        { id: 'locale', label: 'Region', kind: 'select', default: 'en', choices: [['en', 'English'], ['en_GB', 'British'], ['en_IN', 'Indian'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['pt_BR', 'Brazilian'], ['nl', 'Dutch'], ['ja', 'Japanese']].map(([value, label]) => ({ value, label })) },
-        countOpt(10, 5000)],
-      run: async ({ opt }) => {
-        const n = howMany(opt, 5000);
-        const { faker } = await (LOCALES[opt.locale] ?? LOCALES.en)();
-        faker.seed(randomBelow(2 ** 32));
-        const rows: string[][] = [];
-        for (let i = 0; i < n; i++) {
-          const sex = opt.sex === 'any' ? (randomBelow(2) ? 'female' : 'male') : opt.sex;
-          const first = faker.person.firstName(sex), last = faker.person.lastName(sex);
-          const user = faker.internet.username({ firstName: first, lastName: last }).toLowerCase();
-          rows.push([`${first} ${last}`, first, last, user, `${user}@example.com`]);
-        }
-        if (opt.type === 'all') return { kind: 'table', columns: ['Name', 'Username', 'Email'], rows: rows.map((r) => [r[0], r[3], r[4]]), filename: 'names.csv' };
-        const col = { full: 0, first: 1, last: 2, user: 3 }[opt.type as string] ?? 0;
-        if (n === 1) return kv([{ label: 'Name', value: rows[0][col] }, { label: 'Full name', value: rows[0][0] }, { label: 'Username', value: rows[0][3] }, { label: 'Email', value: rows[0][4], hint: 'example.com never receives real mail' }]);
-        return { kind: 'code', value: rows.map((r) => r[col]).join('\n'), filename: 'names.txt' };
-      } },
 
-    { id: 'random-color', name: 'Colour',
-      help: {
-        summary: 'Generates random colours and shows them as swatches with their HEX, RGB and HSL codes, plus a ready-made block of CSS variables. Use it for placeholder palettes, chart colours or inspiration.',
-        notes: [
-          'Kind narrows the range: Vivid is strongly saturated, Pastel is pale and soft, Light and Dark stay near white and black, and Grey has no hue.',
-          'HEX, RGB and HSL are three ways of writing the same colour. HSL values are rounded to whole numbers, so they can be off by a shade when converted back.',
-          'The colours are independent picks, not a matched palette. Up to 200 at a time.',
-        ],
-      },
-      description: 'Random colours as swatches with HEX, RGB and HSL values.', keywords: ['random color', 'palette', 'hex', 'swatch'],
-      options: [{ ...countOpt(6, 200), label: 'How many' },
-        { id: 'kind', label: 'Kind', kind: 'select', default: 'any', choices: [{ value: 'any', label: 'Any colour' }, { value: 'vivid', label: 'Vivid' }, { value: 'pastel', label: 'Pastel' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'grey', label: 'Grey' }] }],
-      run: ({ opt }) => {
-        const n = howMany(opt, 200);
-        const cols = Array.from({ length: n }, () => { const rgb = randomRgb(opt.kind); const hsl = rgbToHsl(...rgb); return { hex: toHex(rgb), rgb: `rgb(${rgb.join(', ')})`, hsl: `hsl(${hsl[0]}, ${hsl[1]}%, ${hsl[2]}%)`, dark: 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 140 }; });
-        const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:12px;font:12px ui-monospace,Menlo,monospace;background:#fff;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}div{height:96px;border-radius:10px;display:flex;flex-direction:column;justify-content:flex-end;padding:8px;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}span{opacity:.8;font-size:10px}</style>`
-          + cols.map((c) => `<div style="background:${c.hex};color:${c.dark ? '#fff' : '#111'}"><b>${c.hex}</b><span>${c.rgb}</span></div>`).join('');
-        return { kind: 'multi', parts: [
-          ...(n === 1 ? [{ title: 'Colour', output: kv([{ label: 'HEX', value: cols[0].hex }, { label: 'RGB', value: cols[0].rgb }, { label: 'HSL', value: cols[0].hsl }]) }] : []),
-          { title: 'Swatches', output: { kind: 'html' as const, html, source: cols.map((c) => c.hex).join('\n'), filename: 'colours.html' } },
-          { title: 'Values', output: { kind: 'table' as const, columns: ['HEX', 'RGB', 'HSL'], rows: cols.map((c) => [c.hex, c.rgb, c.hsl]), filename: 'colours.csv' } },
-          { title: 'CSS variables', output: { kind: 'code' as const, language: 'css', value: `:root {\n${cols.map((c, i) => `  --color-${i + 1}: ${c.hex};`).join('\n')}\n}` } },
-        ] };
-      } },
 
-    { id: 'dice-roller', name: 'Dice',
-      help: {
-        summary: 'Rolls dice written in the notation used by tabletop games: 2d6 means two six-sided dice added together, and 2d6+3 adds 3 to the total. Any number of sides works, so it also serves as a coin (d2) or percentile die (d%).',
-        example: { input: '4d6kh3', output: 'Total 14\nDice [6, 5, (2), 3]', note: 'Your roll will differ. The die in brackets was dropped.' },
-        notes: [
-          'Join terms with + or -, for example 2d6+1d4-1. A d on its own means one die, and d% is a 100-sided die.',
-          'kh keeps the highest dice and kl the lowest: 4d6kh3 rolls four and keeps the best three. dl and dh drop the lowest or highest instead.',
-          'Limits: 1 to 1,000 dice per term, 2 to 1,000,000 sides, and up to 1,000 rolls.',
-          'The average over many rolls is not shown when dice are kept or dropped.',
-        ],
-      },
-      description: 'Roll any dice written in standard notation, such as 2d6+3 or 4d6kh3. Run again to re-roll.', keywords: ['d20', 'd6', 'roll dice', 'tabletop', 'rpg'],
-      options: [{ id: 'dice', label: 'Dice', kind: 'text', default: '2d6+3', placeholder: 'd20, 2d6+3, 4d6kh3, d%', help: 'kh3 keeps the highest 3 dice, kl1 keeps the lowest, dl1 drops the lowest.' },
-        { id: 'times', label: 'Number of rolls', kind: 'number', default: 1, min: 1, max: 1000, step: 1, help: 'Rolls the whole expression this many times and lists each total.' }],
-      run: ({ opt }) => {
-        const terms = parseDice(opt.dice), times = Math.round(need(opt, 'times', 'the number of rolls'));
-        if (times < 1 || times > 1000) throw new Error('Roll between 1 and 1000 times.');
-        const r = diceRange(terms), rolls = Array.from({ length: times }, () => rollDice(terms));
-        const range = [{ label: 'Lowest possible', value: String(r.min) }, { label: 'Highest possible', value: String(r.max) }, ...(isNaN(r.mean) ? [] : [{ label: 'Average over many rolls', value: sig(r.mean) }])];
-        if (times === 1) return kv([{ label: 'Total', value: String(rolls[0].total), hint: rolls[0].detail }, { label: 'Dice', value: rolls[0].detail, hint: 'Dice in brackets were dropped' }, ...range]);
-        const totals = rolls.map((x) => x.total), sum = totals.reduce((a, b) => a + b, 0);
-        return { kind: 'multi', parts: [
-          { title: 'Summary', output: kv([{ label: `Sum of ${times} rolls`, value: String(sum) }, { label: 'Totals', value: totals.join(', ') }, { label: 'Average roll', value: sig(sum / times) },
-            { label: 'Lowest rolled', value: String(Math.min(...totals)) }, { label: 'Highest rolled', value: String(Math.max(...totals)) }, ...range]) },
-          { title: 'Each roll', output: { kind: 'table', columns: ['Roll', 'Total', 'Dice'], rows: rolls.map((x, i) => [i + 1, x.total, x.detail]) } },
-        ] };
-      } },
   ],
 });

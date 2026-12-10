@@ -46,6 +46,8 @@ function body(opt: Record<string, any>) {
 
 export default defineTool({
   id: 'body-fitness', name: 'Body and Fitness', category: 'utilities', icon: 'HeartPulse',
+  // Phone-sized everyday tools: on the mobile edition only. Elsewhere the id still opens it.
+  mobileOnly: true,
   description: 'Running pace, body mass index and daily calorie needs.',
   keywords: ['health', 'fitness', 'running', 'diet'],
   modes: [

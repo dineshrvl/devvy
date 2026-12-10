@@ -3,9 +3,10 @@ import { Panel, PanelGroup, PanelResizeHandle } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
 import { Command } from 'cmdk';
 import type { Mode, Tool } from '~/core/types';
+import { listedModes } from '~/core/registry';
 import { runMode, withDefaults, type RunResult } from '~/core/runner';
 import { api } from '~/platform/api';
-import { activeVars, tabFiles, useStore, type Tab } from '~/state/store';
+import { activeVars, stateKey, tabFiles, useStore, type Tab } from '~/state/store';
 import { pendingSecretNote } from '~/core/secretValues';
 import { Badge, Button, Empty, Icon, IconButton, Segmented } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
@@ -50,12 +51,17 @@ export function PaneHead({ title, children, right }: { title: string; children?:
 }
 
 export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean }) {
-  const modes = tool.modes!;
+  // A mode for another surface (a mobile-only one on the desktop) is left out of the list unless it is open.
+  const modes = listedModes(tool, tab.modeId);
   const mode = modes.find((m) => m.id === tab.modeId) ?? modes[0];
   const store = useStore();
   const vars = useStore(activeVars);
   const saved = tab.values[mode.id];
   const fileKey = `${tab.id}:${mode.id}`;
+  // A mode with its own interactive screen (Mode.view) shows it in place of the panes. The first mode keeps
+  // the tab's own state key, so a screen that became a mode (Data Generator, Tone and noise) keeps its saved work.
+  const ModeView = useMemo(() => (mode.view ? lazy(mode.view) : null), [mode]);
+  const fullscreen = useStore((s) => s.fullscreen);
   const files = useSyncExternalStore(tabFiles.subscribe, () => tabFiles.get(fileKey));
 
   const input = saved?.input ?? {};
@@ -280,7 +286,10 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       {held && <div role="status" className="shrink-0 border-b border-line bg-info/[0.08] px-3 py-1.5 text-xs text-fg">Opened from a share link. Check the input, then press <b>Run</b>: nothing runs until you do.</div>}
       {mode.description && <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
       <div className="min-h-0 flex-1">
-        {bulk ? (
+        {ModeView ? (
+          gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} />
+            : <Suspense fallback={<Empty icon="Loader" title="Opening…" />}><ModeView tabId={mode === tool.modes?.[0] ? stateKey(tab) : `${stateKey(tab)}:${mode.id}`} entry={tab.entry} fullscreen={fullscreen} /></Suspense>
+        ) : bulk ? (
           gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} />
             : <Suspense fallback={<Empty icon="Layers" title="Opening Bulk…" />}><BulkView tool={tool} mode={mode} tab={tab} locked={locked} /></Suspense>
         ) : mobile ? mobileBody() : (

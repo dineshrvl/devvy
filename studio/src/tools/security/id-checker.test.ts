@@ -8,7 +8,7 @@ const run = async (slug: string, input: Record<string, string>, opt: Record<stri
 };
 const sampleOf = (slug: string) => (findEntry(slug)!.tool.modes!.find((m) => m.id === slug)!.inputs![0] as { sample: string }).sample;
 
-describe('ID and Card Checker', () => {
+describe('ID Validator: cards and national IDs', () => {
   it('checks card numbers, masked to the first 6 and last 4', async () => {
     const r = await run('card-number-checker', { src: sampleOf('card-number-checker') });
     const t = (r.output as any).parts[0].output;
@@ -44,7 +44,7 @@ describe('ID and Card Checker', () => {
   });
   it('is found by the words people search with', () => {
     for (const q of ['luhn', 'aadhaar', 'keep last 4', 'credit card validator', 'mask pii']) {
-      expect(searchEntries(q).some((e) => e.tool.id === 'id-card-checker'), q).toBe(true);
+      expect(searchEntries(q).some((e) => e.tool.id === 'id-validators'), q).toBe(true);
     }
     for (const q of ['anonymize', 'pseudonymize', 'gdpr', 'hipaa de-identify']) expect(searchEntries(q).some((e) => e.tool.id === 'anonymise-columns'), q).toBe(true);
     expect(searchEntries('secret scanner').map((e) => e.slug)).toContain('secret-scanner');

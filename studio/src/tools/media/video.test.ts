@@ -215,14 +215,7 @@ describe('Video Tools screen', () => {
     await expect(run(mode('video-to-gif'), b.api, { file: [clip] }, { start: 5, end: 2 })).rejects.toThrow(/End must be later than start/);
     await expect(run(mode('video-resize'), b.api, { file: [clip] }, { size: 'custom', width: 0, height: 0 })).rejects.toThrow(/width, a height, or both/);
     await expect(run(mode('video-compress'), b.api, { file: [clip] }, { by: 'size', target: 0 })).rejects.toThrow(/Target size must be between 0.1 and 100000/);
-    await expect(run(mode('gif-maker-media'), b.api, { files: [clip] })).rejects.toBeInstanceOf(Idle);
     expect(b.jobs).toHaveLength(0);
-  });
-  it('uploads several images for the GIF maker', async () => {
-    const b = backend();
-    const out = await run(mode('gif-maker-media'), b.api, { files: [new File(['1'], 'a.png'), new File(['2'], 'b.jpg')] }, { format: 'webp' });
-    expect(b.jobs[0]).toMatchObject({ op: 'images-to-gif', files: ['files:a.png', 'files:b.jpg'], params: { format: 'webp', delay_ms: 500, width: 480, background: 'white', loop: true } });
-    expect(out).toMatchObject({ kind: 'image', filename: 'animation.webp' });
   });
   it('unpacks zipped frames into sorted image files', async () => {
     const out = await unzipImages(zip(), 'clip');

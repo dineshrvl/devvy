@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { afterEach, vi } from 'vitest';
-import tool, { backendState, browserGap, ENGINES, fallbackReason, HTML_VIEW_LIMIT, htmlParts, libreOfficeGap, esc, flowBlocks, flowToHtml, imageCss, pagesToHtml, placeImage, textToHtml } from './convert';
+import tool, { docxToPdfMode, pptxToPdfMode, backendState, browserGap, ENGINES, fallbackReason, HTML_VIEW_LIMIT, htmlParts, libreOfficeGap, esc, flowBlocks, flowToHtml, imageCss, pagesToHtml, placeImage, textToHtml } from './convert';
 import { cssToPt, docxPrintCss, renderDocx, renderPptx, slidePrintCss } from './_office';
 import { blocksToPdf, findCut, htmlToBlocks } from './_docx';
 import { PAGE_SIZES } from './_pages';
+// Word and PowerPoint to PDF are now modes of Word Convert and PowerPoint Convert; the code stays here.
+const office = { ...tool, modes: [docxToPdfMode, pptxToPdfMode] };
 import { allStreams, asFile, filesOf, hex, makeDocx, makePptx, reload, run, RED_PNG } from './_testkit';
 
 describe('convert helpers', () => {
@@ -106,16 +108,16 @@ describe('convert modes', () => {
     await expect(run(tool, 'images-to-pdf', { files: [asFile(Uint8Array.of(1, 2, 3), 'x.png', 'image/png')] })).rejects.toThrow(/x\.png could not be read as an image/);
   });
   it('rejects decks that only LibreOffice can read, with a clear message', async () => {
-    await expect(run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' })).rejects.toThrow(/need LibreOffice.*save the presentation as \.pptx/);
+    await expect(run(office, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' })).rejects.toThrow(/need LibreOffice.*save the presentation as \.pptx/);
     // With no backend at all the message must not blame a missing LibreOffice install.
-    const offline = run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'deck.pptx')] }, { engine: 'libreoffice' });
+    const offline = run(office, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'deck.pptx')] }, { engine: 'libreoffice' });
     await expect(offline).rejects.toThrow(/backend is not running, so LibreOffice could not be reached\. Nothing was converted\. Start the backend/);
     await expect(offline).rejects.not.toThrow(/not installed/);
-    await expect(run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' })).rejects.toThrow(/backend is not running.*Start the backend, or save the presentation as \.pptx/);
-    await expect(run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1, 2, 3), 'deck.pptx')] }, { engine: 'auto' })).rejects.toThrow(/could not be read as a PowerPoint|No slides could be read/);
+    await expect(run(office, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' })).rejects.toThrow(/backend is not running.*Start the backend, or save the presentation as \.pptx/);
+    await expect(run(office, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1, 2, 3), 'deck.pptx')] }, { engine: 'auto' })).rejects.toThrow(/could not be read as a PowerPoint|No slides could be read/);
   });
   it('rejects files that are not .docx before doing any work', async () => {
-    await expect(run(tool, 'docx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.doc', 'application/msword')] }, { engine: 'device' })).rejects.toThrow(/\.docx/);
+    await expect(run(office, 'docx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.doc', 'application/msword')] }, { engine: 'device' })).rejects.toThrow(/\.docx/);
   });
 });
 
@@ -182,7 +184,7 @@ describe('Word and PowerPoint rendering', () => {
   });
   it('prints Word through the browser engine and says so', async () => {
     const calls: any[] = [];
-    const out: any = await run(tool, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'auto', render: 'image' }, engine(calls));
+    const out: any = await run(office, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'auto', render: 'image' }, engine(calls));
     expect(calls.length).toBe(1);
     expect(calls[0].url).toBe('http://backend.test/api/studio/html/to-pdf');
     expect(calls[0].body.use_css_page).toBe(true);
@@ -194,7 +196,7 @@ describe('Word and PowerPoint rendering', () => {
   });
   it('prints PowerPoint through the browser engine, one slide per sheet', async () => {
     const calls: any[] = [];
-    const out: any = await run(tool, 'pptx-to-pdf', { file: [asFile(await makePptx(), 'deck.pptx')] }, { engine: 'auto' }, engine(calls));
+    const out: any = await run(office, 'pptx-to-pdf', { file: [asFile(await makePptx(), 'deck.pptx')] }, { engine: 'auto' }, engine(calls));
     expect(calls[0].body.use_css_page).toBe(true);
     expect(calls[0].body.html).toContain('@page{size:960pt 540pt;margin:0}');
     expect(filesOf(out)[0].filename).toBe('deck.pdf');
@@ -202,13 +204,13 @@ describe('Word and PowerPoint rendering', () => {
       { label: 'Why this method', value: "LibreOffice is not installed where the Devvy backend runs, so the backend's browser engine was used instead." }]);
   });
   it('falls back to selectable re-flowed text on this device when asked', async () => {
-    const out: any = await run(tool, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'device', render: 'text', size: 'A4', margin: 20 });
+    const out: any = await run(office, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'device', render: 'text', size: 'A4', margin: 20 });
     const doc = await reload(filesOf(out)[0]);
     expect(allStreams(doc)).toContain(hex('Annual report'));
     expect(out.parts[1].output.rows[0].value).toContain('Re-flowed on this device');
   });
   it('says so when the browser engine was asked for and is not there', async () => {
-    await expect(run(tool, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'browser' })).rejects.toThrow(/backend is not running, so its browser engine could not be reached\. Nothing was converted\. Start the backend/);
+    await expect(run(office, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'browser' })).rejects.toThrow(/backend is not running, so its browser engine could not be reached\. Nothing was converted\. Start the backend/);
   });
 });
 
@@ -239,20 +241,20 @@ describe('telling the three backend situations apart', () => {
   });
   it('stops with the situation that applies when a method is asked for by name', async () => {
     const deck = async () => ({ file: [asFile(await makePptx(), 'deck.pptx')] }), doc = async () => ({ file: [asFile(await makeDocx(), 'report.docx')] });
-    await expect(run(tool, 'pptx-to-pdf', await deck(), { engine: 'libreoffice' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed on that machine\. Nothing was converted\. Install LibreOffice/);
-    await expect(run(tool, 'docx-to-pdf', await doc(), { engine: 'libreoffice' }, down)).rejects.toThrow(/backend is not running/);
-    await expect(run(tool, 'docx-to-pdf', await doc(), { engine: 'browser' }, backend({ libreoffice: true, browser: false }))).rejects.toThrow(/backend is running, but it has no browser engine .* Nothing was converted\. Install Chrome or Chromium/);
-    await expect(run(tool, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed.*Install LibreOffice \(Windows: winget/);
+    await expect(run(office, 'pptx-to-pdf', await deck(), { engine: 'libreoffice' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed on that machine\. Nothing was converted\. Install LibreOffice/);
+    await expect(run(office, 'docx-to-pdf', await doc(), { engine: 'libreoffice' }, down)).rejects.toThrow(/backend is not running/);
+    await expect(run(office, 'docx-to-pdf', await doc(), { engine: 'browser' }, backend({ libreoffice: true, browser: false }))).rejects.toThrow(/backend is running, but it has no browser engine .* Nothing was converted\. Install Chrome or Chromium/);
+    await expect(run(office, 'pptx-to-pdf', { file: [asFile(Uint8Array.of(1), 'old.ppt', 'application/vnd.ms-powerpoint')] }, { engine: 'auto' }, backend({ libreoffice: false, browser: true }))).rejects.toThrow(/backend is running, but LibreOffice is not installed.*Install LibreOffice \(Windows: winget/);
   });
   it('says in the Notes why Best available ended up on this device', async () => {
-    const rows = async (api: unknown) => ((await run(tool, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'auto', render: 'text', size: 'A4', margin: 20 }, api as never)) as any).parts[1].output.rows;
+    const rows = async (api: unknown) => ((await run(office, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'auto', render: 'text', size: 'A4', margin: 20 }, api as never)) as any).parts[1].output.rows;
     const offline = await rows(down);
     expect(offline[0].value).toContain('Re-flowed on this device');
     expect(offline.find((r: any) => r.label === 'Why this method').value).toMatch(/backend is offline/);
     const bare = await rows(backend({ libreoffice: false, browser: false }));
     expect(bare.find((r: any) => r.label === 'Why this method').value).toMatch(/LibreOffice is not installed.*no browser engine/);
     // A method picked by hand needs no explanation.
-    const device = ((await run(tool, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'device', render: 'text', size: 'A4', margin: 20 })) as any).parts[1].output.rows;
+    const device = ((await run(office, 'docx-to-pdf', { file: [asFile(await makeDocx(), 'report.docx')] }, { engine: 'device', render: 'text', size: 'A4', margin: 20 })) as any).parts[1].output.rows;
     expect(device.some((r: any) => r.label === 'Why this method')).toBe(false);
   });
 });

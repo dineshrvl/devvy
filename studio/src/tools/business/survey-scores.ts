@@ -26,24 +26,26 @@ export const npsMode = (metric: 'nps' | 'enps'): Mode => ({
   id: metric === 'nps' ? 'nps-calculator' : 'employee-nps',
   name: metric === 'nps' ? 'Net Promoter Score (NPS)' : 'Employee NPS (eNPS)',
   description: metric === 'nps' ? 'NPS from 0-10 "how likely to recommend" answers, with margin of error and segments.' : 'eNPS from 0-10 "how likely to recommend working here" answers, by team.',
-  keywords: metric === 'nps' ? ['nps calculator', 'net promoter score calculator', 'calculate nps from csv', 'promoters detractors', 'nps margin of error'] : ['enps calculator', 'employee net promoter score', 'employee engagement score', 'enps survey', 'staff survey score'],
+  keywords: metric === 'nps' ? ['enps', 'employee nps', 'employee net promoter score', 'nps calculator', 'net promoter score calculator', 'calculate nps from csv', 'promoters detractors', 'nps margin of error'] : ['enps calculator', 'employee net promoter score', 'employee engagement score', 'enps survey', 'staff survey score'],
   inputs,
-  options: [columnOpt, segmentOpt],
+  options: [{ id: 'audience', label: 'Asked', kind: 'select', default: metric, help: 'Customers give the Net Promoter Score; staff asked about the company as a place to work give the employee NPS (eNPS). The groups are the same; the column found and the labels differ.',
+    choices: [{ value: 'nps', label: 'Customers (NPS)' }, { value: 'enps', label: 'Employees (eNPS)' }] }, columnOpt, segmentOpt],
   help: {
     summary: metric === 'nps'
       ? 'Paste or open a CSV of survey answers. NPS = % promoters (9-10) − % detractors (0-6), from −100 to +100. The margin of error shows how much the score could move by chance with this many answers.'
       : 'Paste or open a CSV of staff survey answers to "How likely are you to recommend this company as a place to work?" eNPS uses the same 0-10 groups as NPS: % promoters (9-10) − % detractors (0-6).',
     steps: ['Paste the CSV or choose the export file.', 'Check the score column it found, or type the column name.', 'Optionally enter a column to break the score down by (plan, region, team).'],
     example: { input: 'The sample: 12 answers, 6 promoters, 3 passives, 3 detractors', output: 'NPS 25, margin of error ±46.9 points' },
-    notes: ['Passives count in the total but in neither group, so they pull the score towards zero.', 'With fewer than about 100 answers the margin of error is wide; compare segments with care.', ...(metric === 'enps' ? ['Report eNPS only for groups large enough that people cannot be identified (often at least 5 to 10 answers).'] : []), PRIVATE],
+    notes: ['Passives count in the total but in neither group, so they pull the score towards zero.', 'With fewer than about 100 answers the margin of error is wide; compare segments with care.', ...(metric === 'nps' ? ['Set Asked to Employees for an employee NPS (eNPS) from a staff survey, broken down by team. Report eNPS only for groups large enough that people cannot be identified (often at least 5 to 10 answers).'] : []), ...(metric === 'enps' ? ['Report eNPS only for groups large enough that people cannot be identified (often at least 5 to 10 answers).'] : []), PRIVATE],
   },
-  run: async (ctx) => (await import('./_surveyScoresRun')).run(metric, ctx),
+  run: async (ctx) => (await import('./_surveyScoresRun')).run(ctx.opt.audience === 'enps' ? 'enps' : ctx.opt.audience === 'nps' ? 'nps' : metric, ctx),
 });
 
 export default defineTool({
   id: 'survey-scores', name: 'Survey Scores (NPS, CSAT, CES)', category: 'business', icon: 'Gauge',
   description: 'Net Promoter Score, employee NPS, CSAT and Customer Effort Score from a CSV export, with segment breakdowns, a distribution chart and NPS margin of error.',
   keywords: ['survey', 'customer feedback', 'customer satisfaction', 'nps', 'csat', 'ces', 'enps', 'support metrics'],
+  aliases: [{ id: 'employee-nps', name: 'Employee NPS (eNPS)', mode: 'nps-calculator', keywords: ['enps calculator', 'employee net promoter score', 'staff survey score'], opt: { audience: 'enps' } }],
   modes: [
     npsMode('nps'),
     { id: 'csat-calculator', name: 'Customer satisfaction (CSAT)', description: 'Share of satisfied answers (top 2 box) and average, from a CSV.',
@@ -69,6 +71,5 @@ export default defineTool({
         notes: ['If your survey asks "how much effort" with 1 as the least effort, lower is better: reverse the scale before comparing with CES 2.0 benchmarks.', PRIVATE],
       },
       run: async (ctx) => (await import('./_surveyScoresRun')).run('ces', ctx) },
-    npsMode('enps'),
   ],
 });

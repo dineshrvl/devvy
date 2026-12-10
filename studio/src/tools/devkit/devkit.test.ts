@@ -9,16 +9,17 @@ import { parseCurl, parseHeaderLines, shellSplit, toAxios, toCurl, toFetch, toHt
 import { requestFromOptions } from './request-code';
 import { mimeLookup } from '../developer/_mime';
 import { HTTP_STATUS, HTTP_HEADERS } from './_refdata';
-import { branchName, conventionalCommit, gitignore, parseGithubUrl } from './git';
+import { gitignore } from './git';
 import { compressIPv6, expandIPv6, formatIPv4, ipScope, ipv6Network, ipv6Scope, parseAnyIPv4, parseCidr, parseIPv4, parseIPv6, parseMode, prefixOfMask, rangeToCidrs, splitCidr, subnet } from './network';
 import { bumps, compareVersions, parseVersion, rangeInfo } from './semver';
 import { explainCron } from './cron';
 import { convertLength, fluidClamp, goldenSplit, PHI, snap } from './css-units';
-import { colorFormats, contrast, fixContrast, shades } from './color';
-import { fillTemplate, generateRows, parseFields, rowsToCsv, toSql, toTypeScript } from './mock';
+import { colorFormats, contrast, fixContrast, shades } from './_color';
+import { fillTemplate, generateRows, parseFields, rowsToCsv, toSql, toTypeScript } from './_mock';
 import { buildDocument, pushLog } from './_playground';
 import { buildIco, cssName, iosContentsJson, IOS_ICONS, packSprites, spriteCss, tokenLines, wrapText } from './image-gen';
-import { pageSlices, parseUserAgent, sanitizeHtml } from './browser';
+import { parseUserAgent } from './browser';
+import { pageSlices, sanitizeHtml } from '../pdf/_htmlToPdf';
 import { jsCondition, keyLabel, shortcutLabel, type KeyInfo } from './_keys';
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -259,29 +260,7 @@ describe('reference', () => {
   });
 });
 
-describe('git helpers', () => {
-  it('makes branch names', () => {
-    expect(branchName({ title: 'Add OAuth login for Google & GitHub accounts', type: 'feature', ticket: 'PROJ-142' })).toBe('feature/PROJ-142-add-oauth-login-for-google-github-accounts');
-    expect(branchName({ title: "  Fix: crash when user's name is Zoë!! ", type: 'fix' })).toBe('fix/fix-crash-when-users-name-is-zoe');
-    expect(branchName({ title: 'Some Title', type: 'none', sep: '_', keepCase: true })).toBe('Some_Title');
-    const long = branchName({ title: 'a very long title that keeps going and going well past any sensible limit for a branch', type: 'feat', maxLength: 40 });
-    expect(long.length).toBeLessThanOrEqual(40); expect(long).not.toMatch(/-$/);
-    expect(branchName({ title: 'x', user: 'Ada L', type: 'chore' })).toBe('ada-l/chore/x');
-    // A prefix longer than the limit is shortened; the name never exceeds the maximum length.
-    const tight = branchName({ title: 'Update the billing export', user: 'Alexandria Ocasio Smith', type: 'feature', maxLength: 20 });
-    expect(tight.length).toBeLessThanOrEqual(20);
-    expect(tight).toMatch(/update/);
-    for (const maxLength of [8, 12, 20, 30]) expect(branchName({ title: 'Some longer title here', user: 'someone-with-a-long-name', type: 'chore', maxLength }).length, String(maxLength)).toBeLessThanOrEqual(maxLength);
-  });
-  it('writes conventional commits', () => {
-    expect(conventionalCommit({ type: 'feat', scope: 'Auth', subject: 'Add OAuth login.' })).toBe('feat(auth): add OAuth login');
-    const m = conventionalCommit({ type: 'fix', subject: 'handle empty input', body: 'word '.repeat(30).trim(), breaking: true, breakingNote: 'config key renamed', issues: '12, Closes #15, PROJ-9', coAuthors: 'Ada <ada@example.com>' });
-    const [head, body, footer] = m.split('\n\n');
-    expect(head).toBe('fix!: handle empty input');
-    expect(body.split('\n').every((l) => l.length <= 72)).toBe(true);
-    expect(footer.split('\n')).toEqual(['BREAKING CHANGE: config key renamed', 'Refs: #12', 'Closes #15', 'Refs: PROJ-9', 'Co-authored-by: Ada <ada@example.com>']);
-    expect(() => conventionalCommit({ type: 'feat', subject: '  ' })).toThrow();
-  });
+describe('gitignore', () => {
   it('combines gitignore templates', () => {
     const out = gitignore(['node', 'macOS', 'code']);
     expect(out).toContain('# Node.js\nnode_modules/'); expect(out).toContain('# macOS\n.DS_Store'); expect(out).toContain('# VS Code');
@@ -291,20 +270,6 @@ describe('git helpers', () => {
     expect(gitignore(['node', 'react'], { keepDuplicates: true }).match(/^node_modules\/$/gm)?.length).toBe(2);
     expect(() => gitignore(['cobol'])).toThrow(/cobol/);
     expect(gitignore([])).toBe('');
-  });
-  it('parses GitHub addresses', () => {
-    expect(parseGithubUrl('https://github.com/facebook/react/blob/main/packages/react/index.js#L10-L24')).toMatchObject({ owner: 'facebook', repo: 'react', kind: 'File', ref: 'main', path: 'packages/react/index.js', lines: '10-24' });
-    expect(parseGithubUrl('git@github.com:torvalds/linux.git')).toMatchObject({ owner: 'torvalds', repo: 'linux' });
-    expect(parseGithubUrl('https://github.com/a/b.git')).toMatchObject({ owner: 'a', repo: 'b', kind: 'Repository' });
-    expect(parseGithubUrl('a/b')).toMatchObject({ owner: 'a', repo: 'b' });
-    expect(parseGithubUrl('github.com/a/b/pull/42/files')).toMatchObject({ kind: 'Pull request', number: '42', extra: 'files' });
-    expect(parseGithubUrl('https://github.com/a/b/issues/7')).toMatchObject({ kind: 'Issue', number: '7' });
-    expect(parseGithubUrl('https://github.com/a/b/commit/abc123')).toMatchObject({ kind: 'Commit', sha: 'abc123' });
-    expect(parseGithubUrl('https://github.com/a/b/tree/dev/src')).toMatchObject({ kind: 'Folder', ref: 'dev', path: 'src' });
-    expect(parseGithubUrl('https://raw.githubusercontent.com/a/b/main/README.md')).toMatchObject({ kind: 'Raw file', ref: 'main', path: 'README.md' });
-    expect(parseGithubUrl('https://github.com/a/b/releases/tag/v1.2.0')).toMatchObject({ kind: 'Release', ref: 'v1.2.0' });
-    expect(parseGithubUrl('https://github.com/octocat')).toMatchObject({ kind: 'User or organisation', owner: 'octocat' });
-    expect(() => parseGithubUrl('')).toThrow();
   });
 });
 

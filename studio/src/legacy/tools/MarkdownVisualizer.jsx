@@ -69,11 +69,18 @@ function MarkdownVisualizer({ tab, setTabs }) {
   // render shortly after the last keystroke; longer documents wait a little more
   useEffect(() => {
     const run = () => {
-      try { setRendered(renderMarkdown(markdown, { math: opts.math, breaks: opts.breaks, lineAttrs: true, images })); }
+      try {
+        const r = renderMarkdown(markdown, { math: opts.math, breaks: opts.breaks, lineAttrs: true, images });
+        setRendered(r);
+        // ```mermaid blocks are drawn as inline SVG diagrams; the library loads the first time one appears.
+        if (r.html.includes('language-mermaid">')) import('~/tools/text/_mermaid').then(({ mermaidInHtml }) => mermaidInHtml(r.html, 'default'))
+          .then((html) => { if (!stale) setRendered((cur) => (cur === r ? { ...r, html } : cur)); }).catch(() => {});
+      }
       catch (e) { setRendered({ html: '', toc: [], frontMatter: null, footnotes: 0, error: String(e.message ?? e) }); }
     };
+    let stale = false;
     const t = setTimeout(run, markdown.length > 200_000 ? 600 : markdown.length > 30_000 ? 250 : 80);
-    return () => clearTimeout(t);
+    return () => { stale = true; clearTimeout(t); };
   }, [markdown, opts.math, opts.breaks, images]);
 
   useEffect(() => {

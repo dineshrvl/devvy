@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { classifyDrop, EMBED_LIMIT, fitWithin, imageMarkdown, looksLikeText, planDrop, type Shrunk } from './_mdDrop';
 import markdownTools from './markdown';
-import convertTools from './convert';
-import markdownEditor from './markdown-editor';
+import { pdfToTextMode } from './_pdfText';
+const convertTools = { modes: [pdfToTextMode] };
+import devvyOthers from '../devvy/others';
+const markdownEditor = devvyOthers.find((t) => t.id === 'markdown-visualizer')!;
 import latexEditor from './latex';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d];

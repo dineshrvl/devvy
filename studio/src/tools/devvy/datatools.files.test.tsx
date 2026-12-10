@@ -53,7 +53,8 @@ const opened = (name: string, text: string): files.OpenedFile => ({ ref: { name,
 let root: Root | null = null;
 let host: HTMLElement;
 async function mount(id: string, tabId: string) {
-  const View = (await data.find((s) => s.id === id)!.view!()).default as ComponentType<ToolViewProps>;
+  const s = data.find((x) => x.id === id)!;
+  const View = (await (s.view ?? s.modes![0].view)!()).default as ComponentType<ToolViewProps>;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

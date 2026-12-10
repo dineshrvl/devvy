@@ -1,4 +1,4 @@
-import { defineTool } from '~/core/types';
+import type { Mode } from '~/core/types';
 import { ID_COUNTRIES, ID_META } from '~/tools/_shared/idMeta';
 import { ID_CHOICES, redactInputs } from '~/tools/text/_redactModes';
 
@@ -19,11 +19,8 @@ Account no. 0012345678901`;
 export const typeChoices = [{ value: 'auto', label: 'Any country (find the type)' },
   ...ID_COUNTRIES.flatMap(([cc, country]) => ID_META.filter((t) => t.cc === cc).map((t) => ({ value: t.id, label: `${country}: ${t.name}` })))];
 
-export default defineTool({
-  id: 'id-card-checker', name: 'ID and Card Checker', category: 'security', icon: 'IdCard',
-  description: 'Check card numbers (Luhn and network) and national ID numbers from many countries, and mask card, account and ID numbers so only the last digits show.',
-  keywords: ['luhn', 'card number', 'credit card validator', 'visa', 'mastercard', 'amex', 'rupay', 'unionpay', 'jcb', 'discover', 'national id', 'aadhaar', 'ssn', 'nino', 'sin', 'cpf', 'cnpj', 'nric', 'iban', 'mask', 'keep last 4', 'pii', 'mask pii', 'gdpr', 'kyc'],
-  modes: [
+/** Card numbers, national IDs and masking: modes of ID Validator (they were the ID and Card Checker screen, `id-card-checker`). */
+export const ID_CARD_MODES: Mode[] = [
     { id: 'card-number-checker', name: 'Check card numbers', inputs: [{ id: 'src', kind: 'code', label: 'Card numbers, one per line', sample: CARD_SAMPLE }],
       keywords: ['luhn check', 'credit card', 'debit card', 'card network', 'bin', 'visa', 'mastercard', 'american express', 'rupay', 'unionpay', 'jcb', 'discover', 'diners', 'mir', 'maestro', 'verve'],
       help: {
@@ -82,6 +79,6 @@ export default defineTool({
         { id: 'numbers', label: 'Other long numbers', kind: 'toggle', default: false, help: 'Any run of 8 or more digits, checked or not.' },
       ],
       run: async (ctx) => (await import('./_idCheckerRun')).runMaskAccountNumbers(ctx) },
-  ],
-});
+];
+
 

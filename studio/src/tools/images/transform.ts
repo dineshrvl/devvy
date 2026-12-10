@@ -137,16 +137,6 @@ const HELP: Record<string, HelpDoc> = {
     example: { input: '1920 x 1080 px image, Print resolution 300 dpi', output: 'Aspect ratio 16:9, 2.07 MP, print size 6.40 x 3.60 in (16.3 x 9.1 cm)' },
     notes: ['A megapixel (MP) is one million pixels.', 'The print size is calculated from the pixel count and the resolution you enter. The resolution stored inside the file is not read.', 'Uncompressed size is the memory the picture needs once opened (4 bytes per pixel), which is why a small file can still be slow to edit.', 'For an SVG the size comes from the width and height the file declares, or from its viewBox. A file with neither is measured at 1024 px wide.'],
   },
-  'image-metadata': {
-    summary: 'Read the hidden information stored inside a photo: camera and lens, exposure settings, date taken, GPS location, caption and copyright. Use it to check what a photo reveals before you share it.',
-    notes: [
-      'EXIF is the block a camera or phone writes (settings, date, location). IPTC holds caption, credit and copyright fields used by publishers. XMP is a newer format that editing software uses for the same kinds of information.',
-      'If the photo records where it was taken, a Location row with the coordinates appears at the top.',
-      'This mode only reads. To remove the data, use Remove metadata on the Caption and Metadata screen.',
-      'Screenshots, images saved from messaging apps and most downloaded pictures have little or no metadata, because it was never written or has already been removed.',
-      'Long values are cut at 400 characters and binary blocks are shown as a byte count. Dates are shown in this device\'s time zone.',
-    ],
-  },
   'image-viewer': {
     summary: 'Open an image to inspect it. Look at the red, green or blue channel on its own, see which parts are transparent, and check how the image sits on a white, black, grey or magenta backdrop.',
     notes: [
@@ -157,11 +147,10 @@ const HELP: Record<string, HelpDoc> = {
     ],
   },
 };
-// Every mode except Metadata opens its input through bitmapOf or resizeFile, which send a file the browser cannot
+// Every mode opens its input through bitmapOf or resizeFile, which send a file the browser cannot
 // decode (TIFF, HEIC), and for Resize an animation or AVIF, to the backend when it is running.
-/** Modes that only read bytes on the device and never call the backend. */
-export const DEVICE_ONLY_MODES = ['image-metadata'];
-const withHelp = (modes: Mode[]): Mode[] => modes.map((m) => ({ ...m, help: HELP[m.id], usesBackendWhenAvailable: !DEVICE_ONLY_MODES.includes(m.id) }));
+// (Photo metadata is read on the device by the Photo Metadata screen.)
+const withHelp = (modes: Mode[]): Mode[] => modes.map((m) => ({ ...m, help: HELP[m.id], usesBackendWhenAvailable: true }));
 
 export default defineTool({
   id: 'image-transformer', name: 'Resize and Rotate', category: 'images', icon: 'Crop',
@@ -323,14 +312,6 @@ export default defineTool({
           { label: 'File type', value: f.type || 'Unknown' },
           { label: 'Uncompressed size', value: formatBytes(w * h * 4), hint: '4 bytes per pixel in memory' },
         ] };
-      } },
-    { id: 'image-metadata', name: 'Metadata', description: 'Read EXIF, GPS, IPTC and XMP data stored in a photo. Nothing leaves the device.', keywords: ['exif', 'gps', 'camera', 'iptc', 'xmp'], inputs: fileInput,
-      run: async (ctx) => {
-        const f = oneFile(ctx), meta = await readMeta(f), rows = metaRows(meta);
-        const head: KvRow[] = [{ label: 'File', value: f.name, hint: `${formatBytes(f.size)}, ${f.type || 'unknown type'}` }];
-        if (meta && typeof meta.latitude === 'number' && typeof meta.longitude === 'number') head.push({ label: 'Location', value: `${meta.latitude.toFixed(6)}, ${meta.longitude.toFixed(6)}`, hint: 'This photo records where it was taken.' });
-        if (!rows.length) head.push({ label: 'Metadata', value: 'None found', hint: 'This file carries no EXIF, IPTC or XMP data.' });
-        return { kind: 'kv', rows: [...head, ...rows] };
       } },
     { id: 'image-viewer', name: 'Viewer', description: 'Open an image to inspect it: view single colour channels or the transparency mask, and check it against different backgrounds.',
       keywords: ['preview', 'open', 'inspect', 'channels', 'alpha'], inputs: fileInput,

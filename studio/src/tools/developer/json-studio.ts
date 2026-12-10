@@ -13,6 +13,7 @@ export default defineTool({
     ],
     notes: [
       'Search finds keys and values anywhere in the document. Step through the matches with the arrows beside the box.',
+      'Expand all, Collapse all and "Expand to level" above the tree open the whole document or just its first levels. Select a row to copy its path as JSONPath, JSON Pointer or a JavaScript accessor.',
       'Format, Sort keys, Copy and Download in the left header act on the whole document.',
       'Besides strict JSON it reads JSON5 and JSONC (comments, trailing commas, unquoted keys, single quotes) and JSON Lines (one JSON value per line, shown as one array). A note says when the input was not strict JSON. Format rewrites it as strict JSON, which removes comments.',
       'If the text is broken (a missing bracket or quote, for example) the error is shown with its line and column. Where a repair is possible, "Repair and load" lists what it will change. Check the repaired data: a repair is a best guess.',

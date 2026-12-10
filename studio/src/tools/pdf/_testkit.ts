@@ -20,8 +20,10 @@ export const asFile = (bytes: Uint8Array, name = 'doc.pdf', type = 'application/
 const api = { base: '', json: async () => { throw new Error('no backend in tests'); }, blob: async () => { throw new Error('no backend in tests'); }, form: async () => { throw new Error('no backend in tests'); }, health: async () => false };
 
 export async function run(tool: Tool, modeId: string, files: Record<string, File[]>, opt: Record<string, unknown> = {}, backend: Record<string, unknown> = {}): Promise<Output> {
-  const mode = tool.modes!.find((m) => m.id === modeId)!;
-  const r = await runMode(mode, { input: {}, opt, files }, [], { ...api, ...backend } as never, new AbortController().signal);
+  // A slug may be an alias of a mode that opens it with some options set (PDF page count opens Properties showing pages).
+  const alias = (tool.aliases ?? []).find((a) => a.id === modeId && a.mode);
+  const mode = tool.modes!.find((m) => m.id === (alias?.mode ?? modeId))!;
+  const r = await runMode(mode, { input: {}, opt: { ...alias?.opt, ...opt }, files }, [], { ...api, ...backend } as never, new AbortController().signal);
   if (r.error) throw new Error(r.error);
   if (!r.output) throw new Error(`idle: ${r.idle}`);
   return r.output;

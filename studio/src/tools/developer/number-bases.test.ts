@@ -5,8 +5,11 @@ import { charBlock, charCategory, charName } from './_unicode';
 import { utf8Decode } from './_bytes';
 import tool from './number-bases';
 
-const run = (id: string, src: string, opt: Record<string, unknown> = {}) =>
-  tool.modes!.find((m) => m.id === id)!.run({ input: { src }, opt, files: {}, api: {} as any, signal: new AbortController().signal }) as any;
+// Binary, octal and ASCII converters are aliases of Text to codes with the base set.
+const run = (id: string, src: string, opt: Record<string, unknown> = {}) => {
+  const alias = (tool.aliases ?? []).find((a) => a.id === id && a.mode);
+  return tool.modes!.find((m) => m.id === (alias?.mode ?? id))!.run({ input: { src }, opt: { ...alias?.opt, ...opt }, files: {}, api: {} as any, signal: new AbortController().signal }) as any;
+};
 
 describe('number bases', () => {
   it('parses with prefixes, separators and signs', async () => {

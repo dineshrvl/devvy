@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { allEntries, findEntry, isListed, listedTools, type Entry } from '~/core/registry';
+import { allEntries, findEntry, isListed, listedTools, screenAliases, type Entry } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { FUNCTIONS, focusLabel, functionsOf, inFocus, type FunctionId } from '~/core/functions';
 import { useStore } from '~/state/store';
@@ -13,7 +13,7 @@ import { openBulk } from '~/state/bulkTab';
 // "Get Devvy for your team": the waitlist form, loaded when the button is pressed.
 const TeamsWaitlist = lazy(() => import('./TeamsWaitlist'));
 
-const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + (t.aliases?.length ?? 0));
+const toolCount = (t: Tool) => Math.max(1, (t.modes?.length ?? 0) + screenAliases(t).length);
 const catOf = (t: Tool) => CATEGORIES.find((c) => c.id === t.category);
 
 export function Home() {

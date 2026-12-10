@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runMode } from '~/core/runner';
-import tool, { APCA_LEVELS, apcaLc, apcaVerdict, colorFormats, contrast } from './color';
+import { COLOUR_MODES, APCA_LEVELS, apcaLc, apcaVerdict, colorFormats, contrast } from './_color';
+const tool = { modes: COLOUR_MODES };
 
 describe('modern colour spaces', () => {
   it('writes Display P3, Rec. 2020, linear sRGB and XYZ', async () => {

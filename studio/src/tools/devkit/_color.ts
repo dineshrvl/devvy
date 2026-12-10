@@ -1,4 +1,4 @@
-import { defineTool, type KvRow } from '~/core/types';
+import { type KvRow, type Mode } from '~/core/types';
 import { paletteExports } from '~/tools/design/_export';
 import { pickReadable } from '~/tools/_shared/contrast';
 
@@ -142,12 +142,9 @@ h2{font-size:12px;margin:14px 0 6px;font-weight:600}h2:first-child{margin-top:0}
 </style><title>${title}</title>${rows.map((r) => `<h2>${r.name}</h2><div class="row">${r.colors.map((c) => `<div class="sw" style="background:${c.hex};color:${lightText(c.hex) ? '#fff' : '#000'}">${c.label ? `<b>${c.label}</b>` : ''}${c.hex}</div>`).join('')}</div>`).join('')}`;
 const lightText = (hex: string) => pickReadable(hex, '#000', '#fff') === '#fff';
 
-export default defineTool({
-  id: 'colour-tools', name: 'Colour Tools', category: 'developer', icon: 'Palette',
-  description: 'Convert colours between hex, RGB, HSL, OKLCH, OKLAB, LAB, LCH and Display P3 with gamut warnings, build shades with Tailwind, SCSS and Figma token exports, and check WCAG 2 and APCA contrast.',
-  keywords: ['color', 'hex', 'rgb', 'hsl', 'oklch', 'oklab', 'lab', 'lch', 'display-p3', 'wcag', 'apca', 'palette', 'gamut'],
-  modes: [
-    { id: 'color-tools', name: 'Convert and shades',
+/** Convert and shades, and the contrast checker: modes of Colour Picker (they were the Colour Tools screen, `colour-tools`). */
+export const COLOUR_MODES: Mode[] = [
+    { id: 'color-tools', name: 'Shades and tokens',
       help: {
         summary: 'Takes one colour and shows it in every common notation (hex, RGB, HSL, OKLCH and more), then builds a scale of eleven lighter and darker shades and a set of matching colours from it. Use it to translate a colour between design tools and code, or to start a palette from a brand colour.',
         steps: [
@@ -243,5 +240,5 @@ export default defineTool({
           { title: 'Preview', output: { kind: 'html', html, source: `color: ${c.fgHex};\nbackground-color: ${c.bgHex};`, filename: 'colours.css' } },
         ] };
       } },
-  ],
-});
+];
+

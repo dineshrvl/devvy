@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import browser from './browser';
-import mock, { fillTemplate } from './mock';
+import { htmlToPdfMode } from '../pdf/_htmlToPdf';
+import { fillTemplate, mockJsonMode } from './_mock';
+const mock = { modes: [mockJsonMode] };
 import hashing from './hash';
 import { compareChecksum, digest, expectedCandidates } from './_hashRun';
 import imageGen, { faviconMeta, MIN_SPRITES } from './image-gen';
-import git, { githubApiBase, githubLinks, parseGithubUrl } from './git';
 import requestCode from './request-code';
 import { parseCurl, toAxios, toCsharp, toCurl, toFetch, toGo, toHttpie, toJava, toPhp, toPython } from './_http';
 import { toBase64 } from './_random';
@@ -14,7 +14,7 @@ const ctx = (input: Record<string, string>, opt: Record<string, unknown>, files:
 
 describe('modes that use the backend when it is running say so', () => {
   it('flags HTML to PDF', () => {
-    expect(modeOf(browser, 'html-to-pdf').usesBackendWhenAvailable).toBe(true);
+    expect(htmlToPdfMode.usesBackendWhenAvailable).toBe(true);
   });
   it('flags every screen in developer/ and devkit/ whose code reaches the backend', () => {
     const sources = { ...import.meta.glob('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob('../developer/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) } as Record<string, string>;
@@ -40,7 +40,7 @@ describe('modes that use the backend when it is running say so', () => {
       const flagged = tool.needsBackend || tool.usesBackendWhenAvailable || modes.some((m) => m.usesBackendWhenAvailable || m.runsOn === 'backend');
       expect(flagged, file).toBe(true);
     }
-    expect(reaching.sort()).toEqual(['../developer/cheatsheets.ts', './browser.ts', './mock-api.ts']);
+    expect(reaching.sort()).toEqual(['../developer/cheatsheets.ts', './mock-api.ts']);
   });
 });
 
@@ -124,39 +124,6 @@ describe('favicon theme colour and sprite hint', () => {
     expect(MIN_SPRITES).toBe(1);
     expect(m.inputs[0].hint).toBe('One or more images');
     expect(JSON.stringify(m)).not.toMatch(/two or more/i);
-  });
-});
-
-describe('github-url-parser hosts', () => {
-  const links = (url: string) => Object.fromEntries(githubLinks(parseGithubUrl(url)).map((r) => [r.label, r.value]));
-  it('keeps github.com links as they were', () => {
-    expect(links('https://github.com/facebook/react/blob/main/packages/react/index.js#L10-L24')).toEqual({
-      'Web page': 'https://github.com/facebook/react', 'Clone (HTTPS)': 'https://github.com/facebook/react.git', 'Clone (SSH)': 'git@github.com:facebook/react.git',
-      'GitHub CLI': 'gh repo clone facebook/react', API: 'https://api.github.com/repos/facebook/react',
-      'Raw file': 'https://raw.githubusercontent.com/facebook/react/main/packages/react/index.js', 'File page': 'https://github.com/facebook/react/blob/main/packages/react/index.js',
-      'Contents API': 'https://api.github.com/repos/facebook/react/contents/packages/react/index.js?ref=main', 'Download ZIP': 'https://github.com/facebook/react/archive/main.zip' });
-    expect(links('https://raw.githubusercontent.com/a/b/main/README.md')['Web page']).toBe('https://github.com/a/b');
-  });
-  it('uses the host of a GitHub Enterprise address in every link', () => {
-    const l = links('https://github.example.com/team/app/blob/main/src/a.ts');
-    expect(l).toEqual({ Host: 'github.example.com',
-      'Web page': 'https://github.example.com/team/app', 'Clone (HTTPS)': 'https://github.example.com/team/app.git', 'Clone (SSH)': 'git@github.example.com:team/app.git',
-      'GitHub CLI': 'gh repo clone github.example.com/team/app', API: 'https://github.example.com/api/v3/repos/team/app',
-      'Raw file': 'https://github.example.com/team/app/raw/main/src/a.ts', 'File page': 'https://github.example.com/team/app/blob/main/src/a.ts',
-      'Contents API': 'https://github.example.com/api/v3/repos/team/app/contents/src/a.ts?ref=main', 'Download ZIP': 'https://github.example.com/team/app/archive/main.zip' });
-    expect(Object.values(l).join(' ')).not.toMatch(/github\.com|githubusercontent/);
-    expect(links('git@git.corp.example:team/app.git')['Clone (HTTPS)']).toBe('https://git.corp.example/team/app.git');
-    expect(parseGithubUrl('https://github.example.com/api/v3/repos/team/app/pulls')).toMatchObject({ host: 'github.example.com', owner: 'team', repo: 'app', kind: 'API address', extra: 'pulls' });
-    expect(githubApiBase('acme.ghe.com')).toBe('https://api.acme.ghe.com');
-    expect(parseGithubUrl('https://api.acme.ghe.com/repos/team/app')).toMatchObject({ host: 'acme.ghe.com', owner: 'team', repo: 'app' });
-  });
-  it('shows them in the tool and no longer documents the old limit', async () => {
-    const m = modeOf(git, 'github-url-parser');
-    const out = await m.run(ctx({}, { url: 'https://github.example.com/team/app/tree/dev/src' }));
-    const get = (label: string) => out.rows.find((r: any) => r.label === label)?.value;
-    expect(get('Clone (SSH)')).toBe('git@github.example.com:team/app.git');
-    expect(get('Download ZIP')).toBe('https://github.example.com/team/app/archive/dev.zip');
-    expect(JSON.stringify(m.help)).not.toMatch(/always point to github\.com/);
   });
 });
 

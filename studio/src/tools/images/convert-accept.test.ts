@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import tool from './convert';
 
+// JPG to PNG and the other pairs are aliases of Any format with the target set.
 const acceptOf = (id: string) => {
-  const m = tool.modes!.find((x) => x.id === id)!;
+  const target = tool.aliases?.find((a) => a.id === id)?.mode ?? id;
+  const m = tool.modes!.find((x) => x.id === target)!;
   const input = m.inputs![0] as { accept?: string };
   return (input.accept ?? '').split(',');
 };
@@ -12,6 +14,6 @@ describe('image converter accepted types', () => {
     for (const id of ['image-convert', 'jpg-to-png', 'jpg-to-webp']) {
       expect(acceptOf(id), id).toEqual(expect.arrayContaining(['.heic', '.heif']));
     }
-    expect(acceptOf('jpg-to-png')).toEqual(expect.arrayContaining(['image/jpeg', '.jpg']));
+    expect(acceptOf('jpg-to-png')).toContain('image/*');
   });
 });

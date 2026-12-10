@@ -159,7 +159,7 @@ export default defineTool({
       ],
       run: async (ctx) => (await import('./_moneyRun')).runFreelanceRateCalculator(ctx) },
 
-    { id: 'fuel-cost-calculator', name: 'Fuel cost',
+    { id: 'fuel-cost-calculator', name: 'Fuel cost', mobileOnly: true,
       help: {
         summary: 'Works out how much fuel a trip needs and what it costs, in total and per person. Fuel = distance × consumption; cost = fuel × price. Distance, efficiency and price can each be in metric, US or UK units.',
         steps: [
@@ -187,7 +187,7 @@ export default defineTool({
       ],
       run: async (ctx) => (await import('./_moneyRun')).runFuelCostCalculator(ctx) },
 
-    { id: 'electricity-cost-calculator', name: 'Electricity cost',
+    { id: 'electricity-cost-calculator', name: 'Electricity cost', mobileOnly: true,
       help: {
         summary: 'Estimates what an appliance costs to run. Energy in kWh (kilowatt hours, the unit on an electricity bill) = power in watts × hours of use ÷ 1000; cost = energy × price per kWh.',
         example: { input: 'Power 1500 W, 3 hours a day, 7 days a week, price 0.30 per kWh', output: 'Cost per month 41.09\nCost per year 493.09' },

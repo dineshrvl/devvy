@@ -209,7 +209,8 @@ describe('signed company policy', () => {
 describe('enforcement', () => {
   it('hides turned-off tools from lists and search, but still finds them to say why', () => {
     installAccess();
-    const total = allTools().length;
+    // Settings pages kept for old links and mobile-only screens are never listed on the desktop.
+    const total = allTools().filter((t) => !t.unlisted && !t.mobileOnly).length;
     expect(listedTools()).toHaveLength(total);
     saveRoles([support]);
     expect(isListed(getTool('json-tools')!)).toBe(false);

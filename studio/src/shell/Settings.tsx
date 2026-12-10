@@ -31,6 +31,9 @@ const StayInTouch = lazy(() => import('./StayInTouch'));
 const ToolCatalogsSection = lazy(() => import('~/usertools/pkg/CatalogSection'));
 // Where tools run: this computer or the company server (platform/companyServer.ts).
 const CompanyServerSection = lazy(() => import('./CompanyServer'));
+// Two screens that are settings rather than tools. Their old ids (devvy-connections, pdf-ocr-languages) still open them as tabs.
+const ServiceConnections = lazy(() => import('~/tools/devvy/_views/Connections'));
+const OcrLanguages = lazy(() => import('~/tools/pdf/_OcrLanguagesView'));
 
 const KEYS: [string, string[]][] = [
   ['Search tools', ['⌘', 'K']], ['Run the current tool', ['⌘', '↵']], ['Fullscreen', ['⌘', '⇧', 'F']],
@@ -38,17 +41,17 @@ const KEYS: [string, string[]][] = [
 ];
 
 /** A page of Settings in a dialog of its own, over the Settings dialog (My tools, Tool access). */
-export function SettingsPage({ title, open, onOpenChange, children }: { title: string; open: boolean; onOpenChange: (v: boolean) => void; children: React.ReactNode }) {
+export function SettingsPage({ title, open, onOpenChange, children, wide }: { title: string; open: boolean; onOpenChange: (v: boolean) => void; children: React.ReactNode; wide?: boolean }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[72] bg-black/40 animate-in fade-in-0" />
-        <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[73] w-[min(680px,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+        <Dialog.Content aria-describedby={undefined} className={cn('fixed left-1/2 top-1/2 z-[73] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95', wide ? 'w-[min(1100px,96vw)]' : 'w-[min(680px,94vw)]')}>
           <div className="flex h-11 items-center justify-between border-b border-line pl-4 pr-2">
             <Dialog.Title className="text-[13px] font-semibold">{title}</Dialog.Title>
             <Dialog.Close asChild><IconButton label="Close" icon="X" /></Dialog.Close>
           </div>
-          <div className="max-h-[75vh] overflow-auto p-4 scroll-thin">{children}</div>
+          <div className={wide ? 'h-[75vh] overflow-hidden' : 'max-h-[75vh] overflow-auto p-4 scroll-thin'}>{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -87,7 +90,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
   const single = isSingleToolView();
   const [licences, setLicences] = useState(false);
   const openLicences = onLicences ?? (() => setLicences(true));
-  const [page, setPage] = useState<'tools' | 'access' | null>(null);
+  const [page, setPage] = useState<'tools' | 'access' | 'services' | 'ocr' | null>(null);
   const userTools = useStore((x) => x.userTools.length);
   const role = activeRole(s.access);
   // The backend in use now (the desktop app can move the engine, the web app can pair with one).
@@ -121,6 +124,16 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
       <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
     </Row>}
+    {!single && <Row title="Service connections" hint="Endpoints and credentials for the DevOps, data and AI screens: LLM provider, Git, Kafka, Filebeat, Vector, data sources, execution hosts and S3.">
+      <Button onClick={() => setPage('services')}><Icon name="PlugZap" size={13} />Manage</Button>
+    </Row>}
+    {!single && <Row title="OCR languages" hint="Languages text recognition can read. Download more to the backend.">
+      <Button onClick={() => setPage('ocr')}><Icon name="Languages" size={13} />Manage</Button>
+    </Row>}
+    {!single && <SettingsPage wide title="Service connections" open={page === 'services'} onOpenChange={(v) => setPage(v ? 'services' : null)}>
+      <Suspense fallback={null}><ServiceConnections tabId="settings:devvy-connections" fullscreen={false} /></Suspense></SettingsPage>}
+    {!single && <SettingsPage wide title="OCR languages" open={page === 'ocr'} onOpenChange={(v) => setPage(v ? 'ocr' : null)}>
+      <Suspense fallback={null}><OcrLanguages tabId="settings:pdf-ocr-languages" fullscreen={false} /></Suspense></SettingsPage>}
     {!single && shows('toolBuilder') && <Row title="My tools" hint={`${userTools ? `${userTools} tool${userTools === 1 ? '' : 's'} of your own` : 'Scripts, your own HTTP services and web apps'}, stored on this device.`}>
       <Button onClick={() => setPage('tools')}><Icon name="Hammer" size={13} />Manage</Button>
     </Row>}

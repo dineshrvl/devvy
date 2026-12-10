@@ -33,6 +33,8 @@ vi.mock('axios', () => {
 });
 
 const screens = [...office, ...api, ...devops, ...data, ...others];
+// Each view: a screen's own, or each mode of a screen whose modes are views (JSON Path, Data Generator).
+const views = screens.flatMap((s) => s.view ? [[s.id, s.view] as const] : (s.modes ?? []).filter((m) => m.view).map((m) => [m.id, m.view!] as const));
 
 class Catch extends Component<{ children: ReactNode; onError: (e: Error) => void }, { failed: boolean }> {
   state = { failed: false };
@@ -64,8 +66,8 @@ afterEach(async () => {
 });
 
 describe('devvy v1 screens mount', () => {
-  it.each(screens.map((s) => [s.id, s] as const))('%s', async (id, screen) => {
-    const View = (await screen.view!()).default as ComponentType<ToolViewProps>;
+  it.each(views)('%s', async (id, view) => {
+    const View = (await view()).default as ComponentType<ToolViewProps>;
     const errors: Error[] = [];
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     host = document.createElement('div');

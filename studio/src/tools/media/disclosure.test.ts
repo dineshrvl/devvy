@@ -17,7 +17,8 @@ it('says so on every device mode that uploads when the backend is running', () =
   ].sort());
   // These only work on this device: they never call the backend.
   const plain = tools.flatMap((t) => (t.modes ?? []).filter((m) => m.runsOn !== 'backend' && !m.usesBackendWhenAvailable).map((m) => m.id)).sort();
-  expect(plain).toEqual(['audio-spectrogram', 'audio-waveform', 'subtitle-converter', 'subtitle-shift']);
+  // Tone and noise is a screen that plays sound live in the browser.
+  expect(plain).toEqual(['audio-spectrogram', 'audio-waveform', 'subtitle-converter', 'subtitle-shift', 'tone-and-noise']);
 });
 
 it('every device mode with a Save as option is flagged, because Save as can upload', () => {
@@ -47,5 +48,5 @@ it('flags the custom screens that convert through the backend', () => {
   // Only speech to text needs the engine outright: whisper.cpp runs there, and there is no device version.
   expect(tools.filter((t) => t.needsBackend).map((t) => t.id).sort()).toEqual(['auto-captions', 'auto-clips']);
   // The modes that still have no device version say so by running on the backend.
-  expect(by('video-tools').modes!.filter((m) => m.runsOn === 'backend').map((m) => m.id)).toEqual(['gif-maker-media', 'video-frames', 'video-thumbnails', 'video-inspector']);
+  expect(by('video-tools').modes!.filter((m) => m.runsOn === 'backend').map((m) => m.id)).toEqual(['video-frames', 'video-thumbnails', 'video-inspector']);
 });

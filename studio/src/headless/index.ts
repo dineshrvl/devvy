@@ -136,7 +136,7 @@ export async function run(req: RunRequest): Promise<RunReply> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), req.timeoutMs ?? 30_000);
   try {
-    const r = await runMode(mode, { input: { [first.id]: req.text }, opt: { ...withDefaults(mode), ...(req.opt ?? {}) }, files: {} }, [], api, ctl.signal);
+    const r = await runMode(mode, { input: { [first.id]: req.text }, opt: { ...withDefaults(mode), ...found.opt, ...(found.rename ? found.rename(req.opt ?? {}) : req.opt ?? {}) }, files: {} }, [], api, ctl.signal);
     if (r.error) return { ok: false, error: r.error };
     if (!r.output) return { ok: false, idle: true, error: r.idle || 'Nothing to do with this input.' };
     return { ok: true, output: await toPlain(r.output), ms: r.ms };

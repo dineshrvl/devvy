@@ -1,9 +1,9 @@
 import { defineTool, Idle, type KvRow, type Output } from '~/core/types';
 import { kv, need, sig } from './_util';
-import { EXACT_FACTORIAL_MAX, factorialJob, parseBigExpr, primeJob, type FactorialResult, type PrimeResult } from './_numberJobs';
+import { parseBigExpr, primeJob, type PrimeResult } from './_numberJobs';
 import { runNumberJob } from './_numberRun';
 import {
-  absBig, amountToWords, CURRENCIES, factorialEstimate, fracDecimal, fracOp, fracText, fromRoman, gcdBig, lcmBig, mixedText,
+  absBig, amountToWords, CURRENCIES, fracDecimal, fracOp, fracText, fromRoman, gcdBig, lcmBig, mixedText,
   numberToWords, parseBig, parseFraction, splitDecimal, toOrdinalWords, toRoman, type WordSystem,
 } from './_number';
 
@@ -88,20 +88,9 @@ export function primeOutput(r: PrimeResult): Output {
     { title: 'Factors', output: { kind: 'code', value: [...r.factors.map(([p, e]) => (e > 1 ? `${p} ^ ${e}` : p)), ...r.unfactored.map((c) => `${c}  (composite, not split)`)].join('\n') || r.n } }] } : out;
 }
 
-function factorialOutput(n: number, r: FactorialResult): Output {
-  const s = r.digits;
-  const grouped = s.length <= 60 ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : `${s[0]}.${s.slice(1, 12)}e+${s.length - 1}`;
-  const summary = kv([{ label: `${n}!`, value: grouped, hint: s.length > 60 ? 'Rounded. Open "All digits" for the exact value.' : undefined }, { label: 'Digits', value: s.length.toLocaleString('en-US') },
-    { label: 'Trailing zeros', value: r.zeros.toLocaleString('en-US') }, { label: 'Scientific form', value: s.length <= 11 ? s : `${s[0]}.${s.slice(1, 10)}e+${s.length - 1}` }, { label: 'Sum of digits', value: r.digitSum.toLocaleString('en-US') },
-    ...(r.ms >= 100 ? [{ label: 'Time taken', value: `${(r.ms / 1000).toFixed(1)} s` }] : [])]);
-  // Very long results are offered as a file: an editor with millions of digits on one line would stall the page.
-  const all: Output = s.length > 200_000 ? { kind: 'files', files: [{ blob: new Blob([s], { type: 'text/plain' }), filename: `${n}-factorial.txt` }] } : { kind: 'code', value: s, filename: `${n}-factorial.txt` };
-  return { kind: 'multi', parts: [{ title: 'Summary', output: summary }, { title: 'All digits', output: all }] };
-}
-
 export default defineTool({
   id: 'maths-tools', name: 'Maths', category: 'utilities', icon: 'Sigma',
-  description: 'Whole-number tools, powers and logs, equations, fractions, Roman numerals and numbers in words.',
+  description: 'GCD and LCM, prime checks, quadratic equations, fractions, Roman numerals and numbers in words. For powers, roots, logarithms, factorials and remainders, use the Scientific Calculator.',
   keywords: ['math', 'number', 'arithmetic', 'algebra'],
   modes: [
     { id: 'gcd-lcm', name: 'GCD and LCM',
@@ -157,110 +146,9 @@ export default defineTool({
         return runNumberJob<PrimeResult>({ op: 'prime', n: n.toString(), budgetMs: budget }, signal).then(primeOutput);
       } },
 
-    { id: 'factorial-calculator', name: 'Factorial',
-      help: {
-        summary: 'Works out n! (n factorial), the product of every whole number from 1 to n, for example 5! = 1 × 2 × 3 × 4 × 5 = 120. Factorials count the ways to arrange n things in order.',
-        example: { input: 'n = 25', output: '25! = 15,511,210,043,330,985,984,000,000\nDigits 26\nTrailing zeros 6' },
-        notes: [
-          'Every digit is given for n up to 1,000,000. Large values take a while and run in the background; press Stop to cancel.',
-          'When the result has more than 60 digits the Summary shows it rounded. Open "All digits" for the exact value; above 200,000 digits it is offered as a text file.',
-          'Above 1,000,000 you get an estimate (leading digits and the power of ten), the number of digits and the exact count of trailing zeros.',
-          'n must be a whole number that is zero or more. 0! is 1.',
-        ],
-      },
-      description: 'Exact n! with every digit for n up to one million, worked out in the background for large n, and digit count, leading digits and trailing zeros for any larger n.', keywords: ['n!', 'permutations', 'stirling', 'big factorial'],
-      options: [{ id: 'n', label: 'n', kind: 'number', default: 25, min: 0, step: 1 }],
-      run: ({ opt, signal }) => {
-        const n = need(opt, 'n', 'n');
-        if (!Number.isInteger(n) || n < 0) throw new Error('n must be a whole number that is zero or more.');
-        if (n > Number.MAX_SAFE_INTEGER) throw new Error('n is too large to be held exactly. Enter a whole number below 9,007,199,254,740,992.');
-        if (n > EXACT_FACTORIAL_MAX) {
-          const e = factorialEstimate(n);
-          return kv([{ label: `${n.toLocaleString('en-US')}!`, value: `≈ ${e.mantissa} × 10^${e.exponent.toLocaleString('en-US')}`, hint: `An estimate from Stirling's series. Every digit is given for n up to ${EXACT_FACTORIAL_MAX.toLocaleString('en-US')}; beyond that the number has too many digits to hold.` },
-            { label: 'Digits', value: e.digits.toLocaleString('en-US'), hint: n > 1e12 ? 'May be off by a few in the last places at this size' : undefined }, { label: 'Trailing zeros', value: e.zeros.toLocaleString('en-US'), hint: 'Exact' }]);
-        }
-        if (n <= 3000) return factorialOutput(n, factorialJob(n));
-        return runNumberJob<FactorialResult>({ op: 'factorial', n }, signal).then((r) => factorialOutput(n, r));
-      } },
 
-    { id: 'exponent-calculator', name: 'Powers and roots',
-      help: {
-        summary: 'Raises a number to a power and, from the same two inputs, takes the root of that degree. With base 2 and exponent 10 it gives 2 to the power 10 and the 10th root of 2. The square root and cube root of the base are always shown too.',
-        example: { input: 'Base 2, exponent 10', output: '2 to the power 10: 1,024\nRoot of degree 10 of 2: 1.07177346254' },
-        notes: [
-          'Decimal and negative exponents work: 0.5 is a square root and −1 is one divided by the base.',
-          'A negative base with a fractional exponent has no real answer and shows "Not a real number". Odd roots of negative numbers do work, for example the cube root of −8 is −2.',
-          'Results carry about 15 significant digits. When base and exponent are whole numbers and the result is longer than that, the exact value is added on its own row.',
-          'Results beyond about 1.8 × 10^308, the largest number the calculator can hold, read "Too large to display". Zero raised to a negative power is a division by zero and reads "Not defined".',
-        ],
-      },
-      description: 'Raise a number to a power and take its nth root.', keywords: ['power', 'exponent', 'square root', 'cube root', 'nth root'],
-      options: [{ id: 'base', label: 'Base', kind: 'number', default: 2 }, { id: 'exp', label: 'Exponent / root degree', kind: 'number', default: 10, help: 'Used twice: as the power to raise the base to, and as the degree of the root (2 for a square root, 3 for a cube root).' }],
-      run: ({ opt }) => {
-        const b = need(opt, 'base', 'the base'), e = need(opt, 'exp', 'the exponent');
-        const p = Math.pow(b, e);
-        const real = (v: number) => (b === 0 && !isFinite(v) && !isNaN(v) ? 'Not defined (division by zero)' : finiteText(v, 15));
-        let exact: string | undefined;
-        if (Number.isInteger(b) && Number.isInteger(e) && e >= 0 && Math.abs(b) <= Number.MAX_SAFE_INTEGER && e * Math.log10(Math.abs(b) || 1) < 5000) {
-          const v = BigInt(b) ** BigInt(e);
-          if (v.toString().length > 15) exact = v.toString();
-        }
-        const oddRoot = Number.isInteger(e) && Math.abs(e) % 2 === 1;
-        const root = e === 0 ? NaN : b < 0 && oddRoot ? -Math.pow(-b, 1 / e) : Math.pow(b, 1 / e);
-        return kv([{ label: `${sig(b)} to the power ${sig(e)}`, value: real(p) }, ...(exact ? [{ label: 'Exact value', value: exact }] : []),
-          { label: 'Scientific form', value: isFinite(p) ? p.toExponential(10).replace(/\.?0+e/, 'e') : real(p) },
-          { label: `Root of degree ${sig(e)} of ${sig(b)}`, value: e === 0 ? 'Not defined for degree 0' : real(root) },
-          { label: 'Square root of the base', value: real(Math.sqrt(b)) }, { label: 'Cube root of the base', value: real(Math.cbrt(b)) },
-          { label: 'Reciprocal of the power', value: p === 0 ? 'Not defined' : real(1 / p) }]);
-      } },
 
-    { id: 'logarithm-calculator', name: 'Logarithm',
-      help: {
-        summary: 'Finds the logarithm of a number: the power the base must be raised to in order to give that number. Log base 10 of 1000 is 3 because 10³ = 1000. For any base, log = ln(number) ÷ ln(base).',
-        example: { input: 'Number 10, base 10', output: 'Log base 10 of 10: 1\nNatural log (ln): 2.30258509299\nLog base 2: 3.32192809489\n10 to the power 10: 10,000,000,000' },
-        notes: [
-          'The number must be greater than zero. The base must be greater than zero and not 1.',
-          'ln is the logarithm in base e (about 2.71828).',
-          'The last row is the reverse operation (the antilog), the base raised to the power of your number: 10 to the power 3 is 1,000. It grows very quickly, and reads "Too large to display" once the result passes about 1.8 × 10^308, the largest number the calculator can hold. That happens for 10 to the power 309.',
-        ],
-      },
-      description: 'Logarithm of a number in any base, alongside the common bases.', keywords: ['log', 'ln', 'natural log', 'log10', 'log2'],
-      options: [{ id: 'x', label: 'Number', kind: 'number', default: 10 },
-        { id: 'base', label: 'Base', kind: 'select', default: '10', choices: [{ value: '10', label: '10' }, { value: 'e', label: 'e' }, { value: '2', label: '2' }, { value: 'custom', label: 'Other' }] },
-        { id: 'custom', label: 'Other base', kind: 'number', default: 5, showIf: (o) => o.base === 'custom' }],
-      run: ({ opt }) => {
-        const x = need(opt, 'x', 'the number');
-        if (x <= 0) throw new Error('A logarithm needs a number greater than zero.');
-        const base = opt.base === 'e' ? Math.E : opt.base === 'custom' ? need(opt, 'custom', 'the base') : Number(opt.base);
-        if (base <= 0 || base === 1) throw new Error('The base must be greater than zero and not equal to 1.');
-        const clean = (v: number) => sig(Number(v.toPrecision(13)), 12);
-        return kv([{ label: `Log base ${opt.base === 'e' ? 'e' : sig(base)} of ${sig(x)}`, value: clean(Math.log(x) / Math.log(base)) },
-          { label: 'Natural log (ln)', value: clean(Math.log(x)) }, { label: 'Log base 10', value: clean(Math.log10(x)) }, { label: 'Log base 2', value: clean(Math.log2(x)) },
-          { label: `${opt.base === 'e' ? 'e' : sig(base)} to the power ${sig(x)}`, value: finiteText(Math.pow(base, x), 12), hint: 'Inverse (antilog)' }]);
-      } },
 
-    { id: 'modulo-calculator', name: 'Modulo',
-      help: {
-        summary: 'Gives the remainder after dividing one number by another, the operation written "mod" or %. For positive numbers there is one answer; for negative numbers programming languages disagree, so all three conventions are shown.',
-        example: { input: 'Dividend -17, divisor 5', output: '-17 mod 5: 3 (floored, as in Python)\nRemainder (truncated): -2 (as in C, Java, JavaScript)\nEuclidean remainder: 3' },
-        notes: [
-          'Floored: the result takes the sign of the divisor. Truncated: it takes the sign of the dividend. Euclidean: it is never negative.',
-          'The Check row confirms the answer: quotient × divisor + remainder = dividend.',
-          'The divisor cannot be zero. Decimals are accepted. Whole numbers beyond about 9 quadrillion lose exactness.',
-        ],
-      },
-      description: 'Remainder and quotient under the three common conventions, which differ for negative numbers.', keywords: ['remainder', 'mod', 'quotient', 'division'],
-      options: [{ id: 'a', label: 'Dividend (a)', kind: 'number', default: -17 }, { id: 'b', label: 'Divisor (n)', kind: 'number', default: 5 }],
-      run: ({ opt }) => {
-        const a = need(opt, 'a', 'the dividend'), b = need(opt, 'b', 'the divisor');
-        const d = divisions(a, b);
-        return kv([{ label: `${sig(a)} mod ${sig(b)}`, value: sig(d.floored.r), hint: 'Floored: the result takes the sign of the divisor (Python, Ruby, maths texts)' },
-          { label: 'Remainder (truncated)', value: sig(d.truncated.r), hint: 'Takes the sign of the dividend: the % operator in C, Java, JavaScript' },
-          { label: 'Euclidean remainder', value: sig(d.euclidean.r), hint: 'Never negative' },
-          { label: 'Quotient (floored)', value: sig(d.floored.q) }, { label: 'Quotient (truncated)', value: sig(d.truncated.q) },
-          { label: 'Exact division', value: sig(a / b, 12) }, { label: 'Divides evenly', value: d.truncated.r === 0 ? 'Yes' : 'No' },
-          { label: 'Check', value: `${sig(d.floored.q)} × ${sig(b)} + ${sig(d.floored.r)} = ${sig(a)}` }]);
-      } },
 
     { id: 'quadratic-solver', name: 'Quadratic equation',
       help: {

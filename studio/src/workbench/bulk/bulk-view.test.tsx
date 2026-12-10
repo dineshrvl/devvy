@@ -43,7 +43,7 @@ describe('the Bulk screen', () => {
     expect(tabBtn).toBeTruthy();
     act(() => tabBtn.click());
     const tab = useStore.getState().tabs[0];
-    expect(tab.values[bulkKey('camel-case')].opt.on).toBe(true);
+    expect(tab.values[bulkKey(useStore.getState().tabs[0].modeId!)].opt.on).toBe(true);
     await until(() => !!host.querySelector('#bulk-paste'));
     type(host.querySelector('#bulk-paste') as HTMLTextAreaElement, 'title\nhello world\nbulk mode works\n');
     await until(() => /Run 2 rows/.test(host.textContent ?? ''));
@@ -55,14 +55,15 @@ describe('the Bulk screen', () => {
     expect(button('Sheet CSV')).toBeTruthy();
     expect(button('Excel')).toBeTruthy();
     // The pasted list is saved with the tab, like the tool's options.
-    expect(useStore.getState().tabs[0].values[bulkKey('camel-case')].input.paste).toContain('hello world');
+    expect(useStore.getState().tabs[0].values[bulkKey(useStore.getState().tabs[0].modeId!)].input.paste).toContain('hello world');
   });
 
   it('opens a tool straight in Bulk, on a mode that can run in bulk', async () => {
     openBulk('id-validators');
     const tab = useStore.getState().tabs.find((t) => t.id === useStore.getState().activeTabId)!;
-    expect(tab.modeId).toBe('iban-validator');
-    expect(tab.values[bulkKey('iban-validator')].opt.on).toBe(true);
+    // Card and national ID checks are now the first modes of ID Validator.
+    expect(tab.modeId).toBe('card-number-checker');
+    expect(tab.values[bulkKey('card-number-checker')].opt.on).toBe(true);
     openBulk('gstin-validator');
     const again = useStore.getState().tabs.find((t) => t.id === useStore.getState().activeTabId)!;
     expect(again.modeId).toBe('gstin-validator');

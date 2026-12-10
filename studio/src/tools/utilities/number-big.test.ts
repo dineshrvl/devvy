@@ -3,7 +3,7 @@ import { withDefaults } from '~/core/runner';
 import type { Mode, Output } from '~/core/types';
 import maths from './maths';
 import { factorial, factorialEstimate, factorise, factoriseWithin, isPrime, isqrt, jacobi, strongLucas } from './_number';
-import { EXACT_FACTORIAL_MAX, factorialJob, parseBigExpr, primeJob } from './_numberJobs';
+import { factorialJob, parseBigExpr, primeJob } from './_numberJobs';
 import { runNumberJob } from './_numberRun';
 
 const run = (id: string, opt: Record<string, unknown> = {}, signal = new AbortController().signal) => { const m: Mode = maths.modes!.find((x) => x.id === id)!; return m.run({ input: {}, files: {}, opt: { ...withDefaults(m), ...opt }, api: {} as any, signal }); };
@@ -88,26 +88,14 @@ describe('prime check screen', () => {
   });
 });
 
-describe('factorial screen', () => {
-  it('is exact with no small cap', async () => {
-    const o = await run('factorial-calculator', { n: 25000 });
-    const r = rows(o);
-    expect(r[1]).toMatchObject({ label: 'Digits', value: '99,094' }); expect(r[2].value).toBe('6,249');
-    if (o.kind === 'multi' && o.parts[1].output.kind === 'code') expect(o.parts[1].output.value.slice(0, 12)).toBe(factorial(25000).toString().slice(0, 12)); else throw new Error('expected the digits as code');
-    const big = await run('factorial-calculator', { n: 60000 });
-    expect(big.kind === 'multi' && big.parts[1].output.kind).toBe('files'); // 260,635 digits: offered as a file
-    expect(rows(big)[1].value).toBe('260,635');
-  }, 30000);
-  it('matches the exact value in its estimate, and estimates beyond the exact range', () => {
+describe('factorial helpers', () => {
+  it('matches the exact value in its estimate', () => {
     for (const n of [25, 1000, 20000]) {
       const exact = factorial(n).toString(), e = factorialEstimate(n);
       expect(e.digits).toBe(exact.length); expect(e.mantissa.replace('.', '').slice(0, 8)).toBe(exact.slice(0, 8));
       expect(e.zeros).toBe(exact.length - exact.replace(/0+$/, '').length);
     }
     expect(factorialJob(10)).toMatchObject({ digits: '3628800', zeros: 2, digitSum: 27 });
-    const r = rows(run('factorial-calculator', { n: EXACT_FACTORIAL_MAX * 1000 }) as Output);
-    expect(r[0].value).toMatch(/^≈ \d\.\d+ × 10\^8,565,705,522$/); expect(r[1].value).toBe('8,565,705,523'); expect(r[2].value).toBe('249,999,998');
-    expect(() => run('factorial-calculator', { n: 2.5 })).toThrow(/whole number/); expect(() => run('factorial-calculator', { n: -1 })).toThrow(/whole number/);
   });
 });
 

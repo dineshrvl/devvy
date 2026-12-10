@@ -1,4 +1,5 @@
-import { defineTool, type HelpDoc, type Mode, type OptionSpec, type OptValues } from '~/core/types';
+import { defineTool, type HelpDoc, type OptionSpec, type OptValues } from '~/core/types';
+import { partAliases, partOpt, partOptions, type FoldPart } from '~/tools/_shared/fold';
 import { oneFile } from '~/tools/_shared/files';
 import { makeCanvas } from '~/tools/_shared/image';
 import { editPixels, fileInput, imageOut, quality } from './_canvas';
@@ -6,16 +7,6 @@ import * as px from './_pixels';
 
 type Fn = (d: Uint8ClampedArray, w: number, h: number, opt: OptValues) => Uint8ClampedArray | void;
 
-function filter(id: string, name: string, description: string, options: OptionSpec[], fn: Fn, keywords?: string[]): Mode {
-  return {
-    id, name, description, keywords, inputs: fileInput, options: [...options, quality],
-    run: async (ctx) => {
-      const f = oneFile(ctx);
-      const canvas = await editPixels(f, (d, w, h) => fn(d, w, h, ctx.opt));
-      return imageOut(canvas, f, ctx.opt, `-${id.replace(/-(image|filter|effect|generator)$/, '').replace(/^image-/, '')}`);
-    },
-  };
-}
 const range = (id: string, label: string, min: number, max: number, def: number, unit?: string, step?: number, help?: string): OptionSpec =>
   ({ id, label, kind: 'range', min, max, default: def, unit, step, help });
 
@@ -195,87 +186,153 @@ const HELP: Record<string, HelpDoc> = {
     notes: ['Protanopia and deuteranopia are the two forms of red-green colour blindness and are by far the most common. Tritanopia (blue-yellow) and achromatopsia (no colour at all) are rare.', 'Severity below 100% imitates the milder, more common forms, in which the colours are weakened rather than missing.', 'This is a standard published model (Machado, Oliveira and Fernandes, 2009), not an exact reproduction of any one person\'s vision. Screens and individuals vary.'],
   },
 };
-// Every mode here opens its input through bitmapOf (or a backend encoder), which sends a file the browser cannot
-// decode (TIFF, HEIC) to the backend when it is running. The flag makes the help panel and status bar say so.
-const withHelp = (modes: Mode[]): Mode[] => modes.map((m) => ({ ...m, help: HELP[m.id], usesBackendWhenAvailable: true }));
+type Part = FoldPart & { fn: Fn; oldId: string };
+const part = (oldId: string, key: string, label: string, name: string, options: OptionSpec[], fn: Fn, keywords?: string[]): Part =>
+  ({ key, label, options, fn, oldId, old: { id: oldId, name, keywords } });
+
+/** Colour and tone filters: each was a mode of its own, and its id is now an alias of Filters with it picked. */
+const FILTERS: Part[] = [
+  part('grayscale-image', 'grayscale', 'Grayscale', 'Grayscale', [range('amount', 'Amount', 0, 100, 100, '%')],
+    (d, _w, _h, o) => px.grayscale(d, o.amount / 100), ['black and white', 'greyscale', 'desaturate']),
+  part('sepia-filter', 'sepia', 'Sepia', 'Sepia', [range('amount', 'Amount', 0, 100, 100, '%')], (d, _w, _h, o) => px.sepia(d, o.amount / 100), ['old photo']),
+  part('invert-image', 'invert', 'Invert', 'Invert', [{ id: 'alpha', label: 'Invert transparency too', kind: 'toggle' }],
+    (d, _w, _h, o) => { px.invert(d); if (o.alpha) for (let i = 3; i < d.length; i += 4) d[i] = 255 - d[i]; }, ['negative']),
+  part('blur-image', 'blur', 'Blur', 'Blur', [range('radius', 'Radius', 0, 100, 8, 'px', 0.5, 'How far each pixel is spread. Larger is blurrier. 0 leaves the image unchanged.')], (d, w, h, o) => px.gaussianBlur(d, w, h, o.radius / 2), ['gaussian', 'soften']),
+  part('sharpen-image', 'sharpen', 'Sharpen', 'Sharpen', [
+    { id: 'method', label: 'Method', kind: 'select', default: 'unsharp', choices: [{ value: 'unsharp', label: 'Unsharp mask' }, { value: 'kernel', label: '3x3 kernel' }] },
+    range('amount', 'Amount', 0, 300, 100, '%', undefined, 'How strongly edges are emphasised. Above about 150% halos and noise start to show.'),
+    { ...range('radius', 'Radius', 0.5, 10, 1.5, 'px', 0.5, 'Width of the edges that are sharpened. 1 to 2 px suits most photos; larger values add local contrast instead of fine detail.'), showIf: (o) => o.method === 'unsharp' },
+  ], (d, w, h, o) => (o.method === 'kernel' ? px.convolve3(d, w, h, px.sharpenKernel(o.amount / 100)) : px.unsharp(d, w, h, o.amount / 100, o.radius)), ['crisp', 'unsharp mask']),
+  part('threshold-image', 'threshold', 'Threshold (two colours)', 'Threshold', [
+    { id: 'auto', label: 'Pick the level automatically', kind: 'toggle', help: 'Uses Otsu\'s method.' },
+    { ...range('level', 'Level', 0, 255, 128, undefined, undefined, 'Brightness from 0 (black) to 255 (white). Raise it to turn more of the image dark.'), showIf: (o) => !o.auto },
+    { id: 'dark', label: 'Dark colour', kind: 'color', default: '#000000' }, { id: 'light', label: 'Light colour', kind: 'color', default: '#ffffff' },
+  ], (d, _w, _h, o) => px.threshold(d, o.auto ? px.otsu(d) : o.level, px.hexToRgb(o.dark), px.hexToRgb(o.light)), ['binarize', 'black and white']),
+  part('hue-shift', 'hue', 'Hue shift', 'Hue shift', [range('degrees', 'Hue', -180, 180, 90, '°'), range('saturation', 'Saturation', -100, 100, 0)],
+    (d, _w, _h, o) => { px.hueShift(d, o.degrees); if (o.saturation) px.adjust(d, { saturation: o.saturation }); }, ['hue rotate', 'recolor']),
+  part('gamma-correction', 'gamma', 'Gamma', 'Gamma', [range('gamma', 'Gamma', 0.1, 4, 1.6, '', 0.05, 'Above 1 brightens, below 1 darkens.')], (d, _w, _h, o) => px.gamma(d, o.gamma), ['mid-tones']),
+  part('colorize-image', 'colorize', 'Colorize', 'Colorize', [{ id: 'color', label: 'Colour', kind: 'color', default: '#2f80ed' }, range('strength', 'Strength', 0, 100, 100, '%')],
+    (d, _w, _h, o) => px.colorize(d, px.hexToRgb(o.color), o.strength / 100), ['tint']),
+  part('duotone-generator', 'duotone', 'Duotone', 'Duotone', [
+    { id: 'dark', label: 'Shadows', kind: 'color', default: '#1b0b6e' }, { id: 'light', label: 'Highlights', kind: 'color', default: '#ffd166' },
+    range('contrast', 'Contrast', 0, 100, 20, '%', undefined, 'Pushes mid-tones towards one of the two colours. 0 gives the smoothest blend.'),
+  ], (d, _w, _h, o) => px.duotone(d, px.hexToRgb(o.dark), px.hexToRgb(o.light), o.contrast / 100), ['two colour']),
+  part('image-color-blindness', 'cvd', 'Colour blindness simulator', 'Colour blindness simulator', [
+    { id: 'type', label: 'Type', kind: 'select', default: 'deuteranopia', choices: colorChoices },
+    range('severity', 'Severity', 0, 100, 100, '%', 1, 'Below 100% approximates the milder anomalous forms by blending with normal vision.'),
+  ], (d, _w, _h, o) => px.colorBlind(d, o.type, o.severity / 100), ['color blind', 'accessibility', 'cvd']),
+];
+
+/** Effects with full settings (Effects › More settings): each was a mode of its own. Keys match EFFECTS. */
+const FINE: Part[] = [
+  part('emboss-image', 'emboss', 'Emboss', 'Emboss', [
+    range('strength', 'Strength', 10, 300, 100, '%'),
+    { id: 'direction', label: 'Light from', kind: 'select', default: '0', choices: ['Top left', 'Top', 'Top right', 'Right', 'Bottom right', 'Bottom', 'Bottom left', 'Left'].map((label, i) => ({ value: String(i), label })) },
+    { id: 'gray', label: 'Grey relief', kind: 'toggle', default: true, help: 'Off keeps a trace of the original colours.' },
+  ], (d, w, h, o) => { const out = px.convolve3(d, w, h, px.embossKernel(o.strength / 100, Number(o.direction)), 128); if (o.gray) px.grayscale(out); return out; }, ['relief']),
+  part('edge-detection', 'edges', 'Edges', 'Edge detection', [
+    { id: 'operator', label: 'Operator', kind: 'select', default: 'sobel', help: 'The formula used to find edges. Sobel is a good default. Scharr is more even across directions, Prewitt is slightly softer, and Laplacian gives thin lines and picks up more noise.', choices: [{ value: 'sobel', label: 'Sobel' }, { value: 'prewitt', label: 'Prewitt' }, { value: 'scharr', label: 'Scharr' }, { value: 'laplacian', label: 'Laplacian' }] },
+    range('gain', 'Strength', 10, 500, 100, '%', undefined, 'Brightness of the lines. Raise it to bring out faint edges.'), range('smooth', 'Smooth first', 0, 5, 0, 'px', 0.5, 'A little blur before detection hides noise and texture.'),
+    { id: 'invert', label: 'Dark lines on white', kind: 'toggle' },
+  ], (d, w, h, o) => { px.gaussianBlur(d, w, h, o.smooth); px.edges(d, w, h, o.operator, o.gain / 100, o.invert); }, ['sobel', 'outline']),
+  part('posterize-image', 'posterize', 'Posterize', 'Posterize', [range('levels', 'Levels per channel', 2, 16, 4, undefined, undefined, 'How many shades of red, green and blue are kept. 2 gives at most 8 colours, 4 gives at most 64.')], (d, _w, _h, o) => px.posterize(d, o.levels), ['poster']),
+  part('solarize-image', 'solarize', 'Solarize', 'Solarize', [range('threshold', 'Threshold', 0, 255, 128, undefined, undefined, 'Tones at or above this brightness (0 is black, 255 is white) are inverted. Lower values invert more of the image.')], (d, _w, _h, o) => px.solarize(d, o.threshold)),
+  part('image-pixelate', 'pixelate', 'Pixelate', 'Pixelate', [range('size', 'Block size', 2, 200, 12, 'px')], (d, w, h, o) => px.pixelate(d, w, h, o.size), ['mosaic', 'censor']),
+  part('halftone-generator', 'halftone', 'Halftone', 'Halftone', [
+    range('cell', 'Dot spacing', 3, 60, 10, 'px', undefined, 'Distance between dot centres. Larger spacing gives bigger, coarser dots.'), range('angle', 'Screen angle', 0, 90, 45, '°', undefined, 'Rotation of the grid of dots. 45° is the usual choice in print because the pattern is least noticeable.'),
+    { id: 'shape', label: 'Shape', kind: 'select', default: 'dot', choices: [{ value: 'dot', label: 'Dots' }, { value: 'square', label: 'Squares' }, { value: 'line', label: 'Lines' }] },
+    { id: 'mode', label: 'Ink', kind: 'select', default: 'mono', choices: [{ value: 'mono', label: 'One colour' }, { value: 'color', label: 'Image colours' }] },
+    { id: 'ink', label: 'Ink colour', kind: 'color', default: '#111111', showIf: (o) => o.mode === 'mono' }, { id: 'paper', label: 'Paper colour', kind: 'color', default: '#ffffff' },
+  ], (d, w, h, o) => halftone(d, w, h, o as any), ['dots', 'print', 'newspaper']),
+  part('film-grain', 'grain', 'Film grain', 'Film grain', [
+    range('amount', 'Amount', 0, 100, 25, '%'), { id: 'color', label: 'Coloured grain', kind: 'toggle' },
+    { id: 'seed', label: 'Pattern', kind: 'number', default: 1, min: 1, step: 1, help: 'Change the number for a different grain pattern.' },
+  ], (d, _w, _h, o) => px.grain(d, o.amount, !o.color, Number(o.seed) || 1), ['noise']),
+  part('vignette-effect', 'vignette', 'Vignette', 'Vignette', [
+    range('strength', 'Strength', 0, 100, 60, '%'), range('start', 'Clear centre', 0, 100, 35, '%', undefined, 'How far from the centre the image stays untouched, as a share of the distance to the corners.'), range('softness', 'Softness', 1, 100, 65, '%', undefined, 'Width of the fade from clear to full strength. Low values give a hard-edged oval.'),
+    { id: 'color', label: 'Colour', kind: 'color', default: '#000000' },
+  ], (d, w, h, o) => px.vignette(d, w, h, o.strength / 100, o.start / 100, o.softness / 100, px.hexToRgb(o.color)), ['dark corners']),
+  part('photo-to-sketch', 'sketch', 'Pencil sketch', 'Photo to sketch', [
+    range('detail', 'Line weight', 1, 40, 8, 'px', undefined, 'Low values give thin outlines only. High values add broad shading.'), range('darkness', 'Darkness', 50, 400, 150, '%'), { id: 'color', label: 'Coloured pencil', kind: 'toggle' },
+  ], (d, w, h, o) => px.sketch(d, w, h, o.detail, o.darkness / 100, o.color), ['pencil', 'drawing']),
+];
+const fine = new Map(FINE.map((p) => [p.key, p]));
+const hasFine = (o: OptValues) => fine.has(o.effect);
+
+/** The help of each folded mode, as a note under its name. */
+const partNotes = (parts: Part[]) => parts.flatMap((p) => {
+  const h = HELP[p.oldId];
+  return h ? [`${p.label}: ${h.summary ?? ''}${h.notes?.length ? ` ${h.notes.join(' ')}` : ''}`] : [];
+});
+
+const filtersHelp: HelpDoc = {
+  summary: 'Give a photo a ready-made look such as Vivid, Warm, Noir or Vintage and fine-tune brightness, contrast, saturation and warmth, or apply one colour or tone filter: grayscale, sepia, invert, blur, sharpen, threshold, hue shift, gamma, colorize, duotone or a colour blindness preview.',
+  steps: ['Add an image.', 'Under Filter, keep "Look and adjust" or pick one filter.', 'For a look, lower Look strength to blend it with the original and adjust the four sliders on top. For a filter, set its own options.', 'Download the result.'],
+  notes: [...HELP['image-filters'].notes!, ...partNotes(FILTERS)],
+};
+const effectsHelp: HelpDoc = {
+  summary: 'Stylised effects with one strength slider: pencil sketch, emboss, edges, neon edges, pixelate, posterize, solarize, halftone, film grain, vignette, soft glow and thermal. Turn on More settings for the full controls of an effect, such as the halftone dot shape or the vignette colour.',
+  steps: ['Add an image.', 'Pick an effect and set its strength.', 'For finer control, turn on More settings (sketch, emboss, edges, pixelate, posterize, solarize, halftone, film grain and vignette have it).', 'Download the result.'],
+  notes: ['Pixelate and Halftone scale their block and dot size to the image, so the same strength looks similar on small and large pictures.', 'Film grain with one strength always uses the same pattern; More settings lets you change it.', ...partNotes(FINE)],
+};
+
+const lookOptions: OptionSpec[] = [
+  { id: 'look', label: 'Look', kind: 'select', default: 'vivid', choices: Object.entries(LOOKS).map(([value, l]) => ({ value, label: l.label })) },
+  range('strength', 'Look strength', 0, 100, 100, '%'),
+  range('brightness', 'Brightness', -100, 100, 0), range('contrast', 'Contrast', -100, 100, 0),
+  range('saturation', 'Saturation', -100, 100, 0), range('temperature', 'Warmth', -100, 100, 0),
+];
 
 export default defineTool({
   id: 'image-filter-lab', name: 'Image Filters', category: 'images', icon: 'WandSparkles',
-  description: 'Colour filters, blur, sharpen, edge and stylised effects. Runs on the device and previews as you adjust.',
+  description: 'Looks and colour filters (grayscale, sepia, blur, sharpen, duotone…) and stylised effects (sketch, halftone, pixelate, vignette…). Runs on the device and previews as you adjust.',
   keywords: ['filter', 'effect', 'photo', 'adjust'],
   help: TOOL_HELP,
-  modes: withHelp([
-    filter('image-filters', 'Filters', 'Pick a look, then fine-tune brightness, contrast, saturation and warmth.', [
-      { id: 'look', label: 'Look', kind: 'select', default: 'vivid', choices: Object.entries(LOOKS).map(([value, l]) => ({ value, label: l.label })) },
-      range('strength', 'Look strength', 0, 100, 100, '%'),
-      range('brightness', 'Brightness', -100, 100, 0), range('contrast', 'Contrast', -100, 100, 0),
-      range('saturation', 'Saturation', -100, 100, 0), range('temperature', 'Warmth', -100, 100, 0),
-    ], (d, _w, _h, o) => {
-      applyLook(d, o.look, o.strength / 100);
-      if (o.brightness || o.contrast || o.saturation || o.temperature) px.adjust(d, o);
-    }, ['preset', 'instagram', 'look']),
-    filter('image-effects', 'Effects', 'Stylised effects such as sketch, emboss, halftone and glow with one strength control.', [
-      { id: 'effect', label: 'Effect', kind: 'select', default: 'sketch', choices: Object.entries(EFFECTS).map(([value, e]) => ({ value, label: e.label })) },
-      range('amount', 'Strength', 0, 100, 50, '%'),
-    ], (d, w, h, o) => (EFFECTS[o.effect] ?? EFFECTS.sketch).run(d, w, h, o.amount / 100)),
-    filter('grayscale-image', 'Grayscale', 'Remove colour using perceptual luminance weights.', [range('amount', 'Amount', 0, 100, 100, '%')],
-      (d, _w, _h, o) => px.grayscale(d, o.amount / 100), ['black and white', 'greyscale', 'desaturate']),
-    filter('sepia-filter', 'Sepia', 'Warm brown tone of an aged photograph.', [range('amount', 'Amount', 0, 100, 100, '%')], (d, _w, _h, o) => px.sepia(d, o.amount / 100)),
-    filter('invert-image', 'Invert', 'Swap every colour for its negative.', [{ id: 'alpha', label: 'Invert transparency too', kind: 'toggle' }],
-      (d, _w, _h, o) => { px.invert(d); if (o.alpha) for (let i = 3; i < d.length; i += 4) d[i] = 255 - d[i]; }, ['negative']),
-    filter('blur-image', 'Blur', 'Gaussian blur with a chosen radius.', [range('radius', 'Radius', 0, 100, 8, 'px', 0.5, 'How far each pixel is spread. Larger is blurrier. 0 leaves the image unchanged.')], (d, w, h, o) => px.gaussianBlur(d, w, h, o.radius / 2), ['gaussian', 'soften']),
-    filter('sharpen-image', 'Sharpen', 'Unsharp mask for photos, or a 3x3 sharpening kernel for a crisper, harder result.', [
-      { id: 'method', label: 'Method', kind: 'select', default: 'unsharp', choices: [{ value: 'unsharp', label: 'Unsharp mask' }, { value: 'kernel', label: '3x3 kernel' }] },
-      range('amount', 'Amount', 0, 300, 100, '%', undefined, 'How strongly edges are emphasised. Above about 150% halos and noise start to show.'),
-      { ...range('radius', 'Radius', 0.5, 10, 1.5, 'px', 0.5, 'Width of the edges that are sharpened. 1 to 2 px suits most photos; larger values add local contrast instead of fine detail.'), showIf: (o) => o.method === 'unsharp' },
-    ], (d, w, h, o) => (o.method === 'kernel' ? px.convolve3(d, w, h, px.sharpenKernel(o.amount / 100)) : px.unsharp(d, w, h, o.amount / 100, o.radius))),
-    filter('emboss-image', 'Emboss', 'Raised relief from a directional convolution kernel.', [
-      range('strength', 'Strength', 10, 300, 100, '%'),
-      { id: 'direction', label: 'Light from', kind: 'select', default: '0', choices: ['Top left', 'Top', 'Top right', 'Right', 'Bottom right', 'Bottom', 'Bottom left', 'Left'].map((label, i) => ({ value: String(i), label })) },
-      { id: 'gray', label: 'Grey relief', kind: 'toggle', default: true, help: 'Off keeps a trace of the original colours.' },
-    ], (d, w, h, o) => { const out = px.convolve3(d, w, h, px.embossKernel(o.strength / 100, Number(o.direction)), 128); if (o.gray) px.grayscale(out); return out; }),
-    filter('edge-detection', 'Edge detection', 'Outline edges with a Sobel, Prewitt, Scharr or Laplacian operator.', [
-      { id: 'operator', label: 'Operator', kind: 'select', default: 'sobel', help: 'The formula used to find edges. Sobel is a good default. Scharr is more even across directions, Prewitt is slightly softer, and Laplacian gives thin lines and picks up more noise.', choices: [{ value: 'sobel', label: 'Sobel' }, { value: 'prewitt', label: 'Prewitt' }, { value: 'scharr', label: 'Scharr' }, { value: 'laplacian', label: 'Laplacian' }] },
-      range('gain', 'Strength', 10, 500, 100, '%', undefined, 'Brightness of the lines. Raise it to bring out faint edges.'), range('smooth', 'Smooth first', 0, 5, 0, 'px', 0.5, 'A little blur before detection hides noise and texture.'),
-      { id: 'invert', label: 'Dark lines on white', kind: 'toggle' },
-    ], (d, w, h, o) => { px.gaussianBlur(d, w, h, o.smooth); px.edges(d, w, h, o.operator, o.gain / 100, o.invert); }, ['sobel', 'outline']),
-    filter('posterize-image', 'Posterize', 'Reduce each colour channel to a few levels.', [range('levels', 'Levels per channel', 2, 16, 4, undefined, undefined, 'How many shades of red, green and blue are kept. 2 gives at most 8 colours, 4 gives at most 64.')], (d, _w, _h, o) => px.posterize(d, o.levels)),
-    filter('solarize-image', 'Solarize', 'Invert tones brighter than a threshold.', [range('threshold', 'Threshold', 0, 255, 128, undefined, undefined, 'Tones at or above this brightness (0 is black, 255 is white) are inverted. Lower values invert more of the image.')], (d, _w, _h, o) => px.solarize(d, o.threshold)),
-    filter('threshold-image', 'Threshold', 'Two-colour image: pixels brighter than the level become light, the rest dark.', [
-      { id: 'auto', label: 'Pick the level automatically', kind: 'toggle', help: 'Uses Otsu\'s method.' },
-      { ...range('level', 'Level', 0, 255, 128, undefined, undefined, 'Brightness from 0 (black) to 255 (white). Raise it to turn more of the image dark.'), showIf: (o) => !o.auto },
-      { id: 'dark', label: 'Dark colour', kind: 'color', default: '#000000' }, { id: 'light', label: 'Light colour', kind: 'color', default: '#ffffff' },
-    ], (d, _w, _h, o) => px.threshold(d, o.auto ? px.otsu(d) : o.level, px.hexToRgb(o.dark), px.hexToRgb(o.light)), ['binarize', 'black and white']),
-    filter('image-pixelate', 'Pixelate', 'Turn the image into large square blocks.', [range('size', 'Block size', 2, 200, 12, 'px')], (d, w, h, o) => px.pixelate(d, w, h, o.size), ['mosaic', 'censor']),
-    filter('hue-shift', 'Hue shift', 'Rotate every colour around the colour wheel.', [range('degrees', 'Hue', -180, 180, 90, '°'), range('saturation', 'Saturation', -100, 100, 0)],
-      (d, _w, _h, o) => { px.hueShift(d, o.degrees); if (o.saturation) px.adjust(d, { saturation: o.saturation }); }, ['hue rotate', 'recolor']),
-    filter('gamma-correction', 'Gamma', 'Brighten or darken mid-tones without clipping black or white.', [range('gamma', 'Gamma', 0.1, 4, 1.6, '', 0.05, 'Above 1 brightens, below 1 darkens.')], (d, _w, _h, o) => px.gamma(d, o.gamma)),
-    filter('colorize-image', 'Colorize', 'Tint the image with one colour while keeping light and shade.', [{ id: 'color', label: 'Colour', kind: 'color', default: '#2f80ed' }, range('strength', 'Strength', 0, 100, 100, '%')],
-      (d, _w, _h, o) => px.colorize(d, px.hexToRgb(o.color), o.strength / 100), ['tint']),
-    filter('duotone-generator', 'Duotone', 'Map shadows to one colour and highlights to another.', [
-      { id: 'dark', label: 'Shadows', kind: 'color', default: '#1b0b6e' }, { id: 'light', label: 'Highlights', kind: 'color', default: '#ffd166' },
-      range('contrast', 'Contrast', 0, 100, 20, '%', undefined, 'Pushes mid-tones towards one of the two colours. 0 gives the smoothest blend.'),
-    ], (d, _w, _h, o) => px.duotone(d, px.hexToRgb(o.dark), px.hexToRgb(o.light), o.contrast / 100)),
-    filter('halftone-generator', 'Halftone', 'Print-style pattern of dots whose size follows the darkness of the image.', [
-      range('cell', 'Dot spacing', 3, 60, 10, 'px', undefined, 'Distance between dot centres. Larger spacing gives bigger, coarser dots.'), range('angle', 'Screen angle', 0, 90, 45, '°', undefined, 'Rotation of the grid of dots. 45° is the usual choice in print because the pattern is least noticeable.'),
-      { id: 'shape', label: 'Shape', kind: 'select', default: 'dot', choices: [{ value: 'dot', label: 'Dots' }, { value: 'square', label: 'Squares' }, { value: 'line', label: 'Lines' }] },
-      { id: 'mode', label: 'Ink', kind: 'select', default: 'mono', choices: [{ value: 'mono', label: 'One colour' }, { value: 'color', label: 'Image colours' }] },
-      { id: 'ink', label: 'Ink colour', kind: 'color', default: '#111111', showIf: (o) => o.mode === 'mono' }, { id: 'paper', label: 'Paper colour', kind: 'color', default: '#ffffff' },
-    ], (d, w, h, o) => halftone(d, w, h, o as any), ['dots', 'print', 'newspaper']),
-    filter('film-grain', 'Film grain', 'Add fine random noise like photographic film.', [
-      range('amount', 'Amount', 0, 100, 25, '%'), { id: 'color', label: 'Coloured grain', kind: 'toggle' },
-      { id: 'seed', label: 'Pattern', kind: 'number', default: 1, min: 1, step: 1, help: 'Change the number for a different grain pattern.' },
-    ], (d, _w, _h, o) => px.grain(d, o.amount, !o.color, Number(o.seed) || 1), ['noise']),
-    filter('vignette-effect', 'Vignette', 'Darken or tint the corners to draw the eye to the centre.', [
-      range('strength', 'Strength', 0, 100, 60, '%'), range('start', 'Clear centre', 0, 100, 35, '%', undefined, 'How far from the centre the image stays untouched, as a share of the distance to the corners.'), range('softness', 'Softness', 1, 100, 65, '%', undefined, 'Width of the fade from clear to full strength. Low values give a hard-edged oval.'),
-      { id: 'color', label: 'Colour', kind: 'color', default: '#000000' },
-    ], (d, w, h, o) => px.vignette(d, w, h, o.strength / 100, o.start / 100, o.softness / 100, px.hexToRgb(o.color))),
-    filter('photo-to-sketch', 'Photo to sketch', 'Pencil drawing made by colour-dodging the photo with its blurred negative.', [
-      range('detail', 'Line weight', 1, 40, 8, 'px', undefined, 'Low values give thin outlines only. High values add broad shading.'), range('darkness', 'Darkness', 50, 400, 150, '%'), { id: 'color', label: 'Coloured pencil', kind: 'toggle' },
-    ], (d, w, h, o) => px.sketch(d, w, h, o.detail, o.darkness / 100, o.color), ['pencil', 'drawing']),
-    filter('image-color-blindness', 'Colour blindness simulator', 'Preview the image as seen with a colour vision deficiency. Uses the Machado 2009 matrices in linear RGB.', [
-      { id: 'type', label: 'Type', kind: 'select', default: 'deuteranopia', choices: colorChoices },
-      range('severity', 'Severity', 0, 100, 100, '%', 1, 'Below 100% approximates the milder anomalous forms by blending with normal vision.'),
-    ], (d, _w, _h, o) => px.colorBlind(d, o.type, o.severity / 100), ['color blind', 'accessibility', 'cvd']),
-  ]),
+  aliases: [...partAliases('image-filters', 'filter', FILTERS), ...partAliases('image-effects', 'effect', FINE, { fine: true })],
+  // Both modes open their input through bitmapOf, which sends a file the browser cannot decode (TIFF, HEIC)
+  // to the backend when it is running. usesBackendWhenAvailable makes the help panel and status bar say so.
+  modes: [
+    {
+      id: 'image-filters', name: 'Filters', description: 'Pick a look and fine-tune it, or one colour or tone filter: grayscale, sepia, invert, blur, sharpen, threshold, hue, gamma, colorize, duotone, colour blindness.',
+      keywords: ['preset', 'instagram', 'look', ...FILTERS.flatMap((p) => [p.label.toLowerCase(), ...(p.old?.keywords ?? [])])],
+      usesBackendWhenAvailable: true, help: filtersHelp, inputs: fileInput,
+      options: [
+        { id: 'filter', label: 'Filter', kind: 'select', default: 'look', choices: [{ value: 'look', label: 'Look and adjust' }, ...FILTERS.map((p) => ({ value: p.key, label: p.label }))] },
+        ...lookOptions.map((o): OptionSpec => ({ ...o, showIf: (opt: OptValues) => (opt.filter ?? 'look') === 'look' })),
+        ...partOptions('filter', FILTERS),
+        quality,
+      ],
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        const key = String(ctx.opt.filter ?? 'look');
+        const p = FILTERS.find((x) => x.key === key);
+        const canvas = await editPixels(f, (d, w, h) => {
+          if (p) return p.fn(d, w, h, partOpt(ctx.opt, key));
+          const o = ctx.opt;
+          applyLook(d, o.look, o.strength / 100);
+          if (o.brightness || o.contrast || o.saturation || o.temperature) px.adjust(d, o);
+        });
+        return imageOut(canvas, f, ctx.opt, `-${p ? key : 'filters'}`);
+      },
+    },
+    {
+      id: 'image-effects', name: 'Effects', description: 'Stylised effects such as sketch, emboss, halftone and glow with one strength control, or More settings for the full controls.',
+      keywords: ['stylise', 'neon', 'glow', 'thermal', ...FINE.flatMap((p) => [p.label.toLowerCase(), p.old!.name.toLowerCase(), ...(p.old?.keywords ?? [])])],
+      usesBackendWhenAvailable: true, help: effectsHelp, inputs: fileInput,
+      options: [
+        { id: 'effect', label: 'Effect', kind: 'select', default: 'sketch', choices: Object.entries(EFFECTS).map(([value, e]) => ({ value, label: e.label })) },
+        { id: 'fine', label: 'More settings', kind: 'toggle', showIf: hasFine, help: 'The full controls of this effect instead of one strength slider.' },
+        { ...range('amount', 'Strength', 0, 100, 50, '%'), showIf: (o) => !(o.fine && hasFine(o)) },
+        ...partOptions('effect', FINE, (o, key) => !!o.fine && o.effect === key),
+        quality,
+      ],
+      run: async (ctx) => {
+        const f = oneFile(ctx);
+        const key = String(ctx.opt.effect ?? 'sketch');
+        const p = ctx.opt.fine ? fine.get(key) : undefined;
+        const canvas = await editPixels(f, (d, w, h) => (p ? p.fn(d, w, h, partOpt(ctx.opt, key)) : (EFFECTS[key] ?? EFFECTS.sketch).run(d, w, h, ctx.opt.amount / 100)));
+        return imageOut(canvas, f, ctx.opt, `-${key}`);
+      },
+    },
+  ],
 });

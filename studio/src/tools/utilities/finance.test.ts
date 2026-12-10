@@ -10,8 +10,11 @@ import { meetingSlots, meetingWindows, resolveZone } from './_dates';
 import { formatNumber, lineChartSvg, niceStep, scaleWords } from './_format';
 
 const defaults = (m: Mode) => Object.fromEntries((m.options ?? []).filter((o) => 'default' in o && o.default !== undefined).map((o) => [o.id, (o as any).default]));
-const mode = (tool: Tool, id: string) => tool.modes!.find((m) => m.id === id)!;
-const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}) => mode(tool, id).run({ input: {}, files: {}, opt: { ...defaults(mode(tool, id)), ...opt }, api: {} as any, signal: new AbortController().signal }) as Output;
+// An id may be a mode, or an alias of a mode that opens it with some options set (EMI and mortgage open the loan calculator).
+const alias = (tool: Tool, id: string) => (tool.aliases ?? []).find((a) => a.id === id && a.mode);
+const mode = (tool: Tool, id: string) => tool.modes!.find((m) => m.id === id) ?? tool.modes!.find((m) => m.id === alias(tool, id)?.mode)!;
+const preset = (tool: Tool, id: string) => ({ ...defaults(mode(tool, id)), ...(alias(tool, id)?.opt ?? {}) });
+const run = (tool: Tool, id: string, opt: Record<string, unknown> = {}) => mode(tool, id).run({ input: {}, files: {}, opt: { ...preset(tool, id), ...opt }, api: {} as any, signal: new AbortController().signal }) as Output;
 const parts = (o: Output) => (o.kind === 'multi' ? o.parts : [{ title: '', output: o }]);
 const kvRows = (o: Output) => { const k = parts(o)[0].output; if (k.kind !== 'kv') throw new Error('not kv'); return k.rows; };
 const row = (o: Output, label: string | RegExp) => kvRows(o).find((r) => (typeof label === 'string' ? r.label === label : label.test(r.label)))!;
@@ -346,7 +349,7 @@ describe('interactive charts', () => {
   });
   it('the loan, mortgage, investment and savings calculators return their chart through it', async () => {
     for (const id of ['loan-calculator', 'mortgage-calculator', 'compound-interest', 'sip-calculator', 'savings-goal']) {
-      const pending = mode(finance, id).run({ input: {}, files: {}, opt: defaults(mode(finance, id)), api: {} as any, signal: new AbortController().signal });
+      const pending = mode(finance, id).run({ input: {}, files: {}, opt: preset(finance, id), api: {} as any, signal: new AbortController().signal });
       expect(pending, id).toBeInstanceOf(Promise);
       const chart = parts(await pending).find((p) => p.title === 'Chart')!.output as any;
       expect(chart.html, id).toContain('<svg');

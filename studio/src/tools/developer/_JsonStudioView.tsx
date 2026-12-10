@@ -423,6 +423,10 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
               <IconButton label="Redo" icon="Redo2" disabled={!snap.canRedo} onClick={() => ask<Snap>('redo', [], (s) => applySnap(s, true))} />
               <IconButton label="Expand all" icon="ChevronsUpDown" disabled={!has} onClick={() => { setSelected(0); ask<Snap>('expandAll', [0], (s) => applySnap(s)); }} />
               <IconButton label="Collapse all" icon="ChevronsDownUp" disabled={!has} onClick={() => { setSelected(0); ask<Snap>('collapseAll', [], (s) => applySnap(s)); }} />
+              <select aria-label="Expand to level" title="Expand to level" disabled={!has} value="" className="h-6 rounded border border-line bg-panel px-1 text-[11px] text-fg-muted"
+                onChange={(e) => { const n = Number(e.target.value); if (n) { setSelected(0); ask<Snap>('expandToLevel', [n], (s) => applySnap(s)); } }}>
+                <option value="">Level</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>Expand to level {n}</option>)}
+              </select>
             </> : tab === 'table' ? <>
               {tsort && tinfo?.sortable && <Button variant="ghost" onClick={() => ask<Snap>('tableApplySort', [], (s) => applySnap(s, true))}>Apply sort to document</Button>}
               <IconButton label="Download table as CSV" icon="Download" disabled={!tinfo?.ok} onClick={() => client.current!.call<Blob>('tableCsv').then((b) => download(b, 'table.csv'), (e) => setNotice(e.message))} />

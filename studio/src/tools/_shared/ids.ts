@@ -1,6 +1,6 @@
 /**
  * Payment cards, IBANs and national ID numbers: how to recognise them, check them and mask them.
- * Shared by the ID and Card Checker, the text redactor and the column anonymiser. Everything runs
+ * Shared by the ID Validator, the text redactor and the column anonymiser. Everything runs
  * on the device.
  *
  * Only formats with a public description are here. Where the issuer publishes a check digit (or

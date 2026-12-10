@@ -1,4 +1,5 @@
-import { defineTool } from '~/core/types';
+import { withMerged } from '~/tools/_shared/fold';
+import { defineTool, type Mode } from '~/core/types';
 import { fixed, fmt, num } from '~/tools/_shared/files';
 
 /** Throws a plain-language error unless `n` is above zero. */
@@ -49,11 +50,7 @@ export function revenueProjection(start: number, growthPct: number, months: numb
   return { now: start, final: series[series.length - 1], cumulative, series, annualRunRate: series[series.length - 1] * 12 };
 }
 
-export default defineTool({
-  id: 'business-calculators', name: 'Business Calculators', category: 'business', icon: 'Calculator',
-  description: 'Profit margin, markup, break-even point, sales commission and revenue growth.',
-  keywords: ['profit', 'pricing', 'finance'],
-  modes: [
+const ALL_MODES: Mode[] = [
     { id: 'profit-margin', name: 'Profit margin', description: 'Margin, markup and profit from a cost and a selling price.',
       keywords: ['gross margin', 'net margin'],
       help: {
@@ -207,5 +204,14 @@ export default defineTool({
           ...marks.map((m) => ({ label: `Month ${m}`, value: fixed(r.series[m]) })),
         ] };
       } },
-  ],
+];
+
+const MERGED = withMerged(ALL_MODES, {"id": "from", "label": "Work from", "help": "Selling price: enter cost and price to get margin and markup. Markup: enter cost and a markup to get the price."}, [{"id": "profit-margin", "key": "price", "label": "Selling price"}, {"id": "markup-calculator", "key": "markup", "label": "Markup percentage", "preset": {"cost": 40}, "name": "Markup calculator"}], { name: "Margin and markup", description: "Margin, markup and profit from a cost and a selling price, or the selling price from a cost and a markup." });
+
+export default defineTool({
+  id: 'business-calculators', name: 'Business Calculators', category: 'business', icon: 'Calculator',
+  description: 'Profit margin, markup, break-even point, sales commission and revenue growth.',
+  keywords: ['profit', 'pricing', 'finance'],
+  aliases: [...MERGED.aliases],
+  modes: MERGED.modes,
 });

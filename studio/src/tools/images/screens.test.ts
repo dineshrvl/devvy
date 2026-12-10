@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import partition from '../../../catalogue/partition.json';
 import type { Tool } from '~/core/types';
+import { RETIRED_IDS } from '~/core/legacyIds';
 
 // Loads only this folder, so it holds whatever state the other tool folders are in.
 const modules = import.meta.glob<{ default: Tool }>(['./*.ts', '!./*.test.ts', '!./_*'], { eager: true });
@@ -10,7 +11,8 @@ const ids = tools.flatMap((t) => [...(t.modes ?? []).map((m) => m.id), ...(t.ali
 
 it('covers all 78 slugs, each exactly once, and nothing else', () => {
   expect(slugs).toHaveLength(78);
-  expect(slugs.filter((s) => !ids.includes(s))).toEqual([]);
+  // Retired slugs were folded into other screens; they still open them (see legacyIds).
+  expect(slugs.filter((s) => !ids.includes(s) && !RETIRED_IDS.includes(s))).toEqual([]);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   // Aliases of screens added after the catalogue was partitioned.
   expect(ids.filter((id) => !slugs.includes(id))).toEqual(['visa-photo', 'id-photo']);

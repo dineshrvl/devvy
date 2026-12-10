@@ -588,6 +588,22 @@ export const PRESETS = [
     newField('resource', 'enum', { values: 'users:3, orders:2, products' }), newField('path', 'template', { template: '/api/v1/{resource}/{row}' }), newField('status', 'enum', { values: '200:12, 201:2, 301:1, 400:1, 401:1, 404:2, 500:1' }),
     newField('durationMs', 'int', { min: 3, max: 2500 }), newField('userAgent', 'userAgent'),
   ] },
+  { name: 'Companies', fields: () => [
+    newField('id', 'sequence'), newField('name', 'company'), newField('domain', 'domain'), newField('city', 'city'), newField('country', 'country'),
+    newField('employees', 'int', { min: 5, max: 20000 }), newField('founded', 'int', { min: 1950, max: 2024 }),
+  ] },
+  { name: 'Blog posts', fields: () => [
+    newField('id', 'sequence'), newField('title', 'sentence'), newField('slug', 'slug'), newField('author', 'fullName'), newField('body', 'paragraph'),
+    newField('views', 'int', { min: 0, max: 50000 }), newField('published', 'boolean'), newField('publishedAt', 'past', { years: 2 }),
+  ] },
+  { name: 'Addresses', fields: () => [
+    newField('id', 'sequence'), newField('name', 'fullName'), newField('street', 'street'), newField('city', 'city'), newField('state', 'state'),
+    newField('zip', 'zip'), newField('countryCode', 'countryCode'), newField('latitude', 'latitude'), newField('longitude', 'longitude'),
+  ] },
+  { name: 'Transactions', fields: () => [
+    newField('id', 'uuid'), newField('account', 'iban'), newField('amount', 'float', { min: -2000, max: 5000, decimals: 2 }), newField('currency', 'currencyCode'),
+    newField('description', 'words', {}), newField('type', 'transactionType'), newField('bookedAt', 'past', { years: 1 }),
+  ] },
 ];
 
 export const SAMPLE_SCHEMA = JSON.stringify({
