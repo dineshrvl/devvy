@@ -15,6 +15,12 @@
 		max_size 100MB
 	}
 	handle /api/* {
+		# Nobody outside may say who they are: the company server's proxy sign-in reads these only
+		# from Caddy (DEVVY_COMPANY_TRUSTED_PROXIES), and this Caddyfile never sets them. For proxy
+		# sign-in (oauth2-proxy), see docs/guide/company-server.md.
+		request_header -X-Forwarded-User
+		request_header -X-Forwarded-Email
+		request_header -X-Forwarded-Groups
 		reverse_proxy backend:8000
 	}
 	handle {

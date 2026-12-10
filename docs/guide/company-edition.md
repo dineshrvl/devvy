@@ -58,6 +58,7 @@ editors that understand `$schema` complete and check it as you type.
 | `toggles` | Show or hide parts of the app: `toolBuilder`, `ai`, `mcp`, `workflows`, `toolPacks`, `toolAccess`, `collections`, `requestTool`. All on by default, except `requestTool`, which is on only with a `supportUrl`. |
 | `tools` | Settings for the edition's own tools by folder name: `category`, `icon` (a [lucide](https://lucide.dev/icons) name), `keywords`, `network`, `secrets`. |
 | `catalogUrl`, `catalogKey` | The company's tool catalog (its hosted instance) and its public key (`kid:publicKey` from `devvy-tool keygen`). Every app of the edition is subscribed to it with no set-up (section 9). |
+| `companyServer` | The company server's address (https origin), e.g. `https://devvy.example.com`: the apps offer "Where tools run: Company server" and sign-in there with no set-up. See [company-server.md](company-server.md). |
 | `updateUrl`, `updatePubkey` | The desktop app's own update server (a Tauri updater `latest.json`) and the updater's public key (section 9). |
 | `desktop` | `productName`, `identifier` (e.g. `com.yourco.toolbox`), `publisher`, `icons`. |
 | `extension` | `name`, `displayName`, `publisher`, `description`, `icon` (PNG) for the VS Code extension. |
