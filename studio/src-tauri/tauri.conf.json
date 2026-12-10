@@ -48,7 +48,7 @@
       "engine/": "engine/"
     },
     "publisher": "Devvy",
-    "shortDescription": "1,050+ developer and document tools on your computer",
+    "shortDescription": "800+ developer and document tools on your computer",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

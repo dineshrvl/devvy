@@ -1,7 +1,7 @@
 <h1 align="center">Devvy Studio</h1>
 
 <p align="center">
-  <strong>1,050+ developer and document tools in one app: desktop, web and VS Code. Private by default, powerful when you need more.</strong>
+  <strong>800+ developer and document tools in one app: desktop, web and VS Code. Private by default, powerful when you need more.</strong>
 </p>
 
 <p align="center">

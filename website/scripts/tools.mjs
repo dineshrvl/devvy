@@ -45,9 +45,11 @@ try {
   const categories = mod.categories().filter((c) => used.has(c.id)).map((c) => ({ ...c, count: tools.filter((t) => t.category === c.id).length }));
   const data = {
     generated: new Date().toISOString().slice(0, 10),
-    total: tools.length,
+    // Headline count: screens and their modes only. Alternative names (aliases) are search terms, not tools.
+    total: tools.filter((t) => t.kind !== 'alias').length,
+    entries: tools.length,
     screens: new Set(tools.map((t) => t.tool)).size,
-    browser: tools.filter((t) => !t.needsBackend).length,
+    browser: tools.filter((t) => t.kind !== 'alias' && !t.needsBackend).length,
     backend: tools.filter((t) => t.needsBackend && !t.desktopOnly).length,
     desktop: tools.filter((t) => t.needsBackend && t.desktopOnly).length,
     bulk: tools.filter((t) => t.bulk).length,

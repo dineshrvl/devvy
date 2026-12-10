@@ -4,7 +4,7 @@ Welcome. This guide shows you how to install Devvy Studio, find your way around,
 work done with it. It is written for anyone who uses the tools: developers, analysts, students,
 and anyone who just needs to turn one file into another.
 
-Devvy Studio puts 1,050+ everyday tools in one place: JSON, text, encoding, regex, diffs, hashes,
+Devvy Studio puts 800+ everyday tools in one place: JSON, text, encoding, regex, diffs, hashes,
 images, PDFs, spreadsheets, audio and video, an API client, and workflows that chain tools
 together. Most tools run entirely on your own computer and upload nothing; every tool says where
 its input goes (see [Privacy: what runs where](first-steps.md#privacy-what-runs-where)).

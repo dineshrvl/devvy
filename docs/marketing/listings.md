@@ -21,12 +21,12 @@ Open VSX is where Cursor, Windsurf and VSCodium install from, so publish to both
 Kept as it is in `package.json` (154 characters); it already says what the extension does and is
 specific:
 
-> 1,050+ developer and document tools inside the editor: run them on your selection, and open
+> 800+ developer and document tools inside the editor: run them on your selection, and open
 > spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers.
 
 Alternative if the owner wants "free and open source" in search snippets (177 characters):
 
-> 1,050+ developer and document tools in your editor, free and open source: run JSON, Base64, JWT, SQL
+> 800+ developer and document tools in your editor, free and open source: run JSON, Base64, JWT, SQL
 > and 130 more on your selection, and open Excel, PDF, Word and PowerPoint files.
 
 ### Keywords (≤ 30; 25 used, written to `package.json`)
@@ -85,7 +85,7 @@ Other listing fields to check before publishing:
 
 **Short description** (Store limit 1,000; keep it to one paragraph):
 
-> 1,050+ developer and document tools in one workbench: JSON, regex, JWT, cron, diff and hashes, a real
+> 800+ developer and document tools in one workbench: JSON, regex, JWT, cron, diff and hashes, a real
 > Excel-compatible spreadsheet, PDF editing, image and media tools, and an API client. Tabs,
 > favourites and a command palette, like your code editor. Most tools run entirely on your computer
 > and work offline. Free and open source.
@@ -120,7 +120,7 @@ Other listing fields to check before publishing:
 
 **Feature bullets** (Store "Product features", up to 20, ≤ 200 characters each):
 
-1. 1,050+ developer and document tools in one window, with tabs, favourites and a Ctrl+K command palette
+1. 800+ developer and document tools in one window, with tabs, favourites and a Ctrl+K command palette
 2. Most tools run entirely on your computer: nothing is uploaded
 3. Works offline
 4. JSON, YAML, XML, CSV and SQL formatting, validation and conversion
@@ -175,7 +175,7 @@ Homebrew style: no leading article, no app name, no "for macOS", no trailing ful
 
 ### Description (≤ 350 characters; shows on the repo page and in search)
 
-> 1,050+ developer and document tools in one workbench: JSON, regex, JWT, PDFs, spreadsheets, images
+> 800+ developer and document tools in one workbench: JSON, regex, JWT, PDFs, spreadsheets, images
 > and an API client. Runs in your browser, on Windows, macOS and Linux, and in VS Code. Most tools
 > run locally. AGPL.
 
@@ -196,5 +196,5 @@ productivity, toolkit, agpl
 The repo README still says "700+ developer and document tools in one desktop app". Suggested
 replacement, consistent with the site:
 
-> **1,050+ developer and document tools in one workbench: in your browser, on your desktop and in VS
+> **800+ developer and document tools in one workbench: in your browser, on your desktop and in VS
 > Code. Private by default, powerful when you need more.**
