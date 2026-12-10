@@ -1,0 +1,7 @@
+# Gradle and IntelliJ Platform caches and build outputs (the wrapper jar in gradle/wrapper/ is kept)
+.gradle/
+.intellijPlatform/
+.kotlin/
+build/
+out/
+*.iml

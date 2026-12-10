@@ -13,11 +13,16 @@
  * - Running tools for the extension when they need a DOM (see `run` messages).
  *
  * The message protocol is shared with extension/src/protocol.ts; keep the two in step.
+ *
+ * The JetBrains plugin (jetbrains/) hosts the same app with the same messages over another channel
+ * (platform/jetbrains.ts): `kind: 'jetbrains'`.
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { hostedJetbrainsConfig, jetbrainsChannel } from './jetbrains';
 
 export interface HostConfig {
-  kind: 'vscode';
+  /** 'vscode': the VS Code extension's webviews. 'jetbrains': the JetBrains plugin's tool window (JCEF). */
+  kind: 'vscode' | 'jetbrains';
   /**
    * 'panel': the full app. 'document': one file in a custom editor, without the app's chrome.
    * 'tool': one tool in its own editor tab, without the app's chrome (the editor's tabs replace the app's).
@@ -36,6 +41,15 @@ export interface HostConfig {
   seed?: unknown;
   /** The editor, its version and the extension's ("Cursor", "1.2.3", "0.4.0"), for "Report this" (platform/report.ts). */
   editor?: { name: string; version: string; extension?: string };
+  /**
+   * JetBrains: the IDE's light or dark theme when the page loads (later changes come as 'theme'
+   * messages; the IDE has no body classes like VS Code's).
+   */
+  ideTheme?: 'light' | 'dark';
+  /** The host allows no network use (the JetBrains plugin's default): no update checks or online calls. */
+  offline?: boolean;
+  /** JetBrains: the page is a company's hosted app the plugin opened, not the copy bundled in the plugin. */
+  hosted?: boolean;
 }
 
 /** A file the host read for the app. `id` is the host's handle for writing it back. */
@@ -50,7 +64,23 @@ declare global {
   }
 }
 
+/**
+ * A hosted page the JetBrains plugin opened says so in its address (`?devvy-host=jetbrains`): set the
+ * config before anything reads it, as the plugin cannot put it in a page it does not serve.
+ */
+if (typeof window !== 'undefined' && !window.__DEVVY_HOST__ && typeof location !== 'undefined') {
+  const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+  const jb = hostedJetbrainsConfig(location.search, env.VITE_HOSTED === '1' || env.VITE_HOSTED === 'true');
+  if (jb) window.__DEVVY_HOST__ = jb;
+}
+
 export const hostConfig = (): HostConfig | undefined => (typeof window !== 'undefined' ? window.__DEVVY_HOST__ : undefined);
+/** In the JetBrains plugin's tool window. */
+export const inJetBrains = (): boolean => hostConfig()?.kind === 'jetbrains';
+/** The host allows no network use: skip update checks and other online calls. */
+export const hostOffline = (): boolean => hostConfig()?.offline === true;
+/** The editor's name for messages: "VS Code" or "the IDE". */
+export const hostEditorName = (): string => (inJetBrains() ? 'the IDE' : 'VS Code');
 export const inHost = (): boolean => !!hostConfig();
 export const isDocumentView = (): boolean => hostConfig()?.view === 'document';
 /** One tool in its own editor tab (the extension's tool tabs). */
@@ -67,6 +97,7 @@ export const hostInstance = (): string => {
 
 let vscode: VsCodeApi | null = null;
 function channel(): VsCodeApi {
+  if (!vscode && inJetBrains()) vscode = jetbrainsChannel();
   if (!vscode) {
     if (!window.acquireVsCodeApi) throw new Error('Not running in an editor.');
     vscode = window.acquireVsCodeApi();
@@ -198,10 +229,13 @@ function interceptDownloads() {
 
 /** devvy.theme as changed after the page loaded (the extension sends it); else the page's config. */
 let themeSetting: HostConfig['theme'];
+/** JetBrains: the IDE's theme, as last sent. */
+let ideTheme: 'light' | 'dark' | undefined;
 
 export function editorTheme(): 'light' | 'dark' {
   const forced = themeSetting ?? hostConfig()?.theme;
   if (forced === 'light' || forced === 'dark') return forced;
+  if (inJetBrains()) return ideTheme ?? (hostConfig()?.ideTheme === 'light' ? 'light' : 'dark');
   const c = document.body.classList;
   return c.contains('vscode-light') || c.contains('vscode-high-contrast-light') ? 'light' : 'dark';
 }
@@ -247,6 +281,8 @@ export interface HostHandlers {
   tabData?(): unknown;
   /** The editor's saved data file changed (an AI tool changed workflows): read it again. */
   storeChanged?(): void;
+  /** Show the app's tool search; the tool picked there opens with `input` as its text (JetBrains). */
+  pick?(p: { input?: string; query?: string }): void;
 }
 
 let started = false;
@@ -366,6 +402,8 @@ export function startHost(handlers: HostHandlers) {
     switch (msg.type) {
       case 'reply': return;  // listenForReplies
       case 'open': handlers.open(msg as OpenMessage); return;
+      // JetBrains' "Run Tool on Selection…" and "Open Tool…": the app's search, then the picked tool gets the text.
+      case 'pick': handlers.pick?.({ input: typeof msg.input === 'string' ? msg.input : undefined, query: typeof msg.query === 'string' ? msg.query : undefined }); return;
       case 'run': {
         const m = msg as RunMessage;
         handlers.run(m).then(
@@ -377,6 +415,7 @@ export function startHost(handlers: HostHandlers) {
       case 'theme': {
         // devvy.theme changed in the editor's settings: follow it now, without reopening the view.
         if (msg.setting === 'auto' || msg.setting === 'light' || msg.setting === 'dark') { themeSetting = msg.setting; handlers.theme(editorTheme()); return; }
+        if (inJetBrains()) { ideTheme = msg.theme === 'light' ? 'light' : 'dark'; handlers.theme(editorTheme()); return; }
         handlers.theme(msg.theme === 'light' ? 'light' : 'dark');
         return;
       }
@@ -425,6 +464,7 @@ export function startHost(handlers: HostHandlers) {
 
 /** What to do when the local engine (backend) cannot be reached, worded for where the app runs. */
 export function engineDownHint(): string {
+  if (inJetBrains()) return 'The Devvy engine is not running. In the IDE, open Settings > Tools > Devvy Studio to start it, or use Tools > Devvy Studio > Install Engine from File….';
   if (inHost()) return 'The Devvy engine is not running. Open the Command Palette and run "Devvy: Set up the engine" (or "Devvy: Engine status" to see why it stopped).';
   if (typeof window !== 'undefined' && (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__) return 'The Devvy engine is not running. Restart Devvy Studio; if it still does not start, open Settings > Backend.';
   return 'The Devvy backend is not running. Install the free desktop app or the VS Code extension, which start it for you.';

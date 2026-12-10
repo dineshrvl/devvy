@@ -100,6 +100,10 @@ export function Download() {
                   <p className="mt-3 text-xs leading-5 text-fg-subtle">To install: in your editor open the Extensions view, choose the <b>…</b> menu, then <b>Install from VSIX…</b> and pick the file. Or run <code className="text-fg-muted">code --install-extension devvy.vsix</code>. Listings on the VS Code Marketplace and Open VSX are coming soon.</p>
                 </>
               )}
+              <p className="mt-3 border-t border-line pt-3 text-xs leading-5 text-fg-subtle">
+                <span className="font-medium text-fg-muted">JetBrains IDEs (preview):</span> a plugin for IntelliJ IDEA, PyCharm, WebStorm, GoLand and the other JetBrains IDEs, with the tools in a tool tree and editor tabs. It works offline and installs from disk.{' '}
+                <a href={`${SITE.github}/blob/main/docs/guide/jetbrains.md`} className="text-accent hover:underline">How to build and install it</a>
+              </p>
             </div>
             <a href={SITE.appUrl} className="card group flex flex-1 items-center gap-4 p-5 transition-colors hover:border-accent/50">
               <div className="flex-1">

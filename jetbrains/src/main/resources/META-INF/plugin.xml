@@ -1,0 +1,70 @@
+<!--
+  The Devvy Studio plugin (docs/guide/jetbrains.md). id, name, version, vendor, description and
+  since-build come from build.gradle.kts (an edition sets its own); visible "Devvy" wording here is
+  replaced with the edition's name at build time.
+-->
+<idea-plugin>
+  <id>com.thedevvy.studio</id>
+  <name>Devvy Studio</name>
+  <vendor>Devvy</vendor>
+  <depends>com.intellij.modules.platform</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="Devvy Studio" anchor="right" secondary="false" icon="/icons/toolWindow.svg"
+                factoryClass="com.thedevvy.studio.ui.DevvyToolWindowFactory"/>
+    <fileEditorProvider implementation="com.thedevvy.studio.ui.DevvyFileEditorProvider"/>
+    <fileIconProvider implementation="com.thedevvy.studio.ui.DevvyFileIconProvider"/>
+    <searchEverywhereContributor implementation="com.thedevvy.studio.ui.DevvySearchContributor$Factory"/>
+    <statusBarWidgetFactory id="DevvyEngineStatus" implementation="com.thedevvy.studio.ui.EngineStatusWidgetFactory" order="first"/>
+    <applicationConfigurable parentId="tools" id="devvy.studio.settings" displayName="Devvy Studio"
+                             instance="com.thedevvy.studio.settings.DevvyConfigurable"/>
+    <notificationGroup id="Devvy Studio" displayType="BALLOON"/>
+  </extensions>
+
+  <actions>
+    <group id="Devvy.ToolsMenu" text="Devvy Studio" popup="true" icon="/icons/devvy.svg">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <action id="Devvy.OpenStudio" class="com.thedevvy.studio.actions.OpenStudioAction" text="Open Devvy Studio"
+              description="Open the whole Devvy Studio app in an editor tab" icon="/icons/devvy.svg"/>
+      <action id="Devvy.OpenTool" class="com.thedevvy.studio.actions.OpenToolAction" text="Open Tool…"
+              description="Find a Devvy tool and open it in its own tab" icon="AllIcons.Actions.Search">
+        <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt shift T"/>
+        <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt shift T" replace-all="true"/>
+      </action>
+      <action id="Devvy.RunOnSelection" class="com.thedevvy.studio.actions.RunOnSelectionAction" text="Run Tool on Selection…"
+              description="Open a Devvy tool with the selection (or the whole file) as its input">
+        <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt D"/>
+        <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt D" replace-all="true"/>
+      </action>
+      <action id="Devvy.RunLast" class="com.thedevvy.studio.actions.RunLastToolAction" text="Run Last Tool on Selection"
+              description="Open the Devvy tool used last with the selection">
+        <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt shift D"/>
+        <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt shift D" replace-all="true"/>
+      </action>
+      <action id="Devvy.OpenSelectionInStudio" class="com.thedevvy.studio.actions.OpenSelectionInStudioAction" text="Open Selection in Devvy Studio"
+              description="Pick a tool in the app's own search; it opens with the selection"/>
+      <action id="Devvy.OpenWithTool" class="com.thedevvy.studio.actions.OpenWithToolAction" text="Open With Devvy Tool…"
+              description="Open this file in a Devvy viewer or text tool"/>
+      <separator/>
+      <action id="Devvy.InstallEngine" class="com.thedevvy.studio.actions.InstallEngineAction" text="Install Engine from File…"
+              description="Install the Devvy engine from a zip, checked against its sha256"/>
+      <action id="Devvy.EngineStart" class="com.thedevvy.studio.actions.EngineStartAction" text="Start Engine"
+              description="Start the Devvy engine, or use the one already running"/>
+      <action id="Devvy.EngineStop" class="com.thedevvy.studio.actions.EngineStopAction" text="Stop Engine"
+              description="Stop the Devvy engine this IDE started"/>
+    </group>
+
+    <group id="Devvy.EditorPopup">
+      <separator/>
+      <reference ref="Devvy.RunOnSelection"/>
+      <reference ref="Devvy.OpenSelectionInStudio"/>
+      <reference ref="Devvy.OpenWithTool"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </group>
+    <group id="Devvy.FilePopup">
+      <reference ref="Devvy.OpenWithTool"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="EditSource"/>
+      <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+    </group>
+  </actions>
+</idea-plugin>

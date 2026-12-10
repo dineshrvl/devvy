@@ -84,6 +84,7 @@ export function loadEdition(id, dir = editionsDir) {
     : file(ff, 'theme.fontFile', ['.woff2']);
   for (const [i, f] of (config.desktop?.icons ?? []).entries()) file(f, `desktop.icons[${i}]`);
   if (config.extension?.icon) file(config.extension.icon, 'extension.icon', ['.png']);
+  if (config.jetbrains?.icon) file(config.jetbrains.icon, 'jetbrains.icon', ['.svg']);
 
   // A category belongs to at most one group.
   const seen = new Map();

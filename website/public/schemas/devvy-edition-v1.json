@@ -108,6 +108,20 @@
         "icon": { "$ref": "#/$defs/file", "description": "A 128x128 PNG." }
       },
       "additionalProperties": false
+    },
+    "jetbrains": {
+      "type": "object",
+      "description": "The JetBrains IDE plugin (jetbrains/, docs/guide/jetbrains.md): `./gradlew buildPlugin -Pedition=<id>`.",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){2,}$", "description": "The plugin id, reverse-DNS on a domain you own (com.yourcompany.toolbox; the IDE refuses example prefixes such as com.example). Never change it once installed: the IDE tells plugins apart by it." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "icon": { "$ref": "#/$defs/file", "description": "A 40x40 SVG (pluginIcon.svg), shown in Settings > Plugins." },
+        "hostedUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Optional: the company's hosted app, offered as the plugin's second content source (off by default; the bundled app is used)." },
+        "repositoryUrl": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Optional: where the company serves updatePlugins.xml and the plugin zip (a private plugin repository on the intranet)." }
+      },
+      "additionalProperties": false
     }
   },
   "required": ["id", "name", "logo", "theme"],

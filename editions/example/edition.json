@@ -76,5 +76,6 @@
     "status-check": { "category": "devops", "icon": "Activity", "network": true }
   },
   "desktop": { "productName": "Toolbox", "identifier": "com.example.toolbox", "publisher": "Example Org" },
-  "extension": { "name": "toolbox", "displayName": "Toolbox", "publisher": "example-org", "description": "The team's internal tools inside the editor." }
+  "extension": { "name": "toolbox", "displayName": "Toolbox", "publisher": "example-org", "description": "The team's internal tools inside the editor." },
+  "jetbrains": { "id": "io.toolbox.studio", "name": "Toolbox", "vendor": "Example Org", "description": "The team's internal tools inside JetBrains IDEs." }
 }

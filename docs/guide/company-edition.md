@@ -314,6 +314,17 @@ edition's wording in commands, views and settings ("Open Toolbox", "Toolbox: Run
 Selection…"). Command ids and setting keys stay `devvy.*`, so keybindings and settings carry over.
 The `package.json` in the repository is not changed. `--skip-build` packages an existing build.
 
+**JetBrains plugin** (preview)
+
+```sh
+cd jetbrains
+./gradlew buildPlugin -Pedition=<id>    # build/distributions/<id>-studio-<version>.zip
+```
+
+The optional `jetbrains` block in `edition.json` sets the plugin's id, name, vendor, description,
+icon (40×40 SVG), hosted address and private repository address. The build fails if the plugin
+still says "Devvy" where people read it. See [JetBrains IDEs](jetbrains.md#company-editions).
+
 ## 8. Keeping the fork in sync
 
 The fork differs from upstream only in `editions/<id>/` (and its CI, if you like):

@@ -9,6 +9,7 @@ import { categoryInfo, categoryLabel, shows } from '~/platform/edition';
 import { BulkBadge, entryCanBulk, openStudio, revealInPane } from './ToolsPane';
 import { placeOf, searchStudios, type StudioView } from '~/core/nav';
 import { functionsOf, hasFunctions, viaFor } from '~/platform/editionFunctions';
+import { setPendingInput, takePaletteQuery, takePendingPick } from '~/platform/pendingPick';
 
 /** A company edition's business functions a result is in, as small badges (the list's own first, at most two and "+n"). */
 export function FunctionBadges({ toolId, current }: { toolId: string; current: string }) {
@@ -30,7 +31,7 @@ export function Palette() {
   const recents = useStore((s) => s.recents);
   const favorites = useStore((s) => s.favorites);
   const [q, setQ] = useState('');
-  useEffect(() => { if (open) setQ(''); }, [open]);
+  useEffect(() => { if (open) setQ(takePaletteQuery()); else setPendingInput(null); }, [open]);
   const access = useStore((s) => s.access);
   const hits = useMemo(() => searchEntries(q, 60), [q, access]); // eslint-disable-line react-hooks/exhaustive-deps
   // Studios come after every screen and mode (a studio named like one of its screens is that screen).
@@ -39,6 +40,8 @@ export function Palette() {
   const current = useStore((s) => s.editionFunction);
   const byFunction = hasFunctions();
   const pick = (slug: string, newTab = false) => {
+    // The IDE's "Run Tool on Selection…": the picked tool opens with the editor's text (platform/pendingPick.ts).
+    if (takePendingPick(slug)) { set({ paletteOpen: false }); return; }
     const e = findEntry(slug);
     const via = byFunction && e ? viaFor(e.tool.id, current) : undefined;
     openEntry(slug, { newTab, via });

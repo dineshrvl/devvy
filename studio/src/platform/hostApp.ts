@@ -19,6 +19,7 @@ import { currentScreenState, seedScreenState, type ScreenState } from '~/state/s
 import { collectionsChanged, type SavedItem } from '~/collections/store';
 import { useWorkflows } from '~/workflows/store';
 import { pullEditor } from './persist';
+import { onPendingPick, setPaletteQuery, setPendingInput } from './pendingPick';
 
 /** What a duplicated tool tab starts from: a copy of the tab it was made from, under a new id. */
 export interface TabSeed { tab: Tab; legacy: LegacyTab | null; screen?: ScreenState }
@@ -209,6 +210,13 @@ export function connectHost() {
     appCollections: () => { collectionsChanged(); },
     tabData: () => activeTabData(),
     storeChanged: () => { void storeChanged(); },
+    pick: ({ input, query }) => {
+      // JetBrains' "Run Tool on Selection…" / "Open Tool…": the app's search; the tool picked gets the text.
+      setPendingInput(input ?? null);
+      onPendingPick((slug, text) => open({ type: 'open', slug, input: text }));
+      setPaletteQuery(query ?? '');
+      useStore.getState().set({ paletteOpen: true, fullscreen: false });
+    },
     theme: (theme) => { const st = useStore.getState(); if (st.theme !== theme) st.pickTheme(theme === 'light' ? st.lightTheme : st.darkTheme); },
   });
   // Favourites and the API Client's collection, shown in the editor's sidebar (platform/hostSync.ts).
