@@ -10,7 +10,9 @@ Newest first. Each section is one update of the extension.
 
 - **Save to collection… is easy to find.** Right-click a tab, use the bookmark button next to the favourite star, the command palette, or Alt+S (Option+S on Mac). Pick a collection and folder, or update the item you saved before.
 - **Many more screens keep their work.** JSON Explorer, Regex Studio, Diff, Code Playground, CSV grid and charts, DataFrame Studio, SQL on Files, LaTeX, Mermaid, the SSH tools and more now save what you typed and chose. Files you picked are named so you can choose them again; passwords are never saved.
+- **Design and office screens too.** Design Studio, the résumé builder, PDF workspace and form filler, meme and collage makers, pixel art, teleprompter, viewers (where you were in the file) and more.
 - **No more "cannot be saved".** Any other screen saves as a shortcut that reopens it.
+- **Desktop app updates itself.** Each build now has its own version (2.0.24 onward). Settings → About → Check for updates; "Update now" downloads, checks and installs it. Installs on 2.0.0 need one last manual download.
 
 ## 2026-12-10.6 — Internet Speed Test and HTTP Timing (curl)
 
