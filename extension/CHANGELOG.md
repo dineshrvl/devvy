@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Collections**: Save to collection… from the tab menu, tool header, palette and Alt+S; screen tools save their state or a shortcut.
+
 - **Network performance**: Internet Speed Test (download, upload, latency, jitter, bufferbloat) and HTTP Timing (curl phases, repeats, jitter, waterfall); a separate Devvy Net Perf extension for VS Code.
 
 - **SSH toolkit**: command builder and explainer, config linter, sshd_config audit, key inspector and converter, authorized_keys and known_hosts editors; multi-host runner, SFTP browser and connection test on the engine.

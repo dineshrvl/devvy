@@ -6,6 +6,12 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-11.1 — Save any tab to a collection
+
+- **Save to collection… is easy to find.** Right-click a tab, use the bookmark button next to the favourite star, the command palette, or Alt+S (Option+S on Mac). Pick a collection and folder, or update the item you saved before.
+- **Many more screens keep their work.** JSON Explorer, Regex Studio, Diff, Code Playground, CSV grid and charts, DataFrame Studio, SQL on Files, LaTeX, Mermaid, the SSH tools and more now save what you typed and chose. Files you picked are named so you can choose them again; passwords are never saved.
+- **No more "cannot be saved".** Any other screen saves as a shortcut that reopens it.
+
 ## 2026-12-10.6 — Internet Speed Test and HTTP Timing (curl)
 
 - **Internet Speed Test.** Download, upload, latency and jitter, plus latency under load (bufferbloat grade). Uses Cloudflare's public speed servers or your own. Live gauge, a result you can copy or save as a picture, and history with CSV export. Works on phones.
