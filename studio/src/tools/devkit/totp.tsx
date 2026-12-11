@@ -23,5 +23,6 @@ export default defineTool({
   },
   keywords: ['2fa', 'two factor', 'authenticator', 'otp', 'one time password', 'mfa', 'google authenticator'],
   view: () => import('./_TotpView'),
+  savesState: true,
   aliases: [{ id: 'totp-generator', name: 'TOTP generator', keywords: ['2fa code', 'otpauth', 'authenticator secret', 'one-time password'] }],
 });

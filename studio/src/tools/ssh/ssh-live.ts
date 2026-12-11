@@ -8,6 +8,7 @@ const sshRunner = defineTool({
   description: 'Run one command on many servers at once over SSH, with a concurrency and time limit, results side by side, identical outputs grouped, CSV and JSON export, and re-run of the failures.',
   keywords: ['ssh multiple servers', 'parallel ssh', 'pssh', 'run command on many hosts', 'fleet', 'ansible ad-hoc', 'clusterssh'],
   view: () => import('./_RunnerView'),
+  savesState: true,
   help: {
     summary: 'Pick servers saved in Connections, or paste a list (user@host:port per line, or CSV with a host column), type a command and run it everywhere. Each server\'s exit code, time and output appear as they finish.',
     steps: ['Tick saved servers, or paste more in the box (with a default user and sign-in method).', 'Type the command and set how many servers run at once and the time limit.', 'Run. Click a row to see its full output, or switch to Grouped to see which servers printed the same thing.', 'Re-run the failed ones, or export the results as CSV or JSON.'],
@@ -20,6 +21,7 @@ const sftpBrowser = defineTool({
   description: 'Browse a server\'s files over SFTP: open folders, upload by drag and drop, download, rename, delete, create folders, change permissions and edit text files.',
   keywords: ['sftp', 'sftp client', 'winscp', 'filezilla', 'remote files', 'upload to server', 'edit remote file', 'chmod'],
   view: () => import('./_SftpView'),
+  savesState: true,
   help: {
     summary: 'A file manager for a server you reach over SSH. Choose a saved server or type user@host, connect, and work with its files.',
     steps: ['Choose a server (or type user@host:port and how to sign in) and Connect. You start in your home folder.', 'Click a folder to open it, or type a path and press Enter.', 'Drop files onto the list (or use Upload) to put them in the open folder.', 'Click a text file to edit it; Save writes it back.'],

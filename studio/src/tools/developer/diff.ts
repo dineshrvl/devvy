@@ -28,6 +28,7 @@ export default defineTool({
   },
   keywords: ['compare', 'difference', 'patch', 'changes', 'text compare', 'merge', 'unified diff', 'word diff', 'ignore whitespace', 'three-way merge', '3-way', 'diff3', 'conflict', 'moved lines', 'syntax highlighting', 'code diff'],
   view: () => import('./_DiffView'),
+  savesState: true,
   aliases: [
     { id: 'diff-checker', name: 'Diff checker', keywords: ['compare text', 'text diff', 'compare files'] },
     { id: 'json-diff', name: 'JSON diff', keywords: ['compare json', 'json compare'] },

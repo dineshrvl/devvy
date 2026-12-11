@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { fitText, oneOf, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Switch, TextInput, inputCls } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText } from '~/lib/util';
@@ -40,6 +42,13 @@ function load(entry?: string): PlayCode {
   }
   try { const raw = localStorage.getItem(KEY); if (raw) { const c = normalizeCode(JSON.parse(raw)); if (c) return c; } } catch { /* use the sample */ }
   return SAMPLE_CODE;
+}
+/** The code a saved item (or the tab this one is a copy of) holds, with its layout and editor. */
+function savedStart(tabId: string) {
+  const start = screenStart(tabId);
+  const code = start ? normalizeCode(start.code) : null;
+  if (!start || !code) return undefined;
+  return { code, ...seedOver({ layout: 'columns' as Layout, auto: true, tab: 'html' as EditorKey }, start, { layout: oneOf(['columns', 'rows', 'tabs']), tab: oneOf(['html', 'css', 'js']) }) };
 }
 function loadUi(): { layout: Layout; auto: boolean } {
   try { const j = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return { layout: ['columns', 'rows', 'tabs'].includes(j.layout) ? j.layout : 'columns', auto: j.auto !== false }; } catch { return { layout: 'columns', auto: true }; }
@@ -85,8 +94,9 @@ function LogBody({ line }: { line: LogLine }) {
 }
 
 export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
-  const [code, setCode] = useState<PlayCode>(() => load(entry));
-  const ui0 = useMemo(loadUi, []);
+  const [seed] = useState(() => savedStart(tabId));
+  const [code, setCode] = useState<PlayCode>(() => seed?.code ?? load(entry));
+  const ui0 = useMemo(() => seed ?? loadUi(), [seed]);
   const [auto, setAuto] = useState(ui0.auto);
   const [layout, setLayout] = useState<Layout>(ui0.layout);
   const [srcDoc, setSrcDoc] = useState('');
@@ -100,7 +110,9 @@ export default function PlaygroundView({ entry, tabId }: ToolViewProps) {
   const [compiling, setCompiling] = useState(false);
   const [repl, setRepl] = useState('');
   const focus: EditorKey = entry === 'css-playground' ? 'css' : entry === 'javascript-playground' || entry === 'react-playground' ? 'js' : 'html';
-  const [tab, setTab] = useState<EditorKey>(focus);
+  const [tab, setTab] = useState<EditorKey>(seed?.tab ?? focus);
+  // Each editor is saved up to 256 KB; a longer one is left out.
+  useScreenState(tabId, { code: { ...code, html: fitText(code.html), css: fitText(code.css), js: fitText(code.js) }, layout, auto, tab });
   const frame = useRef<HTMLIFrameElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const logEnd = useRef<HTMLDivElement>(null);

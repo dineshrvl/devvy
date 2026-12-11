@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Draw a bar, line, area, scatter, pie or histogram chart from CSV data: several series, a second axis, sums, averages and counts per category, and export as PNG, SVG or data.',
   keywords: ['graph', 'plot', 'visualise', 'bar chart', 'line chart', 'pie chart', 'histogram', 'pivot', 'svg'],
   view: () => import('./_CsvChartView'),
+  savesState: true,
   help: {
     summary: 'Draws a chart from CSV data without a spreadsheet. Paste a table or load a file, pick the chart type and the columns, and download the picture. Six types are available: bar, line, area, scatter, pie and histogram.',
     steps: [

@@ -4,6 +4,8 @@ import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch } from '~/components/ui';
 import { cn, copyText, downloadText } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { fitText, oneOf, seedOver } from '~/state/screenSeed';
 import { colourLines, paintLine, type Seg } from './_diffColour';
 import { findMoves, type Moves } from './_diffCore';
 import { applyHunk, computeDiff, inlineSpans, patchFromDiff, prepare, splitLines, summarize, unifiedPatch, type DiffOptions, type Granularity, type Hunk, type LineDiff, type Row, type Span, type Whitespace } from './_diff';
@@ -83,9 +85,11 @@ function oldTextDiff(flavour: Flavour): [string, string] | null {
     return typeof a === 'string' && typeof b === 'string' && (a || b) ? [a, b] : null;
   } catch { return null; }
 }
-function load(key: string, flavour: Flavour): Saved {
+function load(key: string, flavour: Flavour, tabId: string): Saved {
   const [left, right] = SAMPLES[flavour];
-  const base: Saved = { left, right, language: flavour === 'text' ? 'plaintext' : flavour, layout: 'side', json: flavour === 'json', whitespace: 'exact', ignoreCase: false, ignoreBlank: false, granularity: 'word' };
+  const base: Saved = { left, right, language: flavour === 'text' ? 'plaintext' : flavour, layout: 'side', json: flavour === 'json', whitespace: 'exact', ignoreCase: false, ignoreBlank: false, granularity: 'word', moves: false };
+  const start = screenStart(tabId);
+  if (start) return seedOver(base, start, { layout: oneOf(['side', 'inline', 'summary', 'merge']), whitespace: oneOf(['exact', 'trailing', 'amount', 'all']), granularity: oneOf(['word', 'char', 'line']) });
   try {
     const stored = localStorage.getItem(key);
     const old = stored === null ? oldTextDiff(flavour) : null;
@@ -194,10 +198,10 @@ function SummaryList({ title, tone, count, shown, text, children }: { title: str
   );
 }
 
-export default function DiffView({ entry }: ToolViewProps) {
+export default function DiffView({ entry, tabId }: ToolViewProps) {
   const flavour: Flavour = entry === 'json-diff' ? 'json' : entry === 'markdown-diff' ? 'markdown' : 'text';
   const key = `devvy:diff:${flavour}`;
-  const initial = useMemo(() => load(key, flavour), [key, flavour]);
+  const initial = useMemo(() => load(key, flavour, tabId), [key, flavour, tabId]);
   const [left, setLeft] = useState(initial.left);
   const [right, setRight] = useState(initial.right);
   const [language, setLanguage] = useState(initial.language);
@@ -210,6 +214,8 @@ export default function DiffView({ entry }: ToolViewProps) {
   const [moved, setMoved] = useState(!!initial.moves);
   const [jump, setJump] = useState<{ index: number; n: number } | null>(null);
   const [current, setCurrent] = useState(-1);
+  // Each side is saved up to 256 KB; a longer side is left out of the saved state.
+  useScreenState(tabId, { left: fitText(left), right: fitText(right), language, layout, json, whitespace, ignoreCase, ignoreBlank, granularity, moves: moved });
 
   useEffect(() => {
     const t = setTimeout(() => {

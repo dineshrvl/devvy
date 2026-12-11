@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Open a CSV file of any size in a spreadsheet grid, read in a background thread on this device. Typed column filters, multi-column sort, find and replace, cell and column editing with undo, and export to CSV, TSV, JSON, SQL or Excel.',
   keywords: ['spreadsheet', 'viewer', 'editor', 'table', 'grid', 'explore', 'filter', 'excel', 'sql'],
   view: () => import('./_CsvStudioView'),
+  savesState: true,
   help: {
     summary: 'A spreadsheet-style screen for looking at and editing a CSV file. CSV (comma-separated values) is a plain-text table with one row per line. Open a file of any size, search and filter the rows, sort them, correct values, add or remove rows and columns, then save the file or export it in another format.',
     steps: [

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
 import { activeVars, useStore, type HttpToolSpec, type UserToolDef, type UserToolKind } from '~/state/store';
 import { Badge, Button, Empty, Icon, IconButton, Select, Switch, TextInput } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
@@ -52,10 +53,17 @@ export function KindPicker({ onPick, onCancel }: { onPick: (k: UserToolKind) => 
   );
 }
 
-export default function BuilderView(_: ToolViewProps) {
+export default function BuilderView({ tabId }: ToolViewProps) {
   const s = useStore();
+  // A tab opened from a saved item (or a copy of a tab) opens the tool it showed, if it is still here.
+  // Only which tool is open is saved: the tools themselves are kept by My tools.
+  const [startTool] = useState(() => { const t = screenStart(tabId)?.tool; return typeof t === 'string' && useStore.getState().userTools.some((u) => u.id === t) ? t : undefined; });
   const wantsNew = s.editingUserTool === NEW_TOOL;
-  const def = wantsNew ? undefined : s.userTools.find((t) => t.id === s.editingUserTool) ?? s.userTools[0];
+  const [starting, setStarting] = useState(!!startTool);
+  const editing = starting ? startTool : s.editingUserTool;
+  const def = wantsNew && !starting ? undefined : s.userTools.find((t) => t.id === editing) ?? s.userTools[0];
+  useEffect(() => { if (startTool) { useStore.getState().set({ editingUserTool: startTool }); setStarting(false); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useScreenState(tabId, { tool: def?.id ?? null });
   const canBuild = useCanBuild();
   const [picking, setPickingState] = useState(false);
   const setPicking = (v: boolean) => { setPickingState(v); if (!v && wantsNew) s.set({ editingUserTool: null }); };

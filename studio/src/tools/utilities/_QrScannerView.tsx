@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { oneOf, seedOver } from '~/state/screenSeed';
 import { Button, Empty, Icon, IconButton, Segmented, Select, Switch } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText } from '~/lib/util';
@@ -13,16 +15,21 @@ const saved = (k: string, fallback: string) => { try { return localStorage.getIt
 const save = (k: string, v: string) => { try { localStorage.setItem(KEY + k, v); } catch { /* storage blocked */ } };
 const isLink = (t: string) => /^https?:\/\/\S+$/i.test(t);
 
-export default function QrScannerView(_: ToolViewProps) {
-  const [source, setSource] = useState<Source>(() => (saved('source', 'camera') === 'picture' ? 'picture' : 'camera'));
+const isFound = (v: unknown) => Array.isArray(v) && v.every((r) => r && typeof r.text === 'string' && typeof r.format === 'string' && Number.isFinite(r.at) && typeof r.from === 'string');
+
+export default function QrScannerView({ tabId }: ToolViewProps) {
+  // Saved with the tab: the source, the continuous setting and the codes read (their text, not the pictures). The camera is never started by itself.
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ source: 'camera' as Source, keepGoing: false, results: [] as Found[] }, st, { source: oneOf(['camera', 'picture']), results: isFound }) : undefined; });
+  const [source, setSource] = useState<Source>(() => seed?.source ?? (saved('source', 'camera') === 'picture' ? 'picture' : 'camera'));
   const [running, setRunning] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const [cameras, setCameras] = useState<{ value: string; label: string }[]>([]);
   const [cameraId, setCameraId] = useState(() => saved('camera', ''));
   const [torch, setTorch] = useState<boolean | null>(null); // null: not supported
-  const [keepGoing, setKeepGoing] = useState(() => saved('continuous', '0') === '1');
-  const [results, setResults] = useState<Found[]>([]);
+  const [keepGoing, setKeepGoing] = useState(() => seed?.keepGoing ?? saved('continuous', '0') === '1');
+  const [results, setResults] = useState<Found[]>(() => (seed?.results ?? []).slice(0, 50).map(({ text, format, version, ecLevel, content, at, from }) => ({ text, format, version, ecLevel, content, at, from })));
+  useScreenState(tabId, { source, keepGoing, results: results.map(({ corners: _c, ...r }) => ({ ...r, text: r.text.slice(0, 8192) })) });
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('');

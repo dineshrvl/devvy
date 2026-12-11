@@ -5,6 +5,8 @@
  */
 import { useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState, SCREEN_SECRET_KEY } from '~/state/screenState';
+import { oneOf, seedObj, seedOver } from '~/state/screenSeed';
 import { Button, Empty, Icon, IconButton, Select, TextInput, inputCls } from '~/components/ui';
 import { cn, download, formatBytes } from '~/lib/util';
 import { usePersisted } from '~/tools/text/_kit';
@@ -22,16 +24,25 @@ const modeText = (m: string, type: string) => {
   return `${type === 'dir' ? 'd' : type === 'link' ? 'l' : '-'}${r(6)}${r(3)}${r(0)}`;
 };
 
-export default function SftpView(_: ToolViewProps) {
+export default function SftpView({ tabId }: ToolViewProps) {
   useConnections('ssh_hosts', []);
   const saved = savedHosts();
-  const [choice, setChoice] = usePersisted('devvy:sftp:server', '');
-  const [adhoc, setAdhoc] = usePersisted('devvy:sftp:adhoc', '');
-  const [auth, setAuth] = usePersisted<Auth>('devvy:sftp:auth', 'agent');
-  const [keyFile, setKeyFile] = usePersisted('devvy:sftp:keyfile', '');
-  const [password, setPassword] = useState('');
+  // Saved with the tab: the server, sign-in method and the folder on show (opened again on Connect). The password only goes to a copy of the tab.
+  const [seed] = useState(() => {
+    const st = screenStart(tabId);
+    if (!st) return undefined;
+    const pw = seedObj(st[SCREEN_SECRET_KEY]).password;
+    return { ...seedOver({ server: '', adhoc: '', auth: 'agent' as Auth, keyFile: '', folder: '' }, st, { auth: oneOf(['agent', 'keyfile', 'password', 'key']) }), password: typeof pw === 'string' ? pw : '' };
+  });
+  const [choice, setChoice] = usePersisted('devvy:sftp:server', '', seed?.server);
+  const [adhoc, setAdhoc] = usePersisted('devvy:sftp:adhoc', '', seed?.adhoc);
+  const [auth, setAuth] = usePersisted<Auth>('devvy:sftp:auth', 'agent', seed?.auth);
+  const [keyFile, setKeyFile] = usePersisted('devvy:sftp:keyfile', '', seed?.keyFile);
+  const [password, setPassword] = useState(seed?.password ?? '');
   const [host, setHost] = useState<SshHost | null>(null);
   const [cwd, setCwd] = useState('');
+  const startDir = seed?.folder ?? '';
+  useScreenState(tabId, { server: choice, adhoc, auth, keyFile, folder: cwd || startDir, [SCREEN_SECRET_KEY]: { password } });
   const [pathInput, setPathInput] = useState('');
   const [entries, setEntries] = useState<SftpEntry[]>([]);
   const [busy, setBusy] = useState('');
@@ -84,7 +95,7 @@ export default function SftpView(_: ToolViewProps) {
     if (r) setEditing({ path, text: r.text, original: r.text });
   }
 
-  const connect = () => { const h = current(); if (!h) { setError('Choose a saved server, or type user@host.'); return; } setTrust(null); void open('.', h); };
+  const connect = () => { const h = current(); if (!h) { setError('Choose a saved server, or type user@host.'); return; } setTrust(null); void open(!host && startDir ? startDir : '.', h); };
 
   return (
     <div className="flex h-full flex-col overflow-hidden">

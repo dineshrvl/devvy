@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, oneOf, seedOver, strings } from '~/state/screenSeed';
 import { Button, Empty, Icon, IconButton, Segmented, TextInput } from '~/components/ui';
 import { cn, copyText, downloadText, formatBytes, toCsv } from '~/lib/util';
 import { createHasher, findDuplicates } from './_hash';
@@ -33,18 +35,38 @@ async function readDropped(items: DataTransferItemList): Promise<FileEntry[]> {
 function Bar({ share }: { share: number }) {
   return <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent/70" style={{ width: `${Math.max(0.5, Math.min(100, share * 100))}%` }} /></div>;
 }
+/** Listings up to this many files are saved with the tab (names, sizes and dates; never the files). */
+const SAVE_ENTRIES = 5000;
+const isEntries = (v: unknown) => Array.isArray(v) && v.every((e) => e && typeof e.path === 'string' && Number.isFinite(e.size) && (e.modified === undefined || Number.isFinite(e.modified)));
+const isDupes = (v: unknown) => Array.isArray(v) && v.every((g) => g && typeof g.hash === 'string' && Number.isFinite(g.size) && strings(g.paths));
 const pct = (v: number) => `${(v * 100).toFixed(v >= 0.1 ? 0 : 1)}%`;
 
-export default function FolderView({ entry }: ToolViewProps) {
-  const [entries, setEntries] = useState<FileEntry[] | null>(null);
-  const [tab, setTab] = useState<Tab>(entry === 'folder-inspector' ? 'types' : 'tree');
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState('');
+export default function FolderView({ entry, tabId }: ToolViewProps) {
+  // Saved: the listing (up to 5,000 files: paths, sizes and dates), the duplicate groups found, the view and the filter.
+  // The files themselves are not kept: comparing contents again needs the folder chosen again.
+  const [seed] = useState(() => {
+    const st = screenStart(tabId);
+    return st ? seedOver({ entries: null as FileEntry[] | null, folder: '', tab: 'tree' as Tab, query: '', dupes: null as DupeGroup[] | null }, st,
+      { entries: isEntries, tab: oneOf(['tree', 'largest', 'types', 'dupes']), dupes: isDupes }) : undefined;
+  });
+  const [entries, setEntries] = useState<FileEntry[] | null>(seed?.entries ?? null);
+  const [tab, setTab] = useState<Tab>(seed?.tab ?? (entry === 'folder-inspector' ? 'types' : 'tree'));
+  const [open, setOpen] = useState<Set<string>>(() => new Set(seed?.entries ? [''] : []));
+  const [query, setQuery] = useState(seed?.query ?? '');
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [dupes, setDupes] = useState<DupeGroup[] | null>(null);
+  const [dupes, setDupes] = useState<DupeGroup[] | null>(seed?.entries ? seed.dupes : null);
+  const savedEntries = useMemo(() => (entries && entries.length <= SAVE_ENTRIES ? entries.map((e) => ({ path: e.path, size: e.size, modified: e.modified })) : null), [entries]);
+  const folderName = useMemo(() => {
+    if (!entries) return seed?.folder ?? '';
+    const top = entries[0]?.path.split('/')[0] ?? '';
+    return top && entries.every((e) => e.path.startsWith(`${top}/`)) ? top : 'the folder';
+  }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
+  useScreenState(tabId, { entries: savedEntries, folder: folderName, tab, query, dupes: savedEntries ? dupes : null });
+  /** A listing brought back from a saved tab has no files to read. */
+  const noFiles = !!entries?.length && !entries.some((e) => e.file);
   const [scan, setScan] = useState<{ done: number; total: number; current: string } | null>(null);
   const [scanError, setScanError] = useState('');
   const scanStop = useRef<AbortController | null>(null);
@@ -125,6 +147,7 @@ export default function FolderView({ entry }: ToolViewProps) {
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-panel text-fg-muted"><Icon name={busy ? 'LoaderCircle' : 'FolderOpen'} size={18} strokeWidth={1.6} className={busy ? 'animate-spin' : ''} /></div>
           <div>
             <div className="text-[13px] font-medium text-fg">{busy ? 'Reading the folder' : 'Choose a folder or drop one here'}</div>
+            {seed?.folder && <div className="mt-1 text-xs text-fg-muted">{chooseAgain(seed.folder)}</div>}
             <div className="mt-1 max-w-sm text-xs text-fg-subtle">Only names and sizes are read, unless you run the duplicate scan, which reads file contents on this device. Nothing is uploaded. Your browser may ask you to confirm before it lists the folder.</div>
           </div>
         </div>
@@ -168,8 +191,8 @@ export default function FolderView({ entry }: ToolViewProps) {
             </Empty>
           ) : scanError ? <Empty icon="CircleAlert" title="The scan stopped" hint={scanError}><Button onClick={() => findDupes(entries)}>Try again</Button></Empty>
           : !dupes ? (
-            <Empty icon="Copy" title="Find files with identical content" hint="Files that share a size are read in chunks in the background and compared by SHA-256. Names do not matter. Nothing leaves this device.">
-              <Button variant="primary" onClick={() => findDupes(entries)}><Icon name="Search" size={13} />Scan {entries.length.toLocaleString()} files</Button>
+            <Empty icon="Copy" title="Find files with identical content" hint={noFiles ? `This listing was saved without the files. ${chooseAgain(folderName)}` : 'Files that share a size are read in chunks in the background and compared by SHA-256. Names do not matter. Nothing leaves this device.'}>
+              <Button variant="primary" disabled={noFiles} onClick={() => findDupes(entries)}><Icon name="Search" size={13} />Scan {entries.length.toLocaleString()} files</Button>
             </Empty>
           ) : !dupes.length ? <Empty icon="Check" title="No duplicates" hint="Every file in this folder has different content." />
           : (

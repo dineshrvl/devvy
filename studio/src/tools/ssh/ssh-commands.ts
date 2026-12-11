@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Paste any ssh, scp, rsync, sftp, sshfs, ssh-keygen or autossh command to have it explained flag by flag, or build one from a form: tunnels with a live diagram, jump hosts, keys, certificates, agents and known hosts, for Linux, macOS and Windows.',
   keywords: ['ssh', 'ssh command', 'scp', 'rsync', 'sftp', 'sshfs', 'ssh-keygen', 'ssh-copy-id', 'ssh-agent', 'ssh-add', 'ssh-keyscan', 'autossh', 'tunnel', 'port forwarding', 'jump host', 'bastion', 'proxyjump', 'controlmaster', 'socks proxy', 'explain command', 'cheat sheet'],
   view: () => import('./_CommandBuilderView'),
+  savesState: true,
   help: {
     summary: 'A catalogue of everyday SSH commands with a form for each, and a box that reads any pasted SSH-family command. The command is built as you type, for Linux, macOS or Windows PowerShell, with every flag explained and warnings for risky combinations. Nothing is run and nothing leaves this device.',
     steps: [

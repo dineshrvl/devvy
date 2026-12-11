@@ -10,6 +10,8 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, seedOver, strings } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Select } from '~/components/ui';
 import { cn, copyText, download, downloadText } from '~/lib/util';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
@@ -35,9 +37,13 @@ const saveJson = (k: string, v: unknown) => { try { localStorage.setItem(KEY + k
 
 function editorHeight(code: string) { return Math.min(20, Math.max(3, code.split('\n').length)) * 19 + 18; }
 
+const isCells = (v: unknown) => Array.isArray(v) && v.every((c) => c && typeof c.id === 'string' && typeof c.code === 'string');
+
 export default function DataFrameView({ tabId }: ToolViewProps) {
+  // Saved: the cells' code, the time limit and the names of the files loaded (files are chosen again; Python state is not kept).
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ cells: [] as { id: string; code: string }[], timeout: '120', files: [] as string[] }, st, { cells: isCells, files: strings }) : undefined; });
   const [rt, setRt] = useState<PyRuntime | null | undefined>(undefined);
-  const [cells, setCells] = useState<Cell[]>(() => loadJson<{ id: string; code: string }[]>('cells', []).map((c) => ({ id: c.id, code: c.code })));
+  const [cells, setCells] = useState<Cell[]>(() => (seed?.cells ?? loadJson<{ id: string; code: string }[]>('cells', [])).map((c) => ({ id: c.id, code: c.code })));
   const [history, setHistory] = useState<string[]>(() => loadJson<string[]>('history', []));
   const [frames, setFrames] = useState<Frame[]>([]);
   const [files, setFiles] = useState<{ name: string; varName: string; size: number }[]>([]);
@@ -46,8 +52,9 @@ export default function DataFrameView({ tabId }: ToolViewProps) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [action, setAction] = useState<ActionId | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [timeout, setTimeoutS] = useState('120');
-  const [note, setNote] = useState('');
+  const [timeout, setTimeoutS] = useState(seed?.timeout ?? '120');
+  const [note, setNote] = useState(seed?.files.length ? chooseAgain(seed.files.join(', ')) : '');
+  useScreenState(tabId, { cells: cells.map((c) => ({ id: c.id, code: fitText(c.code) })), timeout, files: files.length ? files.map((f) => f.name) : seed?.files ?? [] });
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const cellsRef = useRef(cells); cellsRef.current = cells;

@@ -30,6 +30,7 @@ export default defineTool({
   },
   keywords: ['codepen', 'jsfiddle', 'sandbox', 'live preview', 'try html', 'scratchpad', 'typescript playground', 'ts playground', 'console', 'share', 'jsx', 'tsx', 'react playground', 'react sandbox', 'try react'],
   view: () => import('./_PlaygroundView'),
+  savesState: true,
   aliases: [
     { id: 'html-playground', name: 'HTML playground', keywords: ['html editor', 'html preview', 'try html'] },
     { id: 'css-playground', name: 'CSS playground', keywords: ['css editor', 'css preview', 'try css'] },

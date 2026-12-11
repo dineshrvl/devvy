@@ -7,6 +7,8 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, seedOver, strings } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Select } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
@@ -35,15 +37,18 @@ export function tableName(file: string, taken: string[]): string {
 const KEY = 'devvy:sql-on-files:query';
 
 export default function SqlFilesView({ tabId }: ToolViewProps) {
+  // Saved: the SQL, the row limit and the names of the files loaded (files are chosen again).
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ sql: '', rows: '1000', files: [] as string[] }, st, { files: strings }) : undefined; });
   const [rt, setRt] = useState<PyRuntime | null | undefined>(undefined);
   const [tables, setTables] = useState<SqlTable[]>([]);
-  const [sql, setSql] = useState(() => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } });
+  const [sql, setSql] = useState(() => { if (seed) return seed.sql; try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } });
   const [answer, setAnswer] = useState<PyAnswer | null>(null);
   const [running, setRunning] = useState(false);
   const [offer, setOffer] = useState<{ offer: Offer; then: () => void } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [rows, setRows] = useState('1000');
-  const [note, setNote] = useState('');
+  const [rows, setRows] = useState(seed?.rows ?? '1000');
+  const [note, setNote] = useState(seed?.files.length ? chooseAgain(seed.files.join(', ')) : '');
+  useScreenState(tabId, { sql: fitText(sql), rows, files: tables.length ? tables.map((t) => t.file) : seed?.files ?? [] });
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<EditorHandle | null>(null);

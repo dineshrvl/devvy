@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, Switch } from '~/components/ui';
 import { cn, download, downloadText, formatBytes } from '~/lib/util';
 import { api } from '~/platform/api';
@@ -30,20 +32,25 @@ export const SAMPLE_NOTEBOOK = JSON.stringify({
 });
 
 export default function NotebookView({ tabId }: ToolViewProps) {
+  // Saved: the notebook itself when it is up to 256 KB (else its name only, to choose again) and the display switches.
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ text: '', name: '', showCode: true, showOutputs: true, prompts: true }, st) : undefined; });
   const [nb, setNb] = useState<Notebook | null>(null);
+  const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [html, setHtml] = useState('');
-  const [error, setError] = useState('');
-  const [showCode, setShowCode] = useState(true);
-  const [showOutputs, setShowOutputs] = useState(true);
-  const [prompts, setPrompts] = useState(true);
+  const [error, setError] = useState(() => (seed?.name && !seed.text ? chooseAgain(seed.name) : ''));
+  const [showCode, setShowCode] = useState(seed?.showCode ?? true);
+  const [showOutputs, setShowOutputs] = useState(seed?.showOutputs ?? true);
+  const [prompts, setPrompts] = useState(seed?.prompts ?? true);
+  useScreenState(tabId, { text: fitText(text), name: nb ? name : seed?.name ?? '', showCode, showOutputs, prompts });
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const load = useCallback((text: string, label: string) => {
-    try { setNb(parseNotebook(text)); setName(label); setError(''); } catch (e) { setError((e as Error).message); setNb(null); }
+    try { setNb(parseNotebook(text)); setText(text); setName(label); setError(''); } catch (e) { setError((e as Error).message); setNb(null); }
   }, []);
+  useEffect(() => { if (seed?.text) load(seed.text, seed.name || 'notebook.ipynb'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const open = useCallback(async (f: File) => {
     if (f.size > 200 * 1024 * 1024) { setError(`${f.name} is ${formatBytes(f.size)}; notebooks over 200 MB are not opened.`); return; }
     load(await f.text(), f.name);

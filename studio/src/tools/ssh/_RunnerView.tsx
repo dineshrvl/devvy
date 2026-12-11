@@ -5,6 +5,8 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState, SCREEN_SECRET_KEY } from '~/state/screenState';
+import { fitText, oneOf, seedObj, seedOver, strings } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, TextInput, inputCls } from '~/components/ui';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
 import { usePersisted } from '~/tools/text/_kit';
@@ -22,21 +24,36 @@ const STATUS: Record<Status, { label: string; cls: string }> = {
 };
 const label = (h: SshHost) => `${h.user ? `${h.user}@` : ''}${h.host}${h.port !== 22 ? `:${h.port}` : ''}`;
 
-export default function RunnerView(_: ToolViewProps) {
+/** The hosts, command and settings a saved item (or the tab this one is a copy of) holds; the password only in a copy. */
+function savedStart(tabId: string) {
+  const st = screenStart(tabId);
+  if (!st) return undefined;
+  const pw = seedObj(st[SCREEN_SECRET_KEY]).password;
+  return {
+    ...seedOver({ picked: [] as string[], hosts: '', user: '', auth: 'agent' as Auth, keyFile: '', command: 'uptime', limit: 5, timeout: 30, view: 'hosts' as 'hosts' | 'grouped' }, st,
+      { picked: strings, auth: oneOf(['agent', 'keyfile', 'password', 'key']), view: oneOf(['hosts', 'grouped']) }),
+    password: typeof pw === 'string' ? pw : '',
+  };
+}
+
+export default function RunnerView({ tabId }: ToolViewProps) {
   useConnections('ssh_hosts', []);
   const saved = savedHosts();
-  const [picked, setPicked] = usePersisted<string[]>('devvy:ssh-runner:picked', []);
-  const [adhoc, setAdhoc] = usePersisted('devvy:ssh-runner:hosts', '');
-  const [defUser, setDefUser] = usePersisted('devvy:ssh-runner:user', '');
-  const [defAuth, setDefAuth] = usePersisted<Auth>('devvy:ssh-runner:auth', 'agent');
-  const [defKey, setDefKey] = usePersisted('devvy:ssh-runner:keyfile', '');
-  const [password, setPassword] = useState('');
-  const [command, setCommand] = usePersisted('devvy:ssh-runner:command', 'uptime');
-  const [limit, setLimit] = usePersisted('devvy:ssh-runner:limit', 5);
-  const [timeout, setTimeoutS] = usePersisted('devvy:ssh-runner:timeout', 30);
+  const [seed] = useState(() => savedStart(tabId));
+  const [picked, setPicked] = usePersisted<string[]>('devvy:ssh-runner:picked', [], seed?.picked);
+  const [adhoc, setAdhoc] = usePersisted('devvy:ssh-runner:hosts', '', seed?.hosts);
+  const [defUser, setDefUser] = usePersisted('devvy:ssh-runner:user', '', seed?.user);
+  const [defAuth, setDefAuth] = usePersisted<Auth>('devvy:ssh-runner:auth', 'agent', seed?.auth);
+  const [defKey, setDefKey] = usePersisted('devvy:ssh-runner:keyfile', '', seed?.keyFile);
+  const [password, setPassword] = useState(seed?.password ?? '');
+  const [command, setCommand] = usePersisted('devvy:ssh-runner:command', 'uptime', seed?.command);
+  const [limit, setLimit] = usePersisted('devvy:ssh-runner:limit', 5, seed?.limit);
+  const [timeout, setTimeoutS] = usePersisted('devvy:ssh-runner:timeout', 30, seed?.timeout);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<'hosts' | 'grouped'>('hosts');
+  const [view, setView] = useState<'hosts' | 'grouped'>(seed?.view ?? 'hosts');
+  // Saved with the tab: the hosts (saved ones by id, the typed list as text), the command and settings; results are not kept.
+  useScreenState(tabId, { picked, hosts: fitText(adhoc), user: defUser, auth: defAuth, keyFile: defKey, command: fitText(command), limit, timeout, view, [SCREEN_SECRET_KEY]: { password } });
   const [open, setOpen] = useState<string | null>(null);
   const stop = useRef<AbortController | null>(null);
 

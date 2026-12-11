@@ -7,6 +7,7 @@ export default defineTool({
   aliases: [{ id: 'workflow-builder', name: 'Workflow builder', keywords: ['pipeline builder', 'automation builder', 'visual workflow'] }],
   usesBackendWhenAvailable: true,
   view: () => import('~/workflows/ui/WorkflowsView'),
+  savesState: true,
   help: {
     summary: 'A workflow is a set of steps joined by arrows. Each step takes values on its input ports (left), does one job, and puts results on its output ports (right); arrows carry those results to later steps. A step can be any of the app\'s tools, an API request, a transform such as filter or sort, or a control step such as If / else or For each. Use it for jobs you repeat: clean a file, convert it and save it; call an API and turn the answer into a table; process a folder of files.',
     steps: [

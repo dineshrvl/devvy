@@ -6,6 +6,7 @@ export default defineTool({
   description: 'Invoices, quotes, purchase orders, receipts, credit notes, packing slips, bills and expense reports with several taxes, GST and VAT fields, discounts, payment QR codes, four templates, saved clients and items, and automatic numbering. The PDF is printed by the backend browser engine (every script, selectable text); without the backend it is drawn on the device with a font covering Latin, Greek and Cyrillic.',
   keywords: ['invoice', 'pdf', 'billing', 'estimate', 'gst', 'vat', 'upi', 'tax invoice'],
   view: () => import('./_DocumentsView'),
+  savesState: true,
   // Download PDF sends the document to the backend's browser engine when the backend is running.
   usesBackendWhenAvailable: true,
   help: {

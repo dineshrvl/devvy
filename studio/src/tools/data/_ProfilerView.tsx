@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, seedOver, TOO_LARGE_NOTE } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon } from '~/components/ui';
 import { cn, copyText, downloadText, formatBytes } from '~/lib/util';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
@@ -90,6 +92,11 @@ function ColumnCard({ c }: { c: ColumnProfile }) {
 }
 
 export default function ProfilerView({ tabId }: ToolViewProps) {
+  // Saved: pasted or sample data (up to 256 KB) is profiled again; a file is saved by its name only.
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ text: '', label: '', file: '' }, st) : undefined; });
+  const [saved, setSaved] = useState<{ text: string; label: string; file: string }>(() => seed ?? { text: '', label: '', file: '' });
+  useScreenState(tabId, saved);
+  const [note, setNote] = useState(() => (seed?.file && !seed.text ? chooseAgain(seed.file) : seed?.label && !seed.text ? TOO_LARGE_NOTE : ''));
   const [name, setName] = useState('');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -102,7 +109,9 @@ export default function ProfilerView({ tabId }: ToolViewProps) {
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
-    setName(label); setError(''); setBusy(0);
+    setName(label); setError(''); setBusy(0); setNote('');
+    if ('file' in src) setSaved({ text: '', label, file: src.file.name });
+    else { const text = fitText(src.text); setSaved({ text, label, file: '' }); }
     try {
       const p = await runProfile(src, (s) => setBusy(s), ac.signal);
       if (!ac.signal.aborted) setProfile(p);
@@ -112,7 +121,10 @@ export default function ProfilerView({ tabId }: ToolViewProps) {
   }, []);
 
   useLaunchFile(tabId, (f) => { const file = hostFileToFile(f); void start({ file }, file.name); });
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    if (seed?.text) void start({ text: seed.text, name: 'pasted' }, seed.label || 'Pasted data');
+    return () => abort.current?.abort();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const report = () => profile && downloadText(profileReportHtml(profile, `Profile of ${name || 'data'}`), `${(name || 'data').replace(/\.[^.]+$/, '')}-profile.html`, 'text/html');
   const open = (f: File) => void start({ file: f }, `${f.name} (${formatBytes(f.size)})`);
@@ -133,6 +145,7 @@ export default function ProfilerView({ tabId }: ToolViewProps) {
       </PaneHead>
       {busy !== null && <div className="h-0.5 shrink-0 bg-hover" role="progressbar" aria-valuenow={Math.round(busy * 100)} aria-label="Profiling"><div className="h-0.5 bg-accent transition-all" style={{ width: `${Math.max(3, busy * 100)}%` }} /></div>}
       <div className={cn('min-h-0 flex-1 overflow-auto p-3 scroll-thin', over && 'bg-accent/5')}>
+        {note && !profile && <div className="mb-3 rounded-lg border border-line bg-panel p-3 text-xs text-fg-muted">{note}</div>}
         {error && <div role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-fg">{error}</div>}
         {!profile && busy === null && !error && (
           <Empty icon="ChartColumnBig" title="Profile a dataset" hint="Open or drop a CSV, TSV, Excel, JSON or JSON Lines file, or paste a table. Each column gets its type, missing values, distinct values, statistics, top values and a histogram, plus a correlation matrix for numeric columns. Nothing leaves this device.">

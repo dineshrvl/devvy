@@ -3,8 +3,10 @@
  * pick a task from the catalogue and fill in the form. The command is built live for Linux, macOS or
  * Windows (PowerShell), with every flag explained, warnings, a tunnel diagram and conversions.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { fitText, oneOf, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput, inputCls } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
 import { useDebounced, usePersisted } from '~/tools/text/_kit';
@@ -112,18 +114,30 @@ function FieldInput({ f, v, set }: { f: Field; v: V; set: (id: string, value: un
   );
 }
 
-export default function CommandBuilderView({ entry }: ToolViewProps) {
-  const [task, setTask] = usePersisted('devvy:ssh-commands:task', 'ssh-connect');
-  const [values, setValues] = usePersisted<Record<string, V>>('devvy:ssh-commands:values', {});
-  const [os, setOs] = usePersisted<Os>('devvy:ssh-commands:os', defaultOs());
+const isValues = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v as object).every((x) => x && typeof x === 'object' && !Array.isArray(x));
+
+export default function CommandBuilderView({ entry, tabId }: ToolViewProps) {
+  // Saved with the tab: the task, the form values, the system and the pasted command. Saved snippets stay in this browser.
+  const [seed] = useState(() => {
+    const st = screenStart(tabId);
+    return st ? seedOver({ task: 'ssh-connect', values: {} as Record<string, V>, os: defaultOs(), paste: '', advanced: false }, st,
+      { task: (v) => TASK_BY_ID.has(v as string), values: isValues, os: oneOf(OSES.map((o) => o.value)) }) : undefined;
+  });
+  const [task, setTask] = usePersisted('devvy:ssh-commands:task', 'ssh-connect', seed?.task);
+  const [values, setValues] = usePersisted<Record<string, V>>('devvy:ssh-commands:values', {}, seed?.values);
+  const [os, setOs] = usePersisted<Os>('devvy:ssh-commands:os', defaultOs(), seed?.os);
   const [snippets, setSnippets] = usePersisted<Snippet[]>(SNIPPETS, []);
-  const [paste, setPaste] = useState('');
+  const [paste, setPaste] = useState(seed?.paste ?? '');
   const [query, setQuery] = useState('');
-  const [advanced, setAdvanced] = useState(false);
+  const [advanced, setAdvanced] = useState(seed?.advanced ?? false);
   const [notes, setNotes] = useState<string[]>([]);
   const pasted = useDebounced(paste, 150);
+  useScreenState(tabId, { task, values, os, paste: fitText(paste), advanced });
 
+  // A tab started from a saved state keeps it; an entry chosen later still switches the task.
+  const skipEntry = useRef(!!seed);
   useEffect(() => {
+    if (skipEntry.current) { skipEntry.current = false; return; }
     if (!entry) return;
     if (ENTRY_TASK[entry]) setTask(ENTRY_TASK[entry]);
     if (ENTRY_PASTE[entry]) setPaste(ENTRY_PASTE[entry]);
@@ -139,7 +153,9 @@ export default function CommandBuilderView({ entry }: ToolViewProps) {
     try { return { ok: parseCommand(pasted) }; } catch (e) { return { error: (e as Error).message }; }
   }, [pasted]);
   // A pasted command fills its task's form.
+  const skipParse = useRef(!!seed?.paste); // the saved form already holds what the saved command filled in
   useEffect(() => {
+    if (skipParse.current) { skipParse.current = false; return; }
     if (!parsed || !('ok' in parsed)) return;
     const p = parsed.ok;
     setTask(p.task);

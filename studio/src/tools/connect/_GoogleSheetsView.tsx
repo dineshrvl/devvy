@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { seedOver } from '~/state/screenSeed';
 import { download, downloadText } from '~/lib/util';
 import { FILE_TYPES, isDesktop } from '~/platform/files';
 import { rememberRecent } from '~/connect/CloudBrowser';
@@ -19,20 +21,23 @@ import { askConfirm } from '~/components/ask';
 interface Loaded { account: string; file: CloudFile; workbook: CloudWorkbook }
 const LAST = 'devvy:google-sheets:last';
 
-export default function GoogleSheetsView(_: ToolViewProps) {
+export default function GoogleSheetsView({ tabId }: ToolViewProps) {
+  // Saved: which sheet is open (account and file id) and the tab on show. The sheet itself stays in Google, and sign-ins with Connections.
+  const [start] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ account: '', id: '', tab: 0 }, st, { tab: (v) => Number.isInteger(v) && (v as number) >= 0 }) : null; });
   const s = useConnect();
   const accounts = useMemo(() => s.providers.find((p) => p.provider === 'google')?.accounts ?? [], [s.providers]);
   const [accountId, setAccountId] = useState('');
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const [link, setLink] = useState('');
   const [doc, setDoc] = useState<Loaded | null>(null);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(start?.tab ?? 0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [linkFormat, setLinkFormat] = useState<'xlsx' | 'csv'>('xlsx');
   const pushInput = useRef<HTMLInputElement>(null);
   const newInput = useRef<HTMLInputElement>(null);
   const google = s.providers.find((p) => p.provider === 'google');
+  useScreenState(tabId, doc ? { account: doc.account, id: doc.file.id, tab } : { account: start?.account ?? '', id: start?.id ?? '', tab });
 
   const load = async (acct: string, id: string) => {
     setBusy('load'); setError(null);
@@ -48,7 +53,7 @@ export default function GoogleSheetsView(_: ToolViewProps) {
   useEffect(() => {
     void useConnect.getState().refresh().then(() => {
       try {
-        const last = JSON.parse(localStorage.getItem(LAST) ?? 'null');
+        const last = start ? start : JSON.parse(localStorage.getItem(LAST) ?? 'null');
         if (last?.account && last?.id && useConnect.getState().providers.some((p) => p.accounts.some((a) => a.id === last.account))) void load(last.account, last.id);
       } catch { /* ignore */ }
     });

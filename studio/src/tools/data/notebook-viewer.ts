@@ -6,6 +6,7 @@ export default defineTool({
   keywords: ['jupyter', 'ipynb', 'notebook', 'jupyter notebook', 'ipython', 'colab', 'nbconvert', 'notebook to html', 'notebook to pdf', 'ipynb to pdf',
     'ipynb to html', 'ipynb to py', 'view notebook', 'data science', 'pandas'],
   view: () => import('./_NotebookView'),
+  savesState: true,
   help: {
     summary: 'Opens a Jupyter notebook the way Jupyter shows it, so you can read one you were sent, or turn it into a report, without installing Python. Nothing in the notebook runs.',
     steps: [

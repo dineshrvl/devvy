@@ -6,6 +6,7 @@ export default defineTool({
   keywords: ['pandas', 'dataframe', 'python', 'jupyter', 'notebook', 'data science', 'eda', 'data analysis', 'groupby', 'pivot table', 'merge', 'join',
     'clean data', 'fillna', 'dropna', 'parquet', 'read parquet', 'csv to parquet', 'parquet to csv', 'pyodide', 'numpy', 'data wrangling'],
   view: () => import('./_DataFrameView'),
+  savesState: true,
   help: {
     summary: 'A small pandas notebook for files. Load one or more data files, and the first becomes df. Write Python in cells, as in Jupyter, or use Actions to filter, sort, group, pivot, merge and clean without writing code: each action adds the pandas code it used as a new cell, so you can read it, change it and keep it.',
     steps: [

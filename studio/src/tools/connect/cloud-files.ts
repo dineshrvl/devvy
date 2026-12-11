@@ -13,6 +13,7 @@ export default defineTool({
   description: 'Browse Google Drive, OneDrive, SharePoint and Dropbox accounts you have connected: upload, download (Google Docs, Sheets and Slides as Office or PDF files), rename, delete to the bin, make folders and copy share links.',
   keywords: ['google drive', 'onedrive', 'sharepoint', 'dropbox', 'cloud', 'upload', 'download', 'share link', 'connect account'],
   view: () => import('./_CloudFilesView'),
+  savesState: true,
   needsBackend: true,
   aliases: [
     { id: 'google-drive-files', name: 'Google Drive files', keywords: ['gdrive'] },

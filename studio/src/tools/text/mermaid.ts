@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Write a diagram as text in the Mermaid language and see it drawn as you type: flowcharts, sequence, class, state and ER diagrams, Gantt charts, pie charts, mind maps, timelines and more. Export SVG or PNG.',
   keywords: ['mermaid', 'diagram', 'flowchart', 'sequence diagram', 'gantt', 'class diagram', 'er diagram', 'state diagram', 'mind map', 'diagram as code', 'uml', 'graph'],
   view: () => import('./_MermaidView'),
+  savesState: true,
   help: {
     summary: 'Mermaid is a small text language for diagrams: you describe the boxes and arrows in words and the picture is drawn for you. This screen is an editor with a live preview. Use it for a flowchart in a README, a sequence diagram for an API, a Gantt chart for a plan or an entity-relationship diagram for a database.',
     steps: [

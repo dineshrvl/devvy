@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState, SCREEN_SECRET_KEY } from '~/state/screenState';
+import { oneOf, seedObj, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Icon, IconButton, Select, TextInput } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, download } from '~/lib/util';
@@ -18,9 +20,20 @@ function Row({ label, value, mono = true }: { label: string; value: string; mono
   );
 }
 
-export default function TotpView(_: ToolViewProps) {
-  // The secret is kept in memory only. It is never written to storage.
-  const [cfg, setCfg] = useState<TotpConfig>(() => ({ ...DEFAULT_TOTP, secret: newSecret() }));
+const ALGORITHMS = ['SHA1', 'SHA256', 'SHA512'] as const;
+/** The settings a saved item (or the tab this one is a copy of) holds. The secret only comes back in a copy of a tab. */
+function startConfig(tabId: string): TotpConfig {
+  const start = screenStart(tabId);
+  const secret = seedObj(start?.[SCREEN_SECRET_KEY]).secret;
+  const cfg = seedOver({ ...DEFAULT_TOTP, secret: '' }, start, { algorithm: oneOf(ALGORITHMS), digits: (v) => v === 6 || v === 7 || v === 8, period: (v) => Number.isInteger(v) && (v as number) > 0 });
+  return { ...cfg, secret: typeof secret === 'string' && secret ? secret : newSecret() };
+}
+
+export default function TotpView({ tabId }: ToolViewProps) {
+  // The secret is kept in memory only. It is never written to storage, and saving the tab leaves it out.
+  const [cfg, setCfg] = useState<TotpConfig>(() => startConfig(tabId));
+  const { secret, ...settings } = cfg;
+  useScreenState(tabId, { ...settings, [SCREEN_SECRET_KEY]: { secret } });
   const [now, setNow] = useState(() => Date.now());
   const [qr, setQr] = useState('');
   const [check, setCheck] = useState('');
