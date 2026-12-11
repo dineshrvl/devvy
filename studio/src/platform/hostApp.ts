@@ -16,7 +16,7 @@ import { hostConfig, hostStudio, hostTool, inHost, inJetBrains, isDocumentView, 
 import { openSavedItem, startHostSync, syncIncoming } from './hostSync';
 import { applyTeam, startTeamSync } from './hostTeam';
 import { currentLegacyTab, seedLegacyTab, type LegacyTab } from '~/legacy/tabState';
-import { saveBlock, savedItemOf, tabFromItem, tabSaveData } from '~/collections/tabs';
+import { saveBlock, savedItemOf, shortcutNote, tabFromItem, tabSaveData } from '~/collections/tabs';
 import { currentScreenState, seedScreenState, type ScreenState } from '~/state/screenState';
 import { collectionsChanged, type SavedItem } from '~/collections/store';
 import { useWorkflows } from '~/workflows/store';
@@ -67,13 +67,14 @@ export function readSavedItemSeed(seed: unknown, toolId: string): TabSeed | unde
 }
 
 /** What the tab in front would save to a collection, for the editor (or why it cannot be saved). */
-export function activeTabData(): { tool_id?: string; tool_data?: Record<string, unknown>; name?: string; savedItemId?: string; reason?: string } {
+export function activeTabData(): { tool_id?: string; tool_data?: Record<string, unknown>; name?: string; savedItemId?: string; reason?: string; note?: string } {
   const st = useStore.getState();
   const tab = st.tabs.find((t) => t.id === st.activeTabId) ?? (isToolView() ? st.tabs[0] : undefined);
   if (!tab) return { reason: 'Open a tool first.' };
   const data = tabSaveData(tab);
   if (!data) return { reason: saveBlock(tab.toolId) ?? 'This tab cannot be saved to a collection.' };
-  return { ...data, name: tab.title ?? findEntry(tab.entry ?? tab.toolId)?.name ?? findEntry(tab.toolId)?.tool.name ?? '', savedItemId: savedItemOf(tab.id) };
+  const note = shortcutNote(tab.toolId);
+  return { ...data, name: tab.title ?? findEntry(tab.entry ?? tab.toolId)?.name ?? findEntry(tab.toolId)?.tool.name ?? '', savedItemId: savedItemOf(tab.id), ...(note ? { note } : {}) };
 }
 
 export type SettingsSection = 'general' | 'variables' | 'connections' | 'cloud' | 'tools' | 'access';

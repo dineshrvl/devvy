@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { collectionsStore, onCollectionsChanged, type Collection, type CollectionsStore, type Folder, type LocalStore, type SavedItem } from '~/collections/store';
-import { markSaved, saveBlock, savedItemOf, screenForItem, tabFromItem, tabSaveData } from '~/collections/tabs';
+import { saveBlock, savedItemOf, screenForItem, shortcutNote, tabFromItem } from '~/collections/tabs';
+import { openSaveDialog, SAVE_TAB_KEYS, saveTabAsNew, tabSaveName, updateSavedFromTab, useSaveDialog } from '~/collections/save';
 import { findEntry } from '~/core/registry';
 import { useStore } from '~/state/store';
 import { Button, Empty, Icon, IconButton, TextInput } from '~/components/ui';
@@ -81,6 +82,10 @@ export function CollectionsPane() {
   // Changes made elsewhere (another editor tab, the editor's sidebar).
   useEffect(() => onCollectionsChanged(() => { void refresh(); }), [refresh]);
 
+  // "Show in Collections" after a save: open the collection and folder it went to.
+  const reveal = useSaveDialog((s) => s.reveal);
+  useEffect(() => { if (reveal && store) expand(reveal.collectionId, reveal.folderId); }, [reveal?.n, store]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Runs a change against the store and reports a failure as a toast, not a crash. */
   const act = async (what: string, fn: () => Promise<void>) => {
     try { await fn(); } catch (e) { toast.error(`${what}: ${message(e)}`); }
@@ -157,11 +162,8 @@ export function CollectionsPane() {
       toast.success('Folder created');
     } else {
       const st = useStore.getState();
-      const tab = st.tabs.find((t) => t.id === st.activeTabId);
-      const data = tab && tabSaveData(tab);
-      if (!tab || !data) throw new Error((tab && saveBlock(tab.toolId)) ?? 'The active tab cannot be saved to a collection');
-      const made = await need().createItem({ name, description: '', ...data, collection_id: draft.collectionId, folder_id: draft.folderId });
-      if (made?.id) markSaved(tab.id, made.id);
+      if (!st.activeTabId) throw new Error('Open a tab first');
+      await saveTabAsNew(need(), st.activeTabId, name, { collectionId: draft.collectionId, folderId: draft.folderId });
       toast.success(`Saved "${name}"`);
     }
     expand(draft.collectionId, draft.folderId);
@@ -170,10 +172,7 @@ export function CollectionsPane() {
   });
 
   const updateItem = (it: SavedItem, tabId: string) => act('Could not update item', async () => {
-    const tab = useStore.getState().tabs.find((t) => t.id === tabId);
-    const data = tab && tabSaveData(tab);
-    if (!data) throw new Error('The tab cannot be saved to a collection');
-    await need().updateItem(it.id, { name: it.name, description: '', ...data, collection_id: it.collection_id, folder_id: it.folder_id });
+    await updateSavedFromTab(need(), tabId, it.id);
     await loadContents(it.collection_id);
     toast.success(`Updated "${it.name}"`);
   });
@@ -208,10 +207,11 @@ export function CollectionsPane() {
 
   const blocked = activeTab ? saveBlock(activeTab.toolId) : undefined;
   const savable = !!activeTab && !blocked;
-  const activeName = activeTab ? activeTab.title ?? findEntry(activeTab.toolId)?.name ?? '' : '';
+  const activeName = activeTab ? tabSaveName(activeTab) : '';
+  const activeNote = activeTab && savable ? shortcutNote(activeTab.toolId) : undefined;
   const activeSavedItem = activeTab && savable ? savedItemOf(activeTab.id) : undefined;
   const saveHint = !activeTab ? 'Open a tab to save it here'
-    : savable ? `Save "${activeName}" here`
+    : savable ? `Save "${activeName}" here${activeNote ? ' (a shortcut: its contents are not kept)' : ''}`
     : blocked!;
 
   const draftRow = (t: Target) => draft && draft.collectionId === t.collectionId && draft.folderId === t.folderId && (
@@ -249,7 +249,7 @@ export function CollectionsPane() {
   );
 
   const rowActions = (t: Target, deleteId: string, deleteLabel: string, rename: ReactNode) => (
-    <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+    <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">
       {rename}
       <IconButton label={saveHint} icon="BookmarkPlus" size={13} className="h-6 w-6" disabled={!savable}
         onClick={() => { expand(t.collectionId, t.folderId); setDraft({ ...t, kind: 'save', name: activeName }); }} />
@@ -273,7 +273,7 @@ export function CollectionsPane() {
             <span className="truncate">{it.name}</span>
             {tool && <span className="truncate text-2xs text-fg-subtle">{tool.name}</span>}
           </button>
-          <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+          <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">
             {isOpenHere && activeTab && <IconButton label="Update with the tab's current contents" icon="Save" size={13} className="h-6 w-6"
               onClick={() => void updateItem(it, activeTab.id)} />}
             {renameButton('item', it.id, it.name)}
@@ -330,6 +330,8 @@ export function CollectionsPane() {
         ) : (
           <>
             <Button className="min-w-0 flex-1 justify-start" onClick={() => setCreating(true)}><Icon name="Plus" size={13} />New collection</Button>
+            <IconButton label={savable ? `Save the current tab to a collection…` : saveHint} keys={savable ? SAVE_TAB_KEYS : undefined} icon="BookmarkPlus" disabled={!savable}
+              data-testid="collections-save-tab" onClick={() => { openSaveDialog(); }} />
             <IconButton label="Refresh" icon="RefreshCw" disabled={busy} className={busy ? '[&_svg]:animate-spin' : ''} onClick={() => void refresh()} />
           </>
         )}
@@ -342,7 +344,10 @@ export function CollectionsPane() {
         ) : !collections ? (
           <div className="p-2 text-xs text-fg-subtle">Loading…</div>
         ) : !collections.length ? (
-          <Empty icon="Bookmark" title="No collections yet" hint="Create a collection, then save tabs into it to reopen them later." />
+          <Empty icon="Bookmark" title="No collections yet"
+            hint={<>To keep a tab and reopen it later, right-click it and choose <b>Save to collection…</b>, click the bookmark in the tool's header, or press {SAVE_TAB_KEYS}. A collection is made for you.</>}>
+            {savable && <Button className="mt-2" variant="primary" onClick={() => { openSaveDialog(); }}><Icon name="BookmarkPlus" size={13} />Save "{activeName}"…</Button>}
+          </Empty>
         ) : [...collections].sort(byName).map((c) => {
           const isOpen = open.has(c.id);
           const data = contents[c.id];
@@ -354,7 +359,7 @@ export function CollectionsPane() {
                   <span className="truncate">{c.name}</span>
                 </button>
                 {rowActions({ collectionId: c.id, folderId: null }, c.id, 'Delete collection', renameButton('collection', c.id, c.name))}
-                {data && <span className="ml-1 font-mono text-[10px] font-normal text-fg-subtle group-focus-within:hidden group-hover:hidden">{data.items.length}</span>}
+                {data && <span className="ml-1 font-mono text-[10px] font-normal text-fg-subtle group-focus-within:hidden group-hover:hidden [@media(hover:none)]:hidden">{data.items.length}</span>}
                 <Icon name="ChevronRight" size={13} className={cn('ml-1 shrink-0 text-fg-subtle transition-transform', isOpen && 'rotate-90')} />
               </div>}
               {confirmRow(c.id, `Delete "${c.name}" with its folders and saved items?`, () => void deleteCollection(c))}

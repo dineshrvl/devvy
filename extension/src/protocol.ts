@@ -98,7 +98,8 @@ export interface SnapshotResultMsg { type: 'snapshotResult'; id: string; seed: u
  * What the page's tab saves to a collection: the tool id and state (studio/src/collections/tabs.ts),
  * or why it cannot be saved.
  */
-export interface TabData { tool_id?: string; tool_data?: Record<string, unknown>; name?: string; savedItemId?: string; reason?: string }
+/** `note`: what saving it means when it is not the tab's contents (a shortcut to a tool that keeps its state to itself). */
+export interface TabData { tool_id?: string; tool_data?: Record<string, unknown>; name?: string; savedItemId?: string; reason?: string; note?: string }
 export interface TabDataResultMsg { type: 'tabDataResult'; id: string; data: TabData | null }
 /** Whether the window fills the screen, as the page measures it; sent when it changes (fullScreen.ts `observed`). */
 export interface WindowStateMsg { type: 'windowState'; fullScreen: boolean }

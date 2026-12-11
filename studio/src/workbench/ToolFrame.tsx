@@ -10,7 +10,8 @@ import { studioById, studioCategories, studioView } from '~/core/nav';
 import type { ShareResultSource } from '~/components/ShareDialog';
 import { isBuiltInTool } from '~/core/registry';
 import { ReportToolProvider } from '~/components/ReportButton';
-import { categoryInfo, hidesDevvy } from '~/platform/edition';
+import { categoryInfo, hidesDevvy, shows } from '~/platform/edition';
+import { openSaveDialog, SAVE_TAB_KEYS } from '~/collections/save';
 import { breadcrumb } from '~/platform/editionFunctions';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
 import { isMobile } from '~/platform/surface';
@@ -155,6 +156,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         </div>
         <IconButton label={fav ? 'Remove from favourites' : 'Add to favourites'} icon="Star" active={fav}
           onClick={() => toggleFavorite(favSlug)} className={fav ? '[&_svg]:fill-current !text-warn !bg-transparent' : ''} />
+        {shows('collections') && <IconButton label="Save to collection…" keys={SAVE_TAB_KEYS} icon="BookmarkPlus" data-save-to-collection onClick={() => { openSaveDialog(); }} />}
         <IconButton label="About this tool" keys="F1" icon="Info" active={help} onClick={() => setHelp(true)} />
         {/* Share links point at the public website and app: a company edition has neither. */}
         {!hidesDevvy() && <IconButton label="Share this tool or a result" icon="Share2" active={share} onClick={() => setShare(true)} data-share-button />}

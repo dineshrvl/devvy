@@ -410,7 +410,7 @@ export default function DatabaseStudioView({ tabId }: ToolViewProps) {
       )}
       {side === 'saved' && (
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-thin">
-          {!saved.length && <div className="px-3 py-2 text-xs text-fg-subtle">Save a query with Save in the toolbar to keep it here. To keep a whole tab in a collection, use the tab's Save to collection.</div>}
+          {!saved.length && <div className="px-3 py-2 text-xs text-fg-subtle">Save a query with Save in the toolbar to keep it here. To keep the whole tab in a collection, right-click its tab and choose Save to collection… (Alt+S).</div>}
           {saved.map((q) => (
             <div key={q.id} className="group flex min-w-0 items-center gap-1 border-b border-line pr-1 hover:bg-hover">
               <button type="button" className="flex min-w-0 flex-1 flex-col px-2 py-1.5 text-left" onClick={() => openTab(q.connectionId, q.sql, q.name)}>

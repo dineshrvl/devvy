@@ -109,18 +109,40 @@ Variables are stored on this device only.
 Collections let you save a tab with everything in it (for example an API request, or a
 spreadsheet you set up in SheetVue) and reopen it later.
 
-1. Open **Collections** on the left rail and click **New collection**.
-2. Open the tab you want to keep. Hover over the collection and click the bookmark icon to save
-   the tab there. Use **New folder** to organise.
-3. Click a saved item to open it again. When it is open, the save icon on its row (**Update with
-   the tab's current contents**) saves your changes.
+**Save to collection…** saves the tab you are on. You find it:
 
-Collections work for the bigger screens carried over from Devvy's first version, such as
-**REST API Tester**, **gRPC Tester**, **SheetVue**, **JSON Compare** and **Data Compare**, for
-every tool on the standard workbench, and for **Mock API**, **Cron Helper**, **Scientific
-Calculator** and **Clocks and Timers**. For other tools, the bookmark icon explains that the tab
-cannot be saved yet. Collections are saved
-on this device.
+- by right-clicking a tab: **Save to collection…** at the top of the menu (it saves that tab);
+- as the bookmark icon next to the star in the tool's header;
+- in the command palette (**Cmd+K**, then type `save`);
+- with **Alt+S** (**Option+S** on a Mac, outside text fields);
+- in the **Collections** pane: the bookmark button next to **New collection**, or the bookmark icon
+  on a collection or folder row (it shows when you hover or focus the row, and always on a touch
+  screen).
+
+The dialog asks for a name (the tab's name to start with) and where to save it: the collections and
+folders you saved to last are listed first. With no collection yet, name one in the dialog and it is
+made when you save. After saving, **Show in Collections** in the message opens the pane where the
+item went.
+
+1. Click a saved item in **Collections** to open it again in a new tab.
+2. To keep changes, use **Save to collection…** again and choose **Update saved item**, or **Save as
+   new** to keep both. The save icon on the item's row (**Update with the tab's current contents**)
+   does the same.
+3. Use **New folder** on a collection's row to organise, and the pencil and bin icons to rename and
+   delete.
+
+What is kept depends on the tool:
+
+- the bigger screens carried over from Devvy's first version, such as **REST API Tester**, **gRPC
+  Tester**, **SheetVue**, **JSON Compare** and **Data Compare**, every tool on the standard
+  workbench, and screens that save their own state, such as **Mock API**, **Cron Helper**,
+  **Scientific Calculator** and **Clocks and Timers**: the tab with its contents (secret options
+  such as keys and tokens, and files you picked, are left out);
+- other tools with a screen of their own: a shortcut. The dialog says **This saves a shortcut to
+  <tool>; its current contents are not kept.** Opening it opens the tool as it starts. Once that
+  tool learns to save its state, saving it again keeps its contents.
+
+Collections are saved on this device.
 
 ## Settings
 
@@ -173,6 +195,7 @@ process.
 | Cmd+Shift+F | Fullscreen (Esc to leave) |
 | Cmd+B | Show or hide the sidebar |
 | Alt+W | Close the tab |
+| Alt+S (Option+S on a Mac) | Save the tab to a collection |
 | Cmd+, | Settings |
 | F1 | Help for the current tool |
 

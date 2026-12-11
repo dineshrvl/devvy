@@ -13,7 +13,9 @@
  *   what the screen published, without its secrets.
  *
  * Other tools with a screen of their own (`Tool.view`) keep their state inside that screen's components,
- * out of reach of the shell, so there is nothing to save for them yet: `saveBlock` says so.
+ * out of reach of the shell. Their tabs save as a shortcut (`devvy.shortcut`): the saved item opens the
+ * tool again, without its contents (`savesContents` is false; the save dialog says so). Once such a
+ * tool sets `savesState`, its tabs save their state as above, and its shortcuts still open it.
  *
  * Used by the Collections pane and, in VS Code, by the page answering the extension (platform/hostApp.ts).
  */
@@ -31,12 +33,17 @@ export const TAB_FORMAT = 'devvy.tab';
 /** The `tool_data` of a tab of a screen that publishes its state. */
 export interface ScreenTabData { format: 'devvy.screen'; version: 1; state: ScreenState }
 export const SCREEN_FORMAT = 'devvy.screen';
+/** The `tool_data` of a shortcut: a tab of a screen that keeps its state to itself. It opens the tool as it starts. */
+export interface ShortcutTabData { format: 'devvy.shortcut'; version: 1 }
+export const SHORTCUT_FORMAT = 'devvy.shortcut';
 
 /** The screen a saved tool id opens now: itself, or the screen it was merged into (its id is an alias or mode there). */
 const currentTool = (id: string): Tool | undefined => getTool(id) ?? findEntry(id)?.tool;
 
 /** A tool whose tabs save the workbench's mode and values, or its screen's published state. */
 const savableTool = (tool: Tool) => (tool.view ? tool.savesState === true : !!tool.modes?.length);
+/** A tool a saved item can open: one whose tabs save their state, or a screen of its own (opened as a shortcut). */
+const openableTool = (tool: Tool) => !!tool.view || savableTool(tool);
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -46,8 +53,25 @@ export function saveBlock(toolId: string): string | undefined {
   const tool = getTool(toolId);
   if (!tool) return 'This tab\'s tool is not available.';
   if (screenForSavedTool(toolId)) return `${tool.name} has nothing to save to a collection.`;
-  if (!savableTool(tool)) return `${tool.name} keeps its state inside its own screen, so it cannot be saved to a collection yet.`;
+  if (!openableTool(tool)) return `${tool.name} cannot be saved to a collection.`;
   return undefined;
+}
+
+/**
+ * Whether saving a tab of this tool keeps what is in it. False for a screen that keeps its state to
+ * itself: its tab saves as a shortcut that opens the tool again (see `shortcutNote`).
+ */
+export function savesContents(toolId: string): boolean {
+  if (savableLegacyId(toolId)) return true;
+  const tool = getTool(toolId);
+  return !!tool && savableTool(tool);
+}
+
+/** What the save dialog says about a tab that saves as a shortcut; undefined when the tab saves its contents (or cannot be saved). */
+export function shortcutNote(toolId: string): string | undefined {
+  if (saveBlock(toolId) || savesContents(toolId)) return undefined;
+  const name = getTool(toolId)?.name ?? toolId;
+  return `This saves a shortcut to ${name}; its current contents are not kept.`;
 }
 
 /** The values with secret option values left out. */
@@ -65,6 +89,10 @@ export function tabSaveData(tab: Tab): { tool_id: string; tool_data: Record<stri
   const legacy = savableLegacyId(tab.toolId);
   if (legacy) return { tool_id: legacy, tool_data: currentLegacyTab(stateKey(tab))?.data ?? {} };
   if (saveBlock(tab.toolId)) return undefined;
+  if (!savesContents(tab.toolId)) {
+    const data: ShortcutTabData = { format: SHORTCUT_FORMAT, version: 1 };
+    return { tool_id: tab.toolId, tool_data: data as unknown as Record<string, unknown> };
+  }
   if (getTool(tab.toolId)?.view) {
     const data: ScreenTabData = { format: SCREEN_FORMAT, version: 1, state: currentScreenState(stateKey(tab)) ?? {} };
     return { tool_id: tab.toolId, tool_data: data as unknown as Record<string, unknown> };
@@ -78,7 +106,7 @@ export function screenForItem(toolId: string): string | undefined {
   const legacy = screenForSavedTool(toolId);
   if (legacy) return legacy;
   const tool = currentTool(toolId);
-  return tool && savableTool(tool) ? tool.id : undefined;
+  return tool && openableTool(tool) ? tool.id : undefined;
 }
 
 /** Saved items opened in (or saved from) workbench and screen tabs this session, by tab (v1 tabs keep theirs in their state). */
@@ -108,11 +136,12 @@ export function tabFromItem(item: Pick<SavedItem, 'id' | 'name' | 'tool_id' | 't
     };
   }
   const tool = currentTool(item.tool_id);
-  if (!tool || !savableTool(tool)) return undefined;
+  if (!tool || !openableTool(tool)) return undefined;
   if (tool.view) {
-    const screen = data.format === SCREEN_FORMAT && isObj(data.state) ? structuredClone(data.state) : {};
+    // A shortcut, or a screen that does not take saved state (any more): the tool opens as it starts.
+    const screen = tool.savesState && data.format === SCREEN_FORMAT && isObj(data.state) ? structuredClone(data.state) : undefined;
     savedFrom.set(tabId, item.id);
-    return { tab: { id: tabId, toolId: tool.id, modeId: tool.modes?.[0]?.id, entry: tool.id, title: item.name, values: {} }, legacy: null, screen };
+    return { tab: { id: tabId, toolId: tool.id, modeId: tool.modes?.[0]?.id, entry: tool.id, title: item.name, values: {} }, legacy: null, ...(screen ? { screen } : {}) };
   }
   // A mode that was folded into another one (core/legacyIds.ts) is resolved by movedTab below.
   const modeId = typeof data.modeId === 'string' && data.modeId ? data.modeId : tool.modes![0].id;
