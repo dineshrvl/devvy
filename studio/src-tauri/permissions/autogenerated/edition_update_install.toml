@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edition-update-install"
+description = "Enables the edition_update_install command without any pre-configured scope."
+commands.allow = ["edition_update_install"]
+
+[[permission]]
+identifier = "deny-edition-update-install"
+description = "Denies the edition_update_install command without any pre-configured scope."
+commands.deny = ["edition_update_install"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edition-update-check"
+description = "Enables the edition_update_check command without any pre-configured scope."
+commands.allow = ["edition_update_check"]
+
+[[permission]]
+identifier = "deny-edition-update-check"
+description = "Denies the edition_update_check command without any pre-configured scope."
+commands.deny = ["edition_update_check"]
