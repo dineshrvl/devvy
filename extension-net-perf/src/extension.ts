@@ -7,6 +7,7 @@ import { checkUrl } from '../../studio/src/tools/network/_curlTiming';
 import { fmtMbps, type SpeedResult } from '../../studio/src/tools/network/_speed';
 import { NetPerfPanel } from './panel';
 import { urlAt } from './urlAt';
+import { NetPerfTree } from './sidebar';
 
 let status: vscode.StatusBarItem | undefined;
 
@@ -33,7 +34,8 @@ function updateStatus(ctx: vscode.ExtensionContext, r?: SpeedResult) {
 }
 
 export function activate(ctx: vscode.ExtensionContext) {
-  const onResult = (r: SpeedResult) => updateStatus(ctx, r);
+  const tree = new NetPerfTree(ctx);
+  const onResult = (r: SpeedResult) => { updateStatus(ctx, r); tree.refresh(); };
   const open = (view: 'speed' | 'timing', opts: { urls?: string[]; autoRun?: 'speed' | 'timing' } = {}) => NetPerfPanel.show(ctx, onResult, view, opts);
 
   ctx.subscriptions.push(
@@ -55,9 +57,16 @@ export function activate(ctx: vscode.ExtensionContext) {
       if (!url) return void vscode.window.showInformationMessage('No http:// or https:// URL on this line.');
       open('timing', { urls: [url], autoRun: 'timing' });
     }),
+    vscode.window.registerTreeDataProvider('netPerf.home', tree),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('netPerf.statusBar')) updateStatus(ctx); }),
   );
   updateStatus(ctx);
+  // First run: say where Net Perf lives, once.
+  if (!ctx.globalState.get('netPerf.welcomed')) {
+    void ctx.globalState.update('netPerf.welcomed', true);
+    void vscode.window.showInformationMessage('Net Perf is installed: use the gauge icon in the Activity Bar, the "Speed test" item in the status bar, or "Net Perf:" commands.', 'Run speed test', 'Time a URL…')
+      .then((pick) => { if (pick === 'Run speed test') void vscode.commands.executeCommand('netPerf.runSpeed'); else if (pick) void vscode.commands.executeCommand('netPerf.timeUrl'); });
+  }
 }
 
 export function deactivate() { /* nothing to clean up: the panel stops its tests when it closes */ }

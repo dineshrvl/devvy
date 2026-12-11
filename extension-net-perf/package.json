@@ -2,33 +2,99 @@
   "name": "devvy-net-perf",
   "displayName": "Devvy Net Perf: speed test & HTTP timing",
   "description": "Internet speed test (download, upload, latency, jitter, bufferbloat) and curl-style HTTP timing (DNS, connect, TLS, TTFB, transfer) with statistics, jitter and a waterfall, inside VS Code. No telemetry.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "icon": "media/icon.png",
   "homepage": "https://thedevvy.com",
-  "bugs": { "url": "https://github.com/dineshrvl/devvy/issues" },
-  "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy", "directory": "extension-net-perf" },
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Testing", "Visualization", "Other"],
-  "keywords": ["speed test", "internet speed", "bandwidth", "latency", "jitter", "bufferbloat", "curl", "http timing", "ttfb", "time to first byte", "waterfall", "network", "performance"],
+  "bugs": {
+    "url": "https://github.com/dineshrvl/devvy/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dineshrvl/devvy",
+    "directory": "extension-net-perf"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Testing",
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "speed test",
+    "internet speed",
+    "bandwidth",
+    "latency",
+    "jitter",
+    "bufferbloat",
+    "curl",
+    "http timing",
+    "ttfb",
+    "time to first byte",
+    "waterfall",
+    "network",
+    "performance"
+  ],
   "main": "./dist/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
-    "untrustedWorkspaces": { "supported": true },
+    "untrustedWorkspaces": {
+      "supported": true
+    },
     "virtualWorkspaces": true
   },
   "contributes": {
     "commands": [
-      { "command": "netPerf.runSpeed", "title": "Run Speed Test", "category": "Net Perf", "icon": "$(dashboard)" },
-      { "command": "netPerf.timeUrl", "title": "Time a URL…", "category": "Net Perf", "icon": "$(watch)" },
-      { "command": "netPerf.timeUrlAtCursor", "title": "Time the URL under the Cursor", "category": "Net Perf", "icon": "$(watch)" },
-      { "command": "netPerf.open", "title": "Open", "category": "Net Perf", "icon": "$(pulse)" }
+      {
+        "command": "netPerf.runSpeed",
+        "title": "Run Speed Test",
+        "category": "Net Perf",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "netPerf.timeUrl",
+        "title": "Time a URL…",
+        "category": "Net Perf",
+        "icon": "$(watch)"
+      },
+      {
+        "command": "netPerf.timeUrlAtCursor",
+        "title": "Time the URL under the Cursor",
+        "category": "Net Perf",
+        "icon": "$(watch)"
+      },
+      {
+        "command": "netPerf.open",
+        "title": "Open",
+        "category": "Net Perf",
+        "icon": "$(pulse)"
+      }
     ],
     "menus": {
       "editor/context": [
-        { "command": "netPerf.timeUrlAtCursor", "group": "netperf@1", "when": "editorTextFocus" }
+        {
+          "command": "netPerf.timeUrlAtCursor",
+          "group": "netperf@1",
+          "when": "editorTextFocus"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "netPerf.runSpeed",
+          "when": "view == netPerf.home",
+          "group": "navigation@1"
+        },
+        {
+          "command": "netPerf.timeUrl",
+          "when": "view == netPerf.home",
+          "group": "navigation@2"
+        }
       ]
     },
     "configuration": {
@@ -36,8 +102,14 @@
       "properties": {
         "netPerf.speed.server": {
           "type": "string",
-          "enum": ["cloudflare", "custom"],
-          "enumDescriptions": ["Cloudflare's public speed test endpoints (speed.cloudflare.com)", "Your own server: set the download and upload URLs below"],
+          "enum": [
+            "cloudflare",
+            "custom"
+          ],
+          "enumDescriptions": [
+            "Cloudflare's public speed test endpoints (speed.cloudflare.com)",
+            "Your own server: set the download and upload URLs below"
+          ],
           "default": "cloudflare",
           "description": "The server the speed test exchanges data with. Data goes directly between this computer and that server."
         },
@@ -51,21 +123,83 @@
           "default": "",
           "markdownDescription": "Your server's upload address: it must accept a POST of any size. Example: `http://10.0.0.2:8080/up`."
         },
-        "netPerf.speed.streams": { "type": "number", "default": 6, "minimum": 1, "maximum": 32, "description": "Parallel streams for download and upload." },
-        "netPerf.speed.durationSeconds": { "type": "number", "default": 10, "minimum": 3, "maximum": 60, "description": "Length of the download part and of the upload part." },
-        "netPerf.speed.upload": { "type": "boolean", "default": true, "description": "Test upload as well as download." },
-        "netPerf.httpTiming.repeats": { "type": "number", "default": 10, "minimum": 1, "maximum": 100, "description": "Runs per URL. Each run opens a new connection." },
+        "netPerf.speed.streams": {
+          "type": "number",
+          "default": 6,
+          "minimum": 1,
+          "maximum": 32,
+          "description": "Parallel streams for download and upload."
+        },
+        "netPerf.speed.durationSeconds": {
+          "type": "number",
+          "default": 10,
+          "minimum": 3,
+          "maximum": 60,
+          "description": "Length of the download part and of the upload part."
+        },
+        "netPerf.speed.upload": {
+          "type": "boolean",
+          "default": true,
+          "description": "Test upload as well as download."
+        },
+        "netPerf.httpTiming.repeats": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Runs per URL. Each run opens a new connection."
+        },
         "netPerf.httpTiming.engine": {
           "type": "string",
-          "enum": ["auto", "curl", "node"],
-          "enumDescriptions": ["curl when it is installed (exact curl numbers), else Node", "Always the system curl", "Always Node's own HTTP client (HTTP/1.1)"],
+          "enum": [
+            "auto",
+            "curl",
+            "node"
+          ],
+          "enumDescriptions": [
+            "curl when it is installed (exact curl numbers), else Node",
+            "Always the system curl",
+            "Always Node's own HTTP client (HTTP/1.1)"
+          ],
           "default": "auto",
           "description": "What times the requests."
         },
-        "netPerf.httpTiming.followRedirects": { "type": "boolean", "default": true, "description": "Follow redirects (up to 10)." },
-        "netPerf.httpTiming.timeoutSeconds": { "type": "number", "default": 30, "minimum": 1, "maximum": 300, "description": "Time limit per run." },
-        "netPerf.statusBar.enabled": { "type": "boolean", "default": true, "description": "Show the last speed test result in the status bar (click to test again)." }
+        "netPerf.httpTiming.followRedirects": {
+          "type": "boolean",
+          "default": true,
+          "description": "Follow redirects (up to 10)."
+        },
+        "netPerf.httpTiming.timeoutSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 1,
+          "maximum": 300,
+          "description": "Time limit per run."
+        },
+        "netPerf.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the last speed test result in the status bar (click to test again)."
+        }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "netPerf",
+          "title": "Net Perf",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "netPerf": [
+        {
+          "id": "netPerf.home",
+          "name": "Speed & timing",
+          "icon": "media/activity.svg"
+        }
+      ]
     }
   },
   "scripts": {

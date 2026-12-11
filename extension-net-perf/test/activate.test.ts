@@ -8,6 +8,7 @@ const status = { text: '', tooltip: '', command: '', name: '', show: vi.fn(), hi
 const posted: unknown[] = [];
 let html = '';
 const state = new Map<string, unknown>();
+const trees = new Map<string, any>();
 
 vi.mock('vscode', () => {
   const panel = {
@@ -21,10 +22,12 @@ vi.mock('vscode', () => {
   };
   return {
     commands: { registerCommand: (id: string, fn: (...a: unknown[]) => unknown) => { registered.set(id, fn); return { dispose() {} }; }, executeCommand: vi.fn() },
-    window: { createStatusBarItem: () => status, createWebviewPanel: () => panel, showInformationMessage: vi.fn(), activeTextEditor: undefined },
+    window: { createStatusBarItem: () => status, createWebviewPanel: () => panel, showInformationMessage: vi.fn(async () => undefined), activeTextEditor: undefined, registerTreeDataProvider: (id: string, p: unknown) => { trees.set(id, p); return { dispose() {} }; } },
     workspace: { getConfiguration: () => ({ get: () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }) },
     Uri: { joinPath: (_b: unknown, ...p: string[]) => ({ path: p.join('/') }), file: (p: string) => ({ path: p }) },
-    StatusBarAlignment: { Right: 2 }, ViewColumn: { Active: -1 },
+    StatusBarAlignment: { Right: 2 }, TreeItemCollapsibleState: { None: 0, Expanded: 2 },
+    TreeItem: class { constructor(public label: string, public collapsibleState: number) {} }, ThemeIcon: class { constructor(public id: string) {} },
+    EventEmitter: class { event = () => ({ dispose() {} }); fire() {} }, ViewColumn: { Active: -1 },
     env: { clipboard: { writeText: vi.fn() } },
     __panel: panel,
   };
@@ -52,5 +55,14 @@ describe('activation', () => {
     vscode.__panel.receive({ type: 'ready' });
     await new Promise((r) => setTimeout(r, 0));
     expect(posted[0]).toMatchObject({ type: 'init', view: 'timing', urls: ['https://example.com'], autoRun: 'timing', server: 'Cloudflare (speed.cloudflare.com)', repeats: 10 });
+  });
+  it('fills the side bar view with the actions', async () => {
+    const tree = trees.get('netPerf.home');
+    expect(tree).toBeTruthy();
+    const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+    expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
+    const kids = tree.getChildren();
+    expect(kids.map((k: any) => k.command?.command)).toEqual(['netPerf.runSpeed', 'netPerf.timeUrl', 'netPerf.open']);
+    expect(tree.getTreeItem(kids[0]).label).toBe('Run speed test');
   });
 });
