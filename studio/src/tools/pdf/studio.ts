@@ -5,6 +5,7 @@ export default defineTool({
   description: 'View, search, organise, annotate, sign, crop, capture, redact and fill in a PDF in one place, by working directly on the pages. Everything is done on this device except true redaction and certificate signing, which use the Devvy backend.',
   keywords: ['pdf', 'viewer', 'reader', 'editor', 'annotate', 'sign', 'signature', 'redact', 'organise', 'thumbnails', 'slides', 'crop', 'screenshot', 'form', 'certificate'],
   view: () => import('./_StudioView'),
+  savesState: true,
   usesBackendWhenAvailable: true,
   help: {
     summary: 'One screen for working directly on the pages of a PDF: read and search it, reorder, rotate and delete pages, type text, draw, highlight, sign, crop, black out content, fill in form fields, sign with a certificate, save a picture of a page, and present it full screen. The result is saved as a new PDF. Two jobs send the PDF to your Devvy backend: redaction that removes the text itself, and certificate signing. Everything else happens on this device.',

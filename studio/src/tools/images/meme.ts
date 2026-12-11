@@ -24,6 +24,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_MemeView'),
+  savesState: true,
   aliases: [
     { id: 'meme-generator', name: 'Meme generator', keywords: ['impact', 'top text', 'bottom text', 'funny'] },
     { id: 'gif-meme-maker', name: 'GIF meme maker', keywords: ['animated meme', 'text on gif', 'caption gif'] },

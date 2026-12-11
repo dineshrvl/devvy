@@ -40,6 +40,7 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_CompressView'),
+  savesState: true,
   aliases: [
     { id: 'image-compress', name: 'Compress image', keywords: ['reduce file size', 'smaller', 'jpeg quality', 'png palette', 'quantize', 'mozjpeg', 'oxipng'] },
     { id: 'image-optimizer', name: 'Optimize image for web', keywords: ['web', 'target size', 'kb', 'webp', 'avif', 'jpeg xl', 'resize'] },

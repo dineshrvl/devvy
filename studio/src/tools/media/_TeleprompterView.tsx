@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Icon, Segmented, Select, Switch } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { pickOpts, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, download } from '~/lib/util';
 import { SAMPLE_SCRIPT, SPEED_STEP, advance, clampWpm, clock, jumpTarget, keyAction, paragraphs, pixelsPerSecond, readingSeconds, wordCount, type Action } from './_prompter';
 import { countdownSteps, explainError, pickMime, recordingName } from './_recorder';
@@ -22,9 +24,11 @@ function Num({ label, value, onChange, min, max, step = 1, unit }: { label: stri
   );
 }
 
-export default function TeleprompterView(_: ToolViewProps) {
-  const [script, setScript] = useState(() => readText(SCRIPT_KEY, SAMPLE_SCRIPT));
-  const [s, setS] = useState<Settings>(() => read(SETTINGS_KEY, DEFAULTS));
+export default function TeleprompterView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [script, setScript] = useState(() => (typeof s0?.script === 'string' ? s0.script : readText(SCRIPT_KEY, SAMPLE_SCRIPT)));
+  const [s, setS] = useState<Settings>(() => (s0 ? pickOpts(DEFAULTS, s0.settings) : read(SETTINGS_KEY, DEFAULTS)));
+  useScreenState(tabId, { script, settings: s });
   const [mode, setMode] = useState<'edit' | 'prompt'>('edit');
   const [playing, setPlaying] = useState(false);
   const [count, setCount] = useState<number | null>(null);

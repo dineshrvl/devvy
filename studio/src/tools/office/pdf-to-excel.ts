@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Pull tables out of a PDF into .xlsx or CSV. Columns are detected from the text positions and can be adjusted with draggable guides on the page.',
   keywords: ['pdf to xlsx', 'pdf to csv', 'pdf table', 'extract table', 'bank statement', 'invoice table', 'tabula', 'pdf to spreadsheet', 'pdf to word', 'pdf to powerpoint'],
   view: () => import('./_PdfToExcelView'),
+  savesState: true,
   aliases: [
     { id: 'pdf-to-xlsx', name: 'PDF to XLSX', keywords: ['convert pdf to excel'] },
     { id: 'pdf-table-extractor', name: 'Extract tables from a PDF', keywords: ['pdf table to csv', 'copy table from pdf', 'statement to excel'] },

@@ -23,5 +23,6 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_CompareView'),
+  savesState: true,
   aliases: [{ id: 'image-compare', name: 'Compare images', keywords: ['before after', 'diff', 'difference', 'visual diff'] }],
 });

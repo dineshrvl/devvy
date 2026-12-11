@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Segmented, Select, TextInput, inputCls } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, download } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { makeCanvas } from '~/tools/_shared/image';
@@ -36,21 +38,33 @@ const HINT: Record<Tab, string> = {
   mark: 'Drag the watermark to place it, a corner to resize it and the round handle above it to turn it, or pick one of the nine positions.',
 };
 
-export default function MarkupView({ entry }: ToolViewProps) {
+/** Marks saved with a picture, in its pixels: they come back when a picture of the same size is opened again. */
+function savedMarkup(v: unknown): Markup | null {
+  if (!isRec(v)) return null;
+  const boxy = (x: unknown): x is Box => isRec(x) && ['x', 'y', 'w', 'h'].every((k) => typeof x[k] === 'number');
+  const m = pickOpts(emptyMarkup(), v);
+  return { ...m, crop: boxy(m.crop) ? m.crop : null, regions: m.regions.filter(boxy), shapes: m.shapes.filter((x) => boxy(x) && typeof x.kind === 'string'),
+    texts: m.texts.filter(isRec).map((t) => pickOpts(newText(100, 100), t)), mark: pickOpts(emptyMarkup().mark, m.mark), redact: pickOpts(emptyMarkup().redact, m.redact) };
+}
+
+export default function MarkupView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const [file, setFile] = useState<File | null>(null);
   const [base, setBase] = useState<HTMLCanvasElement | null>(null);
   const [s, setS] = useState<Markup>(emptyMarkup);
-  const [tab, setTab] = useState<Tab>(START[entry ?? ''] ?? 'crop');
+  const [tab, setTab] = useState<Tab>(() => oneOf(s0?.tab, TABS.map((t) => t.value), START[entry ?? ''] ?? 'crop'));
   const [sel, setSel] = useState<string | null>(null);
-  const [shape, setShape] = useState('free');
-  const [ratio, setRatio] = useState('5:4');
-  const [outW, setOutW] = useState(0);
+  const [shape, setShape] = useState(() => oneOf(s0?.shape, SHAPES.map((x) => x.value), 'free'));
+  const [ratio, setRatio] = useState(() => str(s0?.ratio, '5:4', 20));
+  const [outW, setOutW] = useState(() => numIn(s0?.outW, 0, 20000, 0));
   const [logo, setLogo] = useState<ImageBitmap | null>(null);
-  const [margin, setMargin] = useState(3);
-  const [format, setFormat] = useState('png');
-  const [quality, setQuality] = useState(92);
-  const [tool, setTool] = useState<DrawTool>('arrow');
-  const [style, setStyle] = useState<ShapeStyle>({ color: '#ef4444', width: 6, fill: false, opacity: 100 });
+  const [margin, setMargin] = useState(() => numIn(s0?.margin, 0, 50, 3));
+  const [format, setFormat] = useState(() => oneOf(s0?.format, EXPORTS.map((x) => x.value), 'png'));
+  const [quality, setQuality] = useState(() => numIn(s0?.quality, 1, 100, 92));
+  const [tool, setTool] = useState<DrawTool>(() => oneOf(s0?.tool, TOOLS.map((x) => x.value), 'arrow'));
+  const [style, setStyle] = useState<ShapeStyle>(() => pickOpts({ color: '#ef4444', width: 6, fill: false, opacity: 100 }, s0?.style));
+  // The picture is not saved; its marks wait for it to be opened again.
+  const [pending, setPending] = useState(() => { const m = savedMarkup(s0?.markup), [name] = fileNames(s0?.file); return name ? { name, w: numIn(s0?.w, 0, 1e6, 0), h: numIn(s0?.h, 0, 1e6, 0), markup: m } : null; });
   const [fonts, setFonts] = useState(() => [...fontChoices]);
   const [busy, setBusy] = useState(false);
   const [wrote, setWrote] = useState('');
@@ -59,6 +73,8 @@ export default function MarkupView({ entry }: ToolViewProps) {
   const [, bump] = useState(0);
 
   const W = base?.width ?? 0, H = base?.height ?? 0;
+  useScreenState(tabId, { tab, shape, ratio, outW, margin, format, quality, tool, style,
+    ...(base && file ? { file: file.name, w: W, h: H, markup: s } : pending ? { file: pending.name, w: pending.w, h: pending.h, markup: pending.markup } : {}) });
   const preview = useMemo(() => {
     if (!base) return null;
     const k = Math.min(1, PREVIEW_MAX / Math.max(base.width, base.height));
@@ -92,8 +108,10 @@ export default function MarkupView({ entry }: ToolViewProps) {
       if (entry === 'add-text-to-image') init.texts = [newText(w, h)];
       if (entry === 'meme-generator') init.texts = memeTexts(w, h);
       if (entry === 'image-watermark') { const mw = Math.round(w * 0.28), mh = mw / markAspect(init.mark, null), m = Math.round(Math.min(w, h) * 0.03); init.mark = { ...init.mark, on: true, w: mw, ...placeAt('br', w, h, mw, mh, m) }; }
+      const back = pending?.markup && pending.w === w && pending.h === h ? pending.markup : null;
+      if (back) Object.assign(init, back);
       hist.current = { stack: [init], i: 0 };
-      setFile(f); setBase(c.canvas); setS(init); setSel(init.crop ? 'crop' : init.texts[0]?.id ?? (init.mark.on ? 'mark' : null)); setFormat(likeSource(f)); setOutW(0); setWrote('');
+      setFile(f); setBase(c.canvas); setS(init); setSel(back ? null : init.crop ? 'crop' : init.texts[0]?.id ?? (init.mark.on ? 'mark' : null)); if (!back) { setFormat(likeSource(f)); setOutW(0); } setWrote(''); setPending(null);
       setStyle((st) => ({ ...st, width: defaultStroke(w, h) }));
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -197,6 +215,7 @@ export default function MarkupView({ entry }: ToolViewProps) {
           <Segmented value={tab} onChange={switchTab} items={TABS} />
           {base && <span className="truncate font-mono text-2xs text-fg-subtle">{file?.name} · {W} x {H} px{outSize && (outSize.w !== W || outSize.h !== H) ? ` · saves as ${outSize.w} x ${outSize.h}` : ''}</span>}
         </PaneHead>
+        {!base && pending && <ReopenNote names={[pending.name]} className="m-2" />}
         <ImageDrop onFile={load} has={!!base} className="flex-1" title="Drop an image here">
           <OnImage source={shown.canvas} version={shown.v} width={W} height={H} boxes={boxes} selected={sel} onSelect={setSel} onChange={onChange}
             onCreate={onCreate} onDelete={onDelete} onRotate={tab === 'text' || tab === 'mark' ? onRotate : undefined}

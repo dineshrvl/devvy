@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Open .xlsx, .xls, .ods and .csv files quickly and read-only: sheet tabs, formatted values, frozen header, column filters and sort, search, and a cell inspector for value, formula and format.',
   keywords: ['excel', 'xlsx', 'xls', 'ods', 'csv', 'spreadsheet', 'open excel', 'view workbook', 'read only', 'formula', 'inspect cell', 'filter', 'sort'],
   view: () => import('./_ExcelViewerView'),
+  savesState: true,
   aliases: [
     { id: 'xlsx-viewer', name: 'XLSX viewer', keywords: ['open xlsx', 'view excel file', 'excel reader'] },
     { id: 'xls-viewer', name: 'XLS and ODS viewer', keywords: ['open xls', 'open ods', 'old excel', 'libreoffice calc'] },

@@ -5,6 +5,8 @@ import { Badge, Button, Empty, Icon, IconButton, Switch, TextInput } from '~/com
 import { cn, copyText, formatBytes } from '~/lib/util';
 import { openFile, FILE_TYPES } from '~/platform/files';
 import { useStore } from '~/state/store';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, ReopenNote, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { formatCell, loadXlsx, readBook, type WorkBook, type XLSXT } from './_excel';
 import { colLetter } from './_excelData';
 import { arrangeRows, findCells, inspectCell, MAX_COLS, sheetView, type SheetView } from './_excelView';
@@ -13,14 +15,25 @@ const ROW_H = 24, GUTTER = 52;
 const TYPES = [{ ...FILE_TYPES.excelAny, extensions: ['xlsx', 'xlsm', 'xlsb', 'xls', 'ods', 'csv', 'tsv', 'tab', 'txt'] }];
 interface Loaded { name: string; size: number; wb: WorkBook; X: XLSXT }
 
-export default function ExcelViewerView(_: ToolViewProps) {
+interface Place { sheet: string; filters: Record<number, string>; sort: { col: number; dir: 'asc' | 'desc' } | null; sel: { r: number; c: number } | null; query: string; top: number }
+function savedPlace(s: Record<string, unknown>): Place {
+  const filters = isRec(s.filters) ? Object.fromEntries(Object.entries(s.filters).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string')) as Record<number, string> : {};
+  const so = isRec(s.sort) && typeof s.sort.col === 'number' && (s.sort.dir === 'asc' || s.sort.dir === 'desc') ? { col: s.sort.col, dir: s.sort.dir as 'asc' | 'desc' } : null;
+  const sel = isRec(s.sel) && typeof s.sel.r === 'number' && typeof s.sel.c === 'number' ? { r: s.sel.r, c: s.sel.c } : null;
+  return { sheet: str(s.sheet, '', 300), filters, sort: so, sel, query: str(s.query, '', 500), top: numIn(s.top, 0, 1e9, 0) };
+}
+
+export default function ExcelViewerView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The workbook is not saved: opening the same file again goes back to the same sheet, filters and place.
+  const resume = useRef(s0 && fileNames(s0.file)[0] ? { name: fileNames(s0.file)[0], ...savedPlace(s0) } : null);
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [sheet, setSheet] = useState('');
-  const [header, setHeader] = useState(true);
+  const [header, setHeader] = useState(() => s0?.header !== false);
   const [filters, setFilters] = useState<Record<number, string>>({});
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(() => s0?.showFilters === true);
   const [sort, setSort] = useState<{ col: number; dir: 'asc' | 'desc' } | null>(null);
   const [query, setQuery] = useState('');
   const [hit, setHit] = useState(0);
@@ -28,6 +41,10 @@ export default function ExcelViewerView(_: ToolViewProps) {
   const [scroll, setScroll] = useState({ top: 0, height: 600 });
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const r0 = resume.current;
+  useScreenState(tabId, { header, showFilters, ...(doc ? { file: doc.name, sheet, filters, sort, sel, query, top: scroll.top } : r0 ? { file: r0.name, sheet: r0.sheet, filters: r0.filters, sort: r0.sort, sel: r0.sel, query: r0.query, top: r0.top } : {}) });
+  const [scrollTo, setScrollTo] = useState(0);
+  useEffect(() => { if (scrollTo && box.current) { box.current.scrollTop = scrollTo; setScrollTo(0); } }, [scrollTo, doc]);
 
   const load = useCallback(async (file: File) => {
     setBusy(true); setProblem('');
@@ -37,7 +54,10 @@ export default function ExcelViewerView(_: ToolViewProps) {
       if (!wb.SheetNames.length) throw new Error('This workbook has no sheets.');
       setDoc({ name: file.name, size: file.size, wb, X });
       const first = wb.SheetNames.find((_, i) => !wb.Workbook?.Sheets?.[i]?.Hidden) ?? wb.SheetNames[0];
-      setSheet(first); setFilters({}); setSort(null); setSel(null); setQuery(''); setHit(0);
+      const back = resume.current?.name === file.name && wb.SheetNames.includes(resume.current.sheet) ? resume.current : null;
+      resume.current = null;
+      if (back) { setSheet(back.sheet); setFilters(back.filters); setSort(back.sort); setSel(back.sel); setQuery(back.query); setHit(0); setScrollTo(back.top); }
+      else { setSheet(first); setFilters({}); setSort(null); setSel(null); setQuery(''); setHit(0); }
     } catch (e) { setProblem((e as Error).message); }
     finally { setBusy(false); }
   }, []);
@@ -88,6 +108,7 @@ export default function ExcelViewerView(_: ToolViewProps) {
     return (
       <div className={cn('flex h-full flex-col items-center justify-center', over && 'bg-accent/5')} {...drop}>
         <Empty icon="FileSpreadsheet" title={busy ? 'Opening...' : 'Open a spreadsheet to view it'} hint="Reads .xlsx, .xlsm, .xlsb, .xls, .ods, .csv and .tsv. The file is opened read-only and stays on this device.">
+          {r0 && <ReopenNote names={[r0.name]} />}
           <Button variant="primary" onClick={open} disabled={busy}><Icon name="FolderOpen" size={14} />Open a file</Button>
         </Empty>
         {problem && <div role="alert" className="mt-3 max-w-md rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-xs text-danger">{problem}</div>}

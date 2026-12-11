@@ -3,6 +3,8 @@ import type { ToolViewProps } from '~/core/types';
 import { api } from '~/platform/api';
 import { Button, Empty, Icon, IconButton, Segmented, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, download, formatBytes } from '~/lib/util';
 import { cutOut, fade, fadeGain, seconds, trim, type FadeCurve, type Pcm } from './_dsp';
 import { decodeFile } from './_audio';
@@ -30,8 +32,13 @@ const TOOLS: { value: StudioTool; label: string; hint: string }[] = [
 ];
 let nextId = 1;
 
-export default function AudioStudioView({ entry }: ToolViewProps) {
-  const [tool, setTool] = useState<StudioTool>(STUDIO_BY_SLUG[entry ?? ''] ?? 'trim');
+export default function AudioStudioView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [o0] = useState(() => isRec(s0?.opts) ? s0.opts : {});
+  const [tool, setTool] = useState<StudioTool>(() => oneOf(s0?.tool, TOOLS.map((t) => t.value), STUDIO_BY_SLUG[entry ?? ''] ?? 'trim'));
+  const [reopen, setReopen] = useState(() => fileNames(s0?.files));
+  // The audio is not saved: a saved selection and fades wait for the file to be added again.
+  const restored = useRef<[number, number] | null>(Array.isArray(s0?.sel) && s0.sel.length === 2 && s0.sel.every((n) => typeof n === 'number') ? s0.sel as [number, number] : null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [loading, setLoading] = useState('');
   const [error, setError] = useState('');
@@ -40,31 +47,34 @@ export default function AudioStudioView({ entry }: ToolViewProps) {
 
   // Trim
   const [sel, setSel] = useState<[number, number]>([0, 0]);
-  const [action, setAction] = useState<'keep' | 'remove'>('keep');
-  const [edge, setEdge] = useState(5);
+  const [action, setAction] = useState<'keep' | 'remove'>(() => oneOf(o0.action, ['keep', 'remove'] as const, 'keep'));
+  const [edge, setEdge] = useState(() => numIn(o0.edge, 0, 1000, 5));
   // Fade
-  const [fadeIn, setFadeIn] = useState(2);
-  const [fadeOut, setFadeOut] = useState(3);
-  const [curve, setCurve] = useState<FadeCurve>('smooth');
+  const [fadeIn, setFadeIn] = useState(() => numIn(o0.fadeIn, 0, 36000, 2));
+  const [fadeOut, setFadeOut] = useState(() => numIn(o0.fadeOut, 0, 36000, 3));
+  const [curve, setCurve] = useState<FadeCurve>(() => oneOf(o0.curve, ['linear', 'smooth', 'exponential'] as FadeCurve[], 'smooth'));
   // Silence
-  const [threshold, setThreshold] = useState(-40);
-  const [minLen, setMinLen] = useState(0.5);
-  const [keep, setKeep] = useState(0.1);
+  const [threshold, setThreshold] = useState(() => numIn(o0.threshold, -100, 0, -40));
+  const [minLen, setMinLen] = useState(() => numIn(o0.minLen, 0, 60, 0.5));
+  const [keep, setKeep] = useState(() => numIn(o0.keep, 0, 60, 0.1));
   const [quiet, setQuiet] = useState<{ pcm: Pcm; cuts: number; removedSec: number; ranges: [number, number][] } | null>(null);
   const [quietError, setQuietError] = useState('');
   // Join
-  const [gap, setGap] = useState(0);
-  const [crossfade, setCrossfade] = useState(0);
+  const [gap, setGap] = useState(() => numIn(o0.gap, 0, 600, 0));
+  const [crossfade, setCrossfade] = useState(() => numIn(o0.crossfade, 0, 60, 0));
   const [joined, setJoined] = useState<Pcm | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);
   // Output
-  const [fmt, setFmtState] = useState<{ format: string; quality: string; depth: string }>(loadFormat);
+  const [fmt, setFmtState] = useState<{ format: string; quality: string; depth: string }>(() => (isRec(s0?.fmt) ? pickOpts({ format: 'wav', quality: '192', depth: '16' }, s0.fmt) : loadFormat()));
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const abort = useRef<AbortController | null>(null);
   const [caps, setCaps] = useState<DeviceCaps>(NO_CAPS);
   useEffect(() => { let live = true; void deviceCaps().then((c) => { if (live) setCaps(c); }); return () => { live = false; }; }, []);
+
+  useScreenState(tabId, { tool, opts: { action, edge, fadeIn, fadeOut, curve, threshold, minLen, keep, gap, crossfade }, fmt, sel: clips.length ? sel : restored.current ?? undefined,
+    files: clips.length ? clips.map((c) => c.file.name) : reopen });
 
   const multi = tool === 'join';
   const main = clips[0] ?? null;
@@ -87,12 +97,14 @@ export default function AudioStudioView({ entry }: ToolViewProps) {
     }
     setLoading('');
     if (!added.length) return;
+    const back = restored.current;
+    restored.current = null; setReopen([]);
     if (multi) setClips((c) => [...c, ...added]);
     else {
       const d = seconds(added[0].pcm);
       setClips(added);
-      setSel([0, d]);
-      setFadeIn(Math.min(2, +(d / 4).toFixed(2))); setFadeOut(Math.min(3, +(d / 4).toFixed(2)));
+      if (back && back[1] <= d + 1e-6 && back[0] < back[1]) setSel(back);
+      else { setSel([0, d]); setFadeIn(Math.min(2, +(d / 4).toFixed(2))); setFadeOut(Math.min(3, +(d / 4).toFixed(2))); }
     }
   }
 
@@ -284,6 +296,7 @@ export default function AudioStudioView({ entry }: ToolViewProps) {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-panel text-fg-muted"><Icon name="Upload" size={18} strokeWidth={1.6} /></div>
               <div><div className="text-[13px] font-medium text-fg">{multi ? 'Drop audio files here' : 'Drop an audio file here'}</div>
                 <div className="mt-1 text-xs text-fg-subtle">or click to browse. The file is decoded and edited on this device.</div></div>
+              <ReopenNote names={reopen} />
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">

@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, Icon, Segmented, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, numIn, oneOf, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, copyBlob, download, formatBytes } from '~/lib/util';
 import { canvasBlob, loadBitmap, makeCanvas } from '~/tools/_shared/image';
 import { WEB_FONTS, loadWebFont } from '~/tools/_shared/webFonts';
@@ -25,26 +27,34 @@ const uid = (p: string) => `${p}${Date.now().toString(36)}${(seq++).toString(36)
 const caption = (o: Partial<Caption> = {}): Caption => ({ id: uid('c'), text: 'Summer 2026', x: 50, y: 90, size: 64, color: '#ffffff', font: 'sans', bold: true, outline: false, box: true, boxColor: '#00000099', ...o });
 const START_LAYOUT: Record<string, string> = { 'photo-grid': 'g4', 'photo-mosaic': 'mosaic-5', 'freeform-collage': 'free' };
 
-export default function CollageView({ entry }: ToolViewProps) {
-  const [pageId, setPageId] = useState('ig-square');
-  const [layoutId, setLayoutId] = useState(START_LAYOUT[entry ?? ''] ?? 'g4');
+const STYLE0: CollageStyle = { gap: 16, margin: 16, radius: 12, bg: 'color', color: '#ffffff', from: '#f472b6', to: '#6366f1', angle: 135 };
+const listOf = (v: unknown) => (Array.isArray(v) ? v.slice(0, 60) : []);
+
+export default function CollageView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [pageId, setPageId] = useState(() => oneOf(s0?.page, PAGE_SIZES.map((p) => p.id), 'ig-square'));
+  const [layoutId, setLayoutId] = useState(() => oneOf(s0?.layout, LAYOUTS.map((l) => l.id), START_LAYOUT[entry ?? ''] ?? 'g4'));
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [fits, setFits] = useState<Fit[]>([]);
-  const [free, setFree] = useState<Unit[]>([]);
-  const [style, setStyle] = useState<CollageStyle>({ gap: 16, margin: 16, radius: 12, bg: 'color', color: '#ffffff', from: '#f472b6', to: '#6366f1', angle: 135 });
+  // Saved pans and free positions wait for the same photos to be added again, in order.
+  const [fits, setFits] = useState<Fit[]>(() => listOf(s0?.fits).map((f) => pickOpts(DEFAULT_FIT, f)));
+  const [free, setFree] = useState<Unit[]>(() => listOf(s0?.free).filter((u): u is Unit => Array.isArray(u) && u.length === 4 && u.every((n) => typeof n === 'number' && Number.isFinite(n))));
+  const [style, setStyle] = useState<CollageStyle>(() => pickOpts(STYLE0, s0?.style, { bg: ['color', 'gradient', 'image'] }));
   const [bgImage, setBgImage] = useState<ImageBitmap | null>(null);
-  const [captions, setCaptions] = useState<Caption[]>([]);
+  const [captions, setCaptions] = useState<Caption[]>(() => listOf(s0?.captions).map((c) => pickOpts(caption(), c)));
+  const [reopen] = useState(() => fileNames(s0?.photos));
   const [sel, setSel] = useState<number>(-1);
   const [selCap, setSelCap] = useState<string | null>(null);
   const [target, setTarget] = useState(-1);
-  const [format, setFormat] = useState<'png' | 'jpg' | 'pdf'>('jpg');
-  const [scale, setScale] = useState(2);
+  const [format, setFormat] = useState<'png' | 'jpg' | 'pdf'>(() => oneOf(s0?.format, ['png', 'jpg', 'pdf'] as const, 'jpg'));
+  const [scale, setScale] = useState(() => numIn(s0?.scale, 1, 3, 2));
   const [busy, setBusy] = useState(false);
   const [fontTick, setFontTick] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null);
   const addRef = useRef<HTMLInputElement>(null), bgRef = useRef<HTMLInputElement>(null);
   const into = useRef<number>(-1);
   const drag = useRef<{ kind: 'cell' | 'free' | 'caption'; i: number; id?: string; x: number; y: number; start: Fit | Unit | Caption } | null>(null);
+
+  useScreenState(tabId, { page: pageId, layout: layoutId, style, captions, fits, free, format, scale, photos: photos.length ? photos.map((p) => p.name) : reopen });
 
   const page = pageOf(pageId), layout = layoutOf(layoutId), isFree = layout.id === 'free';
   const units: Unit[] = isFree ? free : layout.cells;
@@ -271,6 +281,7 @@ export default function CollageView({ entry }: ToolViewProps) {
           {!photos.length && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-canvas/70">
               <Empty icon="LayoutGrid" title="Add photos to start a collage" hint="Choose or drop up to nine photos. They fill the cells in order; pick another layout or size at any time.">
+                <ReopenNote names={reopen} />
                 <Button variant="primary" onClick={() => addRef.current?.click()} className="mt-1"><Icon name="ImagePlus" size={13} />Add photos</Button>
               </Empty>
             </div>

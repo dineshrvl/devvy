@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Read EPUB, MOBI and AZW3 books on this device: contents, chapter to chapter, text size, serif or sans, and light, sepia or dark pages.',
   keywords: ['epub', 'ebook', 'e-book', 'read epub', 'open epub', 'epub viewer', 'mobi', 'azw3', 'kindle', 'book reader', 'dark mode'],
   view: () => import('./_EbookReaderView'),
+  savesState: true,
   aliases: [
     { id: 'ebook-reader', name: 'Ebook reader', keywords: ['read ebook online', 'ebook viewer'] },
     { id: 'mobi-reader', name: 'MOBI and AZW3 reader', keywords: ['open mobi', 'open azw3', 'kindle file viewer'] },

@@ -4,6 +4,8 @@ import { Button, Empty, Icon, IconButton, Kbd, Segmented, Select, TextInput } fr
 import { cn, copyBlob, download } from '~/lib/util';
 import { FILE_TYPES, saveFileAs } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
+import { SCREEN_SECRET_KEY, useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import * as J from './_pdfjs';
 import { pageSizes as pageSizes_ } from './_limits';
 import { MM } from './_pages';
@@ -285,17 +287,49 @@ async function paintAnnots(ctx: CanvasRenderingContext2D, annots: Annot[], k: nu
   }
 }
 
+/** Pictures placed on pages are saved with the work only up to this many characters of image data in all. */
+const PICTURE_BUDGET = 900_000;
+interface Resume { name: string; count: number; pages: PageState[]; annots: Annot[]; form: FormValues; cur: number; dropped: number; signatures: number; missing: number }
+function savedWork(s: Record<string, unknown>): Resume | null {
+  const [name] = fileNames(s.file);
+  if (!name) return null;
+  const count = numIn(s.count, 0, 1e5, 0);
+  const pages = (Array.isArray(s.pages) ? s.pages : []).filter((p): p is PageState => isRec(p) && typeof p.id === 'string' && Number.isInteger(p.src) && (p.src as number) >= 0 && (p.src as number) < count && typeof p.rot === 'number');
+  const ids = new Set(pages.map((p) => p.id));
+  const secret = isRec(s[SCREEN_SECRET_KEY]) && Array.isArray(s[SCREEN_SECRET_KEY].annots) ? s[SCREEN_SECRET_KEY].annots : [];
+  const annots = [...(Array.isArray(s.annots) ? s.annots : []), ...secret].filter((a): a is Annot => isRec(a) && typeof a.id === 'string' && ids.has(a.page as string)
+    && ['text', 'draw', 'highlight', 'image', 'redact'].includes(a.type as string) && (a.type === 'draw' ? Array.isArray(a.points) : typeof a.x === 'number' && typeof a.y === 'number'));
+  const form = isRec(s.form) ? Object.fromEntries(Object.entries(s.form).filter(([, v]) => v === null || typeof v === 'string' || typeof v === 'boolean' || (Array.isArray(v) && v.every((x) => typeof x === 'string')))) as FormValues : {};
+  const signatures = numIn(s.signatures, 0, 1e4, 0), dropped = numIn(s.droppedPictures, 0, 1e4, 0);
+  return { name, count, pages, annots, form, cur: numIn(s.cur, 0, 1e5, 0), dropped, signatures, missing: secret.length ? 0 : signatures + dropped };
+}
+/** Signatures and initials stay with the tab (a copy of it has them); pictures are saved while they fit the budget. */
+function splitWork(annots: Annot[]): { saved: Annot[]; secret: Annot[]; dropped: number } {
+  const saved: Annot[] = [], secret: Annot[] = [];
+  let used = 0, dropped = 0;
+  for (const a of annots) {
+    if (a.type !== 'image') { saved.push(a); continue; }
+    if (a.kind === 'signature' || a.kind === 'initials') { secret.push(a); continue; }
+    if (used + a.src.length <= PICTURE_BUDGET) { used += a.src.length; saved.push(a); } else { dropped++; secret.push(a); }
+  }
+  return { saved, secret, dropped };
+}
+
 export default function StudioView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [o0] = useState(() => (isRec(s0?.opts) ? s0.opts : {}));
+  // The PDF is not saved: pages, edits and form values come back when the same file is opened again.
+  const resume = useRef(s0 ? savedWork(s0) : null);
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [pages, setPages] = useState<PageState[]>([]);
   const [annots, setAnnots] = useState<Annot[]>([]);
   const [cur, setCur] = useState(0);
-  const [tool, setTool] = useState<ToolId>(START[entry ?? ''] ?? 'select');
-  const [grid, setGrid] = useState(entry === 'pdf-organizer');
+  const [tool, setTool] = useState<ToolId>(() => oneOf(o0.tool, TOOLS.map((t) => t.value), START[entry ?? ''] ?? 'select'));
+  const [grid, setGrid] = useState(() => (typeof o0.grid === 'boolean' ? o0.grid : entry === 'pdf-organizer'));
   const [zoom, setZoom] = useState<Zoom>('width');
   const [sel, setSel] = useState<string | null>(null);
-  const [colors, setColors] = useState({ text: '#111111', draw: '#d92d20', highlight: '#ffe14d' });
-  const [sizes, setSizes] = useState({ text: 14, draw: 2 });
+  const [colors, setColors] = useState(() => pickOpts({ text: '#111111', draw: '#d92d20', highlight: '#ffe14d' }, o0.colors));
+  const [sizes, setSizes] = useState(() => pickOpts({ text: 14, draw: 2 }, o0.sizes));
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -319,16 +353,21 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [scrollTop, setScrollTop] = useState(0);
   const [dirty, setDirty] = useState(false);
-  const [capDpi, setCapDpi] = useState('200');
-  const [capFormat, setCapFormat] = useState('png');
+  const [capDpi, setCapDpi] = useState(() => (typeof o0.capDpi === 'string' ? o0.capDpi : '200'));
+  const [capFormat, setCapFormat] = useState(() => (typeof o0.capFormat === 'string' ? o0.capFormat : 'png'));
   const [formValues, setFormValues] = useState<FormValues>({});
   const [activeField, setActiveField] = useState<string | null>(null);
-  const [method, setMethod] = useState<Engine>('auto');
-  const [scrub, setScrub] = useState({ metadata: false, layers: false });
+  const [method, setMethod] = useState<Engine>(() => oneOf(o0.method, METHODS.map((m) => m.value), 'auto'));
+  const [scrub, setScrub] = useState(() => pickOpts({ metadata: false, layers: false }, o0.scrub));
   const [findWhat, setFindWhat] = useState('');
-  const [findKind, setFindKind] = useState('text');
+  const [findKind, setFindKind] = useState(() => oneOf(o0.findKind, FIND_KINDS.map((k) => k.value), 'text'));
   const [cert, setCert] = useState<CertForm>({ file: null, password: '', name: '', reason: '', location: '', tsa: '', picture: false });
   const [, bump] = useState(0);
+  const work = useMemo(() => splitWork(annots), [annots]);
+  const r0 = resume.current;
+  useScreenState(tabId, { opts: { tool, grid, colors, sizes, capDpi, capFormat, method, scrub, findKind },
+    ...(doc ? { file: doc.name, count: doc.sizes.length, pages, annots: work.saved, droppedPictures: work.dropped || undefined, signatures: work.secret.length - work.dropped || undefined, form: changedValues(doc.fields, formValues), cur, [SCREEN_SECRET_KEY]: { annots: work.secret } }
+      : r0 ? { file: r0.name, count: r0.count, pages: r0.pages, annots: splitWork(r0.annots).saved, form: r0.form, cur: r0.cur, droppedPictures: r0.dropped || undefined, signatures: r0.signatures || undefined, [SCREEN_SECRET_KEY]: { annots: splitWork(r0.annots).secret } } : {}) });
   const signature = library.find((s) => s.id === activeSig) ?? library.find((s) => s.kind === 'signature') ?? library[0] ?? null;
 
   const history = useRef(new History<Snapshot>());
@@ -386,9 +425,13 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
       history.current.clear(); textCache.current.clear(); boxes.current.clear(); thumbEls.current.clear();
       anchor.current = { page: 0, frac: 0 };
       setDoc({ name: file.name, bytes, pdf, sizes: pageSizes, fields });
-      setFormValues({}); setActiveField(null);
-      setPages(pageSizes.map((_, i) => ({ id: uid(), src: i, rot: 0 })));
-      setAnnots([]); setCur(0); setSel(null); setThumbs({}); setHits(null); setQuery(''); setDirty(false); setZoom('width'); setEditor(null); setRegion(null); setScrollTop(0);
+      const back = resume.current?.name === file.name && resume.current.count === pageSizes.length && resume.current.pages.length ? resume.current : null;
+      resume.current = null;
+      const names = new Set(fields.map((f) => f.name));
+      setFormValues(back ? Object.fromEntries(Object.entries(back.form).filter(([k]) => names.has(k))) : {}); setActiveField(null);
+      setPages(back ? back.pages : pageSizes.map((_, i) => ({ id: uid(), src: i, rot: 0 })));
+      setAnnots(back ? back.annots : []); setCur(back ? Math.min(back.cur, back.pages.length - 1) : 0); setSel(null); setThumbs({}); setHits(null); setQuery(''); setDirty(!!back); setZoom('width'); setEditor(null); setRegion(null); setScrollTop(0);
+      if (back) setNotice(`Your earlier changes to ${file.name} are back.${back.missing ? ` Signatures and large pictures are not kept in saved items: ${back.missing} to place again.` : ''}`);
       if (wantPresent.current) { wantPresent.current = false; setPresenting(true); }
     } catch (e) { setError((e as Error).message || 'This file could not be opened.'); }
     setBusy('');
@@ -953,6 +996,7 @@ export default function StudioView({ entry, tabId }: ToolViewProps) {
         {fileInput}
         <Empty icon="FileText" title={busy ? 'Opening the PDF' : 'Open a PDF to view, edit, fill in, sign, crop or redact it'}
           hint={error ? <span className="text-danger">{error}</span> : wantPresent.current ? 'The presentation starts as soon as the file is open. Use the arrow keys to move between slides.' : 'Drop a file here or choose one. Work is done on this device; only redaction that removes text and certificate signing use the Devvy backend.'}>
+          {r0 && <ReopenNote names={[r0.name]} />}
           <Button variant="primary" size="md" className="mt-2" disabled={!!busy} onClick={() => fileRef.current?.click()}><Icon name="FolderOpen" size={14} />Choose PDF</Button>
         </Empty>
       </div>

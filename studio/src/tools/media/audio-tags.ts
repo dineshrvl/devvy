@@ -26,6 +26,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_TagEditorView'),
+  savesState: true,
   aliases: [
     { id: 'id3-tag-editor', name: 'ID3 tag editor', keywords: ['mp3 tags', 'id3v2', 'mp3 metadata', 'artist', 'album'] },
     { id: 'cover-art-editor', name: 'Add or change cover art', keywords: ['album art', 'artwork', 'embed cover', 'mp3 cover', 'thumbnail'] },

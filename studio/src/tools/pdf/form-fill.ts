@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Fill in the fields of a PDF form beside a view of the pages, then save it. Text, checkboxes, radio buttons, dropdowns, lists and dates. Nothing leaves this device.',
   keywords: ['pdf', 'form', 'fill', 'acroform', 'fields', 'checkbox', 'flatten', 'fillable', 'application form'],
   view: () => import('./_FormView'),
+  savesState: true,
   help: {
     summary: 'Fills in a PDF that has real form fields (an AcroForm, the kind you can click into in a PDF reader). The fields are listed beside the pages, each one is outlined on its page, and the result is saved as a PDF that other readers open with your answers in place.',
     steps: [

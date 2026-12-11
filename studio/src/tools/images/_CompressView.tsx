@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Icon, IconButton, Segmented, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { copyBlob, download, formatBytes } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { canvasBlob } from '~/tools/_shared/image';
@@ -22,11 +24,13 @@ function loadOpts(entry: string): CompressOpts {
   try { return { ...base, ...JSON.parse(localStorage.getItem(KEY + entry) ?? '{}') }; } catch { return base; }
 }
 
-export default function CompressView({ entry }: ToolViewProps) {
+export default function CompressView({ entry, tabId }: ToolViewProps) {
   const which = entry === 'image-optimizer' ? 'image-optimizer' : 'image-compress';
+  const saved0 = useScreenStart(tabId);
   const [file, setFile] = useState<File | null>(null);
   const [shown, setShown] = useState<Blob | null>(null);
-  const [opt, setOpt] = useState<CompressOpts>(() => loadOpts(which));
+  const [opt, setOpt] = useState<CompressOpts>(() => (saved0 ? pickOpts(which === 'image-optimizer' ? WEB_DEFAULTS : COMPRESS_DEFAULTS, saved0.opt) : loadOpts(which)));
+  const [reopen] = useState(() => fileNames(saved0?.file));
   const [result, setResult] = useState<Compressed | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,6 +40,7 @@ export default function CompressView({ entry }: ToolViewProps) {
   const [zoom, setZoom] = useState('0');
   const backend = useBackend();
   const run = useRef(0);
+  useScreenState(tabId, { opt, file: file?.name ?? (reopen[0] || undefined) });
 
   const set = <K extends keyof CompressOpts>(k: K, v: CompressOpts[K]) => setOpt((o) => { const n = { ...o, [k]: v }; try { localStorage.setItem(KEY + which, JSON.stringify(n)); } catch { /* storage full */ } return n; });
   const ext = file ? (opt.format === 'keep' ? keepFormat(file) : opt.format) : opt.format;
@@ -86,6 +91,7 @@ export default function CompressView({ entry }: ToolViewProps) {
           {busy && <span className="flex items-center gap-1 text-2xs text-fg-subtle"><Icon name="Loader2" size={12} className="animate-spin" />{stage || 'Compressing'}</span>}
           {file && <span className="truncate font-mono text-2xs text-fg-subtle">{file.name}</span>}
         </PaneHead>
+        {!file && <ReopenNote names={reopen} className="m-2" />}
         <ImageDrop onFile={load} has={!!file} className="flex-1" title="Drop an image to compress" hint="PNG, JPG, WebP, AVIF, JPEG XL, GIF, SVG, and TIFF or HEIC with the backend. Click to choose, or paste.">
           {error ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center"><Icon name="TriangleAlert" size={20} className="text-danger" /><p className="max-w-md text-[13px] text-fg-muted">{error}</p></div>

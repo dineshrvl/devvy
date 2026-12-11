@@ -22,7 +22,7 @@ import { Thumb } from './ui';
 let clipboard: { els: El[]; assets: Design['assets'] } | null = null;
 const LAYOUT_KEYS = ['text', 'font', 'size', 'weight', 'italic', 'lineHeight', 'letterSpacing', 'upper', 'curve', 'w'];
 
-export default function Editor({ initial, onHome, narrow }: { initial: Design; onHome: (d: Design) => void; narrow: boolean }) {
+export default function Editor({ initial, onHome, narrow, onChange }: { initial: Design; onHome: (d: Design) => void; narrow: boolean; onChange?: (d: Design) => void }) {
   const [h, setH] = React.useState<History>(() => history(initial));
   const d = h.present;
   const [pageId, setPageId] = React.useState(initial.pages[0].id);
@@ -64,6 +64,8 @@ export default function Editor({ initial, onHome, narrow }: { initial: Design; o
   }), []);
   React.useEffect(() => { loadFonts(initial).then(refit); }, [initial, refit]);
 
+  // The tab keeps the design it shows, to save it to a collection.
+  React.useEffect(() => { onChange?.(d); }, [d, onChange]);
   // Autosave on this device.
   React.useEffect(() => {
     setSaved(false);

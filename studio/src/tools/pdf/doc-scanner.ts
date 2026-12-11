@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Scan paper with the camera: Devvy finds the page edges, straightens the page, cleans it up in colour, grey or black and white, and makes one PDF of all the pages. Photos never leave this device.',
   keywords: ['scan', 'scanner', 'document scanner', 'camscanner', 'scan to pdf', 'photo to pdf', 'receipt scan', 'notes scan', 'perspective', 'crop document', 'whiteboard'],
   view: () => import('./_ScannerView'),
+  savesState: true,
   aliases: [
     { id: 'scan-to-pdf', name: 'Scan to PDF', keywords: ['camera to pdf', 'paper to pdf'] },
     { id: 'receipt-scanner', name: 'Receipt scanner', keywords: ['bill scan', 'expense receipt'] },

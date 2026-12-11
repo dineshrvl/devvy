@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Reorder, duplicate and delete the slides of a .pptx deck by dragging thumbnails, then save the result.',
   keywords: ['pptx', 'powerpoint', 'slides', 'reorder', 'rearrange', 'sort slides', 'delete slides', 'duplicate slide', 'slide sorter'],
   view: () => import('./_PptxSlidesView'),
+  savesState: true,
   aliases: [
     { id: 'pptx-reorder-slides', name: 'Reorder slides', keywords: ['rearrange', 'move slides', 'slide sorter'] },
     { id: 'pptx-delete-slides', name: 'Delete slides', keywords: ['remove slides'] },

@@ -12,6 +12,8 @@ import {
   type Design, type History, type Layer, type LogoPos, type OverlayKind, type Preset, type Source,
 } from './_compose';
 import { loadWebFont, webFontsIn } from '~/tools/_shared/webFonts';
+import { useScreenState, type ScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 
 const STORE = 'devvy:social-images:design';
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -87,19 +89,23 @@ const layerIcon = (l: Layer) => (l.type === 'text' ? 'Type' : l.type === 'sticke
 type PhotoAsset = { src: Source; file: File; cut?: 'model' | 'colour' };
 const clampPct = (v: number) => Math.max(-20, Math.min(120, v));
 
-function Compose({ entry }: { entry?: string }) {
+type Keep = (state: ScreenState) => void;
+
+function Compose({ entry, saved, keep }: { entry?: string; saved?: Record<string, unknown>; keep: Keep }) {
   const start = useMemo(() => presetForEntry(entry), [entry]);
-  const [presetId, setPresetId] = useState(start.id);
-  const [custom, setCustom] = useState({ w: 1200, h: 1200 });
-  // A template entry (Quote card, Poster…) starts from that template; otherwise the design kept from last time.
-  const [hist, setHist] = useState<History<Design>>(() => historyOf(entry && ENTRY_STARTS[entry] ? makeTemplate(ENTRY_STARTS[entry].template) : loadDesign(!!start.circle)));
+  const [presetId, setPresetId] = useState(() => oneOf(saved?.preset, [...PRESETS.map((p) => p.id), 'custom'], start.id));
+  const [custom, setCustom] = useState(() => pickOpts({ w: 1200, h: 1200 }, saved?.custom));
+  // A saved item starts from its design; a template entry (Quote card, Poster…) from that template; otherwise the design kept from last time.
+  const [hist, setHist] = useState<History<Design>>(() => historyOf(isRec(saved?.design) ? reviveDesign(saved.design) : entry && ENTRY_STARTS[entry] ? makeTemplate(ENTRY_STARTS[entry].template) : loadDesign(!!start.circle)));
+  // Pictures are not saved: the names of those that were used are shown until a picture is chosen.
+  const [reopen, setReopen] = useState(() => fileNames(saved?.pictures));
   const d = hist.present;
   const [selected, setSelected] = useState<string | null>(null);
   const [bg, setBg] = useState<Pic | null>(null);
   const [logo, setLogo] = useState<Pic | null>(null);
-  const [guides, setGuides] = useState(true);
-  const [circle, setCircle] = useState(!!start.circle);
-  const [format, setFormat] = useState<'png' | 'jpg' | 'webp'>('png');
+  const [guides, setGuides] = useState(() => saved?.guides !== false);
+  const [circle, setCircle] = useState(() => (typeof saved?.circle === 'boolean' ? saved.circle : !!start.circle));
+  const [format, setFormat] = useState<'png' | 'jpg' | 'webp'>(() => oneOf(saved?.format, ['png', 'jpg', 'webp'] as const, 'png'));
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [snapLines, setSnapLines] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
@@ -109,6 +115,12 @@ function Compose({ entry }: { entry?: string }) {
   const [fontTick, setFontTick] = useState(0);
   const photoRef = useRef<HTMLInputElement>(null);
   const replaceFor = useRef<string | null>(null);
+  const pictureNames = [bg?.name, logo?.name, ...Object.values(photos).map((p) => p.file.name)].filter((x): x is string => !!x);
+  useEffect(() => { if (pictureNames.length) setReopen([]); }, [pictureNames.length]);
+  const designState = hist.present;
+  useEffect(() => {
+    keep({ preset: presetId, custom, design: { ...designState, layers: designState.layers.filter((l) => l.type !== 'photo') }, guides, circle, format, pictures: pictureNames.length ? pictureNames : reopen });
+  }, [presetId, custom, designState, guides, circle, format, pictureNames.join('\n'), reopen]); // eslint-disable-line react-hooks/exhaustive-deps
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ id: string; px: number; py: number; x: number; y: number } | null>(null);
 
@@ -446,6 +458,7 @@ function Compose({ entry }: { entry?: string }) {
           <FitTabs className="min-w-[72px] flex-1 justify-end" value={format} onChange={setFormat} aria-label="Image format"
             items={[{ value: 'png', label: 'PNG' }, { value: 'jpg', label: 'JPG' }, { value: 'webp', label: 'WebP' }]} />
         </PaneHead>
+        <ReopenNote names={reopen} className="m-2" />
         <div className={cn('checker relative min-h-0 flex-1', dragging && 'ring-2 ring-inset ring-accent')}
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/')); if (f) pickBg(f); else toast.error('Drop an image file.'); }}>
@@ -496,12 +509,14 @@ function Thumb({ img, preset, opts }: { img: ImageBitmap; preset: Preset; opts: 
   return <canvas ref={ref} className="max-h-full max-w-full rounded shadow" aria-label={`${presetLabel(preset)} preview`} />;
 }
 
-function Resize() {
+function Resize({ saved, keep }: { saved?: Record<string, unknown>; keep: Keep }) {
   const [src, setSrc] = useState<{ bmp: ImageBitmap; name: string } | null>(null);
-  const [chosen, setChosen] = useState<string[]>(RESIZE_DEFAULT);
-  const [o, setO] = useState<ResizeOpts>({ fit: 'cover', posX: 50, posY: 50, bg: '#ffffff', transparent: false });
-  const [format, setFormat] = useState<'png' | 'jpg' | 'webp'>('jpg');
-  const [quality, setQuality] = useState(90);
+  const [chosen, setChosen] = useState<string[]>(() => (Array.isArray(saved?.sizes) ? saved.sizes.filter((id): id is string => PRESETS.some((p) => p.id === id)) : RESIZE_DEFAULT));
+  const [o, setO] = useState<ResizeOpts>(() => pickOpts<ResizeOpts>({ fit: 'cover', posX: 50, posY: 50, bg: '#ffffff', transparent: false }, saved?.opts, { fit: ['cover', 'contain'] }));
+  const [format, setFormat] = useState<'png' | 'jpg' | 'webp'>(() => oneOf(saved?.format, ['png', 'jpg', 'webp'] as const, 'jpg'));
+  const [quality, setQuality] = useState(() => numIn(saved?.quality, 1, 100, 90));
+  const [was] = useState(() => fileNames(saved?.image));
+  useEffect(() => { keep({ sizes: chosen, opts: o, format, quality, image: src?.name ?? was[0] }); }, [chosen, o, format, quality, src, was]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -581,6 +596,7 @@ function Resize() {
           onDrop={(e) => { e.preventDefault(); setDragging(false); pick([...e.dataTransfer.files].find((x) => x.type.startsWith('image/'))); }}>
           {!src ? (
             <Empty icon="Images" title="Choose one image" hint="It is cropped or fitted to every size you tick, at the exact pixel dimensions. Drop an image here or use the button.">
+              <ReopenNote names={was} />
               <Button variant="primary" onClick={() => fileRef.current?.click()} className="mt-1"><Icon name="ImagePlus" size={13} />Choose an image</Button>
             </Empty>
           ) : !targets.length ? <Empty icon="SquareDashed" title="No sizes selected" hint="Tick at least one size on the left." /> : (
@@ -605,9 +621,15 @@ function Resize() {
   );
 }
 
-export default function SocialImagesView({ entry }: ToolViewProps) {
-  const [mode, setMode] = useState<'compose' | 'resize'>(entry === 'social-image-resizer' ? 'resize' : 'compose');
-  useEffect(() => { setMode(entry === 'social-image-resizer' ? 'resize' : 'compose'); }, [entry]);
+export default function SocialImagesView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [mode, setMode] = useState<'compose' | 'resize'>(() => oneOf(s0?.mode, ['compose', 'resize'] as const, entry === 'social-image-resizer' ? 'resize' : 'compose'));
+  const first = useRef(true);
+  useEffect(() => { if (first.current && s0) { first.current = false; return; } first.current = false; setMode(entry === 'social-image-resizer' ? 'resize' : 'compose'); }, [entry]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each side reports what it holds; the tab saves both.
+  const [compose, setCompose] = useState<ScreenState | null>(null);
+  const [resize, setResize] = useState<ScreenState | null>(null);
+  useScreenState(tabId, { mode, ...(compose ? { compose } : {}), ...(resize ? { resize } : {}) });
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
@@ -615,8 +637,8 @@ export default function SocialImagesView({ entry }: ToolViewProps) {
         <span className="truncate text-2xs text-fg-subtle">{mode === 'compose' ? 'Build an image at the exact size a platform expects.' : 'Turn one image into every size you need.'}</span>
       </div>
       {/* Both stay mounted so switching tabs does not lose the design or the chosen image. */}
-      <div className={cn('min-h-0 flex-1', mode !== 'compose' && 'hidden')}><Compose key={entry ?? 'default'} entry={entry} /></div>
-      <div className={cn('min-h-0 flex-1', mode !== 'resize' && 'hidden')}><Resize /></div>
+      <div className={cn('min-h-0 flex-1', mode !== 'compose' && 'hidden')}><Compose key={entry ?? 'default'} entry={entry} saved={isRec(s0?.compose) ? s0.compose : undefined} keep={setCompose} /></div>
+      <div className={cn('min-h-0 flex-1', mode !== 'resize' && 'hidden')}><Resize saved={isRec(s0?.resize) ? s0.resize : undefined} keep={setResize} /></div>
     </div>
   );
 }

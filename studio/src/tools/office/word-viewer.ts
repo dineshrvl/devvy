@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Open a DOCX and read it as pages: zoom, search, heading outline, properties, word and page counts, print and export to PDF.',
   keywords: ['word', 'docx', 'viewer', 'open docx', 'read word file', 'preview', 'word count', 'print docx', 'outline', 'document properties'],
   view: () => import('./_WordViewerView'),
+  savesState: true,
   aliases: [
     { id: 'docx-viewer', name: 'DOCX viewer', keywords: ['open word document', 'preview docx'] },
     { id: 'docx-word-count', name: 'Word document word count', keywords: ['count words docx', 'page count', 'character count'] },

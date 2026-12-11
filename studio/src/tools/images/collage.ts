@@ -25,6 +25,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_CollageView'),
+  savesState: true,
   aliases: [
     { id: 'photo-collage', name: 'Photo collage maker', keywords: ['collage maker', 'picture collage', 'pic collage'] },
     { id: 'photo-grid', name: 'Photo grid maker', keywords: ['grid collage', 'instagram collage', '2x2', '3x3 photos'] },

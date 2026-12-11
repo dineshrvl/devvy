@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Icon, IconButton, Segmented, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { copyBlob, download, formatBytes } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { canvasBlob, makeCanvas } from '~/tools/_shared/image';
@@ -39,30 +41,36 @@ export function compose(cut: HTMLCanvasElement, original: HTMLCanvasElement, o: 
   return t.canvas;
 }
 
-export default function BackgroundView(_: ToolViewProps) {
+const OPTS0 = { method: 'auto' as Method, model: 'isnet-general-use', matting: false, fg: 240, bg: 10, erode: 10, clean: false, tolerance: 28, feather: 1, backdrop: 'transparent' as Backdrop, color: '#ffffff', blur: 14, trim: false, format: 'png', view: 'slider' as 'slider' | 'side' };
+
+export default function BackgroundView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [o0] = useState(() => pickOpts(OPTS0, s0?.opts, { method: ['auto', 'color'], backdrop: ['transparent', 'color', 'blur', 'image'], view: ['slider', 'side'], format: ['png', 'webp', 'jpg'] }));
+  const [reopen, setReopen] = useState(() => fileNames(s0?.file));
   const [file, setFile] = useState<File | null>(null);
   const [original, setOriginal] = useState<HTMLCanvasElement | null>(null);
   const [shown, setShown] = useState<Blob | null>(null);
-  const [method, setMethod] = useState<Method>('auto');
+  const [method, setMethod] = useState<Method>(o0.method);
   const [up, setUp] = useState<boolean | null>(null);
   const [models, setModels] = useState<ModelInfo[]>(FALLBACK_MODELS);
-  const [model, setModel] = useState('isnet-general-use');
-  const [matting, setMatting] = useState(false);
-  const [fg, setFg] = useState(240), [bg, setBg] = useState(10), [erode, setErode] = useState(10);
-  const [clean, setClean] = useState(false);
-  const [tolerance, setTolerance] = useState(28), [feather, setFeather] = useState(1);
-  const [backdrop, setBackdrop] = useState<Backdrop>('transparent');
-  const [color, setColor] = useState('#ffffff'), [blur, setBlur] = useState(14), [trim, setTrim] = useState(false);
+  const [model, setModel] = useState(o0.model);
+  const [matting, setMatting] = useState(o0.matting);
+  const [fg, setFg] = useState(o0.fg), [bg, setBg] = useState(o0.bg), [erode, setErode] = useState(o0.erode);
+  const [clean, setClean] = useState(o0.clean);
+  const [tolerance, setTolerance] = useState(o0.tolerance), [feather, setFeather] = useState(o0.feather);
+  const [backdrop, setBackdrop] = useState<Backdrop>(o0.backdrop);
+  const [color, setColor] = useState(o0.color), [blur, setBlur] = useState(o0.blur), [trim, setTrim] = useState(o0.trim);
   const [bgImage, setBgImage] = useState<{ bmp: ImageBitmap; name: string } | null>(null);
   const [cut, setCut] = useState<Cut | null>(null);
   const [result, setResult] = useState<Blob | null>(null);
   const [busy, setBusy] = useState<{ since: number; downloading: boolean } | null>(null);
   const [progress, setProgress] = useState(0), [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
-  const [format, setFormat] = useState('png');
-  const [view, setView] = useState<'slider' | 'side'>('slider');
+  const [format, setFormat] = useState(o0.format);
+  const [view, setView] = useState<'slider' | 'side'>(o0.view);
   const [attempt, setAttempt] = useState(0);
   const seq = useRef(0);
+  useScreenState(tabId, { opts: { method, model, matting, fg, bg, erode, clean, tolerance, feather, backdrop, color, blur, trim, format, view }, file: file?.name ?? reopen[0] });
 
   const refreshModels = async () => { const m = await serverModels().catch(() => null); setUp(!!m); if (m) setModels(m.models); return m; };
   useEffect(() => { refreshModels(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,7 +80,7 @@ export default function BackgroundView(_: ToolViewProps) {
   const load = async (f: File) => {
     try {
       const { canvas } = await canvasOf(f);
-      setFile(f); setOriginal(canvas); setCut(null); setResult(null); setError('');
+      setFile(f); setOriginal(canvas); setCut(null); setResult(null); setError(''); setReopen([]);
       setShown(/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(f.type) ? f : await canvasBlob(canvas, 'png'));
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -146,6 +154,7 @@ export default function BackgroundView(_: ToolViewProps) {
           <Segmented value={view} onChange={setView} items={[{ value: 'slider', label: 'Slider' }, { value: 'side', label: 'Side by side' }]} />
           {file && <span className="truncate font-mono text-2xs text-fg-subtle">{file.name}{original ? ` · ${original.width} x ${original.height} px` : ''}</span>}
         </PaneHead>
+        {!file && <ReopenNote names={reopen} className="m-2" />}
         <ImageDrop onFile={load} has={!!file} className="flex-1" title="Drop a photo to remove its background" hint="People, products, animals, objects. Click to choose, or paste from the clipboard.">
           <div className="relative h-full">
             {beforeUrl && afterUrl && original && !trim ? <BeforeAfter before={beforeUrl} after={afterUrl} w={original.width} h={original.height} mode={view} labels={['Original', 'Background removed']} />

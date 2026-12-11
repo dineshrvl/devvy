@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Segmented, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, download, formatBytes } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { batchSummary, relativeCrop, runQueue, uniqueNames, type BatchRow, type One } from './_batch';
@@ -25,28 +27,39 @@ const SHAPES = [{ value: 'free', label: 'Free' }, ...['1:1', '4:3', '3:2', '16:9
 const EFFORTS = [{ value: 'fast', label: 'Fast' }, { value: 'balanced', label: 'Balanced' }, { value: 'small', label: 'Smallest (slow)' }];
 const LOSSLESS = ['webp', 'avif', 'jxl'];
 
-export default function BatchView({ entry }: ToolViewProps) {
-  const [op, setOp] = useState<Op>(START[entry ?? ''] ?? 'compress');
+const CV0 = { target: 'webp', quality: 90, bg: '#ffffff', animation: 'keep', lossless: false, effort: 'balanced', colour: 'keep' };
+const RS0: ResizeOpts & { padFill: string; padColor: string } = { unit: 'longest', longest: 1280, width: 800, height: 0, percent: 50, preset: 'fhd', fit: 'contain', filter: 'auto', noUp: true, padFill: 'color', padColor: '#ffffff' };
+const fracOf = (v: unknown): Box => {
+  if (!isRec(v)) return { x: 0, y: 0, w: 1, h: 1 };
+  const x = numIn(v.x, 0, 1, 0), y = numIn(v.y, 0, 1, 0);
+  return { x, y, w: numIn(v.w, 0.01, 1 - x, 1 - x), h: numIn(v.h, 0.01, 1 - y, 1 - y) };
+};
+
+export default function BatchView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [op, setOp] = useState<Op>(() => oneOf(s0?.op, OPS.map((o) => o.value), START[entry ?? ''] ?? 'compress'));
   const [rows, setRows] = useState<BatchRow[]>([]);
   const [running, setRunning] = useState(false);
   const [over, setOver] = useState(false);
   const [zipping, setZipping] = useState(false);
-  const [co, setCo] = useState<CompressOpts>(COMPRESS_DEFAULTS);
-  const [cv, setCv] = useState({ target: 'webp', quality: 90, bg: '#ffffff', animation: 'keep', lossless: false, effort: 'balanced', colour: 'keep' });
-  const [rs, setRs] = useState<ResizeOpts & { padFill: string; padColor: string }>({ unit: 'longest', longest: 1280, width: 800, height: 0, percent: 50, preset: 'fhd', fit: 'contain', filter: 'auto', noUp: true, padFill: 'color', padColor: '#ffffff' });
-  const [shape, setShape] = useState('1:1');
-  const [frac, setFrac] = useState<Box>({ x: 0, y: 0, w: 1, h: 1 });
-  const [rot, setRot] = useState({ turn: '90', flip: 'none' });
-  const [quality, setQuality] = useState(92);
+  const [co, setCo] = useState<CompressOpts>(() => pickOpts(COMPRESS_DEFAULTS, s0?.co));
+  const [cv, setCv] = useState(() => pickOpts(CV0, s0?.cv, { target: Object.keys(TARGETS) }));
+  const [rs, setRs] = useState(() => pickOpts(RS0, s0?.rs));
+  const [shape, setShape] = useState(() => oneOf(s0?.shape, SHAPES.map((x) => x.value), '1:1'));
+  const [frac, setFrac] = useState<Box>(() => fracOf(s0?.frac));
+  const [rot, setRot] = useState(() => pickOpts({ turn: '90', flip: 'none' }, s0?.rot));
+  const [quality, setQuality] = useState(() => numIn(s0?.quality, 1, 100, 92));
+  const [reopen, setReopen] = useState(() => fileNames(s0?.files));
   const [pick, setPick] = useState(0);
   const [thumb, setThumb] = useState<{ canvas: HTMLCanvasElement; w: number; h: number } | null>(null);
   const abort = useRef<AbortController | null>(null), input = useRef<HTMLInputElement>(null);
   const backend = useBackend();
+  useScreenState(tabId, { op, co, cv, rs, shape, frac, rot, quality, files: rows.length ? rows.map((r) => r.file.name) : reopen });
 
   const add = (list: FileList | File[] | null) => {
     const ok = [...(list ?? [])].filter(isImageFile);
     if (list && ok.length < [...list].length) toast.message(`${[...list].length - ok.length} file(s) skipped: not images`);
-    if (ok.length) setRows((r) => [...r, ...ok.map((file) => ({ file, status: 'waiting' as const }))]);
+    if (ok.length) { setReopen([]); setRows((r) => [...r, ...ok.map((file) => ({ file, status: 'waiting' as const }))]); }
   };
   const reset = () => setRows((r) => r.map((x) => ({ file: x.file, status: 'waiting' as const })));
   // Results belong to the settings that made them, so changing a setting clears them.
@@ -128,6 +141,7 @@ export default function BatchView({ entry }: ToolViewProps) {
           <Segmented value={op} onChange={(v) => !running && setOp(v)} items={OPS} />
           {rows.length > 0 && <span className="truncate text-2xs text-fg-subtle">{rows.length} files, {formatBytes(rows.reduce((n, r) => n + r.file.size, 0))}</span>}
         </PaneHead>
+        {!rows.length && <ReopenNote names={reopen} className="m-2" />}
         {!rows.length ? (
           <button type="button" onClick={() => input.current?.click()} className={cn('flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center transition-colors', over ? 'bg-accent/10' : 'hover:bg-hover/40')}>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-raised text-fg-subtle"><Icon name="Images" size={18} strokeWidth={1.5} /></div>

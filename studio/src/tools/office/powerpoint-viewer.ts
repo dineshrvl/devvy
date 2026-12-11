@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Open a .pptx deck without PowerPoint: slide thumbnails, speaker notes, a full-screen slide show with presenter notes, and export to images or PDF.',
   keywords: ['pptx', 'powerpoint', 'slides', 'deck', 'presentation', 'slide show', 'present', 'speaker notes', 'open pptx', 'ppt viewer'],
   view: () => import('./_PptxViewerView'),
+  savesState: true,
   aliases: [
     { id: 'pptx-viewer', name: 'PPTX viewer', keywords: ['open powerpoint', 'read pptx', 'view slides'] },
     { id: 'pptx-presenter', name: 'Present a PowerPoint (slide show)', keywords: ['full screen', 'presenter view', 'slideshow', 'present'] },

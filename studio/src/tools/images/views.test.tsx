@@ -5,6 +5,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import type { Tool } from '~/core/types';
 
+// The screens import the app's state; under a full parallel run the first import alone can take several seconds.
+vi.setConfig({ testTimeout: 60000 });
+
 const modules = import.meta.glob<{ default: Tool }>(['./*.ts', '!./*.test.ts', '!./_*'], { eager: true });
 const all = Object.values(modules).map((m) => m.default).filter((t) => t?.view);
 // The screens with direct manipulation, comparison or progress that this suite mounts.

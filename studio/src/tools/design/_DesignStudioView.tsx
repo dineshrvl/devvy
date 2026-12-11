@@ -6,7 +6,9 @@ import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, TextInput } from '~/components/ui';
 import { useNarrow } from '~/components/panels';
 import { useStore } from '~/state/store';
-import { newDesign, type Design } from './_ds/model';
+import { useScreenState } from '~/state/screenState';
+import { isRec, useScreenStart } from '~/tools/_shared/screenSave';
+import { newDesign, parseDesign, pruneAssets, type Design } from './_ds/model';
 import { FORMATS } from './_ds/formats';
 import { TemplateGrid } from './_ds/Panels';
 import { FILE_EXT, deleteDesign, listDesigns, loadDesign, readDesignFile, saveDesign, type DesignMeta } from './_ds/storage';
@@ -44,20 +46,51 @@ const RELATED: { slug: string; label: string; icon: string }[] = [
   { slug: 'image-generators', label: 'Placeholders and patterns', icon: 'Image' },
 ];
 
-export default function DesignStudioView({ entry }: ToolViewProps) {
+/** Pictures in a design are saved with it in a collection while their data stays under this many characters in all. */
+const ASSET_BUDGET = 900_000;
+
+/** What a tab saves: the design's id and the design itself, so a saved item opens on another device too. */
+function designState(d: Design, changed: number): Record<string, unknown> {
+  const clean = pruneAssets(d);
+  const size = Object.values(clean.assets).reduce((n, a) => n + (a.data?.length ?? 0), 0);
+  return size <= ASSET_BUDGET ? { id: d.id, design: { ...clean, updated: changed } } : { id: d.id, design: { ...clean, assets: {}, updated: changed }, picturesLeftOut: Object.keys(clean.assets).length };
+}
+
+export default function DesignStudioView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const narrow = useNarrow();
   const [design, setDesign] = React.useState<Design | null>(null);
   const [recent, setRecent] = React.useState<DesignMeta[]>([]);
+  const [live, setLive] = React.useState<{ d: Design; at: number } | null>(null);
   const refresh = React.useCallback(() => { listDesigns().then(setRecent).catch(() => setRecent([])); }, []);
   React.useEffect(refresh, [refresh]);
+  const onChange = React.useCallback((d: Design) => setLive((cur) => (cur?.d === d ? cur : { d, at: cur ? Date.now() : d.updated ?? Date.now() })), []);
+  const [opening, setOpening] = React.useState(() => (s0 && isRec(s0.design) ? s0 : null));
+  const saved = React.useMemo(() => (live && design ? designState(live.d, live.at) : opening ?? {}), [live, design, opening]);
+  useScreenState(tabId, saved);
 
-  const open = (d: Design) => { setDesign(d); saveDesign(d).catch(() => {}); };
-  const home = (d: Design) => { saveDesign(d).catch(() => {}).finally(() => { setDesign(null); refresh(); }); };
+  const open = (d: Design) => { setOpening(null); setDesign(d); saveDesign(d).catch(() => {}); };
+  const home = (d: Design) => { setLive(null); saveDesign(d).catch(() => {}).finally(() => { setDesign(null); refresh(); }); };
+
+  // A saved item (or a copied tab) opens its design: the copy on this device when it is the newer one, else the saved one.
+  React.useEffect(() => {
+    if (!s0 || !isRec(s0.design)) return;
+    let d: Design;
+    try { d = parseDesign(s0.design); } catch { setOpening(null); toast.error('The saved design could not be read.'); return; }
+    let stale = false;
+    loadDesign(d.id).catch(() => null).then((here) => {
+      if (stale) return;
+      const mine = here && (here.updated ?? 0) >= (d.updated ?? 0) ? here : { ...d, assets: { ...(here?.assets ?? {}), ...d.assets } };
+      open(mine);
+      if (mine !== here && s0.picturesLeftOut) toast.message('Pictures in this design were too large to keep in the saved item. Add them again.');
+    });
+    return () => { stale = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (design) {
     return (
       <React.Suspense fallback={<div className="p-6 text-sm text-fg-muted">Opening the editor…</div>}>
-        <Editor key={design.id} initial={design} onHome={home} narrow={narrow} />
+        <Editor key={design.id} initial={design} onHome={home} narrow={narrow} onChange={onChange} />
       </React.Suspense>
     );
   }

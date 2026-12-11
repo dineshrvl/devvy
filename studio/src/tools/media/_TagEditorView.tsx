@@ -10,6 +10,8 @@ import { api } from '~/platform/api';
 import { openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRef, type FileType } from '~/platform/files';
 import { Badge, Button, Icon, Segmented, TextInput } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, formatBytes } from '~/lib/util';
 import { readTags, TAG_CONTAINER, writeTags } from './_device';
 import { AUDIO_ACCEPT } from './_formats';
@@ -25,7 +27,10 @@ type Engine = 'device' | 'backend';
 interface Doc { ref: FileRef; file: File; container: string; original: MetadataTags; duration: number; codec: string | null; deviceOk: boolean; deviceWhy: string }
 interface Cover { url: string; bytes: number; mime: string }
 
-export default function TagEditorView(_: ToolViewProps) {
+export default function TagEditorView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The audio file is not saved: tags edited before saving the tab come back when a file of the same name is opened.
+  const [pending, setPending] = useState(() => { const [file] = fileNames(s0?.file); return file ? { file, form: isRec(s0?.form) ? pickOpts(EMPTY_FORM, s0.form) : null } : null; });
   const [doc, setDoc] = useState<Doc | null>(null);
   const [form, setForm] = useState<TagForm>(EMPTY_FORM);
   const [saved, setSaved] = useState<TagForm>(EMPTY_FORM);
@@ -41,7 +46,9 @@ export default function TagEditorView(_: ToolViewProps) {
   const coverPicker = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
 
+  useScreenState(tabId, doc ? { file: doc.file.name, ...(FIELDS.some((f) => form[f.id] !== saved[f.id]) ? { form } : {}) } : pending ? { file: pending.file, ...(pending.form ? { form: pending.form } : {}) } : {});
   useEffect(() => () => { abort.current?.abort(); }, []);
+  const edits = (f: TagForm, name: string) => { const p = pending; if (p) setPending(null); return p?.form && p.file === name ? p.form : f; };
   useEffect(() => () => { if (shown) URL.revokeObjectURL(shown.url); }, [shown]);
   const showCover = useCallback((data: Uint8Array | null, mime = 'image/jpeg') => {
     setShown(data && data.length ? { url: URL.createObjectURL(new Blob([data as BlobPart], { type: mime })), bytes: data.length, mime } : null);
@@ -57,7 +64,7 @@ export default function TagEditorView(_: ToolViewProps) {
         const f = formFromTags(read.tags, read.container);
         setDoc({ ref, file, container: read.container, original: read.tags, duration: read.duration, codec: read.codec, deviceOk: writable,
           deviceWhy: writable ? '' : `Tags in ${read.container.toUpperCase()} files cannot be written on this device, so saving uses the backend (ffmpeg).` });
-        setForm(f); setSaved(f); setCover({ action: 'keep' }); setEngine(writable ? 'device' : 'backend');
+        setForm(edits(f, file.name)); setSaved(f); setCover({ action: 'keep' }); setEngine(writable ? 'device' : 'backend');
         const pic = read.tags.images?.find((i) => i.kind === 'coverFront') ?? read.tags.images?.[0];
         showCover(pic?.data ?? null, pic?.mimeType);
         return;
@@ -72,11 +79,11 @@ export default function TagEditorView(_: ToolViewProps) {
       const audio = info.streams?.find((s) => s.codec_type === 'audio');
       const f = formFromProbeTags({ ...(audio?.tags ?? {}), ...(info.format?.tags ?? {}) });
       setDoc({ ref, file, container: ext, original: {}, duration: Number(info.format?.duration) || 0, codec: audio?.codec_name ?? null, deviceOk: false, deviceWhy: 'This device cannot read this kind of file, so its tags are read and written by the backend (ffmpeg).' });
-      setForm(f); setSaved(f); setCover({ action: 'keep' }); setEngine('backend');
+      setForm(edits(f, file.name)); setSaved(f); setCover({ action: 'keep' }); setEngine('backend');
       if (info.cover?.startsWith('data:')) { const bin = atob(info.cover.split(',')[1] ?? ''); showCover(Uint8Array.from(bin, (c) => c.charCodeAt(0))); } else showCover(null);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
-  }, [showCover]);
+  }, [showCover, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = async () => {
     try { const o = await openFile(AUDIO_TYPES); if (o) await load(o.file, o.ref); }
@@ -196,6 +203,7 @@ export default function TagEditorView(_: ToolViewProps) {
             <div><div className="text-[13px] font-medium text-fg">{busy || 'Open or drop an audio file'}</div>
               <div className="mt-1 text-xs text-fg-subtle">MP3, M4A, FLAC, Ogg and Opus are tagged on this device. Open a file (rather than dropping it) to save changes back into it.</div></div>
             <button type="button" className="text-2xs text-fg-subtle underline" onClick={(e) => { e.stopPropagation(); picker.current?.click(); }}>Use the plain file picker</button>
+            {pending && <ReopenNote names={[pending.file]} />}
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-auto p-3 scroll-thin">

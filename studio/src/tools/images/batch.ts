@@ -38,6 +38,7 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_BatchView'),
+  savesState: true,
   aliases: [
     { id: 'batch-compress', name: 'Batch compress', keywords: ['bulk compress', 'many images smaller'] },
     { id: 'batch-convert', name: 'Batch convert', keywords: ['bulk convert', 'webp', 'avif', 'heic to jpg'] },

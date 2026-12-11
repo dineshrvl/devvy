@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, copyBlob, download } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { makeCanvas } from '~/tools/_shared/image';
@@ -94,15 +96,29 @@ function Layer({ id, edit, changed, onToggle, onReset, children }: { id: GroupId
   );
 }
 
-export default function PhotoEditorView(_: ToolViewProps) {
+/** A saved edit: the recipe of adjustments, which applies to the photo when it is opened again. */
+function savedEdit(v: unknown): Edit | null {
+  if (!isRec(v)) return null;
+  const tone = pickOpts(FLAT_TONE, v.tone), geo = pickOpts(NO_GEO, v.geo);
+  const pts = tone.points.filter((p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number'));
+  const crop = isRec(geo.crop) && ['x', 'y', 'w', 'h'].every((k) => typeof (geo.crop as unknown as Record<string, unknown>)[k] === 'number') ? geo.crop : null;
+  const off = isRec(v.off) ? Object.fromEntries(Object.entries(v.off).filter(([k, b]) => k in TITLES && typeof b === 'boolean')) : {};
+  return { adj: pickOpts(NEUTRAL, v.adj), tone: { ...tone, points: pts.length >= 2 ? pts : FLAT_TONE.points }, off, geo: { ...geo, crop } };
+}
+
+export default function PhotoEditorView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const [file, setFile] = useState<File | null>(null);
   const [original, setOriginal] = useState<HTMLCanvasElement | null>(null);
   const [edit, setEdit] = useState<Edit>(START);
   const [frame, setFrame] = useState<Box | null>(null); // crop frame while cropping, in pixels of the turned picture
-  const [shape, setShape] = useState('free');
+  const [shape, setShape] = useState(() => oneOf(s0?.shape, CROP_SHAPES.map((x) => x.value), 'free'));
   const [hold, setHold] = useState(false);
-  const [format, setFormat] = useState('png');
-  const [quality, setQuality] = useState(92);
+  const [format, setFormat] = useState(() => oneOf(s0?.format, EXPORTS.map((x) => x.value), 'png'));
+  const [quality, setQuality] = useState(() => numIn(s0?.quality, 1, 100, 92));
+  // The photo is not saved: the edit waits for it to be opened again.
+  const [pending, setPending] = useState(() => { const e = savedEdit(s0?.edit), [name] = fileNames(s0?.file); return e || name ? { edit: e, name: name ?? '' } : null; });
+  useScreenState(tabId, { shape, format, quality, ...(original ? { edit, file: file?.name } : pending ? { edit: pending.edit ?? undefined, file: pending.name || undefined } : {}) });
   const [job, setJob] = useState<{ stage: string; done: number } | null>(null);
   const [wrote, setWrote] = useState('');
   const [profile, setProfile] = useState<IccInfo | null>(null);
@@ -145,8 +161,9 @@ export default function PhotoEditorView(_: ToolViewProps) {
     try {
       const bmp = await bitmapOf(f), c = makeCanvas(bmp.width, bmp.height);
       c.ctx.drawImage(bmp, 0, 0);
-      hist.current = { stack: [START], i: 0 };
-      setFile(f); setOriginal(c.canvas); setEdit(START); setFrame(null); setFormat(likeSource(f)); setWrote(''); setProfile(null);
+      const first = pending?.edit ?? START;
+      hist.current = { stack: [first], i: 0 };
+      setFile(f); setOriginal(c.canvas); setEdit(first); setFrame(null); if (!pending) setFormat(likeSource(f)); setWrote(''); setProfile(null); setPending(null);
       fileIcc(f).then((icc) => setProfile(iccInfo(icc))).catch(() => undefined);
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -220,6 +237,7 @@ export default function PhotoEditorView(_: ToolViewProps) {
         </>}>
           {original && <span className="truncate font-mono text-2xs text-fg-subtle">{file?.name} · {original.width} x {original.height} px{out.w !== original.width || out.h !== original.height ? ` · saves as ${out.w} x ${out.h}` : ''}{hold ? ' · showing before' : ''}</span>}
         </PaneHead>
+        {!original && pending?.name && <ReopenNote names={[pending.name]} className="m-2" />}
         <ImageDrop onFile={load} has={!!original} className="flex-1" title="Drop a photo here">
           <OnImage source={shown.canvas} version={shown.v} width={cropping ? full.w : out.w} height={cropping ? full.h : out.h} selected={cropping ? 'crop' : null} onSelect={() => undefined}
             boxes={frame ? [{ id: 'crop', ...frame, aspect, label: `${Math.round(frame.w)} x ${Math.round(frame.h)}` }] : []} onChange={(_, b) => setFrame(b)} onCreate={cropping ? (b) => setFrame(b) : undefined}

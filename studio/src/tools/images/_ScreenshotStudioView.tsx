@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { bitmapOf, composeShot, drawFrame } from './_canvas';
@@ -24,10 +26,13 @@ function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULTS; }
 }
 
-export default function ScreenshotStudioView(_: ToolViewProps) {
+export default function ScreenshotStudioView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const [file, setFile] = useState<File | null>(null);
   const [bmp, setBmp] = useState<ImageBitmap | null>(null);
-  const [s, setS] = useState<Settings>(loadSettings);
+  const [s, setS] = useState<Settings>(() => (s0 ? pickOpts(DEFAULTS, s0.settings, { frame: FRAMES.map((f) => f.value), ratio: RATIOS.map((r) => r.value) }) : loadSettings()));
+  const [reopen] = useState(() => fileNames(s0?.file));
+  useScreenState(tabId, { settings: s, file: file?.name ?? reopen[0] });
   const [out, setOut] = useState<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
@@ -65,6 +70,7 @@ export default function ScreenshotStudioView(_: ToolViewProps) {
           {out && <span className="font-mono text-2xs text-fg-subtle">{out.width} x {out.height} px</span>}
           {error && <span className="truncate text-2xs text-danger">{error}</span>}
         </PaneHead>
+        {!bmp && <ReopenNote names={reopen} className="m-2" />}
         <ImageDrop onFile={load} has={!!bmp} className="flex-1" title="Drop a screenshot here" hint="or click to choose. Pasting a screenshot from the clipboard works too.">
           <CanvasStage source={out} version={version} />
         </ImageDrop>

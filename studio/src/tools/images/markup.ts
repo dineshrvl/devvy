@@ -33,6 +33,7 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_MarkupView'),
+  savesState: true,
   aliases: [
     { id: 'image-crop', name: 'Crop image', keywords: ['trim', 'aspect ratio', 'cut', 'crop box', '16:9', 'square'] },
     { id: 'image-redact', name: 'Redact image', keywords: ['censor', 'hide', 'blur face', 'pixelate region', 'blackout', 'privacy'] },
