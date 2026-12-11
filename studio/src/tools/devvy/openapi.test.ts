@@ -140,7 +140,7 @@ describe('UI recorder', () => {
   function page(html: string) { document.body.innerHTML = html; const steps: any[] = []; const stop = recorderAgent(window, (s) => steps.push(s)); return { steps, stop }; }
   const click = (sel: string) => document.querySelector(sel)!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-  it('describes elements by test id, role and name, label and placeholder', () => {
+  it('describes elements by test id, id, role and name, label and placeholder', () => {
     const { steps, stop } = page(`
       <button data-testid="save">Save</button><button id="go">Sign in</button>
       <label for="em">Email</label><input id="em" type="email"><input placeholder="Search books" name="q">
@@ -159,14 +159,18 @@ describe('UI recorder', () => {
     const s = steps.filter((x) => x.type !== 'url');
     expect(s.map((x) => x.type)).toEqual(['click', 'click', 'click', 'fill', 'fill', 'check', 'select', 'fill', 'press']);
     expect(s.map((x) => playwrightLocator(x.locator))).toEqual([
-      "page.getByTestId('save')", "page.getByRole('button', { name: 'Sign in' })", "page.getByText('Plain text', { exact: true })",
-      "page.getByRole('textbox', { name: 'Email' })", "page.getByRole('textbox', { name: 'Search books' })", "page.getByRole('checkbox', { name: 'Agree' })",
-      "page.getByRole('combobox', { name: 'Genre' })", "page.getByLabel('Password')".replace("getByLabel('Password')", "locator('#pw')"), "page.locator('#pw')"]);
+      "page.getByTestId('save')", "page.locator('#go')", "page.getByText('Plain text', { exact: true })",
+      "page.locator('#em')", "page.getByRole('textbox', { name: 'Search books' })", "page.locator('#agree')",
+      "page.locator('#genre')", "page.locator('#pw')", "page.locator('#pw')"]);
+    // Without its id, an element falls back to its role and name.
+    expect(playwrightLocator({ ...s[1].locator, id: undefined })).toBe("page.getByRole('button', { name: 'Sign in' })");
+    expect(playwrightLocator({ ...s[3].locator, id: undefined })).toBe("page.getByRole('textbox', { name: 'Email' })");
     expect(s[6].value).toBe('History');
     expect(s[7].value).toBe('<password>');
     expect(JSON.stringify(steps)).not.toContain('hunter2');
     expect(s[1].locator.css).toBe('#go');
-    expect(playwrightLocator(s[3].locator, true)).toBe('page.get_by_role("textbox", name="Email")');
+    expect(playwrightLocator(s[3].locator, true)).toBe('page.locator("#em")');
+    expect(playwrightLocator({ ...s[3].locator, id: undefined }, true)).toBe('page.get_by_role("textbox", name="Email")');
     expect(stepLabel(s[3])).toBe('Type "a@b.c" into textbox "Email"');
   });
 

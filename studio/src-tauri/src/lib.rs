@@ -6,6 +6,8 @@ mod appupdate;
 #[cfg(desktop)]
 mod engine;
 #[cfg(desktop)]
+mod recorder;
+#[cfg(desktop)]
 mod tray;
 #[cfg(desktop)]
 mod updater;
@@ -50,7 +52,8 @@ pub fn run() {
       engine::engine_connection, engine::engine_status, engine::engine_restart, engine::engine_stop,
       tray::background_settings, tray::set_background_settings,
       updater::edition_update_check, updater::edition_update_install,
-      appupdate::app_update_check, appupdate::app_update_install, appupdate::app_update_cancel
+      appupdate::app_update_check, appupdate::app_update_install, appupdate::app_update_cancel,
+      recorder::recorder_open, recorder::recorder_event, recorder::recorder_close
     ])
     .manage(appupdate::UpdateState::default())
     .setup(|app| {
