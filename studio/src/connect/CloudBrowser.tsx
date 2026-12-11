@@ -38,7 +38,7 @@ export function exportFor(f: CloudFile, types: FileType[]): string | undefined {
   return f.export_formats.find((e) => exts.includes(e)) ?? f.export_formats[0];
 }
 
-export interface PaneLocation { account: CloudAccount | null; folder: { id: string; name: string } | null }
+export interface PaneLocation { account: CloudAccount | null; folder: { id: string; name: string } | null; path?: { id: string; name: string }[] }
 interface PaneProps {
   types?: FileType[];
   selected: CloudFile | null;
@@ -50,14 +50,16 @@ interface PaneProps {
   reloadKey?: number;
   pickerKind?: 'any' | 'sheets' | 'docs' | 'slides';
   actions?: React.ReactNode;
+  /** Where to start: an account and the folders opened in it (a saved tab). */
+  start?: { account: string | null; path: { id: string; name: string }[] };
 }
 
-export function CloudPane({ types = [], selected, onSelect, onOpen, onLocation, reloadKey = 0, pickerKind = 'any', actions }: PaneProps) {
+export function CloudPane({ types = [], selected, onSelect, onOpen, onLocation, reloadKey = 0, pickerKind = 'any', actions, start }: PaneProps) {
   const s = useConnect();
   const accounts = useMemo(() => accountsOf(s.providers), [s.providers]);
-  const [accountId, setAccountId] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(start?.account ?? null);
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null;
-  const [crumbs, setCrumbs] = useState<{ id: string; name: string }[]>([]);
+  const [crumbs, setCrumbs] = useState<{ id: string; name: string }[]>(start?.path ?? []);
   const [view, setView] = useState<'browse' | 'recent'>('browse');
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -75,7 +77,7 @@ export function CloudPane({ types = [], selected, onSelect, onOpen, onLocation, 
   const perFile = account?.provider === 'google' && account.scope_mode !== 'full';
 
   useEffect(() => { void useConnect.getState().refresh(); }, []);
-  useEffect(() => { onLocation?.({ account, folder }); }, [account?.id, folder?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onLocation?.({ account, folder, path: crumbs }); }, [account?.id, folder?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (page?: string | null) => {
     if (!account) { setItems([]); return; }

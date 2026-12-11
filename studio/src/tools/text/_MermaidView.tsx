@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { fitText, oneOf, seedOver } from '~/state/screenSeed';
 import { Button, Empty, Icon, IconButton, Select } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { copyText, download } from '~/lib/util';
@@ -18,17 +20,20 @@ const template = (id: string) => MERMAID_TEMPLATES.find((t) => t.id === id) ?? M
 /** A ```mermaid fence around the text is dropped, so a block copied from Markdown works as it is. */
 export const unfence = (text: string): string => { const m = /^\s*```+\s*mermaid[^\n]*\n([\s\S]*?)\n?```+\s*$/.exec(text); return m ? m[1] : text; };
 
-export default function MermaidView({ entry }: ToolViewProps) {
-  const [code, setCode] = usePersisted('devvy:mermaid:code', template(ENTRY[entry ?? ''] ?? 'flowchart').code);
-  const [theme, setTheme] = usePersisted<MermaidTheme>('devvy:mermaid:theme', 'default');
-  const [scale, setScale] = usePersisted('devvy:mermaid:scale', '2');
+export default function MermaidView({ entry, tabId }: ToolViewProps) {
+  // A tab opened from a saved item (or a copy of a tab) starts from its diagram and settings.
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ code: '', theme: 'default' as MermaidTheme, scale: '2' }, st, { theme: oneOf(THEMES.map((t) => t.value)), scale: oneOf(SCALES.map((x) => x.value)) }) : undefined; });
+  const [code, setCode] = usePersisted('devvy:mermaid:code', template(ENTRY[entry ?? ''] ?? 'flowchart').code, seed?.code);
+  const [theme, setTheme] = usePersisted<MermaidTheme>('devvy:mermaid:theme', 'default', seed?.theme);
+  const [scale, setScale] = usePersisted('devvy:mermaid:scale', '2', seed?.scale);
+  useScreenState(tabId, { code: fitText(code), theme, scale });
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [note, setNote] = useState('');
   const slow = useDebounced(code, 300);
-  const opened = useRef(false);
+  const opened = useRef(!!seed);
 
   const doc = useDocFile({ types: [MMD, TXT], version: code, getData: () => code, onOpen: async (f) => setCode(unfence(await f.text())), suggestedName: 'diagram.mmd' });
 

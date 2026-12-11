@@ -21,5 +21,6 @@ export default defineTool({
   },
   keywords: ['keycode', 'key code', 'keyboard event', 'event.key', 'event.code', 'shortcut', 'key tester'],
   view: () => import('./_KeyboardView'),
+  savesState: true,
   aliases: [{ id: 'keyboard-tester', name: 'Keyboard tester', keywords: ['keycode', 'key event', 'event.key', 'event.code', 'modifier keys', 'keyboard test'] }],
 });

@@ -1,6 +1,8 @@
 /** The Speed Test screen (speed-test.ts): gauge, graph, result card, history in this browser only. */
 import { useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { oneOf, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Icon, Select, Switch, TextInput } from '~/components/ui';
 import { askConfirm } from '~/components/ask';
 import { PaneHead } from '~/workbench/Workbench';
@@ -37,8 +39,13 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   </div>;
 }
 
-export default function SpeedView(_: ToolViewProps) {
-  const [s, setS] = useState<Settings>(() => ({ ...DEFAULTS, ...load<Partial<Settings>>(SETTINGS, {}) }));
+export default function SpeedView({ tabId }: ToolViewProps) {
+  // Saved with the tab: the server and test settings. Results and history stay in this browser.
+  const [s, setS] = useState<Settings>(() => {
+    const start = screenStart(tabId);
+    return start ? seedOver(DEFAULTS, start, { server: oneOf(['cloudflare', 'custom']) }) : { ...DEFAULTS, ...load<Partial<Settings>>(SETTINGS, {}) };
+  });
+  useScreenState(tabId, { ...s });
   const [history, setHistory] = useState<SpeedResult[]>(() => load<SpeedResult[]>(HISTORY, []));
   const [progress, setProgress] = useState<Progress | null>(null);
   const [result, setResult] = useState<SpeedResult | null>(null);

@@ -15,5 +15,6 @@ export default defineTool({
     ],
   },
   view: () => import('./_SpeedView'),
+  savesState: true,
   aliases: [{ id: 'bufferbloat-test', name: 'Bufferbloat test', nameOnly: true, keywords: ['latency under load', 'loaded latency'] }],
 });

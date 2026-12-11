@@ -31,6 +31,7 @@ export default defineTool({
   },
   keywords: ['regex', 'regexp', 'regular expression', 'pattern', 'match', 'explain regex', 'regex cheat sheet', 'regex to code', 'pcre', 'regex unit tests', 're2', 'c# regex', '.net regex', 'python regex', 'java regex', 'go regex', 'regex compatibility', 'regex flavours'],
   view: () => import('./_RegexView'),
+  savesState: true,
   aliases: [
     { id: 'regex-tester', name: 'Regex tester', keywords: ['test regex', 'regexp tester', 'match'] },
     { id: 'regex-match-extractor', name: 'Regex match extractor', keywords: ['extract matches', 'capture groups', 'find all'] },

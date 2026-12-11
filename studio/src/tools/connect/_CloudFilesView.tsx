@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Icon, IconButton, Select } from '~/components/ui';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { seedOver } from '~/state/screenSeed';
 import { copyText, download } from '~/lib/util';
 import { CloudPane, rememberRecent, type PaneLocation } from '~/connect/CloudBrowser';
 import { connectApi } from '~/connect/client';
@@ -11,9 +13,14 @@ import { useConnect } from '~/connect/store';
 import type { CloudFile } from '~/connect/types';
 import { askConfirm, askText } from '~/components/ask';
 
-export default function CloudFilesView(_: ToolViewProps) {
+const isPath = (v: unknown) => Array.isArray(v) && v.every((c) => c && typeof c.id === 'string' && typeof c.name === 'string');
+
+export default function CloudFilesView({ tabId }: ToolViewProps) {
+  // Saved: the account and folder on show (the accounts and their sign-ins are kept by Connections, not here).
+  const [start] = useState(() => seedOver({ account: null as string | null, path: [] as { id: string; name: string }[] }, screenStart(tabId), { account: (v) => typeof v === 'string', path: isPath }));
   const [selected, setSelected] = useState<CloudFile | null>(null);
-  const [loc, setLoc] = useState<PaneLocation>({ account: null, folder: null });
+  const [loc, setLoc] = useState<PaneLocation>({ account: null, folder: null, path: start.path });
+  useScreenState(tabId, { account: loc.account?.id ?? start.account, path: loc.path ?? [] });
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState('');
   const [format, setFormat] = useState('');
@@ -79,7 +86,7 @@ export default function CloudFilesView(_: ToolViewProps) {
         <span className="ml-auto" />
         <Button variant="ghost" onClick={() => void openConnections().then(() => useConnect.getState().refresh())}><Icon name="Plug" size={13} />Connections</Button>
       </div>
-      <div className="min-h-0 flex-1"><CloudPane selected={selected} onSelect={setSelected} onLocation={setLoc} reloadKey={reload} onOpen={() => saveLocal()} /></div>
+      <div className="min-h-0 flex-1"><CloudPane start={start} selected={selected} onSelect={setSelected} onLocation={setLoc} reloadKey={reload} onOpen={() => saveLocal()} /></div>
     </div>
   );
 }

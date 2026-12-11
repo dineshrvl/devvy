@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { seedOver } from '~/state/screenSeed';
 import { Badge, Button, Icon, IconButton, Kbd, Switch } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
@@ -22,13 +24,16 @@ function Mod({ on, children }: { on: boolean; children: React.ReactNode }) {
   return <span className={cn('inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors', on ? 'border-accent/50 bg-accent/15 text-accent' : 'border-line bg-raised text-fg-subtle')}>{children}</span>;
 }
 
-export default function KeyboardView(_: ToolViewProps) {
+export default function KeyboardView({ tabId }: ToolViewProps) {
+  // Only the two settings are saved; the keys pressed belong to the moment.
+  const [seed] = useState(() => seedOver({ showUp: false, showRepeat: false }, screenStart(tabId)));
   const [last, setLast] = useState<Entry | null>(null);
   const [history, setHistory] = useState<Entry[]>([]);
   const [down, setDown] = useState<string[]>([]);
   const [focused, setFocused] = useState(false);
-  const [showUp, setShowUp] = useState(false);
-  const [showRepeat, setShowRepeat] = useState(false);
+  const [showUp, setShowUp] = useState(seed.showUp);
+  const [showRepeat, setShowRepeat] = useState(seed.showRepeat);
+  useScreenState(tabId, { showUp, showRepeat });
   const area = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   const opts = useRef({ showUp, showRepeat }); opts.current = { showUp, showRepeat };

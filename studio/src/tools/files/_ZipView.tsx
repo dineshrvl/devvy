@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState, SCREEN_SECRET_KEY } from '~/state/screenState';
+import { chooseAgain, oneOf, seedObj, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { cn, copyText, download, downloadText, formatBytes, toCsv } from '~/lib/util';
 import { matchGlob, methodName, uniqueNames } from './_zip';
@@ -63,18 +65,25 @@ function Field({ label, children, help }: { label: string; children: React.React
   return <label className="block"><div className="mb-1 text-xs text-fg-muted">{label}</div>{children}{help && <div className="mt-1 text-2xs text-fg-subtle">{help}</div>}</label>;
 }
 
-function CreatePane() {
+/** What each pane saves with the tab. Passwords go only to a copy of the tab (under the screen state's secrets). */
+const CREATE_START = { name: 'archive', level: '6', kind: 'zip' as 'zip' | 'tar' | 'tar.gz', folder: '', protect: false, cipher: 'aes', files: 0, password: '' };
+const OPEN_START = { file: '', filter: '', sort: 'archive', flatten: false, password: '' };
+type CreateSaved = typeof CREATE_START;
+type OpenSaved = typeof OPEN_START;
+
+function CreatePane({ start, onState }: { start: CreateSaved; onState: (s: CreateSaved) => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [emptyFolders, setEmptyFolders] = useState<string[]>([]);
-  const [name, setName] = useState('archive');
-  const [level, setLevel] = useState('6');
-  const [kind, setKind] = useState<'zip' | 'tar' | 'tar.gz'>('zip');
-  const [folder, setFolder] = useState('');
-  const [protect, setProtectRaw] = useState(false);
+  const [name, setName] = useState(start.name);
+  const [level, setLevel] = useState(start.level);
+  const [kind, setKind] = useState<'zip' | 'tar' | 'tar.gz'>(start.kind);
+  const [folder, setFolder] = useState(start.folder);
+  const [protect, setProtectRaw] = useState(start.protect);
   const setProtect = setProtectRaw;
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(start.password);
   const [show, setShow] = useState(false);
-  const [cipher, setCipher] = useState('aes');
+  const [cipher, setCipher] = useState(start.cipher);
+  useEffect(() => { onState({ name, level, kind, folder, protect, cipher, password, files: items.length }); }, [name, level, kind, folder, protect, cipher, password, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const [over, setOver] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState('');
@@ -127,6 +136,7 @@ function CreatePane() {
           <input ref={folderRef} type="file" hidden multiple data-role="folder" {...({ webkitdirectory: '', directory: '' } as any)} onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
           <div className="text-[13px] font-medium text-fg">Drop files and folders here</div>
           <div className="text-xs text-fg-subtle">Folders keep their structure inside the archive. Nothing is uploaded.</div>
+          {!items.length && start.files > 0 && <div className="text-xs text-fg-muted">{chooseAgain(`${start.files} file${start.files === 1 ? '' : 's'}`)}</div>}
           <div className="mt-1 flex gap-2"><Button onClick={() => filesRef.current?.click()}><Icon name="FilePlus2" size={13} />Add files</Button><Button onClick={() => folderRef.current?.click()}><Icon name="FolderPlus" size={13} />Add folder</Button></div>
         </div>
         {items.length > 0 && (
@@ -186,16 +196,17 @@ function CreatePane() {
   );
 }
 
-function OpenPane() {
+function OpenPane({ start, onState }: { start: OpenSaved; onState: (s: OpenSaved) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [zip, setZip] = useState<OpenZip | null>(null);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('');
-  const [sort, setSort] = useState('archive');
+  const [filter, setFilter] = useState(start.filter);
+  const [sort, setSort] = useState(start.sort);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(start.password);
   const [show, setShow] = useState(false);
-  const [flatten, setFlatten] = useState(false);
+  const [flatten, setFlatten] = useState(start.flatten);
+  useEffect(() => { onState({ file: file?.name ?? start.file, filter, sort, flatten, password }); }, [file, filter, sort, flatten, password]); // eslint-disable-line react-hooks/exhaustive-deps
   const [progress, setProgress] = useState<Progress | null>(null);
   const [note, setNote] = useState('');
   const [over, setOver] = useState(false);
@@ -276,6 +287,7 @@ function OpenPane() {
           className={cn('flex min-h-[200px] flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-6 text-center transition-colors', over ? 'border-accent bg-accent/5' : 'border-line-strong bg-raised/40 hover:border-fg-subtle hover:bg-raised/70')}>
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-panel text-fg-muted"><Icon name={file && !error ? 'LoaderCircle' : 'FileArchive'} size={18} strokeWidth={1.6} className={file && !error ? 'animate-spin' : ''} /></div>
           <div><div className="text-[13px] font-medium text-fg">Choose an archive or drop one here</div>
+            {!file && start.file && <div className="mt-1 text-xs text-fg-muted">{chooseAgain(start.file)}</div>}
             <div className="mt-1 max-w-sm text-xs text-fg-subtle">ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ and ISO, plus CAB, CPIO, AR and ZIP-based files such as DOCX, EPUB, JAR and APK. Password-protected ZIP archives (AES and ZipCrypto) open with their password; encrypted 7z and RAR cannot be decrypted here.</div></div>
         </div>
       </div>
@@ -346,10 +358,31 @@ function OpenPane() {
   );
 }
 
-export default function ZipView({ entry }: ToolViewProps) {
+/** The settings a saved item (or the tab this one is a copy of) holds; passwords only in a copy. */
+function savedStart(tabId: string) {
+  const st = screenStart(tabId);
+  if (!st) return undefined;
+  const secret = seedObj(st[SCREEN_SECRET_KEY]);
+  const pw = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    tab: oneOf(['create', 'open'])(st.tab) ? st.tab as Tab : undefined,
+    create: { ...seedOver(CREATE_START, st.create, { level: oneOf(LEVELS.map((l) => l.value)), kind: oneOf(['zip', 'tar', 'tar.gz']), cipher: oneOf(CIPHERS.map((c) => c.value)) }), password: pw(secret.create) },
+    open: { ...seedOver(OPEN_START, st.open, { sort: oneOf(['archive', 'name', 'size', 'saved']) }), password: pw(secret.open) },
+  };
+}
+
+export default function ZipView({ entry, tabId }: ToolViewProps) {
   const opens = (e?: string) => e === 'zip-browser' || e === 'zip-tool' || e === 'archive-extractor' || e === 'tar-extract';
-  const [tab, setTab] = useState<Tab>(opens(entry) ? 'open' : 'create');
-  useEffect(() => { setTab(opens(entry) ? 'open' : 'create'); }, [entry]);
+  const [seed] = useState(() => savedStart(tabId));
+  const [tab, setTab] = useState<Tab>(seed?.tab ?? (opens(entry) ? 'open' : 'create'));
+  // The pane chosen at mount already follows the entry (or the saved state); later entries switch it.
+  const lastEntry = useRef(entry);
+  useEffect(() => { if (entry === lastEntry.current) return; lastEntry.current = entry; setTab(opens(entry) ? 'open' : 'create'); }, [entry]);
+  const [create, setCreate] = useState<CreateSaved>(seed?.create ?? CREATE_START);
+  const [open, setOpen] = useState<OpenSaved>(seed?.open ?? OPEN_START);
+  const { password: createPassword, ...createSaved } = create;
+  const { password: openPassword, ...openSaved } = open;
+  useScreenState(tabId, { tab, create: createSaved, open: openSaved, [SCREEN_SECRET_KEY]: { create: createPassword, open: openPassword } });
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b border-line bg-panel px-3 py-1.5">
@@ -357,8 +390,8 @@ export default function ZipView({ entry }: ToolViewProps) {
         <span className="flex items-center gap-1.5 truncate text-2xs text-fg-subtle"><Icon name="Lock" size={11} />Runs on this device. Files are streamed, so archives larger than memory work.</span>
       </div>
       {/* Both panes stay mounted so switching tabs keeps the file list and the open archive. */}
-      <div className={cn('min-h-0 flex-1 overflow-auto scroll-thin', tab !== 'create' && 'hidden')}><CreatePane /></div>
-      <div className={cn('min-h-0 flex-1', tab !== 'open' && 'hidden')}><OpenPane /></div>
+      <div className={cn('min-h-0 flex-1 overflow-auto scroll-thin', tab !== 'create' && 'hidden')}><CreatePane start={seed?.create ?? CREATE_START} onState={setCreate} /></div>
+      <div className={cn('min-h-0 flex-1', tab !== 'open' && 'hidden')}><OpenPane start={seed?.open ?? OPEN_START} onState={setOpen} /></div>
     </div>
   );
 }

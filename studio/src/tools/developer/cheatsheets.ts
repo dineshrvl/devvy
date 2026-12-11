@@ -25,6 +25,7 @@ export default defineTool({
   },
   keywords: ['cheat sheet', 'cheatsheet', 'reference', 'syntax', 'commands', 'quick reference', 'lookup', 'http status codes', 'http headers', 'mime types', 'git commands', 'kubectl', 'docker commands'],
   view: () => import('./_CheatsheetsView'),
+  savesState: true,
   aliases: [
     ...Object.entries(OLD_REFERENCE).map(([id, o]) => ({ id, name: o.name, keywords: ['reference', 'lookup'] })),
     ...CHEATSHEETS.map((m) => ({ id: cheatAliasId(m.id), name: `${m.name} cheat sheet`, keywords: [...m.keywords, 'cheat sheet'] })),

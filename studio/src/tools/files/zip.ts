@@ -27,6 +27,7 @@ export default defineTool({
   description: 'Create ZIP, TAR and TAR.GZ archives from files and whole folders (ZIP with optional AES-256 password protection), and browse or extract ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ and ISO archives. Everything happens on this device.',
   keywords: ['zip', 'unzip', 'compress', 'archive', 'extract', 'password', 'aes', 'encrypted zip', '7z', '7-zip', 'rar', 'unrar', 'tar', 'tar.gz', 'tgz', 'untar', 'gzip', 'gunzip', 'bz2', 'xz', 'iso', 'cab', 'libarchive'],
   view: () => import('./_ZipView'),
+  savesState: true,
   help: {
     summary: 'Makes and opens archives. An archive is one file that holds many files and folders, usually compressed so they take less space. The screen has two tabs. Create packs files and folders into a ZIP (with an optional password), a TAR or a TAR.GZ ("Create ZIP", "Create TAR"). Browse and extract lists what is inside a ZIP, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ or ISO file without unpacking it ("Browse ZIP", "Open 7z", "Open RAR") and saves all or some of its files ("Extract from ZIP", "Extract TAR").',
     steps: [

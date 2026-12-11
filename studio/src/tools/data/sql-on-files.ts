@@ -6,6 +6,7 @@ export default defineTool({
   keywords: ['duckdb', 'sql', 'query csv', 'sql on csv', 'query parquet', 'parquet', 'query json', 'query excel', 'csv sql', 'join csv files', 'csvq', 'q text as data',
     'data science', 'analytics', 'olap', 'select from csv'],
   view: () => import('./_SqlFilesView'),
+  savesState: true,
   help: {
     summary: 'Ask questions of data files with SQL, without importing them into a database. Each file you add becomes a table named after it, so SELECT * FROM sales reads sales.csv, and one query can join several files. It is the same DuckDB as Database Studio\'s file connections, in a screen made for files you drop.',
     steps: [

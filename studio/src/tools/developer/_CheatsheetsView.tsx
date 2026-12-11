@@ -1,5 +1,7 @@
 import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { seedOver } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Select, TextInput } from '~/components/ui';
 import { SandboxFrame } from '~/components/SandboxFrame';
 import { useNarrow } from '~/components/panels';
@@ -246,14 +248,18 @@ function Results({ query, sheets, openKey, setOpenKey, onSheet }: { query: strin
   );
 }
 
-export default function CheatsheetsView({ entry }: ToolViewProps) {
+export default function CheatsheetsView({ entry, tabId }: ToolViewProps) {
+  const [seed] = useState(() => seedOver({ id: '', query: '' }, screenStart(tabId)));
   const theme = useMonacoTheme();
   useEffect(() => { monaco.editor.setTheme(theme); }, [theme]);
   const narrow = useNarrow();
-  const [id, setId] = useState<string>(() => sheetForEntry(entry) ?? (() => { try { const s = localStorage.getItem(KEY); return s && cheatMeta(s) ? s : 'git'; } catch { return 'git'; } })());
-  useEffect(() => { const s = sheetForEntry(entry); if (s) { setId(s); setQuery(''); } }, [entry]);
+  const [id, setId] = useState<string>(() => (cheatMeta(seed.id) ? seed.id : undefined) ?? sheetForEntry(entry) ?? (() => { try { const s = localStorage.getItem(KEY); return s && cheatMeta(s) ? s : 'git'; } catch { return 'git'; } })());
+  // The sheet chosen at mount already follows the entry (or the saved state); later entries switch it.
+  const lastEntry = useRef(entry);
+  useEffect(() => { if (entry === lastEntry.current) return; lastEntry.current = entry; const s = sheetForEntry(entry); if (s) { setId(s); setQuery(''); } }, [entry]);
   useEffect(() => { try { localStorage.setItem(KEY, id); } catch { /* storage unavailable */ } }, [id]);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(seed.query);
+  useScreenState(tabId, { id, query });
   const dq = useDeferredValue(query.trim());
   const [sheet, setSheet] = useState<CheatSheet | null>(null);
   const [error, setError] = useState<string | null>(null);

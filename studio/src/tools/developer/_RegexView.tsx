@@ -4,6 +4,8 @@ import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, FitTabs, Icon, IconButton, Select, Switch, TextInput, Tip } from '~/components/ui';
 import { cn, copyText, downloadText, toCsv } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { fitText, seedOver } from '~/state/screenSeed';
 import { FLAGS, LIBRARY, escapeRegex, extract, groupLabels, regexJob, segments, type LibraryEntry, type RegexJobInput, type RegexJobResult } from './_regex';
 import { findingsFor, type Engine } from './_regexFlavour';
 import { FLAVOURS, FLAVOUR_NOTES, QUICK_REFERENCE, explain, exportCode, flavourIssues, summarizePattern, translatePattern, type Flavour, type TestCase } from './_regexTools';
@@ -30,10 +32,18 @@ const LEVEL: Record<string, { label: string; tone: string; icon: string }> = {
   error: { label: 'Will not work', tone: 'text-danger', icon: 'OctagonX' }, differs: { label: 'Behaves differently', tone: 'text-warn', icon: 'TriangleAlert' }, info: { label: 'Small difference', tone: 'text-fg-subtle', icon: 'Info' },
 };
 const KIND_TONE: Record<string, string> = { literal: 'text-fg', class: 'text-info', escape: 'text-info', anchor: 'text-warn', group: 'text-accent', quantified: 'text-info', alt: 'text-warn', other: 'text-accent', error: 'text-danger' };
-function load(): Saved {
+const isCases = (v: unknown) => Array.isArray(v) && v.every((c) => c && typeof c.text === 'string' && (c.expect === 'match' || c.expect === 'none'));
+/** A tab opened from a saved item (or a copy of a tab) starts from it; otherwise from what was last used on this device. */
+function load(tabId: string): Saved & { tab?: Tab } {
   const first = LIBRARY[0];
   const base: Saved = { pattern: first.pattern, flags: first.flags, text: first.sample, replacement: '<$&>', escapeSrc: 'https://example.com/a+b?q=[1]', cases: DEFAULT_CASES, fullCases: false, lang: 'javascript' };
-  try { return { ...base, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') }; } catch { return base; }
+  const checks = { cases: isCases, lang: (v: unknown) => FLAVOURS.some((f) => f.id === v) };
+  const start = screenStart(tabId);
+  if (start) {
+    const tab = start.tab;
+    return { ...seedOver(base, start, checks), tab: TABS.some((t) => t.value === tab) ? tab as Tab : undefined };
+  }
+  try { return seedOver(base, JSON.parse(localStorage.getItem(STORE) ?? '{}'), checks); } catch { return base; }
 }
 
 /** Runs the regex off the main thread so a runaway pattern cannot freeze the app. Falls back to running inline. */
@@ -124,14 +134,14 @@ const ReadOnly = ({ value, placeholder }: { value: string; placeholder?: string 
 );
 const show = (s: string) => s.replace(/\n/g, '↵').replace(/\t/g, '→');
 
-export default function RegexView({ entry }: ToolViewProps) {
-  const initial = useMemo(load, []);
+export default function RegexView({ entry, tabId }: ToolViewProps) {
+  const initial = useMemo(() => load(tabId), [tabId]);
   const [pattern, setPattern] = useState(initial.pattern);
   const [flags, setFlags] = useState(initial.flags);
   const [text, setText] = useState(initial.text);
   const [replacement, setReplacement] = useState(initial.replacement);
   const [escapeSrc, setEscapeSrc] = useState(initial.escapeSrc);
-  const [tab, setTab] = useState<Tab>(ENTRY_TAB[entry ?? ''] ?? 'matches');
+  const [tab, setTab] = useState<Tab>(initial.tab ?? ENTRY_TAB[entry ?? ''] ?? 'matches');
   const [group, setGroup] = useState('0');
   const [unique, setUnique] = useState(false);
   const [joiner, setJoiner] = useState('\n');
@@ -141,7 +151,10 @@ export default function RegexView({ entry }: ToolViewProps) {
   const [lang, setLang] = useState<Flavour>(FLAVOURS.some((f) => f.id === initial.lang) ? initial.lang : 'javascript');
   const [newCase, setNewCase] = useState('');
 
-  useEffect(() => { if (entry && ENTRY_TAB[entry]) setTab(ENTRY_TAB[entry]); }, [entry]);
+  // The tab chosen at mount already follows the entry (or the saved state); later entries switch it.
+  const lastEntry = useRef(entry);
+  useEffect(() => { if (entry === lastEntry.current) return; lastEntry.current = entry; if (entry && ENTRY_TAB[entry]) setTab(ENTRY_TAB[entry]); }, [entry]);
+  useScreenState(tabId, { pattern, flags, text: fitText(text), replacement, escapeSrc, cases: cases.slice(0, 200), fullCases, lang, tab });
   useEffect(() => {
     const t = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify({ pattern, flags, text: text.length > 200_000 ? '' : text, replacement, escapeSrc, cases: cases.slice(0, 200), fullCases, lang })); } catch { /* storage full or blocked */ } }, 400);
     return () => clearTimeout(t);

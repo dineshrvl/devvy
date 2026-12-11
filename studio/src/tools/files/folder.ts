@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Pick a folder to see what takes up space: a size tree, the largest files, counts by file type, and files with identical content (hashed in a background worker with progress).',
   keywords: ['disk usage', 'folder size', 'directory', 'space'],
   view: () => import('./_FolderView'),
+  savesState: true,
   help: {
     summary: 'Shows what is inside a folder and what takes up the space. Pick a folder to get four views: a size tree, the largest files, a count by file type, and files with identical content. "File size analyzer" opens it on the size tree, for finding what fills a disk. "Folder inspector" opens it on the By type tab, for counting how many files of each kind a folder holds.',
     steps: [

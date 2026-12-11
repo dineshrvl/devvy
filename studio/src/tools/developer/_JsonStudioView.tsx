@@ -4,6 +4,8 @@ import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { cn, copyText, download, downloadText, formatBytes } from '~/lib/util';
 import { Handle, PaneHead } from '~/workbench/Workbench';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, oneOf, seedOver, strings, TOO_LARGE_NOTE } from '~/state/screenSeed';
 import type { JsonStats } from './_json';
 import { callEngine, EDITOR_LIMIT, JsonEngine, searchStatus, type EditOp, type LoadResult, type QueryResult, type RowInfo, type SearchResult, type Snap, type TableInfo, type TablePage } from './_jsonEngine';
 import { QUERY_CHEATS, QUERY_EXAMPLES, QUERY_LANGS, errorPointer, type QueryLang } from './_jsonQuery';
@@ -106,13 +108,28 @@ function useViewport() {
 
 type Doc = { ok: boolean | null; error?: string; canRepair?: boolean; repairNotes?: string[]; notes: string[] };
 type Editing = { i: number; kind: 'value' | 'key'; text: string } | null;
+const LANG_IDS = QUERY_LANGS.map((l) => l.value);
+/** What a saved item (or the tab this one is a copy of) gives the screen to start from. */
+function savedStart(tabId: string) {
+  const start = screenStart(tabId);
+  if (!start) return undefined;
+  const s = seedOver({ text: '', file: '', dropped: false, tab: 'tree', indent: '2', lang: 'jsonpath', exprs: {} as Record<string, string> }, start, {
+    tab: oneOf(['tree', 'table', 'query']), indent: oneOf(INDENTS.map((i) => i.value)), lang: oneOf(LANG_IDS),
+    exprs: (v) => !!v && typeof v === 'object' && !Array.isArray(v) && strings(Object.values(v as object)),
+  });
+  return { ...s, tab: s.tab as 'tree' | 'table' | 'query', lang: s.lang as QueryLang };
+}
 
-export default function JsonStudioView({ entry }: ToolViewProps) {
+export default function JsonStudioView({ entry, tabId }: ToolViewProps) {
+  const [seed] = useState(() => savedStart(tabId));
   const client = useRef<Client>();
   if (!client.current) client.current = createClient();
   useEffect(() => () => client.current?.dispose(), []);
 
-  const [text, setText] = useState<string | null>(() => { try { return localStorage.getItem(STORE) ?? SAMPLE; } catch { return SAMPLE; } });
+  const [text, setText] = useState<string | null>(() => {
+    if (seed) return seed.text;
+    try { return localStorage.getItem(STORE) ?? SAMPLE; } catch { return SAMPLE; }
+  });
   const [big, setBig] = useState<{ name: string; size: number } | null>(null);
   const [doc, setDoc] = useState<Doc>({ ok: null, notes: [] });
   const [snap, setSnap] = useState<Snap>({ version: 0, rows: 0, canUndo: false, canRedo: false, chars: 0 });
@@ -120,9 +137,10 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
   const [tick, setTick] = useState(0);
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [tab, setTab] = useState<'tree' | 'table' | 'query'>(entry && ENTRY_LANG[entry] ? 'query' : 'tree');
-  const [indent, setIndent] = useState('2');
+  // A document too large to save was saved by its file name only.
+  const [notice, setNotice] = useState(() => (!seed || seed.text ? '' : seed.file ? chooseAgain(seed.file) : seed.dropped ? TOO_LARGE_NOTE : ''));
+  const [tab, setTab] = useState<'tree' | 'table' | 'query'>(seed?.tab ?? (entry && ENTRY_LANG[entry] ? 'query' : 'tree'));
+  const [indent, setIndent] = useState(seed?.indent ?? '2');
   const [selected, setSelected] = useState(0);
   const [selPath, setSelPath] = useState({ path: '$', pointer: '' });
   const [editing, setEditing] = useState<Editing>(null);
@@ -293,6 +311,7 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
   // ---------- query ----------
 
   const [lang, setLangState] = useState<QueryLang>(() => {
+    if (seed) return seed.lang;
     if (entry && ENTRY_LANG[entry]) return ENTRY_LANG[entry];
     try { const v = localStorage.getItem(LANG) as QueryLang | null; if (v && QUERY_LANGS.some((l) => l.value === v)) return v; } catch { /* storage blocked */ }
     return 'jsonpath';
@@ -302,11 +321,14 @@ export default function JsonStudioView({ entry }: ToolViewProps) {
   const storeSaved = (next: SavedQuery[]) => { setSaved(next); try { localStorage.setItem(SAVED, JSON.stringify(next)); } catch { /* storage blocked */ } };
   const [saveName, setSaveName] = useState<string | null>(null);
   const [cheat, setCheat] = useState(false);
-  const [exprs, setExprs] = useState<Record<string, string>>(() => { try { return { ...DEFAULT_QUERY, ...JSON.parse(localStorage.getItem(QSTORE) ?? '{}') }; } catch { return { ...DEFAULT_QUERY }; } });
+  const [exprs, setExprs] = useState<Record<string, string>>(() => { if (seed) return { ...DEFAULT_QUERY, ...seed.exprs }; try { return { ...DEFAULT_QUERY, ...JSON.parse(localStorage.getItem(QSTORE) ?? '{}') }; } catch { return { ...DEFAULT_QUERY }; } });
   const [showPaths, setShowPaths] = useState(false);
   const [qres, setQres] = useState<{ ok: QueryResult } | { error: string } | null>(null);
   const qseq = useRef(0);
   const expr = exprs[lang] ?? '';
+  // The document is saved when it is up to 256 KB; a larger one (or one opened from a large file) by its name only.
+  const savedText = text === null ? '' : fitText(text);
+  useScreenState(tabId, { text: savedText, file: big && big.name !== 'Pasted text' && big.name !== 'Edited document' ? big.name : '', dropped: !savedText && (!!big || !!text), tab, indent, lang, exprs });
   useEffect(() => {
     if (tab !== 'query' || !doc.ok) return;
     try { localStorage.setItem(QSTORE, JSON.stringify(exprs)); } catch { /* storage blocked */ }

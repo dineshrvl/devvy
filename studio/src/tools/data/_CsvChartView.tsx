@@ -2,6 +2,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, oneOf, seedOver, strings, TOO_LARGE_NOTE } from '~/state/screenSeed';
 import { Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { useStore } from '~/state/store';
@@ -28,31 +30,54 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   return <label className="flex cursor-pointer items-center justify-between gap-2 text-xs text-fg">{label}<Switch checked={checked} onChange={onChange} /></label>;
 }
 
-export default function CsvChartView(_: ToolViewProps) {
+/** The data and chart settings a saved item (or the tab this one is a copy of) holds. */
+function savedStart(tabId: string) {
+  const start = screenStart(tabId);
+  if (!start) return undefined;
+  return seedOver({
+    csv: '', file: '', dropped: false, type: 'bar' as ChartType, xName: null as string | null, yNames: null as string[] | null, groupName: '', rightNames: [] as string[],
+    aggregate: 'none' as Aggregate, sort: 'none' as NonNullable<ChartConfig['sort']>, limit: '', bins: '', stacked: false, percent: false, smooth: true,
+    horizontal: false, labels: false, logScale: false, title: '', xTitle: '', yTitle: '',
+  }, start, {
+    type: oneOf(TYPES.map((t) => t.value)), xName: (v) => typeof v === 'string', yNames: strings, rightNames: strings,
+    aggregate: oneOf(AGGS.map((a) => a.value)), sort: oneOf(SORTS.map((o) => o.value)),
+  });
+}
+
+export default function CsvChartView({ tabId }: ToolViewProps) {
   const theme = useStore((s) => s.theme);
-  const [csv, setCsv] = usePersisted('devvy:csv-chart:data', CHART_SAMPLE);
-  const [type, setType] = usePersisted<ChartType>('devvy:csv-chart:type', 'bar');
+  const [seed] = useState(() => savedStart(tabId));
+  const [csv, setCsv] = usePersisted('devvy:csv-chart:data', CHART_SAMPLE, seed?.csv);
+  const [type, setType] = usePersisted<ChartType>('devvy:csv-chart:type', 'bar', seed?.type);
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
+  // A large file is saved by its name only; it has to be chosen again.
+  const [note, setNote] = useState(seed?.file ? chooseAgain(seed.file) : seed?.dropped ? TOO_LARGE_NOTE : '');
   const [table, setTable] = useState<Parsed>(EMPTY);
   const [reading, setReading] = useState<number | null>(null);
   const [problem, setProblem] = useState('');
-  const [xName, setXName] = useState<string | null>(null);
-  const [yNames, setYNames] = useState<string[] | null>(null);
-  const [groupName, setGroupName] = useState('');
-  const [rightNames, setRightNames] = useState<string[]>([]);
-  const [aggregate, setAggregate] = useState<Aggregate>('none');
-  const [sort, setSort] = useState<NonNullable<ChartConfig['sort']>>('none');
-  const [limit, setLimit] = useState('');
-  const [bins, setBins] = useState('');
-  const [stacked, setStacked] = useState(false);
-  const [percent, setPercent] = useState(false);
-  const [smooth, setSmooth] = useState(true);
-  const [horizontal, setHorizontal] = useState(false);
-  const [labels, setLabels] = useState(false);
-  const [logScale, setLogScale] = useState(false);
-  const [title, setTitle] = useState('');
-  const [xTitle, setXTitle] = useState('');
-  const [yTitle, setYTitle] = useState('');
+  const [xName, setXName] = useState<string | null>(seed?.xName ?? null);
+  const [yNames, setYNames] = useState<string[] | null>(seed?.yNames ?? null);
+  const [groupName, setGroupName] = useState(seed?.groupName ?? '');
+  const [rightNames, setRightNames] = useState<string[]>(seed?.rightNames ?? []);
+  const [aggregate, setAggregate] = useState<Aggregate>(seed?.aggregate ?? 'none');
+  const [sort, setSort] = useState<NonNullable<ChartConfig['sort']>>(seed?.sort ?? 'none');
+  const [limit, setLimit] = useState(seed?.limit ?? '');
+  const [bins, setBins] = useState(seed?.bins ?? '');
+  const [stacked, setStacked] = useState(seed?.stacked ?? false);
+  const [percent, setPercent] = useState(seed?.percent ?? false);
+  const [smooth, setSmooth] = useState(seed?.smooth ?? true);
+  const [horizontal, setHorizontal] = useState(seed?.horizontal ?? false);
+  const [labels, setLabels] = useState(seed?.labels ?? false);
+  const [logScale, setLogScale] = useState(seed?.logScale ?? false);
+  const [title, setTitle] = useState(seed?.title ?? '');
+  const [xTitle, setXTitle] = useState(seed?.xTitle ?? '');
+  const [yTitle, setYTitle] = useState(seed?.yTitle ?? '');
+  // The data is saved when it is up to 256 KB of text; a file too large for the editor, by its name only.
+  const savedCsv = file ? '' : fitText(csv);
+  useScreenState(tabId, {
+    csv: savedCsv, file: file?.name ?? '', dropped: !file && !!csv && !savedCsv, type, xName, yNames, groupName, rightNames, aggregate, sort, limit, bins,
+    stacked, percent, smooth, horizontal, labels, logScale, title, xTitle, yTitle,
+  });
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const job = useRef<AbortController | null>(null);
@@ -66,6 +91,7 @@ export default function CsvChartView(_: ToolViewProps) {
     return () => ac.abort();
   }, [slow, file]);
   const load = async (f: File) => {
+    setNote('');
     if (f.size <= EDITOR_LIMIT) { setFile(null); setCsv(await f.text()); return; }
     job.current?.abort();
     const ac = new AbortController();
@@ -187,7 +213,7 @@ export default function CsvChartView(_: ToolViewProps) {
                 <div ref={host} className={cn('absolute inset-2', !ready && 'invisible')} />
                 {!ready && (
                   <div className="absolute inset-0">
-                    {!table.rows.length ? <Empty icon="ChartLine" title="No data yet" hint={problem || 'Paste CSV on the left or load the sample.'}><Button className="mt-1" onClick={() => { setFile(null); setCsv(CHART_SAMPLE); }}>Load a sample</Button></Empty>
+                    {!table.rows.length ? <Empty icon="ChartLine" title="No data yet" hint={problem || note || 'Paste CSV on the left or load the sample.'}><Button className="mt-1" onClick={() => { setFile(null); setCsv(CHART_SAMPLE); }}>Load a sample</Button></Empty>
                       : <Empty icon="ChartLine" title="Pick a number column" hint={type === 'histogram' ? 'Choose the column whose values should be counted in ranges.' : 'Choose at least one column with numbers for the Y axis.'} />}
                   </div>
                 )}

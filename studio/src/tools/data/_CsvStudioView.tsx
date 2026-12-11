@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, seedOver } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Select, Switch, TextInput } from '~/components/ui';
 import { cn, copyText, download, formatBytes } from '~/lib/util';
 import { DocFileBar, readClipboard, useDebounced, useDocFile, usePersisted } from '~/tools/text/_kit';
@@ -27,13 +29,27 @@ const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
 interface Meta { name: string; size: number; delimiter: string; ragged: number; firstRagged: number; errors: number }
 interface Cell { pos: number; col: number }
 
-export default function CsvStudioView(_: ToolViewProps) {
+const isFilters = (v: unknown) => Array.isArray(v) && v.every((f) => f && Number.isInteger(f.col) && f.col >= 0 && typeof f.op === 'string');
+const isSort = (v: unknown) => Array.isArray(v) && v.every((s) => s && Number.isInteger(s.col) && s.col >= 0 && typeof s.desc === 'boolean');
+const isOverrides = (v: unknown) => Array.isArray(v) && v.every((o) => o === null || TYPE_CHOICES.some((c) => c.value === o && o !== 'auto'));
+/** The table and view a saved item (or the tab this one is a copy of) holds. */
+function savedStart(tabId: string) {
+  const start = screenStart(tabId);
+  if (!start) return undefined;
+  return seedOver({ data: '', name: '', header: true, query: '', filters: [] as ColumnFilter[], sort: [] as SortKey[], overrides: [] as (ColumnType | null)[] }, start,
+    { filters: isFilters, sort: isSort, overrides: isOverrides });
+}
+
+export default function CsvStudioView({ tabId }: ToolViewProps) {
+  const [seed] = useState(() => savedStart(tabId));
+  /** True until the saved table has been opened again: until then the tab keeps what it started from. */
+  const restoring = useRef(!!seed?.data.trim());
   const table = useRef<Table>({ columns: [], rows: [] });
   const undo = useRef<Op[]>([]), redo = useRef<Op[]>([]);
   const abort = useRef<AbortController | null>(null);
   const [saved, setSaved] = usePersisted('devvy:csv-studio:data', '');
   const [savedName, setSavedName] = usePersisted('devvy:csv-studio:name', '');
-  const [header, setHeader] = usePersisted('devvy:csv-studio:header', true);
+  const [header, setHeader] = usePersisted('devvy:csv-studio:header', true, seed?.header);
   const [loaded, setLoaded] = useState(false);
   const [meta, setMeta] = useState<Meta>({ name: '', size: 0, delimiter: ',', ragged: 0, firstRagged: 0, errors: 0 });
   const [loading, setLoading] = useState<{ progress: number; rows: number } | null>(null);
@@ -61,6 +77,14 @@ export default function CsvStudioView(_: ToolViewProps) {
   const [sqlName, setSqlName] = useState('');
   const [dialect, setDialect] = usePersisted<NonNullable<ExportOptions['dialect']>>('devvy:csv-studio:dialect', 'standard');
   const [statsFor, setStatsFor] = useState(-1);
+  // Saved: the table as CSV when it is up to 20,000 cells and 256 KB (else the file name only), and the view on it.
+  const savedData = useMemo(() => {
+    const tb = table.current;
+    return loaded && tb.rows.length * tb.columns.length <= SAVE_CELLS ? fitText(toCsv(tb, { header })) : '';
+  }, [loaded, dataV, header]); // eslint-disable-line react-hooks/exhaustive-deps
+  useScreenState(tabId, restoring.current && seed ? seed : {
+    data: savedData, name: loaded ? meta.name : '', header, query, filters, sort, overrides: overrides.map((o) => o ?? null),
+  });
 
   const t = table.current;
   const base = (meta.name || 'data').replace(/\.[^.]+$/, '');
@@ -106,8 +130,18 @@ export default function CsvStudioView(_: ToolViewProps) {
   const cleanNext = useRef(false);
   useEffect(() => { if (cleanNext.current) { cleanNext.current = false; doc.markSaved(); } }, [dataV]); // eslint-disable-line react-hooks/exhaustive-deps
   const openText = async (text: string, name: string) => { if (!(await doc.detach())) return; await open(text, name); cleanNext.current = true; setDataV((v) => v + 1); };
-  // Bring back the last small table.
-  useEffect(() => { if (saved.trim()) openText(saved, savedName || 'data.csv'); return () => abort.current?.abort(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bring back the saved table (a tab opened from a saved item), or else the last small table on this device.
+  useEffect(() => {
+    if (seed) {
+      if (seed.data.trim()) {
+        void openText(seed.data, seed.name || 'data.csv').then(() => {
+          restoring.current = false;
+          setQuery(seed.query); setFilters(seed.filters); setSort(seed.sort); setOverrides(seed.overrides.map((o) => o ?? undefined));
+        });
+      } else if (seed.name) setError(chooseAgain(seed.name));
+    } else if (saved.trim()) openText(saved, savedName || 'data.csv');
+    return () => abort.current?.abort();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const close = async () => { if (!(await doc.detach())) return; abort.current?.abort(); table.current = { columns: [], rows: [] }; undo.current = []; redo.current = []; setLoaded(false); setSaved(''); setSavedName(''); setDraft(''); setOrder(new Int32Array(0)); };
 
   // ---------- types, filters, sort ----------

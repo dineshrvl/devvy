@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Write LaTeX with two engines. Preview engine (fast, common LaTeX): latex.js on this device, live as you type, with a PDF download printed by the browser engine. Full TeX engine: Tectonic on the Devvy backend, real TeX with every package, a log with clickable errors and the compiled PDF.',
   keywords: ['tex', 'maths', 'equation', 'katex', 'pdf'],
   view: () => import('./_LatexView'),
+  savesState: true,
   // Compile and the preview-engine PDF download send the source (and attached files) to the backend.
   usesBackendWhenAvailable: true,
   help: {

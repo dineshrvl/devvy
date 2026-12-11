@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Make your own tools: a JavaScript script, a front for your own HTTP service, or a web app of your own in a tab. They appear alongside the built-in tools. Import and export them as devvy-tool files. Pro.',
   keywords: ['custom tool', 'create tool', 'script', 'extend', 'plugin', 'import tool', 'export tool', 'share tool', 'http tool', 'backend', 'web app', 'onboard', 'devvy-tool'],
   view: () => import('./_BuilderView'),
+  savesState: true,
   help: {
     summary: 'Make a tool of your own and it gets the same place as the built-in ones: search, tabs, favourites and My Tools. There are three kinds. A Script turns input text into output with a short piece of JavaScript that runs in a sandbox on this device. An HTTP service tool keeps its logic in your own backend: it sends the input to your service and shows the reply. A Web app tool onboards a standalone tool that has its own frontend and backend: its page opens in a tab, and can exchange input and output with Devvy. Making, editing and importing tools is part of Pro; tools you already have keep working on Free.',
     steps: [

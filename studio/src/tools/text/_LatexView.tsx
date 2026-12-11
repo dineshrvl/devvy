@@ -4,6 +4,8 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { Panel, PanelGroup } from '~/components/panels';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
+import { chooseAgain, fitText, oneOf, seedOver, strings } from '~/state/screenSeed';
 import { Badge, Button, Empty, Icon, IconButton, Segmented } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { monaco } from '~/workbench/monaco';
@@ -71,11 +73,13 @@ const editorOptions = {
 
 const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
-export default function LatexView(_: ToolViewProps) {
+export default function LatexView({ tabId }: ToolViewProps) {
   const theme = useStore((s) => s.theme);
   const monacoThemeName = useMonacoTheme();
-  const [src, setSrc] = usePersisted('devvy:latex:doc', LATEX_SAMPLE);
-  const [side, setSide] = useState<Side>('preview');
+  // Saved: the source (up to 256 KB), the engine on show and the names of attached files (they have to be attached again).
+  const [seed] = useState(() => { const st = screenStart(tabId); return st ? seedOver({ src: '', side: 'preview' as Side, attached: [] as string[] }, st, { side: oneOf(['preview', 'pdf']), attached: strings }) : undefined; });
+  const [src, setSrc] = usePersisted('devvy:latex:doc', LATEX_SAMPLE, seed?.src);
+  const [side, setSide] = useState<Side>(seed?.side ?? 'preview');
   const [pdf, setPdf] = useState<Pdf | null>(null);
   const [busy, setBusy] = useState(false);
   const [waited, setWaited] = useState(0);
@@ -89,7 +93,8 @@ export default function LatexView(_: ToolViewProps) {
   const [shell, setShell] = useState('');
   const [frameReady, setFrameReady] = useState(0); // counts loads of the preview frame; it reloads whenever it is shown again
   const [printing, setPrinting] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(seed?.attached.length ? chooseAgain(seed.attached.join(', ')) : '');
+  useScreenState(tabId, { src: fitText(src), side, attached: attached.length ? attached.map((f) => f.name) : seed?.attached ?? [] });
   const abort = useRef<AbortController | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);

@@ -15,8 +15,10 @@ const tooBig = new Set<string>();
  * React state kept in localStorage under a `devvy:` key. A value too large to keep is held in memory only,
  * and the user is told once that it will not survive closing the tab.
  */
-export function usePersisted<T>(key: string, initial: T): [T, (v: T) => void] {
+export function usePersisted<T>(key: string, initial: T, start?: T): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
+    // A tab opened from a saved item (or a copy of a tab) starts from its state instead of the last one on this device.
+    if (start !== undefined) return start;
     try { const raw = localStorage.getItem(key); return raw === null ? initial : (JSON.parse(raw) as T); } catch { return initial; }
   });
   const timer = useRef<ReturnType<typeof setTimeout>>();

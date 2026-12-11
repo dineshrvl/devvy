@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState, SCREEN_SECRET_KEY } from '~/state/screenState';
+import { chooseAgain, oneOf, seedOver } from '~/state/screenSeed';
 import { Button, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { cn, copyText, download, formatBytes } from '~/lib/util';
 import { createHasher } from './_hash';
@@ -22,14 +24,23 @@ function Secret({ label, value, onChange, show, onEnter, autoFocus }: { label: s
   );
 }
 
-export default function CryptoView({ entry }: ToolViewProps) {
-  const [mode, setMode] = useState<Mode>(entry === 'decrypt-file' ? 'decrypt' : 'encrypt');
+export default function CryptoView({ entry, tabId }: ToolViewProps) {
+  // Saved: the direction, key derivation and the file's name (to choose again). The passphrase only goes to a copy of the tab.
+  const [seed] = useState(() => {
+    const st = screenStart(tabId);
+    if (!st) return undefined;
+    const secret = seedOver({ pass: '', confirm: '' }, st[SCREEN_SECRET_KEY]);
+    return { ...seedOver({ mode: 'encrypt' as Mode, rounds: DEFAULT_KDF_PRESET, file: '' }, st, { mode: oneOf(['encrypt', 'decrypt']), rounds: oneOf(ROUNDS.map((r) => r.value)) }), ...secret };
+  });
+  const [mode, setMode] = useState<Mode>(seed?.mode ?? (entry === 'decrypt-file' ? 'decrypt' : 'encrypt'));
   const [file, setFile] = useState<File | null>(null);
   // The passphrase lives only in this component's memory. It is never written to storage.
-  const [pass, setPass] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [pass, setPass] = useState(seed?.pass ?? '');
+  const [confirm, setConfirm] = useState(seed?.confirm ?? '');
   const [show, setShow] = useState(false);
-  const [rounds, setRounds] = useState(DEFAULT_KDF_PRESET);
+  const [rounds, setRounds] = useState(seed?.rounds ?? DEFAULT_KDF_PRESET);
+  const [again, setAgain] = useState(seed?.file ?? '');
+  useScreenState(tabId, { mode, rounds, file: file?.name ?? again, [SCREEN_SECRET_KEY]: { pass, confirm } });
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
@@ -37,12 +48,14 @@ export default function CryptoView({ entry }: ToolViewProps) {
   const [over, setOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { setMode(entry === 'decrypt-file' ? 'decrypt' : 'encrypt'); }, [entry]);
+  // The mode chosen at mount already follows the entry (or the saved state); later entries switch it.
+  const lastEntry = useRef(entry);
+  useEffect(() => { if (entry === lastEntry.current) return; lastEntry.current = entry; setMode(entry === 'decrypt-file' ? 'decrypt' : 'encrypt'); }, [entry]);
   useEffect(() => { setDone(null); setError(''); }, [mode, file]);
 
   const take = (f: File | null | undefined) => {
     if (!f) return;
-    setFile(f);
+    setFile(f); setAgain('');
     // A dropped .enc file is almost certainly meant to be decrypted, and anything else encrypted.
     f.slice(0, 64).arrayBuffer().then((b) => { const enc = isEncrypted(new Uint8Array(b)); setMode((m) => (enc ? 'decrypt' : m === 'decrypt' && !/\.enc$/i.test(f.name) ? 'encrypt' : m)); }).catch(() => {});
   };
@@ -100,7 +113,7 @@ export default function CryptoView({ entry }: ToolViewProps) {
                 <div className="min-w-0 flex-1"><div className="truncate text-xs font-medium text-fg" title={file.name}>{file.name}</div><div className="text-2xs text-fg-subtle">{formatBytes(file.size)}{file.type ? ` · ${file.type}` : ''}</div></div>
                 <Button onClick={() => inputRef.current?.click()}>Replace</Button>
                 <IconButton label="Remove" icon="X" onClick={() => setFile(null)} />
-              </> : <div><div className="text-[13px] font-medium text-fg">{mode === 'encrypt' ? 'Drop the file to encrypt' : 'Drop the encrypted .enc file'}</div><div className="mt-0.5 text-xs text-fg-subtle">or click to choose one</div></div>}
+              </> : <div><div className="text-[13px] font-medium text-fg">{mode === 'encrypt' ? 'Drop the file to encrypt' : 'Drop the encrypted .enc file'}</div><div className="mt-0.5 text-xs text-fg-subtle">{again ? chooseAgain(again) : 'or click to choose one'}</div></div>}
             </div>
 
             <div className="space-y-3 rounded-lg border border-line bg-raised/40 p-3">

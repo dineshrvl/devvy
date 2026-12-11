@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Read a Google Sheet through the Sheets API, preview it, download it as XLSX or CSV, send a local XLSX or CSV into it or into a new sheet, and keep a local file in sync with it, with a cell-by-cell merge when both sides changed.',
   keywords: ['google sheets', 'gsheet', 'spreadsheet', 'sync', 'xlsx to google sheets', 'csv to google sheets', 'export google sheet'],
   view: () => import('./_GoogleSheetsView'),
+  savesState: true,
   needsBackend: true,
   aliases: [
     { id: 'google-sheets-to-excel', name: 'Google Sheets to Excel or CSV', keywords: ['download google sheet', 'export'] },

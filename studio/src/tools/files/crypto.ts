@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Encrypt a file of any size with a passphrase and decrypt it again. Chunked AES-256-GCM with a key made by Argon2id (OWASP parameters; PBKDF2 optional). The format is documented on the screen. The passphrase is never stored.',
   keywords: ['aes', 'password protect', 'lock file', 'secure', 'argon2', 'argon2id', 'pbkdf2'],
   view: () => import('./_CryptoView'),
+  savesState: true,
   help: {
     summary: 'Locks a file with a passphrase so that only someone who knows the passphrase can open it, and unlocks it again. Use "Encrypt a file" before putting a private file on a USB stick, in cloud storage or in an email. Use "Decrypt a file" to turn an encrypted .enc file back into the original.',
     steps: [

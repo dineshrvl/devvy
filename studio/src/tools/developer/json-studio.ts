@@ -31,6 +31,7 @@ export default defineTool({
   },
   keywords: ['jq', 'jsonata', 'query json', 'bigint', 'big numbers', 'json', 'tree', 'viewer', 'explore', 'inspect', 'jsonpath', 'jmespath', 'json5', 'jsonc', 'ndjson', 'json lines', 'repair json', 'fix json', 'json table', 'large json', 'json editor'],
   view: () => import('./_JsonStudioView'),
+  savesState: true,
   aliases: [
     { id: 'json-studio', name: 'JSON Studio', keywords: ['json editor', 'explore json', 'edit json', 'repair json', 'json5'] },
     { id: 'json-query', name: 'Query JSON', keywords: ['jq', 'jsonata', 'jsonpath', 'jmespath', 'filter json', 'transform json', 'query'] },

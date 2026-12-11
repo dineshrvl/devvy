@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Panel, PanelGroup } from '~/components/panels';
 import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
+import { screenStart, useScreenState } from '~/state/screenState';
 import { Button, Icon, IconButton, Segmented, Select, Switch, TextInput, inputCls } from '~/components/ui';
 import { Handle, PaneHead } from '~/workbench/Workbench';
 import { cn, copyText, download } from '~/lib/util';
@@ -23,6 +24,14 @@ function loadDraft(type: DocType): Draft {
   } catch { /* stored draft is unreadable: start again from the sample */ }
   return sampleDraft(type);
 }
+
+/** The document a saved item (or the tab this one is a copy of) holds. */
+function savedDraft(tabId: string): Draft | undefined {
+  const start = screenStart(tabId);
+  try { return start?.draft ? parseDraft(start.draft) : undefined; } catch { return undefined; }
+}
+/** The largest logo saved with the document (as a data URL); a larger one is left out. */
+const SAVED_LOGO_MAX = 512 * 1024;
 
 /** The settings a business reuses on every document: its own details, logo, currency, tax wording, design and payment details. */
 const PROFILE_KEYS = ['seller', 'logo', 'currency', 'locale', 'taxLabel', 'taxIdLabel', 'gstSplit', 'taxInclusive', 'template', 'accent', 'paper', 'payment'] as const;
@@ -100,8 +109,9 @@ function PartyForm({ title, value, onChange, idLabel, right }: { title: string; 
   );
 }
 
-export default function DocumentsView({ entry }: ToolViewProps) {
-  const [draft, setDraft] = useState<Draft>(() => loadDraft(isDocType(entry) ? entry : 'invoice-generator'));
+export default function DocumentsView({ entry, tabId }: ToolViewProps) {
+  const [draft, setDraft] = useState<Draft>(() => savedDraft(tabId) ?? loadDraft(isDocType(entry) ? entry : 'invoice-generator'));
+  useScreenState(tabId, { draft: draft.logo && draft.logo.data.length > SAVED_LOGO_MAX ? { ...draft, logo: null } : draft });
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState<QrMatrix | null>(null);
   const [engine, setEngine] = useState<boolean | null>(null);
@@ -138,7 +148,13 @@ export default function DocumentsView({ entry }: ToolViewProps) {
   });
   docRef.current = doc;
 
-  useEffect(() => { if (isDocType(entry) && entry !== draft.type) setDraft(loadDraft(entry)); }, [entry]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The document chosen at mount already follows the entry (or the saved state); later entries switch it.
+  const lastEntry = useRef(entry);
+  useEffect(() => {
+    if (entry === lastEntry.current) return;
+    lastEntry.current = entry;
+    if (isDocType(entry) && entry !== draft.type) setDraft(loadDraft(entry));
+  }, [entry]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try { localStorage.setItem(storageKey(draft.type), JSON.stringify(draft)); } catch { /* storage is full: the draft stays in memory */ }
   }, [draft]);

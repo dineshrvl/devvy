@@ -6,6 +6,7 @@ export default defineTool({
   keywords: ['profile', 'profiling', 'data profiling', 'eda', 'exploratory data analysis', 'data quality', 'describe', 'pandas describe', 'pandas profiling',
     'ydata profiling', 'missing values', 'null count', 'distinct values', 'histogram', 'correlation', 'correlation matrix', 'column statistics', 'data science', 'dataframe'],
   view: () => import('./_ProfilerView'),
+  savesState: true,
   help: {
     summary: 'A quick first look at a dataset before you analyse it. For every column you see what kind of data it holds, how much is missing, how many different values there are and how the numbers are spread, with a histogram and the most common values. Numeric columns also get a correlation matrix. It all runs on this device, with no Python, so it works in the browser, the desktop app, VS Code and on a phone.',
     steps: [

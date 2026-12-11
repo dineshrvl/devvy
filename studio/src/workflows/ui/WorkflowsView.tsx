@@ -1,5 +1,6 @@
 /** The Workflows screen: the canvas editor, step inspector and runs; the start page; the list of workflows only where the app has no sidebar (Pane.tsx). */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { screenStart, useScreenState } from '~/state/screenState';
 import { Panel, PanelGroup } from '~/components/panels';
 import * as Popover from '@radix-ui/react-popover';
 import * as Menu from '@radix-ui/react-dropdown-menu';
@@ -37,7 +38,13 @@ let clipboard: Clip | null = null;
 
 export default function WorkflowsView({ tabId, fullscreen = false }: ToolViewProps) {
   const { list, loaded, load, upsert, openRequest, setShown } = useWorkflows();
-  const [currentId, setCurrentId] = useState<string | null>(() => { try { return localStorage.getItem(LAST); } catch { return null; } });
+  // Saved with the tab: which workflow is open. Workflows themselves are kept by the Workflows store, not in the tab.
+  const [currentId, setCurrentId] = useState<string | null>(() => {
+    const start = screenStart(tabId);
+    if (start && typeof start.workflow === 'string') return start.workflow;
+    try { return localStorage.getItem(LAST); } catch { return null; }
+  });
+  useScreenState(tabId, { workflow: currentId });
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (openRequest) setCurrentId(openRequest.id); }, [openRequest]);
   useEffect(() => { try { if (currentId) localStorage.setItem(LAST, currentId); } catch { /* ignore */ } }, [currentId]);

@@ -24,6 +24,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_QrScannerView'),
+  savesState: true,
   aliases: [{ id: 'qr-scanner', name: 'Read a QR code', keywords: ['qr reader', 'decode qr', 'scan qr from image', 'scan with camera', 'paste qr', 'webcam scanner'] },
     { id: 'barcode-scanner', name: 'Barcode scanner', keywords: ['read barcode', 'scan barcode', 'data matrix reader', 'pdf417 reader', 'aztec reader', 'ean scanner', 'decode barcode from image'] }],
 });
