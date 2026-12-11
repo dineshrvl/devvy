@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **UI Recorder**: a recorder window in the desktop app, Playwright codegen from the app, working Open window buttons; desktop links open in the default browser.
+
 - **Collections**: Save to collection… from the tab menu, tool header, palette and Alt+S; screen tools save their state or a shortcut.
 
 - **Network performance**: Internet Speed Test (download, upload, latency, jitter, bufferbloat) and HTTP Timing (curl phases, repeats, jitter, waterfall); a separate Devvy Net Perf extension for VS Code.

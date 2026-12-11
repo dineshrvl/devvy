@@ -199,13 +199,13 @@ async function saveBlob(blob: Blob, filename: string) {
 export async function openExternal(url: string): Promise<void> {
   if (inHost()) { await request('openExternal', { url }); return; }
   if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-    // The desktop app: its opener plugin hands the link to the default browser (a page in the
-    // app's own window cannot open one).
+    // The desktop app: its open_external command (src-tauri/src/opener.rs) hands the link to the
+    // default browser (a page in the app's own window cannot open one).
     try {
       const { invoke } = await import('@tauri-apps/api/core');
-      await invoke('plugin:opener|open_url', { url });
+      await invoke('open_external', { url });
       return;
-    } catch (e) { console.warn('[devvy] could not open the link with the opener', e); }
+    } catch (e) { console.warn('[devvy] could not open the link', e); }
   }
   window.open(url, '_blank', 'noopener,noreferrer');
 }

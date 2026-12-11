@@ -18,6 +18,7 @@ const COMMANDS: &[&str] = &[
   "recorder_open",
   "recorder_event",
   "recorder_close",
+  "open_external",
 ];
 
 fn main() {

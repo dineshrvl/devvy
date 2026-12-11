@@ -6,6 +6,12 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-11.2 — UI Recorder records any website
+
+- **Record in a window (desktop app).** API Studio's UI Recorder opens the site in a recorder window and keeps recording through page loads and logins: clicks, typing, choices and form submits, with Pause, Stop and click-to-assert. Passwords are never recorded.
+- **Record with Playwright.** With the engine running, one button starts Playwright's own recorder and brings the steps back into Devvy when you close it.
+- **Links open again in the desktop app.** "Open in browser" buttons now open your default browser.
+
 ## 2026-12-11.1 — Save any tab to a collection
 
 - **Save to collection… is easy to find.** Right-click a tab, use the bookmark button next to the favourite star, the command palette, or Alt+S (Option+S on Mac). Pick a collection and folder, or update the item you saved before.
