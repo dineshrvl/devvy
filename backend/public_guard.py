@@ -10,6 +10,8 @@ Also in public mode:
 - usage stats (stats/): /api/hit and /api/hit.gif (counting), /api/usage (opt-in usage counts
   from the apps) and /api/stats, /api/stats.csv (reading, token only), exactly these paths; their bodies are limited to STATS_MAX_BYTES and
   they do not use up the upload allowance (stats/router.py limits hits per client itself),
+- /api/releases/latest.json (releases_feed.py): the newest desktop release, for the website's
+  /releases/latest.json,
 - a request body limit (Content-Length is required for uploads),
 - a per-client limit on uploads (POST, PUT, PATCH) per hour,
 - no API docs (/docs, /openapi.json).
@@ -43,6 +45,8 @@ DEFAULT_ALLOW = ("media", "pdf", "office", "ocr", "image")
 # Usage stats (see stats/__init__.py). Exact paths only: nothing under them is reachable.
 STATS_PATHS = frozenset({"/api/hit", "/api/hit.gif", "/api/usage", "/api/stats", "/api/stats.csv"})
 STATS_MAX_BYTES = 4096
+# The newest desktop release (releases_feed.py), which the website serves as /releases/latest.json. Read only.
+RELEASES_PATHS = frozenset({"/api/releases/latest.json"})
 # Areas that run code or reach other machines for the caller. Never served publicly, even if
 # DEVVY_PUBLIC_ALLOW names them: exec (Python and shell steps), ssh, http (the request proxy),
 # store (the app's saved data on this computer: the public server keeps no one's data), secrets
@@ -93,7 +97,7 @@ class PublicGuard:
     # ---- policy ----
 
     def allowed(self, path: str) -> bool:
-        if path in ("/api", "/api/", "/api/studio/capabilities") or path in STATS_PATHS:
+        if path in ("/api", "/api/", "/api/studio/capabilities") or path in STATS_PATHS or path in RELEASES_PATHS:
             return True
         if catalog_enabled() and (path == CATALOG_PREFIX or path.startswith(CATALOG_PREFIX + "/")):
             return True

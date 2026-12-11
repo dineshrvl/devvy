@@ -243,23 +243,37 @@ export function TabBar() {
   );
 }
 
-/** A newer release exists: open its download page, or hide the notice for this version. */
+// The update dialog (what's new, download progress, install): loaded when first opened.
+const UpdateDialog = lazy(() => import('./UpdateDialog'));
+
+/**
+ * A newer release exists. The desktop app updates in the app ("Update now": the update dialog, or a
+ * company edition's own updater); otherwise "Download" opens the release. × hides it for this version.
+ */
 function UpdateChip() {
-  const { available, dismissed, dismiss, install } = useUpdate();
+  const { available, dismissed, dismiss, install, phase, progress, dialogOpen, openDialog } = useUpdate();
   const [installing, setInstalling] = useState(false);
-  if (!available || dismissed === available.version) return null;
-  // An edition's desktop app installs from the company's server and restarts; otherwise open the download.
+  if (!available) return null;
+  const downloading = phase === 'downloading';
+  const pct = downloading && progress?.total ? ` ${Math.min(100, Math.round((progress.done / progress.total) * 100))}%` : '';
+  const dialog = available.install === 'app' && (dialogOpen || downloading) && <Suspense fallback={null}><UpdateDialog /></Suspense>;
+  if (dismissed === available.version && !downloading) return dialog || null;
   const go = () => {
-    if (!available.install) { void openExternal(available.url); return; }
+    if (available.install === 'app') { openDialog(true); return; }
+    if (available.install !== 'edition') { void openExternal(available.url); return; }
+    // An edition's desktop app installs from the company's server and restarts.
     setInstalling(true);
     void install().catch((e) => { setInstalling(false); toast.error(`The update did not install: ${(e as Error)?.message ?? e}`); });
   };
+  const busy = installing || downloading;
   return (
     <span className="flex items-center gap-1 text-accent">
       <button type="button" disabled={installing} onClick={go} className="flex items-center gap-1 rounded px-1 hover:bg-hover" title={available.notes || `${productName()} ${available.version} is available`}>
-        <Icon name={installing ? 'Loader2' : 'ArrowUpCircle'} size={11} className={installing ? 'animate-spin' : undefined} />{installing ? `Installing ${available.version}…` : available.install ? `Install ${available.version}` : `Update to ${available.version}`}
+        <Icon name={busy ? 'Loader2' : available.install ? 'ArrowUpCircle' : 'Download'} size={11} className={busy ? 'animate-spin' : undefined} />
+        {downloading ? `Downloading ${available.version}${pct}` : installing ? `Installing ${available.version}…` : available.install ? `Update now · ${available.version}` : `Download ${available.version}`}
       </button>
-      <button type="button" onClick={dismiss} aria-label="Hide this update notice" className="rounded px-0.5 text-fg-subtle hover:bg-hover hover:text-fg"><Icon name="X" size={10} /></button>
+      {!busy && <button type="button" onClick={dismiss} aria-label="Hide this update notice" className="rounded px-0.5 text-fg-subtle hover:bg-hover hover:text-fg"><Icon name="X" size={10} /></button>}
+      {dialog}
     </span>
   );
 }

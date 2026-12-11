@@ -52,6 +52,15 @@
 	# Read by the app on its own host (releases for the update notice, tool packs): allow it, keep them fresh.
 	# The engine manifest is published with each GitHub release; send apps to the newest one.
 	redir /releases/engine.json https://github.com/dineshrvl/devvy/releases/latest/download/engine.json 302
+	# The newest desktop release, read from GitHub by the backend (backend/releases_feed.py): apps
+	# check it for updates. The file of the same name in the website's build is only for other hosts.
+	handle /releases/latest.json {
+		rewrite * /api/releases/latest.json
+		reverse_proxy backend:8000 {
+			# Without the Origin the backend adds no CORS header of its own: the one below is the only one.
+			header_up -Origin
+		}
+	}
 	@feeds path /releases/* /packs/*
 	header @feeds Access-Control-Allow-Origin "*"
 	header @feeds Cache-Control "public, max-age=300"

@@ -10,6 +10,21 @@ GitHub's machines are free for this public repository, but they refuse every job
 account has a billing problem ("The job was not started because your account is locked due to a
 billing issue"). Fix it in GitHub → Settings → Billing and licensing; until then use **Desktop (VM)**.
 
+## Versions and updates
+
+Every build has its own version, `<major>.<minor>.<build>` (`version.py next`: major and minor from
+`studio/src-tauri/tauri.conf.json`, build one more than the highest released, counting the older
+`v2.0.0-build.N` tags too). Both workflows stamp it into the app before building (`version.py
+stamp`), so the app, the installers and the release tag `v<version>` agree. To move to 2.1, change
+the version in tauri.conf.json to 2.1.0; the build number keeps counting.
+
+`publish.py` adds `update.json` to the release: the version, what's new (the newest section of
+`extension/WHATSNEW.md`), the date and each platform's installer with its sha256. The desktop app
+reads it to update in the app (`studio/src-tauri/src/appupdate.rs`); the website's
+`/releases/latest.json` serves the same from the backend (`backend/releases_feed.py`) for apps from
+before. Try it without publishing: `python3 deploy/build/publish.py out --dry-run`. Tests:
+`python3 -m unittest deploy/build/test_release.py`.
+
 ## Pinned versions
 
 Every build uses the same versions until someone changes them on purpose:

@@ -150,10 +150,28 @@ encoders. See [Troubleshooting](troubleshooting.md#nothing-happens-when-i-conver
 
 ## Updates
 
-The desktop app checks for new versions. When one is out, the status bar shows
-**Update to** followed by the version number; click it to open the download page and install the
-new version over the old one. Your settings, tabs and collections are kept. If you would rather
-not see the notice for that version, click the small **x** beside it.
+The desktop app checks for a new version when it starts and then once a day. When one is out, the
+status bar shows **Update now** and the version number. Click it to see what's new, then
+**Update now**: the app downloads the installer for your computer into your Downloads folder,
+checks it against the checksum published with the release (a download that does not match is
+deleted and nothing is installed), and installs it. You can cancel while it downloads. Your
+settings, tabs and collections are kept.
+
+- **Windows:** the app closes, the installer updates it and opens it again.
+- **macOS:** the app puts the new version in place of the old one and opens it again. If it cannot
+  (for example when it was never moved to Applications), it opens the disk image instead: quit the
+  app, drag Devvy Studio onto Applications and choose Replace. If macOS then says it cannot check
+  the app, right-click it and choose Open, as for the first install.
+- **Linux:** the downloaded .deb opens in your software installer; choose Install, then restart the
+  app. Without a software installer, run the `sudo apt install` command the app shows.
+
+**Settings, About** shows your version and when updates were last checked; **Check for updates**
+checks now. To skip the notice for one version, click the small **x** beside it.
+
+Each build has its own version number (2.0.24, 2.0.25, ...), and the same number is on the
+release page (tag v2.0.24). Versions from before this all said 2.0.0: they show **Update to** and
+open the release page, where you download and run the installer once; from then on updates install
+in the app.
 
 The web app is always the latest version.
 
