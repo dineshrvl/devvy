@@ -108,26 +108,8 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-engine.lock
 
-      # pikepdf ships no Intel-Mac wheel since 10.x, so pip builds it from source there; that needs
-      # qpdf's headers. PyInstaller copies libqpdf and its libraries into the engine, so users need nothing.
-      - name: qpdf for building pikepdf (Intel Mac)
-        if: steps.engine.outputs.cache-hit != 'true' && matrix.platform == 'macos-x64'
-        # Bottles only: no self-update, no upgrades or rebuilds of what the image already has (one run took 62 minutes here).
-        timeout-minutes: 20
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALL_UPGRADE: '1'
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
-          HOMEBREW_NO_ANALYTICS: '1'
-        run: |
-          brew list qpdf >/dev/null 2>&1 || brew install --force-bottle qpdf
-          brew list pkg-config >/dev/null 2>&1 || brew list pkgconf >/dev/null 2>&1 || brew install --force-bottle pkg-config
-          B=$(brew --prefix)
-          echo "CPATH=$B/include" >> "$GITHUB_ENV"
-          echo "LIBRARY_PATH=$B/lib" >> "$GITHUB_ENV"
-          echo "PKG_CONFIG_PATH=$B/lib/pkgconfig" >> "$GITHUB_ENV"
-
+      # Intel Macs install pikepdf 10.13.0.post1, the last release with an x86_64 macOS wheel (a marker in
+      # requirements-engine.lock): building it from source needs qpdf, which Homebrew no longer bottles for Intel.
       - name: Build the engine (Windows, macOS)
         if: steps.engine.outputs.cache-hit != 'true' && matrix.family != 'linux'
         working-directory: backend

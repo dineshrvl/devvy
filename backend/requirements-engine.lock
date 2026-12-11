@@ -171,7 +171,11 @@ pg8000==1.31.8
     # via -r requirements-engine.txt
 pi-heif==1.4.0
     # via -r requirements-engine.txt
-pikepdf==10.18.4
+pikepdf==10.18.4 ; sys_platform != "darwin" or platform_machine != "x86_64"
+    # via -r requirements-engine.txt
+# Intel Macs: pikepdf has no x86_64 macOS wheel since 10.14 and Homebrew no longer ships a qpdf bottle
+# for Intel to build one, so the last release with that wheel (hand-edited; keep on re-locking).
+pikepdf==10.13.0.post1 ; sys_platform == "darwin" and platform_machine == "x86_64"
     # via -r requirements-engine.txt
 pillow==13.0.0
     # via
