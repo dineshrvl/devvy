@@ -10,6 +10,7 @@ import { BulkBadge, entryCanBulk, openStudio, revealInPane } from './ToolsPane';
 import { placeOf, searchStudios, type StudioView } from '~/core/nav';
 import { functionsOf, hasFunctions, viaFor } from '~/platform/editionFunctions';
 import { setPendingInput, takePaletteQuery, takePendingPick } from '~/platform/pendingPick';
+import { openSaveDialog, SAVE_TAB_KEYS, tabSaveName } from '~/collections/save';
 
 /** A company edition's business functions a result is in, as small badges (the list's own first, at most two and "+n"). */
 export function FunctionBadges({ toolId, current }: { toolId: string; current: string }) {
@@ -54,6 +55,19 @@ export function Palette() {
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/12 text-accent"><Icon name="Lightbulb" size={13} strokeWidth={2} /></span>
       <span className="truncate text-fg">{q ? <>Request “{q}”</> : 'Request a tool'}</span>
       <span className="ml-auto shrink-0 text-2xs text-fg-subtle">Can't find it?</span>
+    </Command.Item>
+  );
+
+  // "Save to collection…" for the tab in front: on the empty palette, and for a search that asks for it.
+  const activeTab = useStore((s) => s.tabs.find((t) => t.id === s.activeTabId));
+  const offerSave = shows('collections') && !!activeTab && (!q || /^(save|coll|book|keep)/i.test(q.trim()) || /\b(save|collection|bookmark)/i.test(q));
+  const SaveRow = () => !offerSave ? null : (
+    <Command.Item value="__save-to-collection" onSelect={() => { set({ paletteOpen: false }); openSaveDialog(activeTab!.id); }}
+      className="flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-[13px] data-[selected=true]:bg-hover">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/12 text-accent"><Icon name="BookmarkPlus" size={13} strokeWidth={2} /></span>
+      <span className="truncate text-fg">Save to collection…</span>
+      <span className="truncate text-xs text-fg-subtle">{tabSaveName(activeTab!)}</span>
+      <span className="ml-auto shrink-0"><Kbd>{SAVE_TAB_KEYS}</Kbd></span>
     </Command.Item>
   );
 
@@ -110,8 +124,9 @@ export function Palette() {
             </div>
             <Command.List className="max-h-[52vh] overflow-auto p-1.5 scroll-thin">
               {q ? (<>
-                {!hits.length && !studios.length && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool matches “{q}”. Ask for it:</div>}
+                {!hits.length && !studios.length && !offerSave && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool matches “{q}”. Ask for it:</div>}
                 {hits.map((e) => <Row key={e.slug} e={e} />)}
+                <SaveRow />
                 {studios.map((v) => <StudioHit key={v.studio.id} v={v} />)}
                 <RequestRow />
               </>) : starters.length ? (
@@ -120,6 +135,7 @@ export function Palette() {
                 </Command.Group>
               ) : <div className="p-8 text-center text-xs text-fg-subtle">Type to search every tool. Each result opens on the right screen with the right mode selected.</div>}
               {!q && <RequestRow />}
+              {!q && <SaveRow />}
             </Command.List>
             <div className="flex items-center gap-4 border-t border-line bg-canvas px-4 py-2 text-2xs text-fg-subtle">
               <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate</span>

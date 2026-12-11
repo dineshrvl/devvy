@@ -18,6 +18,8 @@ import { ToolHost } from '~/shell/ToolHost';
 import { Settings } from '~/shell/Settings';
 import { MyToolsPane } from '~/shell/MyTools';
 import { CollectionsPane } from '~/shell/Collections';
+import { SaveToCollectionHost } from '~/shell/SaveToCollectionHost';
+import { isSaveTabKey, openSaveDialog } from '~/collections/save';
 import { cn } from '~/lib/util';
 import { useLicence } from '~/platform/license';
 import { connectHost } from '~/platform/hostApp';
@@ -32,7 +34,7 @@ function UsageAskHost() {
   const open = useUsageAsk((s) => s.open);
   return open ? <Suspense fallback={null}><UsageAsk /></Suspense> : null;
 }
-import { edition, editionCatalog, editionUpdateUrl, hidesDevvy } from '~/platform/edition';
+import { edition, editionCatalog, editionUpdateUrl, hidesDevvy, shows } from '~/platform/edition';
 import { EditionHome, EditionOnboarding } from '~/shell/EditionHome';
 
 export default function App() {
@@ -105,6 +107,8 @@ export default function App() {
       const st = useStore.getState();
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
+      // Save to collection…: the tab in front (the one tool, in an editor tab).
+      if (shows('collections') && isSaveTabKey(e)) { if (openSaveDialog()) e.preventDefault(); return; }
       // One tool in an editor tab: the editor has the tabs, sidebar and search; Settings is a tab of its own.
       if (isSingleToolView()) {
         if (mod && k === ',' && !isDocumentView()) { e.preventDefault(); void request('openPanel', { panel: 'settings' }).catch(() => undefined); }
@@ -128,6 +132,7 @@ export default function App() {
     <Settings />
     <UpgradeDialog />
     <RequestToolDialog />
+    {shows('collections') && <SaveToCollectionHost />}
     {!hidesDevvy() && <UsageAskHost />}
     {edition() && <EditionOnboarding />}
     <Toaster theme={s.theme} position="bottom-right" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-xs' }} duration={1800} />

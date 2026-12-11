@@ -159,7 +159,7 @@ export function registerAppCollectionCommands(context: vscode.ExtensionContext, 
     }
     const place = await pickPlace(arg, 'Save tab to collection', true);
     if (!place) return undefined;
-    const n = typeof name === 'string' ? name : await askName('Name for the saved tab', data.name ?? '');
+    const n = typeof name === 'string' ? name : await askName('Name for the saved tab', data.name ?? '', data.note);
     if (!n?.trim()) return undefined;
     return app.createItem({ ...input, name: n, collection_id: place.collectionId, folder_id: place.folderId }).then((it) => {
       if (front.tab) front.tab.savedItemId = it.id;

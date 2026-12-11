@@ -9,6 +9,7 @@ import { Badge, Empty, Icon, IconButton, Kbd, Select, Tip } from '~/components/u
 import { cn } from '~/lib/util';
 import { FREE_PITCH, PLAN_NAMES, planOf, useLicence, useUpgrade } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
+import { openSaveDialog, SAVE_TAB_KEYS } from '~/collections/save';
 import { AccountButton } from './HostedGate';
 import { localityText } from '~/core/locality';
 import { HOSTED } from '~/platform/hosted';
@@ -227,6 +228,13 @@ export function TabBar() {
               <ContextMenu.Portal>
                 <ContextMenu.Content className="z-[90] min-w-[170px] rounded-lg bg-raised p-1 text-xs shadow-pop">
                   {/* Each acts on this tab (the one right-clicked), through the store, which reads the tabs as they are when chosen. */}
+                  {shows('collections') && (<>
+                    <ContextMenu.Item onSelect={() => { openSaveDialog(t.id); }}
+                      className="flex h-7 cursor-default items-center gap-2 rounded-md px-2 text-fg outline-none data-[highlighted]:bg-hover">
+                      <Icon name="BookmarkPlus" size={13} className="shrink-0 text-fg-subtle" /><span className="flex-1">Save to collection…</span><span className="text-2xs text-fg-subtle">{SAVE_TAB_KEYS}</span>
+                    </ContextMenu.Item>
+                    <ContextMenu.Separator className="my-1 h-px bg-line" />
+                  </>)}
                   {([['Rename', () => setEditing(t.id)], ['Duplicate', () => s.duplicateTab(t.id)], ['Close', () => s.closeTab(t.id)],
                     ['Close others', () => s.closeTabs(t.id, 'others'), s.tabs.length < 2], ['Close tabs to the left', () => s.closeTabs(t.id, 'left'), i === 0],
                     ['Close tabs to the right', () => s.closeTabs(t.id, 'right'), i === s.tabs.length - 1], ['Close all', () => s.closeAll()]] as [string, () => void, boolean?][]).map(([l, fn, off]) => (

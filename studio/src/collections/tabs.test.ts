@@ -4,7 +4,7 @@ import { secretOptionIds, type Tab } from '~/state/store';
 import { LEGACY_SCREENS } from '~/tools/devvy/_ids';
 import { seedLegacyTab } from '~/legacy/tabState';
 import { createEditorStore, createLocalStore, createStoreSelector, EDITOR_IMPORTED, memoryBackend } from './store';
-import { saveBlock, savedItemOf, screenForItem, tabFromItem, tabSaveData, TAB_FORMAT } from './tabs';
+import { saveBlock, savedItemOf, savesContents, screenForItem, shortcutNote, SHORTCUT_FORMAT, tabFromItem, tabSaveData, TAB_FORMAT } from './tabs';
 
 const legacyIds = new Set(LEGACY_SCREENS.map((s) => s.id));
 /** A workbench tool (modes, no screen of its own) with a secret option, and one without. */
@@ -47,12 +47,38 @@ describe('saving tabs of any tool to a collection', () => {
     }
   });
 
-  it('says why a tool with a screen of its own cannot be saved', () => {
+  it('saves a tool with a screen of its own that keeps its state to itself as a shortcut that opens the tool', () => {
     expect(ownScreen).toBeTruthy();
-    expect(saveBlock(ownScreen.id)).toMatch(/keeps its state inside its own screen/);
-    expect(tabSaveData({ id: 't4', toolId: ownScreen.id, values: {} })).toBeUndefined();
-    expect(screenForItem(ownScreen.id)).toBeUndefined();
-    expect(tabFromItem({ id: 'i', name: 'x', tool_id: ownScreen.id, tool_data: {}, collection_id: 'c', folder_id: null }, 't5')).toBeUndefined();
+    expect(saveBlock(ownScreen.id)).toBeUndefined();
+    expect(savesContents(ownScreen.id)).toBe(false);
+    expect(shortcutNote(ownScreen.id)).toBe(`This saves a shortcut to ${ownScreen.name}; its current contents are not kept.`);
+    const data = tabSaveData({ id: 't4', toolId: ownScreen.id, values: {} })!;
+    expect(data).toEqual({ tool_id: ownScreen.id, tool_data: { format: SHORTCUT_FORMAT, version: 1 } });
+    expect(screenForItem(ownScreen.id)).toBe(ownScreen.id);
+    const made = tabFromItem({ id: 'i-short', name: 'Mine', tool_id: ownScreen.id, tool_data: data.tool_data, collection_id: 'c', folder_id: null }, 't5')!;
+    expect(made.tab).toMatchObject({ id: 't5', toolId: ownScreen.id, entry: ownScreen.id, title: 'Mine' });
+    expect(made.legacy).toBeNull();
+    expect(made.screen).toBeUndefined();
+    expect(savedItemOf('t5')).toBe('i-short');
+  });
+
+  it('opens a shortcut saved before its tool kept its state as the tool starts, and saves full state for such tools', () => {
+    const publishing = allTools().find((t) => t.view && t.savesState)!;
+    expect(publishing).toBeTruthy();
+    expect(savesContents(publishing.id)).toBe(true);
+    expect(shortcutNote(publishing.id)).toBeUndefined();
+    expect(tabSaveData({ id: 't7', toolId: publishing.id, values: {} })!.tool_data).toMatchObject({ format: 'devvy.screen' });
+    const made = tabFromItem({ id: 'i-old', name: 'Old', tool_id: publishing.id, tool_data: { format: SHORTCUT_FORMAT, version: 1 }, collection_id: 'c', folder_id: null }, 't8')!;
+    expect(made.tab.toolId).toBe(publishing.id);
+    expect(made.screen).toBeUndefined();
+  });
+
+  it('still refuses a tab whose tool is not available, and a v1 screen with nothing to save', () => {
+    expect(saveBlock('no-such-tool')).toMatch(/not available/);
+    expect(tabSaveData({ id: 't9', toolId: 'no-such-tool', values: {} })).toBeUndefined();
+    expect(shortcutNote('no-such-tool')).toBeUndefined();
+    expect(screenForItem('no-such-tool')).toBeUndefined();
+    expect(saveBlock('devvy-connections')).toMatch(/nothing to save/);
   });
 
   it('keeps saving v1 screens with their own state under the v1 id', () => {

@@ -51,6 +51,7 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
   new mock), Cron Helper (expression, syntax, time zone), Scientific Calculator (entry line, angle unit,
   history, variables and graph) and Clocks and Timers (the clock on show and the settings of each clock,
   not a running stopwatch or the time left). Other tools with a screen of their own keep their state
-  inside that screen, so there is nothing for the collection to save yet; saving says so.
+  inside that screen: their tab is saved as a shortcut that opens the tool again, without what was in
+  it, and the name prompt says so.
 - **Renaming or duplicating from a tab's right-click menu** acts on the active Devvy tab. VS Code does not
   tell extensions which webview tab was right-clicked. Click the tab first.
