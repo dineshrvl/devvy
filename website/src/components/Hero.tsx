@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Download, Lock, MonitorSmartphone, MousePointerClick, Workflow, WifiOff } from 'lucide-react';
 import { SITE } from '../config';
-import { TOOLS, categoryName } from '../data/tools';
+import { TOOLS, TOOLS_COUNT, categoryName } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
 import { Container, cn } from './ui';
 
@@ -56,7 +56,7 @@ export function Hero() {
             The tool platform for <span className="text-accent">every team.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            Offer letters, contract redlines, product photos, month-end reconciliations and API tests: the jobs every team does, done on your own computer. Your data never leaves your machine.
+            Edit and sign PDFs, convert any file, test APIs, crunch spreadsheets and touch up images: {TOOLS_COUNT} tools in one app that runs on your own computer. No uploads, no sign-up. Your files never leave your machine.
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
