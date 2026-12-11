@@ -8,6 +8,8 @@ import type { ToolViewProps } from '~/core/types';
 import { api } from '~/platform/api';
 import { Badge, Button, Empty, Icon, IconButton, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, oneOf, pickOpts, ReopenNote, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, download, downloadText, formatBytes } from '~/lib/util';
 import { rename } from '~/tools/_shared/files';
 import { canDrawOnFrames, deviceCaps, deviceStrip, keyframesBefore, probeMedia, runDeviceJob, type DeviceExtras } from './_device';
@@ -37,8 +39,15 @@ const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mp4|mov|mkv|webm
 const isSubs = (f: File) => /\.(srt|vtt)$/i.test(f.name);
 const hasWebCodecs = () => typeof (globalThis as { VideoDecoder?: unknown }).VideoDecoder === 'function';
 
-export default function VideoStudioView({ entry }: ToolViewProps) {
-  const [tab, setTab] = useState<Tab>(TAB_BY_SLUG[entry ?? ''] ?? 'trim');
+const pair = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && n >= 0) && v[0] < v[1] ? [v[0], v[1]] : null);
+
+export default function VideoStudioView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [o0] = useState(() => (isRec(s0?.opts) ? s0.opts : {}));
+  // The video and subtitle files are not saved: the trim range, crop frame and subtitle timing wait for the same files.
+  const pending = useRef(s0 ? { video: fileNames(s0.video)[0] ?? '', subs: fileNames(s0.subs)[0] ?? '', range: pair(s0.range), rect: isRec(s0.rect) ? pickOpts({ x: 0, y: 0, w: 0, h: 0 }, s0.rect) : null } : null);
+  const [reopen, setReopen] = useState(() => [pending.current?.video, pending.current?.subs].filter((x): x is string => !!x));
+  const [tab, setTab] = useState<Tab>(() => oneOf(s0?.tab, ['trim', 'crop', 'subs'] as const, TAB_BY_SLUG[entry ?? ''] ?? 'trim'));
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
   const [up, setUp] = useState<Upload | null>(null);
@@ -52,17 +61,17 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [range, setRange] = useState<[number, number]>([0, 0]);
-  const [mode, setMode] = useState<'precise' | 'fast'>('precise');
+  const [mode, setMode] = useState<'precise' | 'fast'>(() => oneOf(o0.mode, ['precise', 'fast'] as const, 'precise'));
   const [rect, setRect] = useState<Rect>({ x: 0, y: 0, w: 0, h: 0 });
-  const [aspect, setAspect] = useState('free');
-  const [alsoTrim, setAlsoTrim] = useState(false);
+  const [aspect, setAspect] = useState(() => oneOf(o0.aspect, ASPECTS.map((a) => a.value), 'free'));
+  const [alsoTrim, setAlsoTrim] = useState(() => o0.alsoTrim === true);
   const [stage, setStage] = useState({ w: 640, h: 360 });
   const [over, setOver] = useState(false);
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   // Engine
-  const [pref, setPrefState] = useState<EnginePref>(loadPref);
+  const [pref, setPrefState] = useState<EnginePref>(() => oneOf(o0.pref, ['auto', 'device', 'backend'] as EnginePref[], loadPref()));
   const [probe, setProbe] = useState<MediaProbe | null | undefined>(undefined);   // undefined: not read yet; null: the device cannot read it
   const [caps, setCaps] = useState<DeviceCaps>(NO_CAPS);
   // Timeline
@@ -70,11 +79,16 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
   const [laneW, setLaneW] = useState(800);
   // Subtitles
   const [subs, setSubs] = useState<{ name: string; cues: Cue[]; warnings: string[] } | null>(null);
-  const [subShift, setSubShift] = useState(0);
-  const [subFps, setSubFps] = useState('1');
-  const [subStyle, setSubStyle] = useState<SubStyle>(DEFAULT_STYLE);
-  const [subMode, setSubMode] = useState<'burn' | 'soft'>('burn');
-  const [subLang, setSubLang] = useState('eng');
+  const [subShift, setSubShift] = useState(() => numIn(o0.subShift, -36000, 36000, 0));
+  const [subFps, setSubFps] = useState(() => oneOf(o0.subFps, FPS_PRESETS.map((p) => p.value), '1'));
+  const [subStyle, setSubStyle] = useState<SubStyle>(() => pickOpts(DEFAULT_STYLE, o0.subStyle));
+  const [subMode, setSubMode] = useState<'burn' | 'soft'>(() => oneOf(o0.subMode, ['burn', 'soft'] as const, 'burn'));
+  const [subLang, setSubLang] = useState(() => str(o0.subLang, 'eng', 12));
+
+  const p0 = pending.current;
+  useScreenState(tabId, { tab, opts: { mode, aspect, alsoTrim, pref, subShift, subFps, subStyle, subMode, subLang },
+    ...(file ? { video: file.name, range, rect } : p0?.video ? { video: p0.video, range: p0.range ?? undefined, rect: p0.rect ?? undefined } : {}),
+    ...(subs ? { subs: subs.name } : p0?.subs ? { subs: p0.subs } : {}) });
 
   const video = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -169,8 +183,11 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
     const f = list.find(isVideo);
     if (!f) { if (list.length) setError('That file is not a video.'); return; }
     forget();
+    const back = pending.current?.video === f.name ? pending.current : null;
+    if (pending.current) pending.current = { ...pending.current, video: '', range: null, rect: null };
+    setReopen((r) => r.filter((n) => n !== f.name && !isVideo({ name: n, type: '' } as File)));
     setFile(f); setUrl(URL.createObjectURL(f)); setUp(null); setLocal(null); setStrip(null); setFrameUrl(''); setPlayable(true); setProbe(undefined);
-    setTime(0); setRange([0, 0]); setRect({ x: 0, y: 0, w: 0, h: 0 }); setResult(null); setPlaying(false); setView({ start: 0, span: 0 }); setOffline(false); setError('');
+    setTime(0); setRange(back?.range ?? [0, 0]); setRect(back?.rect?.w ? back.rect : { x: 0, y: 0, w: 0, h: 0 }); setResult(null); setPlaying(false); setView({ start: 0, span: 0 }); setOffline(false); setError('');
     readHere(f);
     if (s) void loadSubs(s);
   }
@@ -180,7 +197,10 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
       if (f.size > 20 * 1024 * 1024) throw new Error('That file is too large to be a subtitle file.');
       const p = parseSubtitles(await f.text());
       if (!p.cues.length) throw new Error('No subtitle cues were found in that file. It should be an .srt or .vtt file.');
-      setSubs({ name: f.name, cues: p.cues, warnings: p.warnings }); setSubShift(0); setSubFps('1'); setTab('subs'); setResult(null); setError('');
+      const again = pending.current?.subs === f.name;
+      if (pending.current) pending.current = { ...pending.current, subs: '' };
+      setReopen((r) => r.filter((n) => n !== f.name && !isSubs({ name: n } as File)));
+      setSubs({ name: f.name, cues: p.cues, warnings: p.warnings }); if (!again) { setSubShift(0); setSubFps('1'); } setTab('subs'); setResult(null); setError('');
     } catch (e) { setError((e as Error).message); }
   }
   const cues = useMemo(() => {
@@ -593,6 +613,7 @@ export default function VideoStudioView({ entry }: ToolViewProps) {
             <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-panel text-fg-muted"><Icon name="Upload" size={18} strokeWidth={1.6} /></div>
             <div><div className="text-[13px] font-medium text-fg">Drop a video here</div>
               <div className="mt-1 text-xs text-fg-subtle">or click to browse. It plays here for editing and is exported on this device when it can be, otherwise by the Devvy backend on this machine.</div></div>
+            <ReopenNote names={reopen} />
           </div>
         ) : (<>
           <div ref={stageRef} className="relative m-3 mb-2 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-black/90">

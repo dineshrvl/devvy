@@ -23,5 +23,6 @@ export default defineTool({
     ],
   },
   view: () => import('./_PixelArtView'),
+  savesState: true,
   aliases: [{ id: 'pixel-art-maker', name: 'Pixel art maker', keywords: ['sprite editor', 'pixel drawing', '8 bit'] }],
 });

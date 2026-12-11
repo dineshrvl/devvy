@@ -29,6 +29,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_SocialImagesView'),
+  savesState: true,
   aliases: [
     { id: 'social-image-maker', name: 'Social image maker', keywords: ['post image', 'link preview', 'og image', 'headline image'] },
     { id: 'social-image-resizer', name: 'Social image resizer', keywords: ['resize for social', 'crop for instagram', 'all sizes'] },

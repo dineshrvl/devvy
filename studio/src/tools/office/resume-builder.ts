@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Write a résumé or CV and a matching cover letter from simple sections, pick a template and colour, see it as you type and save a PDF with real, selectable text. Everything stays on this device.',
   keywords: ['resume', 'cv', 'curriculum vitae', 'resume maker', 'cv maker', 'cover letter', 'job application', 'biodata', 'student resume', 'fresher resume', 'ats'],
   view: () => import('./_ResumeView'),
+  savesState: true,
   aliases: [
     { id: 'cv-maker', name: 'CV maker', keywords: ['curriculum vitae', 'cv template', 'biodata'] },
     { id: 'cover-letter', name: 'Cover letter', keywords: ['application letter', 'job letter', 'covering letter'] },

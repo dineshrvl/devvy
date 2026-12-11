@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Badge, Button, Empty, Icon, Segmented, Select } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, oneOf, pickOpts, ReopenNote, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, copyBlob, download, formatBytes } from '~/lib/util';
 import { canvasBlob, loadBitmap, makeCanvas } from '~/tools/_shared/image';
 import { rename } from '~/tools/_shared/files';
@@ -10,15 +12,24 @@ import { loadWebFont } from '~/tools/_shared/webFonts';
 import { BLANKS, MEME_FONTS, canvasMeasure, classicTexts, drawMeme, hitText, memeSize, memeText, newMeme, type Meme, type MemeStyle, type MemeText } from './_meme';
 import { ColorInput, Group, Row, Slider, Toggle } from './_ViewBits';
 
-interface Source { pic: CanvasImageSource; w: number; h: number; name: string; gif?: { frames: Uint8ClampedArray[]; delays: number[] } }
+interface Source { pic: CanvasImageSource; w: number; h: number; name: string; blank?: string; gif?: { frames: Uint8ClampedArray[]; delays: number[] } }
 const MAX_SIDE = 2000;
 const isGif = (f: File) => f.type === 'image/gif' || /\.gif$/i.test(f.name);
 
-export default function MemeView({ entry }: ToolViewProps) {
+function savedMeme(v: unknown, d: Meme): Meme {
+  if (!isRec(v)) return d;
+  const m = pickOpts(d, v, { style: ['classic', 'caption'] });
+  return { ...m, texts: Array.isArray(v.texts) ? v.texts.filter(isRec).slice(0, 40).map((t) => pickOpts(memeText(), t, { align: ['left', 'center', 'right'] })) : d.texts };
+}
+
+export default function MemeView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const [src, setSrc] = useState<Source | null>(null);
-  const [meme, setMeme] = useState<Meme>(() => newMeme(entry === 'caption-meme' ? 'caption' : 'classic'));
+  const [meme, setMeme] = useState<Meme>(() => savedMeme(s0?.meme, newMeme(entry === 'caption-meme' ? 'caption' : 'classic')));
   const [sel, setSel] = useState<string | null>(null);
-  const [format, setFormat] = useState<'png' | 'jpg' | 'gif'>('jpg');
+  const [format, setFormat] = useState<'png' | 'jpg' | 'gif'>(() => oneOf(s0?.format, ['png', 'jpg', 'gif'] as const, 'jpg'));
+  const [reopen, setReopen] = useState(() => (s0?.blank ? [] : fileNames(s0?.picture)));
+  useScreenState(tabId, { meme, format, ...(src?.blank ? { blank: src.blank } : src ? { picture: src.name } : reopen.length ? { picture: reopen[0] } : {}) });
   const [busy, setBusy] = useState(false);
   const [fontTick, setFontTick] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null), canvasRef = useRef<HTMLCanvasElement>(null);
@@ -49,24 +60,28 @@ export default function MemeView({ entry }: ToolViewProps) {
         if (g.frames.length > 1) {
           const first = makeCanvas(g.width, g.height);
           first.ctx.putImageData(new ImageData(g.frames[0] as unknown as Uint8ClampedArray<ArrayBuffer>, g.width, g.height), 0, 0);
-          setSrc({ pic: first.canvas, w: g.width, h: g.height, name: f.name, gif: { frames: g.frames, delays: g.delays } });
+          setSrc({ pic: first.canvas, w: g.width, h: g.height, name: f.name, gif: { frames: g.frames, delays: g.delays } }); setReopen([]);
           setFormat('gif');
           return;
         }
       }
       const bmp = await loadBitmap(f), k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-      setSrc({ pic: bmp, w: Math.round(bmp.width * k), h: Math.round(bmp.height * k), name: f.name });
+      setSrc({ pic: bmp, w: Math.round(bmp.width * k), h: Math.round(bmp.height * k), name: f.name }); setReopen([]);
       if (format === 'gif') setFormat('jpg');
     } catch (e) { toast.error((e as Error).message); }
   };
-  const useBlank = (id: string) => {
-    const b = BLANKS.find((x) => x.id === id)!, { canvas, ctx } = makeCanvas(b.w, b.h);
+  const useBlank = (id: string, keepTexts = false) => {
+    const b = BLANKS.find((x) => x.id === id);
+    if (!b) return;
+    const { canvas, ctx } = makeCanvas(b.w, b.h);
     b.draw(ctx, b.w, b.h);
-    setSrc({ pic: canvas, w: b.w, h: b.h, name: `${b.id}.png` });
-    setMeme((m) => ({ ...m, style: b.style, texts: b.texts() }));
-    setSel(null);
+    setSrc({ pic: canvas, w: b.w, h: b.h, name: `${b.id}.png`, blank: b.id });
+    if (!keepTexts) setMeme((m) => ({ ...m, style: b.style, texts: b.texts() }));
+    setSel(null); setReopen([]);
     if (format === 'gif') setFormat('jpg');
   };
+  // A meme saved on a blank layout comes back whole; one saved on a picture of the person's own waits for it.
+  useEffect(() => { const b = str(s0?.blank, '', 40); try { if (b) useBlank(b, true); } catch { /* no canvas here */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), c = e.currentTarget;
@@ -188,6 +203,7 @@ export default function MemeView({ entry }: ToolViewProps) {
         <div className="checker relative min-h-0 flex-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); load([...e.dataTransfer.files].find((f) => f.type.startsWith('image/'))); }}>
           {!src ? (
             <Empty icon="Smile" title="Upload a picture or a GIF" hint="Or start from a blank layout on the left. Your own picture never leaves this device.">
+              <ReopenNote names={reopen} />
               <Button variant="primary" onClick={() => fileRef.current?.click()} className="mt-1"><Icon name="ImagePlus" size={13} />Upload</Button>
             </Empty>
           ) : (

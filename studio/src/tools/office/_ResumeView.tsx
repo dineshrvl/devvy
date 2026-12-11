@@ -5,6 +5,8 @@ import { Button, Icon, IconButton, Segmented } from '~/components/ui';
 import { cn, copyText, download } from '~/lib/util';
 import { useNarrow } from '~/components/panels';
 import { askConfirm } from '~/components/ask';
+import { useScreenState } from '~/state/screenState';
+import { isRec, oneOf, pickOpts, useScreenStart } from '~/tools/_shared/screenSave';
 import {
   TEMPLATES, contactLine, dates, draftLetter, emptyLetter, emptyResume, fileBase, letterPdf, lines, metrics, newJob, newProject, newSchool,
   resumePdf, resumeText, sampleResume, splitList, type Letter, type Resume,
@@ -21,10 +23,20 @@ function load(): { resume: Resume; letter: Letter } {
   return { resume: emptyResume(), letter: emptyLetter() };
 }
 
-export default function ResumeView({ entry }: ToolViewProps) {
-  const [{ resume, letter }, setAll] = useState(load);
-  const [doc, setDoc] = useState<'resume' | 'letter'>(entry === 'cover-letter' ? 'letter' : 'resume');
-  useEffect(() => { if (entry === 'cover-letter') setDoc('letter'); else if (entry === 'resume-builder' || entry === 'cv-maker') setDoc('resume'); }, [entry]);
+/** A résumé and letter from a saved item, which may come from an older version. */
+function savedDocs(v: Record<string, unknown>): { resume: Resume; letter: Letter } {
+  const r = pickOpts(emptyResume(), v.resume);
+  const list = <T extends object>(x: unknown, make: () => T): T[] => (Array.isArray(x) ? x.filter(isRec).slice(0, 100).map((o) => pickOpts(make(), o)) : []);
+  return { resume: { ...r, experience: list(r.experience, newJob), education: list(r.education, newSchool), projects: list(r.projects, newProject) }, letter: pickOpts(emptyLetter(), v.letter) };
+}
+
+export default function ResumeView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [{ resume, letter }, setAll] = useState(() => (s0 && isRec(s0.resume) ? savedDocs(s0) : load()));
+  const [doc, setDoc] = useState<'resume' | 'letter'>(() => oneOf(s0?.doc, ['resume', 'letter'] as const, entry === 'cover-letter' ? 'letter' : 'resume'));
+  useScreenState(tabId, { doc, resume, letter });
+  const first = useRef(true);
+  useEffect(() => { if (first.current && s0) { first.current = false; return; } first.current = false; if (entry === 'cover-letter') setDoc('letter'); else if (entry === 'resume-builder' || entry === 'cv-maker') setDoc('resume'); }, [entry]); // eslint-disable-line react-hooks/exhaustive-deps
   const narrow = useNarrow();
   const [pane, setPane] = useState<'edit' | 'preview'>('edit');
   const [busy, setBusy] = useState(false);

@@ -7,6 +7,8 @@ import { cn, copyText, download, formatBytes } from '~/lib/util';
 import { openFile } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import { api } from '~/platform/api';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, numIn, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { zipFiles } from './_ooxml';
 import { PPTX_TYPE, SlideFrame, droppedDeck, isPptx, useDeck, useSize, type DeckView } from './_pptxView';
 
@@ -74,9 +76,12 @@ function Presenter({ deck, start, onClose }: { deck: DeckView; start: number; on
 }
 
 export default function PptxViewerView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The deck is not saved: opening the same file again goes back to the same slide.
+  const resume = useRef(s0 && fileNames(s0.file)[0] ? { name: fileNames(s0.file)[0], at: numIn(s0.slide, 1, 1e5, 1) - 1 } : null);
   const [file, setFile] = useState<File | null>(null);
   const [at, setAt] = useState(0);
-  const [showNotes, setShowNotes] = useState(true);
+  const [showNotes, setShowNotes] = useState(() => s0?.notes !== false);
   const [presenting, setPresenting] = useState(false);
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
@@ -84,10 +89,15 @@ export default function PptxViewerView({ tabId }: ToolViewProps) {
   const [stage, size] = useSize<HTMLDivElement>();
   const strip = useRef<HTMLDivElement>(null);
   const count = deck.slides.length;
+  const r0 = resume.current;
+  useScreenState(tabId, { notes: showNotes, ...(file ? { file: file.name, slide: at + 1 } : r0 ? { file: r0.name, slide: r0.at + 1 } : {}) });
+  useEffect(() => { if (deck.status === 'ready' && at >= count) setAt(0); }, [deck.status, count]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback((f: File) => {
     if (!isPptx(f)) { toast.error('Choose a .pptx file. Save older .ppt files as .pptx first.'); return; }
-    setFile(f); setAt(0);
+    const back = resume.current?.name === f.name ? resume.current.at : 0;
+    resume.current = null;
+    setFile(f); setAt(back);
   }, []);
   // A presentation the editor opened (VS Code extension).
   useLaunchFile(tabId, (f) => load(hostFileToFile(f)));
@@ -155,7 +165,7 @@ export default function PptxViewerView({ tabId }: ToolViewProps) {
         <Button size="sm" onClick={open}><Icon name="FolderOpen" size={13} />Open</Button>
         {file && <span className="truncate text-xs text-fg-muted">{file.name} · {formatBytes(file.size)}{count ? ` · ${deck.inches.w.toFixed(2)} x ${deck.inches.h.toFixed(2)} in` : ''}</span>}
       </PaneHead>
-      {deck.status === 'idle' && <Empty icon="Presentation" title="Open a presentation" hint="Choose Open or drop a .pptx file here. It is read on this device and not uploaded."><Button variant="primary" onClick={open}>Open a .pptx file</Button></Empty>}
+      {deck.status === 'idle' && <Empty icon="Presentation" title="Open a presentation" hint="Choose Open or drop a .pptx file here. It is read on this device and not uploaded.">{r0 && <ReopenNote names={[r0.name]} />}<Button variant="primary" onClick={open}>Open a .pptx file</Button></Empty>}
       {deck.status === 'loading' && <Empty icon="Loader" title="Reading the slides" hint="Large decks take a few seconds." />}
       {deck.status === 'error' && <Empty icon="TriangleAlert" title="This file could not be opened" hint={deck.error}><Button onClick={open}>Open another file</Button></Empty>}
       {deck.status === 'ready' && !count && <Empty icon="Presentation" title="This presentation has no slides"><Button onClick={open}>Open another file</Button></Empty>}

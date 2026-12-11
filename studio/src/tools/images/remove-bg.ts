@@ -27,5 +27,6 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_BackgroundView'),
+  savesState: true,
   aliases: [{ id: 'remove-background', name: 'Remove background', keywords: ['transparent background', 'cutout', 'bg remover', 'remove.bg', 'replace background'] }],
 });

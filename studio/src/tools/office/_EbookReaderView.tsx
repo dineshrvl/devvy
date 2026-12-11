@@ -4,6 +4,8 @@ import { Button, Empty, Icon, IconButton, Segmented, Select } from '~/components
 import { openFile, type FileType } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import { cn } from '~/lib/util';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, numIn, pickOpts, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import type { EpubBook, TocEntry } from './_epub';
 
 const BOOK_TYPE: FileType = { description: 'E-book', extensions: ['epub', 'mobi', 'azw', 'azw3', 'prc'], mime: 'application/epub+zip' };
@@ -34,17 +36,22 @@ export function tocTarget(book: Pick<EpubBook, 'spine'>, t: TocEntry): string {
 }
 
 export default function EbookReaderView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The book is not saved: opening the same file again continues where it was.
+  const resume = useRef(s0 ? { name: fileNames(s0.file)[0] ?? '', at: numIn(s0.at, 0, 100, 0) } : null);
   const [name, setName] = useState('');
   const [book, setBook] = useState<EpubBook | null>(null);
   const [doc, setDoc] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
+  const [prefs, setPrefs] = useState<Prefs>(() => (s0 ? pickOpts(DEFAULTS, s0.prefs, { theme: ['light', 'sepia', 'dark'], font: ['serif', 'sans'], width: ['narrow', 'wide'] }) : loadPrefs()));
   const [chapter, setChapter] = useState(1);
   const [progress, setProgress] = useState(0);
-  const [side, setSide] = useState(true);
+  const [side, setSide] = useState(() => s0?.contents !== false);
   const [over, setOver] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const r0 = resume.current;
+  useScreenState(tabId, { prefs, contents: side, ...(book ? { file: name, at: progress } : r0?.name ? { file: r0.name, at: r0.at } : {}) });
 
   const open = useCallback(async (f: File) => {
     setName(f.name); setError(''); setBook(null); setDoc(''); setLoading(true); setProgress(0); setChapter(1);
@@ -95,6 +102,12 @@ export default function EbookReaderView({ tabId }: ToolViewProps) {
       if (href.startsWith('#')) jump(decodeURIComponent(href.slice(1)));
       else if (/^(https?|mailto):/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer');
     });
+    const back = resume.current;
+    resume.current = null;
+    if (back?.name === name && back.at > 0) {
+      const se = d.scrollingElement ?? d.documentElement;
+      se.scrollTop = ((se.scrollHeight - se.clientHeight) * back.at) / 100;
+    }
     w.addEventListener('scroll', () => {
       const se = d.scrollingElement ?? d.documentElement;
       setProgress(se.scrollHeight > se.clientHeight ? Math.round((se.scrollTop / (se.scrollHeight - se.clientHeight)) * 100) : 100);
@@ -144,7 +157,7 @@ export default function EbookReaderView({ tabId }: ToolViewProps) {
           </nav>
         )}
         <div className="relative min-w-0 flex-1 bg-canvas">
-          {!book && !loading && !error && <div className="absolute inset-0"><Empty icon="BookOpen" title="Open an e-book" hint="Choose an EPUB, MOBI or AZW3 file, or drop one here. It is read on this device; books with DRM cannot be opened."><Button onClick={() => void choose()}><Icon name="FolderOpen" size={13} />Open</Button></Empty></div>}
+          {!book && !loading && !error && <div className="absolute inset-0"><Empty icon="BookOpen" title="Open an e-book" hint="Choose an EPUB, MOBI or AZW3 file, or drop one here. It is read on this device; books with DRM cannot be opened.">{r0?.name && <ReopenNote names={[r0.name]} />}<Button onClick={() => void choose()}><Icon name="FolderOpen" size={13} />Open</Button></Empty></div>}
           {error && <div className="p-6 text-sm text-danger" role="alert">{error}</div>}
           {loading && <div className="p-6 text-xs text-fg-muted" role="status">Opening {name}...</div>}
           {doc && <iframe ref={frame} title={book?.meta.title || 'Book'} sandbox="allow-same-origin" srcDoc={doc} onLoad={onLoad} className="absolute inset-0 h-full w-full border-0" />}

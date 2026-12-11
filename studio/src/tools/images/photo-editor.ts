@@ -34,5 +34,6 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_PhotoEditorView'),
+  savesState: true,
   aliases: [{ id: 'photo-editor', name: 'Photo editor', keywords: ['image editor', 'edit photo', 'retouch'] }],
 });

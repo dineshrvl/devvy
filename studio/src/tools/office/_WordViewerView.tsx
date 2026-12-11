@@ -8,6 +8,8 @@ import { openFile, saveFileAs, type FileType } from '~/platform/files';
 import { hostFileToFile, useLaunchFile } from '~/platform/host';
 import { cn, copyText, formatBytes } from '~/lib/util';
 import { MIME } from './_ooxml';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, numIn, oneOf, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { clearHighlights, docFacts, highlight, outlineTargets, type DocFacts } from './_wordView';
 
 const DOCX_TYPE: FileType = { description: 'Word document', extensions: ['docx', 'docm'], mime: MIME.docx };
@@ -28,21 +30,24 @@ function Row({ label, value }: { label: string; value: string }) {
 const date = (s: string) => { const d = new Date(s); return s && !isNaN(d.getTime()) ? d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : s; };
 
 export default function WordViewerView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The document is not saved: opening the same file again goes back to the same place.
+  const resume = useRef(s0 && fileNames(s0.file)[0] ? { name: fileNames(s0.file)[0], at: numIn(s0.at, 0, 1, 0) } : null);
   const [file, setFile] = useState<File | null>(null);
   const [facts, setFacts] = useState<DocFacts | null>(null);
   const [pages, setPages] = useState(0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [zoom, setZoom] = useState<number | 'fit'>(100);
+  const [zoom, setZoom] = useState<number | 'fit'>(() => (s0?.zoom === 'fit' ? 'fit' : ZOOMS.includes(s0?.zoom as number) ? s0!.zoom as number : 100));
   const [fitScale, setFitScale] = useState(1);
-  const [side, setSide] = useState<Side>(entry === 'docx-properties' || entry === 'docx-word-count' ? 'properties' : 'outline');
+  const [side, setSide] = useState<Side>(() => oneOf(s0?.side, ['outline', 'properties'] as const, entry === 'docx-properties' || entry === 'docx-word-count' ? 'properties' : 'outline'));
   const [query, setQuery] = useState('');
-  const [matchCase, setMatchCase] = useState(false);
+  const [matchCase, setMatchCase] = useState(() => s0?.matchCase === true);
   const [hits, setHits] = useState<HTMLElement[]>([]);
   const [hit, setHit] = useState(0);
   const [busy, setBusy] = useState('');
   // Export PDF stays on this device unless the user picks the engine (or, on the web app, Devvy's server).
-  const [pdfWith, setPdfWith] = useState<'device' | 'engine'>('device');
+  const [pdfWith, setPdfWith] = useState<'device' | 'engine'>(() => oneOf(s0?.pdfWith, ['device', 'engine'] as const, 'device'));
   const place = usePlace();
   const serverName = place.hosted && !place.paired ? 'Devvy\'s server' : 'Devvy engine';
   const [over, setOver] = useState(false);
@@ -50,6 +55,13 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const targets = useRef<(HTMLElement | null)[]>([]);
   const search = useRef<HTMLInputElement>(null);
+  // How far down the document is scrolled (0 to 1), noted a moment after scrolling stops.
+  const [at, setAt] = useState(0);
+  const settle = useRef(0);
+  const onScroll = () => { clearTimeout(settle.current); settle.current = window.setTimeout(() => { const sc = scroller.current; if (sc) setAt(sc.scrollHeight > sc.clientHeight ? +(sc.scrollTop / (sc.scrollHeight - sc.clientHeight)).toFixed(4) : 0); }, 250); };
+  useEffect(() => () => clearTimeout(settle.current), []);
+  const r0 = resume.current;
+  useScreenState(tabId, { zoom, side, matchCase, pdfWith, ...(file ? { file: file.name, at } : r0 ? { file: r0.name, at: r0.at } : {}) });
 
   const open = useCallback(async (f: File) => {
     if (!/\.(docx|docm|dotx)$/i.test(f.name)) { setError('Choose a .docx file. Older .doc files need to be saved as .docx first.'); return; }
@@ -67,6 +79,10 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
       setPages(body.querySelectorAll('section.docx').length);
       targets.current = outlineTargets(body, info.outline);
       setFacts(info);
+      const back = resume.current?.name === f.name ? resume.current.at : 0;
+      resume.current = null;
+      setAt(back);
+      if (back) requestAnimationFrame(() => { const sc = scroller.current; if (sc) sc.scrollTop = back * (sc.scrollHeight - sc.clientHeight); });
     } catch (e) { setError((e as Error).message || 'This file could not be read as a Word document.'); }
     finally { setLoading(false); }
   }, []);
@@ -205,8 +221,8 @@ export default function WordViewerView({ entry, tabId }: ToolViewProps) {
             </div>
           </aside>
         )}
-        <div ref={scroller} className="scroll-thin relative min-w-0 flex-1 overflow-auto bg-canvas">
-          {!file && !error && <div className="absolute inset-0"><Empty icon="FileText" title="Open a Word document" hint="Choose a .docx file or drop one here. It is shown as pages, read-only, on this device."><Button onClick={async () => { const f = await openFile([DOCX_TYPE]); if (f) await open(f.file); }}>Open a file</Button></Empty></div>}
+        <div ref={scroller} onScroll={onScroll} className="scroll-thin relative min-w-0 flex-1 overflow-auto bg-canvas">
+          {!file && !error && <div className="absolute inset-0"><Empty icon="FileText" title="Open a Word document" hint="Choose a .docx file or drop one here. It is shown as pages, read-only, on this device.">{r0 && <ReopenNote names={[r0.name]} />}<Button onClick={async () => { const f = await openFile([DOCX_TYPE]); if (f) await open(f.file); }}>Open a file</Button></Empty></div>}
           {error && <div className="p-6 text-sm text-danger" role="alert">{error}</div>}
           {loading && <div className="p-6 text-xs text-fg-muted" role="status">Opening {file?.name}...</div>}
           <style>{'.word-viewer-host mark[data-hit]{background:#ffe066;color:inherit;padding:0}.word-viewer-host mark[data-current]{background:#ff9632}.word-viewer-host section.docx{box-shadow:0 1px 4px rgba(0,0,0,.35)!important;margin-bottom:16px!important;color:#000}'}</style>

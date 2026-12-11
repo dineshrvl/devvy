@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Empty, Icon, IconButton, Switch } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
+import { SCREEN_SECRET_KEY, useScreenState } from '~/state/screenState';
+import { fileNames, isRec, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { FILE_TYPES, openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRef } from '~/platform/files';
 import * as J from './_pdfjs';
 import { pageSizes } from './_limits';
@@ -15,11 +17,18 @@ async function readFields(bytes: Uint8Array): Promise<FieldInfo[]> {
   return F.listFields(await P.loadDoc(bytes));
 }
 
-export default function FormView(_: ToolViewProps) {
+const okValue = (v: unknown): v is FieldValue => v === null || typeof v === 'string' || typeof v === 'boolean' || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
+const valuesOf = (v: unknown): FormValues => (isRec(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => okValue(x))) as FormValues : {});
+
+export default function FormView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The PDF is not saved: the values typed into it come back when the same file is opened again.
+  // Password fields are kept with the tab only (a copy of the tab has them; a saved item does not).
+  const resume = useRef(s0 && fileNames(s0.file)[0] ? { name: fileNames(s0.file)[0], values: valuesOf(s0.values), secret: valuesOf(isRec(s0[SCREEN_SECRET_KEY]) ? s0[SCREEN_SECRET_KEY].values : null) } : null);
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [values, setValues] = useState<FormValues>({});
   const [active, setActive] = useState<string | null>(null);
-  const [flatten, setFlatten] = useState(false);
+  const [flatten, setFlatten] = useState(() => s0?.flatten === true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -46,7 +55,10 @@ export default function FormView(_: ToolViewProps) {
       catch (e) { void J.closePdf(pdf); throw e; }
       if (docRef.current) void J.closePdf(docRef.current.pdf);
       pageEls.current.clear();
-      setDoc({ ref, bytes, pdf, sizes, fields }); setValues({}); setActive(null); setNotice(keep ?? '');
+      const back = !keep && resume.current?.name === ref.name ? { ...resume.current.values, ...resume.current.secret } : null;
+      resume.current = null;
+      const names = new Set(fields.map((f) => f.name));
+      setDoc({ ref, bytes, pdf, sizes, fields }); setValues(back ? Object.fromEntries(Object.entries(back).filter(([k]) => names.has(k))) : {}); setActive(null); setNotice(keep ?? '');
     } catch (e) { setError((e as Error).message || 'This file could not be opened.'); }
     setBusy('');
   }, []);
@@ -62,6 +74,15 @@ export default function FormView(_: ToolViewProps) {
   };
 
   const changed = useMemo(() => (doc ? changedValues(doc.fields, values) : {}), [doc, values]);
+  const r0 = resume.current;
+  const split = useMemo(() => {
+    const secret = new Set(doc?.fields.filter((f) => f.password).map((f) => f.name));
+    const pub: FormValues = {}, hidden: FormValues = {};
+    for (const [k, v] of Object.entries(changed)) (secret.has(k) ? hidden : pub)[k] = v;
+    return { pub, hidden };
+  }, [doc, changed]);
+  useScreenState(tabId, { flatten, ...(doc ? { file: doc.ref.name, values: split.pub, [SCREEN_SECRET_KEY]: { values: split.hidden } }
+    : r0 ? { file: r0.name, values: r0.values, [SCREEN_SECRET_KEY]: { values: r0.secret } } : {}) });
   const dirty = Object.keys(changed).length > 0;
   const missing = useMemo(() => (doc ? doc.fields.filter((f) => f.required && fillable(f) && !valueFor(f, values) && valueFor(f, values) !== false) : []), [doc, values]);
   const scale = doc && width > 80 ? Math.min(2.5, Math.max(0.2, (width - 48) / Math.max(...doc.sizes.map((s) => s.w)))) : 1;
@@ -114,6 +135,7 @@ export default function FormView(_: ToolViewProps) {
       <div className="flex h-full min-h-0 flex-col bg-canvas" {...drop}>
         <Empty icon="FormInput" title={busy ? 'Opening the PDF' : 'Open a PDF form to fill it in'}
           hint={error ? <span className="text-danger">{error}</span> : 'Drop a file here or choose one. The form is read and filled on this device.'}>
+          {r0 && <ReopenNote names={[r0.name]} />}
           <Button variant="primary" size="md" className="mt-2" disabled={!!busy} onClick={() => void open()}><Icon name="FolderOpen" size={14} />Choose PDF</Button>
         </Empty>
       </div>

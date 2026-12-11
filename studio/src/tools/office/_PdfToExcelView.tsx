@@ -5,6 +5,8 @@ import { Button, Empty, Icon, IconButton, Switch, TextInput } from '~/components
 import { PaneHead } from '~/workbench/Workbench';
 import { cn, download, formatBytes } from '~/lib/util';
 import { openFile, FILE_TYPES } from '~/platform/files';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, ReopenNote, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { zipFiles } from './_ooxml';
 import { baseName } from './_excel';
 import { pageList, pageTable, tablesToCsv, tablesToXlsx, type Piece } from './_pdfTables';
@@ -14,24 +16,32 @@ interface PageData { items: Piece[]; width: number; height: number }
 interface Loaded { name: string; size: number; pdf: Pdf; pages: number }
 const SCALE = 1.4;
 
-export default function PdfToExcelView(_: ToolViewProps) {
+const guidesOf = (v: unknown): Record<number, number[]> => (isRec(v) ? Object.fromEntries(Object.entries(v).filter(([k, g]) => /^\d+$/.test(k) && Array.isArray(g) && g.every((n) => typeof n === 'number'))) as Record<number, number[]> : {});
+
+export default function PdfToExcelView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The PDF is not saved: the page and the column guides drawn by hand come back when the same file is opened again.
+  const resume = useRef(s0 && fileNames(s0.file)[0] ? { name: fileNames(s0.file)[0], page: numIn(s0.page, 1, 1e5, 1), manual: guidesOf(s0.manual), range: str(s0.range, '', 500) } : null);
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Record<number, PageData>>({});
   const [manual, setManual] = useState<Record<number, number[]>>({});
-  const [sameForAll, setSameForAll] = useState(false);
-  const [tableOnly, setTableOnly] = useState(true);
-  const [joinWrapped, setJoinWrapped] = useState(false);
-  const [detectTypes, setDetectTypes] = useState(true);
-  const [combine, setCombine] = useState(false);
+  const [sameForAll, setSameForAll] = useState(() => s0?.sameForAll === true);
+  const [tableOnly, setTableOnly] = useState(() => s0?.tableOnly !== false);
+  const [joinWrapped, setJoinWrapped] = useState(() => s0?.joinWrapped === true);
+  const [detectTypes, setDetectTypes] = useState(() => s0?.detectTypes !== false);
+  const [combine, setCombine] = useState(() => s0?.combine === true);
   const [range, setRange] = useState('');
   const [over, setOver] = useState(false);
   const [image, setImage] = useState<{ page: number; url: string } | null>(null);
   const cache = useRef<Record<number, PageData>>({});
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ index: number } | null>(null);
+  const r0 = resume.current;
+  useScreenState(tabId, { sameForAll, tableOnly, joinWrapped, detectTypes, combine,
+    ...(doc ? { file: doc.name, page, manual, range } : r0 ? { file: r0.name, page: r0.page, manual: r0.manual, range: r0.range } : {}) });
 
   const load = useCallback(async (file: File) => {
     setBusy('Opening...'); setProblem('');
@@ -39,7 +49,9 @@ export default function PdfToExcelView(_: ToolViewProps) {
       const P = await import('~/tools/pdf/_pdfjs');
       const pdf = await P.openPdf(file);
       cache.current = {};
-      setData({}); setManual({}); setPage(1); setImage(null); setRange('');
+      const back = resume.current?.name === file.name ? resume.current : null;
+      resume.current = null;
+      setData({}); setManual(back?.manual ?? {}); setPage(back ? Math.min(back.page, pdf.numPages) : 1); setImage(null); setRange(back?.range ?? '');
       setDoc((old) => { if (old) void P.closePdf(old.pdf); return { name: file.name, size: file.size, pdf, pages: pdf.numPages }; });
     } catch (e) { setProblem((e as Error).message); }
     finally { setBusy(''); }
@@ -120,6 +132,7 @@ export default function PdfToExcelView(_: ToolViewProps) {
     return (
       <div className={cn('flex h-full flex-col items-center justify-center', over && 'bg-accent/5')} {...drop}>
         <Empty icon="Table" title={busy || 'Open a PDF to pull its tables into Excel'} hint="Works on PDFs that contain real text. Columns are detected from the white space between them and can be adjusted by hand. The file stays on this device.">
+          {r0 && <ReopenNote names={[r0.name]} />}
           <Button variant="primary" onClick={open} disabled={!!busy}><Icon name="FolderOpen" size={14} />Open a PDF</Button>
         </Empty>
         {problem && <div role="alert" className="mt-3 max-w-md rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-xs text-danger">{problem}</div>}

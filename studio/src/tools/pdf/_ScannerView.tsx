@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Segmented, Select } from '~/components/ui';
 import { cn, download } from '~/lib/util';
+import { useScreenState } from '~/state/screenState';
+import { oneOf, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { FILTERS, detectQuad, enhance, insetQuad, outputSize, pagesToPdf, rotate, scaleQuad, warp, type Img, type PageSize, type Quad, type ScanFilter } from './_scan';
 
 /** Photos larger than this (long side) are scaled down first: plenty for a page at 300 dpi, and kind to phone memory. */
@@ -55,12 +57,15 @@ async function render(p: Page): Promise<NonNullable<Page['out']>> {
   return { url: URL.createObjectURL(blob), jpeg: new Uint8Array(await blob.arrayBuffer()), width: img.width, height: img.height };
 }
 
-export default function ScannerView(_: ToolViewProps) {
+export default function ScannerView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const [pages, setPages] = useState<Page[]>([]);
   const [edit, setEdit] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [size, setSize] = useState<PageSize>('a4');
-  const [name, setName] = useState(() => `Scan ${new Date().toISOString().slice(0, 10)}`);
+  // The photos are not saved, only the page size and the name of the PDF.
+  const [size, setSize] = useState<PageSize>(() => oneOf(s0?.size, ['a4', 'letter', 'fit'] as PageSize[], 'a4'));
+  const [name, setName] = useState(() => str(s0?.name, '', 200) || `Scan ${new Date().toISOString().slice(0, 10)}`);
+  useScreenState(tabId, { size, name });
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   useEffect(() => () => { pages.forEach((p) => p.out && URL.revokeObjectURL(p.out.url)); }, []); // eslint-disable-line react-hooks/exhaustive-deps

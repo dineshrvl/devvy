@@ -6,6 +6,8 @@ import { PaneHead } from '~/workbench/Workbench';
 import { api } from '~/platform/api';
 import { openFile, saveFileAs, type FileType } from '~/platform/files';
 import { cn } from '~/lib/util';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, isRec, numIn, ReopenNote, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { MIME, blobOf, zipFiles } from './_ooxml';
 import { autoMap, buildRecords, fileName, fill, inspectTemplate, joinFilled, readData, SAMPLE_CSV, sampleTemplate, uniqueNames, type Data, type Row, type TemplateInfo } from './_mail';
 
@@ -27,31 +29,38 @@ function Section({ n, title, children, right }: { n: number; title: string; chil
   );
 }
 
-export default function MailMergeView(_: ToolViewProps) {
+const SAMPLE_NAMES = ['sample-letter.docx', 'sample-orders.csv'];
+
+export default function MailMergeView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The template and the data file are not saved (the sample is made again); the field mapping and options are.
+  const [was, setWas] = useState(() => ({ template: fileNames(s0?.template)[0] ?? '', data: fileNames(s0?.data)[0] ?? '' }));
   const [tpl, setTpl] = useState<{ name: string; bytes: Uint8Array } | null>(null);
   const [info, setInfo] = useState<TemplateInfo | null>(null);
   const [tplError, setTplError] = useState('');
   const [dataFile, setDataFile] = useState<File | null>(null);
   const [data, setData] = useState<Data | null>(null);
   const [dataError, setDataError] = useState('');
-  const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [groupBy, setGroupBy] = useState('');
-  const [pattern, setPattern] = useState('document-{n}');
-  const [keepMissing, setKeepMissing] = useState(false);
-  const [restart, setRestart] = useState(true);
-  const [index, setIndex] = useState(0);
+  const [mapping, setMapping] = useState<Record<string, string>>(() => (isRec(s0?.mapping) ? Object.fromEntries(Object.entries(s0.mapping).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {}));
+  const [groupBy, setGroupBy] = useState(() => str(s0?.groupBy, '', 300));
+  const [pattern, setPattern] = useState(() => str(s0?.pattern, 'document-{n}', 500));
+  const [keepMissing, setKeepMissing] = useState(() => s0?.keepMissing === true);
+  const [restart, setRestart] = useState(() => s0?.restart !== false);
+  const [index, setIndex] = useState(() => numIn(s0?.index, 0, 1e6, 0));
   const [previewError, setPreviewError] = useState('');
   const [busy, setBusy] = useState<{ label: string; done: number; total: number } | null>(null);
   const [over, setOver] = useState(false);
   const preview = useRef<HTMLDivElement>(null);
   const job = useRef<AbortController | null>(null);
+  useScreenState(tabId, { template: tpl?.name ?? was.template, data: dataFile?.name ?? was.data, mapping, groupBy, pattern, keepMissing, restart, index });
+  const reopen = [!tpl && was.template, !dataFile && was.data].filter((x): x is string => !!x);
 
   const loadTemplate = useCallback(async (name: string, bytes: Uint8Array) => {
-    setTpl({ name, bytes }); setInfo(null); setTplError('');
+    setTpl({ name, bytes }); setInfo(null); setTplError(''); setWas((w) => ({ ...w, template: '' }));
     try { setInfo(await inspectTemplate(bytes)); } catch (e) { setTplError((e as Error).message); }
   }, []);
-  const loadData = useCallback(async (file: File, sheet?: string) => {
-    setDataFile(file); setDataError(''); setIndex(0);
+  const loadData = useCallback(async (file: File, sheet?: string, keepIndex = false) => {
+    setDataFile(file); setDataError(''); if (!keepIndex) setIndex(0); setWas((w) => ({ ...w, data: '' }));
     try { const d = await readData(file, sheet); setData(d); if (!d.rows.length) setDataError('The data file has no rows below the header.'); }
     catch (e) { setData(null); setDataError((e as Error).message); }
   }, []);
@@ -60,11 +69,13 @@ export default function MailMergeView(_: ToolViewProps) {
     else if (/\.(csv|tsv|txt|xlsx|xlsm|xlsb|xls|ods|json)$/i.test(file.name)) void loadData(file);
     else toast.error('Drop a .docx template or a CSV, Excel or JSON data file.');
   }, [loadTemplate, loadData]);
-  const sample = async () => {
-    await loadTemplate('sample-letter.docx', await sampleTemplate());
-    await loadData(new File([SAMPLE_CSV], 'sample-orders.csv', { type: 'text/csv' }));
-    setGroupBy('order'); setPattern('Letter {last_name} {n}');
+  const sample = async (again = false) => {
+    await loadTemplate(SAMPLE_NAMES[0], await sampleTemplate());
+    await loadData(new File([SAMPLE_CSV], SAMPLE_NAMES[1], { type: 'text/csv' }), undefined, again);
+    if (!again) { setGroupBy('order'); setPattern('Letter {last_name} {n}'); }
   };
+  // A merge saved with the sample opens with it again.
+  useEffect(() => { if (was.template === SAMPLE_NAMES[0] && was.data === SAMPLE_NAMES[1]) void sample(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fields are matched to columns by name whenever the template or the data changes; choices already made are kept.
   useEffect(() => {
@@ -222,7 +233,7 @@ export default function MailMergeView(_: ToolViewProps) {
         </>} />
         {previewError && <div className="border-b border-line bg-danger/10 px-3 py-2 text-xs text-danger" role="alert">{previewError}</div>}
         <div className="scroll-thin relative min-h-0 flex-1 overflow-auto bg-canvas">
-          {(!tpl || !current) && <div className="absolute inset-0"><Empty icon="Mails" title="Mail merge" hint="Open a Word template with {placeholders} and a data file, or drop both here. Each row of data makes one document."><Button onClick={() => void sample()}>Try the sample</Button></Empty></div>}
+          {(!tpl || !current) && <div className="absolute inset-0"><Empty icon="Mails" title="Mail merge" hint="Open a Word template with {placeholders} and a data file, or drop both here. Each row of data makes one document."><ReopenNote names={reopen} /><Button onClick={() => void sample()}>Try the sample</Button></Empty></div>}
           <div ref={preview} className="mail-merge-preview" />
         </div>
       </div>

@@ -7,6 +7,8 @@ import { cn, formatBytes } from '~/lib/util';
 import { openFile, refForDropped, saveFile, saveFileAs, saveSupport, type FileRef } from '~/platform/files';
 import { PPTX_TYPE, SlideFrame, droppedDeck, isPptx, useDeck } from './_pptxView';
 import { askConfirm } from '~/components/ask';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, numIn, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 
 interface Item { key: number; src: number }
 
@@ -18,7 +20,10 @@ export async function buildArranged(file: Blob, order: number[]): Promise<Blob> 
   return P.saveDeck(deck);
 }
 
-export default function PptxSlidesView(_: ToolViewProps) {
+export default function PptxSlidesView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  // The deck is not saved: the new slide order comes back when the same file is opened again.
+  const resume = useRef(s0 && fileNames(s0.file)[0] ? { name: fileNames(s0.file)[0], slides: numIn(s0.slides, 0, 1e5, 0), order: Array.isArray(s0.order) ? s0.order.filter((n): n is number => Number.isInteger(n) && n >= 0) : [] } : null);
   const [file, setFile] = useState<File | null>(null);
   const [ref, setRef] = useState<FileRef | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -33,13 +38,22 @@ export default function PptxSlidesView(_: ToolViewProps) {
   const total = deck.slides.length;
 
   const reset = useCallback((n: number) => { nextKey.current = n; setItems(Array.from({ length: n }, (_, i) => ({ key: i, src: i }))); setSel(new Set()); }, []);
-  // The list follows the file: when a deck finishes loading, start from its own order.
-  useEffect(() => { if (deck.status === 'ready') reset(deck.slides.length); }, [deck, reset]);
+  // The list follows the file: when a deck finishes loading, start from its own order (or the order saved for it).
+  useEffect(() => {
+    if (deck.status !== 'ready') return;
+    const n = deck.slides.length, back = resume.current;
+    if (back && file?.name === back.name && back.slides === n && back.order.length && back.order.every((i) => i < n)) {
+      resume.current = null;
+      nextKey.current = back.order.length; setItems(back.order.map((src, key) => ({ key, src }))); setSel(new Set());
+    } else { if (file) resume.current = null; reset(n); }
+  }, [deck, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback((f: File, r: FileRef) => {
     if (!isPptx(f)) { toast.error('Choose a .pptx file. Save older .ppt files as .pptx first.'); return; }
     setFile(f); setRef(r);
   }, []);
+  const r0 = resume.current;
+  useScreenState(tabId, file && deck.status === 'ready' ? { file: file.name, slides: total, order: items.map((it) => it.src) } : r0 ? { file: r0.name, slides: r0.slides, order: r0.order } : {});
   const dirty = useMemo(() => items.length !== total || items.some((it, i) => it.src !== i), [items, total]);
   const open = async () => {
     if (dirty && !(await askConfirm({ title: 'The slide changes have not been saved. Open another file and lose them?', confirmLabel: 'Open another file', danger: true }))) return;
@@ -140,7 +154,7 @@ export default function PptxSlidesView(_: ToolViewProps) {
         <Button size="sm" onClick={open}><Icon name="FolderOpen" size={13} />Open</Button>
         {file && <span className="truncate text-xs text-fg-muted">{ref?.name ?? file.name}{changes ? ` · ${changes}` : ''}</span>}
       </PaneHead>
-      {deck.status === 'idle' && <Empty icon="GalleryHorizontalEnd" title="Open a presentation to rearrange" hint="Choose Open or drop a .pptx file here. Drag slides to reorder them, then save."><Button variant="primary" onClick={open}>Open a .pptx file</Button></Empty>}
+      {deck.status === 'idle' && <Empty icon="GalleryHorizontalEnd" title="Open a presentation to rearrange" hint="Choose Open or drop a .pptx file here. Drag slides to reorder them, then save.">{r0 && <ReopenNote names={[r0.name]} />}<Button variant="primary" onClick={open}>Open a .pptx file</Button></Empty>}
       {deck.status === 'loading' && <Empty icon="Loader" title="Reading the slides" hint="Large decks take a few seconds." />}
       {deck.status === 'error' && <Empty icon="TriangleAlert" title="This file could not be opened" hint={deck.error}><Button onClick={open}>Open another file</Button></Empty>}
       {deck.status === 'ready' && !total && <Empty icon="GalleryHorizontalEnd" title="This presentation has no slides"><Button onClick={open}>Open another file</Button></Empty>}

@@ -5,7 +5,7 @@ export default defineTool({
   description: 'Make posters, flyers, social posts and stories, invitations, certificates, business cards, menus, thumbnails, slides, logos and resumes from 50 templates, with layers, brand kit, Magic resize, bulk create and print-ready PDF. Runs on this device.',
   keywords: ['graphic design', 'canva', 'canva alternative', 'template', 'poster', 'flyer', 'social media post', 'invitation', 'certificate', 'business card', 'menu', 'thumbnail', 'presentation', 'logo', 'resume', 'brochure', 'banner', 'design editor', 'layers', 'brand kit', 'mail merge design'],
   usesBackendWhenAvailable: true,
-  savesState: false,
+  savesState: true,
   help: {
     summary: 'A general design editor in the browser. Start from a template or a blank size, change the text, colours, fonts and pictures, and download a PNG, JPG, SVG, PDF for print, a GIF or an MP4. Designs are saved on this device and work offline.',
     steps: [

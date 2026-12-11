@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Segmented } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { fileNames, numIn, oneOf, ReopenNote, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, formatBytes } from '~/lib/util';
 import { makeCanvas } from '~/tools/_shared/image';
 import { bitmapOf } from './_canvas';
@@ -48,12 +50,16 @@ function SliderStage({ a, b, pos, setPos }: { a: Side; b: Side; pos: number; set
   );
 }
 
-export default function CompareView(_: ToolViewProps) {
+export default function CompareView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
   const [a, setA] = useSide(), [b, setB] = useSide();
-  const [mode, setMode] = useState<Mode>('slider');
-  const [pos, setPos] = useState(50);
-  const [boost, setBoost] = useState(4);
-  const [tol, setTol] = useState(0);
+  const [mode, setMode] = useState<Mode>(() => oneOf(s0?.mode, ['slider', 'side', 'diff'] as const, 'slider'));
+  const [pos, setPos] = useState(() => numIn(s0?.pos, 0, 100, 50));
+  const [boost, setBoost] = useState(() => numIn(s0?.boost, 1, 20, 4));
+  const [tol, setTol] = useState(() => numIn(s0?.tol, 0, 64, 0));
+  const [was] = useState(() => [fileNames(s0?.before)[0] ?? '', fileNames(s0?.after)[0] ?? '']);
+  useScreenState(tabId, { mode, pos, boost, tol, before: a?.file.name ?? was[0], after: b?.file.name ?? was[1] });
+  const reopen = [!a && was[0], !b && was[1]].filter((x): x is string => !!x);
   const [diff, setDiff] = useState<{ canvas: HTMLCanvasElement; share: number } | null>(null);
   const [version, setVersion] = useState(0);
 
@@ -101,6 +107,7 @@ export default function CompareView(_: ToolViewProps) {
             <button type="button" className="ml-auto shrink-0 text-accent hover:underline" onClick={() => pickImage(set)}>{s ? 'Replace' : 'Choose'}</button>
           </div>); })}
       </div>
+      <ReopenNote names={reopen} className="m-2" />
       <div className="min-h-0 flex-1">
         {!a || !b || mode === 'side' ? (
           <div className="flex h-full divide-x divide-line">{slot('Before', a, setA)}{slot('After', b, setB)}</div>

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolViewProps } from '~/core/types';
 import { Button, Icon, IconButton, Select, Switch } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { oneOf, str, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn } from '~/lib/util';
 import { makeCanvas } from '~/tools/_shared/image';
 import { cellToHex, deserialize, floodFill, gridToRgba, hexToCell, linePoints, PALETTE, resizeGrid, serialize, type Grid } from './_pixelart';
@@ -24,17 +26,20 @@ function exportCanvas(grid: Grid, n: number, scale: number): HTMLCanvasElement {
   return out.canvas;
 }
 
-export default function PixelArtView(_: ToolViewProps) {
-  const saved = useRef(deserialize(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null));
+export default function PixelArtView({ tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const saved = useRef((s0 && deserialize(str(s0.drawing, '', 2_000_000))) || deserialize(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null));
   const [n, setN] = useState(saved.current?.n ?? 16);
   const [grid, setGrid] = useState<Grid>(() => saved.current?.grid ?? new Uint32Array(16 * 16));
   const [undoStack, setUndo] = useState<{ n: number; grid: Grid }[]>([]);
   const [redoStack, setRedo] = useState<{ n: number; grid: Grid }[]>([]);
-  const [tool, setTool] = useState<Tool>('pencil');
-  const [color, setColor] = useState('#ed1c24');
+  const [tool, setTool] = useState<Tool>(() => oneOf(s0?.tool, TOOLS.map((t) => t.id), 'pencil'));
+  const [color, setColor] = useState(() => (/^#[0-9a-f]{6}$/i.test(str(s0?.color)) ? str(s0?.color) : '#ed1c24'));
   const [recent, setRecent] = useState<string[]>([]);
-  const [lines, setLines] = useState(true);
-  const [scale, setScale] = useState('16');
+  const [lines, setLines] = useState(() => (typeof s0?.lines === 'boolean' ? s0.lines : true));
+  const [scale, setScale] = useState(() => oneOf(s0?.scale, ['1', '2', '4', '8', '16', '32'], '16'));
+  const drawing = useMemo(() => serialize(grid, n), [grid, n]);
+  useScreenState(tabId, { drawing, tool, color, lines, scale });
   const wrap = useRef<HTMLDivElement>(null), el = useRef<HTMLCanvasElement>(null);
   const stroke = useRef<{ last: [number, number]; work: Grid } | null>(null);
   const fit = useFit(wrap, 1, 1, 20);

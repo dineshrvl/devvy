@@ -24,5 +24,6 @@ export default defineTool({
   },
   usesBackendWhenAvailable: true,
   view: () => import('./_ScreenshotStudioView'),
+  savesState: true,
   aliases: [{ id: 'screenshot-studio', name: 'Screenshot studio', keywords: ['beautifier', 'pretty screenshot', 'social image'] }],
 });

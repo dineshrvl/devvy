@@ -23,6 +23,7 @@ export default defineTool({
     ],
   },
   view: () => import('./_TeleprompterView'),
+  savesState: true,
   aliases: [
     { id: 'teleprompter-online', name: 'Teleprompter app', keywords: ['free teleprompter', 'prompter app', 'autocue online'] },
     { id: 'script-scroller', name: 'Script scroller', keywords: ['scrolling script', 'speech scroller', 'auto scroll text'] },

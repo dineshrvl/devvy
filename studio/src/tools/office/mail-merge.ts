@@ -5,6 +5,7 @@ export default defineTool({
   description: 'Fill a Word template with rows from a CSV, Excel or JSON file: one letter, certificate, invoice or label sheet per record, as DOCX or PDF.',
   keywords: ['mail merge', 'docx template', 'letters', 'certificates', 'invoices', 'bulk documents', 'placeholders', 'docxtemplater', 'csv to word', 'personalised'],
   view: () => import('./_MailMergeView'),
+  savesState: true,
   aliases: [
     { id: 'docx-template-fill', name: 'Fill a Word template', keywords: ['template', 'placeholders', 'json to docx'] },
     { id: 'bulk-document-generator', name: 'Bulk document generator', keywords: ['certificates', 'letters', 'batch'] },

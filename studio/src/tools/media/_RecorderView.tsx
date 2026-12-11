@@ -3,6 +3,8 @@ import type { ToolViewProps } from '~/core/types';
 import { api } from '~/platform/api';
 import { Badge, Button, Empty, Icon, Segmented, Select, Switch } from '~/components/ui';
 import { PaneHead } from '~/workbench/Workbench';
+import { useScreenState } from '~/state/screenState';
+import { oneOf, pickOpts, useScreenStart } from '~/tools/_shared/screenSave';
 import { cn, download, formatBytes } from '~/lib/util';
 import { trim as trimPcm } from './_dsp';
 import { decodeFile } from './_audio';
@@ -53,9 +55,13 @@ async function liveVideo(stream: MediaStream): Promise<HTMLVideoElement> {
   return v;
 }
 
-export default function RecorderView({ entry }: ToolViewProps) {
-  const [kind, setKind] = useState<RecKind>(KIND_BY_SLUG[entry ?? ''] ?? 'screen');
-  const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
+export default function RecorderView({ entry, tabId }: ToolViewProps) {
+  const s0 = useScreenStart(tabId);
+  const [kind, setKind] = useState<RecKind>(() => oneOf(s0?.kind, KINDS.map((k) => k.value), KIND_BY_SLUG[entry ?? ''] ?? 'screen'));
+  // Saved settings apply over this device's own; the chosen microphone and camera belong to the device and are not saved.
+  const [prefs, setPrefsState] = useState<Prefs>(() => { const p = loadPrefs(); return s0 ? { ...pickOpts(p, s0.prefs), micId: p.micId, camId: p.camId } : p; });
+  const { micId: _mic, camId: _cam, ...shared } = prefs;
+  useScreenState(tabId, { kind, prefs: shared });
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
