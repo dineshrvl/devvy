@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterEach, vi } from 'vitest';
+import { afterAll, afterEach, vi } from 'vitest';
 import tool, { docxToPdfMode, pptxToPdfMode, backendState, browserGap, ENGINES, fallbackReason, HTML_VIEW_LIMIT, htmlParts, libreOfficeGap, esc, flowBlocks, flowToHtml, imageCss, pagesToHtml, placeImage, textToHtml } from './convert';
 import { cssToPt, docxPrintCss, renderDocx, renderPptx, slidePrintCss } from './_office';
 import { blocksToPdf, findCut, htmlToBlocks } from './_docx';
@@ -7,6 +7,10 @@ import { PAGE_SIZES } from './_pages';
 // Word and PowerPoint to PDF are now modes of Word Convert and PowerPoint Convert; the code stays here.
 const office = { ...tool, modes: [docxToPdfMode, pptxToPdfMode] };
 import { allStreams, asFile, filesOf, hex, makeDocx, makePptx, reload, run, RED_PNG } from './_testkit';
+
+// docx-preview measures tab stops on a 500 ms timer (refreshTabStops); let it run while the test DOM
+// still exists, or it throws "document is not defined" after the file ends and fails the whole run.
+afterAll(async () => { await new Promise((r) => setTimeout(r, 700)); });
 
 describe('convert helpers', () => {
   it('places images inside a page', () => {
