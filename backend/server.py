@@ -896,6 +896,8 @@ except Exception as e:
 
 # Usage stats (/api/hit, /api/stats) and the daily GitHub collector, on the public server only; see stats/__init__.py
 if public_guard.enabled() or os.environ.get('DEVVY_STATS') == '1': from stats import router as stats_router; api_router.include_router(stats_router)
+# The newest desktop release, served by the website as /releases/latest.json (releases_feed.py); public server only.
+if public_guard.enabled() or os.environ.get('DEVVY_RELEASES_FEED') == '1': from releases_feed import router as releases_router; api_router.include_router(releases_router)
 
 # Pairing (/api/pair/*): the Devvy web app may use this engine once the user allows it in the
 # desktop app or VS Code; local engine only, never public mode or a remote runner. See pairing.py.

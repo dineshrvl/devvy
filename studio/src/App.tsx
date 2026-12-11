@@ -3,10 +3,9 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { Toaster } from 'sonner';
 import { UpgradeDialog } from '~/shell/Upgrade';
 import { RequestToolDialog } from '~/shell/RequestTool';
-import { useUpdate } from '~/platform/version';
+import { updatesHere, useUpdate } from '~/platform/version';
 import { applyBrand, useBrand } from '~/platform/brand';
 import { planOf } from '~/platform/license';
-import { isDesktop } from '~/platform/files';
 import { api } from '~/platform/api';
 import { useStore } from '~/state/store';
 import { ContentPane, IconPane, StatusBar, TabBar, TopBar } from '~/shell/Shell';
@@ -79,7 +78,13 @@ export default function App() {
   useEffect(() => { const t = setTimeout(() => { void sendUsageCounts(); }, 30_000); return () => clearTimeout(t); }, []);
   // Only the desktop app updates by download; the web app is always current and VS Code updates through its marketplace.
   // A company edition checks its own update server instead (edition.json updateUrl), or none at all.
-  useEffect(() => { if (isDesktop() && (!hidesDevvy() || editionUpdateUrl())) void useUpdate.getState().check(); }, []);
+  // At start, then every few hours (each check reads the release at most once a day), for an app left open for days.
+  useEffect(() => {
+    if (!updatesHere()) return;
+    void useUpdate.getState().check();
+    const t = setInterval(() => { void useUpdate.getState().check(); }, 6 * 3600 * 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     let stop = false;

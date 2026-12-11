@@ -92,7 +92,7 @@ edge in the Show HN comment.
 - [ ] Hosted app deployed at app.thedevvy.com, site at thedevvy.com, `?tool=<slug>` deep links work.
 - [ ] Desktop builds for Windows, macOS (Apple Silicon and Intel) and Linux (AppImage, .deb)
       attached to a GitHub release; checksums published; signing done or the warning documented.
-- [ ] `releases/latest.json` on the site points at that release (the app's update notice reads it).
+- [ ] The release has update.json, and `releases/latest.json` on the site shows its version (both are automatic: deploy/build/publish.py, backend/releases_feed.py).
 - [ ] Extension packaged (`npm run package`), `npm run test:vscode` passes, installed by hand in VS
       Code and Cursor from the .vsix.
 - [ ] Pro purchase tested end to end: pay, receive key, activate, heavy tool runs, `devvy.backendStatus`

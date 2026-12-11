@@ -60,6 +60,13 @@ jobs:
           if git diff --quiet "$prev" HEAD -- studio backend extension deploy/build; then
             echo "go=0" >> "$GITHUB_OUTPUT"; echo "::notice::No app, engine or extension changes since the latest release ($prev): nothing to build."
           else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      # The build's version (deploy/build/version.py): one more than the highest build released.
+      - name: Version
+        if: steps.changed.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 deploy/build/version.py stamp "$(python3 deploy/build/version.py next)"
       - name: Build
         if: steps.changed.outputs.go == '1'
         env:

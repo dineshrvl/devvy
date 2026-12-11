@@ -232,13 +232,14 @@ for f in sorted(glob.glob(os.path.join(out, "*"))):
         platform = n[:-4].split("-", 3)[3]
         assets[platform] = {"url": f"{base}/{n}", "sha256": h, "size": os.path.getsize(f)}
 # macOS engines are built on a Mac (build-mac.sh --engine --upload) into the engine-macos release.
-# List them too, unless this build made its own, when they are of this version.
+# List them too, unless this build made its own, when they are of this major.minor version (each
+# build has its own last number, deploy/build/version.py; the Mac's engines are built less often).
 try:
     import urllib.request
     mac = "https://github.com/dineshrvl/devvy/releases/download/engine-macos/"
     with urllib.request.urlopen(mac + "engine-macos.json", timeout=30) as r:
         for platform, a in json.load(r).get("assets", {}).items():
-            if platform.startswith("macos-") and platform not in assets and a.get("version") == version \
+            if platform.startswith("macos-") and platform not in assets and str(a.get("version", "")).split(".")[:2] == version.split(".")[:2] \
                     and str(a.get("url", "")).startswith(mac):
                 assets[platform] = {"url": a["url"], "sha256": a["sha256"], "size": a.get("size")}
                 print(f"listing the macOS engine for {platform} from the engine-macos release")

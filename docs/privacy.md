@@ -18,7 +18,7 @@ tool says so where you drop the file).
 
 | What | When | Where | What it carries |
 |---|---|---|---|
-| App update check (desktop app) | At most once a day | `GET thedevvy.com/releases/latest.json` (`studio/src/platform/version.ts`) | Nothing but the request |
+| App update check (desktop app) | At start, then at most once a day, and when you click Check for updates; the installer download only when you click Update now | `GET github.com/dineshrvl/devvy/releases/latest/download/update.json` and that release's installer (`studio/src-tauri/src/appupdate.rs`); versions that said 2.0.0 read `thedevvy.com/releases/latest.json` (served from the same release by `backend/releases_feed.py`) | Nothing but the request |
 | Tool pack check (all apps) | At start, then at most every 6 hours | `GET thedevvy.com/packs/index.json`, then any new pack (`studio/src/toolpacks/store.ts`) | Nothing but the request |
 | Engine release list (VS Code, once the engine is set up) | At most once a day; the engine download when you set it up or an update exists | `GET thedevvy.com/releases/engine.json`, which points at the GitHub release (`extension/src/engine.ts`) | Nothing but the request |
 | Pro or Enterprise licence | When you activate, then a refresh at most once a day | `api.thedevvy.com/api/licensing` (`backend/licensing/client.py`) | Licence key, a random device id, the computer's name |

@@ -1,4 +1,4 @@
-import { APP_VERSION } from '~/platform/version';
+import { APP_VERSION, updatesHere } from '~/platform/version';
 import { lazy, Suspense, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Licences } from './Licences';
@@ -29,6 +29,8 @@ import { edition, hidesDevvy, licensingOff, productName, shortName, shows } from
 const StayInTouch = lazy(() => import('./StayInTouch'));
 // Company tool catalogs (onboarded tools from a hosted Devvy): loaded when Settings opens.
 const ToolCatalogsSection = lazy(() => import('~/usertools/pkg/CatalogSection'));
+// Updates of the desktop app: version, last check, "Check for updates" (platform/version.ts).
+const UpdateSection = lazy(() => import('./UpdateSection'));
 // Where tools run: this computer or the company server (platform/companyServer.ts).
 const CompanyServerSection = lazy(() => import('./CompanyServer'));
 // Two screens that are settings rather than tools. Their old ids (devvy-connections, pdf-ocr-languages) still open them as tabs.
@@ -156,6 +158,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     <Row title="About" hint={`${brand?.name ? `${brand.name}, built on Devvy Studio` : edition() ? `${productName()}${edition()!.config.org ? ` for ${edition()!.config.org}` : ''}` : 'Devvy Studio'} ${APP_VERSION} · open-source core under the GNU AGPL v3`}>
       <Button onClick={openLicences}><Icon name="Scale" size={13} />Open-source licences</Button>
     </Row>
+    {updatesHere() && <Suspense fallback={null}><UpdateSection /></Suspense>}
     {!single && <div>
       <div className="eyebrow mb-2">Keyboard</div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">

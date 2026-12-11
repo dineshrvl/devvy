@@ -227,7 +227,11 @@ def main():
             status, h, body = call(site, "GET", path, headers={"Origin": a.origin})
             hl = {k.lower(): v for k, v in h.items()}
             try:
-                ok = status == 200 and isinstance(json.loads(body), dict)
+                j = json.loads(body)
+                ok = status == 200 and isinstance(j, dict)
+                # The update check reads version and url (backend/releases_feed.py, studio/src/platform/version.ts).
+                if path == "/releases/latest.json":
+                    ok = ok and isinstance(j.get("version"), str) and str(j.get("url", "")).startswith("https://")
             except ValueError:
                 ok = False
             check(f"website: {path} is JSON the app may read", ok and hl.get("access-control-allow-origin") == "*", f"{status} {hl.get('content-type')} {hl.get('access-control-allow-origin')}")

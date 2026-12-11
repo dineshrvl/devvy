@@ -1,6 +1,8 @@
-// The desktop app runs the local engine, a tray icon and (in a company edition) an updater. The mobile
-// app (Android and iOS, docs/guide/mobile.md) has none of them: its tools run in the WebView, and its
-// window is the one the system gives it.
+// The desktop app runs the local engine, a tray icon and an updater (src/appupdate.rs; a company
+// edition's own server: src/updater.rs). The mobile app (Android and iOS, docs/guide/mobile.md) has
+// none of them: its tools run in the WebView, and its window is the one the system gives it.
+#[cfg(desktop)]
+mod appupdate;
 #[cfg(desktop)]
 mod engine;
 #[cfg(desktop)]
@@ -47,8 +49,10 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       engine::engine_connection, engine::engine_status, engine::engine_restart, engine::engine_stop,
       tray::background_settings, tray::set_background_settings,
-      updater::edition_update_check, updater::edition_update_install
+      updater::edition_update_check, updater::edition_update_install,
+      appupdate::app_update_check, appupdate::app_update_install, appupdate::app_update_cancel
     ])
+    .manage(appupdate::UpdateState::default())
     .setup(|app| {
       // A company edition's own update server (src/updater.rs); its endpoint and key are in the config.
       #[cfg(feature = "updater")]

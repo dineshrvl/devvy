@@ -51,7 +51,7 @@ describe("an edition's desktop updates", () => {
   const url = 'https://tools.acme.test/releases/desktop/latest.json';
   it('asks the built-in updater first, and installs from it', async () => {
     const r = await editionRelease(url, { invoke: async () => ({ version: '2.1.0', notes: 'Fixes' }) });
-    expect(r).toEqual({ version: '2.1.0', notes: 'Fixes', released: undefined, url: 'https://tools.acme.test/releases/desktop/', install: true });
+    expect(r).toEqual({ version: '2.1.0', notes: 'Fixes', released: undefined, url: 'https://tools.acme.test/releases/desktop/', install: 'edition' });
     expect(await editionRelease(url, { invoke: async () => null })).toBeNull();
   });
   it('reads latest.json when the build has no updater, and links to the folder', async () => {
