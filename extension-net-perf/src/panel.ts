@@ -1,4 +1,4 @@
-/** The Net Perf panel: one webview, the tests run here in the extension host. */
+/** The network panel: one webview, the tests run here in the extension host. */
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -6,7 +6,9 @@ import { checkUrl, type CurlRun } from '../../studio/src/tools/network/_curlTimi
 import { CLOUDFLARE, compact, measureSpeed, type SpeedResult, type SpeedServer } from '../../studio/src/tools/network/_speed';
 import { curlVersion, timeWithCurl, timeWithNode, type TimingOptions } from './httpTiming';
 import { nodeTransport } from './speedNode';
-import type { FromWebview, ToWebview, View } from './protocol';
+import type { FromWebview, NetTool, ToWebview, View } from './protocol';
+import { runNetTool } from './netTools';
+import { DEFAULT_DOH } from './measure/dns';
 
 const HISTORY = 'netPerf.history';
 const cfg = () => vscode.workspace.getConfiguration('netPerf');
@@ -15,7 +17,7 @@ export function speedServer(): SpeedServer {
   const c = cfg();
   if (c.get<string>('speed.server') !== 'custom') return CLOUDFLARE;
   const down = String(c.get('speed.downloadUrl') ?? '').trim(), up = String(c.get('speed.uploadUrl') ?? '').trim();
-  if (!down || !up) throw new Error('Set Net Perf › Speed: Download Url and Upload Url for your own server, or choose the Cloudflare server.');
+  if (!down || !up) throw new Error('Set Devvy Perf › Speed: Download Url and Upload Url for your own server, or choose the Cloudflare server.');
   let label = down;
   try { label = new URL(down.replace('{bytes}', '0')).host; } catch { /* checked when the test starts */ }
   return { label, down, up };
@@ -23,6 +25,9 @@ export function speedServer(): SpeedServer {
 
 export class NetPerfPanel {
   static current: NetPerfPanel | undefined;
+  /** Finds k6 for the gRPC check (set by the extension). */
+  static k6: () => Promise<{ bin: string; version: string } | null> = async () => null;
+  private netAbort = new Map<NetTool, AbortController>();
   private speedAbort: AbortController | null = null;
   private timingAbort: AbortController | null = null;
   private ready = false;
@@ -34,7 +39,7 @@ export class NetPerfPanel {
       NetPerfPanel.current.send({ type: 'show', view, ...opts });
       return NetPerfPanel.current;
     }
-    const panel = vscode.window.createWebviewPanel('netPerf', 'Net Perf', vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel('netPerf', 'Devvy Perf: Network', vscode.ViewColumn.Active, {
       enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, 'dist')],
     });
     panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, 'media', 'icon.png');
@@ -47,8 +52,10 @@ export class NetPerfPanel {
     let server = '';
     try { server = speedServer().label; } catch (e) { server = (e as Error).message; }
     this.pending.push({ type: 'init', view, server, history: this.history(), repeats: Number(cfg().get('httpTiming.repeats')) || 10, ...opts });
+    const doh = cfg().get<string[]>('dns.dohResolvers');
+    this.pending.push({ type: 'net:defaults', dohResolvers: Array.isArray(doh) && doh.length ? doh : DEFAULT_DOH });
     panel.webview.onDidReceiveMessage((m: FromWebview) => this.receive(m));
-    panel.onDidDispose(() => { this.speedAbort?.abort(); this.timingAbort?.abort(); NetPerfPanel.current = undefined; });
+    panel.onDidDispose(() => { this.speedAbort?.abort(); this.timingAbort?.abort(); for (const a of this.netAbort.values()) a.abort(); NetPerfPanel.current = undefined; });
   }
 
   private send(m: ToWebview) { if (this.ready) void this.panel.webview.postMessage(m); else this.pending.push(m); }
@@ -70,7 +77,22 @@ export class NetPerfPanel {
         break;
       }
       case 'settings': void vscode.commands.executeCommand('workbench.action.openSettings', 'netPerf'); break;
+      case 'net:run': await this.runNet(m.tool, m.params); break;
+      case 'net:stop': this.netAbort.get(m.tool)?.abort(); break;
+      case 'loadTest': void vscode.commands.executeCommand('netPerf.loadTestUrl', m.url); break;
     }
+  }
+
+  private async runNet(tool: NetTool, params: Record<string, unknown>) {
+    if (this.netAbort.has(tool)) return;
+    const ac = new AbortController();
+    this.netAbort.set(tool, ac);
+    try {
+      const result = await runNetTool(tool, params, { k6: NetPerfPanel.k6 }, ac.signal, (done, total, text) => this.send({ type: 'net:progress', tool, done, total, text }));
+      this.send({ type: 'net:done', tool, result });
+    } catch (e) {
+      this.send({ type: 'net:error', tool, message: ac.signal.aborted ? '' : (e as Error).message });
+    } finally { this.netAbort.delete(tool); }
   }
 
   private async save(name: string, data: Buffer, filters: Record<string, string[]>) {
@@ -118,7 +140,7 @@ export class NetPerfPanel {
       const o: TimingOptions = { follow: c.get('httpTiming.followRedirects') !== false, timeoutSeconds: Math.max(1, Math.min(300, Number(c.get('httpTiming.timeoutSeconds')) || 30)) };
       const want = c.get<string>('httpTiming.engine') ?? 'auto';
       const version = want === 'node' ? null : await curlVersion();
-      if (want === 'curl' && !version) throw new Error('curl was not found on this computer. Install it, or set Net Perf › Http Timing: Engine to "auto" or "node".');
+      if (want === 'curl' && !version) throw new Error('curl was not found on this computer. Install it, or set Devvy Perf › Http Timing: Engine to "auto" or "node".');
       const useCurl = !!version;
       const runs: CurlRun[] = [];
       const total = urls.length * repeats;
@@ -160,8 +182,9 @@ td:nth-child(2){white-space:normal;overflow-wrap:anywhere}tr.bad td{color:var(--
 textarea,input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,transparent);font:12px var(--vscode-editor-font-family);padding:4px 6px}
 textarea{width:100%;max-width:720px;height:70px;box-sizing:border-box}h3{font-size:12px;margin:18px 0 6px}.actions{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 a{color:var(--vscode-textLink-foreground);cursor:pointer}
+.form{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0;align-items:center}select{background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border);padding:3px}code{font-size:12px}.ok{color:var(--vscode-testing-iconPassed)}.bad{color:var(--vscode-errorForeground)}
 </style></head><body>
-<nav role="tablist"><button id="tab-speed" role="tab">Speed test</button><button id="tab-timing" role="tab">HTTP timing</button></nav>
+<nav role="tablist"><button id="tab-speed" role="tab">Speed test</button><button id="tab-timing" role="tab">HTTP timing</button><button id="tab-dns" role="tab">DNS</button><button id="tab-tcp" role="tab">TCP</button><button id="tab-tls" role="tab">TLS</button><button id="tab-ws" role="tab">WebSocket</button><button id="tab-grpc" role="tab">gRPC</button><button id="tab-throughput" role="tab">Throughput</button></nav>
 <section id="view-speed">
   <div class="actions"><button id="start" class="btn primary">Start</button><span class="muted">Server: <b id="server"></b>. Data goes directly between this computer and that server. <a id="settings">Settings</a></span></div>
   <div id="speed-error" class="error" hidden></div>
@@ -181,7 +204,38 @@ a{color:var(--vscode-textLink-foreground);cursor:pointer}
   <h3>Waterfall (median run)</h3><div id="waterfall"></div>
   <h3>Statistics</h3><div id="timing-stats"></div>
   <h3>Runs</h3><div id="timing-runs"></div>
-  <div id="timing-actions" class="actions" hidden><button id="timing-csv" class="btn">Export CSV</button></div>
+  <div id="timing-actions" class="actions" hidden><button id="timing-csv" class="btn">Export CSV</button><button id="timing-load" class="btn">Load test this URL…</button></div>
+  <div id="timing-compare"></div>
+</section>
+<section id="view-dns" hidden>
+  <div class="form"><label>Host name <input id="dns-name" value="example.com" size="30"></label><label>Repeats <input id="dns-repeats" type="number" min="1" max="200" value="10" style="width:60px"></label><label>Record <select id="dns-family"><option value="4">A (IPv4)</option><option value="6">AAAA (IPv6)</option></select></label></div>
+  <label class="label" for="dns-resolvers">Resolvers, one per line: <code>system</code> (getaddrinfo), <code>system-direct</code> (your DNS servers, no cache), <code>udp:9.9.9.9</code>, or a DNS-over-HTTPS URL</label><br><textarea id="dns-resolvers" spellcheck="false"></textarea>
+  <div class="actions"><button id="dns-run" class="btn primary" data-run="dns">Run</button><span id="dns-status" class="muted"></span></div><div id="dns-error" class="error" hidden></div><div id="dns-out"></div>
+</section>
+<section id="view-tcp" hidden>
+  <label class="label" for="tcp-targets">host:port, one per line (several to compare)</label><br><textarea id="tcp-targets" spellcheck="false">example.com:443</textarea>
+  <div class="form"><label>Repeats <input id="tcp-repeats" type="number" min="1" max="200" value="20" style="width:60px"></label><label>Timeout (ms) <input id="tcp-timeoutMs" type="number" value="3000" style="width:70px"></label></div>
+  <div class="actions"><button id="tcp-run" class="btn primary" data-run="tcp">Run</button><span id="tcp-status" class="muted"></span></div><div id="tcp-error" class="error" hidden></div><div id="tcp-out"></div>
+</section>
+<section id="view-tls" hidden>
+  <div class="form"><label>host or host:port <input id="tls-target" value="example.com:443" size="30"></label><label>SNI (optional) <input id="tls-servername" size="20"></label><label>Repeats <input id="tls-repeats" type="number" min="1" max="50" value="5" style="width:60px"></label></div>
+  <div class="actions"><button id="tls-run" class="btn primary" data-run="tls">Run</button><span id="tls-status" class="muted"></span></div><div id="tls-error" class="error" hidden></div><div id="tls-out"></div>
+</section>
+<section id="view-ws" hidden>
+  <div class="form"><label>URL <input id="ws-url" value="wss://example.com/socket" size="40"></label><label>Mode <select id="ws-mode"><option value="ping">Ping frames (any server)</option><option value="echo">Echo a message</option></select></label><label>Message <input id="ws-message" value="ping {i}" size="14"></label><label>Repeats <input id="ws-repeats" type="number" min="1" max="200" value="20" style="width:60px"></label></div>
+  <div class="actions"><button id="ws-run" class="btn primary" data-run="ws">Run</button><span id="ws-status" class="muted"></span></div><div id="ws-error" class="error" hidden></div><div id="ws-out"></div>
+</section>
+<section id="view-grpc" hidden>
+  <p class="muted">A unary call made by k6, repeated: needs k6 (Download k6 in the side bar). Health check needs nothing else; reflection needs the server to offer it; or give .proto files.</p>
+  <div class="form"><label>Address <input id="grpc-address" value="grpcb.in:9001" size="26"></label><label><input id="grpc-plaintext" type="checkbox"> Plaintext (no TLS)</label><label>Mode <select id="grpc-mode"><option value="health">Health check (grpc.health.v1)</option><option value="reflect">Server reflection</option><option value="proto">.proto files</option></select></label><label>Repeats <input id="grpc-repeats" type="number" min="1" max="200" value="10" style="width:60px"></label></div>
+  <div class="form"><label>Method <input id="grpc-method" placeholder="package.Service/Method" size="34"></label><label>.proto files (paths, comma-separated) <input id="grpc-protoFiles" size="30"></label><label>Import paths <input id="grpc-importPaths" size="20"></label></div>
+  <label class="label" for="grpc-message">Request (JSON)</label><br><textarea id="grpc-message" spellcheck="false">{}</textarea>
+  <div class="actions"><button id="grpc-run" class="btn primary" data-run="grpc">Run</button><span id="grpc-status" class="muted"></span></div><div id="grpc-error" class="error" hidden></div><div id="grpc-out"></div>
+</section>
+<section id="view-throughput" hidden>
+  <label class="label" for="throughput-urls">URLs, one per line (compared side by side; e.g. the same file on servers in several regions)</label><br><textarea id="throughput-urls" spellcheck="false">https://example.com/</textarea>
+  <div class="form"><label>Direction <select id="throughput-direction"><option value="download">Download (GET)</option><option value="upload">Upload (POST random data)</option></select></label><label>Parallel streams <input id="throughput-streams" type="number" min="1" max="16" value="1" style="width:50px"></label><label>Upload size (MB) <input id="throughput-uploadMB" type="number" min="1" max="1000" value="10" style="width:60px"></label><label>Max seconds <input id="throughput-maxSeconds" type="number" min="1" max="120" value="20" style="width:50px"></label></div>
+  <div class="actions"><button id="throughput-run" class="btn primary" data-run="throughput">Run</button><span id="throughput-status" class="muted"></span></div><div id="throughput-error" class="error" hidden></div><div id="throughput-out"></div>
 </section>
 <script nonce="${nonce}" src="${js}"></script></body></html>`;
   }

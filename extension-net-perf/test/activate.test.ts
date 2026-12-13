@@ -1,68 +1,122 @@
-/** Activation with a stand-in for the vscode module: every contributed command is registered, the status bar shows, the panel's page is safe. */
+/** Activation with a stand-in for the vscode module: every contributed command is registered, the status bar shows, the pages are safe, the side bar has its sections. */
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 const registered = new Map<string, (...a: unknown[]) => unknown>();
 const status = { text: '', tooltip: '', command: '', name: '', show: vi.fn(), hide: vi.fn() };
 const posted: unknown[] = [];
-let html = '';
+const htmls: string[] = [];
 const state = new Map<string, unknown>();
 const trees = new Map<string, any>();
+const lenses: any[] = [];
 
 vi.mock('vscode', () => {
-  const panel = {
-    webview: {
-      set html(v: string) { html = v; }, get html() { return html; },
-      cspSource: 'vscode-resource:', asWebviewUri: (u: { path: string }) => `vscode-resource:${u.path}`,
-      onDidReceiveMessage: (fn: (m: unknown) => void) => { (panel as any).receive = fn; },
-      postMessage: async (m: unknown) => { posted.push(m); return true; },
-    },
-    onDidDispose: () => undefined, reveal: () => undefined, iconPath: undefined,
+  const mkPanel = () => {
+    const panel: any = {
+      webview: {
+        set html(v: string) { htmls.push(v); }, get html() { return htmls[htmls.length - 1]; },
+        cspSource: 'vscode-resource:', asWebviewUri: (u: { path: string }) => `vscode-resource:${u.path}`,
+        onDidReceiveMessage: (fn: (m: unknown) => void) => { panel.receive = fn; },
+        postMessage: async (m: unknown) => { posted.push(m); return true; },
+      },
+      onDidDispose: () => undefined, reveal: () => undefined, iconPath: undefined,
+    };
+    panels.push(panel);
+    return panel;
   };
+  const panels: any[] = [];
+  class Uri { constructor(public fsPath: string, public path = fsPath) {} static file(p: string) { return new Uri(p); } static joinPath(b: Uri, ...p: string[]) { return new Uri([b.fsPath, ...p].join('/'), p.join('/')); } }
+  class EventEmitter { private l: ((x: unknown) => void)[] = []; event = (f: (x: unknown) => void) => { this.l.push(f); return { dispose() {} }; }; fire(x?: unknown) { for (const f of this.l) f(x); } }
   return {
     commands: { registerCommand: (id: string, fn: (...a: unknown[]) => unknown) => { registered.set(id, fn); return { dispose() {} }; }, executeCommand: vi.fn() },
-    window: { createStatusBarItem: () => status, createWebviewPanel: () => panel, showInformationMessage: vi.fn(async () => undefined), activeTextEditor: undefined, registerTreeDataProvider: (id: string, p: unknown) => { trees.set(id, p); return { dispose() {} }; } },
-    workspace: { getConfiguration: () => ({ get: () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }) },
-    Uri: { joinPath: (_b: unknown, ...p: string[]) => ({ path: p.join('/') }), file: (p: string) => ({ path: p }) },
-    StatusBarAlignment: { Right: 2 }, TreeItemCollapsibleState: { None: 0, Expanded: 2 },
+    window: { createStatusBarItem: () => status, createWebviewPanel: mkPanel, showInformationMessage: vi.fn(async () => undefined), showWarningMessage: vi.fn(async () => undefined), activeTextEditor: undefined, registerTreeDataProvider: (id: string, p: unknown) => { trees.set(id, p); return { dispose() {} }; }, setStatusBarMessage: vi.fn() },
+    languages: { registerCodeLensProvider: (_s: unknown, p: unknown) => { lenses.push(p); return { dispose() {} }; } },
+    workspace: { getConfiguration: () => ({ get: () => undefined, update: async () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }), workspaceFolders: undefined },
+    Uri, EventEmitter,
+    StatusBarAlignment: { Right: 2 }, TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 }, ProgressLocation: { Notification: 15 }, ConfigurationTarget: { Global: 1 },
     TreeItem: class { constructor(public label: string, public collapsibleState: number) {} }, ThemeIcon: class { constructor(public id: string) {} },
-    EventEmitter: class { event = () => ({ dispose() {} }); fire() {} }, ViewColumn: { Active: -1 },
+    CodeLens: class { constructor(public range: unknown, public command: unknown) {} }, Range: class { constructor(...a: number[]) { void a; } },
+    ViewColumn: { Active: -1, Beside: -2 },
     env: { clipboard: { writeText: vi.fn() } },
-    __panel: panel,
+    __panels: panels,
   };
 });
+
+const storage = mkdtempSync(join(tmpdir(), 'perf-act-'));
 
 describe('activation', () => {
   it('registers every command the manifest contributes and shows the status bar item', async () => {
     const { activate } = await import('../src/extension');
-    const ctx = { subscriptions: [] as unknown[], extensionUri: { path: '/ext' }, globalState: { get: (k: string, d: unknown) => state.get(k) ?? d, update: async (k: string, v: unknown) => { state.set(k, v); } } };
+    const ctx = {
+      subscriptions: [] as unknown[], extensionUri: { fsPath: '/ext', path: '/ext' }, globalStorageUri: { fsPath: storage, path: storage },
+      globalState: { get: (k: string, d: unknown) => state.get(k) ?? d, update: async (k: string, v: unknown) => { state.set(k, v); } },
+      secrets: { get: async () => undefined, store: async () => undefined, delete: async () => undefined },
+    };
     activate(ctx as never);
     const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
     const contributed = pkg.contributes.commands.map((c: { command: string }) => c.command).sort();
     expect([...registered.keys()].sort()).toEqual(contributed);
+    // The extension id stays the same, so installs keep updating; the old commands still exist.
+    expect(`${pkg.publisher}.${pkg.name}`).toBe('Devvy.devvy-net-perf');
+    for (const c of ['netPerf.runSpeed', 'netPerf.timeUrl', 'netPerf.timeUrlAtCursor', 'netPerf.open']) expect(contributed).toContain(c);
+    for (const c of pkg.contributes.commands) expect(c.category).toBe('Devvy Perf');
     expect(status.show).toHaveBeenCalled();
     expect(status.text).toBe('$(dashboard) Speed test');
     expect(status.command).toBe('netPerf.runSpeed');
+    for (const s of ['k6.path', 'runs.keep', 'schedule.enabled', 'speed.server', 'httpTiming.repeats']) expect(pkg.contributes.configuration.properties[`netPerf.${s}`]).toBeTruthy();
+    expect(pkg.contributes.configuration.properties['netPerf.schedule.enabled'].default).toBe(false);
   });
 
-  it('opens the panel with a page that cannot reach the network and loads only its own script', async () => {
+  it('opens the network panel with a page that cannot reach the network and loads only its own script', async () => {
     await registered.get('netPerf.timeUrl')!('https://example.com');
+    const html = htmls[htmls.length - 1];
     expect(html).toContain("default-src 'none'");
     expect(html).not.toMatch(/connect-src/);
     expect(html).toMatch(/<script nonce="[^"]+" src="vscode-resource:dist\/webview.js"><\/script>/);
+    for (const t of ['dns', 'tcp', 'tls', 'ws', 'grpc', 'throughput']) expect(html).toContain(`id="view-${t}"`);
     const vscode = await import('vscode') as any;
-    vscode.__panel.receive({ type: 'ready' });
+    vscode.__panels[0].receive({ type: 'ready' });
     await new Promise((r) => setTimeout(r, 0));
     expect(posted[0]).toMatchObject({ type: 'init', view: 'timing', urls: ['https://example.com'], autoRun: 'timing', server: 'Cloudflare (speed.cloudflare.com)', repeats: 10 });
   });
-  it('fills the side bar view with the actions', async () => {
+
+  it('opens the Perf Hub with the same security model', async () => {
+    registered.get('netPerf.openHub')!();
+    const html = htmls[htmls.length - 1];
+    expect(html).toContain("default-src 'none'");
+    expect(html).not.toMatch(/connect-src|unsafe-eval/);
+    expect(html).toMatch(/<script nonce="[^"]+" src="vscode-resource:dist\/hub.js"><\/script>/);
+    const vscode = await import('vscode') as any;
+    const hub = vscode.__panels[vscode.__panels.length - 1];
+    posted.length = 0;
+    hub.receive({ type: 'ready' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posted.find((m: any) => m.type === 'state')).toMatchObject({ type: 'state', collections: [], runs: [], pinned: '2.4.0' });
+    hub.receive({ type: 'builder:new', protocol: 'grpc' });
+    await new Promise((r) => setTimeout(r, 50));
+    const b: any = posted.find((m: any) => m.type === 'builder');
+    expect(b.spec.steps[0].type).toBe('grpc');
+    expect(b.script).toContain("import grpc from 'k6/net/grpc';");
+  });
+
+  it('fills the side bar with its sections, and offers CodeLens on k6 scripts only', async () => {
     const tree = trees.get('netPerf.home');
-    expect(tree).toBeTruthy();
     const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
     expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
-    const kids = tree.getChildren();
-    expect(kids.map((k: any) => k.command?.command)).toEqual(['netPerf.runSpeed', 'netPerf.timeUrl', 'netPerf.open']);
-    expect(tree.getTreeItem(kids[0]).label).toBe('Run speed test');
+    expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Devvy Perf');
+    const roots = tree.getChildren();
+    expect(roots.map((r: any) => r.label)).toEqual(['Load & API tests', 'Network speed', 'k6']);
+    const load = tree.getChildren(roots[0]);
+    expect(load.map((n: any) => n.command?.command).filter(Boolean)).toContain('netPerf.openHub');
+    expect(load.map((n: any) => n.label)).toEqual(expect.arrayContaining(['New REST / HTTP test', 'New SOAP test', 'New gRPC test', 'Saved tests', 'Recent runs']));
+    const net = tree.getChildren(roots[1]).map((n: any) => n.command?.command);
+    expect(net).toEqual(expect.arrayContaining(['netPerf.runSpeed', 'netPerf.timeUrl', 'netPerf.openTool']));
+    const k6 = tree.getChildren(roots[2]);
+    expect(k6.length).toBeGreaterThan(0);
+    const lens = lenses[0];
+    expect(lens.provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" })).toHaveLength(2);
+    expect(lens.provideCodeLenses({ getText: () => "import x from 'react';" })).toHaveLength(0);
   });
 });

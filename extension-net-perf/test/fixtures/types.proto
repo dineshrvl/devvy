@@ -1,0 +1,4 @@
+syntax = "proto3";
+package demo.v1;
+enum Mood { MOOD_UNSPECIFIED = 0; HAPPY = 1; }
+message Stamp { int64 seconds = 1; }

@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package demo.v1;
+
+import "types.proto";
+
+// A small service for the tests.
+service Greeter {
+  rpc SayHello (HelloRequest) returns (HelloReply);
+  rpc Chat (stream HelloRequest) returns (stream HelloReply) {}
+}
+
+message HelloRequest {
+  string name = 1;
+  int32 times = 2;
+  repeated string tags = 3;
+  Mood mood = 4;
+  map<string, int64> counts = 5;
+  oneof extra {
+    string note = 6;
+    Meta meta = 7;
+  }
+  message Meta { bool urgent = 1; }
+}
+
+message HelloReply {
+  string message = 1;
+  demo.v1.Stamp at = 2;
+}

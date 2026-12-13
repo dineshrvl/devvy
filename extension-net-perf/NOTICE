@@ -1,0 +1,16 @@
+Devvy Perf (extension-net-perf)
+Copyright the Devvy authors. Licensed under the GNU Affero General Public License v3 (see LICENSE).
+
+Third-party software
+--------------------
+
+k6
+  Not included in this extension. When you ask for it ("Download k6"), the extension downloads the
+  official k6 v2.4.0 release archive for your system from the k6 project's GitHub releases, checks it
+  against a sha256 checksum written into the extension, and unpacks the k6 program into the
+  extension's storage folder. You can instead use a k6 you installed yourself.
+  k6 is licensed under the GNU Affero General Public License v3.0. Source: https://github.com/grafana/k6
+
+js-yaml (bundled, used to read OpenAPI documents in YAML)
+  Copyright (C) 2011-2015 by Vitaly Puzrin. Licensed under the MIT License.
+  https://github.com/nodeca/js-yaml
