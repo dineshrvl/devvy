@@ -51,7 +51,9 @@ def test_put_read_all_and_delete(client, kr, tmp_path, caplog):
     assert got == {"kind": "keychain", "persistent": True, "values": {"s_abc": "tok-123", "s_def": "pw-456"}}
     # A service of its own, apart from cloud sign-ins.
     assert {svc for svc, _ in kr.data} == {secrets_routes.SERVICE} and secrets_routes.SERVICE != CONNECTIONS
-    assert not (tmp_path / "variables").exists() or list((tmp_path / "variables").iterdir()) == []
+    # Only the list of ids is kept on disk (never a value), readable by the user alone.
+    assert sorted(p.name for p in (tmp_path / "variables").iterdir()) == ["index.json"]
+    assert "tok-123" not in (tmp_path / "variables" / "index.json").read_text()
     assert client.delete("/api/studio/secrets/s_abc").json() == {"ok": True}
     client.post("/api/studio/secrets", json={"delete": ["s_def"]})
     assert client.get("/api/studio/secrets").json()["values"] == {}
@@ -141,3 +143,65 @@ def test_compact_leaves_no_old_values_in_the_database_file(client, tmp_path):
     assert secret.encode() not in data
     con = sqlite3.connect(str(tmp_path / "devvy.db"))
     assert con.execute("SELECT count(*) FROM devvy_app_store").fetchone()[0] == 1
+
+
+class CountingKeyring(FakeKeyring):
+    """Counts every time the keychain is opened (where the system may ask for a password)."""
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.opened = 0
+
+    def get_password(self, service, name):
+        self.opened += 1
+        return super().get_password(service, name)
+
+    def set_password(self, service, name, value):
+        self.opened += 1
+        return super().set_password(service, name, value)
+
+
+def test_no_secrets_means_the_keychain_is_never_opened(tmp_path, monkeypatch):
+    """Starting the app with no secret values must not open the keychain: no password prompt."""
+    monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
+    monkeypatch.delenv("DEVVY_ENGINE_REMOTE", raising=False)
+    monkeypatch.setenv("DEVVY_DATA_DIR", str(tmp_path / "data"))
+    kr = CountingKeyring()
+    monkeypatch.setattr("connectors.secrets_store._default_backend", lambda: kr)
+    secrets_routes.set_store_for_tests(None)
+    try:
+        c = TestClient(make_app())
+        for _ in range(3):  # every start of the app reads the values
+            assert c.get("/api/studio/secrets").json() == {"kind": "keychain", "persistent": True, "values": {}}
+        assert kr.opened == 0
+        # Once a value is saved, the keychain is used for it, and the next start reads it from there.
+        c.post("/api/studio/secrets", json={"put": {"s_1": "v"}})
+        assert kr.opened > 0
+        assert c.get("/api/studio/secrets").json()["values"] == {"s_1": "v"}
+        # Removing the last value returns to never opening it.
+        c.delete("/api/studio/secrets/s_1")
+        kr.opened = 0
+        assert c.get("/api/studio/secrets").json()["values"] == {}
+        assert kr.opened == 0
+    finally:
+        secrets_routes.set_store_for_tests(None)
+
+
+def test_an_older_version_list_in_the_keychain_is_read_once(tmp_path, monkeypatch):
+    """Upgrading: the list an older version kept in the keychain is read once, then from the file."""
+    monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
+    kr = CountingKeyring()
+    kr.data[(secrets_routes.SERVICE, "__index__")] = '["s_old"]'
+    kr.data[(secrets_routes.SERVICE, "s_old")] = "kept"
+    secrets_routes.set_store_for_tests(SecretStore(backend=kr, directory=tmp_path / "v", service=secrets_routes.SERVICE))
+    try:
+        c = TestClient(make_app())
+        assert c.get("/api/studio/secrets").json()["values"] == {"s_old": "kept"}
+        assert (tmp_path / "v" / "index.json").read_text() == '["s_old"]'
+        kr.opened = 0
+        assert c.get("/api/studio/secrets").json()["values"] == {"s_old": "kept"}
+        assert kr.opened == 1  # the value itself, not the list
+        # The keychain's copy of the list is kept for the older version.
+        c.post("/api/studio/secrets", json={"put": {"s_new": "x"}})
+        assert secrets_routes.secret_store().get("__index__") == '["s_new", "s_old"]'
+    finally:
+        secrets_routes.set_store_for_tests(None)

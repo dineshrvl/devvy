@@ -21,6 +21,24 @@ export function secretPlace(st: SecretStatus): string {
   }
 }
 
+/**
+ * Said wherever Devvy is about to open the system keychain: the computer may ask for the person's
+ * password (macOS before an app it does not recognise reads a keychain item, Linux to unlock a locked
+ * keyring). That prompt comes from the operating system, and Devvy never sees the password. The
+ * keychain is opened only for secret values: with none, it is never opened (secrets_routes.py).
+ */
+export function KeychainPromptNote() {
+  return (
+    <div className="mt-1 flex items-start gap-1.5 text-2xs text-fg-subtle" data-testid="keychain-prompt-note">
+      <Icon name="ShieldCheck" size={12} className="mt-px shrink-0 text-ok" />
+      <span>
+        Your computer may ask for your password to let Devvy use the keychain. That request comes from
+        your operating system, which protects the keychain; Devvy never sees your password.
+      </span>
+    </div>
+  );
+}
+
 function SecretsNote({ st, hasSecrets }: { st: SecretStatus; hasSecrets: boolean }) {
   const [memOnly, setMemOnly] = useState(memoryOnly());
   if (st.where === 'browser' || st.where === 'memory-only') {
@@ -44,11 +62,17 @@ function SecretsNote({ st, hasSecrets }: { st: SecretStatus; hasSecrets: boolean
   }
   if (!hasSecrets) return null;
   if (st.phase === 'loading' || st.phase === 'starting') {
-    return <div className="mb-2 flex items-center gap-1.5 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Loading secret values from the system keychain</div>;
+    return (
+      <div className="mb-2 text-2xs text-fg-subtle">
+        <div className="flex items-center gap-1.5"><Icon name="LoaderCircle" size={12} className="animate-spin" />Loading secret values from the system keychain</div>
+        <KeychainPromptNote />
+      </div>
+    );
   }
   if (st.error) {
     return <div className="mb-2 flex items-start gap-1.5 rounded-md border border-warn/40 bg-warn/[0.07] px-2.5 py-1.5 text-2xs text-fg-muted" data-testid="secrets-error"><Icon name="TriangleAlert" size={13} className="mt-px shrink-0 text-warn" /><span>{st.error}</span></div>;
   }
+  if (st.where === 'keychain' || st.where === 'encrypted-file') return <div className="mb-2"><KeychainPromptNote /></div>;
   return null;
 }
 

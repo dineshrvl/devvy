@@ -60,6 +60,11 @@ class SecretStore:
     def persistent(self) -> bool:
         return self._kr is not None
 
+    @property
+    def directory(self) -> Optional[Path]:
+        """The folder for this store's own files (the encrypted file), if one was given."""
+        return self._dir
+
     # -- keychain entries ---------------------------------------------------------------
     def _kget(self, name: str) -> Optional[str]:
         return self._kr.get_password(self._service, name)

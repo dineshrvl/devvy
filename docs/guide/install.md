@@ -259,6 +259,19 @@ Service), the app says so on the Variables page and keeps secret values saved wi
 as before, so keep the data folder private. "Remember secrets on this device" in Connections uses
 the keychain the same way.
 
+### Why does my computer ask for my password for the keychain?
+
+Your operating system is asking, not Devvy. macOS asks for your login password before an app it does
+not recognise reads something in your keychain, and Linux may ask you to unlock your keyring (or
+choose a password for a new one). Devvy never sees that password. Choose **Always Allow** on macOS so
+it does not ask again for this version.
+
+Devvy opens the keychain only for secret values: if you have no secret variables, no remembered
+connection secrets and no company sign-in, it never opens it, so you never see the prompt. The list
+of which secrets exist is kept in a private file in your data folder (`variables/index.json`, ids
+only, never values). If you would rather not use the keychain, don't mark variables as secret: their
+values are then saved with your environments in the data folder, like other settings.
+
 On the web app, secret values are kept in your browser's storage for the site; the Variables page
 says so, and can keep them in memory only instead (they are then gone when you reload).
 
