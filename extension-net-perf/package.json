@@ -1,8 +1,8 @@
 {
   "name": "devvy-net-perf",
-  "displayName": "Devvy Net Perf: speed test & HTTP timing",
-  "description": "Internet speed test (download, upload, latency, jitter, bufferbloat) and curl-style HTTP timing (DNS, connect, TLS, TTFB, transfer) with statistics, jitter and a waterfall, inside VS Code. No telemetry.",
-  "version": "0.2.0",
+  "displayName": "Devvy Perf: load, API, gRPC, SOAP & network speed tests",
+  "description": "Load and API performance tests with k6 (REST, GraphQL, SOAP, gRPC, WebSocket, multi-step scenarios) built visually, run with a live dashboard, kept in collections with scenarios, history, baselines, regressions and HTML/Markdown/JUnit reports; plus network speed: internet speed test, HTTP timing (DNS, TLS, TTFB), DNS, TCP, TLS, WebSocket, gRPC and throughput. No telemetry.",
+  "version": "0.3.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -25,23 +25,32 @@
     "Other"
   ],
   "keywords": [
-    "speed test",
-    "internet speed",
-    "bandwidth",
+    "k6",
+    "load test",
+    "load testing",
+    "performance",
+    "performance testing",
+    "stress test",
+    "api test",
+    "grpc",
+    "soap",
+    "wsdl",
+    "graphql",
+    "websocket",
     "latency",
-    "jitter",
-    "bufferbloat",
-    "curl",
-    "http timing",
     "ttfb",
-    "time to first byte",
-    "waterfall",
-    "network",
-    "performance"
+    "speed test",
+    "http timing",
+    "dns",
+    "tls",
+    "throughput",
+    "benchmark"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:netPerf.hub",
+    "onWebviewPanel:netPerf"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -52,53 +61,183 @@
   "contributes": {
     "commands": [
       {
+        "command": "netPerf.openHub",
+        "title": "Open Perf Hub",
+        "category": "Devvy Perf",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "netPerf.newTest",
+        "title": "New Load Test…",
+        "category": "Devvy Perf",
+        "icon": "$(add)"
+      },
+      {
+        "command": "netPerf.importTest",
+        "title": "Import a Test (curl, OpenAPI, Postman, HAR, k6)…",
+        "category": "Devvy Perf",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "netPerf.runScript",
+        "title": "Run k6 Script",
+        "category": "Devvy Perf",
+        "icon": "$(play)"
+      },
+      {
+        "command": "netPerf.openInBuilder",
+        "title": "Open k6 Script in the Test Builder",
+        "category": "Devvy Perf",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "netPerf.openTest",
+        "title": "Open Saved Test",
+        "category": "Devvy Perf"
+      },
+      {
+        "command": "netPerf.runTreeTest",
+        "title": "Run",
+        "category": "Devvy Perf",
+        "icon": "$(play)"
+      },
+      {
+        "command": "netPerf.runCollection",
+        "title": "Run a Collection…",
+        "category": "Devvy Perf",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "netPerf.importRunResults",
+        "title": "Import Run Results (CI)…",
+        "category": "Devvy Perf",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "netPerf.loadTestUrl",
+        "title": "Load Test this URL…",
+        "category": "Devvy Perf",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "netPerf.downloadK6",
+        "title": "Download k6",
+        "category": "Devvy Perf",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "netPerf.openTool",
+        "title": "Network Measurement (DNS, TCP, TLS, WebSocket, gRPC, Throughput)…",
+        "category": "Devvy Perf",
+        "icon": "$(pulse)"
+      },
+      {
         "command": "netPerf.runSpeed",
         "title": "Run Speed Test",
-        "category": "Net Perf",
+        "category": "Devvy Perf",
         "icon": "$(dashboard)"
       },
       {
         "command": "netPerf.timeUrl",
         "title": "Time a URL…",
-        "category": "Net Perf",
+        "category": "Devvy Perf",
         "icon": "$(watch)"
       },
       {
         "command": "netPerf.timeUrlAtCursor",
         "title": "Time the URL under the Cursor",
-        "category": "Net Perf",
+        "category": "Devvy Perf",
         "icon": "$(watch)"
       },
       {
         "command": "netPerf.open",
-        "title": "Open",
-        "category": "Net Perf",
+        "title": "Open Network Tools",
+        "category": "Devvy Perf",
         "icon": "$(pulse)"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "netPerf.openTest",
+          "when": "false"
+        },
+        {
+          "command": "netPerf.runTreeTest",
+          "when": "false"
+        }
+      ],
       "editor/context": [
         {
           "command": "netPerf.timeUrlAtCursor",
           "group": "netperf@1",
           "when": "editorTextFocus"
+        },
+        {
+          "command": "netPerf.loadTestUrl",
+          "group": "netperf@2",
+          "when": "editorTextFocus"
+        },
+        {
+          "command": "netPerf.runScript",
+          "group": "netperf@3",
+          "when": "editorTextFocus && resourceExtname == .js"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "netPerf.runScript",
+          "group": "netperf@1",
+          "when": "resourceExtname == .js"
+        },
+        {
+          "command": "netPerf.openInBuilder",
+          "group": "netperf@2",
+          "when": "resourceExtname == .js"
         }
       ],
       "view/title": [
         {
-          "command": "netPerf.runSpeed",
+          "command": "netPerf.openHub",
           "when": "view == netPerf.home",
           "group": "navigation@1"
         },
         {
-          "command": "netPerf.timeUrl",
+          "command": "netPerf.newTest",
           "when": "view == netPerf.home",
           "group": "navigation@2"
+        },
+        {
+          "command": "netPerf.runSpeed",
+          "when": "view == netPerf.home",
+          "group": "navigation@3"
+        },
+        {
+          "command": "netPerf.timeUrl",
+          "when": "view == netPerf.home",
+          "group": "1_more@1"
+        },
+        {
+          "command": "netPerf.importTest",
+          "when": "view == netPerf.home",
+          "group": "1_more@2"
+        },
+        {
+          "command": "netPerf.runCollection",
+          "when": "view == netPerf.home",
+          "group": "1_more@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "netPerf.runTreeTest",
+          "when": "view == netPerf.home && (viewItem == netPerf.test || viewItem == netPerf.collection)",
+          "group": "inline"
         }
       ]
     },
     "configuration": {
-      "title": "Devvy Net Perf",
+      "title": "Devvy Perf",
       "properties": {
         "netPerf.speed.server": {
           "type": "string",
@@ -180,6 +319,86 @@
           "type": "boolean",
           "default": true,
           "description": "Show the last speed test result in the status bar (click to test again)."
+        },
+        "netPerf.k6.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The k6 program to run load tests with. Empty: `k6` on the PATH, else the copy downloaded with **Download k6** (a pinned version checked by sha256)."
+        },
+        "netPerf.k6.maxVUs": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 1,
+          "maximum": 100000,
+          "description": "Virtual users (and arrival rates) in generated scripts are capped at this."
+        },
+        "netPerf.runs.concurrency": {
+          "type": "number",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 16,
+          "description": "Runs from the queue at once (1 = one after another, the most accurate)."
+        },
+        "netPerf.runs.keep": {
+          "type": "number",
+          "default": 200,
+          "minimum": 0,
+          "description": "Run history: keep at most this many runs (0 = no limit). Baselines are always kept."
+        },
+        "netPerf.runs.keepDays": {
+          "type": "number",
+          "default": 90,
+          "minimum": 0,
+          "description": "Run history: drop runs older than this many days (0 = no limit). Baselines are always kept."
+        },
+        "netPerf.regression.p95Percent": {
+          "type": "number",
+          "default": 20,
+          "minimum": 1,
+          "description": "Flag a regression when p95 latency is up more than this percentage vs the baseline (or the median of the last 5 runs)."
+        },
+        "netPerf.regression.errorRatePoints": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "description": "Flag a regression when the error rate is up more than this many percentage points."
+        },
+        "netPerf.regression.rpsDropPercent": {
+          "type": "number",
+          "default": 20,
+          "minimum": 1,
+          "description": "Flag a regression when throughput (requests per second) drops more than this percentage."
+        },
+        "netPerf.regression.notify": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a notification when a finished run regresses."
+        },
+        "netPerf.schedule.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow collections with a schedule to re-run themselves while VS Code is open (off by default)."
+        },
+        "netPerf.perf.storage": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "global"
+          ],
+          "enumDescriptions": [
+            "In the workspace, .devvy/perf (commit it to share collections with your team)",
+            "In VS Code's storage for this extension"
+          ],
+          "default": "workspace",
+          "description": "Where collections and saved tests are stored."
+        },
+        "netPerf.dns.dohResolvers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "DNS-over-HTTPS resolvers the DNS timing tab offers (URLs). Empty: a few well-known public resolvers."
         }
       }
     },
@@ -187,7 +406,7 @@
       "activitybar": [
         {
           "id": "netPerf",
-          "title": "Net Perf",
+          "title": "Devvy Perf",
           "icon": "media/activity.svg"
         }
       ]
@@ -196,7 +415,7 @@
       "netPerf": [
         {
           "id": "netPerf.home",
-          "name": "Speed & timing",
+          "name": "Perf & speed",
           "icon": "media/activity.svg"
         }
       ]
@@ -208,15 +427,25 @@
     "test": "vitest run",
     "package": "npm run build && vsce package --no-dependencies --out devvy-net-perf.vsix",
     "publish:vscode": "vsce publish --no-dependencies --packagePath devvy-net-perf.vsix",
-    "publish:openvsx": "ovsx publish devvy-net-perf.vsix"
+    "publish:openvsx": "ovsx publish devvy-net-perf.vsix",
+    "test:k6": "DEVVY_PERF_REAL_K6=1 vitest run test/k6real.test.ts"
   },
   "devDependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "@grpc/reflection": "^1.0.4",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.11.0",
     "@types/vscode": "~1.90.0",
+    "@types/ws": "^8.18.2",
     "@vscode/vsce": "^3.2.1",
     "esbuild": "^0.24.0",
     "ovsx": "^0.10.1",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "ws": "^8.23.2"
+  },
+  "dependencies": {
+    "js-yaml": "^4.3.3"
   }
 }

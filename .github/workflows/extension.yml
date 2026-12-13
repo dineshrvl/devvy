@@ -1,7 +1,7 @@
 name: Extension
 # Build only the VS Code extension and publish it to the VS Code Marketplace and Open VSX
 # (secrets VSCE_PAT and OVSX_PAT). A few minutes, against the hour of the full desktop build.
-# The same run builds and publishes the second extension, Devvy Net Perf (extension-net-perf/), at
+# The same run builds and publishes the second extension, Devvy Perf (extension-net-perf/), at
 # the version in its package.json: a store that already has that version is skipped.
 # Manual only; it runs on the VM's runner, so it waits while another job is running there.
 on:

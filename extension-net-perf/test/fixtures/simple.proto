@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package demo.simple;
+
+service Echo {
+  rpc Say (SayRequest) returns (SayReply);
+}
+
+enum Tone { TONE_UNSPECIFIED = 0; LOUD = 1; }
+
+message SayRequest {
+  string name = 1;
+  int32 times = 2;
+  Tone tone = 3;
+  message Meta { bool urgent = 1; }
+  Meta meta = 4;
+}
+
+message SayReply { string message = 1; }
