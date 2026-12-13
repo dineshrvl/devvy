@@ -6,6 +6,12 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-13.1 — Devvy Perf: load, API, gRPC and SOAP tests with k6
+
+- **Devvy Net Perf is now Devvy Perf** (same extension, updates in place). Build and run k6 load tests for REST, GraphQL, SOAP (from a WSDL), gRPC and WebSocket, with smoke, load, stress, spike, soak and breakpoint profiles.
+- **Perf Hub.** Collections with scenarios and environments, a run queue with rerun and stop, a dashboard with trends, baselines and regression flags, and HTML, Markdown, JUnit and CSV reports.
+- **Every speed check in one place.** Internet speed, HTTP timing, DNS, TCP connect, TLS handshake, WebSocket round trip and throughput.
+
 ## 2026-12-11.2 — UI Recorder records any website
 
 - **Record in a window (desktop app).** API Studio's UI Recorder opens the site in a recorder window and keeps recording through page loads and logins: clicks, typing, choices and form submits, with Pause, Stop and click-to-assert. Passwords are never recorded.
