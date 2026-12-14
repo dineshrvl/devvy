@@ -2,7 +2,7 @@
   "name": "devvy-net-perf",
   "displayName": "Dmeter: distributed load testing for APIs",
   "description": "Load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop or a fleet of your own machines. A visual Test Plan editor, live Summary and Aggregate reports, graphs and HTML reports, distributed runs over SSH and a headless CLI for CI. Opens and saves .jmx files. Powered by k6. Plus a network speed test and HTTP timing. Not affiliated with Apache JMeter. No telemetry.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
