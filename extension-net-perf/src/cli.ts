@@ -49,7 +49,7 @@ function parseArgs(argv: string[]): Args {
   return out;
 }
 
-const HELP = `Dmeter (headless): JMeter-style Test Plans on k6.
+const HELP = `Dmeter (headless): distributed load testing for APIs, powered by k6.
 
   dmeter run <plan.jmx> [options]       run a plan here, or on SSH nodes with --nodes
       --nodes <nodes.json>              split the load over these nodes (execution segments)

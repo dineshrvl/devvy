@@ -1,7 +1,7 @@
 {
   "name": "devvy-net-perf",
-  "displayName": "Dmeter: JMeter-style load testing on k6 (HTTP, gRPC, SOAP, WebSocket)",
-  "description": "JMeter-style Test Plans (Thread Groups, Samplers, Controllers, Config, Pre/Post-processors, Assertions, Timers, Listeners) that run on k6: open and save .jmx files, live Summary and Aggregate reports, View Results Tree, graphs and HTML reports, distributed runs over SSH; plus the k6 test builder, collections, history and network speed tools. Headless CLI for CI. Not affiliated with Apache JMeter. No telemetry.",
+  "displayName": "Dmeter: distributed load testing for APIs",
+  "description": "Load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop or a fleet of your own machines. A visual Test Plan editor, live Summary and Aggregate reports, graphs and HTML reports, distributed runs over SSH and a headless CLI for CI. Opens and saves .jmx files. Powered by k6. Plus a network speed test and HTTP timing. Not affiliated with Apache JMeter. No telemetry.",
   "version": "0.4.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
@@ -74,7 +74,7 @@
       },
       {
         "command": "dmeter.runJmx",
-        "title": "Run this JMeter Test Plan",
+        "title": "Run this Test Plan (.jmx)",
         "category": "Dmeter",
         "icon": "$(play)"
       },

@@ -31,7 +31,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
   getChildren(n?: Node): Node[] {
     if (!n) {
       return [
-        { kind: 'group', id: 'plans', label: 'Test Plans (JMeter-style)', icon: 'list-tree', children: () => [
+        { kind: 'group', id: 'plans', label: 'Test Plans', icon: 'list-tree', children: () => [
           act('Open the Test Plan editor', 'list-tree', 'dmeter.openPlan', [], 'tree, run, reports'),
           act('Load nodes (SSH)…', 'server-environment', 'dmeter.nodes', [], 'distributed runs'),
         ] },

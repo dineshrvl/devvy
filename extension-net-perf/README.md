@@ -1,6 +1,6 @@
-# Dmeter: JMeter-style load testing on k6 (HTTP, gRPC, SOAP, WebSocket)
+# Dmeter: distributed load testing for APIs
 
-Build load tests the way JMeter users already think (a Test Plan tree of Thread Groups, Samplers, Logic Controllers, Config Elements, Pre/Post-processors, Assertions, Timers and Listeners), open and save `.jmx` files, and run them on [k6](https://k6.io): on this computer, or split over your own machines over SSH. Live Summary and Aggregate reports, View Results Tree, graphs and an HTML report. A headless CLI runs the same plans in CI. Plus the k6 test builder, collections, run history and network speed tools of the earlier versions. No telemetry, nothing to sign up for.
+Load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop, or split the load over your own machines over SSH. Build a test as a Test Plan tree (Thread Groups, Samplers, Logic Controllers, Config Elements, Pre/Post-processors, Assertions, Timers and Listeners), run it on [k6](https://k6.io), and open or save `.jmx` files to move plans between tools. Live Summary and Aggregate reports, View Results Tree, graphs and an HTML report. A headless CLI runs the same plans in CI. Plus the k6 test builder, collections, run history and network speed tools of the earlier versions. No telemetry, nothing to sign up for.
 
 > **Dmeter is not affiliated with, endorsed by or sponsored by the Apache Software Foundation or the Apache JMeter project.** Apache JMeter and JMeter are trademarks of the Apache Software Foundation. Dmeter reads and writes the JMX file format so you can move plans between the two tools; it does not contain or run JMeter code and uses no JMeter logos.
 
@@ -182,8 +182,8 @@ All under **Dmeter** in the Command Palette.
 
 | Command | |
 |---|---|
-| Open the Test Plan Editor | The JMeter-style tree editor and run view |
-| Open in Dmeter / Run this JMeter Test Plan | On a `.jmx` file (Explorer context menu, editor title) |
+| Open the Test Plan Editor | The Test Plan tree editor and run view |
+| Open in Dmeter / Run this Test Plan (.jmx) | On a `.jmx` file (Explorer context menu, editor title) |
 | Stop the Running Test Plan | Shutdown or stop (also the status bar item) |
 | Manage Load Nodes (SSH)… | The Nodes tab |
 | Open the Hub (k6 tests, runs, reports) | Collections, runs, dashboard, reports, CI |

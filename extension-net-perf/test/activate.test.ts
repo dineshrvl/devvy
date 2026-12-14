@@ -67,7 +67,7 @@ describe('activation', () => {
     expect(pkg.activationEvents).not.toContain('*');
     expect(pkg.activationEvents).not.toContain('onStartupFinished');
     expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
-    expect(pkg.displayName).toMatch(/^Dmeter: JMeter-style load testing on k6/);
+    expect(pkg.displayName).toMatch(/^Dmeter: distributed load testing for APIs/);
     expect(status.show).toHaveBeenCalled();
     expect(status.text).toBe('$(dashboard) Speed test');
     expect(status.command).toBe('netPerf.runSpeed');
@@ -113,7 +113,7 @@ describe('activation', () => {
     expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
     expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
     const roots = tree.getChildren();
-    expect(roots.map((r: any) => r.label)).toEqual(['Test Plans (JMeter-style)', 'Load & API tests', 'Network speed', 'k6']);
+    expect(roots.map((r: any) => r.label)).toEqual(['Test Plans', 'Load & API tests', 'Network speed', 'k6']);
     expect(tree.getChildren(roots[0]).map((n: any) => n.command?.command)).toEqual(['dmeter.openPlan', 'dmeter.nodes']);
     roots.shift();
     const load = tree.getChildren(roots[0]);
