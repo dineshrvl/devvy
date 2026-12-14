@@ -3,12 +3,12 @@
  * comparisons. Plain DOM, event delegation (data-a = action, data-p = a path in the builder state).
  * It never makes a network request: everything goes through the extension host by postMessage.
  */
-import { esc, fmtNum, fmtSec, lineChart, sparkline } from '../k6/charts';
-import { checksTable, compareHtml, endpointsTable, errorsTable, phasesTable, runCharts, thresholdsTable } from '../k6/reports';
-import { headline, type LiveSnapshot, type RunIndexEntry, type RunRecord } from '../k6/results';
-import type { Collection, Scenario } from '../k6/collections';
-import type { QueueItem } from '../k6/queue';
-import type { Check, GrpcStep, HttpStep, KV, LoadProfile, Step, TestSpec, WsStep } from '../k6/model';
+import { esc, fmtNum, fmtSec, lineChart, sparkline } from '../core/k6/charts';
+import { checksTable, compareHtml, endpointsTable, errorsTable, phasesTable, runCharts, thresholdsTable } from '../core/k6/reports';
+import { headline, type LiveSnapshot, type RunIndexEntry, type RunRecord } from '../core/k6/results';
+import type { Collection, Scenario } from '../core/k6/collections';
+import type { QueueItem } from '../core/k6/queue';
+import type { Check, GrpcStep, HttpStep, KV, LoadProfile, Step, TestSpec, WsStep } from '../core/k6/model';
 
 declare function acquireVsCodeApi(): { postMessage(m: unknown): void; getState(): any; setState(s: unknown): void };
 const vs = acquireVsCodeApi();

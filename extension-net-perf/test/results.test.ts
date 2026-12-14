@@ -1,6 +1,6 @@
 /** The NDJSON stream, the histogram, k6's summary export, run status and CSV. */
 import { describe, expect, it } from 'vitest';
-import { Aggregator, endpointsCsv, headline, Hist, indexEntry, parseSummaryExport, runsCsv, statusOf, type RunRecord } from '../src/k6/results';
+import { Aggregator, endpointsCsv, headline, Hist, indexEntry, parseSummaryExport, runsCsv, statusOf, type RunRecord } from '../src/core/k6/results';
 
 const T0 = Date.parse('2026-01-01T00:00:00Z');
 const at = (ms: number) => new Date(T0 + ms).toISOString();

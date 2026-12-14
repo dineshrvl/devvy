@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The second VS Code extension, Devvy Perf (extension-net-perf/): build it, and publish it to the
+# The second VS Code extension, Dmeter (extension-net-perf/; formerly Devvy Perf): build it, and publish it to the
 # VS Code Marketplace (VSCE_PAT) and Open VSX (OVSX_PAT, or trusted publishing) at the version in its
 # package.json. A store that already has that version is skipped, so a run that does not bump the
 # version publishes nothing and still succeeds. Runs the tools in the build image, like

@@ -1,8 +1,8 @@
 /** Who gets asked before a load test: public hosts, above smoke size, not confirmed before. */
 import { describe, expect, it } from 'vitest';
-import { hostOfAddress, hostOfUrl, hostsNeedingConfirmation, hostsOfScript, hostsOfSpec, isPrivateHost, specNeedsConfirmation } from '../src/k6/safety';
-import { blankStep, newSpec, type GrpcStep, type HttpStep } from '../src/k6/model';
-import { presetProfile } from '../src/k6/profiles';
+import { hostOfAddress, hostOfUrl, hostsNeedingConfirmation, hostsOfScript, hostsOfSpec, isPrivateHost, specNeedsConfirmation } from '../src/core/k6/safety';
+import { blankStep, newSpec, type GrpcStep, type HttpStep } from '../src/core/k6/model';
+import { presetProfile } from '../src/core/k6/profiles';
 
 describe('safety', () => {
   it('knows this computer and private networks', () => {

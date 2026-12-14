@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+Devvy Perf is now **Dmeter: JMeter-style load testing on k6**. The extension id (`Devvy.devvy-net-perf`), the `netPerf.*` commands and settings are unchanged. Dmeter is not affiliated with the Apache Software Foundation; Apache JMeter is a trademark of the ASF.
+
+- **Test Plan editor**: JMeter's model (Thread Groups, Samplers, Logic Controllers, Config Elements, Pre/Post-processors, Assertions, Timers, Listeners) as a tree with drag and drop, enable/disable, copy/paste, duplicate, keyboard shortcuts, a property form per element, `${var}`, properties and functions; the generated k6 script to view, edit and run.
+- **JMX import and export**: open `.jmx` files and save plans JMeter 5.6 opens. Unsupported elements are kept as disabled nodes, written back verbatim and listed in an import report. Save writes the `.jmx` and the generated `.k6.js` next to it. Secrets found in plans move to the secret storage (`${__env(NAME)}`).
+- **Runs**: Start, Shutdown, Stop; live Summary and Aggregate reports, graphs, View Results Tree (bounded, recorded in the script), log, HTML report, run history; a status bar item while a test runs.
+- **Distributed runs over SSH**: load nodes with secrets in the secret storage, Test connection, Install k6 (sha256 checked on the node), host-key pinning, jump hosts, reverse tunnels, load split with k6 execution segments, SFTP upload, synchronized start, results streamed back and merged live, stop/shutdown fan-out, a failing node marked while the others go on, cleanup.
+- **Headless CLI** (`node dist/cli.js run plan.jmx [--nodes nodes.json]`) for CI, from the same core.
+- **Footprint and lifecycle**: no activation at startup and no idle timers; heavy parts load on first use; fixed-memory streaming aggregation; raw results capped on disk; at most one update per second to the page; memory watchdog; process-group stops with SIGINT → SIGTERM → SIGKILL; every run stopped on deactivate; run locks and crash recovery (orphaned k6 found and stopped, partial results kept as Interrupted); k6 exit codes in plain words.
+- The editor-free core (`src/core/`) is shared by the extension and the CLI; the Test Plan page talks to its host only through a typed message protocol.
+- Scheduled re-runs of the Hub now need the editor to have used Dmeter once in the session (there is no startup activation any more).
+
 ## 0.3.0
 
 Devvy Net Perf is now **Devvy Perf**: load, API, gRPC, SOAP and network speed tests. The extension id, commands and settings are unchanged.

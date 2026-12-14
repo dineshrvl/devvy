@@ -1,12 +1,112 @@
-# Devvy Perf: load, API, gRPC, SOAP & network speed tests
+# Dmeter: JMeter-style load testing on k6 (HTTP, gRPC, SOAP, WebSocket)
 
-Performance testing inside VS Code: load and API tests for REST, GraphQL, SOAP, gRPC and WebSocket services run with [k6](https://k6.io), a Perf Hub to keep collections, run them again and watch for regressions, reports for people and for CI, and quick network measurements (speed test, HTTP timing, DNS, TCP, TLS, WebSocket, gRPC, throughput). No telemetry, nothing to sign up for.
+Build load tests the way JMeter users already think (a Test Plan tree of Thread Groups, Samplers, Logic Controllers, Config Elements, Pre/Post-processors, Assertions, Timers and Listeners), open and save `.jmx` files, and run them on [k6](https://k6.io): on this computer, or split over your own machines over SSH. Live Summary and Aggregate reports, View Results Tree, graphs and an HTML report. A headless CLI runs the same plans in CI. Plus the k6 test builder, collections, run history and network speed tools of the earlier versions. No telemetry, nothing to sign up for.
 
-(Formerly *Devvy Net Perf*. The extension id, the `netPerf.*` commands and settings are unchanged.)
+> **Dmeter is not affiliated with, endorsed by or sponsored by the Apache Software Foundation or the Apache JMeter project.** Apache JMeter and JMeter are trademarks of the Apache Software Foundation. Dmeter reads and writes the JMX file format so you can move plans between the two tools; it does not contain or run JMeter code and uses no JMeter logos.
+
+(Formerly *Devvy Perf* and *Devvy Net Perf*. The extension id `Devvy.devvy-net-perf`, the `netPerf.*` commands and settings are unchanged.)
+
+## Test Plans
+
+**Dmeter: Open the Test Plan Editor** (or right-click a `.jmx` file › **Open in Dmeter**) opens the editor:
+
+- **The tree**: add elements by category (only what JMeter allows under the selected element is offered), drag and drop to move (onto an element that can hold it: inside; otherwise: before it; hold Alt to force "before"), enable/disable (checkbox or Space), copy/paste (Ctrl+C / Ctrl+V), duplicate (Ctrl+D), delete, move up/down (Alt+↑/↓). Disabled elements stay in the plan and in the `.jmx`.
+- **Properties**: a form per element, with the same fields as JMeter's. `${var}`, `${__P(name,default)}`, `${__env(NAME)}` and functions (`__Random`, `__RandomString`, `__UUID`, `__time`, `__counter`, `__threadNum`, `__V`, `__eval`, `__intSum`, `__urlencode`, `__base64Encode`, `__chooseRandom`, `__isVarDefined`, `__log`, `__groovy`/`__javaScript` as JavaScript, …) work in every text field.
+- **k6 script**: the script generated from the tree, to read, edit (Start then runs your edit until the plan changes) or open in an editor.
+- **Save** writes the `.jmx` (the plan) and, next to it, the generated `.k6.js` (`plan.k6.js` for `plan.jmx`), so the test also runs with plain `k6 run`.
+- **Secrets**: passwords in HTTP Authorization Managers and `Authorization` / API-key headers found in an imported or edited plan are moved to VS Code's secret storage and replaced by `${__env(NAME)}`. They are handed to k6 in its environment and never written to the `.jmx` or the k6 script.
+
+### Running
+
+**Start** (Ctrl+R), **Shutdown** (let iterations finish, run teardown, write the summary) and **Stop** (end now). While it runs:
+
+- **Summary Report** and **Aggregate Report**: one row per sampler and transaction, updated once a second (samples, average, median, 90/95/99 % lines, min, max, std. dev., error %, throughput, KB/s), pass/fail criteria (k6 thresholds) and an error table.
+- **Graphs**: active threads, throughput, response time (average and 95th percentile), errors.
+- **View Results Tree** (when the plan has that listener): full request and response of sampled requests, assertion results and variables. Recorded in the script itself and bounded (200 samples, bodies cut at 64 KB, 8 MB in all); a sample's full content is only fetched when you click it.
+- **Log**, **Nodes** (per-node status and numbers of a distributed run), and **Save the HTML report…** at the end. Every run also lands in the Hub's run history.
+
+A status bar item shows a running test (elapsed time, threads, throughput, error %); click it to stop. Closing the editor tab does not stop a run: reopen it and it reattaches.
+
+## From JMeter to Dmeter
+
+| JMeter | Dmeter / k6 |
+|---|---|
+| Test Plan, User Defined Variables | Test Plan; variables set at the start of each virtual user |
+| Thread Group (threads, ramp-up, loops, duration, delay) | a k6 scenario: `per-vu-iterations` (fixed loops, ramp-up staggers the starts) or `ramping-vus` (forever / duration) |
+| setUp / tearDown Thread Group | run in k6 `setup()` / `teardown()`; properties set there reach the other groups |
+| Open Model Thread Group | `ramping-arrival-rate` (rate, random_arrivals, pause from its schedule) |
+| Thread (user) | k6 virtual user (VU) |
+| Sampler | a request, timed as the `dmeter_sample` metric tagged with its label |
+| Transaction Controller | `dmeter_sample` with `proto=tx`, timers excluded from its time |
+| Logic Controllers | plain JavaScript control flow in the generated script |
+| Config Elements (Defaults, Header / Cookie Manager, CSV, Counter, Random Variable, Auth Manager) | applied by scope, as in JMeter; CSV files in a k6 `SharedArray` |
+| Pre / Post-processors, extractors | run around each sampler in scope; extracted values in the thread's variables |
+| Assertions | mark the sample failed (and count as k6 checks) |
+| Timers | `sleep()` before each sampler in scope; Constant Throughput Timer paces per node |
+| Listeners | the live views of the run (Summary, Aggregate, Results Tree, Graphs) and the HTML report |
+| `jmeter -n -t plan.jmx -J name=value` | `node dist/cli.js run plan.jmx -J name=value` |
+| Remote engines (`jmeter-server`, `-R`) | load nodes over SSH; the load is split with k6 execution segments |
+| Backend Listener, JDBC, Java/BeanShell/Groovy elements | kept in the plan (disabled) and in the `.jmx`, not run |
+| `${__P(x)}`, `${__property(x)}`, `-J` | properties: Test Plan › Properties, or `-J` on the CLI |
+
+## JMX support
+
+Dmeter reads JMeter 5.x `.jmx` files and writes files that JMeter 5.6 opens (checked by the test suite with JMeter 5.6.3's own loader). Anything it does not run is **kept**: imported as a disabled element, written back verbatim on save, and listed in the **Import report** (with notes for kept Groovy/BeanShell scripts and moved secrets). Properties of supported elements that Dmeter does not edit are written back as they were.
+
+| Category | Run by Dmeter (read, edited, written) |
+|---|---|
+| Thread groups | Thread Group (loops, forever, duration/delay, same user on each iteration, action on error), setUp Thread Group, tearDown Thread Group, Open Model Thread Group |
+| Samplers | HTTP Request (all methods, parameters, raw body, files to upload, redirects, timeouts), GraphQL HTTP Request, SOAP/XML-RPC request, JSR223 Sampler (JavaScript), Debug Sampler, Flow Control Action; gRPC (the jmeter-grpc-request plugin's sampler) and WebSocket request-response (the WebSocket Samplers plugin) |
+| Logic controllers | Simple, Loop, If, While, Transaction, Random, Random Order, Interleave, Throughput, Once Only, Switch, ForEach, Module, Include; Test Fragment |
+| Config elements | HTTP Request Defaults, HTTP Header Manager, HTTP Cookie Manager, CSV Data Set Config (sharing modes, recycle, stop thread on EOF, quoted data), User Defined Variables, Counter, Random Variable, HTTP Authorization Manager (Basic, Digest) |
+| Pre / post-processors | JSR223 PreProcessor and PostProcessor (JavaScript), JSON Extractor, Regular Expression Extractor, XPath (2) Extractor, Boundary Extractor |
+| Assertions | Response Assertion, JSON Assertion, XPath (2) Assertion, Duration Assertion, Size Assertion, JSR223 Assertion (JavaScript) |
+| Timers | Constant, Uniform Random, Gaussian Random, Poisson Random, Constant Throughput |
+| Listeners | View Results Tree, Summary Report, Aggregate Report, Response Time Graph (as the run's live views) |
+| Kept, not run | everything else, e.g. JDBC, JMS, FTP, LDAP, TCP, OS Process, Java and BeanShell samplers, Backend Listener, Groovy/BeanShell JSR223 code (kept for JMeter, not run by k6), third-party plugins other than those above |
+
+## Distributed runs (load nodes over SSH)
+
+Add machines on the **Nodes** tab (or **Dmeter: Manage Load Nodes (SSH)…**): host, port, user, authentication (SSH agent, key file, password), labels, a Max VUs weight, an optional k6 path and an optional jump host (bastion). Passwords and key passphrases go to VS Code's secret storage only. **Test connection** reports latency, OS, CPUs, memory, k6 version and clock offset; **Install k6** puts the pinned k6 into `~/.dmeter/bin` on the node, downloaded by the node or uploaded from here, and the node itself checks the archive's sha256 before unpacking it.
+
+How a distributed run works:
+
+1. **Connect** to every node (directly or through the jump host, SSH forwarding). Host keys are pinned on first use after you compare the fingerprint; a changed key is refused.
+2. **Split** the load with k6 execution segments, weighted by Max VUs (`0:1/4`, `1/4:1`, …): VUs, iterations and arrival rates are divided exactly, CSV lines interleave instead of repeating.
+3. **Upload** (SFTP) the script, the data files and a small launcher to `~/.dmeter/runs/<run id>` (mode 700).
+4. Optional **reverse tunnels** let nodes reach a target only this computer can see (`nodePort:host:port`).
+5. **Start** k6 paused on every node (secrets go through the launcher's standard input, never a command line or a file), wait until every node is ready, then resume them all at once (k6 REST API over the SSH connection): a synchronized start.
+6. **Stream** each node's results back as NDJSON over the same connection; they are aggregated live, per node and merged (clock offsets corrected), and kept as `raw-<node>.ndjson.gz`.
+7. **Stop / Shutdown** fan out to every node. A node that fails mid-run (lost connection, k6 crash) is marked failed and the others go on; the results include what they measured.
+8. **Clean up**: k6 is stopped by the run's pid file (checked against the run id), the run folder is removed, connections closed.
+
+Security: every value sent to a node's shell is validated and single-quoted (run ids, file names, segments, variable names, paths); secrets never appear in a command line or on disk; the webview has no network access (all SSH runs in the extension host); public target hosts need the same one-time confirmation as local runs.
+
+## Headless CLI (CI, unattended runs)
+
+The extension ships `dist/cli.js`, built from the same core:
+
+```sh
+node dist/cli.js run plan.jmx --out results/ -J users=50          # on this computer
+node dist/cli.js run plan.jmx --nodes nodes.json --labels eu --yes  # on SSH nodes
+node dist/cli.js convert plan.jmx -o plan.k6.js                     # the k6 script
+node dist/cli.js nodes test --nodes nodes.json                      # latency, system, k6
+node dist/cli.js nodes install-k6 --nodes nodes.json --upload
+```
+
+`nodes.json` is a list of nodes (`{"name","host","port","user","auth","keyPath","labels","maxVUs","jump"}`); passwords come from environment variables (`DMETER_NODE_<ID>_PASSWORD`, `_PASSPHRASE`), the plan's `${__env(NAME)}` values from the environment. Host keys are pinned in `~/.dmeter/known_hosts.json` (`--accept-new-host-keys` to pin unknown ones; changed keys are always refused). Results: `report.html`, `summary.json`, `samples.json`, the raw NDJSON (gzipped). Exit code 0 passed, 1 pass/fail criteria not met, 2 error or stopped. Ctrl+C once shuts down gracefully, twice stops.
+
+## Footprint, stopping and recovery
+
+- **Idle cost: none.** Dmeter activates only when you use one of its commands, views or panels (never at startup); no timer, file watcher or SSH connection runs until you use a feature; SSH, the JMX reader and k6 generation load from their own file on first use. A hidden editor tab is not kept in memory.
+- **Bounded memory.** k6 always runs as a separate process. Its results stream through a fixed-memory aggregator (counters and a histogram per sampler, a time series of at most 3600 buckets that coarsens for long runs), so memory does not grow with the number of requests; 5 million samples add about 8 MB. Raw results go to disk up to `dmeter.run.rawMaxMB`. The page gets at most one aggregated update per second, nothing while hidden. A memory watchdog drops the results tree if the editor's memory still grows.
+- **Stop** sends SIGINT (k6 finishes and writes its summary), then SIGTERM, then SIGKILL to k6's whole process group (Windows: `taskkill /T /F`). One run per plan at a time unless you ask for another.
+- **Closing the editor** (window close, reload, update, disable) stops every run within VS Code's deactivate budget: local k6 processes, remote k6 by run id, SSH connections and tunnels, temporary files.
+- **Crashes**: a run lock is written at start. If the editor dies mid-run, local k6 ends by itself (it loses its output pipe) and remote k6 stops when the SSH connection drops; at the next start Dmeter finds the run, offers to stop any k6 still running (checking that the process is k6 and belongs to that run), tells nodes to stop it on the next connect, and keeps the partial results as an **Interrupted** run with its report. k6 exit codes are shown in plain words (99 thresholds failed, 107 script error, 108 aborted by the script, …) with the end of k6's log.
 
 ## Load and API tests (k6)
 
-**Devvy Perf: New Load Test…** opens the test builder. It writes a plain k6 script you can read, edit, copy, open in an editor, save, and run anywhere with `k6 run`.
+**Dmeter: New Load Test…** opens the test builder. It writes a plain k6 script you can read, edit, copy, open in an editor, save, and run anywhere with `k6 run`.
 
 - **REST**: method, URL, query, headers, JSON / form / raw body, bearer, basic or API-key auth.
 - **GraphQL**: query, variables, operation name, a "no errors" check.
@@ -18,21 +118,21 @@ Performance testing inside VS Code: load and API tests for REST, GraphQL, SOAP, 
 - **Variables and secrets**: `{{NAME}}` in any field. Defaults are written in the script; secrets (tokens, passwords, API keys) are kept in VS Code's secret storage and handed to k6 in its environment, never written into the script.
 - **Import** a test from a curl command, an OpenAPI 3 document (JSON or YAML: pick operations, `BASE_URL` and path parameters become variables, security schemes become auth), a Postman v2.1 collection, a HAR file (static files and cookies dropped, pauses become think time), or a k6 script.
 
-**Run** a test from the builder, the side bar, the Perf Hub, **Devvy Perf: Run k6 Script** on any k6 file (also a CodeLens "Run with Devvy Perf" on files that import k6), or **Load Test this URL…** from the editor's context menu. While it runs you see virtual users, requests per second, latency (p50, p90, p95, p99, max), errors, checks and data over time, the HTTP timing phases, gRPC and WebSocket metrics, each request's numbers and status codes, and thresholds as they stand. Stop ends k6 gracefully (it still writes its summary), then for good after a grace period.
+**Run** a test from the builder, the side bar, the Hub, **Dmeter: Run k6 Script** on any k6 file (also a CodeLens "Run with Dmeter" on files that import k6), or **Load Test this URL…** from the editor's context menu. While it runs you see virtual users, requests per second, latency (p50, p90, p95, p99, max), errors, checks and data over time, the HTTP timing phases, gRPC and WebSocket metrics, each request's numbers and status codes, and thresholds as they stand. Stop ends k6 gracefully (it still writes its summary), then for good after a grace period.
 
 ### k6
 
-k6 is found in this order: the **Devvy Perf › k6: Path** setting, `k6` on the PATH, the copy downloaded by the extension. **Devvy Perf: Download k6** fetches k6 v2.4.0 from the k6 GitHub release page for your system (Linux x64/arm64, macOS x64/arm64, Windows x64), checks the archive against the sha256 written into the extension, and unpacks it into the extension's storage folder. It is not bundled in the extension. k6 is run without a shell, with an argument list, with its usage report turned off (`--no-usage-report`), and with only the environment it needs (paths, temp folders, locale, proxy and certificate settings, `K6_*` variables, and the test's secrets).
+k6 is found in this order: the **Dmeter › k6: Path** setting, `k6` on the PATH, the copy downloaded by the extension. **Dmeter: Download k6** fetches k6 v2.4.0 from the k6 GitHub release page for your system (Linux x64/arm64, macOS x64/arm64, Windows x64), checks the archive against the sha256 written into the extension, and unpacks it into the extension's storage folder. It is not bundled in the extension. k6 is run without a shell, with an argument list, with its usage report turned off (`--no-usage-report`), and with only the environment it needs (paths, temp folders, locale, proxy and certificate settings, `K6_*` variables, and the test's secrets).
 
 ### Safety
 
-Load testing a server you do not own can be an attack. Before a run bigger than a smoke test (more than 2 virtual users, 5 requests per second or 60 seconds) against a host that is not this computer or a private network, you are asked, once per host, to confirm you own it or may test it. Generated scripts cap virtual users and rates at **Devvy Perf › k6: Max VUs** (1000).
+Load testing a server you do not own can be an attack. Before a run bigger than a smoke test (more than 2 virtual users, 5 requests per second or 60 seconds) against a host that is not this computer or a private network, you are asked, once per host, to confirm you own it or may test it. Generated scripts cap virtual users and rates at **Dmeter › k6: Max VUs** (1000).
 
-## Perf Hub
+## Hub (k6 test builder, collections, runs)
 
-**Devvy Perf: Open Perf Hub** (also in the side bar's title) is one place for your performance tests.
+**Dmeter: Open Hub** (also in the side bar's title) is one place for your performance tests.
 
-- **Collections**: tests in folders, each with named **scenarios** (a load profile, thresholds and variables: e.g. Smoke, Average, Stress) and **environments** (dev, staging, production: variables, and secrets in secret storage). Stored as files you can commit: `.devvy/perf/collections/*.json` and the tests' `.k6.js` scripts (or in VS Code's storage when **Devvy Perf › Perf: Storage** is `global`). Export or import a collection as one file.
+- **Collections**: tests in folders, each with named **scenarios** (a load profile, thresholds and variables: e.g. Smoke, Average, Stress) and **environments** (dev, staging, production: variables, and secrets in secret storage). Stored as files you can commit: `.devvy/perf/collections/*.json` and the tests' `.k6.js` scripts (or in VS Code's storage when **Dmeter › Perf: Storage** is `global`). Export or import a collection as one file.
 - **Runs**: run a test, a folder or a whole collection with a scenario and an environment, one after another or several at once (**Runs: Concurrency**). A queue with live status (queued, running, passed, failed, stopped); cancel, stop, run again with the same or another scenario, run again only what failed. Tags and notes on runs. History is kept compact (a summary and a downsampled time series, not the raw metrics), with retention by count and age (**Runs: Keep**, **Runs: Keep Days**); baselines are always kept.
 - **Dashboard**: every test's latest status, sparklines of p95, error rate and throughput, threshold history, and **regressions**: p95 up more than 20 %, error rate up more than 1 point, or throughput down more than 20 % against the test's baseline (or the median of its recent runs); set or clear a baseline per test and scenario. Optional scheduled re-runs of a collection while VS Code is open (off by default, **Schedule: Enabled**), with a notification on a regression.
 - **Reports**: for a run, a collection run, or a comparison of two runs (or a run against its baseline): self-contained HTML (summary, thresholds, percentiles, requests, timing phases, charts as inline SVG, errors grouped, environment and k6 version, comparison with the baseline; no scripts, opens offline), Markdown (for a pull request), JSON, CSV and JUnit XML.
@@ -40,7 +140,7 @@ Load testing a server you do not own can be an attack. Before a run bigger than 
 
 ## Network measurements
 
-**Devvy Perf: Network Measurement…** opens the network panel:
+**Dmeter: Network Measurement…** opens the network panel:
 
 - **DNS**: lookup time with the system resolver, the system's DNS servers queried directly, a DNS server you name, or DNS-over-HTTPS resolvers (a few public ones by default, or your own in **Dns: Doh Resolvers**); repeated, with min, median, p95, p99, jitter and failures, the DoH connection setup shown apart.
 - **TCP connect**: connect latency to host:port, repeated, with jitter and loss.
@@ -51,7 +151,7 @@ Load testing a server you do not own can be an attack. Before a run bigger than 
 
 ### Internet speed test
 
-**Devvy Perf: Run Speed Test** (or click the status bar item) measures, from this computer:
+**Dmeter: Run Speed Test** (or click the status bar item) measures, from this computer:
 
 - **Download and upload** speed, with several parallel streams that start one after another. The first part of each transfer (at least 1 s) is discarded as warm-up, and the speed is the 90th percentile of one-second windows, the way common speed tests report it.
 - **Latency at idle** and **jitter** (the mean difference between consecutive small requests).
@@ -62,11 +162,11 @@ A live gauge and a graph of speed over time, a result card to copy as text or sa
 
 **Test server.** By default, Cloudflare's public speed test endpoints (`speed.cloudflare.com/__down` and `/__up`). Data goes directly between this computer and that server; it uses your VS Code proxy settings like any extension. A test moves a lot of data (hundreds of MB on a fast line).
 
-To test against your own machine (a LAN, a VPN, a server in another region), set **Devvy Perf › Speed: Server** to *custom* and give a download URL that sends N bytes for a GET (`{bytes}` is replaced by the size) and an upload URL that accepts a POST. A server in a few lines of Node.js with no packages is in the Devvy app (Speed Test, "Run your own test server"), and in `studio/src/tools/network/_speed.ts` (`SELF_HOST_NODE`) in the repository.
+To test against your own machine (a LAN, a VPN, a server in another region), set **Dmeter › Speed: Server** to *custom* and give a download URL that sends N bytes for a GET (`{bytes}` is replaced by the size) and an upload URL that accepts a POST. A server in a few lines of Node.js with no packages is in the Devvy app (Speed Test, "Run your own test server"), and in `studio/src/tools/network/_speed.ts` (`SELF_HOST_NODE`) in the repository.
 
 ### HTTP timing
 
-**Devvy Perf: Time a URL…** and **Devvy Perf: Time the URL under the Cursor** (also in the editor's context menu) time a URL many times, a new connection each run, and show:
+**Dmeter: Time a URL…** and **Dmeter: Time the URL under the Cursor** (also in the editor's context menu) time a URL many times, a new connection each run, and show:
 
 - curl's own measurements: `time_namelookup`, `time_connect`, `time_appconnect`, `time_pretransfer`, `time_starttransfer`, `time_redirect`, `time_total`, `size_download`, `speed_download`, `http_version`, `remote_ip`, `num_connects`, `num_redirects` and more;
 - per phase (DNS lookup, TCP connect, TLS handshake, request, waiting for the first byte, content transfer): min, average, median, 95th percentile, max, standard deviation and **jitter** (mean absolute difference between consecutive runs);
@@ -74,15 +174,19 @@ To test against your own machine (a LAN, a VPN, a server in another region), set
 
 Put several URLs on separate lines to compare them; they take turns, so each sees the same conditions.
 
-**What does the timing.** With **Devvy Perf › Http Timing: Engine** on *auto*, the system `curl` is used when it is installed (exact curl numbers; started without a shell, with `-q` so a `.curlrc` cannot change the measurement, http and https only), otherwise Node's own HTTP client, timed phase by phase (HTTP/1.1). curl follows your `http_proxy`/`https_proxy` environment as it does in a terminal.
+**What does the timing.** With **Dmeter › Http Timing: Engine** on *auto*, the system `curl` is used when it is installed (exact curl numbers; started without a shell, with `-q` so a `.curlrc` cannot change the measurement, http and https only), otherwise Node's own HTTP client, timed phase by phase (HTTP/1.1). curl follows your `http_proxy`/`https_proxy` environment as it does in a terminal.
 
 ## Commands
 
-All under **Devvy Perf** in the Command Palette.
+All under **Dmeter** in the Command Palette.
 
 | Command | |
 |---|---|
-| Open Perf Hub | Collections, runs, dashboard, reports, CI |
+| Open the Test Plan Editor | The JMeter-style tree editor and run view |
+| Open in Dmeter / Run this JMeter Test Plan | On a `.jmx` file (Explorer context menu, editor title) |
+| Stop the Running Test Plan | Shutdown or stop (also the status bar item) |
+| Manage Load Nodes (SSH)… | The Nodes tab |
+| Open the Hub (k6 tests, runs, reports) | Collections, runs, dashboard, reports, CI |
 | New Load Test… | The test builder (REST, GraphQL, SOAP, gRPC, WebSocket, scenario) |
 | Import a Test (curl, OpenAPI, Postman, HAR, k6)… | Make a test from what you have |
 | Run k6 Script | Run the k6 script in the editor |
@@ -97,6 +201,14 @@ All under **Devvy Perf** in the Command Palette.
 | Open Network Tools | The network panel |
 
 ## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `dmeter.run.rawMaxMB` | 1024 | Raw k6 results written to disk per run at most (MB); the live statistics go on beyond it |
+| `dmeter.run.resultsTreeMax` | 200 | View Results Tree samples kept per run (bodies cut at 64 KB, 8 MB in all) |
+| `dmeter.run.heapWatchdogMB` | 512 | Editor memory growth during a run that makes Dmeter stop recording the results tree |
+
+The settings of the k6 test builder, the Hub and the network tools keep their `netPerf.*` ids:
 
 | Setting | Default | |
 |---|---|---|

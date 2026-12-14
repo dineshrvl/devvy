@@ -22,7 +22,7 @@ export interface CiExport { files: Record<string, string>; github: string; gitla
 /** The files for running `scenario` of every test in `c` (or the listed tests) in CI, relative to `outRel` (from the repository root). */
 export function ciExport(c: Collection, scenario: string, environment: string | undefined, readScript: (file: string) => string, outDir: string, perfRoot: string, outRel: string, testIds?: string[]): CiExport {
   const files: Record<string, string> = {};
-  const lines = ['#!/usr/bin/env bash', `# Runs the "${c.name}" collection with the "${scenario}" scenario. Made by Devvy Perf.`, '# Results go to results/: import that folder in the Perf Hub (Import run results).', 'set -uo pipefail', 'cd "$(dirname "$0")"', 'mkdir -p results', 'K6=${K6:-k6}', 'status=0', `printf '{"collection":"%s","scenario":"%s","environment":"%s","commit":"%s","at":"%s"}\\n' ${JSON.stringify(c.id)} ${JSON.stringify(scenario)} ${JSON.stringify(environment ?? '')} "\${GITHUB_SHA:-\${CI_COMMIT_SHA:-}}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > results/meta.json`];
+  const lines = ['#!/usr/bin/env bash', `# Runs the "${c.name}" collection with the "${scenario}" scenario. Made by Dmeter.`, '# Results go to results/: import that folder in the Perf Hub (Import run results).', 'set -uo pipefail', 'cd "$(dirname "$0")"', 'mkdir -p results', 'K6=${K6:-k6}', 'status=0', `printf '{"collection":"%s","scenario":"%s","environment":"%s","commit":"%s","at":"%s"}\\n' ${JSON.stringify(c.id)} ${JSON.stringify(scenario)} ${JSON.stringify(environment ?? '')} "\${GITHUB_SHA:-\${CI_COMMIT_SHA:-}}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > results/meta.json`];
   for (const t of c.tests) {
     if (testIds && !testIds.includes(t.id)) continue;
     const sc = t.scenarios.find((s) => s.name === scenario);
@@ -53,7 +53,7 @@ export function k6InstallSteps(indent: string): string {
 }
 
 export function githubWorkflow(outRel: string, secrets: string[]): string {
-  return `# .github/workflows/perf.yml — made by Devvy Perf
+  return `# .github/workflows/perf.yml — made by Dmeter
 name: Performance tests
 on:
   workflow_dispatch:
@@ -69,7 +69,7 @@ jobs:
 ${k6InstallSteps('          ')}
       - name: Run
         run: bash ${outRel}/run-perf.sh
-${secrets.length ? `        env:\n${secrets.map((s) => `          ${s}: \${{ secrets.${s} }}`).join('\n')}\n` : ''}      - name: Keep the results (import them in the Perf Hub)
+${secrets.length ? `        env:\n${secrets.map((s) => `          ${s}: \${{ secrets.${s} }}`).join('\n')}\n` : ''}      - name: Keep the results (import them in the Dmeter Hub)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -79,7 +79,7 @@ ${secrets.length ? `        env:\n${secrets.map((s) => `          ${s}: \${{ sec
 }
 
 export function gitlabJob(outRel: string, secrets: string[]): string {
-  return `# .gitlab-ci.yml job — made by Devvy Perf${secrets.length ? `\n# Set these CI/CD variables (masked): ${secrets.join(', ')}` : ''}
+  return `# .gitlab-ci.yml job — made by Dmeter${secrets.length ? `\n# Set these CI/CD variables (masked): ${secrets.join(', ')}` : ''}
 perf:
   image:
     name: grafana/k6:${K6_VERSION}

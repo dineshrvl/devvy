@@ -21,7 +21,7 @@ vi.mock('vscode', () => {
         onDidReceiveMessage: (fn: (m: unknown) => void) => { panel.receive = fn; },
         postMessage: async (m: unknown) => { posted.push(m); return true; },
       },
-      onDidDispose: () => undefined, reveal: () => undefined, iconPath: undefined,
+      onDidDispose: () => ({ dispose() {} }), onDidChangeViewState: () => ({ dispose() {} }), reveal: () => undefined, iconPath: undefined, visible: true,
     };
     panels.push(panel);
     return panel;
@@ -31,11 +31,11 @@ vi.mock('vscode', () => {
   class EventEmitter { private l: ((x: unknown) => void)[] = []; event = (f: (x: unknown) => void) => { this.l.push(f); return { dispose() {} }; }; fire(x?: unknown) { for (const f of this.l) f(x); } }
   return {
     commands: { registerCommand: (id: string, fn: (...a: unknown[]) => unknown) => { registered.set(id, fn); return { dispose() {} }; }, executeCommand: vi.fn() },
-    window: { createStatusBarItem: () => status, createWebviewPanel: mkPanel, showInformationMessage: vi.fn(async () => undefined), showWarningMessage: vi.fn(async () => undefined), activeTextEditor: undefined, registerTreeDataProvider: (id: string, p: unknown) => { trees.set(id, p); return { dispose() {} }; }, setStatusBarMessage: vi.fn() },
+    window: { createStatusBarItem: () => status, createOutputChannel: () => ({ appendLine: vi.fn(), dispose() {} }), registerWebviewPanelSerializer: () => ({ dispose() {} }), createWebviewPanel: mkPanel, showInformationMessage: vi.fn(async () => undefined), showWarningMessage: vi.fn(async () => undefined), activeTextEditor: undefined, registerTreeDataProvider: (id: string, p: unknown) => { trees.set(id, p); return { dispose() {} }; }, setStatusBarMessage: vi.fn() },
     languages: { registerCodeLensProvider: (_s: unknown, p: unknown) => { lenses.push(p); return { dispose() {} }; } },
     workspace: { getConfiguration: () => ({ get: () => undefined, update: async () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }), workspaceFolders: undefined },
     Uri, EventEmitter,
-    StatusBarAlignment: { Right: 2 }, TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 }, ProgressLocation: { Notification: 15 }, ConfigurationTarget: { Global: 1 },
+    StatusBarAlignment: { Left: 1, Right: 2 }, TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 }, ProgressLocation: { Notification: 15 }, ConfigurationTarget: { Global: 1 },
     TreeItem: class { constructor(public label: string, public collapsibleState: number) {} }, ThemeIcon: class { constructor(public id: string) {} },
     CodeLens: class { constructor(public range: unknown, public command: unknown) {} }, Range: class { constructor(...a: number[]) { void a; } },
     ViewColumn: { Active: -1, Beside: -2 },
@@ -61,7 +61,13 @@ describe('activation', () => {
     // The extension id stays the same, so installs keep updating; the old commands still exist.
     expect(`${pkg.publisher}.${pkg.name}`).toBe('Devvy.devvy-net-perf');
     for (const c of ['netPerf.runSpeed', 'netPerf.timeUrl', 'netPerf.timeUrlAtCursor', 'netPerf.open']) expect(contributed).toContain(c);
-    for (const c of pkg.contributes.commands) expect(c.category).toBe('Devvy Perf');
+    for (const c of pkg.contributes.commands) expect(c.category).toBe('Dmeter');
+    for (const c of ['dmeter.openPlan', 'dmeter.openJmx', 'dmeter.runJmx', 'dmeter.stopRun', 'dmeter.nodes']) expect(contributed).toContain(c);
+    // Zero idle cost: never activated at startup.
+    expect(pkg.activationEvents).not.toContain('*');
+    expect(pkg.activationEvents).not.toContain('onStartupFinished');
+    expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
+    expect(pkg.displayName).toMatch(/^Dmeter: JMeter-style load testing on k6/);
     expect(status.show).toHaveBeenCalled();
     expect(status.text).toBe('$(dashboard) Speed test');
     expect(status.command).toBe('netPerf.runSpeed');
@@ -105,9 +111,11 @@ describe('activation', () => {
     const tree = trees.get('netPerf.home');
     const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
     expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
-    expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Devvy Perf');
+    expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
     const roots = tree.getChildren();
-    expect(roots.map((r: any) => r.label)).toEqual(['Load & API tests', 'Network speed', 'k6']);
+    expect(roots.map((r: any) => r.label)).toEqual(['Test Plans (JMeter-style)', 'Load & API tests', 'Network speed', 'k6']);
+    expect(tree.getChildren(roots[0]).map((n: any) => n.command?.command)).toEqual(['dmeter.openPlan', 'dmeter.nodes']);
+    roots.shift();
     const load = tree.getChildren(roots[0]);
     expect(load.map((n: any) => n.command?.command).filter(Boolean)).toContain('netPerf.openHub');
     expect(load.map((n: any) => n.label)).toEqual(expect.arrayContaining(['New REST / HTTP test', 'New SOAP test', 'New gRPC test', 'Saved tests', 'Recent runs']));
@@ -118,5 +126,32 @@ describe('activation', () => {
     const lens = lenses[0];
     expect(lens.provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" })).toHaveLength(2);
     expect(lens.provideCodeLenses({ getText: () => "import x from 'react';" })).toHaveLength(0);
+  });
+
+  it('opens the Test Plan editor: no network for the page, typed messages, ticks reattach, deactivate is quick', async () => {
+    posted.length = 0;
+    await registered.get('dmeter.openPlan')!();
+    const html = htmls[htmls.length - 1];
+    expect(html).toContain("default-src 'none'");
+    expect(html).not.toMatch(/connect-src/);
+    expect(html).toMatch(/<script nonce="[^"]+" src="vscode-resource:dist\/plan.js"><\/script>/);
+    const vscode = await import('vscode') as any;
+    const page = vscode.__panels[vscode.__panels.length - 1];
+    await page.receive({ type: 'ready' });
+    const init: any = posted.find((m: any) => m.type === 'init');
+    expect(init.doc.plan.type).toBe('TestPlan');
+    expect(init.nodes).toEqual([]);
+    posted.length = 0;
+    await page.receive({ type: 'plan:script', plan: init.doc.plan, seq: 3 });
+    expect(posted.find((m: any) => m.type === 'script')).toMatchObject({ seq: 3 });
+    // No node secrets in global state: a node saved from the page holds none.
+    await page.receive({ type: 'nodes:save', node: { id: '', name: 'n', host: 'node1.example.com', port: 22, user: 'k6', auth: 'password', labels: [] } });
+    const nodes: any = posted.find((m: any) => m.type === 'nodes');
+    expect(nodes.nodes[0]).toMatchObject({ name: 'n', hasPassword: false });
+    expect(JSON.stringify([...state.entries()])).not.toMatch(/password"\s*:\s*"/);
+    const { deactivate } = await import('../src/extension');
+    const t0 = Date.now();
+    await deactivate();
+    expect(Date.now() - t0).toBeLessThan(500);
   });
 });
