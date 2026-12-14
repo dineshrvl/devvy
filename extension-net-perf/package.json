@@ -1,8 +1,8 @@
 {
   "name": "devvy-net-perf",
-  "displayName": "Devvy Perf: load, API, gRPC, SOAP & network speed tests",
-  "description": "Load and API performance tests with k6 (REST, GraphQL, SOAP, gRPC, WebSocket, multi-step scenarios) built visually, run with a live dashboard, kept in collections with scenarios, history, baselines, regressions and HTML/Markdown/JUnit reports; plus network speed: internet speed test, HTTP timing (DNS, TLS, TTFB), DNS, TCP, TLS, WebSocket, gRPC and throughput. No telemetry.",
-  "version": "0.3.0",
+  "displayName": "Dmeter: JMeter-style load testing on k6 (HTTP, gRPC, SOAP, WebSocket)",
+  "description": "JMeter-style Test Plans (Thread Groups, Samplers, Controllers, Config, Pre/Post-processors, Assertions, Timers, Listeners) that run on k6: open and save .jmx files, live Summary and Aggregate reports, View Results Tree, graphs and HTML reports, distributed runs over SSH; plus the k6 test builder, collections, history and network speed tools. Headless CLI for CI. Not affiliated with Apache JMeter. No telemetry.",
+  "version": "0.4.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -25,11 +25,15 @@
     "Other"
   ],
   "keywords": [
-    "k6",
+    "jmeter",
+    "jmx",
+    "test plan",
     "load test",
     "load testing",
-    "performance",
+    "k6",
     "performance testing",
+    "distributed load test",
+    "ssh",
     "stress test",
     "api test",
     "grpc",
@@ -38,19 +42,15 @@
     "graphql",
     "websocket",
     "latency",
-    "ttfb",
     "speed test",
     "http timing",
-    "dns",
-    "tls",
-    "throughput",
-    "benchmark"
+    "throughput"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onStartupFinished",
     "onWebviewPanel:netPerf.hub",
-    "onWebviewPanel:netPerf"
+    "onWebviewPanel:netPerf",
+    "onWebviewPanel:dmeter.plan"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -61,98 +61,128 @@
   "contributes": {
     "commands": [
       {
+        "command": "dmeter.openPlan",
+        "title": "Open the Test Plan Editor",
+        "category": "Dmeter",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "dmeter.openJmx",
+        "title": "Open in Dmeter",
+        "category": "Dmeter",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "dmeter.runJmx",
+        "title": "Run this JMeter Test Plan",
+        "category": "Dmeter",
+        "icon": "$(play)"
+      },
+      {
+        "command": "dmeter.stopRun",
+        "title": "Stop the Running Test Plan",
+        "category": "Dmeter",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "dmeter.nodes",
+        "title": "Manage Load Nodes (SSH)…",
+        "category": "Dmeter",
+        "icon": "$(server-environment)"
+      },
+      {
         "command": "netPerf.openHub",
-        "title": "Open Perf Hub",
-        "category": "Devvy Perf",
+        "title": "Open the Hub (k6 tests, runs, reports)",
+        "category": "Dmeter",
         "icon": "$(pulse)"
       },
       {
         "command": "netPerf.newTest",
         "title": "New Load Test…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(add)"
       },
       {
         "command": "netPerf.importTest",
         "title": "Import a Test (curl, OpenAPI, Postman, HAR, k6)…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(cloud-download)"
       },
       {
         "command": "netPerf.runScript",
         "title": "Run k6 Script",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(play)"
       },
       {
         "command": "netPerf.openInBuilder",
         "title": "Open k6 Script in the Test Builder",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(edit)"
       },
       {
         "command": "netPerf.openTest",
         "title": "Open Saved Test",
-        "category": "Devvy Perf"
+        "category": "Dmeter"
       },
       {
         "command": "netPerf.runTreeTest",
         "title": "Run",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(play)"
       },
       {
         "command": "netPerf.runCollection",
         "title": "Run a Collection…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(run-all)"
       },
       {
         "command": "netPerf.importRunResults",
         "title": "Import Run Results (CI)…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(cloud-download)"
       },
       {
         "command": "netPerf.loadTestUrl",
         "title": "Load Test this URL…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(rocket)"
       },
       {
         "command": "netPerf.downloadK6",
         "title": "Download k6",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(cloud-download)"
       },
       {
         "command": "netPerf.openTool",
         "title": "Network Measurement (DNS, TCP, TLS, WebSocket, gRPC, Throughput)…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(pulse)"
       },
       {
         "command": "netPerf.runSpeed",
         "title": "Run Speed Test",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(dashboard)"
       },
       {
         "command": "netPerf.timeUrl",
         "title": "Time a URL…",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(watch)"
       },
       {
         "command": "netPerf.timeUrlAtCursor",
         "title": "Time the URL under the Cursor",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(watch)"
       },
       {
         "command": "netPerf.open",
         "title": "Open Network Tools",
-        "category": "Devvy Perf",
+        "category": "Dmeter",
         "icon": "$(pulse)"
       }
     ],
@@ -165,6 +195,14 @@
         {
           "command": "netPerf.runTreeTest",
           "when": "false"
+        },
+        {
+          "command": "dmeter.openJmx",
+          "when": "resourceExtname == .jmx"
+        },
+        {
+          "command": "dmeter.runJmx",
+          "when": "resourceExtname == .jmx"
         }
       ],
       "editor/context": [
@@ -186,6 +224,16 @@
       ],
       "explorer/context": [
         {
+          "command": "dmeter.openJmx",
+          "group": "dmeter@1",
+          "when": "resourceExtname == .jmx"
+        },
+        {
+          "command": "dmeter.runJmx",
+          "group": "dmeter@2",
+          "when": "resourceExtname == .jmx"
+        },
+        {
           "command": "netPerf.runScript",
           "group": "netperf@1",
           "when": "resourceExtname == .js"
@@ -197,6 +245,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "dmeter.openPlan",
+          "when": "view == netPerf.home",
+          "group": "navigation@0"
+        },
         {
           "command": "netPerf.openHub",
           "when": "view == netPerf.home",
@@ -234,10 +287,17 @@
           "when": "view == netPerf.home && (viewItem == netPerf.test || viewItem == netPerf.collection)",
           "group": "inline"
         }
+      ],
+      "editor/title": [
+        {
+          "command": "dmeter.openJmx",
+          "group": "navigation",
+          "when": "resourceExtname == .jmx"
+        }
       ]
     },
     "configuration": {
-      "title": "Devvy Perf",
+      "title": "Dmeter",
       "properties": {
         "netPerf.speed.server": {
           "type": "string",
@@ -399,6 +459,25 @@
           },
           "default": [],
           "markdownDescription": "DNS-over-HTTPS resolvers the DNS timing tab offers (URLs). Empty: a few well-known public resolvers."
+        },
+        "dmeter.run.rawMaxMB": {
+          "type": "number",
+          "default": 1024,
+          "minimum": 0,
+          "markdownDescription": "Raw k6 results (NDJSON) written to disk per run at most, in MB. Beyond it only the live aggregates go on (they use fixed memory whatever the run length)."
+        },
+        "dmeter.run.resultsTreeMax": {
+          "type": "number",
+          "default": 200,
+          "minimum": 0,
+          "maximum": 5000,
+          "markdownDescription": "View Results Tree: samples kept per run (bodies are cut at 64 KB each, 8 MB in all)."
+        },
+        "dmeter.run.heapWatchdogMB": {
+          "type": "number",
+          "default": 512,
+          "minimum": 64,
+          "markdownDescription": "If the editor's memory grows by more than this during a run, Dmeter stops recording the View Results Tree and says so."
         }
       }
     },
@@ -406,7 +485,7 @@
       "activitybar": [
         {
           "id": "netPerf",
-          "title": "Devvy Perf",
+          "title": "Dmeter",
           "icon": "media/activity.svg"
         }
       ]
@@ -436,6 +515,7 @@
     "@grpc/reflection": "^1.0.4",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.11.0",
+    "@types/ssh2": "^1.15.6",
     "@types/vscode": "~1.90.0",
     "@types/ws": "^8.18.2",
     "@vscode/vsce": "^3.2.1",
@@ -446,6 +526,7 @@
     "ws": "^8.23.2"
   },
   "dependencies": {
-    "js-yaml": "^4.3.3"
+    "js-yaml": "^4.3.3",
+    "ssh2": "^1.17.0"
   }
 }

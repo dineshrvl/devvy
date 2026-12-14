@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { ReflectionService } from '@grpc/reflection';
-import { grpcFrame, grpcUnframe, loadProtoFiles, parseProto, reflectMethods, sampleMessage } from '../src/k6/proto';
+import { grpcFrame, grpcUnframe, loadProtoFiles, parseProto, reflectMethods, sampleMessage } from '../src/core/k6/proto';
 
 const FIX = join(__dirname, 'fixtures');
 

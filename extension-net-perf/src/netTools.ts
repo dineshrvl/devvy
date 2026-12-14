@@ -5,9 +5,9 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { generateScript } from './k6/generate';
-import { newSpec, type GrpcStep } from './k6/model';
-import { startRun } from './k6/runner';
+import { generateScript } from './core/k6/generate';
+import { newSpec, type GrpcStep } from './core/k6/model';
+import { startRun } from './core/k6/runner';
 import type { NetTool } from './protocol';
 import { measureDns } from './measure/dns';
 import { measureTcp, measureTls, measureThroughput, measureWs } from './measure/sockets';
@@ -76,7 +76,7 @@ export async function runNetTool(tool: NetTool, p: Record<string, unknown>, env:
 /** A unary gRPC call timed by k6: by server reflection, the standard health check, or .proto files. */
 async function grpcQuick(p: Record<string, unknown>, env: ToolEnv, signal: AbortSignal, progress: (d: number, t: number, text?: string) => void) {
   const k6 = await env.k6?.();
-  if (!k6) throw new Error('The gRPC check runs a call with k6, which was not found. Use "Download k6" in the Perf Hub or the side bar (or set netPerf.k6.path), then try again. Without k6 it is skipped.');
+  if (!k6) throw new Error('The gRPC check runs a call with k6, which was not found. Use "Download k6" in the Dmeter Hub or the side bar (or set netPerf.k6.path), then try again. Without k6 it is skipped.');
   const mode = str(p.mode) || 'health';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devvy-grpc-'));
   try {

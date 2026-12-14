@@ -17,7 +17,7 @@ export function speedServer(): SpeedServer {
   const c = cfg();
   if (c.get<string>('speed.server') !== 'custom') return CLOUDFLARE;
   const down = String(c.get('speed.downloadUrl') ?? '').trim(), up = String(c.get('speed.uploadUrl') ?? '').trim();
-  if (!down || !up) throw new Error('Set Devvy Perf › Speed: Download Url and Upload Url for your own server, or choose the Cloudflare server.');
+  if (!down || !up) throw new Error('Set Dmeter › Speed: Download Url and Upload Url for your own server, or choose the Cloudflare server.');
   let label = down;
   try { label = new URL(down.replace('{bytes}', '0')).host; } catch { /* checked when the test starts */ }
   return { label, down, up };
@@ -39,7 +39,7 @@ export class NetPerfPanel {
       NetPerfPanel.current.send({ type: 'show', view, ...opts });
       return NetPerfPanel.current;
     }
-    const panel = vscode.window.createWebviewPanel('netPerf', 'Devvy Perf: Network', vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel('netPerf', 'Dmeter: Network', vscode.ViewColumn.Active, {
       enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, 'dist')],
     });
     panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, 'media', 'icon.png');
@@ -140,7 +140,7 @@ export class NetPerfPanel {
       const o: TimingOptions = { follow: c.get('httpTiming.followRedirects') !== false, timeoutSeconds: Math.max(1, Math.min(300, Number(c.get('httpTiming.timeoutSeconds')) || 30)) };
       const want = c.get<string>('httpTiming.engine') ?? 'auto';
       const version = want === 'node' ? null : await curlVersion();
-      if (want === 'curl' && !version) throw new Error('curl was not found on this computer. Install it, or set Devvy Perf › Http Timing: Engine to "auto" or "node".');
+      if (want === 'curl' && !version) throw new Error('curl was not found on this computer. Install it, or set Dmeter › Http Timing: Engine to "auto" or "node".');
       const useCurl = !!version;
       const runs: CurlRun[] = [];
       const total = urls.length * repeats;

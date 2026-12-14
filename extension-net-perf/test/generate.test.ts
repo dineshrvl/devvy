@@ -1,9 +1,9 @@
 /** k6 scripts from the builder: each protocol and load profile, checked by parsing the output as an ES module. */
 import { describe, expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
-import { encodeSpec, envNamesIn, generateScript, readSpecFrom, XML_TEXT_SRC } from '../src/k6/generate';
-import { blankStep, newSpec, normalizeSpec, type GrpcStep, type HttpStep, type Preset, type TestSpec, type WsStep } from '../src/k6/model';
-import { durationSeconds, isSmokeSized, PRESETS, presetProfile, presetThresholds, profileSize, scenarioOf } from '../src/k6/profiles';
+import { encodeSpec, envNamesIn, generateScript, readSpecFrom, XML_TEXT_SRC } from '../src/core/k6/generate';
+import { blankStep, newSpec, normalizeSpec, type GrpcStep, type HttpStep, type Preset, type TestSpec, type WsStep } from '../src/core/k6/model';
+import { durationSeconds, isSmokeSized, PRESETS, presetProfile, presetThresholds, profileSize, scenarioOf } from '../src/core/k6/profiles';
 
 /** Parse as JavaScript (ES module): throws on a syntax error. */
 const parse = (js: string) => transformSync(js, { loader: 'js', format: 'esm' });

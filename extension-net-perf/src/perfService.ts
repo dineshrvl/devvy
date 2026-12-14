@@ -6,16 +6,16 @@
 import * as vscode from 'vscode';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { AS_WRITTEN, CollectionStore, newId, runVars, scenarioScript, slug, type Collection } from './k6/collections';
-import { envNamesIn, generateScript, readSpecFrom } from './k6/generate';
-import { assetFor, downloadK6, findK6, K6_VERSION, type K6Info } from './k6/k6bin';
-import { normalizeSpec, type TestSpec } from './k6/model';
-import { isSmokeSized } from './k6/profiles';
-import { RunQueue, type Execution, type QueueItem, type RunTarget } from './k6/queue';
-import { indexEntry, statusOf, type LiveSnapshot, type RunRecord } from './k6/results';
-import { startRun } from './k6/runner';
-import { hostsNeedingConfirmation, hostsOfScript, hostsOfSpec } from './k6/safety';
-import { baselineKey, DEFAULT_REGRESSION, referenceFor, regressions, RunStore, type Regression } from './k6/store';
+import { AS_WRITTEN, CollectionStore, newId, runVars, scenarioScript, slug, type Collection } from './core/k6/collections';
+import { envNamesIn, generateScript, readSpecFrom } from './core/k6/generate';
+import { assetFor, downloadK6, findK6, K6_VERSION, type K6Info } from './core/k6/k6bin';
+import { normalizeSpec, type TestSpec } from './core/k6/model';
+import { isSmokeSized } from './core/k6/profiles';
+import { RunQueue, type Execution, type QueueItem, type RunTarget } from './core/k6/queue';
+import { indexEntry, statusOf, type LiveSnapshot, type RunRecord } from './core/k6/results';
+import { startRun } from './core/k6/runner';
+import { hostsNeedingConfirmation, hostsOfScript, hostsOfSpec } from './core/k6/safety';
+import { baselineKey, DEFAULT_REGRESSION, referenceFor, regressions, RunStore, type Regression } from './core/k6/store';
 
 const CONFIRMED = 'netPerf.k6.confirmedHosts';
 const SCHEDULE_STATE = 'netPerf.schedule.lastRun';
@@ -41,8 +41,14 @@ export class PerfService {
     this.runs = new RunStore(ctx.globalState, path.join(ctx.globalStorageUri.fsPath, 'runs'));
     this.queue = new RunQueue((it) => this.execute(it), Math.max(1, Number(cfg().get('runs.concurrency')) || 1));
     this.queue.onChange(() => this.changed.fire('queue'));
-    this.timer = setInterval(() => void this.scheduled(), 60_000);
-    this.timer.unref?.();
+    // The schedule check runs only while scheduled runs are turned on (no timer otherwise).
+    const sched = () => {
+      const on = cfg().get('schedule.enabled') === true;
+      if (on && !this.timer) { this.timer = setInterval(() => void this.scheduled(), 60_000); this.timer.unref?.(); }
+      if (!on && this.timer) { clearInterval(this.timer); this.timer = undefined; }
+    };
+    sched();
+    ctx.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('netPerf.schedule')) sched(); }));
     ctx.subscriptions.push({ dispose: () => { if (this.timer) clearInterval(this.timer); this.queue.stopAll(); } });
   }
 
@@ -62,6 +68,7 @@ export class PerfService {
     return s;
   }
   collectionsChanged() { this.changed.fire('collections'); }
+  runsChanged() { this.changed.fire('runs'); }
 
   /* ---------- k6 ---------- */
 

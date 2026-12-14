@@ -1,9 +1,9 @@
 /** Imports: curl, OpenAPI 3 (JSON and YAML), Postman v2.1, HAR and existing k6 scripts. */
 import { describe, expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
-import { fromCurl, fromHar, fromK6Script, fromOpenApi, fromPostman, listOperations, looksLikeK6, parseOpenApi, shellWords } from '../src/k6/importers';
-import { generateScript } from '../src/k6/generate';
-import { newSpec } from '../src/k6/model';
+import { fromCurl, fromHar, fromK6Script, fromOpenApi, fromPostman, listOperations, looksLikeK6, parseOpenApi, shellWords } from '../src/core/k6/importers';
+import { generateScript } from '../src/core/k6/generate';
+import { newSpec } from '../src/core/k6/model';
 
 describe('curl', () => {
   it('splits shell words with quotes, escapes and line continuations', () => {

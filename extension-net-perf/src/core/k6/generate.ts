@@ -382,7 +382,7 @@ export function generateScript(specIn: TestSpec, o: GenerateOptions = {}): strin
 
   const head = [
     `// ${spec.name.replace(/\n/g, ' ')}`,
-    '// Made with Devvy Perf, the k6 test builder in VS Code. Run it anywhere with: k6 run <this file>',
+    '// Made with Dmeter, the k6 test builder in VS Code. Run it anywhere with: k6 run <this file>',
   ];
   if (spec.secrets.length) head.push(`// Secrets, read from the environment (never stored here): ${spec.secrets.join(', ')}`);
   if (o.embedSpec !== false) head.push(SPEC_MARK + encodeSpec(specIn));

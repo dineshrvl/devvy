@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { assetFor, downloadK6, exeName, fromTarGz, fromZip, installedPath, installFromArchive, K6_ASSETS, K6_RELEASE_BASE, K6_VERSION, parseChecksums, parseVersion, sha256, verifySha256 } from '../src/k6/k6bin';
+import { assetFor, downloadK6, exeName, fromTarGz, fromZip, installedPath, installFromArchive, K6_ASSETS, K6_RELEASE_BASE, K6_VERSION, parseChecksums, parseVersion, sha256, verifySha256 } from '../src/core/k6/k6bin';
 import { tarGz, zip } from './helpers/archives';
 
 const dir = mkdtempSync(join(tmpdir(), 'devvy-k6bin-'));

@@ -1,11 +1,17 @@
 /**
- * Devvy Perf: load and API performance tests with k6 (REST, GraphQL, SOAP, gRPC, WebSocket, scenarios),
- * the Perf Hub (collections, runs, dashboard, reports), and network speed measurements (speed test, HTTP
- * timing, DNS, TCP, TLS, WebSocket, gRPC, throughput). Everything runs on this computer; nothing is sent
- * anywhere but the servers you test. No telemetry (k6's usage report is turned off too).
+ * Dmeter: JMeter-style Test Plans that run on k6 (the Test Plan editor, .jmx import/export, live reports,
+ * distributed runs over SSH), the Hub (k6 test builder, collections, runs, reports) and network speed
+ * measurements. Everything runs on this computer or on load nodes you configure; nothing is sent anywhere
+ * but the servers you test. No telemetry (k6's usage report is turned off too). Not affiliated with the
+ * Apache Software Foundation; Apache JMeter is a trademark of the ASF.
+ *
+ * Cost when idle: nothing. Activation happens only on Dmeter's commands, views and panels (never at
+ * startup); no timer, watcher or connection runs until a feature is used; SSH, JMX and k6 generation are
+ * loaded on first use. deactivate() ends every run (k6 children, SSH connections, files) within its budget.
  */
 import * as vscode from 'vscode';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { checkUrl } from '../../studio/src/tools/network/_curlTiming';
 import { fmtMbps, type SpeedResult } from '../../studio/src/tools/network/_speed';
 import { NetPerfPanel } from './panel';
@@ -14,8 +20,9 @@ import { NetPerfTree } from './sidebar';
 import type { NetTool, View } from './protocol';
 import { PerfService } from './perfService';
 import { PerfHub } from './hub';
-import { blankHttp, newSpec, type Protocol } from './k6/model';
-import { looksLikeK6 } from './k6/importers';
+import { currentPlanHost, PlanPanel, planHost } from './planPanel';
+import { blankHttp, newSpec, type Protocol } from './core/k6/model';
+import { looksLikeK6 } from './core/k6/importers';
 
 let status: vscode.StatusBarItem | undefined;
 
@@ -31,7 +38,7 @@ function updateStatus(ctx: vscode.ExtensionContext, r?: SpeedResult) {
   if (!on) { status?.hide(); return; }
   if (!status) {
     status = vscode.window.createStatusBarItem('netPerf.status', vscode.StatusBarAlignment.Right, 90);
-    status.name = 'Devvy Perf';
+    status.name = 'Dmeter speed test';
     status.command = 'netPerf.runSpeed';
     ctx.subscriptions.push(status);
   }
@@ -41,14 +48,14 @@ function updateStatus(ctx: vscode.ExtensionContext, r?: SpeedResult) {
   status.show();
 }
 
-/** "Run with Devvy Perf" above k6 scripts (JavaScript files that import k6). */
+/** "Run with Dmeter" above k6 scripts (JavaScript files that import k6). */
 class K6Lens implements vscode.CodeLensProvider {
   provideCodeLenses(doc: vscode.TextDocument): vscode.CodeLens[] {
     const text = doc.getText();
     if (!looksLikeK6(text)) return [];
     const r = new vscode.Range(0, 0, 0, 0);
     return [
-      new vscode.CodeLens(r, { title: '$(play) Run with Devvy Perf', command: 'netPerf.runScript', arguments: [doc.uri] }),
+      new vscode.CodeLens(r, { title: '$(play) Run with Dmeter', command: 'netPerf.runScript', arguments: [doc.uri] }),
       new vscode.CodeLens(r, { title: 'Open in the test builder', command: 'netPerf.openInBuilder', arguments: [doc.uri] }),
     ];
   }
@@ -87,6 +94,26 @@ export function activate(ctx: vscode.ExtensionContext) {
   });
 
   ctx.subscriptions.push(
+    vscode.commands.registerCommand('dmeter.openPlan', () => PlanPanel.show(ctx, svc)),
+    vscode.commands.registerCommand('dmeter.openJmx', (arg?: vscode.Uri) => {
+      const uri = arg instanceof vscode.Uri ? arg : vscode.window.activeTextEditor?.document.uri;
+      PlanPanel.show(ctx, svc, uri?.scheme === 'file' && /\.jmx$/i.test(uri.fsPath) ? uri.fsPath : undefined);
+    }),
+    vscode.commands.registerCommand('dmeter.runJmx', async (arg?: vscode.Uri) => {
+      const uri = arg instanceof vscode.Uri ? arg : vscode.window.activeTextEditor?.document.uri;
+      if (!uri || !/\.jmx$/i.test(uri.fsPath)) return void vscode.window.showInformationMessage('Pick a .jmx file.');
+      PlanPanel.show(ctx, svc, uri.fsPath);
+      void vscode.window.showInformationMessage('Dmeter: the plan is open. Press Start (Ctrl+R in the editor) to run it here or on your nodes.');
+    }),
+    vscode.commands.registerCommand('dmeter.stopRun', async () => {
+      const h = currentPlanHost();
+      const act = h?.registry.active ?? [];
+      if (!act.length) return void vscode.window.showInformationMessage('No Dmeter test plan is running.');
+      const pick = await vscode.window.showWarningMessage(`Stop ${act.map((s) => `"${s.name}"`).join(', ')}?`, { detail: 'Shutdown lets running iterations finish and runs teardown; Stop ends k6 now.' }, 'Shutdown', 'Stop now');
+      if (pick) h!.stopActive(pick === 'Stop now');
+    }),
+    vscode.window.registerWebviewPanelSerializer('dmeter.plan', { deserializeWebviewPanel: async (panel) => PlanPanel.revive(ctx, svc, panel) }),
+    vscode.commands.registerCommand('dmeter.nodes', () => { PlanPanel.show(ctx, svc); }),
     vscode.commands.registerCommand('netPerf.open', () => open('speed')),
     vscode.commands.registerCommand('netPerf.runSpeed', () => open('speed', { autoRun: 'speed' })),
     vscode.commands.registerCommand('netPerf.timeUrl', async (arg?: string) => {
@@ -171,13 +198,20 @@ export function activate(ctx: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => tree.refresh()),
   );
   updateStatus(ctx);
-  void svc.refreshK6();
+  // A run that a crashed or killed window left behind: offer to stop its k6, keep its partial results.
+  const locks = path.join(ctx.globalStorageUri.fsPath, 'dmeter', 'locks');
+  let hasLocks = false;
+  try { hasLocks = fs.readdirSync(locks).some((f) => f.endsWith('.json')); } catch { /* none */ }
+  if (hasLocks) void planHost(ctx, svc).recover().then((n) => { if (n) { svc.runsChanged(); void vscode.window.showInformationMessage(`Dmeter: ${n} run(s) were interrupted when the editor closed unexpectedly. Their partial results are in the run history.`); } }, () => undefined);
   // First run (or first since the rename): say where things are, once.
-  if (!ctx.globalState.get('netPerf.welcomed.v3')) {
-    void ctx.globalState.update('netPerf.welcomed.v3', true);
-    void vscode.window.showInformationMessage('Devvy Perf: load and API tests with k6 (REST, GraphQL, SOAP, gRPC, WebSocket) and network speed tools, in the Activity Bar.', 'Open Perf Hub', 'Run speed test')
-      .then((pick) => { if (pick === 'Open Perf Hub') void vscode.commands.executeCommand('netPerf.openHub'); else if (pick) void vscode.commands.executeCommand('netPerf.runSpeed'); });
+  if (!ctx.globalState.get('dmeter.welcomed.v4')) {
+    void ctx.globalState.update('dmeter.welcomed.v4', true);
+    void vscode.window.showInformationMessage('Dmeter: JMeter-style Test Plans on k6 (open .jmx files, run here or on SSH nodes), the k6 test builder and network tools, in the Activity Bar.', 'Open the Test Plan editor', 'Open the Hub')
+      .then((pick) => { if (pick === 'Open the Test Plan editor') void vscode.commands.executeCommand('dmeter.openPlan'); else if (pick) void vscode.commands.executeCommand('netPerf.openHub'); });
   }
 }
 
-export function deactivate() { /* the service stops its runs through the extension's subscriptions */ }
+/** Window closing, reload, update or disable: end every run now (k6 children, SSH, files), within the budget. */
+export async function deactivate(): Promise<void> {
+  await currentPlanHost()?.dispose(4000);
+}

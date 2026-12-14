@@ -5,17 +5,17 @@ import { join } from 'node:path';
 import * as zlib from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
-import { AS_WRITTEN, CollectionStore, defaultScenarios, newCollection, normalizeCollection, runVars, scenarioOptions, scenarioScript } from '../src/k6/collections';
-import { RunQueue, type Execution, type QueueItem } from '../src/k6/queue';
-import { baselineKey, referenceFor, regressions, retain, RunStore, INDEX_KEY } from '../src/k6/store';
-import { batchHtml, compareHtml, junitXml, runHtml, runMarkdown } from '../src/k6/reports';
-import { ciExport, importResults, resultName } from '../src/k6/ci';
-import { generateScript } from '../src/k6/generate';
-import { newSpec } from '../src/k6/model';
-import { presetProfile } from '../src/k6/profiles';
-import { indexEntry, type RunIndexEntry, type RunRecord, type RunStatus } from '../src/k6/results';
-import { parseXml } from '../src/k6/wsdl';
-import { K6_ASSETS, K6_VERSION } from '../src/k6/k6bin';
+import { AS_WRITTEN, CollectionStore, defaultScenarios, newCollection, normalizeCollection, runVars, scenarioOptions, scenarioScript } from '../src/core/k6/collections';
+import { RunQueue, type Execution, type QueueItem } from '../src/core/k6/queue';
+import { baselineKey, referenceFor, regressions, retain, RunStore, INDEX_KEY } from '../src/core/k6/store';
+import { batchHtml, compareHtml, junitXml, runHtml, runMarkdown } from '../src/core/k6/reports';
+import { ciExport, importResults, resultName } from '../src/core/k6/ci';
+import { generateScript } from '../src/core/k6/generate';
+import { newSpec } from '../src/core/k6/model';
+import { presetProfile } from '../src/core/k6/profiles';
+import { indexEntry, type RunIndexEntry, type RunRecord, type RunStatus } from '../src/core/k6/results';
+import { parseXml } from '../src/core/k6/wsdl';
+import { K6_ASSETS, K6_VERSION } from '../src/core/k6/k6bin';
 
 const root = mkdtempSync(join(tmpdir(), 'devvy-hub-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -72,7 +72,7 @@ describe('collections', () => {
     const again = other.importBundle(bundle);
     expect(again.id).not.toBe(c.id);
     expect(again.tests[0].file).not.toBe(imported.tests[0].file);
-    expect(() => other.importBundle({ hello: 1 })).toThrow(/not a Devvy Perf collection/);
+    expect(() => other.importBundle({ hello: 1 })).toThrow(/not a Dmeter \(Devvy Perf\) collection/);
   });
 
   it('normalises damaged files', () => {

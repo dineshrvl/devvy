@@ -105,7 +105,7 @@ export class CollectionStore {
   /** Import a bundle: scripts written into tests/ (renamed when the name is taken), a new id if this one exists. */
   importBundle(raw: unknown): Collection {
     const b = raw as CollectionBundle;
-    if (b?.format !== 'devvy-perf-collection' || !b.collection) throw new Error('This is not a Devvy Perf collection file.');
+    if (b?.format !== 'devvy-perf-collection' || !b.collection) throw new Error('This is not a Dmeter (Devvy Perf) collection file.');
     const c = normalizeCollection(b.collection);
     if (this.get(c.id)) c.id = newId();
     for (const t of c.tests) {

@@ -5,7 +5,7 @@
 import { fmtMs, MEASURES, phasesOf, runFailed, runUrl, summarize, waterfallSvg, type CurlRun } from '../../../studio/src/tools/network/_curlTiming';
 import { bloatGrade, drawSummary, fmtMbps, gaugeSvg, historyCsv, speedChartSvg, summaryText, type Progress, type SpeedResult } from '../../../studio/src/tools/network/_speed';
 import type { FromWebview, NetTool, ToWebview, View } from '../protocol';
-import { bars, lineChart } from '../k6/charts';
+import { bars, lineChart } from '../core/k6/charts';
 
 declare function acquireVsCodeApi(): { postMessage(m: FromWebview): void };
 const vscode = acquireVsCodeApi();

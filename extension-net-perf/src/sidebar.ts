@@ -1,4 +1,4 @@
-/** The Devvy Perf side bar: load and API tests (collections, recent runs), network speed tools, and k6's status. */
+/** The Dmeter side bar: load and API tests (collections, recent runs), network speed tools, and k6's status. */
 import * as vscode from 'vscode';
 import { fmtMbps, type SpeedResult } from '../../studio/src/tools/network/_speed';
 import type { PerfService } from './perfService';
@@ -31,6 +31,10 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
   getChildren(n?: Node): Node[] {
     if (!n) {
       return [
+        { kind: 'group', id: 'plans', label: 'Test Plans (JMeter-style)', icon: 'list-tree', children: () => [
+          act('Open the Test Plan editor', 'list-tree', 'dmeter.openPlan', [], 'tree, run, reports'),
+          act('Load nodes (SSH)…', 'server-environment', 'dmeter.nodes', [], 'distributed runs'),
+        ] },
         { kind: 'group', id: 'load', label: 'Load & API tests', icon: 'rocket', children: () => this.loadNodes() },
         { kind: 'group', id: 'net', label: 'Network speed', icon: 'dashboard', children: () => this.netNodes() },
         { kind: 'group', id: 'k6', label: 'k6', icon: 'tools', children: () => this.k6Nodes() },
@@ -41,7 +45,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
 
   private loadNodes(): Node[] {
     const out: Node[] = [
-      act('Open Perf Hub', 'pulse', 'netPerf.openHub', [], 'dashboard, runs, reports'),
+      act('Open the Hub', 'pulse', 'netPerf.openHub', [], 'dashboard, runs, reports'),
       act('New REST / HTTP test', 'globe', 'netPerf.newTest', ['http']),
       act('New GraphQL test', 'symbol-structure', 'netPerf.newTest', ['graphql']),
       act('New SOAP test', 'symbol-namespace', 'netPerf.newTest', ['soap']),

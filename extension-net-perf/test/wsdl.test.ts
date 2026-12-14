@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildEnvelope, ENV11, ENV12, parseWsdl, parseXml, xmlEscape } from '../src/k6/wsdl';
+import { buildEnvelope, ENV11, ENV12, parseWsdl, parseXml, xmlEscape } from '../src/core/k6/wsdl';
 
 const wsdl = parseWsdl(readFileSync(join(__dirname, 'fixtures', 'calc.wsdl'), 'utf8'));
 const find = (n: (x: XNodeLike) => boolean, x: XNodeLike): XNodeLike | undefined => (n(x) ? x : x.children.map((c) => find(n, c)).find(Boolean));

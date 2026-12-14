@@ -34,8 +34,8 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff}.b-passed{background:#1a7f37}.b-failed,.b-error{background:#cf222e}.b-stopped,.b-cancelled{background:#8a8a8a}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}code{font-size:12px}`;
 
-function page(title: string, body: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}<p class="muted" style="margin-top:32px">Made with Devvy Perf (k6). Self-contained: no scripts, no network.</p></body></html>`;
+export function page(title: string, body: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}<p class="muted" style="margin-top:32px">Made with Dmeter (k6). Self-contained: no scripts, no network.</p></body></html>`;
 }
 
 const card = (l: string, v: string) => `<div class="card"><div class="l">${esc(l)}</div><div class="v">${v}</div></div>`;
@@ -164,7 +164,7 @@ export function runMarkdown(runs: RunRecord[], ctx: Map<string, ReportContext> =
   }
   const regs = runs.flatMap((r) => (ctx.get(r.id)?.regressions ?? []).map((g) => `- **${r.name}**: ${g.message}`));
   if (regs.length) lines.push('', '**Regressions**', '', ...regs);
-  lines.push('', `<sub>k6 ${runs[0]?.k6Version ?? ''} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · Devvy Perf</sub>`);
+  lines.push('', `<sub>k6 ${runs[0]?.k6Version ?? ''} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · Dmeter</sub>`);
   return lines.join('\n') + '\n';
 }
 
@@ -173,7 +173,7 @@ export function runMarkdown(runs: RunRecord[], ctx: Map<string, ReportContext> =
 const xml = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]!)).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
 
 /** JUnit XML: a test suite per run, a test case per threshold (and one for the run itself). */
-export function junitXml(runs: RunRecord[], name = 'Devvy Perf'): string {
+export function junitXml(runs: RunRecord[], name = 'Dmeter'): string {
   let tests = 0, failures = 0, errors = 0;
   const suites = runs.map((r) => {
     const cases: string[] = [];

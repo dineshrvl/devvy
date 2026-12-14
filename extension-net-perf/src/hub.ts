@@ -10,17 +10,17 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
-import { AS_WRITTEN, newCollection, normalizeCollection, slug, type Collection } from './k6/collections';
-import { ciExport, importResults } from './k6/ci';
-import { readSpecFrom } from './k6/generate';
-import { fromCurl, fromHar, fromOpenApi, fromPostman, listOperations, looksLikeK6, parseOpenApi, type Imported } from './k6/importers';
-import { K6_VERSION } from './k6/k6bin';
-import { blankStep, newSpec, normalizeSpec, type GrpcStep, type Protocol, type TestSpec } from './k6/model';
-import { loadProtoFiles, reflectMethods, sampleMessage, type ProtoSet } from './k6/proto';
-import { endpointsCsv, runsCsv, type RunRecord } from './k6/results';
-import { batchHtml, compareHtml, junitXml, runHtml, runMarkdown } from './k6/reports';
-import { buildEnvelope, parseWsdl, type Wsdl } from './k6/wsdl';
-import { PRESETS, presetProfile, presetThresholds } from './k6/profiles';
+import { AS_WRITTEN, newCollection, normalizeCollection, slug, type Collection } from './core/k6/collections';
+import { ciExport, importResults } from './core/k6/ci';
+import { readSpecFrom } from './core/k6/generate';
+import { fromCurl, fromHar, fromOpenApi, fromPostman, listOperations, looksLikeK6, parseOpenApi, type Imported } from './core/k6/importers';
+import { K6_VERSION } from './core/k6/k6bin';
+import { blankStep, newSpec, normalizeSpec, type GrpcStep, type Protocol, type TestSpec } from './core/k6/model';
+import { loadProtoFiles, reflectMethods, sampleMessage, type ProtoSet } from './core/k6/proto';
+import { endpointsCsv, runsCsv, type RunRecord } from './core/k6/results';
+import { batchHtml, compareHtml, junitXml, runHtml, runMarkdown } from './core/k6/reports';
+import { buildEnvelope, parseWsdl, type Wsdl } from './core/k6/wsdl';
+import { PRESETS, presetProfile, presetThresholds } from './core/k6/profiles';
 import type { PerfService } from './perfService';
 
 type Msg = { type: string; [k: string]: any };
@@ -36,7 +36,7 @@ export class PerfHub {
 
   static show(ctx: vscode.ExtensionContext, svc: PerfService, open?: { tab?: string; run?: string; builder?: BuilderOpen }) {
     if (!PerfHub.current) {
-      const panel = vscode.window.createWebviewPanel('netPerf.hub', 'Perf Hub', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, 'dist')] });
+      const panel = vscode.window.createWebviewPanel('netPerf.hub', 'Dmeter Hub', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, 'dist')] });
       panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, 'media', 'icon.png');
       PerfHub.current = new PerfHub(ctx, svc, panel);
     } else PerfHub.current.panel.reveal();
@@ -218,11 +218,11 @@ export class PerfHub {
       }
       case 'collection:export': {
         const b = store.exportBundle(m.id);
-        await this.saveAs(`${slug(b.collection.name)}.devvy-perf.json`, JSON.stringify(b, null, 2), { 'Devvy Perf collection': ['json'] });
+        await this.saveAs(`${slug(b.collection.name)}.devvy-perf.json`, JSON.stringify(b, null, 2), { 'Dmeter collection': ['json'] });
         break;
       }
       case 'collection:import': {
-        const f = await this.pickFile({ 'Devvy Perf collection': ['json'] }, 'Import a collection');
+        const f = await this.pickFile({ 'Dmeter collection': ['json'] }, 'Import a collection');
         if (!f) break;
         const c = store.importBundle(JSON.parse(fs.readFileSync(f, 'utf8')));
         this.svc.collectionsChanged();

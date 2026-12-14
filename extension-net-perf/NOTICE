@@ -1,5 +1,9 @@
-Devvy Perf (extension-net-perf)
+Dmeter (extension-net-perf), formerly Devvy Perf
 Copyright the Devvy authors. Licensed under the GNU Affero General Public License v3 (see LICENSE).
+
+Dmeter is not affiliated with, endorsed by or sponsored by the Apache Software Foundation or the
+Apache JMeter project. Apache JMeter and JMeter are trademarks of the Apache Software Foundation. Dmeter
+reads and writes the JMX file format; it contains no JMeter code and uses no JMeter logos.
 
 Third-party software
 --------------------
@@ -14,3 +18,22 @@ k6
 js-yaml (bundled, used to read OpenAPI documents in YAML)
   Copyright (C) 2011-2015 by Vitaly Puzrin. Licensed under the MIT License.
   https://github.com/nodeca/js-yaml
+
+ssh2 (bundled, SSH connections to load nodes; its optional native add-ons are not included)
+  Copyright Brian White. Licensed under the MIT License.
+  https://github.com/mscdex/ssh2
+
+asn1 (bundled, a dependency of ssh2)
+  Copyright (c) 2011 Mark Cavage. Licensed under the MIT License.
+  https://github.com/joyent/node-asn1
+
+bcrypt-pbkdf (bundled, a dependency of ssh2, for encrypted OpenSSH keys)
+  Copyright (c) 2016 Joyent Inc.; based on OpenBSD's bcrypt_pbkdf (Copyright (c) 2013 Ted Unangst).
+  Licensed under the BSD 3-Clause License. https://github.com/joyent/node-bcrypt-pbkdf
+
+tweetnacl (bundled, a dependency of bcrypt-pbkdf)
+  Public domain (The Unlicense). https://github.com/dchest/tweetnacl-js
+
+safer-buffer (bundled, a dependency of asn1)
+  Copyright (c) 2018 Nikita Skovoroda. Licensed under the MIT License.
+  https://github.com/ChALkeR/safer-buffer
