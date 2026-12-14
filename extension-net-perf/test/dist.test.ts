@@ -84,9 +84,10 @@ describe('remote commands', () => {
     expect(parseProbe('os=Linux\narch=x86_64\ncpus=8\nmemkb=16384000\nk6path=/home/u/.dmeter/bin/k6\nk6=k6 v2.4.0 (commit/abc, go1.24)\nnow=1\n')).toEqual({ os: 'Linux', arch: 'x86_64', cpus: 8, memMB: 16000, k6Path: '/home/u/.dmeter/bin/k6', k6Version: '2.4.0', k6: 'k6 v2.4.0 (commit/abc, go1.24)' });
   });
   it('the launcher rejects bad secret names and passes good ones to k6 only', () => {
+    // stdin closes right after the secrets here, which the launcher treats as "stop"; the child ignores INT so the check is not a race.
     const dir = mkdtempSync(join(tmpdir(), 'dmeter-launch-'));
     writeFileSync(join(dir, 'launch.sh'), launcherScript());
-    const run = (stdin: string) => { try { return execFileSync('sh', [join(dir, 'launch.sh'), 'sh', '-c', 'echo "$TOKEN|$OTHER"'], { input: stdin, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return `exit ${(e as { status: number }).status}`; } };
+    const run = (stdin: string) => { try { return execFileSync('sh', [join(dir, 'launch.sh'), 'sh', '-c', 'trap "" INT; echo "$TOKEN|$OTHER"'], { input: stdin, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return `exit ${(e as { status: number }).status}`; } };
     expect(run(`TOKEN ${Buffer.from("s3cr'et $(id)").toString('base64')}\nOTHER ${Buffer.from('x').toString('base64')}\n\n`)).toBe("s3cr'et $(id)|x\n");
     expect(run(`BAD;NAME eA==\n\n`)).toBe('exit 91');
   });
