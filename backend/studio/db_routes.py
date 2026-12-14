@@ -229,7 +229,7 @@ async def secrets_get(conn_id: str, request: Request):
     guard(request)
     _check_id(conn_id)
     store = secret_store()
-    return {"has": _has(await run_in_threadpool(load_secrets, conn_id)), "kind": store.kind, "persistent": store.persistent}
+    return {"has": _has(await run_in_threadpool(load_secrets, conn_id)), **store.status()}
 
 
 @router.put("/secrets/{conn_id}")
@@ -257,7 +257,7 @@ async def secrets_put(conn_id: str, b: SecretsBody, request: Request):
         return cur, where
     cur, where = await run_in_threadpool(work)
     store = secret_store()
-    return {"has": _has(cur), "stored": where, "kind": store.kind, "persistent": store.persistent}
+    return {"has": _has(cur), "stored": where, **store.status()}
 
 
 @router.delete("/secrets/{conn_id}")

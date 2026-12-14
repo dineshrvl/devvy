@@ -5,7 +5,7 @@ import { Button, Empty, Icon, IconButton, Select, Switch, TextInput } from '~/co
 import { copyText } from '~/lib/util';
 import { secretPending, type SecretStatus } from '~/core/secretValues';
 import { useSecretStatus } from '~/state/useSecretStatus';
-import { memoryOnly, setMemoryOnly } from '~/state/secrets';
+import { memoryOnly, retryKeychain, setMemoryOnly } from '~/state/secrets';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -44,10 +44,18 @@ function SecretsNote({ st, hasSecrets }: { st: SecretStatus; hasSecrets: boolean
   }
   if (!hasSecrets) return null;
   if (st.phase === 'loading' || st.phase === 'starting') {
-    return <div className="mb-2 flex items-center gap-1.5 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Loading secret values from the system keychain</div>;
+    return <div className="mb-2 flex items-center gap-1.5 text-2xs text-fg-subtle"><Icon name="LoaderCircle" size={12} className="animate-spin" />Loading secret values from the system keychain (if the system asks for your password, choose Always Allow)</div>;
   }
   if (st.error) {
-    return <div className="mb-2 flex items-start gap-1.5 rounded-md border border-warn/40 bg-warn/[0.07] px-2.5 py-1.5 text-2xs text-fg-muted" data-testid="secrets-error"><Icon name="TriangleAlert" size={13} className="mt-px shrink-0 text-warn" /><span>{st.error}</span></div>;
+    return (
+      <div className="mb-2 flex items-start gap-1.5 rounded-md border border-warn/40 bg-warn/[0.07] px-2.5 py-1.5 text-2xs text-fg-muted" data-testid="secrets-error">
+        <Icon name="TriangleAlert" size={13} className="mt-px shrink-0 text-warn" />
+        <span className="flex-1">{st.error}
+          {st.keychain && <span className="mt-0.5 block">macOS asks again after each update of the Devvy engine. Choose Always Allow; one answer covers every secret.</span>}
+        </span>
+        {st.keychain && <Button onClick={() => void retryKeychain()} data-testid="secrets-keychain-retry">Try again</Button>}
+      </div>
+    );
   }
   return null;
 }

@@ -19,7 +19,7 @@ async def test_google_sign_in_with_pkce_and_state(env, cloud):
     assert env.oauth.flow(flow["state"])["status"] == "pending"
 
     account = await env.oauth.complete("google", {"code": cloud.authorize(flow["auth_url"]), "state": flow["state"]})
-    assert account["id"] == "google:perm-ann" and account["email"] == "ann@gmail.test" and account["storage"] == "keychain"
+    assert account["id"] == "google:perm-ann" and account["email"] == "ann@gmail.test" and account["storage"] == "encrypted-file"
     exchange = cloud.token_calls[0]
     assert exchange["grant_type"] == "authorization_code" and exchange["client_secret"] == "g-secret" and len(exchange["code_verifier"]) >= 43
     assert env.oauth.flow(flow["state"]) == {"status": "done", "error": None, "account_id": "google:perm-ann", "provider": "google"}
@@ -152,7 +152,7 @@ async def test_disconnect_revokes_and_deletes(env, cloud):
     assert d["revoked"] and len(cloud.d_revoked) == 1 and env.secrets.get("refresh:dropbox:dbid:ann") is None
     m = await env.oauth.disconnect("microsoft:ms-ann")             # Microsoft cannot revoke: say so
     assert m["revoked"] is False and "account.live.com" in m["note"]
-    assert env.oauth.accounts() == [] and env.keyring.data == {}
+    assert env.oauth.accounts() == [] and set(env.keyring.data) == {("Devvy Studio", "vault-key")}   # only the vault key
     with pytest.raises(NotFound):
         env.oauth.connector("google:perm-ann")
 

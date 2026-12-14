@@ -14,6 +14,9 @@ import type { CloudWorkbook } from './workbook';
 export class ConnectError extends Error {
   constructor(message: string, readonly status: number, readonly code: string, readonly current?: CloudFile) { super(message); this.name = 'ConnectError'; }
 }
+/** Where sign-ins are kept, and whether the system keychain answered ('waiting' or 'denied': offer Try again). */
+export interface KeyStorage { kind: string; persistent: boolean; keychain?: string; message?: string }
+export const isKeychainBlocked = (e: unknown): boolean => e instanceof ConnectError && e.code.startsWith('keychain_');
 export const isConflict = (e: unknown): e is ConnectError => e instanceof ConnectError && e.code === 'conflict';
 
 type Bytes = Uint8Array | Blob;
@@ -40,6 +43,9 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
       if (typeof j?.code === 'string') code = j.code;
       current = j?.current;
     } catch { /* not JSON */ }
+    // The engine is waiting for an answer to the system's keychain prompt, or it was refused.
+    const keychain = res.headers.get('x-devvy-keychain');
+    if (res.status === 503 && keychain) code = `keychain_${keychain}`;
     if (res.status === 404 && code === 'error') detail = 'Cloud connections are not available in this backend. Update and restart the Devvy backend.';
     throw new ConnectError(detail, res.status, code, current);
   }
@@ -67,7 +73,9 @@ export interface SheetWriteResult { id: string; url: string | null; revision: st
 
 export const connectApi = {
   // -- providers and accounts
-  providers: (signal?: AbortSignal) => get<{ providers: ProviderInfo[]; storage: { kind: string; persistent: boolean } }>('/providers', signal),
+  providers: (signal?: AbortSignal) => get<{ providers: ProviderInfo[]; storage: KeyStorage }>('/providers', signal),
+  /** "Try again" after a refused or unanswered keychain prompt: the engine asks once more. */
+  keychainRetry: () => send<KeyStorage>('POST', '/keychain/retry'),
   setConfig: (provider: ProviderId, config: ProviderConfigInput) => send<ProviderInfo>('PUT', `/providers/${provider}/config`, config),
   clearConfig: (provider: ProviderId) => send<ProviderInfo>('DELETE', `/providers/${provider}/config`),
   startSignIn: (provider: ProviderId, openBrowser: boolean) =>

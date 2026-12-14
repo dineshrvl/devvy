@@ -238,11 +238,16 @@ Google limits converted downloads to 10 MB.
 - **PKCE and state.** Every sign-in uses a fresh S256 code challenge and a random single-use
   `state` that expires after 10 minutes. A callback with an unknown, reused or mismatched state is
   refused before any token request is made.
-- **Refresh tokens** are stored in the operating system keychain through `keyring` (macOS
-  Keychain, Windows Credential Manager, Secret Service on Linux), split across entries when the
-  keychain limits entry size. If the keychain refuses the token itself, it is kept in
-  `<app data>/connect/secrets.enc`, encrypted (Fernet) with a key that is kept in the keychain. If
-  there is no usable keychain at all, tokens stay in memory and the user reconnects after a
+- **Refresh tokens** are stored in `<app data>/connect/vault.enc`, encrypted (Fernet) with a
+  random key kept in ONE operating system keychain item through `keyring` (macOS Keychain, Windows
+  Credential Manager, Secret Service on Linux; service "Devvy Studio", account "vault-key"),
+  shared with secret variables and database passwords. One item means one macOS prompt after an
+  update of the (not yet notarised) engine, not one per secret. The key is read on first use, never
+  at start, and kept in memory; a prompt that is not answered within a minute fails the request
+  with a plain message instead of hanging it, and a refusal is not asked again until the app's
+  "Try again". Entries of older versions (one keychain item per secret, split in parts, and
+  `secrets.enc` with a key of its own) are moved in on first use, then deleted. If there is no
+  usable keychain at all, tokens stay in memory and the user reconnects after a
   restart; the app says so. Tokens are never written in plain text, never logged, never put in
   `localStorage` and never returned by any route.
 - **Access tokens** live in the backend's memory and are refreshed automatically. One exception:

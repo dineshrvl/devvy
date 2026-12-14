@@ -81,7 +81,8 @@ def test_providers_say_exactly_what_is_missing(client):
     g = next(p for p in body["providers"] if p["provider"] == "google")
     assert g["configured"] is False and g["missing"] == ["DEVVY_GOOGLE_CLIENT_ID", "DEVVY_GOOGLE_CLIENT_SECRET"]
     assert g["redirect_uri"] == "http://127.0.0.1:8001/api/connect/google/callback" and len(g["setup"]) >= 4
-    assert body["storage"] == {"kind": "keychain", "persistent": True}
+    assert body["storage"] == {"kind": "encrypted-file", "persistent": True, "keychain": "unknown", "message": ""}
+    assert client.post("/api/connect/keychain/retry").json()["keychain"] == "ready"      # "Try again"
     r = client.post("/api/connect/google/start", json={})
     assert r.status_code == 400 and r.json()["code"] == "not_configured" and "DEVVY_GOOGLE_CLIENT_ID" in r.json()["detail"]
     # "Use my own client ID"
@@ -103,7 +104,7 @@ def test_sign_in_through_the_browser_and_back(client):
     account = client.get(f"/api/connect/flows/{flow['state']}").json()["account_id"]
     assert account == "google:perm-ann"
     listed = client.get("/api/connect/accounts").json()["accounts"]
-    assert listed[0]["email"] == "ann@gmail.test" and listed[0]["storage"] == "keychain"
+    assert listed[0]["email"] == "ann@gmail.test" and listed[0]["storage"] == "encrypted-file"
     everything = client.get("/api/connect/providers").text + json.dumps(listed)
     assert "refresh-" not in everything and "access-" not in everything and "g-secret" not in everything
 

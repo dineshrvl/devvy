@@ -248,8 +248,10 @@ window keeps a fast copy and every change is written to the database straight aw
 Passwords, tokens and API keys you type into a request in the API client are not written to the
 database or to the app's storage: they stay in memory until you close the app. To keep a credential,
 save it as a secret variable in an environment and write `{{token}}` in the field. In the desktop app
-and the VS Code extension, the values of secret variables go to the system keychain (macOS Keychain,
-Windows Credential Manager, the Secret Service or KWallet on Linux), through the engine; the
+and the VS Code extension, the values of secret variables are kept by the engine in a file encrypted
+with a key held in the system keychain (macOS Keychain, Windows Credential Manager, the Secret Service
+or KWallet on Linux): one keychain item for every secret, so macOS asks at most once after an update
+(see [Troubleshooting](troubleshooting.md#macos-keeps-asking-for-my-password-for-devvy-engine)); the
 database and the app's storage keep only the variable's name. While the engine is not running, the
 VS Code extension keeps them in VS Code's own secret storage (also the system keychain) and moves them
 to the engine's keychain once it starts. Values that an older version saved in plain text are moved

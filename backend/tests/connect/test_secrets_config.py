@@ -1,51 +1,52 @@
-"""Token storage: keychain first, encrypted file when the keychain refuses the secret, never plain text."""
+"""Token storage: an encrypted vault whose key is one keychain item, memory without a keychain, never plain text."""
 import json
 
 import pytest
 
 from connectors.base import BadRequest, NotConfigured
 from connectors.config import ConfigStore
-from connectors.secrets_store import SERVICE, SecretStore
+from connectors.secrets_store import SERVICE, VAULT_ACCOUNT, VAULT_SERVICE, SecretStore
 from fakes import FakeKeyring
 
 
-def test_secret_goes_to_the_keychain_and_comes_back(tmp_path):
+VAULT = (VAULT_SERVICE, VAULT_ACCOUNT)
+
+
+def test_secret_goes_to_the_vault_with_one_keychain_item(tmp_path):
     kr = FakeKeyring()
     store = SecretStore(backend=kr, directory=tmp_path)
-    assert store.set("refresh:google:1", "tok") == "keychain"
+    assert store.set("refresh:google:1", "tok") == "encrypted-file"
     assert store.get("refresh:google:1") == "tok"
-    assert store.kind == "keychain" and store.persistent
-    assert list(tmp_path.iterdir()) == []                      # nothing on disk
+    assert store.kind == "encrypted-file" and store.persistent and store.keychain == "ready"
+    assert set(kr.data) == {VAULT}                              # one keychain item, whatever is stored
+    assert b"tok" not in (tmp_path / "vault.enc").read_bytes()
     store.delete("refresh:google:1")
-    assert store.get("refresh:google:1") is None and kr.data == {}
+    assert store.get("refresh:google:1") is None and not (tmp_path / "vault.enc").exists()
 
 
-def test_long_secret_is_split_across_entries(tmp_path):
+def test_long_secrets_need_no_parts(tmp_path):
     kr = FakeKeyring(limit=1200)                               # like Windows Credential Manager
     store = SecretStore(backend=kr, directory=tmp_path)
     secret = "r" * 3500
-    assert store.set("refresh:microsoft:1", secret) == "keychain"
-    assert max(len(v) for v in kr.data.values()) <= 1200
+    assert store.set("refresh:microsoft:1", secret) == "encrypted-file"
+    assert set(kr.data) == {VAULT}
     assert store.get("refresh:microsoft:1") == secret
-    store.set("refresh:microsoft:1", "short")                  # replacing removes the old parts
-    assert store.get("refresh:microsoft:1") == "short" and len(kr.data) == 1
-    store.set("refresh:microsoft:1", secret)
-    store.delete("refresh:microsoft:1")
-    assert kr.data == {}
+    store.set("refresh:microsoft:1", "short")
+    assert store.get("refresh:microsoft:1") == "short"
 
 
-def test_falls_back_to_a_file_encrypted_with_a_keychain_key(tmp_path):
-    kr = FakeKeyring(limit=100)                                # accepts the small key, refuses token parts
+def test_the_vault_survives_a_restart_and_is_useless_without_the_key(tmp_path):
+    kr = FakeKeyring()
     store = SecretStore(backend=kr, directory=tmp_path)
     secret = "refresh-token-" + "x" * 500
     assert store.set("refresh:google:1", secret) == "encrypted-file"
-    raw = (tmp_path / "secrets.enc").read_bytes()
+    raw = (tmp_path / "vault.enc").read_bytes()
     assert secret.encode() not in raw and b"refresh-token" not in raw
-    assert (tmp_path / "secrets.enc").stat().st_mode & 0o077 == 0
+    assert (tmp_path / "vault.enc").stat().st_mode & 0o077 == 0
     assert SecretStore(backend=kr, directory=tmp_path).get("refresh:google:1") == secret      # survives a restart
     assert SecretStore(backend=FakeKeyring(), directory=tmp_path).get("refresh:google:1") is None   # useless without the key
     store.delete("refresh:google:1")
-    assert not (tmp_path / "secrets.enc").exists()
+    assert not (tmp_path / "vault.enc").exists()
 
 
 def test_without_a_keychain_nothing_is_written(tmp_path):
@@ -60,6 +61,7 @@ def test_a_locked_keychain_keeps_the_secret_in_memory_only(tmp_path):
     store = SecretStore(backend=FakeKeyring(broken=True), directory=tmp_path)
     assert store.set("k", "v") == "memory"
     assert store.get("k") == "v"
+    assert store.kind == "memory" and store.keychain == "denied"
     assert list(tmp_path.iterdir()) == []
 
 

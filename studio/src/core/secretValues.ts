@@ -26,6 +26,8 @@ export interface SecretStatus {
   where: SecureWhere;
   /** Why the secure store could not be used or a save failed (no values in it). */
   error?: string;
+  /** The error is the system keychain refusing or not answering (yet): offer "Try again". */
+  keychain?: boolean;
 }
 
 const values = new Map<string, string>();
@@ -46,6 +48,7 @@ export const getSecretStatus = (): SecretStatus => status;
 export function setSecretStatus(next: Partial<SecretStatus>): void {
   status = { ...status, ...next };
   if (next.phase === 'ready' && !('error' in next)) status = { ...status, error: undefined };
+  if (!status.error) status = { ...status, keychain: undefined };
   if (status.phase !== 'starting' && status.phase !== 'loading') { const w = loadedWaiters; loadedWaiters = []; w.forEach((f) => f()); }
   listeners.forEach((l) => l());
 }

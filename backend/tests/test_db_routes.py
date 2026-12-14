@@ -219,8 +219,8 @@ def test_engine_shutdown_closes_every_connection(tmp_path, dbfile, monkeypatch, 
 def test_secrets_live_in_the_keychain_and_never_come_back(client, kr, dbfile):
     r = client.put("/api/studio/db/secrets/c_pg", json={"put": {"password": "s3cret", "sshPassphrase": "pp"}}).json()
     assert r["has"] == {"password": True, "sshPassword": False, "sshPrivateKey": False, "sshPassphrase": True}
-    assert r["stored"] == "keychain"
-    assert [svc for svc, _ in kr.data] == [db_routes.SERVICE]
+    assert r["stored"] == "encrypted-file" and r["kind"] == "encrypted-file"
+    assert list(kr.data) == [("Devvy Studio", "vault-key")]          # one keychain item, the vault key
     got = client.get("/api/studio/db/secrets/c_pg").json()
     assert got["has"]["password"] and "s3cret" not in json.dumps(got)
     assert db_routes.load_secrets("c_pg") == {"password": "s3cret", "sshPassphrase": "pp"}

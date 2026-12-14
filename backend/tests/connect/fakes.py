@@ -14,18 +14,26 @@ import httpx
 
 
 class FakeKeyring:
-    """An in-memory keyring. `limit` emulates a keychain that refuses long secrets."""
+    """An in-memory keyring. `limit` emulates a keychain that refuses long secrets; `deny` names
+    items it refuses to read (a person pressing Deny); `gate`, when set, holds every read until it is
+    released (a prompt nobody has answered yet). `reads` and `writes` count the calls."""
     priority = 5
 
-    def __init__(self, limit=None, broken=False):
+    def __init__(self, limit=None, broken=False, deny=(), gate=None):
         self.data, self.limit, self.broken = {}, limit, broken
+        self.deny, self.gate = set(deny), gate
+        self.reads, self.writes = [], []
 
     def get_password(self, service, name):
-        if self.broken:
+        self.reads.append((service, name))
+        if self.gate is not None:
+            self.gate.wait()
+        if self.broken or (service, name) in self.deny or name in self.deny:
             raise RuntimeError("keychain locked")
         return self.data.get((service, name))
 
     def set_password(self, service, name, value):
+        self.writes.append((service, name))
         if self.broken:
             raise RuntimeError("keychain locked")
         if self.limit is not None and len(value) > self.limit:

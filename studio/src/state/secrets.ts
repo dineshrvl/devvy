@@ -28,7 +28,7 @@ import type { Environment, Variable } from '~/core/variables';
 import {
   getSecretStatus, isStoredSecret, pendingSecretNames, secretValues, setSecretStatus, withSecretValues, type SecretHome, type SecureWhere,
 } from '~/core/secretValues';
-import { engineSecrets, hostSecrets, type SecureBackend } from '~/platform/secureStore';
+import { engineKeychainRetry, engineSecrets, hostSecrets, KeychainBlocked, type SecureBackend } from '~/platform/secureStore';
 import { onPersistConnected, persistConnected, requestCompact } from '~/platform/persist';
 import { localEngineActive, useLocalEngine } from '~/platform/localEngine';
 
@@ -74,6 +74,7 @@ let reloadTimer: ReturnType<typeof setTimeout> | null = null;
 let lastRev = 0;
 
 const errText = (e: unknown) => (e as Error)?.message || String(e);
+const isKeychain = (e: unknown) => e instanceof KeychainBlocked;
 export const newSid = () => `v.${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('')}`;
 const newRev = () => (lastRev = Math.max(Date.now(), lastRev + 1));
 
@@ -150,7 +151,7 @@ async function use(b: SecureBackend): Promise<boolean> {
   let r;
   try { r = await b.load(); } catch (e) {
     if (prev) setSecretStatus(prevStatus);
-    else setSecretStatus({ phase: 'unavailable', where: 'none', error: errText(e) });
+    else setSecretStatus({ phase: 'unavailable', where: 'none', error: errText(e), keychain: isKeychain(e) });
     return false;
   }
   if (!r.persistent) {
@@ -224,7 +225,7 @@ async function migrate(): Promise<void> {
   }
   if (!target.size) { migrated = true; return; }
   try { await backend.write(put, []); } catch (e) {
-    setSecretStatus({ error: `Secret values could not be moved to the system keychain: ${errText(e)}. They stay saved as before.` });
+    setSecretStatus({ error: `Secret values could not be moved to the system keychain: ${errText(e)}. They stay saved as before.`, keychain: isKeychain(e) });
     return;
   }
   for (const [sid, v] of Object.entries(put)) secretValues.set(sid, v);
@@ -333,6 +334,20 @@ function scheduleFlush() {
   timer = setTimeout(() => { timer = null; void flushSecrets(); }, cfg.flushDelayMs);
 }
 
+/**
+ * "Try again" after the system keychain refused or did not answer (macOS asks again after each
+ * update of the engine): the engine asks once more, then values are read or saved again.
+ */
+export async function retryKeychain(): Promise<void> {
+  try { await engineKeychainRetry(); } catch { /* the read below says what is wrong */ }
+  if (backend?.name === 'engine') {
+    setSecretStatus({ error: undefined });
+    await flushSecrets();
+    return;
+  }
+  if (cfg.engineUp()) await useEngine();
+}
+
 /** Write what is waiting to the secure store. On failure it stays queued and is tried again. */
 export async function flushSecrets(): Promise<void> {
   if (!backend || getSecretStatus().phase !== 'ready' || (!putQ.size && !delQ.size)) return;
@@ -345,7 +360,7 @@ export async function flushSecrets(): Promise<void> {
   } catch (e) {
     for (const [id, v] of Object.entries(put)) if (!putQ.has(id)) putQ.set(id, v);
     for (const id of del) if (!putQ.has(id)) delQ.add(id);
-    setSecretStatus({ error: `Secret values could not be saved to the system keychain: ${errText(e)}. They are kept in memory and saved again shortly.` });
+    setSecretStatus({ error: `Secret values could not be saved to the system keychain: ${errText(e)}. They are kept in memory and saved again shortly.`, keychain: isKeychain(e) });
     if (!retry) retry = setTimeout(() => { retry = null; void flushSecrets(); }, 15_000);
   }
 }

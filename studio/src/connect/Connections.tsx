@@ -154,6 +154,25 @@ function LinkRow({ l }: { l: SyncLink }) {
   );
 }
 
+/** The system keychain refused or has not answered yet (macOS asks again after each engine update). */
+function KeychainNote({ message }: { message: string }) {
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    setBusy(true);
+    try { await connectApi.keychainRetry(); } catch { /* the refresh says what is wrong */ }
+    await useConnect.getState().refresh();
+    setBusy(false);
+  };
+  return (
+    <Note tone="warn">
+      <span className="flex items-start gap-2" data-testid="connect-keychain">
+        <span className="flex-1">{message || 'The system keychain did not answer.'} macOS asks again after each update of the Devvy engine; choose Always Allow, one answer covers every sign-in.</span>
+        <Button disabled={busy} onClick={() => void retry()}>Try again</Button>
+      </span>
+    </Note>
+  );
+}
+
 export function ConnectionsPanel() {
   const s = useConnect();
   useEffect(() => { void useConnect.getState().refresh(); }, []);
@@ -161,10 +180,12 @@ export function ConnectionsPanel() {
     <div className="space-y-3 p-4">
       <p className="text-xs text-fg-muted">
         Connect cloud accounts to open, save and sync documents. You sign in on the provider's own page in your browser; this app never sees your password.
-        The sign-in is kept in the system keychain on this device and is never sent anywhere except to the provider.
+        The sign-in is kept encrypted on this device, with its key in the system keychain, and is never sent anywhere except to the provider.
       </p>
-      {s.error && <Note tone="danger">{s.error}</Note>}
-      {s.storage && !s.storage.persistent && <Note tone="warn">No system keychain is available, so sign-ins are kept in memory only and are lost when the backend restarts. Nothing is written to disk unencrypted.</Note>}
+      {(s.keychainError || s.storage?.keychain === 'denied' || s.storage?.keychain === 'waiting')
+        ? <KeychainNote message={s.keychainError ? s.error ?? '' : s.storage?.message ?? ''} />
+        : s.error && <Note tone="danger">{s.error}</Note>}
+      {s.storage && !s.storage.persistent && s.storage.keychain !== 'denied' && !s.keychainError && <Note tone="warn">No system keychain is available, so sign-ins are kept in memory only and are lost when the backend restarts. Nothing is written to disk unencrypted.</Note>}
       {!s.loaded && <div className="text-xs text-fg-subtle">Loading…</div>}
       {s.providers.map((p) => <ProviderCard key={p.provider} p={p} />)}
       {s.links.length > 0 && (

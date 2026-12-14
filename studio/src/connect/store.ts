@@ -1,17 +1,19 @@
 /** What the app knows about cloud connections: providers, accounts and sync links. Nothing here is a secret. */
 import { create } from 'zustand';
 import { isDesktop } from '~/platform/files';
-import { connectApi } from './client';
+import { connectApi, isKeychainBlocked, type KeyStorage } from './client';
 import type { CloudAccount, ProviderId, ProviderInfo, SyncLink } from './types';
 
 interface ConnectState {
   providers: ProviderInfo[];
-  storage: { kind: string; persistent: boolean } | null;
+  storage: KeyStorage | null;
   links: SyncLink[];
   loaded: boolean;
   loading: boolean;
   /** Why the last refresh failed (for example the backend is not running). */
   error: string | null;
+  /** The last refresh failed because the system keychain refused or did not answer: offer Try again. */
+  keychainError: boolean;
   refresh(): Promise<void>;
   refreshLinks(): Promise<void>;
   setLink(link: SyncLink): void;
@@ -19,14 +21,14 @@ interface ConnectState {
 }
 
 export const useConnect = create<ConnectState>((set, get) => ({
-  providers: [], storage: null, links: [], loaded: false, loading: false, error: null,
+  providers: [], storage: null, links: [], loaded: false, loading: false, error: null, keychainError: false,
   async refresh() {
     set({ loading: true });
     try {
       const [p, l] = await Promise.all([connectApi.providers(), connectApi.links()]);
-      set({ providers: p.providers, storage: p.storage, links: l.links, loaded: true, loading: false, error: null });
+      set({ providers: p.providers, storage: p.storage, links: l.links, loaded: true, loading: false, error: null, keychainError: false });
     } catch (e) {
-      set({ loading: false, loaded: true, error: (e as Error).message });
+      set({ loading: false, loaded: true, error: (e as Error).message, keychainError: isKeychainBlocked(e) });
     }
   },
   async refreshLinks() {

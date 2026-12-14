@@ -23,7 +23,7 @@ from .base import AuthError, BadRequest, Connector, ConnectorError, NotFound
 from .config import ConfigStore, ProviderConfig
 from .http import ApiSession
 from .paths import connect_dir, write_private
-from .secrets_store import SecretStore
+from .secrets_store import KeychainError, SecretStore
 
 logger = logging.getLogger(__name__)
 
@@ -186,7 +186,7 @@ class OAuthManager:
             session = ApiSession(self._client_factory(), self._static_token(access), sleep=self._sleep)
             info = await _connector_class(provider)(session, cfg).account()
             account_id = f"{provider}:{info.id}"
-            stored = self.secrets.set(f"refresh:{account_id}", refresh)
+            stored = await asyncio.to_thread(self.secrets.set, f"refresh:{account_id}", refresh)
             self._access[account_id] = (access, self._now() + float(tokens.get("expires_in") or 3600))
             entry = {"id": account_id, "provider": provider, "name": info.name, "email": info.email,
                      "scopes": sorted(granted) if granted else cfg.scopes, "scope_mode": cfg.scope_mode,
@@ -197,6 +197,8 @@ class OAuthManager:
             f.status, f.account_id = "done", account_id
             return entry
         except ConnectorError as e:
+            raise fail(e.message)
+        except KeychainError as e:
             raise fail(e.message)
         except Exception as e:  # never leak details of an unexpected failure into the page
             logger.warning("Sign-in to %s failed: %s", provider, type(e).__name__)
@@ -241,7 +243,7 @@ class OAuthManager:
                 return cached[0]
             acct = self.account(account_id)
             cfg = self.config.require(acct["provider"])
-            refresh = self.secrets.get(f"refresh:{account_id}")
+            refresh = await asyncio.to_thread(self.secrets.get, f"refresh:{account_id}")
             if not refresh or cfg.client_id != acct.get("client_id"):
                 self._patch_account(account_id, needs_reconnect=True)
                 raise AuthError("Connect this account again: its saved sign-in is missing"
@@ -256,7 +258,7 @@ class OAuthManager:
             if not access:
                 raise AuthError("The provider did not return an access token. Connect the account again.")
             if tokens.get("refresh_token") and tokens["refresh_token"] != refresh:
-                self.secrets.set(f"refresh:{account_id}", tokens["refresh_token"])   # rotation (Microsoft)
+                await asyncio.to_thread(self.secrets.set, f"refresh:{account_id}", tokens["refresh_token"])   # rotation (Microsoft)
             self._access[account_id] = (access, self._now() + float(tokens.get("expires_in") or 3600))
             if acct.get("needs_reconnect"):
                 self._patch_account(account_id, needs_reconnect=False)
@@ -276,7 +278,7 @@ class OAuthManager:
     async def disconnect(self, account_id: str) -> dict:
         acct = self.account(account_id)
         revoked, note = False, self.config.spec(acct["provider"]).revoke_note
-        refresh = self.secrets.get(f"refresh:{account_id}")
+        refresh = await asyncio.to_thread(self.secrets.get, f"refresh:{account_id}")
         try:
             if refresh:
                 cfg = self.config.require(acct["provider"])
@@ -288,7 +290,7 @@ class OAuthManager:
         if not revoked and not note:
             note = ("The provider could not be reached to revoke the connection. The tokens were deleted from this device; "
                     "you can also remove the app in your account's security settings.")
-        self.secrets.delete(f"refresh:{account_id}")
+        await asyncio.to_thread(self.secrets.delete, f"refresh:{account_id}")
         self._access.pop(account_id, None)
         self._save_accounts([a for a in self.accounts() if a["id"] != account_id])
         return {"revoked": revoked, "note": note if not revoked else ""}

@@ -1,6 +1,6 @@
-"""Secret variable values in the keychain (studio/secrets_routes.py): put, read all, delete, long
-values split for Windows Credential Manager, the encrypted-file and memory fallbacks, nothing in the
-log, and never on the public server or a remote runner."""
+"""Secret variable values (studio/secrets_routes.py): put, read all, delete, kept in the vault whose
+key is one keychain item, values of older versions moved in, a refused or unanswered keychain
+prompt, the memory fallback, nothing in the log, and never on the public server or a remote runner."""
 import logging
 import os
 import sqlite3
@@ -42,51 +42,100 @@ def client(tmp_path, monkeypatch, kr):
     secrets_routes.set_store_for_tests(None)
 
 
+VAULT = ("Devvy Studio", "vault-key")
+
+
 def test_put_read_all_and_delete(client, kr, tmp_path, caplog):
     caplog.set_level(logging.DEBUG)
     r = client.post("/api/studio/secrets", json={"put": {"s_abc": "tok-123", "s_def": "pw-456"}}).json()
-    assert r["kind"] == "keychain" and r["persistent"] is True
-    assert r["stored"] == {"s_abc": "keychain", "s_def": "keychain"}
+    assert r["kind"] == "encrypted-file" and r["persistent"] is True
+    assert r["stored"] == {"s_abc": "encrypted-file", "s_def": "encrypted-file"}
     got = client.get("/api/studio/secrets").json()
-    assert got == {"kind": "keychain", "persistent": True, "values": {"s_abc": "tok-123", "s_def": "pw-456"}}
-    # A service of its own, apart from cloud sign-ins.
-    assert {svc for svc, _ in kr.data} == {secrets_routes.SERVICE} and secrets_routes.SERVICE != CONNECTIONS
-    assert not (tmp_path / "variables").exists() or list((tmp_path / "variables").iterdir()) == []
+    assert got == {"kind": "encrypted-file", "persistent": True, "keychain": "ready", "message": "",
+                   "values": {"s_abc": "tok-123", "s_def": "pw-456"}}
+    # One keychain item (the vault key, shared with cloud sign-ins); the values in a file of their own.
+    assert set(kr.data) == {VAULT} and secrets_routes.SERVICE != CONNECTIONS
+    raw = (tmp_path / "variables" / "vault.enc").read_bytes()
+    assert b"tok-123" not in raw and b"pw-456" not in raw
     assert client.delete("/api/studio/secrets/s_abc").json() == {"ok": True}
     client.post("/api/studio/secrets", json={"delete": ["s_def"]})
     assert client.get("/api/studio/secrets").json()["values"] == {}
-    assert kr.data == {}
+    assert set(kr.data) == {VAULT} and not (tmp_path / "variables" / "vault.enc").exists()
     assert "tok-123" not in caplog.text and "pw-456" not in caplog.text
 
 
-def test_long_values_are_split_for_windows_credential_manager(tmp_path, monkeypatch):
+def test_values_of_an_older_version_move_into_the_vault(tmp_path, monkeypatch):
+    """One keychain entry per value (split into parts), as older versions kept them."""
     monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
-    kr = FakeKeyring(limit=1200)          # Windows allows about 1280 characters per entry
-    secrets_routes.set_store_for_tests(SecretStore(backend=kr, directory=tmp_path, service=secrets_routes.SERVICE))
+    kr = FakeKeyring()
+    svc = secrets_routes.SERVICE
+    kr.data[(svc, "__index__")] = 'val:["big", "small"]'
+    kr.data[(svc, "small")] = "val:pw"
+    kr.data[(svc, "big")] = "parts:2"
+    kr.data[(svc, "big#0")], kr.data[(svc, "big#1")] = "a" * 1000, "b" * 500
+    secrets_routes.set_store_for_tests(SecretStore(backend=kr, directory=tmp_path, service=svc))
     try:
         c = TestClient(make_app())
-        big = "k" * 5000
-        assert c.post("/api/studio/secrets", json={"put": {"cert": big}}).json()["stored"] == {"cert": "keychain"}
-        assert max(len(v) for v in kr.data.values()) <= 1200
-        assert c.get("/api/studio/secrets").json()["values"] == {"cert": big}
-        c.delete("/api/studio/secrets/cert")
-        assert kr.data == {}
+        assert c.get("/api/studio/secrets").json()["values"] == {"big": "a" * 1000 + "b" * 500, "small": "pw"}
+        assert set(kr.data) == {VAULT}
+        reads = len(kr.reads)
+        assert c.get("/api/studio/secrets").json()["values"]["small"] == "pw"
+        assert len(kr.reads) == reads                          # read once, never again
     finally:
         secrets_routes.set_store_for_tests(None)
 
 
-def test_encrypted_file_when_the_keychain_refuses_and_memory_without_one(tmp_path, monkeypatch):
+def test_a_refused_keychain_says_so_and_try_again_asks_again(tmp_path, monkeypatch):
     monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
-    secrets_routes.set_store_for_tests(SecretStore(backend=FakeKeyring(limit=60), directory=tmp_path, service=secrets_routes.SERVICE))
+    from connectors import secrets_store
+    kr = FakeKeyring()
+    SecretStore(backend=kr, directory=tmp_path, service=secrets_routes.SERVICE).set("__index__", '["a"]')
+    secrets_store._vaults.clear()                             # after an update: a new engine process
+    kr.deny.add("vault-key")
+    secrets_routes.set_store_for_tests(SecretStore(backend=kr, directory=tmp_path, service=secrets_routes.SERVICE))
     try:
         c = TestClient(make_app())
-        r = c.post("/api/studio/secrets", json={"put": {"a": "v" * 200}}).json()
-        assert r["stored"] == {"a": "encrypted-file"} and r["kind"] == "encrypted-file"
-        assert b"vvvv" not in (tmp_path / "secrets.enc").read_bytes()
-        assert c.get("/api/studio/secrets").json()["values"] == {"a": "v" * 200}
-        secrets_routes.set_store_for_tests(SecretStore(backend=None, directory=tmp_path / "m", service=secrets_routes.SERVICE))
+        assert c.get("/api/studio/secrets/keychain").json()["keychain"] == "unknown"   # asks nothing
+        r = c.get("/api/studio/secrets")
+        assert r.status_code == 503 and "Always Allow" in r.json()["detail"] and r.headers["x-devvy-keychain"] == "denied"
+        st = c.get("/api/studio/secrets/keychain").json()
+        assert st["keychain"] == "denied" and st["kind"] == "memory" and "Try again" in st["message"]
+        kr.deny.clear()
+        assert c.post("/api/studio/secrets/keychain/retry").json()["keychain"] == "ready"
+        assert c.get("/api/studio/secrets").status_code == 200
+    finally:
+        secrets_routes.set_store_for_tests(None)
+
+
+def test_an_unanswered_prompt_fails_the_request_instead_of_hanging(tmp_path, monkeypatch):
+    import threading
+    from connectors import secrets_store
+    monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
+    monkeypatch.setattr(secrets_store, "TIMEOUT", 0.2)
+    kr = FakeKeyring()
+    SecretStore(backend=kr, directory=tmp_path, service=secrets_routes.SERVICE).set("__index__", '["a"]')
+    secrets_store._vaults.clear()
+    kr.gate = threading.Event()
+    secrets_routes.set_store_for_tests(SecretStore(backend=kr, directory=tmp_path, service=secrets_routes.SERVICE))
+    try:
+        c = TestClient(make_app())
+        r = c.get("/api/studio/secrets")
+        assert r.status_code == 503 and "answer the macOS prompt" in r.json()["detail"]
+        assert r.headers["x-devvy-keychain"] == "waiting"
+        assert c.get("/api/studio/secrets/keychain").json()["keychain"] == "waiting"
+    finally:
+        kr.gate.set()
+        secrets_routes.set_store_for_tests(None)
+
+
+def test_memory_without_a_keychain(tmp_path, monkeypatch):
+    monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
+    secrets_routes.set_store_for_tests(SecretStore(backend=None, directory=tmp_path / "m", service=secrets_routes.SERVICE))
+    try:
+        c = TestClient(make_app())
         r = c.post("/api/studio/secrets", json={"put": {"a": "x"}}).json()
         assert r == {"kind": "memory", "persistent": False, "stored": {"a": "memory"}}
+        assert c.get("/api/studio/secrets").json()["keychain"] == "none"
         assert not (tmp_path / "m").exists()
     finally:
         secrets_routes.set_store_for_tests(None)
@@ -121,7 +170,7 @@ def test_export_only_when_asked_for_and_never_logged(client, monkeypatch, caplog
     assert client.post("/api/studio/secrets/export", json={}).status_code == 400
     assert client.post("/api/studio/secrets/export", json={"include_values": False}).status_code == 400
     r = client.post("/api/studio/secrets/export", json={"include_values": True}).json()
-    assert r["values"] == {"s_a": "tok-export-1", "s_b": "pw-export-2"} and r["count"] == 2 and r["kind"] == "keychain"
+    assert r["values"] == {"s_a": "tok-export-1", "s_b": "pw-export-2"} and r["count"] == 2 and r["kind"] == "encrypted-file"
     assert "tok-export-1" not in caplog.text and "pw-export-2" not in caplog.text
     monkeypatch.setenv("DEVVY_PUBLIC", "1")
     assert client.post("/api/studio/secrets/export", json={"include_values": True}).status_code == 404

@@ -16,6 +16,7 @@ from urllib.parse import quote, urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
@@ -159,10 +160,18 @@ def _page(title: str, message: str, ok: bool) -> HTMLResponse:
 # -- providers and accounts -----------------------------------------------------------------
 @router.get("/providers")
 async def providers(s: Services = Depends(svc)):
-    accounts = s.oauth.accounts()
-    public = [{k: v for k, v in a.items() if k != "client_id"} for a in accounts]
-    return {"providers": [{**s.config.describe(p), "accounts": [a for a in public if a["provider"] == p]} for p in PROVIDERS],
-            "storage": {"kind": s.secrets.kind, "persistent": s.secrets.persistent}}
+    def work():
+        # describe() reads client secrets: off the event loop, in case the keychain is asking.
+        accounts = s.oauth.accounts()
+        public = [{k: v for k, v in a.items() if k != "client_id"} for a in accounts]
+        return [{**s.config.describe(p), "accounts": [a for a in public if a["provider"] == p]} for p in PROVIDERS]
+    return {"providers": await run_in_threadpool(work), "storage": s.secrets.status()}
+
+
+@router.post("/keychain/retry")
+async def keychain_retry(s: Services = Depends(svc)):
+    """"Try again" after a refused or unanswered keychain prompt (one prompt, one shared key)."""
+    return await run_in_threadpool(s.secrets.retry)
 
 
 class ConfigBody(BaseModel):

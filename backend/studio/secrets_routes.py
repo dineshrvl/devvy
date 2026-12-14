@@ -5,21 +5,27 @@ marker in the app's saved data (localStorage and devvy_app_store, store_routes.p
 live here, in the same secure store that cloud sign-ins use (connectors/secrets_store.py), under a
 service of their own ("Devvy Studio Variables"):
 
-1. the OS keychain (macOS Keychain, Windows Credential Manager, the Secret Service / KWallet on
-   Linux), one entry per value, split into parts where the keychain limits an entry's size
-   (Windows Credential Manager allows about 1280 characters),
-2. else a file encrypted with a key kept in the keychain (<data dir>/variables/secrets.enc),
-3. else memory only, for this run of the engine. The app is told (`kind: "memory"`) and then keeps
+1. a file encrypted with a key kept in ONE system keychain item (macOS Keychain, Windows Credential
+   Manager, the Secret Service / KWallet on Linux), shared with every other store of the engine
+   (<data dir>/variables/vault.enc), so macOS asks at most once after an update,
+2. else memory only, for this run of the engine. The app is told (`kind: "memory"`) and then keeps
    its own copy as before instead of losing the values, and says so.
 
-Each value is stored under a stable id the app gives it (a random id kept with the variable). The
-keychain cannot list its entries, so the ids in use are kept in one more entry (`__index__`).
+Older versions kept one keychain entry per value; those are moved into the file on first use.
 
-    GET    /api/studio/secrets         {kind, persistent, values: {id: value}}
+Each value is stored under a stable id the app gives it (a random id kept with the variable). The
+ids in use are kept in one more entry (`__index__`).
+
+    GET    /api/studio/secrets         {kind, persistent, keychain, message, values: {id: value}}
     POST   /api/studio/secrets         {put: {id: value}, delete: [id]} -> {kind, stored: {id: where}}
     DELETE /api/studio/secrets/{id}    -> {ok}
     POST   /api/studio/secrets/export  {include_values: true} -> {kind, persistent, count, values}
                                        (Export My Data… with secret values; refused without the flag)
+    GET    /api/studio/secrets/keychain        {kind, persistent, keychain, message} (never asks the keychain)
+    POST   /api/studio/secrets/keychain/retry  "Try again" after a refused or unanswered keychain prompt
+
+While macOS waits for the person to answer its keychain prompt, or after they refused it, the
+routes answer 503 with a plain message (and the header X-Devvy-Keychain: waiting | denied).
 
 The desktop app and the VS Code extension on this computer share them, like the rest of the saved
 data. Values are never logged. The engine key is required, as for every engine route
@@ -36,6 +42,7 @@ import threading
 from typing import Dict, List
 
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .exec_routes import refuse_public
@@ -106,7 +113,9 @@ def _values(store) -> Dict[str, str]:
     """Every stored value by id."""
     with _lock:
         values: Dict[str, str] = {}
-        for i in _index(store):
+        ids = _index(store)
+        store.migrate(ids)          # values kept by an older version: moved in one pass
+        for i in ids:
             v = store.get(i)
             if v is not None:
                 values[i] = v
@@ -122,8 +131,23 @@ class Batch(BaseModel):
 async def read_all():
     _refuse()
     store = secret_store()
-    values = _values(store)
-    return {"kind": store.kind, "persistent": store.persistent, "values": values}
+    values = await run_in_threadpool(_values, store)
+    return {**store.status(), "values": values}
+
+
+@router.get("/keychain")
+async def keychain_status():
+    """Where values are kept and whether the keychain answered. Never asks the keychain itself."""
+    _refuse()
+    return secret_store().status()
+
+
+@router.post("/keychain/retry")
+async def keychain_retry():
+    """"Try again" after a refused or unanswered keychain prompt: asks once more (one prompt)."""
+    _refuse()
+    store = secret_store()
+    return await run_in_threadpool(store.retry)
 
 
 @router.post("")
@@ -138,17 +162,21 @@ async def write(b: Batch):
     for i in b.delete:
         _check_id(i)
     store = secret_store()
-    stored: Dict[str, str] = {}
-    with _lock:
-        ids = set(_index(store))
-        for i in b.delete:
-            store.delete(i)
-            ids.discard(i)
-        for i, v in b.put.items():
-            stored[i] = store.set(i, v)
-            ids.add(i)
-        _save_index(store, list(ids))
-        return {"kind": store.kind, "persistent": store.persistent, "stored": stored}
+
+    def work() -> Dict[str, str]:
+        stored: Dict[str, str] = {}
+        with _lock:
+            ids = set(_index(store))
+            for i in b.delete:
+                store.delete(i)
+                ids.discard(i)
+            for i, v in b.put.items():
+                stored[i] = store.set(i, v)
+                ids.add(i)
+            _save_index(store, list(ids))
+        return stored
+    stored = await run_in_threadpool(work)
+    return {"kind": store.kind, "persistent": store.persistent, "stored": stored}
 
 
 class ExportRequest(BaseModel):
@@ -166,7 +194,7 @@ async def export_values(b: ExportRequest):
     if not b.include_values:
         raise HTTPException(400, "Exporting secret values needs include_values: true.")
     store = secret_store()
-    values = _values(store)
+    values = await run_in_threadpool(_values, store)
     return {"kind": store.kind, "persistent": store.persistent, "count": len(values), "values": values}
 
 
@@ -175,8 +203,11 @@ async def remove(secret_id: str):
     _refuse()
     _check_id(secret_id)
     store = secret_store()
-    with _lock:
-        store.delete(secret_id)
-        _save_index(store, [i for i in _index(store) if i != secret_id])
+
+    def work() -> None:
+        with _lock:
+            store.delete(secret_id)
+            _save_index(store, [i for i in _index(store) if i != secret_id])
+    await run_in_threadpool(work)
     return {"ok": True}
 

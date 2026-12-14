@@ -9,6 +9,7 @@ for everyone.
 - [The installer is blocked](#the-installer-is-blocked)
 - [The status bar says "Backend offline"](#the-status-bar-says-backend-offline)
 - [A heavy tool says the engine is missing](#a-heavy-tool-says-the-engine-is-missing)
+- [macOS keeps asking for my password for "devvy-engine"](#macos-keeps-asking-for-my-password-for-devvy-engine)
 - [A tool says a program "is not installed on this computer"](#a-tool-says-a-program-is-not-installed-on-this-computer)
 - [Nothing happens when I convert a video](#nothing-happens-when-i-convert-a-video)
 - [The app is slow with big files](#the-app-is-slow-with-big-files)
@@ -66,6 +67,26 @@ Start it, or clear the setting so the extension manages its own engine.
 
 **In the web app**, heavy tools say they run free in the desktop app or VS Code. That is expected:
 a web page cannot run them.
+
+## macOS keeps asking for my password for "devvy-engine"
+
+The engine keeps your secret variables, database passwords and cloud sign-ins encrypted on your
+computer, with the key in your login keychain. macOS remembers which program may read a keychain
+item by the program's code signature. Devvy's builds are not yet signed with an Apple developer
+certificate, so every engine update looks like a new program to macOS, and it asks once more:
+"devvy-engine wants to use your confidential information stored in "Devvy Studio" in your keychain".
+
+- Enter your Mac login password and choose **Always Allow**. The engine keeps one keychain item
+  for everything, so that is one question per update. The first start after updating
+  from an older version may ask once for each item the older version left (it moves them into the
+  new one and deletes them); after that, one question.
+- If you click **Deny**, or do not answer within a minute, Variables, Database Studio and
+  Connections say so and offer **Try again**, which asks once more. Nothing is lost: your secrets
+  stay encrypted on disk until the keychain answers.
+- **Prompts stuck on screen**, or a stack of them that will not go away: quit the engine and let
+  the app start it again. Quit Devvy from its tray or menu-bar icon (or the app menu), or open
+  Activity Monitor, find **devvy-engine**, and click Quit (the ✕ button). Then open Devvy again and
+  answer the one prompt with **Always Allow**.
 
 ## A tool says a program "is not installed on this computer"
 
