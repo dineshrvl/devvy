@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-14.2 — Dmeter: JMeter-style load testing on k6
+
+- **Devvy Perf is now Dmeter** (same extension, updates in place). Build test plans the JMeter way: thread groups, samplers, controllers, CSV data, extractors, assertions and timers, run on k6.
+- **Open and save .jmx files.** Run existing JMeter plans on k6 and export back to JMX; anything not supported is kept as it is.
+- **Run across machines over SSH.** Add nodes, install k6 on them, split the load, and see the combined results live; SSH tunnels and jump hosts included.
+- **Live views** like JMeter's: Summary and Aggregate reports, graphs and View Results Tree, plus an HTML report. Start, Shutdown and Stop from the panel or the status bar.
+- **Light on your editor.** k6 runs outside VS Code, memory stays flat on long runs, and runs stop cleanly on exit or recover after a crash.
+
 ## 2026-12-14.1 — Fewer macOS password prompts
 
 - **One keychain item for all your secrets.** Connections, secret variables and database passwords now live in an encrypted vault with a single key in the keychain, so macOS asks at most once after an update instead of once per secret.
