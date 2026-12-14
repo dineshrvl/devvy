@@ -6,6 +6,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-14.1 — Fewer macOS password prompts
+
+- **One keychain item for all your secrets.** Connections, secret variables and database passwords now live in an encrypted vault with a single key in the keychain, so macOS asks at most once after an update instead of once per secret.
+- **Your saved secrets move over automatically** the first time each one is needed.
+- **No more stuck screens.** If a keychain prompt is waiting or was denied, Variables and Connections explain why and offer **Try again**.
+
+**Do this:** after updating, choose **Always Allow** on the macOS prompt.
+
 ## 2026-12-13.1 — Devvy Perf: load, API, gRPC and SOAP tests with k6
 
 - **Devvy Net Perf is now Devvy Perf** (same extension, updates in place). Build and run k6 load tests for REST, GraphQL, SOAP (from a WSDL), gRPC and WebSocket, with smoke, load, stress, spike, soak and breakpoint profiles.
