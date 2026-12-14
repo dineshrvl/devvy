@@ -2,10 +2,12 @@
 
 ## 0.4.1
 
-Dmeter is now described for what it does: **distributed load testing for APIs**.
+Dmeter is now **distributed load testing for APIs, powered by k6**, and k6 comes first.
 
-- New marketplace name and description: load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop or a fleet of your own machines, powered by k6. Opening and saving `.jmx` files is unchanged and listed as a feature.
-- The sidebar group is now **Test Plans**, and the command on `.jmx` files is **Run this Test Plan (.jmx)**. The first-run message and the CLI help use the same wording.
+- The sidebar opens with **Load & API tests** (build a test in a form, import from curl, OpenAPI, Postman or HAR, the Hub) and **k6** (write and run your own k6 script). **Test Plans (.jmx)** is now the last group, for teams coming from JMeter.
+- The first-run message offers **New Load Test** and **Open the Hub**; `.jmx` files are mentioned as an option for JMeter users.
+- New marketplace name and description that lead with the form builder, imports and plain k6 scripts. The command on `.jmx` files is **Run this Test Plan (.jmx)**, and the CLI help uses the same wording.
+- README reordered: k6 tests, Hub and distributed runs first; Test Plans, the JMeter mapping and JMX support under "Coming from JMeter?".
 - No change to features, commands, settings or the extension id (`Devvy.devvy-net-perf`).
 
 ## 0.4.0

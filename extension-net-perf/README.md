@@ -1,108 +1,10 @@
 # Dmeter: distributed load testing for APIs
 
-Load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop, or split the load over your own machines over SSH. Build a test as a Test Plan tree (Thread Groups, Samplers, Logic Controllers, Config Elements, Pre/Post-processors, Assertions, Timers and Listeners), run it on [k6](https://k6.io), and open or save `.jmx` files to move plans between tools. Live Summary and Aggregate reports, View Results Tree, graphs and an HTML report. A headless CLI runs the same plans in CI. Plus the k6 test builder, collections, run history and network speed tools of the earlier versions. No telemetry, nothing to sign up for.
+Load test HTTP, gRPC, SOAP and WebSocket APIs with [k6](https://k6.io). Build a test in a form, import it from curl, OpenAPI, Postman or HAR, or write a plain k6 script, and run it on your laptop with live results, run history and CI export. Spread a Test Plan over your own machines over SSH. Coming from JMeter? Open and save `.jmx` files. Plus network speed tools. No telemetry, nothing to sign up for.
 
 > **Dmeter is not affiliated with, endorsed by or sponsored by the Apache Software Foundation or the Apache JMeter project.** Apache JMeter and JMeter are trademarks of the Apache Software Foundation. Dmeter reads and writes the JMX file format so you can move plans between the two tools; it does not contain or run JMeter code and uses no JMeter logos.
 
 (Formerly *Devvy Perf* and *Devvy Net Perf*. The extension id `Devvy.devvy-net-perf`, the `netPerf.*` commands and settings are unchanged.)
-
-## Test Plans
-
-**Dmeter: Open the Test Plan Editor** (or right-click a `.jmx` file › **Open in Dmeter**) opens the editor:
-
-- **The tree**: add elements by category (only what JMeter allows under the selected element is offered), drag and drop to move (onto an element that can hold it: inside; otherwise: before it; hold Alt to force "before"), enable/disable (checkbox or Space), copy/paste (Ctrl+C / Ctrl+V), duplicate (Ctrl+D), delete, move up/down (Alt+↑/↓). Disabled elements stay in the plan and in the `.jmx`.
-- **Properties**: a form per element, with the same fields as JMeter's. `${var}`, `${__P(name,default)}`, `${__env(NAME)}` and functions (`__Random`, `__RandomString`, `__UUID`, `__time`, `__counter`, `__threadNum`, `__V`, `__eval`, `__intSum`, `__urlencode`, `__base64Encode`, `__chooseRandom`, `__isVarDefined`, `__log`, `__groovy`/`__javaScript` as JavaScript, …) work in every text field.
-- **k6 script**: the script generated from the tree, to read, edit (Start then runs your edit until the plan changes) or open in an editor.
-- **Save** writes the `.jmx` (the plan) and, next to it, the generated `.k6.js` (`plan.k6.js` for `plan.jmx`), so the test also runs with plain `k6 run`.
-- **Secrets**: passwords in HTTP Authorization Managers and `Authorization` / API-key headers found in an imported or edited plan are moved to VS Code's secret storage and replaced by `${__env(NAME)}`. They are handed to k6 in its environment and never written to the `.jmx` or the k6 script.
-
-### Running
-
-**Start** (Ctrl+R), **Shutdown** (let iterations finish, run teardown, write the summary) and **Stop** (end now). While it runs:
-
-- **Summary Report** and **Aggregate Report**: one row per sampler and transaction, updated once a second (samples, average, median, 90/95/99 % lines, min, max, std. dev., error %, throughput, KB/s), pass/fail criteria (k6 thresholds) and an error table.
-- **Graphs**: active threads, throughput, response time (average and 95th percentile), errors.
-- **View Results Tree** (when the plan has that listener): full request and response of sampled requests, assertion results and variables. Recorded in the script itself and bounded (200 samples, bodies cut at 64 KB, 8 MB in all); a sample's full content is only fetched when you click it.
-- **Log**, **Nodes** (per-node status and numbers of a distributed run), and **Save the HTML report…** at the end. Every run also lands in the Hub's run history.
-
-A status bar item shows a running test (elapsed time, threads, throughput, error %); click it to stop. Closing the editor tab does not stop a run: reopen it and it reattaches.
-
-## From JMeter to Dmeter
-
-| JMeter | Dmeter / k6 |
-|---|---|
-| Test Plan, User Defined Variables | Test Plan; variables set at the start of each virtual user |
-| Thread Group (threads, ramp-up, loops, duration, delay) | a k6 scenario: `per-vu-iterations` (fixed loops, ramp-up staggers the starts) or `ramping-vus` (forever / duration) |
-| setUp / tearDown Thread Group | run in k6 `setup()` / `teardown()`; properties set there reach the other groups |
-| Open Model Thread Group | `ramping-arrival-rate` (rate, random_arrivals, pause from its schedule) |
-| Thread (user) | k6 virtual user (VU) |
-| Sampler | a request, timed as the `dmeter_sample` metric tagged with its label |
-| Transaction Controller | `dmeter_sample` with `proto=tx`, timers excluded from its time |
-| Logic Controllers | plain JavaScript control flow in the generated script |
-| Config Elements (Defaults, Header / Cookie Manager, CSV, Counter, Random Variable, Auth Manager) | applied by scope, as in JMeter; CSV files in a k6 `SharedArray` |
-| Pre / Post-processors, extractors | run around each sampler in scope; extracted values in the thread's variables |
-| Assertions | mark the sample failed (and count as k6 checks) |
-| Timers | `sleep()` before each sampler in scope; Constant Throughput Timer paces per node |
-| Listeners | the live views of the run (Summary, Aggregate, Results Tree, Graphs) and the HTML report |
-| `jmeter -n -t plan.jmx -J name=value` | `node dist/cli.js run plan.jmx -J name=value` |
-| Remote engines (`jmeter-server`, `-R`) | load nodes over SSH; the load is split with k6 execution segments |
-| Backend Listener, JDBC, Java/BeanShell/Groovy elements | kept in the plan (disabled) and in the `.jmx`, not run |
-| `${__P(x)}`, `${__property(x)}`, `-J` | properties: Test Plan › Properties, or `-J` on the CLI |
-
-## JMX support
-
-Dmeter reads JMeter 5.x `.jmx` files and writes files that JMeter 5.6 opens (checked by the test suite with JMeter 5.6.3's own loader). Anything it does not run is **kept**: imported as a disabled element, written back verbatim on save, and listed in the **Import report** (with notes for kept Groovy/BeanShell scripts and moved secrets). Properties of supported elements that Dmeter does not edit are written back as they were.
-
-| Category | Run by Dmeter (read, edited, written) |
-|---|---|
-| Thread groups | Thread Group (loops, forever, duration/delay, same user on each iteration, action on error), setUp Thread Group, tearDown Thread Group, Open Model Thread Group |
-| Samplers | HTTP Request (all methods, parameters, raw body, files to upload, redirects, timeouts), GraphQL HTTP Request, SOAP/XML-RPC request, JSR223 Sampler (JavaScript), Debug Sampler, Flow Control Action; gRPC (the jmeter-grpc-request plugin's sampler) and WebSocket request-response (the WebSocket Samplers plugin) |
-| Logic controllers | Simple, Loop, If, While, Transaction, Random, Random Order, Interleave, Throughput, Once Only, Switch, ForEach, Module, Include; Test Fragment |
-| Config elements | HTTP Request Defaults, HTTP Header Manager, HTTP Cookie Manager, CSV Data Set Config (sharing modes, recycle, stop thread on EOF, quoted data), User Defined Variables, Counter, Random Variable, HTTP Authorization Manager (Basic, Digest) |
-| Pre / post-processors | JSR223 PreProcessor and PostProcessor (JavaScript), JSON Extractor, Regular Expression Extractor, XPath (2) Extractor, Boundary Extractor |
-| Assertions | Response Assertion, JSON Assertion, XPath (2) Assertion, Duration Assertion, Size Assertion, JSR223 Assertion (JavaScript) |
-| Timers | Constant, Uniform Random, Gaussian Random, Poisson Random, Constant Throughput |
-| Listeners | View Results Tree, Summary Report, Aggregate Report, Response Time Graph (as the run's live views) |
-| Kept, not run | everything else, e.g. JDBC, JMS, FTP, LDAP, TCP, OS Process, Java and BeanShell samplers, Backend Listener, Groovy/BeanShell JSR223 code (kept for JMeter, not run by k6), third-party plugins other than those above |
-
-## Distributed runs (load nodes over SSH)
-
-Add machines on the **Nodes** tab (or **Dmeter: Manage Load Nodes (SSH)…**): host, port, user, authentication (SSH agent, key file, password), labels, a Max VUs weight, an optional k6 path and an optional jump host (bastion). Passwords and key passphrases go to VS Code's secret storage only. **Test connection** reports latency, OS, CPUs, memory, k6 version and clock offset; **Install k6** puts the pinned k6 into `~/.dmeter/bin` on the node, downloaded by the node or uploaded from here, and the node itself checks the archive's sha256 before unpacking it.
-
-How a distributed run works:
-
-1. **Connect** to every node (directly or through the jump host, SSH forwarding). Host keys are pinned on first use after you compare the fingerprint; a changed key is refused.
-2. **Split** the load with k6 execution segments, weighted by Max VUs (`0:1/4`, `1/4:1`, …): VUs, iterations and arrival rates are divided exactly, CSV lines interleave instead of repeating.
-3. **Upload** (SFTP) the script, the data files and a small launcher to `~/.dmeter/runs/<run id>` (mode 700).
-4. Optional **reverse tunnels** let nodes reach a target only this computer can see (`nodePort:host:port`).
-5. **Start** k6 paused on every node (secrets go through the launcher's standard input, never a command line or a file), wait until every node is ready, then resume them all at once (k6 REST API over the SSH connection): a synchronized start.
-6. **Stream** each node's results back as NDJSON over the same connection; they are aggregated live, per node and merged (clock offsets corrected), and kept as `raw-<node>.ndjson.gz`.
-7. **Stop / Shutdown** fan out to every node. A node that fails mid-run (lost connection, k6 crash) is marked failed and the others go on; the results include what they measured.
-8. **Clean up**: k6 is stopped by the run's pid file (checked against the run id), the run folder is removed, connections closed.
-
-Security: every value sent to a node's shell is validated and single-quoted (run ids, file names, segments, variable names, paths); secrets never appear in a command line or on disk; the webview has no network access (all SSH runs in the extension host); public target hosts need the same one-time confirmation as local runs.
-
-## Headless CLI (CI, unattended runs)
-
-The extension ships `dist/cli.js`, built from the same core:
-
-```sh
-node dist/cli.js run plan.jmx --out results/ -J users=50          # on this computer
-node dist/cli.js run plan.jmx --nodes nodes.json --labels eu --yes  # on SSH nodes
-node dist/cli.js convert plan.jmx -o plan.k6.js                     # the k6 script
-node dist/cli.js nodes test --nodes nodes.json                      # latency, system, k6
-node dist/cli.js nodes install-k6 --nodes nodes.json --upload
-```
-
-`nodes.json` is a list of nodes (`{"name","host","port","user","auth","keyPath","labels","maxVUs","jump"}`); passwords come from environment variables (`DMETER_NODE_<ID>_PASSWORD`, `_PASSPHRASE`), the plan's `${__env(NAME)}` values from the environment. Host keys are pinned in `~/.dmeter/known_hosts.json` (`--accept-new-host-keys` to pin unknown ones; changed keys are always refused). Results: `report.html`, `summary.json`, `samples.json`, the raw NDJSON (gzipped). Exit code 0 passed, 1 pass/fail criteria not met, 2 error or stopped. Ctrl+C once shuts down gracefully, twice stops.
-
-## Footprint, stopping and recovery
-
-- **Idle cost: none.** Dmeter activates only when you use one of its commands, views or panels (never at startup); no timer, file watcher or SSH connection runs until you use a feature; SSH, the JMX reader and k6 generation load from their own file on first use. A hidden editor tab is not kept in memory.
-- **Bounded memory.** k6 always runs as a separate process. Its results stream through a fixed-memory aggregator (counters and a histogram per sampler, a time series of at most 3600 buckets that coarsens for long runs), so memory does not grow with the number of requests; 5 million samples add about 8 MB. Raw results go to disk up to `dmeter.run.rawMaxMB`. The page gets at most one aggregated update per second, nothing while hidden. A memory watchdog drops the results tree if the editor's memory still grows.
-- **Stop** sends SIGINT (k6 finishes and writes its summary), then SIGTERM, then SIGKILL to k6's whole process group (Windows: `taskkill /T /F`). One run per plan at a time unless you ask for another.
-- **Closing the editor** (window close, reload, update, disable) stops every run within VS Code's deactivate budget: local k6 processes, remote k6 by run id, SSH connections and tunnels, temporary files.
-- **Crashes**: a run lock is written at start. If the editor dies mid-run, local k6 ends by itself (it loses its output pipe) and remote k6 stops when the SSH connection drops; at the next start Dmeter finds the run, offers to stop any k6 still running (checking that the process is k6 and belongs to that run), tells nodes to stop it on the next connect, and keeps the partial results as an **Interrupted** run with its report. k6 exit codes are shown in plain words (99 thresholds failed, 107 script error, 108 aborted by the script, …) with the end of k6's log.
 
 ## Load and API tests (k6)
 
@@ -137,6 +39,110 @@ Load testing a server you do not own can be an attack. Before a run bigger than 
 - **Dashboard**: every test's latest status, sparklines of p95, error rate and throughput, threshold history, and **regressions**: p95 up more than 20 %, error rate up more than 1 point, or throughput down more than 20 % against the test's baseline (or the median of its recent runs); set or clear a baseline per test and scenario. Optional scheduled re-runs of a collection while VS Code is open (off by default, **Schedule: Enabled**), with a notification on a regression.
 - **Reports**: for a run, a collection run, or a comparison of two runs (or a run against its baseline): self-contained HTML (summary, thresholds, percentiles, requests, timing phases, charts as inline SVG, errors grouped, environment and k6 version, comparison with the baseline; no scripts, opens offline), Markdown (for a pull request), JSON, CSV and JUnit XML.
 - **CI**: **Export for CI** writes, for a collection and a scenario, wrapper scripts, a `run-perf.sh` that runs them with plain k6 and keeps JSON summaries, and a GitHub Actions workflow and a GitLab CI job (k6 pinned and checked by sha256). **Import Run Results** reads that results folder (or any k6 `--summary-export` files) back into the Hub's history, so CI runs appear next to yours.
+
+## Distributed runs (load nodes over SSH)
+
+Distributed runs start from a Test Plan (the Test Plan editor, a `.jmx` file, or the CLI).
+
+Add machines on the **Nodes** tab (or **Dmeter: Manage Load Nodes (SSH)…**): host, port, user, authentication (SSH agent, key file, password), labels, a Max VUs weight, an optional k6 path and an optional jump host (bastion). Passwords and key passphrases go to VS Code's secret storage only. **Test connection** reports latency, OS, CPUs, memory, k6 version and clock offset; **Install k6** puts the pinned k6 into `~/.dmeter/bin` on the node, downloaded by the node or uploaded from here, and the node itself checks the archive's sha256 before unpacking it.
+
+How a distributed run works:
+
+1. **Connect** to every node (directly or through the jump host, SSH forwarding). Host keys are pinned on first use after you compare the fingerprint; a changed key is refused.
+2. **Split** the load with k6 execution segments, weighted by Max VUs (`0:1/4`, `1/4:1`, …): VUs, iterations and arrival rates are divided exactly, CSV lines interleave instead of repeating.
+3. **Upload** (SFTP) the script, the data files and a small launcher to `~/.dmeter/runs/<run id>` (mode 700).
+4. Optional **reverse tunnels** let nodes reach a target only this computer can see (`nodePort:host:port`).
+5. **Start** k6 paused on every node (secrets go through the launcher's standard input, never a command line or a file), wait until every node is ready, then resume them all at once (k6 REST API over the SSH connection): a synchronized start.
+6. **Stream** each node's results back as NDJSON over the same connection; they are aggregated live, per node and merged (clock offsets corrected), and kept as `raw-<node>.ndjson.gz`.
+7. **Stop / Shutdown** fan out to every node. A node that fails mid-run (lost connection, k6 crash) is marked failed and the others go on; the results include what they measured.
+8. **Clean up**: k6 is stopped by the run's pid file (checked against the run id), the run folder is removed, connections closed.
+
+Security: every value sent to a node's shell is validated and single-quoted (run ids, file names, segments, variable names, paths); secrets never appear in a command line or on disk; the webview has no network access (all SSH runs in the extension host); public target hosts need the same one-time confirmation as local runs.
+
+## Coming from JMeter? Test Plans and .jmx files
+
+If your team already has JMeter test plans, open the `.jmx` files in Dmeter: they become Test Plans you can edit as a tree, run on k6 and save back as `.jmx`. New tests are easier to write with the test builder or as a plain k6 script (above).
+
+### Test Plans
+
+**Dmeter: Open the Test Plan Editor** (or right-click a `.jmx` file › **Open in Dmeter**) opens the editor:
+
+- **The tree**: add elements by category (only what JMeter allows under the selected element is offered), drag and drop to move (onto an element that can hold it: inside; otherwise: before it; hold Alt to force "before"), enable/disable (checkbox or Space), copy/paste (Ctrl+C / Ctrl+V), duplicate (Ctrl+D), delete, move up/down (Alt+↑/↓). Disabled elements stay in the plan and in the `.jmx`.
+- **Properties**: a form per element, with the same fields as JMeter's. `${var}`, `${__P(name,default)}`, `${__env(NAME)}` and functions (`__Random`, `__RandomString`, `__UUID`, `__time`, `__counter`, `__threadNum`, `__V`, `__eval`, `__intSum`, `__urlencode`, `__base64Encode`, `__chooseRandom`, `__isVarDefined`, `__log`, `__groovy`/`__javaScript` as JavaScript, …) work in every text field.
+- **k6 script**: the script generated from the tree, to read, edit (Start then runs your edit until the plan changes) or open in an editor.
+- **Save** writes the `.jmx` (the plan) and, next to it, the generated `.k6.js` (`plan.k6.js` for `plan.jmx`), so the test also runs with plain `k6 run`.
+- **Secrets**: passwords in HTTP Authorization Managers and `Authorization` / API-key headers found in an imported or edited plan are moved to VS Code's secret storage and replaced by `${__env(NAME)}`. They are handed to k6 in its environment and never written to the `.jmx` or the k6 script.
+
+#### Running
+
+**Start** (Ctrl+R), **Shutdown** (let iterations finish, run teardown, write the summary) and **Stop** (end now). While it runs:
+
+- **Summary Report** and **Aggregate Report**: one row per sampler and transaction, updated once a second (samples, average, median, 90/95/99 % lines, min, max, std. dev., error %, throughput, KB/s), pass/fail criteria (k6 thresholds) and an error table.
+- **Graphs**: active threads, throughput, response time (average and 95th percentile), errors.
+- **View Results Tree** (when the plan has that listener): full request and response of sampled requests, assertion results and variables. Recorded in the script itself and bounded (200 samples, bodies cut at 64 KB, 8 MB in all); a sample's full content is only fetched when you click it.
+- **Log**, **Nodes** (per-node status and numbers of a distributed run), and **Save the HTML report…** at the end. Every run also lands in the Hub's run history.
+
+A status bar item shows a running test (elapsed time, threads, throughput, error %); click it to stop. Closing the editor tab does not stop a run: reopen it and it reattaches.
+
+### From JMeter to Dmeter
+
+| JMeter | Dmeter / k6 |
+|---|---|
+| Test Plan, User Defined Variables | Test Plan; variables set at the start of each virtual user |
+| Thread Group (threads, ramp-up, loops, duration, delay) | a k6 scenario: `per-vu-iterations` (fixed loops, ramp-up staggers the starts) or `ramping-vus` (forever / duration) |
+| setUp / tearDown Thread Group | run in k6 `setup()` / `teardown()`; properties set there reach the other groups |
+| Open Model Thread Group | `ramping-arrival-rate` (rate, random_arrivals, pause from its schedule) |
+| Thread (user) | k6 virtual user (VU) |
+| Sampler | a request, timed as the `dmeter_sample` metric tagged with its label |
+| Transaction Controller | `dmeter_sample` with `proto=tx`, timers excluded from its time |
+| Logic Controllers | plain JavaScript control flow in the generated script |
+| Config Elements (Defaults, Header / Cookie Manager, CSV, Counter, Random Variable, Auth Manager) | applied by scope, as in JMeter; CSV files in a k6 `SharedArray` |
+| Pre / Post-processors, extractors | run around each sampler in scope; extracted values in the thread's variables |
+| Assertions | mark the sample failed (and count as k6 checks) |
+| Timers | `sleep()` before each sampler in scope; Constant Throughput Timer paces per node |
+| Listeners | the live views of the run (Summary, Aggregate, Results Tree, Graphs) and the HTML report |
+| `jmeter -n -t plan.jmx -J name=value` | `node dist/cli.js run plan.jmx -J name=value` |
+| Remote engines (`jmeter-server`, `-R`) | load nodes over SSH; the load is split with k6 execution segments |
+| Backend Listener, JDBC, Java/BeanShell/Groovy elements | kept in the plan (disabled) and in the `.jmx`, not run |
+| `${__P(x)}`, `${__property(x)}`, `-J` | properties: Test Plan › Properties, or `-J` on the CLI |
+
+### JMX support
+
+Dmeter reads JMeter 5.x `.jmx` files and writes files that JMeter 5.6 opens (checked by the test suite with JMeter 5.6.3's own loader). Anything it does not run is **kept**: imported as a disabled element, written back verbatim on save, and listed in the **Import report** (with notes for kept Groovy/BeanShell scripts and moved secrets). Properties of supported elements that Dmeter does not edit are written back as they were.
+
+| Category | Run by Dmeter (read, edited, written) |
+|---|---|
+| Thread groups | Thread Group (loops, forever, duration/delay, same user on each iteration, action on error), setUp Thread Group, tearDown Thread Group, Open Model Thread Group |
+| Samplers | HTTP Request (all methods, parameters, raw body, files to upload, redirects, timeouts), GraphQL HTTP Request, SOAP/XML-RPC request, JSR223 Sampler (JavaScript), Debug Sampler, Flow Control Action; gRPC (the jmeter-grpc-request plugin's sampler) and WebSocket request-response (the WebSocket Samplers plugin) |
+| Logic controllers | Simple, Loop, If, While, Transaction, Random, Random Order, Interleave, Throughput, Once Only, Switch, ForEach, Module, Include; Test Fragment |
+| Config elements | HTTP Request Defaults, HTTP Header Manager, HTTP Cookie Manager, CSV Data Set Config (sharing modes, recycle, stop thread on EOF, quoted data), User Defined Variables, Counter, Random Variable, HTTP Authorization Manager (Basic, Digest) |
+| Pre / post-processors | JSR223 PreProcessor and PostProcessor (JavaScript), JSON Extractor, Regular Expression Extractor, XPath (2) Extractor, Boundary Extractor |
+| Assertions | Response Assertion, JSON Assertion, XPath (2) Assertion, Duration Assertion, Size Assertion, JSR223 Assertion (JavaScript) |
+| Timers | Constant, Uniform Random, Gaussian Random, Poisson Random, Constant Throughput |
+| Listeners | View Results Tree, Summary Report, Aggregate Report, Response Time Graph (as the run's live views) |
+| Kept, not run | everything else, e.g. JDBC, JMS, FTP, LDAP, TCP, OS Process, Java and BeanShell samplers, Backend Listener, Groovy/BeanShell JSR223 code (kept for JMeter, not run by k6), third-party plugins other than those above |
+
+## Headless CLI (CI, unattended runs)
+
+The extension ships `dist/cli.js`, built from the same core:
+
+```sh
+node dist/cli.js run plan.jmx --out results/ -J users=50          # on this computer
+node dist/cli.js run plan.jmx --nodes nodes.json --labels eu --yes  # on SSH nodes
+node dist/cli.js convert plan.jmx -o plan.k6.js                     # the k6 script
+node dist/cli.js nodes test --nodes nodes.json                      # latency, system, k6
+node dist/cli.js nodes install-k6 --nodes nodes.json --upload
+```
+
+`nodes.json` is a list of nodes (`{"name","host","port","user","auth","keyPath","labels","maxVUs","jump"}`); passwords come from environment variables (`DMETER_NODE_<ID>_PASSWORD`, `_PASSPHRASE`), the plan's `${__env(NAME)}` values from the environment. Host keys are pinned in `~/.dmeter/known_hosts.json` (`--accept-new-host-keys` to pin unknown ones; changed keys are always refused). Results: `report.html`, `summary.json`, `samples.json`, the raw NDJSON (gzipped). Exit code 0 passed, 1 pass/fail criteria not met, 2 error or stopped. Ctrl+C once shuts down gracefully, twice stops.
+
+## Footprint, stopping and recovery
+
+- **Idle cost: none.** Dmeter activates only when you use one of its commands, views or panels (never at startup); no timer, file watcher or SSH connection runs until you use a feature; SSH, the JMX reader and k6 generation load from their own file on first use. A hidden editor tab is not kept in memory.
+- **Bounded memory.** k6 always runs as a separate process. Its results stream through a fixed-memory aggregator (counters and a histogram per sampler, a time series of at most 3600 buckets that coarsens for long runs), so memory does not grow with the number of requests; 5 million samples add about 8 MB. Raw results go to disk up to `dmeter.run.rawMaxMB`. The page gets at most one aggregated update per second, nothing while hidden. A memory watchdog drops the results tree if the editor's memory still grows.
+- **Stop** sends SIGINT (k6 finishes and writes its summary), then SIGTERM, then SIGKILL to k6's whole process group (Windows: `taskkill /T /F`). One run per plan at a time unless you ask for another.
+- **Closing the editor** (window close, reload, update, disable) stops every run within VS Code's deactivate budget: local k6 processes, remote k6 by run id, SSH connections and tunnels, temporary files.
+- **Crashes**: a run lock is written at start. If the editor dies mid-run, local k6 ends by itself (it loses its output pipe) and remote k6 stops when the SSH connection drops; at the next start Dmeter finds the run, offers to stop any k6 still running (checking that the process is k6 and belongs to that run), tells nodes to stop it on the next connect, and keeps the partial results as an **Interrupted** run with its report. k6 exit codes are shown in plain words (99 thresholds failed, 107 script error, 108 aborted by the script, …) with the end of k6's log.
 
 ## Network measurements
 

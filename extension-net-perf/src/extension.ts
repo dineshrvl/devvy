@@ -206,8 +206,8 @@ export function activate(ctx: vscode.ExtensionContext) {
   // First run (or first since the rename): say where things are, once.
   if (!ctx.globalState.get('dmeter.welcomed.v4')) {
     void ctx.globalState.update('dmeter.welcomed.v4', true);
-    void vscode.window.showInformationMessage('Dmeter: distributed load testing for APIs. Build a Test Plan, run it here or on your own machines over SSH, and open .jmx files. Plus the k6 test builder and network tools, in the Activity Bar.', 'Open the Test Plan editor', 'Open the Hub')
-      .then((pick) => { if (pick === 'Open the Test Plan editor') void vscode.commands.executeCommand('dmeter.openPlan'); else if (pick) void vscode.commands.executeCommand('netPerf.openHub'); });
+    void vscode.window.showInformationMessage('Dmeter: distributed load testing for APIs. Build a test in a form, import it from curl, OpenAPI, Postman or HAR, or run your own k6 script. Coming from JMeter? Open your .jmx files as Test Plans.', 'New Load Test', 'Open the Hub')
+      .then((pick) => { if (pick === 'New Load Test') void vscode.commands.executeCommand('netPerf.newTest'); else if (pick) void vscode.commands.executeCommand('netPerf.openHub'); });
   }
 }
 

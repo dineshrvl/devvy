@@ -31,13 +31,13 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
   getChildren(n?: Node): Node[] {
     if (!n) {
       return [
-        { kind: 'group', id: 'plans', label: 'Test Plans', icon: 'list-tree', children: () => [
+        { kind: 'group', id: 'load', label: 'Load & API tests', icon: 'rocket', children: () => this.loadNodes() },
+        { kind: 'group', id: 'k6', label: 'k6', icon: 'tools', children: () => this.k6Nodes() },
+        { kind: 'group', id: 'net', label: 'Network speed', icon: 'dashboard', children: () => this.netNodes() },
+        { kind: 'group', id: 'plans', label: 'Test Plans (.jmx)', icon: 'list-tree', children: () => [
           act('Open the Test Plan editor', 'list-tree', 'dmeter.openPlan', [], 'tree, run, reports'),
           act('Load nodes (SSH)…', 'server-environment', 'dmeter.nodes', [], 'distributed runs'),
         ] },
-        { kind: 'group', id: 'load', label: 'Load & API tests', icon: 'rocket', children: () => this.loadNodes() },
-        { kind: 'group', id: 'net', label: 'Network speed', icon: 'dashboard', children: () => this.netNodes() },
-        { kind: 'group', id: 'k6', label: 'k6', icon: 'tools', children: () => this.k6Nodes() },
       ];
     }
     return n.children?.() ?? [];
