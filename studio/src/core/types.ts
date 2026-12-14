@@ -20,7 +20,7 @@ export type OptionSpec = OptionBase & (
   | { kind: 'select'; default?: string; choices: { value: string; label: string }[] }
   | { kind: 'toggle'; default?: boolean }
   | { kind: 'color'; default?: string }
-  | { kind: 'date'; default?: string; withTime?: boolean }
+  | { kind: 'date'; default?: string; withTime?: boolean; /** How the reference docs describe a default worked out from today (e.g. "today + 30 days"), so they do not change daily. */ docDefault?: string }
 );
 
 export interface KvRow { label: string; value: string; hint?: string }

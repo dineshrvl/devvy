@@ -93,7 +93,7 @@ export default defineTool({
         ],
       },
       description: 'Time between two dates in years, months, days and weeks. Leave the end blank to count to today.', keywords: ['days between', 'days until', 'countdown to date', 'how long'],
-      options: [{ id: 'start', label: 'From', kind: 'date', default: todayText() }, { id: 'end', label: 'To', kind: 'date', default: plusDays(100) },
+      options: [{ id: 'start', label: 'From', kind: 'date', default: todayText() }, { id: 'end', label: 'To', kind: 'date', default: plusDays(100), docDefault: 'today + 100 days' },
         { id: 'inclusive', label: 'Count the last day too', kind: 'toggle', help: 'Off counts the nights between the dates (Monday to Friday is 4 days). On counts both end days (5 days).' }],
       run: ({ opt }) => {
         const a = parseDay(opt.start, 'The first date');
@@ -156,7 +156,7 @@ export default defineTool({
         ],
       },
       description: 'Business days between two dates, leaving out weekends and your own list of holidays.', keywords: ['business days', 'weekdays', 'workdays', 'net days'],
-      options: [{ id: 'start', label: 'From', kind: 'date', default: todayText() }, { id: 'end', label: 'To', kind: 'date', default: plusDays(30) },
+      options: [{ id: 'start', label: 'From', kind: 'date', default: todayText() }, { id: 'end', label: 'To', kind: 'date', default: plusDays(30), docDefault: 'today + 30 days' },
         { id: 'weekend', label: 'Weekend', kind: 'select', default: '0,6', choices: WEEKENDS }, { id: 'inclusive', label: 'Count the last day too', kind: 'toggle', default: true, help: 'On counts both the first and the last date when they are working days.' }, holidaysOpt],
       run: ({ opt }) => {
         const a = parseDay(opt.start, 'The first date'), b = parseDay(opt.end, 'The second date');
@@ -285,7 +285,7 @@ export default defineTool({
         ],
       },
       description: 'Phrases such as "3 days ago" or "in 2 hours" for any date, in several languages.', keywords: ['time ago', 'from now', 'humanize date'],
-      options: [{ id: 'when', label: 'Date and time', kind: 'date', withTime: true, default: `${plusDays(-3)}T09:00` },
+      options: [{ id: 'when', label: 'Date and time', kind: 'date', withTime: true, default: `${plusDays(-3)}T09:00`, docDefault: '3 days ago, 09:00' },
         { id: 'ref', label: 'Compared with (blank for now)', kind: 'date', withTime: true, help: 'The moment the phrase is measured from. Leave it empty to compare with the current time.' },
         { id: 'locale', label: 'Language', kind: 'select', default: 'en', choices: [['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['de', 'German'], ['pt', 'Portuguese'], ['it', 'Italian'], ['nl', 'Dutch'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['ar', 'Arabic'], ['ja', 'Japanese'], ['zh', 'Chinese'], ['ko', 'Korean'], ['ru', 'Russian']].map(([value, label]) => ({ value, label })) },
         { id: 'style', label: 'Length', kind: 'select', default: 'long', choices: [{ value: 'long', label: 'Long' }, { value: 'short', label: 'Short' }, { value: 'narrow', label: 'Narrow' }] },

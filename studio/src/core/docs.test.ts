@@ -37,6 +37,7 @@ function helpMd(doc?: HelpDoc): string[] {
 /** A date default worked out when the app loads (today, now) is written as such, so the reference does not change by the minute. */
 function docDefault(o: OptionSpec): string {
   if (o.kind === 'date' && typeof o.default === 'string' && o.default && Math.abs(Date.parse(o.default) - Date.now()) < 36 * 3600_000) return o.withTime ? 'now' : 'today';
+  if (o.kind === 'date' && o.docDefault) return o.docDefault;
   return describeDefault(o);
 }
 
