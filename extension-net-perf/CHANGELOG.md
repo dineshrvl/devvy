@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+Dmeter is now described for what it does: **distributed load testing for APIs**.
+
+- New marketplace name and description: load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop or a fleet of your own machines, powered by k6. Opening and saving `.jmx` files is unchanged and listed as a feature.
+- The sidebar group is now **Test Plans**, and the command on `.jmx` files is **Run this Test Plan (.jmx)**. The first-run message and the CLI help use the same wording.
+- No change to features, commands, settings or the extension id (`Devvy.devvy-net-perf`).
+
 ## 0.4.0
 
 Devvy Perf is now **Dmeter: JMeter-style load testing on k6**. The extension id (`Devvy.devvy-net-perf`), the `netPerf.*` commands and settings are unchanged. Dmeter is not affiliated with the Apache Software Foundation; Apache JMeter is a trademark of the ASF.
