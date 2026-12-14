@@ -14,7 +14,7 @@ export interface ThresholdSpec { metric: string; expr: string }
 export function evaluateThresholds(stats: PlanStats, specs: ThresholdSpec[]): ThresholdOutcome[] {
   const t = stats.tick();
   return specs.map(({ metric, expr }) => {
-    const m = /^\s*([\w]+)\s*(?:\{\s*(name|group)\s*:\s*([^}]+?)\s*\})?\s*$/.exec(metric);
+    const m = /^\s*([\w]+)\s*(?:\{\s*(\w+)\s*:\s*([^}]+?)\s*\})?\s*$/.exec(metric);
     const e = /^\s*(p\((\d+(?:\.\d+)?)\)|avg|med|min|max|count|rate)\s*(<=|>=|==|!=|<|>)\s*(-?\d+(?:\.\d+)?)\s*$/.exec(expr);
     if (!m || !e) return { metric, expr, ok: null };
     const what = e[1];

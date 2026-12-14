@@ -153,9 +153,10 @@ export class PlanStats {
         if (m === 'ws_session_duration') tags.ok = String(!(Number(tags.status) >= 400) && tags.status !== '0');
         if (tags.ok === 'false') tags.code = tags.error_code || tags.status || 'error';
         tags.name ??= tags.url ?? '(unnamed)';
-      } else if (m === 'group_duration') { tags.proto = 'group'; tags.name = `group ${tags.group ?? ''}`.trim(); tags.ok = 'true'; }
+      } else if (m === 'dmeter_call') { tags.proto ||= 'call'; tags.ok = tags.ok === 'false' ? 'false' : 'true'; if (tags.ok === 'false') tags.code ||= 'error'; tags.name ??= '(unnamed)'; }
+      else if (m === 'group_duration') { tags.proto = 'group'; tags.name = `group ${tags.group ?? ''}`.trim(); tags.ok = 'true'; }
       else if (m.startsWith('browser_web_vital_')) { tags.proto = 'vital'; tags.name = `${m.slice(18).toUpperCase()} ${tags.url ?? ''}`.trim(); tags.ok = String(tags.rating !== 'poor'); if (tags.ok === 'false') tags.code = 'poor'; }
-      else if (this.trends.has(m) && !K6_BUILTIN.test(m)) { tags.proto = 'step'; tags.name = tags.name || tags.step ? `${m}: ${tags.name ?? tags.step}` : m; tags.ok = 'true'; }
+      else if (this.trends.has(m) && !K6_BUILTIN.test(m)) { tags.proto = 'step'; tags.name = tags.name || tags.step ? `${m}: ${tags.name ?? tags.step}` : m; tags.ok = tags.ok === 'false' ? 'false' : 'true'; if (tags.ok === 'false') tags.code ||= 'step failed'; }
       else return;
     } else if (m !== SAMPLE && m !== 'vus' && m !== 'dmeter_bytes_received' && m !== 'dmeter_bytes_sent') return;
     if (!Number.isFinite(this.t0)) this.t0 = t;

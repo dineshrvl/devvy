@@ -33,6 +33,8 @@ export interface DistRunRequest {
   script: string;
   /** Its name in the run folder (default plan.k6.js); relative imports and open() resolve from it. */
   scriptName?: string;
+  /** A script per node (same order as nodes), each with its own load: no execution segments then. */
+  scripts?: string[];
   /** Share of the load per node (same order as nodes); default: the nodes' max VUs, else equal. */
   weights?: number[];
   /** More k6 outputs on every node, e.g. influxdb=http://metrics:8086/k6 (live dashboards). */
@@ -73,7 +75,8 @@ export async function runDistributed(session: RunSession, req: DistRunRequest): 
   if (req.weights && req.weights.length !== req.nodes.length) throw new Error('One weight per node is needed.');
   if (req.weights?.some((w) => !(w > 0))) throw new Error('Weights must be above 0.');
   const scriptName = checkRelFile(req.scriptName ?? 'plan.k6.js');
-  const segs = splitSegments(req.weights ?? weightsFor(req.nodes.map((n) => n.maxVUs)));
+  if (req.scripts && req.scripts.length !== req.nodes.length) throw new Error('One script per node is needed.');
+  const segs = req.scripts ? req.nodes.map((_, i) => ({ index: i, from: '0', to: '1', segment: '0:1', sequence: '0,1', share: 1 / req.nodes.length })) : splitSegments(req.weights ?? weightsFor(req.nodes.map((n) => n.maxVUs)));
   const lives: Live[] = req.nodes.map((node, index) => {
     let resolveDone!: () => void;
     const done = new Promise<void>((r) => { resolveDone = r; });
@@ -129,7 +132,7 @@ export async function runDistributed(session: RunSession, req: DistRunRequest): 
     await l.conn.put(`${dir}/launch.sh`, launcherScript(), 0o700);
     const scriptDir = path.posix.dirname(scriptName);
     if (scriptDir !== '.') { const r = await l.conn.exec(`mkdir -p "$HOME"/'${dir}/${scriptDir}'`); if (r.code !== 0) throw new Error(`Could not create ${scriptDir}.`); }
-    await l.conn.put(`${dir}/${scriptName}`, req.script, 0o600);
+    await l.conn.put(`${dir}/${scriptName}`, req.scripts?.[l.index] ?? req.script, 0o600);
     for (const f of req.files) {
       if (f.name === scriptName) continue;
       if (f.name.includes('/')) { const sub = path.posix.dirname(f.name); const r = await l.conn.exec(`mkdir -p "$HOME"/'${dir}/${sub}'`); if (r.code !== 0) throw new Error(`Could not create ${sub}.`); }

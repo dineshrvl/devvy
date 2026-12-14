@@ -24,6 +24,9 @@ import { addPendingStop, pendingStopsFor } from '../src/core/run/recover';
 import { loginPlan } from './helpers/plans';
 import { PlanStats } from '../src/core/run/planStats';
 import { inspectScript, pickNodes, prepareScript } from '../src/core/script/scriptRun';
+import { loadQpt } from '../src/core/suite/qpt';
+import { runSuite } from '../src/core/suite/engine';
+import { runPlanLocally } from '../src/core/run/planRun';
 import { writeFileSync } from 'node:fs';
 import { startTestServer, type TestServer } from './helpers/server';
 import { canRunSshd, ensureUser, freePort, makeClientKey, startSshd, type Sshd } from './helpers/sshd';
@@ -160,6 +163,32 @@ describe.skipIf(!ON)('distributed runs over SSH (two local nodes)', () => {
     const per = Object.fromEntries(t.stats.nodes.map((n) => [n.source, n.count]));
     expect(per).toEqual({ 'node-1': 600, 'node-2': 200 });
     expect(t.thresholds.map((x) => x.ok)).toEqual([true, true]);
+  });
+
+  it('runs a QPT suite: weighted agents, per-agent concurrency, a Python step on a node, one merged run', async () => {
+    const d = join(dir, 'suite');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'performance_scripts.py'), 'import os, socket\ndef node_check(context):\n    return {"success": True, "users": context["n"], "home_set": 1 if os.environ.get("HOME") else 0}\n');
+    const yml = `test_info:\n  test_suite_name: Regions\nworkflows:\n  regional_load:  # load\n    iterations: 3\n    steps:\n      - name: login\n        action: api_call\n        method: POST\n        url: "${srv.url}/login"\n        body: { user: "ann" }\n        threads: 10\n        agent:\n          node-1: { weight: 60 }\n          node-2: { weight: 40 }\n      - name: item\n        action: api_call\n        url: "${srv.url}/item?id=1"\n        agent:\n          node-1: { concurrency: 2 }\n          node-2: { concurrency: 5 }\n  checks:\n    steps:\n      - name: node_check\n        agent: node-2\n        threads: 2\n        iterations: 2\n        context: { n: 7 }\nthresholds:\n  "step{step:login}": ["p(95)<5000"]\n`;
+    writeFileSync(join(d, 'suite.yml'), yml);
+    const suite = loadQpt(yml, join(d, 'suite.yml'));
+    const s = new RunSession('suite-1', suite.name, 'distributed', 0, join(dir, 'run-suite'));
+    s.stats = new PlanStats('k6');
+    await runSuite(s, suite, { k6Bin: async () => k6Bin, runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, hooks, nodes: [n1, n2] });
+    const t = s.tick();
+    if (t.state !== 'passed') console.log(t.message, t.log.join('\n'));
+    expect(t.state).toBe('passed');
+    const row = (l: string) => t.stats.rows.find((r) => r.label === l);
+    expect(row('login')).toMatchObject({ count: 30, errors: 0 });
+    expect(row('item')).toMatchObject({ count: 21 });
+    expect(row('step: node_check')).toMatchObject({ count: 4, errors: 0 });
+    expect(row('result: node_check · users')).toMatchObject({ count: 4, avg: 7 });
+    expect(row('journey: regional_load')?.count).toBeGreaterThan(0);
+    const per = Object.fromEntries(t.stats.nodes.map((n) => [n.source, n.count]));
+    // login 6+4 threads × 3, item 2+5 threads × 3, node_check 2×2 on node-2.
+    expect(per['node-1']).toBe(18 + 6);
+    expect(per['node-2']).toBe(12 + 15 + 4);
+    expect(t.thresholds.map((x) => x.ok)).toEqual([true]);
   });
 
   it('reaches a target only this machine can see through a reverse tunnel', async () => {

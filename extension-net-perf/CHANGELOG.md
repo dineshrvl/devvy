@@ -5,6 +5,7 @@
 - **Distributed runs for any k6 script**: `dmeter run script.js --nodes nodes.json` uploads the script with the local modules it imports and the files it `open()`s (same folder layout), splits the load over the nodes and merges the results live. Variables with `-e NAME=value`; secrets from the environment.
 - **Weights**: `--weights us-east=60,eu-west=40` gives each node name or label its share of the load (default: max VUs).
 - **Step timings**: live results now show any k6 script's requests (HTTP, gRPC, WebSocket), `group()`s, custom `Trend` metrics (point-to-point timings such as "login to report"), check results and browser web vitals (k6 browser). The script's own thresholds are judged on the merged results of all nodes.
+- **Test suites (QPT YAML)**: `dmeter run suite.yml` runs `k6_tests`, `jmeter_tests` (scenarios), `ui_tests`, `workflows` and `temporal` workflows as one run. Workflows are journeys of steps (`api_call`, `k6_test`, `k6_script_file`, `browser`, Python and shell code) with `iterations`, `threads`, parallel `group`s, tags from the workflow's line (`--tags`, `--exclude-tags`), and every step and journey timed. Steps run on the agents they name (load nodes by name or label) with weights or a `concurrency` per agent; Python steps find `def <step name>(context)` in performance_scripts.py and run on the nodes over SSH, the numbers they return becoming their own rows. Missing files are errors, and unused keys are listed.
 - **More outputs**: `--also-out influxdb=http://host:8086/k6` on every node, for live Grafana dashboards.
 
 ## 0.4.1

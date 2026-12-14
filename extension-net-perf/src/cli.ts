@@ -32,6 +32,9 @@ import { RunSession, type SessionTick } from './core/run/session';
 import { recoverOrphans } from './core/run/recover';
 import { PlanStats } from './core/run/planStats';
 import { inspectScript, parseWeights, pickNodes, prepareScript } from './core/script/scriptRun';
+import { loadQpt } from './core/suite/qpt';
+import { runSuite } from './core/suite/engine';
+import { hostsOfScript } from './core/k6/safety';
 
 /** ~/.dmeter, or DMETER_HOME. */
 const home = () => process.env.DMETER_HOME || path.join(os.homedir(), '.dmeter');
@@ -45,7 +48,7 @@ function parseArgs(argv: string[]): Args {
     const m = /^--?([\w-]+)(?:=(.*))?$/.exec(a);
     if (!m || /^-\d/.test(a)) { out._.push(a); continue; }
     const k = m[1];
-    const boolFlag = ['accept-new-host-keys', 'keep-remote', 'quiet', 'upload', 'help', 'h', 'yes'].includes(k);
+    const boolFlag = ['everywhere', 'accept-new-host-keys', 'keep-remote', 'quiet', 'upload', 'help', 'h', 'yes'].includes(k);
     const v = m[2] ?? (boolFlag ? 'true' : argv[++i] ?? '');
     (out.flags[k] ??= []).push(v);
   }
@@ -61,6 +64,10 @@ const HELP = `Dmeter (headless): distributed load testing for APIs, powered by k
       -e <NAME=value>                   a variable the script reads as __ENV.NAME
       --file <path>                     also upload this file (one the script opens by a computed name)
       --also-out <output>               another k6 output on every node, e.g. influxdb=http://host:8086/k6
+  dmeter run <suite.yml> [options]      run a test suite (QPT YAML: k6_tests, jmeter_tests, ui_tests, workflows,
+                                        temporal), steps on the agents they name (load nodes by name or label)
+      --tags <a,b> / --exclude-tags <c> only workflows with / without these tags
+      --everywhere                      steps without an agent run on all --nodes instead of here
   dmeter run <plan.jmx> [options]       run a JMeter Test Plan (same options, plus -J name=value)
       --out <dir>                       results folder (default ./dmeter-results/<time>)
       -J <name=value>                   a property, read with \${__P(name)}
@@ -126,6 +133,7 @@ async function cmdRun(a: Args): Promise<number> {
   const file = a._[1];
   if (!file) { log(HELP); return 2; }
   if (/\.(m?js|cjs|ts)$/i.test(file)) return cmdRunScript(a, path.resolve(file));
+  if (/\.ya?ml$/i.test(file)) return cmdRunSuite(a, path.resolve(file));
   const planPath = path.resolve(file);
   const { plan, report } = jmxToPlan(fs.readFileSync(planPath, 'utf8'));
   for (const u of report.unsupported) log(`Kept, not run: ${u.path} (${u.element})`);
@@ -175,7 +183,7 @@ async function cmdRun(a: Args): Promise<number> {
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ ...t, samples: undefined, log: undefined }, null, 2));
   fs.writeFileSync(path.join(out, 'samples.json'), JSON.stringify(session.samples, null, 1));
   printTable(t);
-  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message}` : ''}. Results: ${out}`);
+  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message.replace(/\.$/, '')}` : ''}. Results: ${out}`);
   return t.state === 'passed' ? 0 : t.state === 'failed' ? 1 : 2;
 }
 
@@ -192,7 +200,7 @@ function finishCli(session: RunSession, out: string): number {
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ ...t, samples: undefined, log: undefined }, null, 2));
   printTable(t);
   if (t.stats.checks) process.stdout.write(`checks: ${t.stats.checks.passes} passed, ${t.stats.checks.fails} failed\n`);
-  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message}` : ''}. Results: ${out}`);
+  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message.replace(/\.$/, '')}` : ''}. Results: ${out}`);
   return t.state === 'passed' ? 0 : t.state === 'failed' ? 1 : 2;
 }
 
@@ -238,6 +246,44 @@ async function cmdRunScript(a: Args, entry: string): Promise<number> {
   } else {
     await runPlanLocally(session, { bin, script: entry, workDir: out, secretEnv, vars, rawMaxBytes, locksDir: locksDir() });
   }
+  return finishCli(session, out);
+}
+
+async function cmdRunSuite(a: Args, file: string): Promise<number> {
+  const suite = loadQpt(fs.readFileSync(file, 'utf8'), file);
+  for (const n of suite.notes) log(`Note: ${n}`);
+  const hosts = [...new Set(suite.workflows.flatMap((w) => w.steps.flatMap((s) => [...s.calls.map((c) => c.url), s.page?.url ?? ''])).filter(Boolean).flatMap((u) => hostsOfScript(`http.get(${JSON.stringify(u)})`)))];
+  const publicHosts = hosts.filter((h) => !isPrivateHost(h));
+  if (publicHosts.length && !a.flags.yes) { log(`This suite loads public hosts (${publicHosts.join(', ')}). Load test only what you own or may test; add --yes to go ahead.`); return 2; }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const out = path.resolve(a.flags.out?.[0] ?? suite.report.dir ?? path.join('dmeter-results', stamp));
+  fs.mkdirSync(out, { recursive: true });
+  for (const r of await recoverOrphans(locksDir())) log(`${r.tick.message} (${r.orphan.lock.workDir})`);
+  const nodes = a.flags.nodes?.[0] ? loadNodes(path.resolve(a.flags.nodes[0]), (a.flags.labels?.[0] ?? '').split(',').map((s) => s.trim()).filter(Boolean)) : [];
+  const { hooks, save } = hooksFor(!!a.flags['accept-new-host-keys']);
+  const session = new RunSession(`cli-${stamp.toLowerCase()}-${process.pid}`, suite.name, nodes.length ? 'distributed' : 'local', {}, out);
+  session.stats = new PlanStats('k6');
+  let lastPrint = 0;
+  session.subscribe((t) => {
+    if (a.flags.quiet || Date.now() - lastPrint < 5000) return;
+    lastPrint = Date.now();
+    log(`[${t.state}] ${fmt(t.stats.elapsed)} s · VUs ${t.stats.vus} · ${t.stats.count} calls · ${fmt(t.stats.rps)}/s · avg ${fmt(t.stats.avg)} ms · p95 ${fmt(t.stats.p95)} ms · errors ${t.stats.errPct.toFixed(2)} %`);
+  });
+  let interrupts = 0;
+  process.on('SIGTERM', () => { log('Terminated: stopping the run.'); void session.abortFn(); });
+  process.on('SIGINT', () => { interrupts++; if (interrupts === 1) { log('Shutting down (graceful); press Ctrl+C again to stop now.'); session.shutdown(); } else session.stop(); });
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (/^[A-Z][A-Z0-9_]*$/.test(k) && v !== undefined && suite.workflows.some((w) => w.steps.some((s) => (s.code ?? '').includes(k)))) env[k] = v;
+  const outputs = a.flags['also-out'] ?? [];
+  suite.outputs.push(...outputs);
+  await runSuite(session, suite, {
+    k6Bin: () => k6Bin(a.flags.k6?.[0]), runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, hooks, nodes,
+    defaultNodes: a.flags.everywhere ? nodes : undefined, locksDir: locksDir(), env, vars: kvFlags(a.flags.e),
+    rawMaxBytes: (Number(a.flags['raw-max-mb']?.[0]) || 1024) * 1024 * 1024,
+    filter: { tags: (a.flags.tags?.[0] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean), excludeTags: (a.flags['exclude-tags']?.[0] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) },
+  });
+  save();
+  for (const l of session.logTail) if (!a.flags.quiet) log(l);
   return finishCli(session, out);
 }
 
