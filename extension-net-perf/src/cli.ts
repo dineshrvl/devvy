@@ -2,6 +2,7 @@
  * Dmeter headless: run Test Plans from a terminal or CI, on this machine or on SSH nodes, with the same
  * core as the extension (no VS Code needed).
  *
+ *   node dist/cli.js run script.js [--nodes nodes.json] [--weights us-east=60,eu-west=40] [-e NAME=value]…
  *   node dist/cli.js run plan.jmx [--nodes nodes.json] [--labels a,b] [--out dir] [-J name=value]…
  *   node dist/cli.js convert plan.jmx [-o plan.k6.js]
  *   node dist/cli.js nodes test|install-k6 --nodes nodes.json [--upload]
@@ -29,6 +30,8 @@ import { runPlanLocally } from './core/run/planRun';
 import { preparePlanRun } from './core/run/prepare';
 import { RunSession, type SessionTick } from './core/run/session';
 import { recoverOrphans } from './core/run/recover';
+import { PlanStats } from './core/run/planStats';
+import { inspectScript, parseWeights, pickNodes, prepareScript } from './core/script/scriptRun';
 
 /** ~/.dmeter, or DMETER_HOME. */
 const home = () => process.env.DMETER_HOME || path.join(os.homedir(), '.dmeter');
@@ -51,9 +54,14 @@ function parseArgs(argv: string[]): Args {
 
 const HELP = `Dmeter (headless): distributed load testing for APIs, powered by k6.
 
-  dmeter run <plan.jmx> [options]       run a plan here, or on SSH nodes with --nodes
+  dmeter run <script.js> [options]      run any k6 script here, or on SSH nodes with --nodes
       --nodes <nodes.json>              split the load over these nodes (execution segments)
       --labels <a,b>                    only nodes with one of these labels
+      --weights <a=60,b=40>             share of the load per node name or label (default: max VUs)
+      -e <NAME=value>                   a variable the script reads as __ENV.NAME
+      --file <path>                     also upload this file (one the script opens by a computed name)
+      --also-out <output>               another k6 output on every node, e.g. influxdb=http://host:8086/k6
+  dmeter run <plan.jmx> [options]       run a JMeter Test Plan (same options, plus -J name=value)
       --out <dir>                       results folder (default ./dmeter-results/<time>)
       -J <name=value>                   a property, read with \${__P(name)}
       --k6 <path>                       the k6 program (default: k6 on the PATH, else ~/.dmeter/bin/k6)
@@ -117,6 +125,7 @@ function printTable(t: SessionTick) {
 async function cmdRun(a: Args): Promise<number> {
   const file = a._[1];
   if (!file) { log(HELP); return 2; }
+  if (/\.(m?js|cjs|ts)$/i.test(file)) return cmdRunScript(a, path.resolve(file));
   const planPath = path.resolve(file);
   const { plan, report } = jmxToPlan(fs.readFileSync(planPath, 'utf8'));
   for (const u of report.unsupported) log(`Kept, not run: ${u.path} (${u.element})`);
@@ -168,6 +177,68 @@ async function cmdRun(a: Args): Promise<number> {
   printTable(t);
   log(`${t.state.toUpperCase()}${t.message ? `: ${t.message}` : ''}. Results: ${out}`);
   return t.state === 'passed' ? 0 : t.state === 'failed' ? 1 : 2;
+}
+
+function kvFlags(list: string[] = []): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const j of list) { const i = j.indexOf('='); if (i > 0) out[j.slice(0, i)] = j.slice(i + 1); }
+  return out;
+}
+
+/** A results summary, the HTML report and the exit code, for any finished session. */
+function finishCli(session: RunSession, out: string): number {
+  const t = session.tick();
+  fs.writeFileSync(path.join(out, 'report.html'), planReportHtml(t, session.samples));
+  fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ ...t, samples: undefined, log: undefined }, null, 2));
+  printTable(t);
+  if (t.stats.checks) process.stdout.write(`checks: ${t.stats.checks.passes} passed, ${t.stats.checks.fails} failed\n`);
+  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message}` : ''}. Results: ${out}`);
+  return t.state === 'passed' ? 0 : t.state === 'failed' ? 1 : 2;
+}
+
+async function cmdRunScript(a: Args, entry: string): Promise<number> {
+  const prep = prepareScript(entry, (a.flags.file ?? []).map((f) => path.resolve(f)));
+  for (const w of prep.warnings) log(`Warning: ${w}`);
+  if (prep.errors.length) { prep.errors.forEach(log); return 2; }
+  const publicHosts = prep.hosts.filter((h) => !isPrivateHost(h));
+  if (publicHosts.length && !a.flags.yes) { log(`This script loads public hosts (${publicHosts.join(', ')}). Load test only what you own or may test; add --yes to go ahead.`); return 2; }
+  const vars = kvFlags(a.flags.e);
+  // Variables the script reads that are not given with -e: from this process's environment (secrets).
+  const secretEnv: Record<string, string> = {};
+  for (const n of prep.bundle.envNames) if (!(n in vars) && process.env[n] !== undefined) secretEnv[n] = process.env[n]!;
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const out = path.resolve(a.flags.out?.[0] ?? path.join('dmeter-results', stamp));
+  fs.mkdirSync(out, { recursive: true });
+  for (const r of await recoverOrphans(locksDir())) log(`${r.tick.message} (${r.orphan.lock.workDir})`);
+  const nodesFile = a.flags.nodes?.[0];
+  const runId = `cli-${stamp.toLowerCase()}-${process.pid}`;
+  const session = new RunSession(runId, path.basename(entry), nodesFile ? 'distributed' : 'local', {}, out);
+  session.stats = new PlanStats('k6');
+  const rawMaxBytes = (Number(a.flags['raw-max-mb']?.[0]) || 1024) * 1024 * 1024;
+  let lastPrint = 0;
+  session.subscribe((t) => {
+    if (a.flags.quiet || Date.now() - lastPrint < 5000) return;
+    lastPrint = Date.now();
+    log(`[${t.state}] ${fmt(t.stats.elapsed)} s · VUs ${t.stats.vus} · ${t.stats.count} requests · ${fmt(t.stats.rps)}/s · avg ${fmt(t.stats.avg)} ms · p95 ${fmt(t.stats.p95)} ms · errors ${t.stats.errPct.toFixed(2)} %`);
+  });
+  let interrupts = 0;
+  process.on('SIGTERM', () => { log('Terminated: stopping the run.'); void session.abortFn(); });
+  process.on('SIGINT', () => { interrupts++; if (interrupts === 1) { log('Shutting down (graceful); press Ctrl+C again to stop now.'); session.shutdown(); } else session.stop(); });
+  const bin = await k6Bin(a.flags.k6?.[0]);
+  if (nodesFile) {
+    const all = loadNodes(path.resolve(nodesFile), (a.flags.labels?.[0] ?? '').split(',').map((s) => s.trim()).filter(Boolean));
+    const { nodes, weights } = pickNodes(all, a.flags.weights?.[0] ? parseWeights(a.flags.weights[0]) : undefined);
+    if (!nodes.length) { log('No nodes to run on.'); return 2; }
+    const info = await inspectScript(bin, entry, secretEnv, vars);
+    if (info.usesBrowser) log('This script drives a browser (k6 browser): each node needs Chromium or Chrome installed.');
+    const { hooks, save } = hooksFor(!!a.flags['accept-new-host-keys']);
+    const tunnels: Tunnel[] = (a.flags.tunnel ?? []).map((t) => { const m = /^(\d+):([^:]+):(\d+)$/.exec(t); if (!m) throw new Error(`--tunnel ${t}: use nodePort:host:port`); return { remotePort: Number(m[1]), host: m[2], port: Number(m[3]) }; });
+    await runDistributed(session, { runId, nodes, weights, hooks, script: prep.source, scriptName: prep.bundle.entry, files: prep.bundle.files, secretEnv, vars, workDir: out, tunnels, thresholds: info.thresholds, keepRemote: !!a.flags['keep-remote'], rawMaxBytes, locksDir: locksDir(), extraOutputs: a.flags['also-out'] });
+    save();
+  } else {
+    await runPlanLocally(session, { bin, script: entry, workDir: out, secretEnv, vars, rawMaxBytes, locksDir: locksDir() });
+  }
+  return finishCli(session, out);
 }
 
 async function cmdConvert(a: Args): Promise<number> {

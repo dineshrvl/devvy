@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Distributed runs for any k6 script**: `dmeter run script.js --nodes nodes.json` uploads the script with the local modules it imports and the files it `open()`s (same folder layout), splits the load over the nodes and merges the results live. Variables with `-e NAME=value`; secrets from the environment.
+- **Weights**: `--weights us-east=60,eu-west=40` gives each node name or label its share of the load (default: max VUs).
+- **Step timings**: live results now show any k6 script's requests (HTTP, gRPC, WebSocket), `group()`s, custom `Trend` metrics (point-to-point timings such as "login to report"), check results and browser web vitals (k6 browser). The script's own thresholds are judged on the merged results of all nodes.
+- **More outputs**: `--also-out influxdb=http://host:8086/k6` on every node, for live Grafana dashboards.
+
 ## 0.4.1
 
 Dmeter is now **distributed load testing for APIs, powered by k6**, and k6 comes first.

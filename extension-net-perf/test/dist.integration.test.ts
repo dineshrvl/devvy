@@ -22,6 +22,9 @@ import { connectNode as connect2 } from '../src/core/distributed/ssh';
 import { stopRunCommand } from '../src/core/distributed/remote';
 import { addPendingStop, pendingStopsFor } from '../src/core/run/recover';
 import { loginPlan } from './helpers/plans';
+import { PlanStats } from '../src/core/run/planStats';
+import { inspectScript, pickNodes, prepareScript } from '../src/core/script/scriptRun';
+import { writeFileSync } from 'node:fs';
 import { startTestServer, type TestServer } from './helpers/server';
 import { canRunSshd, ensureUser, freePort, makeClientKey, startSshd, type Sshd } from './helpers/sshd';
 
@@ -127,6 +130,37 @@ describe.skipIf(!ON)('distributed runs over SSH (two local nodes)', () => {
     // The secret is in no file on the nodes and was never on a command line.
     expect(() => execFileSync('grep', ['-rl', 'node-secret', join(home1, '.dmeter'), join(home2, '.dmeter')], { encoding: 'utf8' })).toThrow();
   }, 120_000);
+
+  it('runs any k6 script (local modules, data files, groups, a custom step timing) split 3:1 by weights', async () => {
+    const proj = join(dir, 'proj');
+    mkdirSync(join(proj, 'tests', 'lib'), { recursive: true }); mkdirSync(join(proj, 'data'), { recursive: true });
+    writeFileSync(join(proj, 'data', 'ids.csv'), 'id\n7\n8\n');
+    writeFileSync(join(proj, 'tests', 'lib', 'api.js'), `import http from 'k6/http';\nconst ids = open('../../data/ids.csv').split('\\n').slice(1).filter(Boolean);\nexport const get = (i) => http.get(__ENV.BASE + '/item?id=' + ids[i % ids.length], { tags: { name: 'GET /item/:id' } });\n`);
+    writeFileSync(join(proj, 'tests', 'journey.js'), `import http from 'k6/http';\nimport { group } from 'k6';\nimport { Trend } from 'k6/metrics';\nimport { get } from './lib/api.js';\nconst journey = new Trend('journey_time', true);\nexport const options = { scenarios: { j: { executor: 'shared-iterations', vus: 4, iterations: 400 } }, thresholds: { journey_time: ['p(95)<5000'], http_req_failed: ['rate<0.01'] } };\nexport default function () { const t0 = Date.now(); group('step one', () => { get(__ITER); }); http.post(__ENV.BASE + '/login', JSON.stringify({ user: 'ann', pw: '1' }), { headers: { 'Content-Type': 'application/json' }, tags: { name: 'POST /login' } }); journey.add(Date.now() - t0); }\n`);
+    const prep = prepareScript(join(proj, 'tests', 'journey.js'));
+    expect(prep.errors).toEqual([]);
+    expect(prep.bundle.files.map((x) => x.name).sort()).toEqual(['data/ids.csv', 'tests/journey.js', 'tests/lib/api.js']);
+    const vars = { BASE: srv.url };
+    const info = await inspectScript(k6Bin, join(proj, 'tests', 'journey.js'), {}, vars);
+    expect(info.thresholds).toEqual(expect.arrayContaining([{ metric: 'journey_time', expr: 'p(95)<5000' }, { metric: 'http_req_failed', expr: 'rate<0.01' }]));
+    const { nodes, weights } = pickNodes([n1, n2], { 'node-1': 75, 'node-2': 25 });
+    const s = new RunSession('dist-script', 'journey.js', 'distributed', 0, join(dir, 'run-script'));
+    s.stats = new PlanStats('k6');
+    await runDistributed(s, { runId: 'run-0010', nodes, weights, hooks, script: prep.source, scriptName: prep.bundle.entry, files: prep.bundle.files, vars, workDir: join(dir, 'run-script'), thresholds: info.thresholds });
+    const t = s.tick();
+    if (t.state !== 'passed') console.log(t.message, t.log.join('\n'));
+    expect(t.state).toBe('passed');
+    expect(t.nodes!.map((n) => n.segment)).toEqual(['0:3/4', '3/4:1']);
+    const row = (l: string) => t.stats.rows.find((r) => r.label === l);
+    expect(row('GET /item/:id')).toMatchObject({ count: 400, kind: 'http' });
+    expect(row('POST /login')).toMatchObject({ count: 400 });
+    expect(row('group ::step one')).toMatchObject({ count: 400, kind: 'group' });
+    expect(row('journey_time')).toMatchObject({ count: 400, kind: 'step' });
+    expect(t.stats.total.count).toBe(800);
+    const per = Object.fromEntries(t.stats.nodes.map((n) => [n.source, n.count]));
+    expect(per).toEqual({ 'node-1': 600, 'node-2': 200 });
+    expect(t.thresholds.map((x) => x.ok)).toEqual([true, true]);
+  });
 
   it('reaches a target only this machine can see through a reverse tunnel', async () => {
     const remotePort = await freePort();
