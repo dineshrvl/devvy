@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- README: the Commands and Settings tables list everything 0.5.0 added (Run This File, Quick Test, suites, Show Runs, modes, AI), distributed runs are described for scripts and suites too, and the tool count is current.
+
 ## 0.5.0
 
 Suites, Simple and Advanced modes, run comparison and insights, Temporal clusters, and distributed runs for any k6 script.
