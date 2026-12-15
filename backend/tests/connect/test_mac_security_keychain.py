@@ -163,3 +163,17 @@ def test_a_store_on_this_keychain_keeps_and_reads_secrets(security, tmp_path):
     store.set("token", "s3cr3t")
     again = SecretStore(backend=MacSecurityKeychain(OldKeyring(), bin_path=security.bin), directory=tmp_path / "store")
     assert again.get("token") == "s3cr3t"
+
+
+def test_old_items_are_moved_but_never_deleted_on_macos(security, tmp_path):
+    """Deleting an old item can raise its own password prompt on macOS, so it is left in place (and never read again)."""
+    old = OldKeyring({("Devvy Studio Connections", "legacy"): "val:v1"})
+    kc = MacSecurityKeychain(old, bin_path=security.bin)
+    store = SecretStore(backend=kc, directory=tmp_path / "s", service="Devvy Studio Connections")
+    assert store.get("legacy") == "v1"
+    assert ("Devvy Studio Connections", "legacy") in old.items      # not deleted
+    reads = old.reads
+    again = SecretStore(backend=MacSecurityKeychain(old, bin_path=security.bin), directory=tmp_path / "s",
+                        service="Devvy Studio Connections")
+    assert again.get("legacy") == "v1"
+    assert old.reads == reads                                         # the next run asks the old item nothing

@@ -485,6 +485,8 @@ class SecretStore:
         self._legacy_file_done = True
 
     def _kdel(self, v: _Vault, name: str) -> None:
+        if isinstance(v.kr, MacSecurityKeychain):
+            return  # macOS can ask for the password to delete an old item: leave it; it is never read again
         try:
             v.kr.delete_password(self._service, name)
         except Exception:
