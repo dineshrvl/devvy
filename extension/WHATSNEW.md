@@ -6,12 +6,13 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
-## 2026-12-15.1 — Devvy is now completely free
+## 2026-12-15.1 — Devvy is now completely free. For everyone, forever.
 
-- **Everything is free**, including automation and schedules, the tool builder, sync, split view and the MCP server. No locks, no upgrade prompts.
-- **AI features and company features are Enterprise**: AI tool authoring, AI steps in workflows, team workspaces, org tools, SSO and white-labelling. Run **Devvy: Enterprise: Talk to Us** to get in touch.
-- **Nothing to do if you already use Devvy.** A Pro licence keeps working, AI features included.
-- **Need a tool we don't have? Ask, and we build it free.** Run **Devvy: Request a Tool…**, or use the lightbulb on the Tools view.
+- **Every tool, every feature, free.** PDF and Office tools, converters, API and data tools, workflows with schedules, the tool builder, device sync, split view and the MCP server for AI assistants. No plans, no locks, no upgrade prompts, no sign-up.
+- **Still private.** Your files stay on your own computer, as always.
+- **Need a tool we don't have? Ask, and we build it free.** Use **Request a tool** (the lightbulb in the sidebar, or the Help menu).
+- **For companies:** AI tool authoring, AI workflow steps, team workspaces, private tool libraries, SSO and custom tools come as Enterprise. Talk to us at thedevvy.com/enterprise.
+- **Like Devvy?** Sponsoring keeps it free: thedevvy.com/pricing.
 
 ## 2026-12-14.2 — Dmeter: JMeter-style load testing on k6
 
