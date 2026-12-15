@@ -1,14 +1,16 @@
 # Changelog
 
-## Unreleased
+## December 2026 (current release)
 
-- **Devvy is now completely free**: every tool, automation and schedules, the tool builder, split view, sync, tool access and the MCP server, with no Pro locks or upgrade prompts. AI features and company features are Enterprise ("Enterprise: Talk to Us"); existing Pro licences keep working. New **Request a Tool… (we build it free)** command, on the Tools view title bar and its welcome page.
+The newest changes are at the top. Updates install automatically; run **Devvy: What's New** for a short summary of each update.
+
+- **Devvy is now completely free, for everyone.** Every tool, automation and schedules, the tool builder, split view, sync, tool access and the MCP server, with no plans, locks or sign-up. AI features and company features come as Enterprise (**Devvy: Enterprise: Talk to Us**). New **Request a Tool… (we build it free)** command, on the Tools view title bar and its welcome page.
 
 - **UI Recorder**: a recorder window in the desktop app, Playwright codegen from the app, working Open window buttons; desktop links open in the default browser.
 
 - **Collections**: Save to collection… from the tab menu, tool header, palette and Alt+S; screen tools save their state or a shortcut.
 
-- **Network performance**: Internet Speed Test (download, upload, latency, jitter, bufferbloat) and HTTP Timing (curl phases, repeats, jitter, waterfall); a separate Devvy Net Perf extension for VS Code.
+- **Network performance**: Internet Speed Test (download, upload, latency, jitter, bufferbloat) and HTTP Timing (curl phases, repeats, jitter, waterfall); a separate **Dmeter** extension for VS Code (JMeter-style load testing on k6).
 
 - **SSH toolkit**: command builder and explainer, config linter, sshd_config audit, key inspector and converter, authorized_keys and known_hosts editors; multi-host runner, SFTP browser and connection test on the engine.
 
@@ -39,6 +41,6 @@
 - Tool tabs can be renamed, duplicated and closed together (**Rename Tab…**, **Duplicate Tab**, **Close Other Devvy Tabs**), from the tab's menu or the command palette. Names are kept when the window reloads.
 - Full screen: a button in each tool's header and in the tab's title bar maximises the editor group (again to restore); **Zen Mode for the Devvy Tab** hides the rest of VS Code.
 
-## 0.1.0
+## Earlier (first release)
 
 First release: run tools on the selection, Devvy viewers for spreadsheets, PDF, Word and PowerPoint, the full app in a panel, tools in the sidebar, backend status.
