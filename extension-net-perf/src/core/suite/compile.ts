@@ -35,9 +35,80 @@ function batchItem(c: HttpCall, step: string): string {
 }
 
 const usesBrowser = (steps: Step[]) => steps.some((s) => s.action === 'browser');
+const usesTemporal = (steps: Step[]) => steps.some((s) => s.action === 'temporal');
+
+/**
+ * Temporal through its gRPC API (server reflection): StartWorkflowExecution, then a long poll of
+ * GetWorkflowExecutionHistory for the close event, then (details) the history for schedule-to-start times:
+ * how long workflow and activity tasks waited for a worker. Long polls are tagged so they do not count as
+ * requests. One connection per user and cluster.
+ */
+/** Where a run folder keeps Temporal's .proto files (clusters without reflection). */
+export const TEMPORAL_PROTO_DIR = 'temporal-protos';
+
+export const TEMPORAL_RUNTIME = `
+const TCLIENTS = {};
+const WS = 'temporal.api.workflowservice.v1.WorkflowService/';
+const WF_RESULT = new Counter('temporal_workflows');
+function tclient(addr, tls) {
+  let c = TCLIENTS[addr];
+  if (!c) { c = TPROTO_CLIENT || new grpc.Client(); c.connect(addr, { plaintext: !tls, reflect: !TPROTO_CLIENT, timeout: '10s' }); TCLIENTS[addr] = c; }
+  return c;
+}
+const etype = (e) => String(e.eventType || e.event_type || '');
+const etime = (e) => Date.parse(e.eventTime || e.event_time || '');
+function temporalRun(o, step) {
+  const c = tclient(o.address, o.tls);
+  const id = o.idPrefix + '-' + __VU + '-' + __ITER + '-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
+  const t0 = Date.now();
+  const req = { namespace: o.namespace, workflow_id: id, workflow_type: { name: o.workflow }, task_queue: { name: o.taskQueue }, request_id: id, identity: 'dmeter-' + __VU, workflow_execution_timeout: o.timeoutSec + 's' };
+  if (o.input !== undefined) req.input = { payloads: [{ metadata: { encoding: encoding.b64encode('json/plain') }, data: encoding.b64encode(JSON.stringify(o.input)) }] };
+  const r = c.invoke(WS + 'StartWorkflowExecution', req, { tags: { name: step + ' · start', step: step }, timeout: '30s' });
+  if (r.status !== grpc.StatusOK) { WF_RESULT.add(1, { step: step, outcome: 'not started' }); console.error(step + ': could not start: ' + (r.error && r.error.message)); return false; }
+  STEP.add(Date.now() - t0, { step: step + ' · start', ok: 'true' });
+  if (!o.waitForResult) { WF_RESULT.add(1, { step: step, outcome: 'started' }); return true; }
+  const runId = r.message.runId || r.message.run_id;
+  const execution = { workflow_id: id, run_id: runId };
+  let closed = null;
+  const deadline = Date.now() + o.timeoutSec * 1000;
+  while (!closed && Date.now() < deadline) {
+    const h = c.invoke(WS + 'GetWorkflowExecutionHistory', { namespace: o.namespace, execution: execution, wait_new_event: true, history_event_filter_type: 'HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT' }, { tags: { name: step + ' · wait', step: step, dmeter: 'poll' }, timeout: '75s' });
+    if (h.status !== grpc.StatusOK) break;
+    const evs = (h.message.history && h.message.history.events) || [];
+    if (evs.length) closed = evs[evs.length - 1];
+  }
+  const outcome = closed ? etype(closed).replace('EVENT_TYPE_WORKFLOW_EXECUTION_', '').toLowerCase() : 'no result';
+  const ok = outcome === 'completed';
+  STEP.add(Date.now() - t0, { step: step + ' · end to end', ok: String(ok) });
+  WF_RESULT.add(1, { step: step, outcome: outcome });
+  if (!ok) console.error(step + ': workflow ' + id + ' ' + outcome);
+  if (o.details && closed) {
+    const all = [];
+    let token = undefined;
+    for (let page = 0; page < 20; page++) {
+      const q = { namespace: o.namespace, execution: execution, maximum_page_size: 1000 };
+      if (token) q.next_page_token = token;
+      const h = c.invoke(WS + 'GetWorkflowExecutionHistory', q, { tags: { name: step + ' · history', step: step, dmeter: 'poll' }, timeout: '30s' });
+      if (h.status !== grpc.StatusOK) break;
+      for (const e of ((h.message.history && h.message.history.events) || [])) all.push(e);
+      token = h.message.nextPageToken || h.message.next_page_token;
+      if (!token) break;
+    }
+    const waiting = { WORKFLOW: [], ACTIVITY: [] };
+    for (const e of all) {
+      const m = /^EVENT_TYPE_(WORKFLOW|ACTIVITY)_TASK_(SCHEDULED|STARTED)$/.exec(etype(e));
+      if (!m) continue;
+      if (m[2] === 'SCHEDULED') waiting[m[1]].push(etime(e));
+      else { const s = waiting[m[1]].shift(); const d = etime(e) - s; if (isFinite(d)) STEP.add(d, { step: step + ' · ' + m[1].toLowerCase() + ' task schedule-to-start', ok: 'true' }); }
+    }
+  }
+  return ok;
+}
+`;
 
 function stepBody(s: Step, indent: string): string {
   const i = indent;
+  if (s.action === 'temporal') return `${i}try { if (!temporalRun(${js(s.temporal)}, ${js(s.name)})) bad = true; } catch (e) { bad = true; ERRORS.add(1, { step: ${js(s.name)} }); console.error(${js(`${s.name}: `)} + e); }`;
   if (s.action === 'browser') {
     const p = s.page!;
     return [
@@ -60,10 +131,12 @@ export function journeyScript(wf: Workflow, steps: Step[], threads: ThreadMap, i
     `import { sleep } from 'k6';`,
     `import { Counter, Trend } from 'k6/metrics';`,
     ...(browserUsed ? [`import { browser } from 'k6/browser';`] : []),
+    ...(usesTemporal(steps) ? [`import grpc from 'k6/net/grpc';`, `import encoding from 'k6/encoding';`] : []),
     `const STEP = new Trend('step', true);`,
     `const JOURNEY = new Trend('journey', true);`,
     `const ERRORS = new Counter('step_errors');`,
     `http.setResponseCallback(http.expectedStatuses({ min: 200, max: 399 }));`,
+    ...(usesTemporal(steps) ? [(() => { const p = steps.find((x) => x.temporal?.protos)?.temporal?.protos; return p ? `const TPROTO_CLIENT = new grpc.Client();\nTPROTO_CLIENT.load([${js(TEMPORAL_PROTO_DIR)}], ${js(p.file)});` : 'const TPROTO_CLIENT = null;'; })(), TEMPORAL_RUNTIME] : []),
     `export const options = { scenarios: { journey: { executor: 'per-vu-iterations', vus: ${vus}, iterations: ${Math.max(1, iterations)}, maxDuration: '24h'${browserUsed ? `, options: { browser: { type: 'chromium' } }` : ''} } } };`,
     `export default ${browserUsed ? 'async ' : ''}function () {`,
     `  const j0 = Date.now();`,

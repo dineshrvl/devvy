@@ -208,6 +208,46 @@
        "items": {
         "$ref": "#/definitions/step"
        }
+      },
+      "temporal": {
+       "type": "string",
+       "pattern": "^[\\w.-]+:\\d+$",
+       "description": "Load test a Temporal cluster: its frontend host:port (e.g. localhost:7233). Starts workflows and times start, end to end and schedule-to-start."
+      },
+      "workflow": {
+       "type": "string",
+       "description": "temporal: the workflow type to start (your workers must run it)."
+      },
+      "task_queue": {
+       "type": "string",
+       "description": "temporal: the task queue your workers poll."
+      },
+      "namespace": {
+       "type": "string",
+       "description": "temporal: the namespace (default: default)."
+      },
+      "input": {
+       "description": "temporal: the workflow's input (JSON)."
+      },
+      "wait_for_result": {
+       "type": "boolean",
+       "description": "temporal: wait for each workflow to close (default true)."
+      },
+      "details": {
+       "type": "boolean",
+       "description": "temporal: read each history for schedule-to-start times (default true)."
+      },
+      "tls": {
+       "type": "boolean",
+       "description": "temporal: connect with TLS."
+      },
+      "workflow_timeout": {
+       "type": "integer",
+       "description": "temporal: seconds a workflow may run (default 300)."
+      },
+      "protos": {
+       "type": "string",
+       "description": "temporal, clusters without server reflection: a folder with Temporal's .proto files (github.com/temporalio/api)."
       }
      }
     }

@@ -15,7 +15,7 @@ import type { ConnectHooks } from '../distributed/ssh';
 import type { NodeConfig } from '../distributed/nodes';
 import { RunSession, type RunState } from '../run/session';
 import { evaluateThresholds } from '../run/thresholds';
-import { journeyScript, k6TestScript, type ThreadMap } from './compile';
+import { journeyScript, k6TestScript, TEMPORAL_PROTO_DIR, type ThreadMap } from './compile';
 import { phasesOf, type Step, type Suite, type Workflow } from './model';
 import { runProcessStep } from './process';
 import { jmxToPlan } from '../plan/jmx';
@@ -94,10 +94,24 @@ export function segmentsOf(wf: Workflow): Segment[] {
   const out: Segment[] = [];
   for (const s of wf.steps) {
     const last = out[out.length - 1];
-    if (s.action === 'api_call' || s.action === 'browser') { if (last?.kind === 'journey') last.steps.push(s); else out.push({ kind: 'journey', steps: [s] }); }
+    if (s.action === 'api_call' || s.action === 'browser' || s.action === 'temporal') { if (last?.kind === 'journey') last.steps.push(s); else out.push({ kind: 'journey', steps: [s] }); }
     else out.push({ kind: 'single', step: s });
   }
   return out;
+}
+
+/** Every .proto under `dir`, as run-folder files under TEMPORAL_PROTO_DIR. */
+function protoFiles(dir: string): { name: string; data: Buffer }[] {
+  const out: { name: string; data: Buffer }[] = [];
+  const walk = (d: string) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.proto')) out.push({ name: `${TEMPORAL_PROTO_DIR}/${path.relative(dir, p).split(path.sep).join('/')}`, data: fs.readFileSync(p) }); } };
+  walk(dir);
+  if (out.length > 2000) throw new Error(`${dir} has more than 2000 .proto files.`);
+  return out;
+}
+
+/** Steps (and journeys) with failures, for suites that set no pass/fail criteria. */
+function failedSteps(s: RunSession): string[] {
+  return s.stats.tick().rows.filter((r) => r.kind === 'step' && r.errors > 0 && r.label.startsWith('step: ') && !r.label.includes(' · ')).map((r) => `${r.label.slice(6)} (${r.errors} of ${r.count})`);
 }
 
 const RANK: Record<string, number> = { error: 4, stopped: 3, interrupted: 3, failed: 2, passed: 1 };
@@ -137,7 +151,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
   /** Users a part runs, as k6's own vus points would say (k6 reports them once a second: short parts would show none). */
   const vusPoint = (source: string, v: number) => parent.stats.push(`${JSON.stringify({ type: 'Point', metric: 'vus', data: { time: new Date().toISOString(), value: v, tags: {} } })}\n`, source);
   /** One script on several targets: this machine and/or nodes, with a script per target. */
-  const runOnTargets = async (label: string, targets: { target: Target; script: string; vus?: number }[]) => {
+  const runOnTargets = async (label: string, targets: { target: Target; script: string; vus?: number }[], files: { name: string; data: Buffer }[] = []) => {
     const runs: Promise<void>[] = [];
     const local = targets.filter((t) => t.target === LOCAL);
     const remote = targets.filter((t) => t.target !== LOCAL) as { target: NodeConfig; script: string }[];
@@ -145,13 +159,14 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       const c = child(label, 'local');
       const file = path.join(c.workDir!, 'script.k6.js');
       fs.writeFileSync(file, t.script);
+      for (const f of files) { fs.mkdirSync(path.dirname(path.join(c.workDir!, f.name)), { recursive: true }); fs.writeFileSync(path.join(c.workDir!, f.name), f.data); }
       const source = `this machine · ${label}`;
       if (t.vus) vusPoint(source, t.vus);
       runs.push(settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source })).then(() => { if (t.vus) vusPoint(source, 0); }));
     }
     if (remote.length) {
       const c = child(label, 'distributed');
-      runs.push(settle(c, deps.runDistributed(c, { runId: `s${Date.now().toString(36)}-${seq}`, nodes: remote.map((r) => r.target), hooks: deps.hooks!, script: remote[0].script, scripts: remote.map((r) => r.script), files: [], secretEnv: deps.env, vars: deps.vars, workDir: c.workDir!, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, extraOutputs: suite.outputs })));
+      runs.push(settle(c, deps.runDistributed(c, { runId: `s${Date.now().toString(36)}-${seq}`, nodes: remote.map((r) => r.target), hooks: deps.hooks!, script: remote[0].script, scripts: remote.map((r) => r.script), files, secretEnv: deps.env, vars: deps.vars, workDir: c.workDir!, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, extraOutputs: suite.outputs })));
     }
     await Promise.all(runs);
   };
@@ -164,7 +179,8 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       per.set(k, e);
     }
     const label = steps.length === wf.steps.length ? wf.name : `${wf.name} › ${steps.map((s) => s.name).join(', ')}`;
-    await runOnTargets(label, [...per.values()].map((p) => ({ target: p.target, script: journeyScript(wf, steps, p.threads, iterations), vus: Math.max(1, ...[...p.threads.values()]) })));
+    const protos = steps.find((s) => s.temporal?.protos)?.temporal?.protos;
+    await runOnTargets(label, [...per.values()].map((p) => ({ target: p.target, script: journeyScript(wf, steps, p.threads, iterations), vus: Math.max(1, ...[...p.threads.values()]) })), protos ? protoFiles(protos.dir) : []);
   };
 
   const runSingle = async (wf: Workflow, s: Step) => {
@@ -235,6 +251,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
   if (stopping) parent.finish('stopped');
   else if (worst && (worst.state === 'error' || worst.state === 'stopped' || worst.state === 'interrupted')) parent.finish('error', outcomes.filter((o) => o.state === 'error').map((o) => `${o.name}: ${o.message ?? 'error'}`).join('; ') || worst.message);
   else if (parent.thresholds.some((t) => t.ok === false)) parent.finish('failed', 'Pass/fail criteria (thresholds) not met.');
+  else if (!suite.thresholds.length && failedSteps(parent).length) parent.finish('failed', `No pass/fail criteria set, and steps failed: ${failedSteps(parent).join(', ')}. Add thresholds to allow some errors.`);
   else if (worst?.state === 'failed') parent.finish('failed', outcomes.filter((o) => o.state === 'failed').map((o) => `${o.name}: ${o.message ?? 'failed'}`).join('; '));
   else parent.finish('passed');
 }

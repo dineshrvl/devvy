@@ -37,6 +37,25 @@ thresholds:
 
 Every step and every journey is timed. Several journeys go under `workflows:` (tags in a comment on the workflow's line: `checkout: # smoke, load`). QPT files (`k6_tests`, `jmeter_tests`, `ui_tests`, `workflows`, `temporal`, `agents`) run as they are. Problems show in the editor when you save. From a terminal or CI: `node dist/cli.js run shop.suite.yml --nodes nodes.json`.
 
+### Temporal clusters
+
+```yaml
+name: Orders on Temporal
+users: 20
+repeat: 50
+steps:
+  - temporal: temporal.internal:7233
+    workflow: OrderWorkflow       # a type your workers run
+    task_queue: orders
+    namespace: default
+    input: {"items": 3}
+thresholds:
+  "step{step:OrderWorkflow · end to end}": ["p(95)<2000"]
+  "step{step:OrderWorkflow · workflow task schedule-to-start}": ["p(95)<50"]
+```
+
+Each workflow is timed from start to close; the history gives how long tasks waited for a worker (schedule-to-start: if it grows with the load, add workers or task queue partitions). Run it from load nodes with `on:` to put the load on the cluster from several places. The cluster's own metrics (persistence latency, shard locks, state transitions per second) are in its Prometheus endpoint: send Dmeter's numbers to the same Grafana with `influxdb=…` to see both on one timeline.
+
 ## AI (optional)
 
 Off until you turn on `dmeter.ai.enabled`. Then **Dmeter: Write a Test Suite with AI…** writes a suite from a description, and **✨ Explain with AI** on the Run page explains a finished run. The model is Claude through the Anthropic API (`dmeter.ai.model`; **Dmeter: Set Claude API Key**) or one of the editor's language models (`dmeter.ai.provider: vscode`). Only your description, or the run's aggregate numbers (names, percentiles, errors), are sent: never secrets, request bodies or responses. Insights (the verdict, slowest step, errors, long tails, saturation, regressions) work without AI.

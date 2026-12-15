@@ -13,7 +13,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as yaml from 'js-yaml';
-import type { AgentShare, HttpCall, Step, Suite, Workflow } from './model';
+import type { AgentShare, HttpCall, Step, Suite, TemporalCall, Workflow } from './model';
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -75,7 +75,7 @@ function findFile(rel: string, dir: string): string | undefined {
   return undefined;
 }
 
-const KNOWN_STEP = new Set(['retries', 'retry_policy', 'parallel', 'skip_on_failure', 'name', 'action', 'agent', 'iterations', 'threads', 'group', 'url', 'method', 'body', 'headers', 'k6_config', 'jmeter_config', 'k6_script_file', 'jmx_file', 'code', 'code_file', 'context', 'tags', 'timeout', 'priority', 'iteration_config', 'concurrency', 'language', 'think_time', 'wait_for', 'description']);
+const KNOWN_STEP = new Set(['protos', 'proto_file', 'address', 'namespace', 'workflow', 'workflow_type', 'task_queue', 'input', 'tls', 'wait_for_result', 'details', 'workflow_timeout', 'id_prefix', 'retries', 'retry_policy', 'parallel', 'skip_on_failure', 'name', 'action', 'agent', 'iterations', 'threads', 'group', 'url', 'method', 'body', 'headers', 'k6_config', 'jmeter_config', 'k6_script_file', 'jmx_file', 'code', 'code_file', 'context', 'tags', 'timeout', 'priority', 'iteration_config', 'concurrency', 'language', 'think_time', 'wait_for', 'description']);
 
 /* ---------- the short form ---------- */
 
@@ -147,11 +147,13 @@ function expandStep(item: unknown, where: string): Obj {
     delete o.run;
   }
   if (typeof o.python === 'string') { o.name ??= o.python; delete o.python; }
+  if (typeof o.temporal === 'string') { o.action ??= 'temporal'; o.address ??= o.temporal; delete o.temporal; }
   if (typeof o.browser === 'string') { o.action ??= 'browser'; o.url ??= o.browser; o.name ??= `open ${nameOfCall('GET', String(o.browser)).slice(4)}`; delete o.browser; }
   return o;
 }
 
 function stepOf(raw: Obj, wf: string, wfConcurrency: number | undefined, dir: string, notes: string[]): Step {
+  const dir0 = dir;
   const name = str(raw.name, 'unnamed_step');
   const where = `${wf} › ${name}`;
   for (const k of Object.keys(raw)) if (!KNOWN_STEP.has(k)) notes.push(`${where}: "${k}" is not used.`);
@@ -195,6 +197,25 @@ function stepOf(raw: Obj, wf: string, wfConcurrency: number | undefined, dir: st
       if (!calls.length) throw new SuiteError(`${where}: jmeter_test needs jmeter_config.scenarios (or jmx_file).`);
       if (tg.ramp_time !== undefined) notes.push(`${where}: ramp_time is not used yet; all threads start together.`);
       return { ...base, action: 'api_call', calls, threads: int(tg.num_threads ?? tg.threads, base.threads), iterations: int(tg.loops, base.iterations) };
+    }
+    case 'temporal': {
+      const address = str(raw.address);
+      if (!/^[\w.-]+:\d{1,5}$/.test(address)) throw new SuiteError(`${where}: temporal needs the frontend address as host:port (e.g. localhost:7233).`);
+      const workflow = str(raw.workflow ?? raw.workflow_type);
+      if (!workflow) throw new SuiteError(`${where}: temporal needs workflow: the workflow type to start.`);
+      const taskQueue = str(raw.task_queue);
+      if (!taskQueue) throw new SuiteError(`${where}: temporal needs task_queue: the queue your workers poll.`);
+      const t: TemporalCall = { address, namespace: str(raw.namespace, 'default'), workflow, taskQueue, ...(raw.input !== undefined ? { input: raw.input } : {}), tls: raw.tls === true, waitForResult: raw.wait_for_result !== false, details: raw.details !== false, timeoutSec: int(raw.workflow_timeout, 300), idPrefix: str(raw.id_prefix, 'dmeter') };
+      if (raw.protos !== undefined) {
+        const rel = str(raw.protos);
+        const dir = [dir0, process.cwd()].map((b) => path.resolve(b, rel)).find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
+        if (!dir) throw new SuiteError(`${where}: protos ${rel} is not a folder (Temporal's .proto files, from github.com/temporalio/api).`);
+        const file = str(raw.proto_file, 'temporal/api/workflowservice/v1/service.proto');
+        if (!fs.existsSync(path.join(dir, file))) throw new SuiteError(`${where}: ${file} is not in ${rel}.`);
+        t.protos = { dir, file };
+      }
+      if (!/^[\w.-]{1,40}$/.test(t.idPrefix)) throw new SuiteError(`${where}: id_prefix may use letters, digits, dots and dashes only.`);
+      return { ...base, name: str(raw.name, `${workflow}`), action: 'temporal', temporal: t };
     }
     case 'browser':
     case 'navigate':

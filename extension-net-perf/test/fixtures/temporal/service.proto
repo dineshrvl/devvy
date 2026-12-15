@@ -1,0 +1,22 @@
+syntax = "proto3";
+package temporal.api.workflowservice.v1;
+import "google/protobuf/duration.proto";
+import "common.proto";
+import "taskqueue.proto";
+import "enums.proto";
+import "history.proto";
+message StartWorkflowExecutionRequest {
+  string namespace = 1; string workflow_id = 2; .temporal.api.common.v1.WorkflowType workflow_type = 3;
+  .temporal.api.taskqueue.v1.TaskQueue task_queue = 4; .temporal.api.common.v1.Payloads input = 5;
+  .google.protobuf.Duration workflow_execution_timeout = 6; string identity = 9; string request_id = 10;
+}
+message StartWorkflowExecutionResponse { string run_id = 1; bool started = 3; }
+message GetWorkflowExecutionHistoryRequest {
+  string namespace = 1; .temporal.api.common.v1.WorkflowExecution execution = 2; int32 maximum_page_size = 3;
+  bytes next_page_token = 4; bool wait_new_event = 5; .temporal.api.enums.v1.HistoryEventFilterType history_event_filter_type = 6;
+}
+message GetWorkflowExecutionHistoryResponse { .temporal.api.history.v1.History history = 1; bytes next_page_token = 3; }
+service WorkflowService {
+  rpc StartWorkflowExecution (StartWorkflowExecutionRequest) returns (StartWorkflowExecutionResponse);
+  rpc GetWorkflowExecutionHistory (GetWorkflowExecutionHistoryRequest) returns (GetWorkflowExecutionHistoryResponse);
+}

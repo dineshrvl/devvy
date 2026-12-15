@@ -13,7 +13,12 @@
  * this machine, or on the default nodes of the run.
  */
 
-export type StepAction = 'api_call' | 'k6_test' | 'k6_script' | 'jmeter_test' | 'python' | 'shell' | 'browser';
+export type StepAction = 'api_call' | 'k6_test' | 'k6_script' | 'jmeter_test' | 'python' | 'shell' | 'browser' | 'temporal';
+
+/** A Temporal workflow started on a cluster through its gRPC API, timed from start to close. */
+export interface TemporalCall { address: string; namespace: string; workflow: string; taskQueue: string; input?: unknown; tls: boolean; waitForResult: boolean; details: boolean; timeoutSec: number; idPrefix: string;
+  /** Without server reflection: a folder of Temporal's .proto files (temporalio/api) and the service file in it. */
+  protos?: { dir: string; file: string } }
 
 export interface HttpCall { name: string; url: string; method: string; headers: Record<string, string>; body?: unknown }
 
@@ -38,6 +43,8 @@ export interface Step {
   code?: string;
   func?: string;
   context?: Record<string, unknown>;
+  /** temporal: the cluster and the workflow to start. */
+  temporal?: TemporalCall;
   /** browser: the page to open and what to wait for. */
   page?: { url: string; waitFor?: string };
   /** Seconds between iterations (QPT iteration_config.delay_between, k6 scenario think time). */
