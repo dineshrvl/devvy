@@ -178,7 +178,8 @@ export class PlanHost {
     const env: Record<string, string> = {};
     for (const n of names) {
       if (n in given || /^(DMETER_|K6_)/.test(n)) continue;
-      let v = await this.p.secrets.get(envSecretKey(n));
+      // Dmeter's own store, then the Hub builder's (the same secret storage), before asking.
+      let v = (await this.p.secrets.get(envSecretKey(n))) ?? (await this.p.secrets.get(`netPerf.secret.${n}`));
       if (v === undefined) {
         v = await this.p.dialogs.input({ title: `Value of ${n}`, prompt: `The script reads __ENV.${n}. Kept in the secret storage, given to k6 in its environment, never written to a file. Leave empty if it has a default.`, password: true });
         if (v === undefined) return null;

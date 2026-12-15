@@ -178,7 +178,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       e.threads.set(s, v.threads);
       per.set(k, e);
     }
-    const label = steps.length === wf.steps.length ? wf.name : `${wf.name} › ${steps.map((s) => s.name).join(', ')}`;
+    const label = steps.length === wf.steps.length ? wf.name : `${wf.name} › ${steps[0].name}${steps.length > 1 ? ` +${steps.length - 1}` : ''}`;
     const protos = steps.find((s) => s.temporal?.protos)?.temporal?.protos;
     await runOnTargets(label, [...per.values()].map((p) => ({ target: p.target, script: journeyScript(wf, steps, p.threads, iterations), vus: Math.max(1, ...[...p.threads.values()]) })), protos ? protoFiles(protos.dir) : []);
   };

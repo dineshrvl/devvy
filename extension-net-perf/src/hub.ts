@@ -6,6 +6,8 @@
  * file and k6 run happens here, in the extension host.
  */
 import * as vscode from 'vscode';
+import { RunPanel } from './runPanel';
+import { planHost } from './planPanel';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -129,6 +131,18 @@ export class PerfHub {
       case 'builder:run': {
         const spec = m.custom ? null : normalizeSpec(m.spec);
         const name = m.name || spec?.name || 'k6 script';
+        // One test from the builder: the shared engine and the Run page, like every other run. Tests with proto
+        // files on disk keep the Hub's own runner (their paths are relative to the test's folder).
+        const needsFiles = !!spec && spec.steps.some((st) => st.type === 'grpc' && st.protoFiles.length);
+        if (!needsFiles) {
+          const dir = path.join(this.ctx.globalStorageUri.fsPath, 'dmeter', 'quick-tests');
+          fs.mkdirSync(dir, { recursive: true });
+          const file = path.join(dir, `${name.replace(/[^\w.-]+/g, '-').slice(0, 40) || 'test'}.k6.js`);
+          fs.writeFileSync(file, m.script);
+          try { if (await planHost(this.ctx, this.svc).startScript(file)) RunPanel.show(this.ctx, this.svc); }
+          catch (e) { void vscode.window.showErrorMessage(`Dmeter: ${(e as Error).message}`); }
+          break;
+        }
         const items = await this.svc.enqueue([this.svc.adhocTarget({ script: m.script, spec, name, file: m.file })], { tags: m.tags ?? [], notes: '' });
         if (items.length) this.send({ type: 'tab', tab: 'runs', select: items[0].id });
         break;
