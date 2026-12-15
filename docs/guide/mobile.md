@@ -9,12 +9,21 @@ make no sense on a phone turned off. It ships three ways from one build:
 | **Android app** | Tauri 2 Android (WebView) | `npx tauri android build` |
 | **iOS app** | Tauri 2 iOS (WKWebView) | `npx tauri ios build` (on a Mac) |
 
-Everything runs on the device. There is no engine on a phone and no server: files are never uploaded.
+In the installable edition, everything runs on the device. There is no engine on a phone and no
+server: files are never uploaded.
+The public website at [app.thedevvy.com](https://app.thedevvy.com) also uses this phone layout
+automatically in a small browser or on a touch device in landscape. Unlike the installable edition,
+the website keeps the full catalogue and its usual server/desktop gates; each tool says where its input
+goes. Use **More → Use the full app** to keep the desktop layout on a phone, and the phone icon in
+that layout's top bar to return to automatic selection. Variables and collections remain available
+from Settings and More respectively.
 
 ## Trying it
 
-- **In a browser:** any Devvy web build opened with `?surface=mobile` shows the phone shell
-  (`?surface=desktop` switches back; the choice is remembered). Use your browser's device toolbar.
+- **In a browser:** open [app.thedevvy.com](https://app.thedevvy.com) on a phone, or use your browser's
+  device toolbar. `?surface=mobile` explicitly previews the curated mobile edition even on a wide
+  screen; `?surface=desktop` keeps the full layout, and `?surface=auto` clears either choice.
+  The choice is remembered in that browser.
 - **The real mobile build:** `cd studio && npm run build:mobile && npx vite preview --outDir dist-mobile`,
   then open it on a phone on the same network (`--host`) or in a phone-sized window.
 - **Dev server:** `VITE_SURFACE=mobile npm run dev` (no service worker in dev).
@@ -23,7 +32,7 @@ Everything runs on the device. There is no engine on a phone and no server: file
 
 | Piece | File |
 |---|---|
-| Which surface this is (`VITE_SURFACE=mobile` at build time, or `?surface=mobile`) | `studio/src/platform/surface.ts` |
+| Which surface this is (phone viewport, `VITE_SURFACE=mobile`, or an explicit `?surface=` choice) | `studio/src/platform/surface.ts` |
 | **On/off for every tool, with a reason** (the one file to review) | `studio/src/core/mobile.ts` |
 | The test that every tool has a decision | `studio/src/core/mobile.test.ts` |
 | Filtering the catalogue, search and navigation by surface | `setSurfaceFilter` in `studio/src/core/registry.ts` |
@@ -33,11 +42,12 @@ Everything runs on the device. There is no engine on a phone and no server: file
 | PWA: install prompt, offline, share target | `studio/src/mobile/pwa.ts`, `studio/scripts/pwa.mjs` |
 | The plan line (always free) | `studio/src/mobile/plan.ts` |
 
-The phone shell is loaded lazily (`import('./mobile/boot')`), so the desktop and web app's start-up
+The phone shell is loaded lazily (`import('./mobile/boot')`), so the desktop and wide web app's start-up
 code does not grow. Tools are not forked: the shared workbench (`workbench/Workbench.tsx`,
 `ToolFrame.tsx`, `FileDrop.tsx`, `OutputView.tsx`) has a phone layout: one scrolling column, a plain
 text box instead of the code editor, options in a bottom sheet, a big Run button, Choose file and
-Camera buttons (`<input capture>`), and safe-area insets for notches and home bars.
+Camera buttons (`<input capture>`), and safe-area insets for notches and home bars. The phone layout
+also opens direct tool and shared-result links; shared inputs are held until the person presses Run.
 
 Downloads: on a phone every file a tool makes opens the export sheet: **Share** (the Web Share API with
 files, so WhatsApp, Gmail, Drive…), **Save** (a download in the browser; the native save picker in the

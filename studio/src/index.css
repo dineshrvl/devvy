@@ -159,7 +159,7 @@
     --status-success: #006e38; --status-error: #b00000; --status-warning: #824c00; --status-info: #0042b0;
   }
   * { @apply border-line; }
-  html, body, #root { height: 100%; }
+  html, body, #root { height: 100%; height: 100dvh; }
   body {
     @apply bg-canvas text-fg font-sans text-[13px] leading-5 antialiased;
     font-feature-settings: 'cv11', 'ss01';
@@ -171,6 +171,28 @@
   /* Number fields show their unit on the right, so the native spinner is hidden. Arrow keys still step. */
   input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+}
+
+@layer utilities {
+  [data-surface='mobile'] [data-ui='icon-button'] { min-width: 40px; min-height: 40px; }
+  [data-surface='mobile'] [data-ui='button'] { min-height: 40px; }
+  [data-surface='mobile'] [data-ui='pane-head'] { height: auto; min-height: 44px; }
+  [data-surface='mobile'] [data-ui='segmented'] button,
+  [data-surface='mobile'] [data-ui='select'],
+  [data-surface='mobile'] [data-ui='select-item'],
+  [data-surface='mobile'] [data-ui='mode-picker'] { min-height: 40px; }
+  [data-surface='mobile'] [data-ui='select'],
+  [data-surface='mobile'] [data-ui='select-item'],
+  [data-surface='mobile'] [data-ui='input'],
+  [data-surface='mobile'] [data-ui='textarea'] { font-size: 16px; }
+  [data-surface='mobile'] [data-ui='input'],
+  [data-surface='mobile'] [data-ui='textarea'] { min-height: 40px; }
+  [data-surface='mobile'] [data-ui='row-action'] { opacity: 1; }
+  [data-surface='mobile'] [data-ui='help-panel'] { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  @media (max-width: 639px) {
+    [data-ui='palette-input'] { font-size: 16px; }
+    [data-testid='tools-list'] button { min-height: 40px; }
+  }
 }
 
 @layer utilities {

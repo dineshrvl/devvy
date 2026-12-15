@@ -34,7 +34,7 @@ function Field({ spec, value, onChange, wide }: { spec: OptionSpec; value: any; 
         {spec.kind === 'range' && <span className="shrink-0 font-mono text-2xs text-fg">{value}{spec.unit ?? ''}</span>}
       </div>
       {spec.kind === 'text' && (spec.multiline
-        ? <textarea id={id} value={value ?? ''} placeholder={spec.placeholder} spellCheck={false} rows={3}
+        ? <textarea id={id} value={value ?? ''} placeholder={spec.placeholder} spellCheck={false} rows={3} data-ui="textarea"
             onChange={(e) => onChange(e.target.value)} className={cn(inputCls, 'h-auto resize-y py-1.5 font-mono leading-5')} />
         : <TextInput id={id} value={value ?? ''} placeholder={spec.placeholder} onChange={(e) => onChange(e.target.value)} />)}
       {spec.kind === 'number' && (

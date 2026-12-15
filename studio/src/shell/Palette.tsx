@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import { findEntry, isListed, searchEntries, type Entry } from '~/core/registry';
 import { useStore } from '~/state/store';
-import { Icon, Kbd } from '~/components/ui';
+import { Icon, IconButton, Kbd } from '~/components/ui';
 import { useRequestTool } from './RequestTool';
 import { categoryInfo, categoryLabel, shows } from '~/platform/edition';
 import { BulkBadge, entryCanBulk, openStudio, revealInPane } from './ToolsPane';
@@ -113,16 +113,17 @@ export function Palette() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-[2px] animate-in fade-in-0" />
         <Dialog.Content aria-describedby={undefined}
-          className="fixed left-1/2 top-[14vh] z-[71] w-[min(640px,92vw)] -translate-x-1/2 overflow-hidden rounded-2xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+          className="fixed left-1/2 top-[max(1rem,env(safe-area-inset-top))] z-[71] w-[min(640px,92vw)] -translate-x-1/2 overflow-hidden rounded-2xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95 sm:top-[14vh]">
           <Dialog.Title className="sr-only">Search tools</Dialog.Title>
           <Command shouldFilter={false} loop>
             <div className="flex items-center gap-3 border-b border-line px-4">
               <Icon name="Search" size={16} className="text-fg-subtle" />
-              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder='Search tools: try "camel case", "merge pdf", "emi"'
-                className="h-12 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
-              <Kbd>Esc</Kbd>
+              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder='Search tools: try "camel case", "merge pdf", "emi"' data-ui="palette-input"
+                className="h-12 min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
+              <span className="hidden sm:block"><Kbd>Esc</Kbd></span>
+              <Dialog.Close asChild><IconButton label="Close search" icon="X" className="sm:hidden" /></Dialog.Close>
             </div>
-            <Command.List className="max-h-[52vh] overflow-auto p-1.5 scroll-thin">
+            <Command.List className="max-h-[52dvh] overflow-auto p-1.5 scroll-thin">
               {q ? (<>
                 {!hits.length && !studios.length && !offerSave && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool for that yet: request it, and we build it free.</div>}
                 {hits.map((e) => <Row key={e.slug} e={e} />)}

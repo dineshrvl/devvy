@@ -24,9 +24,11 @@ export const usePwa = create<PwaState>((set) => ({
 }));
 
 let deferred: BeforeInstallPromptEvent | null = null;
+let started = false;
 
 export function startPwa() {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || started) return;
+  started = true;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e as BeforeInstallPromptEvent; usePwa.getState().set({ installable: true }); });
   window.addEventListener('appinstalled', () => { deferred = null; usePwa.getState().set({ installable: false, installed: true }); });
   // Only the mobile build ships a service worker; the web app tried with ?surface=mobile has none.

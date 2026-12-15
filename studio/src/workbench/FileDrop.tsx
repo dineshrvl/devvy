@@ -3,7 +3,7 @@ import type { InputSpec, Mode, Tool } from '~/core/types';
 import { useLocality } from '~/core/useLocality';
 import { Icon, Kbd, Button } from '~/components/ui';
 import { cn, formatBytes } from '~/lib/util';
-import { isMobile } from '~/platform/surface';
+import { isMobile, isMobileEdition } from '~/platform/surface';
 
 /** Whether a file input takes photos, so the phone offers its camera too. */
 export const takesPhotos = (accept?: string): boolean => !!accept && /image\/|\.(jpe?g|png|webp|heic)\b/i.test(accept);
@@ -70,7 +70,7 @@ export function FileDrop({ spec, tool, mode, files, onFiles, active }: { spec: F
           </button>}
         </div>
         {rejected && <div className="text-xs text-warn">{rejected}</div>}
-        <div className="flex items-center gap-1.5 text-xs text-fg-subtle"><Icon name="ShieldCheck" size={13} />Stays on this phone</div>
+        <div className={cn('flex items-center gap-1.5 text-xs', where.leavesComputer ? 'text-fg-muted' : 'text-fg-subtle')}><Icon name={isMobileEdition() ? 'ShieldCheck' : where.icon} size={13} />{isMobileEdition() ? 'Stays on this phone' : where.files}</div>
       </div>
     );
   }
@@ -128,7 +128,7 @@ function FileRow({ file, onRemove, big }: { file: File; onRemove: () => void; bi
           <div className="truncate text-xs font-medium text-fg">{file.name}</div>
           <div className="text-2xs text-fg-subtle">{formatBytes(file.size)}{file.type ? ` · ${file.type}` : ''}</div>
         </div>
-        <button type="button" aria-label="Remove file" onClick={onRemove} className="rounded p-1 text-fg-subtle opacity-0 hover:bg-hover hover:text-fg group-hover:opacity-100 focus:opacity-100">
+        <button type="button" aria-label="Remove file" data-ui="row-action" onClick={onRemove} className="rounded p-1 text-fg-subtle opacity-0 hover:bg-hover hover:text-fg group-hover:opacity-100 focus:opacity-100">
           <Icon name="X" size={14} />
         </button>
       </div>

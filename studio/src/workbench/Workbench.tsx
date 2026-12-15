@@ -37,7 +37,7 @@ export function Handle(_: { vertical?: boolean }) {
 
 export function PaneHead({ title, children, right }: { title: string; children?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
+    <div data-ui="pane-head" className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
       <span className={cn('eyebrow', title.length > 12 ? 'min-w-0 shrink-[100] truncate' : 'shrink-0')} title={title.length > 12 ? title : undefined}>{title}</span>
       {/* In a narrow pane a long title gives way first; then what does not fit scrolls sideways instead of spilling out or running under the actions. */}
       <div className="flex min-w-0 flex-auto items-center gap-2 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
@@ -199,7 +199,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         </div>
         <textarea value={val} onChange={(e) => setInput(spec.id, e.target.value)} rows={7} spellCheck
           placeholder={spec.placeholder ?? 'Type or paste here'} aria-label={spec.label ?? 'Input'}
-          className="w-full resize-y rounded-xl border border-line-strong bg-raised p-3 text-[15px] leading-6 text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none" />
+          className="w-full resize-y rounded-xl border border-line-strong bg-raised p-3 text-base leading-6 text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none" />
       </div>
     );
   }
@@ -387,20 +387,20 @@ function ModePicker({ modes, value, onChange }: { modes: Mode[]; value: string; 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button ref={host} type="button" className="flex h-7 min-w-0 max-w-[320px] items-center gap-2 rounded-md border border-line bg-raised pl-2.5 pr-2 text-xs hover:border-line-strong data-[state=open]:border-accent/60">
+        <button ref={host} type="button" data-ui="mode-picker" className="flex h-7 min-w-0 max-w-[320px] items-center gap-2 rounded-md border border-line bg-raised pl-2.5 pr-2 text-xs hover:border-line-strong data-[state=open]:border-accent/60">
           <span className="truncate font-medium text-fg">{cur.name}</span>
           <span className="shrink-0 rounded bg-panel px-1 font-mono text-[10px] text-fg-subtle">{modes.findIndex((m) => m.id === cur.id) + 1}/{modes.length}</span>
           <Icon name="ChevronsUpDown" size={12} className="shrink-0 text-fg-subtle" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} className="z-[80] w-[340px] overflow-hidden rounded-xl bg-raised shadow-pop animate-in fade-in-0 zoom-in-95">
+        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[80] w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-xl bg-raised shadow-pop animate-in fade-in-0 zoom-in-95">
           <Command loop>
             <div className="flex items-center gap-2 border-b border-line px-3">
               <Icon name="Search" size={13} className="text-fg-subtle" />
-              <Command.Input autoFocus placeholder={`Search ${modes.length} tools in this screen`} className="h-9 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-subtle focus:outline-none" />
+              <Command.Input autoFocus placeholder={`Search ${modes.length} tools in this screen`} data-ui="input" className="h-9 min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-subtle focus:outline-none" />
             </div>
-            <Command.List className="max-h-[340px] overflow-auto p-1 scroll-thin">
+            <Command.List className="max-h-[min(340px,60dvh)] overflow-auto p-1 scroll-thin">
               <Command.Empty className="p-4 text-center text-xs text-fg-subtle">Nothing matches</Command.Empty>
               {modes.map((m) => (
                 <Command.Item key={m.id} value={`${m.name} ${m.id} ${(m.keywords ?? []).join(' ')}`} onSelect={() => { onChange(m.id); setOpen(false); }}

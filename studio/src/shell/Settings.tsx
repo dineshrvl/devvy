@@ -24,6 +24,8 @@ import { AccessSettings } from '~/access/AccessSettings';
 import { activeRole } from '~/access/policy';
 import { askConfirm } from '~/components/ask';
 import { edition, hidesDevvy, licensingOff, productName, shortName, shows } from '~/platform/edition';
+import { isMobile } from '~/platform/surface';
+import { VariablesPane } from './Variables';
 
 // Usage counts, email updates and the Discord: loaded when Settings opens (keeps app-main small).
 const StayInTouch = lazy(() => import('./StayInTouch'));
@@ -92,7 +94,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
   const single = isSingleToolView();
   const [licences, setLicences] = useState(false);
   const openLicences = onLicences ?? (() => setLicences(true));
-  const [page, setPage] = useState<'tools' | 'access' | 'services' | 'ocr' | null>(null);
+  const [page, setPage] = useState<'tools' | 'access' | 'services' | 'ocr' | 'variables' | null>(null);
   const userTools = useStore((x) => x.userTools.length);
   const role = activeRole(s.access);
   // The backend in use now (the desktop app can move the engine, the web app can pair with one).
@@ -121,8 +123,9 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     <ConnectedWebsites />
     {/* In an editor tab these are sections of the Settings page itself (shell/SingleTool). */}
     {!single && <Row title="Environments and variables" hint="Used as {{name}} in any tool.">
-      <Button onClick={() => s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true })}><Icon name="Variable" size={13} />Open</Button>
+      <Button onClick={() => isMobile() ? setPage('variables') : s.set({ settingsOpen: false, pane: 'variables', sidebarOpen: true })}><Icon name="Variable" size={13} />Open</Button>
     </Row>}
+    {!single && <SettingsPage title="Environments and variables" open={page === 'variables'} onOpenChange={(v) => setPage(v ? 'variables' : null)}><VariablesPane /></SettingsPage>}
     {!single && <Row title="Connections" hint="Google Drive and Sheets, OneDrive, SharePoint and Dropbox accounts.">
       <Button onClick={() => { s.set({ settingsOpen: false }); void import('~/connect/dialogs').then((m) => m.openConnections()); }}><Icon name="Plug" size={13} />Manage</Button>
     </Row>}

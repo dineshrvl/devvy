@@ -32,7 +32,7 @@ const btnVariants: Record<BtnVariant, string> = {
 export const Button = React.forwardRef<HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' }>(
   ({ className, variant = 'soft', size = 'sm', ...p }, ref) => (
-    <button ref={ref} type="button"
+    <button ref={ref} type="button" data-ui="button"
       className={cn('inline-flex items-center justify-center gap-1.5 rounded-md whitespace-nowrap transition-colors select-none',
         'disabled:opacity-40 disabled:pointer-events-none',
         size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-[13px]', btnVariants[variant], className)}
@@ -58,7 +58,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: string; keys?: string; active?: boolean; side?: 'top' | 'bottom' | 'left' | 'right'; size?: number }>(
   ({ label, icon, keys, active, side, size = 15, className, ...p }, ref) => (
     <Tip label={label} keys={keys} side={side}>
-      <button ref={ref} type="button" aria-label={label}
+      <button ref={ref} type="button" data-ui="icon-button" aria-label={label}
         className={cn('inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors',
           'text-fg-muted hover:text-fg hover:bg-hover disabled:opacity-40 disabled:pointer-events-none',
           active && 'text-accent bg-accent/10 hover:text-accent', className)}
@@ -110,7 +110,7 @@ export function Segmented<T extends string>({ value, onChange, items, className,
 
   return (
     <div ref={ref} id={id} role={radio ? 'radiogroup' : 'tablist'} aria-label={labelledBy ? undefined : ariaLabel} aria-labelledby={labelledBy}
-      onKeyDown={onKeyDown} className={cn('inline-flex rounded-md bg-raised p-0.5 border border-line', className)}>
+      onKeyDown={onKeyDown} data-ui="segmented" className={cn('inline-flex rounded-md bg-raised p-0.5 border border-line', className)}>
       {items.map((it, i) => (
         <button key={it.value} role={radio ? 'radio' : 'tab'} type="button" tabIndex={i === focusable ? 0 : -1}
           {...(radio ? { 'aria-checked': value === it.value } : { 'aria-selected': value === it.value })} onClick={() => onChange(it.value)}
@@ -174,7 +174,7 @@ export function Select({ value, onChange, choices, className, id, 'aria-label': 
   const hasEmpty = choices.some((c) => c.value === '');
   return (
     <SelectP.Root value={value === '' && hasEmpty ? EMPTY_CHOICE : value} onValueChange={(v) => onChange(v === EMPTY_CHOICE ? '' : v)}>
-      <SelectP.Trigger id={id} aria-label={ariaLabel}
+      <SelectP.Trigger id={id} aria-label={ariaLabel} data-ui="select"
         className={cn('flex h-7 w-full items-center justify-between gap-2 rounded-md border border-line bg-raised px-2 text-xs text-fg',
           'hover:border-line-strong data-[state=open]:border-accent/60', className)}>
         <span className="min-w-0 truncate"><SelectP.Value /></span>
@@ -185,7 +185,7 @@ export function Select({ value, onChange, choices, className, id, 'aria-label': 
           className="z-[90] max-h-[320px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-raised shadow-pop animate-in fade-in-0 zoom-in-95">
           <SelectP.Viewport className="p-1">
             {choices.map((c) => (
-              <SelectP.Item key={c.value} value={c.value === '' ? EMPTY_CHOICE : c.value}
+              <SelectP.Item key={c.value} value={c.value === '' ? EMPTY_CHOICE : c.value} data-ui="select-item"
                 className="relative flex h-7 cursor-default select-none items-center rounded-md pl-7 pr-3 text-xs text-fg outline-none data-[highlighted]:bg-hover">
                 <SelectP.ItemIndicator className="absolute left-2"><Check size={13} className="text-accent" /></SelectP.ItemIndicator>
                 <SelectP.ItemText>{c.label}</SelectP.ItemText>
@@ -202,7 +202,7 @@ export const inputCls =
   'h-7 w-full rounded-md border border-line bg-raised px-2 text-xs text-fg placeholder:text-fg-subtle hover:border-line-strong focus:border-accent/60 focus:outline-none transition-colors';
 
 export const TextInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} spellCheck={false} {...p} />);
+  ({ className, ...p }, ref) => <input ref={ref} data-ui="input" className={cn(inputCls, className)} spellCheck={false} {...p} />);
 TextInput.displayName = 'TextInput';
 
 export function Kbd({ children }: { children: React.ReactNode }) {

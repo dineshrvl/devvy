@@ -13,7 +13,7 @@ import { categoryInfo, hidesDevvy, shows } from '~/platform/edition';
 import { openSaveDialog, SAVE_TAB_KEYS } from '~/collections/save';
 import { breadcrumb } from '~/platform/editionFunctions';
 import { captureToolErrors, setToolOnScreen } from '~/platform/toolErrors';
-import { isMobile } from '~/platform/surface';
+import { isMobile, isMobileEdition } from '~/platform/surface';
 
 // The last error each tool showed, for "Report an issue": toasts and uncaught errors count too.
 captureToolErrors(toast);
@@ -119,6 +119,7 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
     return () => ro.disconnect();
   }, []);
   const mobile = isMobile();
+  const mobileCollections = mobile && !isMobileEdition() && shows('collections');
   return (
     <ReportToolProvider tool={{ id: tool.id, name: tool.name }}>
     <div className="flex h-full min-h-0 flex-col bg-panel">
@@ -131,13 +132,15 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
             <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-fg">{tool.name}</h1>
             <button type="button" aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={fav} onClick={() => toggleFavorite(favSlug)}
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-hover ${fav ? 'text-warn' : 'text-fg-muted'}`}><Icon name="Star" size={20} className={fav ? 'fill-current' : ''} /></button>
+            {!hidesDevvy() && <button type="button" aria-label="Share this tool or a result" onClick={() => setShare(true)} data-share-button
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-hover"><Icon name="Share2" size={20} /></button>}
             <button type="button" aria-label="About this tool" onClick={() => setHelp(true)}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-hover"><Icon name="Info" size={20} /></button>
           </div>
-          {(middle || actions) && (
+          {(middle || actions || mobileCollections) && (
             <div className="flex min-h-[48px] items-center gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none]" data-testid="tool-bar">
-              <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
-              <div className="flex shrink-0 items-center gap-1"><NarrowHeader.Provider value>{actions}</NarrowHeader.Provider></div>
+              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">{middle}</div>
+              <div className="flex shrink-0 items-center gap-1"><NarrowHeader.Provider value>{actions}{mobileCollections && <IconButton label="Save to collection…" icon="BookmarkPlus" data-save-to-collection onClick={() => openSaveDialog()} />}</NarrowHeader.Provider></div>
             </div>
           )}
         </header>

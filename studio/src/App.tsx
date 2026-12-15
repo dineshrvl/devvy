@@ -6,7 +6,7 @@ import { RequestToolDialog } from '~/shell/RequestTool';
 import { updatesHere, useUpdate } from '~/platform/version';
 import { applyBrand, useBrand } from '~/platform/brand';
 import { planOf } from '~/platform/license';
-import { api } from '~/platform/api';
+import { watchBackend } from '~/platform/backendStatus';
 import { useStore } from '~/state/store';
 import { ContentPane, IconPane, StatusBar, TabBar, TopBar } from '~/shell/Shell';
 import { Palette } from '~/shell/Palette';
@@ -86,18 +86,7 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
-  useEffect(() => {
-    let stop = false;
-    const check = async () => {
-      const up = await api.health();
-      if (stop) return;
-      useStore.getState().set({ backendUp: up });
-      if (up) useLicence.getState().load();
-    };
-    check();
-    const t = setInterval(check, 15000);
-    return () => { stop = true; clearInterval(t); };
-  }, []);
+  useEffect(watchBackend, []);
 
   // A shared playground link (…#play=<code>) opens that screen, which reads the code itself.
   useEffect(() => {

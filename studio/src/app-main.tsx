@@ -1,5 +1,5 @@
 /** The app itself, started by main.tsx once saved data on this computer is loaded. */
-import React from 'react';
+import React, { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
@@ -20,7 +20,7 @@ import { connectSecretsToStore } from './state/secrets';
 import { watchConnectionSecrets } from './legacy/lib/connections';
 import { startEdition } from './platform/editionStart';
 import { startCompany } from './platform/companyServer';
-import { isMobile } from './platform/surface';
+import { isMobile, subscribeSurface, surface } from './platform/surface';
 
 // Visit counting (no cookies, no IPs stored) on the hosted web app only, never in the desktop app or VS Code.
 if (HOSTED) { const s = document.createElement('script'); s.defer = true; s.src = '/s.js'; s.dataset.site = 'app'; document.head.appendChild(s); }
@@ -54,22 +54,61 @@ syncUserTools();
 installAccess();
 // Hosted mode only (VITE_HOSTED=1): accounts, and counting newly opened tools for the weekly nudge.
 startHosted({ subscribeToolOpens: (cb) => useStore.subscribe((s, prev) => { if (s.tabs.length > prev.tabs.length) cb(); }) });
-openToolFromUrl();
 // The company server (Settings › Where tools run): is this device signed in to it? Never blocks the app.
 void startCompany();
-// A result shared as a link (/open#d=…): decoded and checked on this device, loaded only then (platform/shareReceive.ts).
-if (!inHost() && /(^|\/)open\/?$/.test(window.location.pathname) && window.location.hash.startsWith('#d=')) {
-  void import('./platform/shareReceive').then((m) => { m.receiveSharedLink(); }).catch((e) => console.warn('[devvy] could not open the share link', e));
-}
 // One tool in its own VS Code editor tab: that tool's tab, restored or new (nothing elsewhere).
 initToolView();
 
 const render = (root: React.ReactNode) => ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{root}</React.StrictMode>);
-// The mobile edition (platform/surface.ts): its own shell and the phone's catalogue, loaded only there.
+let mobileBoot: typeof import('./mobile/boot') | undefined;
+const loadMobile = () => import('./mobile/boot').then((m) => {
+  mobileBoot = m;
+  if (isMobile()) m.installMobile();
+  return m;
+});
+const MobileApp = lazy(() => loadMobile().then((m) => ({ default: m.MobileApp })));
+
+class PhoneBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: Error) { console.error('[devvy] could not open the phone layout', e); }
+  render() { return this.state.failed ? <App /> : this.props.children; }
+}
+
+function SurfaceApp() {
+  const current = useSyncExternalStore(subscribeSurface, surface, () => 'desktop');
+  useEffect(() => {
+    if (current === 'mobile') mobileBoot?.installMobile();
+    else mobileBoot?.deactivateMobile();
+  }, [current]);
+  return <>
+    {current === 'mobile'
+      ? <PhoneBoundary><Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-fg-muted" role="status">Opening Devvy…</div>}><MobileApp /></Suspense></PhoneBoundary>
+      : <App />}
+    <HostedChrome />
+  </>;
+}
+
+function openInitialTool() {
+  openToolFromUrl();
+  // A result shared as a link (/open#d=…): decoded on this device and never run automatically.
+  if (!inHost() && /(^|\/)open\/?$/.test(window.location.pathname) && window.location.hash.startsWith('#d=')) {
+    void import('./platform/shareReceive').then((m) => { m.receiveSharedLink(); }).catch((e) => console.warn('[devvy] could not open the share link', e));
+  }
+}
+
 if (isMobile()) {
-  void import('./mobile/boot').then(({ installMobile, MobileApp }) => { installMobile(); render(<MobileApp />); });
+  // The phone starts on Home, not at yesterday's tabs. Clear before opening an explicit link, never
+  // from MobileApp's mount effect: that also runs after a shared link has opened asynchronously.
+  useStore.getState().closeAll();
+  void loadMobile().then(() => { openInitialTool(); render(<SurfaceApp />); }).catch((e) => {
+    console.error('[devvy] could not open the phone layout', e);
+    openInitialTool();
+    render(<><App /><HostedChrome /></>);
+  });
 } else {
-  render(<><App /><HostedChrome /></>);
+  openInitialTool();
+  render(<SurfaceApp />);
 }
 
 // Handle for driving the app from the console and automated checks: the dev server, or a test build

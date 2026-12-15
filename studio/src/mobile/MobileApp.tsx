@@ -4,9 +4,10 @@
  * it, and every export going to the share sheet. Light and dark follow the phone unless picked in More.
  *
  * Tools themselves are the same components as on the desktop (ToolHost): their layouts respond to the
- * narrow screen (workbench/Workbench.tsx, workbench/ToolFrame.tsx), they are not copies.
+ * narrow screen (workbench/Workbench.tsx, workbench/ToolFrame.tsx), they are not copies. The public
+ * website uses this layout automatically but keeps its full catalogue; the installable edition is curated.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { findEntry, listedTools, searchEntries, type Entry } from '~/core/registry';
@@ -18,10 +19,14 @@ import { cn, formatBytes } from '~/lib/util';
 import { ToolHost } from '~/shell/ToolHost';
 import { Logo } from '~/shell/Shell';
 import { Settings } from '~/shell/Settings';
+import { SaveToCollectionHost } from '~/shell/SaveToCollectionHost';
 import { EnterpriseNote } from '~/shell/EnterpriseNote';
 import { RequestToolDialog, useRequestTool } from '~/shell/RequestTool';
-import { isMobileBuild, switchToFullApp } from '~/platform/surface';
+import { isMobileBuild, isMobileEdition, switchToFullApp } from '~/platform/surface';
 import { PLAN_NAMES, planOf, useLicence } from '~/platform/license';
+import { HOSTED, accountsAvailable, signOut, useAccount } from '~/platform/hosted';
+import { shows } from '~/platform/edition';
+import { watchBackend } from '~/platform/backendStatus';
 import { MOBILE_PLAN } from './plan';
 import { ExportSheet, BigButton, canShareFiles, offerStored, saveToDevice, shareFile } from './exportSheet';
 import { Sheet } from './Sheet';
@@ -29,6 +34,8 @@ import { deleteFile, getFile, keepFile, useFiles, type StoredFile } from './file
 import { openWith, suggestionsFor } from './openWith';
 import { fullToolCount } from './install';
 import { keepAllOffline, promptInstall, startPwa, takeSharedFiles, usePwa } from './pwa';
+
+const CollectionsPane = lazy(() => import('~/shell/Collections').then((m) => ({ default: m.CollectionsPane })));
 
 type TabId = 'home' | 'search' | 'saved' | 'files' | 'more';
 const TABS: { id: TabId; label: string; icon: string }[] = [
@@ -62,19 +69,28 @@ export default function MobileApp() {
     return () => mq?.removeEventListener?.('change', on);
   }, []);
 
-  // Start on Home: tabs left from an earlier visit are closed (a phone shows one tool at a time).
+  useEffect(() => { if (!isMobileEdition()) return watchBackend(); }, []);
+
   useEffect(() => {
-    const st = useStore.getState();
-    if (st.tabs.length) st.set({ tabs: [], activeTabId: null });
     startPwa();
     void useFiles.getState().refresh();
     void takeSharedFiles().then((n) => { if (n) { setTab('files'); toast.success(n === 1 ? 'File received' : `${n} files received`); } });
   }, []);
 
+  useEffect(() => {
+    const openShared = () => { if (/[#&]play=/.test(window.location.hash)) openTool('code-playground'); };
+    openShared();
+    window.addEventListener('hashchange', openShared);
+    return () => window.removeEventListener('hashchange', openShared);
+  }, []);
+
   // The phone's Back button closes the tool page.
   const pushed = useRef(false);
   useEffect(() => {
-    if (active && !pushed.current) { window.history.pushState({ devvyTool: true }, ''); pushed.current = true; }
+    if (active && !pushed.current) {
+      if (!(window.history.state as { devvyTool?: boolean } | null)?.devvyTool) window.history.pushState({ devvyTool: true }, '');
+      pushed.current = true;
+    }
     if (!active) pushed.current = false;
   }, [active]);
   useEffect(() => {
@@ -88,7 +104,7 @@ export default function MobileApp() {
 
   return (
     <Tooltip.Provider delayDuration={600}>
-      <div className="flex h-full flex-col bg-canvas text-fg" data-testid="mobile-app">
+      <div className="flex h-full min-w-0 flex-col bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-fg" data-testid="mobile-app">
         {active ? (
           <div className="relative min-h-0 flex-1 pt-[env(safe-area-inset-top)]" data-testid="mobile-tool">
             <ToolHost tab={active} active />
@@ -116,6 +132,7 @@ export default function MobileApp() {
       </div>
       <ExportSheet />
       <Settings />
+      {!isMobileEdition() && shows('collections') && <SaveToCollectionHost />}
       <EnterpriseNote />
       <RequestToolDialog />
       <Toaster theme={s.theme} position="top-center" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-sm' }} duration={2200} />
@@ -142,7 +159,7 @@ function HomeTab({ onSearch }: { onSearch: () => void }) {
         <Logo size={34} />
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight">Devvy</h1>
-          <p className="text-xs text-fg-muted">{count} tools. Your files never leave this phone.</p>
+          <p className="text-xs text-fg-muted">{count} tools. {isMobileEdition() ? 'Your files never leave this phone.' : 'Private by default, backend-powered when you need more.'}</p>
         </div>
       </header>
       <div className="px-4">
@@ -161,7 +178,7 @@ function HomeTab({ onSearch }: { onSearch: () => void }) {
         {groups.map((g) => (
           <button key={g.id} type="button" role="tab" aria-selected={pick === g.id}
             onClick={() => { setPick(g.id); refs.current[g.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-            className={cn('flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium', pick === g.id ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-panel text-fg-muted')}>
+            className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium', pick === g.id ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-panel text-fg-muted')}>
             <Icon name={g.icon} size={16} />{g.name}
           </button>
         ))}
@@ -251,7 +268,7 @@ function SearchTab() {
         results.length ? results.map((e) => <ToolRow key={e.slug} e={e} />)
           : (
             <div className="px-4 py-10 text-center text-sm text-fg-subtle">
-              <p>No tool for that yet. Developer tools are in the desktop app.</p>
+              <p>{isMobileEdition() ? 'No tool for that yet. Developer tools are in the desktop app.' : 'No tool for that yet. Try a shorter search, or ask us to build it.'}</p>
               <button type="button" onClick={() => useRequestTool.getState().show(q.trim())} className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-accent/12 px-4 font-medium text-accent"><Icon name="Lightbulb" size={16} />Request “{q.trim()}”: we build it free</button>
             </div>
           )
@@ -328,7 +345,7 @@ function FilesTab() {
   return (
     <div data-testid="mobile-files">
       <h1 className="px-4 pb-1 pt-5 text-xl font-semibold">Files</h1>
-      <p className="px-4 pb-3 text-xs text-fg-subtle">Files you make or share into Devvy are kept on this phone only. Nothing is uploaded.</p>
+      <p className="px-4 pb-3 text-xs text-fg-subtle">Files you make or share into Devvy are kept on this device. {isMobileEdition() ? 'Nothing is uploaded.' : 'Each tool says if it needs a server.'}</p>
       <div className="grid grid-cols-2 gap-2 px-4">
         <input ref={pick} type="file" hidden onChange={(e) => { void take(e.target.files); e.target.value = ''; }} />
         <input ref={cam} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { void take(e.target.files); e.target.value = ''; }} />
@@ -407,9 +424,11 @@ function MoreTab() {
   const s = useStore();
   const pwa = usePwa();
   const licence = useLicence((x) => x.status);
+  const account = useAccount((x) => x.user);
   const plan = PLAN_NAMES[planOf(licence)];
   const [privacy, setPrivacy] = useState(false);
   const [onOff, setOnOff] = useState(false);
+  const [collections, setCollections] = useState(false);
   const choice = s.appTheme === 'system' ? 'system' : s.theme;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return (
@@ -424,7 +443,7 @@ function MoreTab() {
           ))}
         </div>
       </div>
-      {!pwa.installed && !('__TAURI_INTERNALS__' in window) && (
+      {isMobileEdition() && !pwa.installed && !('__TAURI_INTERNALS__' in window) && (
         pwa.installable
           ? <Row icon="Download" title="Install Devvy" sub="Opens like an app, works offline" onClick={() => void promptInstall()} />
           : <Row icon="Download" title="Install Devvy" sub={ios ? 'In Safari: Share, then Add to Home Screen' : 'In your browser menu: Install app or Add to Home screen'} />
@@ -434,26 +453,42 @@ function MoreTab() {
           sub={pwa.offline === 'working' ? `Downloading… ${Math.round(pwa.offlineProgress * 100)}%` : pwa.offline === 'done' ? 'Done: every tool works without internet' : pwa.offline === 'error' ? 'Could not finish. Try again on Wi-Fi.' : 'Tools you have opened already work offline. This fetches the rest (best on Wi-Fi).'}
           onClick={pwa.offline === 'working' ? undefined : () => void keepAllOffline()} />
       )}
-      <Row icon="ShieldCheck" title="Privacy" sub="Everything runs on this phone. Files are never uploaded." onClick={() => setPrivacy(true)} />
-      <Row icon="ListChecks" title="What is on the phone" sub={`${listedTools().length} of ${fullToolCount()} screens. Developer tools are in the desktop app.`} onClick={() => setOnOff(true)} />
-      <Row icon="BadgeCheck" title={plan === 'Free' ? 'Always free' : `Licence: ${plan}`} sub={MOBILE_PLAN.free} />
+      <Row icon="ShieldCheck" title="Privacy" sub={isMobileEdition() ? 'Everything runs on this phone. Files are never uploaded.' : 'Most tools run on your device. Each tool says where its input goes.'} onClick={() => setPrivacy(true)} />
+      <Row icon="ListChecks" title="What is on the phone" sub={isMobileEdition() ? `${listedTools().length} of ${fullToolCount()} screens. Developer tools are in the desktop app.` : `${listedTools().length} screens. Search or browse every tool.`} onClick={() => setOnOff(true)} />
+      {!isMobileEdition() && shows('collections') && <Row icon="Bookmark" title="Collections" sub="Open saved tools and their inputs" onClick={() => setCollections(true)} />}
+      <Row icon="BadgeCheck" title={plan === 'Free' ? 'Always free' : `Licence: ${plan}`} sub={isMobileEdition() ? MOBILE_PLAN.free : 'Always free: every tool.'} />
+      {HOSTED && (accountsAvailable || account) && <Row icon={account ? 'LogOut' : 'UserRound'} title={account ? 'Sign out' : 'Sign in'} sub={account?.email}
+        onClick={account ? () => void signOut() : () => useAccount.getState().set({ dialog: 'signin' })} />}
       <Row icon="Lightbulb" title="Request a tool" sub="Need a tool we don't have? Ask, and we build it free." onClick={() => useRequestTool.getState().show()} />
       <Row icon="Settings" title="Settings" sub="Language of numbers, variables and more" onClick={() => s.set({ settingsOpen: true })} />
       <Row icon="Globe" title="Devvy on the web" sub="thedevvy.com: desktop app, VS Code and more" onClick={() => window.open('https://thedevvy.com', '_blank', 'noopener')} />
-      {!isMobileBuild() && <Row icon="Monitor" title="Use the full app" sub="The desktop layout with every tool" onClick={switchToFullApp} />}
+      {!isMobileBuild() && <Row icon="Monitor" title="Use the full app" sub={isMobileEdition() ? 'The desktop layout with every tool' : 'Switch to the desktop layout'} onClick={switchToFullApp} />}
       <p className="px-4 pt-4 text-xs text-fg-subtle">Devvy {typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''} · Open source (AGPL-3.0)</p>
       <Sheet open={privacy} onOpenChange={setPrivacy} title="Privacy">
         <div className="space-y-3 pb-2 text-sm leading-relaxed text-fg-muted">
-          <p><b className="text-fg">Your files stay on your phone.</b> Every tool in this app runs inside the app on your device: PDFs, photos, videos, documents and everything you type are processed here and never sent to a server.</p>
-          <p>Files you make or share into Devvy are kept in the app's own storage on this phone until you delete them (Files tab), and the oldest are removed once they pass 300 MB.</p>
-          <p>The only network requests are fetching the app's own code and, if you use the Currency Converter, the day's reference exchange rates. There are no accounts, no ads and no tracking.</p>
+          {isMobileEdition() ? (<>
+            <p><b className="text-fg">Your files stay on your phone.</b> Every tool in this app runs inside the app on your device: PDFs, photos, videos, documents and everything you type are processed here and never sent to a server.</p>
+            <p>Files you make or share into Devvy are kept in the app's own storage on this phone until you delete them (Files tab), and the oldest are removed once they pass 300 MB.</p>
+            <p>The only network requests are fetching the app's own code and, if you use the Currency Converter, the day's reference exchange rates. There are no accounts, no ads and no tracking.</p>
+          </>) : (<>
+            <p><b className="text-fg">Most tools run on your device.</b> Each tool says where its input goes. Heavy tools may use Devvy's server, which processes the input and does not keep it; desktop-only tools are available in the desktop app or VS Code.</p>
+            <p>Files you make or share into Devvy are kept in this browser's storage until you delete them (Files tab), and the oldest are removed once they pass 300 MB.</p>
+          </>)}
         </div>
       </Sheet>
       <Sheet open={onOff} onOpenChange={setOnOff} title="What is on the phone">
         <div className="space-y-3 pb-2 text-sm leading-relaxed text-fg-muted">
-          <p>On: documents and PDFs, Word, Excel and PowerPoint files, photos and images, video and audio for posting, writing, money and small-business tools, QR codes and everyday calculators.</p>
-          <p>Off: developer and DevOps tools (APIs, JSON, regex, cron, Docker, databases, networks, workflows) and tools that need the Devvy engine on a computer, such as OCR, PDF passwords and AI background removal. They are all in the free desktop app.</p>
+          {isMobileEdition() ? (<>
+            <p>On: documents and PDFs, Word, Excel and PowerPoint files, photos and images, video and audio for posting, writing, money and small-business tools, QR codes and everyday calculators.</p>
+            <p>Off: infrastructure and DevOps tools (Docker, databases, networks, workflows) and tools that need the Devvy engine on a computer, such as OCR, PDF passwords and AI background removal. They are in the free desktop app.</p>
+          </>) : (<>
+            <p>Every web tool is available here. The Home groups are shortcuts for common phone tasks; Search and Categories include the full catalogue.</p>
+            <p>Some tools need a server or a computer. They explain what they need and where they run; you can also switch to the desktop layout from More.</p>
+          </>)}
         </div>
+      </Sheet>
+      <Sheet open={collections} onOpenChange={setCollections} title="Collections" full>
+        {collections && <Suspense fallback={null}><CollectionsPane /></Suspense>}
       </Sheet>
     </div>
   );

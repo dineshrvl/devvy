@@ -11,7 +11,7 @@ import { HOSTED } from './platform/hosted';
 // The web app paired with Devvy on this computer: decided before any tool reads the backend address.
 import { localEngineActive, prepareLocalEngine, watchLocalEngine } from './platform/localEngine';
 // The mobile edition (platform/surface.ts) has no engine: nothing to wait for.
-import { isMobile } from './platform/surface';
+import { isMobileEdition } from './platform/surface';
 
 installEngineKey();
 registerWorkflowPersistence();
@@ -22,7 +22,7 @@ registerWorkflowPersistence();
 // values (a few seconds at most), so tools have them at once. A paired web page keeps its secrets
 // in the computer's keychain like the desktop app; an unpaired one keeps them in the browser.
 void prepareLocalEngine()
-  .then(() => { watchLocalEngine(); return startPersistence({ engine: !isMobile(), waitMs: isMobile() ? 0 : isDesktop() ? 4000 : inHost() ? (hostConfig()?.engineKey ? 1500 : 0) : 1200 }); })
+  .then(() => { watchLocalEngine(); return startPersistence({ engine: !isMobileEdition(), waitMs: isMobileEdition() ? 0 : isDesktop() ? 4000 : inHost() ? (hostConfig()?.engineKey ? 1500 : 0) : 1200 }); })
   .then(() => Promise.race([startSecrets({ hosted: HOSTED && !localEngineActive(), inHost: inHost() }), new Promise((r) => setTimeout(r, 3000))]))
   .catch(() => undefined)
   .then(() => import('./app-main'));

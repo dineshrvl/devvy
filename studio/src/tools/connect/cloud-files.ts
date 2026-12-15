@@ -1,10 +1,10 @@
 import { defineTool } from '~/core/types';
-import { isMobile } from '~/platform/surface';
+import { isMobileEdition } from '~/platform/surface';
 
 // Start the automatic sync timer shortly after the app loads (this module is part of the tool
 // registry, which is read at start-up). It does nothing until a document has been linked. Not on a
 // phone: linked documents sync through the engine, which phones do not have.
-if (typeof window !== 'undefined' && import.meta.env?.MODE !== 'test' && !isMobile()) {
+if (typeof window !== 'undefined' && import.meta.env?.MODE !== 'test' && !isMobileEdition()) {
   setTimeout(() => { void import('~/connect/autosync').then((m) => m.bootAutoSync()).catch(() => undefined); }, 4000);
 }
 

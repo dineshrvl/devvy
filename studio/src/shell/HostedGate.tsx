@@ -170,7 +170,7 @@ export function AccountButton() {
       </span>
     );
   }
-  return <Button variant="ghost" onClick={() => set({ dialog: 'signin' })}><Icon name="UserRound" size={13} />Sign in</Button>;
+  return <Button variant="ghost" aria-label="Sign in" onClick={() => set({ dialog: 'signin' })} className="max-sm:w-7 max-sm:px-0"><Icon name="UserRound" size={13} /><span className="hidden sm:inline">Sign in</span></Button>;
 }
 
 function AccountDialog() {

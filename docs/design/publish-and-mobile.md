@@ -5,8 +5,9 @@
 > [plans.md](../plans.md) is the source of truth.
 
 Status: **approved direction, not built** (December 2026). This document is the architecture; the
-features are built in later changes. The one exception is level 0 (link-only shares), which has
-shipped (`app.thedevvy.com/open#d=...`, section 2).
+features are built in later changes. The exceptions are level 0 (link-only shares), which has
+shipped (`app.thedevvy.com/open#d=...`, section 2), and the responsive public web layout (§7.4).
+The native store apps remain separate.
 
 Positioning, unchanged by anything here:
 
@@ -375,10 +376,13 @@ above a size and suggests the desktop.
 
 ### 7.4 What is paid
 
-The free web app keeps working in a phone's browser. The store apps (native file handling, share
-sheet, offline, camera scan to PDF with on-device OCR later, pairing) are a Pro feature (`mobile`).
-Options for first open: a free download with a read-only or time-limited trial, then Pro through the
-store or an existing licence key.
+The free web app at `app.thedevvy.com` automatically uses the phone layout on small screens and touch
+devices in landscape; it retains the full web catalogue and the usual hosted/desktop gates. The
+curated, installable phone edition is separate (`docs/guide/mobile.md`). The store apps (native file
+handling, share sheet, offline, camera scan to PDF with on-device OCR later, pairing) are described
+here as a Pro feature (`mobile`); the current free plan is in `docs/plans.md`. Options for first open:
+a free download with a read-only or time-limited trial, then Pro through the store or an existing
+licence key.
 
 ### 7.5 Store billing mapped to the same licence server
 

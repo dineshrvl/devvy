@@ -18,19 +18,20 @@ import { LocalEngineChip } from './LocalEngine';
 import { CompanyChip } from './CompanyChip';
 import { APP_VERSION, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
-import { openExternal } from '~/platform/host';
+import { inHost, openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
 import { crumbText, EntryRow, ToolsPane } from './ToolsPane';
 import { HelpMenu } from './HelpMenu';
 import { useRequestTool } from './RequestTool';
 import { narrowNow, useNarrow } from '~/components/panels';
 import { edition, hidesDevvy, logoAsByline, productName, shortName, shows } from '~/platform/edition';
+import { switchToPhoneApp } from '~/platform/surface';
 
 export function Logo({ size = 22 }: { size?: number }) {
   const ed = edition();
   if (ed?.logo) return <img src={ed.logo} alt="" width={size} height={size} style={{ width: size, height: size }} className="shrink-0 object-contain" />;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="shrink-0" aria-hidden>
       <rect width="24" height="24" rx="6" fill="#0F1B1F" />
       <circle cx="8.7" cy="13.5" r="3.35" stroke="#fff" strokeWidth="2.3" />
       <path d="M12.05 5.7v11.6" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" />
@@ -56,7 +57,7 @@ const ShareDialog = lazy(() => import('~/components/ShareDialog'));
 function ShareDevvy() {
   const [open, setOpen] = useState(false);
   return <>
-    <IconButton label="Share Devvy" icon="Share2" onClick={() => setOpen(true)} />
+    <IconButton label="Share Devvy" icon="Share2" onClick={() => setOpen(true)} className="hidden sm:inline-flex" />
     {open && <Suspense fallback={null}><ShareDialog open={open} onOpenChange={setOpen} initial="devvy" /></Suspense>}
   </>;
 }
@@ -66,8 +67,8 @@ export function TopBar() {
   const licence = useLicence((x) => x.status);
   const brand = useBrand((x) => x.brand);
   return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3" data-tauri-drag-region>
-      <div className="flex shrink-0 items-center gap-2 md:w-[292px]">
+    <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-2 sm:h-11 sm:gap-3 sm:px-3" data-tauri-drag-region>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 max-sm:max-w-[104px] md:w-[292px]">
         {brand?.logo ? <img src={brand.logo} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-contain" /> : !logoAsByline() && <Logo />}
         <span className="truncate text-[13px] font-semibold tracking-tight">{brand?.name ?? productName()}</span>
         {!brand && logoAsByline() && <Byline className="text-2xs" />}
@@ -75,8 +76,8 @@ export function TopBar() {
         {!hidesDevvy() && licence?.pro && <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Licence"><Badge tone="accent">{PLAN_NAMES[planOf(licence)]}</Badge></button>}
       </div>
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
-        className="mx-auto flex h-7 w-full min-w-0 max-w-[460px] items-center gap-2 whitespace-nowrap rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
-        <Icon name="Search" size={13} />
+        className="mx-auto flex h-9 w-full min-w-0 max-w-[460px] items-center gap-2 whitespace-nowrap rounded-md border border-line bg-panel px-2 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted sm:h-7 sm:px-2.5">
+        <Icon name="Search" size={13} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">Search tools</span>
         <span className="hidden shrink-0 gap-0.5 sm:flex"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
       </button>
@@ -84,10 +85,11 @@ export function TopBar() {
         <Tip label="Active environment for {{variables}}">
           <div className="hidden w-[130px] sm:block"><Select value={s.activeEnvId ?? ''} onChange={(v) => s.set({ activeEnvId: v })} choices={s.envs.map((e) => ({ value: e.id, label: e.name }))} /></div>
         </Tip>
-        <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
-        <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} />
+        <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} className="hidden sm:inline-flex" />
+        <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} className="hidden sm:inline-flex" />
         <HelpMenu />
         <IconButton label="Settings" icon="Settings" onClick={() => s.set({ settingsOpen: true })} />
+        {!edition() && !inHost() && !('__TAURI_INTERNALS__' in window) && <IconButton label="Use the phone layout" icon="Smartphone" onClick={switchToPhoneApp} className="lg:hidden" />}
         {!hidesDevvy() && <ShareDevvy />}
         <AccountButton />
       </div>
@@ -115,7 +117,7 @@ export function IconPane() {
           <Tip key={r.id} label={r.label} side="right">
             <button type="button" aria-label={r.label} aria-pressed={on}
               onClick={() => s.set(on ? { sidebarOpen: false } : { pane: r.id, sidebarOpen: true })}
-              className={cn('relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors',
+              className={cn('relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors sm:h-9 sm:w-9',
                 on ? 'bg-raised text-accent' : 'text-fg-subtle hover:bg-raised hover:text-fg')}>
               {on && <span className="absolute -left-1.5 h-5 w-[3px] rounded-r bg-accent" />}
               <Icon name={r.icon} size={17} strokeWidth={1.7} />

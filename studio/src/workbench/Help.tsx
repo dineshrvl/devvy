@@ -76,7 +76,7 @@ export function HelpPanel({ tool, mode, open, onOpenChange, onPickMode }: {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/30 animate-in fade-in-0" />
-        <Dialog.Content aria-describedby={undefined}
+        <Dialog.Content aria-describedby={undefined} data-ui="help-panel"
           className="fixed inset-y-0 right-0 z-[61] flex w-[min(440px,94vw)] flex-col border-l border-line-strong bg-panel shadow-pop animate-in slide-in-from-right duration-200">
           <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line pl-4 pr-2">
             <Icon name="Info" size={15} className="text-accent" />

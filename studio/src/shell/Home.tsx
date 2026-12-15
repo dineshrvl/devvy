@@ -40,7 +40,7 @@ export function Home() {
 
   return (
     <div className="h-full overflow-auto bg-panel scroll-thin">
-      <div className="mx-auto max-w-[1000px] px-8 py-9">
+      <div className="mx-auto max-w-[1000px] px-4 py-6 sm:px-8 sm:py-9">
         <div className="flex items-center gap-3">
           <Logo size={32} />
           <div className="min-w-0 flex-1">
@@ -50,7 +50,7 @@ export function Home() {
         </div>
         <button type="button" onClick={() => s.set({ paletteOpen: true })}
           className="mt-5 flex h-11 w-full items-center gap-3 rounded-xl border border-line-strong bg-raised px-4 text-sm text-fg-subtle transition-colors hover:border-accent/50 hover:text-fg-muted">
-          <Icon name="Search" size={16} /><span className="flex-1 text-left">What do you need to do? Search every tool</span><Kbd>⌘</Kbd><Kbd>K</Kbd>
+          <Icon name="Search" size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate text-left">What do you need to do? Search every tool</span><span className="hidden shrink-0 gap-1 sm:flex"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
         </button>
 
         {teamFirstRun ? <FirstRunTeam /> : firstRun ? <PickFocus perFn={perFn} /> : (
@@ -107,16 +107,16 @@ export function Home() {
         <BulkExamples />
 
         <h2 className="eyebrow mb-2 mt-7">{focus.length ? 'Its categories' : 'Categories'}</h2>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {cats.map(({ c, n, top }) => (
             <button key={c.id} type="button"
               onClick={() => s.set({ pane: 'tools', sidebarOpen: true, expanded: [...new Set([...s.expanded, c.id])] })}
               className="group rounded-xl border border-line bg-raised/50 px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-raised">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md" style={{ background: `hsl(${c.hue} 70% 50% / 0.14)`, color: `hsl(${c.hue} 75% 58%)` }}>
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ background: `hsl(${c.hue} 70% 50% / 0.14)`, color: `hsl(${c.hue} 75% 58%)` }}>
                   <Icon name={c.icon} size={13} strokeWidth={1.9} />
                 </span>
-                <span className="text-[13px] font-medium text-fg">{c.name}</span>
+                <span className="min-w-0 truncate text-[13px] font-medium text-fg">{c.name}</span>
                 <span className="ml-auto font-mono text-2xs text-fg-subtle">{n}</span>
               </div>
               <div className="mt-1.5 truncate text-2xs text-fg-subtle">{top.map((t) => t.name).join(' · ')}</div>

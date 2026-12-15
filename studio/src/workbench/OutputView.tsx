@@ -81,7 +81,7 @@ function KvView({ rows, hero, copyRows }: { rows: { label: string; value: string
             {...(copyRows ? { onClick: () => copyText(r.value), title: 'Click to copy' } : {})}>
             <div className="w-[38%] min-w-[110px] shrink-0 pt-px text-xs text-fg-muted">{r.label}{r.hint && <div className="text-2xs text-fg-subtle">{r.hint}</div>}</div>
             <div className="min-w-0 flex-1 whitespace-pre-wrap font-mono [overflow-wrap:anywhere] text-xs text-fg">{r.value}</div>
-            <button type="button" aria-label={`Copy ${r.label}`} onClick={(e) => { e.stopPropagation(); copyText(r.value); }}
+            <button type="button" aria-label={`Copy ${r.label}`} data-ui="row-action" onClick={(e) => { e.stopPropagation(); copyText(r.value); }}
               className="rounded p-1 text-fg-subtle opacity-0 hover:bg-hover hover:text-fg focus:opacity-100 group-hover:opacity-100"><Icon name="Copy" size={12} /></button>
           </div>
         ))}

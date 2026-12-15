@@ -184,7 +184,7 @@ export default function ShareDialog({ open, onOpenChange, tool, getResult, initi
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/40 animate-in fade-in-0" />
         <Dialog.Content aria-describedby={`${ids}-note`} data-testid="share-dialog"
-          className="fixed left-1/2 top-1/2 z-[81] flex max-h-[90vh] w-[min(520px,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
+          className="fixed left-1/2 top-1/2 z-[81] flex max-h-[90dvh] w-[min(520px,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-panel shadow-pop animate-in fade-in-0 zoom-in-95">
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-line pl-4 pr-2">
             <Dialog.Title className="truncate text-[13px] font-semibold">Share</Dialog.Title>
             <Dialog.Close asChild><IconButton label="Close" icon="X" /></Dialog.Close>
@@ -205,13 +205,13 @@ export default function ShareDialog({ open, onOpenChange, tool, getResult, initi
               )}
               <div>
                 <label htmlFor={`${ids}-msg`} className="mb-1 block text-xs font-medium text-fg">Message <span className="font-normal text-fg-subtle">(edit it as you like)</span></label>
-                <textarea id={`${ids}-msg`} data-testid="share-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={kind === 'result' && result.step === 'inline' ? 7 : 3}
+                <textarea id={`${ids}-msg`} data-testid="share-message" data-ui="textarea" value={message} onChange={(e) => setMessage(e.target.value)} rows={kind === 'result' && result.step === 'inline' ? 7 : 3}
                   className="block w-full resize-y rounded-md border border-line bg-raised px-2.5 py-2 font-sans text-xs text-fg focus:border-accent focus:outline-none" />
               </div>
               <div>
                 <div className="mb-1 text-xs font-medium text-fg">Link</div>
                 <div className="flex items-center gap-1">
-                  <input readOnly value={link} data-testid="share-link" aria-label="Link" onFocus={(e) => e.currentTarget.select()}
+                  <input readOnly value={link} data-testid="share-link" data-ui="input" aria-label="Link" onFocus={(e) => e.currentTarget.select()}
                     className="h-7 min-w-0 flex-1 rounded-md border border-line bg-raised px-2 font-mono text-2xs text-fg-muted" />
                   <IconButton label="Copy link" icon="Copy" onClick={() => { void go('copy'); }} />
                 </div>
@@ -223,7 +223,7 @@ export default function ShareDialog({ open, onOpenChange, tool, getResult, initi
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4" role="group" aria-label="Share to">
+              <div className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-3 sm:grid-cols-4" role="group" aria-label="Share to">
                 {TARGETS.map((t) => {
                   const a = shareAction(t.id, { text: message, url: link, subject });
                   const off = a.kind === 'unavailable';
