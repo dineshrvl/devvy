@@ -78,7 +78,7 @@ Off until you turn on `dmeter.ai.enabled`. Then **Dmeter: Write a Test Suite wit
 
 ### k6
 
-k6 is found in this order: the **Dmeter › k6: Path** setting, `k6` on the PATH, the copy downloaded by the extension. **Dmeter: Download k6** fetches k6 v2.4.0 from the k6 GitHub release page for your system (Linux x64/arm64, macOS x64/arm64, Windows x64), checks the archive against the sha256 written into the extension, and unpacks it into the extension's storage folder. It is not bundled in the extension. k6 is run without a shell, with an argument list, with its usage report turned off (`--no-usage-report`), and with only the environment it needs (paths, temp folders, locale, proxy and certificate settings, `K6_*` variables, and the test's secrets).
+You don't need to install anything first. The first time you run a test, Dmeter offers **Install k6** (one click, about 30 MB, also in the side bar): it fetches k6 v2.4.0 from the k6 GitHub release page for your system (Linux x64/arm64, macOS x64/arm64, Windows x64), checks the archive against the sha256 written into the extension, and unpacks it into the extension's storage folder. It is not bundled in the extension. k6 is run without a shell, with an argument list, with its usage report turned off (`--no-usage-report`), and with only the environment it needs (paths, temp folders, locale, proxy and certificate settings, `K6_*` variables, and the test's secrets). If `k6` is already on your PATH, Dmeter uses that instead; the `netPerf.k6.path` setting is only for a k6 somewhere else.
 
 ### Safety
 
@@ -263,7 +263,7 @@ All under **Dmeter** in the Command Palette.
 | Run a Collection… | Pick a collection, scenario and environment |
 | Import Run Results (CI)… | Bring CI results into the history |
 | Load Test this URL… | A test for the URL at the cursor |
-| Download k6 | Get the pinned, checked k6 |
+| Install k6 | Install the pinned, checked k6 (also offered on your first run) |
 | Network Measurement (DNS, TCP, TLS, WebSocket, gRPC, Throughput)… | The network panel |
 | Run Speed Test | Internet speed test |
 | Time a URL… / Time the URL under the Cursor | curl-style HTTP timing |
@@ -285,7 +285,7 @@ The settings of the k6 test builder, the Hub and the network tools keep their `n
 
 | Setting | Default | |
 |---|---|---|
-| `netPerf.k6.path` | | The k6 program (empty: PATH, then the downloaded copy) |
+| `netPerf.k6.path` | | Optional, normally empty: a k6 you already have elsewhere (otherwise the PATH, then the copy Dmeter installs) |
 | `netPerf.k6.maxVUs` | 1000 | Cap on virtual users and rates in generated scripts |
 | `netPerf.runs.concurrency` | 1 | Runs at once from the queue |
 | `netPerf.runs.keep` / `netPerf.runs.keepDays` | 200 / 90 | Run history retention (0 = no limit) |

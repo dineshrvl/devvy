@@ -152,7 +152,7 @@
       },
       {
         "command": "netPerf.downloadK6",
-        "title": "Download k6",
+        "title": "Install k6",
         "category": "Dmeter",
         "icon": "$(cloud-download)"
       },
@@ -258,6 +258,12 @@
         "command": "dmeter.aiSetKey",
         "title": "Set Claude API Key",
         "category": "Dmeter"
+      },
+      {
+        "command": "dmeter.guide",
+        "title": "How to Use Dmeter",
+        "category": "Dmeter",
+        "icon": "$(book)"
       }
     ],
     "menus": {
@@ -336,6 +342,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "dmeter.guide",
+          "when": "view == netPerf.home",
+          "group": "navigation@8"
+        },
         {
           "command": "dmeter.modeSimple",
           "when": "view == netPerf.home && dmeter.advanced",
@@ -494,7 +505,7 @@
         "netPerf.k6.path": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The k6 program to run load tests with. Empty: `k6` on the PATH, else the copy downloaded with **Download k6** (a pinned version checked by sha256)."
+          "markdownDescription": "Optional, normally empty. Dmeter uses `k6` from the PATH or installs it for you the first time you run a test (**Install k6**, one click). Set this only to use a k6 you already have somewhere else."
         },
         "netPerf.k6.maxVUs": {
           "type": "number",
@@ -662,6 +673,92 @@
           "dmeter.yaml"
         ],
         "url": "./schemas/suite.schema.json"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "dmeter.start",
+        "title": "Get started with Dmeter",
+        "description": "Load test in a minute, then grow into journeys, comparisons and many machines.",
+        "steps": [
+          {
+            "id": "install",
+            "title": "k6 is installed for you",
+            "description": "Dmeter runs tests with k6. You'll be offered a one-click install on your first run, or do it now.\n[Install k6](command:netPerf.downloadK6)",
+            "media": {
+              "markdown": "media/guide/1-install.md"
+            },
+            "completionEvents": [
+              "onCommand:netPerf.downloadK6"
+            ]
+          },
+          {
+            "id": "quick",
+            "title": "Your first test in 30 seconds",
+            "description": "Give a URL and get a small k6 test that runs straight away, or start from a curl copied from your browser.\n[Quick test](command:dmeter.quickTest)\n[Paste a curl](command:dmeter.fromCurl)",
+            "media": {
+              "markdown": "media/guide/2-quick.md"
+            },
+            "completionEvents": [
+              "onCommand:dmeter.quickTest",
+              "onCommand:dmeter.fromCurl"
+            ]
+          },
+          {
+            "id": "run",
+            "title": "Run what you already have",
+            "description": "Press ▶ Run above a k6 script, a .jmx plan or a test suite.\n[Run this file](command:dmeter.runFile)",
+            "media": {
+              "markdown": "media/guide/3-run.md"
+            },
+            "completionEvents": [
+              "onCommand:dmeter.runFile",
+              "onCommand:netPerf.runScript"
+            ]
+          },
+          {
+            "id": "results",
+            "title": "Read and compare the results",
+            "description": "Insights, step timings, comparison with the previous run, and an HTML report to share.\n[Show runs](command:dmeter.openRuns)",
+            "media": {
+              "markdown": "media/guide/4-results.md"
+            },
+            "completionEvents": [
+              "onCommand:dmeter.openRuns"
+            ]
+          },
+          {
+            "id": "suite",
+            "title": "Write a journey (test suite)",
+            "description": "Steps in order, some in parallel, each one timed, in a short YAML file.\n[New suite](command:dmeter.newSuite)",
+            "media": {
+              "markdown": "media/guide/5-suite.md"
+            },
+            "completionEvents": [
+              "onCommand:dmeter.newSuite",
+              "onCommand:dmeter.runSuite"
+            ]
+          },
+          {
+            "id": "nodes",
+            "title": "Use several machines",
+            "description": "Spread the load over machines you reach over SSH, by share. (Advanced mode.)\n[Switch to Advanced](command:dmeter.modeAdvanced)\n[Load nodes](command:dmeter.nodes)",
+            "media": {
+              "markdown": "media/guide/6-nodes.md"
+            },
+            "completionEvents": [
+              "onCommand:dmeter.nodes"
+            ]
+          },
+          {
+            "id": "more",
+            "title": "Temporal, Python, Grafana, CI",
+            "description": "What else suites can do.",
+            "media": {
+              "markdown": "media/guide/7-more.md"
+            }
+          }
+        ]
       }
     ]
   },

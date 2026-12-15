@@ -226,7 +226,7 @@ a{color:var(--vscode-textLink-foreground);cursor:pointer}
   <div class="actions"><button id="ws-run" class="btn primary" data-run="ws">Run</button><span id="ws-status" class="muted"></span></div><div id="ws-error" class="error" hidden></div><div id="ws-out"></div>
 </section>
 <section id="view-grpc" hidden>
-  <p class="muted">A unary call made by k6, repeated: needs k6 (Download k6 in the side bar). Health check needs nothing else; reflection needs the server to offer it; or give .proto files.</p>
+  <p class="muted">A unary call made by k6, repeated: needs k6 (Install k6 in the side bar). Health check needs nothing else; reflection needs the server to offer it; or give .proto files.</p>
   <div class="form"><label>Address <input id="grpc-address" value="grpcb.in:9001" size="26"></label><label><input id="grpc-plaintext" type="checkbox"> Plaintext (no TLS)</label><label>Mode <select id="grpc-mode"><option value="health">Health check (grpc.health.v1)</option><option value="reflect">Server reflection</option><option value="proto">.proto files</option></select></label><label>Repeats <input id="grpc-repeats" type="number" min="1" max="200" value="10" style="width:60px"></label></div>
   <div class="form"><label>Method <input id="grpc-method" placeholder="package.Service/Method" size="34"></label><label>.proto files (paths, comma-separated) <input id="grpc-protoFiles" size="30"></label><label>Import paths <input id="grpc-importPaths" size="20"></label></div>
   <label class="label" for="grpc-message">Request (JSON)</label><br><textarea id="grpc-message" spellcheck="false">{}</textarea>

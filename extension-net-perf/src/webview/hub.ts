@@ -51,7 +51,7 @@ let importReplace = true;
 /* ---------- tabs ---------- */
 
 function renderTabs() {
-  const k = S.k6 ? `k6 ${esc(S.k6.version)} <span class="muted">(${esc(S.k6.source)})</span>` : `<span class="warn">k6 not found</span> <button data-a="k6dl" class="primary">Download k6 ${esc(S.pinned)}</button>`;
+  const k = S.k6 ? `k6 ${esc(S.k6.version)} <span class="muted">(${esc(S.k6.source)})</span>` : `<span class="warn">k6 not found</span> <button data-a="k6dl" class="primary">Install k6 ${esc(S.pinned)}</button>`;
   const running = S.queue.filter((q) => q.status === 'running').length, queued = S.queue.filter((q) => q.status === 'queued').length;
   $('tabs').innerHTML = (['dashboard', 'collections', 'builder', 'runs', 'compare'] as Tab[]).map((t) => `<button data-tab="${t}" aria-selected="${t === tab}">${{ dashboard: 'Dashboard', collections: 'Collections', builder: 'Builder', runs: `Runs${running || queued ? ` (${running} running${queued ? `, ${queued} queued` : ''})` : ''}`, compare: 'Compare' }[t]}</button>`).join('') + `<span class="k6">${k}</span>`;
 }

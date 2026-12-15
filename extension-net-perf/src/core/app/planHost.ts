@@ -50,6 +50,8 @@ export interface HostPorts {
   /** The AI model when AI is turned on (null when off). */
   ai?(): Promise<import('../ai/ai').AiProvider | null>;
   aiEnabled?(): boolean;
+  /** The page switched views (the panel can retitle itself). */
+  onView?(view: 'plan' | 'nodes'): void;
 }
 
 /** SSH, JMX, k6 generation and the runners: loaded on first use (a separate file in the extension build). */
@@ -76,6 +78,10 @@ export class PlanHost {
   private pages = new Set<Page>();
   private doc: PlanDoc;
   private reports = new Map<string, { k6?: string; at: string } & Record<string, unknown>>();
+  /** A tab to show on the next page that opens (Load Nodes). */
+  private pendingTab?: string;
+  /** Show a tab: on the open pages now, or on the next page that opens. */
+  showTab(tab: string) { if (this.pages.size) for (const pg of this.pages) pg.post({ type: 'tab', tab }); else this.pendingTab = tab; }
   /** Script and suite runs: what they ran, to show it and to start it again. */
   private launches = new Map<string, { kind: 'script' | 'suite' | 'jmx'; file: string; opts: ScriptRunOptions }>();
   readonly known: KnownHostsStore;
@@ -393,7 +399,8 @@ export class PlanHost {
   private async receive(page: Page, m: FromPlanPage) {
     switch (m.type) {
       case 'ready':
-        page.post({ type: 'init', doc: this.doc, nodes: await this.nodeViews(), runs: this.runInfos(), tickMs: 1000, ai: !!this.p.aiEnabled?.() });
+        page.post({ type: 'init', doc: this.doc, nodes: await this.nodeViews(), runs: this.runInfos(), tickMs: 1000, ai: !!this.p.aiEnabled?.(), tab: this.pendingTab });
+        this.pendingTab = undefined;
         this.attach(page);
         break;
       case 'plan:new': this.setDoc({ plan: newPlan() }); break;
@@ -460,6 +467,7 @@ export class PlanHost {
         catch (e) { page.post({ type: 'explanation', id: m.id, error: (e as Error).message }); }
         break;
       }
+      case 'view:plan': this.p.onView?.('plan'); break;
       case 'run:analyse': { const a = await this.analyse(m.id, m.baseId); if (a) page.post({ type: 'analysis', id: m.id, ...a }); break; }
       case 'run:again': { const l = this.launches.get(m.id); if (l) await (l.kind === 'suite' ? this.startSuite(l.file, l.opts) : l.kind === 'jmx' ? this.startJmx(l.file, l.opts) : this.startScript(l.file, l.opts)); break; }
       case 'run:shutdown': this.registry.get(m.id)?.shutdown(); break;

@@ -235,7 +235,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   };
 
   ctx.subscriptions.push(
-    vscode.commands.registerCommand('dmeter.openPlan', () => PlanPanel.show(ctx, svc)),
+    vscode.commands.registerCommand('dmeter.openPlan', () => PlanPanel.show(ctx, svc, undefined, 'props')),
     vscode.commands.registerCommand('dmeter.openJmx', (arg?: vscode.Uri) => {
       const uri = arg instanceof vscode.Uri ? arg : vscode.window.activeTextEditor?.document.uri;
       PlanPanel.show(ctx, svc, uri?.scheme === 'file' && /\.jmx$/i.test(uri.fsPath) ? uri.fsPath : undefined);
@@ -326,6 +326,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         } catch (e) { void vscode.window.showErrorMessage(`Dmeter: ${(e as Error).message}`); }
       });
     }),
+    vscode.commands.registerCommand('dmeter.guide', () => vscode.commands.executeCommand('workbench.action.openWalkthrough', `${ctx.extension?.id ?? 'Devvy.devvy-net-perf'}#dmeter.start`, false)),
     vscode.commands.registerCommand('dmeter.modeAdvanced', () => vscode.workspace.getConfiguration('dmeter').update('mode', 'advanced', vscode.ConfigurationTarget.Global)),
     vscode.commands.registerCommand('dmeter.modeSimple', () => vscode.workspace.getConfiguration('dmeter').update('mode', 'simple', vscode.ConfigurationTarget.Global)),
     vscode.commands.registerCommand('dmeter.openRuns', () => { RunPanel.show(ctx, svc); }),
@@ -352,7 +353,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       await launch(() => h.startScript(f.path, { nodeIds: picked.map((p) => p.id), weights }));
     }),
     vscode.window.registerWebviewPanelSerializer('dmeter.plan', { deserializeWebviewPanel: async (panel) => PlanPanel.revive(ctx, svc, panel) }),
-    vscode.commands.registerCommand('dmeter.nodes', () => { PlanPanel.show(ctx, svc); }),
+    vscode.commands.registerCommand('dmeter.nodes', () => { PlanPanel.show(ctx, svc, undefined, 'nodes'); }),
     vscode.commands.registerCommand('netPerf.open', () => open('speed')),
     vscode.commands.registerCommand('netPerf.runSpeed', () => open('speed', { autoRun: 'speed' })),
     vscode.commands.registerCommand('netPerf.timeUrl', async (arg?: string) => {
@@ -450,8 +451,8 @@ export function activate(ctx: vscode.ExtensionContext) {
   // First run (or first since the rename): say where things are, once.
   if (!ctx.globalState.get('dmeter.welcomed.v5')) {
     void ctx.globalState.update('dmeter.welcomed.v5', true);
-    void vscode.window.showInformationMessage('Dmeter: performance numbers in one click. Press ▶ Run above any k6 script, .jmx plan or test suite, or start a quick test from a URL or a curl. Suites, load nodes and Test Plans are in Advanced mode.', 'Quick test', 'Advanced mode')
-      .then((pick) => { if (pick === 'Quick test') void vscode.commands.executeCommand('dmeter.quickTest'); else if (pick) void vscode.commands.executeCommand('dmeter.modeAdvanced'); });
+    void vscode.window.showInformationMessage('Dmeter: performance numbers in one click. Press ▶ Run above any k6 script, .jmx plan or test suite, or start a quick test from a URL or a curl. Suites, load nodes and Test Plans are in Advanced mode.', 'How to use', 'Quick test')
+      .then((pick) => { if (pick === 'Quick test') void vscode.commands.executeCommand('dmeter.quickTest'); else if (pick) void vscode.commands.executeCommand('dmeter.guide'); });
   }
 }
 

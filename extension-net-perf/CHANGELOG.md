@@ -2,6 +2,10 @@
 
 ## 0.5.1
 
+- **How to use Dmeter**: a short guide in VS Code's Get Started (seven steps with examples and buttons: install k6, a first quick test, running your files, reading and comparing results, suites, load nodes, and more), from the side bar, the title bar and the first-run message.
+- **Load nodes** opens its own page (the machines only, full width) instead of the Test Plan editor; **Open the Test Plan editor** shows the plan.
+- The side bar's icons have colours by kind (run, quick test, results, install…), in light and dark themes.
+- **k6 installs in one click.** A missing k6 is offered as **Install k6** (one time, about 30 MB) when you run a test, at the top of the side bar and in the Hub, and the test starts when it is ready. Nobody is sent to a settings page for a path; `netPerf.k6.path` is only for a k6 you already have elsewhere.
 - README: the Commands and Settings tables list everything 0.5.0 added (Run This File, Quick Test, suites, Show Runs, modes, AI), distributed runs are described for scripts and suites too, and the tool count is current.
 
 ## 0.5.0

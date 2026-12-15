@@ -34,6 +34,7 @@ export function planHost(ctx: vscode.ExtensionContext, svc: PerfService): PlanHo
     saveRun: async (r) => { await svc.runs.put(r); svc.runsChanged(); },
     onSession: (s) => status.track(s),
     ...aiPorts(ctx),
+    onView: (v) => { if (PlanPanel.current) PlanPanel.current.panel.title = v === 'nodes' ? 'Dmeter: Load Nodes' : 'Dmeter Test Plan'; },
     settings: () => ({ rawMaxMB: Number(cfg().get('run.rawMaxMB')) || 1024, resultsTreeMax: Number(cfg().get('run.resultsTreeMax')) || 200, heapLimitMB: Number(cfg().get('run.heapWatchdogMB')) || 512 }),
     dialogs: {
       openFile: async (o) => (await vscode.window.showOpenDialog({ title: o.title, canSelectMany: false, filters: o.filters }))?.[0]?.fsPath,
@@ -80,13 +81,15 @@ export class PlanPanel {
   private conn;
   private disposables: vscode.Disposable[] = [];
 
-  static show(ctx: vscode.ExtensionContext, svc: PerfService, file?: string) {
+  static show(ctx: vscode.ExtensionContext, svc: PerfService, file?: string, tab?: string) {
     const h = planHost(ctx, svc);
+    if (tab) h.showTab(tab);
     if (!PlanPanel.current) {
       const panel = vscode.window.createWebviewPanel('dmeter.plan', 'Dmeter Test Plan', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: false, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, 'dist')] });
       panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, 'media', 'icon.png');
       PlanPanel.current = new PlanPanel(ctx, h, panel);
     } else PlanPanel.current.panel.reveal();
+    PlanPanel.current.panel.title = tab === 'nodes' ? 'Dmeter: Load Nodes' : 'Dmeter Test Plan';
     if (file) void h.openFile(file).catch((e) => vscode.window.showErrorMessage(`Dmeter: ${(e as Error).message}`));
     return PlanPanel.current;
   }
