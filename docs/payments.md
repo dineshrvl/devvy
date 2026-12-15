@@ -7,7 +7,7 @@ existing subscriptions keep renewing. The licence server only listens:
 | Product | Razorpay product | What happens |
 |---|---|---|
 | **Founder licence** (retired: deactivate the page) | Payment Page | A stray payment still issues a Pro licence: perpetual, 12 months of updates (`support_until` = today + 12 months), the policy's default device limit (3). |
-| **Pro monthly** (retired: no new subscriptions) | Subscription plan. `/api/licensing/subscribe` now redirects to `https://thedevvy.com/pricing/` and starts nothing | Existing subscriptions keep their Pro licence (AI features only; everything else is free). Each charge extends it; cancelling or failed payments make it lapse at the end of the paid period. |
+| **Pro monthly** (retired: no new subscriptions) | Subscription plan. `/api/licensing/subscribe` now redirects to `https://thedevvy.com/contribute/` and starts nothing | Existing subscriptions keep their Pro licence (AI features only; everything else is free). Each charge extends it; cancelling or failed payments make it lapse at the end of the paid period. |
 | **Buy me a coffee** (any amount) | Payment Page, customer decides the amount | The supporter is recorded (name, email, amount, GitHub username, request link). No licence. |
 | Enterprise | none (quote only) | |
 

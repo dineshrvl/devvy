@@ -43,7 +43,7 @@ export function redirectPages(): { path: string; html: string }[] {
         `  <title>Moved: ${esc(SITE.name)}</title>`,
         `  <link rel="canonical" href="${esc(url(target))}" />`,
         `  <meta http-equiv="refresh" content="0; url=${esc(to)}" />`,
-        // Keep the visitor's own #hash (/sponsor/#supporters goes to /pricing/#supporters) and query.
+        // Keep the visitor's own #hash (/sponsor/#supporters goes to /contribute/#supporters) and query.
         `  <script>(function(){var t=${JSON.stringify(to)},j=t.indexOf('#');location.replace(t.slice(0,j<0?t.length:j)+location.search+(location.hash||(j<0?'':t.slice(j))))})();</script>`,
         '</head>',
         `<body><p>This page has moved to <a href="${esc(to)}">${esc(url(to))}</a>.</p></body>`,
@@ -132,7 +132,7 @@ export function pageHead(path: string): string {
       mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
   } else if (r.id === 'contact') {
     ld.push(page('ContactPage', { mainEntity: { ...ORG, contactPoint: { '@type': 'ContactPoint', email: SITE.email, contactType: 'sales and support' } } }));
-  } else if (r.id === 'pricing') {
+  } else if (r.id === 'contribute') {
     ld.push(page('WebPage', { mainEntity: { ...PRODUCT, offers: [FREE_OFFER] } }));
   } else {
     ld.push(page('WebPage'));
@@ -295,7 +295,7 @@ export function llmsTexts(): { short: string; full: string } {
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
     `- [Teams](${u('/teams/')}) and [industries](${u('/industries/')}): the jobs each team or industry does, the tools that do them, and the tools still planned`,
-    `- [Pricing](${u('/pricing/')}): always free; Enterprise (talk to us), a full comparison, pricing questions and one-time sponsorship (the Supporters wall)`,
+    `- [Contribute](${u('/contribute/')}): Devvy is free and open source; how to request a tool, report a bug, contribute code, build and share tools, improve docs and translations, sponsor the project (the Supporters wall), and Enterprise on request (talk to us)`,
     `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon) and VS Code extension`,
     `- [Enterprise](${u('/enterprise/')}): custom tools, org tool library, SSO, self-hosting; quote request form`,
     `- [FAQ](${u('/faq/')}): always free, privacy, offline use, VS Code, Enterprise`,

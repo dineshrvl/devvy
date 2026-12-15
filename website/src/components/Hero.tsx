@@ -9,7 +9,7 @@ import { Container, cn } from './ui';
 const PROOF = [
   { icon: Lock, title: 'Your data stays with you', body: 'Nothing you work on is stored on our servers.', href: '/features/#privacy' },
   { icon: Workflow, title: 'Workflows that run locally', body: 'Chain APIs, code, AI and SSH. Schedule them.', href: '/features/#workflows' },
-  { icon: WifiOff, title: 'No account, works offline', body: 'Always free, no sign-up. Open source, so you can check.', href: '/pricing/' },
+  { icon: WifiOff, title: 'No account, works offline', body: 'Always free, no sign-up. Open source, so you can check.', href: '/contribute/' },
   { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, Linux, VS Code and Cursor.', href: '/download/' },
 ];
 

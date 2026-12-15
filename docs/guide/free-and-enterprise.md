@@ -33,7 +33,7 @@ Tool**), or at [thedevvy.com/request](https://thedevvy.com/request/). Requests g
 ## Sponsor Devvy
 
 Devvy is free because people sponsor it. **Sponsor ❤️** on
-[thedevvy.com](https://thedevvy.com/pricing/#sponsor) is a one-time thank-you. It unlocks nothing
+[thedevvy.com/contribute](https://thedevvy.com/contribute/#sponsor) is a one-time thank-you. It unlocks nothing
 (nothing is locked), and you get a Supporter badge and a mention in the release notes.
 
 ## Enterprise

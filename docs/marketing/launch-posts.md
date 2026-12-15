@@ -14,7 +14,7 @@ All drafts follow [`positioning.md`](positioning.md) and [`../plans.md`](../plan
 
 Links used below:
 - Web app: https://app.thedevvy.com
-- Site: https://thedevvy.com · Pricing: https://thedevvy.com/#pricing
+- Site: https://thedevvy.com · Contribute and sponsor: https://thedevvy.com/contribute/
 - Source: https://github.com/dineshrvl/devvy
 - Marketplace: https://marketplace.visualstudio.com/items?itemName=devvy.devvy (placeholder until published)
 - Open VSX: https://open-vsx.org/extension/devvy/devvy (placeholder until published)

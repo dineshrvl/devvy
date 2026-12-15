@@ -120,7 +120,7 @@ Other listing fields to check before publishing:
 > Devvy Studio is free and open source (GNU AGPL v3). Devvy Pro ($5 a month, or a one-time payment)
 > adds heavy tools that run on your own machine (video and audio conversion, OCR, Office to PDF,
 > background removal, PDF compression) and more; some Pro features are still coming soon. See
-> thedevvy.com/#pricing.
+> thedevvy.com/contribute.
 
 **Feature bullets** (Store "Product features", up to 20, ≤ 200 characters each):
 

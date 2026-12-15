@@ -58,7 +58,7 @@ Rule of thumb: never lock a tool or a convenience. Charge only for what a compan
 
 - **Tool packs.** New tools ship as signed tool packs that the app downloads and adds without a
   reinstall. Everyone gets each pack when it ships; there is no early access.
-- **Request a tool**, from the website (header, hero, pricing, every tool page, footer) and inside the
+- **Request a tool**, from the website (header, hero, the Contribute page, every tool page, footer) and inside the
   app (tools pane, Help menu, command palette, and when a search finds nothing), the VS Code and
   JetBrains plugins and the phone layout. "Need a tool we don't have? Ask, and we build it free."
   Requests go to one public queue. Enterprise can also have custom tools built privately.
@@ -69,12 +69,14 @@ Rule of thumb: never lock a tool or a convenience. Charge only for what a compan
 
 A one-time thank-you that keeps Devvy free. It unlocks nothing. Each sponsorship gets a Supporter
 badge (the Supporters wall, the app's About page, a `supporter` label on GitHub issues) and a mention
-in the release notes. The website shows a highlighted sponsor block directly below the pricing.
+in the release notes. The website's Contribute page (`/contribute/`, which replaced the Pricing page; `/pricing/` and
+`/sponsor/` redirect there) has the sponsor section and the Supporters wall, and the home page shows a
+highlighted sponsor strip below what is free.
 
 ## Legacy Pro licences
 
 - Pro (monthly) and the Founder licence are no longer sold; `/subscribe` on the licence server
-  redirects to the pricing page and the Pro checkout routes are gone.
+  redirects to the Contribute page (`/contribute/`) and the Pro checkout routes are gone.
 - Everything Pro used to unlock is now free, except the AI features (`ai-authoring`, `workflow-ai`).
   A legacy Pro key keeps those while its subscription is paid or, for a Founder key, for builds
   released before its `support_until` (the same perpetual rule as before). Policy: `legacy_pro`.

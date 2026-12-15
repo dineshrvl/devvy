@@ -372,7 +372,7 @@ def test_old_subscribe_link_starts_no_subscription_and_goes_to_pricing(env, monk
     made = []
     monkeypatch.setattr(razorpay_service, "api_post", lambda path, data, timeout=15: made.append((path, data)) or {"id": "sub_NEW", "short_url": "https://rzp.io/i/abc"})
     r = env["sc"].get("/api/licensing/subscribe", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "https://thedevvy.com/pricing/"
+    assert r.status_code == 303 and r.headers["location"] == "https://thedevvy.com/contribute/"
     assert made == []
 
 
