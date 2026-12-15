@@ -73,7 +73,6 @@ steps:
       s.stats = new PlanStats('k6');
       await runSuite(s, suite, { k6Bin: async () => BIN, runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, nodes: [] });
       const t = s.tick();
-      if (process.env.DEBUG_T) console.log(t.state, t.message, t.log.join('\n'), JSON.stringify(t.stats.rows.map((r) => r.label)));
       // No pass/fail criteria and a step failed: the suite fails, naming it.
       expect(t.state).toBe('failed');
       expect(t.message).toMatch(/steps failed: Flaky \(4 of 12\)/);

@@ -50,6 +50,7 @@ describe('live statistics of plain k6 scripts', () => {
       pt('login_to_dashboard', 1500, {}, 1),
       pt('browser_web_vital_lcp', 2100, { url: 'https://app.test/', rating: 'good' }, 1),
       pt('checks', 1, { check: 'ok' }), pt('checks', 0, { check: 'ok' }), pt('checks', 1, { check: 'ok' }),
+      pt('grpc_req_duration', 4, { group: '', status: '0' }), // k6's reflection call on connect: not a request
     ];
     s.push(lines.join('\n') + '\n');
     const t = s.tick();

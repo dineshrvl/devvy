@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
+Suites, Simple and Advanced modes, run comparison and insights, Temporal clusters, and distributed runs for any k6 script.
+
+- **k6 first**: the sidebar opens with Load & API tests and k6; Test Plans (.jmx) are last, for teams coming from JMeter. The first-run message, the README and the marketplace description lead with the form builder, imports and plain k6 scripts.
 - **Distributed runs for any k6 script**: `dmeter run script.js --nodes nodes.json` uploads the script with the local modules it imports and the files it `open()`s (same folder layout), splits the load over the nodes and merges the results live. Variables with `-e NAME=value`; secrets from the environment.
 - **Weights**: `--weights us-east=60,eu-west=40` gives each node name or label its share of the load (default: max VUs).
 - **Step timings**: live results now show any k6 script's requests (HTTP, gRPC, WebSocket), `group()`s, custom `Trend` metrics (point-to-point timings such as "login to report"), check results and browser web vitals (k6 browser). The script's own thresholds are judged on the merged results of all nodes.
@@ -13,6 +16,7 @@
 - **New report** for suites and scripts: insights, journeys and steps with p95 bars, values returned by steps, step times over time, the comparison, requests, criteria, nodes and errors, in one offline HTML file.
 - **AI (off by default, `dmeter.ai.enabled`)**: Write a Test Suite with AI… turns a description into a short-form suite (checked by the suite reader, repaired once), and ✨ Explain with AI on the Run page reads a finished run like a performance engineer, from its aggregate numbers, insights and comparison. Claude through the Anthropic API (`dmeter.ai.model`, default `claude-opus-5-5`; key via Dmeter: Set Claude API Key) or the editor's own language models. CLI: `dmeter ai write "…"` and `--explain`.
 - **Temporal clusters**: a `temporal: host:7233` step (with `workflow`, `task_queue`, `namespace`, `input`) starts workflows through Temporal's gRPC API from k6, here or on load nodes, and times each one: start, end to end, and how long workflow and activity tasks wait for a worker (schedule-to-start, the usual sign of too few workers). Failed, timed-out and unstarted workflows count as errors; long polls do not count as requests. Server reflection by default; `protos:` for clusters without it.
+- gRPC: k6's reflection call when a user connects is no longer counted as a request.
 - A suite without pass/fail criteria now fails when a step fails (and says which); add thresholds to allow some errors.
 - **Run in the Hub's builder** now runs on the same engine and shows results on the Run page (tests with proto files on disk keep the Hub's runner). Secrets saved in the builder are found without asking again.
 - **In the editor**: ▶ Run suite and Run with options… (tags, load nodes, InfluxDB) above suite YAML files; Run on load nodes… (nodes and weights) above k6 scripts; a Suites & workflows group in the sidebar that lists the workspace's suites, with New suite… and Show runs.
@@ -21,12 +25,10 @@
 
 ## 0.4.1
 
-Dmeter is now **distributed load testing for APIs, powered by k6**, and k6 comes first.
+Dmeter is now described for what it does: **distributed load testing for APIs**.
 
-- The sidebar opens with **Load & API tests** (build a test in a form, import from curl, OpenAPI, Postman or HAR, the Hub) and **k6** (write and run your own k6 script). **Test Plans (.jmx)** is now the last group, for teams coming from JMeter.
-- The first-run message offers **New Load Test** and **Open the Hub**; `.jmx` files are mentioned as an option for JMeter users.
-- New marketplace name and description that lead with the form builder, imports and plain k6 scripts. The command on `.jmx` files is **Run this Test Plan (.jmx)**, and the CLI help uses the same wording.
-- README reordered: k6 tests, Hub and distributed runs first; Test Plans, the JMeter mapping and JMX support under "Coming from JMeter?".
+- New marketplace name and description: load test HTTP, gRPC, SOAP and WebSocket APIs from your laptop or a fleet of your own machines, powered by k6. Opening and saving `.jmx` files is unchanged and listed as a feature.
+- The sidebar group is now **Test Plans**, and the command on `.jmx` files is **Run this Test Plan (.jmx)**. The first-run message and the CLI help use the same wording.
 - No change to features, commands, settings or the extension id (`Devvy.devvy-net-perf`).
 
 ## 0.4.0

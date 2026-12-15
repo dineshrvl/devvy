@@ -151,7 +151,7 @@ export class PlanStats {
       if (m === 'vus') { /* below */ }
       else if (m === SAMPLE) { /* a Test Plan's sample (assertions included): counted as it is */ }
       else if (m.startsWith('dmeter_bytes_')) return;
-      else if (K6_REQUESTS[m] && (tags.dmeter === 'plan' || tags.dmeter === 'poll')) return; // a plan's dmeter_sample counts instead; long polls are not requests
+      else if (K6_REQUESTS[m] && (tags.dmeter === 'plan' || tags.dmeter === 'poll' || (m === 'grpc_req_duration' && !tags.url && !tags.method && !tags.name))) return; // a plan's dmeter_sample counts instead; long polls are not requests, nor k6's reflection call when a user connects (it has no method, url or name)
       else if (K6_REQUESTS[m]) {
         tags.proto = K6_REQUESTS[m];
         tags.ok = m === 'grpc_req_duration' ? String(tags.status === '0' || tags.status === 'OK') : String(tags.expected_response !== 'false' && !(Number(tags.status) >= 400) && tags.status !== '0');
