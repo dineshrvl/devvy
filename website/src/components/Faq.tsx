@@ -4,7 +4,6 @@ import { PageSection, SectionHead, cn } from './ui';
 
 export const FAQ: { q: string; a: string }[] = [
   { q: 'Is it really free?', a: 'Yes. Devvy is always free, with no sign-up: every tool, including the heavy ones (video and audio, OCR, Office to PDF, background removal, PDF compression), batch and automation, the tool builder, split view, sync and the MCP server, with no time limit and no usage cap. There is no paid plan for individuals. Devvy is free because of sponsors.' },
-  { q: 'What happened to Pro?', a: 'Pro is no longer sold. Automation, the tool builder, sync, split view and the MCP server are now free for everyone; the AI features are part of Enterprise. If you already have a Pro licence, nothing changes for you: it keeps working, with the AI features, until its support period or subscription ends. There is nothing to do.' },
   { q: 'What is paid, then?', a: 'Only Enterprise, for companies: AI tool authoring, AI steps in workflows, custom tools built for your company, private tool distribution, workspaces, SSO, audit, white-labelling and priority support. It has no public price; talk to us.' },
   { q: 'Does anything need your servers?', a: 'No. Every tool runs on your machine, in every plan: the heavy tools install into the app’s or extension’s own folder and start when you need them. Sync goes through your own cloud storage. Nothing you work on is kept on our servers. (In the web app, the heavy tools send a file to our server to process it, and do not keep it, unless you connect the web app to Devvy on your computer: then they run there.)' },
   { q: 'Are my files uploaded?', a: 'Not by the browser tools: they read and write files on your device, and you can check in your browser’s network panel. In the desktop app and VS Code the heavy tools run on your own computer too. In the web app, heavy tools and a few others send the file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file. Cloud tools only talk to the service you connect, such as Google Drive.' },
@@ -23,7 +22,7 @@ export const FAQ: { q: string; a: string }[] = [
 
 /** The questions shown on the home page and on /pricing/ (the full list is on /faq/). */
 const HOME_QS = ['Is it really free?', 'Are my files uploaded?', 'What is the difference between the web app, the desktop app and the extension?', 'Does it work offline?', 'Is it open source?'];
-const PRICING_QS = ['Is it really free?', 'What happened to Pro?', 'What is paid, then?', 'Can I get a tool built for me?', 'Does anything need your servers?', 'Do you host my files when I share?', 'Will there be iPhone and Android apps?', 'Why sponsor?', 'What is Enterprise, and is it available?'];
+const PRICING_QS = ['Is it really free?', 'What is paid, then?', 'Can I get a tool built for me?', 'Does anything need your servers?', 'Do you host my files when I share?', 'Will there be iPhone and Android apps?', 'Why sponsor?', 'What is Enterprise, and is it available?'];
 const pick = (qs: string[]) => qs.map((q) => FAQ.find((f) => f.q === q)!).filter(Boolean);
 export const HOME_FAQ = pick(HOME_QS);
 export const PRICING_FAQ = pick(PRICING_QS);
