@@ -73,7 +73,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | AI tool authoring and AI steps in workflows | Enterprise |
 | Custom tools built for your company, private tool distribution, workspaces, SSO, audit, white-label, priority support | Enterprise |
 
-**Always free**: every tool, the heavy ones too, automation and the MCP server, with no sign-up. Enterprise is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy is free because of sponsors: [sponsor Devvy](https://thedevvy.com/pricing/#sponsor).
+**Always free**: every tool, the heavy ones too, automation and the MCP server, with no sign-up. Enterprise is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy is free because of sponsors: [sponsor Devvy](https://thedevvy.com/contribute/#sponsor).
 
 ## Run a tool on your selection
 
@@ -192,7 +192,7 @@ If Devvy helps you, a rating or a GitHub star helps others find it: [rate it on 
 ## Links
 
 - Website: [thedevvy.com](https://thedevvy.com)
-- Pricing: [thedevvy.com/#pricing](https://thedevvy.com/#pricing)
+- Contribute and sponsor: [thedevvy.com/contribute](https://thedevvy.com/contribute/)
 - Web app, no install: [app.thedevvy.com](https://app.thedevvy.com)
 - Source and issues: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy)
 - Community: [Discord](https://discord.gg/N4AWwxfkE)

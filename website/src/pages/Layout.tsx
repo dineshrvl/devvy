@@ -9,7 +9,7 @@ import { SolutionsMenu } from '../components/Solutions';
 
 /** Header for the static pages: plain links only, so it works without JavaScript. */
 function StaticNav() {
-  const links: [string, string, string?][] = [['/features/', 'Features', 'hidden md:inline'], ['/tools/', 'All tools'], ['/pricing/', 'Pricing', 'hidden sm:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden lg:inline'], ['/faq/', 'FAQ', 'hidden lg:inline']];
+  const links: [string, string, string?][] = [['/features/', 'Features', 'hidden md:inline'], ['/tools/', 'All tools'], ['/contribute/', 'Contribute', 'hidden sm:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden lg:inline'], ['/faq/', 'FAQ', 'hidden lg:inline']];
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
       <Container className="flex h-11 items-center gap-4">
@@ -51,6 +51,7 @@ export function MoreStrip({ request }: { request?: string }) {
       <span className="flex shrink-0 gap-4 whitespace-nowrap">
         <a href="/tools/" className="font-medium text-accent hover:underline">Browse all tools</a>
         <a href={`/request/${request ? `?tool=${encodeURIComponent(request)}` : ''}`} data-track="request-tool-page" className="font-medium text-accent hover:underline">Request a tool</a>
+        <a href="/contribute/" data-track="contribute-tool-page" className="font-medium text-accent hover:underline">Contribute</a>
       </span>
     </div>
   );

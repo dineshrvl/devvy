@@ -581,13 +581,13 @@ async def claim(req: ClaimReq, request: Request, background: BackgroundTasks):
 
 # ---------------------------------------------------------------- subscribe link
 
-PRICING_URL = "https://thedevvy.com/pricing/"
+PRICING_URL = "https://thedevvy.com/contribute/"
 
 
 @router.get("/subscribe")
 async def subscribe():
     """The old "Subscribe to Pro monthly" link. Pro is no longer sold and Devvy is free, so it starts no
-    subscription: it sends the visitor to the pricing page."""
+    subscription: it sends the visitor to the Contribute page."""
     return RedirectResponse(PRICING_URL, status_code=303)
 
 

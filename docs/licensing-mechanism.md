@@ -34,7 +34,7 @@ terms see `LICENSING.md`.
 
 1. **Issue.** Enterprise licences are issued by hand
    (`/api/licensing/admin/issue`, plan `enterprise` by default). Pro is no longer sold: the
-   Pro checkout routes are gone and `/subscribe` redirects to the pricing page. Razorpay's webhook
+   Pro checkout routes are gone and `/subscribe` redirects to the Contribute page (`/contribute/`). Razorpay's webhook
    (`/api/licensing/razorpay/webhook`) still renews existing Pro subscriptions, and still
    records sponsorships (`docs/payments.md`). Monthly subscription licences carry an `expires_at`
    and lapse when the subscription stops being paid.

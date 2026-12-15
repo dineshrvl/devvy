@@ -6,7 +6,7 @@ import { Hero } from './Hero';
 import { ForEveryTeam } from './Solutions';
 import { AiHomeSection } from './AiEditor';
 import { FeatureRow, featureById } from './Features';
-import { PlanGrid } from './Pricing';
+import { FreeGrid } from './Contribute';
 import { MobileTeaser } from './SharePublish';
 import { FaqList, HOME_FAQ } from './Faq';
 import { Band, Container, SectionHead } from './ui';
@@ -148,15 +148,15 @@ function Everywhere() {
   );
 }
 
-function PricingTeaser() {
+function FreeTeaser() {
   return (
     <Band inner="py-14 sm:py-16">
-      <SectionHead as="h2" eyebrow="Pricing" title="Always free. Enterprise for companies." center className="max-w-3xl">
+      <SectionHead as="h2" eyebrow="Always free" title="Free for everyone. Enterprise on request." center className="max-w-3xl">
         Every tool, automation, the tool builder and the MCP server, with no sign-up. Need a tool we don’t have? Ask, and we build it free.
       </SectionHead>
-      <PlanGrid className="mt-10" />
+      <FreeGrid className="mt-10" />
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
-        <a href="/pricing/#compare" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Compare the plans in detail<ArrowRight size={14} /></a>
+        <a href="/contribute/" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Free and open source: help make it better<ArrowRight size={14} /></a>
       </div>
     </Band>
   );
@@ -194,7 +194,7 @@ function FinalCta() {
   );
 }
 
-/** The home page: what Devvy is, who it is for, the AI-in-your-editor pitch, its best features, where it runs, pricing at a glance and the top questions. */
+/** The home page: what Devvy is, who it is for, the AI-in-your-editor pitch, its best features, where it runs, always free (and how to help) and the top questions. */
 export function Home() {
   return (
     <>
@@ -205,7 +205,7 @@ export function Home() {
       <Highlights />
       <DoItInBulk />
       <Everywhere />
-      <PricingTeaser />
+      <FreeTeaser />
       <HomeFaq />
       <FinalCta />
     </>

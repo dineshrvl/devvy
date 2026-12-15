@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { PageSection, SectionHead, cn } from './ui';
 
-export const FAQ: { q: string; a: string }[] = [
+export interface FaqItem { q: string; a: string }
+
+export const FAQ: FaqItem[] = [
   { q: 'Is it really free?', a: 'Yes. Devvy is always free, with no sign-up: every tool, including the heavy ones (video and audio, OCR, Office to PDF, background removal, PDF compression), batch and automation, the tool builder, split view, sync and the MCP server, with no time limit and no usage cap. There is no paid plan for individuals. Devvy is free because of sponsors.' },
   { q: 'What is paid, then?', a: 'Only Enterprise, for companies: AI tool authoring, AI steps in workflows, custom tools built for your company, private tool distribution, workspaces, SSO, audit, white-labelling and priority support. It has no public price; talk to us.' },
-  { q: 'Does anything need your servers?', a: 'No. Every tool runs on your machine, in every plan: the heavy tools install into the app’s or extension’s own folder and start when you need them. Sync goes through your own cloud storage. Nothing you work on is kept on our servers. (In the web app, the heavy tools send a file to our server to process it, and do not keep it, unless you connect the web app to Devvy on your computer: then they run there.)' },
+  { q: 'Does anything need your servers?', a: 'No. Every tool runs on your machine: the heavy tools install into the app’s or extension’s own folder and start when you need them. Sync goes through your own cloud storage. Nothing you work on is kept on our servers. (In the web app, the heavy tools send a file to our server to process it, and do not keep it, unless you connect the web app to Devvy on your computer: then they run there.)' },
   { q: 'Are my files uploaded?', a: 'Not by the browser tools: they read and write files on your device, and you can check in your browser’s network panel. In the desktop app and VS Code the heavy tools run on your own computer too. In the web app, heavy tools and a few others send the file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file. Cloud tools only talk to the service you connect, such as Google Drive.' },
   { q: 'How do new tools arrive?', a: 'As signed tool packs, delivered in the app without reinstalling, to everyone as soon as they ship. The desktop app tells you when an app update is available.' },
   { q: 'Can I get a tool built for me?', a: 'Yes: need a tool we don’t have? Ask, and we build it free. Request it on the “Request a tool” page, or from the app, VS Code or JetBrains. Every request goes into one queue and the public roadmap, where everyone can vote. Enterprise can also have custom tools built and shipped privately, to your company only.' },
@@ -20,18 +22,16 @@ export const FAQ: { q: string; a: string }[] = [
   { q: 'Does Devvy send anything from my computer?', a: 'Not your files or data. In the desktop app and the extension the only optional network use is anonymous daily usage counts, off unless you turn them on: once a day, which built-in tools you used and how many times, with the date, the app, its version and your operating system family. Never file names, contents, paths, what you typed, results, or any ID, and never while VS Code telemetry is off. You can see the exact message in Settings, or in VS Code with “Devvy: Show What Usage Counts Send”. The apps also check for updates (new versions, tool packs and, in VS Code, the engine), an Enterprise licence, if you have one, is checked once a day, and forms such as “Request a tool” send what you type only when you press Send. The privacy policy lists it all.' },
 ];
 
-/** The questions shown on the home page and on /pricing/ (the full list is on /faq/). */
+/** The questions shown on the home page (the full list is on /faq/). */
 const HOME_QS = ['Is it really free?', 'Are my files uploaded?', 'What is the difference between the web app, the desktop app and the extension?', 'Does it work offline?', 'Is it open source?'];
-const PRICING_QS = ['Is it really free?', 'What is paid, then?', 'Can I get a tool built for me?', 'Does anything need your servers?', 'Do you host my files when I share?', 'Will there be iPhone and Android apps?', 'Why sponsor?', 'What is Enterprise, and is it available?'];
 const pick = (qs: string[]) => qs.map((q) => FAQ.find((f) => f.q === q)!).filter(Boolean);
 export const HOME_FAQ = pick(HOME_QS);
-export const PRICING_FAQ = pick(PRICING_QS);
 
 /**
  * Questions as an accordion, one answer open at a time. Answers stay in the HTML (hidden), for search
  * engines and find-in-page. `idPrefix` keeps ids unique when a page has more than one list.
  */
-export function FaqList({ items, idPrefix = 'faq', as: H = 'h3' }: { items: { q: string; a: string }[]; idPrefix?: string; as?: 'h2' | 'h3' }) {
+export function FaqList({ items, idPrefix = 'faq', as: H = 'h3' }: { items: FaqItem[]; idPrefix?: string; as?: 'h2' | 'h3' }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className="divide-y divide-line rounded-xl border border-line bg-panel">
@@ -65,7 +65,7 @@ export function Faq() {
             About Devvy being free, privacy, offline use and the extension.
           </SectionHead>
           <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col">
-            <a href="/pricing/" className="text-accent hover:underline">Compare the plans</a>
+            <a href="/contribute/" className="text-accent hover:underline">Ways to contribute</a>
             <a href="/contact/" className="text-accent hover:underline">Ask us something else</a>
           </div>
         </div>

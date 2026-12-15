@@ -26,7 +26,7 @@ export function PageSection({ children, className, inner }: { children: ReactNod
   );
 }
 
-/** One section of a longer, scrolling page (home, features, pricing): a rule above it and generous spacing. */
+/** One section of a longer, scrolling page (home, features, contribute): a rule above it and generous spacing. */
 export function Band({ id, children, className, inner, ruled = true }: { id?: string; children: ReactNode; className?: string; inner?: string; ruled?: boolean }) {
   return (
     <section id={id} className={cn('relative', ruled && 'border-t border-line', className)}>

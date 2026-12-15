@@ -41,7 +41,8 @@ if (HOSTED && !HOSTED_BACKEND) (globalThis as { __DEVVY_BACKEND_URL__?: string }
 /** Where the "Download the desktop app" links go. */
 export const SITE_URL = (env.VITE_SITE_URL ?? 'https://thedevvy.com').replace(/\/+$/, '');
 export const DOWNLOAD_URL = `${SITE_URL}/#download`;
-export const PRICING_URL = `${SITE_URL}/pricing/`;
+/** Ways to contribute, and sponsoring. */
+export const CONTRIBUTE_URL = `${SITE_URL}/contribute/`;
 /** The Enterprise contact page ("Talk to us"). */
 export const ENTERPRISE_URL = `${SITE_URL}/enterprise/`;
 

@@ -69,7 +69,7 @@ export function SharePublishPanel() {
       <div className="mt-4 flex justify-center lg:justify-end"><TeamsWaitlist where="share" /></div>
       <MobileTeaser />
       <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        <a href="/pricing/#compare" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Compare the plans<ArrowRight size={14} /></a>
+        <a href="/contribute/" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Free for everyone: ways to contribute<ArrowRight size={14} /></a>
         <a href="/faq/" className="inline-flex items-center gap-1 text-fg-muted hover:text-fg">Do you host my files when I share?</a>
       </div>
     </div>

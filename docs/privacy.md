@@ -77,7 +77,7 @@ The only count is "share" in the optional usage counts above (that the dialog op
 |---|---|---|
 | Request a tool | Website, app, VS Code (Devvy: Request a Tool…) | `POST api.thedevvy.com/api/licensing/requests` (`backend/licensing/tool_requests.py`); if it fails, the same request by email |
 | Get new-tool updates by email | Website, app Settings, VS Code (Devvy: Get New-Tool Updates by Email…, What's new, Get Help) | `POST /api/licensing/updates/subscribe` with `source` `website`/`vscode`/`desktop`/`web` |
-| Get Devvy for your team (waitlist) | Website team, industry and pricing pages; app Home | `POST /api/licensing/contact` with topic `teams-waitlist` |
+| Get Devvy for your team (waitlist) | Website team and industry pages; app Home | `POST /api/licensing/contact` with topic `teams-waitlist` |
 | Talk to us | Website | `POST /api/licensing/contact` |
 
 These four paths answer CORS for any origin (no credentials), so the apps can post to them

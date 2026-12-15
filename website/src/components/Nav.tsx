@@ -12,7 +12,7 @@ export const NAV_LINKS: { href: string; label: string; menu?: boolean }[] = [
   { href: '/ai/', label: 'AI' },
   { href: '/features/', label: 'Features' },
   { href: '/tools/', label: 'Tools' },
-  { href: '/pricing/', label: 'Pricing' },
+  { href: '/contribute/', label: 'Contribute' },
   { href: '/download/', label: 'Download' },
   { href: '/enterprise/', label: 'Enterprise' },
   { href: '/faq/', label: 'FAQ' },

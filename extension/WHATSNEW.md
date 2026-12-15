@@ -12,7 +12,7 @@ Newest first. Each section is one update of the extension.
 - **Still private.** Your files stay on your own computer, as always.
 - **Need a tool we don't have? Ask, and we build it free.** Use **Request a tool** (the lightbulb in the sidebar, or the Help menu).
 - **For companies:** AI tool authoring, AI workflow steps, team workspaces, private tool libraries, SSO and custom tools come as Enterprise. Talk to us at thedevvy.com/enterprise.
-- **Like Devvy?** Sponsoring keeps it free: thedevvy.com/pricing.
+- **Like Devvy?** Sponsoring keeps it free: thedevvy.com/contribute.
 
 ## 2026-12-14.2 — Dmeter: JMeter-style load testing on k6
 

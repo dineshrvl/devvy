@@ -45,7 +45,7 @@ for (const r of routes) {
   writeFileSync(out, withHead(stripSeo(template), pageHead(r)).replace('<!--app-html-->', render(r)));
 }
 
-// Pages that moved into another page (/sponsor/ is now part of /pricing/): a redirect each, not in the sitemap.
+// Pages that moved into another page (/pricing/ and /sponsor/ are now /contribute/): a redirect each, not in the sitemap.
 // Links to them still fail the link check below, so the site itself always links to the new place.
 for (const r of redirectPages()) {
   const out = path.join(dist, r.path, 'index.html');
