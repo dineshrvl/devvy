@@ -1,7 +1,7 @@
 /** The engine's secure store: an unreachable engine is BackendDown, like every other engine call. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BackendDown } from './api';
-import { engineKeychainRetry, engineSecrets, KeychainBlocked } from './secureStore';
+import { engineKeychainRetry, engineLegacy, engineSecrets, KeychainBlocked } from './secureStore';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -31,5 +31,19 @@ describe('engine secure store', () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ keychain: 'ready' }), { status: 200 }));
     expect(await engineKeychainRetry()).toEqual({ keychain: 'ready' });
     expect(String(f.mock.calls.at(-1)?.[0])).toMatch(/\/api\/studio\/secrets\/keychain\/retry$/);
+  });
+  it('macOS: older secrets waiting in the keychain are said, not an error, and Unlock is one call', async () => {
+    const message = 'Secrets saved by an older version are in the macOS keychain. Unlock them once (macOS asks for your Mac password), or start fresh.';
+    for (const keychain of ['locked-legacy', 'waiting', 'denied']) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ kind: 'encrypted-file', persistent: true, keychain, legacy: true, message, values: { a: '1' } }), { status: 200 }));
+      expect(await engineSecrets.load()).toEqual({ where: 'encrypted-file', persistent: true, values: { a: '1' }, legacy: { state: keychain, message } });
+    }
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ kind: 'encrypted-file', persistent: true, keychain: 'not-used', legacy: false, values: {} }), { status: 200 }));
+    expect((await engineSecrets.load()).legacy).toBeUndefined();
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ legacy: false, keychain: 'not-used' }), { status: 200 }));
+    expect(await engineLegacy('unlock')).toEqual({ legacy: false, keychain: 'not-used' });
+    expect(String(f.mock.calls.at(-1)?.[0])).toMatch(/\/api\/studio\/secrets\/legacy\/unlock$/);
+    await engineLegacy('fresh');
+    expect(String(f.mock.calls.at(-1)?.[0])).toMatch(/\/api\/studio\/secrets\/legacy\/fresh$/);
   });
 });

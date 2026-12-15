@@ -1,12 +1,14 @@
 /**
  * Add or edit a Database Studio connection. Everything but passwords and keys is saved with the app's
- * data; passwords and SSH keys go to the system keychain through the engine and are never shown again
- * (the field then reads "Saved in the keychain"). Test connects with what is typed, saved or not.
+ * data; passwords and SSH keys go to the engine's secure store and are never shown again
+ * (the field then reads "Saved"). Test connects with what is typed, saved or not.
  */
 import { useEffect, useState } from 'react';
 import { Badge, Button, Icon, Segmented, Select, Switch, TextInput, inputCls } from '~/components/ui';
 import { Modal, Note, openDialog } from '~/connect/mount';
 import { cn } from '~/lib/util';
+import { LegacySecretsNote } from '~/components/LegacySecretsNote';
+import { engineLegacy } from '~/platform/secureStore';
 import * as api from './_dbApi';
 import { KINDS, KIND_ORDER, SECRET_FIELDS, connectionProblems, newConnection, type DbConnection, type DbKind, type SecretField, type Secrets } from './_dbModel';
 
@@ -24,14 +26,14 @@ function Field({ label, children, hint, wide }: { label: string; children: React
 
 function SecretInput({ label, field, has, value, cleared, onChange, onClear, multiline }: {
   label: string; field: SecretField; has: boolean; value: string; cleared: boolean; onChange: (v: string) => void; onClear: () => void; multiline?: boolean }) {
-  const placeholder = has && !cleared ? 'Saved in the keychain. Type to replace.' : '';
+  const placeholder = has && !cleared ? 'Saved. Type to replace.' : '';
   return (
     <Field label={label} wide={multiline}>
       <div className="flex min-w-0 items-start gap-1">
         {multiline
           ? <textarea aria-label={label} className={areaCls} value={value} placeholder={placeholder || '-----BEGIN OPENSSH PRIVATE KEY-----'} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
           : <TextInput aria-label={label} type="password" autoComplete="new-password" name={`devvy-${field}`} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />}
-        {has && !cleared && !value && <Button variant="ghost" onClick={onClear} title="Remove the saved value from the keychain">Clear</Button>}
+        {has && !cleared && !value && <Button variant="ghost" onClick={onClear} title="Remove the saved value">Clear</Button>}
       </div>
     </Field>
   );
@@ -44,7 +46,7 @@ function ConnectionForm({ initial, isNew, folders, close }: { initial: DbConnect
   const [secrets, setSecrets] = useState<Secrets>({});
   const [cleared, setCleared] = useState<Set<SecretField>>(new Set());
   const [has, setHas] = useState<Record<string, boolean>>({});
-  const [keychain, setKeychain] = useState<{ kind?: string; persistent?: boolean }>({});
+  const [keychain, setKeychain] = useState<{ kind?: string; persistent?: boolean; keychain?: string; message?: string; legacy?: boolean }>({});
   const [test, setTest] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -52,10 +54,16 @@ function ConnectionForm({ initial, isNew, folders, close }: { initial: DbConnect
   const set = (p: Partial<DbConnection>) => { setC((v) => ({ ...v, ...p })); setTest({ busy: false }); };
   const setSsh = (p: Partial<DbConnection['ssh']>) => set({ ssh: { ...c.ssh, ...p } });
 
+  const loadSecrets = () => api.getSecrets(initial.id).then((s) => { setHas(s.has); setKeychain(s); }).catch(() => {});
   useEffect(() => {
     if (isNew) return;
-    api.getSecrets(initial.id).then((s) => { setHas(s.has); setKeychain(s); }).catch(() => {});
-  }, [initial.id, isNew]);
+    void loadSecrets();
+  }, [initial.id, isNew]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** macOS: Unlock or Start fresh for passwords an older version kept in the keychain, then read again. */
+  const legacy = async (action: 'unlock' | 'fresh') => {
+    try { await engineLegacy(action); } catch { /* the read below says what is wrong */ }
+    if (!isNew) await loadSecrets();
+  };
 
   const changeKind = (k: DbKind) => {
     const fresh = newConnection(k, { id: c.id, name: c.name, folder: c.folder, readOnly: c.readOnly, idleMinutes: c.idleMinutes });
@@ -89,7 +97,7 @@ function ConnectionForm({ initial, isNew, folders, close }: { initial: DbConnect
       if (Object.keys(put).length || remove.length) await api.putSecrets(c.id, put, remove);
       close({ connection: { ...c, name: c.name.trim(), folder: c.folder.trim() } });
     } catch (e) {
-      setErr(`The password could not be saved in the keychain: ${(e as Error).message}`);
+      setErr(`The password could not be saved: ${(e as Error).message}`);
       setSaving(false);
     }
   };
@@ -194,9 +202,13 @@ function ConnectionForm({ initial, isNew, folders, close }: { initial: DbConnect
         </Field>
 
         <div className="col-span-full flex flex-col gap-2">
+          {keychain.legacy && (
+            <LegacySecretsNote testId="db-legacy" legacy={{ state: keychain.keychain ?? 'locked-legacy', message: keychain.message ?? '' }}
+              onUnlock={() => legacy('unlock')} onFresh={() => legacy('fresh')} />
+          )}
           {(SECRET_FIELDS.some((f) => has[f]) || keychain.kind) && (
             <div className="flex items-center gap-2 text-[11px] text-fg-subtle"><Icon name="KeyRound" size={12} />
-              Passwords and keys are kept {keychain.persistent === false ? 'in memory until the engine stops (no keychain was found)' : 'in the system keychain'}, never in the app's settings or in collections.
+              Passwords and keys are kept {keychain.persistent === false ? 'in memory until the engine stops (no secure storage was found)' : 'encrypted on this computer'}, never in the app's settings or in collections.
             </div>
           )}
           {test.text && <Note tone={test.ok ? 'info' : 'danger'}><span className="flex items-start gap-2">{test.ok ? <Badge tone="accent">OK</Badge> : <Badge tone="warn">Failed</Badge>}<span className="min-w-0 break-words" data-testid="db-test-result">{test.text}</span></span></Note>}

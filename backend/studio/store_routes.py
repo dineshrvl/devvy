@@ -71,6 +71,36 @@ def _q(fn):
             con.close()
 
 
+def saved_values(sql_where: str, params: tuple = ()) -> List[Any]:
+    """Values of saved items that match (decoded; a window's localStorage text is decoded once more).
+
+    Read only, for the engine's own use (the secret stores look for what an older version kept in the
+    keychain). Nothing when there is no database yet."""
+    from scheduling.store import db_path
+    path = db_path()
+    if not path.exists():
+        return []
+    out: List[Any] = []
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        try:
+            rows = con.execute(f"SELECT value FROM devvy_app_store WHERE deleted=0 AND value IS NOT NULL AND ({sql_where})",
+                               params).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    for (text,) in rows:
+        try:
+            v = json.loads(text)
+            if isinstance(v, str) and v[:1] in "[{":
+                v = json.loads(v)
+        except ValueError:
+            continue
+        out.append(v)
+    return out
+
+
 class Item(BaseModel):
     ns: str = Field(min_length=1, max_length=40)
     key: str = Field(min_length=1, max_length=400)

@@ -120,7 +120,7 @@ def test_sqlite_errors_are_the_servers_message(client, dbfile):
     r = client.post("/api/studio/db/test", json={"connection": conn("/no/such/file.db")})
     assert r.status_code == 400 and "was not found" in r.json()["detail"]
     r = client.post("/api/studio/db/test", json={"connection": conn(dbfile, password="x")})
-    assert r.status_code == 422 and "keychain" in r.json()["detail"]
+    assert r.status_code == 422 and "secure store" in r.json()["detail"]
     assert q(client, conn(dbfile), "  -- nothing\n ; ").json()["detail"].startswith("There is nothing to run")
 
 

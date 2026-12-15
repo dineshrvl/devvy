@@ -15,7 +15,8 @@ export class ConnectError extends Error {
   constructor(message: string, readonly status: number, readonly code: string, readonly current?: CloudFile) { super(message); this.name = 'ConnectError'; }
 }
 /** Where sign-ins are kept, and whether the system keychain answered ('waiting' or 'denied': offer Try again). */
-export interface KeyStorage { kind: string; persistent: boolean; keychain?: string; message?: string }
+/** `legacy` (macOS): sign-ins an older version kept in the keychain wait for Unlock or Start fresh. */
+export interface KeyStorage { kind: string; persistent: boolean; keychain?: string; message?: string; legacy?: boolean }
 export const isKeychainBlocked = (e: unknown): boolean => e instanceof ConnectError && e.code.startsWith('keychain_');
 export const isConflict = (e: unknown): e is ConnectError => e instanceof ConnectError && e.code === 'conflict';
 
@@ -76,6 +77,10 @@ export const connectApi = {
   providers: (signal?: AbortSignal) => get<{ providers: ProviderInfo[]; storage: KeyStorage }>('/providers', signal),
   /** "Try again" after a refused or unanswered keychain prompt: the engine asks once more. */
   keychainRetry: () => send<KeyStorage>('POST', '/keychain/retry'),
+  /** macOS: read what older versions kept in the keychain, once (macOS asks for the Mac password). */
+  legacyUnlock: () => send<KeyStorage>('POST', '/legacy/unlock'),
+  /** macOS: leave what older versions kept in the keychain; sign in again where needed. */
+  legacyFresh: () => send<KeyStorage>('POST', '/legacy/fresh'),
   setConfig: (provider: ProviderId, config: ProviderConfigInput) => send<ProviderInfo>('PUT', `/providers/${provider}/config`, config),
   clearConfig: (provider: ProviderId) => send<ProviderInfo>('DELETE', `/providers/${provider}/config`),
   startSignIn: (provider: ProviderId, openBrowser: boolean) =>

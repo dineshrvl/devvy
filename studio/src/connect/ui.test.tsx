@@ -78,6 +78,29 @@ describe('Connections', () => {
     expect(h.api.setConfig).toHaveBeenCalledWith('google', { client_id: 'my-id.apps.googleusercontent.com', scopes: 'minimal', sharepoint: false, client_secret: 's3cret' });
   });
 
+  it('macOS: offers Unlock for sign-ins an older version left in the keychain, and asks nothing before', async () => {
+    let legacy = true;
+    const storage = () => (legacy
+      ? { kind: 'encrypted-file', persistent: true, keychain: 'locked-legacy', legacy: true, message: 'Secrets saved by an older version are in the macOS keychain. Unlock them once (macOS asks for your Mac password), or start fresh.' }
+      : { kind: 'encrypted-file', persistent: true, keychain: 'not-used', legacy: false, message: '' });
+    h.api.providers = vi.fn(async () => ({ storage: storage(), providers: [provider({ accounts: [{ ...ann, storage: 'encrypted-file' }] })] }));
+    h.api.links = vi.fn(async () => ({ links: [] }));
+    h.api.keychainRetry = vi.fn();
+    h.api.legacyUnlock = vi.fn(async () => { legacy = false; return storage(); });
+    h.api.legacyFresh = vi.fn();
+    await mount(createElement(ConnectionsPanel));
+    const note = document.querySelector('[data-testid="connect-legacy"]')!;
+    expect(note.textContent).toContain('Unlock them once');
+    expect(page()).not.toContain('Always Allow');
+    expect(page()).toContain('encrypted on this device');
+    expect(h.api.legacyUnlock).not.toHaveBeenCalled();
+    await click(document.querySelector('[data-testid="connect-legacy-unlock"]'));
+    expect(h.api.legacyUnlock).toHaveBeenCalledTimes(1);
+    expect(h.api.legacyFresh).not.toHaveBeenCalled();
+    expect(h.api.keychainRetry).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="connect-legacy"]')).toBeNull();
+  });
+
   it('warns when sign-ins cannot be kept, lists links, and says sync is not live editing', async () => {
     h.api.providers = vi.fn(async () => ({ storage: { kind: 'memory', persistent: false }, providers: [provider({ accounts: [{ ...ann, storage: 'memory', needs_reconnect: true }] })] }));
     h.api.links = vi.fn(async () => ({ links: [{ id: 'L1', account_id: 'google:1', provider: 'google', local: { kind: 'file', path: '/Users/ann/stock.xlsx', name: 'stock.xlsx' }, remote_id: 'r',

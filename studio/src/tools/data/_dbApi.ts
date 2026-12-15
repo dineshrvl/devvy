@@ -36,7 +36,8 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
 export type Available = Record<string, boolean | 'addon'>;
 export const providers = () => call<{ available: Available }>('GET', '/db/providers').then((r) => r.available);
 
-export interface SecretState { has: Record<string, boolean>; kind?: string; persistent?: boolean; stored?: string }
+/** `legacy` (macOS): passwords an older version kept in the keychain wait for Unlock or Start fresh. */
+export interface SecretState { has: Record<string, boolean>; kind?: string; persistent?: boolean; stored?: string; keychain?: string; message?: string; legacy?: boolean }
 export const getSecrets = (id: string) => call<SecretState>('GET', `/db/secrets/${encodeURIComponent(id)}`);
 /** Store (non-empty values) and remove (names in `remove`) a connection's passwords and keys. */
 export const putSecrets = (id: string, put: Secrets, remove: string[] = []) =>

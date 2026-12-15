@@ -1,9 +1,12 @@
 /**
- * Secret variable values: kept in the system keychain, not with the app's saved data.
+ * Secret variable values: kept in a secure store, not with the app's saved data.
  *
  * Which secure store (platform/secureStore.ts):
- * - the desktop app, and any window with a running engine: the engine's store on this computer (the
- *   system keychain), one source of truth shared by the desktop app and the VS Code extension;
+ * - the desktop app, and any window with a running engine: the engine's store on this computer (an
+ *   encrypted file; on macOS its key is in the user's folder and the keychain is never asked, on
+ *   Windows and Linux its key is in the system keychain), one source of truth shared by the desktop
+ *   app and the VS Code extension. On macOS, values an older version kept in the keychain wait for
+ *   Unlock or Start fresh (`resolveLegacySecrets`; the status's `legacy` says so);
  * - VS Code with no engine running: the editor's secret storage (also the system keychain). Once the
  *   engine is up (platform/persist.ts connects), its values move into the engine's store;
  * - the web app paired with Devvy on this computer (platform/localEngine.ts): that engine's store,
@@ -28,7 +31,7 @@ import type { Environment, Variable } from '~/core/variables';
 import {
   getSecretStatus, isStoredSecret, pendingSecretNames, secretValues, setSecretStatus, withSecretValues, type SecretHome, type SecureWhere,
 } from '~/core/secretValues';
-import { engineKeychainRetry, engineSecrets, hostSecrets, KeychainBlocked, type SecureBackend } from '~/platform/secureStore';
+import { engineKeychainRetry, engineLegacy, engineSecrets, hostSecrets, KeychainBlocked, legacyOf, type SecureBackend } from '~/platform/secureStore';
 import { onPersistConnected, persistConnected, requestCompact } from '~/platform/persist';
 import { localEngineActive, useLocalEngine } from '~/platform/localEngine';
 
@@ -167,7 +170,7 @@ async function use(b: SecureBackend): Promise<boolean> {
   backend = b;
   migrated = false;
   for (const [id, v] of Object.entries(r.values)) if (ID.test(id) && !putQ.has(id)) secretValues.set(id, v);
-  setSecretStatus({ phase: 'ready', where: r.where });
+  setSecretStatus({ phase: 'ready', where: r.where, legacy: r.legacy });
   fill();
   await migrate();
   scheduleFlush();
@@ -346,6 +349,29 @@ export async function retryKeychain(): Promise<void> {
     return;
   }
   if (cfg.engineUp()) await useEngine();
+}
+
+/**
+ * macOS: the person chose what to do with values an older version kept in the keychain. Unlock: the
+ * engine reads them once (macOS asks for the Mac password), for every store; Start fresh: it leaves
+ * them. Then the values are read again. The keychain is never asked otherwise.
+ */
+export async function resolveLegacySecrets(action: 'unlock' | 'fresh'): Promise<void> {
+  let st;
+  try { st = await engineLegacy(action); } catch (e) {
+    const cur = getSecretStatus().legacy;
+    setSecretStatus({ legacy: { state: 'denied', message: errText(e) || cur?.message || '' } });
+    return;
+  }
+  setSecretStatus({ legacy: legacyOf(st) });
+  if (backend?.name !== 'engine') { if (cfg.engineUp()) await useEngine(); return; }
+  try {
+    const r = await backend.load();
+    for (const [id, v] of Object.entries(r.values)) if (ID.test(id) && !putQ.has(id)) secretValues.set(id, v);
+    setSecretStatus({ legacy: r.legacy });
+    fill();
+    readyListeners.forEach((f) => { try { f(); } catch { /* the listener's own problem */ } });
+  } catch { /* keep what is in memory; the status says the rest */ }
 }
 
 /** Write what is waiting to the secure store. On failure it stays queued and is tried again. */

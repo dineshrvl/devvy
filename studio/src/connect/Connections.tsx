@@ -10,6 +10,7 @@ import { Modal, Note } from './mount';
 import { accountLabel, connectAccount, disconnectAccount, useConnect } from './store';
 import { PROVIDER_ICON, STATE_LABEL, type ProviderConfigInput, type ProviderInfo, type SyncLink } from './types';
 import { askConfirm } from '~/components/ask';
+import { LegacySecretsNote } from '~/components/LegacySecretsNote';
 
 const SCOPE_HELP: Record<string, string> = {
   google: 'Per-file access: the app can open only files you pick with it or that it created. It cannot see the rest of your Drive.',
@@ -65,7 +66,7 @@ function ConfigForm({ p, onDone }: { p: ProviderInfo; onDone: () => void }) {
           <span className="block text-2xs text-fg-subtle">Adds the permission Sites.ReadWrite.All, which most organisations require an administrator to approve.</span></span>
           <Switch checked={!!v.sharepoint} onChange={(x) => setV({ ...v, sharepoint: x })} /></label>
       )}
-      <p className="text-2xs text-fg-subtle">The client ID is kept in this app's data folder on this device. A client secret is kept in the system keychain.</p>
+      <p className="text-2xs text-fg-subtle">The client ID is kept in this app's data folder on this device. A client secret is kept encrypted on this device.</p>
       <div className="flex justify-end gap-2">
         {p.source === 'local' && <Button variant="danger" disabled={busy} onClick={() => void clear()}>Remove my client ID</Button>}
         <Button variant="ghost" onClick={onDone}>Cancel</Button>
@@ -125,7 +126,7 @@ function ProviderCard({ p }: { p: ProviderInfo }) {
               <Icon name="CircleUserRound" size={14} className="text-fg-subtle" />
               <span className="min-w-0 flex-1"><span className="block truncate font-medium">{accountLabel(a)}</span>
                 <span className="block truncate text-2xs text-fg-subtle">{a.name}{a.name ? ' · ' : ''}sign-in kept {a.storage === 'keychain' ? 'in the system keychain'
-                  : a.storage === 'encrypted-file' ? 'in an encrypted file (key in the keychain)' : 'in memory only: connect again after a restart'}</span></span>
+                  : a.storage === 'encrypted-file' ? 'encrypted on this device' : 'in memory only: connect again after a restart'}</span></span>
               {a.needs_reconnect && <Badge tone="warn">Connect again</Badge>}
               {a.scope_mode === 'full' && <Badge>Wider access</Badge>}
               {a.needs_reconnect && <Button onClick={() => void connect()}>Reconnect</Button>}
@@ -154,7 +155,7 @@ function LinkRow({ l }: { l: SyncLink }) {
   );
 }
 
-/** The system keychain refused or has not answered yet (macOS asks again after each engine update). */
+/** The system keychain refused or has not answered yet (where the keychain keeps the key: Windows, Linux, the macOS opt-in). */
 function KeychainNote({ message }: { message: string }) {
   const [busy, setBusy] = useState(false);
   const retry = async () => {
@@ -166,11 +167,17 @@ function KeychainNote({ message }: { message: string }) {
   return (
     <Note tone="warn">
       <span className="flex items-start gap-2" data-testid="connect-keychain">
-        <span className="flex-1">{message || 'The system keychain did not answer.'} macOS asks again after each update of the Devvy engine; choose Always Allow, one answer covers every sign-in.</span>
+        <span className="flex-1">{message || 'The system keychain did not answer.'} If the system asks for your password, choose Always Allow; one answer covers every sign-in.</span>
         <Button disabled={busy} onClick={() => void retry()}>Try again</Button>
       </span>
     </Note>
   );
+}
+
+/** Unlock or Start fresh (macOS, older sign-ins in the keychain), then show what changed. */
+async function legacyAction(f: () => Promise<unknown>) {
+  try { await f(); } catch { /* the refresh says what is wrong */ }
+  await useConnect.getState().refresh();
 }
 
 export function ConnectionsPanel() {
@@ -180,9 +187,12 @@ export function ConnectionsPanel() {
     <div className="space-y-3 p-4">
       <p className="text-xs text-fg-muted">
         Connect cloud accounts to open, save and sync documents. You sign in on the provider's own page in your browser; this app never sees your password.
-        The sign-in is kept encrypted on this device, with its key in the system keychain, and is never sent anywhere except to the provider.
+        The sign-in is kept encrypted on this device and is never sent anywhere except to the provider.
       </p>
-      {(s.keychainError || s.storage?.keychain === 'denied' || s.storage?.keychain === 'waiting')
+      {s.storage?.legacy
+        ? <LegacySecretsNote testId="connect-legacy" legacy={{ state: s.storage.keychain ?? 'locked-legacy', message: s.storage.message ?? '' }}
+            onUnlock={() => legacyAction(connectApi.legacyUnlock)} onFresh={() => legacyAction(connectApi.legacyFresh)} />
+        : (s.keychainError || s.storage?.keychain === 'denied' || s.storage?.keychain === 'waiting')
         ? <KeychainNote message={s.keychainError ? s.error ?? '' : s.storage?.message ?? ''} />
         : s.error && <Note tone="danger">{s.error}</Note>}
       {s.storage && !s.storage.persistent && s.storage.keychain !== 'denied' && !s.keychainError && <Note tone="warn">No system keychain is available, so sign-ins are kept in memory only and are lost when the backend restarts. Nothing is written to disk unencrypted.</Note>}

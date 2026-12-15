@@ -1,17 +1,20 @@
-"""Secret variable values: kept in the operating system keychain, not in the app's saved data.
+"""Secret variable values: kept in the engine's secure store, not in the app's saved data.
 
 Environment variables marked secret (studio/src/core/variables.ts) keep only their name and a
 marker in the app's saved data (localStorage and devvy_app_store, store_routes.py). Their values
 live here, in the same secure store that cloud sign-ins use (connectors/secrets_store.py), under a
 service of their own ("Devvy Studio Variables"):
 
-1. a file encrypted with a key kept in ONE system keychain item (macOS Keychain, Windows Credential
-   Manager, the Secret Service / KWallet on Linux), shared with every other store of the engine
-   (<data dir>/variables/vault.enc), so macOS asks at most once after an update,
+1. a file encrypted with a key shared with every other store of the engine
+   (<data dir>/variables/...): on macOS the key is in a file in the user's folder and the keychain is
+   never asked; on Windows and Linux it is ONE system keychain item (Credential Manager, the Secret
+   Service / KWallet), which does not ask,
 2. else memory only, for this run of the engine. The app is told (`kind: "memory"`) and then keeps
    its own copy as before instead of losing the values, and says so.
 
-Older versions kept one keychain entry per value; those are moved into the file on first use.
+On macOS, values an older version kept in the keychain stay there until the person presses Unlock
+(read once, then kept under the key file) or Start fresh (`legacy: true`, `keychain: "locked-legacy"`
+until then). Elsewhere they are moved into the file on first use.
 
 Each value is stored under a stable id the app gives it (a random id kept with the variable). The
 ids in use are kept in one more entry (`__index__`).
@@ -21,8 +24,11 @@ ids in use are kept in one more entry (`__index__`).
     DELETE /api/studio/secrets/{id}    -> {ok}
     POST   /api/studio/secrets/export  {include_values: true} -> {kind, persistent, count, values}
                                        (Export My Data… with secret values; refused without the flag)
-    GET    /api/studio/secrets/keychain        {kind, persistent, keychain, message} (never asks the keychain)
+    GET    /api/studio/secrets/keychain        {kind, persistent, keychain, message, legacy?} (never asks the keychain)
     POST   /api/studio/secrets/keychain/retry  "Try again" after a refused or unanswered keychain prompt
+    POST   /api/studio/secrets/legacy/unlock   macOS: read what older versions kept in the keychain, once,
+                                               for every store (variables, databases, cloud connections)
+    POST   /api/studio/secrets/legacy/fresh    macOS: leave it; the old files are kept as *.old
 
 While macOS waits for the person to answer its keychain prompt, or after they refused it, the
 routes answer 503 with a plain message (and the header X-Devvy-Keychain: waiting | denied).
@@ -78,13 +84,80 @@ def secret_store():
                 os.chmod(d, 0o700)
             except OSError:
                 pass
-            _store = SecretStore(directory=d, service=SERVICE)
+            _store = SecretStore(directory=d, service=SERVICE, legacy_keys=_legacy_keys, index_key=INDEX)
         return _store
 
 
 def set_store_for_tests(store) -> None:
     global _store
     _store = store
+
+
+def _legacy_keys() -> List[str]:
+    """The ids an older version may have kept in the keychain: secret variables the app saved with
+    `stored: "keychain"` (read from the app's saved data on disk), and the index that lists them."""
+    from .store_routes import saved_values
+    sids = set()
+
+    def walk(v, depth=0):
+        if depth > 12:
+            return
+        if isinstance(v, dict):
+            if v.get("stored") == "keychain" and isinstance(v.get("sid"), str) and ID.match(v["sid"]):
+                sids.add(v["sid"])
+            for x in v.values():
+                walk(x, depth + 1)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, depth + 1)
+    for value in saved_values("value LIKE ?", ("%keychain%",)):
+        walk(value)
+    return [INDEX, *sorted(sids)] if sids else []
+
+
+_engine_stores = None
+
+
+def engine_stores() -> List:
+    """Every secure store of the engine (they share one key): variables, databases, cloud connections."""
+    if _engine_stores is not None:
+        return list(_engine_stores())
+    out = [secret_store()]
+    try:
+        from . import db_routes
+        out.append(db_routes.secret_store())
+    except Exception:  # noqa: BLE001 - a store that cannot load is simply not there
+        pass
+    try:
+        from connectors.routes import get_services
+        out.append(get_services().secrets)
+    except Exception:  # noqa: BLE001
+        pass
+    seen, unique = set(), []
+    for s in out:
+        if id(s) not in seen:
+            seen.add(id(s))
+            unique.append(s)
+    return unique
+
+
+def set_engine_stores_for_tests(fn) -> None:
+    global _engine_stores
+    _engine_stores = fn
+
+
+def legacy_unlock(stores: List) -> None:
+    """Unlock for every store; a prompt still on screen after the wait is said in the status, not an error."""
+    from connectors.secrets_store import KeychainWaiting, unlock_legacy
+    try:
+        unlock_legacy(stores)
+    except KeychainWaiting:
+        pass
+
+
+def legacy_fresh(stores: List) -> None:
+    from connectors.secrets_store import start_fresh
+    start_fresh(stores)
 
 
 def _index(store) -> List[str]:
@@ -148,6 +221,24 @@ async def keychain_retry():
     _refuse()
     store = secret_store()
     return await run_in_threadpool(store.retry)
+
+
+@router.post("/legacy/unlock")
+async def unlock_old_secrets():
+    """macOS: the person pressed Unlock. The only route that makes key-file mode read the keychain."""
+    _refuse()
+    stores = engine_stores()
+    await run_in_threadpool(legacy_unlock, stores)
+    return {**secret_store().status(), "stores": [s.status() for s in stores]}
+
+
+@router.post("/legacy/fresh")
+async def start_fresh():
+    """macOS: the person chose Start fresh. The keychain is not asked."""
+    _refuse()
+    stores = engine_stores()
+    await run_in_threadpool(legacy_fresh, stores)
+    return {**secret_store().status(), "stores": [s.status() for s in stores]}
 
 
 @router.post("")

@@ -1,33 +1,45 @@
 """Where secrets (refresh tokens, client secrets, secret variables, database passwords) are kept.
 
-One vault, one keychain item:
+Every secret is kept in a file encrypted with Fernet, in the store's own directory. Where the key of
+that file lives depends on the platform:
 
-- Every secret is kept in a file encrypted with Fernet (`vault.enc` in the store's own directory).
-- The key of that file is a random value kept in ONE system keychain item (service "Devvy Studio",
-  account "vault-key"), shared by every store of the engine (cloud connections, secret variables,
-  database passwords).
+macOS (the default there): a key file, no keychain.
+    The key is a random value in `<data dir>/keys/vault.key` (mode 0600, folder 0700), shared by every
+    store of the engine (cloud connections, secret variables, database passwords). Each store keeps its
+    secrets in `local-vault.enc`. The engine never calls the keychain on its own: not at start, not
+    when a screen opens, not after an update. Why: macOS ties a keychain item's access list to the code
+    signature of the app that made it; the engine is not notarised, so each release has a new signature
+    and macOS asked for the Mac password again, once per item, after every update.
 
-Why: macOS ties a keychain item's access list to the code signature of the app that made it. The
-engine is not notarised, so each release has a new signature and macOS asks again, once per item,
-after every update. With one item there is at most one prompt per update; on macOS that item is
-kept by Apple's `security` tool (MacSecurityKeychain), whose signature never changes, so after one
-last prompt updates ask nothing at all. Windows Credential Manager and the Secret Service on Linux do not ask, and
-get the same layout.
+    Secrets saved by older versions are still in the keychain (the key of `vault.enc`, the key of
+    `secrets.enc`, or one item per secret). Whether a store may have some is decided from its files
+    alone: `vault.enc` or `secrets.enc` is there, or the names an older version would have used (the
+    store's `legacy_keys`: accounts, connections, secret variables on disk) are recorded in
+    `legacy.json` the first time the store runs in this mode. The store then says so ("locked-legacy")
+    and waits for the person: Unlock (`unlock_legacy`: the keychain is read once, everything is
+    encrypted again under the file key, and the keychain is never asked again) or Start fresh
+    (`start_fresh`: the old files are kept as *.old and are not read).
 
-The keychain is never touched while the engine starts: the key is read on first use, then kept in
-memory for the life of the process. Every keychain call runs on a thread of its own, one at a time,
-and the same question is never asked twice at once (single flight). A caller waits at most
-`TIMEOUT` seconds (`LOOP_WAIT` on the event loop's thread), then gets `KeychainWaiting`, an HTTP 503
-with a plain message, while the question stays on screen; the next request picks up its answer.
-After a refusal (`KeychainDenied`), nothing is asked again until `retry()` (the app's "Try again").
+Linux and Windows (and macOS with DEVVY_SECRETS_BACKEND=keychain): one keychain item.
+    The key is kept in ONE system keychain item (service "Devvy Studio", account "vault-key"), and each
+    store keeps its secrets in `vault.enc`. Windows Credential Manager and the Secret Service on Linux do
+    not ask. On macOS (opt-in) that item is kept by Apple's `security` tool (MacSecurityKeychain), whose
+    signature never changes, so after one last prompt updates ask nothing at all.
 
-Older versions kept one keychain item per secret (split into parts of 1000 characters), and an
-encrypted `secrets.enc` whose key was an item of its own. Those are moved into the vault the first
-time each is needed, read once, then deleted. A refusal is remembered for the run and not asked
-again in a loop.
+    The keychain is never touched while the engine starts: the key is read on first use, then kept in
+    memory for the life of the process. Every keychain call runs on a thread of its own, one at a time,
+    and the same question is never asked twice at once (single flight). A caller waits at most
+    `TIMEOUT` seconds (`LOOP_WAIT` on the event loop's thread), then gets `KeychainWaiting`, an HTTP 503
+    with a plain message, while the question stays on screen; the next request picks up its answer.
+    After a refusal (`KeychainDenied`), nothing is asked again until `retry()` (the app's "Try again").
 
-If there is no usable keychain at all: memory only. Nothing is written to disk in plain text; the
-user signs in again after a restart, and the app says so.
+    Older versions kept one keychain item per secret (split into parts of 1000 characters), and an
+    encrypted `secrets.enc` whose key was an item of its own. Those are moved into the vault the first
+    time each is needed, read once, then deleted. A refusal is remembered for the run and not asked
+    again in a loop.
+
+If there is no usable keychain (or key file) at all: memory only. Nothing is written to disk in plain
+text; the user signs in again after a restart, and the app says so.
 
 Secrets are never logged and never returned by any route.
 """
@@ -46,7 +58,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from fastapi import HTTPException
 
-from .paths import connect_dir, write_private
+from .paths import connect_dir, data_dir, write_private
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +69,9 @@ CHUNK = 1000                  # characters per entry in the old one-item-per-sec
 _FILE_KEY = "__file-key__"    # the old per-service key of secrets.enc
 _LEGACY_FILE = "secrets.enc"
 _FILE_NAME = "vault.enc"
+_LOCAL_FILE = "local-vault.enc"   # key-file mode: the vault encrypted with the key in vault.key
+_LEGACY_RECORD = "legacy.json"    # key-file mode: names an older version may have kept in the keychain
+KEY_FILE = "vault.key"
 
 TIMEOUT = 60.0                # seconds a request waits for the keychain (a person answering a prompt)
 LOOP_WAIT = 2.0               # ... when called on the event loop's thread, which must not stall
@@ -67,6 +82,19 @@ DENIED = ("Devvy could not read its key from the system keychain: access was ref
           "is locked. Press Try again and choose Always Allow when the system asks.")
 LEGACY_DENIED = ("A secret saved by an earlier version could not be read from the system keychain "
                  "(access was refused). Press Try again and choose Always Allow when the system asks.")
+
+# Key-file mode (macOS by default): the keychain is never asked unless the person presses Unlock.
+FILE_MESSAGE = "Saved secrets are encrypted on this computer; the key is in your user folder."
+LEGACY_MESSAGE = ("Secrets saved by an older version are in the macOS keychain. Unlock them once "
+                  "(macOS asks for your Mac password), or start fresh.")
+UNLOCK_WAITING = ("Waiting for the macOS password prompt. Enter your Mac password there to unlock the "
+                  "secrets saved by an older version.")
+UNLOCK_DENIED = ("macOS did not give Devvy the secrets saved by an older version (the password prompt was "
+                 "cancelled or refused). Press Unlock to try again, or Start fresh.")
+UNLOCK_NO_KEYCHAIN = ("The macOS keychain could not be opened, so secrets saved by an older version cannot be "
+                      "read. Press Start fresh and enter them again.")
+FILE_ERROR = ("Devvy could not keep its key file in your user folder, so secrets are kept in memory only "
+              "until the engine stops.")
 
 
 class KeychainError(HTTPException):
@@ -84,6 +112,84 @@ class KeychainWaiting(KeychainError):
 
 class KeychainDenied(KeychainError):
     state = "denied"
+
+
+def secrets_mode() -> str:
+    """'file' (a key file, no keychain) or 'keychain'. DEVVY_SECRETS_BACKEND=keychain or =file chooses;
+    by default macOS uses the key file and every other system its keychain."""
+    v = os.environ.get("DEVVY_SECRETS_BACKEND", "").strip().lower()
+    if v in ("keychain", "file"):
+        return v
+    return "file" if sys.platform == "darwin" else "keychain"
+
+
+def key_file_path() -> Path:
+    return data_dir() / "keys" / KEY_FILE
+
+
+class LocalKeyFile:
+    """The vault key in a file of the user's own (mode 0600 in a 0700 folder). No keychain at all.
+
+    It answers only for the vault key; any other item reads as missing, so nothing here can ever reach
+    the keychain. `legacy` is the keychain backend used once, when the person presses Unlock."""
+    local = True
+    priority = 1
+
+    def __init__(self, path: Optional[Path] = None, legacy: Any = "default"):
+        self._path = Path(path) if path is not None else None
+        self._legacy = legacy
+
+    @property
+    def path(self) -> Path:
+        return self._path or key_file_path()
+
+    def get_password(self, service: str, account: str) -> Optional[str]:
+        if (service, account) != (VAULT_SERVICE, VAULT_ACCOUNT):
+            return None
+        try:
+            return self.path.read_text(encoding="ascii").strip() or None
+        except FileNotFoundError:
+            return None
+
+    def set_password(self, service: str, account: str, value: str) -> None:
+        if (service, account) != (VAULT_SERVICE, VAULT_ACCOUNT):
+            raise RuntimeError("The key file keeps only the vault key.")
+        p = self.path
+        p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            os.chmod(p.parent, 0o700)
+        except OSError:
+            pass
+        # Made once and never replaced: a second engine making its own key at the same moment keeps
+        # the first one (os.link fails if the file is there), so no vault is ever left without its key.
+        tmp = p.with_name(f".{KEY_FILE}.{os.getpid()}.{threading.get_ident()}.tmp")
+        write_private(tmp, value.encode("ascii"))
+        try:
+            os.link(tmp, p)
+        except FileExistsError:
+            pass
+        except OSError:              # no hard links here: an exclusive create instead
+            try:
+                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                pass
+            else:
+                with os.fdopen(fd, "w", encoding="ascii") as f:
+                    f.write(value)
+        finally:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+    def delete_password(self, service: str, account: str) -> None:
+        return None
+
+    def legacy_backend(self):
+        """The keychain, for Unlock only (None: there is none)."""
+        if isinstance(self._legacy, str):
+            self._legacy = _default_backend()
+        return self._legacy
 
 
 def _default_backend():
@@ -186,6 +292,7 @@ class _Vault:
         self._key: Optional[str] = None
         self.error: Optional[str] = None          # refused or failed; cleared by retry()
         self.generation = 0                       # bumped by retry(): stores forget what was refused
+        self.local = bool(getattr(backend, "local", False))   # a key file: no keychain, no prompt, no thread
 
     # -- running keychain calls ----------------------------------------------------------
     def run(self, op: str, fn: Callable[[], Any]) -> Any:
@@ -229,9 +336,10 @@ class _Vault:
         try:
             value = self.kr.get_password(VAULT_SERVICE, VAULT_ACCOUNT)
         except Exception as e:
-            logger.warning("The system keychain did not give Devvy its key (%s).", type(e).__name__)
+            logger.warning("The %s did not give Devvy its key (%s).", "key file" if self.local else "system keychain",
+                           type(e).__name__)
             with self._lock:
-                self.error = DENIED
+                self.error = FILE_ERROR if self.local else DENIED
             return
         with self._lock:
             self._key, self._loaded = (value or None), True
@@ -245,10 +353,15 @@ class _Vault:
         value = Fernet.generate_key().decode()
         try:
             self.kr.set_password(VAULT_SERVICE, VAULT_ACCOUNT, value)
+            if self.local:                         # another engine may have made it first: use the file's
+                value = self.kr.get_password(VAULT_SERVICE, VAULT_ACCOUNT) or ""
+                if not value:
+                    raise RuntimeError("the key file is empty")
         except Exception as e:
-            logger.warning("The system keychain did not keep Devvy's key (%s).", type(e).__name__)
+            logger.warning("The %s did not keep Devvy's key (%s).", "key file" if self.local else "system keychain",
+                           type(e).__name__)
             with self._lock:
-                self.error = DENIED
+                self.error = FILE_ERROR if self.local else DENIED
             return
         with self._lock:
             self._key = value
@@ -261,6 +374,10 @@ class _Vault:
                     raise KeychainDenied(self.error)
                 if self._key or (self._loaded and not create):
                     return self._key
+            if self.local:                         # a file: read here, no thread, never a prompt
+                with self._serial:
+                    (self._create_now if create else self._load_now)()
+                continue
             self.run("vault-key", self._create_now if create else self._load_now)
         with self._lock:
             if self.error:
@@ -294,15 +411,19 @@ _vaults: Dict[Any, Tuple[Any, Optional[_Vault]]] = {}
 
 
 def _vault_for(backend) -> Optional[_Vault]:
-    """One vault per keychain: every store of the engine shares the key (and its one prompt)."""
+    """One vault per keychain (or key file): every store of the engine shares the key (and its one prompt).
+
+    "default": the key file on macOS, the system keychain elsewhere (secrets_mode()). "keychain": the
+    system keychain whatever the platform."""
     if backend is None:
         return None
     with _vaults_lock:
-        if isinstance(backend, str):          # "default": the system keychain
-            entry = _vaults.get("default")
+        if isinstance(backend, str):
+            name = secrets_mode() if backend == "default" else "keychain"
+            entry = _vaults.get(name)
             if entry is None:
-                kr = _default_backend()
-                entry = _vaults["default"] = (kr, _Vault(kr) if kr is not None else None)
+                kr = LocalKeyFile() if name == "file" else _default_backend()
+                entry = _vaults[name] = (kr, _Vault(kr) if kr is not None else None)
             return entry[1]
         entry = _vaults.get(id(backend))
         if entry is None or entry[0] is not backend:
@@ -315,8 +436,16 @@ def _empty() -> Dict[str, Any]:
 
 
 class SecretStore:
-    def __init__(self, backend="default", directory: Optional[Path] = None, service: str = SERVICE):
+    def __init__(self, backend="default", directory: Optional[Path] = None, service: str = SERVICE,
+                 legacy_keys: Optional[Callable[[], Iterable[str]]] = None, index_key: Optional[str] = None):
+        """`legacy_keys` names, from files on disk, the secrets an older version may have kept in the
+        keychain one item each (key-file mode only). `index_key` is a secret that lists other ids as a
+        JSON array (secret variables' `__index__`): on Unlock the ids it lists are read too, and lists
+        from both sides are joined."""
         self._backend = backend
+        self.legacy_keys = legacy_keys
+        self.index_key = index_key
+        self._unlock_error: Optional[str] = None
         self._vault_obj: Optional[_Vault] = None
         self._resolved = False
         self._dir = directory
@@ -345,6 +474,11 @@ class SecretStore:
                 self._legacy_file_done = self._legacy_file_denied = False
         return v
 
+    def _file_mode(self) -> bool:
+        """The key is in a file (macOS by default): this store never calls the keychain on its own."""
+        v = self._vault()
+        return v is not None and v.local
+
     @property
     def kind(self) -> str:
         v = self._vault()
@@ -357,10 +491,21 @@ class SecretStore:
 
     @property
     def keychain(self) -> str:
-        """'none' (no keychain), 'unknown' (not asked yet), 'waiting', 'ready' or 'denied'."""
+        """'none' (no keychain), 'unknown' (not asked yet), 'waiting', 'ready' or 'denied'.
+
+        Key-file mode: 'not-used' (the keychain is not used), 'locked-legacy' (an older version left
+        secrets in the keychain: Unlock or Start fresh), then 'waiting' or 'denied' while unlocking."""
         v = self._vault()
         if v is None:
             return "none"
+        if v.local:
+            if v.error:
+                return "not-used"
+            if not self.legacy_pending():
+                return "not-used"
+            if _unlocking():
+                return "waiting"
+            return "denied" if self._unlock_error else "locked-legacy"
         if self._denied or self._legacy_file_denied:
             return "denied"
         return v.state
@@ -368,6 +513,12 @@ class SecretStore:
     @property
     def message(self) -> str:
         state = self.keychain
+        v = self._vault()
+        if v is not None and v.local:
+            if v.error:
+                return v.error
+            return {"waiting": UNLOCK_WAITING, "denied": self._unlock_error or UNLOCK_DENIED,
+                    "locked-legacy": LEGACY_MESSAGE}.get(state, FILE_MESSAGE)
         if state == "waiting":
             return WAITING
         if state == "denied":
@@ -376,11 +527,16 @@ class SecretStore:
         return ""
 
     def status(self) -> Dict[str, Any]:
-        return {"kind": self.kind, "persistent": self.persistent, "keychain": self.keychain, "message": self.message}
+        out = {"kind": self.kind, "persistent": self.persistent, "keychain": self.keychain, "message": self.message}
+        if self._file_mode():
+            out["legacy"] = self.legacy_pending()
+        return out
 
     def retry(self) -> Dict[str, Any]:
-        """The app's "Try again": forget refusals and ask the keychain again (once)."""
+        """The app's "Try again": forget refusals and ask the keychain again (once). Key-file mode: never asks."""
         v = self._vault()
+        if v is not None and v.local:
+            return self.status()
         if v is not None:
             v.retry()
             self._vault()
@@ -397,13 +553,173 @@ class SecretStore:
         return self._dir or connect_dir()
 
     def _path(self) -> Path:
-        return self._base() / _FILE_NAME
+        return self._base() / (_LOCAL_FILE if self._file_mode() else _FILE_NAME)
 
     def _legacy_path(self) -> Path:
         return self._base() / _LEGACY_FILE
 
     def _on_disk(self) -> bool:
         return self._path().exists() or self._legacy_path().exists()
+
+    # -- key-file mode: secrets an older version left in the keychain ----------------------
+    def _record_path(self) -> Path:
+        return self._base() / _LEGACY_RECORD
+
+    def _legacy_record(self) -> List[str]:
+        """The names an older version may have kept one keychain item each, as first seen on disk.
+
+        Written the first time this store runs in key-file mode, so names made since (new sign-ins,
+        new connections) are never taken for old ones. Unlock and Start fresh empty it."""
+        p = self._record_path()
+        if p.exists():
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                return [str(k) for k in raw.get("keys", [])] if isinstance(raw, dict) else []
+            except Exception:
+                return []
+        keys: List[str] = []
+        if self.legacy_keys is not None:
+            try:
+                keys = sorted({str(k) for k in self.legacy_keys() if k})
+            except Exception:
+                logger.warning("Could not list what an older version may have kept in the keychain.")
+                keys = []
+        self._save_record(keys)
+        return keys
+
+    def _save_record(self, keys: Iterable[str]) -> None:
+        p = self._record_path()
+        try:
+            p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            write_private(p, json.dumps({"keys": sorted(set(keys))}).encode("utf-8"))
+        except OSError:
+            logger.warning("Could not write %s.", _LEGACY_RECORD)
+
+    def _old_files(self) -> List[Path]:
+        return [p for p in (self._base() / _FILE_NAME, self._legacy_path()) if p.exists()]
+
+    def legacy_pending(self) -> bool:
+        """Key-file mode: an older version may have left secrets in the keychain. Decided from files
+        alone; the keychain is never asked."""
+        v = self._vault()
+        if v is None or not v.local:
+            return False
+        if self._old_files():
+            return True
+        keys = self._legacy_record()
+        if not keys:
+            return False
+        k = v._key if v._key or v._loaded else (v.key(create=False) if not v.error else None)
+        with self._lock:
+            data = self._read(k) if k else _empty()
+        done = set(data["secrets"]) | set(data["checked"])
+        return any(name not in done for name in keys)
+
+    def start_fresh(self) -> Dict[str, Any]:
+        """Key-file mode: leave what an older version kept in the keychain. Its files are kept as *.old."""
+        v = self._vault()
+        if v is None or not v.local:
+            return self.status()
+        with self._lock:
+            for p in self._old_files():
+                p.replace(_free_name(p.with_name(p.name + ".old")))
+            self._save_record([])
+            k = v.key(create=False) if not v.error else None
+            if k and self._path().exists():
+                data = self._read(k)
+                data["checked"] = []
+                self._write(k, data)
+            self._unlock_error = None
+        return self.status()
+
+    def _unlock_now(self, kr, old_key: Callable[[], Optional[str]]) -> None:
+        """On the keychain thread: read what an older version kept in the keychain, once, and keep it
+        under the key file. Values saved or deleted here since then win. Raises on a refusal (what was
+        read before it is kept, and the rest is tried again at the next Unlock)."""
+        v = self._vault()
+        if v is None or not v.local:
+            return
+        found: Dict[str, str] = {}
+        skip: Set[str] = set()
+        index_lists: List[str] = []
+        done_files: List[Tuple[Path, Optional[str]]] = []
+        from cryptography.fernet import Fernet
+        vp = self._base() / _FILE_NAME
+        if vp.exists():
+            key = old_key()                                   # may raise: nothing changes
+            raw = None
+            if key:
+                try:
+                    raw = json.loads(Fernet(key.encode()).decrypt(vp.read_bytes()).decode())
+                except Exception:
+                    raw = None
+            if isinstance(raw, dict):
+                if isinstance(raw.get("secrets"), dict):
+                    found.update({str(k): str(val) for k, val in raw["secrets"].items()})
+                if isinstance(raw.get("checked"), list):
+                    skip.update(str(k) for k in raw["checked"])
+                done_files.append((vp, None))
+            else:
+                logger.warning("The vault of an older version could not be read; its secrets must be entered again.")
+                done_files.append((vp, _FILE_NAME + ".unreadable"))
+        lp = self._legacy_path()
+        if lp.exists():
+            fk = kr.get_password(self._service, _FILE_KEY)    # may raise
+            try:
+                raw = json.loads(Fernet(fk.encode()).decrypt(lp.read_bytes()).decode()) if fk else None
+            except Exception:
+                raw = None
+            if isinstance(raw, dict):
+                for k, val in raw.items():
+                    found.setdefault(str(k), str(val))
+                done_files.append((lp, None))
+            else:
+                logger.warning("An older encrypted secrets file could not be read; its secrets must be entered again.")
+                done_files.append((lp, _LEGACY_FILE + ".unreadable"))
+        refused: List[str] = []
+        tried: Set[str] = set()
+
+        def read_items(names: Iterable[str]) -> None:
+            for name in names:
+                if name in found or name in skip or name in tried:
+                    continue
+                tried.add(name)
+                try:
+                    val = _read_old_item(kr, self._service, name)
+                except Exception:
+                    refused.append(name)
+                    continue
+                if val is not None:
+                    found[name] = val
+
+        read_items(self._legacy_record())
+        if self.index_key and self.index_key in found:
+            read_items(_ids_in(found[self.index_key]))
+        # Keep it under the key file. Newer values (saved or deleted since the update) win.
+        key = v.key(create=True)
+        if not key:
+            raise RuntimeError("no key file")
+        with self._lock:
+            data = self._read(key)
+            for name, val in found.items():
+                if name == self.index_key and name in data["secrets"]:
+                    data["secrets"][name] = json.dumps(sorted(set(_ids_in(data["secrets"][name])) | set(_ids_in(val))))
+                elif name not in data["secrets"] and name not in data["checked"]:
+                    data["secrets"][name] = val
+            if not refused:
+                data["checked"] = []
+            self._write(key, data)
+            for p, unreadable in done_files:
+                if unreadable:
+                    p.replace(_free_name(p.with_name(unreadable)))
+                else:
+                    try:
+                        p.unlink()
+                    except OSError:
+                        pass
+            self._save_record(refused)
+        if refused:
+            raise KeychainDenied(UNLOCK_DENIED)
 
     def _read(self, key: Optional[str]) -> Dict[str, Any]:
         p = self._path()
@@ -431,9 +747,10 @@ class SecretStore:
     def _write(self, key: str, data: Dict[str, Any]) -> None:
         p = self._path()
         if self._unreadable and p.exists():
-            p.replace(p.with_name(_FILE_NAME + ".unreadable"))   # keep it rather than overwrite it
+            p.replace(p.with_name(p.name + ".unreadable"))   # keep it rather than overwrite it
             self._unreadable = False
-        if not data["secrets"]:
+        # Key-file mode keeps what was deleted while old secrets wait to be unlocked, so they do not come back.
+        if not data["secrets"] and not (self._file_mode() and data["checked"]):
             if p.exists():
                 p.unlink()
             return
@@ -546,7 +863,16 @@ class SecretStore:
             self._kdel(v, k)
 
     def _prepare(self, v: _Vault, create: bool) -> Optional[str]:
-        """The vault key, with the old secrets.enc moved in. Raises KeychainWaiting / KeychainDenied."""
+        """The vault key, with the old secrets.enc moved in. Raises KeychainWaiting / KeychainDenied.
+
+        Key-file mode: the key file only; old files wait for Unlock."""
+        if v.local:
+            self._legacy_record()                  # names seen on disk before anything new is saved
+            return v.key(create=create)
+        if (self._base() / _LOCAL_FILE).exists():  # back from key-file mode: those secrets come along
+            key = v.key(create=True)
+            if key:
+                self._import_local(key)
         key = v.key(create=create)
         if not self._legacy_file_done and self._legacy_path().exists():
             v.run(f"legacy-file:{self._service}:{self._base()}", lambda: self._migrate_file_now(v))
@@ -554,10 +880,36 @@ class SecretStore:
         self._legacy_file_done = True
         return key
 
+    def _import_local(self, key: str) -> None:
+        """Keychain mode (opt-in): take in what key-file mode kept here, then remove its file."""
+        p = self._base() / _LOCAL_FILE
+        fk = LocalKeyFile().get_password(VAULT_SERVICE, VAULT_ACCOUNT)
+        if not fk or not p.exists():
+            return
+        try:
+            from cryptography.fernet import Fernet
+            raw = json.loads(Fernet(fk.encode()).decrypt(p.read_bytes()).decode())
+            found = {str(k): str(val) for k, val in (raw.get("secrets") or {}).items()}
+        except Exception:
+            logger.warning("Secrets kept with the key file could not be read.")
+            return
+        with self._lock:
+            data = self._read(key)
+            for k, val in found.items():
+                data["secrets"][k] = val          # newer than anything in the keychain vault
+            data["checked"] = sorted(set(data["checked"]) | set(found))
+            self._write(key, data)
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
     def migrate(self, keys: Iterable[str]) -> None:
-        """Move these secrets from the old layout in one pass (each old item is read once)."""
+        """Move these secrets from the old layout in one pass (each old item is read once).
+
+        Key-file mode: nothing (old items are read only on Unlock)."""
         v = self._vault()
-        if v is None:
+        if v is None or v.local:
             return
         key = self._prepare(v, create=False)
         with self._lock:
@@ -585,6 +937,8 @@ class SecretStore:
             data = self._read(k) if k else _empty()
         if key in data["secrets"]:
             return data["secrets"][key]
+        if v.local:
+            return None                          # never the keychain: old secrets wait for Unlock
         if key not in data["checked"] and key not in self._probed:
             self.migrate([key])
             if key in self._denied:
@@ -641,6 +995,16 @@ class SecretStore:
             pass
         if not k:
             k = v.key(create=False)
+        if v.local and self.legacy_pending():
+            k = k or v.key(create=True)          # remember the deletion, so Unlock does not bring it back
+            if not k:
+                return
+            with self._lock:
+                data = self._read(k)
+                data["secrets"].pop(key, None)
+                data["checked"] = sorted(set(data["checked"]) | {key})
+                self._write(k, data)
+            return
         if not k:
             return
         with self._lock:
@@ -648,3 +1012,105 @@ class SecretStore:
             if key in data["secrets"]:
                 del data["secrets"][key]
                 self._write(k, data)
+
+
+
+# -- key-file mode: Unlock and Start fresh ------------------------------------------------------
+UNLOCK_OP = "unlock-legacy"
+_unlock_lock = threading.Lock()
+_unlock_vault: Optional[_Vault] = None
+
+
+def _unlocking() -> bool:
+    v = _unlock_vault
+    return v is not None and v.pending(UNLOCK_OP)
+
+
+def _free_name(p: Path) -> Path:
+    if not p.exists():
+        return p
+    n = 2
+    while p.with_name(f"{p.name}.{n}").exists():
+        n += 1
+    return p.with_name(f"{p.name}.{n}")
+
+
+def _ids_in(raw: str) -> List[str]:
+    try:
+        ids = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    return [str(i) for i in ids if isinstance(i, str)] if isinstance(ids, list) else []
+
+
+def _read_old_item(kr, service: str, name: str) -> Optional[str]:
+    """One secret of the oldest layout (one item, or a head item naming its parts). Raises on a refusal."""
+    head = kr.get_password(service, name)
+    if head is None:
+        return None
+    if head.startswith("parts:"):
+        try:
+            n = int(head[6:] or 0)
+        except ValueError:
+            n = 0
+        parts = [kr.get_password(service, f"{name}#{i}") for i in range(n)]
+        return "".join(parts) if all(p is not None for p in parts) else None  # type: ignore[arg-type]
+    return head[4:] if head.startswith("val:") else head
+
+
+def _read_old_vault_key(kr) -> Optional[str]:
+    """The key of an older version's vault.enc: from the security tool's item first (no prompt when an
+    earlier version already moved it there), then the engine's own item (macOS asks once)."""
+    if isinstance(kr, MacSecurityKeychain):
+        value = kr._cli_get()
+        if value:
+            return value
+        return kr.inner.get_password(VAULT_SERVICE, VAULT_ACCOUNT)
+    return kr.get_password(VAULT_SERVICE, VAULT_ACCOUNT)
+
+
+def unlock_legacy(stores: Iterable["SecretStore"]) -> None:
+    """The person pressed Unlock: read every store's old secrets from the keychain, once, and keep them
+    under the key file. The only place key-file mode ever calls the keychain.
+
+    One question at a time, shared by every caller (a second press joins the first). Waits up to
+    TIMEOUT for the person to answer macOS, then raises KeychainWaiting while the prompt stays up; the
+    work goes on and its result is kept when they answer."""
+    global _unlock_vault
+    todo = [s for s in stores if s._file_mode() and s.legacy_pending()]
+    if not todo:
+        return
+    kr = todo[0]._vault().kr.legacy_backend()   # type: ignore[union-attr]
+    if kr is None:
+        for s in todo:
+            s._unlock_error = UNLOCK_NO_KEYCHAIN
+        return
+    with _unlock_lock:
+        if _unlock_vault is None or _unlock_vault.kr is not kr:
+            _unlock_vault = _Vault(kr)
+        lv = _unlock_vault
+
+    def work() -> None:
+        cache: Dict[str, Optional[str]] = {}
+
+        def old_key() -> Optional[str]:
+            if "key" not in cache:
+                cache["key"] = _read_old_vault_key(kr)
+            return cache["key"]
+        for s in todo:
+            try:
+                s._unlock_now(kr, old_key)
+                s._unlock_error = None
+            except Exception as e:   # noqa: BLE001 - said to the person; the rest goes on
+                logger.warning("Secrets of an older version could not all be read from the keychain (%s).", type(e).__name__)
+                s._unlock_error = UNLOCK_DENIED
+    for s in todo:
+        s._unlock_error = None
+    lv.run(UNLOCK_OP, work)
+
+
+def start_fresh(stores: Iterable["SecretStore"]) -> None:
+    """The person chose Start fresh: old files are kept as *.old and never read; the keychain is not asked."""
+    for s in stores:
+        if s._file_mode():
+            s.start_fresh()

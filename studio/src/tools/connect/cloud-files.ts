@@ -31,7 +31,7 @@ export default defineTool({
       'For a Google Doc, Sheet or Slides file, choose the format next to Download (for example .docx, .xlsx, .pptx or .pdf).',
     ],
     notes: [
-      'This screen needs the Devvy backend, which talks to the providers. The app never sees your password: you sign in on the provider\'s page and the sign-in is kept in this device\'s keychain.',
+      'This screen needs the Devvy backend, which talks to the providers. The app never sees your password: you sign in on the provider\'s page and the sign-in is kept encrypted on this device.',
       'If a provider shows "Not set up", it has no OAuth client ID yet. Connections shows exactly which setting is missing and how to register your own app with the provider.',
       'Google uses per-file access by default (the drive.file permission), so the list for a Google account shows only files picked with the app or created by it. Wider access can be turned on with your own client ID.',
       'Delete moves the file to the provider\'s bin (Dropbox: deleted files), where it can be restored. Nothing is removed permanently from here.',

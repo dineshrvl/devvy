@@ -3,7 +3,7 @@ MongoDB and Redis from the app. The providers live in studio/dbstudio/ (base.py 
 
     GET    /db/providers                  which providers this engine can run
     GET    /db/secrets/{id}               which secrets a connection has saved (never their values)
-    PUT    /db/secrets/{id}               {put: {password: ...}, delete: [...]}: save in the system keychain
+    PUT    /db/secrets/{id}               {put: {password: ...}, delete: [...]}: save in the secure store
     DELETE /db/secrets/{id}               forget a connection's secrets
     POST   /db/secrets/{id}/copy          {to}: a duplicated connection keeps the password
     POST   /db/test                       {connection, secrets?} -> {version, ms}: connect once and close
@@ -15,8 +15,9 @@ MongoDB and Redis from the app. The providers live in studio/dbstudio/ (base.py 
     GET    /db/sessions                   the open connections (for the app's status line)
 
 Connections (host, port, user, options) are saved by the app with its other data; passwords, SSH
-passwords, private keys and passphrases are saved here, in the system keychain (the same secure
-store as secret variables, connectors/secrets_store.py, under a service of its own), and are never
+passwords, private keys and passphrases are saved here, in the engine's secure store (the same
+encrypted vault as secret variables, connectors/secrets_store.py, under a service of its own: on
+macOS its key is a file in the user's folder, elsewhere one keychain item), and are never
 sent back to the app. A request may carry `secrets` for a connection not saved yet (Test connection).
 
 Safety, on the engine side as well as in the app:
@@ -93,7 +94,7 @@ def guard(request: Request) -> None:
         raise HTTPException(403, "Database Studio works in the Devvy desktop app and the VS Code extension, not from a website.")
 
 
-# ------------------------------------------------------------------------------------ keychain
+# ------------------------------------------------------------------------------------ secure store
 
 def secret_store():
     global _store
@@ -107,8 +108,27 @@ def secret_store():
                 os.chmod(d, 0o700)
             except OSError:
                 pass
-            _store = SecretStore(directory=d, service=SERVICE)
+            _store = SecretStore(directory=d, service=SERVICE, legacy_keys=_legacy_keys)
         return _store
+
+
+CONNECTIONS_KEY = "devvy:database-studio:connections"
+
+
+def _legacy_keys() -> List[str]:
+    """Saved connections that may have a password an older version kept in the keychain (read from the
+    app's saved data on disk). A local file without SSH has none."""
+    from .store_routes import saved_values
+    out = set()
+    for conns in saved_values("ns = 'ls' AND key = ?", (CONNECTIONS_KEY,)):
+        for c in conns if isinstance(conns, list) else []:
+            if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not ID.match(c["id"]):
+                continue
+            ssh = c.get("ssh") if isinstance(c.get("ssh"), dict) else {}
+            if c.get("kind") in ("sqlite", "duckdb") and not ssh.get("enabled"):
+                continue
+            out.add(f"conn:{c['id']}")
+    return sorted(out)
 
 
 def set_store_for_tests(store) -> None:
@@ -148,7 +168,7 @@ def _has(values: Dict[str, str]) -> Dict[str, bool]:
 # ------------------------------------------------------------------------------------ models
 
 class Connection(BaseModel):
-    """A saved connection as the app keeps it. Secret fields are refused here: they go to the keychain."""
+    """A saved connection as the app keeps it. Secret fields are refused here: they go to the secure store."""
     model_config = ConfigDict(extra="allow")
     id: str = ""
     kind: str
@@ -157,7 +177,7 @@ class Connection(BaseModel):
         d = self.model_dump()
         for k in SECRET_FIELDS:
             if d.get(k):
-                raise HTTPException(422, "Passwords and keys are not sent with the connection; they are kept in the system keychain.")
+                raise HTTPException(422, "Passwords and keys are not sent with the connection; they are kept in the engine's secure store.")
             d.pop(k, None)
         if self.kind not in PROVIDERS:
             raise HTTPException(422, f"Unknown kind of database: {self.kind}.")

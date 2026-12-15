@@ -26,7 +26,7 @@ from .base import BadRequest, Conflict, ConnectorError, NotFound, NotSupported, 
 from .config import PROVIDERS, ConfigStore
 from .google_sheets import GoogleSheets, plan, type_text_cells
 from .oauth import OAuthManager, _connector_class
-from .secrets_store import SecretStore
+from .secrets_store import KeychainWaiting, SecretStore, start_fresh, unlock_legacy
 from .sync import SyncEngine, format_of_name
 
 logger = logging.getLogger(__name__)
@@ -47,11 +47,20 @@ class Services:
         self._client: Optional[httpx.AsyncClient] = None
         self._client_factory = client_factory
         self.oauth = OAuthManager(self.config, self.secrets, self.client, directory=directory, now=now, sleep=sleep)
+        if self.secrets.legacy_keys is None:
+            self.secrets.legacy_keys = self._legacy_keys
         self.sync = SyncEngine(self.oauth, directory=directory, now=now)
         self.open_browser = open_browser or (lambda url: webbrowser.open(url, new=2))
         self.pickers: Dict[str, dict] = {}
         self.partial_writes: Dict[str, dict] = {}     # Google Sheet id -> a save that only partly arrived
         self.now = now
+
+    def _legacy_keys(self) -> List[str]:
+        """What an older version may have kept in the keychain, from the files on disk: each connected
+        account's sign-in and the client secret of each provider set up with the user's own client ID."""
+        keys = [f"refresh:{a['id']}" for a in self.oauth.accounts() if isinstance(a, dict) and a.get("id")]
+        keys += [f"client-secret:{p}" for p, c in self.config._local().items() if isinstance(c, dict) and c.get("client_id")]
+        return keys
 
     def client(self) -> httpx.AsyncClient:
         if self._client_factory:
@@ -172,6 +181,36 @@ async def providers(s: Services = Depends(svc)):
 async def keychain_retry(s: Services = Depends(svc)):
     """"Try again" after a refused or unanswered keychain prompt (one prompt, one shared key)."""
     return await run_in_threadpool(s.secrets.retry)
+
+
+def _all_stores(s: Services) -> List[Any]:
+    """Every secure store of the engine (they share one key), this one first."""
+    stores: List[Any] = [s.secrets]
+    try:
+        from studio.secrets_routes import engine_stores
+        stores += [x for x in engine_stores() if x is not s.secrets]
+    except Exception:  # noqa: BLE001 - the connections' own store is enough
+        pass
+    return stores
+
+
+@router.post("/legacy/unlock")
+async def legacy_unlock(s: Services = Depends(svc)):
+    """macOS: the person pressed Unlock: what older versions kept in the keychain is read once."""
+    def work():
+        try:
+            unlock_legacy(_all_stores(s))
+        except KeychainWaiting:
+            pass                       # the macOS prompt is still up: the status says so
+    await run_in_threadpool(work)
+    return s.secrets.status()
+
+
+@router.post("/legacy/fresh")
+async def legacy_fresh(s: Services = Depends(svc)):
+    """macOS: Start fresh. The keychain is not asked; old files are kept as *.old."""
+    await run_in_threadpool(start_fresh, _all_stores(s))
+    return s.secrets.status()
 
 
 class ConfigBody(BaseModel):

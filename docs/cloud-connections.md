@@ -39,7 +39,7 @@ Several accounts per provider are supported. Connecting the same account again r
 A provider works when it has a client ID. The backend looks in two places, in this order:
 
 1. **The user's own client ID** ("Use my own client ID" in Settings, Connections). Stored in
-   `<app data>/connect/config.json`; a client secret, if any, goes to the system keychain.
+   `<app data>/connect/config.json`; a client secret, if any, goes to the engine's encrypted vault.
    This is how the open-source edition is used: people register their own OAuth app.
 2. **Environment variables** read when the backend starts (what an official build ships with):
 
@@ -237,12 +237,16 @@ Google limits converted downloads to 10 MB.
 - **PKCE and state.** Every sign-in uses a fresh S256 code challenge and a random single-use
   `state` that expires after 10 minutes. A callback with an unknown, reused or mismatched state is
   refused before any token request is made.
-- **Refresh tokens** are stored in `<app data>/connect/vault.enc`, encrypted (Fernet) with a
-  random key kept in ONE operating system keychain item through `keyring` (macOS Keychain, Windows
-  Credential Manager, Secret Service on Linux; service "Devvy Studio", account "vault-key"),
-  shared with secret variables and database passwords. One item means one macOS prompt after an
-  update of the (not yet notarised) engine, not one per secret. The key is read on first use, never
-  at start, and kept in memory; a prompt that is not answered within a minute fails the request
+- **Refresh tokens** are stored encrypted (Fernet) in the connections folder, with a random key
+  shared with secret variables and database passwords. On macOS the key is a file in the user's
+  folder (`<app data>/keys/vault.key`, mode 0600) and the vault is `local-vault.enc`: the engine
+  never calls the keychain on its own, so the (not yet notarised) engine raises no password prompt,
+  not even after an update. Secrets an older version left in the keychain are read only when the
+  person presses Unlock (or left with Start fresh); see `backend/connectors/secrets_store.py`. On
+  Windows and Linux (and on macOS with `DEVVY_SECRETS_BACKEND=keychain`) the vault is `vault.enc` and
+  the key is ONE operating system keychain item through `keyring` (Windows Credential Manager,
+  Secret Service on Linux; service "Devvy Studio", account "vault-key"; on macOS kept through
+  `/usr/bin/security`). The key is read on first use, never at start, and kept in memory; a prompt that is not answered within a minute fails the request
   with a plain message instead of hanging it, and a refusal is not asked again until the app's
   "Try again". Entries of older versions (one keychain item per secret, split in parts, and
   `secrets.enc` with a key of its own) are moved in on first use, then deleted. If there is no

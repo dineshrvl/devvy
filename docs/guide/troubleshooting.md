@@ -70,23 +70,38 @@ a web page cannot run them.
 
 ## macOS keeps asking for my password for "devvy-engine"
 
-The engine keeps your secret variables, database passwords and cloud sign-ins encrypted on your
-computer, with the key in your login keychain. macOS remembers which program may read a keychain
-item by the program's code signature. Devvy's builds are not yet signed with an Apple developer
-certificate, so every engine update looks like a new program to macOS, and it asks once more:
-"devvy-engine wants to use your confidential information stored in "Devvy Studio" in your keychain".
+From this version, Devvy never asks for your Mac password on its own: not when it starts, not when
+you open a screen, and not after an update.
 
-- Enter your Mac login password and choose **Always Allow**. The engine keeps one keychain item
-  for everything, so that is one question per update. The first start after updating
-  from an older version may ask once for each item the older version left (it moves them into the
-  new one and deletes them); after that, one question.
-- If you click **Deny**, or do not answer within a minute, Variables, Database Studio and
-  Connections say so and offer **Try again**, which asks once more. Nothing is lost: your secrets
-  stay encrypted on disk until the keychain answers.
-- **Prompts stuck on screen**, or a stack of them that will not go away: quit the engine and let
-  the app start it again. Quit Devvy from its tray or menu-bar icon (or the app menu), or open
-  Activity Monitor, find **devvy-engine**, and click Quit (the ✕ button). Then open Devvy again and
-  answer the one prompt with **Always Allow**.
+Your secret variables, database passwords and cloud sign-ins are encrypted on your computer. On a
+Mac, the key of that encryption is a file in your user folder
+(`~/Library/Application Support/Devvy Studio/keys/vault.key`, readable only by you), not the
+keychain. Older versions kept the key in the keychain, and macOS asked again after every update
+because Devvy's builds are not yet signed with an Apple developer certificate ("devvy-engine wants to
+use your confidential information stored in … in your keychain").
+
+**Secrets saved by an older version** are still in the keychain. Devvy does not read them by itself.
+Variables, Connections and Database Studio's connection dialog say so, with two buttons:
+
+- **Unlock:** Devvy reads them from the keychain once (macOS asks for your Mac password; for
+  secrets from much older versions it may ask once per secret), encrypts them again with the key
+  file, and never asks the keychain again. One Unlock covers variables, database passwords and
+  cloud sign-ins together. If you cancel the prompt, nothing changes and you can press Unlock again.
+- **Start fresh:** Devvy leaves them and you enter them again where needed. The old encrypted files
+  are kept, renamed with `.old`, and nothing is deleted from the keychain.
+
+Until you choose, everything else works: new secrets are saved as usual, and a secret you change or
+delete meanwhile is not overwritten by the old one when you unlock.
+
+**Prefer the keychain?** Start Devvy with the environment variable `DEVVY_SECRETS_BACKEND=keychain`.
+The key is then kept in your login keychain through Apple's own `security` tool, so macOS asks at
+most once (choose **Always Allow**), not after each update. Secrets saved with the key file move into
+the keychain vault the first time they are used. On Windows and Linux the keychain is always used;
+it does not ask there.
+
+**Prompts stuck on screen** after pressing Unlock: quit the engine and let the app start it again.
+Quit Devvy from its tray or menu-bar icon (or the app menu), or open Activity Monitor, find
+**devvy-engine**, and click Quit (the ✕ button). Then open Devvy again.
 
 ## A tool says a program "is not installed on this computer"
 

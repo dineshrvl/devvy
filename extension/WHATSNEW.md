@@ -8,8 +8,8 @@ Newest first. Each section is one update of the extension.
 
 ## 2026-12-15.2 — No more keychain password prompts on Mac
 
-- **macOS stops asking for your keychain password after updates.** Devvy's one vault key is now kept by Apple's own keychain tool, so new versions can read it without asking.
-- **One last prompt:** the first time after this update, macOS may ask once more. Choose **Always Allow**, and that's the last time.
+- **Devvy no longer asks for your Mac password.** Secret variables, database passwords and cloud sign-ins stay encrypted on your computer, with the key in your user folder instead of the keychain, so updates never ask again.
+- **Saved secrets in an older version?** Variables, Connections and Database Studio show an **Unlock** button once. Press it to bring them over (macOS asks for your password one last time), or choose **Start fresh**.
 - **Contribute instead of Pricing:** the website's Pricing page is now a Contribute page, with ways to help, sponsoring, and Enterprise for companies.
 
 ## 2026-12-15.1 — Devvy is now completely free. For everyone, forever.

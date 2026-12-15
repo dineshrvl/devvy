@@ -5,7 +5,7 @@
  *
  * Connections, history and saved queries are kept under devvy: keys, so they are saved with the rest
  * of the app's data (platform/persist.ts) and shared by the desktop app and VS Code. Passwords never
- * are: they go to the system keychain through the engine (PUT /api/studio/db/secrets/<id>).
+ * are: they go to the engine's secure store (PUT /api/studio/db/secrets/<id>).
  */
 import type { Table } from './_csv';
 import { sqlIdent } from './_grid';
