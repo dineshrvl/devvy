@@ -1,6 +1,6 @@
 # Dmeter: distributed load testing for APIs
 
-Load test HTTP, gRPC, SOAP and WebSocket APIs with [k6](https://k6.io). Press ▶ Run above any k6 script, `.jmx` plan or test suite and see the numbers; or start a quick test from a URL or a pasted curl. When you need more: suites of journeys with timed steps, Python steps, and load spread over your own machines over SSH by weight. Coming from JMeter? Open and save `.jmx` files. Plus network speed tools. No telemetry, nothing to sign up for.
+Load test HTTP, gRPC, SOAP and WebSocket APIs and Temporal clusters with [k6](https://k6.io). Press ▶ Run above any k6 script, `.jmx` plan or test suite and see the numbers; or start a quick test from a URL or a pasted curl. When you need more: suites of journeys with timed steps, Python steps, and load spread over your own machines over SSH by weight. Coming from JMeter? Open and save `.jmx` files. Plus network speed tools. No telemetry, nothing to sign up for.
 
 > **Dmeter is not affiliated with, endorsed by or sponsored by the Apache Software Foundation or the Apache JMeter project.** Apache JMeter and JMeter are trademarks of the Apache Software Foundation. Dmeter reads and writes the JMX file format so you can move plans between the two tools; it does not contain or run JMeter code and uses no JMeter logos.
 
@@ -96,7 +96,7 @@ Load testing a server you do not own can be an attack. Before a run bigger than 
 
 ## Distributed runs (load nodes over SSH)
 
-Distributed runs start from a Test Plan (the Test Plan editor, a `.jmx` file, or the CLI).
+Any k6 script, suite or Test Plan can run on load nodes: **Run on load nodes…** above a k6 script (pick the nodes and their shares), a suite step's `on:` (node names or labels with weights), the Test Plan editor's Start, or `--nodes` on the CLI. A script's local modules and the files it opens go with it.
 
 Add machines on the **Nodes** tab (or **Dmeter: Manage Load Nodes (SSH)…**): host, port, user, authentication (SSH agent, key file, password), labels, a Max VUs weight, an optional k6 path and an optional jump host (bastion). Passwords and key passphrases go to VS Code's secret storage only. **Test connection** reports latency, OS, CPUs, memory, k6 version and clock offset; **Install k6** puts the pinned k6 into `~/.dmeter/bin` on the node, downloaded by the node or uploaded from here, and the node itself checks the archive's sha256 before unpacking it.
 
@@ -242,6 +242,15 @@ All under **Dmeter** in the Command Palette.
 
 | Command | |
 |---|---|
+| Run This File | Runs the k6 script, `.jmx` plan or test suite in the editor (▶ in the editor title) |
+| Quick Test of a URL | A short k6 test of a URL (5 users, 30 s), opened as a script and run |
+| Quick Test from a curl Command | The same from a pasted curl command; header secrets go to secret storage |
+| Run Suite / Run Suite with Options… | Run a test suite; options: tags, load nodes, InfluxDB |
+| Run k6 Script on Load Nodes… | Pick the nodes and their shares |
+| Show Runs | The Run page: live and past runs, Compare, reports |
+| New Test Suite | A commented suite to start from |
+| Switch to Advanced Mode / Switch to Simple Mode | What the side bar and the buttons above files offer |
+| Write a Test Suite with AI… / Set Claude API Key | When `dmeter.ai.enabled` is on |
 | Open the Test Plan Editor | The Test Plan tree editor and run view |
 | Open in Dmeter / Run this Test Plan (.jmx) | On a `.jmx` file (Explorer context menu, editor title) |
 | Stop the Running Test Plan | Shutdown or stop (also the status bar item) |
@@ -264,6 +273,10 @@ All under **Dmeter** in the Command Palette.
 
 | Setting | Default | |
 |---|---|---|
+| `dmeter.mode` | `simple` | `simple` (run what is open, quick tests, runs) or `advanced` (also suites, load nodes, Test Plans, InfluxDB) |
+| `dmeter.ai.enabled` | `false` | Write a Test Suite with AI and Explain with AI; sends only your description or a run's aggregate numbers |
+| `dmeter.ai.provider` | `claude` | `claude` (Anthropic API) or `vscode` (the editor's language models) |
+| `dmeter.ai.model` | `claude-opus-5-5` | The Claude model |
 | `dmeter.run.rawMaxMB` | 1024 | Raw k6 results written to disk per run at most (MB); the live statistics go on beyond it |
 | `dmeter.run.resultsTreeMax` | 200 | View Results Tree samples kept per run (bodies cut at 64 KB, 8 MB in all) |
 | `dmeter.run.heapWatchdogMB` | 512 | Editor memory growth during a run that makes Dmeter stop recording the results tree |
@@ -309,4 +322,4 @@ No telemetry and no accounts. The extension talks only to what you test, the DNS
 
 ## Part of Devvy
 
-The speed test and HTTP timing (with a "build the curl command" helper and a reader for pasted curl output) are in [Devvy Studio](https://thedevvy.com), with 800+ other developer tools, in the browser, the desktop app and the Devvy VS Code extension. Source: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy) (`extension-net-perf/`). Licence: GNU AGPL v3.
+The speed test and HTTP timing (with a "build the curl command" helper and a reader for pasted curl output) are in [Devvy Studio](https://thedevvy.com), with 1,369 tools, all free, in the browser, the desktop app and the Devvy VS Code extension. Source: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy) (`extension-net-perf/`). Licence: GNU AGPL v3.
