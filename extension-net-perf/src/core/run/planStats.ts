@@ -15,7 +15,9 @@ export interface LabelRow {
 }
 export interface NodeRow { source: string; vus: number; count: number; errors: number; rps: number; avg: number; p95: number; lastSeen: number; status?: string; message?: string }
 export interface ErrorRow { label: string; code: string; count: number }
-export interface SeriesSet { t: number[]; vus: number[]; rps: number[]; errPct: number[]; avg: number[]; p95: number[]; labels: Record<string, { avg: (number | null)[]; rps: number[] }> }
+export interface SeriesSet { t: number[]; vus: number[]; rps: number[]; errPct: number[]; avg: number[]; p95: number[]; labels: Record<string, { avg: (number | null)[]; rps: number[] }>;
+  /** Step, journey and group timings over time (average per bucket), for the busiest ones. */
+  steps?: Record<string, { avg: (number | null)[] }> }
 
 export interface PlanTick {
   elapsed: number; vus: number; vusMax: number; count: number; errors: number; errPct: number; rps: number; avg: number; p95: number;
@@ -151,7 +153,7 @@ export class PlanStats {
         tags.proto = K6_REQUESTS[m];
         tags.ok = m === 'grpc_req_duration' ? String(tags.status === '0' || tags.status === 'OK') : String(tags.expected_response !== 'false' && !(Number(tags.status) >= 400) && tags.status !== '0');
         if (m === 'ws_session_duration') tags.ok = String(!(Number(tags.status) >= 400) && tags.status !== '0');
-        if (tags.ok === 'false') tags.code = tags.error_code || tags.status || 'error';
+        if (tags.ok === 'false') tags.code = Number(tags.status) >= 100 ? `HTTP ${tags.status}` : tags.error ? String(tags.error).slice(0, 60) : tags.error_code || 'error';
         tags.name ??= tags.url ?? '(unnamed)';
       } else if (m === 'dmeter_call') { tags.proto ||= 'call'; tags.ok = tags.ok === 'false' ? 'false' : 'true'; if (tags.ok === 'false') tags.code ||= 'error'; tags.name ??= '(unnamed)'; }
       else if (m === 'group_duration') { tags.proto = 'group'; tags.name = `group ${tags.group ?? ''}`.trim(); tags.ok = 'true'; }
@@ -187,6 +189,11 @@ export class PlanStats {
       x.h.add(v); x.sumSq += v * v; if (failed) x.err++;
       if (t < x.first) x.first = t;
       if (t > x.last) x.last = t;
+    }
+    if (!inTotal && (tags.proto === 'step' || tags.proto === 'group' || tags.proto === 'tx')) {
+      const b = this.sec(t);
+      const bl = b.byLabel.get(label) ?? (b.byLabel.size < MAX_SERIES_LABELS ? { n: 0, sum: 0 } : undefined);
+      if (bl) { bl.n++; bl.sum += v; b.byLabel.set(label, bl); }
     }
     if (inTotal) {
       src.h.add(v); if (failed) src.err++;
@@ -227,6 +234,8 @@ export class PlanStats {
     const step = Math.max(1, Math.ceil((last + 1) / max)), w = this.width;
     const top = [...this.labels].filter(([, a]) => !NOT_IN_TOTAL.has(a.kind) && a.h.n).sort((x, y) => y[1].h.n - x[1].h.n).slice(0, topLabels).map(([l]) => l);
     for (const l of top) out.labels[l] = { avg: [], rps: [] };
+    const stepTop = [...this.labels].filter(([l, a]) => (a.kind === 'step' || a.kind === 'group' || a.kind === 'tx') && a.h.n && !l.startsWith('result: ')).sort((x, y) => y[1].h.n - x[1].h.n).slice(0, topLabels).map(([l]) => l);
+    if (stepTop.length) out.steps = Object.fromEntries(stepTop.map((l) => [l, { avg: [] as (number | null)[] }]));
     const lastVus = new Map<string, number>();
     for (let s = 0; s <= last; s += step) {
       const h = new MiniHist();
@@ -242,6 +251,7 @@ export class PlanStats {
       for (const v of lastVus.values()) vus += v;
       out.t.push(s * w); out.vus.push(vus); out.rps.push(n / step / w); out.errPct.push(n ? (100 * err) / n : 0);
       out.avg.push(h.n ? h.avg : NaN); out.p95.push(h.n ? h.pct(95) : NaN);
+      for (const l of stepTop) { const p = per.get(l); out.steps![l].avg.push(p?.n ? p.sum / p.n : null); }
       for (const l of top) { const p = per.get(l); out.labels[l].avg.push(p?.n ? p.sum / p.n : null); out.labels[l].rps.push((p?.n ?? 0) / step / w); }
     }
     return out;

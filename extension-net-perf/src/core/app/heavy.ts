@@ -15,3 +15,6 @@ export { runPlanLocally } from '../run/planRun';
 export { planReportHtml, planRunRecord } from '../run/planReport';
 export { findOrphans, stopOrphan } from '../run/proc';
 export { recoverOrphans } from '../run/recover';
+export { prepareScript, inspectScript, pickNodes } from '../script/scriptRun';
+export { loadQpt } from '../suite/qpt';
+export { runSuite } from '../suite/engine';

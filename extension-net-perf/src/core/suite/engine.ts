@@ -141,7 +141,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       const c = child(label, 'local');
       const file = path.join(c.workDir!, 'script.k6.js');
       fs.writeFileSync(file, t.script);
-      runs.push(settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source: `${LOCAL}·${label}` })));
+      runs.push(settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source: `this machine · ${label}` })));
     }
     if (remote.length) {
       const c = child(label, 'distributed');
@@ -162,7 +162,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
   };
 
   const runSingle = async (wf: Workflow, s: Step) => {
-    const label = `${wf.name} › ${s.name}`;
+    const label = wf.steps.length === 1 && wf.name === s.name ? wf.name : `${wf.name} › ${s.name}`;
     if (s.action === 'python' || s.action === 'shell') {
       const placed = [...placeStep(s, deps).values()];
       const c = child(label, placed.some((p) => p.target !== LOCAL) ? 'distributed' : 'local');
@@ -188,7 +188,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       const c = child(label, 'local');
       const file = local ?? path.join(c.workDir!, 'script.k6.js');
       if (!local) fs.writeFileSync(file, script);
-      await settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source: `${LOCAL}·${label}` }));
+      await settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source: `this machine · ${label}` }));
       return;
     }
     const c = child(label, 'distributed');

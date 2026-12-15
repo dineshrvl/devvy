@@ -16,7 +16,8 @@ import { hostsNeedingConfirmation, hostsOfScript } from '../k6/safety';
 import type { RunRecord } from '../k6/results';
 import { newPlan, normalizePlan, rows, str, type PlanNode } from '../plan/model';
 import { SessionRegistry, RunSession, type TickPump } from '../run/session';
-import type { FromPlanPage, NodeView, PlanDoc, RunTarget, ToPlanPage } from '../../ui/planProtocol';
+import type { FromPlanPage, NodeView, PlanDoc, RunInfo, RunTarget, ScriptRunOptions, ToPlanPage } from '../../ui/planProtocol';
+import { PlanStats } from '../run/planStats';
 
 export interface KeyValue { get<T>(key: string, d: T): T; update(key: string, v: unknown): Thenable<void> | Promise<void> }
 export interface Dialogs {
@@ -69,6 +70,8 @@ export class PlanHost {
   private pages = new Set<Page>();
   private doc: PlanDoc;
   private reports = new Map<string, { k6?: string; at: string } & Record<string, unknown>>();
+  /** Script and suite runs: what they ran, to show it and to start it again. */
+  private launches = new Map<string, { kind: 'script' | 'suite'; file: string; opts: ScriptRunOptions }>();
   readonly known: KnownHostsStore;
   constructor(private p: HostPorts) {
     this.doc = p.kv.get<PlanDoc | null>(LAST_PLAN, null) ?? { plan: newPlan() };
@@ -128,6 +131,98 @@ export class PlanHost {
   }
 
   /* ---------- runs ---------- */
+
+  runInfos(): RunInfo[] {
+    return this.registry.all().map((s) => { const l = this.launches.get(s.id); return { id: s.id, name: s.name, state: s.state, kind: l?.kind ?? 'plan', file: l?.file, again: !!l }; });
+  }
+  private announce(current?: string) { const runs = this.runInfos(); for (const pg of this.pages) pg.post({ type: 'runs', runs, current }); }
+
+  /** Values for __ENV names the user stored (secret storage), asking once for missing ones. */
+  private async envValues(names: string[], given: Record<string, string>): Promise<Record<string, string> | null> {
+    const env: Record<string, string> = {};
+    for (const n of names) {
+      if (n in given || /^(DMETER_|K6_)/.test(n)) continue;
+      let v = await this.p.secrets.get(envSecretKey(n));
+      if (v === undefined) {
+        v = await this.p.dialogs.input({ title: `Value of ${n}`, prompt: `The script reads __ENV.${n}. Kept in the secret storage, given to k6 in its environment, never written to a file. Leave empty if it has a default.`, password: true });
+        if (v === undefined) return null;
+        await this.p.secrets.set(envSecretKey(n), v);
+      }
+      if (v !== '') env[n] = v;
+    }
+    return env;
+  }
+
+  /** Public hosts need a yes once (the same list as plans and the Hub). */
+  private async hostsOk(hosts: string[]): Promise<boolean> {
+    const ask = hostsNeedingConfirmation(hosts, false, this.p.kv.get<string[]>(CONFIRMED, []));
+    if (!ask.length) return true;
+    const ok = await this.p.dialogs.confirm(`Load test ${ask.join(', ')}?`, 'These are public hosts. Load test only systems you own or have permission to test.', 'I may test these hosts');
+    if (ok !== 'I may test these hosts') return false;
+    await this.p.kv.update(CONFIRMED, [...new Set([...this.p.kv.get<string[]>(CONFIRMED, []), ...ask])]);
+    return true;
+  }
+
+  private newRun(name: string, mode: 'local' | 'distributed', kind: 'script' | 'suite', file: string, opts: ScriptRunOptions): RunSession {
+    const runId = `${kind[0]}${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;
+    const runDir = path.join(this.p.storageDir, 'runs', runId);
+    fs.mkdirSync(runDir, { recursive: true });
+    const s = this.registry.add(new RunSession(runId, name, mode, { max: this.p.settings().resultsTreeMax }, runDir));
+    s.stats = new PlanStats('k6');
+    this.launches.set(runId, { kind, file, opts });
+    for (const pg of this.pages) this.attach(pg, s.id);
+    this.announce(s.id);
+    this.p.onSession?.(s);
+    return s;
+  }
+
+  /** Any k6 script: here, or split over load nodes (by weight). Its local modules and data files go along. */
+  async startScript(file: string, opts: ScriptRunOptions = {}): Promise<RunSession | undefined> {
+    const { prepareScript, inspectScript, pickNodes, runDistributed, runPlanLocally } = await heavy();
+    const prep = prepareScript(file);
+    for (const w of prep.warnings) this.p.log.info(w);
+    if (prep.errors.length) throw new Error(prep.errors.join('; '));
+    if (!(await this.hostsOk(prep.hosts))) return undefined;
+    const env = await this.envValues(prep.bundle.envNames, opts.vars ?? {});
+    if (!env) return undefined;
+    const chosen = this.nodes().filter((n) => opts.nodeIds?.includes(n.id));
+    const { nodes, weights } = opts.weights && Object.keys(opts.weights).length ? pickNodes(chosen, opts.weights) : { nodes: chosen, weights: undefined };
+    if (opts.nodeIds?.length && !nodes.length) throw new Error('None of the chosen nodes matches the weights.');
+    const s = this.newRun(path.basename(file), nodes.length ? 'distributed' : 'local', 'script', file, opts);
+    const set = this.p.settings();
+    const exec = async () => {
+      const bin = await this.p.k6Bin();
+      if (nodes.length) {
+        const info = await inspectScript(bin, file, env, opts.vars ?? {});
+        if (info.usesBrowser) s.log('This script drives a browser (k6 browser): each node needs Chromium or Chrome installed.');
+        await runDistributed(s, { runId: s.id, nodes, weights, hooks: this.hooks(), script: prep.source, scriptName: prep.bundle.entry, files: prep.bundle.files, secretEnv: env, vars: opts.vars, workDir: s.workDir!, thresholds: info.thresholds, rawMaxBytes: set.rawMaxMB * 1048576, locksDir: this.locksDir, extraOutputs: opts.outputs });
+      } else {
+        await runPlanLocally(s, { bin, script: file, workDir: s.workDir!, secretEnv: env, vars: opts.vars, rawMaxBytes: set.rawMaxMB * 1048576, locksDir: this.locksDir, heapLimitBytes: set.heapLimitMB * 1048576 });
+      }
+    };
+    void exec().catch((e) => { s.log(String((e as Error).message)); s.finish('error', (e as Error).message); }).finally(() => this.finished(s, prep.hosts, prep.source));
+    return s;
+  }
+
+  /** A suite (QPT YAML): its workflows and steps on the agents they name, as one run. */
+  async startSuite(file: string, opts: ScriptRunOptions = {}): Promise<RunSession | undefined> {
+    const { loadQpt, runSuite, runDistributed, runPlanLocally, prepareScript, inspectScript } = await heavy();
+    const suite = loadQpt(fs.readFileSync(file, 'utf8'), file);
+    const urls = suite.workflows.flatMap((w) => w.steps.flatMap((st) => [...st.calls.map((c) => c.url), st.page?.url ?? ''])).filter(Boolean);
+    if (!(await this.hostsOk([...new Set(urls.flatMap((u) => hostsOfScript(`http.get(${JSON.stringify(u)})`)))]))) return undefined;
+    const all = this.nodes();
+    const chosen = opts.nodeIds?.length ? all.filter((n) => opts.nodeIds!.includes(n.id)) : all;
+    const usesAgents = suite.workflows.some((w) => w.steps.some((st) => Object.keys(st.agents).some((k) => k !== 'local')));
+    const s = this.newRun(suite.name, usesAgents || opts.everywhere ? 'distributed' : 'local', 'suite', file, opts);
+    suite.outputs.push(...(opts.outputs ?? []));
+    const set = this.p.settings();
+    void runSuite(s, suite, {
+      k6Bin: () => this.p.k6Bin(), runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, hooks: this.hooks(), nodes: chosen,
+      defaultNodes: opts.everywhere ? chosen : undefined, locksDir: this.locksDir, vars: opts.vars, rawMaxBytes: set.rawMaxMB * 1048576,
+      filter: { tags: opts.tags, excludeTags: opts.excludeTags },
+    }).catch((e) => { s.log(String((e as Error).message)); s.finish('error', (e as Error).message); }).finally(() => this.finished(s, urls, fs.readFileSync(file, 'utf8')));
+    return s;
+  }
 
   private async secretEnv(plan: PlanNode, names: string[], page: Page): Promise<Record<string, string> | null> {
     const env: Record<string, string> = {};
@@ -206,6 +301,7 @@ export class PlanHost {
     } catch (e) { this.p.log.error(`Saving the run: ${(e as Error).message}`); }
     s.emit();
     this.p.onSession?.(s);
+    this.announce();
   }
 
   /** At start: runs a crashed editor left behind. Their k6 is stopped after asking; results kept as Interrupted. */
@@ -234,7 +330,7 @@ export class PlanHost {
   private async receive(page: Page, m: FromPlanPage) {
     switch (m.type) {
       case 'ready':
-        page.post({ type: 'init', doc: this.doc, nodes: await this.nodeViews(), runs: this.registry.all().map((s) => ({ id: s.id, name: s.name, state: s.state })), tickMs: 1000 });
+        page.post({ type: 'init', doc: this.doc, nodes: await this.nodeViews(), runs: this.runInfos(), tickMs: 1000 });
         this.attach(page);
         break;
       case 'plan:new': this.setDoc({ plan: newPlan() }); break;
@@ -290,6 +386,7 @@ export class PlanHost {
       }
       case 'run:start': await this.start(page, normalizePlan(m.plan), m.target, m.script); break;
       case 'run:stop': this.registry.get(m.id)?.stop(); break;
+      case 'run:again': { const l = this.launches.get(m.id); if (l) await (l.kind === 'suite' ? this.startSuite(l.file, l.opts) : this.startScript(l.file, l.opts)); break; }
       case 'run:shutdown': this.registry.get(m.id)?.shutdown(); break;
       case 'run:attach': this.attach(page, m.id); break;
       case 'run:sample': page.post({ type: 'sample', sample: this.registry.get(m.runId)?.sample(m.sampleId) ?? null }); break;

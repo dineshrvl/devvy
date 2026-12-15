@@ -127,7 +127,7 @@ export async function runProcessStep(session: RunSession, step: Step, places: Pl
   session.abortFn = async () => { stopped = true; stops.forEach((f) => f()); await session.done; };
   const fails: string[] = [];
   await Promise.all(places.filter((p) => p.threads > 0).map(async (p) => {
-    const source = p.node ? p.node.name : `local·${step.name}`;
+    const source = p.node ? p.node.name : `this machine · ${step.name}`;
     const onOut = (d: Buffer) => session.stats.push(d.toString('utf8'), source);
     const onErr = (d: Buffer) => d.toString('utf8').split('\n').forEach((l) => l.trim() && session.log(`${p.node ? `[${p.node.name}] ` : ''}${l}`));
     if (!p.node) {

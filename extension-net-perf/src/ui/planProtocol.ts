@@ -37,8 +37,29 @@ export interface RunTarget {
   allowParallel?: boolean;
 }
 
+/** A run the host knows, for run pickers: what it ran and whether it can be started again. */
+export interface RunInfo { id: string; name: string; state: string; kind?: 'plan' | 'script' | 'suite'; file?: string; again?: boolean }
+
+/** How to run a suite or a k6 script from the editor. */
+export interface ScriptRunOptions {
+  /** Load nodes by id; none: this machine. */
+  nodeIds?: string[];
+  /** Node name or label → share of the load (scripts); default: max VUs. */
+  weights?: Record<string, number>;
+  /** Suites: only workflows with / without these tags. */
+  tags?: string[];
+  excludeTags?: string[];
+  /** Suites: steps without an agent run on the chosen nodes instead of here. */
+  everywhere?: boolean;
+  /** -e NAME=value. */
+  vars?: Record<string, string>;
+  /** More k6 outputs (influxdb=…). */
+  outputs?: string[];
+}
+
 export type ToPlanPage =
-  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: { id: string; name: string; state: string }[]; tickMs: number }
+  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: RunInfo[]; tickMs: number }
+  | { type: 'runs'; runs: RunInfo[]; current?: string }
   | { type: 'doc'; doc: PlanDoc; report?: ImportReport }
   | { type: 'saved'; path: string; scriptPath: string }
   | { type: 'script'; script: string; warnings: string[]; seq: number }
@@ -63,6 +84,8 @@ export type FromPlanPage =
   | { type: 'run:stop'; id: string }
   | { type: 'run:shutdown'; id: string }
   | { type: 'run:attach'; id?: string }
+  /** Start the same suite or script again with the same choices. */
+  | { type: 'run:again'; id: string }
   | { type: 'run:sample'; runId: string; sampleId: number }
   | { type: 'run:report'; id: string }
   | { type: 'nodes:save'; node: NodeConfig }

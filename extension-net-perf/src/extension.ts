@@ -21,6 +21,8 @@ import type { NetTool, View } from './protocol';
 import { PerfService } from './perfService';
 import { PerfHub } from './hub';
 import { currentPlanHost, PlanPanel, planHost } from './planPanel';
+import { RunPanel } from './runPanel';
+import type { ScriptRunOptions } from './ui/planProtocol';
 import { blankHttp, newSpec, type Protocol } from './core/k6/model';
 import { looksLikeK6 } from './core/k6/importers';
 
@@ -56,7 +58,69 @@ class K6Lens implements vscode.CodeLensProvider {
     const r = new vscode.Range(0, 0, 0, 0);
     return [
       new vscode.CodeLens(r, { title: '$(play) Run with Dmeter', command: 'netPerf.runScript', arguments: [doc.uri] }),
+      new vscode.CodeLens(r, { title: 'Run on load nodes…', command: 'dmeter.runScriptOnNodes', arguments: [doc.uri] }),
       new vscode.CodeLens(r, { title: 'Open in the test builder', command: 'netPerf.openInBuilder', arguments: [doc.uri] }),
+    ];
+  }
+}
+
+/** A test suite: YAML with workflows, k6_tests, jmeter_tests, ui_tests or temporal at the top level. */
+export const SUITE_RE = /^(workflows|k6_tests|jmeter_tests|ui_tests|temporal)\s*:/m;
+
+/** A starting point for a new suite. */
+const SUITE_TEMPLATE = `# A Dmeter test suite. Run it with "Run suite" above, or from the Dmeter sidebar.
+test_info:
+  test_suite_name: "My API journeys"
+
+workflows:
+  checkout:            # smoke, load   (tags: pick with "Run with options…")
+    iterations: 10     # journeys per virtual user
+    steps:
+      - name: login
+        action: api_call
+        method: POST
+        url: "https://test.example.com/login"
+        body: { user: "demo" }
+        threads: 5     # concurrent users for this step
+      - name: browse
+        action: api_call
+        url: "https://test.example.com/products"
+        threads: 5
+        group: parallel      # steps in the same group run together
+      - name: recommendations
+        action: api_call
+        url: "https://test.example.com/recommendations"
+        threads: 5
+        group: parallel
+      # A step on your load nodes (SSH), split by weight:
+      # - name: search
+      #   action: api_call
+      #   url: "https://test.example.com/search?q=shoes"
+      #   threads: 100
+      #   agent:
+      #     us-east: { weight: 60 }
+      #     eu-west: { weight: 40 }
+      # Your own Python: def warm_cache(context) in performance_scripts.py next to this file
+      # - name: warm_cache
+      #   context: { url: "https://test.example.com" }
+
+thresholds:
+  "step{step:login}": ["p(95)<800"]
+  http_req_failed: ["rate<0.01"]
+`;
+
+/** "Run suite" above test suites (QPT YAML). */
+class SuiteLens implements vscode.CodeLensProvider {
+  provideCodeLenses(doc: vscode.TextDocument): vscode.CodeLens[] {
+    const text = doc.getText();
+    if (!SUITE_RE.test(text)) return [];
+    const r = new vscode.Range(0, 0, 0, 0);
+    const wf = (text.match(/^\s{2}[\w.-]+\s*:\s*(#.*)?$/gm) ?? []).length;
+    const steps = (text.match(/^\s*-\s*name\s*:/gm) ?? []).length;
+    return [
+      new vscode.CodeLens(r, { title: '$(play) Run suite', command: 'dmeter.runSuite', arguments: [doc.uri] }),
+      new vscode.CodeLens(r, { title: 'Run with options…', command: 'dmeter.runSuiteWith', arguments: [doc.uri] }),
+      new vscode.CodeLens(r, { title: `${wf} workflow(s) · ${steps} step(s): show runs`, command: 'dmeter.openRuns', arguments: [] }),
     ];
   }
 }
@@ -93,6 +157,46 @@ export function activate(ctx: vscode.ExtensionContext) {
     validateInput: (v) => { try { checkUrl(v); return undefined; } catch (e) { return (e as Error).message; } },
   });
 
+  /** Start a run and show it; errors as messages. */
+  const launch = async (start: () => Promise<unknown>) => {
+    try {
+      const s = await start();
+      if (s) { RunPanel.show(ctx, svc); tree.refresh(); }
+    } catch (e) { void vscode.window.showErrorMessage(`Dmeter: ${(e as Error).message}`); }
+  };
+  const runSuite = async (arg: vscode.Uri | undefined, ask: boolean) => {
+    const uri = arg instanceof vscode.Uri ? arg : vscode.window.activeTextEditor?.document.uri;
+    if (!uri) return void vscode.window.showInformationMessage('Open a test suite (YAML) first.');
+    const doc = await vscode.workspace.openTextDocument(uri);
+    if (doc.isDirty) await doc.save();
+    if (!SUITE_RE.test(doc.getText())) return void vscode.window.showWarningMessage('This YAML has no workflows, k6_tests, jmeter_tests, ui_tests or temporal section.');
+    const h = planHost(ctx, svc);
+    const opts: ScriptRunOptions = {};
+    if (ask) {
+      const tags = [...new Set([...doc.getText().matchAll(/^\s{2}[\w.-]+\s*:\s*#\s*(.+)$/gm)].flatMap((m) => m[1].split(',').map((t) => t.trim().toLowerCase()).filter((t) => /^[\w.-]+$/.test(t))))];
+      if (tags.length) {
+        const t = await vscode.window.showQuickPick(tags.map((x) => ({ label: x })), { title: 'Only workflows with these tags (none picked: all)', canPickMany: true, ignoreFocusOut: true });
+        if (t === undefined) return;
+        if (t.length) opts.tags = t.map((x) => x.label);
+      }
+      const nodes = h.nodes();
+      if (nodes.length) {
+        const ALL = '$(server-process) Steps without an agent also run on the chosen nodes';
+        const p = await vscode.window.showQuickPick([
+          { label: ALL, id: '', picked: false },
+          ...nodes.map((n) => ({ label: n.name, description: `${n.user}@${n.host}${n.labels.length ? ` · ${n.labels.join(', ')}` : ''}`, id: n.id, picked: true })),
+        ], { title: 'Load nodes the suite\'s agents can use (by name or label)', canPickMany: true, ignoreFocusOut: true });
+        if (p === undefined) return;
+        opts.nodeIds = p.filter((x) => x.id).map((x) => x.id);
+        opts.everywhere = p.some((x) => x.label === ALL);
+      }
+      const out = await vscode.window.showInputBox({ title: 'Live metrics to InfluxDB (optional)', prompt: 'e.g. http://localhost:8086/k6 for Grafana dashboards. Empty: none.', ignoreFocusOut: true, validateInput: (v) => (!v.trim() || /^https?:\/\/[\w.:@/-]+$/.test(v.trim()) ? undefined : 'An http(s):// address') });
+      if (out === undefined) return;
+      if (out.trim()) opts.outputs = [`influxdb=${out.trim()}`];
+    }
+    await launch(() => h.startSuite(uri.fsPath, opts));
+  };
+
   ctx.subscriptions.push(
     vscode.commands.registerCommand('dmeter.openPlan', () => PlanPanel.show(ctx, svc)),
     vscode.commands.registerCommand('dmeter.openJmx', (arg?: vscode.Uri) => {
@@ -111,6 +215,35 @@ export function activate(ctx: vscode.ExtensionContext) {
       if (!act.length) return void vscode.window.showInformationMessage('No Dmeter test plan is running.');
       const pick = await vscode.window.showWarningMessage(`Stop ${act.map((s) => `"${s.name}"`).join(', ')}?`, { detail: 'Shutdown lets running iterations finish and runs teardown; Stop ends k6 now.' }, 'Shutdown', 'Stop now');
       if (pick) h!.stopActive(pick === 'Stop now');
+    }),
+    vscode.window.registerWebviewPanelSerializer('dmeter.run', { deserializeWebviewPanel: async (panel) => RunPanel.revive(ctx, svc, panel) }),
+    vscode.commands.registerCommand('dmeter.runSuiteItem', (n?: { suiteUri?: vscode.Uri }) => runSuite(n?.suiteUri, false)),
+    vscode.commands.registerCommand('dmeter.newSuite', async () => {
+      const doc = await vscode.workspace.openTextDocument({ language: 'yaml', content: SUITE_TEMPLATE });
+      await vscode.window.showTextDocument(doc);
+    }),
+    vscode.commands.registerCommand('dmeter.openRuns', () => { RunPanel.show(ctx, svc); }),
+    vscode.commands.registerCommand('dmeter.runSuite', async (arg?: vscode.Uri) => runSuite(arg, false)),
+    vscode.commands.registerCommand('dmeter.runSuiteWith', async (arg?: vscode.Uri) => runSuite(arg, true)),
+    vscode.commands.registerCommand('dmeter.runScriptOnNodes', async (arg?: vscode.Uri) => {
+      const f = await fileOf(arg);
+      if (!f) return;
+      if (!looksLikeK6(f.text)) return void vscode.window.showWarningMessage('This file does not import k6.');
+      const h = planHost(ctx, svc);
+      const nodes = h.nodes();
+      if (!nodes.length) {
+        const a = await vscode.window.showInformationMessage('No load nodes yet. Add machines you can reach over SSH; Dmeter installs k6 on them.', 'Add load nodes');
+        if (a) await vscode.commands.executeCommand('dmeter.nodes');
+        return;
+      }
+      const picked = await vscode.window.showQuickPick(nodes.map((n) => ({ label: n.name, description: `${n.user}@${n.host}${n.labels.length ? ` · ${n.labels.join(', ')}` : ''}`, detail: n.maxVUs ? `max ${n.maxVUs} VUs (its share of the load)` : undefined, picked: true, id: n.id })), { title: 'Run on which load nodes?', canPickMany: true, ignoreFocusOut: true });
+      if (!picked?.length) return;
+      const w = await vscode.window.showInputBox({ title: 'Share of the load (optional)', prompt: 'Node names or labels with their share, e.g. us-east=60, eu-west=40. Empty: by each node\'s max VUs, else equal.', ignoreFocusOut: true,
+        validateInput: (v) => (!v.trim() || /^\s*[\w.-]+\s*[=:]\s*\d+(\.\d+)?%?\s*(,\s*[\w.-]+\s*[=:]\s*\d+(\.\d+)?%?\s*)*$/.test(v) ? undefined : 'Like us-east=60, eu-west=40') });
+      if (w === undefined) return;
+      const weights: Record<string, number> = {};
+      for (const part of w.split(',').map((x) => x.trim()).filter(Boolean)) { const [k, v] = part.split(/[=:]/); weights[k.trim()] = Number(v.replace('%', '')); }
+      await launch(() => h.startScript(f.path, { nodeIds: picked.map((p) => p.id), weights }));
     }),
     vscode.window.registerWebviewPanelSerializer('dmeter.plan', { deserializeWebviewPanel: async (panel) => PlanPanel.revive(ctx, svc, panel) }),
     vscode.commands.registerCommand('dmeter.nodes', () => { PlanPanel.show(ctx, svc); }),
@@ -189,6 +322,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     vscode.commands.registerCommand('netPerf.downloadK6', async () => { await svc.download(); tree.refresh(); }),
     vscode.window.registerTreeDataProvider('netPerf.home', tree),
     vscode.languages.registerCodeLensProvider([{ language: 'javascript' }, { language: 'typescript' }, { pattern: '**/*.k6.js' }], new K6Lens()),
+    vscode.languages.registerCodeLensProvider([{ language: 'yaml' }, { pattern: '**/*.{yml,yaml}' }], new SuiteLens()),
     svc.onChange((what) => { if (what !== 'queue') tree.refresh(); }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('netPerf.statusBar')) updateStatus(ctx);

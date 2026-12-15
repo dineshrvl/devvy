@@ -113,8 +113,10 @@ describe('activation', () => {
     expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
     expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
     const roots = tree.getChildren();
-    expect(roots.map((r: any) => r.label)).toEqual(['Load & API tests', 'k6', 'Network speed', 'Test Plans (.jmx)']);
-    expect(tree.getChildren(roots[3]).map((n: any) => n.command?.command)).toEqual(['dmeter.openPlan', 'dmeter.nodes']);
+    expect(roots.map((r: any) => r.label)).toEqual(['Load & API tests', 'Suites & workflows', 'k6', 'Network speed', 'Test Plans (.jmx)']);
+    expect(tree.getChildren(roots[4]).map((n: any) => n.command?.command)).toEqual(['dmeter.openPlan', 'dmeter.nodes']);
+    expect(tree.getChildren(roots[1]).map((n: any) => n.command?.command).filter(Boolean)).toEqual(expect.arrayContaining(['dmeter.openRuns', 'dmeter.newSuite', 'dmeter.nodes']));
+    roots.splice(1, 1);
     roots.pop();
     const load = tree.getChildren(roots[0]);
     expect(load.map((n: any) => n.command?.command).filter(Boolean)).toContain('netPerf.openHub');
@@ -124,7 +126,10 @@ describe('activation', () => {
     const k6 = tree.getChildren(roots[1]);
     expect(k6.length).toBeGreaterThan(0);
     const lens = lenses[0];
-    expect(lens.provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" })).toHaveLength(2);
+    expect(lens.provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" }).map((l: any) => l.command.command)).toEqual(['netPerf.runScript', 'dmeter.runScriptOnNodes', 'netPerf.openInBuilder']);
+    const suiteLens = lenses[1] as any;
+    expect(suiteLens.provideCodeLenses({ getText: () => 'workflows:\n  checkout:\n    steps:\n      - name: login\n' }).map((l: any) => l.command.command)).toEqual(['dmeter.runSuite', 'dmeter.runSuiteWith', 'dmeter.openRuns']);
+    expect(suiteLens.provideCodeLenses({ getText: () => 'name: ci\non: push\n' })).toHaveLength(0);
     expect(lens.provideCodeLenses({ getText: () => "import x from 'react';" })).toHaveLength(0);
   });
 
