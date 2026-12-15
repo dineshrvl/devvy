@@ -120,15 +120,16 @@ jobs:
           exe=dist/devvy-engine/devvy-engine; [ "${{ matrix.family }}" = windows ] && exe=$exe.exe
           python scripts/engine_smoke.py "$exe"
 
-      # macOS: the engine keeps its one vault key through Apple's /usr/bin/security, so updates stop asking
-      # for the keychain password. Check that against the real tool (a throwaway item, removed at the end).
-      - name: Check the vault key in the real macOS keychain
+      # macOS: by default the engine keeps its vault key in a file and never calls the keychain; with
+      # DEVVY_SECRETS_BACKEND=keychain it goes through Apple's /usr/bin/security. Check both on a real Mac
+      # (a throwaway data folder and a throwaway keychain item, removed at the end).
+      - name: Check the vault key (key file, and the opt-in macOS keychain)
         if: matrix.family == 'macos'
         working-directory: backend
         timeout-minutes: 3
         continue-on-error: true
         run: |
-          python -m pip install -q fastapi cryptography keyring
+          python -m pip install -q fastapi httpx cryptography keyring
           python scripts/mac_keychain_smoke.py
 
       # Linux: built on Debian bullseye so it runs on older Linux too (glibc 2.31).

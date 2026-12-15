@@ -298,3 +298,9 @@ def test_app_document_link_over_http(client):
     gone = client.delete(f"/api/connect/accounts/{account}").json()
     assert gone["links"] == [lid]
     assert client.post(f"/api/connect/links/{lid}/sync", files={"content": ("notes.md", b"# three")}).json()["state"] == "reconnect"
+
+
+def test_unlock_and_start_fresh_change_nothing_where_the_keychain_is_used(client):
+    """Linux and Windows: old secrets move in by themselves, so there is nothing to unlock."""
+    assert client.post("/api/connect/legacy/unlock").json()["keychain"] == "unknown"
+    assert client.post("/api/connect/legacy/fresh").json()["keychain"] == "unknown"

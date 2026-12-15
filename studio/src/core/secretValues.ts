@@ -28,6 +28,8 @@ export interface SecretStatus {
   error?: string;
   /** The error is the system keychain refusing or not answering (yet): offer "Try again". */
   keychain?: boolean;
+  /** macOS: values an older version kept in the keychain wait for Unlock or Start fresh. */
+  legacy?: { state: string; message: string };
 }
 
 const values = new Map<string, string>();

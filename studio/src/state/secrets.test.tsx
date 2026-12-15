@@ -30,6 +30,10 @@ let compacts: number;
 let engineKind: 'keychain' | 'memory';
 let engineDown: boolean;
 let gate: Promise<void> | null;
+let oldInKeychain: Map<string, string> | null;   // macOS: what an older version left in the keychain
+let legacyCalls: string[];
+const LEGACY = 'Secrets saved by an older version are in the macOS keychain. Unlock them once (macOS asks for your Mac password), or start fresh.';
+const legacyStatus = () => (oldInKeychain ? { legacy: true, keychain: 'locked-legacy', message: LEGACY } : { legacy: false, keychain: 'not-used', message: '' });
 
 const json = (v: unknown) => new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } });
 const serve = () => vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -46,10 +50,16 @@ const serve = () => vi.stubGlobal('fetch', vi.fn(async (url: string, init?: Requ
     }
     return json({ saved: 1 });
   }
+  if (u.endsWith('/api/studio/secrets/legacy/unlock') || u.endsWith('/api/studio/secrets/legacy/fresh')) {
+    legacyCalls.push(u.split('/').pop()!);
+    if (u.endsWith('unlock')) for (const [k, v] of oldInKeychain ?? []) if (!keychain.has(k)) keychain.set(k, v);
+    oldInKeychain = null;
+    return json({ kind: 'encrypted-file', persistent: true, ...legacyStatus() });
+  }
   if (u.endsWith('/api/studio/secrets')) {
     if (gate) await gate;
     const persistent = engineKind !== 'memory';
-    if (method === 'GET') return json({ kind: engineKind, persistent, values: Object.fromEntries(keychain) });
+    if (method === 'GET') return json({ kind: engineKind, persistent, values: Object.fromEntries(keychain), ...(oldInKeychain ? legacyStatus() : {}) });
     const b = JSON.parse(String(init!.body));
     for (const id of b.delete ?? []) keychain.delete(id);
     for (const [id, v] of Object.entries(b.put ?? {})) keychain.set(id, v as string);
@@ -90,6 +100,7 @@ async function boot(opts: SecretsOptions = {}, { persist = true } = {}) {
 beforeEach(() => {
   localStorage.clear();
   db = new Map(); keychain = new Map(); payloads = []; compacts = 0; engineKind = 'keychain'; engineDown = false; gate = null;
+  oldInKeychain = null; legacyCalls = [];
   resetPersistenceForTests(); resetSecretsForTests(); resetSecretValuesForTests();
   useStore.setState({ envs: env([]), activeEnvId: 'default' });
 });
@@ -248,6 +259,52 @@ describe('in VS Code with no engine running', () => {
     expect(useStore.getState().envs[0].vars[0].stored).toBe('keychain');
     expect(getSecretStatus().where).toBe('keychain');
     expect(resolve('{{token}}').text).toBe(SECRET);
+  });
+});
+
+describe('macOS: secrets an older version left in the keychain', () => {
+  const render = () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const root = createRoot(host);
+    act(() => root.render(<Tooltip.Provider><VariablesPane /></Tooltip.Provider>));
+    return { host, done: () => { act(() => root.unmount()); host.remove(); } };
+  };
+
+  it('the app keeps working, says so, and reads them only when Unlock is pressed', async () => {
+    engineKind = 'encrypted-file' as typeof engineKind;
+    seed([{ key: 'token', value: '', secret: true, sid: 'v.old', stored: 'keychain' }]);
+    oldInKeychain = new Map([['v.old', SECRET]]);
+    await boot();
+    expect(getSecretStatus()).toMatchObject({ phase: 'ready', legacy: { state: 'locked-legacy', message: LEGACY } });
+    expect(resolve('{{token}}').text).not.toBe(SECRET);
+    expect(legacyCalls).toEqual([]);                                   // nothing is asked on its own
+    const ui = render();
+    const note = ui.host.querySelector('[data-testid="secrets-legacy"]')!;
+    expect(note.textContent).toContain('Unlock them once');
+    expect(note.textContent).not.toMatch(/Always Allow/);
+    await act(async () => { (ui.host.querySelector('[data-testid="secrets-legacy-unlock"]') as HTMLButtonElement).click(); await settle(50); });
+    expect(legacyCalls).toEqual(['unlock']);
+    expect(getSecretStatus().legacy).toBeUndefined();
+    expect(resolve('{{token}}').text).toBe(SECRET);
+    expect(ui.host.querySelector('[data-testid="secrets-legacy"]')).toBeNull();
+    ui.done();
+  });
+
+  it('Start fresh asks for a confirmation and leaves them', async () => {
+    engineKind = 'encrypted-file' as typeof engineKind;
+    seed([{ key: 'token', value: '', secret: true, sid: 'v.old', stored: 'keychain' }]);
+    oldInKeychain = new Map([['v.old', SECRET]]);
+    await boot();
+    const ui = render();
+    act(() => { (ui.host.querySelector('[data-testid="secrets-legacy-fresh"]') as HTMLButtonElement).click(); });
+    expect(legacyCalls).toEqual([]);
+    expect(ui.host.textContent).toContain('renamed .old');
+    await act(async () => { (ui.host.querySelector('[data-testid="secrets-legacy-fresh-confirm"]') as HTMLButtonElement).click(); await settle(50); });
+    expect(legacyCalls).toEqual(['fresh']);
+    expect(getSecretStatus().legacy).toBeUndefined();
+    expect(resolve('{{token}}').text).not.toBe(SECRET);
+    ui.done();
   });
 });
 
