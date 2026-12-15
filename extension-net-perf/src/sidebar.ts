@@ -5,7 +5,7 @@ import type { PerfService } from './perfService';
 
 const HISTORY = 'netPerf.history';
 
-export type Node = { kind: 'action' | 'group' | 'result' | 'test' | 'run'; id?: string; label: string; description?: string; icon: string; command?: vscode.Command; tooltip?: string; children?: () => Node[]; context?: string; collectionId?: string; testId?: string };
+export type Node = { kind: 'action' | 'group' | 'result' | 'test' | 'run'; id?: string; label: string; description?: string; icon: string; command?: vscode.Command; tooltip?: string; children?: () => Node[]; context?: string; collectionId?: string; testId?: string; suiteUri?: vscode.Uri };
 
 const act = (label: string, icon: string, command: string, args: unknown[] = [], description?: string): Node => ({ kind: 'action', label, icon, description, command: { command, title: label, arguments: args } });
 
@@ -14,6 +14,46 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
   readonly onDidChangeTreeData = this.changed.event;
   constructor(private ctx: vscode.ExtensionContext, private svc?: PerfService) {}
   refresh() { this.changed.fire(undefined); }
+  /** Suite files in the workspace (found when the group is first shown; refreshed on save). */
+  private suites: { uri: vscode.Uri; rel: string }[] | null = null;
+  private scanning = false;
+  rescanSuites() { this.suites = null; this.refresh(); }
+  private watching?: vscode.Disposable;
+  private async scanSuites() {
+    if (this.scanning) return;
+    this.scanning = true;
+    try {
+      // From the first look at the group on: a saved suite file updates the list (nothing before that).
+      if (!this.watching && typeof vscode.workspace.onDidSaveTextDocument === 'function') {
+        this.watching = vscode.workspace.onDidSaveTextDocument((d) => { if (/\.ya?ml$/i.test(d.fileName)) this.rescanSuites(); });
+        this.ctx.subscriptions.push(this.watching);
+      }
+      if (typeof vscode.workspace.findFiles !== 'function') { this.suites = []; return; }
+      const files = await vscode.workspace.findFiles('**/*.{yml,yaml}', '**/{node_modules,.git,dist,out,build,.venv,venv}/**', 400);
+      const out: { uri: vscode.Uri; rel: string }[] = [];
+      for (const uri of files) {
+        try {
+          const st = await vscode.workspace.fs.stat(uri);
+          if (st.size > 512 * 1024) continue;
+          const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+          if (/^(workflows|k6_tests|jmeter_tests|ui_tests|temporal)\s*:/m.test(text) || (/\.(suite|dmeter)\.ya?ml$|(^|[\\/])dmeter\.ya?ml$/i.test(uri.fsPath) && /^steps\s*:/m.test(text))) out.push({ uri, rel: vscode.workspace.asRelativePath(uri) });
+        } catch { /* unreadable */ }
+      }
+      this.suites = out.sort((a, b) => a.rel.localeCompare(b.rel));
+    } catch { this.suites = []; } finally { this.scanning = false; this.refresh(); }
+  }
+  private suiteNodes(): Node[] {
+    if (this.suites === null) void this.scanSuites();
+    const list = this.suites ?? [];
+    return [
+      act('Show runs', 'graph-line', 'dmeter.openRuns', [], 'live and past runs'),
+      act('New suite…', 'new-file', 'dmeter.newSuite', [], 'workflows, steps, agents'),
+      ...(vscode.workspace.getConfiguration?.('dmeter.ai')?.get<boolean>('enabled') ? [act('Write a suite with AI…', 'sparkle', 'dmeter.aiWriteSuite', [], 'describe it')] : []),
+      ...list.map((x) => ({ kind: 'test' as const, id: `suite:${x.rel}`, label: x.rel.split('/').pop()!, description: x.rel.includes('/') ? x.rel.slice(0, x.rel.lastIndexOf('/')) : undefined, icon: 'checklist', tooltip: `${x.rel}: click to open, ▶ to run`, context: 'dmeter.suite', suiteUri: x.uri, command: { command: 'vscode.open', title: 'Open', arguments: [x.uri] } })),
+      ...(this.suites === null ? [{ kind: 'action' as const, label: 'Looking for suites…', icon: 'loading~spin' }] : list.length ? [] : [{ kind: 'action' as const, label: 'No suite files in this workspace', icon: 'info', description: 'YAML with workflows: or k6_tests:' }]),
+      act('Load nodes (SSH)…', 'server-environment', 'dmeter.nodes', [], 'agents for distributed runs'),
+    ];
+  }
 
   getTreeItem(n: Node): vscode.TreeItem {
     const item = new vscode.TreeItem(n.label, n.kind === 'group' ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
@@ -30,17 +70,37 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
 
   getChildren(n?: Node): Node[] {
     if (!n) {
+      if (vscode.workspace.getConfiguration?.('dmeter')?.get<string>('mode') !== 'advanced') return this.simpleRoot();
       return [
-        { kind: 'group', id: 'plans', label: 'Test Plans', icon: 'list-tree', children: () => [
+        { kind: 'group', id: 'load', label: 'Load & API tests', icon: 'rocket', children: () => this.loadNodes() },
+        { kind: 'group', id: 'suites', label: 'Suites & workflows', icon: 'checklist', children: () => this.suiteNodes() },
+        { kind: 'group', id: 'k6', label: 'k6', icon: 'tools', children: () => this.k6Nodes() },
+        { kind: 'group', id: 'net', label: 'Network speed', icon: 'dashboard', children: () => this.netNodes() },
+        { kind: 'group', id: 'plans', label: 'Test Plans (.jmx)', icon: 'list-tree', children: () => [
           act('Open the Test Plan editor', 'list-tree', 'dmeter.openPlan', [], 'tree, run, reports'),
           act('Load nodes (SSH)…', 'server-environment', 'dmeter.nodes', [], 'distributed runs'),
         ] },
-        { kind: 'group', id: 'load', label: 'Load & API tests', icon: 'rocket', children: () => this.loadNodes() },
-        { kind: 'group', id: 'net', label: 'Network speed', icon: 'dashboard', children: () => this.netNodes() },
-        { kind: 'group', id: 'k6', label: 'k6', icon: 'tools', children: () => this.k6Nodes() },
       ];
     }
     return n.children?.() ?? [];
+  }
+
+  /** Simple mode: run what is open, a quick test, a URL, a curl; recent runs. Everything else is in Advanced. */
+  private simpleRoot(): Node[] {
+    const out: Node[] = [
+      act('Run this file', 'play', 'dmeter.runFile', [], 'k6 script, .jmx or suite'),
+      act('Quick test…', 'zap', 'dmeter.quickTest', [], 'a URL, 5 users, 30 s'),
+      act('Paste a curl…', 'clippy', 'dmeter.fromCurl', [], 'from DevTools or Postman'),
+      act('Show runs', 'graph-line', 'dmeter.openRuns', [], 'results'),
+      act('Internet speed test', 'dashboard', 'netPerf.runSpeed'),
+    ];
+    const runs = this.svc?.runs.index() ?? [];
+    if (runs.length) out.push({ kind: 'group', id: 'runs', label: 'Recent runs', icon: 'history', description: `${runs.length}`, children: () => runs.slice(0, 10).map((r) => ({
+      kind: 'run' as const, id: `srun:${r.id}`, label: r.name, icon: r.status === 'passed' ? 'pass' : r.status === 'failed' || r.status === 'error' ? 'error' : 'circle-slash',
+      description: `${isFinite(r.p95) ? `p95 ${Math.round(r.p95)} ms · ` : ''}${new Date(r.at).toLocaleString()}`, command: { command: 'netPerf.openHub', title: 'Open', arguments: [{ run: r.id }] },
+    })) });
+    out.push(act('More: suites, load nodes, Test Plans…', 'settings-gear', 'dmeter.modeAdvanced', [], 'Advanced mode'));
+    return out;
   }
 
   private loadNodes(): Node[] {

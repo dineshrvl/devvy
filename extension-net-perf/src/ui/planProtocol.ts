@@ -10,6 +10,8 @@ import type { PinnedKey } from '../core/distributed/knownHosts';
 import type { ImportReport } from '../core/plan/jmx';
 import type { PlanNode } from '../core/plan/model';
 import type { RecordedSample, SessionTick } from '../core/run/session';
+import type { Comparison, HistoryItem } from '../core/run/compare';
+import type { Insight } from '../core/run/insights';
 
 export interface PlanDoc {
   plan: PlanNode;
@@ -37,8 +39,30 @@ export interface RunTarget {
   allowParallel?: boolean;
 }
 
+/** A run the host knows, for run pickers: what it ran and whether it can be started again. */
+export interface RunInfo { id: string; name: string; state: string; kind?: 'plan' | 'script' | 'suite'; file?: string; again?: boolean }
+
+/** How to run a suite or a k6 script from the editor. */
+export interface ScriptRunOptions {
+  /** Load nodes by id; none: this machine. */
+  nodeIds?: string[];
+  /** Node name or label → share of the load (scripts); default: max VUs. */
+  weights?: Record<string, number>;
+  /** Suites: only workflows with / without these tags. */
+  tags?: string[];
+  excludeTags?: string[];
+  /** Suites: steps without an agent run on the chosen nodes instead of here. */
+  everywhere?: boolean;
+  /** -e NAME=value. */
+  vars?: Record<string, string>;
+  /** More k6 outputs (influxdb=…). */
+  outputs?: string[];
+}
+
 export type ToPlanPage =
-  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: { id: string; name: string; state: string }[]; tickMs: number }
+  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: RunInfo[]; tickMs: number; ai?: boolean }
+  | { type: 'explanation'; id: string; text?: string; error?: string; by?: string }
+  | { type: 'runs'; runs: RunInfo[]; current?: string }
   | { type: 'doc'; doc: PlanDoc; report?: ImportReport }
   | { type: 'saved'; path: string; scriptPath: string }
   | { type: 'script'; script: string; warnings: string[]; seq: number }
@@ -47,7 +71,9 @@ export type ToPlanPage =
   | { type: 'nodes'; nodes: NodeView[] }
   | { type: 'nodeBusy'; id: string; busy: boolean; text?: string }
   | { type: 'secretState'; names: Record<string, boolean> }
-  | { type: 'toast'; message: string; kind: 'info' | 'error' };
+  | { type: 'toast'; message: string; kind: 'info' | 'error' }
+  /** A finished run's analysis: insights, the comparison with a baseline, and runs it can be compared with. */
+  | { type: 'analysis'; id: string; insights: Insight[]; comparison: Comparison | null; history: Pick<HistoryItem, 'id' | 'name' | 'state' | 'startedAt' | 'count' | 'p95'>[] };
 
 export type FromPlanPage =
   | { type: 'ready' }
@@ -63,6 +89,12 @@ export type FromPlanPage =
   | { type: 'run:stop'; id: string }
   | { type: 'run:shutdown'; id: string }
   | { type: 'run:attach'; id?: string }
+  /** Start the same suite or script again with the same choices. */
+  | { type: 'run:again'; id: string }
+  /** Insights and the comparison of a finished run with `baseId` (default: the previous run of the same test; '' for none). */
+  | { type: 'run:analyse'; id: string; baseId?: string }
+  /** An AI explanation of a finished run (when AI is turned on). */
+  | { type: 'run:explain'; id: string; baseId?: string }
   | { type: 'run:sample'; runId: string; sampleId: number }
   | { type: 'run:report'; id: string }
   | { type: 'nodes:save'; node: NodeConfig }

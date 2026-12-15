@@ -1,0 +1,6 @@
+syntax = "proto3";
+package temporal.api.history.v1;
+import "google/protobuf/timestamp.proto";
+import "enums.proto";
+message HistoryEvent { int64 event_id = 1; .google.protobuf.Timestamp event_time = 2; .temporal.api.enums.v1.EventType event_type = 3; }
+message History { repeated HistoryEvent events = 1; }

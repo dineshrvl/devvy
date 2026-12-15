@@ -15,11 +15,15 @@ export interface LabelRow {
 }
 export interface NodeRow { source: string; vus: number; count: number; errors: number; rps: number; avg: number; p95: number; lastSeen: number; status?: string; message?: string }
 export interface ErrorRow { label: string; code: string; count: number }
-export interface SeriesSet { t: number[]; vus: number[]; rps: number[]; errPct: number[]; avg: number[]; p95: number[]; labels: Record<string, { avg: (number | null)[]; rps: number[] }> }
+export interface SeriesSet { t: number[]; vus: number[]; rps: number[]; errPct: number[]; avg: number[]; p95: number[]; labels: Record<string, { avg: (number | null)[]; rps: number[] }>;
+  /** Step, journey and group timings over time (average per bucket), for the busiest ones. */
+  steps?: Record<string, { avg: (number | null)[] }> }
 
 export interface PlanTick {
   elapsed: number; vus: number; vusMax: number; count: number; errors: number; errPct: number; rps: number; avg: number; p95: number;
   rows: LabelRow[]; total: LabelRow; nodes: NodeRow[]; errorRows: ErrorRow[]; series: SeriesSet;
+  /** Plain k6 scripts: check results. */
+  checks?: { passes: number; fails: number };
 }
 
 interface Acc { kind: string; h: Hist; err: number; sumSq: number; recv: number; sent: number; first: number; last: number }
@@ -47,6 +51,12 @@ interface Sec { n: number; err: number; sum: number; h: MiniHist; vus: Map<strin
 interface Src { vus: number; vusMax: number; h: Hist; err: number; first: number; last: number; status?: string; message?: string }
 
 const SAMPLE = 'dmeter_sample';
+/** Request metrics of plain k6 scripts: they count in the totals, like a plan's samplers. */
+const K6_REQUESTS: Record<string, string> = { http_req_duration: 'http', grpc_req_duration: 'grpc', ws_session_duration: 'ws' };
+/** k6's own metrics that are not timings of a step (left out of the step rows). */
+const K6_BUILTIN = /^(http_req_\w+|grpc_req_duration|ws_\w+|iteration_duration|group_duration|data_(received|sent)|vus(_max)?|iterations|checks|dropped_iterations|browser_\w+)$/;
+/** Rows that are not requests (transactions, steps, groups, web vitals): shown, not added to the totals. */
+const NOT_IN_TOTAL = new Set(['tx', 'step', 'group', 'vital']);
 /** Bounds: labels beyond this share one row; per-label time series for the first labels only; time buckets. */
 export const MAX_LABELS = 1000, MAX_SERIES_LABELS = 50, MAX_BUCKETS = 3600, MAX_ERROR_ROWS = 500;
 const OTHER = '(other labels)';
@@ -65,7 +75,15 @@ export class PlanStats {
   private errs = new Map<string, ErrorRow>();
   private partial = new Map<string, string>();
   private vusMax = 0;
+  private trends = new Set<string>();
+  /** Check results of plain k6 scripts. */
+  checks = { passes: 0, fails: 0 };
   lines = 0; bad = 0;
+  /**
+   * 'plan': the metrics a generated Test Plan script emits (dmeter_sample). 'k6': any k6 script: requests
+   * (http, grpc, ws), groups, custom Trend metrics (step timings) and browser web vitals.
+   */
+  constructor(public mode: 'plan' | 'k6' = 'plan') {}
 
   /** A node's clock is ahead of ours by `ms`: its timestamps are moved back by that much. */
   setClockOffset(source: string, ms: number) { this.offsets.set(source, ms); }
@@ -119,15 +137,35 @@ export class PlanStats {
     if (!s || s[0] !== '{') return;
     let o: { type?: string; metric?: string; data?: { time?: string; value?: number; tags?: Record<string, string> } };
     try { o = JSON.parse(s); } catch { this.bad++; return; }
+    if (o.type === 'Metric') { const d = o.data as { type?: string } | undefined; if (d?.type === 'trend' && o.metric) this.trends.add(o.metric); return; }
     if (o.type !== 'Point' || !o.data) return;
     this.lines++;
     const m = o.metric ?? '';
-    if (m !== SAMPLE && m !== 'vus' && m !== 'dmeter_bytes_received' && m !== 'dmeter_bytes_sent') return;
     const t = Date.parse(o.data.time ?? '') - (this.offsets.get(source) ?? 0);
     if (!Number.isFinite(t)) return;
+    const v = Number(o.data.value) || 0, tags: Record<string, string> = { ...(o.data.tags ?? {}) };
+    let label: string;
+    if (this.mode === 'k6') {
+      if (m === 'checks') { if (v) this.checks.passes++; else this.checks.fails++; return; }
+      if (m === 'data_received' || m === 'data_sent') { if (m === 'data_received') this.total.recv += v; else this.total.sent += v; return; }
+      if (m === 'vus') { /* below */ }
+      else if (m === SAMPLE) { /* a Test Plan's sample (assertions included): counted as it is */ }
+      else if (m.startsWith('dmeter_bytes_')) return;
+      else if (K6_REQUESTS[m] && (tags.dmeter === 'plan' || tags.dmeter === 'poll' || (m === 'grpc_req_duration' && !tags.url && !tags.method && !tags.name))) return; // a plan's dmeter_sample counts instead; long polls are not requests, nor k6's reflection call when a user connects (it has no method, url or name)
+      else if (K6_REQUESTS[m]) {
+        tags.proto = K6_REQUESTS[m];
+        tags.ok = m === 'grpc_req_duration' ? String(tags.status === '0' || tags.status === 'OK') : String(tags.expected_response !== 'false' && !(Number(tags.status) >= 400) && tags.status !== '0');
+        if (m === 'ws_session_duration') tags.ok = String(!(Number(tags.status) >= 400) && tags.status !== '0');
+        if (tags.ok === 'false') tags.code = Number(tags.status) >= 100 ? `HTTP ${tags.status}` : tags.error ? String(tags.error).slice(0, 60) : tags.error_code || 'error';
+        tags.name ??= tags.url ?? '(unnamed)';
+      } else if (m === 'dmeter_call') { tags.proto ||= 'call'; tags.ok = tags.ok === 'false' ? 'false' : 'true'; if (tags.ok === 'false') tags.code ||= 'error'; tags.name ??= '(unnamed)'; }
+      else if (m === 'group_duration') { tags.proto = 'group'; tags.name = `group ${tags.group ?? ''}`.trim(); tags.ok = 'true'; }
+      else if (m.startsWith('browser_web_vital_')) { tags.proto = 'vital'; tags.name = `${m.slice(18).toUpperCase()} ${tags.url ?? ''}`.trim(); tags.ok = String(tags.rating !== 'poor'); if (tags.ok === 'false') tags.code = 'poor'; }
+      else if (this.trends.has(m) && !K6_BUILTIN.test(m)) { tags.proto = 'step'; tags.name = tags.name || tags.step ? `${m}: ${tags.name ?? tags.step}` : m; tags.ok = tags.ok === 'false' ? 'false' : 'true'; if (tags.ok === 'false') tags.code ||= 'step failed'; }
+      else return;
+    } else if (m !== SAMPLE && m !== 'vus' && m !== 'dmeter_bytes_received' && m !== 'dmeter_bytes_sent') return;
     if (!Number.isFinite(this.t0)) this.t0 = t;
     if (t > this.tEnd) this.tEnd = t;
-    const v = Number(o.data.value) || 0, tags = o.data.tags ?? {};
     const src = this.src(source);
     if (m === 'vus') {
       src.vus = v; if (v > src.vusMax) src.vusMax = v;
@@ -138,10 +176,10 @@ export class PlanStats {
       if (sum > this.vusMax) this.vusMax = sum;
       return;
     }
-    let label = tags.name ?? '(unnamed)';
+    label = tags.name ?? '(unnamed)';
     if (!this.labels.has(label) && this.labels.size >= MAX_LABELS) label = OTHER;
     let a = this.labels.get(label);
-    if (m !== SAMPLE) {
+    if (this.mode === 'plan' && m !== SAMPLE) {
       if (!a) this.labels.set(label, (a = newAcc('')));
       if (m === 'dmeter_bytes_received') { a.recv += v; this.total.recv += v; } else { a.sent += v; this.total.sent += v; }
       return;
@@ -149,12 +187,18 @@ export class PlanStats {
     if (!a) this.labels.set(label, (a = newAcc(tags.proto ?? '')));
     if (!a.kind) a.kind = tags.proto ?? '';
     const failed = tags.ok === 'false';
-    for (const x of tags.proto === 'tx' ? [a] : [a, this.total]) {
+    const inTotal = !NOT_IN_TOTAL.has(tags.proto ?? '');
+    for (const x of inTotal ? [a, this.total] : [a]) {
       x.h.add(v); x.sumSq += v * v; if (failed) x.err++;
       if (t < x.first) x.first = t;
       if (t > x.last) x.last = t;
     }
-    if (tags.proto !== 'tx') {
+    if (!inTotal && (tags.proto === 'step' || tags.proto === 'group' || tags.proto === 'tx')) {
+      const b = this.sec(t);
+      const bl = b.byLabel.get(label) ?? (b.byLabel.size < MAX_SERIES_LABELS ? { n: 0, sum: 0 } : undefined);
+      if (bl) { bl.n++; bl.sum += v; b.byLabel.set(label, bl); }
+    }
+    if (inTotal) {
       src.h.add(v); if (failed) src.err++;
       if (t < src.first) src.first = t;
       if (t > src.last) src.last = t;
@@ -163,7 +207,7 @@ export class PlanStats {
       const bl = b.byLabel.get(label) ?? (b.byLabel.size < MAX_SERIES_LABELS ? { n: 0, sum: 0 } : undefined);
       if (bl) { bl.n++; bl.sum += v; b.byLabel.set(label, bl); }
     }
-    if (failed) {
+    if (failed && (this.mode === 'plan' || inTotal || tags.proto === 'vital')) {
       const code = tags.code ?? 'error';
       const k = `${label}\u0000${code}`;
       const e = this.errs.get(k) ?? (this.errs.size < MAX_ERROR_ROWS ? { label, code, count: 0 } : this.errs.get(`${OTHER}\u0000other`) ?? { label: OTHER, code: 'other', count: 0 });
@@ -191,8 +235,10 @@ export class PlanStats {
     if (!this.secs.size) return out;
     const last = Math.max(...this.secs.keys());
     const step = Math.max(1, Math.ceil((last + 1) / max)), w = this.width;
-    const top = [...this.labels].filter(([, a]) => a.kind !== 'tx' && a.h.n).sort((x, y) => y[1].h.n - x[1].h.n).slice(0, topLabels).map(([l]) => l);
+    const top = [...this.labels].filter(([, a]) => !NOT_IN_TOTAL.has(a.kind) && a.h.n).sort((x, y) => y[1].h.n - x[1].h.n).slice(0, topLabels).map(([l]) => l);
     for (const l of top) out.labels[l] = { avg: [], rps: [] };
+    const stepTop = [...this.labels].filter(([l, a]) => (a.kind === 'step' || a.kind === 'group' || a.kind === 'tx') && a.h.n && !l.startsWith('result: ')).sort((x, y) => y[1].h.n - x[1].h.n).slice(0, topLabels).map(([l]) => l);
+    if (stepTop.length) out.steps = Object.fromEntries(stepTop.map((l) => [l, { avg: [] as (number | null)[] }]));
     const lastVus = new Map<string, number>();
     for (let s = 0; s <= last; s += step) {
       const h = new MiniHist();
@@ -208,6 +254,7 @@ export class PlanStats {
       for (const v of lastVus.values()) vus += v;
       out.t.push(s * w); out.vus.push(vus); out.rps.push(n / step / w); out.errPct.push(n ? (100 * err) / n : 0);
       out.avg.push(h.n ? h.avg : NaN); out.p95.push(h.n ? h.pct(95) : NaN);
+      for (const l of stepTop) { const p = per.get(l); out.steps![l].avg.push(p?.n ? p.sum / p.n : null); }
       for (const l of top) { const p = per.get(l); out.labels[l].avg.push(p?.n ? p.sum / p.n : null); out.labels[l].rps.push((p?.n ?? 0) / step / w); }
     }
     return out;
@@ -227,6 +274,7 @@ export class PlanStats {
     return {
       elapsed: this.elapsed(), vus, vusMax: this.vusMax, count: total.count, errors: total.errors, errPct: total.errPct, rps: total.rps, avg: total.avg, p95: total.p95,
       rows: this.rows(), total, nodes: this.nodes(), errorRows: [...this.errs.values()].sort((a, b) => b.count - a.count).slice(0, 100), series: this.series(),
+      ...(this.mode === 'k6' ? { checks: { ...this.checks } } : {}),
     };
   }
 }

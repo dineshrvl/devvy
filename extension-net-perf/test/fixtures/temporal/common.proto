@@ -1,0 +1,9 @@
+// A subset of Temporal's API (temporal.api.*) for a stand-in server in tests: same packages, message
+// names and field numbers as the real protos for the fields Dmeter uses. Payload.metadata (a map) is
+// left out: grpc-js reflection describes maps in a way k6 refuses.
+syntax = "proto3";
+package temporal.api.common.v1;
+message WorkflowType { string name = 1; }
+message WorkflowExecution { string workflow_id = 1; string run_id = 2; }
+message Payload { bytes data = 2; }
+message Payloads { repeated Payload payloads = 1; }

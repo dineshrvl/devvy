@@ -37,6 +37,8 @@ export interface PlanRunRequest {
   locksDir?: string;
   /** Folder removed when the run ends (the generated script and data copies). */
   tempDir?: string;
+  /** Name of this run's results in the statistics (default "local"); runs sharing one statistics differ by it. */
+  source?: string;
   /** Host heap growth that makes the session drop its View Results Tree (bytes); default 512 MiB. */
   heapLimitBytes?: number;
 }
@@ -122,7 +124,7 @@ export function runPlanLocally(session: RunSession, req: PlanRunRequest): Promis
   });
   const decoder = new TextDecoder();
   child.stdout?.on('data', (d: Buffer) => {
-    session.stats.push(decoder.decode(d, { stream: true }));
+    session.stats.push(decoder.decode(d, { stream: true }), req.source ?? 'local');
     if (!sink.write(d)) { child.stdout?.pause(); sink.onDrain(() => child.stdout?.resume()); }
   });
   let stopped = false, aborted = false;
@@ -136,7 +138,7 @@ export function runPlanLocally(session: RunSession, req: PlanRunRequest): Promis
       watchdog.stop();
       stopper.sweep();
       if (errBuf) session.logLine(errBuf);
-      session.stats.end();
+      session.stats.end(req.source ?? 'local');
       await sink.close();
       try { session.thresholds = parseSummaryExport(fs.readFileSync(summary, 'utf8')).thresholds; } catch { /* stopped before the summary */ }
       if (fs.existsSync(raw)) {

@@ -10,6 +10,7 @@ const posted: unknown[] = [];
 const htmls: string[] = [];
 const state = new Map<string, unknown>();
 const trees = new Map<string, any>();
+const mode = { value: undefined as string | undefined };
 const lenses: any[] = [];
 
 vi.mock('vscode', () => {
@@ -33,7 +34,7 @@ vi.mock('vscode', () => {
     commands: { registerCommand: (id: string, fn: (...a: unknown[]) => unknown) => { registered.set(id, fn); return { dispose() {} }; }, executeCommand: vi.fn() },
     window: { createStatusBarItem: () => status, createOutputChannel: () => ({ appendLine: vi.fn(), dispose() {} }), registerWebviewPanelSerializer: () => ({ dispose() {} }), createWebviewPanel: mkPanel, showInformationMessage: vi.fn(async () => undefined), showWarningMessage: vi.fn(async () => undefined), activeTextEditor: undefined, registerTreeDataProvider: (id: string, p: unknown) => { trees.set(id, p); return { dispose() {} }; }, setStatusBarMessage: vi.fn() },
     languages: { registerCodeLensProvider: (_s: unknown, p: unknown) => { lenses.push(p); return { dispose() {} }; } },
-    workspace: { getConfiguration: () => ({ get: () => undefined, update: async () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }), workspaceFolders: undefined },
+    workspace: { getConfiguration: () => ({ get: (k: string) => (k === 'mode' ? mode.value : undefined), update: async () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }), workspaceFolders: undefined },
     Uri, EventEmitter,
     StatusBarAlignment: { Left: 1, Right: 2 }, TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 }, ProgressLocation: { Notification: 15 }, ConfigurationTarget: { Global: 1 },
     TreeItem: class { constructor(public label: string, public collapsibleState: number) {} }, ThemeIcon: class { constructor(public id: string) {} },
@@ -112,19 +113,30 @@ describe('activation', () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
     expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
     expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
+    // Simple mode (the default): run what is open, quick tests, a curl, runs; a way to Advanced.
+    const simple = tree.getChildren().map((n: any) => n.command?.command).filter(Boolean);
+    expect(simple).toEqual(['dmeter.runFile', 'dmeter.quickTest', 'dmeter.fromCurl', 'dmeter.openRuns', 'netPerf.runSpeed', 'dmeter.modeAdvanced']);
+    expect(lenses[0].provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" }).map((l: any) => l.command.command)).toEqual(['netPerf.runScript']);
+    mode.value = 'advanced';
     const roots = tree.getChildren();
-    expect(roots.map((r: any) => r.label)).toEqual(['Test Plans', 'Load & API tests', 'Network speed', 'k6']);
-    expect(tree.getChildren(roots[0]).map((n: any) => n.command?.command)).toEqual(['dmeter.openPlan', 'dmeter.nodes']);
-    roots.shift();
+    expect(roots.map((r: any) => r.label)).toEqual(['Load & API tests', 'Suites & workflows', 'k6', 'Network speed', 'Test Plans (.jmx)']);
+    expect(tree.getChildren(roots[4]).map((n: any) => n.command?.command)).toEqual(['dmeter.openPlan', 'dmeter.nodes']);
+    expect(tree.getChildren(roots[1]).map((n: any) => n.command?.command).filter(Boolean)).toEqual(expect.arrayContaining(['dmeter.openRuns', 'dmeter.newSuite', 'dmeter.nodes']));
+    roots.splice(1, 1);
+    roots.pop();
     const load = tree.getChildren(roots[0]);
     expect(load.map((n: any) => n.command?.command).filter(Boolean)).toContain('netPerf.openHub');
     expect(load.map((n: any) => n.label)).toEqual(expect.arrayContaining(['New REST / HTTP test', 'New SOAP test', 'New gRPC test', 'Saved tests', 'Recent runs']));
-    const net = tree.getChildren(roots[1]).map((n: any) => n.command?.command);
+    const net = tree.getChildren(roots[2]).map((n: any) => n.command?.command);
     expect(net).toEqual(expect.arrayContaining(['netPerf.runSpeed', 'netPerf.timeUrl', 'netPerf.openTool']));
-    const k6 = tree.getChildren(roots[2]);
+    const k6 = tree.getChildren(roots[1]);
     expect(k6.length).toBeGreaterThan(0);
     const lens = lenses[0];
-    expect(lens.provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" })).toHaveLength(2);
+    expect(lens.provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" }).map((l: any) => l.command.command)).toEqual(['netPerf.runScript', 'dmeter.runScriptOnNodes', 'netPerf.openInBuilder']);
+    const suiteLens = lenses[1] as any;
+    expect(suiteLens.provideCodeLenses({ getText: () => 'workflows:\n  checkout:\n    steps:\n      - name: login\n' }).map((l: any) => l.command.command)).toEqual(['dmeter.runSuite', 'dmeter.runSuiteWith', 'dmeter.openRuns']);
+    expect(suiteLens.provideCodeLenses({ getText: () => 'name: ci\non: push\n' })).toHaveLength(0);
+    mode.value = undefined;
     expect(lens.provideCodeLenses({ getText: () => "import x from 'react';" })).toHaveLength(0);
   });
 

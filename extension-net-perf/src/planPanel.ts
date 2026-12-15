@@ -13,6 +13,7 @@ import { PlanHost } from './core/app/planHost';
 import type { RunSession, TickPump } from './core/run/session';
 import type { FromPlanPage, ToPlanPage } from './ui/planProtocol';
 import type { PerfService } from './perfService';
+import { aiPorts } from './aiPorts';
 
 const cfg = () => vscode.workspace.getConfiguration('dmeter');
 let host: PlanHost | undefined;
@@ -32,6 +33,7 @@ export function planHost(ctx: vscode.ExtensionContext, svc: PerfService): PlanHo
     k6Bin: async () => { const k = await svc.ensureK6(true); if (!k) throw new Error('k6 is needed to run a plan.'); return k.bin; },
     saveRun: async (r) => { await svc.runs.put(r); svc.runsChanged(); },
     onSession: (s) => status.track(s),
+    ...aiPorts(ctx),
     settings: () => ({ rawMaxMB: Number(cfg().get('run.rawMaxMB')) || 1024, resultsTreeMax: Number(cfg().get('run.resultsTreeMax')) || 200, heapLimitMB: Number(cfg().get('run.heapWatchdogMB')) || 512 }),
     dialogs: {
       openFile: async (o) => (await vscode.window.showOpenDialog({ title: o.title, canSelectMany: false, filters: o.filters }))?.[0]?.fsPath,

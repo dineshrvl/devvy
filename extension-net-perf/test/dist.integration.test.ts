@@ -22,6 +22,12 @@ import { connectNode as connect2 } from '../src/core/distributed/ssh';
 import { stopRunCommand } from '../src/core/distributed/remote';
 import { addPendingStop, pendingStopsFor } from '../src/core/run/recover';
 import { loginPlan } from './helpers/plans';
+import { PlanStats } from '../src/core/run/planStats';
+import { inspectScript, pickNodes, prepareScript } from '../src/core/script/scriptRun';
+import { loadQpt } from '../src/core/suite/qpt';
+import { runSuite } from '../src/core/suite/engine';
+import { runPlanLocally } from '../src/core/run/planRun';
+import { writeFileSync } from 'node:fs';
 import { startTestServer, type TestServer } from './helpers/server';
 import { canRunSshd, ensureUser, freePort, makeClientKey, startSshd, type Sshd } from './helpers/sshd';
 
@@ -127,6 +133,78 @@ describe.skipIf(!ON)('distributed runs over SSH (two local nodes)', () => {
     // The secret is in no file on the nodes and was never on a command line.
     expect(() => execFileSync('grep', ['-rl', 'node-secret', join(home1, '.dmeter'), join(home2, '.dmeter')], { encoding: 'utf8' })).toThrow();
   }, 120_000);
+
+  it('runs any k6 script (local modules, data files, groups, a custom step timing) split 3:1 by weights', async () => {
+    const proj = join(dir, 'proj');
+    mkdirSync(join(proj, 'tests', 'lib'), { recursive: true }); mkdirSync(join(proj, 'data'), { recursive: true });
+    writeFileSync(join(proj, 'data', 'ids.csv'), 'id\n7\n8\n');
+    writeFileSync(join(proj, 'tests', 'lib', 'api.js'), `import http from 'k6/http';\nconst ids = open('../../data/ids.csv').split('\\n').slice(1).filter(Boolean);\nexport const get = (i) => http.get(__ENV.BASE + '/item?id=' + ids[i % ids.length], { tags: { name: 'GET /item/:id' } });\n`);
+    writeFileSync(join(proj, 'tests', 'journey.js'), `import http from 'k6/http';\nimport { group } from 'k6';\nimport { Trend } from 'k6/metrics';\nimport { get } from './lib/api.js';\nconst journey = new Trend('journey_time', true);\nexport const options = { scenarios: { j: { executor: 'shared-iterations', vus: 4, iterations: 400 } }, thresholds: { journey_time: ['p(95)<5000'], http_req_failed: ['rate<0.01'] } };\nexport default function () { const t0 = Date.now(); group('step one', () => { get(__ITER); }); http.post(__ENV.BASE + '/login', JSON.stringify({ user: 'ann', pw: '1' }), { headers: { 'Content-Type': 'application/json' }, tags: { name: 'POST /login' } }); journey.add(Date.now() - t0); }\n`);
+    const prep = prepareScript(join(proj, 'tests', 'journey.js'));
+    expect(prep.errors).toEqual([]);
+    expect(prep.bundle.files.map((x) => x.name).sort()).toEqual(['data/ids.csv', 'tests/journey.js', 'tests/lib/api.js']);
+    const vars = { BASE: srv.url };
+    const info = await inspectScript(k6Bin, join(proj, 'tests', 'journey.js'), {}, vars);
+    expect(info.thresholds).toEqual(expect.arrayContaining([{ metric: 'journey_time', expr: 'p(95)<5000' }, { metric: 'http_req_failed', expr: 'rate<0.01' }]));
+    const { nodes, weights } = pickNodes([n1, n2], { 'node-1': 75, 'node-2': 25 });
+    const s = new RunSession('dist-script', 'journey.js', 'distributed', 0, join(dir, 'run-script'));
+    s.stats = new PlanStats('k6');
+    await runDistributed(s, { runId: 'run-0010', nodes, weights, hooks, script: prep.source, scriptName: prep.bundle.entry, files: prep.bundle.files, vars, workDir: join(dir, 'run-script'), thresholds: info.thresholds });
+    const t = s.tick();
+    if (t.state !== 'passed') console.log(t.message, t.log.join('\n'));
+    expect(t.state).toBe('passed');
+    expect(t.nodes!.map((n) => n.segment)).toEqual(['0:3/4', '3/4:1']);
+    const row = (l: string) => t.stats.rows.find((r) => r.label === l);
+    expect(row('GET /item/:id')).toMatchObject({ count: 400, kind: 'http' });
+    expect(row('POST /login')).toMatchObject({ count: 400 });
+    expect(row('group ::step one')).toMatchObject({ count: 400, kind: 'group' });
+    expect(row('journey_time')).toMatchObject({ count: 400, kind: 'step' });
+    expect(t.stats.total.count).toBe(800);
+    const per = Object.fromEntries(t.stats.nodes.map((n) => [n.source, n.count]));
+    expect(per).toEqual({ 'node-1': 600, 'node-2': 200 });
+    expect(t.thresholds.map((x) => x.ok)).toEqual([true, true]);
+  });
+
+  it('runs a QPT suite: weighted agents, per-agent concurrency, a Python step on a node, one merged run', async () => {
+    const d = join(dir, 'suite');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'performance_scripts.py'), 'import os, socket\ndef node_check(context):\n    return {"success": True, "users": context["n"], "home_set": 1 if os.environ.get("HOME") else 0}\n');
+    const yml = `test_info:\n  test_suite_name: Regions\nworkflows:\n  regional_load:  # load\n    iterations: 3\n    steps:\n      - name: login\n        action: api_call\n        method: POST\n        url: "${srv.url}/login"\n        body: { user: "ann" }\n        threads: 10\n        agent:\n          node-1: { weight: 60 }\n          node-2: { weight: 40 }\n      - name: item\n        action: api_call\n        url: "${srv.url}/item?id=1"\n        agent:\n          node-1: { concurrency: 2 }\n          node-2: { concurrency: 5 }\n  checks:\n    steps:\n      - name: node_check\n        agent: node-2\n        threads: 2\n        iterations: 2\n        context: { n: 7 }\nthresholds:\n  "step{step:login}": ["p(95)<5000"]\n`;
+    writeFileSync(join(d, 'suite.yml'), yml);
+    const suite = loadQpt(yml, join(d, 'suite.yml'));
+    const s = new RunSession('suite-1', suite.name, 'distributed', 0, join(dir, 'run-suite'));
+    s.stats = new PlanStats('k6');
+    await runSuite(s, suite, { k6Bin: async () => k6Bin, runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, hooks, nodes: [n1, n2] });
+    const t = s.tick();
+    if (t.state !== 'passed') console.log(t.message, t.log.join('\n'));
+    expect(t.state).toBe('passed');
+    const row = (l: string) => t.stats.rows.find((r) => r.label === l);
+    expect(row('login')).toMatchObject({ count: 30, errors: 0 });
+    expect(row('item')).toMatchObject({ count: 21 });
+    expect(row('step: node_check')).toMatchObject({ count: 4, errors: 0 });
+    expect(row('result: node_check · users')).toMatchObject({ count: 4, avg: 7 });
+    expect(row('journey: regional_load')?.count).toBeGreaterThan(0);
+    const per = Object.fromEntries(t.stats.nodes.map((n) => [n.source, n.count]));
+    // login 6+4 threads × 3, item 2+5 threads × 3, node_check 2×2 on node-2.
+    expect(per['node-1']).toBe(18 + 6);
+    expect(per['node-2']).toBe(12 + 15 + 4);
+    expect(t.thresholds.map((x) => x.ok)).toEqual([true]);
+  });
+
+  it.skipIf(!process.env.DMETER_TEMPORAL)('runs Temporal workflows from both nodes against a real cluster (DMETER_TEMPORAL=host:port with an Echo worker on echo-q)', async () => {
+    const yml = `name: Temporal from nodes\nrepeat: 4\nsteps:\n  - temporal: ${process.env.DMETER_TEMPORAL}\n    workflow: Echo\n    task_queue: echo-q\n    input: {"name": "node"}\n    users: 6\n    on: node-1=2, node-2=1\n`;
+    const suite = loadQpt(yml, join(dir, 'temporal.suite.yml'));
+    const s = new RunSession('suite-t', suite.name, 'distributed', 0, join(dir, 'run-temporal'));
+    s.stats = new PlanStats('k6');
+    await runSuite(s, suite, { k6Bin: async () => k6Bin, runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, hooks, nodes: [n1, n2] });
+    const t = s.tick();
+    if (t.state !== 'passed') console.log(t.message, t.log.join('\n'));
+    expect(t.state).toBe('passed');
+    const row = (l: string) => t.stats.rows.find((r) => r.label === l);
+    expect(row('step: Echo · end to end')).toMatchObject({ count: 24, errors: 0 });
+    expect(row('step: Echo · activity task schedule-to-start')!.count).toBe(24);
+    expect(Object.fromEntries(t.stats.nodes.map((x) => [x.source, x.count]))).toEqual({ 'node-1': 16, 'node-2': 8 });
+  }, 180_000);
 
   it('reaches a target only this machine can see through a reverse tunnel', async () => {
     const remotePort = await freePort();

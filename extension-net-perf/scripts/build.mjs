@@ -3,6 +3,7 @@
 //   dist/dmeter-heavy.js  SSH, JMX, k6 generation, runners: loaded by the extension on first use
 //   dist/cli.js        the headless runner (Node; src/core only): node dist/cli.js run plan.jmx --nodes …
 //   dist/plan.js       the Test Plan page (browser; talks to its host through src/ui/planProtocol.ts only)
+//   dist/run.js        the Run page (suites, k6 scripts, plans: live and finished runs)
 //   dist/hub.js        the Hub page (k6 test builder, collections, runs)
 //   dist/webview.js    the network tools panel's page
 // The pages bundle the app's shared modules (studio/src/tools/network/_speed.ts and _curlTiming.ts) from
@@ -45,4 +46,5 @@ await esbuild.build({ ...node, entryPoints: [path.join(root, 'src/core/app/heavy
 await esbuild.build({ ...node, entryPoints: [path.join(root, 'src/cli.ts')], outfile: path.join(root, 'dist/cli.js'), banner: { js: '#!/usr/bin/env node' } });
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'src/webview/main.ts')], outfile: path.join(root, 'dist/webview.js'), platform: 'browser', format: 'iife' });
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'src/webview/plan.ts')], outfile: path.join(root, 'dist/plan.js'), platform: 'browser', format: 'iife' });
+await esbuild.build({ ...common, entryPoints: [path.join(root, 'src/webview/run.ts')], outfile: path.join(root, 'dist/run.js'), platform: 'browser', format: 'iife' });
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'src/webview/hub.ts')], outfile: path.join(root, 'dist/hub.js'), platform: 'browser', format: 'iife' });

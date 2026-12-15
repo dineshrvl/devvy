@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0
+
+Suites, Simple and Advanced modes, run comparison and insights, Temporal clusters, and distributed runs for any k6 script.
+
+- **k6 first**: the sidebar opens with Load & API tests and k6; Test Plans (.jmx) are last, for teams coming from JMeter. The first-run message, the README and the marketplace description lead with the form builder, imports and plain k6 scripts.
+- **Distributed runs for any k6 script**: `dmeter run script.js --nodes nodes.json` uploads the script with the local modules it imports and the files it `open()`s (same folder layout), splits the load over the nodes and merges the results live. Variables with `-e NAME=value`; secrets from the environment.
+- **Weights**: `--weights us-east=60,eu-west=40` gives each node name or label its share of the load (default: max VUs).
+- **Step timings**: live results now show any k6 script's requests (HTTP, gRPC, WebSocket), `group()`s, custom `Trend` metrics (point-to-point timings such as "login to report"), check results and browser web vitals (k6 browser). The script's own thresholds are judged on the merged results of all nodes.
+- **Test suites (QPT YAML)**: `dmeter run suite.yml` runs `k6_tests`, `jmeter_tests` (scenarios), `ui_tests`, `workflows` and `temporal` workflows as one run. Workflows are journeys of steps (`api_call`, `k6_test`, `k6_script_file`, `browser`, Python and shell code) with `iterations`, `threads`, parallel `group`s, tags from the workflow's line (`--tags`, `--exclude-tags`), and every step and journey timed. Steps run on the agents they name (load nodes by name or label) with weights or a `concurrency` per agent; Python steps find `def <step name>(context)` in performance_scripts.py and run on the nodes over SSH, the numbers they return becoming their own rows. Missing files are errors, and unused keys are listed.
+- **Simple and Advanced**: Simple (the default) shows Run this file, Quick test (a URL), Paste a curl, Show runs and recent runs, and one ▶ Run button above k6 scripts and `.jmx` files. Advanced adds suites, load nodes and weights, the builder, the Test Plan editor and InfluxDB. Every run, `.jmx` included, opens on the Run page.
+- **Short suites**: `users`, `repeat`, request lines (`- POST https://… {"user": "ann"}`), `parallel:` blocks, `run: file.k6.js | plan.jmx | step.py | step.sh`, `python: name`, `browser: url`, `on: us-east=60, eu-west=40`, and steps at the top level. Autocomplete and hover help for `*.suite.yml` (with the YAML extension), problems shown in the editor on save, and a New suite template. `.jmx` files run as suite steps.
+- **Compare runs**: every finished run is compared with the previous run of the same test (or any earlier run you pick on the Compare tab): p95, average, errors and throughput per journey, step and request, with a verdict (slower, faster, more errors…) when a change is over 10 % and over 5 ms. Past runs stay in the run list across restarts. CLI: `--compare <earlier results folder>` exits 1 on a regression.
+- **Insights**: the verdict, the slowest step and its share of the journey, error hot spots, long tails, saturation, a node that behaves differently, failing checks and regressions, in plain words, on the Run page, in the report and in the terminal.
+- **New report** for suites and scripts: insights, journeys and steps with p95 bars, values returned by steps, step times over time, the comparison, requests, criteria, nodes and errors, in one offline HTML file.
+- **AI (off by default, `dmeter.ai.enabled`)**: Write a Test Suite with AI… turns a description into a short-form suite (checked by the suite reader, repaired once), and ✨ Explain with AI on the Run page reads a finished run like a performance engineer, from its aggregate numbers, insights and comparison. Claude through the Anthropic API (`dmeter.ai.model`, default `claude-opus-5-5`; key via Dmeter: Set Claude API Key) or the editor's own language models. CLI: `dmeter ai write "…"` and `--explain`.
+- **Temporal clusters**: a `temporal: host:7233` step (with `workflow`, `task_queue`, `namespace`, `input`) starts workflows through Temporal's gRPC API from k6, here or on load nodes, and times each one: start, end to end, and how long workflow and activity tasks wait for a worker (schedule-to-start, the usual sign of too few workers). Failed, timed-out and unstarted workflows count as errors; long polls do not count as requests. Server reflection by default; `protos:` for clusters without it.
+- gRPC: k6's reflection call when a user connects is no longer counted as a request.
+- A suite without pass/fail criteria now fails when a step fails (and says which); add thresholds to allow some errors.
+- **Run in the Hub's builder** now runs on the same engine and shows results on the Run page (tests with proto files on disk keep the Hub's runner). Secrets saved in the builder are found without asking again.
+- **In the editor**: ▶ Run suite and Run with options… (tags, load nodes, InfluxDB) above suite YAML files; Run on load nodes… (nodes and weights) above k6 scripts; a Suites & workflows group in the sidebar that lists the workspace's suites, with New suite… and Show runs.
+- **Run page**: every suite and script run, live and finished: journeys and steps first (wall-clock percentiles, errors, a p95 bar), values Python steps return, web vitals, pass/fail criteria, where the load ran, errors; Requests (Aggregate Report), step and journey times over time, nodes, log; Run again and the HTML report.
+- **More outputs**: `--also-out influxdb=http://host:8086/k6` on every node, for live Grafana dashboards.
+
 ## 0.4.1
 
 Dmeter is now described for what it does: **distributed load testing for APIs**.

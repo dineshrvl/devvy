@@ -29,8 +29,16 @@ export interface DistRunRequest {
   runId: string;
   nodes: NodeConfig[];
   hooks: ConnectHooks;
-  /** The generated script. */
+  /** The script's source (a generated plan, or a k6 script uploaded as `scriptName`). */
   script: string;
+  /** Its name in the run folder (default plan.k6.js); relative imports and open() resolve from it. */
+  scriptName?: string;
+  /** A script per node (same order as nodes), each with its own load: no execution segments then. */
+  scripts?: string[];
+  /** Share of the load per node (same order as nodes); default: the nodes' max VUs, else equal. */
+  weights?: number[];
+  /** More k6 outputs on every node, e.g. influxdb=http://metrics:8086/k6 (live dashboards). */
+  extraOutputs?: string[];
   /** Data files (CSV, uploads, protos), by the relative name the script opens. */
   files: { name: string; data: Buffer }[];
   secretEnv?: Record<string, string>;
@@ -64,7 +72,11 @@ export async function runDistributed(session: RunSession, req: DistRunRequest): 
   for (const k of Object.keys(req.secretEnv ?? {})) checkEnvName(k);
   runDir(req.runId);
   fs.mkdirSync(req.workDir, { recursive: true });
-  const segs = splitSegments(weightsFor(req.nodes.map((n) => n.maxVUs)));
+  if (req.weights && req.weights.length !== req.nodes.length) throw new Error('One weight per node is needed.');
+  if (req.weights?.some((w) => !(w > 0))) throw new Error('Weights must be above 0.');
+  const scriptName = checkRelFile(req.scriptName ?? 'plan.k6.js');
+  if (req.scripts && req.scripts.length !== req.nodes.length) throw new Error('One script per node is needed.');
+  const segs = req.scripts ? req.nodes.map((_, i) => ({ index: i, from: '0', to: '1', segment: '0:1', sequence: '0,1', share: 1 / req.nodes.length })) : splitSegments(req.weights ?? weightsFor(req.nodes.map((n) => n.maxVUs)));
   const lives: Live[] = req.nodes.map((node, index) => {
     let resolveDone!: () => void;
     const done = new Promise<void>((r) => { resolveDone = r; });
@@ -112,14 +124,17 @@ export async function runDistributed(session: RunSession, req: DistRunRequest): 
     }
     const clock = await measureClock(l.conn);
     session.stats.setClockOffset(l.node.name, clock.offsetMs);
-    session.log(`[${l.node.name}] connected (${clock.latencyMs} ms round trip, clock ${clock.offsetMs >= 0 ? '+' : ''}${clock.offsetMs} ms); segment ${l.segment}`);
+    session.log(`[${l.node.name}] connected (${clock.latencyMs} ms round trip, clock ${clock.offsetMs >= 0 ? '+' : ''}${clock.offsetMs} ms); segment ${l.segment} (${Math.round(segs[l.index].share * 1000) / 10} % of the load)`);
     setState(l, 'uploading');
     const mk = await l.conn.exec(mkdirCommand(req.runId), { timeoutMs: 30_000 });
     if (mk.code !== 0) throw new Error(mk.stderr.trim() || 'Could not create the run folder.');
     const dir = runDir(req.runId);
     await l.conn.put(`${dir}/launch.sh`, launcherScript(), 0o700);
-    await l.conn.put(`${dir}/plan.k6.js`, req.script, 0o600);
+    const scriptDir = path.posix.dirname(scriptName);
+    if (scriptDir !== '.') { const r = await l.conn.exec(`mkdir -p "$HOME"/'${dir}/${scriptDir}'`); if (r.code !== 0) throw new Error(`Could not create ${scriptDir}.`); }
+    await l.conn.put(`${dir}/${scriptName}`, req.scripts?.[l.index] ?? req.script, 0o600);
     for (const f of req.files) {
+      if (f.name === scriptName) continue;
       if (f.name.includes('/')) { const sub = path.posix.dirname(f.name); const r = await l.conn.exec(`mkdir -p "$HOME"/'${dir}/${sub}'`); if (r.code !== 0) throw new Error(`Could not create ${sub}.`); }
       await l.conn.put(`${dir}/${f.name}`, f.data, 0o600);
     }
@@ -129,7 +144,7 @@ export async function runDistributed(session: RunSession, req: DistRunRequest): 
     }
     setState(l, 'starting');
     l.raw = new RawSink(l.rawPath, req.rawMaxBytes ?? DEFAULT_RAW_MAX, () => session.log(`[${l.node.name}] raw results reached their size cap; the statistics go on.`));
-    const ch = await l.conn.spawn(startCommand({ runId: req.runId, script: 'plan.k6.js', segment: l.segment, sequence: l.sequence, nodeIndex: l.index, nodeCount: lives.length, apiPort: l.apiPort, k6Path: l.node.k6Path, vars: req.vars }));
+    const ch = await l.conn.spawn(startCommand({ runId: req.runId, script: scriptName, outputs: req.extraOutputs, segment: l.segment, sequence: l.sequence, nodeIndex: l.index, nodeCount: lives.length, apiPort: l.apiPort, k6Path: l.node.k6Path, vars: req.vars }));
     l.ch = ch;
     let errBuf = '';
     const decoder = new TextDecoder();

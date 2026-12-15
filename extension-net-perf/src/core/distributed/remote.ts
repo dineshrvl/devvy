@@ -42,7 +42,13 @@ export interface LaunchOptions {
   k6Path?: string;
   /** -e NAME=value (non-secret). */
   vars?: Record<string, string>;
+  /** Extra --out values (validated by OUTPUT_RE). */
+  outputs?: string[];
 }
+
+/** Extra k6 outputs allowed on nodes: a known output name and an optional URL-ish argument, no shell characters. */
+export const OUTPUT_RE = /^(influxdb|experimental-prometheus-rw|xk6-influxdb|csv|json|opentelemetry|statsd|cloud)(=[A-Za-z0-9:/._?&=%@+,~-]{1,300})?$/;
+export function checkOutput(o: string) { if (!OUTPUT_RE.test(o) || o === 'json=/dev/stdout') throw new Error(`Not an allowed k6 output: ${o}`); return o; }
 
 /**
  * The launcher, uploaded as launch.sh: reads "NAME base64" secret lines from stdin until an empty line,
@@ -90,6 +96,7 @@ export function nodeK6Args(o: LaunchOptions): string[] {
   const a = ['run', '--paused', '--address', `127.0.0.1:${o.apiPort}`, '--no-usage-report', '--no-color', '--quiet', '--log-format', 'json',
     '--out', 'json=/dev/stdout', '--summary-mode', 'disabled', '--no-thresholds', '--execution-segment', o.segment, '--execution-segment-sequence', o.sequence,
     '-e', `DMETER_RUN_ID=${o.runId}`, '-e', `DMETER_NODE_INDEX=${Number(o.nodeIndex) | 0}`, '-e', `DMETER_NODE_COUNT=${Number(o.nodeCount) | 0}`];
+  for (const x of o.outputs ?? []) a.push('--out', checkOutput(x));
   for (const [k, v] of Object.entries(o.vars ?? {})) a.push('-e', `${checkEnvName(k)}=${v}`);
   a.push(o.script);
   return a;
