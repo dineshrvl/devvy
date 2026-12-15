@@ -7,6 +7,8 @@
 import type { LabelRow } from '../core/run/planStats';
 import type { RecordedSample, SessionTick } from '../core/run/session';
 import type { FromPlanPage, RunInfo, ToPlanPage } from '../ui/planProtocol';
+import type { Comparison, CompareRow } from '../core/run/compare';
+import type { Insight } from '../core/run/insights';
 import { BASE_CSS, chart, charts, esc, fmt, resultsTree, table } from './results';
 
 interface Bridge { postMessage(m: unknown): void; getState(): any; setState(s: unknown): void }
@@ -14,8 +16,9 @@ declare const acquireVsCodeApi: (() => Bridge) | undefined;
 const bridge: Bridge = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : (window as unknown as { dmeterBridge: Bridge }).dmeterBridge;
 const send = (m: FromPlanPage) => bridge.postMessage(m);
 
-type Tab = 'overview' | 'requests' | 'charts' | 'nodes' | 'samples' | 'log';
-const S = { runs: [] as RunInfo[], tick: null as SessionTick | null, sample: null as RecordedSample | null, tab: (bridge.getState?.()?.tab ?? 'overview') as Tab };
+type Tab = 'overview' | 'compare' | 'requests' | 'charts' | 'nodes' | 'samples' | 'log';
+type Analysis = Extract<ToPlanPage, { type: 'analysis' }>;
+const S = { runs: [] as RunInfo[], tick: null as SessionTick | null, sample: null as RecordedSample | null, analysis: null as Analysis | null, asked: '', tab: (bridge.getState?.()?.tab ?? 'overview') as Tab };
 const app = document.getElementById('app')!;
 const FINAL = ['passed', 'failed', 'stopped', 'error', 'interrupted'];
 const running = () => !!S.tick && !FINAL.includes(S.tick.state);
@@ -68,7 +71,8 @@ function overview(): string {
   const banner = FINAL.includes(t.state) ? `<div class="banner ${esc(t.state)}"><b>${t.state === 'passed' ? '✓ Passed' : t.state === 'failed' ? '✗ Failed' : t.state === 'stopped' ? 'Stopped' : t.state === 'interrupted' ? 'Interrupted' : '⚠ Error'}</b>${t.message ? ` · ${esc(t.message)}` : ''}</div>` : t.message ? `<p class="muted">${esc(t.message)}</p>` : '';
   const thr = t.thresholds.length ? `<h3>Pass/fail criteria</h3>${t.thresholds.map((x) => `<div class="${x.ok === false ? 'bad' : x.ok ? 'good' : 'muted'}">${x.ok === false ? '✗' : x.ok ? '✓' : '–'} <code>${esc(x.metric)}</code> ${esc(x.expr)}${x.ok === null ? ' <span class="small">(no data)</span>' : ''}</div>`).join('')}` : '';
   const nodes = t.stats.nodes.length > 1 || t.mode === 'distributed' ? `<h3>Where the load ran</h3>${nodeTable(t)}` : '';
-  return `${banner}
+  const ins = S.analysis?.id === t.id && S.analysis.insights.length ? `<h3>Insights</h3><ul class="ins">${S.analysis.insights.map((i) => `<li class="${i.level}"><b>${esc(i.title)}</b><div class="muted small">${esc(i.detail)}</div></li>`).join('')}</ul>` : '';
+  return `${banner}${ins}
     ${timing.length ? `<h3>Journeys and steps</h3><p class="muted small">Wall-clock time of each step and of each whole journey, in milliseconds, merged over every node.</p>${timingTable(timing)}` : ''}
     ${!timing.length && requests.length ? `<h3>Requests</h3><p class="muted small">Response times in milliseconds.</p>${timingTable(requests)}<p class="muted small">Tip: time a whole flow with group('checkout', () => { … }) or a suite step.</p>` : ''}
     ${results.length ? `<h3>Values returned by steps</h3>${timingTable(results)}` : ''}
@@ -84,6 +88,26 @@ function nodeTable(t: SessionTick): string {
   </tbody></table>`;
 }
 
+const pctTxt = (v: number) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(0)} %` : '');
+const VCLS: Record<string, string> = { slower: 'bad', 'more errors': 'bad', faster: 'good', 'fewer errors': 'good' };
+function compareTab(): string {
+  const t = S.tick;
+  if (!t || !FINAL.includes(t.state)) return '<p class="muted">Compare a finished run with an earlier one.</p>';
+  const a = S.analysis?.id === t.id ? S.analysis : null;
+  if (!a) return '<p class="muted">Loading…</p>';
+  const c = a.comparison;
+  const pick = `<label class="small">Compare with <select id="base"><option value="">(none)</option>${a.history.map((h) => `<option value="${esc(h.id)}"${c?.baseId === h.id ? ' selected' : ''}>${esc(h.name)} · ${esc(new Date(h.startedAt).toLocaleString())} · ${esc(h.state)}</option>`).join('')}</select></label>`;
+  if (!c) return `${pick}<p class="muted">${a.history.length ? 'Pick an earlier run.' : 'No earlier runs yet: run it again to compare.'}</p>`;
+  const order = (r: CompareRow) => (r.label.startsWith('journey: ') ? 0 : r.label.startsWith('step: ') ? 1 : r.label.startsWith('result: ') ? 3 : 2);
+  const rows = [...c.rows].sort((x, y) => order(x) - order(y));
+  const kind = (r: CompareRow) => (r.label === 'TOTAL' ? '' : r.label.startsWith('journey: ') ? 'journey' : r.label.startsWith('step: ') ? 'step' : r.label.startsWith('result: ') ? 'result' : 'request');
+  const tr = (r: CompareRow, bold = false) => `<tr class="${bold ? 'total' : ''}"><td class="nm" title="${esc(r.label)}">${esc(r.label.replace(/^(journey|step|result): /, ''))}</td><td class="muted w2">${kind(r)}</td><td>${fmt(r.base?.p95 ?? NaN)}</td><td>${fmt(r.cur?.p95 ?? NaN)}</td><td class="${VCLS[r.verdict] ?? ''}">${pctTxt(r.p95Pct)}</td><td class="w1">${fmt(r.base?.avg ?? NaN)} → ${fmt(r.cur?.avg ?? NaN)}</td><td class="w2">${r.base ? (r.base.errPct ?? 0).toFixed(2) : '–'} → ${r.cur ? (r.cur.errPct ?? 0).toFixed(2) : '–'} %</td><td class="w2">${fmt(r.base?.rps ?? NaN)} → ${fmt(r.cur?.rps ?? NaN)}</td><td class="${VCLS[r.verdict] ?? 'muted'}">${esc(r.verdict)}</td></tr>`;
+  return `${pick}
+    <p class="${c.slower ? 'bad' : 'good'}">${c.slower ? `${c.slower} worse` : 'No regressions'} · ${c.faster} better · against ${esc(new Date(c.baseStartedAt).toLocaleString())}</p>
+    <table class="grid"><thead><tr><th>Name</th><th class="w2">Kind</th><th>p95 before</th><th>p95 now</th><th>Change</th><th class="w1">Average ms</th><th class="w2">Errors</th><th class="w2">Per s</th><th>Verdict</th></tr></thead><tbody>${tr(c.total, true)}${rows.map((r) => tr(r)).join('')}</tbody></table>
+    <p class="muted small">Milliseconds. A change counts when it is over 10 % and over 5 ms (or 0.5 error points).</p>`;
+}
+
 /** Step and journey times over time: where a step gets slower as the load grows. */
 function stepCharts(t: SessionTick | null): string {
   const st = t?.stats.series.steps;
@@ -93,11 +117,12 @@ function stepCharts(t: SessionTick | null): string {
   return chart(t, 'Step and journey times (ms, average)', names.slice(0, 6).map((l, i) => ({ name: pretty(l), ys: st[l].avg, cls: `c${(i % 6) + 1}` })));
 }
 
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['requests', 'Requests'], ['charts', 'Charts'], ['nodes', 'Nodes'], ['samples', 'Samples'], ['log', 'Log']];
+const TABS: [Tab, string][] = [['overview', 'Overview'], ['compare', 'Compare'], ['requests', 'Requests'], ['charts', 'Charts'], ['nodes', 'Nodes'], ['samples', 'Samples'], ['log', 'Log']];
 function main(): string {
   const t = S.tick;
   switch (S.tab) {
     case 'overview': return overview();
+    case 'compare': return compareTab();
     case 'requests': return table(t, true, 'No run yet.', t?.stats.rows.filter((r) => !TIMING_KINDS.has(r.kind) && !r.label.startsWith('result: ')));
     case 'charts': return stepCharts(t) + charts(t);
     case 'nodes': return t ? nodeTable(t) : '';
@@ -145,6 +170,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target as HTMLSelectElement;
   if (el.id === 'run') { S.sample = null; send({ type: 'run:attach', id: el.value }); }
+  if (el.id === 'base' && S.tick) send({ type: 'run:analyse', id: S.tick.id, baseId: el.value });
 });
 
 window.addEventListener('message', (ev: MessageEvent<ToPlanPage>) => {
@@ -152,7 +178,9 @@ window.addEventListener('message', (ev: MessageEvent<ToPlanPage>) => {
   switch (m.type) {
     case 'init': S.runs = m.runs; render(); break;
     case 'runs': S.runs = m.runs; if (m.current && S.tick?.id !== m.current) send({ type: 'run:attach', id: m.current }); else render(); break;
-    case 'tick': { const changedRun = S.tick?.id !== m.tick.id; S.tick = m.tick; const r = S.runs.find((x) => x.id === m.tick.id); if (r) r.state = m.tick.state; if (changedRun) render(); else renderTick(); break; }
+    case 'tick': { const changedRun = S.tick?.id !== m.tick.id; S.tick = m.tick;
+      if (FINAL.includes(m.tick.state) && S.asked !== m.tick.id) { S.asked = m.tick.id; send({ type: 'run:analyse', id: m.tick.id }); } const r = S.runs.find((x) => x.id === m.tick.id); if (r) r.state = m.tick.state; if (changedRun) render(); else renderTick(); break; }
+    case 'analysis': S.analysis = m; render(); break;
     case 'sample': S.sample = m.sample; if (S.tab === 'samples') renderTick(); break;
     case 'toast': toast(m.message, m.kind); break;
     default: break;
@@ -167,7 +195,7 @@ style.textContent = `${BASE_CSS}
 th.barh{width:18%}td.barc{text-align:left}.bar{display:inline-block;height:8px;border-radius:2px;background:var(--vscode-charts-blue,#3b82f6);vertical-align:middle}.bar.badbar{background:var(--vscode-charts-red,#ef4444)}
 .main{height:auto;max-height:none}h3{margin:14px 0 6px;font-size:13px}
 header.runbar{padding:6px 10px;border-bottom:1px solid var(--vscode-panel-border);display:flex;flex-direction:column;gap:6px}header.runbar .r1,header.runbar .r2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}header.runbar .r2:empty{display:none}header.runbar select{max-width:100%}
-table.grid td{white-space:nowrap}td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.grid td{white-space:nowrap}.ins{list-style:none;padding:0;margin:0}.ins li{border-left:3px solid var(--vscode-panel-border);padding:3px 8px;margin:4px 0}.ins li.bad{border-color:var(--vscode-errorForeground)}.ins li.warn{border-color:var(--vscode-editorWarning-foreground,#d29922)}.ins li.good{border-color:var(--vscode-testing-iconPassed,#3a3)}.ins li.info{border-color:var(--vscode-textLink-foreground)}td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){.w2{display:none}}@media (max-width:560px){.w1{display:none}.kpi{min-width:70px}}`;
 document.head.appendChild(style);
 render();

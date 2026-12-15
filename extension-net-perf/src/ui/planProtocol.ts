@@ -10,6 +10,8 @@ import type { PinnedKey } from '../core/distributed/knownHosts';
 import type { ImportReport } from '../core/plan/jmx';
 import type { PlanNode } from '../core/plan/model';
 import type { RecordedSample, SessionTick } from '../core/run/session';
+import type { Comparison, HistoryItem } from '../core/run/compare';
+import type { Insight } from '../core/run/insights';
 
 export interface PlanDoc {
   plan: PlanNode;
@@ -68,7 +70,9 @@ export type ToPlanPage =
   | { type: 'nodes'; nodes: NodeView[] }
   | { type: 'nodeBusy'; id: string; busy: boolean; text?: string }
   | { type: 'secretState'; names: Record<string, boolean> }
-  | { type: 'toast'; message: string; kind: 'info' | 'error' };
+  | { type: 'toast'; message: string; kind: 'info' | 'error' }
+  /** A finished run's analysis: insights, the comparison with a baseline, and runs it can be compared with. */
+  | { type: 'analysis'; id: string; insights: Insight[]; comparison: Comparison | null; history: Pick<HistoryItem, 'id' | 'name' | 'state' | 'startedAt' | 'count' | 'p95'>[] };
 
 export type FromPlanPage =
   | { type: 'ready' }
@@ -86,6 +90,8 @@ export type FromPlanPage =
   | { type: 'run:attach'; id?: string }
   /** Start the same suite or script again with the same choices. */
   | { type: 'run:again'; id: string }
+  /** Insights and the comparison of a finished run with `baseId` (default: the previous run of the same test; '' for none). */
+  | { type: 'run:analyse'; id: string; baseId?: string }
   | { type: 'run:sample'; runId: string; sampleId: number }
   | { type: 'run:report'; id: string }
   | { type: 'nodes:save'; node: NodeConfig }

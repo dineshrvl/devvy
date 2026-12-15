@@ -134,8 +134,10 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
     children.delete(c);
   };
 
+  /** Users a part runs, as k6's own vus points would say (k6 reports them once a second: short parts would show none). */
+  const vusPoint = (source: string, v: number) => parent.stats.push(`${JSON.stringify({ type: 'Point', metric: 'vus', data: { time: new Date().toISOString(), value: v, tags: {} } })}\n`, source);
   /** One script on several targets: this machine and/or nodes, with a script per target. */
-  const runOnTargets = async (label: string, targets: { target: Target; script: string }[]) => {
+  const runOnTargets = async (label: string, targets: { target: Target; script: string; vus?: number }[]) => {
     const runs: Promise<void>[] = [];
     const local = targets.filter((t) => t.target === LOCAL);
     const remote = targets.filter((t) => t.target !== LOCAL) as { target: NodeConfig; script: string }[];
@@ -143,7 +145,9 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       const c = child(label, 'local');
       const file = path.join(c.workDir!, 'script.k6.js');
       fs.writeFileSync(file, t.script);
-      runs.push(settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source: `this machine · ${label}` })));
+      const source = `this machine · ${label}`;
+      if (t.vus) vusPoint(source, t.vus);
+      runs.push(settle(c, deps.runLocal(c, { bin: await deps.k6Bin(), script: file, workDir: c.workDir!, secretEnv: deps.env, vars: deps.vars, locksDir: deps.locksDir, rawMaxBytes: deps.rawMaxBytes, source })).then(() => { if (t.vus) vusPoint(source, 0); }));
     }
     if (remote.length) {
       const c = child(label, 'distributed');
@@ -160,7 +164,7 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       per.set(k, e);
     }
     const label = steps.length === wf.steps.length ? wf.name : `${wf.name} › ${steps.map((s) => s.name).join(', ')}`;
-    await runOnTargets(label, [...per.values()].map((p) => ({ target: p.target, script: journeyScript(wf, steps, p.threads, iterations) })));
+    await runOnTargets(label, [...per.values()].map((p) => ({ target: p.target, script: journeyScript(wf, steps, p.threads, iterations), vus: Math.max(1, ...[...p.threads.values()]) })));
   };
 
   const runSingle = async (wf: Workflow, s: Step) => {

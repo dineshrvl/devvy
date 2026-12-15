@@ -33,6 +33,9 @@ import { recoverOrphans } from './core/run/recover';
 import { PlanStats } from './core/run/planStats';
 import { inspectScript, parseWeights, pickNodes, prepareScript } from './core/script/scriptRun';
 import { loadQpt } from './core/suite/qpt';
+import { compareTicks, readSummary } from './core/run/compare';
+import { insightsOf } from './core/run/insights';
+import { runReportHtml } from './core/run/runReport';
 import { runSuite } from './core/suite/engine';
 import { hostsOfScript } from './core/k6/safety';
 
@@ -64,6 +67,7 @@ const HELP = `Dmeter (headless): distributed load testing for APIs, powered by k
       -e <NAME=value>                   a variable the script reads as __ENV.NAME
       --file <path>                     also upload this file (one the script opens by a computed name)
       --also-out <output>               another k6 output on every node, e.g. influxdb=http://host:8086/k6
+      --compare <results dir>           compare with an earlier run (its folder with summary.json); a regression exits 1
   dmeter run <suite.yml> [options]      run a test suite (QPT YAML: k6_tests, jmeter_tests, ui_tests, workflows,
                                         temporal), steps on the agents they name (load nodes by name or label)
       --tags <a,b> / --exclude-tags <c> only workflows with / without these tags
@@ -194,13 +198,25 @@ function kvFlags(list: string[] = []): Record<string, string> {
 }
 
 /** A results summary, the HTML report and the exit code, for any finished session. */
-function finishCli(session: RunSession, out: string): number {
+function finishCli(session: RunSession, out: string, compareWith?: string): number {
   const t = session.tick();
-  fs.writeFileSync(path.join(out, 'report.html'), planReportHtml(t, session.samples));
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ ...t, samples: undefined, log: undefined }, null, 2));
+  let comparison = null;
+  if (compareWith) {
+    const p = path.resolve(compareWith);
+    const base = readSummary(fs.existsSync(p) && fs.statSync(p).isFile() ? path.dirname(p) : p);
+    if (!base) log(`Cannot compare: no summary.json in ${compareWith}.`);
+    else comparison = compareTicks(t.stats, base.stats, { id: base.id, name: base.name, startedAt: base.startedAt });
+  }
+  const insights = insightsOf(t, comparison);
+  fs.writeFileSync(path.join(out, 'report.html'), runReportHtml(t, { insights, comparison }));
   printTable(t);
   if (t.stats.checks) process.stdout.write(`checks: ${t.stats.checks.passes} passed, ${t.stats.checks.fails} failed\n`);
-  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message.replace(/\.$/, '')}` : ''}. Results: ${out}`);
+  const mark: Record<string, string> = { bad: '✗', warn: '!', good: '✓', info: '·' };
+  process.stdout.write(`\nInsights\n${insights.map((i) => `  ${mark[i.level]} ${i.title}\n    ${i.detail}`).join('\n')}\n`);
+  log(`${t.state.toUpperCase()}${t.message ? `: ${t.message.replace(/\.$/, '')}` : ''}. Results: ${out} (report.html)`);
+  // A regression against the baseline fails the run in CI, like a threshold.
+  if (comparison && t.state === 'passed' && comparison.slower > 0 && process.env.DMETER_FAIL_ON_REGRESSION !== '0') { log(`${comparison.slower} regression(s) against ${compareWith}: exit code 1 (set DMETER_FAIL_ON_REGRESSION=0 to only report them).`); return 1; }
   return t.state === 'passed' ? 0 : t.state === 'failed' ? 1 : 2;
 }
 
@@ -246,7 +262,7 @@ async function cmdRunScript(a: Args, entry: string): Promise<number> {
   } else {
     await runPlanLocally(session, { bin, script: entry, workDir: out, secretEnv, vars, rawMaxBytes, locksDir: locksDir() });
   }
-  return finishCli(session, out);
+  return finishCli(session, out, a.flags.compare?.[0]);
 }
 
 async function cmdRunSuite(a: Args, file: string): Promise<number> {
@@ -284,7 +300,7 @@ async function cmdRunSuite(a: Args, file: string): Promise<number> {
   });
   save();
   for (const l of session.logTail) if (!a.flags.quiet) log(l);
-  return finishCli(session, out);
+  return finishCli(session, out, a.flags.compare?.[0]);
 }
 
 async function cmdConvert(a: Args): Promise<number> {

@@ -18,6 +18,7 @@ import { newPlan, normalizePlan, rows, str, type PlanNode } from '../plan/model'
 import { SessionRegistry, RunSession, type TickPump } from '../run/session';
 import type { FromPlanPage, NodeView, PlanDoc, RunInfo, RunTarget, ScriptRunOptions, ToPlanPage } from '../../ui/planProtocol';
 import { PlanStats } from '../run/planStats';
+import { listHistory, readSummary } from '../run/compare';
 
 export interface KeyValue { get<T>(key: string, d: T): T; update(key: string, v: unknown): Thenable<void> | Promise<void> }
 export interface Dialogs {
@@ -91,6 +92,16 @@ export class PlanHost {
   }
 
   private attach(page: Page, id?: string) {
+    if (id && !this.registry.get(id)) {
+      // A run of an earlier session: its saved results, as a finished run.
+      const t = readSummary(path.join(this.runsDir, id));
+      if (t) {
+        page.pump?.dispose(); page.pump = undefined; page.runId = id;
+        page.post({ type: 'tick', tick: { ...t, log: t.log ?? [], samples: [], samplesTotal: 0 } });
+        if (!this.launches.has(id)) { try { const m = JSON.parse(fs.readFileSync(path.join(this.runsDir, id, 'meta.json'), 'utf8')); if (m.file && fs.existsSync(m.file)) this.launches.set(id, { kind: m.kind, file: m.file, opts: {} }); } catch { /* no meta */ } }
+        return;
+      }
+    }
     const s = (id ? this.registry.get(id) : undefined) ?? this.registry.active[0] ?? this.registry.latest;
     page.pump?.dispose();
     page.pump = undefined;
@@ -132,8 +143,28 @@ export class PlanHost {
 
   /* ---------- runs ---------- */
 
+  get runsDir() { return path.join(this.p.storageDir, 'runs'); }
+
+  /** Insights and a comparison for a finished run (in memory or on disk). baseId '' = no comparison. */
+  async analyse(id: string, baseId?: string) {
+    const { compareTicks, listHistory, readSummary, defaultBaseline, insightsOf } = await heavy();
+    const live = this.registry.get(id);
+    const t = live?.final ? live.tick() : readSummary(path.join(this.runsDir, id));
+    if (!t || !['passed', 'failed', 'stopped', 'error', 'interrupted'].includes(t.state)) return null;
+    const history = listHistory(this.runsDir);
+    const me = history.find((h) => h.id === id);
+    const base = baseId === '' ? undefined : baseId ? history.find((h) => h.id === baseId) : defaultBaseline(history, { id, name: t.name, startedAt: t.startedAt, file: me?.file ?? this.launches.get(id)?.file });
+    const bt = base ? readSummary(base.dir) : null;
+    const comparison = bt ? compareTicks(t.stats, bt.stats, { id: base!.id, name: base!.name, startedAt: base!.startedAt }) : null;
+    return { insights: insightsOf(t, comparison), comparison, history: history.filter((h) => h.id !== id).map(({ id: i, name, state, startedAt, count, p95 }) => ({ id: i, name, state, startedAt, count, p95 })) };
+  }
+
   runInfos(): RunInfo[] {
-    return this.registry.all().map((s) => { const l = this.launches.get(s.id); return { id: s.id, name: s.name, state: s.state, kind: l?.kind === 'jmx' || !l ? 'plan' : l.kind, file: l?.file, again: !!l }; });
+    const live = this.registry.all().map((s): RunInfo => { const l = this.launches.get(s.id); return { id: s.id, name: s.name, state: s.state, kind: l?.kind === 'jmx' || !l ? 'plan' : l.kind, file: l?.file, again: !!l }; });
+    // Finished runs of earlier sessions (on disk), oldest first like the live ones.
+    const past = listHistory(this.runsDir, 30).filter((h) => !live.some((x) => x.id === h.id)).reverse()
+      .map((h): RunInfo => ({ id: h.id, name: h.name, state: h.state, kind: (h.kind === 'jmx' ? 'plan' : h.kind) as RunInfo['kind'], file: h.file, again: !!h.file && fs.existsSync(h.file) }));
+    return [...past, ...live];
   }
   private announce(current?: string) { const runs = this.runInfos(); for (const pg of this.pages) pg.post({ type: 'runs', runs, current }); }
 
@@ -170,6 +201,7 @@ export class PlanHost {
     const s = this.registry.add(new RunSession(runId, name, mode, { max: this.p.settings().resultsTreeMax }, runDir));
     if (kind !== 'jmx') s.stats = new PlanStats('k6');
     this.launches.set(runId, { kind, file, opts });
+    try { fs.writeFileSync(path.join(runDir, 'meta.json'), JSON.stringify({ kind, file })); } catch { /* history works without it */ }
     for (const pg of this.pages) this.attach(pg, s.id);
     this.announce(s.id);
     this.p.onSession?.(s);
@@ -314,12 +346,13 @@ export class PlanHost {
 
   private async finished(s: RunSession, hosts: string[], script: string) {
     try {
-      const { planReportHtml, planRunRecord } = await heavy();
+      const { planReportHtml, planRunRecord, runReportHtml } = await heavy();
       const t = s.tick();
       if (s.workDir) {
-        s.reportPath = path.join(s.workDir, 'report.html');
-        fs.writeFileSync(s.reportPath, planReportHtml(t, s.samples));
         fs.writeFileSync(path.join(s.workDir, 'summary.json'), JSON.stringify({ ...t, log: undefined, samples: undefined }, null, 2));
+        s.reportPath = path.join(s.workDir, 'report.html');
+        if (this.launches.has(s.id)) { const a = await this.analyse(s.id); fs.writeFileSync(s.reportPath, runReportHtml(t, { insights: a?.insights, comparison: a?.comparison })); }
+        else fs.writeFileSync(s.reportPath, planReportHtml(t, s.samples));
       }
       await this.p.saveRun?.(planRunRecord(t, { id: s.id, hosts, script }));
     } catch (e) { this.p.log.error(`Saving the run: ${(e as Error).message}`); }
@@ -410,17 +443,24 @@ export class PlanHost {
       }
       case 'run:start': await this.start(page, normalizePlan(m.plan), m.target, m.script); break;
       case 'run:stop': this.registry.get(m.id)?.stop(); break;
+      case 'run:analyse': { const a = await this.analyse(m.id, m.baseId); if (a) page.post({ type: 'analysis', id: m.id, ...a }); break; }
       case 'run:again': { const l = this.launches.get(m.id); if (l) await (l.kind === 'suite' ? this.startSuite(l.file, l.opts) : l.kind === 'jmx' ? this.startJmx(l.file, l.opts) : this.startScript(l.file, l.opts)); break; }
       case 'run:shutdown': this.registry.get(m.id)?.shutdown(); break;
       case 'run:attach': this.attach(page, m.id); break;
       case 'run:sample': page.post({ type: 'sample', sample: this.registry.get(m.runId)?.sample(m.sampleId) ?? null }); break;
       case 'run:report': {
         const s = this.registry.get(m.id);
+        if (!s) {
+          const file = path.join(this.runsDir, m.id, 'report.html');
+          if (fs.existsSync(file)) { const dest = await this.p.dialogs.saveFile({ title: 'Save the HTML report', defaultPath: `${m.id}.html`, filters: { HTML: ['html'] } }); if (dest) { fs.copyFileSync(file, dest); await this.p.dialogs.openPath?.(dest); } }
+          return;
+        }
         if (!s?.final) { this.toast(page, 'The report is written when the run ends.'); return; }
         const dest = await this.p.dialogs.saveFile({ title: 'Save the HTML report', defaultPath: `${s.name.replace(/[^\w.-]+/g, '_')}-${s.id}.html`, filters: { HTML: ['html'] } });
         if (!dest) return;
-        const { planReportHtml } = await heavy();
-        fs.writeFileSync(dest, planReportHtml(s.tick(), s.samples));
+        const { planReportHtml, runReportHtml } = await heavy();
+        if (this.launches.has(s.id)) { const a = await this.analyse(s.id); fs.writeFileSync(dest, runReportHtml(s.tick(), { insights: a?.insights, comparison: a?.comparison })); }
+        else fs.writeFileSync(dest, planReportHtml(s.tick(), s.samples));
         await this.p.dialogs.openPath?.(dest);
         break;
       }

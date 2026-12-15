@@ -18,3 +18,6 @@ export { recoverOrphans } from '../run/recover';
 export { prepareScript, inspectScript, pickNodes } from '../script/scriptRun';
 export { loadQpt } from '../suite/qpt';
 export { runSuite } from '../suite/engine';
+export { runReportHtml } from '../run/runReport';
+export { compareTicks, listHistory, readSummary, defaultBaseline } from '../run/compare';
+export { insightsOf } from '../run/insights';
