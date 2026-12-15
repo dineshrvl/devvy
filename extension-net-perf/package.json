@@ -218,6 +218,35 @@
         "command": "dmeter.newSuite",
         "title": "New Test Suite",
         "category": "Dmeter"
+      },
+      {
+        "command": "dmeter.runFile",
+        "title": "Run This File",
+        "category": "Dmeter",
+        "icon": "$(play)"
+      },
+      {
+        "command": "dmeter.quickTest",
+        "title": "Quick Test of a URL",
+        "category": "Dmeter",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "dmeter.fromCurl",
+        "title": "Quick Test from a curl Command",
+        "category": "Dmeter"
+      },
+      {
+        "command": "dmeter.modeAdvanced",
+        "title": "Switch to Advanced Mode",
+        "category": "Dmeter",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "dmeter.modeSimple",
+        "title": "Switch to Simple Mode",
+        "category": "Dmeter",
+        "icon": "$(zap)"
       }
     ],
     "menus": {
@@ -289,6 +318,16 @@
       ],
       "view/title": [
         {
+          "command": "dmeter.modeSimple",
+          "when": "view == netPerf.home && dmeter.advanced",
+          "group": "navigation@9"
+        },
+        {
+          "command": "dmeter.modeAdvanced",
+          "when": "view == netPerf.home && !dmeter.advanced",
+          "group": "navigation@9"
+        },
+        {
           "command": "dmeter.openPlan",
           "when": "view == netPerf.home",
           "group": "navigation@0"
@@ -343,8 +382,8 @@
           "when": "resourceExtname == .jmx"
         },
         {
-          "command": "dmeter.runSuite",
-          "when": "resourceExtname =~ /\\.ya?ml$/ && resourceFilename =~ /(suite|test|perf|load)/i",
+          "command": "dmeter.runFile",
+          "when": "resourceExtname == .jmx || resourceExtname =~ /\\.(ya?ml)$/ && resourceFilename =~ /(suite|test|perf|load)/i",
           "group": "navigation"
         }
       ]
@@ -531,6 +570,19 @@
           "default": 512,
           "minimum": 64,
           "markdownDescription": "If the editor's memory grows by more than this during a run, Dmeter stops recording the View Results Tree and says so."
+        },
+        "dmeter.mode": {
+          "type": "string",
+          "enum": [
+            "simple",
+            "advanced"
+          ],
+          "default": "simple",
+          "enumDescriptions": [
+            "Run what is open, quick tests from a URL or a curl, recent runs.",
+            "Also suites (QPT YAML) with workflows and agents, load nodes over SSH, weights, the Test Plan editor, InfluxDB."
+          ],
+          "description": "How much Dmeter shows: Simple for quick numbers, Advanced for suites and distributed runs."
         }
       }
     },
@@ -551,7 +603,20 @@
           "icon": "media/activity.svg"
         }
       ]
-    }
+    },
+    "yamlValidation": [
+      {
+        "fileMatch": [
+          "*.suite.yml",
+          "*.suite.yaml",
+          "*.dmeter.yml",
+          "*.dmeter.yaml",
+          "dmeter.yml",
+          "dmeter.yaml"
+        ],
+        "url": "./schemas/suite.schema.json"
+      }
+    ]
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

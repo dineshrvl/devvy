@@ -149,6 +149,9 @@ export class PlanStats {
       if (m === 'checks') { if (v) this.checks.passes++; else this.checks.fails++; return; }
       if (m === 'data_received' || m === 'data_sent') { if (m === 'data_received') this.total.recv += v; else this.total.sent += v; return; }
       if (m === 'vus') { /* below */ }
+      else if (m === SAMPLE) { /* a Test Plan's sample (assertions included): counted as it is */ }
+      else if (m.startsWith('dmeter_bytes_')) return;
+      else if (K6_REQUESTS[m] && tags.dmeter === 'plan') return; // its dmeter_sample counts instead
       else if (K6_REQUESTS[m]) {
         tags.proto = K6_REQUESTS[m];
         tags.ok = m === 'grpc_req_duration' ? String(tags.status === '0' || tags.status === 'OK') : String(tags.expected_response !== 'false' && !(Number(tags.status) >= 400) && tags.status !== '0');

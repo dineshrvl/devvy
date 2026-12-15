@@ -39,20 +39,19 @@ function header(): string {
   const runPick = S.runs.length ? `<select id="run" aria-label="Run">${[...S.runs].reverse().map((r) => `<option value="${esc(r.id)}"${t?.id === r.id ? ' selected' : ''}>${esc(r.name)} · ${esc(r.state)}</option>`).join('')}</select>` : '';
   const info = S.runs.find((r) => r.id === t?.id);
   const kpi = (label: string, v: string, cls = '') => `<div class="kpi ${cls}"><div class="v">${v}</div><div class="l">${label}</div></div>`;
-  return `<header class="bar">${runPick}
-    ${t ? `<span class="badge ${esc(t.state)}">${esc(t.state)}</span><span class="muted small">${t.mode === 'distributed' ? `on ${t.nodes?.length ?? 0} node(s)` : 'on this machine'}</span>` : ''}
-    <span class="grow"></span>
-    ${running() ? `<button data-a="shutdown" title="Let running iterations finish">Shutdown</button><button class="danger" data-a="stop">Stop</button>` : ''}
-    ${t && !running() && info?.again ? `<button class="primary" data-a="again">Run again</button>` : ''}
-    ${t && !running() ? `<button data-a="report">Save the HTML report…</button>` : ''}
+  return `<header class="runbar"><div class="r1">${runPick}
+    ${t ? `<span class="badge ${esc(t.state)}">${esc(t.state)}</span><span class="muted small">${t.mode === 'distributed' ? `on ${t.nodes?.length ?? 0} node(s)` : 'on this machine'}</span>` : ''}</div>
+    <div class="r2">${running() ? `<button data-a="shutdown" title="Let running iterations finish">Shutdown</button><button class="danger" data-a="stop">Stop</button>` : ''}
+    ${t && !running() && info?.again ? `<button class="primary" data-a="again">▶ Run again</button>` : ''}
+    ${t && !running() ? `<button data-a="report">Save the HTML report…</button>` : ''}</div>
   </header>
   ${st ? `<div class="kpis">${kpi('elapsed', mmss(st.elapsed))}${kpi('virtual users', String(st.vus))}${kpi('requests', String(st.count))}${kpi('per second', fmt(st.rps))}${kpi('avg ms', fmt(st.avg))}${kpi('p95 ms', fmt(st.p95))}${kpi('errors', `${st.errPct.toFixed(2)} %`, st.errPct > 0 ? 'bad' : '')}${st.checks && st.checks.passes + st.checks.fails ? kpi('checks', `${((100 * st.checks.passes) / (st.checks.passes + st.checks.fails)).toFixed(1)} %`, st.checks.fails ? 'bad' : '') : ''}</div>` : ''}`;
 }
 
 function timingTable(rows: LabelRow[]): string {
   const maxP95 = Math.max(1, ...rows.map((r) => (Number.isFinite(r.p95) ? r.p95 : 0)));
-  return `<table class="grid"><thead><tr><th>Name</th><th>Kind</th><th>Count</th><th>Avg</th><th>Median</th><th>90%</th><th>95%</th><th>99%</th><th>Max</th><th>Errors</th><th>Per s</th><th class="barh">p95</th></tr></thead><tbody>
-    ${rows.map((r) => { const k = kindOf(r); return `<tr class="${k.kind === 'journey' ? 'total' : ''}"><td>${esc(k.name)}</td><td class="muted">${esc(k.kind)}</td><td>${r.count}</td><td>${fmt(r.avg)}</td><td>${fmt(r.med)}</td><td>${fmt(r.p90)}</td><td>${fmt(r.p95)}</td><td>${fmt(r.p99)}</td><td>${fmt(r.max)}</td><td class="${r.errors ? 'bad' : ''}">${r.errPct.toFixed(2)} %</td><td>${fmt(r.rps)}</td><td class="barc"><span class="bar${r.errors ? ' badbar' : ''}" style="width:${Math.max(2, (100 * (Number.isFinite(r.p95) ? r.p95 : 0)) / maxP95).toFixed(0)}%"></span></td></tr>`; }).join('')}
+  return `<table class="grid"><thead><tr><th>Name</th><th class="w2">Kind</th><th>Count</th><th>Avg</th><th class="w1">Median</th><th class="w1">90%</th><th>95%</th><th class="w2">99%</th><th class="w1">Max</th><th>Errors</th><th class="w2">Per s</th><th class="barh w2">p95</th></tr></thead><tbody>
+    ${rows.map((r) => { const k = kindOf(r); return `<tr class="${k.kind === 'journey' ? 'total' : ''}"><td class="nm" title="${esc(k.name)}">${esc(k.name)}</td><td class="muted w2">${esc(k.kind)}</td><td>${r.count}</td><td>${fmt(r.avg)}</td><td class="w1">${fmt(r.med)}</td><td class="w1">${fmt(r.p90)}</td><td>${fmt(r.p95)}</td><td class="w2">${fmt(r.p99)}</td><td class="w1">${fmt(r.max)}</td><td class="${r.errors ? 'bad' : ''}">${r.errPct.toFixed(2)} %</td><td class="w2">${fmt(r.rps)}</td><td class="barc w2"><span class="bar${r.errors ? ' badbar' : ''}" style="width:${Math.max(2, (100 * (Number.isFinite(r.p95) ? r.p95 : 0)) / maxP95).toFixed(0)}%"></span></td></tr>`; }).join('')}
   </tbody></table>`;
 }
 
@@ -64,12 +63,14 @@ function overview(): string {
   const order = (r: LabelRow) => ({ journey: 0, step: 1, group: 2, transaction: 2, timing: 3 } as Record<string, number>)[kindOf(r).kind] ?? 4;
   timing.sort((a, b) => order(a) - order(b));
   const results = rows.filter((r) => kindOf(r).kind === 'result');
+  const requests = rows.filter((r) => !TIMING_KINDS.has(r.kind) && !r.label.startsWith('result: ') && !r.label.startsWith('journey: ') && !r.label.startsWith('step: '));
   const vitals = rows.filter((r) => r.kind === 'vital');
   const banner = FINAL.includes(t.state) ? `<div class="banner ${esc(t.state)}"><b>${t.state === 'passed' ? '✓ Passed' : t.state === 'failed' ? '✗ Failed' : t.state === 'stopped' ? 'Stopped' : t.state === 'interrupted' ? 'Interrupted' : '⚠ Error'}</b>${t.message ? ` · ${esc(t.message)}` : ''}</div>` : t.message ? `<p class="muted">${esc(t.message)}</p>` : '';
   const thr = t.thresholds.length ? `<h3>Pass/fail criteria</h3>${t.thresholds.map((x) => `<div class="${x.ok === false ? 'bad' : x.ok ? 'good' : 'muted'}">${x.ok === false ? '✗' : x.ok ? '✓' : '–'} <code>${esc(x.metric)}</code> ${esc(x.expr)}${x.ok === null ? ' <span class="small">(no data)</span>' : ''}</div>`).join('')}` : '';
   const nodes = t.stats.nodes.length > 1 || t.mode === 'distributed' ? `<h3>Where the load ran</h3>${nodeTable(t)}` : '';
   return `${banner}
-    ${timing.length ? `<h3>Journeys and steps</h3><p class="muted small">Wall-clock time of each step and of each whole journey, in milliseconds, merged over every node.</p>${timingTable(timing)}` : '<p class="muted">This run has no step timings: see Requests. (Suites time every step; in a script, use group() or a Trend.)</p>'}
+    ${timing.length ? `<h3>Journeys and steps</h3><p class="muted small">Wall-clock time of each step and of each whole journey, in milliseconds, merged over every node.</p>${timingTable(timing)}` : ''}
+    ${!timing.length && requests.length ? `<h3>Requests</h3><p class="muted small">Response times in milliseconds.</p>${timingTable(requests)}<p class="muted small">Tip: time a whole flow with group('checkout', () => { … }) or a suite step.</p>` : ''}
     ${results.length ? `<h3>Values returned by steps</h3>${timingTable(results)}` : ''}
     ${vitals.length ? `<h3>Web vitals</h3>${timingTable(vitals)}` : ''}
     ${thr}${nodes}
@@ -164,7 +165,10 @@ style.textContent = `${BASE_CSS}
 .badge{font-size:11px;padding:1px 8px;border-radius:9px;border:1px solid var(--vscode-panel-border)}.badge.passed{color:var(--vscode-testing-iconPassed,#3a3)}.badge.failed,.badge.error{color:var(--vscode-errorForeground)}.badge.running,.badge.starting{color:var(--vscode-textLink-foreground)}
 .banner{padding:6px 10px;border-radius:4px;margin:6px 0;border:1px solid var(--vscode-panel-border)}.banner.passed{border-color:var(--vscode-testing-iconPassed,#3a3)}.banner.failed,.banner.error{border-color:var(--vscode-errorForeground)}
 th.barh{width:18%}td.barc{text-align:left}.bar{display:inline-block;height:8px;border-radius:2px;background:var(--vscode-charts-blue,#3b82f6);vertical-align:middle}.bar.badbar{background:var(--vscode-charts-red,#ef4444)}
-.main{height:auto;max-height:none}h3{margin:14px 0 6px;font-size:13px}`;
+.main{height:auto;max-height:none}h3{margin:14px 0 6px;font-size:13px}
+header.runbar{padding:6px 10px;border-bottom:1px solid var(--vscode-panel-border);display:flex;flex-direction:column;gap:6px}header.runbar .r1,header.runbar .r2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}header.runbar .r2:empty{display:none}header.runbar select{max-width:100%}
+table.grid td{white-space:nowrap}td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:820px){.w2{display:none}}@media (max-width:560px){.w1{display:none}.kpi{min-width:70px}}`;
 document.head.appendChild(style);
 render();
 send({ type: 'ready' });

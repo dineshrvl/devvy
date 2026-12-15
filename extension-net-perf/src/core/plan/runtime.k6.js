@@ -322,7 +322,7 @@ function dmeterRuntime(k6, setup) {
         if (method === 'GET' || method === 'DELETE' || method === 'HEAD' || method === 'OPTIONS') url += (url.indexOf('?') >= 0 ? '&' : '?') + qs;
         else { body = qs; if (!Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')) headers['Content-Type'] = 'application/x-www-form-urlencoded'; }
       }
-      const opts = { headers, tags: { name: s.label }, redirects: r.followRedirects === false ? 0 : 10, responseType: 'text' };
+      const opts = { headers, tags: { name: s.label, dmeter: 'plan' }, redirects: r.followRedirects === false ? 0 : 10, responseType: 'text' };
       if (r.timeout) opts.timeout = Math.max(1, num(r.timeout, 60000)) + 'ms';
       if (r.jar) opts.jar = r.jar;
       for (const a of r.auth || []) {
@@ -376,7 +376,7 @@ function dmeterRuntime(k6, setup) {
       let msg = {};
       try { msg = JSON.parse(sub(r.request) || '{}'); } catch (e) { throw new Error('The request is not JSON: ' + e); }
       s.url = 'grpc://' + sub(r.host) + ':' + sub(r.port) + '/' + sub(r.method); s.method = 'gRPC'; s.reqBody = JSON.stringify(msg); s.reqHeaders = md;
-      const res = client.invoke(sub(r.method).replace(/^\//, ''), msg, { metadata: md, tags: { name: s.label }, timeout: num(r.deadline, 10000) + 'ms' });
+      const res = client.invoke(sub(r.method).replace(/^\//, ''), msg, { metadata: md, tags: { name: s.label, dmeter: 'plan' }, timeout: num(r.deadline, 10000) + 'ms' });
       s.time = Date.now() - s.start;
       s.code = String(res ? res.status : 2);
       s.ok = !!res && res.status === k6.grpc.StatusOK;
@@ -398,7 +398,7 @@ function dmeterRuntime(k6, setup) {
       const headers = {};
       for (const h of r.headers || []) if (h[0]) headers[sub(h[0])] = sub(h[1]);
       s.url = sub(r.url); s.method = 'WS'; s.reqHeaders = headers;
-      const res = k6.ws.connect(s.url, { headers, tags: { name: s.label } }, (socket) => {
+      const res = k6.ws.connect(s.url, { headers, tags: { name: s.label, dmeter: 'plan' } }, (socket) => {
         const queue = msgs.map((m) => ({ send: sub(m.send), expect: sub(m.expect || '') }));
         let waiting = null;
         const next = () => { const m = queue.shift(); if (!m) { socket.close(); return; } socket.send(m.send); if (m.expect) { waiting = m; pending++; } else next(); };

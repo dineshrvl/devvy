@@ -71,7 +71,7 @@ export class PlanHost {
   private doc: PlanDoc;
   private reports = new Map<string, { k6?: string; at: string } & Record<string, unknown>>();
   /** Script and suite runs: what they ran, to show it and to start it again. */
-  private launches = new Map<string, { kind: 'script' | 'suite'; file: string; opts: ScriptRunOptions }>();
+  private launches = new Map<string, { kind: 'script' | 'suite' | 'jmx'; file: string; opts: ScriptRunOptions }>();
   readonly known: KnownHostsStore;
   constructor(private p: HostPorts) {
     this.doc = p.kv.get<PlanDoc | null>(LAST_PLAN, null) ?? { plan: newPlan() };
@@ -133,7 +133,7 @@ export class PlanHost {
   /* ---------- runs ---------- */
 
   runInfos(): RunInfo[] {
-    return this.registry.all().map((s) => { const l = this.launches.get(s.id); return { id: s.id, name: s.name, state: s.state, kind: l?.kind ?? 'plan', file: l?.file, again: !!l }; });
+    return this.registry.all().map((s) => { const l = this.launches.get(s.id); return { id: s.id, name: s.name, state: s.state, kind: l?.kind === 'jmx' || !l ? 'plan' : l.kind, file: l?.file, again: !!l }; });
   }
   private announce(current?: string) { const runs = this.runInfos(); for (const pg of this.pages) pg.post({ type: 'runs', runs, current }); }
 
@@ -163,12 +163,12 @@ export class PlanHost {
     return true;
   }
 
-  private newRun(name: string, mode: 'local' | 'distributed', kind: 'script' | 'suite', file: string, opts: ScriptRunOptions): RunSession {
+  private newRun(name: string, mode: 'local' | 'distributed', kind: 'script' | 'suite' | 'jmx', file: string, opts: ScriptRunOptions): RunSession {
     const runId = `${kind[0]}${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;
     const runDir = path.join(this.p.storageDir, 'runs', runId);
     fs.mkdirSync(runDir, { recursive: true });
     const s = this.registry.add(new RunSession(runId, name, mode, { max: this.p.settings().resultsTreeMax }, runDir));
-    s.stats = new PlanStats('k6');
+    if (kind !== 'jmx') s.stats = new PlanStats('k6');
     this.launches.set(runId, { kind, file, opts });
     for (const pg of this.pages) this.attach(pg, s.id);
     this.announce(s.id);
@@ -204,6 +204,30 @@ export class PlanHost {
     return s;
   }
 
+  /** A .jmx file as it is, without opening the editor: here, or split over the chosen load nodes. */
+  async startJmx(file: string, opts: ScriptRunOptions = {}): Promise<RunSession | undefined> {
+    const { jmxToPlan, preparePlanRun, runDistributed, runPlanLocally } = await heavy();
+    const { plan, report } = jmxToPlan(fs.readFileSync(file, 'utf8'));
+    const work = path.join(this.p.storageDir, 'runs', `jmx-${Date.now().toString(36)}`);
+    const prep = preparePlanRun(plan, { planDir: path.dirname(file), runDir: work });
+    if (prep.missing.length) { fs.rmSync(work, { recursive: true, force: true }); throw new Error(`Data files not found: ${prep.missing.join(', ')}`); }
+    if (!(await this.hostsOk(prep.gen.hosts))) { fs.rmSync(work, { recursive: true, force: true }); return undefined; }
+    const env = await this.secretEnv(plan, prep.envNames);
+    if (!env) { fs.rmSync(work, { recursive: true, force: true }); return undefined; }
+    const nodes = this.nodes().filter((n) => opts.nodeIds?.includes(n.id));
+    const s = this.newRun(plan.name || path.basename(file), nodes.length ? 'distributed' : 'local', 'jmx', file, opts);
+    for (const u of report.unsupported) s.log(`Kept, not run: ${u.path} (${u.element})`);
+    for (const w of prep.gen.warnings) s.log(`Warning: ${w}`);
+    const set = this.p.settings();
+    const thresholds = rows(plan.props.thresholds).map((r) => ({ metric: str(r.metric as string), expr: str(r.expr as string) })).filter((t) => t.metric && t.expr);
+    const exec = async () => {
+      if (nodes.length) await runDistributed(s, { runId: s.id, nodes, hooks: this.hooks(), script: prep.gen.script, files: prep.files, secretEnv: env, workDir: s.workDir!, thresholds, rawMaxBytes: set.rawMaxMB * 1048576, locksDir: this.locksDir });
+      else await runPlanLocally(s, { bin: await this.p.k6Bin(), script: prep.scriptPath, workDir: s.workDir!, secretEnv: env, rawMaxBytes: set.rawMaxMB * 1048576, locksDir: this.locksDir, tempDir: work, heapLimitBytes: set.heapLimitMB * 1048576 });
+    };
+    void exec().catch((e) => { s.log(String((e as Error).message)); s.finish('error', (e as Error).message); }).finally(() => { fs.rmSync(work, { recursive: true, force: true }); void this.finished(s, prep.gen.hosts, prep.gen.script); });
+    return s;
+  }
+
   /** A suite (QPT YAML): its workflows and steps on the agents they name, as one run. */
   async startSuite(file: string, opts: ScriptRunOptions = {}): Promise<RunSession | undefined> {
     const { loadQpt, runSuite, runDistributed, runPlanLocally, prepareScript, inspectScript } = await heavy();
@@ -224,7 +248,7 @@ export class PlanHost {
     return s;
   }
 
-  private async secretEnv(plan: PlanNode, names: string[], page: Page): Promise<Record<string, string> | null> {
+  private async secretEnv(plan: PlanNode, names: string[], page?: Page): Promise<Record<string, string> | null> {
     const env: Record<string, string> = {};
     for (const n of names) {
       // Only values the user stored for this purpose: the editor's own environment is never handed to k6.
@@ -386,7 +410,7 @@ export class PlanHost {
       }
       case 'run:start': await this.start(page, normalizePlan(m.plan), m.target, m.script); break;
       case 'run:stop': this.registry.get(m.id)?.stop(); break;
-      case 'run:again': { const l = this.launches.get(m.id); if (l) await (l.kind === 'suite' ? this.startSuite(l.file, l.opts) : this.startScript(l.file, l.opts)); break; }
+      case 'run:again': { const l = this.launches.get(m.id); if (l) await (l.kind === 'suite' ? this.startSuite(l.file, l.opts) : l.kind === 'jmx' ? this.startJmx(l.file, l.opts) : this.startScript(l.file, l.opts)); break; }
       case 'run:shutdown': this.registry.get(m.id)?.shutdown(); break;
       case 'run:attach': this.attach(page, m.id); break;
       case 'run:sample': page.post({ type: 'sample', sample: this.registry.get(m.runId)?.sample(m.sampleId) ?? null }); break;

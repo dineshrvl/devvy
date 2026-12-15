@@ -77,6 +77,80 @@ function findFile(rel: string, dir: string): string | undefined {
 
 const KNOWN_STEP = new Set(['retries', 'retry_policy', 'parallel', 'skip_on_failure', 'name', 'action', 'agent', 'iterations', 'threads', 'group', 'url', 'method', 'body', 'headers', 'k6_config', 'jmeter_config', 'k6_script_file', 'jmx_file', 'code', 'code_file', 'context', 'tags', 'timeout', 'priority', 'iteration_config', 'concurrency', 'language', 'think_time', 'wait_for', 'description']);
 
+/* ---------- the short form ---------- */
+
+const METHOD_LINE = /^\s*(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)(?:\s+([\s\S]+))?$/i;
+
+/** "us-east=60, eu-west=40" or "us-east" → an agent map. */
+function agentShorthand(x: unknown): unknown {
+  if (typeof x !== 'string' || !/[=:,]/.test(x)) return x;
+  const out: Obj = {};
+  for (const part of x.split(',').map((p) => p.trim()).filter(Boolean)) {
+    const m = /^([\w.-]+)\s*(?:[=:]\s*(\d+(?:\.\d+)?)%?)?$/.exec(part);
+    if (!m) throw new SuiteError(`"on: ${x}": use names with shares, like us-east=60, eu-west=40.`);
+    out[m[1]] = { weight: m[2] ? Number(m[2]) : 1 };
+  }
+  return out;
+}
+
+function nameOfCall(method: string, url: string): string {
+  try { const u = new URL(url); return `${method.toUpperCase()} ${u.pathname}${u.search ? '?…' : ''}`; } catch { return `${method.toUpperCase()} ${url}`; }
+}
+
+/**
+ * Short steps, expanded to the long form:
+ *   - GET https://host/path                    an api_call (name: "GET /path")
+ *   - POST https://host/login {"user": "ann"}  with a JSON (or text) body
+ *   - { request: "GET https://…", users: 5, repeat: 3, on: "us-east=60, eu-west=40", wait: 1 }
+ *   - { run: file.k6.js | plan.jmx | step.py | step.sh }
+ *   - { python: warm_cache }                   def warm_cache(context) in performance_scripts.py
+ *   - { browser: https://app/ , wait_for: "#main" }
+ *   - { parallel: [ …steps… ] }                these steps at the same time
+ */
+export function expandSteps(list: unknown[], where: string): Obj[] {
+  const out: Obj[] = [];
+  let g = 0;
+  for (const item of list) {
+    if (isObj(item) && Array.isArray(item.parallel)) {
+      g++;
+      for (const x of expandSteps(item.parallel, where)) out.push({ ...x, group: x.group ?? `parallel-${g}` });
+      continue;
+    }
+    out.push(expandStep(item, where));
+  }
+  return out;
+}
+
+function expandStep(item: unknown, where: string): Obj {
+  if (typeof item === 'string') item = { request: item };
+  if (!isObj(item)) throw new SuiteError(`${where}: a step must be a line like "GET https://…" or a map.`);
+  const o: Obj = { ...item };
+  const alias = (from: string, to: string) => { if (o[from] !== undefined && o[to] === undefined) { o[to] = o[from]; delete o[from]; } };
+  alias('users', 'threads'); alias('repeat', 'iterations'); alias('on', 'agent'); alias('wait', 'think_time');
+  if (o.agent !== undefined) o.agent = agentShorthand(o.agent);
+  if (typeof o.request === 'string') {
+    const m = METHOD_LINE.exec(o.request);
+    if (!m) throw new SuiteError(`${where}: "${o.request}" should look like GET https://host/path (optionally a body after the URL).`);
+    o.action ??= 'api_call'; o.method ??= m[1].toUpperCase(); o.url ??= m[2];
+    if (m[3] !== undefined && o.body === undefined) { const b = m[3].trim(); try { o.body = JSON.parse(b); } catch { o.body = b; } }
+    o.name ??= nameOfCall(String(o.method), String(o.url));
+    delete o.request;
+  }
+  if (typeof o.run === 'string') {
+    const f = o.run;
+    if (/\.jmx$/i.test(f)) o.jmx_file ??= f;
+    else if (/\.(m?js|ts)$/i.test(f)) o.k6_script_file ??= f;
+    else if (/\.py$/i.test(f)) o.code_file ??= f;
+    else if (/\.(sh|bash)$/i.test(f)) { o.code_file ??= f; o.language ??= 'shell'; }
+    else throw new SuiteError(`${where}: run: ${f} should be a .js (k6), .jmx, .py or .sh file.`);
+    o.name ??= f.split(/[\\/]/).pop();
+    delete o.run;
+  }
+  if (typeof o.python === 'string') { o.name ??= o.python; delete o.python; }
+  if (typeof o.browser === 'string') { o.action ??= 'browser'; o.url ??= o.browser; o.name ??= `open ${nameOfCall('GET', String(o.browser)).slice(4)}`; delete o.browser; }
+  return o;
+}
+
 function stepOf(raw: Obj, wf: string, wfConcurrency: number | undefined, dir: string, notes: string[]): Step {
   const name = str(raw.name, 'unnamed_step');
   const where = `${wf} › ${name}`;
@@ -161,8 +235,20 @@ function temporalWorkflows(text: string, doc: Obj, notes: string[]): Obj {
   return out;
 }
 
+/**
+ * Request lines are written as they read (`- POST https://h/login {"user": "ann"}`), which YAML alone would
+ * take as a mapping: such lines are quoted before parsing. Quoted lines and other YAML are left as they are.
+ */
+export function quoteRequestLines(text: string): string {
+  return text.split('\n').map((line) => {
+    const m = /^(\s*-\s+|\s*(?:-\s+)?request:\s+)((?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S.*?)\s*(#[^"'{}]*)?$/i.exec(line);
+    return m ? `${m[1]}${JSON.stringify(m[2])}${m[3] ? ` ${m[3]}` : ''}` : line;
+  }).join('\n');
+}
+
 export function loadQpt(text: string, file: string): Suite {
   let doc: unknown;
+  text = quoteRequestLines(text);
   try { doc = yaml.load(text, { json: true }); } catch (e) { throw new SuiteError(`Not valid YAML: ${(e as Error).message}`); }
   if (!isObj(doc)) throw new SuiteError('The file has no test definition.');
   const dir = path.dirname(path.resolve(file));
@@ -211,12 +297,21 @@ export function loadQpt(text: string, file: string): Suite {
       if (steps.length) workflows.push({ key: `ui_${key}`, name: key, tags: [], iterations: 1, steps });
     }
   }
+  if (Array.isArray(doc.steps)) {
+    // The shortest suite: steps at the top level (with users / repeat / on), one workflow named after the test.
+    const key = str(doc.name ?? info.test_suite_name, path.basename(file).replace(/\.(suite|dmeter)?\.?ya?ml$/i, '') || 'test');
+    const steps = expandSteps(doc.steps, key).map((x) => ({ ...x, ...(doc.on !== undefined && x.agent === undefined ? { agent: agentShorthand(doc.on) } : {}) }));
+    const conc = doc.users ?? doc.concurrency;
+    workflows.push({ key, name: key, tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [], iterations: int(doc.repeat ?? doc.iterations, 1), steps: steps.map((x) => stepOf(x, key, conc === undefined ? undefined : int(conc, 1), dir, notes)) });
+  }
   if (isObj(doc.workflows)) {
     const tags = inlineTags(text, Object.keys(doc.workflows));
     for (const [key, w] of Object.entries(doc.workflows)) {
       if (!isObj(w)) continue;
-      const steps = (Array.isArray(w.steps) ? w.steps : []).filter(isObj);
+      const steps = expandSteps(Array.isArray(w.steps) ? w.steps : [], `workflows.${key}`);
       if (!steps.length) throw new SuiteError(`workflows.${key}: has no steps.`);
+      if (w.users !== undefined && w.concurrency === undefined) w.concurrency = w.users;
+      if (w.repeat !== undefined && w.iterations === undefined) w.iterations = w.repeat;
       for (const k of ['description', 'aggregator']) if (w[k] !== undefined && k !== 'description') notes.push(`workflows.${key}: ${k} is not used.`);
       const conc = w.concurrency ?? w.concurrent_users;
       workflows.push({ key, name: str(w.name, key), group: w.group !== undefined ? str(w.group) : undefined, tags: tags[key] ?? (Array.isArray(w.tags) ? w.tags.map(String) : []), iterations: int(w.iterations, 1), steps: steps.map((s) => stepOf(s, key, conc === undefined ? undefined : int(conc, 1), dir, notes)) });
@@ -254,7 +349,7 @@ export function loadQpt(text: string, file: string): Suite {
   if (info.execution_mode !== undefined) notes.push('test_info.execution_mode: not needed (every node runs its share and streams results live).');
 
   return {
-    name: str(info.test_suite_name, path.basename(file).replace(/\.ya?ml$/i, '')), dir, workflows, agents, thresholds, outputs,
+    name: str(info.test_suite_name ?? doc.name, path.basename(file).replace(/\.ya?ml$/i, '')), dir, workflows, agents, thresholds, outputs,
     report: { ...(rep.output_dir ? { dir: str(rep.output_dir) } : {}), ...(rep.report_name ? { name: str(rep.report_name) } : {}) },
     notes: [...new Set(notes)],
   };

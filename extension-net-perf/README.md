@@ -1,10 +1,41 @@
 # Dmeter: distributed load testing for APIs
 
-Load test HTTP, gRPC, SOAP and WebSocket APIs with [k6](https://k6.io). Build a test in a form, import it from curl, OpenAPI, Postman or HAR, or write a plain k6 script, and run it on your laptop with live results, run history and CI export. Spread a Test Plan over your own machines over SSH. Coming from JMeter? Open and save `.jmx` files. Plus network speed tools. No telemetry, nothing to sign up for.
+Load test HTTP, gRPC, SOAP and WebSocket APIs with [k6](https://k6.io). Press ▶ Run above any k6 script, `.jmx` plan or test suite and see the numbers; or start a quick test from a URL or a pasted curl. When you need more: suites of journeys with timed steps, Python steps, and load spread over your own machines over SSH by weight. Coming from JMeter? Open and save `.jmx` files. Plus network speed tools. No telemetry, nothing to sign up for.
 
 > **Dmeter is not affiliated with, endorsed by or sponsored by the Apache Software Foundation or the Apache JMeter project.** Apache JMeter and JMeter are trademarks of the Apache Software Foundation. Dmeter reads and writes the JMX file format so you can move plans between the two tools; it does not contain or run JMeter code and uses no JMeter logos.
 
 (Formerly *Devvy Perf* and *Devvy Net Perf*. The extension id `Devvy.devvy-net-perf`, the `netPerf.*` commands and settings are unchanged.)
+
+## Simple and Advanced
+
+Dmeter starts in **Simple** mode: the sidebar has **Run this file**, **Quick test…** (a URL, 5 users, 30 seconds), **Paste a curl…**, **Show runs** and your recent runs, and the only button above a k6 script or a `.jmx` is **▶ Run**. A quick test is a short k6 script you can read and change: edit a line, press Run again.
+
+**Advanced** mode (the gear in the sidebar title, or the `dmeter.mode` setting) adds test suites, load nodes (SSH) with weights, the test builder and collections, the Test Plan editor and InfluxDB output. Both modes run on the same engine and show results on the same **Run page**: journeys and steps first (wall-clock percentiles, errors), then requests, step times over time, nodes and the log, with Run again and an HTML report.
+
+## Test suites
+
+A suite is a YAML file (name it `*.suite.yml` for autocomplete) with ▶ **Run suite** above it. The short form:
+
+```yaml
+name: Shop
+users: 10          # people at the same time
+repeat: 5          # journeys per person
+steps:
+  - POST https://shop.test/login {"user": "ann"}
+  - GET https://shop.test/cart
+  - parallel:                    # at the same time
+      - GET https://shop.test/products
+      - GET https://shop.test/recommendations
+  - run: checkout.k6.js          # a k6 script, a .jmx plan, a .py or .sh file
+  - python: warm_cache           # def warm_cache(context) in performance_scripts.py
+  - request: GET https://shop.test/search?q=shoes
+    users: 100
+    on: us-east=60, eu-west=40   # load nodes by name or label, with shares
+thresholds:
+  "step{step:POST /login}": ["p(95)<800"]
+```
+
+Every step and every journey is timed. Several journeys go under `workflows:` (tags in a comment on the workflow's line: `checkout: # smoke, load`). QPT files (`k6_tests`, `jmeter_tests`, `ui_tests`, `workflows`, `temporal`, `agents`) run as they are. Problems show in the editor when you save. From a terminal or CI: `node dist/cli.js run shop.suite.yml --nodes nodes.json`.
 
 ## Load and API tests (k6)
 

@@ -36,7 +36,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
           const st = await vscode.workspace.fs.stat(uri);
           if (st.size > 512 * 1024) continue;
           const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
-          if (/^(workflows|k6_tests|jmeter_tests|ui_tests|temporal)\s*:/m.test(text)) out.push({ uri, rel: vscode.workspace.asRelativePath(uri) });
+          if (/^(workflows|k6_tests|jmeter_tests|ui_tests|temporal)\s*:/m.test(text) || (/\.(suite|dmeter)\.ya?ml$|(^|[\\/])dmeter\.ya?ml$/i.test(uri.fsPath) && /^steps\s*:/m.test(text))) out.push({ uri, rel: vscode.workspace.asRelativePath(uri) });
         } catch { /* unreadable */ }
       }
       this.suites = out.sort((a, b) => a.rel.localeCompare(b.rel));
@@ -69,6 +69,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
 
   getChildren(n?: Node): Node[] {
     if (!n) {
+      if (vscode.workspace.getConfiguration?.('dmeter')?.get<string>('mode') !== 'advanced') return this.simpleRoot();
       return [
         { kind: 'group', id: 'load', label: 'Load & API tests', icon: 'rocket', children: () => this.loadNodes() },
         { kind: 'group', id: 'suites', label: 'Suites & workflows', icon: 'checklist', children: () => this.suiteNodes() },
@@ -81,6 +82,24 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
       ];
     }
     return n.children?.() ?? [];
+  }
+
+  /** Simple mode: run what is open, a quick test, a URL, a curl; recent runs. Everything else is in Advanced. */
+  private simpleRoot(): Node[] {
+    const out: Node[] = [
+      act('Run this file', 'play', 'dmeter.runFile', [], 'k6 script, .jmx or suite'),
+      act('Quick test…', 'zap', 'dmeter.quickTest', [], 'a URL, 5 users, 30 s'),
+      act('Paste a curl…', 'clippy', 'dmeter.fromCurl', [], 'from DevTools or Postman'),
+      act('Show runs', 'graph-line', 'dmeter.openRuns', [], 'results'),
+      act('Internet speed test', 'dashboard', 'netPerf.runSpeed'),
+    ];
+    const runs = this.svc?.runs.index() ?? [];
+    if (runs.length) out.push({ kind: 'group', id: 'runs', label: 'Recent runs', icon: 'history', description: `${runs.length}`, children: () => runs.slice(0, 10).map((r) => ({
+      kind: 'run' as const, id: `srun:${r.id}`, label: r.name, icon: r.status === 'passed' ? 'pass' : r.status === 'failed' || r.status === 'error' ? 'error' : 'circle-slash',
+      description: `${isFinite(r.p95) ? `p95 ${Math.round(r.p95)} ms · ` : ''}${new Date(r.at).toLocaleString()}`, command: { command: 'netPerf.openHub', title: 'Open', arguments: [{ run: r.id }] },
+    })) });
+    out.push(act('More: suites, load nodes, Test Plans…', 'settings-gear', 'dmeter.modeAdvanced', [], 'Advanced mode'));
+    return out;
   }
 
   private loadNodes(): Node[] {

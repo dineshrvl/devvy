@@ -1,0 +1,376 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Dmeter test suite",
+ "description": "Steps and workflows Dmeter runs as one load test (QPT-compatible).",
+ "type": "object",
+ "definitions": {
+  "step": {
+   "oneOf": [
+    {
+     "type": "string",
+     "pattern": "^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \\S+",
+     "description": "A request: METHOD URL, optionally a JSON or text body after it. e.g. POST https://h/login {\"user\": \"ann\"}"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "description": "The step's name: its row in the results. For Python steps, also the function called (def name(context))."
+      },
+      "users": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "People doing this step at the same time (QPT: threads)."
+      },
+      "threads": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Same as users."
+      },
+      "repeat": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Times each user repeats the step per journey (QPT: iterations)."
+      },
+      "iterations": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Same as repeat."
+      },
+      "on": {
+       "description": "Where the step runs: a load node name or label, 'us-east=60, eu-west=40', or a map of names to { weight, concurrency }.",
+       "oneOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "object",
+         "additionalProperties": {
+          "oneOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "weight": {
+              "type": "number",
+              "description": "Share of the step's users"
+             },
+             "concurrency": {
+              "type": "integer",
+              "description": "Users on this agent (instead of a share)"
+             }
+            }
+           }
+          ]
+         }
+        }
+       ]
+      },
+      "agent": {
+       "description": "Where the step runs: a load node name or label, 'us-east=60, eu-west=40', or a map of names to { weight, concurrency }.",
+       "oneOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "object",
+         "additionalProperties": {
+          "oneOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "weight": {
+              "type": "number",
+              "description": "Share of the step's users"
+             },
+             "concurrency": {
+              "type": "integer",
+              "description": "Users on this agent (instead of a share)"
+             }
+            }
+           }
+          ]
+         }
+        }
+       ]
+      },
+      "group": {
+       "type": "string",
+       "description": "Adjacent steps with the same group run at the same time."
+      },
+      "wait": {
+       "type": "number",
+       "description": "Seconds of think time after each repeat."
+      },
+      "request": {
+       "type": "string",
+       "pattern": "^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \\S+",
+       "description": "A request: METHOD URL, optionally a JSON or text body after it. e.g. POST https://h/login {\"user\": \"ann\"}"
+      },
+      "action": {
+       "enum": [
+        "api_call",
+        "k6_test",
+        "jmeter_test",
+        "browser",
+        "custom"
+       ],
+       "description": "QPT long form: what the step does."
+      },
+      "method": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      },
+      "headers": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       }
+      },
+      "body": {},
+      "run": {
+       "type": "string",
+       "description": "A file to run: .js (k6 script), .jmx (JMeter plan), .py or .sh."
+      },
+      "python": {
+       "type": "string",
+       "description": "A function in performance_scripts.py next to the suite: def name(context) -> dict."
+      },
+      "browser": {
+       "type": "string",
+       "description": "Open this page in a real browser (k6 browser) and time it."
+      },
+      "wait_for": {
+       "type": "string",
+       "description": "browser: a CSS selector to wait for."
+      },
+      "context": {
+       "type": "object",
+       "description": "Values given to a Python step (context dict)."
+      },
+      "code": {
+       "type": "string",
+       "description": "Inline Python: assign the result dict to `result`."
+      },
+      "code_file": {
+       "type": "string"
+      },
+      "k6_script_file": {
+       "type": "string"
+      },
+      "jmx_file": {
+       "type": "string"
+      },
+      "k6_config": {
+       "type": "object",
+       "properties": {
+        "scenarios": {
+         "type": "array"
+        },
+        "options": {
+         "type": "object"
+        }
+       }
+      },
+      "jmeter_config": {
+       "type": "object"
+      },
+      "timeout": {
+       "type": "integer",
+       "description": "Seconds (Python and shell steps)."
+      },
+      "retries": {
+       "type": "integer",
+       "description": "Attempts before a Python or shell step counts as failed."
+      },
+      "iteration_config": {
+       "type": "object",
+       "properties": {
+        "delay_between": {
+         "type": "number"
+        }
+       }
+      },
+      "tags": {
+       "type": "object"
+      },
+      "parallel": {
+       "type": "array",
+       "description": "These steps run at the same time.",
+       "items": {
+        "$ref": "#/definitions/step"
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "properties": {
+  "name": {
+   "type": "string",
+   "description": "The suite's name."
+  },
+  "users": {
+   "type": "integer",
+   "description": "People at the same time (top-level steps)."
+  },
+  "repeat": {
+   "type": "integer",
+   "description": "Journeys per person (top-level steps)."
+  },
+  "on": {
+   "description": "Where the step runs: a load node name or label, 'us-east=60, eu-west=40', or a map of names to { weight, concurrency }.",
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "object",
+     "additionalProperties": {
+      "oneOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "weight": {
+          "type": "number",
+          "description": "Share of the step's users"
+         },
+         "concurrency": {
+          "type": "integer",
+          "description": "Users on this agent (instead of a share)"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/step"
+   },
+   "description": "Steps in order. A line like GET https://\u2026 is a request."
+  },
+  "workflows": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "users": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "People doing this step at the same time (QPT: threads)."
+     },
+     "repeat": {
+      "type": "integer",
+      "description": "Journeys per user."
+     },
+     "iterations": {
+      "type": "integer"
+     },
+     "concurrency": {
+      "type": "integer"
+     },
+     "group": {
+      "type": "string",
+      "description": "Adjacent workflows with the same group run at the same time."
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "$ref": "#/definitions/step"
+      },
+      "description": "Steps in order. A line like GET https://\u2026 is a request."
+     }
+    },
+    "required": [
+     "steps"
+    ]
+   },
+   "description": "Several journeys. Tags: a comment on the workflow's line (checkout: # smoke, load)."
+  },
+  "thresholds": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   },
+   "description": "Pass/fail, k6 syntax: \"step{step:login}\": [\"p(95)<800\"], http_req_failed: [\"rate<0.01\"]."
+  },
+  "test_info": {
+   "type": "object",
+   "properties": {
+    "test_suite_name": {
+     "type": "string"
+    }
+   }
+  },
+  "k6_tests": {
+   "type": "object",
+   "description": "QPT: k6 tests with scenarios and options."
+  },
+  "jmeter_tests": {
+   "type": "object",
+   "description": "QPT: JMeter-style tests (scenarios, thread_group_config) or a jmx_file."
+  },
+  "ui_tests": {
+   "type": "object",
+   "description": "QPT: page loads (measure_page_load)."
+  },
+  "temporal": {
+   "type": "object",
+   "description": "QPT: Temporal workflows; activities run as steps with retries."
+  },
+  "agents": {
+   "type": "object",
+   "description": "QPT agents: mapped to your load nodes by name or label."
+  },
+  "monitoring": {
+   "type": "object",
+   "properties": {
+    "influxdb": {
+     "type": "object",
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "url": {
+       "type": "string"
+      },
+      "database": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "reporting": {
+   "type": "object"
+  }
+ }
+}

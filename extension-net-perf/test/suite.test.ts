@@ -84,3 +84,43 @@ describe('placing load', () => {
     expect(js).toContain("STEP.add(Date.now() - t0, { step: \"a\", ok: String(!bad) })");
   });
 });
+
+describe('the short form', () => {
+  it('reads request lines, users / repeat / on, parallel blocks and run: files', () => {
+    const d = mkdtempSync(join(tmpdir(), 'short-'));
+    writeFileSync(join(d, 'checkout.k6.js'), "import http from 'k6/http';\nexport default () => http.get('http://h/');\n");
+    writeFileSync(join(d, 'plan.jmx'), '<jmeterTestPlan/>');
+    const y = `name: Shop
+users: 4
+repeat: 3
+on: us-east=60, eu-west=40
+steps:
+  - POST https://h/login {"user": "ann", "pw": "x"}   # body as written
+  - GET https://h/cart?id=7
+  - parallel:
+      - GET https://h/products
+      - request: GET https://h/recs
+        users: 2
+        on: eu-west
+  - run: checkout.k6.js
+  - run: plan.jmx
+`;
+    const s = loadQpt(y, join(d, 'shop.suite.yml'));
+    expect(s.name).toBe('Shop');
+    const w = s.workflows[0];
+    expect(w.iterations).toBe(3);
+    expect(w.steps.map((x) => [x.name, x.action, x.threads, x.group ?? null])).toEqual([
+      ['POST /login', 'api_call', 4, null], ['GET /cart?…', 'api_call', 4, null],
+      ['GET /products', 'api_call', 4, 'parallel-1'], ['GET /recs', 'api_call', 2, 'parallel-1'],
+      ['checkout.k6.js', 'k6_script', 4, null], ['plan.jmx', 'jmeter_test', 4, null],
+    ]);
+    expect(w.steps[0].calls[0]).toMatchObject({ method: 'POST', url: 'https://h/login', body: { user: 'ann', pw: 'x' } });
+    expect(w.steps[0].agents).toEqual({ 'us-east': { weight: 60 }, 'eu-west': { weight: 40 } });
+    expect(w.steps[3].agents).toEqual({ 'eu-west': { weight: 1 } });
+  });
+
+  it('explains bad lines', () => {
+    expect(() => loadQpt('steps:\n  - FETCH https://h/\n', '/tmp/a.suite.yml')).toThrow(/GET https/);
+    expect(() => loadQpt('steps:\n  - run: notes.txt\n', '/tmp/a.suite.yml')).toThrow(/\.js \(k6\)/);
+  });
+});

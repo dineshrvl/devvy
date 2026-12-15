@@ -18,6 +18,8 @@ import { evaluateThresholds } from '../run/thresholds';
 import { journeyScript, k6TestScript, type ThreadMap } from './compile';
 import { phasesOf, type Step, type Suite, type Workflow } from './model';
 import { runProcessStep } from './process';
+import { jmxToPlan } from '../plan/jmx';
+import { preparePlanRun } from '../run/prepare';
 
 export interface EngineDeps {
   /** k6 here. */
@@ -169,13 +171,20 @@ export async function runSuite(parent: RunSession, suite: Suite, deps: EngineDep
       await settle(c, runProcessStep(c, s, placed.map((p) => ({ node: p.target === LOCAL ? undefined : p.target, threads: p.threads })), { hooks: deps.hooks, env: deps.env, suiteDir: suite.dir }));
       return;
     }
-    if (s.action === 'jmeter_test') { outcomes.push({ name: label, state: 'error', message: 'JMX steps in suites are not supported yet: run the .jmx on its own (dmeter run plan.jmx).' }); parent.log(`${label}: JMX steps in suites are not supported yet.`); return; }
     // k6_test / k6_script: the load comes from the script's options; agents split it by weight.
     const keys = Object.keys(s.agents);
     const nodeList = keys.length ? keys.filter((k) => k !== LOCAL).flatMap((k) => nodesFor(k, deps.nodes).map((n) => ({ n, w: s.agents[k].concurrency ?? s.agents[k].weight }))) : (deps.defaultNodes ?? []).map((n) => ({ n, w: n.maxVUs ?? 1 }));
     if (keys.length && keys.some((k) => k !== LOCAL && !nodesFor(k, deps.nodes).length)) throw new Error(`Step "${s.name}": no load node matches its agents (${keys.join(', ')}).`);
     let script: string, scriptName = 'plan.k6.js', files: { name: string; data: Buffer }[] = [], local: string | undefined;
-    if (s.action === 'k6_script') {
+    if (s.action === 'jmeter_test') {
+      // A JMeter Test Plan: read, turned into k6 with its data files, run here or split over the nodes.
+      const { plan, report } = jmxToPlan(fs.readFileSync(s.file!, 'utf8'));
+      const work = path.join(workDir, 'jmx', String(++seq));
+      const prep = preparePlanRun(plan, { planDir: path.dirname(s.file!), runDir: work });
+      if (prep.missing.length) throw new Error(`${label}: data files not found: ${prep.missing.join(', ')}`);
+      for (const u of report.unsupported) parent.log(`${label}: kept, not run: ${u.path} (${u.element})`);
+      script = prep.gen.script; files = prep.files; local = prep.scriptPath;
+    } else if (s.action === 'k6_script') {
       const prep = deps.prepareScript(s.file!);
       if (prep.errors.length) throw new Error(`${label}: ${prep.errors.join('; ')}`);
       script = prep.source; scriptName = prep.bundle.entry; files = prep.bundle.files; local = s.file;
