@@ -218,7 +218,7 @@ async function finishCli(session: RunSession, out: string, compareWith?: string,
     catch (e) { log(`No explanation: ${(e as Error).message}`); }
   }
   printTable(t);
-  if (t.stats.checks) process.stdout.write(`checks: ${t.stats.checks.passes} passed, ${t.stats.checks.fails} failed\n`);
+  if (t.stats.checks && t.stats.checks.passes + t.stats.checks.fails) process.stdout.write(`checks: ${t.stats.checks.passes} passed, ${t.stats.checks.fails} failed\n`);
   const mark: Record<string, string> = { bad: '✗', warn: '!', good: '✓', info: '·' };
   process.stdout.write(`\nInsights\n${insights.map((i) => `  ${mark[i.level]} ${i.title}\n    ${i.detail}`).join('\n')}\n`);
   log(`${t.state.toUpperCase()}${t.message ? `: ${t.message.replace(/\.$/, '')}` : ''}. Results: ${out} (report.html)`);

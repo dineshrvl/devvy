@@ -52,9 +52,16 @@ export function insightsOf(t: SessionTick, cmp?: Comparison | null): Insight[] {
   if (errRows.length) {
     const codes = st.errorRows.slice(0, 3).map((e) => `${e.label}: ${e.code} ×${e.count}`).join('; ');
     out.push({ level: n(st.errPct) >= 1 ? 'bad' : 'warn', title: `${n(st.errPct).toFixed(2)} % errors, most in ${errRows[0].label}`, detail: `${errRows.slice(0, 3).map((r) => `${r.label} ${n(r.errPct).toFixed(1)} %`).join(', ')}. ${codes}` });
-  } else if (n(st.total.count) > 0) out.push({ level: 'good', title: 'No errors', detail: `${st.total.count} requests.` });
+  }
+  // Steps that failed (a failed workflow, a Python step returning an error) even where every request worked.
+  const failedSteps = rows.filter((r) => isStep(r) && n(r.errors) > 0 && !r.label.includes('schedule-to-start')).sort((a, b) => n(b.errPct) - n(a.errPct));
+  const seenStep = new Set<string>();
+  const stepList = failedSteps.filter((r) => { const k = clean(r.label).replace(/ · end to end$/, ''); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
+  if (stepList.length) out.push({ level: n(stepList[0].errPct) >= 5 ? 'bad' : 'warn', title: `${stepList.length === 1 ? `${clean(stepList[0].label).replace(/ · end to end$/, '')} failed` : `${stepList.length} steps failed`} in ${n(stepList[0].errPct).toFixed(0)} % of runs`, detail: stepList.slice(0, 4).map((r) => `${clean(r.label)}: ${r.errors} of ${r.count}`).join('; ') });
+  if (!errRows.length && !stepList.length && n(st.total.count) > 0) out.push({ level: 'good', title: 'No errors', detail: `${st.total.count} requests, every step succeeded.` });
   // Long tails.
-  for (const r of rows.filter((x) => (isRequest(x) || isStep(x)) && n(x.count) >= 20 && n(x.med) > 1 && n(x.p99) > 3 * n(x.med)).sort((a, b) => n(b.p99) / n(b.med) - n(a.p99) / n(a.med)).slice(0, 2)) {
+  const tailSeen = new Set<string>();
+  for (const r of rows.filter((x) => (isRequest(x) || isStep(x)) && n(x.count) >= 20 && n(x.med) > 1 && n(x.p99) > 3 * n(x.med)).sort((a, b) => n(b.p99) / n(b.med) - n(a.p99) / n(a.med)).filter((x) => { const k = clean(x.label); if (tailSeen.has(k)) return false; tailSeen.add(k); return true; }).slice(0, 2)) {
     out.push({ level: 'warn', title: `Long tail in ${clean(r.label)}`, detail: `p99 ${ms(n(r.p99))} is ${(n(r.p99) / n(r.med)).toFixed(1)}× the median (${ms(n(r.med))}): some calls wait (queues, locks, cold caches or garbage collection).` });
   }
   // Saturation: users grew, throughput did not, latency did.

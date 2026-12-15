@@ -191,6 +191,21 @@ describe.skipIf(!ON)('distributed runs over SSH (two local nodes)', () => {
     expect(t.thresholds.map((x) => x.ok)).toEqual([true]);
   });
 
+  it.skipIf(!process.env.DMETER_TEMPORAL)('runs Temporal workflows from both nodes against a real cluster (DMETER_TEMPORAL=host:port with an Echo worker on echo-q)', async () => {
+    const yml = `name: Temporal from nodes\nrepeat: 4\nsteps:\n  - temporal: ${process.env.DMETER_TEMPORAL}\n    workflow: Echo\n    task_queue: echo-q\n    input: {"name": "node"}\n    users: 6\n    on: node-1=2, node-2=1\n`;
+    const suite = loadQpt(yml, join(dir, 'temporal.suite.yml'));
+    const s = new RunSession('suite-t', suite.name, 'distributed', 0, join(dir, 'run-temporal'));
+    s.stats = new PlanStats('k6');
+    await runSuite(s, suite, { k6Bin: async () => k6Bin, runLocal: runPlanLocally, runDistributed, prepareScript, inspectScript, hooks, nodes: [n1, n2] });
+    const t = s.tick();
+    if (t.state !== 'passed') console.log(t.message, t.log.join('\n'));
+    expect(t.state).toBe('passed');
+    const row = (l: string) => t.stats.rows.find((r) => r.label === l);
+    expect(row('step: Echo · end to end')).toMatchObject({ count: 24, errors: 0 });
+    expect(row('step: Echo · activity task schedule-to-start')!.count).toBe(24);
+    expect(Object.fromEntries(t.stats.nodes.map((x) => [x.source, x.count]))).toEqual({ 'node-1': 16, 'node-2': 8 });
+  }, 180_000);
+
   it('reaches a target only this machine can see through a reverse tunnel', async () => {
     const remotePort = await freePort();
     const g = planToK6(loginPlan(remotePort, { threads: 1, loops: 2 }));
