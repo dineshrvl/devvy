@@ -21,3 +21,4 @@ export { runSuite } from '../suite/engine';
 export { runReportHtml } from '../run/runReport';
 export { compareTicks, listHistory, readSummary, defaultBaseline } from '../run/compare';
 export { insightsOf } from '../run/insights';
+export { anthropicProvider, writeSuite, explainRun, AiError, type AiProvider } from '../ai/ai';

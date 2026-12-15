@@ -48,6 +48,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
     return [
       act('Show runs', 'graph-line', 'dmeter.openRuns', [], 'live and past runs'),
       act('New suite…', 'new-file', 'dmeter.newSuite', [], 'workflows, steps, agents'),
+      ...(vscode.workspace.getConfiguration?.('dmeter.ai')?.get<boolean>('enabled') ? [act('Write a suite with AI…', 'sparkle', 'dmeter.aiWriteSuite', [], 'describe it')] : []),
       ...list.map((x) => ({ kind: 'test' as const, id: `suite:${x.rel}`, label: x.rel.split('/').pop()!, description: x.rel.includes('/') ? x.rel.slice(0, x.rel.lastIndexOf('/')) : undefined, icon: 'checklist', tooltip: `${x.rel}: click to open, ▶ to run`, context: 'dmeter.suite', suiteUri: x.uri, command: { command: 'vscode.open', title: 'Open', arguments: [x.uri] } })),
       ...(this.suites === null ? [{ kind: 'action' as const, label: 'Looking for suites…', icon: 'loading~spin' }] : list.length ? [] : [{ kind: 'action' as const, label: 'No suite files in this workspace', icon: 'info', description: 'YAML with workflows: or k6_tests:' }]),
       act('Load nodes (SSH)…', 'server-environment', 'dmeter.nodes', [], 'agents for distributed runs'),

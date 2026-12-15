@@ -247,6 +247,17 @@
         "title": "Switch to Simple Mode",
         "category": "Dmeter",
         "icon": "$(zap)"
+      },
+      {
+        "command": "dmeter.aiWriteSuite",
+        "title": "Write a Test Suite with AI…",
+        "category": "Dmeter",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "dmeter.aiSetKey",
+        "title": "Set Claude API Key",
+        "category": "Dmeter"
       }
     ],
     "menus": {
@@ -270,6 +281,14 @@
         {
           "command": "dmeter.runSuiteItem",
           "when": "false"
+        },
+        {
+          "command": "dmeter.aiWriteSuite",
+          "when": "config.dmeter.ai.enabled"
+        },
+        {
+          "command": "dmeter.aiSetKey",
+          "when": "config.dmeter.ai.enabled && config.dmeter.ai.provider != vscode"
         }
       ],
       "editor/context": [
@@ -583,6 +602,34 @@
             "Also suites (QPT YAML) with workflows and agents, load nodes over SSH, weights, the Test Plan editor, InfluxDB."
           ],
           "description": "How much Dmeter shows: Simple for quick numbers, Advanced for suites and distributed runs."
+        },
+        "dmeter.ai.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "AI authoring (Write a Suite with AI) and Explain with AI on the Run page. Off by default: when on, a description you type, or a run's aggregate numbers (names, percentiles, errors), are sent to the AI model below. Never secrets, request bodies or responses."
+        },
+        "dmeter.ai.provider": {
+          "type": "string",
+          "enum": [
+            "claude",
+            "vscode"
+          ],
+          "default": "claude",
+          "enumDescriptions": [
+            "Claude through the Anthropic API (Dmeter: Set Claude API Key, or ANTHROPIC_API_KEY).",
+            "A language model of this editor (for example from Copilot)."
+          ],
+          "description": "Which AI model Dmeter uses."
+        },
+        "dmeter.ai.model": {
+          "type": "string",
+          "default": "claude-opus-5-5",
+          "description": "The Claude model (provider claude)."
+        },
+        "dmeter.ai.vscodeFamily": {
+          "type": "string",
+          "default": "",
+          "description": "The editor language model family to prefer (provider vscode); empty: the first available."
         }
       }
     },
@@ -644,6 +691,7 @@
     "ws": "^8.23.2"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "js-yaml": "^4.3.3",
     "ssh2": "^1.17.0"
   }

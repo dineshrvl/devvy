@@ -22,8 +22,9 @@ import { PerfService } from './perfService';
 import { PerfHub } from './hub';
 import { currentPlanHost, PlanPanel, planHost } from './planPanel';
 import { RunPanel } from './runPanel';
+import { AI_KEY, aiEnabled, aiPorts } from './aiPorts';
 import { curlScript, quickScript, writeQuick } from './simple';
-import { envSecretKey } from './core/app/planHost';
+import { envSecretKey, loadHeavy } from './core/app/planHost';
 import type { ScriptRunOptions } from './ui/planProtocol';
 import { blankHttp, newSpec, type Protocol } from './core/k6/model';
 import { looksLikeK6 } from './core/k6/importers';
@@ -124,7 +125,7 @@ function lineOf(doc: vscode.TextDocument, msg: string): number {
 }
 async function checkSuite(doc: vscode.TextDocument) {
   if (!suiteDiag || !isSuite(doc.fileName, doc.getText())) return;
-  const { loadQpt } = await import('./core/suite/qpt');
+  const { loadQpt } = await loadHeavy();
   const out: vscode.Diagnostic[] = [];
   const at = (msg: string, sev: vscode.DiagnosticSeverity) => { const l = lineOf(doc, msg); const d = new vscode.Diagnostic(doc.lineAt(Math.min(l, doc.lineCount - 1)).range, msg, sev); d.source = 'Dmeter'; out.push(d); };
   try { const s = loadQpt(doc.getText(), doc.fileName); for (const n of s.notes) at(n, vscode.DiagnosticSeverity.Information); }
@@ -294,6 +295,36 @@ export function activate(ctx: vscode.ExtensionContext) {
         for (const n of c.notes) void vscode.window.showInformationMessage(`Dmeter: ${n}`);
         await launch(() => h.startScript(file));
       } catch (e) { void vscode.window.showErrorMessage(`Dmeter: ${(e as Error).message}`); }
+    }),
+    vscode.commands.registerCommand('dmeter.aiSetKey', async () => {
+      const k = await vscode.window.showInputBox({ title: 'Claude API key', prompt: 'From console.anthropic.com. Kept in the editor\'s secret storage; sent only to the Anthropic API. Empty: remove it.', password: true, ignoreFocusOut: true });
+      if (k === undefined) return;
+      if (k.trim()) await ctx.secrets.store(AI_KEY, k.trim()); else await ctx.secrets.delete(AI_KEY);
+      void vscode.window.showInformationMessage(k.trim() ? 'Dmeter: Claude API key saved.' : 'Dmeter: Claude API key removed.');
+    }),
+    vscode.commands.registerCommand('dmeter.aiWriteSuite', async () => {
+      if (!aiEnabled()) {
+        const a = await vscode.window.showInformationMessage('AI authoring is turned off. It sends your description to the AI model you choose (Claude or the editor\'s own).', 'Open settings');
+        if (a) void vscode.commands.executeCommand('workbench.action.openSettings', 'dmeter.ai');
+        return;
+      }
+      const description = await vscode.window.showInputBox({ title: 'Describe the load test', prompt: 'e.g. 50 users log in at https://shop.test, browse products and recommendations at the same time, then check out; login under 500 ms', ignoreFocusOut: true });
+      if (!description?.trim()) return;
+      const ai = await aiPorts(ctx).ai();
+      if (!ai) return void vscode.window.showErrorMessage('Dmeter: no AI model is available.');
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Dmeter: writing the suite with ${ai.name}…` }, async () => {
+        try {
+          const { writeSuite } = await loadHeavy();
+          const { yaml, notes } = await writeSuite(ai, description);
+          const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+          const target = await vscode.window.showSaveDialog({ title: 'Save the generated suite', defaultUri: root ? vscode.Uri.joinPath(root, 'ai.suite.yml') : undefined, filters: { 'Test suite': ['yml', 'yaml'] } });
+          if (!target) { await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'yaml', content: yaml })); return; }
+          await vscode.workspace.fs.writeFile(target, Buffer.from(`# Written by AI from: ${description.replace(/\n/g, ' ')}\n# Check the URLs and the load before running it.\n${yaml}`, 'utf8'));
+          await vscode.window.showTextDocument(target, { preview: false });
+          tree.rescanSuites();
+          if (notes.length) void vscode.window.showInformationMessage(`Dmeter: ${notes.join(' ')}`);
+        } catch (e) { void vscode.window.showErrorMessage(`Dmeter: ${(e as Error).message}`); }
+      });
     }),
     vscode.commands.registerCommand('dmeter.modeAdvanced', () => vscode.workspace.getConfiguration('dmeter').update('mode', 'advanced', vscode.ConfigurationTarget.Global)),
     vscode.commands.registerCommand('dmeter.modeSimple', () => vscode.workspace.getConfiguration('dmeter').update('mode', 'simple', vscode.ConfigurationTarget.Global)),

@@ -37,6 +37,10 @@ thresholds:
 
 Every step and every journey is timed. Several journeys go under `workflows:` (tags in a comment on the workflow's line: `checkout: # smoke, load`). QPT files (`k6_tests`, `jmeter_tests`, `ui_tests`, `workflows`, `temporal`, `agents`) run as they are. Problems show in the editor when you save. From a terminal or CI: `node dist/cli.js run shop.suite.yml --nodes nodes.json`.
 
+## AI (optional)
+
+Off until you turn on `dmeter.ai.enabled`. Then **Dmeter: Write a Test Suite with AI…** writes a suite from a description, and **✨ Explain with AI** on the Run page explains a finished run. The model is Claude through the Anthropic API (`dmeter.ai.model`; **Dmeter: Set Claude API Key**) or one of the editor's language models (`dmeter.ai.provider: vscode`). Only your description, or the run's aggregate numbers (names, percentiles, errors), are sent: never secrets, request bodies or responses. Insights (the verdict, slowest step, errors, long tails, saturation, regressions) work without AI.
+
 ## Load and API tests (k6)
 
 **Dmeter: New Load Test…** opens the test builder. It writes a plain k6 script you can read, edit, copy, open in an editor, save, and run anywhere with `k6 run`.

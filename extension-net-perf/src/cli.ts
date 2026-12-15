@@ -36,6 +36,7 @@ import { loadQpt } from './core/suite/qpt';
 import { compareTicks, readSummary } from './core/run/compare';
 import { insightsOf } from './core/run/insights';
 import { runReportHtml } from './core/run/runReport';
+import { anthropicProvider, explainRun, writeSuite } from './core/ai/ai';
 import { runSuite } from './core/suite/engine';
 import { hostsOfScript } from './core/k6/safety';
 
@@ -51,7 +52,7 @@ function parseArgs(argv: string[]): Args {
     const m = /^--?([\w-]+)(?:=(.*))?$/.exec(a);
     if (!m || /^-\d/.test(a)) { out._.push(a); continue; }
     const k = m[1];
-    const boolFlag = ['everywhere', 'accept-new-host-keys', 'keep-remote', 'quiet', 'upload', 'help', 'h', 'yes'].includes(k);
+    const boolFlag = ['explain', 'everywhere', 'accept-new-host-keys', 'keep-remote', 'quiet', 'upload', 'help', 'h', 'yes'].includes(k);
     const v = m[2] ?? (boolFlag ? 'true' : argv[++i] ?? '');
     (out.flags[k] ??= []).push(v);
   }
@@ -81,6 +82,8 @@ const HELP = `Dmeter (headless): distributed load testing for APIs, powered by k
       --keep-remote                     keep the run folders on the nodes
       --raw-max-mb <n>                  cap the raw results on disk (default 1024)
       --yes                             do not ask before loading public hosts
+  dmeter ai write "<description>" [-o file.suite.yml]   write a test suite with Claude (credentials: ANTHROPIC_API_KEY or ant auth login)
+  (any run) --explain                   add Claude's explanation of the results (sends the run's aggregate numbers to Claude)
   dmeter convert <plan.jmx> [-o out.k6.js]  write the plan's k6 script
   dmeter nodes test --nodes <nodes.json>     connect to each node: latency, system, k6
   dmeter nodes install-k6 --nodes <nodes.json> [--upload]  install the pinned k6 on each node (checked on the node)
@@ -198,7 +201,7 @@ function kvFlags(list: string[] = []): Record<string, string> {
 }
 
 /** A results summary, the HTML report and the exit code, for any finished session. */
-function finishCli(session: RunSession, out: string, compareWith?: string): number {
+async function finishCli(session: RunSession, out: string, compareWith?: string, explain = false): Promise<number> {
   const t = session.tick();
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ ...t, samples: undefined, log: undefined }, null, 2));
   let comparison = null;
@@ -210,6 +213,10 @@ function finishCli(session: RunSession, out: string, compareWith?: string): numb
   }
   const insights = insightsOf(t, comparison);
   fs.writeFileSync(path.join(out, 'report.html'), runReportHtml(t, { insights, comparison }));
+  if (explain) {
+    try { const text = await explainRun(anthropicProvider({ model: process.env.DMETER_AI_MODEL }), t, insights, comparison); fs.writeFileSync(path.join(out, 'explanation.md'), `${text}\n`); process.stdout.write(`\nExplanation (Claude)\n${text}\n`); }
+    catch (e) { log(`No explanation: ${(e as Error).message}`); }
+  }
   printTable(t);
   if (t.stats.checks) process.stdout.write(`checks: ${t.stats.checks.passes} passed, ${t.stats.checks.fails} failed\n`);
   const mark: Record<string, string> = { bad: '✗', warn: '!', good: '✓', info: '·' };
@@ -262,7 +269,7 @@ async function cmdRunScript(a: Args, entry: string): Promise<number> {
   } else {
     await runPlanLocally(session, { bin, script: entry, workDir: out, secretEnv, vars, rawMaxBytes, locksDir: locksDir() });
   }
-  return finishCli(session, out, a.flags.compare?.[0]);
+  return finishCli(session, out, a.flags.compare?.[0], !!a.flags.explain);
 }
 
 async function cmdRunSuite(a: Args, file: string): Promise<number> {
@@ -300,7 +307,7 @@ async function cmdRunSuite(a: Args, file: string): Promise<number> {
   });
   save();
   for (const l of session.logTail) if (!a.flags.quiet) log(l);
-  return finishCli(session, out, a.flags.compare?.[0]);
+  return finishCli(session, out, a.flags.compare?.[0], !!a.flags.explain);
 }
 
 async function cmdConvert(a: Args): Promise<number> {
@@ -341,6 +348,15 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     case 'run': return cmdRun(a);
     case 'convert': return cmdConvert(a);
     case 'nodes': return cmdNodes(a);
+    case 'ai': {
+      if (a._[1] !== 'write' || !a._[2]) { log(HELP); return 2; }
+      const o = a.flags.o?.[0] ?? 'ai.suite.yml';
+      const { yaml, notes } = await writeSuite(anthropicProvider({ model: process.env.DMETER_AI_MODEL }), a._.slice(2).join(' '), o);
+      fs.writeFileSync(o, yaml);
+      notes.forEach((n) => log(`Note: ${n}`));
+      log(`Wrote ${o}. Check the URLs and the load, then: dmeter run ${o}`);
+      return 0;
+    }
     default: log(HELP); return 2;
   }
 }

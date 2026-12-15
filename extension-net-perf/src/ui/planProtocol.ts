@@ -60,7 +60,8 @@ export interface ScriptRunOptions {
 }
 
 export type ToPlanPage =
-  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: RunInfo[]; tickMs: number }
+  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: RunInfo[]; tickMs: number; ai?: boolean }
+  | { type: 'explanation'; id: string; text?: string; error?: string; by?: string }
   | { type: 'runs'; runs: RunInfo[]; current?: string }
   | { type: 'doc'; doc: PlanDoc; report?: ImportReport }
   | { type: 'saved'; path: string; scriptPath: string }
@@ -92,6 +93,8 @@ export type FromPlanPage =
   | { type: 'run:again'; id: string }
   /** Insights and the comparison of a finished run with `baseId` (default: the previous run of the same test; '' for none). */
   | { type: 'run:analyse'; id: string; baseId?: string }
+  /** An AI explanation of a finished run (when AI is turned on). */
+  | { type: 'run:explain'; id: string; baseId?: string }
   | { type: 'run:sample'; runId: string; sampleId: number }
   | { type: 'run:report'; id: string }
   | { type: 'nodes:save'; node: NodeConfig }

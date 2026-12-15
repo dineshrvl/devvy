@@ -47,10 +47,15 @@ export interface HostPorts {
   /** A run started or ended (status bar). */
   onSession?(s: RunSession): void;
   settings(): { rawMaxMB: number; resultsTreeMax: number; heapLimitMB: number };
+  /** The AI model when AI is turned on (null when off). */
+  ai?(): Promise<import('../ai/ai').AiProvider | null>;
+  aiEnabled?(): boolean;
 }
 
 /** SSH, JMX, k6 generation and the runners: loaded on first use (a separate file in the extension build). */
 const heavy = () => import('./heavy');
+/** The heavy part for the editor adapters (suite checks, AI): one file, loaded on first use. */
+export const loadHeavy = () => heavy();
 
 const NODES = 'dmeter.nodes', KNOWN = 'dmeter.knownHosts', CONFIRMED = 'netPerf.k6.confirmedHosts', LAST_PLAN = 'dmeter.lastPlan';
 export const envSecretKey = (name: string) => `dmeter.env.${name}`;
@@ -387,7 +392,7 @@ export class PlanHost {
   private async receive(page: Page, m: FromPlanPage) {
     switch (m.type) {
       case 'ready':
-        page.post({ type: 'init', doc: this.doc, nodes: await this.nodeViews(), runs: this.runInfos(), tickMs: 1000 });
+        page.post({ type: 'init', doc: this.doc, nodes: await this.nodeViews(), runs: this.runInfos(), tickMs: 1000, ai: !!this.p.aiEnabled?.() });
         this.attach(page);
         break;
       case 'plan:new': this.setDoc({ plan: newPlan() }); break;
@@ -443,6 +448,17 @@ export class PlanHost {
       }
       case 'run:start': await this.start(page, normalizePlan(m.plan), m.target, m.script); break;
       case 'run:stop': this.registry.get(m.id)?.stop(); break;
+      case 'run:explain': {
+        const ai = await this.p.ai?.();
+        if (!ai) { page.post({ type: 'explanation', id: m.id, error: 'AI is turned off (setting dmeter.ai.enabled).' }); break; }
+        const a = await this.analyse(m.id, m.baseId);
+        const live = this.registry.get(m.id);
+        const t = live?.final ? live.tick() : readSummary(path.join(this.runsDir, m.id));
+        if (!a || !t) { page.post({ type: 'explanation', id: m.id, error: 'Only finished runs can be explained.' }); break; }
+        try { const { explainRun } = await heavy(); page.post({ type: 'explanation', id: m.id, text: await explainRun(ai, t, a.insights, a.comparison), by: ai.name }); }
+        catch (e) { page.post({ type: 'explanation', id: m.id, error: (e as Error).message }); }
+        break;
+      }
       case 'run:analyse': { const a = await this.analyse(m.id, m.baseId); if (a) page.post({ type: 'analysis', id: m.id, ...a }); break; }
       case 'run:again': { const l = this.launches.get(m.id); if (l) await (l.kind === 'suite' ? this.startSuite(l.file, l.opts) : l.kind === 'jmx' ? this.startJmx(l.file, l.opts) : this.startScript(l.file, l.opts)); break; }
       case 'run:shutdown': this.registry.get(m.id)?.shutdown(); break;

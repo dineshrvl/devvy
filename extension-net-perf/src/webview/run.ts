@@ -18,7 +18,7 @@ const send = (m: FromPlanPage) => bridge.postMessage(m);
 
 type Tab = 'overview' | 'compare' | 'requests' | 'charts' | 'nodes' | 'samples' | 'log';
 type Analysis = Extract<ToPlanPage, { type: 'analysis' }>;
-const S = { runs: [] as RunInfo[], tick: null as SessionTick | null, sample: null as RecordedSample | null, analysis: null as Analysis | null, asked: '', tab: (bridge.getState?.()?.tab ?? 'overview') as Tab };
+const S = { runs: [] as RunInfo[], tick: null as SessionTick | null, sample: null as RecordedSample | null, analysis: null as Analysis | null, asked: '', ai: false, explain: null as null | { id: string; text?: string; error?: string; by?: string; busy?: boolean }, tab: (bridge.getState?.()?.tab ?? 'overview') as Tab };
 const app = document.getElementById('app')!;
 const FINAL = ['passed', 'failed', 'stopped', 'error', 'interrupted'];
 const running = () => !!S.tick && !FINAL.includes(S.tick.state);
@@ -71,7 +71,9 @@ function overview(): string {
   const banner = FINAL.includes(t.state) ? `<div class="banner ${esc(t.state)}"><b>${t.state === 'passed' ? '✓ Passed' : t.state === 'failed' ? '✗ Failed' : t.state === 'stopped' ? 'Stopped' : t.state === 'interrupted' ? 'Interrupted' : '⚠ Error'}</b>${t.message ? ` · ${esc(t.message)}` : ''}</div>` : t.message ? `<p class="muted">${esc(t.message)}</p>` : '';
   const thr = t.thresholds.length ? `<h3>Pass/fail criteria</h3>${t.thresholds.map((x) => `<div class="${x.ok === false ? 'bad' : x.ok ? 'good' : 'muted'}">${x.ok === false ? '✗' : x.ok ? '✓' : '–'} <code>${esc(x.metric)}</code> ${esc(x.expr)}${x.ok === null ? ' <span class="small">(no data)</span>' : ''}</div>`).join('')}` : '';
   const nodes = t.stats.nodes.length > 1 || t.mode === 'distributed' ? `<h3>Where the load ran</h3>${nodeTable(t)}` : '';
-  const ins = S.analysis?.id === t.id && S.analysis.insights.length ? `<h3>Insights</h3><ul class="ins">${S.analysis.insights.map((i) => `<li class="${i.level}"><b>${esc(i.title)}</b><div class="muted small">${esc(i.detail)}</div></li>`).join('')}</ul>` : '';
+  const ex = S.explain?.id === t.id ? S.explain : null;
+  const aiBox = S.ai && FINAL.includes(t.state) ? (ex?.text ? `<div class="aibox"><div class="muted small">Explained by ${esc(ex.by ?? 'AI')} from the numbers above. Check before acting.</div>${md(ex.text)}</div>` : ex?.error ? `<p class="bad small">${esc(ex.error)}</p>` : `<p><button data-a="explain"${ex?.busy ? ' disabled' : ''}>${ex?.busy ? 'Explaining…' : '✨ Explain with AI'}</button></p>`) : '';
+  const ins = S.analysis?.id === t.id && S.analysis.insights.length ? `<h3>Insights</h3><ul class="ins">${S.analysis.insights.map((i) => `<li class="${i.level}"><b>${esc(i.title)}</b><div class="muted small">${esc(i.detail)}</div></li>`).join('')}</ul>${aiBox}` : aiBox;
   return `${banner}${ins}
     ${timing.length ? `<h3>Journeys and steps</h3><p class="muted small">Wall-clock time of each step and of each whole journey, in milliseconds, merged over every node.</p>${timingTable(timing)}` : ''}
     ${!timing.length && requests.length ? `<h3>Requests</h3><p class="muted small">Response times in milliseconds.</p>${timingTable(requests)}<p class="muted small">Tip: time a whole flow with group('checkout', () => { … }) or a suite step.</p>` : ''}
@@ -86,6 +88,22 @@ function nodeTable(t: SessionTick): string {
   return `<table class="grid"><thead><tr><th>Source</th><th>State</th><th>Share</th><th>VUs</th><th>Requests</th><th>Per s</th><th>Avg</th><th>p95</th><th>Errors</th></tr></thead><tbody>
     ${t.stats.nodes.map((n) => { const x = st.get(n.source); return `<tr><td>${esc(n.source)}</td><td class="${x?.state === 'failed' ? 'bad' : ''}">${esc(x?.state ?? n.status ?? '')}${x?.message ? ` <span class="small">${esc(x.message)}</span>` : ''}</td><td>${esc(x?.segment && x.segment !== '0:1' ? x.segment : '')}</td><td>${n.vus}</td><td>${n.count}</td><td>${fmt(n.rps)}</td><td>${fmt(n.avg)}</td><td>${fmt(n.p95)}</td><td>${n.errors}</td></tr>`; }).join('')}
   </tbody></table>`;
+}
+
+/** Minimal Markdown for AI text: headings, bullets, bold, code; everything escaped first. */
+function md(text: string): string {
+  const inline = (x: string) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const out: string[] = [];
+  let list = false;
+  for (const line of text.split('\n')) {
+    const b = /^\s*[-*]\s+(.*)$/.exec(line), h = /^#{1,4}\s+(.*)$/.exec(line);
+    if (b) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(b[1])}</li>`); continue; }
+    if (list) { out.push('</ul>'); list = false; }
+    if (h) out.push(`<h4>${inline(h[1])}</h4>`);
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push('</ul>');
+  return out.join('');
 }
 
 const pctTxt = (v: number) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(0)} %` : '');
@@ -165,6 +183,7 @@ document.addEventListener('click', (ev) => {
     case 'shutdown': send({ type: 'run:shutdown', id }); break;
     case 'report': send({ type: 'run:report', id }); break;
     case 'again': send({ type: 'run:again', id }); break;
+    case 'explain': S.explain = { id, busy: true }; render(); send({ type: 'run:explain', id, baseId: S.analysis?.comparison?.baseId ?? undefined }); break;
   }
 });
 document.addEventListener('change', (ev) => {
@@ -176,7 +195,8 @@ document.addEventListener('change', (ev) => {
 window.addEventListener('message', (ev: MessageEvent<ToPlanPage>) => {
   const m = ev.data;
   switch (m.type) {
-    case 'init': S.runs = m.runs; render(); break;
+    case 'init': S.runs = m.runs; S.ai = !!m.ai; render(); break;
+    case 'explanation': S.explain = { id: m.id, text: m.text, error: m.error, by: m.by }; render(); break;
     case 'runs': S.runs = m.runs; if (m.current && S.tick?.id !== m.current) send({ type: 'run:attach', id: m.current }); else render(); break;
     case 'tick': { const changedRun = S.tick?.id !== m.tick.id; S.tick = m.tick;
       if (FINAL.includes(m.tick.state) && S.asked !== m.tick.id) { S.asked = m.tick.id; send({ type: 'run:analyse', id: m.tick.id }); } const r = S.runs.find((x) => x.id === m.tick.id); if (r) r.state = m.tick.state; if (changedRun) render(); else renderTick(); break; }
@@ -195,7 +215,7 @@ style.textContent = `${BASE_CSS}
 th.barh{width:18%}td.barc{text-align:left}.bar{display:inline-block;height:8px;border-radius:2px;background:var(--vscode-charts-blue,#3b82f6);vertical-align:middle}.bar.badbar{background:var(--vscode-charts-red,#ef4444)}
 .main{height:auto;max-height:none}h3{margin:14px 0 6px;font-size:13px}
 header.runbar{padding:6px 10px;border-bottom:1px solid var(--vscode-panel-border);display:flex;flex-direction:column;gap:6px}header.runbar .r1,header.runbar .r2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}header.runbar .r2:empty{display:none}header.runbar select{max-width:100%}
-table.grid td{white-space:nowrap}.ins{list-style:none;padding:0;margin:0}.ins li{border-left:3px solid var(--vscode-panel-border);padding:3px 8px;margin:4px 0}.ins li.bad{border-color:var(--vscode-errorForeground)}.ins li.warn{border-color:var(--vscode-editorWarning-foreground,#d29922)}.ins li.good{border-color:var(--vscode-testing-iconPassed,#3a3)}.ins li.info{border-color:var(--vscode-textLink-foreground)}td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.grid td{white-space:nowrap}.aibox{border:1px solid var(--vscode-panel-border);border-radius:4px;padding:4px 10px;margin:8px 0}.aibox h4{margin:8px 0 4px}.aibox ul{margin:2px 0;padding-left:18px}.ins{list-style:none;padding:0;margin:0}.ins li{border-left:3px solid var(--vscode-panel-border);padding:3px 8px;margin:4px 0}.ins li.bad{border-color:var(--vscode-errorForeground)}.ins li.warn{border-color:var(--vscode-editorWarning-foreground,#d29922)}.ins li.good{border-color:var(--vscode-testing-iconPassed,#3a3)}.ins li.info{border-color:var(--vscode-textLink-foreground)}td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){.w2{display:none}}@media (max-width:560px){.w1{display:none}.kpi{min-width:70px}}`;
 document.head.appendChild(style);
 render();
