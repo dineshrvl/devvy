@@ -6,6 +6,12 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-15.2 — No more keychain password prompts on Mac
+
+- **macOS stops asking for your keychain password after updates.** Devvy's one vault key is now kept by Apple's own keychain tool, so new versions can read it without asking.
+- **One last prompt:** the first time after this update, macOS may ask once more. Choose **Always Allow**, and that's the last time.
+- **Contribute instead of Pricing:** the website's Pricing page is now a Contribute page, with ways to help, sponsoring, and Enterprise for companies.
+
 ## 2026-12-15.1 — Devvy is now completely free. For everyone, forever.
 
 - **Every tool, every feature, free.** PDF and Office tools, converters, API and data tools, workflows with schedules, the tool builder, device sync, split view and the MCP server for AI assistants. No plans, no locks, no upgrade prompts, no sign-up.
