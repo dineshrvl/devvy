@@ -7,7 +7,7 @@
   schedule runs once if the planned time is within its grace window (graceMinutes, default 60);
   otherwise the run is recorded as missed and skipped. Either way only one run is made up.
 - One run of a schedule at a time; a run due while the last one is still going is recorded as skipped.
-- Automatic runs (schedule, catch-up, webhook) need Pro (feature `batch`); "Run now" is free.
+- Every run is free: scheduled, catch-up, webhook and "Run now". No licence is checked.
 """
 from __future__ import annotations
 
@@ -29,7 +29,6 @@ TICK_S = 5.0
 MAX_SLEEP_S = 60.0
 MAX_PARALLEL = 4
 DEFAULT_GRACE_MIN = 60
-PRO_NEEDED = "Scheduled runs are part of Devvy Studio Pro. Activate a licence in Settings, or use Run now."
 
 
 def remote_mode() -> bool:
@@ -41,32 +40,6 @@ def executes() -> bool:
     import engine_guard
     import public_guard
     return engine_guard.enabled() and not public_guard.enabled()
-
-
-def needs_pro(schedule: Dict[str, Any], trigger: Optional[str] = None) -> bool:
-    """The one Pro rule for schedules (feature `batch`), used when a schedule is saved and when it runs.
-
-    Runs that start by themselves (schedule, catch-up, interval, webhook) need Pro, whatever the
-    schedule runs: a workflow or a plain command. "Run now" (trigger "manual") is free. Saving
-    (trigger None) needs Pro only for an enabled schedule, because an enabled schedule runs by
-    itself; a disabled one can be kept and run by hand.
-    """
-    if trigger == "manual":
-        return False
-    if trigger is None:
-        return bool(schedule.get("enabled", True))
-    return True
-
-
-def has_pro() -> bool:
-    """Feature `batch` (schedules are Pro). A remote runner is gated in the app before a push."""
-    if remote_mode():
-        return True
-    try:
-        from licensing import client
-        return "batch" in (client.evaluate().get("features") or [])
-    except Exception:
-        return False
 
 
 def now_utc() -> datetime:
@@ -93,11 +66,9 @@ async def default_runner(s: Dict[str, Any], inputs: Optional[Dict[str, Any]]) ->
 
 
 class Scheduler:
-    def __init__(self, runner: Runner = default_runner, clock: Callable[[], datetime] = now_utc,
-                 pro: Callable[[], bool] = has_pro):
+    def __init__(self, runner: Runner = default_runner, clock: Callable[[], datetime] = now_utc):
         self.runner = runner
         self.clock = clock
-        self.pro = pro
         self.running: Dict[str, asyncio.Task] = {}
         self.sem = asyncio.Semaphore(MAX_PARALLEL)
         self.task: Optional[asyncio.Task] = None
@@ -116,8 +87,6 @@ class Scheduler:
 
     def start_run(self, s: Dict[str, Any], trigger: str, inputs: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Start a run in the background. Returns its record (status running, or why it did not start)."""
-        if needs_pro(s, trigger) and not self.pro():
-            return self._record(s, trigger, "skipped", error=PRO_NEEDED, summary=PRO_NEEDED)
         if s["id"] in self.running:
             return self._record(s, trigger, "skipped", error="The previous run is still going.", summary="Skipped: still running")
         t = self.clock()

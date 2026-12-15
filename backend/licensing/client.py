@@ -3,7 +3,10 @@
 Activation is the only step that needs the internet. After it, the signed activation is
 verified on this device every time, with no network. When the app happens to be online
 it quietly asks the licence server whether the licence was revoked or its support period
-was extended; failure to reach the server never takes Pro away.
+was extended; failure to reach the server never takes a licence away.
+
+Devvy Studio is free without any licence. A licence (Enterprise, or a Pro licence bought before Pro
+was retired) adds the Enterprise features; see policy.py.
 """
 import json
 import os
@@ -82,7 +85,9 @@ def evaluate(token: Optional[str] = None) -> dict:
     token = _read_token() if token is None else token
     build = build_info()
     base = {
-        "plan": "community", "pro": False, "enterprise": False, "features": [], "activated": False, "reason": "",
+        # Free features are listed for everyone, so an app that checks the list unlocks them too.
+        "plan": "community", "pro": False, "enterprise": False, "features": policy.features_for("community"),
+        "activated": False, "reason": "",
         "device": {"id": device_id()[:8], "name": device_name()},
         "build": build, "policy": policy.public_view(),
     }
@@ -113,7 +118,7 @@ def evaluate(token: Optional[str] = None) -> dict:
     if _state().get("revoked"):
         ended = _state().get("expired")
         if ended:
-            return {**info, "reason": f"Your Pro subscription ended on {ended}. Renew it to use Pro again; "
+            return {**info, "reason": f"Your subscription ended on {ended}. Everything free keeps working; "
                                       "the app checks again the next time it is online."}
         return {**info, "reason": "This licence was revoked. Contact support if you think this is a mistake."}
     # Perpetual: a build released while support was active stays unlocked forever.
@@ -245,15 +250,18 @@ async def refresh():
 
 
 async def enforce(request: Request, call_next):
-    """Middleware for the desktop backend: Pro routes answer 402 without a valid licence."""
+    """Middleware for the desktop backend: the AI routes and Enterprise routes answer 402 without a
+    licence that includes them. Everything else is free. An AI route ("pro" in the policy) takes a
+    legacy Pro licence or Enterprise; Pro is no longer sold, so the answer names Enterprise."""
     path = request.url.path
     if request.method != "OPTIONS" and path.startswith("/api/"):
         sub = path[len("/api"):]
         need = policy.route_plan(sub)
         if need != "community" and policy.rank(evaluate().get("plan")) < policy.rank(need):
-            name = "Enterprise" if need == "enterprise" else "Pro"
+            what = "AI features are" if need == "pro" else "This is"
             return JSONResponse(status_code=402, content={
-                "detail": f"This is part of Devvy Studio {name}. Activate a licence in Settings to use it.",
-                "code": f"{need}_required", "plan": need,
+                "detail": f"{what} part of Devvy Studio Enterprise. Everything else is free. "
+                          "Talk to us at thedevvy.com/enterprise, or activate your licence in Settings.",
+                "code": "enterprise_required", "plan": "enterprise",
             })
     return await call_next(request)

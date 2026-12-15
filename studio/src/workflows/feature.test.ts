@@ -10,16 +10,18 @@ const graph: Graph = {
   edges: [],
 } as unknown as Graph;
 
-describe('Pro workflow steps', () => {
-  it('marks the AI step as the workflow-ai feature, which is Pro', () => {
+describe('Enterprise workflow steps', () => {
+  it('marks the AI step as the workflow-ai feature, which is Enterprise (or a legacy Pro licence)', () => {
     expect(getKind('ai')?.feature).toBe('workflow-ai');
     expect(can(null, 'workflow-ai')).toBe(false);
     expect(can({ pro: true, plan: 'pro' } as never, 'workflow-ai')).toBe(true);
   });
-  it('refuses the AI step without Pro, and allows it with Pro or with no licence check', () => {
+  it('refuses the AI step without Enterprise, and allows it with a licence or with no licence check', () => {
+    expect(can({ plan: 'enterprise', pro: true, enterprise: true } as never, 'workflow-ai')).toBe(true);
     const locked = validate(graph, appCatalog, { can: () => false }).filter((i) => i.level === 'error');
-    expect(locked.map((i) => i.message).join()).toContain('need Devvy Studio Pro');
-    expect(validate(graph, appCatalog, { can: () => true }).some((i) => i.message.includes('Pro'))).toBe(false);
-    expect(validate(graph, appCatalog).some((i) => i.message.includes('Pro'))).toBe(false);
+    expect(locked.map((i) => i.message).join()).toContain('Enterprise feature');
+    expect(locked.map((i) => i.message).join()).not.toContain('Pro');
+    expect(validate(graph, appCatalog, { can: () => true }).some((i) => i.message.includes('Enterprise'))).toBe(false);
+    expect(validate(graph, appCatalog).some((i) => i.message.includes('Enterprise'))).toBe(false);
   });
 });

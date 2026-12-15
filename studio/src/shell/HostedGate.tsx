@@ -145,7 +145,7 @@ function DesktopOnlyGate({ what }: { what: string }) {
         <h2 className="mt-3 text-[15px] font-semibold text-fg">{what} runs in the desktop app</h2>
         <p className="mt-1.5 text-xs leading-5 text-fg-muted">
           It works with things on your computer and with your own accounts, which a web page cannot reach.
-          {' '}It is free in the desktop app and in VS Code: no Pro needed.
+          {' '}It is free in the desktop app and in VS Code.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className={btnPrimary}><Icon name="Download" size={13} />Get the desktop app or VS Code extension</a>

@@ -14,7 +14,6 @@ import { askConfirm } from '~/components/ask';
 import { api } from '~/platform/api';
 import { HOSTED } from '~/platform/hosted';
 import { openExternal } from '~/platform/host';
-import { requireFeature } from '~/platform/license';
 import { copyText, downloadText } from '~/lib/util';
 import { OutputView } from '~/workbench/OutputView';
 import { parseManifestText, trustSummary } from './manifest.mjs';
@@ -47,7 +46,6 @@ export function PackageAdd({ onAdded, onCancel, canBuild }: { onAdded: (id: stri
     engineTools().then(setLibrary, (e) => { setLibrary([]); setError((e as Error).message); });
   }, [src]);
   const run = async (fn: () => Promise<{ def: UserToolDef; replaced: boolean; engine?: EngineTool }>) => {
-    if (!canBuild && !requireFeature('tool-builder')) return;
     setBusy(true); setError(null);
     try {
       const r = await fn();
@@ -217,7 +215,6 @@ export function PackagePanes({ def, canBuild, onAdd, onNew }: { def: UserToolDef
           <div className="flex items-center gap-1 rounded-md bg-raised px-2 py-1 font-mono text-fg"><span className="min-w-0 flex-1 truncate">{publishCmd}</span><IconButton label="Copy the command" icon="Copy" onClick={() => copyText(publishCmd)} /></div>
           <p>Everyone subscribed to the catalog (Settings &gt; Tool catalogs) gets it, and each new version.</p>
         </div>
-        {!canBuild && <p className="text-2xs text-fg-subtle">Adding tools is part of Pro; tools you have keep working.</p>}
       </div>
       <div className="flex min-h-0 flex-col">
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-3">

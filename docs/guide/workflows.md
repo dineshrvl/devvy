@@ -6,7 +6,7 @@ A workflow chains steps together on a canvas: fetch something from an API, clean
 run a bit of JavaScript or Python, ask an AI model, and save the result. Build it once and run it
 whenever you need it.
 
-Building and running workflows is free. Running them automatically on a schedule is part of Pro.
+Building and running workflows is free. So is running them automatically on a schedule; only AI steps need Enterprise.
 
 The full reference, including every step type and the template language, is in the
 [Workflows tool reference](../tools/workflows.md).
@@ -141,7 +141,7 @@ code, with the standard library only.
 
 ### API -> AI summary of Hacker News
 
-AI steps need Devvy Studio Pro. On the Free plan the templates that use one still open, so you
+AI steps are an Enterprise feature (an older Pro licence keeps them too). Without one the templates that use one still open, so you
 can see how they work, but the AI step will not run.
 
 1. **Top stories** fetches the list of top Hacker News story ids.
@@ -221,7 +221,7 @@ Code; in the web app they stop with a clear message. API request steps go throug
 it is running, which avoids browser restrictions; in the web app without an engine, only APIs that
 allow requests from web pages will answer.
 
-**On a schedule (Pro).** Click **Schedule** in the toolbar. You can:
+**On a schedule.** Click **Schedule** in the toolbar. You can:
 
 - choose where it runs: **This computer** or a **Remote runner** (a small server you run with
   Docker, so workflows run while your computer is off);
@@ -230,8 +230,8 @@ allow requests from web pages will answer.
 - set the inputs, the time zone, and what to do about runs missed while the computer was off;
 - see the history and log of each run.
 
-Without Pro you can still set a schedule up and use **Run now**, which is always free. Turning a
-schedule on needs Pro.
+Schedules, **Run now** and webhooks are free. If Devvy says the engine is older and refused, update
+the desktop app or the extension.
 
 Things to know about schedules on this computer:
 
@@ -257,7 +257,7 @@ Details for administrators: [Scheduled and deployed workflows](../workflows-sche
 
 These are on the way, and not in the app yet:
 
-- **Batch over whole folders and watch folders** (Pro): run a tool or workflow on every file in a
+- **Batch over whole folders and watch folders**: run a tool or workflow on every file in a
   folder, or on each new file that appears.
 - **Start at login** for the desktop app, so schedules run without opening it first.
 - **Node.js bundled with the engine**, so schedules work without installing it.

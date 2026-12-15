@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Devvy is now completely free**: every tool, automation and schedules, the tool builder, split view, sync, tool access and the MCP server, with no Pro locks or upgrade prompts. AI features and company features are Enterprise ("Enterprise: Talk to Us"); existing Pro licences keep working. New **Request a Tool… (we build it free)** command, on the Tools view title bar and its welcome page.
+
 - **UI Recorder**: a recorder window in the desktop app, Playwright codegen from the app, working Open window buttons; desktop links open in the default browser.
 
 - **Collections**: Save to collection… from the tab menu, tool header, palette and Alt+S; screen tools save their state or a shortcut.

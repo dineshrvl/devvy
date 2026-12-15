@@ -10,7 +10,7 @@ import { useStore, type UserToolDef } from '~/state/store';
 import { exportTools, newUserTool } from '~/usertools/convert';
 import { exportFromBuilder, importIntoBuilder } from './_share';
 import builder from './builder';
-import { useLicence, useUpgrade, type LicenceStatus } from '~/platform/license';
+import { useLicence, useEnterpriseNote, type LicenceStatus } from '~/platform/license';
 
 const pro = { plan: 'pro', pro: true, enterprise: false, activated: true } as unknown as LicenceStatus;
 
@@ -58,7 +58,7 @@ describe('builder import and export helpers', () => {
     // the three kinds, where tools live, and the format
     expect(help).toMatch(/Script/); expect(help).toMatch(/HTTP service/); expect(help).toMatch(/Web app/);
     expect(help).toMatch(/Where tools are stored: on this device/); expect(help).toMatch(/never sent to or stored on Devvy's servers/);
-    expect(help).toMatch(/devvy-tool-v1\.json/); expect(help).toMatch(/Pro/);
+    expect(help).toMatch(/devvy-tool-v1\.json/); expect(help).not.toMatch(/\bPro\b/); expect(help).toMatch(/[Ff]ree/);
     expect(help).toMatch(/review before use/);
     expect(help).not.toMatch(/open the My tools pane in the sidebar: Export all/);
   });
@@ -89,7 +89,7 @@ describe('Tool Builder screen', () => {
     (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as any;
   });
-  beforeEach(() => { downloads.length = 0; localStorage.clear(); useStore.setState({ userTools: [], editingUserTool: null }); useLicence.setState({ status: pro }); useUpgrade.setState({ ask: null }); });
+  beforeEach(() => { downloads.length = 0; localStorage.clear(); useStore.setState({ userTools: [], editingUserTool: null }); useLicence.setState({ status: pro }); useEnterpriseNote.setState({ ask: null }); });
   afterEach(async () => { if (root) await act(async () => { root!.unmount(); }); host?.remove(); root = null; host = null; });
 
   it('offers Import before any tool exists', async () => {
@@ -146,21 +146,17 @@ describe('Tool Builder screen', () => {
     expect(host!.textContent).not.toContain('Imported tool: review before use');
   });
 
-  it('on Free, keeps tools working and visible but asks for Pro to import, edit or make one', async () => {
+  it('with no licence, making, editing and importing tools is free', async () => {
     useLicence.setState({ status: null });
     const own = mine({ id: 'my-own001', name: 'Kept' });
     useStore.setState({ userTools: [own], editingUserTool: own.id });
     await mount();
-    expect(host!.textContent).toContain('Making and editing tools is part of Pro');
+    expect(host!.textContent).not.toContain('Pro');
     const name = [...host!.querySelectorAll('input')].find((i) => (i as HTMLInputElement).value === 'Kept') as HTMLInputElement;
-    expect(name.readOnly).toBe(true);
-    await act(async () => { button('Import')!.click(); });
-    expect(useUpgrade.getState().ask?.feature).toBe('tool-builder');
-    useUpgrade.setState({ ask: null });
+    expect(name.readOnly).toBe(false);
     await importFile(hostileFile([{ name: 'Sneaky' }]));
-    expect(useStore.getState().userTools).toEqual([own]);
-    expect(useUpgrade.getState().ask?.feature).toBe('tool-builder');
-    // export still works: the user's tools are never held back
+    expect(useStore.getState().userTools.length).toBe(2);
+    expect(useEnterpriseNote.getState().ask).toBeNull();
     await act(async () => { button('Export')!.click(); });
     expect(downloads).toHaveLength(1);
   });

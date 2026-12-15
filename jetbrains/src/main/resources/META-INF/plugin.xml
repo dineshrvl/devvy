@@ -52,6 +52,9 @@
               description="Start the Devvy engine, or use the one already running"/>
       <action id="Devvy.EngineStop" class="com.thedevvy.studio.actions.EngineStopAction" text="Stop Engine"
               description="Stop the Devvy engine this IDE started"/>
+      <separator/>
+      <action id="Devvy.RequestTool" class="com.thedevvy.studio.actions.RequestToolAction" text="Request a Tool… (We Build It Free)"
+              description="Need a tool we don't have? Ask, and we build it free" icon="AllIcons.Actions.IntentionBulb"/>
     </group>
 
     <group id="Devvy.EditorPopup">

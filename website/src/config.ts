@@ -6,7 +6,7 @@
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 const trim = (u: string) => u.replace(/\/+$/, '');
 
-/** PLACEHOLDER: the licence server (backend/licensing): email updates, the contact form and checkout. */
+/** PLACEHOLDER: the licence server (backend/licensing): email updates, the contact form and tool requests. */
 const API = 'https://api.thedevvy.com/api/licensing';
 
 export const SITE = {
@@ -95,154 +95,156 @@ export const LICENSING = {
 };
 
 export interface Plan {
-  id: 'free' | 'pro' | 'enterprise';
+  id: 'free' | 'enterprise';
   name: string;
   /** Shown large. PLACEHOLDER values contain a dash ('$—') and render as "set at launch". */
   price: string;
   cadence: string;
   blurb: string;
-  /** Who this licence is for, and what the licence is. Shown on the card and in the comparison. */
+  /** Who this is for, and what the licence is. Shown in the comparison. */
   audience: string;
   licence: string;
   /** Short highlights on the card; the full detail is in COMPARISON. */
   features: string[];
   cta: { label: string; href: string };
   highlight?: boolean;
-  /** Pro only: the one-time option shown in the monthly / one-time toggle. `was` is shown struck
-   * through, `offer` as a badge (the early-bird price). */
-  oneTime?: { href: string; label: string; price: string; was?: string; offer?: string; cadence: string; detail: string };
 }
 
-/** Checkout (docs/payments.md). The licence server issues the key after Razorpay confirms payment. */
-export const CHECKOUT = {
-  /** Pro monthly: the licence server creates a Razorpay subscription and redirects to it.
-   * Set to 'https://api.thedevvy.com/api/licensing/subscribe' once license.env is filled in. */
-  proMonthly: `${API}/subscribe`,
-  /** The Razorpay Payment Page URL for the Founder licence (only used if there is no button id). */
-  founder: '',
-  /** The Razorpay Payment Button for Pro purchases (the one-time Founder licence). Its id is RZP_FOUNDER_PAGE_ID on the licence server. */
-  founderButtonId: 'pl_U90ut6fXpF80Ra',
-};
-/** Until a checkout link is set, its button asks to be told when Pro is on sale. */
-export const checkoutOr = (href: string, what: string) =>
-  href || `mailto:${SITE.email}?subject=${encodeURIComponent(`Tell me when ${what} is available`)}`;
+/** "Talk to us": the existing Enterprise contact page. */
+export const ENTERPRISE_CONTACT = '/enterprise/#talk';
+
+/** The one line that sums up "Request a tool", used across the site. */
+export const REQUEST_PITCH = "Need a tool we don't have? Ask, and we build it free.";
 
 /**
- * Pricing: Free, Pro and Enterprise, as approved in docs/plans.md. One-time Pro: $299, early-bird
- * $99 for a limited time. PLACEHOLDER: the checkout links. Prices shown as '$—' render as "set at launch".
+ * Pricing, as approved in docs/plans.md: Devvy is always free. Enterprise is the only paid offering,
+ * with no public price: "Talk to us".
  */
 export const PRICING = {
   currency: 'USD',
   plans: [
     {
-      id: 'free', name: 'Free', price: '$0', cadence: 'unlimited, free for life',
-      blurb: 'Every tool, unlimited use, no account. Built and offered with love.',
+      id: 'free', name: 'Free', price: '$0', cadence: 'Always free',
+      blurb: 'Everything, for everyone: every tool, automation, the tool builder and the MCP server. No sign-up.',
       audience: 'Everyone: individuals, freelancers, students, open-source projects and teams. Use at work is fine.',
       licence: 'GNU AGPL v3, open source. Commercial use included.',
-      features: ['Every tool, unlimited, the heavy ones included', 'SheetVue, PDF Studio, API client, Workflows', 'Desktop app, VS Code extension and web app', 'New tools free for everyone, no reinstall', 'Share links and small encrypted links (coming soon)', 'No account; commercial use included'],
+      features: [
+        'Every tool, unlimited, the heavy ones included',
+        'SheetVue, PDF Studio, API client, Workflows',
+        'Batch and automation: whole folders, watch folders, schedules',
+        'Tool builder: your own scripts, HTTP service tools and web apps',
+        'MCP server: Claude and other AI assistants run your tools',
+        'Split view, pinned tabs and tab sets, sync across your devices',
+        'Tool access by role, with an admin lock',
+        'New tools for everyone as soon as they ship',
+        'Request a tool: we build it free',
+        'Desktop app, VS Code, JetBrains and web app; no sign-up',
+      ],
       cta: { label: 'Open the app', href: SITE.appUrl },
-    },
-    {
-      id: 'pro', name: 'Pro', price: '$5', cadence: 'per month',
-      blurb: 'For power users who want new tools first, support first, and automation, and want to back Devvy.',
-      audience: 'Power users: developers, freelancers and analysts who process whole folders, run things on a schedule or work across machines. You or your employer can buy it, one licence per person.',
-      licence: 'Pro licence for one named person, on up to 3 of their devices. Commercial use included.',
-      features: ['Everything in Free', 'Early access to new tools, weeks before Free', 'Prioritised support and tool requests', 'AI steps in workflows, with your own AI key or a local model', 'Batch, watch folders and schedules (coming soon)', 'Tool builder: your own scripts, HTTP service tools and web apps', 'Tool access by role, with an admin lock', 'Sync, AI tool authoring, split view (coming soon)', 'Publish to your own GitHub, Netlify, Vercel, Cloudflare, S3 or server; larger, longer encrypted links (coming soon)', 'iPhone and Android apps (coming soon)', 'Supporter badge in the app'],
-      cta: { label: CHECKOUT.proMonthly ? 'Get Pro' : 'Get notified', href: checkoutOr(CHECKOUT.proMonthly, 'Devvy Pro') },
       highlight: true,
-      oneTime: { href: checkoutOr(CHECKOUT.founder, 'the Devvy Founder licence'), label: CHECKOUT.founder ? 'Get the Founder licence' : 'Get notified', price: '$99', was: '$299', offer: 'Founder licence, early bird', cadence: 'one-time payment', detail: 'Pay once and back Devvy early: every Pro feature that ships in your year of updates, and the version you have keeps working forever.' },
     },
     {
-      id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'yearly quote by company size, no per-seat fees',
-      blurb: 'Devvy as your company’s tool platform, with custom tools built for your organisation.',
-      audience: 'Companies that need central control, SSO, private custom tools for their teams, or Devvy under their own brand.',
-      licence: 'Commercial licence for your whole organisation. No per-seat licences: one yearly price for your company size band, so adding people costs nothing extra. No AGPL obligations; white-labelling allowed.',
-      features: ['Everything in Pro', 'Custom tools shipped privately to your company', 'Tool access policies signed with your company key, that users cannot change', 'White-labelling, team workspaces, org tool library', 'SSO, SCIM, audit log, MCP server with policies', 'Self-hosting, managed installs, support with SLA', 'Devvy Cloud, opt-in: hosted mock APIs, forms and team spaces (coming soon)'],
-      cta: { label: 'Talk to us', href: '/contact/?topic=enterprise' },
+      id: 'enterprise', name: 'Enterprise', price: 'Custom', cadence: 'Talk to us for a quote',
+      blurb: 'Devvy as your company’s tool platform, with AI features and custom tools built for your organisation.',
+      audience: 'Companies that need AI features, central control, SSO, private custom tools for their teams, or Devvy under their own brand.',
+      licence: 'Commercial licence for your whole organisation. No AGPL obligations; white-labelling allowed.',
+      features: [
+        'Everything in Free',
+        'AI tool authoring',
+        'AI steps in workflows',
+        'Custom tool development for your company',
+        'Private tool distribution to your people',
+        'Team workspaces',
+        'SSO and SCIM',
+        'Audit log, roles and signed policies',
+        'White-label: your name, logo and domain',
+        'Priority support',
+      ],
+      cta: { label: 'Talk to us', href: ENTERPRISE_CONTACT },
     },
   ] as Plan[],
 };
 
 type Cell = boolean | string;
-/** The full comparison, row for row from docs/plans.md. Values: [Free, Pro, Enterprise]. */
-export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell, Cell] }[] }[] = [
+/** The full comparison, row for row from docs/plans.md. Values: [Free, Enterprise]. */
+export const COMPARISON: { group: string; rows: { label: string; v: [Cell, Cell] }[] }[] = [
   {
     group: 'Licence', rows: [
-      { label: 'Who it is for', v: ['Everyone, including at work', 'Power users who automate and use several devices; one person, bought by you or your employer', 'Companies that need central control or custom tools'] },
-      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Pro licence, one named person, up to 3 devices', 'Commercial licence for your organisation, priced by company size, not per seat'] },
-      { label: 'Commercial use', v: [true, true, true] },
-      { label: 'Change the code and run it for others (for example inside your company)', v: ['Yes, if you publish your changes (AGPL)', 'Yes, if you publish your changes (AGPL)', 'Yes, changes can stay private'] },
-      { label: 'White-labelling: your name, logo and colours, your domain, your installers', v: [false, false, true] },
+      { label: 'Who it is for', v: ['Everyone, including at work', 'Companies that need AI features, central control or custom tools'] },
+      { label: 'Licence', v: ['GNU AGPL v3 (open source)', 'Commercial licence for your organisation'] },
+      { label: 'Commercial use', v: [true, true] },
+      { label: 'Change the code and run it for others (for example inside your company)', v: ['Yes, if you publish your changes (AGPL)', 'Yes, changes can stay private'] },
+      { label: 'White-labelling: your name, logo and colours, your domain, your installers', v: [false, true] },
     ],
   },
   {
-    group: 'Toolkit (unlimited in every plan)', rows: [
-      { label: 'Every browser tool: text, JSON, data, code, PDF and images', v: [true, true, true] },
-      { label: 'Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression', v: [true, true, true] },
-      { label: 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', v: [true, true, true] },
-      { label: 'Office and Google Sheets linked to local files (desktop)', v: [true, true, true] },
-      { label: 'Works offline: tools run on your computer and your files and data never leave it (desktop app and VS Code)', v: [true, true, true] },
-      { label: 'Anonymous daily usage counts (the only optional network use, besides update checks)', v: ['Off unless you turn them on', 'Off unless you turn them on', 'Off unless you turn them on'] },
-      { label: 'New tools in the app, no reinstall', v: ['A few weeks after Pro', 'Early access', 'Early access'] },
-      { label: 'Tabs, favourites, recent, command palette', v: [true, true, true] },
-      { label: 'Collections, variables, Workflows', v: [true, true, true] },
-      { label: 'Tool builder: your own scripts, HTTP service tools and web apps (tools you made keep working on Free)', v: [false, true, true] },
-      { label: 'Tool access by role, with an admin lock', v: [false, true, 'Signed company policies'] },
-      { label: 'AI steps in workflows, with your own AI key or a local model', v: [false, true, true] },
+    group: 'Toolkit (unlimited, always free)', rows: [
+      { label: 'Every browser tool: text, JSON, data, code, PDF and images', v: [true, true] },
+      { label: 'Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression', v: [true, true] },
+      { label: 'SheetVue, API client, gRPC, DevOps, data compare and every other screen', v: [true, true] },
+      { label: 'Office and Google Sheets linked to local files (desktop)', v: [true, true] },
+      { label: 'Works offline: tools run on your computer and your files and data never leave it (desktop app and VS Code)', v: [true, true] },
+      { label: 'Anonymous daily usage counts (the only optional network use, besides update checks)', v: ['Off unless you turn them on', 'Off unless you turn them on'] },
+      { label: 'New tools in the app as soon as they ship, no reinstall', v: [true, true] },
+      { label: 'Tabs, favourites, recent, command palette', v: [true, true] },
+      { label: 'Collections, variables, Workflows', v: [true, true] },
+      { label: 'Tool builder: your own scripts, HTTP service tools and web apps', v: [true, true] },
+      { label: 'Tool access by role, with an admin lock', v: [true, 'Plus signed company policies'] },
+      { label: 'MCP server: the AI in your editor runs Devvy’s tools', v: [true, 'Plus a shared server with policies'] },
     ],
   },
   {
     group: 'Automation and comfort', rows: [
-      { label: 'Batch and automation: whole folders, watch folders, schedules (coming soon)', v: [false, true, true] },
-      { label: 'AI tool authoring with your own AI key (coming soon)', v: [false, true, 'With review'] },
-      { label: 'Sync across your devices through your own Drive, OneDrive or Dropbox (coming soon)', v: [false, true, 'Via the company server'] },
-      { label: 'Split view, pinned tabs, saved tab sets (coming soon)', v: [false, true, true] },
-      { label: 'Early builds, vote on the roadmap', v: [false, true, true] },
+      { label: 'Batch and automation: whole folders, watch folders, schedules', v: [true, true] },
+      { label: 'Sync across your devices through your own Drive, OneDrive or Dropbox', v: [true, 'Also via the company server'] },
+      { label: 'Split view, pinned tabs, saved tab sets', v: [true, true] },
+    ],
+  },
+  {
+    group: 'AI', rows: [
+      { label: 'AI tool authoring: describe a tool and AI builds it', v: [false, true] },
+      { label: 'AI steps in workflows, with your own AI key or a local model', v: [false, true] },
     ],
   },
   {
     group: 'Share, publish and mobile (coming soon)', rows: [
-      { label: 'Share links: the data travels inside the link, nothing is stored (coming soon)', v: [true, true, true] },
-      { label: 'End-to-end encrypted links: encrypted on your device, we store only data we cannot read, deleted when the link expires (coming soon)', v: ['Small files, up to 7 days', 'Larger files, up to 30 days', 'Larger files, or your own share server'] },
-      { label: 'Build docs sites, mock API sites, dashboards and forms, saved as a folder or zip (coming soon)', v: [true, true, true] },
-      { label: 'Publish to your own GitHub Pages, Netlify, Vercel, Cloudflare Pages, S3 or server, with one-click republish and a Publish workflow step (coming soon)', v: [false, true, true] },
-      { label: 'iPhone and Android apps (coming soon; the web app opens in a phone’s browser today)', v: [false, true, true] },
-      { label: 'Devvy Cloud, separate and opt-in: always-on mock APIs, forms that collect responses, scheduled workflows, team spaces, region choice, SSO (coming soon)', v: [false, false, true] },
-      { label: 'Admin controls: who may share and publish, and where (coming soon)', v: [false, 'On this device', true] },
+      { label: 'Share links: the data travels inside the link, nothing is stored (coming soon)', v: [true, true] },
+      { label: 'End-to-end encrypted links: encrypted on your device, we store only data we cannot read, deleted when the link expires (coming soon)', v: [true, 'Or your own share server'] },
+      { label: 'Build docs sites, mock API sites, dashboards and forms, saved as a folder or zip (coming soon)', v: [true, true] },
+      { label: 'Publish to your own GitHub Pages, Netlify, Vercel, Cloudflare Pages, S3 or server (coming soon)', v: [true, true] },
+      { label: 'Phone: the web app installs on any phone; iPhone and Android apps (coming soon)', v: [true, true] },
+      { label: 'Devvy Cloud, separate and opt-in: always-on mock APIs, forms, team spaces, region choice, SSO (coming soon)', v: [false, true] },
+      { label: 'Admin controls: who may share and publish, and where (coming soon)', v: ['On this device', true] },
     ],
   },
   {
     group: 'Requests', rows: [
-      { label: 'Request a tool', v: ['Public roadmap, votes; sponsors move one request to the front', 'Prioritised, custom tools included', 'Custom tools built for you'] },
-      { label: 'Custom tools shipped privately to your company only', v: [false, false, true] },
+      { label: 'Request a tool: we build it free', v: ['One queue, public roadmap and votes', 'Also custom tools built for you'] },
+      { label: 'Custom tools shipped privately to your company only', v: [false, true] },
     ],
   },
   {
     group: 'Company', rows: [
-      { label: 'The AI in your editor can use Devvy’s tools (MCP, on your computer)', v: [true, true, true] },
-      { label: 'Shared MCP server for your company, with policies', v: [false, false, true] },
-      { label: 'Team workspaces: shared collections, variables, workflows', v: [false, false, true] },
-      { label: 'Org tool library: publish to everyone, versions, staged rollout', v: [false, false, true] },
-      { label: 'Governance: approvals, duplicate detection, approved libraries, owners, expiry', v: [false, false, true] },
-      { label: 'SSO, SCIM, roles, audit log, policies', v: [false, false, true] },
-      { label: 'Managed desktop installs, central processing, self-hosting', v: [false, false, true] },
+      { label: 'Team workspaces: shared collections, variables, workflows', v: [false, true] },
+      { label: 'Org tool library: publish to everyone, versions, staged rollout', v: [false, true] },
+      { label: 'Governance: approvals, duplicate detection, approved libraries, owners, expiry', v: [false, true] },
+      { label: 'SSO, SCIM, roles, audit log, policies', v: [false, true] },
+      { label: 'Managed desktop installs, central processing, self-hosting', v: [false, true] },
     ],
   },
   {
     group: 'Support', rows: [
-      { label: 'Support', v: ['Community (GitHub); sponsors get a priority reply', 'Prioritised, by email', 'Contracted, SLA'] },
+      { label: 'Support', v: ['Community (GitHub, Discord)', 'Priority support, contracted SLA'] },
     ],
   },
 ];
 
-/** What a sponsor gets: a one-time thank-you that unlocks no features. Priority is per sponsorship
- * (one request or bug each); ongoing priority for everything stays a Pro benefit. */
+/** What a sponsor gets: a thank-you that unlocks no features, because nothing is locked. */
 export const COFFEE_PERKS = [
   'A Supporter badge: on the Supporters wall, in the app’s About page and next to your name on GitHub issues',
-  'One tool request or bug report moved to the front of the queue',
-  'A priority reply on that request',
   'A mention in the release notes',
-]
+  'Our thanks: sponsors are why Devvy is free',
+];
 
 /** PLACEHOLDER: supporter names for the Supporters wall. Empty shows "Be the first". */
 export const SUPPORTERS: string[] = [];

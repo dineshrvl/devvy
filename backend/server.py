@@ -866,8 +866,9 @@ async def pull_docker_image(request: DockerPullRequest):
 
 
 
-# Licensing. Every desktop backend verifies its own signed activation and blocks Pro
-# routes without one. The licence server half is mounted only on the vendor's hosted API.
+# Licensing. Devvy is free; every desktop backend verifies its own signed activation and blocks
+# only the AI routes and Enterprise routes without one. The licence server half is mounted only on
+# the vendor's hosted API.
 try:
     from licensing import client as license_client
     api_router.include_router(license_client.router)

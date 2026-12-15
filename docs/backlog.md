@@ -1,5 +1,9 @@
 # Backlog: the fix-it slot
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](plans.md) is the source of truth.
+
 Everything reported by early users and the owner, plus what was already open, in the order it
 will be done. Each item ends with how it is checked. Newest reports go in "Inbox" until sorted.
 

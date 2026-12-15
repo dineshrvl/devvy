@@ -29,7 +29,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string
   { id: 'connections', label: 'Connections', icon: 'PlugZap', hint: '' },
   { id: 'cloud', label: 'Cloud accounts', icon: 'Cloud', hint: 'Google Drive and Sheets, OneDrive, SharePoint and Dropbox, to open, save and sync documents.' },
   { id: 'tools', label: 'My tools', icon: 'Hammer', hint: 'Your own tools: scripts, fronts for your own HTTP services and web apps. Edit one to open it in the Tool Builder.' },
-  { id: 'access', label: 'Tool access', icon: 'ShieldCheck', hint: 'Turn tools off by role on this device, with an admin lock. Pro and Enterprise.' },
+  { id: 'access', label: 'Tool access', icon: 'ShieldCheck', hint: 'Turn tools off by role on this device, with an admin lock.' },
 ];
 
 /**

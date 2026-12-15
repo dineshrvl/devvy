@@ -4,7 +4,7 @@ import { checkWindowKnowsSettings, flushPendingSettings, initSafeSettings, readS
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { dataDir } from './engineUtil';
-import { BackendStatus, PRICING_URL, SITE_URL } from './backend';
+import { BackendStatus, ENTERPRISE_URL, SITE_URL } from './backend';
 import { EngineManager, setEngineManager } from './engine';
 import { loadCore, setCoreRoot } from './core';
 import { editorFor, registerEditors, openEditors, EDITORS } from './editors';
@@ -314,7 +314,7 @@ export function activate(context: vscode.ExtensionContext) {
       void vscode.window.showInformationMessage(`${pick.label} is disconnected from Devvy on this computer.`);
     } catch (e) { void vscode.window.showErrorMessage(`Connected websites: ${(e as Error).message}`); }
   });
-  cmd('devvy.getPro', () => vscode.env.openExternal(vscode.Uri.parse(PRICING_URL)));
+  cmd('devvy.enterprise', () => vscode.env.openExternal(vscode.Uri.parse(ENTERPRISE_URL)));
   cmd('devvy.showUsageCounts', () => usage.show());
   cmd('devvy.subscribeUpdates', () => subscribeToUpdates());
   cmd('devvy.requestTool', async () => {

@@ -1,5 +1,9 @@
 # Outreach to creators
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](../plans.md) is the source of truth.
+
 Keep it short, personal and free of hype. Ask for a look, not a post. Never pay for a first look; if they quote a fee, see "If they ask for money".
 
 ## 1. Creators who posted about a similar tool (e.g. JellyKit)

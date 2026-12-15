@@ -41,8 +41,6 @@ export class AccessLocked extends Error { constructor() { super('Tool access is 
 
 /** Whether the policy may be changed in this window now: no lock, or unlocked with the PIN. */
 export const unlockedNow = (s = useStore.getState()) => !s.access.lock || s.accessUnlocked;
-/** Whether this device's plan includes tool access (Pro and Enterprise). */
-export const accessFeature = () => can(useLicence.getState().status, 'tool-access');
 
 function guard(opts: { roles?: boolean } = {}) {
   const s = useStore.getState();

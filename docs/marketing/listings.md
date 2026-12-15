@@ -1,5 +1,9 @@
 # Store and directory listings
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](../plans.md) is the source of truth.
+
 Copy for every place Devvy Studio is listed. Numbers from `website/src/data/tools.json`
 (1,056 tools, 1,008 in the browser, 758 of them entirely) and `extension/test-results.json` (140+ text tools on the selection).
 Plans from [`../plans.md`](../plans.md).

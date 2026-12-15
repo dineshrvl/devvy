@@ -19,6 +19,10 @@
 
 ---
 
+> **Always free.** Every tool, automation, the tool builder and the MCP server, with no account. Enterprise (AI features, SSO, workspaces, white-labelling) is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy stays free thanks to [sponsors](https://thedevvy.com/pricing/#sponsor).
+>
+> **Need a tool we don't have?** [Ask, and we build it free](https://thedevvy.com/request/).
+
 > Questions, Enterprise quotes or custom tools: [admin@thedevvy.com](mailto:admin@thedevvy.com) or the [contact form](https://thedevvy.com/contact/).
 > Bugs and ideas: [GitHub issues](https://github.com/dineshrvl/devvy/issues). Questions and chat: [Discord](https://discord.gg/N4AWwxfkE).
 
@@ -45,7 +49,7 @@ in its help and where you drop a file.
 
 **New here? Read the [user guide](docs/guide/README.md).** It covers installing the app
 (web, Windows, macOS, Linux and VS Code), a two-minute quick start, worked examples with exact
-inputs and results, workflows, troubleshooting, and Pro.
+inputs and results, workflows, troubleshooting, and Free and Enterprise.
 
 ## Highlights
 
@@ -93,11 +97,11 @@ browser** for high-fidelity PDF output. For LaTeX, run
 
 | | |
 |---|---|
-| [User guide](docs/guide/README.md) | Install, first steps, examples, workflows, VS Code, troubleshooting and Pro |
+| [User guide](docs/guide/README.md) | Install, first steps, examples, workflows, VS Code, troubleshooting, Free and Enterprise |
 | [Tool reference](docs/tools/README.md) | Every tool, what it does, its options and examples |
 | [PROGRESS.md](PROGRESS.md) | Current state and what comes next |
 | [studio/TOOL_GUIDE.md](studio/TOOL_GUIDE.md) | How to write a tool |
-| [docs/licensing-mechanism.md](docs/licensing-mechanism.md) | How Pro licensing works |
+| [docs/licensing-mechanism.md](docs/licensing-mechanism.md) | How licensing works (Enterprise keys, legacy Pro) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 
 The same help that appears in the app is generated into `docs/tools/`, so the

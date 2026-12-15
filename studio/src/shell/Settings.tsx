@@ -139,7 +139,7 @@ export function SettingsBody({ onLicences }: { onLicences?: () => void }) {
     {!single && shows('toolBuilder') && <Row title="My tools" hint={`${userTools ? `${userTools} tool${userTools === 1 ? '' : 's'} of your own` : 'Scripts, your own HTTP services and web apps'}, stored on this device.`}>
       <Button onClick={() => setPage('tools')}><Icon name="Hammer" size={13} />Manage</Button>
     </Row>}
-    {!single && shows('toolAccess') && <Row title="Tool access" hint={`Active role: ${role.name}${s.access.lock ? ', locked' : ''}. Turn tools off by role (Pro).`}>
+    {!single && shows('toolAccess') && <Row title="Tool access" hint={`Active role: ${role.name}${s.access.lock ? ', locked' : ''}. Turn tools off by role.`}>
       <Button onClick={() => setPage('access')}><Icon name="ShieldCheck" size={13} />Manage</Button>
     </Row>}
     {!single && <SettingsPage title="My tools" open={page === 'tools'} onOpenChange={(v) => setPage(v ? 'tools' : null)}><MyToolsManager variant="settings" /></SettingsPage>}

@@ -6,6 +6,13 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-15.1 — Devvy is now completely free
+
+- **Everything is free**, including automation and schedules, the tool builder, sync, split view and the MCP server. No locks, no upgrade prompts.
+- **AI features and company features are Enterprise**: AI tool authoring, AI steps in workflows, team workspaces, org tools, SSO and white-labelling. Run **Devvy: Enterprise: Talk to Us** to get in touch.
+- **Nothing to do if you already use Devvy.** A Pro licence keeps working, AI features included.
+- **Need a tool we don't have? Ask, and we build it free.** Run **Devvy: Request a Tool…**, or use the lightbulb on the Tools view.
+
 ## 2026-12-14.2 — Dmeter: JMeter-style load testing on k6
 
 - **Devvy Perf is now Dmeter** (same extension, updates in place). Build test plans the JMeter way: thread groups, samplers, controllers, CSV data, extractors, assertions and timers, run on k6.

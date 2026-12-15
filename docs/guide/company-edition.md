@@ -254,8 +254,8 @@ deployment, not a protection.
 
 ### Company licence (`"licensing": true`, the default)
 
-An edition shows Enterprise features (tool access policies, the Tool Builder, AI, and the MCP server
-when it ships) with no plans, prices or "Get Pro" anywhere. **It does not unlock them**: the
+An edition shows Enterprise features (AI, org tools, workspaces) with no plans, prices or
+"Talk to us" anywhere. **It does not unlock them**: the
 entitlement still comes from a licence key, verified by the engine.
 
 - On first start, when the engine reports no Enterprise licence, the edition asks once for the
@@ -266,12 +266,12 @@ entitlement still comes from a licence key, verified by the engine.
   `docs/licensing-mechanism.md`).
 
 If an edition toggle turns on a feature that the licence plan does not include (for example
-`mcp`, which needs Enterprise), the company gets it through its licence, not through the edition:
+`ai-authoring`, which needs Enterprise), the company gets it through its licence, not through the edition:
 
-- Issue the company an **Enterprise** licence: Enterprise includes every Pro and Enterprise feature
+- Issue the company an **Enterprise** licence: Enterprise includes every paid feature
   listed in `backend/licensing/policy.json`.
 - To give one feature to a lower plan, the owner changes that feature's `"plan"` in the policy
-  (`"features": { "mcp": { "plan": "enterprise", … } }`) and publishes a signed policy from the
+  (`"features": { "ai-authoring": { "plan": "enterprise", … } }`) and publishes a signed policy from the
   licence server. Editions never edit `policy.json`; a fork must not either, or its builds stop
   matching the licence server.
 

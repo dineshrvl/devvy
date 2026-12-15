@@ -92,7 +92,7 @@ function Cta({ a }: { a: Audience }) {
     <section className="mt-14 grid gap-4 md:grid-cols-2">
       <div className="rounded-xl border border-line bg-panel p-5">
         <h2 className="text-lg font-semibold tracking-tight text-fg">Install Devvy for your {a.kind === 'team' ? 'team' : 'organisation'}</h2>
-        <p className="mt-1.5 text-sm leading-6 text-fg-muted">Free for life, no account. The desktop app and the VS Code extension keep every file on your computer; the web app needs nothing installed.</p>
+        <p className="mt-1.5 text-sm leading-6 text-fg-muted">Always free, no sign-up. The desktop app and the VS Code extension keep every file on your computer; the web app needs nothing installed.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href="/download/" className="btn-primary h-9 px-4 py-0 text-sm"><Download size={15} />Download</a>
           <a href={SITE.appUrl} className="btn-ghost h-9 px-4 py-0 text-sm">Open the web app<ArrowRight size={14} /></a>

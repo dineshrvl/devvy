@@ -147,14 +147,16 @@ def _licence_terms(lic) -> dict:
 
 
 def _policy_token() -> Optional[str]:
-    """A signed copy of the server's policy, so what is paid can change without a new build."""
+    """A signed copy of the server's policy, so what is paid can change without a new build. Signed in
+    the form older engines understand (policy.for_older_engines): a legacy Pro licence keeps its AI
+    features there, and everything else free reaches them too."""
     p = policy.bundled()
     override = os.environ.get("DEVVY_LICENSE_POLICY_FILE")
     if override and os.path.exists(override):
         with open(override, encoding="utf-8") as f:
             p = json.load(f)
     private, kid = _signing()
-    return tokens.sign({"v": 1, "typ": "policy", "policy": p}, private, kid)
+    return tokens.sign({"v": 1, "typ": "policy", "policy": policy.for_older_engines(p)}, private, kid)
 
 
 def issue_license(name: str, email: str, plan: str = "pro", max_devices: Optional[int] = None,
@@ -334,7 +336,8 @@ def _admin(authorization: Optional[str]) -> None:
 class IssueReq(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    plan: str = Field(default="pro", pattern=r"^(pro|enterprise)$")
+    # Enterprise is the only plan sold. "pro" stays possible only to replace a legacy Pro key.
+    plan: str = Field(default="enterprise", pattern=r"^(pro|enterprise)$")
     max_devices: Optional[int] = None
     support_months: Optional[int] = Field(default=None, ge=0, le=1200)
     notes: str = ""
@@ -403,42 +406,8 @@ async def admin_list(q: str = "", authorization: Optional[str] = Header(default=
     return [{k: r[k] for k in r.keys() if k != "key_hash"} for r in rows]
 
 
-# ---- one-time purchase (Razorpay order, not a subscription) ----
-
-class OrderReq(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    email: EmailStr
-
-
-class VerifyReq(OrderReq):
-    order_id: str
-    payment_id: str
-    signature: str
-
-
-@router.post("/checkout/order")
-async def checkout_order(req: OrderReq):
-    from services import razorpay_service
-    amount = int(os.environ.get("DEVVY_PRO_PRICE_PAISE", "0"))
-    if amount <= 0:
-        raise HTTPException(503, "The Pro price is not configured.")
-    try:
-        order = razorpay_service.create_order(amount, os.environ.get("DEVVY_PRO_CURRENCY", "INR"),
-                                              receipt=f"pro-{uuid.uuid4().hex[:12]}", notes={"email": req.email, "product": "devvy-studio-pro"})
-    except ValueError as e:
-        raise HTTPException(503, str(e))
-    return {"order_id": order["id"], "amount": order["amount"], "currency": order["currency"], "key_id": razorpay_service.key_id()}
-
-
-@router.post("/checkout/verify")
-async def checkout_verify(req: VerifyReq):
-    """Called after payment. Verifies Razorpay's signature, then issues one licence per order."""
-    from services import razorpay_service
-    if not razorpay_service.verify_payment_signature(req.order_id, req.payment_id, req.signature):
-        raise HTTPException(400, "The payment could not be verified.")
-    lic = issue_license(req.name, req.email, order_id=req.order_id, notes=f"payment {req.payment_id}")
-    return {"key": lic["key"], "support_until": lic["support_until"], "max_devices": lic["max_devices"]}
-
+# Pro is no longer sold, so there is no checkout here. Enterprise keys are issued by the admin
+# (/admin/issue); legacy payments, renewals of existing subscriptions and coffee are in payments.py.
 
 # ---- Razorpay Payment Pages, Payment Links and Subscriptions (payments.py) ----
 # Importing it adds its routes to `router`; it uses the helpers above.

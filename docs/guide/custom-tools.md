@@ -2,9 +2,8 @@
 
 Make tools of your own in the **Tool Builder** (Settings > My tools > New tool, the My tools pane in
 the sidebar, or search for "Tool Builder"). A custom tool gets the same place as the built-in ones:
-search, tabs, favourites and the My Tools category. Making, editing and importing custom tools is
-part of **Pro**; tools you already have keep working on Free, and you can always export or delete
-them.
+search, tabs, favourites and the My Tools category. Making, editing, importing, exporting and deleting custom tools is
+free. Writing a tool with AI is an Enterprise feature.
 
 > **A tool with its own code base, in any language?** Python, Java, Go, Node, .NET, a command-line
 > program or a container: describe it in a `devvy-tool.json` and add it with Tool Builder > New tool >
@@ -185,10 +184,11 @@ turn on **Use secret variables** for the tool.
 
 ## Plans
 
-| | Free | Pro | Enterprise |
-|---|---|---|---|
-| Run the custom tools you have, export and delete them | ✓ | ✓ | ✓ |
-| Make, edit and import custom tools | | ✓ | ✓ |
+| | Free | Enterprise |
+|---|---|---|
+| Make, edit, import, run, export and delete custom tools | ✓ | ✓ |
+| Write a tool with AI | | ✓ |
+| Ship tools privately to your company (org tools, custom packs) | | ✓ |
 
 Tools that arrive through an active tool pack (including your company's) are not custom tools in
 this sense: they run whatever the plan of the person using them.

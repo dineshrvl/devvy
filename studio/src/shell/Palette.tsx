@@ -124,7 +124,7 @@ export function Palette() {
             </div>
             <Command.List className="max-h-[52vh] overflow-auto p-1.5 scroll-thin">
               {q ? (<>
-                {!hits.length && !studios.length && !offerSave && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool matches “{q}”. Ask for it:</div>}
+                {!hits.length && !studios.length && !offerSave && <div className="px-3 pb-1 pt-4 text-center text-xs text-fg-subtle">No tool for that yet: request it, and we build it free.</div>}
                 {hits.map((e) => <Row key={e.slug} e={e} />)}
                 <SaveRow />
                 {studios.map((v) => <StudioHit key={v.studio.id} v={v} />)}

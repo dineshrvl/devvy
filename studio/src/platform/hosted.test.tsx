@@ -83,7 +83,7 @@ describe('hosted mode', () => {
     const gate = host.querySelector('[data-testid="hosted-gate"]')!;
     expect(gate.getAttribute('data-reach')).toBe('desktop');
     expect(gate.textContent).toContain('Docker runs in the desktop app');
-    expect(gate.textContent).toContain('no Pro needed');
+    expect(gate.textContent).toContain('It is free in the desktop app and in VS Code.');
     expect(gate.textContent).not.toContain('Get Pro');
     // A shared server must never run these, signed in or not.
     act(() => hosted.useAccount.getState().set({ user: { id: 'u', email: 'a@b.c' } }));

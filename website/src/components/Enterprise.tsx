@@ -111,7 +111,7 @@ export function Enterprise() {
           </p>
           <ul className="mt-3 max-w-xl space-y-2 text-[13px] leading-5 text-fg-muted">
             {[
-              ['Available now', 'The manifest, templates with contract tests, the devvy-tool CLI and a reusable CI workflow (open source); adding tools in the app with a live test panel (Pro).'],
+              ['Available now', 'The manifest, templates with contract tests, the devvy-tool CLI and a reusable CI workflow (open source); adding tools in the app with a live test panel (free).'],
               ['Your own catalog', 'Run Devvy on your own server from your repository: it is also your signed tool catalog. Tool repositories publish to it from CI, and every subscribed app installs new tools and updates by itself. Part of Enterprise early access.'],
               ['Coming soon', 'Review and approval before a tool reaches colleagues, staged rollout, and onboarded tools in workflows and scheduled runs.'],
             ].map(([t, b]) => (
@@ -127,7 +127,7 @@ export function Enterprise() {
           </div>
         </div>
 
-        <div className="lg:sticky lg:top-16">
+        <div id="talk" className="scroll-mt-20 lg:sticky lg:top-16">
           <div className="mb-3 rounded-xl border border-line bg-panel/60 px-4 py-3">
             <div className="text-sm font-semibold text-fg">No per-seat licences. One yearly quote by company size.</div>
             <p className="mt-1 text-xs leading-5 text-fg-muted">Priced by company size band (up to 50, 51–250, 251–1,000, 1,000+ people), not per user, so adding people costs nothing extra. Tell us your size and how your teams use tools, and we will send a quote or add you to early access.</p>

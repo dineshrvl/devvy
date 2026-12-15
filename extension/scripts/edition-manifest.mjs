@@ -6,8 +6,8 @@ export function editionManifest(pkg, cfg) {
   // Visible wording only: command ids, settings keys and context values are lower-case "devvy" and stay.
   const words = (s) => s.replace(/Devvy Studio/g, name).replace(/\bDevvy\b/g, short);
   const contributes = JSON.parse(words(JSON.stringify(pkg.contributes)));
-  // Get Pro is public marketing; Share makes links to the public website and app. Neither is in an edition.
-  const dropped = new Set(['devvy.getPro', 'devvy.share']);
+  // Enterprise: Talk to Us is public marketing; Share makes links to the public website and app. Neither is in an edition.
+  const dropped = new Set(['devvy.enterprise', 'devvy.share']);
   contributes.commands = contributes.commands.filter((c) => !dropped.has(c.command));
   for (const [where, list] of Object.entries(contributes.menus ?? {})) {
     if (Array.isArray(list)) contributes.menus[where] = list.filter((m) => !dropped.has(m.command));

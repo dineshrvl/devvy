@@ -27,7 +27,7 @@ import {
 } from './edition';
 import { editionTools, installEditionTools } from './editionTools';
 import { breadcrumb, cleanFunction, functionProblems, functionTree, functionsOf, hasFunctions, resolveFunctions, viaFor } from './editionFunctions';
-import { can, needsPro, planOf, useLicence } from './license';
+import { can, planOf, useLicence } from './license';
 
 const load = (id: string): EditionPayload => {
   const { payload, errors } = loadEdition(id);
@@ -369,17 +369,17 @@ describe('look and feel', () => {
 describe('licensing', () => {
   const free = { plan: 'community', pro: false, features: [], activated: false, reason: '', device: { id: '', name: '' }, build: { version: '', released: '' },
     policy: { version: 7, categories: ['pdf'], tools: [], modes: [], all_backend_modes: false } } as any;
-  const pdfTool = { id: 'x', name: 'X', description: '', category: 'pdf' } as any;
 
   it('follows the licence in the public app and in an edition with licensing (the default)', () => {
     expect(licensingOff()).toBe(false);
-    expect(can(null, 'mcp')).toBe(false);
+    expect(can(null, 'mcp')).toBe(true);
+    expect(can(null, 'ai-authoring')).toBe(false);
     setEditionForTests(load('example'));
     expect(load('example').config.licensing).toBe(true);
     expect(licensingOff()).toBe(false);
     expect(planOf(free)).toBe('community');
-    expect(can(free, 'tool-builder')).toBe(false);
-    expect(needsPro(free.policy, pdfTool)).toBe(true);
+    expect(can(free, 'tool-builder')).toBe(true);   // free for everyone
+    expect(can(free, 'ai-authoring')).toBe(false);  // Enterprise
   });
 
   it('is Enterprise with every feature, and never asks anyone, in an edition with "licensing": false', async () => {
@@ -389,7 +389,6 @@ describe('licensing', () => {
     expect(planOf(null)).toBe('enterprise');
     expect(planOf(free)).toBe('enterprise');
     for (const f of ['tool-builder', 'tool-access', 'mcp', 'workflow-ai', 'a-feature-added-later']) expect(can(free, f)).toBe(true);
-    expect(needsPro(free.policy, pdfTool)).toBe(false);
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     await useLicence.getState().load();
     await useLicence.getState().activate('DVY-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA');

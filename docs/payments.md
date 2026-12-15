@@ -1,11 +1,13 @@
 # Payments: Razorpay → licence keys, automatically
 
-Three things are sold, all made in the Razorpay dashboard. The licence server only listens:
+Devvy is free (decided 15 December 2026, [plans.md](plans.md)). The only thing sold through Razorpay now is sponsorship;
+Enterprise is a quote. Pro is no longer sold, but the webhook still handles the Pro products that already exist, so
+existing subscriptions keep renewing. The licence server only listens:
 
 | Product | Razorpay product | What happens |
 |---|---|---|
-| **Founder licence** ($99 early bird, normally $299, one-time) | Payment Page | A Pro licence is issued: perpetual, 12 months of updates (`support_until` = today + 12 months), the policy's default device limit (3). |
-| **Pro monthly** ($5 a month) | Subscription plan, started from our own link `https://api.thedevvy.com/api/licensing/subscribe` | A Pro licence tied to the subscription. Each charge extends it; cancelling or failed payments make it lapse at the end of the paid period. |
+| **Founder licence** (retired: deactivate the page) | Payment Page | A stray payment still issues a Pro licence: perpetual, 12 months of updates (`support_until` = today + 12 months), the policy's default device limit (3). |
+| **Pro monthly** (retired: no new subscriptions) | Subscription plan. `/api/licensing/subscribe` now redirects to `https://thedevvy.com/pricing/` and starts nothing | Existing subscriptions keep their Pro licence (AI features only; everything else is free). Each charge extends it; cancelling or failed payments make it lapse at the end of the paid period. |
 | **Buy me a coffee** (any amount) | Payment Page, customer decides the amount | The supporter is recorded (name, email, amount, GitHub username, request link). No licence. |
 | Enterprise | none (quote only) | |
 
@@ -18,7 +20,7 @@ Code: `backend/licensing/payments.py` (webhook, claim, subscribe link, admin), `
 
 > **Sponsor button (live):** the website's "Sponsor ❤️" section embeds Razorpay Payment Button `pl_U90bGan0lYkxY0`. Set `RZP_COFFEE_PAGE_ID=pl_U90bGan0lYkxY0` in `license.env` so its payments are recorded as sponsorships, and set the button's redirect to `https://thedevvy.com/coffee-thanks.html`.
 >
-> **Pro button (live):** the Pro card's one-time (Founder licence) checkout embeds Razorpay Payment Button `pl_U90ut6fXpF80Ra`. Set `RZP_FOUNDER_PAGE_ID=pl_U90ut6fXpF80Ra` in `license.env` so each payment issues a Pro licence key by email, and set the button's redirect to `https://thedevvy.com/thanks.html`.
+> **Founder button (retired):** the website no longer shows the Founder licence button (`pl_U90ut6fXpF80Ra`). **Owner:** deactivate that Payment Page and the Pro subscription plan in the Razorpay dashboard. Keep `RZP_FOUNDER_PAGE_ID` and `RZP_PRO_PLAN_ID` set in `license.env` until then, so a stray payment or a renewal still issues or extends a licence.
 
 ## Where it runs
 
@@ -36,7 +38,9 @@ others, so `public_guard.py` is not involved. Data: SQLite in the `license_data`
 3. Razorpay: **Settings → API Keys → Generate key** (test mode first, then live). Keep the Key Id and Key Secret.
 4. To charge in **USD**, international payments must be enabled on the account (**Account & Settings → International payments**; Razorpay reviews the request). Until then, price everything in **INR** (see "Prices" below).
 
-### 1. Founder licence: a Payment Page
+### 1. Founder licence: a Payment Page (retired)
+
+Kept for reference. Do not create a new one; deactivate the existing page.
 
 **Payment Pages → Create Payment Page** (any template):
 - Title: *Devvy Studio Founder licence*. Description: one year of updates, keeps working forever, up to 3 devices.
@@ -46,13 +50,15 @@ others, so `public_guard.py` is not involved. Data: SQLite in the `license_data`
 - Publish. The page id is the `pl_…` in its address (`https://pages.razorpay.com/pl_XXXXXXXXXXXX/view`): that is **`RZP_FOUNDER_PAGE_ID`**.
 - Optional fallback: if the page lets you add a fixed note or hidden field, name it `product` with the value `founder`.
 
-The page's public link is the **Founder** button on the website.
+The website no longer links to it.
 
-### 2. Pro monthly: a Subscription plan
+### 2. Pro monthly: a Subscription plan (retired)
+
+Kept for reference: existing subscriptions keep renewing through the webhook. `/subscribe` no longer creates subscriptions; it redirects to the pricing page.
 
 **Subscriptions → Plans → Create plan**: name *Devvy Studio Pro (monthly)*, billing **every 1 month**, amount $5 (or INR). Its id `plan_…` is **`RZP_PRO_PLAN_ID`**.
 
-Use **`https://api.thedevvy.com/api/licensing/subscribe`** as the website's monthly button. Each visit creates a subscription for that plan (120 monthly cycles; `RZP_SUBSCRIPTION_CYCLES`) and sends the buyer to Razorpay's hosted page, where they enter their email and authorise the card. A Subscription Link made by hand in the dashboard works for **one** customer only, so it cannot be the public button. This link needs `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+Formerly, **`https://api.thedevvy.com/api/licensing/subscribe`** was the website's monthly button; each visit created a subscription for that plan (120 monthly cycles; `RZP_SUBSCRIPTION_CYCLES`) and sends the buyer to Razorpay's hosted page, where they enter their email and authorise the card. A Subscription Link made by hand in the dashboard works for **one** customer only, so it cannot be the public button. This link needs `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
 
 Razorpay's hosted subscription page does not redirect back to the website, so subscribers get their key **by email** (SMTP must be set up). Subscriptions you create some other way (a Subscription Button, or a link you send someone) are handled the same way, as long as they use this plan. If the checkout does redirect to `thanks.html` with `razorpay_subscription_id`, `razorpay_payment_id` and `razorpay_signature`, the page shows the key as well.
 
@@ -109,7 +115,7 @@ If `DEVVY_PAYMENTS_SECRET` is not set, the encryption key is derived from the si
 1. Use test-mode keys, pages, plan and webhook. Pay the Founder page with a [test card](https://razorpay.com/docs/payments/payments/test-card-details/).
 2. You land on `thanks.html` with the key. The email arrives. Activate the key in the desktop app.
 3. `GET /api/licensing/admin/payments` (below) shows the payment as `founder / licensed`. If it shows `unknown / unmatched`, the page id did not reach the webhook: check the `sources` in its `detail`, set the id it shows, and resolve the payment (`POST /admin/payments/resolve`).
-4. Refund it in the dashboard: the licence is revoked and the app drops Pro the next time it is online.
+4. Refund it in the dashboard: the licence is revoked and the app drops the licence the next time it is online.
 5. Subscribe through `/subscribe`, then cancel the subscription in the dashboard: the licence lapses at the end of the period.
 
 ## Prices
@@ -148,7 +154,7 @@ If the webhook has not arrived yet, the claim waits up to 8 seconds, then asks R
 
 - `subscription.activated` / `subscription.charged` / `subscription.resumed`: the first one issues the licence (needs the buyer's email: from the payment, else from the Razorpay customer); every one sets `expires_at` = end of the paid period + grace days.
 - `subscription.cancelled` / `halted` / `completed`: `expires_at` = end of the paid period, no grace.
-- The licence server's `/refresh` answers `revoked: true, expired: true` once today is after `expires_at`, so the app drops Pro the next time it checks (at most once a day, when online) and shows "Your Pro subscription ended on …". A later charge extends `expires_at` and the next refresh restores Pro. Activation of a lapsed subscription licence is refused.
+- The licence server's `/refresh` answers `revoked: true, expired: true` once today is after `expires_at`, so the app drops the licence the next time it checks (at most once a day, when online) and shows "Your Pro subscription ended on …". A later charge extends `expires_at` and the next refresh restores Pro. Activation of a lapsed subscription licence is refused.
 - One-time licences (Founder, admin-issued) have no `expires_at` and never lapse; their support date works as before.
 
 ## Refunds

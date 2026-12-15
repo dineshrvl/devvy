@@ -5,7 +5,7 @@
  * are run in the tool's own Devvy tab instead, which opens beside the editor if it is not open.
  */
 import * as vscode from 'vscode';
-import { offerPro } from './backend';
+import { offerEnterprise } from './backend';
 import { engine } from './engine';
 import * as path from 'node:path';
 import { loadCore, needsBrowser, type TextMode } from './core';
@@ -130,8 +130,8 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   const rule = accessRule(context);
   if (rule && !roleAllows(rule, mode)) { void vscode.window.showWarningMessage(`${mode.name}: ${blockedText(rule)}`); return undefined; }
   await remember(context, mode.id);
-  // Find the engine, or start or set it up (free, one prompt). Heavy tools are free; only a Pro
-  // feature (batch, AI authoring) gets 402 from the engine, and offerPro below explains.
+  // Find the engine, or start or set it up (free, one prompt). Every tool is free; only an Enterprise
+  // feature (the AI features) gets 402 from the engine, and offerEnterprise below explains.
   if (mode.needsBackend && !(await engine().ensure({ interactive: true }))) return undefined;
 
   const doc = editor.document;
@@ -143,7 +143,7 @@ export async function runOnSelection(context: vscode.ExtensionContext, slug?: st
   );
 
   const failed = results.find((r): r is { error: string } => 'error' in r);
-  if (failed && /part of Devvy Studio (Pro|Enterprise)/.test(failed.error)) { void offerPro(mode.name); return { slug: mode.id, results }; }
+  if (failed && /part of Devvy Studio (Pro|Enterprise)/.test(failed.error)) { void offerEnterprise(mode.name); return { slug: mode.id, results }; }
   if (failed) { void vscode.window.showErrorMessage(`${mode.name}: ${failed.error}`); return { slug: mode.id, results }; }
   const idle = results.find((r): r is { idle: string } => 'idle' in r);
   if (idle) { void vscode.window.showInformationMessage(`${mode.name}: ${idle.idle || 'nothing to do with this text.'}`); return { slug: mode.id, results }; }

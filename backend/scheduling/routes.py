@@ -107,17 +107,6 @@ def _clean(body: ScheduleBody) -> Dict[str, Any]:
     return d
 
 
-def _pro_or_402(d: Dict[str, Any]) -> Optional[JSONResponse]:
-    """Saving an enabled schedule needs Pro: the same rule the scheduler applies when it runs (scheduler.needs_pro)."""
-    if scheduler.needs_pro(d) and not scheduler.has_pro():
-        what = "Scheduled workflows" if d.get("kind") == "workflow" else "Scheduled runs"
-        return JSONResponse(status_code=402, content={
-            "detail": f"{what} are part of Devvy Studio Pro. Activate a licence in Settings. "
-                      "Running by hand (Run now) stays free, and a schedule can be saved switched off.",
-            "code": "pro_required", "plan": "pro", "feature": "batch"})
-    return None
-
-
 def _now_iso() -> str:
     return timing.iso(scheduler.now_utc()) or ""
 
@@ -140,7 +129,8 @@ async def cron_status():
         "executes": runs,
         "scheduler": runs and scheduler.instance().started,
         "remote": scheduler.remote_mode(),
-        "pro": scheduler.has_pro(),
+        # Schedules are free. Older apps read this field before offering them, so it stays, always true.
+        "pro": True,
         "node": node,
         "runner": str(runner) if runner else None,
         "workflows": bool(runs and node and node.get("ok") and runner),
@@ -163,9 +153,6 @@ async def cron_preview(body: PreviewBody):
 @router.post("/cron/create")
 async def create_cron_job(body: ScheduleBody):
     d = _clean(body)
-    refused = _pro_or_402(d)
-    if refused:
-        return refused
     now = _now_iso()
     s = {**d, "id": str(uuid.uuid4()), "createdAt": now, "updatedAt": now, "lastRun": None, "lastStatus": None,
          "webhookToken": secrets.token_urlsafe(32) if d["trigger"] == "webhook" else None}
@@ -189,9 +176,6 @@ async def get_cron_job(job_id: str):
 async def update_cron_job(job_id: str, body: ScheduleBody):
     old = _get(job_id)
     d = _clean(body)
-    refused = _pro_or_402(d)
-    if refused:
-        return refused
     token = old.get("webhookToken")
     if d["trigger"] == "webhook" and not token:
         token = secrets.token_urlsafe(32)
@@ -215,10 +199,6 @@ async def delete_cron_job(job_id: str):
 async def toggle_cron_job(job_id: str):
     s = _get(job_id)
     enabled = not s.get("enabled", True)
-    if enabled:
-        refused = _pro_or_402({**s, "enabled": True, "kind": s.get("kind") or "command", "trigger": s.get("trigger") or "cron"})
-        if refused:
-            return refused
     s = {**s, "enabled": enabled, "updatedAt": _now_iso()}
     s["nextRun"] = timing.iso(scheduler.compute_next(s, scheduler.now_utc()))
     store.put_schedule(s)
@@ -290,5 +270,4 @@ async def webhook(job_id: str, token: str, request: Request):
         # A JSON object fills workflow inputs by name; anything else goes to an input called "body".
         inputs = body if isinstance(body, dict) else {"body": body}
     run = scheduler.instance().start_run(s, "webhook", inputs)
-    status = 402 if run["status"] == "skipped" and run.get("error") == scheduler.PRO_NEEDED else 202
-    return JSONResponse(status_code=status, content={"runId": run["id"], "status": run["status"], "error": run.get("error")})
+    return JSONResponse(status_code=202, content={"runId": run["id"], "status": run["status"], "error": run.get("error")})

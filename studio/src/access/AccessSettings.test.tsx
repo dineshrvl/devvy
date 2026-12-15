@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as TooltipP from '@radix-ui/react-tooltip';
 import { useStore } from '~/state/store';
-import { useLicence, useUpgrade, type LicenceStatus } from '~/platform/license';
+import { useLicence, useEnterpriseNote, type LicenceStatus } from '~/platform/license';
 import { newUserTool } from '~/usertools/convert';
 import { defaultAccess, activeRole } from './policy';
 import { AccessSettings, LOCK_DISCLAIMER } from './AccessSettings';
@@ -35,18 +35,16 @@ beforeAll(() => {
   (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as any;
 });
-beforeEach(() => { downloads.length = 0; useStore.setState({ access: defaultAccess(), accessUnlocked: false, userTools: [], editingUserTool: null }); useLicence.setState({ status: status('pro') }); useUpgrade.setState({ ask: null }); });
+beforeEach(() => { downloads.length = 0; useStore.setState({ access: defaultAccess(), accessUnlocked: false, userTools: [], editingUserTool: null }); useLicence.setState({ status: status('pro') }); useEnterpriseNote.setState({ ask: null }); });
 afterEach(async () => { if (root) await act(async () => { root!.unmount(); }); host?.remove(); root = null; host = null; });
 
 describe('Settings > Tool access', () => {
-  it('on Free, shows the section with an upgrade prompt and changes nothing', async () => {
+  it('is free: with no licence the section works, with no upgrade prompt', async () => {
     useLicence.setState({ status: status('community') });
     await mount(createElement(AccessSettings));
-    expect(host!.textContent).toContain('Tool access by role is part of Pro and Enterprise');
-    expect(button('Add role')).toBeUndefined();
-    expect(host!.querySelector('[aria-label="New admin PIN"]')).toBeNull();
-    await act(async () => { button('Get Pro')!.click(); });
-    expect(useUpgrade.getState().ask?.feature).toBe('tool-access');
+    expect(host!.textContent).not.toContain('Pro');
+    expect(button('Add role')).toBeDefined();
+    expect(button('Get Pro')).toBeUndefined();
   });
 
   it('adds a role, picks categories and tools, and makes it the active role', async () => {
@@ -107,7 +105,7 @@ describe('Settings > My tools', () => {
     expect(JSON.parse(downloads[0].text)).toMatchObject({ format: 'devvy-tools', version: 1 });
   });
 
-  it('New tool opens the builder on its kind picker; on Free it asks for Pro instead', async () => {
+  it('New tool opens the builder on its kind picker, with or without a licence', async () => {
     const open = vi.spyOn(useStore.getState(), 'openEntry');
     await mount(createElement(MyToolsManager, { variant: 'settings' }));
     await act(async () => { button('New tool')!.click(); });
@@ -115,8 +113,8 @@ describe('Settings > My tools', () => {
     expect(open).toHaveBeenCalledWith('tool-builder');
     useLicence.setState({ status: status('community') });
     await wait();
-    expect(host!.textContent).toContain('Making, editing and importing tools is part of Pro');
+    expect(host!.textContent).not.toContain('Pro');
     await act(async () => { button('Import')!.click(); });
-    expect(useUpgrade.getState().ask?.feature).toBe('tool-builder');
+    expect(useEnterpriseNote.getState().ask).toBeNull();
   });
 });

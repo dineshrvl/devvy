@@ -7,7 +7,7 @@ Full guide: [docs/guide/onboard-a-tool.md](guide/onboard-a-tool.md).
 
 ## Before the demo
 
-- The desktop app (or the editor extension) running, with a Pro licence; Enterprise for part 4.
+- The desktop app (or the editor extension) running (free); an Enterprise licence for part 4.
 - Python 3.9+ and Java 17+ on the computer (`python3 --version`, `java -version`).
 - A terminal at the root of this repository. A scratch repository with the Python example in it:
   ```bash

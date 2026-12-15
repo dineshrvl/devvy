@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import App from './App';
-import { DOWNLOADS, PRICING, SITE, isPlaceholderPrice } from './config';
+import { DOWNLOADS, SITE } from './config';
 import { TOOLS, TOOLS_COUNT, categoryTools } from './data/tools';
 import { FAQ } from './components/Faq';
 import { breadcrumbs, head } from './pages/head';
@@ -74,13 +74,11 @@ export const HOME = {
   description: 'Private tools for engineering, marketing, HR, finance, legal and every other team, running on your own computer. Free and open source: web, desktop and VS Code.',
 };
 
-/** A plan's price as structured data wants it ("5" from "$5"), or '' while it is a placeholder: never a made-up number. */
-const priceOf = (p?: string) => (p && !isPlaceholderPrice(p) ? p.replace(/[^0-9.]/g, '') : '');
+/** The one offer: Devvy is always free. Enterprise has no public price, so it is not an offer here. */
+const FREE_OFFER = { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Always free: every tool, automation and the MCP server. No sign-up.' };
 
 /** <head> for the home page. */
 export function homeHead(): string {
-  const pro = PRICING.plans.find((p) => p.id === 'pro');
-  const proPrice = priceOf(pro?.price);
   return head({
     title: HOME.title,
     description: HOME.description,
@@ -102,11 +100,7 @@ export function homeHead(): string {
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         publisher: { '@id': `${SITE.url}/#org` },
         featureList: ['Tools for every team: engineering, marketing, sales, support, HR, finance, operations, legal, IT and data', 'JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS_COUNT} tools and counting`],
-        offers: [
-          { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
-          ...(proPrice ? [{ '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.',
-            priceSpecification: { '@type': 'UnitPriceSpecification', price: proPrice, priceCurrency: 'USD', unitCode: 'MON', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } } }] : []),
-        ],
+        offers: [FREE_OFFER],
       },
       { '@context': 'https://schema.org', ...ORG },
       {
@@ -139,14 +133,7 @@ export function pageHead(path: string): string {
   } else if (r.id === 'contact') {
     ld.push(page('ContactPage', { mainEntity: { ...ORG, contactPoint: { '@type': 'ContactPoint', email: SITE.email, contactType: 'sales and support' } } }));
   } else if (r.id === 'pricing') {
-    const pro = PRICING.plans.find((p) => p.id === 'pro');
-    const proPrice = priceOf(pro?.price);
-    const founder = priceOf(pro?.oneTime?.price);
-    ld.push(page('WebPage', { mainEntity: { ...PRODUCT, offers: [
-      { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Every tool, unlimited, free for life. No account.' },
-      ...(proPrice ? [{ '@type': 'Offer', name: 'Pro', price: proPrice, priceCurrency: 'USD', description: 'Devvy Pro for power users, per month.' }] : []),
-      ...(founder ? [{ '@type': 'Offer', name: 'Founder licence', price: founder, priceCurrency: 'USD', description: 'Pro, one-time payment with a year of updates.' }] : []),
-    ] } }));
+    ld.push(page('WebPage', { mainEntity: { ...PRODUCT, offers: [FREE_OFFER] } }));
   } else {
     ld.push(page('WebPage'));
   }
@@ -297,7 +284,7 @@ export function llmsTexts(): { short: string; full: string } {
   const short = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.name} is the tool platform for every team: a free, open-source (AGPL v3) set of ${TOOLS_COUNT} tools for engineering, marketing, sales, support, HR, finance, operations, legal, IT and data teams, and for industries from healthcare to logistics: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Plans: Free (every tool, unlimited, free for life, no account), Pro for power users ($5/month: early access, priority support, automation), Enterprise for companies (custom tools, SSO, self-hosting).`,
+    `> ${SITE.name} is the tool platform for every team: a free, open-source (AGPL v3) set of ${TOOLS_COUNT} tools for engineering, marketing, sales, support, HR, finance, operations, legal, IT and data teams, and for industries from healthcare to logistics: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Devvy is always free, with no sign-up: every tool, automation, the tool builder and the MCP server. Need a tool it does not have? Ask, and the team builds it free (/request/). The only paid offering is Enterprise for companies (AI tool authoring, AI steps in workflows, custom tools, private distribution, workspaces, SSO, audit, white-label, priority support), with no public price: talk to us.`,
     '',
     'Every tool has a page at /tools/<slug>/ with how-to steps and an example, and opens in the app at ' + `${SITE.appUrl}/?tool=<slug>.`,
     '',
@@ -308,12 +295,12 @@ export function llmsTexts(): { short: string; full: string } {
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
     `- [Teams](${u('/teams/')}) and [industries](${u('/industries/')}): the jobs each team or industry does, the tools that do them, and the tools still planned`,
-    `- [Pricing](${u('/pricing/')}): Free, Pro and Enterprise, with a full plan comparison, pricing questions and one-time sponsorship (the Supporters wall)`,
+    `- [Pricing](${u('/pricing/')}): always free; Enterprise (talk to us), a full comparison, pricing questions and one-time sponsorship (the Supporters wall)`,
     `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon) and VS Code extension`,
     `- [Enterprise](${u('/enterprise/')}): custom tools, org tool library, SSO, self-hosting; quote request form`,
-    `- [FAQ](${u('/faq/')}): free plan, Pro, privacy, offline use, VS Code, Enterprise`,
-    `- [Contact](${u('/contact/')}): Enterprise quotes, custom tools, Pro and support`,
-    `- [Request a tool](${u('/request/')}): ask for a new tool`,
+    `- [FAQ](${u('/faq/')}): always free, privacy, offline use, VS Code, Enterprise`,
+    `- [Contact](${u('/contact/')}): Enterprise quotes, custom tools and support`,
+    `- [Request a tool](${u('/request/')}): need a tool we don't have? Ask, and we build it free`,
     `- [Web app](${SITE.appUrl}/): open any tool in the browser, no signup`,
     `- [Privacy](${u('/privacy.html')}): what is and is not collected`,
     `- [Terms](${u('/terms.html')})`,

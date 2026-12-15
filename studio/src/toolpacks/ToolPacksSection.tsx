@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Icon, TextInput } from '~/components/ui';
-import { can, useLicence, useUpgrade } from '~/platform/license';
+import { can, useLicence, useEnterpriseNote } from '~/platform/license';
 import { fmtDate, lockedLabel, packState } from './rules';
 import { addOrgKey, checkForPacks, importFromUrl, installToken, removeOrgKey, removePack, usePacks } from './store';
 import { askConfirm } from '~/components/ask';
@@ -10,7 +10,7 @@ import { askConfirm } from '~/components/ask';
 export function ToolPacksSection() {
   const { installed, orgKeys, status, busy } = usePacks();
   const licence = useLicence((s) => s.status);
-  const openUpgrade = useUpgrade((s) => s.open);
+  const openNote = useEnterpriseNote((s) => s.open);
   const enterprise = can(licence, 'custom-tools');
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
@@ -21,7 +21,7 @@ export function ToolPacksSection() {
     setError('');
     try { await fn(); if (ok) toast.success(ok); } catch (e) { setError((e as Error).message); }
   };
-  const gate = (fn: () => void) => () => (enterprise ? fn() : openUpgrade({ feature: 'custom-tools' }));
+  const gate = (fn: () => void) => () => (enterprise ? fn() : openNote({ feature: 'custom-tools' }));
 
   return (
     <div className="rounded-xl border border-line" data-testid="tool-packs">
@@ -52,10 +52,8 @@ export function ToolPacksSection() {
                   {state !== 'active' ? ` · ${lockedLabel(pack)}` : ''}
                 </div>
               </div>
-              {state === 'locked' && (pack.minPlan === 'enterprise'
-                ? <Button onClick={() => openUpgrade({ plan: 'enterprise', what: pack.name })}>Enterprise</Button>
-                : <Button variant="primary" onClick={() => openUpgrade({ feature: 'new-tools' })}>Get Pro</Button>)}
-              {state === 'org-locked' && <Button onClick={() => openUpgrade({ feature: 'custom-tools' })}>Upgrade</Button>}
+              {state === 'locked' && <Button onClick={() => openNote({ feature: 'custom-tools', what: pack.name })}>Enterprise</Button>}
+              {state === 'org-locked' && <Button onClick={() => openNote({ feature: 'custom-tools' })}>Enterprise</Button>}
               {pack.channel === 'org' && <Button variant="ghost" onClick={() => { void askConfirm({ title: `Remove ${pack.name}?`, confirmLabel: 'Remove', danger: true }).then((ok) => { if (ok) removePack(pack.id); }); }}>Remove</Button>}
             </div>
           );
@@ -87,7 +85,7 @@ export function ToolPacksSection() {
             </div>
           ))}
         </>)}
-        {!enterprise && <Button variant="ghost" onClick={() => openUpgrade({ feature: 'custom-tools' })}><Icon name="KeyRound" size={13} />Add company pack key</Button>}
+        {!enterprise && <Button variant="ghost" onClick={() => openNote({ feature: 'custom-tools' })}><Icon name="KeyRound" size={13} />Add company pack key</Button>}
         {error && <div className="text-2xs text-danger">{error}</div>}
       </div>
     </div>

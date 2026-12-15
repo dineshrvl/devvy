@@ -20,8 +20,6 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("DEVVY_ENGINE_KEY", "k" * 32)
     monkeypatch.delenv("DEVVY_PUBLIC", raising=False)
     monkeypatch.delenv("DEVVY_ENGINE_REMOTE", raising=False)
-    pro = {"on": True}
-    monkeypatch.setattr(scheduler, "has_pro", lambda: pro["on"])
     calls = []
 
     async def fake_runner(s, inputs):
@@ -29,12 +27,12 @@ def env(tmp_path, monkeypatch):
         return {"status": "done", "summary": "ok", "log": "ran"}
 
     clock = {"now": datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)}
-    sch = scheduler.Scheduler(runner=fake_runner, clock=lambda: clock["now"], pro=lambda: pro["on"])
+    sch = scheduler.Scheduler(runner=fake_runner, clock=lambda: clock["now"])
     scheduler.set_instance(sch)
     app = FastAPI()
     app.include_router(routes.router, prefix="/api")
     app.include_router(routes.hooks_router, prefix="/api")
-    yield dict(client=TestClient(app), sch=sch, calls=calls, pro=pro, clock=clock, app=app)
+    yield dict(client=TestClient(app), sch=sch, calls=calls, clock=clock, app=app)
     scheduler.set_instance(None)
 
 
@@ -108,32 +106,21 @@ def test_preview(env):
     assert env["client"].post("/api/cron/preview", json={"expression": "x"}).status_code == 400
 
 
-# ---- Pro gate ----
+# ---- free for everyone ----
 
-def test_workflow_schedules_and_webhooks_need_pro(env):
-    env["pro"]["on"] = False
+def test_schedules_and_webhooks_are_free_without_a_licence(env, monkeypatch, tmp_path):
+    from licensing import client
+    monkeypatch.setenv("DEVVY_DATA_DIR", str(tmp_path / "nolicence"))
+    assert client.evaluate()["plan"] == "community"
     c = env["client"]
     r = c.post("/api/cron/create", json={"name": "Report", "workflow": WF, "expression": "0 9 * * *"})
-    assert r.status_code == 402 and r.json()["code"] == "pro_required" and r.json()["feature"] == "batch"
-    assert c.post("/api/cron/create", json=job(trigger="webhook")).status_code == 402
-    # A disabled workflow schedule can be kept; turning it on needs Pro.
-    r = c.post("/api/cron/create", json={"name": "Report", "workflow": WF, "expression": "0 9 * * *", "enabled": False})
     assert r.status_code == 200
-    assert c.patch(f"/api/cron/{r.json()['id']}/toggle").status_code == 402
-    # The same rule for plain command jobs: enabled, they run by themselves, so they need Pro too ...
-    assert c.post("/api/cron/create", json=job()).status_code == 402
-    # ... and can be kept switched off and run by hand.
-    off = c.post("/api/cron/create", json=job(enabled=False))
-    assert off.status_code == 200
-    assert c.post(f"/api/cron/{off.json()['id']}/run").status_code != 402
-
-
-def test_one_pro_rule_for_saving_and_running():
-    for kind in ({"kind": "command", "trigger": "cron"}, {"kind": "workflow", "trigger": "interval"}, {"kind": "command", "trigger": "webhook"}):
-        s = {**kind, "enabled": True}
-        assert scheduler.needs_pro(s) and scheduler.needs_pro(s, "schedule") and scheduler.needs_pro(s, "webhook")
-        assert not scheduler.needs_pro(s, "manual")
-        assert not scheduler.needs_pro({**s, "enabled": False})
+    assert c.post("/api/cron/create", json=job(trigger="webhook")).status_code == 200
+    off = c.post("/api/cron/create", json={"name": "Report", "workflow": WF, "expression": "0 9 * * *", "enabled": False})
+    assert c.patch(f"/api/cron/{off.json()['id']}/toggle").status_code == 200
+    assert c.post("/api/cron/create", json=job()).status_code == 200
+    assert c.get("/api/cron/status").json()["pro"] is True   # older apps read it before offering schedules
+    assert not hasattr(scheduler, "needs_pro") and not hasattr(scheduler, "has_pro")
 
 
 def test_patch_schedule_updates_the_modified_time(env):
@@ -147,12 +134,15 @@ def test_patch_schedule_updates_the_modified_time(env):
     assert read() > before
 
 
-def test_automatic_runs_need_pro_but_run_now_is_free(env):
+def test_automatic_runs_and_run_now_are_free(env):
     c = env["client"]
     s = c.post("/api/cron/create", json=job()).json()
-    env["pro"]["on"] = False
-    run = env["sch"].start_run(store.get_schedule(s["id"]), "schedule")
-    assert run["status"] == "skipped" and "Pro" in run["error"]
+
+    async def auto():
+        r = env["sch"].start_run(store.get_schedule(s["id"]), "schedule")
+        await env["sch"].wait_idle()
+        return r
+    assert asyncio.run(auto())["status"] == "running"
 
     async def go():
         r = env["sch"].start_run(store.get_schedule(s["id"]), "manual")
@@ -256,11 +246,10 @@ def test_webhook_token(env):
     assert c.post(new).status_code == 409
 
 
-def test_webhook_needs_pro_at_run_time(env):
+def test_webhook_runs_without_a_licence(env):
     c = env["client"]
     s = c.post("/api/cron/create", json={"name": "Hook", "trigger": "webhook", "workflow": WF}).json()
-    env["pro"]["on"] = False
-    assert c.post(s["webhookUrl"]).status_code == 402
+    assert c.post(s["webhookUrl"]).status_code == 202
 
 
 # ---- where things run ----

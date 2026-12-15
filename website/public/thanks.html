@@ -74,8 +74,8 @@
 
   var STEPS = '<ol>' +
     '<li>Open <b>Devvy Studio</b> (the desktop app) or the <b>Devvy Studio extension</b> in VS Code.</li>' +
-    '<li>Go to <b>Settings → Licence</b>.</li>' +
-    '<li>Paste the key and choose <b>Activate</b>. It needs the internet once; after that Pro works offline.</li></ol>';
+    '<li>Go to <b>Settings → Enterprise licence</b>.</li>' +
+    '<li>Paste the key and choose <b>Activate</b>. It needs the internet once; after that it works offline.</li></ol>';
 
   function coffee(name) {
     var body = 'Hello,\n\nI just sponsored Devvy' + (paymentId ? ' (payment ' + paymentId + ')' : '') +
@@ -89,10 +89,10 @@
   }
 
   function keyView(d) {
-    var title = d.product === 'subscription' ? 'Welcome to Devvy Studio Pro' : 'Your Founder licence is ready';
+    var title = d.product === 'subscription' ? 'Your licence key' : 'Your Founder licence is ready';
     var period = d.product === 'subscription'
-      ? 'Your licence stays active while your monthly subscription is paid.'
-      : 'Every Pro feature that ships until ' + esc(d.support_until) + ' is yours, and the version you have keeps working forever.';
+      ? 'Your licence stays active while your subscription is paid. Everything in Devvy is free; the licence keeps the AI features on.'
+      : 'Every licensed feature that ships until ' + esc(d.support_until) + ' is yours, and the version you have keeps working forever.';
     show('<h1>' + title + '</h1><p>' + period + '</p>' +
       '<div class="key"><code id="key">' + esc(d.key) + '</code><button id="copy" type="button">Copy</button></div>' +
       '<p class="note">Copy it now: this page shows the key only once. ' +

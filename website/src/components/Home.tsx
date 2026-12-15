@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, BadgeCheck, CloudOff, Download, FileArchive, Globe, Heart, KeyRound, Layers, Monitor, Puzzle, QrCode, ShieldCheck, UserX } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CloudOff, Download, FileArchive, Globe, KeyRound, Layers, Monitor, Puzzle, QrCode, ShieldCheck, UserX } from 'lucide-react';
 import { DOWNLOADS, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Hero } from './Hero';
@@ -151,13 +151,12 @@ function Everywhere() {
 function PricingTeaser() {
   return (
     <Band inner="py-14 sm:py-16">
-      <SectionHead as="h2" eyebrow="Pricing" title="Unlimited and free for life. Pro for power users." center className="max-w-3xl">
-        Every tool is free with unlimited use and no account. Pro adds new tools first, prioritised support and automation.
+      <SectionHead as="h2" eyebrow="Pricing" title="Always free. Enterprise for companies." center className="max-w-3xl">
+        Every tool, automation, the tool builder and the MCP server, with no sign-up. Need a tool we don’t have? Ask, and we build it free.
       </SectionHead>
       <PlanGrid className="mt-10" />
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
         <a href="/pricing/#compare" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">Compare the plans in detail<ArrowRight size={14} /></a>
-        <a href="/pricing/#sponsor" className="inline-flex items-center gap-1 text-fg-muted hover:text-fg"><Heart size={13} className="text-danger" />Or sponsor Devvy</a>
       </div>
     </Band>
   );
@@ -169,7 +168,7 @@ function HomeFaq() {
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
         <div>
           <SectionHead as="h2" eyebrow="FAQ" title="Questions">
-            The ones we hear most. More about Pro, Enterprise and the extension on the FAQ page.
+            The ones we hear most. More about Enterprise and the extension on the FAQ page.
           </SectionHead>
           <a href="/faq/" className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">All questions<ArrowRight size={14} /></a>
         </div>

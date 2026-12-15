@@ -1,5 +1,9 @@
 # Launch checklist: the first audience
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](plans.md) is the source of truth.
+
 Status as of 8 December 2026. **Owner** marks what only you can do.
 
 ## Your to-do list (Owner), in order

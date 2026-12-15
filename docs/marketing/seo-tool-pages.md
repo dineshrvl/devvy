@@ -1,5 +1,9 @@
 # Plan: one static page per tool
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](../plans.md) is the source of truth.
+
 **Status: implemented (December 2026).** The generator lives in `website/src/pages/` (`model.ts`: names,
 titles, descriptions, related tools; `ToolPage.tsx`, `Listing.tsx`; `head.ts`: meta and JSON-LD),
 `website/src/entry-server.tsx` (`staticPages()`, `homeHead()`, `llmsTexts()`) and

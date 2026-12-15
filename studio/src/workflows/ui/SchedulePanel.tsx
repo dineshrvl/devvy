@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 import type { Variable } from '~/core/variables';
 import { Badge, Button, Icon, IconButton, Segmented, Switch, TextInput } from '~/components/ui';
 import { cn, copyText, downloadText } from '~/lib/util';
-import { useLicence, can, useUpgrade } from '~/platform/license';
 import { backgroundSettings, setBackgroundSettings, type BackgroundSettings } from '~/platform/background';
 import { deviceZone, explainCron, formatIn, untilText } from '~/tools/devkit/_cron';
 import { exportWorkflows } from '../format';
@@ -17,7 +16,7 @@ import type { Workflow } from '../model';
 import type { Catalog } from '../steps';
 import {
   calledWorkflows, crontabLine, deleteSchedule, describeSimple, exportFile, fromTrigger, getRun, githubActions, intervalRuns, listRuns, listSchedules,
-  loadRemote, ProRequired, rotateWebhook, runScheduleNow, saveRemote, saveSchedule, scheduleBody, schedulerStatus, toTrigger,
+  loadRemote, rotateWebhook, runScheduleNow, saveRemote, saveSchedule, scheduleBody, schedulerStatus, toTrigger,
   webhookAddress, WEEKDAYS, type RunnerTarget, type Schedule, type ScheduleRun, type SchedulerStatus, type Simple,
 } from '../schedules';
 import { askConfirm } from '~/components/ask';
@@ -55,8 +54,6 @@ export function usePreview(simple: Simple, tz: string, count = 5): { description
 export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
   open: boolean; onOpenChange(v: boolean): void; wf: Workflow; all: Workflow[]; vars: Variable[]; cat: Catalog;
 }) {
-  const licence = useLicence((s) => s.status);
-  const pro = can(licence, 'batch');
   const [where, setWhere] = useState<'local' | 'remote'>(() => (loadRemote() ? 'remote' : 'local'));
   const [remote, setRemote] = useState(() => loadRemote() ?? { url: '', token: '' });
   const target: RunnerTarget = useMemo(() => (where === 'remote' ? { kind: 'remote', ...remote } : { kind: 'local' }), [where, remote]);
@@ -70,8 +67,7 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
   const [name, setName] = useState(wf.name);
   const [simple, setSimple] = useState<Simple>(DEFAULTS.daily);
   const [tz, setTz] = useState(deviceZone());
-  // A new schedule starts on only where it can be on: on the free plan it starts paused, so it can be saved and run by hand.
-  const [enabled, setEnabled] = useState(pro);
+  const [enabled, setEnabled] = useState(true);
   const [grace, setGrace] = useState(60);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const inputSteps = wf.steps.filter((s) => s.kind === 'input' && s.settings.type !== 'file' && s.settings.type !== 'files');
@@ -82,7 +78,7 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
     setName(s?.name ?? wf.name);
     setSimple(s ? fromTrigger(s) : DEFAULTS.daily);
     setTz(s?.timezone || deviceZone());
-    setEnabled(s?.enabled ?? pro);
+    setEnabled(s?.enabled ?? true);
     setGrace(s?.graceMinutes ?? 60);
     setInputs(Object.fromEntries(Object.entries(s?.inputs ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])));
   };
@@ -119,7 +115,6 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
   };
 
   const save = async () => {
-    if (!pro && enabled) { useUpgrade.getState().open({ feature: 'batch' }); return; }
     setBusy(true);
     try {
       const body = scheduleBody({ wf, all, name, simple, timezone: tz || deviceZone(), enabled, inputs: typedInputs(), vars, graceMinutes: grace });
@@ -128,8 +123,7 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
       fill(s);
       toast.success(current ? 'Schedule saved' : 'Schedule created');
     } catch (e) {
-      if (e instanceof ProRequired) useUpgrade.getState().open({ feature: 'batch' });
-      else toast.error((e as Error).message);
+      toast.error((e as Error).message);
     } finally { setBusy(false); }
   };
 
@@ -167,7 +161,7 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4 text-xs scroll-thin">
             {where === 'remote' && <RemoteForm value={remote} onSave={(v) => { setRemote(v); saveRemote(v.url ? v : null); }} />}
-            <StatusNote where={where} status={status} problem={problem} pro={pro} />
+            <StatusNote where={where} status={status} problem={problem} />
 
             {list.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -264,7 +258,6 @@ export function SchedulePanel({ open, onOpenChange, wf, all, vars, cat }: {
             {current && <Button variant="danger" onClick={remove}><Icon name="Trash2" size={13} />Delete</Button>}
             {current && <Button onClick={runNow} disabled={!status?.executes}><Icon name="Play" size={13} />Run now</Button>}
             <div className="flex-1" />
-            {!pro && <Badge tone="accent">Pro</Badge>}
             <Button variant="ghost" onClick={() => onOpenChange(false)}>Close</Button>
             <Button variant="primary" onClick={save} disabled={busy || !!preview.error || !!problem}><Icon name="Save" size={13} />{current ? 'Save' : 'Create schedule'}</Button>
           </div>
@@ -295,7 +288,7 @@ function TriggerFields({ simple, onChange }: { simple: Simple; onChange(s: Simpl
   }
 }
 
-function StatusNote({ where, status, problem, pro }: { where: 'local' | 'remote'; status: SchedulerStatus | null; problem: string; pro: boolean }) {
+function StatusNote({ where, status, problem }: { where: 'local' | 'remote'; status: SchedulerStatus | null; problem: string }) {
   const box = (tone: 'warn' | 'info', text: ReactNode) => (
     <div className={cn('flex items-start gap-2 rounded-md border px-3 py-2 leading-relaxed', tone === 'warn' ? 'border-warn/30 bg-warn/[0.08]' : 'border-line bg-panel')}>
       <Icon name={tone === 'warn' ? 'TriangleAlert' : 'Info'} size={14} className={cn('mt-0.5 shrink-0', tone === 'warn' ? 'text-warn' : 'text-info')} /><span>{text}</span>
@@ -309,7 +302,6 @@ function StatusNote({ where, status, problem, pro }: { where: 'local' | 'remote'
   if (!status) return null;
   if (!status.executes) return box('warn', status.message ?? 'This backend keeps schedules but does not run them. Use the desktop app or a remote runner.');
   if (!status.workflows) return box('warn', status.node && !status.node.ok ? status.node.error : 'The workflow runner was not found. Reinstall the app.');
-  if (!pro && where === 'local') return box('info', 'Scheduled workflows are part of Pro. You can set one up and use Run now; turning a schedule on needs Pro. Running workflows by hand stays free.');
   return box('info', where === 'local'
     ? <>Schedules run while the app is running{status.enabled ? `: ${status.enabled} on` : ''}. Turn on "Keep running in the background" below so closing the window does not stop them.</>
     : <>Runs on the remote runner, also when this computer is off.</>);

@@ -7,7 +7,7 @@ import { tabStudio, useStore, type Pane, type Tab } from '~/state/store';
 import { studioById, studioView } from '~/core/nav';
 import { Badge, Empty, Icon, IconButton, Kbd, Select, Tip } from '~/components/ui';
 import { cn } from '~/lib/util';
-import { FREE_PITCH, PLAN_NAMES, planOf, useLicence, useUpgrade } from '~/platform/license';
+import { FREE_PITCH, PLAN_NAMES, planOf, useLicence } from '~/platform/license';
 import { WorkflowsPane } from '~/workflows/ui/Pane';
 import { openSaveDialog, SAVE_TAB_KEYS } from '~/collections/save';
 import { AccountButton } from './HostedGate';
@@ -21,6 +21,8 @@ import { useBrand } from '~/platform/brand';
 import { openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
 import { crumbText, EntryRow, ToolsPane } from './ToolsPane';
+import { HelpMenu } from './HelpMenu';
+import { useRequestTool } from './RequestTool';
 import { narrowNow, useNarrow } from '~/components/panels';
 import { edition, hidesDevvy, logoAsByline, productName, shortName, shows } from '~/platform/edition';
 
@@ -70,7 +72,7 @@ export function TopBar() {
         <span className="truncate text-[13px] font-semibold tracking-tight">{brand?.name ?? productName()}</span>
         {!brand && logoAsByline() && <Byline className="text-2xs" />}
         {!brand && !logoAsByline() && edition()?.config.tagline && <span className="hidden truncate text-2xs text-fg-subtle lg:inline">{edition()!.config.tagline}</span>}
-        {!hidesDevvy() && <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Plan and licence"><Badge tone={licence?.pro ? 'accent' : 'muted'}>{PLAN_NAMES[planOf(licence)]}</Badge></button>}
+        {!hidesDevvy() && licence?.pro && <button type="button" onClick={() => s.set({ settingsOpen: true })} title="Licence"><Badge tone="accent">{PLAN_NAMES[planOf(licence)]}</Badge></button>}
       </div>
       <button type="button" onClick={() => s.set({ paletteOpen: true })}
         className="mx-auto flex h-7 w-full min-w-0 max-w-[460px] items-center gap-2 whitespace-nowrap rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted">
@@ -84,6 +86,7 @@ export function TopBar() {
         </Tip>
         <IconButton label="Environments & variables" icon="Variable" onClick={() => s.set({ pane: 'variables', sidebarOpen: true })} />
         <IconButton label={s.theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={s.theme === 'dark' ? 'Sun' : 'Moon'} onClick={s.toggleTheme} />
+        <HelpMenu />
         <IconButton label="Settings" icon="Settings" onClick={() => s.set({ settingsOpen: true })} />
         {!hidesDevvy() && <ShareDevvy />}
         <AccountButton />
@@ -121,6 +124,14 @@ export function IconPane() {
         );
       })}
       <div className="flex-1" />
+      {shows('requestTool') && (
+        <Tip label="Request a tool: we build it free" side="right">
+          <button type="button" aria-label="Request a tool" onClick={() => useRequestTool.getState().show()}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-raised">
+            <Icon name="Lightbulb" size={17} strokeWidth={1.7} />
+          </button>
+        </Tip>
+      )}
       <BackendDot />
     </nav>
   );
@@ -286,14 +297,13 @@ function UpdateChip() {
   );
 }
 
-/** The plan this device is on; on Free it opens the upgrade dialog. */
+/** The plan this device is on: "Always free", or the licence it has. */
 function PlanChip() {
   const plan = planOf(useLicence((x) => x.status));
-  const open = useUpgrade((x) => x.open);
   const brand = useBrand((x) => x.brand);
   if (brand?.hideDevvy || hidesDevvy()) return null;
   return plan === 'community'
-    ? <button type="button" title={FREE_PITCH} onClick={() => open({ plan: 'pro' })} className="flex items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg"><Icon name="Sparkles" size={11} className="text-accent" />Free</button>
+    ? <span title={FREE_PITCH} className="flex items-center gap-1 px-1"><Icon name="Sparkles" size={11} className="text-accent" />Always free</span>
     : <span className="flex items-center gap-1 text-accent"><Icon name="BadgeCheck" size={11} />{PLAN_NAMES[plan]}</span>;
 }
 

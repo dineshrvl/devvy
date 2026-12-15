@@ -1,5 +1,9 @@
 # Devvy Studio: positioning
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](../plans.md) is the source of truth.
+
 Source of truth for plans and prices: [`docs/plans.md`](../plans.md). Numbers below come from
 `website/src/data/tools.json` (generated from the tool registry on 2026-12-10): **1,056 tools in 186
 screens: 1,008 run in the browser (758 entirely, 250 can hand some files to the Devvy engine) and 48 need the local backend**, in 17

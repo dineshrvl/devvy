@@ -1,178 +1,119 @@
-# Plans: Free (unlimited, for life), Pro, Enterprise
+# Plans: Free (always), Enterprise
 
 The approved product, pricing and distribution model. Code, website and extension follow this file;
 change it first when the model changes.
 
 ## In one line each
 
-Decided 7 December 2026: every tool is free; Pro is for automation and comfort at scale.
+Decided 15 December 2026: Devvy is completely free, the MCP server included. There is no Pro plan.
 
-- **Free: unlimited, free for life.** Every tool with unlimited use, heavy tools included, no
-  account. Open source (AGPL). "Built and offered with love." Optional Buy me a coffee.
-- **Pro: for power users**: early access to new tools, prioritised support and tool requests
-  (custom tools included), plus automation, sync and comfort; and a way to back the project. $5 a
-  month, or the one-time Founder licence ($299; early bird $99) with a year of updates that keeps
-  working forever.
-- **Enterprise: for companies** that need central control, SSO, private custom tools or their own
-  brand. Yearly contract priced by company size band, never per seat; self-hosted or hosted.
+- **Free: always free.** Every tool with unlimited use, heavy tools included, automation, the tool
+  builder, sync and the MCP server. No account. Open source (AGPL). Optional sponsorship ("Buy me a
+  coffee") keeps it that way.
+- **Enterprise: for companies** that need AI features, central control, SSO, private custom tools or
+  their own brand. Priced per company ("Talk to us"), never per seat; self-hosted or hosted.
+
+Pro is no longer sold. Existing Pro licences keep working (see [Legacy Pro licences](#legacy-pro-licences)).
 
 ## Who each licence is for
 
-| | Free | Pro | Enterprise |
-|---|---|---|---|
-| For | Everyone, including at work | Power users: one person who automates and uses several devices; bought by them or their employer | Companies that need central control or custom tools |
-| Licence | GNU AGPL v3 | Pro licence: one named person, up to 3 devices, commercial use | Commercial licence for the organisation, yearly, priced by company size band (no per-seat licences) |
-| Change the code and run it for others | Yes, publishing changes (AGPL) | Yes, publishing changes (AGPL) | Yes, changes can stay private |
-| White-labelling | | | ✓ |
+| | Free | Enterprise |
+|---|---|---|
+| For | Everyone, including at work | Companies that need AI features, central control or custom tools |
+| Licence | GNU AGPL v3 | Commercial licence for the organisation, priced by company size (no per-seat licences) |
+| Change the code and run it for others | Yes, publishing changes (AGPL) | Yes, changes can stay private |
+| White-labelling | | ✓ |
 
 ## What each plan includes
 
-| | Free | Pro | Enterprise |
-|---|---|---|---|
-| Every browser tool (text, JSON, data, code, PDF and images), unlimited | ✓ | ✓ | ✓ |
-| Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression) | ✓ | ✓ | ✓ |
-| SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ | ✓ |
-| Office and Google Sheets linked to local files (desktop) | ✓ | ✓ | ✓ |
-| Works offline: tools run on your computer and your files and data never leave it (desktop app and VS Code) | ✓ | ✓ | ✓ |
-| Anonymous daily usage counts (the only optional network use, besides update checks; [privacy.md](privacy.md)) | Off unless you turn them on | Off unless you turn them on | Off unless you turn them on |
-| New tools in the app, no reinstall | A few weeks after Pro | Early access | Early access |
-| Prioritised support | | ✓ (email) | ✓ (contracted, SLA) |
-| Tabs, favourites, recent, command palette | ✓ | ✓ | ✓ |
-| Collections, variables, Workflows | ✓ | ✓ | ✓ |
-| Tool builder (no AI): make, edit and import your own tools (scripts, HTTP service tools, web apps); tools you made keep running on Free | | ✓ | ✓ |
-| Tool access by role on a device, with an admin lock | | ✓ | ✓, plus policies signed with the company key |
-| Batch and automation: whole folders, watch folders, schedules | | ✓ | ✓ |
-| AI steps in workflows, with your own AI key or a local model | | ✓ | ✓ |
-| AI tool authoring with your own AI key | | ✓ | ✓ with review |
-| Sync across your devices through your own Drive, OneDrive or Dropbox | | ✓ | ✓ via the company server |
-| Split view, pinned tabs, saved tab sets | | ✓ | ✓ |
-| Early builds, vote on the roadmap; Supporter badge | | ✓ | ✓ |
-| Request a tool | Public roadmap, votes; a coffee prioritises one request | Prioritised, custom tools included | Custom tools built for you |
-| Custom tools shipped privately to your company only | | | ✓ |
-| White-labelling: your name, logo and colours, your domain, your installers | | | ✓ |
-| MCP server for Claude and other assistants, with policies | | | ✓ |
-| Team workspaces: shared collections, variables, workflows | | | ✓ |
-| Org tool library: publish to everyone, versions, staged rollout | | | ✓ |
-| Governance: approvals, duplicate detection, approved libraries, owners, expiry | | | ✓ |
-| SSO, SCIM, roles, audit log, policies | | | ✓ |
-| Managed desktop installs, central processing, self-hosting | | | ✓ |
-| Support | Community (GitHub); coffee: priority reply | Prioritised, by email | Contracted, SLA |
-| *Coming soon:* share links (data inside the link, nothing stored) | ✓ | ✓ | ✓ |
-| *Coming soon:* end-to-end encrypted links (we store only ciphertext, deleted on expiry) | Small (1 MB), up to 7 days | Larger (25 MB), up to 30 days | Larger, or their own share server |
-| *Coming soon:* build docs sites, mock API sites, dashboards and forms as a folder or zip | ✓ | ✓ | ✓ |
-| *Coming soon:* publish to your own GitHub Pages or Gist, Netlify, Vercel, Cloudflare Pages, S3-compatible storage or server (SSH/SFTP); one-click republish; Publish workflow step | | ✓ | ✓ |
-| *Coming soon:* iPhone and Android apps | Web app in the phone's browser | ✓ | ✓ |
-| *Coming soon:* Devvy Cloud, separate and opt-in: hosted mock APIs, forms, scheduled workflows, team spaces, region choice, SSO | | | ✓ (and a possible Team plan) |
+| | Free | Enterprise |
+|---|---|---|
+| Every browser tool (text, JSON, data, code, PDF and images), unlimited | ✓ | ✓ |
+| Heavy tools on your own machine (media, OCR, Office to PDF, background removal, PDF compression) | ✓ | ✓ |
+| SheetVue, API client, gRPC, DevOps, data compare and every other screen | ✓ | ✓ |
+| Works offline: tools run on your computer and your files never leave it (desktop app and VS Code) | ✓ | ✓ |
+| Anonymous daily usage counts (the only optional network use, besides update checks; [privacy.md](privacy.md)) | Off unless you turn them on | Off unless you turn them on |
+| New tools in the app, no reinstall | ✓ as soon as they ship | ✓ |
+| Tabs, favourites, recent, command palette, split view, pinned tabs, saved tab sets | ✓ | ✓ |
+| Collections, variables, Workflows | ✓ | ✓ |
+| Batch and automation: whole folders, watch folders, schedules, webhooks | ✓ | ✓ |
+| Tool builder (no AI): make, edit and import your own tools | ✓ | ✓ |
+| Tool access by role on a device, with an admin lock | ✓ | ✓, plus policies signed with the company key |
+| Sync across your devices through your own Drive, OneDrive or Dropbox | ✓ | ✓ via the company server |
+| MCP server for Claude and other assistants | ✓ | ✓ with policies |
+| Request a tool | ✓ Ask, and we build it free (one public queue) | ✓ plus custom tools built for you |
+| AI tool authoring, AI steps in workflows (your own AI key or a local model) | | ✓ |
+| Custom tools shipped privately to your company only | | ✓ |
+| White-labelling: your name, logo and colours, your domain, your installers | | ✓ |
+| Team workspaces: shared collections, variables, workflows | | ✓ |
+| Org tool library: publish to everyone, versions, staged rollout | | ✓ |
+| Governance: approvals, duplicate detection, approved libraries, owners, expiry | | ✓ |
+| SSO, SCIM, roles, audit log, signed company policies | | ✓ |
+| Managed desktop installs, central processing, self-hosting | | ✓ |
+| Support | Community (GitHub) | Priority support, contracted SLA |
 
-Rule of thumb: never lock a tool. Charge for automation and comfort at scale (Pro) and for what a
-company needs (Enterprise).
+Rule of thumb: never lock a tool or a convenience. Charge only for what a company needs (Enterprise).
 
 ## Tools are never finished
 
-Requirements change and new formats and trends appear all the time, so the catalogue keeps growing.
-Everyone gets them:
-
 - **Tool packs.** New tools ship as signed tool packs that the app downloads and adds without a
-  reinstall (same sandboxed format as My tools; the signature means only Devvy, or for a private
-  pack the customer's own org key, can publish one). Pro and Enterprise get each new pack first, as early
-  access; it becomes free for everyone on its free-from date, a few weeks later.
-- **Request a tool**, from the website or inside the app (palette "Request a tool", and when a
-  search finds nothing). Free requests go to the public roadmap where people vote, and each coffee
-  prioritises one request; Pro requests are always prioritised; Enterprise can have custom tools built for it, shipped as a private pack that
-  only its people receive.
+  reinstall. Everyone gets each pack when it ships; there is no early access.
+- **Request a tool**, from the website (header, hero, pricing, every tool page, footer) and inside the
+  app (tools pane, Help menu, command palette, and when a search finds nothing), the VS Code and
+  JetBrains plugins and the phone layout. "Need a tool we don't have? Ask, and we build it free."
+  Requests go to one public queue. Enterprise can also have custom tools built privately.
 - **App updates**: the desktop app updates itself; the extension updates through the Marketplace;
   the web app is always current.
 
-## Buy me a coffee
+## Sponsors (Buy me a coffee)
 
-A one-time thank-you, not a subscription, for people Free already covers. It unlocks no tools (or it
-would undercut Pro). Each coffee gets:
+A one-time thank-you that keeps Devvy free. It unlocks nothing. Each sponsorship gets a Supporter
+badge (the Supporters wall, the app's About page, a `supporter` label on GitHub issues) and a mention
+in the release notes. The website shows a highlighted sponsor block directly below the pricing.
 
-- a Supporter badge: the Supporters wall, the app's About page, and a `supporter` label on the
-  person's GitHub issues;
-- one tool request or bug report moved to the front of the queue, with a priority reply;
-- a mention in the release notes.
+## Legacy Pro licences
 
-Pro keeps the ongoing benefits: priority on every request while subscribed, plus automation and sync.
-Fulfilment is manual for now: match the Buy me a coffee note (GitHub username, request link) and
-add the label and the wall entry.
+- Pro (monthly) and the Founder licence are no longer sold; `/subscribe` on the licence server
+  redirects to the pricing page and the Pro checkout routes are gone.
+- Everything Pro used to unlock is now free, except the AI features (`ai-authoring`, `workflow-ai`).
+  A legacy Pro key keeps those while its subscription is paid or, for a Founder key, for builds
+  released before its `support_until` (the same perpetual rule as before). Policy: `legacy_pro`.
+- Subscriptions that are still active renew through the existing Razorpay webhook. The owner should
+  deactivate the Founder payment page and the Pro plan in Razorpay.
 
 ## Distribution
 
-| Where | Free | Upgrade path inside it |
+| Where | Free | Enterprise |
 |---|---|---|
-| Web (app.thedevvy.com) | Browser tools, local collections | Pro features prompt "Get Pro"; heavy tools point to desktop / VS Code with Pro |
-| Desktop (Windows, macOS, Linux) | Everything free | Pro: activate a key; the backend pack downloads in one click. Enterprise: sign in to the company workspace |
-| VS Code and Cursor | Every browser tool, run on selection, custom editors | Pro: heavy tools, set up in one click, started and stopped with VS Code. Enterprise: workspace, org tools |
-| MCP | Not available | Enterprise only |
-| Source | GitHub, AGPL; Enterprise and Pro code in `ee/` folders under the commercial licence | |
-
-The user never starts a server. The backend pack is self-contained (its own Python, ffmpeg, qpdf,
-Tesseract), installed into the app's or extension's own folder, started on demand on a random local
-port with a secret, restarted if it crashes, and updated in the background. LibreOffice and AI models
-download on first use. If the desktop app is installed, VS Code uses its backend.
+| Web (app.thedevvy.com) | Browser tools, local collections | Heavy tools point to desktop / VS Code |
+| Desktop (Windows, macOS, Linux) | Everything | Activate a key, or the company edition |
+| VS Code and Cursor | Every tool, run on selection, custom editors, MCP | Workspace, org tools, AI |
+| JetBrains IDEs | Every tool through the engine | Same as VS Code |
+| MCP | ✓ | ✓ with policies |
+| Source | GitHub, AGPL; Enterprise code in `ee/` folders under the commercial licence | |
 
 ## How entitlements work in code
 
-- `backend/licensing/policy.json` is the single list of what is paid: `pro.features`,
-  `enterprise.features`, backend `routes` per plan. A newer signed policy from the licence server
-  overrides the bundled one, so the line can move without a release.
-- A licence key carries a `plan` (`pro` or `enterprise`). Enterprise includes everything in Pro.
-- Pro one-time keys are perpetual: a build released while the key's update period was active stays
-  unlocked forever (`support_until` compared with the build's release date, never the clock).
-- The app asks `can(feature)`; a locked feature shows the upgrade dialog, which names the plan that
-  unlocks it and links to pricing.
-
-## Roadmap
-
-1. Entitlements (Free, Pro, Enterprise) in licence, policy, app, extension; upgrade prompts. **Done in this change.**
-2. Website: pricing, Enterprise page, Supporters and Buy me a coffee. **Done in this change.**
-3. Local-first collections: browser storage without a backend, the backend when present. **Done in this change.**
-4. Backend pack: standalone build per platform, one-click install and lifecycle in desktop and VS Code.
-5. Windows installer (and signing), then macOS signing and notarisation.
-6. Tool packs: signed packs, in-app delivery, Request a tool (website and app). **Skeleton in this sweep.**
-7. Pro features: AI steps in workflows (BYO key or local model), batch and watch folders, AI tool authoring (BYO key), device sync through the user's cloud, split view and pinned tabs.
-8. Workspace server (Enterprise): accounts, workspaces, shared collections, sync.
-9. Org tool library and governance: publish, review, versions, rollout, duplicate detection, approved libraries.
-10. MCP server (Enterprise), with policies.
-11. SSO and SCIM, roles, audit log, admin console, managed installs.
-12. Share links (L0), then end-to-end encrypted links (L1).
-13. Publish to your own hosting (L2) and the Publish workflow step.
-14. Mobile apps (Tauri 2), store billing, phone pairing with the desktop engine.
-15. Devvy Cloud (L3), opt-in, under its own terms.
+- `backend/licensing/policy.json` (version 8) is the single list of what is paid. Free features stay
+  listed with plan `community` so older apps (which treat an unlisted feature as paid) unlock them.
+  No feature has plan `pro`. `legacy_pro.features` lists what a legacy Pro key keeps.
+- Backend routes: `pro.routes` (`/studio/ai`) need a legacy Pro or Enterprise licence;
+  `enterprise.routes` need Enterprise. Everything else, MCP included, is free.
+- The licence server signs a copy of the policy for older engines in which the legacy Pro features
+  are marked `pro`, so an older engine keeps a legacy Pro user's AI. A v8 engine ignores a signed
+  policy that is not newer than its own.
+- The app asks `can(feature)`. A feature the app itself lists as free is always allowed, whatever an
+  older engine says. A locked Enterprise feature shows the "Enterprise feature" note with "Talk to us".
+- The company edition (`edition.json`, `licensingOff`) is unchanged.
 
 ## Share, publish, Devvy Cloud and mobile
 
-Approved direction, December 2026; the architecture is
-[design/publish-and-mobile.md](design/publish-and-mobile.md). None of it has shipped except
-work in progress on link-only shares; the website marks all of it "coming soon".
-
-- **Levels:** L0 link-only shares (data in the URL fragment, nothing stored), L1 end-to-end
-  encrypted links (ciphertext with an expiry of 1 to 30 days, no accounts), L2 publish to the
-  user's own hosting (Pro; building the artifact as a folder or zip stays free), L3 Devvy Cloud
-  (later, opt-in, separate terms; Team and Enterprise).
-- **The public server never stores readable user data.** Devvy Cloud is a separate product.
-- **Entitlements:** policy v8 adds `publish`, `share-plus` and `mobile` (Pro), `share-admin`
-  (Enterprise), the `/studio/publish` Pro route and a `limits.share` block. A Team plan is not
-  added until Devvy Cloud exists (design doc §6).
-
-## Next phase: mobile (paid apps)
-
-Phones get the client-side tools (788 of 819 tools and modes), not the heavy ones. Steps:
-1. The web app gets a phone layout (one tool at a time, bottom navigation, touch targets), installs as
-   a PWA and works offline; on Android it accepts files shared from other apps.
-2. The same studio code ships to the App Store and Google Play with Tauri 2 mobile (replacing the
-   earlier Capacitor plan), adding the share sheet, camera scan-to-PDF with OCR, and pairing with the
-   user's desktop engine for heavy tools. The store apps are a Pro feature.
-
-Office conversion (LibreOffice) and the Python backend cannot run on a phone: heavy tools run through
-the user's paired desktop, or later Devvy Cloud. Store billing (StoreKit, Play Billing) issues the
-same Pro licence through the licence server; both stores' small-business rates are 15%. Details,
-accounts and review requirements: design/publish-and-mobile.md §7.
+Approved direction; the architecture is [design/publish-and-mobile.md](design/publish-and-mobile.md)
+(written while Pro existed: wherever it says Pro, read Free). None of it has shipped except work in
+progress on link-only shares; the website marks all of it "coming soon". The public server never
+stores readable user data. Devvy Cloud, if it comes, is a separate, opt-in product.
 
 ## Owner inputs still needed
 
-- One-time Pro price: **decided**, $299 with a year of updates; early-bird $99 for a limited time.
-- Buy me a coffee page name.
-- Enterprise contact: email or booking link.
-- Payment provider that handles worldwide sales tax (Paddle or Lemon Squeezy suggested).
+- Enterprise contact: email or booking link (the website uses the Enterprise page's contact form).
+- Deactivate the Founder payment page and the Pro plan in Razorpay.

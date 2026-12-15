@@ -8,9 +8,8 @@ Workflows run in the app when you press Run. They can also run on their own:
 - **Anywhere with Node.js**, by exporting the workflow and running `node runner.mjs`: GitHub Actions,
   a crontab line on a Linux server, or by hand.
 
-Automatic runs need Pro (feature `batch`: "Run a tool or workflow on a whole folder, watch folders
-and schedules"): anything that starts by itself (a schedule, an interval, a catch-up, a webhook).
-Running a workflow by hand, and **Run now** on a schedule, stay free. See [Pro](#pro) for the exact rule.
+Every kind of run is free: by hand, **Run now**, schedules, intervals, catch-ups and webhooks. See
+[Licence](#licence).
 
 ## Pieces
 
@@ -159,22 +158,16 @@ one schedule is on. The tray icon has **Open** and **Quit**. The setting is kept
 
 Follow-up: **Start at login** (tauri-plugin-autostart) is not in this build; the panel hides the option.
 
-### Pro
+### Licence
 
-One rule, `needs_pro` in `backend/scheduling/scheduler.py`, used both when a schedule is saved and
-when it runs. It is the same for every kind of schedule (a workflow or a plain command) and every
-trigger (cron, interval, webhook):
+Scheduling is free (feature `batch`, plan `community` in policy v8). The scheduler has no licence
+gate: schedules switched on, automatic runs and webhooks all run without a licence. `/api/cron/status`
+still answers `"pro": true` so older apps do not show a lock.
 
-| What | Needs Pro (feature `batch`)? |
-| --- | --- |
-| **Run now** (`POST /api/cron/<id>/run`, trigger `manual`) | No. Free, on any schedule, switched on or off. |
-| Running a workflow by hand in the app, or with `node runner.mjs` | No. |
-| An **automatic** run: schedule, interval, catch-up after a missed run, webhook | Yes. Checked when it fires; without Pro the run is recorded as `skipped` with "Scheduled runs are part of Devvy Studio Pro". |
-| Saving a schedule that is **switched on** (create, update, or turning it on with toggle) | Yes, because it would run by itself: 402 `pro_required` otherwise. |
-| Saving a schedule that is **switched off** | No. It can be kept and run with Run now. |
-
-- A remote runner has no licence of its own: it treats every run as allowed, and the app checks Pro
-  before it saves a schedule there.
+- An **older engine** (before policy v8) with no licence still refuses automatic runs and switched-on
+  schedules with 402 `pro_required`. The app shows "This engine is older and refused…" and asks the
+  user to update Devvy.
+- A remote runner has no licence of its own: it treats every run as allowed.
 
 ## Webhooks
 
@@ -236,7 +229,7 @@ runner for those.
 ## Tests
 
 - `backend/tests/test_scheduling.py`: persistence, next runs and time zones, missed runs and the
-  grace window, one run at a time, history cap, webhook tokens, the Pro gate, nothing running
+  grace window, one run at a time, history cap, webhook tokens, free automatic runs and webhooks, nothing running
   without a key, the scheduler never starting in public mode, the public guard, the remote guard.
 - `studio/src/runner/runner.test.ts`: arguments and inputs, variables, the JavaScript step sandbox
   (console, results, time limit, cancelling, and that no value reaches Node's `process`), a value,

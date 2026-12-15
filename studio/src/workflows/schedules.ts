@@ -64,7 +64,13 @@ export function saveRemote(v: { url: string; token: string } | null): void {
   try { if (v) localStorage.setItem(RUNNER_KEY, JSON.stringify(v)); else localStorage.removeItem(RUNNER_KEY); } catch { /* private mode */ }
 }
 
-export class ProRequired extends Error { constructor(msg: string) { super(msg); this.name = 'ProRequired'; } }
+/**
+ * Schedules are free. Only an engine from an older Devvy (one that still sold schedules as Pro) can
+ * refuse one; this says so and asks for an update instead of showing its old Pro message.
+ */
+export class OlderEngineRefused extends Error {
+  constructor() { super('The Devvy engine running this is an older version that still limits schedules. Update Devvy (the desktop app or the runner) to turn schedules on; they are free.'); this.name = 'OlderEngineRefused'; }
+}
 
 /** Base address of the target's API (…/api). */
 export function baseOf(t: RunnerTarget): string {
@@ -74,7 +80,7 @@ export function baseOf(t: RunnerTarget): string {
 async function call<T>(t: RunnerTarget, method: string, path: string, body?: unknown): Promise<T> {
   if (t.kind === 'local') {
     try { return await api.json<T>(method, path, body); } catch (e) {
-      if (/Scheduled workflows are part of|pro_required/i.test((e as Error).message)) throw new ProRequired((e as Error).message);
+      if (/Scheduled workflows are part of|Scheduled runs are part of|pro_required/i.test((e as Error).message)) throw new OlderEngineRefused();
       throw e;
     }
   }
@@ -89,7 +95,7 @@ async function call<T>(t: RunnerTarget, method: string, path: string, body?: unk
   } catch { throw new Error(`The remote runner at ${t.url} could not be reached.`); }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('The remote runner refused the token. Check it in the runner settings.');
-  if (res.status === 402) throw new ProRequired(data?.detail ?? 'Scheduled workflows are part of Pro.');
+  if (res.status === 402) throw new OlderEngineRefused();
   if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : `${res.status} ${res.statusText}`);
   return data as T;
 }

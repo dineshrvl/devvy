@@ -31,7 +31,7 @@ Everything runs on the device. There is no engine on a phone and no server: file
 | Share / Save sheet that every download goes to | `studio/src/mobile/exportSheet.tsx` |
 | Files kept on the phone (IndexedDB), "Open with" another tool | `studio/src/mobile/files.ts`, `openWith.ts` |
 | PWA: install prompt, offline, share target | `studio/src/mobile/pwa.ts`, `studio/scripts/pwa.mjs` |
-| Free vs Pro hooks (not wired to payments) | `studio/src/mobile/plan.ts` |
+| The plan line (always free) | `studio/src/mobile/plan.ts` |
 
 The phone shell is loaded lazily (`import('./mobile/boot')`), so the desktop and web app's start-up
 code does not grow. Tools are not forked: the shared workbench (`workbench/Workbench.tsx`,
@@ -185,13 +185,8 @@ Network use: downloading the app's own files (and, if you choose "Keep every too
 them) from the site you installed it from. *Data safety (Play) / App Privacy (App Store): no data
 collected.*
 
-## Free vs Pro
+## Always free
 
-Every tool on the phone is free. `studio/src/mobile/plan.ts` holds the gating hooks, off for now
-(`MOBILE_GATING = false`): suggested Pro extras are batch jobs, new templates first and sync across
-devices, each mapped to an entitlement the desktop licence already has, so one licence would cover
-both.
-
-**TODO (owner):** pick the billing route (Google Play Billing / App Store in-app purchase for the store
-apps; the website checkout for the PWA), have it issue the same licence key the desktop app takes, then
-set `MOBILE_GATING` to `true`. No payments are wired in this repository.
+Every tool on the phone is free, and nothing on the phone is locked or sold; `studio/src/mobile/plan.ts`
+holds the one line the More tab shows. The More tab and an empty search both offer **Request a tool**
+(the same dialog as the desktop app): need a tool we don't have? Ask, and we build it free.

@@ -14,8 +14,8 @@ import { useStore } from '~/state/store';
 import { ContentPane } from './Shell';
 import { EditionHome, EditionOnboarding } from './EditionHome';
 import { SettingsBody } from './Settings';
-import { UpgradeDialog } from './Upgrade';
-import { useLicence, useUpgrade } from '~/platform/license';
+import { EnterpriseNote } from './EnterpriseNote';
+import { useLicence, useEnterpriseNote } from '~/platform/license';
 
 vi.setConfig({ testTimeout: 30000 });
 
@@ -24,7 +24,7 @@ beforeAll(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 });
-afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); setEditionForTests(null); setEditionCatalogue(); useLicence.setState({ status: null }); useUpgrade.setState({ ask: null }); });
+afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); setEditionForTests(null); setEditionCatalogue(); useLicence.setState({ status: null }); useEnterpriseNote.setState({ ask: null }); });
 
 async function render(node: React.ReactNode) {
   host = document.createElement('div'); document.body.appendChild(host);
@@ -123,8 +123,8 @@ describe('edition shell', () => {
     const p = useExample();
     setEditionForTests({ ...p, config: { ...p.config, licensing: false } });
     useLicence.setState({ status: noLicence });
-    useUpgrade.setState({ ask: { feature: 'mcp' } });
-    const el = await render(<><EditionHome /><EditionOnboarding /><UpgradeDialog /></>);
+    useEnterpriseNote.setState({ ask: { feature: 'mcp' } });
+    const el = await render(<><EditionHome /><EditionOnboarding /><EnterpriseNote /></>);
     expect(el.textContent).not.toContain('Activate the company licence');
     expect(el.textContent).toContain('Add a tool');
     expect(document.body.textContent).not.toMatch(/Welcome to Toolbox|needs the company licence/);

@@ -1,6 +1,6 @@
 {
-  "version": 7,
-  "_comment": "What each plan unlocks (docs/plans.md). Free is everything not listed here: every tool, the heavy ones included, unlimited and free for life. Pro is for automation and working across devices. 'features' are names the app checks with can(feature); 'routes' are backend path prefixes under /api; 'categories', 'tools' and 'modes' lock individual tools (all empty: no tool is paid); 'all_backend_modes' would lock every tool that runs on the backend and stays false. Enterprise includes everything in Pro. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
+  "version": 8,
+  "_comment": "What each plan unlocks (docs/plans.md). Devvy Studio is free for everyone: every tool, automation, the tool builder, sync and the MCP server. There is no Pro plan to buy; the only paid offering is Enterprise. 'features' are names the app checks with can(feature): plan 'community' means free for everyone (kept listed so older apps, which treat a missing feature as Pro, unlock it), 'enterprise' means Enterprise only. 'legacy_pro' lists the Enterprise features that a Pro licence issued before Pro was retired keeps until its support period or subscription ends. 'pro.routes' are backend path prefixes under /api that need a legacy Pro licence or Enterprise (older engines read them as Pro routes, so legacy Pro keeps working there too); 'enterprise.routes' need Enterprise. 'categories', 'tools' and 'modes' would lock individual tools and stay empty: no tool is paid; 'all_backend_modes' stays false. Edit this file, or publish a signed copy from the licence server, to change the line; nothing else needs to change.",
   "defaults": {
     "max_devices": 3,
     "support_months_included": 12
@@ -11,8 +11,9 @@
       "rank": 0
     },
     "pro": {
-      "name": "Pro",
-      "rank": 1
+      "name": "Pro (legacy)",
+      "rank": 1,
+      "retired": true
     },
     "enterprise": {
       "name": "Enterprise",
@@ -21,69 +22,69 @@
   },
   "features": {
     "workflow-ai": {
-      "plan": "pro",
+      "plan": "enterprise",
       "name": "AI in workflows",
       "detail": "AI prompt steps in your workflows, with your own AI key or a local model."
     },
-    "batch": {
-      "plan": "pro",
-      "name": "Batch and automation",
-      "detail": "Run a tool or workflow on a whole folder, watch folders and schedules."
-    },
     "ai-authoring": {
-      "plan": "pro",
+      "plan": "enterprise",
       "name": "AI tool authoring",
       "detail": "Describe a tool and AI builds it into My tools, with your own AI key."
     },
+    "batch": {
+      "plan": "community",
+      "name": "Batch and automation",
+      "detail": "Run a tool or workflow on a whole folder, watch folders and schedules."
+    },
     "tool-builder": {
-      "plan": "pro",
+      "plan": "community",
       "name": "Tool builder",
-      "detail": "Make your own tools: scripts, calls to your own services and onboarded web apps. Tools you already have keep working on Free."
+      "detail": "Make your own tools: scripts, calls to your own services and onboarded web apps."
     },
     "new-tools": {
-      "plan": "pro",
-      "name": "Early access to new tools",
-      "detail": "New tools reach Pro first; everyone gets them free a few weeks later."
-    },
-    "priority-support": {
-      "plan": "pro",
-      "name": "Prioritised support",
-      "detail": "Your questions and bug reports are answered first, by email."
+      "plan": "community",
+      "name": "New tools",
+      "detail": "New tools reach everyone as soon as they are released."
     },
     "tool-requests": {
-      "plan": "pro",
-      "name": "Prioritised tool requests",
-      "detail": "Your tool requests, including custom tools you need, go to the front of the queue."
+      "plan": "community",
+      "name": "Tool requests",
+      "detail": "Ask for a tool you need; every request goes into one queue."
+    },
+    "early-builds": {
+      "plan": "community",
+      "name": "Release builds",
+      "detail": "Everyone gets the same builds."
     },
     "device-sync": {
-      "plan": "pro",
+      "plan": "community",
       "name": "Sync across your devices",
       "detail": "Collections, favourites, variables and My tools, through your own Drive, OneDrive or Dropbox."
     },
     "split-view": {
-      "plan": "pro",
+      "plan": "community",
       "name": "Split view",
       "detail": "Two tools side by side."
     },
     "pinned-tabs": {
-      "plan": "pro",
+      "plan": "community",
       "name": "Pinned tabs and saved tab sets",
       "detail": "Keep your everyday tools open and switch between sets of tabs."
     },
-    "early-builds": {
-      "plan": "pro",
-      "name": "Early builds",
-      "detail": "Try new versions first and vote on the roadmap."
-    },
     "tool-access": {
-      "plan": "pro",
+      "plan": "community",
       "name": "Tool access by role",
       "detail": "Turn tools off for a role on this device, with an admin lock; Enterprise can sign the policy with the company key."
     },
     "mcp": {
-      "plan": "enterprise",
+      "plan": "community",
       "name": "MCP server",
-      "detail": "Let Claude and other AI assistants run your tools, under company policies."
+      "detail": "Let Claude and other AI assistants run your tools."
+    },
+    "priority-support": {
+      "plan": "enterprise",
+      "name": "Priority support",
+      "detail": "Your questions and bug reports are answered first."
     },
     "workspaces": {
       "plan": "enterprise",
@@ -121,13 +122,18 @@
       "detail": "Who can do what, a record of what was done, and rules for every install."
     }
   },
+  "legacy_pro": {
+    "features": [
+      "workflow-ai",
+      "ai-authoring"
+    ]
+  },
   "pro": {
     "categories": [],
     "tools": [],
     "modes": [],
     "all_backend_modes": false,
     "routes": [
-      "/studio/batch",
       "/studio/ai"
     ]
   },
@@ -135,7 +141,6 @@
     "routes": [
       "/workspaces",
       "/org-tools",
-      "/mcp",
       "/admin"
     ]
   }

@@ -1,8 +1,7 @@
 /**
  * Managing custom tools: the list, New tool, Import, Export all, the format and Delete. Shown in the
  * sidebar's My tools pane, in Settings > My tools (the app's dialog and VS Code's Settings tab), and
- * editing happens in the Tool Builder. Making, editing and importing need Pro (tool-builder); the
- * tools themselves keep working on every plan.
+ * editing happens in the Tool Builder. Free for everyone.
  */
 import { useRef } from 'react';
 import { toast } from 'sonner';
@@ -12,7 +11,6 @@ import { downloadText } from '~/lib/util';
 import { cn } from '~/lib/util';
 import { KIND_INFO, newUserTool } from '~/usertools/convert';
 import { exportTools, FORMAT_DOCS_URL, isManifestV2 } from '~/usertools/format';
-import { can, requireFeature, useLicence } from '~/platform/license';
 import { openExternal } from '~/platform/host';
 import { importIntoBuilder } from '~/tools/my-tools/_share';
 import { NEW_TOOL, STORAGE_NOTE } from '~/tools/my-tools/_BuilderView';
@@ -22,9 +20,8 @@ import { hidesDevvy } from '~/platform/edition';
 export const TOOL_PACKS_DOCS_URL = 'https://github.com/dineshrvl/devvy/blob/main/docs/tool-packs.md';
 const fileName = (name: string) => `${name.replace(/\W+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'tool'}.devvy.json`;
 
-/** Open the Tool Builder on a new tool of a kind, or on its kind picker. Needs the tool-builder feature. */
+/** Open the Tool Builder on a new tool of a kind, or on its kind picker. */
 export function startNewTool(kind?: UserToolKind) {
-  if (!requireFeature('tool-builder')) return;
   const s = useStore.getState();
   const edit = (id: string) => { s.set({ editingUserTool: id, settingsOpen: false }); s.openEntry('tool-builder'); };
   if (!kind) { edit(NEW_TOOL); return; }
@@ -33,7 +30,7 @@ export function startNewTool(kind?: UserToolKind) {
 
 /** Import a devvy-tool file into My tools and open the first tool for review. */
 export async function importToolFile(f?: File) {
-  if (!f || !requireFeature('tool-builder')) return;
+  if (!f) return;
   const s = useStore.getState();
   try {
     const r = importIntoBuilder(await f.text(), s.userTools);
@@ -45,17 +42,15 @@ export async function importToolFile(f?: File) {
 
 export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'settings' }) {
   const s = useStore();
-  const canBuild = can(useLicence((x) => x.status), 'tool-builder');
   const file = useRef<HTMLInputElement>(null);
   const edit = (id: string | null) => { s.set({ editingUserTool: id, settingsOpen: false }); s.openEntry('tool-builder'); };
   // New tool opens the builder on its kind picker (no tool is made until a kind is chosen).
   const create = (kind?: UserToolKind) => {
-    if (!requireFeature('tool-builder')) return;
     if (!kind) { edit(NEW_TOOL); return; }
     const t = newUserTool(kind); s.saveUserTools([...s.userTools, t]); edit(t.id);
   };
   const onImport = async (f?: File) => {
-    if (!f || !requireFeature('tool-builder')) return;
+    if (!f) return;
     try {
       const text = await f.text();
       if (isManifestV2(text)) {
@@ -77,16 +72,11 @@ export function MyToolsManager({ variant = 'pane' }: { variant?: 'pane' | 'setti
     <div className={cn('flex min-h-0 flex-col', !settings && 'flex-1')}>
       <div className={cn('flex flex-wrap items-center gap-1.5', settings ? 'pb-3' : 'border-b border-line p-2')}>
         <Button variant="primary" onClick={() => create()}><Icon name="Plus" size={13} />New tool</Button>
-        <Button onClick={() => { if (requireFeature('tool-builder')) file.current?.click(); }}><Icon name="Upload" size={13} />Import</Button>
+        <Button onClick={() => file.current?.click()}><Icon name="Upload" size={13} />Import</Button>
         <Button disabled={!s.userTools.length} onClick={() => downloadText(exportTools(s.userTools), s.userTools.length === 1 ? fileName(s.userTools[0].name) : 'devvy-tools.json', 'application/json')}><Icon name="Download" size={13} />Export all</Button>
         <Button variant="ghost" onClick={() => void openExternal(FORMAT_DOCS_URL)} title="The devvy-tool file format"><Icon name="FileJson" size={13} />Format</Button>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Tools file to import" onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
-      {!canBuild && (
-        <div role="note" className={cn('rounded-lg border border-accent/30 bg-accent/10 p-2.5 text-2xs text-fg-muted', settings ? 'mb-3' : 'm-2')}>
-          <span className="font-medium text-fg">Making, editing and importing tools is part of Pro.</span> Your tools keep working on Free, and you can always export or delete them.
-        </div>
-      )}
       <div className={cn('min-h-0 flex-1 overflow-auto scroll-thin', !settings && 'p-2')} role="list" aria-label="Your tools">
         {!s.userTools.length && <Empty icon="Wrench" title="No tools of your own yet" hint="Make a script, a front for your own HTTP service, or a tab for a web app of yours. It gets the same editor, options, search and tabs as the built-in tools." />}
         {s.userTools.map((t) => {

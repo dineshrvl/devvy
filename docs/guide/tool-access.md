@@ -5,8 +5,7 @@ a shared training machine without the security tools, a team that has standardis
 formatter. Open **Settings > Tool access** (in VS Code: the Settings tab's Tool access section, or
 **Devvy: Settings: Tool Access**).
 
-Setting up roles is part of **Pro** (feature `tool-access`). A policy you set up keeps being enforced
-if the licence lapses, and **Reset** (back to one role, Everyone, with no lock) works on any plan once
+Setting up roles is free (feature `tool-access`). **Reset** (back to one role, Everyone, with no lock) works once
 the lock is open. Signed company policies need **Enterprise**.
 
 Like everything else in Devvy Studio, the policy is stored on the device (the app's local storage,

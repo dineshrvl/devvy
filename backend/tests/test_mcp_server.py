@@ -430,3 +430,21 @@ def test_in_process_calls_carry_the_engine_key(monkeypatch, tmp_path):
     monkeypatch.setenv("DEVVY_ENGINE_KEY", "another")  # the tools' own calls are refused with a wrong key
     res, text = call(c, "devvy_mock_list")
     assert res["isError"] and "did not come from a Devvy app" in text
+
+
+# ---- free for everyone ----
+
+def test_mcp_works_without_a_licence(monkeypatch, tmp_path):
+    """The MCP server is free: with the licence middleware on and no licence, it answers."""
+    monkeypatch.setenv("DEVVY_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("DEVVY_EDITION_UNLOCKED", raising=False)
+    from licensing import client as license_client, policy
+    assert license_client.evaluate()["plan"] == "community"
+    assert "mcp" in license_client.evaluate()["features"]
+    assert policy.route_plan("/mcp") == "community"
+    app = FastAPI()
+    app.middleware("http")(license_client.enforce)
+    assert mcp_server.install(app)
+    client = TestClient(EngineGuard(app, key=KEY, remote_mode=False, pairing_on=False), base_url="http://127.0.0.1:5000")
+    r = client.post("/mcp", json=rpc("tools/list"), headers=HDR)
+    assert r.status_code == 200 and r.json()["result"]["tools"]

@@ -36,8 +36,8 @@ combined runs pass; worth revisiting rather than trusting.
   on-device audio/video via WebCodecs, Squoosh image codecs, PDF forms,
   certificate signing and true redaction, SheetVue charts and a rewritten
   formula engine.
-- **Licensing** — AGPL community + commercial + CLA (`LICENSING.md`). Pro
-  licence system: signed, device-bound, offline after activation
+- **Licensing** — AGPL community + commercial + CLA (`LICENSING.md`). Devvy is
+  free; Enterprise licence system (legacy Pro keys still work): signed, device-bound, offline after activation
   (`docs/licensing-mechanism.md`).
 - **Docs** — help on every tool (info icon / F1), generated to `docs/tools/`
   by `npm run docs`; attribution in `THIRD_PARTY_NOTICES.md` and in-app.
@@ -116,7 +116,7 @@ Then: web version with a page per tool, and a VS Code / Cursor extension
 
 ## Decisions and inputs needed from the owner
 
-- **Pro scope**: what becomes Pro-only and moves into `ee/` folders. Must
+- **Enterprise scope**: what becomes Enterprise-only and moves into `ee/` folders. Must
   happen before that code is pushed publicly, since AGPL is irrevocable.
 - **Legal**: entity name in the licence files; lawyer review of
   `LICENSE-COMMERCIAL.md` and `CLA.md`.
@@ -126,7 +126,7 @@ Then: web version with a page per tool, and a VS Code / Cursor extension
   picker, published consent screen), Microsoft client ID, Dropbox client ID
   with production status. Steps in `docs/cloud-connections.md`. Nothing has
   been tested against a real provider.
-- **Razorpay** credentials for the one-time Pro purchase; untested.
+- **Razorpay**: Pro is no longer sold; deactivate the Founder page and the Pro plan. Sponsorship stays.
 - **Verify**: India FY 2026-27 tax slabs (salary calculator) and the Instagram
   hashtag limit — both came from secondary sources.
 - **Code signing** for desktop release: Apple Developer account, Windows

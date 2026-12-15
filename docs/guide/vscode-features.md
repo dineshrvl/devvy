@@ -30,7 +30,7 @@ search. **Devvy: Open Devvy Studio** opens the whole app, with its own tabs, in 
 | Documents (xlsx, csv, pdf, docx, pptx) | Custom editors: open the file, or **Open with Devvy** |
 | Run a tool on the selection | **Devvy: Run Tool on Selection…** (Ctrl+Alt+D), **Run Last Tool Again** |
 | Engine (backend) | Status bar item, **Devvy: Set up the engine**, **Engine status**, **Restart the engine** |
-| Licence, Pro | Devvy Settings > General; **Devvy: Get Devvy Pro** |
+| Licence (Enterprise) | Devvy Settings > Enterprise licence; **Devvy: Enterprise: Talk to Us** |
 | Request a tool | **Devvy: Request a Tool…** |
 | Diagnostics | **Devvy: Diagnostics** |
 | Getting started, what's new | The **Get started with Devvy Studio** walkthrough opens once after installing; **Devvy: Get Started** opens it again. After an update one message names what changed; **Devvy: What's New** shows every update (`extension/WHATSNEW.md`; `devvy.showWhatsNew` to turn the message off) |

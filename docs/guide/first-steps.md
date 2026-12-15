@@ -11,7 +11,7 @@ On Windows and Linux, use **Ctrl** wherever this guide says **Cmd**. The app sho
 
 - **Top bar:** the search box in the middle, the environment picker and buttons for variables,
   theme and **Settings** on the right. Next to the name **Devvy Studio** is a small badge showing
-  your plan (**Free**, **Pro** or **Enterprise**).
+  your plan (**Free**, or your licence if you have one).
 - **Left rail:** icons for **Tools**, **Favourites**, **Recent**, **Collections**, **Variables**,
   **My tools** and **Workflows**. Click one to open its pane; click it again to hide it.
   **Cmd+B** hides or shows the sidebar.
@@ -148,7 +148,7 @@ Collections are saved on this device.
 
 Open **Settings** with the gear icon at the top right, or **Cmd+,**. In it:
 
-- your plan and licence (see [Pro and licences](pro-and-licences.md));
+- your plan and licence (see [Free and Enterprise](free-and-enterprise.md));
 - **Theme**: Dark or Light (the sun or moon icon in the top bar also switches it);
 - **Backend**: its address and whether it is connected, with **Restart engine** in the desktop
   app when it is offline;

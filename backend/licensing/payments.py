@@ -6,9 +6,14 @@ under /api/licensing:
 
     POST /razorpay/webhook   Razorpay's webhook (X-Razorpay-Signature, HMAC-SHA256 of the body)
     POST /claim              the thank-you page (website/public/thanks.html) fetches the key once
-    GET  /subscribe          a stable "Subscribe to Pro monthly" link: makes a subscription for
-                             RZP_PRO_PLAN_ID and sends the buyer to Razorpay's hosted page
+    GET  /subscribe          Pro is no longer sold: the old "Subscribe to Pro monthly" link now
+                             sends the visitor to the pricing page (Devvy is free)
     GET  /admin/payments, /admin/supporters, /admin/subscriptions, POST /admin/payments/resolve
+
+Devvy Studio is free and Pro is no longer sold. What stays here: coffee and sponsor payments, and,
+for people who already pay, renewals of existing Pro subscriptions (their licence is extended as
+before) and a payment that still arrives on the old Founder page (its buyer gets the licence paid for;
+deactivate that page in the Razorpay dashboard). No new subscription can be started.
 
 What was bought is decided from the Payment Page / Payment Link id (RZP_FOUNDER_PAGE_ID,
 RZP_COFFEE_PAGE_ID) or the subscription's plan (RZP_PRO_PLAN_ID), with a `product` note as the
@@ -576,26 +581,14 @@ async def claim(req: ClaimReq, request: Request, background: BackgroundTasks):
 
 # ---------------------------------------------------------------- subscribe link
 
+PRICING_URL = "https://thedevvy.com/pricing/"
+
+
 @router.get("/subscribe")
-async def subscribe(request: Request):
-    """One link for the website's Pro monthly button. A Razorpay subscription link made in the
-    dashboard can be used by one customer only, so each visit here makes a fresh subscription."""
-    server._throttle(f"subscribe:{server.caller(request)}", 10, 3600)
-    rzp = _rzp()
-    plans = sorted(_ids("RZP_PRO_PLAN_ID"))
-    if not plans or not rzp.api_configured():
-        raise HTTPException(503, "Subscriptions are not configured yet. Write to admin@thedevvy.com.")
-    try:
-        sub = await asyncio.to_thread(rzp.api_post, "/subscriptions", {
-            "plan_id": plans[0], "total_count": _int("RZP_SUBSCRIPTION_CYCLES", 120), "customer_notify": 1,
-            "notes": {"product": "pro-monthly", "source": "website"}})
-    except Exception as e:
-        log.warning("Creating a subscription failed: %s", type(e).__name__)
-        raise HTTPException(502, "Razorpay could not start the subscription. Try again in a minute.")
-    url = sub.get("short_url") or ""
-    if not url.startswith("https://"):
-        raise HTTPException(502, "Razorpay did not return a payment page.")
-    return RedirectResponse(url, status_code=303)
+async def subscribe():
+    """The old "Subscribe to Pro monthly" link. Pro is no longer sold and Devvy is free, so it starts no
+    subscription: it sends the visitor to the pricing page."""
+    return RedirectResponse(PRICING_URL, status_code=303)
 
 
 # ---------------------------------------------------------------- administration

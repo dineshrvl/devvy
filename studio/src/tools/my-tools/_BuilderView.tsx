@@ -12,7 +12,6 @@ import { runUserCode, type SandboxResult } from '~/usertools/sandbox';
 import { buildHttpRequest } from '~/usertools/http';
 import { FORMAT_DOCS_URL, HTTP_METHODS, isManifestV2, KINDS } from '~/usertools/format';
 import { ThirdPartyNotice, WebAppFrame, webAppBlocker } from '~/usertools/WebAppView';
-import { can, requireFeature, useLicence } from '~/platform/license';
 import { HOSTED } from '~/platform/hosted';
 import { openExternal } from '~/platform/host';
 import { exportFromBuilder, importIntoBuilder } from './_share';
@@ -25,9 +24,6 @@ const LANGS = ['plaintext', 'json', 'yaml', 'xml', 'html', 'css', 'javascript', 
 
 /** editingUserTool value that opens the builder on its kind picker (Settings > My tools > New tool). */
 export const NEW_TOOL = '@new';
-
-/** Whether this device may create, edit and import custom tools (Pro). Running them is free. */
-export const useCanBuild = () => can(useLicence((s) => s.status), 'tool-builder');
 
 /** Where custom tools are kept, said the same way everywhere. */
 export const STORAGE_NOTE = 'Your tools are stored on this device, in the app\'s local store (the desktop engine\'s database, or this browser\'s storage). There is no limit on how many you keep, and they are never sent to Devvy\'s servers. To share them, export a file; Enterprise teams can also ship them as signed company tool packs.';
@@ -64,17 +60,17 @@ export default function BuilderView({ tabId }: ToolViewProps) {
   const def = wantsNew && !starting ? undefined : s.userTools.find((t) => t.id === editing) ?? s.userTools[0];
   useEffect(() => { if (startTool) { useStore.getState().set({ editingUserTool: startTool }); setStarting(false); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useScreenState(tabId, { tool: def?.id ?? null });
-  const canBuild = useCanBuild();
+  // Making, editing and importing tools is free for everyone.
+  const canBuild = true;
   const [picking, setPickingState] = useState(false);
   const setPicking = (v: boolean) => { setPickingState(v); if (!v && wantsNew) s.set({ editingUserTool: null }); };
   const kind: UserToolKind = def?.kind ?? 'script';
 
   const patch = (p: Partial<UserToolDef>) => {
-    if (!canBuild) { requireFeature('tool-builder'); return; }
     s.saveUserTools(s.userTools.map((t) => (t.id === def?.id ? { ...t, ...p } : t)));
   };
   const patchHttp = (p: Partial<HttpToolSpec>) => patch({ http: { ...(def?.http ?? newUserTool('http').http!), ...p } });
-  const startNew = () => { if (requireFeature('tool-builder')) setPicking(true); };
+  const startNew = () => setPicking(true);
   const [adding, setAdding] = useState(false);
   const create = (k: UserToolKind) => {
     if (k === 'package') { setAdding(true); setPickingState(false); return; }
@@ -85,9 +81,9 @@ export default function BuilderView({ tabId }: ToolViewProps) {
   // and the first one is opened here so it can be read before it is run or trusted.
   const fileRef = useRef<HTMLInputElement>(null);
   const [toReview, setToReview] = useState<string[]>([]);
-  const pickFile = () => { if (requireFeature('tool-builder')) fileRef.current?.click(); };
+  const pickFile = () => fileRef.current?.click();
   const onImport = async (f?: File) => {
-    if (!f || !requireFeature('tool-builder')) return;
+    if (!f) return;
     try {
       const text = await f.text();
       if (isManifestV2(text)) {
@@ -116,7 +112,7 @@ export default function BuilderView({ tabId }: ToolViewProps) {
     );
   }
   if (!picking && !wantsNew && def?.kind === 'package') {
-    return <Suspense fallback={null}><PackagePanes def={def} canBuild={canBuild} onAdd={() => { if (requireFeature('tool-builder')) setAdding(true); }} onNew={startNew} /></Suspense>;
+    return <Suspense fallback={null}><PackagePanes def={def} canBuild={canBuild} onAdd={() => setAdding(true)} onNew={startNew} /></Suspense>;
   }
   if (picking || wantsNew || !def) {
     return (
@@ -128,7 +124,6 @@ export default function BuilderView({ tabId }: ToolViewProps) {
               <Button onClick={pickFile}><Icon name="Upload" size={13} />Import</Button>
               <Button variant="ghost" onClick={() => void openExternal(FORMAT_DOCS_URL)}><Icon name="FileJson" size={13} />Format</Button>
             </div>
-            {!canBuild && <ProNote />}
             {fileInput}
           </Empty>
         ) : <KindPicker onPick={create} onCancel={s.userTools.length ? () => setPicking(false) : undefined} />}
@@ -151,7 +146,6 @@ export default function BuilderView({ tabId }: ToolViewProps) {
             {fileInput}
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 scroll-thin">
-            {!canBuild && <ProNote />}
             {toReview.includes(def.id) && (
               <div role="status" className="rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-xs text-fg">
                 <div className="font-medium">Imported tool: review before use</div>
@@ -208,16 +202,6 @@ export default function BuilderView({ tabId }: ToolViewProps) {
       {kind === 'http' && <HttpPanes def={def} patchHttp={patchHttp} readOnly={!canBuild} />}
       {kind === 'webapp' && <WebAppPanes def={def} patch={patch} readOnly={!canBuild} />}
     </PanelGroup>
-  );
-}
-
-function ProNote() {
-  return (
-    <div role="note" className="mt-2 rounded-lg border border-accent/30 bg-accent/10 p-2.5 text-left text-xs text-fg">
-      <div className="font-medium">Making and editing tools is part of Pro</div>
-      <div className="mt-1 text-2xs text-fg-muted">The tools you already have keep working on Free, and you can always export or delete them. Tools from your company's tool packs work on any plan.</div>
-      <Button variant="primary" className="mt-1.5" onClick={() => requireFeature('tool-builder')}><Icon name="Sparkles" size={12} />Get Pro</Button>
-    </div>
   );
 }
 

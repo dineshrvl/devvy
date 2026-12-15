@@ -5,7 +5,7 @@ import { PageSection, SectionHead, cn } from './ui';
 
 const API = SITE.contactApi;
 const TOPICS: [string, string][] = [
-  ['enterprise', 'Enterprise quote'], ['custom-tools', 'Custom tools for my company'], ['pro', 'Pro or the Founder licence'],
+  ['enterprise', 'Enterprise quote'], ['custom-tools', 'Custom tools for my company'], ['pro', 'An existing Pro licence'],
   ['support', 'Help with the app'], ['other', 'Something else'],
 ];
 const SIZES: [string, string][] = [['', 'Company size (optional)'], ['1-50', 'Up to 50 people'], ['51-250', '51–250'], ['251-1000', '251–1,000'], ['1000+', '1,000+']];

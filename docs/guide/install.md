@@ -227,7 +227,7 @@ In it you will find, among other things:
 
 - `logs/engine.log`: the engine's log, useful for bug reports;
 - `engine.json`: the address of the running engine and its private key (do not share this file);
-- your licence activation, if you have Pro;
+- your licence activation, if you have one;
 - `devvy.db`: your saved data (see below), and workflow schedules with their run history;
 - OCR languages you have downloaded.
 

@@ -16,11 +16,11 @@ export async function backendUp(url: string, timeoutMs = 2500): Promise<boolean>
   } catch { return false; }
 }
 
-/** The website: pricing, tool requests and the engine's release list (releases/engine.json). */
+/** The website: the Enterprise contact page, tool requests and the engine's release list (releases/engine.json). */
 export const SITE_URL = 'https://thedevvy.com';
-export const PRICING_URL = `${SITE_URL}/#pricing`;
+export const ENTERPRISE_URL = `${SITE_URL}/enterprise/`;
 export type Plan = 'community' | 'pro' | 'enterprise';
-const PLAN_NAME: Record<Plan, string> = { community: 'Free', pro: 'Pro', enterprise: 'Enterprise' };
+const PLAN_NAME: Record<Plan, string> = { community: 'Free', pro: 'Legacy licence', enterprise: 'Enterprise' };
 
 /** The plan the backend's licence gives, or Free when there is no backend or no licence. */
 export async function backendPlan(url: string, key?: string, timeoutMs = 2500): Promise<Plan> {
@@ -32,18 +32,15 @@ export async function backendPlan(url: string, key?: string, timeoutMs = 2500): 
   } catch { return 'community'; }
 }
 
-/** Who Pro is for, in one breath. Shown only next to Pro features (batch and automation, AI tool authoring). */
-export const PRO_PITCH = 'Pro is for people who automate: whole folders, watch folders and schedules. $5 a month, or $99 once (Founder licence, early-bird price).';
-
 /**
- * Offer Pro when the engine answers that something is part of Pro. Every tool is free, the heavy ones
- * too, so this only shows for Pro features such as batch runs and AI tool authoring.
+ * Devvy is free. When the engine answers that something is an Enterprise feature (the AI features, or
+ * company features), say so calmly and offer to talk to us; there is nothing to buy here.
  */
-export async function offerPro(what: string) {
+export async function offerEnterprise(what: string) {
   const pick = await vscode.window.showInformationMessage(
-    `${what} is part of Devvy Pro. ${PRO_PITCH}`,
-    'Get Pro', 'I have a licence');
-  if (pick === 'Get Pro') void vscode.env.openExternal(vscode.Uri.parse(PRICING_URL));
+    `${what} is an Enterprise feature. Everything else in Devvy is free.`,
+    'Talk to us', 'I have a licence');
+  if (pick === 'Talk to us') void vscode.env.openExternal(vscode.Uri.parse(ENTERPRISE_URL));
   else if (pick === 'I have a licence') void vscode.commands.executeCommand('devvy.openStudio');
 }
 

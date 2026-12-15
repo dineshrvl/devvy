@@ -18,10 +18,11 @@ import { cn, formatBytes } from '~/lib/util';
 import { ToolHost } from '~/shell/ToolHost';
 import { Logo } from '~/shell/Shell';
 import { Settings } from '~/shell/Settings';
-import { UpgradeDialog } from '~/shell/Upgrade';
+import { EnterpriseNote } from '~/shell/EnterpriseNote';
+import { RequestToolDialog, useRequestTool } from '~/shell/RequestTool';
 import { isMobileBuild, switchToFullApp } from '~/platform/surface';
 import { PLAN_NAMES, planOf, useLicence } from '~/platform/license';
-import { MOBILE_GATING, MOBILE_PLAN } from './plan';
+import { MOBILE_PLAN } from './plan';
 import { ExportSheet, BigButton, canShareFiles, offerStored, saveToDevice, shareFile } from './exportSheet';
 import { Sheet } from './Sheet';
 import { deleteFile, getFile, keepFile, useFiles, type StoredFile } from './files';
@@ -115,7 +116,8 @@ export default function MobileApp() {
       </div>
       <ExportSheet />
       <Settings />
-      <UpgradeDialog />
+      <EnterpriseNote />
+      <RequestToolDialog />
       <Toaster theme={s.theme} position="top-center" toastOptions={{ className: '!bg-raised !text-fg !border-line-strong !text-sm' }} duration={2200} />
     </Tooltip.Provider>
   );
@@ -247,7 +249,12 @@ function SearchTab() {
       </div>
       {q.trim() ? (
         results.length ? results.map((e) => <ToolRow key={e.slug} e={e} />)
-          : <p className="px-4 py-10 text-center text-sm text-fg-subtle">Nothing matches “{q}” on the phone. Developer tools are in the desktop app.</p>
+          : (
+            <div className="px-4 py-10 text-center text-sm text-fg-subtle">
+              <p>No tool for that yet. Developer tools are in the desktop app.</p>
+              <button type="button" onClick={() => useRequestTool.getState().show(q.trim())} className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-accent/12 px-4 font-medium text-accent"><Icon name="Lightbulb" size={16} />Request “{q.trim()}”: we build it free</button>
+            </div>
+          )
       ) : picked ? (
         <div>
           <button type="button" onClick={() => setCat(null)} className="flex h-12 items-center gap-2 px-4 text-sm font-medium text-accent"><Icon name="ChevronLeft" size={18} />All categories</button>
@@ -429,7 +436,8 @@ function MoreTab() {
       )}
       <Row icon="ShieldCheck" title="Privacy" sub="Everything runs on this phone. Files are never uploaded." onClick={() => setPrivacy(true)} />
       <Row icon="ListChecks" title="What is on the phone" sub={`${listedTools().length} of ${fullToolCount()} screens. Developer tools are in the desktop app.`} onClick={() => setOnOff(true)} />
-      <Row icon="BadgeCheck" title={`Plan: ${plan}`} sub={MOBILE_GATING ? MOBILE_PLAN.pro : MOBILE_PLAN.free} />
+      <Row icon="BadgeCheck" title={plan === 'Free' ? 'Always free' : `Licence: ${plan}`} sub={MOBILE_PLAN.free} />
+      <Row icon="Lightbulb" title="Request a tool" sub="Need a tool we don't have? Ask, and we build it free." onClick={() => useRequestTool.getState().show()} />
       <Row icon="Settings" title="Settings" sub="Language of numbers, variables and more" onClick={() => s.set({ settingsOpen: true })} />
       <Row icon="Globe" title="Devvy on the web" sub="thedevvy.com: desktop app, VS Code and more" onClick={() => window.open('https://thedevvy.com', '_blank', 'noopener')} />
       {!isMobileBuild() && <Row icon="Monitor" title="Use the full app" sub="The desktop layout with every tool" onClick={switchToFullApp} />}

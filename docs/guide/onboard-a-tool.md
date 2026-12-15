@@ -494,12 +494,12 @@ same id are never replaced by a catalog.
 
 ## Plans
 
-| | Free | Pro | Enterprise |
-|---|---|---|---|
-| Use onboarded tools you have | ✓ | ✓ | ✓ |
-| Add tools (folder, zip, Git, manifest), live test | | ✓ | ✓ |
-| `devvy-tool` CLI (`new`, `build`, `doctor`, `publish`), language helpers, templates, CI workflow | ✓ (open source) | ✓ | ✓ |
-| Subscribe to a company tool catalog, host one | | | ✓ |
+| | Free | Enterprise |
+|---|---|---|
+| Use onboarded tools you have | ✓ | ✓ |
+| Add tools (folder, zip, Git, manifest), live test | ✓ | ✓ |
+| `devvy-tool` CLI (`new`, `build`, `doctor`, `publish`), language helpers, templates, CI workflow | ✓ (open source) | ✓ |
+| Subscribe to a company tool catalog, host one | | ✓ |
 
 ## Limits and what is not there yet
 

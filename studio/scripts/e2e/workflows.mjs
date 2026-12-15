@@ -296,8 +296,8 @@ await t.step(`every built-in template (${TEMPLATE_NAMES.length}) opens on the ca
     if (await blocked.count()) {
       await blocked.click();
       const problems = (await editor().innerText()).split('Problems (').pop().split('\n').slice(1).filter((l) => l.trim());
-      // AI steps are a Pro feature: on the free plan the AI templates say so before running. Anything else is a problem.
-      const other = problems.filter((l) => /: /.test(l) && !/AI prompt steps need Devvy Studio Pro/.test(l));
+      // AI steps are an Enterprise feature: without a licence the AI templates say so before running. Anything else is a problem.
+      const other = problems.filter((l) => /: /.test(l) && !/steps are an Enterprise feature/.test(l));
       if (other.length || !/\bAI\b/.test(name)) bad.push(`${name}: ${problems.join(' | ')}`);
     }
   }

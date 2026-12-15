@@ -9,7 +9,7 @@ import { Container, cn } from './ui';
 const PROOF = [
   { icon: Lock, title: 'Your data stays with you', body: 'Nothing you work on is stored on our servers.', href: '/features/#privacy' },
   { icon: Workflow, title: 'Workflows that run locally', body: 'Chain APIs, code, AI and SSH. Schedule them.', href: '/features/#workflows' },
-  { icon: WifiOff, title: 'No account, works offline', body: 'Free for life. Open source, so you can check.', href: '/pricing/' },
+  { icon: WifiOff, title: 'No account, works offline', body: 'Always free, no sign-up. Open source, so you can check.', href: '/pricing/' },
   { icon: MonitorSmartphone, title: 'Web, desktop and VS Code', body: 'Windows, Linux, VS Code and Cursor.', href: '/download/' },
 ];
 
@@ -62,7 +62,8 @@ export function Hero() {
             <a href={SITE.appUrl} className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Open the app, no signup<ArrowRight size={17} /></a>
             <a href="/download/" className="btn-ghost w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Download</a>
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Free for life, no account. Open source under the AGPL. <a href="/teams/" className="text-accent hover:underline">Find your team</a></p>
+          <p className="mt-4 text-xs text-fg-subtle">Always free, no sign-up. Open source under the AGPL. <a href="/teams/" className="text-accent hover:underline">Find your team</a></p>
+          <p className="mt-2 text-sm text-fg-muted">Need a tool we don’t have? <a href="/request/" data-track="request-hero" className="font-medium text-accent hover:underline">Ask, and we build it free</a>.</p>
         </div>
 
         <div className="mx-auto mt-12 max-w-6xl">

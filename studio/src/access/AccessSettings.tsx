@@ -11,7 +11,7 @@ import { categoryList } from '~/platform/edition';
 import { useStore } from '~/state/store';
 import { Badge, Button, Icon, IconButton, Segmented, Select, TextInput } from '~/components/ui';
 import { cn, downloadText } from '~/lib/util';
-import { can, requireFeature, useLicence } from '~/platform/license';
+import { can, useLicence } from '~/platform/license';
 import { activeRole, describeRole, exportPolicy, parsePolicyFile, roleAllows, roleId, type Role, type RoleMode } from './policy';
 import { applyPolicy, applySignedPolicy, clearPin, lockNow, removeSignedPolicy, resetAccess, saveRoles, setActiveRole, setPin, unlock } from './runtime';
 import { MIN_PIN } from './lock';
@@ -30,11 +30,10 @@ export function AccessSettings() {
   const access = useStore((s) => s.access);
   const unlocked = useStore((s) => s.accessUnlocked);
   const status = useLicence((s) => s.status);
-  const feature = can(status, 'tool-access');
   const enterprise = can(status, 'custom-tools');
   const open = !access.lock || unlocked;
   const signed = access.signed;
-  const editable = feature && open && !signed;
+  const editable = open && !signed;
   const role = activeRole(access);
   const [editing, setEditing] = useState<string | null>(null);
   const [pin, setPinText] = useState('');
@@ -57,14 +56,6 @@ export function AccessSettings() {
 
   return (
     <div className="space-y-4">
-      {!feature && (
-        <div role="note" className="rounded-lg border border-accent/30 bg-accent/10 p-3 text-xs text-fg">
-          <div className="font-medium">Tool access by role is part of Pro and Enterprise</div>
-          <div className="mt-1 text-2xs text-fg-muted">Turn tools off for a role on this device, lock the policy with an admin PIN, and share it as a file. Enterprise can sign it with the company key so it is applied locked.</div>
-          <Button variant="primary" className="mt-2" onClick={() => requireFeature('tool-access')}><Icon name="Sparkles" size={12} />Get Pro</Button>
-        </div>
-      )}
-
       {signed && (
         <div role="status" className="rounded-lg border border-info/30 bg-info/10 p-3 text-xs text-fg">
           <div className="flex items-center gap-2 font-medium"><Icon name="BadgeCheck" size={14} className="text-info" />Company policy{signed.org ? ` from ${signed.org}` : ''}: {signed.name ?? signed.id}</div>
@@ -88,7 +79,7 @@ export function AccessSettings() {
             <Button variant="primary" type="submit">Unlock</Button>
           </form>
         )}
-        {feature && open && !(signed && access.lock) && (
+        {open && !(signed && access.lock) && (
           <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); void run(() => setPin(newPin), access.lock ? 'Admin PIN changed. Tool access is locked.' : 'Admin lock set. Tool access is locked.').then((ok) => { if (ok) setNewPin(''); }); }}>
             <TextInput type="password" aria-label="New admin PIN" placeholder={`${access.lock ? 'New' : 'Set an'} admin PIN or password (${MIN_PIN}+ characters)`} value={newPin} onChange={(e) => setNewPin(e.target.value)} autoComplete="new-password" />
             <Button type="submit" disabled={newPin.length < MIN_PIN}>{access.lock ? 'Change PIN' : 'Set PIN'}</Button>
@@ -101,7 +92,7 @@ export function AccessSettings() {
       <section aria-label="Active role" className="flex items-center justify-between gap-4">
         <div className="min-w-0"><div className="text-xs font-medium text-fg">Active role on this device</div><div className="truncate text-2xs text-fg-subtle">{describeRole(role)}.</div></div>
         <div className="w-48 shrink-0">
-          {feature && open && !signed
+          {open && !signed
             ? <Select value={role.id} onChange={(v) => void run(() => setActiveRole(v))} choices={access.roles.map((r) => ({ value: r.id, label: r.name }))} />
             : <div className="flex h-7 items-center justify-end gap-1.5 text-xs text-fg"><Icon name="UserRound" size={13} className="text-fg-subtle" />{role.name}</div>}
         </div>
@@ -132,7 +123,7 @@ export function AccessSettings() {
 
       <section aria-label="Share the policy" className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
         <Button onClick={() => downloadText(exportPolicy(access, { includeLock: withLock }), 'devvy-tool-policy.json', 'application/json')}><Icon name="Download" size={13} />Export policy</Button>
-        <Button disabled={!feature || (!open && !signed)} onClick={() => file.current?.click()} title={enterprise ? 'A policy file, or a company policy signed with your company pack key' : 'A policy file exported from Devvy'}><Icon name="Upload" size={13} />Import policy</Button>
+        <Button disabled={!open && !signed} onClick={() => file.current?.click()} title={enterprise ? 'A policy file, or a company policy signed with your company pack key' : 'A policy file exported from Devvy'}><Icon name="Upload" size={13} />Import policy</Button>
         {access.lock && <label className="flex items-center gap-1.5 text-2xs text-fg-muted"><input type="checkbox" checked={withLock} onChange={(e) => setWithLock(e.target.checked)} className="accent-[rgb(var(--accent))]" />Include the admin lock (its hash, not the PIN)</label>}
         {!signed && open && (access.roles.length > 1 || access.roles[0]?.mode !== 'all' || access.lock) && <Button variant="danger" className="ml-auto" onClick={() => { void askConfirm({ title: 'Go back to one role, Everyone, with every tool and no admin lock?', confirmLabel: 'Reset', danger: true }).then((ok) => { if (ok) void run(resetAccess, 'Tool access reset.'); }); }}>Reset</Button>}
         <input ref={file} type="file" hidden aria-label="Tool policy to import" accept=".json,.devvypolicy,application/json,text/plain" onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ''; }} />

@@ -32,9 +32,9 @@ export function editionRequestUrl(tool: string, detail: string): string {
 }
 
 const WHAT_HAPPENS: Record<string, string> = {
-  community: 'Free requests go to the public roadmap, where people vote on what comes next.',
-  pro: 'As a Pro user, your request goes to the front of the queue.',
-  enterprise: 'On Enterprise we can build it for your company and ship it privately to your people.',
+  community: 'Ask, and we build it free: every request goes into one queue and the public roadmap, where people vote on what comes next.',
+  pro: 'Ask, and we build it free: every request goes into one queue and the public roadmap, where people vote on what comes next.',
+  enterprise: 'On Enterprise we can also build it for your company and ship it privately to your people.',
 };
 
 /** "Request a tool": from the palette when a search finds nothing, and from the command list. */

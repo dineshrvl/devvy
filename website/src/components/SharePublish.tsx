@@ -17,7 +17,7 @@ const TIERS: { icon: typeof Link2; plan: string; title: string; items: string[];
     ],
   },
   {
-    icon: UploadCloud, plan: 'Pro', title: 'Publish to your own hosting', highlight: true,
+    icon: UploadCloud, plan: 'Free', title: 'Publish to your own hosting', highlight: true,
     items: [
       'One click to your own GitHub Pages or Gist, Netlify, Vercel, Cloudflare Pages, S3-compatible storage or your own server over SSH',
       'Docs from Markdown and OpenAPI, static mock APIs, dashboards and reports, forms that post to your own endpoint',
@@ -28,7 +28,7 @@ const TIERS: { icon: typeof Link2; plan: string; title: string; items: string[];
     ],
   },
   {
-    icon: Building2, plan: 'Team and Enterprise', title: 'Devvy Cloud, if you want it',
+    icon: Building2, plan: 'Enterprise', title: 'Devvy Cloud, if you want it',
     items: [
       'Opt-in and separate, with its own terms: nothing goes there unless you sign up',
       'Always-on mock APIs on your own address, forms that collect responses, scheduled workflows and webhooks',
@@ -52,7 +52,7 @@ export function SharePublishPanel() {
       </div>
       <ul className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
         {TIERS.map(({ icon: I, plan, title, items, highlight }) => (
-          <li key={plan} className={cn('card flex flex-col p-5', highlight && 'border-accent/60')}>
+          <li key={title} className={cn('card flex flex-col p-5', highlight && 'border-accent/60')}>
             <div className="flex items-center justify-between gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"><I size={17} /></span>
               <span className="chip">{plan} · coming soon</span>
@@ -84,7 +84,7 @@ export function MobileTeaser({ className }: { className?: string }) {
       <div className="flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <div className="text-base font-semibold text-fg">iPhone and Android apps</div>
-          <span className="chip">Pro · coming soon</span>
+          <span className="chip">Free · coming soon</span>
         </div>
         <p className="mt-1 text-[13px] leading-5 text-fg-muted">
           The same workbench on your phone. Most tools will run on the phone itself, offline; the heavy ones (video, OCR, Office) through Devvy on your own computer.

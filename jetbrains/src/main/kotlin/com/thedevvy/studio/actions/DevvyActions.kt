@@ -1,5 +1,6 @@
 package com.thedevvy.studio.actions
 
+import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -57,6 +58,16 @@ private fun chooseTool(project: Project, title: String, choices: List<ToolChoice
 }
 
 private fun allowed(slug: String): Boolean = DevvyCatalog.current().entry(slug)?.let { DevvyViews.allows(it.tool, it.category) } ?: false
+
+/** Where "Request a tool" goes: the website's request page (the same flow as the website and the apps). */
+const REQUEST_TOOL_URL = "https://thedevvy.com/request/"
+
+/** Tools > Request a Tool…: need a tool we don't have? Ask, and we build it free. A company edition has its own support instead. */
+class RequestToolAction : DumbAwareAction() {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+    override fun update(e: AnActionEvent) { e.presentation.isEnabledAndVisible = Brand.edition.isEmpty() }
+    override fun actionPerformed(e: AnActionEvent) { BrowserUtil.browse(REQUEST_TOOL_URL) }
+}
 
 /** Tools > Open Devvy Studio: the whole app in an editor tab. */
 class OpenStudioAction : DumbAwareAction() {

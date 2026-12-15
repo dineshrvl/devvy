@@ -2,7 +2,6 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState,
 import { toast } from 'sonner';
 import type { Mode, Tool } from '~/core/types';
 import { HelpPanel } from './Help';
-import { needsPro, useLicence } from '~/platform/license';
 import { Badge, Icon, IconButton, Select } from '~/components/ui';
 import { useStore } from '~/state/store';
 import { hostStudio, isSingleToolView, isToolView, onShareRequest, request, requestFullScreen, useHostFullScreen } from '~/platform/host';
@@ -95,8 +94,6 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
   useEffect(() => (active && !hidesDevvy() ? onShareRequest(() => setShare(true)) : undefined), [active]);
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => { if (active) setToolOnScreen(tool.id); }, [active, tool.id]);
-  const licence = useLicence((s) => s.status);
-  const pro = needsPro(licence?.policy, tool, mode);
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'F1') { e.preventDefault(); setHelp((v) => !v); } };
@@ -160,7 +157,6 @@ export function ToolFrame({ tool, favSlug, middle, actions, children, mode, onPi
         <IconButton label="About this tool" keys="F1" icon="Info" active={help} onClick={() => setHelp(true)} />
         {/* Share links point at the public website and app: a company edition has neither. */}
         {!hidesDevvy() && <IconButton label="Share this tool or a result" icon="Share2" active={share} onClick={() => setShare(true)} data-share-button />}
-        {pro && <Badge tone={licence?.pro ? 'accent' : 'warn'}>{licence?.pro ? 'Pro' : 'Pro · locked'}</Badge>}
         {tool.needsBackend && !narrow && <Badge tone="info">Backend</Badge>}
         <div className="flex min-w-0 flex-1 items-center gap-2">{middle}</div>
         <div className="flex shrink-0 items-center gap-1">

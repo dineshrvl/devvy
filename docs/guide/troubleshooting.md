@@ -160,9 +160,9 @@ paste the key exactly as it is in your email. Then read the message under the bo
 |---|---|
 | "The Devvy backend is not running, so the licence cannot be checked or activated." | Activate in the desktop app or VS Code, where the engine runs. Wait for **Backend connected**, then try again. |
 | "That key is not valid…" or "That key was not found. Check it for typos." | Copy the key again from your email. Look for a mix-up between 0 and O, or 1 and I. |
-| "The licence server could not be reached…" | Activation needs the internet once. Check your connection or proxy, then try again. After that, Pro works offline. |
+| "The licence server could not be reached…" | Activation needs the internet once. Check your connection or proxy, then try again. After that, it works offline. |
 | "This licence is already active on 3 of 3 devices (…)" | Open **Settings** on one of the computers listed and choose **Release this device**, then try again. Lost that computer? Email us. |
-| "This subscription ended on …" | Your monthly subscription has lapsed. Renew it to use Pro again. |
+| "This subscription ended on …" | Your monthly subscription has lapsed. Everything else stays free; renew it, or talk to us about Enterprise, to keep the AI features. |
 | "Too many attempts. Wait a few minutes and try again." | Exactly that. |
 
 Still stuck? Email [admin@thedevvy.com](mailto:admin@thedevvy.com) from the address you bought

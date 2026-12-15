@@ -1,4 +1,7 @@
-# How Devvy Studio Pro licensing works
+# How Devvy Studio licensing works
+
+Devvy is free; the only licence sold is Enterprise (see [plans.md](plans.md)). Older Pro licences
+still activate and keep the AI features (`legacy_pro` in the policy).
 
 This describes the mechanism: how a licence is issued, activated and checked, how
 to operate it, and what it does and does not protect against. For the legal
@@ -6,7 +9,8 @@ terms see `LICENSING.md`.
 
 ## The model
 
-- **One-time purchase.** A Pro licence is perpetual.
+- **Perpetual where bought once.** An Enterprise licence (or an older one-time Pro licence) is perpetual
+  for the versions it covered.
 - **First year of support and updates is included.** After that, an optional
   yearly support fee extends it.
 - **Perpetual for the versions you were covered for.** Every version released
@@ -21,20 +25,19 @@ terms see `LICENSING.md`.
 | Piece | Where | Role |
 |---|---|---|
 | Licence server | `backend/licensing/server.py`, mounted only when `DEVVY_LICENSE_SERVER=1` (your hosted API) | Holds the private signing key. Issues keys, activates devices, answers refresh calls. |
-| On-device client | `backend/licensing/client.py`, in every desktop backend | Stores the signed activation, verifies it offline, blocks Pro routes without it. |
+| On-device client | `backend/licensing/client.py`, in every desktop backend | Stores the signed activation, verifies it offline, blocks the AI and Enterprise routes without it. |
 | Tokens | `backend/licensing/tokens.py` | Ed25519-signed JSON. The app ships only public keys (`public_keys.json`). |
-| Policy | `backend/licensing/policy.json` | Which tools, categories and backend routes are Pro; default device limit; months of support included. |
-| App | `studio/src/platform/license.ts`, `studio/src/shell/Licence.tsx` | Shows locks, badges and the activation form. It reflects the backend's decision; it does not make it. |
+| Policy | `backend/licensing/policy.json` | Which features and backend routes are paid (Enterprise, plus what legacy Pro keeps); default device limit; months of support included. |
+| App | `studio/src/platform/license.ts`, `studio/src/shell/Licence.tsx` | Shows the Enterprise note, the licence badge and the activation form. Free features are always allowed by the app itself. It reflects the backend's decision; it does not make it. |
 
 ## Life of a licence
 
-1. **Purchase.** Razorpay Payment Pages and Subscriptions: Razorpay's
-   webhook (`/api/licensing/razorpay/webhook`) issues exactly one licence per
-   payment or subscription, and the thank-you page shows the key once
-   (`docs/payments.md`). Monthly subscription licences carry an `expires_at`
-   and lapse when the subscription stops being paid. The older
-   `/api/licensing/checkout/order` + `/checkout/verify` pair still works. You
-   can also issue one by hand (`/api/licensing/admin/issue`).
+1. **Issue.** Enterprise licences are issued by hand
+   (`/api/licensing/admin/issue`, plan `enterprise` by default). Pro is no longer sold: the
+   Pro checkout routes are gone and `/subscribe` redirects to the pricing page. Razorpay's webhook
+   (`/api/licensing/razorpay/webhook`) still renews existing Pro subscriptions, and still
+   records sponsorships (`docs/payments.md`). Monthly subscription licences carry an `expires_at`
+   and lapse when the subscription stops being paid.
 2. **Key.** The customer receives a key like
    `DVY-7K2QF-M9XWD-4HT8B-PV3NC-6RJZA`: 125 random bits, with a checksum
    character so typos are caught before the server is asked. The server stores
@@ -62,7 +65,7 @@ terms see `LICENSING.md`.
 | Copying the licence file to another computer | The signed token names the device it belongs to. |
 | Changing the system clock | Nothing is compared with the clock. The check compares the build's release date with the licence's support date. |
 | Editing the policy to make everything free | A policy that differs from the bundled one is accepted only if signed by the licence server. |
-| Calling a Pro backend route directly | The backend itself answers 402 without a valid licence. |
+| Calling an AI or Enterprise backend route directly | The backend itself answers 402 (`enterprise_required`) without a valid licence. |
 | Reusing one key on many machines | The server enforces the device limit. |
 
 ## What it does not stop
@@ -74,9 +77,9 @@ Be clear-eyed about these:
   *forging* a licence impossible; they do not make the program unmodifiable.
 - **The open-source edition.** The Community Edition is AGPL. Anyone may fork
   it and remove checks from the open code. Code is only protected if it is
-  absent from the open repository. Today the Pro tools are in the same source
-  tree, gated by policy. Before the public release, move whatever must be
-  truly paid-only into `ee/` folders that ship only in the Pro build.
+  absent from the open repository. Today the Enterprise features are in the same source
+  tree, gated by policy. Move whatever must be truly paid-only into `ee/`
+  folders that ship only in the Enterprise build.
 - **An always-offline customer after a refund.** Revocation is seen the next
   time the device is online.
 - **Shared keys within the device limit.** A key can be used on as many
@@ -105,7 +108,6 @@ DEVVY_LICENSE_KEY_ID=k1
 DEVVY_LICENSE_PRIVATE_KEY=<printed value>
 DEVVY_LICENSE_ADMIN_TOKEN=<long random string, 24+ characters>
 DEVVY_LICENSE_DB=/var/lib/devvy/licenses.db
-DEVVY_PRO_PRICE_PAISE=<price>
 RAZORPAY_KEY_ID=... RAZORPAY_KEY_SECRET=...
 ```
 
@@ -115,19 +117,25 @@ private half is a development key.
 If the private key is ever exposed: generate a new key id, sign new licences
 with it, and ship a build that no longer lists the old id.
 
-### Change what is Pro, or the device limit
+### Change what is paid, or the device limit
 
-Edit `backend/licensing/policy.json` and raise its `version`.
+Edit `backend/licensing/policy.json` and raise its `version` (8 today).
 
-- `pro.categories`, `pro.tools`, `pro.modes`: what shows a lock in the app.
-- `pro.all_backend_modes`: treat every backend-powered tool as Pro.
-- `pro.routes`: backend path prefixes that require a licence.
+- `features`: each feature's plan. Keep free features listed with plan `community` (older apps
+  treat an unlisted feature as paid). No feature has plan `pro`.
+- `legacy_pro.features`: what an older Pro licence keeps (the AI features).
+- `pro.routes`: backend path prefixes that need a legacy Pro or Enterprise licence (`/studio/ai`).
+- `enterprise.routes`: backend path prefixes that need Enterprise.
+- `pro.categories`, `pro.tools`, `pro.modes`: empty; tools are never locked.
 - `defaults.max_devices`, `defaults.support_months_included`: applied to new
   licences.
 
 New builds pick it up. To change it for builds already in customers' hands,
 point the licence server at the new file (`DEVVY_LICENSE_POLICY_FILE`): it
-signs the policy and devices accept it the next time they are online.
+signs the policy and devices accept it the next time they are online. The server signs a copy for
+older engines in which the legacy Pro features are marked `pro`, so those engines keep a legacy Pro
+licence's AI; a v8 engine keeps its bundled policy unless the signed one has a higher version.
+Engines with no licence never refresh, so an older engine keeps its old locks until it is updated.
 
 A licence's own device limit can be changed with
 `/api/licensing/admin/set-devices`.
@@ -136,7 +144,7 @@ A licence's own device limit can be changed with
 
 | Task | Call |
 |---|---|
-| Issue a licence | `POST /api/licensing/admin/issue` `{name, email, max_devices?, support_months?}` |
+| Issue a licence | `POST /api/licensing/admin/issue` `{name, email, plan? (enterprise), max_devices?, support_months?}` |
 | Find a licence | `GET /api/licensing/admin/licenses?q=<email or name>` |
 | Renew support for a year | `POST /api/licensing/admin/renew-support` `{license_id, months: 12}` |
 | Revoke (refund, abuse) | `POST /api/licensing/admin/revoke` `{license_id, reason}` |
@@ -162,7 +170,6 @@ cd backend && venv/bin/python -m pytest tests/test_licensing.py
 
 ## Not built yet
 
-- The purchase page and the email that delivers the key.
 - Payment for yearly support renewal (the renewal itself works through the
   admin call).
 - An admin screen; the admin calls are HTTP only.

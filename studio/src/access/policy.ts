@@ -1,5 +1,5 @@
 /**
- * Tool access by role (Pro and Enterprise feature `tool-access`): which tools a role may use on
+ * Tool access by role (feature `tool-access`, free for everyone): which tools a role may use on
  * this device. Pure data and rules, no React or storage; the state lives in the app store
  * (state/store.ts `access`), the admin lock in access/lock.ts, signed company policies in
  * access/signed.ts and enforcement in access/runtime.ts. See docs/guide/tool-access.md.

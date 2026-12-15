@@ -20,10 +20,10 @@ import { groupIntoStudios, placeOf, studiosByCategory, type StudioView } from '~
 import { currentSection, sectionTarget } from './StudioBar';
 import { Empty, Icon, Select, TextInput } from '~/components/ui';
 import { cn } from '~/lib/util';
-import { needsPro, useLicence } from '~/platform/license';
 import { focusLabel, inFocus } from '~/core/functions';
 import { MyTeamMenu, myTeamTitle, setMyTeam } from './MyTeam';
-import { categoryInfo, categoryLabel, categoryList } from '~/platform/edition';
+import { categoryInfo, categoryLabel, categoryList, shows } from '~/platform/edition';
+import { useRequestTool } from './RequestTool';
 import { functionsOf, hasFunctions, resolveFunctions, viaFor, type FunctionView } from '~/platform/editionFunctions';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 
@@ -43,7 +43,6 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint, via, onOp
   const active = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeTabId); return !!t && (t.entry === slug || (t.toolId === slug)); });
   const fav = useStore((s) => s.favorites.includes(slug));
   const toggleFavorite = useStore((s) => s.toggleFavorite);
-  const isPro = useLicence((x) => needsPro(x.status?.policy, tool) && !x.status?.pro);
   const bulk = entryCanBulk(slug, tool);
   return (
     <div className={cn('group flex h-7 items-center rounded-md pr-1 text-xs transition-colors', indent ? 'pl-7' : 'pl-2',
@@ -56,7 +55,6 @@ export function EntryRow({ slug, name, tool, sub, count, indent, hint, via, onOp
         {sub && <span className="truncate text-2xs text-fg-subtle">{sub}</span>}
       </button>
       {hint && <span data-hint className={cn('ml-1 max-w-[42%] shrink-0 truncate text-[10px] text-fg-subtle', !fav && 'group-hover:hidden')}>{hint}</span>}
-      {isPro && <Icon name="Lock" size={11} className="mr-1 shrink-0 text-warn" aria-label="Pro" />}
       {bulk && <BulkBadge className={cn('mr-1', !fav && 'group-hover:hidden')} />}
       {count && count > 1 ? <span className="mr-1 font-mono text-[10px] text-fg-subtle group-hover:hidden">{count}</span> : null}
       <button type="button" aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} onClick={() => toggleFavorite(slug)}
@@ -362,7 +360,9 @@ export function ToolsPane() {
           onOpen={() => { setQ(''); revealInPane(e.slug, byFunction ? viaFor(e.tool.id, s.editionFunction) : undefined); }}
           hint={byFunction ? functionHint(e.tool.id, s.editionFunction) ?? categoryInfo(e.tool.category)?.name : hintOf(e.tool, s.groupBy, s.myTeam, s.myIndustry)}
           via={byFunction ? viaFor(e.tool.id, s.editionFunction) : undefined} />)
-          : <Empty icon="SearchX" title="No tools match" hint="Try a shorter or different word." />)
+          : <Empty icon="SearchX" title="No tool for that yet" hint="Try a shorter or different word, or ask for it.">
+              {shows('requestTool') && <button type="button" onClick={() => useRequestTool.getState().show(q.trim())} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"><Icon name="Lightbulb" size={13} />Request “{q.trim()}”: we build it free</button>}
+            </Empty>)
           : <>
             <PinnedSection />
             {byFunction ? (fn ? <FunctionBody f={fn} /> : <FunctionTree fns={fns} />)

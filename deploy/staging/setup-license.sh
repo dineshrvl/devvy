@@ -51,13 +51,15 @@ else
   fi
 fi
 
-# The payment buttons on the website (public ids).
+# Razorpay page ids (public). Pro is no longer sold, but keep the Founder page and the Pro plan id set
+# until both are deactivated in Razorpay, so a stray payment or a renewal of an existing subscription
+# still issues or extends a licence (docs/payments.md).
 have RZP_FOUNDER_PAGE_ID || put RZP_FOUNDER_PAGE_ID pl_U90ut6fXpF80Ra
 have RZP_COFFEE_PAGE_ID || put RZP_COFFEE_PAGE_ID pl_U90bGan0lYkxY0
 
-# Pro monthly: the Subscription plan (Razorpay → Subscriptions → Plans → Create plan, every 1 month, $5).
+# Legacy Pro monthly: the existing Subscription plan, so renewals of existing subscriptions are honoured.
 echo
-echo "Pro monthly subscription (Razorpay → Subscriptions → Plans). The plan id looks like plan_..."
+echo "Existing Pro monthly plan id, for renewals (Razorpay → Subscriptions → Plans; plan_...). Leave empty if there is none."
 ask RZP_PRO_PLAN_ID "Plan id (plan_...)"
 
 # Email: subscribers get their licence key by email (Razorpay's subscription page does not return to

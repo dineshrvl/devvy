@@ -2,13 +2,13 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Icon } from '~/components/ui';
 import { useBrand } from '~/platform/brand';
-import { planOf, useLicence, useUpgrade } from '~/platform/license';
+import { planOf, useLicence, useEnterpriseNote } from '~/platform/license';
 
 /** Settings > Branding: import the company's signed branding file (Enterprise). */
 export function BrandSection() {
   const { brand, pending, importToken, clear } = useBrand();
   const enterprise = planOf(useLicence((s) => s.status)) === 'enterprise';
-  const openUpgrade = useUpgrade((s) => s.open);
+  const openNote = useEnterpriseNote((s) => s.open);
   const file = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
 
@@ -36,7 +36,7 @@ export function BrandSection() {
         {brand && <Badge tone="accent">Active</Badge>}
         {!brand?.builtIn && (enterprise
           ? <Button onClick={() => file.current?.click()}><Icon name="Upload" size={13} />{brand ? 'Replace' : 'Import branding file'}</Button>
-          : <Button onClick={() => openUpgrade({ feature: 'white-label' })}><Icon name="Building2" size={13} />Enterprise</Button>)}
+          : <Button onClick={() => openNote({ feature: 'white-label' })}><Icon name="Building2" size={13} />Enterprise</Button>)}
         {(brand && !brand.builtIn) || pending ? <Button variant="danger" onClick={clear}>Remove</Button> : null}
         <input ref={file} type="file" accept=".brand,.txt,.token,text/plain" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
       </div>

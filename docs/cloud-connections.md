@@ -168,8 +168,7 @@ link it; apply for production status on the Settings tab before release.
    conflict on each provider; a Google Sheet round trip with formulas, dates, currency formats and
    merged cells; a large upload (over 5 MB to Google, 4 MB to OneDrive, 32 MB to Dropbox); token
    refresh after an hour; the Windows and Linux keychains.
-6. Decide whether cloud connections are free or Pro. They are free now; to make them Pro add
-   `/connect` to `routes` in `backend/licensing/policy.json`.
+6. Cloud connections are free, like everything outside Enterprise.
 7. Regenerate the tool reference (`npm run docs` in `studio/`) so the two new screens appear in
    `docs/tools/office.md`.
 

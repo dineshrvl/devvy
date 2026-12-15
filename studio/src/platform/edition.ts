@@ -93,7 +93,7 @@ export const PUBLIC_NAME = 'Devvy Studio';
 export const productName = (): string => current?.config.name ?? PUBLIC_NAME;
 /** A short name for small places ("the <short> backend"). */
 export const shortName = (): string => current?.config.shortName ?? current?.config.name ?? 'Devvy';
-/** Public marketing (plans, Get Pro, the website) is hidden in an edition. */
+/** Public marketing (Enterprise, the website) is hidden in an edition. */
 export const hidesDevvy = (): boolean => !!current;
 
 /**

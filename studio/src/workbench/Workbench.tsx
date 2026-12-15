@@ -15,8 +15,6 @@ import { FileDrop } from './FileDrop';
 import { Fields } from './Fields';
 import { OutputView, outputActions } from './OutputView';
 import { LIVE_LIMIT } from './Help';
-import { unlocked, useLicence } from '~/platform/license';
-import { ProLock } from '~/shell/Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from '~/shell/HostedGate';
 import { ReportButton } from '~/components/ReportButton';
@@ -130,9 +128,8 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
   const loadSample = () => store.patchValues(tab.id, mode.id, { input: Object.fromEntries(codeInputs.filter((i) => i.sample).map((i) => [i.id, i.sample!])) });
   const clear = () => { store.resetValues(tab.id, mode.id); tabFiles.clear(fileKey); setResult(null); };
 
-  const licence = useLicence((s) => s.status);
   const gated = useNeedsAccount(tool, mode);
-  const locked = !unlocked(licence, tool, mode) || gated;
+  const locked = gated;
   lockedRef.current = locked;
   const acts = outputActions(result?.output);
   const backendDown = mode.runsOn === 'backend' && store.backendUp === false;
@@ -243,7 +240,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
         {!!result?.missing.length && <span className="truncate text-2xs text-warn" title={pendingSecretNote(result.missing, useStore.getState().envs) ?? 'Add these in Variables'}>{pendingSecretNote(result.missing, useStore.getState().envs) ? 'Secret not loaded' : 'Unknown variable'}: {result.missing.map((m) => `{{${m}}}`).join(', ')}</span>}
       </PaneHead>
       <div className="relative min-h-0 flex-1">
-        {gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} /> : result?.error ? (
+        {gated ? <HostedGate tool={tool} mode={mode} /> : result?.error ? (
           <div className="p-3">
             <div className="flex gap-2.5 rounded-lg border border-danger/30 bg-danger/[0.07] p-3">
               <Icon name="CircleAlert" size={15} className="mt-0.5 shrink-0 text-danger" />
@@ -287,10 +284,10 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       {mode.description && <div className="shrink-0 border-b border-line bg-panel px-3 py-1.5 text-xs text-fg-muted">{mode.description}</div>}
       <div className="min-h-0 flex-1">
         {ModeView ? (
-          gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} />
+          gated ? <HostedGate tool={tool} mode={mode} />
             : <Suspense fallback={<Empty icon="Loader" title="Opening…" />}><ModeView tabId={mode === tool.modes?.[0] ? stateKey(tab) : `${stateKey(tab)}:${mode.id}`} entry={tab.entry} fullscreen={fullscreen} /></Suspense>
         ) : bulk ? (
-          gated ? <HostedGate tool={tool} mode={mode} /> : locked ? <ProLock tool={tool} what={modes.length > 1 ? mode.name : undefined} />
+          gated ? <HostedGate tool={tool} mode={mode} />
             : <Suspense fallback={<Empty icon="Layers" title="Opening Bulk…" />}><BulkView tool={tool} mode={mode} tab={tab} locked={locked} /></Suspense>
         ) : mobile ? mobileBody() : (
         <PanelGroup direction="horizontal" autoSaveId={hasInputs ? (hasOptions ? 'wb-3' : 'wb-2') : 'wb-form'}>

@@ -127,7 +127,7 @@ def test_founder_payment_issues_a_licence_claimable_once(env):
     assert lic["support_until"] >= (date.today() + timedelta(days=360)).isoformat()
     # emailed, with the key, in plain text
     to, subject, body = env["sent"][0]
-    assert to == "asha@example.com" and "Founder" in subject and "DVY-" in body and "Licence" in body
+    assert to == "asha@example.com" and "Founder" in subject and "DVY-" in body and "Enterprise licence" in body
 
     sig = order_sig("order_F1", "pay_F1")
     first = claim(env, razorpay_payment_id="pay_F1", razorpay_order_id="order_F1", razorpay_signature=sig)
@@ -366,15 +366,19 @@ class _FakeDate(date):
         return cls._today
 
 
-def test_subscribe_link_makes_a_subscription_and_redirects(env, monkeypatch):
+def test_old_subscribe_link_starts_no_subscription_and_goes_to_pricing(env, monkeypatch):
     from services import razorpay_service
-    assert env["sc"].get("/api/licensing/subscribe", follow_redirects=False).status_code == 503  # no API keys yet
     monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_x")
     made = []
     monkeypatch.setattr(razorpay_service, "api_post", lambda path, data, timeout=15: made.append((path, data)) or {"id": "sub_NEW", "short_url": "https://rzp.io/i/abc"})
     r = env["sc"].get("/api/licensing/subscribe", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "https://rzp.io/i/abc"
-    assert made[0][0] == "/subscriptions" and made[0][1]["plan_id"] == "plan_PRO1"
+    assert r.status_code == 303 and r.headers["location"] == "https://thedevvy.com/pricing/"
+    assert made == []
+
+
+def test_pro_checkout_is_gone(env):
+    assert env["sc"].post("/api/licensing/checkout/order", json={"name": "A", "email": "a@example.com"}).status_code in (404, 405)
+    assert env["sc"].post("/api/licensing/checkout/verify", json={}).status_code in (404, 405)
 
 
 def test_other_products_on_the_same_razorpay_account_are_ignored(env):

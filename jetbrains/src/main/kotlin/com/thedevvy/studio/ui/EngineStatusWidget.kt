@@ -41,7 +41,7 @@ class EngineStatusWidget(private val project: Project) : StatusBarWidget, Status
 
     override fun getPopup(): ListPopup {
         val am = ActionManager.getInstance()
-        val group = DefaultActionGroup(listOfNotNull(am.getAction("Devvy.EngineStart"), am.getAction("Devvy.EngineStop"), am.getAction("Devvy.InstallEngine"), am.getAction("Devvy.OpenStudio")))
+        val group = DefaultActionGroup(listOfNotNull(am.getAction("Devvy.EngineStart"), am.getAction("Devvy.EngineStop"), am.getAction("Devvy.InstallEngine"), am.getAction("Devvy.OpenStudio"), am.getAction("Devvy.RequestTool")))
         return JBPopupFactory.getInstance().createActionGroupPopup("${Brand.shortName} Engine", group, SimpleDataContext.getProjectContext(project),
             JBPopupFactory.ActionSelectionAid.SPEEDSEARCH, true)
     }

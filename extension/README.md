@@ -61,18 +61,19 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | PDF Studio: view, annotate, fill forms, reorder pages, sign | Free |
 | Word and PowerPoint viewers (read only) | Free |
 | The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
-| Request a tool: goes to the public roadmap, where people vote | Free |
+| Request a tool: need a tool we don't have? Ask, and we build it free | Free |
 | Database Studio: connections to PostgreSQL, MySQL and MariaDB, ClickHouse, SQLite, DuckDB (also to query CSV, Parquet and Excel files), MongoDB and Redis; schema browser, query tabs with autocomplete, results export, read-only connections, passwords in the system keychain | Free |
 | Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Free |
 | One-click setup of the engine that runs the heavy tools, started and stopped with VS Code | Free |
-| New tools: early access in Pro, then free for everyone a few weeks later | Free and Pro |
-| Batch and automation (whole folders, watch folders, schedules), AI tool authoring with your own key, sync across your devices, split view, pinned tabs | Pro, coming soon |
-| Early builds and prioritised tool requests | Pro |
-| Tool builder: your own tools as scripts, fronts for your own HTTP services or web apps of your own (tools you already have keep working on Free) | Pro |
-| Tool access by role: turn tools off for a role, with an admin lock; signed company policies on Enterprise | Pro and Enterprise |
-| Company workspace and your organisation's own tools | Enterprise, early access |
+| New tools, for everyone as soon as they are released | Free |
+| Batch and automation (whole folders, watch folders, schedules), sync across your devices, split view, pinned tabs | Free |
+| Tool builder: your own tools as scripts, fronts for your own HTTP services or web apps of your own | Free |
+| Tool access by role: turn tools off for a role, with an admin lock | Free |
+| MCP server: let Claude and other AI assistants run your tools | Free |
+| AI tool authoring and AI steps in workflows | Enterprise |
+| Custom tools built for your company, private tool distribution, workspaces, SSO, audit, white-label, priority support | Enterprise |
 
-Free is unlimited and free for life: every tool, the heavy ones too. Pro is for people who automate and work across devices, and want to back the project: $5 a month, or $99 once (Founder licence, early-bird price). See [pricing](https://thedevvy.com/#pricing).
+**Always free**: every tool, the heavy ones too, automation and the MCP server, with no sign-up. Enterprise is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy is free because of sponsors: [sponsor Devvy](https://thedevvy.com/pricing/#sponsor).
 
 ## Run a tool on your selection
 
@@ -137,9 +138,9 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Undo Connecting AI Assistants** | Removes the entries the last connect wrote. |
 | **Devvy: Choose Which AI Tools May Reach the Network or Run Code…** | Turns on sending web requests and running saved workflows for AI assistants (off by default). |
 | **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |
-| **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com to send. |
+| **Devvy: Request a Tool…** | Need a tool we don't have? Ask, and we build it free. Also in the Tools view's title bar. |
 | **Devvy: Share…** | Shares a tool's page, Devvy, or (in a tool tab) a result to WhatsApp, email, Slack, Teams and more. You edit the message first; nothing is sent until you pick where. |
-| **Devvy: Get Devvy Pro** | Opens Devvy pricing in your browser. |
+| **Devvy: Enterprise: Talk to Us** | Opens the Enterprise contact page in your browser. |
 | **Devvy: Diagnostics** | Runs a self-test and shows the results, for bug reports. |
 | **Devvy: Get Started** | Opens the getting-started walkthrough. |
 | **Devvy: What's New** | Shows what changed in each update. |
@@ -169,15 +170,15 @@ The Devvy web app (app.thedevvy.com) can use the engine too, once you allow it: 
 Tools run on your computer and work offline. Your files and data never leave it. The only optional network use is anonymous daily usage counts, off unless you turn them on. The extension also checks for updates: new tool packs, and the engine's release list once the engine is set up (thedevvy.com/releases/engine.json, which points at our GitHub releases). The extension has no account and no ads.
 
 - **Anonymous usage counts** (`devvy.usageCounts`, off by default): once a day, which built-in tools you used and how many times, with the date, the app, its version and your OS family. Never file names, contents, paths, inputs, outputs or any ID. Devvy asks once, after you have used tools on 3 different days, and never asks or sends while VS Code telemetry is off. Run **Devvy: Show What Usage Counts Send** to see the exact message.
-- **Request a Tool…** and **Get New-Tool Updates by Email…** send what you type to thedevvy.com when you confirm, never before. **Get Devvy Pro** opens thedevvy.com in your browser.
+- **Request a Tool…** and **Get New-Tool Updates by Email…** send what you type to thedevvy.com when you confirm, never before. **Enterprise: Talk to Us** opens thedevvy.com in your browser.
 - **Share** sends nothing itself: it opens the share page you pick (or copies the message) with plain links and no tracking. A result shared as a link carries its data in the link's `#` part, which our server never sees.
-- A Pro licence is checked with thedevvy.com when you activate it and about once a day.
+- An Enterprise licence, if you have one, is checked with thedevvy.com when you activate it and about once a day.
 
 Full list: [Privacy](https://thedevvy.com/privacy.html).
 
 ## Tools are never finished
 
-Missing a tool? Run **Devvy: Request a Tool…**: it goes straight to the Devvy team, and you can leave an email to hear when it is ready. Free requests go to the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote; Pro requests are prioritised. New tools come to Pro first as early access, then to everyone, Free included, a few weeks later.
+Missing a tool? Run **Devvy: Request a Tool…**: it goes straight to the Devvy team, and you can leave an email to hear when it is ready. Ask, and we build it free: every request goes into one queue and the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote. New tools reach everyone as soon as they are released.
 
 ## Get help, report a bug
 

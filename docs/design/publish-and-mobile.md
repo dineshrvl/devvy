@@ -1,5 +1,9 @@
 # Design: sharing, publishing, Devvy Cloud and mobile apps
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](../plans.md) is the source of truth.
+
 Status: **approved direction, not built** (December 2026). This document is the architecture; the
 features are built in later changes. The one exception is level 0 (link-only shares), which has
 shipped (`app.thedevvy.com/open#d=...`, section 2).

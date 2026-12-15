@@ -102,7 +102,7 @@ the website asks.
 - **The token only works for the site it was made for.** A request with the token must come from
   the same website (the browser's `Origin`); copied to another site, it is refused.
 - **Same tools, same rules.** A connected website reaches the same tools as the desktop app, with
-  the same Pro licence checks. It cannot manage connections (approve, list or remove them) and
+  the same licence checks. It cannot manage connections (approve, list or remove them) and
   never sees the engine's own key or `engine.json`.
 - **Public servers never have it.** Devvy's public server (`api.thedevvy.com`) and remote workflow
   runners do not offer pairing at all.

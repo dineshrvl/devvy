@@ -9,8 +9,8 @@ images, PDFs, spreadsheets, audio and video, an API client, and workflows that c
 together. Most tools run entirely on your own computer and upload nothing; every tool says where
 its input goes (see [Privacy: what runs where](first-steps.md#privacy-what-runs-where)).
 
-Every tool is free, with no limits and no account. [Pro](pro-and-licences.md) is an optional
-extra for power users.
+Every tool is free, with no limits and no account. Everything else is free too, including
+automation and the MCP server; [Enterprise](free-and-enterprise.md) is for companies.
 
 ## Quick start (2 minutes)
 
@@ -48,7 +48,7 @@ lay the JSON out neatly.
 | [Tool access](tool-access.md) | Turning tools off by role on a device, the admin lock, and signed company policies. |
 | [Company editions](company-edition.md) | Enterprise: your own build of the app (name, logo, colours, menus, tools) from one folder, editions/<id>/; building web, desktop and VS Code; keeping a fork in sync. |
 | [Company server](company-server.md) | Your own Devvy server with sign-in (OIDC or a sign-in proxy): tools run there for signed-in people by role, each person's data and secrets sync to their devices, audit log; set-up for Google Workspace and Entra, backups, security model. |
-| [Pro and licences](pro-and-licences.md) | What Free includes, what Pro adds, activating a key, moving it to another computer, refunds, and Enterprise. |
+| [Free and Enterprise](free-and-enterprise.md) | What Free includes (everything), Request a tool, Enterprise, activating a key, and what happened to Pro. |
 
 ## Reference
 

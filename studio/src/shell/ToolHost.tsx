@@ -9,8 +9,6 @@ import { StudioBar } from './StudioBar';
 import { Button, Empty } from '~/components/ui';
 import { ToolFrame } from '~/workbench/ToolFrame';
 import Workbench from '~/workbench/Workbench';
-import { unlocked, useLicence } from '~/platform/license';
-import { ProLock } from './Licence';
 import { useNeedsAccount } from '~/platform/hosted';
 import { HostedGate } from './HostedGate';
 import { useBlocked } from '~/access/runtime';
@@ -46,13 +44,11 @@ class Boundary extends Component<{ children: ReactNode; onClose: () => void; too
 function ViewTool({ tool, tab, active }: { tool: Tool; tab: Tab; active: boolean }) {
   const View = useMemo(() => lazy(tool.view!), [tool]);
   const fullscreen = useStore((s) => s.fullscreen);
-  const licence = useLicence((s) => s.status);
   const gated = useNeedsAccount(tool);
-  const open = !gated && unlocked(licence, tool);
+  const open = !gated;
   // A screen opened and usable counts as a use (opt-in usage counts, platform/usage.ts; off by default).
   useEffect(() => { if (open) noteToolUse(tool.id); }, [open, tool.id]);
   if (gated) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><HostedGate tool={tool} /></ToolFrame>;
-  if (!unlocked(licence, tool)) return <ToolFrame tool={tool} favSlug={tool.id} active={active}><ProLock tool={tool} /></ToolFrame>;
   return (
     <ToolFrame tool={tool} favSlug={tool.id} active={active}>
       <Suspense fallback={<div className="p-6 text-xs text-fg-subtle">Loading…</div>}>

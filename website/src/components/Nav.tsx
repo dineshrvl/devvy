@@ -16,6 +16,7 @@ export const NAV_LINKS: { href: string; label: string; menu?: boolean }[] = [
   { href: '/download/', label: 'Download' },
   { href: '/enterprise/', label: 'Enterprise' },
   { href: '/faq/', label: 'FAQ' },
+  { href: '/request/', label: 'Request a tool', menu: true },
   { href: '/contact/', label: 'Contact', menu: true },
 ];
 
@@ -90,6 +91,7 @@ export function Nav({ current }: { current?: string }) {
         </nav>
         <SearchBox />
         <div className="ml-auto flex items-center gap-1 lg:ml-0">
+          <a href="/request/" data-track="request-nav" title="Need a tool we don’t have? Ask, and we build it free" className="hidden h-7 items-center whitespace-nowrap rounded px-2.5 text-xs font-medium text-accent hover:bg-raised lg:inline-flex">Request a tool</a>
           <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
           <a href={SITE.appUrl} className="btn-primary ml-2 hidden h-7 whitespace-nowrap px-3 py-0 text-xs sm:inline-flex">Open the app</a>

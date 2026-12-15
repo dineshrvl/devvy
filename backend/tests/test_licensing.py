@@ -46,7 +46,11 @@ def env(tmp_path, monkeypatch):
         return {"ok": True}
 
     @app.post("/api/studio/batch/run")
-    async def pro_route():
+    async def batch_route():
+        return {"ok": True}
+
+    @app.post("/api/studio/ai/draft")
+    async def ai_route():
         return {"ok": True}
 
     @app.get("/api/workspaces/list")
@@ -67,11 +71,13 @@ def issue(env, **kw):
     return r.json()
 
 
-def test_community_by_default_and_pro_routes_are_blocked(env):
+def test_free_by_default_and_only_ai_routes_need_a_licence(env):
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "community" and s["pro"] is False
-    r = env["cc"].post("/api/studio/batch/run")
-    assert r.status_code == 402 and r.json()["code"] == "pro_required"
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200       # automation is free
+    r = env["cc"].post("/api/studio/ai/draft")
+    assert r.status_code == 402 and r.json()["code"] == "enterprise_required" and "Enterprise" in r.json()["detail"]
+    assert "Pro" not in r.json()["detail"]
     assert env["cc"].get("/api/favorites/list").status_code == 200
 
 
@@ -86,10 +92,10 @@ def test_heavy_tools_are_free_without_a_licence(env):
         assert pol.route_plan(path) == "community", path
     view = pol.public_view()
     assert view["all_backend_modes"] is False and view["modes"] == [] and view["tools"] == [] and view["categories"] == []
-    assert view["features"]["new-tools"]["plan"] == "pro"  # early access; free later
+    assert view["features"]["new-tools"]["plan"] == "community"  # no early-access window
     for gone in ("backend-tools", "office-link"):
         assert gone not in view["features"]
-    assert sorted(pol.bundled()["pro"]["routes"]) == ["/studio/ai", "/studio/batch"]
+    assert sorted(pol.bundled()["pro"]["routes"]) == ["/studio/ai"]
 
 
 def test_activate_unlocks_pro_and_then_needs_no_network(env, monkeypatch):
@@ -104,7 +110,7 @@ def test_activate_unlocks_pro_and_then_needs_no_network(env, monkeypatch):
         raise httpx.ConnectError("offline")
     monkeypatch.setattr(env["client"], "_post", offline)
     assert env["client"].evaluate()["pro"] is True          # verified locally, forever
-    assert env["cc"].post("/api/studio/batch/run").status_code == 200
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 200
     assert env["cc"].get("/api/license/status").json()["pro"] is True
 
 
@@ -211,7 +217,7 @@ def test_signed_policy_can_change_what_is_paid_but_an_edited_one_cannot(env, tmp
     token = env["tokens"].sign({"v": 1, "typ": "policy", "policy": newer}, env["private"], "t1")
     assert env["policy"].accept_signed(token) is True
     assert env["policy"].current()["pro"]["tools"] == ["only-this"]
-    assert env["cc"].post("/api/studio/batch/run").status_code == 200        # no longer a Pro route
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 200        # no longer a licensed route
     # hand-edited cache file: ignored, bundled policy applies again
     f = os.path.join(os.environ["DEVVY_DATA_DIR"], "policy.token")
     open(f, "w").write(token[:-6] + "AAAAAA")
@@ -226,46 +232,111 @@ def test_one_licence_per_paid_order(env):
         env["server"].issue_license("A", "a@example.com", order_id="order_1")
 
 
-def test_plans_free_pro_enterprise(env):
+FREE = ("batch", "tool-builder", "split-view", "pinned-tabs", "device-sync", "tool-access", "mcp", "new-tools", "tool-requests", "early-builds")
+AI = ("ai-authoring", "workflow-ai")
+COMPANY = ("workspaces", "org-tools", "custom-tools", "white-label", "governance", "sso", "audit", "priority-support")
+
+
+def test_plans_free_and_enterprise(env):
     pol = env["policy"]
-    # Free: every tool, the heavy ones too; only automation, AI authoring and company features are paid
+    bundled = pol.bundled()
+    assert bundled["version"] >= 8
+    # No feature is sold as Pro any more
+    assert all(f["plan"] in ("community", "enterprise") for f in bundled["features"].values())
+    view = pol.public_view()
+    for f in FREE:
+        assert view["features"][f]["plan"] == "community", f
+    for f in AI + COMPANY:
+        assert view["features"][f]["plan"] == "enterprise", f
+    assert sorted(view["legacy_pro"]) == sorted(AI)
+    # Routes: everything free but the AI routes and company routes; the MCP route is free
     assert pol.route_plan("/favorites/list") == "community"
     assert pol.route_plan("/grpc/call") == "community" and pol.route_plan("/docker/containers") == "community"
-    assert pol.route_plan("/studio/media/trim") == "community"
-    assert pol.route_plan("/studio/batch/run") == "pro" and pol.route_plan("/studio/ai/draft") == "pro"
+    assert pol.route_plan("/studio/media/trim") == "community" and pol.route_plan("/studio/batch/run") == "community"
+    assert pol.route_plan("/mcp") == "community" and pol.route_plan("/mcp/tools") == "community"
+    assert pol.route_plan("/studio/ai/draft") == "pro"          # legacy Pro or Enterprise
     assert pol.route_plan("/workspaces/list") == "enterprise"
-    assert pol.bundled()["pro"]["tools"] == [] and pol.bundled()["pro"]["categories"] == []
-    view = pol.public_view()
-    assert view["features"]["batch"]["plan"] == "pro" and view["features"]["mcp"]["plan"] == "enterprise"
-    assert "mcp" not in pol.features_for("pro") and "batch" in pol.features_for("enterprise")
-    assert pol.features_for("community") == []
-    # The tool builder and tool access by role are Pro (and so Enterprise); custom tools keep running on Free in the app.
-    for f in ("tool-builder", "tool-access"):
-        assert view["features"][f]["plan"] == "pro"
-        assert f in pol.features_for("pro") and f in pol.features_for("enterprise")
+    assert bundled["pro"]["tools"] == [] and bundled["pro"]["categories"] == []
+    # Features by plan
+    assert set(pol.features_for("community")) == set(FREE)
+    assert set(pol.features_for("pro")) == set(FREE) | set(AI)
+    assert set(pol.features_for("enterprise")) == set(FREE) | set(AI) | set(COMPANY)
 
+
+def test_no_free_feature_is_locked_with_an_empty_licence(env):
     s = env["cc"].get("/api/license/status").json()
-    assert s["plan"] == "community" and s["features"] == [] and s["enterprise"] is False
-    assert env["cc"].get("/api/workspaces/list").json()["code"] == "enterprise_required"
+    assert s["plan"] == "community" and s["activated"] is False and s["enterprise"] is False
+    for f in FREE:
+        assert f in s["features"], f
+    for f in AI + COMPANY:
+        assert f not in s["features"], f
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200
     assert env["cc"].post("/api/studio/media/trim").status_code == 200
+    assert env["cc"].get("/api/workspaces/list").json()["code"] == "enterprise_required"
 
-    # Pro unlocks automation but not company features
-    pro = issue(env)
+
+def test_ai_routes_refuse_without_enterprise_and_allow_legacy_pro_and_enterprise(env):
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 402
+
+    # A Pro licence bought before Pro was retired keeps the AI features, not the company ones
+    pro = issue(env, plan="pro")
     env["cc"].post("/api/license/activate", json={"key": pro["key"]})
     s = env["cc"].get("/api/license/status").json()
-    assert s["plan"] == "pro" and s["pro"] is True and s["enterprise"] is False and "batch" in s["features"]
-    assert env["cc"].post("/api/studio/batch/run").status_code == 200
+    assert s["plan"] == "pro" and s["pro"] is True and s["enterprise"] is False
+    assert set(AI) <= set(s["features"]) and set(FREE) <= set(s["features"])
+    assert not set(COMPANY) & set(s["features"])
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 200
     r = env["cc"].get("/api/workspaces/list")
     assert r.status_code == 402 and r.json()["plan"] == "enterprise"
     env["cc"].post("/api/license/deactivate")
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 402
 
-    # Enterprise includes everything in Pro
+    # Enterprise has everything
     ent = issue(env, plan="enterprise")
     env["cc"].post("/api/license/activate", json={"key": ent["key"]})
     s = env["cc"].get("/api/license/status").json()
-    assert s["plan"] == "enterprise" and s["pro"] is True and s["enterprise"] is True and "mcp" in s["features"]
-    assert env["cc"].post("/api/studio/batch/run").status_code == 200
+    assert s["plan"] == "enterprise" and s["pro"] is True and s["enterprise"] is True
+    assert set(AI) | set(COMPANY) | set(FREE) <= set(s["features"])
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 200
     assert env["cc"].get("/api/workspaces/list").status_code == 200
+
+
+def test_legacy_pro_keeps_ai_only_while_its_support_covers_the_build(env):
+    pro = issue(env, plan="pro", support_months=0)
+    env["cc"].post("/api/license/activate", json={"key": pro["key"]})
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 200       # released today, support until today
+    env["state"]["released"] = "2999-01-01"
+    s = env["cc"].get("/api/license/status").json()
+    assert s["plan"] == "community" and "ai-authoring" not in s["features"] and "batch" in s["features"]
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 402
+    assert env["cc"].post("/api/studio/batch/run").status_code == 200      # free features stay
+
+
+def test_admin_issues_enterprise_by_default(env):
+    assert issue(env)["plan"] == "enterprise"
+
+
+def test_signed_policy_for_older_engines_keeps_legacy_pro_ai(env):
+    pol = env["policy"]
+    old = pol.for_older_engines()
+    assert old["version"] == pol.bundled()["version"]
+    for f in AI:
+        assert old["features"][f]["plan"] == "pro"     # what an older engine reads as "Pro or Enterprise"
+    for f in FREE:
+        assert old["features"][f]["plan"] == "community"
+    assert "/mcp" not in old["enterprise"]["routes"] and "/studio/batch" not in old["pro"]["routes"]
+    # An older engine's own rules (plans only, no legacy_pro) then give Free everything free and Pro the AI
+    have = {"community": 0, "pro": 1, "enterprise": 2}
+    older = lambda plan: sorted(k for k, f in old["features"].items() if have.get(f["plan"], 0) <= have[plan])
+    assert set(FREE) <= set(older("community")) and not set(AI) & set(older("community"))
+    assert set(AI) <= set(older("pro"))
+    # The licence server signs that form; this engine keeps its bundled policy (same version)
+    lic = issue(env, plan="pro")
+    raw = env["sc"].post("/api/licensing/activate", json={"key": lic["key"], "device_id": "e" * 32}).json()
+    signed = env["tokens"].verify(raw["policy"])["policy"]
+    assert signed["features"]["ai-authoring"]["plan"] == "pro"
+    assert pol.accept_signed(raw["policy"]) is False
+    assert pol.current()["features"]["ai-authoring"]["plan"] == "enterprise"
 
 
 def test_unknown_plans_cannot_be_issued(env):
@@ -305,19 +376,15 @@ def test_edition_without_licensing_is_enterprise_and_never_calls_the_licence_ser
     monkeypatch.setenv("DEVVY_EDITION_UNLOCKED", "1")
     s = env["cc"].get("/api/license/status").json()
     assert s["plan"] == "enterprise" and s["pro"] is True and s["enterprise"] is True and s["edition"] is True
-    assert set(env["policy"].features_for("enterprise")) <= set(s["features"]) and "mcp" in s["features"] and "batch" in s["features"]
-    # Every paid route answers, Pro and Enterprise
-    assert env["cc"].post("/api/studio/batch/run").status_code == 200
+    assert set(env["policy"].features_for("enterprise")) <= set(s["features"]) and "ai-authoring" in s["features"] and "audit" in s["features"]
+    # Every licensed route answers, AI and Enterprise
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 200
     assert env["cc"].get("/api/workspaces/list").status_code == 200
     # No activation, release or refresh: nothing reaches the licence server
     assert env["cc"].post("/api/license/activate", json={"key": "DVY-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA"}).status_code == 409
     assert env["cc"].post("/api/license/deactivate").status_code == 409
     assert env["cc"].post("/api/license/refresh").status_code == 200
     assert calls == []
-    # Scheduled workflows (Pro) run too
-    from scheduling import scheduler
-    monkeypatch.setattr(scheduler, "remote_mode", lambda: False)
-    assert scheduler.has_pro() is True
 
 
 def test_edition_unlock_is_only_the_exact_launch_switch(env, monkeypatch):
@@ -328,4 +395,4 @@ def test_edition_unlock_is_only_the_exact_launch_switch(env, monkeypatch):
     # A request cannot turn it on: no header, query or body is read for it.
     r = env["cc"].get("/api/license/status?DEVVY_EDITION_UNLOCKED=1", headers={"DEVVY_EDITION_UNLOCKED": "1"})
     assert r.json()["plan"] == "community"
-    assert env["cc"].post("/api/studio/batch/run").status_code == 402
+    assert env["cc"].post("/api/studio/ai/draft").status_code == 402

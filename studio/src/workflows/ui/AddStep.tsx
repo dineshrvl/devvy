@@ -47,7 +47,7 @@ export function AddStep({ open, onOpenChange, onPick }: { open: boolean; onOpenC
                       <Icon name={k.icon} size={13} className="shrink-0 text-accent" />
                       <span className="shrink-0 font-medium">{k.label}</span>
                       <span className="truncate text-fg-subtle">{k.description}</span>
-                      {k.feature && !can(licence, k.feature) && <span className="ml-auto shrink-0 rounded bg-accent/15 px-1.5 text-[10px] font-semibold uppercase text-accent" title="Needs Devvy Studio Pro">Pro</span>}
+                      {k.feature && !can(licence, k.feature) && <span className="ml-auto shrink-0 rounded bg-info/15 px-1.5 text-[10px] font-semibold text-info" title="An Enterprise feature">Enterprise</span>}
                       {k.needsEngine && <span className={`ml-auto shrink-0 text-[10px] uppercase ${HOSTED ? 'text-warn' : 'text-info'}`} title="Runs in the desktop app and VS Code">desktop app</span>}
                     </Command.Item>
                   ))}

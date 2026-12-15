@@ -90,8 +90,8 @@ Open the Command Palette (**Ctrl+Shift+P**, or **Cmd+Shift+P** on a Mac) and typ
 | **Devvy: Set up the engine** | Downloads and starts the engine for heavy tools. |
 | **Devvy: Restart the engine** | Restarts the engine if it has stopped answering. |
 | **Devvy: Engine status** | Shows which engine is in use, including the desktop app's one when shared. |
-| **Devvy: Request a Tool…** | Asks which tool you need and opens the request on thedevvy.com. |
-| **Devvy: Get Devvy Pro** | Opens pricing in your browser. |
+| **Devvy: Request a Tool… (we build it free)** | Asks which tool you need and opens the request on thedevvy.com. Also the lightbulb on the Tools view and the link on its welcome page. |
+| **Devvy: Enterprise: Talk to Us** | Opens the Enterprise page in your browser. |
 | **Devvy: Diagnostics** | Runs a self-test and shows the results. Useful for bug reports. |
 
 ## Settings
@@ -106,11 +106,11 @@ Open the Command Palette (**Ctrl+Shift+P**, or **Cmd+Shift+P** on a Mac) and typ
 ## Privacy
 
 Tools run on your computer. Nothing is sent anywhere unless a tool says it uses the engine, which
-also runs on your computer. There is no account and no ads. **Request a Tool…** and **Get Devvy
-Pro** open thedevvy.com in your browser; the request page receives only the tool name you typed
+also runs on your computer. There is no account and no ads. **Request a Tool…** and **Enterprise:
+Talk to Us** open thedevvy.com in your browser; the request page receives only the tool name you typed
 and your plan.
 
-## Pro in VS Code
+## Licences in VS Code
 
-A Pro licence works in the extension too. Open **Devvy: Open Devvy Studio**, then **Settings** in
-the app, and activate your key there. See [Pro and licences](pro-and-licences.md).
+Everything in the extension is free. An Enterprise (or older Pro) licence works in the extension too. Open **Devvy: Open Devvy Studio**, then **Settings** in
+the app, and activate your key there. See [Free and Enterprise](free-and-enterprise.md).

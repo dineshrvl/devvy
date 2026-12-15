@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Icon, IconButton, Switch, TextInput } from '~/components/ui';
-import { can, useLicence, useUpgrade } from '~/platform/license';
+import { can, useLicence, useEnterpriseNote } from '~/platform/license';
 import { useStore } from '~/state/store';
 import { askConfirm } from '~/components/ask';
 import { usePacks } from '~/toolpacks/store';
@@ -55,13 +55,13 @@ function Sub({ sub }: { sub: Subscription }) {
 export default function CatalogSection() {
   const { subs, busy, status } = useCatalogs();
   const enterprise = can(useLicence((s) => s.status), 'custom-tools');
-  const openUpgrade = useUpgrade((s) => s.open);
+  const openNote = useEnterpriseNote((s) => s.open);
   usePacks((s) => s.orgKeys);
   const hasKeys = Object.keys(catalogKeys()).length > 0;
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const add = async () => {
-    if (!catalogsAllowed()) { openUpgrade({ feature: 'custom-tools' }); return; }
+    if (!catalogsAllowed()) { openNote({ feature: 'custom-tools' }); return; }
     setError('');
     try { const s = await subscribe(url); setUrl(''); toast.success(`Subscribed to ${s.name}`); void checkAll(); } catch (e) { setError((e as Error).message); }
   };

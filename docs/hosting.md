@@ -82,7 +82,7 @@ Free plan limits that matter here (check Cloudflare's current terms):
 
    | Variable | Required | Value |
    |---|---|---|
-   | `VITE_SITE_URL` | recommended | `https://thedevvy.com`. Where "Download the desktop app" and "See Pro" link to. |
+   | `VITE_SITE_URL` | recommended | `https://thedevvy.com`. Where "Download the desktop app", pricing and Enterprise link to. |
    | `VITE_SUPABASE_URL` | for accounts | Your Supabase project URL, `https://<ref>.supabase.co` |
    | `VITE_SUPABASE_ANON_KEY` | for accounts | The project's anon (public) key. It is meant to be public. |
    | `VITE_BACKEND_URL` | for server tools | The hosted backend, e.g. `https://api.thedevvy.com`. Leave unset until you run one. |
@@ -105,7 +105,7 @@ Every push to `main` deploys both projects. Pushes to other branches get preview
   `studio/src/shell/HostedGate.tsx`.
 - A **Sign in** button in the top bar. `?signup=1` or `?signin=1` (used by the website's buttons) opens
   the account panel; `?tool=<slug>` opens a tool (used by the website's tool list).
-- After 25 opened tools, at most once a week, a small dismissible card suggests the desktop app and Pro.
+- After 25 opened tools, at most once a week, a small dismissible card suggests the desktop app.
   Nothing appears on page load.
 - When signed in and `VITE_BACKEND_URL` is set, requests to that backend carry
   `Authorization: Bearer <Supabase access token>`.

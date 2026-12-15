@@ -5,8 +5,9 @@ VS Code extension start it themselves: **the user never runs a server.**
 
 It powers the tools that a web page can't run:
 - **Desktop-only tools, free:** Docker, Shell, S3, Cloud files, Google Sheets sync.
-- **Heavy tools, free:** media, OCR, Office conversion, PDF security. Every tool is free; the
-  licence the engine checks only unlocks Pro features such as automatic schedule runs, never a tool.
+- **Heavy tools, free:** media, OCR, Office conversion, PDF security. Every tool is free, and so are
+  schedules and the MCP server; the licence the engine checks only unlocks Enterprise features such as
+  AI, never a tool.
 
 ## The package
 

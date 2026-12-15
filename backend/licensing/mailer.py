@@ -71,8 +71,8 @@ def mask_email(email: str) -> str:
 
 ACTIVATE_STEPS = """How to activate:
   1. Open Devvy Studio (the desktop app) or the Devvy Studio extension in VS Code.
-  2. Go to Settings > Licence.
-  3. Paste the key and choose Activate. It needs the internet once; after that Pro works offline.
+  2. Go to Settings > Enterprise licence.
+  3. Paste the key and choose Activate. It needs the internet once; after that it works offline.
 
 The key works on up to {devices} of your devices. To move it, choose "Release this device" in
 Settings on the old one first."""
@@ -82,11 +82,11 @@ def licence_email(name: str, key: str, product: str, devices: int, support_until
     """(subject, body) for a new licence key."""
     hello = f"Hello {name.split()[0]}," if name and name.strip() else "Hello,"
     if product == "subscription":
-        what = ("Thank you for subscribing to Devvy Studio Pro (monthly). Your licence stays active while the "
-                "subscription is paid; cancelling stops it at the end of the period you have paid for.")
-        subject = "Your Devvy Studio Pro key (monthly)"
+        what = ("Thank you for your Devvy Studio subscription. Everything in Devvy is free; your licence keeps "
+                "the AI features on while the subscription is paid; cancelling stops it at the end of the period you have paid for.")
+        subject = "Your Devvy Studio licence key (monthly)"
     else:
-        what = ("Thank you for buying the Devvy Studio Founder licence. It includes every Pro feature that "
+        what = ("Thank you for buying the Devvy Studio Founder licence. It includes every licensed feature that "
                 f"ships in your year of updates (until {support_until}), and the version you have keeps "
                 "working forever.")
         subject = "Your Devvy Studio Founder licence key"

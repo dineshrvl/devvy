@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Toaster } from 'sonner';
-import { UpgradeDialog } from '~/shell/Upgrade';
+import { EnterpriseNote } from '~/shell/EnterpriseNote';
 import { RequestToolDialog } from '~/shell/RequestTool';
 import { updatesHere, useUpdate } from '~/platform/version';
 import { applyBrand, useBrand } from '~/platform/brand';
@@ -135,7 +135,7 @@ export default function App() {
 
   const overlays = (<>
     <Settings />
-    <UpgradeDialog />
+    <EnterpriseNote />
     <RequestToolDialog />
     {shows('collections') && <SaveToCollectionHost />}
     {!hidesDevvy() && <UsageAskHost />}

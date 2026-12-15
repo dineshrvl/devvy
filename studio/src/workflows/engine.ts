@@ -143,7 +143,7 @@ export function validate(graph: Graph, cat: Catalog, opts: { env?: string[]; giv
     if (s.disabled) continue;
     const k = getKind(s.kind);
     if (!k) { err(`"${s.name || s.id}" has an unknown step type (${s.kind}).`, s.id); continue; }
-    if (k.feature && opts.can && !opts.can(k.feature)) err(`${s.name || s.id}: ${k.label} steps need Devvy Studio Pro.`, s.id);
+    if (k.feature && opts.can && !opts.can(k.feature)) err(`${s.name || s.id}: ${k.label} steps are an Enterprise feature.`, s.id);
     for (const m of k.validate?.(s, cat) ?? []) err(m, s.id);
     const r = stepRefs(s, cat);
     r.errors.forEach((m) => err(`${s.name || s.id}: ${m}`, s.id));

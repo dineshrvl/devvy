@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Building2, CheckCircle2, FileCode2, Lightbulb, PackageCheck, Send, ThumbsUp, Zap } from 'lucide-react';
+import { Building2, CheckCircle2, FileCode2, Lightbulb, PackageCheck, Send, ThumbsUp } from 'lucide-react';
 import { REQUESTS, SITE } from '../config';
 import { PageSection, SectionHead, Window, cn } from './ui';
 
-type PlanId = 'free' | 'pro' | 'enterprise';
-const PLANS: { id: PlanId; label: string }[] = [{ id: 'free', label: 'Free' }, { id: 'pro', label: 'Pro' }, { id: 'enterprise', label: 'Enterprise' }];
-/** The app sends `community` for the free plan. */
-const PLAN_ALIASES: Record<string, PlanId> = { community: 'free', free: 'free', pro: 'pro', enterprise: 'enterprise' };
+type PlanId = 'free' | 'enterprise';
+const PLANS: { id: PlanId; label: string }[] = [{ id: 'free', label: 'Free' }, { id: 'enterprise', label: 'Enterprise' }];
+/** The app sends `community` for the free plan; an older app may still send `pro`, which is one queue with Free now. */
+const PLAN_ALIASES: Record<string, PlanId> = { community: 'free', free: 'free', pro: 'free', enterprise: 'enterprise' };
 const asPlan = (v: string | null): PlanId | null => (v ? PLAN_ALIASES[v.trim().toLowerCase()] ?? null : null);
 const MAX_TOOL = 120;
 const MAX_DETAIL = 1500;
@@ -28,12 +28,11 @@ function readPrefill(): { tool: string; detail: string; plan: PlanId | null; fro
 const WHY = [
   { icon: Lightbulb, text: 'Requirements change and new file formats appear. A toolkit that stops growing goes stale.' },
   { icon: PackageCheck, text: 'So we keep shipping tools. They arrive in the app as signed tool packs, with no reinstall.' },
-  { icon: FileCode2, text: 'Missing one? Tell us what it should do. Or build it yourself with the tool builder in Pro.' },
+  { icon: FileCode2, text: 'Missing one? Tell us what it should do, and we build it free. Or build it yourself with the free tool builder.' },
 ];
 
 const PER_PLAN = [
-  { icon: ThumbsUp, plan: 'Free', text: 'Requests go to the public roadmap, where everyone can vote. Sponsors move one request to the front. New tools reach everyone for free.' },
-  { icon: Zap, plan: 'Pro', text: 'All your requests go first, custom tools included, and you get new tools early.' },
+  { icon: ThumbsUp, plan: 'Free', text: 'Ask, and we build it free. Every request goes into one queue and the public roadmap, where everyone can vote. New tools reach everyone as soon as they ship.' },
   { icon: Building2, plan: 'Enterprise', text: 'We build custom tools for your workflow and ship them privately, to your company only.' },
 ];
 

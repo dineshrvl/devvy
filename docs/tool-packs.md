@@ -77,13 +77,13 @@ verified again on every start. Network failures are silent except for a status l
 
 A public pack is active, and its tools are registered, when any of these holds:
 
-- the device has `new-tools` (Pro or Enterprise);
-- `minPlan` is `community`;
+- `minPlan` is not `enterprise` (every public pack is free as soon as it ships; there is no early
+  access);
+- the device has Enterprise (`custom-tools`);
 - `freeFrom` is today or earlier.
 
-Otherwise it is listed in Settings as locked, "New in Pro · free from <date>", with a Get Pro
-button, and its tools are not registered. A pack with `minPlan: enterprise` needs Enterprise until
-its `freeFrom`.
+Otherwise (a `minPlan: enterprise` pack without Enterprise) it is listed in Settings as
+"Enterprise", with a button that opens the Enterprise note, and its tools are not registered.
 
 ## Org packs (Enterprise)
 

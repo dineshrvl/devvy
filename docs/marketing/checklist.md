@@ -1,5 +1,9 @@
 # Launch checklist
 
+> **Update, 15 December 2026:** Pro is retired. Devvy is completely free, the MCP server included; AI
+> and company features are Enterprise ("Talk to us"). Where this file says Pro, it is out of date:
+> [plans.md](../plans.md) is the source of truth.
+
 In order. Each step lists who or what it blocks. Placeholders in the code are marked `PLACEHOLDER`
 in `website/src/config.ts`; the owner inputs below come from `docs/plans.md` ("Owner inputs still
 needed"), `PROGRESS.md` and `docs/cloud-connections.md`.

@@ -20,7 +20,7 @@ describe('company edition package.json (scripts/edition-vsix.mjs)', () => {
     expect(text.replace(/devvy\.[\w.]+/g, '')).not.toMatch(/Devvy/);
     expect(m.contributes.commands.find((c: any) => c.command === 'devvy.openStudio')).toMatchObject({ title: 'Open Toolbox', category: 'Toolbox' });
     expect(Object.keys(m.contributes.configuration.properties)).toEqual(Object.keys(pkg.contributes.configuration.properties));
-    expect(m.contributes.commands.some((c: any) => c.command === 'devvy.getPro')).toBe(false);
+    expect(m.contributes.commands.some((c: any) => c.command === 'devvy.enterprise')).toBe(false);
   });
 
   it('leaves the public package.json as it is', () => {
