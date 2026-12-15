@@ -26,6 +26,8 @@ const S = {
   nodes: [] as NodeView[], busy: {} as Record<string, string>, tick: null as SessionTick | null, sample: null as RecordedSample | null,
   report: null as ImportReport | null, where: 'local', labels: '', tunnels: '', picked: new Set<string>(), editNode: null as Partial<NodeView> | null, secrets: {} as Record<string, boolean>,
   collapsed: new Set<string>(),
+  /** Opened by the Load Nodes command: only the nodes, full width. */
+  nodesOnly: false,
 };
 const saved = bridge.getState?.();
 if (saved?.tab) S.tab = saved.tab;
@@ -214,7 +216,7 @@ function nodesPane(): string {
     <p class="hint">Passwords and passphrases are not typed here: after saving, use "set" on the node; they go to the secret storage only.</p>
     <div class="row"><button class="primary" data-a="nodeSave">Save node</button><button data-a="nodeCancel">Cancel</button></div></div>` : '';
   return `${live}<h3>Load nodes</h3><p class="hint">Machines reached over SSH that run k6 for a distributed test: the load is split with k6 execution segments (weighted by Max VUs), started at the same moment, and the results stream back and are merged here. Host keys are pinned on first use.</p>
-    ${list || '<p class="muted">No nodes yet.</p>'}<div class="row"><button data-a="nodeNew">Add a node</button></div>${form}
+    ${list || '<p class="muted">No nodes yet.</p>'}<div class="row"><button class="primary" data-a="nodeNew">Add a node</button></div>${form}
     <h3>Reverse tunnels</h3><p class="hint">Let nodes reach a target only this computer can see: <code>nodePort:host:port</code>, comma separated. The plan then targets <code>127.0.0.1:nodePort</code>.</p><input id="tunnels" value="${esc(S.tunnels)}" placeholder="18080:intranet.example.com:80" size="40">`;
 }
 
@@ -244,6 +246,12 @@ function render() {
   const focus = document.activeElement as HTMLElement | null;
   const fsel = focus?.id || focus?.getAttribute('data-f') || focus?.getAttribute('data-t');
   const scroll = $('.main')?.scrollTop ?? 0;
+  if (S.nodesOnly) {
+    // Opened as Load Nodes: the machines only, full width; the plan editor is one click away.
+    app.innerHTML = `<header class="bar"><b>Load nodes</b><span class="muted small">Machines you reach over SSH that run k6 when a test is spread over several computers.</span><span class="grow"></span><button data-a="toPlan">Open the Test Plan editor</button></header><div class="main nodesonly">${nodesPane()}</div>`;
+    bridge.setState({ tab: S.tab });
+    return;
+  }
   app.innerHTML = `${toolbar()}<div class="body">${treePane()}<section class="mainwrap"><nav class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" aria-selected="${S.tab === k}">${l}${k === 'tree' && S.tick?.samplesTotal ? ` (${S.tick.samplesTotal})` : ''}</button>`).join('')}</nav><div class="main">${mainPane()}</div></section></div>`;
   const m = $('.main'); if (m) m.scrollTop = scroll;
   if (fsel) { const el = (document.getElementById(fsel) ?? $(`[data-f="${fsel}"]`)) as HTMLInputElement | null; if (el && el !== document.activeElement) el.focus(); }
@@ -283,6 +291,7 @@ app.addEventListener('click', (ev) => {
   if (d.ns) { send({ type: 'nodes:secret', id: d.ns, what: d.w as 'password' }); return; }
   if (d.nf) { send({ type: 'nodes:forgetKey', id: d.nf }); return; }
   switch (d.a) {
+    case 'toPlan': S.nodesOnly = false; S.tab = 'props'; send({ type: 'view:plan' }); render(); break;
     case 'new': if (!S.dirty || confirm('Discard the changes to this plan?')) send({ type: 'plan:new' }); break;
     case 'open': send({ type: 'plan:open' }); break;
     case 'save': send({ type: 'plan:save', plan: S.plan }); break;
@@ -385,7 +394,8 @@ document.addEventListener('keydown', (ev) => {
 window.addEventListener('message', (ev: MessageEvent<ToPlanPage>) => {
   const m = ev.data;
   switch (m.type) {
-    case 'init': S.plan = m.doc.plan; S.path = m.doc.path; S.dirty = !!m.doc.dirty; S.nodes = m.nodes; S.sel ||= S.plan.id; render(); break;
+    case 'init': S.plan = m.doc.plan; S.path = m.doc.path; S.dirty = !!m.doc.dirty; S.nodes = m.nodes; S.sel ||= S.plan.id; if (m.tab) { S.tab = m.tab as Tab; S.nodesOnly = m.tab === 'nodes'; } render(); break;
+    case 'tab': S.tab = m.tab as Tab; S.nodesOnly = m.tab === 'nodes'; render(); break;
     case 'doc': S.plan = m.doc.plan; S.path = m.doc.path; S.dirty = false; S.sel = S.plan.id; S.scriptEdited = false; if (m.report) { S.report = m.report; if (m.report.unsupported.length || m.report.notes.length || m.report.secrets.length) S.tab = 'import'; } render(); break;
     case 'saved': S.path = m.path; S.dirty = false; toast(`Saved ${m.path} and ${m.scriptPath.split(/[\\/]/).pop()}`); render(); break;
     case 'script': if (m.seq === S.seq) { S.script = m.script; S.warnings = m.warnings; if (S.tab === 'script') render(); } break;
@@ -405,7 +415,8 @@ window.addEventListener('message', (ev: MessageEvent<ToPlanPage>) => {
 });
 
 const style = document.createElement('style');
-style.textContent = `${BASE_CSS}`;
+style.textContent = `${BASE_CSS}
+.main.nodesonly{max-width:1100px;padding:10px 18px;overflow:auto;height:calc(100vh - 42px)}`;
 document.head.appendChild(style);
 render();
 send({ type: 'ready' });

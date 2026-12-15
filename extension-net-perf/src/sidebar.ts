@@ -7,6 +7,14 @@ const HISTORY = 'netPerf.history';
 
 export type Node = { kind: 'action' | 'group' | 'result' | 'test' | 'run'; id?: string; label: string; description?: string; icon: string; command?: vscode.Command; tooltip?: string; children?: () => Node[]; context?: string; collectionId?: string; testId?: string; suiteUri?: vscode.Uri };
 
+/** Icon → theme colour: run green, quick yellow, curl and AI purple, runs and results blue, install and plans orange. */
+const ICON_COLOURS: Record<string, string> = {
+  play: 'charts.green', zap: 'charts.yellow', clippy: 'charts.purple', 'graph-line': 'charts.blue', dashboard: 'charts.orange', 'cloud-download': 'charts.orange',
+  rocket: 'charts.blue', checklist: 'charts.green', tools: 'charts.purple', 'list-tree': 'charts.orange', pulse: 'charts.blue', globe: 'charts.blue',
+  'symbol-structure': 'charts.purple', 'symbol-namespace': 'charts.orange', 'symbol-interface': 'charts.green', plug: 'charts.yellow', 'list-ordered': 'charts.blue',
+  sparkle: 'charts.purple', 'server-environment': 'charts.yellow', 'new-file': 'charts.green', history: 'charts.blue', 'folder-library': 'charts.yellow', folder: 'charts.yellow',
+  beaker: 'charts.green', pass: 'testing.iconPassed', error: 'testing.iconFailed', check: 'testing.iconPassed', book: 'charts.blue', 'settings-gear': 'charts.foreground',
+};
 const act = (label: string, icon: string, command: string, args: unknown[] = [], description?: string): Node => ({ kind: 'action', label, icon, description, command: { command, title: label, arguments: args } });
 
 export class NetPerfTree implements vscode.TreeDataProvider<Node> {
@@ -56,10 +64,12 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
   }
 
   getTreeItem(n: Node): vscode.TreeItem {
+    // Colour by kind of action (theme chart colours, so light and dark themes both work).
     const item = new vscode.TreeItem(n.label, n.kind === 'group' ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
     if (n.kind === 'group' && n.id && ['collections', 'runs', 'speedHistory'].includes(n.id)) item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
     if (n.kind === 'group' && n.id?.startsWith('col:')) item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
-    item.iconPath = new vscode.ThemeIcon(n.icon);
+    const colour = ICON_COLOURS[n.icon.replace(/~spin$/, '')];
+    item.iconPath = colour && typeof vscode.ThemeColor === 'function' ? new vscode.ThemeIcon(n.icon, new vscode.ThemeColor(colour)) : new vscode.ThemeIcon(n.icon);
     item.description = n.description;
     item.tooltip = n.tooltip;
     item.command = n.command;
@@ -87,12 +97,17 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
 
   /** Simple mode: run what is open, a quick test, a URL, a curl; recent runs. Everything else is in Advanced. */
   private simpleRoot(): Node[] {
+    // k6 runs the tests: if it is missing, installing it comes first (one click, no paths).
+    if (this.svc && !this.svc.k6 && !this.svc.k6Looked) void this.svc.getK6();
+    const install = this.svc && !this.svc.k6 && this.svc.k6Looked ? [act('Install k6 to run tests', 'cloud-download', 'netPerf.downloadK6', [], 'one time, about 30 MB')] : [];
     const out: Node[] = [
+      ...install,
       act('Run this file', 'play', 'dmeter.runFile', [], 'k6 script, .jmx or suite'),
       act('Quick test…', 'zap', 'dmeter.quickTest', [], 'a URL, 5 users, 30 s'),
       act('Paste a curl…', 'clippy', 'dmeter.fromCurl', [], 'from DevTools or Postman'),
       act('Show runs', 'graph-line', 'dmeter.openRuns', [], 'results'),
       act('Internet speed test', 'dashboard', 'netPerf.runSpeed'),
+      act('How to use Dmeter', 'book', 'dmeter.guide', [], 'a short guide'),
     ];
     const runs = this.svc?.runs.index() ?? [];
     if (runs.length) out.push({ kind: 'group', id: 'runs', label: 'Recent runs', icon: 'history', description: `${runs.length}`, children: () => runs.slice(0, 10).map((r) => ({
@@ -105,6 +120,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
 
   private loadNodes(): Node[] {
     const out: Node[] = [
+      act('How to use Dmeter', 'book', 'dmeter.guide', [], 'a short guide'),
       act('Open the Hub', 'pulse', 'netPerf.openHub', [], 'dashboard, runs, reports'),
       act('New REST / HTTP test', 'globe', 'netPerf.newTest', ['http']),
       act('New GraphQL test', 'symbol-structure', 'netPerf.newTest', ['graphql']),
@@ -152,7 +168,7 @@ export class NetPerfTree implements vscode.TreeDataProvider<Node> {
 
   private k6Nodes(): Node[] {
     const k = this.svc?.k6;
-    if (k) return [{ kind: 'action', label: `k6 ${k.version}`, description: k.source === 'downloaded' ? 'downloaded' : k.source === 'path' ? 'on the PATH' : 'netPerf.k6.path', icon: 'check', command: { command: 'workbench.action.openSettings', title: 'Settings', arguments: ['netPerf.k6'] } }];
-    return [act('Download k6', 'cloud-download', 'netPerf.downloadK6', [], 'needed for load tests'), act('Set the k6 path…', 'gear', 'workbench.action.openSettings', ['netPerf.k6.path'])];
+    if (k) return [{ kind: 'action', label: `k6 ${k.version}`, description: k.source === 'downloaded' ? 'installed by Dmeter' : k.source === 'path' ? 'on the PATH' : 'your own copy', icon: 'check' }];
+    return [act('Install k6', 'cloud-download', 'netPerf.downloadK6', [], 'one time, about 30 MB')];
   }
 }

@@ -25,6 +25,8 @@ export interface AdhocRun { script: string; spec: TestSpec | null; name: string;
 
 export class PerfService {
   k6: K6Info | null = null;
+  /** Whether k6 has been looked for (so a missing k6 can be offered for install). */
+  k6Looked = false;
   readonly queue: RunQueue;
   readonly runs: RunStore;
   readonly live = new Map<string, LiveSnapshot>();
@@ -73,7 +75,7 @@ export class PerfService {
   /* ---------- k6 ---------- */
 
   refreshK6(): Promise<K6Info | null> {
-    this.k6Checked = findK6(cfg().get<string>('k6.path'), this.ctx.globalStorageUri.fsPath).then((k) => { this.k6 = k; this.changed.fire('k6'); return k; });
+    this.k6Checked = findK6(cfg().get<string>('k6.path'), this.ctx.globalStorageUri.fsPath).then((k) => { this.k6 = k; this.k6Looked = true; this.changed.fire('k6'); return k; });
     return this.k6Checked;
   }
   getK6(): Promise<K6Info | null> { return this.k6 ? Promise.resolve(this.k6) : this.k6Checked ?? this.refreshK6(); }
@@ -82,16 +84,15 @@ export class PerfService {
   async ensureK6(interactive: boolean): Promise<K6Info | null> {
     const k = await this.getK6() ?? await this.refreshK6();
     if (k || !interactive) return k;
-    const pick = await vscode.window.showInformationMessage(`Load tests run with k6, which was not found. Download k6 ${K6_VERSION} (about 30 MB, checked against its published sha256) into VS Code's storage for this extension?`, { modal: true, detail: 'k6 is open source (AGPL-3.0), downloaded from its GitHub releases, not bundled. Or install it yourself and set netPerf.k6.path.' }, 'Download k6', 'Set path…');
-    if (pick === 'Set path…') { void vscode.commands.executeCommand('workbench.action.openSettings', 'netPerf.k6.path'); return null; }
-    if (pick !== 'Download k6') return null;
+    const pick = await vscode.window.showInformationMessage('Dmeter runs tests with k6, its load engine. Install it now?', { modal: true, detail: `One time, about 30 MB: k6 ${K6_VERSION}, checked against its published checksum and kept in VS Code's storage for Dmeter. Your test starts as soon as it is ready.` }, 'Install k6');
+    if (pick !== 'Install k6') return null;
     return this.download();
   }
 
   async download(): Promise<K6Info | null> {
-    if (!assetFor()) { void vscode.window.showErrorMessage(`There is no k6 download for ${process.platform}/${process.arch} here: install k6 and set netPerf.k6.path.`); return null; }
+    if (!assetFor()) { void vscode.window.showErrorMessage(`k6 has no download for this system (${process.platform}/${process.arch}). Install k6 from k6.io: Dmeter finds it on the PATH.`); return null; }
     try {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Downloading k6 ${K6_VERSION}`, cancellable: true }, async (p, token) => {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Installing k6 ${K6_VERSION} for Dmeter`, cancellable: true }, async (p, token) => {
         const ac = new AbortController();
         token.onCancellationRequested(() => ac.abort());
         let last = 0;
@@ -99,7 +100,7 @@ export class PerfService {
       });
     } catch (e) { void vscode.window.showErrorMessage(`k6 was not installed: ${(e as Error).message}`); return null; }
     const k = await this.refreshK6();
-    if (k) void vscode.window.showInformationMessage(`k6 ${k.version} is ready.`);
+    if (k) void vscode.window.showInformationMessage(`k6 ${k.version} is installed: load tests are ready.`);
     return k;
   }
 

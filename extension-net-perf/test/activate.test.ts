@@ -114,8 +114,9 @@ describe('activation', () => {
     expect(pkg.contributes.views.netPerf[0].id).toBe('netPerf.home');
     expect(pkg.contributes.viewsContainers.activitybar[0].title).toBe('Dmeter');
     // Simple mode (the default): run what is open, quick tests, a curl, runs; a way to Advanced.
-    const simple = tree.getChildren().map((n: any) => n.command?.command).filter(Boolean);
-    expect(simple).toEqual(['dmeter.runFile', 'dmeter.quickTest', 'dmeter.fromCurl', 'dmeter.openRuns', 'netPerf.runSpeed', 'dmeter.modeAdvanced']);
+    // Without k6 (as here), installing it comes first; the rest is the same either way.
+    const simple = tree.getChildren().map((n: any) => n.command?.command).filter((c: string) => c && c !== 'netPerf.downloadK6');
+    expect(simple).toEqual(['dmeter.runFile', 'dmeter.quickTest', 'dmeter.fromCurl', 'dmeter.openRuns', 'netPerf.runSpeed', 'dmeter.guide', 'dmeter.modeAdvanced']);
     expect(lenses[0].provideCodeLenses({ getText: () => "import http from 'k6/http';\nexport default function () {}" }).map((l: any) => l.command.command)).toEqual(['netPerf.runScript']);
     mode.value = 'advanced';
     const roots = tree.getChildren();

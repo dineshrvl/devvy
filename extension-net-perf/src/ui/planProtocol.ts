@@ -60,7 +60,9 @@ export interface ScriptRunOptions {
 }
 
 export type ToPlanPage =
-  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: RunInfo[]; tickMs: number; ai?: boolean }
+  | { type: 'init'; doc: PlanDoc; nodes: NodeView[]; runs: RunInfo[]; tickMs: number; ai?: boolean; tab?: string }
+  /** Show this tab (the Load Nodes command opens the page on Nodes). */
+  | { type: 'tab'; tab: string }
   | { type: 'explanation'; id: string; text?: string; error?: string; by?: string }
   | { type: 'runs'; runs: RunInfo[]; current?: string }
   | { type: 'doc'; doc: PlanDoc; report?: ImportReport }
@@ -77,6 +79,8 @@ export type ToPlanPage =
 
 export type FromPlanPage =
   | { type: 'ready' }
+  /** The page left the Load Nodes view for the plan editor (the panel title follows). */
+  | { type: 'view:plan' }
   | { type: 'plan:new' }
   | { type: 'plan:open' }
   | { type: 'plan:changed'; plan: PlanNode }
