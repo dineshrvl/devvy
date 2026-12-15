@@ -9,8 +9,9 @@ One vault, one keychain item:
 
 Why: macOS ties a keychain item's access list to the code signature of the app that made it. The
 engine is not notarised, so each release has a new signature and macOS asks again, once per item,
-after every update. With one item there is at most one prompt per update ("Always Allow" answers
-it until the next one). Windows Credential Manager and the Secret Service on Linux do not ask, and
+after every update. With one item there is at most one prompt per update; on macOS that item is
+kept by Apple's `security` tool (MacSecurityKeychain), whose signature never changes, so after one
+last prompt updates ask nothing at all. Windows Credential Manager and the Secret Service on Linux do not ask, and
 get the same layout.
 
 The keychain is never touched while the engine starts: the key is read on first use, then kept in
@@ -35,6 +36,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import subprocess
+import sys
 import threading
 from concurrent.futures import Future, TimeoutError as FutureTimeout
 from pathlib import Path
@@ -89,9 +93,77 @@ def _default_backend():
         kr = keyring.get_keyring()
         if isinstance(kr, fail.Keyring) or getattr(kr, "priority", 1) <= 0:
             return None
+        if sys.platform == "darwin" and type(kr).__module__.startswith("keyring.backends.macOS") \
+                and os.path.exists(SECURITY_BIN):
+            return MacSecurityKeychain(kr)
         return kr
     except Exception:
         return None
+
+
+SECURITY_BIN = "/usr/bin/security"
+# The vault key as kept by Apple's `security` tool. Its access list names that tool, whose signature never
+# changes, so reading it again after an update asks nothing. No spaces: `security -i` splits on them.
+CLI_SERVICE = "devvy-studio-vault"
+CLI_ACCOUNT = "key"
+_NOT_FOUND = 44          # errSecItemNotFound, as `security` exits
+
+
+class MacSecurityKeychain:
+    """macOS: the vault key goes through /usr/bin/security; everything else through the keyring backend.
+
+    An item made by the engine itself trusts only that build of the engine. Each update is a new,
+    unnotarised build, so macOS asked again after every update even with one item. An item made by
+    `security` trusts `security`, which Apple signs and which never changes: after it is made, reading the
+    key asks nothing, update after update. The first read moves the key over from the engine's old item
+    (one last prompt, answered once); that old item is left in place, as deleting it could ask again.
+    Older per-secret items still go through the keyring backend, as before.
+    """
+
+    def __init__(self, inner, bin_path: Optional[str] = None):
+        self.inner = inner
+        self.bin = bin_path or SECURITY_BIN
+        self.priority = getattr(inner, "priority", 1)
+
+    def _cli_get(self) -> Optional[str]:
+        r = subprocess.run([self.bin, "find-generic-password", "-s", CLI_SERVICE, "-a", CLI_ACCOUNT, "-w"],
+                           capture_output=True, text=True)
+        if r.returncode == 0:
+            return r.stdout.rstrip("\n") or None
+        if r.returncode == _NOT_FOUND:
+            return None
+        raise RuntimeError(f"security exited {r.returncode}")
+
+    def _cli_set(self, value: str) -> None:
+        if not value or any(c.isspace() or c in "\"'\\" for c in value):
+            raise ValueError("The vault key has an unexpected form.")
+        # Through stdin (security -i), so the key never shows in the process list. -U updates an item made here.
+        cmd = f"add-generic-password -U -s {CLI_SERVICE} -a {CLI_ACCOUNT} -l Devvy-Studio -w {value}\n"
+        r = subprocess.run([self.bin, "-i"], input=cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"security exited {r.returncode}")
+
+    def get_password(self, service: str, account: str) -> Optional[str]:
+        if (service, account) != (VAULT_SERVICE, VAULT_ACCOUNT):
+            return self.inner.get_password(service, account)
+        value = self._cli_get()
+        if value:
+            return value
+        old = self.inner.get_password(service, account)     # the engine's own item: asks once, for the last time
+        if old:
+            try:
+                self._cli_set(old)
+            except Exception as e:   # keep working with the old item; the move is tried again next run
+                logger.warning("Could not move Devvy's key to the security tool (%s).", type(e).__name__)
+        return old
+
+    def set_password(self, service: str, account: str, value: str) -> None:
+        if (service, account) != (VAULT_SERVICE, VAULT_ACCOUNT):
+            return self.inner.set_password(service, account, value)
+        self._cli_set(value)
+
+    def delete_password(self, service: str, account: str) -> None:
+        return self.inner.delete_password(service, account)
 
 
 def _on_event_loop() -> bool:
