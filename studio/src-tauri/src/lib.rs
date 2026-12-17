@@ -4,6 +4,8 @@
 #[cfg(desktop)]
 mod appupdate;
 #[cfg(desktop)]
+mod downloads;
+#[cfg(desktop)]
 mod engine;
 #[cfg(desktop)]
 mod recorder;
@@ -54,8 +56,10 @@ pub fn run() {
       tray::background_settings, tray::set_background_settings,
       updater::edition_update_check, updater::edition_update_install,
       appupdate::app_update_check, appupdate::app_update_install, appupdate::app_update_cancel,
+      appupdate::app_update_download, appupdate::app_update_auto,
       recorder::recorder_open, recorder::recorder_event, recorder::recorder_close,
-      opener::open_external
+      opener::open_external,
+      downloads::save_download
     ])
     .manage(appupdate::UpdateState::default())
     .setup(|app| {
@@ -114,6 +118,8 @@ pub fn run() {
     .run(|app, event| {
       match event {
         RunEvent::Exit => {
+          // A downloaded update the user chose to take automatically (macOS): in place for the next start.
+          appupdate::install_on_exit(app);
           if let Some(engine) = app.try_state::<Arc<engine::Engine>>() {
             engine.shutdown();
           }

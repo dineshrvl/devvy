@@ -5,7 +5,7 @@ import './index.css';
 import App from './App';
 import { syncUserTools } from './usertools/register';
 import { installAccess } from './access/runtime';
-import { useStore } from './state/store';
+import { startTabSync, useStore } from './state/store';
 import { openToolFromUrl } from './platform/deeplink';
 import { HostedChrome } from './shell/HostedGate';
 import { HOSTED, startHosted } from './platform/hosted';
@@ -44,6 +44,8 @@ followEngine();
 // A website asking to use Devvy on this computer (backend/pairing.py): the desktop app asks the user.
 if (isDesktop()) startDesktopPrompter();
 startPersistenceNotices();
+// Two browser tabs of the app: each takes what the other saves, so neither saves over the other (state/store.ts).
+startTabSync();
 // Secret variable values: filled in from the keychain, plain ones from older versions moved there, changes saved.
 connectSecretsToStore(useStore);
 watchConnectionSecrets();

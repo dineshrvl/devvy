@@ -14,6 +14,19 @@
 //!     page tells the user to drag the app to Applications.
 //!   - Linux: opens the .deb with the system's software installer.
 //!
+//! The download and the install are two steps (as in a company edition's updater): the page fetches a
+//! new version in the background when the user chose "Automatic" (`app_update_download`), and the
+//! checked installer is kept as `Pending` until "Restart to update" (`app_update_install`), which
+//! checks its sha256 once more before running it. An install that fails keeps the download, and so
+//! does a restart of the app: an installer already in the Downloads folder with the right sha256 is
+//! not fetched again. Nothing restarts by itself.
+//!
+//! Quitting with a downloaded update installs it only on macOS, and only when the new app could be
+//! put next to the running one: the swap then happens after the app has exited, and nothing is
+//! opened. Not on Windows, where installing means running the installer: it shows its own window
+//! (and may ask for permission) after the user has quit, and its update mode opens the app again.
+//! Not on Linux, where the system's software installer asks for the password.
+//!
 //! A company edition updates from its own server with the Tauri updater instead (src/updater.rs).
 //! Files the app writes itself get no quarantine flag from macOS in a non-sandboxed app, but this
 //! does not rely on it: a copy that is flagged only means macOS asks once more before it opens.
@@ -25,6 +38,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -94,11 +108,34 @@ struct Progress {
   total: Option<u64>,
 }
 
-/// One install at a time, and the cancel button's flag.
+/// A downloaded installer whose sha256 matched the release's, waiting to be installed.
+#[derive(Clone, Debug)]
+pub struct Pending {
+  version: String,
+  path: PathBuf,
+  sha256: String,
+  #[cfg_attr(target_os = "windows", allow(dead_code))]
+  platform: &'static str,
+  /// macOS: (the running app, the new app copied next to it and checked), ready to be swapped.
+  staged: Option<(PathBuf, PathBuf)>,
+}
+
+/// What the page hears when a download is kept: the version, and whether quitting installs it.
+#[derive(Serialize, Clone, Debug)]
+pub struct Ready {
+  version: String,
+  file: String,
+  on_quit: bool,
+}
+
+/// One download or install at a time, the cancel button's flag, the kept download, and whether
+/// quitting may install it (the user's "Automatic" choice; off until the page says so).
 #[derive(Default)]
 pub struct UpdateState {
   busy: AtomicBool,
   cancel: AtomicBool,
+  auto: AtomicBool,
+  pending: Mutex<Option<Pending>>,
 }
 
 // ---------------------------------------------------------------- pure parts (unit tested)
@@ -207,6 +244,25 @@ pub fn saved_name(file: &str, version: &str) -> String {
   }
 }
 
+/// The sha256 of a file, as hex.
+pub fn file_sha256(path: &Path) -> std::io::Result<String> {
+  let mut file = std::fs::File::open(path)?;
+  let mut hasher = Sha256::new();
+  std::io::copy(&mut file, &mut hasher)?;
+  Ok(hex(&hasher.finalize()))
+}
+
+/// Whether a kept download is still the one to install: the version the release has now, and newer than this app.
+pub fn still_wanted(kept: &str, latest: &str, current: &str) -> bool {
+  compare_versions(kept, latest) == Ordering::Equal && compare_versions(kept, current) == Ordering::Greater
+}
+
+/// Whether quitting installs a kept download: the user chose automatic updates, and the new app is
+/// already next to the running one (macOS only; see the top of this file for Windows and Linux).
+pub fn installs_on_quit(os: &str, auto: bool, staged: bool) -> bool {
+  os == "macos" && auto && staged
+}
+
 // ---------------------------------------------------------------- network
 
 fn client() -> Result<reqwest::Client, String> {
@@ -228,17 +284,33 @@ fn net_error(e: reqwest::Error) -> String {
   }
 }
 
+/// Why the release could not be read: GitHub was not reached (offline, a proxy), or it answered something unusable.
+#[derive(Debug, PartialEq)]
+pub enum FeedError {
+  Unreachable(String),
+  Bad(String),
+}
+
+impl From<FeedError> for String {
+  fn from(e: FeedError) -> String {
+    match e {
+      FeedError::Unreachable(m) | FeedError::Bad(m) => m,
+    }
+  }
+}
+
 /// The latest release's update.json, or None when that release has none (built before this updater).
-async fn fetch_feed() -> Result<Option<Feed>, String> {
-  let r = client()?.get(FEED_URL).timeout(Duration::from_secs(30)).send().await.map_err(net_error)?;
+async fn fetch_feed() -> Result<Option<Feed>, FeedError> {
+  let unreachable = |e: reqwest::Error| FeedError::Unreachable(net_error(e));
+  let r = client().map_err(FeedError::Bad)?.get(FEED_URL).timeout(Duration::from_secs(30)).send().await.map_err(unreachable)?;
   if r.status() == reqwest::StatusCode::NOT_FOUND {
     return Ok(None);
   }
   if !r.status().is_success() {
-    return Err(format!("The update information could not be read (HTTP {}).", r.status().as_u16()));
+    return Err(FeedError::Bad(format!("The update information could not be read (HTTP {}).", r.status().as_u16())));
   }
-  let text = r.text().await.map_err(net_error)?;
-  parse_feed(&text).map(Some)
+  let text = r.text().await.map_err(unreachable)?;
+  parse_feed(&text).map(Some).map_err(FeedError::Bad)
 }
 
 /// Download to `<dir>/<name>`, checking the sha256; a cancelled or bad download leaves nothing behind.
@@ -301,7 +373,8 @@ fn exit_soon(app: &AppHandle) {
 // ---------------------------------------------------------------- installing, per system
 
 #[cfg(target_os = "windows")]
-fn run_installer(app: &AppHandle, path: &Path, version: &str, _platform: &str) -> Result<Outcome, String> {
+fn run_installer(app: &AppHandle, pending: &Pending) -> Result<Outcome, String> {
+  let (path, version) = (pending.path.as_path(), pending.version.as_str());
   // The Tauri NSIS installer's update mode, as the Tauri updater runs it: /P passive (progress only),
   // /R start the app when done, /UPDATE keep the user's shortcut choices. It waits for the app to close.
   std::process::Command::new(path)
@@ -313,10 +386,16 @@ fn run_installer(app: &AppHandle, path: &Path, version: &str, _platform: &str) -
 }
 
 #[cfg(target_os = "macos")]
-fn run_installer(app: &AppHandle, path: &Path, version: &str, platform: &str) -> Result<Outcome, String> {
-  match mac::stage_bundle(path) {
+fn run_installer(app: &AppHandle, pending: &Pending) -> Result<Outcome, String> {
+  let (path, version, platform) = (pending.path.as_path(), pending.version.as_str(), pending.platform);
+  // The copy made when the download finished, if it is still there; else it is made now.
+  let staged = match &pending.staged {
+    Some((bundle, staged)) if staged.is_dir() => Ok((bundle.clone(), staged.clone())),
+    _ => mac::stage_bundle(path),
+  };
+  match staged {
     Ok((bundle, staged)) => {
-      mac::swap_after_exit(&bundle, &staged)?;
+      mac::swap_after_exit(&bundle, &staged, true)?;
       exit_soon(app);
       Ok(Outcome::Restarting { version: version.into() })
     }
@@ -329,7 +408,8 @@ fn run_installer(app: &AppHandle, path: &Path, version: &str, platform: &str) ->
 }
 
 #[cfg(target_os = "linux")]
-fn run_installer(_app: &AppHandle, path: &Path, version: &str, platform: &str) -> Result<Outcome, String> {
+fn run_installer(_app: &AppHandle, pending: &Pending) -> Result<Outcome, String> {
+  let (path, version, platform) = (pending.path.as_path(), pending.version.as_str(), pending.platform);
   // The system's software installer (GNOME Software, App Center, Discover, GDebi) installs the .deb
   // over the current version after asking for the password. Without one, the page shows the command.
   let _ = open_file(path);
@@ -337,7 +417,8 @@ fn run_installer(_app: &AppHandle, path: &Path, version: &str, platform: &str) -
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-fn run_installer(_app: &AppHandle, path: &Path, version: &str, platform: &str) -> Result<Outcome, String> {
+fn run_installer(_app: &AppHandle, pending: &Pending) -> Result<Outcome, String> {
+  let (path, version, platform) = (pending.path.as_path(), pending.version.as_str(), pending.platform);
   Ok(Outcome::Opened { version: version.into(), path: path.display().to_string(), platform: platform.into() })
 }
 
@@ -412,16 +493,17 @@ mod mac {
     Ok((bundle, staged))
   }
 
-  /// Once this app has exited: move it aside, move the new one in (or put the old one back), open it.
-  pub fn swap_after_exit(bundle: &Path, staged: &Path) -> Result<(), String> {
+  /// Once this app has exited: move it aside, move the new one in (or put the old one back), and
+  /// open it when `reopen` (an update the user restarted for; not when the app was quit).
+  pub fn swap_after_exit(bundle: &Path, staged: &Path, reopen: bool) -> Result<(), String> {
     let old = bundle.with_file_name(format!(".{}.old", bundle.file_name().unwrap_or_default().to_string_lossy()));
-    const SCRIPT: &str = r#"pid="$1"; cur="$2"; new="$3"; old="$4"
+    const SCRIPT: &str = r#"pid="$1"; cur="$2"; new="$3"; old="$4"; reopen="$5"
 i=0; while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i+1)); done
 rm -rf "$old"
 if mv "$cur" "$old"; then
   if mv "$new" "$cur"; then rm -rf "$old"; else mv "$old" "$cur"; fi
 fi
-open "$cur""#;
+if [ "$reopen" = 1 ]; then open "$cur"; fi"#;
     Command::new("/bin/sh")
       .arg("-c")
       .arg(SCRIPT)
@@ -430,6 +512,7 @@ open "$cur""#;
       .arg(bundle)
       .arg(staged)
       .arg(&old)
+      .arg(if reopen { "1" } else { "0" })
       .stdin(Stdio::null())
       .stdout(Stdio::null())
       .stderr(Stdio::null())
@@ -449,33 +532,174 @@ fn this_platform() -> Option<&'static str> {
 #[tauri::command]
 pub async fn app_update_check(app: AppHandle) -> Result<Option<Offer>, String> {
   let current = app.package_info().version.to_string();
-  Ok(fetch_feed().await?.map(|f| offer(&f, &current, this_platform())))
+  Ok(fetch_feed().await.map_err(String::from)?.map(|f| offer(&f, &current, this_platform())))
 }
 
-/// Download, check and start installing the latest release (newer than this app only).
-#[tauri::command]
-pub async fn app_update_install(app: AppHandle) -> Result<Outcome, String> {
-  let state = app.state::<UpdateState>();
-  if state.busy.swap(true, AtomicOrdering::SeqCst) {
-    return Err("An update is already being downloaded.".into());
+/// One download or install at a time: the flag is given back when this is dropped.
+struct Busy<'a>(&'a UpdateState);
+
+impl<'a> Busy<'a> {
+  fn take(state: &'a UpdateState) -> Result<Self, String> {
+    if state.busy.swap(true, AtomicOrdering::SeqCst) {
+      return Err("An update is already being downloaded.".into());
+    }
+    state.cancel.store(false, AtomicOrdering::SeqCst);
+    Ok(Busy(state))
   }
-  state.cancel.store(false, AtomicOrdering::SeqCst);
-  let result = install(&app, &state).await;
-  state.busy.store(false, AtomicOrdering::SeqCst);
-  result
 }
 
-async fn install(app: &AppHandle, state: &UpdateState) -> Result<Outcome, String> {
+impl Drop for Busy<'_> {
+  fn drop(&mut self) {
+    self.0.busy.store(false, AtomicOrdering::SeqCst);
+  }
+}
+
+fn kept(state: &UpdateState) -> Option<Pending> {
+  state.pending.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+fn keep(state: &UpdateState, pending: Option<Pending>) {
+  *state.pending.lock().unwrap_or_else(|e| e.into_inner()) = pending;
+}
+
+fn ready(state: &UpdateState, p: &Pending) -> Ready {
+  Ready {
+    version: p.version.clone(),
+    file: p.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+    on_quit: installs_on_quit(std::env::consts::OS, state.auto.load(AtomicOrdering::SeqCst), p.staged.is_some()),
+  }
+}
+
+async fn sha_of(path: PathBuf) -> Option<String> {
+  tauri::async_runtime::spawn_blocking(move || file_sha256(&path).ok()).await.ok().flatten()
+}
+
+/// macOS: copy the new app out of the disk image next to the running one, so that "Restart to
+/// update" and quitting only have to swap the two. None when that cannot be done here.
+#[cfg(target_os = "macos")]
+async fn stage(dmg: PathBuf) -> Option<(PathBuf, PathBuf)> {
+  match tauri::async_runtime::spawn_blocking(move || mac::stage_bundle(&dmg)).await {
+    Ok(Ok(pair)) => Some(pair),
+    Ok(Err(why)) => {
+      log::warn!("update: the new app could not be put next to this one ({why})");
+      None
+    }
+    Err(_) => None,
+  }
+}
+
+#[cfg(not(target_os = "macos"))]
+async fn stage(_installer: PathBuf) -> Option<(PathBuf, PathBuf)> {
+  None
+}
+
+/// The latest release's installer for this computer, downloaded and checked (or the one kept from
+/// before, when it is still that release's), kept in `state` for the install.
+async fn fetch(app: &AppHandle, state: &UpdateState) -> Result<Pending, String> {
   let current = app.package_info().version.to_string();
-  let feed = fetch_feed().await?.ok_or("There is no update to install.")?;
+  let before = kept(state);
+  let feed = match fetch_feed().await {
+    Ok(feed) => feed.ok_or("There is no update to install.")?,
+    // Offline now, with a checked download of a newer version kept from before: that one installs.
+    Err(FeedError::Unreachable(why)) => {
+      return before.filter(|p| compare_versions(&p.version, &current) == Ordering::Greater && p.path.is_file()).ok_or(why);
+    }
+    Err(e) => return Err(e.into()),
+  };
   if compare_versions(&feed.version, &current) != Ordering::Greater {
     return Err(format!("This is already the latest version ({current})."));
   }
   let platform = this_platform().ok_or("There is no installer for this kind of computer.")?;
   let asset = pick(&feed, platform).ok_or_else(|| format!("Version {} has no installer for this computer yet.", feed.version))?;
+  if let Some(p) = &before {
+    if still_wanted(&p.version, &feed.version, &current) && p.sha256 == asset.sha256 && p.path.is_file() {
+      return Ok(p.clone());
+    }
+  }
   let dir = download_dir(app);
-  let path = download(app, state, &asset, &dir, &saved_name(&asset.file, &feed.version)).await?;
-  run_installer(app, &path, &feed.version, platform)
+  let name = saved_name(&asset.file, &feed.version);
+  let dest = dir.join(&name);
+  // Downloaded before (an earlier run of the app, or an install that failed): not fetched again.
+  let have = dest.is_file() && sha_of(dest.clone()).await.is_some_and(|h| sha_matches(&h, &asset.sha256));
+  let path = if have { dest } else { download(app, state, &asset, &dir, &name).await? };
+  let staged = stage(path.clone()).await;
+  let pending = Pending { version: feed.version.clone(), path, sha256: asset.sha256.clone(), platform, staged };
+  // An older version's download that was never installed is not left behind.
+  if let Some(old) = before {
+    if old.path != pending.path {
+      let _ = std::fs::remove_file(&old.path);
+    }
+  }
+  keep(state, Some(pending.clone()));
+  Ok(pending)
+}
+
+/// Download and check the latest release's installer (newer than this app only) and keep it for
+/// `app_update_install`. `auto`: the user's choice, when the page sends it (see `app_update_auto`).
+#[tauri::command]
+pub async fn app_update_download(app: AppHandle, auto: Option<bool>) -> Result<Ready, String> {
+  let state = app.state::<UpdateState>();
+  if let Some(on) = auto {
+    state.auto.store(on, AtomicOrdering::SeqCst);
+  }
+  let _busy = Busy::take(&state)?;
+  let pending = fetch(&app, &state).await?;
+  Ok(ready(&state, &pending))
+}
+
+/// Start installing the latest release: the kept download, or downloading it first.
+#[tauri::command]
+pub async fn app_update_install(app: AppHandle) -> Result<Outcome, String> {
+  let state = app.state::<UpdateState>();
+  let _busy = Busy::take(&state)?;
+  // Asks the release again: a kept download of a version that is no longer the latest is replaced.
+  let pending = fetch(&app, &state).await?;
+  // The file has been in the Downloads folder since it was checked: check it again before running it.
+  if !sha_of(pending.path.clone()).await.is_some_and(|h| sha_matches(&h, &pending.sha256)) {
+    keep(&state, None);
+    let _ = std::fs::remove_file(&pending.path);
+    return Err("The downloaded installer has changed since it was checked, so it was deleted and nothing was installed. Try again.".into());
+  }
+  // A failed install keeps the download (it stays in `state`): the next try does not fetch it again.
+  let outcome = run_installer(&app, &pending)?;
+  if matches!(outcome, Outcome::Restarting { .. }) {
+    // The app is closing for this install: quitting must not start a second one.
+    keep(&state, None);
+  }
+  Ok(outcome)
+}
+
+/// The user's choice in Settings: "Automatic" lets quitting install a downloaded update (macOS).
+/// Answers whether quitting installs the download kept now.
+#[tauri::command]
+pub fn app_update_auto(app: AppHandle, on: bool) -> bool {
+  let state = app.state::<UpdateState>();
+  state.auto.store(on, AtomicOrdering::SeqCst);
+  kept(&state).is_some_and(|p| installs_on_quit(std::env::consts::OS, on, p.staged.is_some()))
+}
+
+/// The app is quitting. With "Automatic" chosen and a checked update already next to the app
+/// (macOS), swap the two once this process has exited, so the next start is the new version.
+pub fn install_on_exit(app: &AppHandle) {
+  let Some(state) = app.try_state::<UpdateState>() else { return };
+  let Some(pending) = kept(&state) else { return };
+  if !installs_on_quit(std::env::consts::OS, state.auto.load(AtomicOrdering::SeqCst), pending.staged.is_some()) {
+    return;
+  }
+  #[cfg(target_os = "macos")]
+  {
+    let Some((bundle, staged)) = &pending.staged else { return };
+    if !staged.is_dir() {
+      return;
+    }
+    match mac::swap_after_exit(bundle, staged, false) {
+      Ok(()) => {
+        keep(&state, None);
+        log::info!("update {} is installed as the app quits", pending.version);
+      }
+      Err(e) => log::warn!("update {} was not installed on quit: {e}", pending.version),
+    }
+  }
 }
 
 /// Stop a download in progress (it is deleted).
@@ -568,6 +792,35 @@ mod tests {
     assert!(sha_matches(&digest, &digest.to_uppercase()));
     assert!(!sha_matches(&digest, &hex(&Sha256::digest(b"hello!"))));
     assert!(!sha_matches("", ""));
+  }
+
+  #[test]
+  fn hashes_a_file_as_the_download_was_hashed() {
+    let path = std::env::temp_dir().join(format!("devvy-update-test-{}", std::process::id()));
+    std::fs::write(&path, b"hello").unwrap();
+    let digest = file_sha256(&path).unwrap();
+    assert!(sha_matches(&digest, "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"));
+    std::fs::write(&path, b"hello!").unwrap();
+    assert!(!sha_matches(&file_sha256(&path).unwrap(), &digest), "a file changed after the check is not installed");
+    std::fs::remove_file(&path).unwrap();
+    assert!(file_sha256(&path).is_err());
+  }
+
+  #[test]
+  fn a_kept_download_is_used_only_for_the_latest_newer_version() {
+    assert!(still_wanted("2.0.24", "2.0.24", "2.0.23"));
+    assert!(!still_wanted("2.0.24", "2.0.25", "2.0.23"), "a newer release replaces it");
+    assert!(!still_wanted("2.0.24", "2.0.24", "2.0.24"), "already installed");
+    assert!(!still_wanted("2.0.24", "2.0.24", "2.1.0"), "never a downgrade");
+  }
+
+  #[test]
+  fn quitting_installs_only_on_macos_with_automatic_updates_and_the_app_in_place() {
+    assert!(installs_on_quit("macos", true, true));
+    assert!(!installs_on_quit("macos", false, true), "Ask first: only when the user restarts for it");
+    assert!(!installs_on_quit("macos", true, false), "the disk image has to be opened by the user");
+    assert!(!installs_on_quit("windows", true, true), "the installer would open the app again");
+    assert!(!installs_on_quit("linux", true, true), "the software installer asks for the password");
   }
 
   #[test]

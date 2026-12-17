@@ -2,6 +2,9 @@
 import asyncio
 import json
 import os
+import time
+
+import pytest
 
 import engine
 from engine_guard import EngineGuard
@@ -67,7 +70,8 @@ def test_a_leftover_engine_json_whose_engine_does_not_answer_is_not_trusted():
 
 
 def test_programs_are_found_where_installers_put_them(tmp_path, monkeypatch):
-    monkeypatch.setenv("PATH", "/usr/bin")
+    monkeypatch.setenv("PATH", "/usr/bin:/opt/mine/bin")  # from a terminal: not only the system folders
+    monkeypatch.setattr(engine, "login_shell_path", lambda timeout=4: pytest.fail("a terminal's PATH is kept as it is"))
     engine.extend_path(tmp_path)
     path = os.environ["PATH"].split(os.pathsep)
     assert path[0] == "/usr/bin"  # PATH keeps priority
@@ -76,3 +80,62 @@ def test_programs_are_found_where_installers_put_them(tmp_path, monkeypatch):
         assert "/usr/local/bin" in path
     engine.extend_path(tmp_path)  # idempotent
     assert os.environ["PATH"].split(os.pathsep).count(str(tmp_path / "tools" / "bin")) == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the Dock / Finder PATH is a macOS and Linux thing")
+def test_opened_from_the_dock_the_login_shell_path_comes_first(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+    monkeypatch.setattr(engine, "login_shell_path", lambda timeout=4: ["/opt/homebrew/bin", "/usr/bin", "/bin"])
+    engine.extend_path(tmp_path)
+    path = os.environ["PATH"].split(os.pathsep)
+    assert path[:3] == ["/opt/homebrew/bin", "/usr/bin", "/bin"]
+    assert "/usr/sbin" in path and str(tmp_path / "tools" / "bin") in path
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the Dock / Finder PATH is a macOS and Linux thing")
+def test_opened_from_the_dock_without_a_readable_shell_installs_come_first(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(engine, "login_shell_path", lambda timeout=4: [])
+    engine.extend_path(tmp_path)
+    path = os.environ["PATH"].split(os.pathsep)
+    assert path.index("/usr/local/bin") < path.index("/usr/bin")
+
+
+def _fake_shell(tmp_path, monkeypatch, body, name="bash"):
+    shell = tmp_path / name
+    shell.write_text("#!/bin/sh\n" + body + "\n")
+    shell.chmod(0o755)
+    monkeypatch.setenv("SHELL", str(shell))
+    return shell
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no login shell on Windows")
+def test_the_login_shell_path_is_read_and_only_absolute_folders_are_kept(tmp_path, monkeypatch):
+    _fake_shell(tmp_path, monkeypatch, "echo motd; printf '__DEVVY_PATH__/opt/a/bin:.:rel/bin::/opt/a/bin:/usr/bin__DEVVY_PATH__'")
+    assert engine.login_shell_path() == ["/opt/a/bin", "/usr/bin"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no login shell on Windows")
+def test_a_login_shell_that_hangs_is_stopped_with_what_it_started(tmp_path, monkeypatch):
+    _fake_shell(tmp_path, monkeypatch, "sleep 30 &\nsleep 30")
+    began = time.monotonic()
+    assert engine.login_shell_path(timeout=0.5) == []
+    assert time.monotonic() - began < 5
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no login shell on Windows")
+def test_a_shell_that_is_not_a_known_program_is_never_run(tmp_path, monkeypatch):
+    ran = tmp_path / "ran"
+    _fake_shell(tmp_path, monkeypatch, f"touch {ran}", name="fish")
+    assert engine.login_shell() is None and engine.login_shell_path() == []
+    monkeypatch.setenv("SHELL", "bash -c 'touch " + str(ran) + "'")  # not a path: nothing is interpreted
+    assert engine.login_shell() is None and engine.login_shell_path() == []
+    monkeypatch.setenv("SHELL", "zsh")  # relative: not looked up
+    assert engine.login_shell() is None
+    assert not ran.exists()
+
+
+def test_the_login_shell_is_not_asked_on_windows(monkeypatch):
+    monkeypatch.setattr(engine.os, "name", "nt")
+    monkeypatch.setattr(engine.subprocess, "Popen", lambda *a, **k: pytest.fail("no shell on Windows"))
+    assert engine.login_shell_path() == []

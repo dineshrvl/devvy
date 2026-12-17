@@ -57,12 +57,28 @@ export function download(blob: Blob, filename: string) {
   // Inside an editor, webviews cannot download: the editor shows a save dialog instead.
   const host = (globalThis as { __DEVVY_HOST__?: unknown }).__DEVVY_HOST__;
   if (host) { void import('~/platform/host').then((h) => h.hostDownload(blob, filename)); return; }
+  // The desktop app: its system webview cancels a download link (on macOS nothing happens at all),
+  // so the app writes the file itself. The phone app is Tauri too, but set a downloadHandler above.
+  if ('__TAURI_INTERNALS__' in globalThis) { void desktopDownload(blob, filename); return; }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+/** The desktop app: into the Downloads folder, as a browser would (src-tauri/src/downloads.rs), and say where. */
+async function desktopDownload(blob: Blob, filename: string): Promise<void> {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    // The name travels in a header, which is ASCII only: the hex of its UTF-8 bytes.
+    const name = [...new TextEncoder().encode(filename)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const path = await invoke<string>('save_download', new Uint8Array(await blob.arrayBuffer()), { headers: { 'x-file-name': name } });
+    toast.success(`Saved ${path.split(/[\\/]/).pop()} to Downloads`, { description: path });
+  } catch (e) {
+    toast.error(`${filename} could not be saved`, { description: String((e as Error)?.message ?? e) });
+  }
+}
+
 export const downloadText = (text: string, filename: string, type = 'text/plain') =>
   download(new Blob([text], { type: `${type};charset=utf-8` }), filename);
 
