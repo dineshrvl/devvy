@@ -42,8 +42,8 @@ const FEATURES: Feature[] = [
   },
   {
     id: 'api', eyebrow: 'API client', title: 'A full API client, not a toy',
-    body: 'Collections, environments and {{variables}}, auth helpers, pre-request scripts, tests and a collection runner. REST, GraphQL, gRPC and WebSocket. Import from Postman, OpenAPI or curl.',
-    steps: ['Import a Postman collection or OpenAPI file, or paste a curl command.', 'Choose an environment so {{baseUrl}} and tokens fill in.', 'Send, inspect the response and add tests; run the whole collection in one go.'],
+    body: 'REST, GraphQL, gRPC, WebSocket and SSE in one collection. Environments and {{variables}}, auth from Bearer to OAuth 2.0 with PKCE and AWS Signature v4, pre-request and test scripts with Postman’s pm API, and a collection runner with data files and JUnit or HTML reports. Import Postman and Insomnia exports, OpenAPI, Swagger, HAR or curl; export back to Postman or OpenAPI.',
+    steps: ['Import a Postman collection, an Insomnia export or an OpenAPI file, or paste a curl command.', 'Choose an environment so {{baseUrl}} and tokens fill in.', 'Send, inspect the response and add tests; run the whole collection in one go.'],
     mock: <ApiMock />, hint: 'Switch between protocols.',
   },
   {

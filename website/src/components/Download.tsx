@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Download as DownloadIcon, Monitor, Laptop, Terminal, Package, Puzzle, ArrowRight } from 'lucide-react';
-import { DOWNLOADS, SITE } from '../config';
+import { Download as DownloadIcon, Monitor, Laptop, Terminal, Package, Puzzle, ArrowRight, FolderGit2 } from 'lucide-react';
+import { DOWNLOADS, EXTENSION_LICENSE, OPEN_SOURCE_EXTENSIONS, SITE } from '../config';
 import { PageSection, SectionHead, cn } from './ui';
 
 const ICONS: Record<string, typeof Monitor> = { windows: Monitor, 'mac-arm': Laptop, 'mac-intel': Laptop, 'linux-appimage': Terminal, 'linux-deb': Package };
@@ -22,9 +22,9 @@ export function Download() {
   const ext = DOWNLOADS.extension;
   return (
     <PageSection>
-        <SectionHead eyebrow="Download" title="On your desktop and in your editor" center>
-          The desktop app runs on your computer and works offline, heavy tools included, free.
-          The extension brings the tools into VS Code and the editors built on it.
+        <SectionHead eyebrow="Download" title="Devvy Studio for your desktop" center>
+          Not just an API client: REST, GraphQL, gRPC, WebSocket and SSE, every tool around them, workflows and your own tools,
+          on your computer and offline, free with no account. The open-source VS Code extensions bring the tools into your editor.
         </SectionHead>
 
         <div id="download" className="mx-auto mt-7 grid max-w-6xl grid-cols-1 gap-5 lg:grid-cols-2">
@@ -64,7 +64,7 @@ export function Download() {
               })}
             </ul>
             <p className="mt-3 text-xs leading-5 text-fg-subtle">
-              Free to install, with every tool. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
+              Free to install, with the API client and every tool. Bring your Postman or Insomnia collections, OpenAPI, HAR or curl with one import. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
               <a href={DOWNLOADS.releasesPage} data-track="download" data-platform="releases-page" className="ml-1 text-accent hover:underline">All releases and checksums</a>
             </p>
             <p className="mt-3 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5 text-fg-muted">
@@ -74,32 +74,30 @@ export function Download() {
           </div>
 
           <div className="flex flex-col gap-5">
-            <div className="card p-5">
-              <div className="flex items-center gap-3">
+            <div id="extensions" className="card scroll-mt-24 p-5">
+              <div className="flex flex-wrap items-center gap-3">
                 <Puzzle size={20} className="text-accent" />
-                <h3 className="text-lg font-semibold text-fg">Editor extension</h3>
+                <h3 className="text-lg font-semibold text-fg">VS Code extensions</h3>
+                <span className="ml-auto rounded-full border border-line px-2 py-0.5 text-2xs font-semibold text-fg-muted">{EXTENSION_LICENSE}</span>
               </div>
-              <p className="mt-3 text-sm leading-6 text-fg-muted">For VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Run tools on your selection and open spreadsheets, PDFs, Word and PowerPoint files in Devvy’s viewers.</p>
-              {ext.listed ? (
-                <>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    <a href={ext.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-primary">VS Code Marketplace</a>
-                    {ext.openVsxListed
-                      ? <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost">Open VSX</a>
-                      : <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="btn-ghost">Download .vsix</a>}
-                  </div>
-                  <p className="mt-3 text-xs text-fg-subtle">{ext.openVsxListed
-                    ? <>Open VSX is where Cursor, Windsurf and VSCodium install from. Or <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the .vsix</a> and use “Install from VSIX…”.</>
-                    : <>In VS Code, search the Extensions view for <b>Devvy Studio</b>. For Cursor, Windsurf or VSCodium, download the .vsix and use “Install from VSIX…” in the Extensions view’s … menu (Open VSX listing coming soon).</>}</p>
-                </>
-              ) : (
-                <>
-                  <div className="mt-4">
-                    <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="btn-primary">Download the extension (.vsix)</a>
-                  </div>
-                  <p className="mt-3 text-xs leading-5 text-fg-subtle">To install: in your editor open the Extensions view, choose the <b>…</b> menu, then <b>Install from VSIX…</b> and pick the file. Or run <code className="text-fg-muted">code --install-extension devvy.vsix</code>. Listings on the VS Code Marketplace and Open VSX are coming soon.</p>
-                </>
-              )}
+              <p className="mt-3 text-sm leading-6 text-fg-muted">The open-source edition of Devvy, for VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code. Install from the VS Code Marketplace, or from Open VSX in Cursor, Windsurf and VSCodium.</p>
+              <ul className="mt-4 space-y-3">
+                {OPEN_SOURCE_EXTENSIONS.map((e) => (
+                  <li key={e.id} className="rounded-xl border border-line px-3.5 py-3">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-sm font-semibold text-fg">{e.name}</span>
+                      <code className="font-mono text-2xs text-fg-subtle">{e.id}</code>
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-fg-muted">{e.body}</p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <a href={e.marketplace} data-track="download" data-platform={`vscode-marketplace:${e.id}`} className="btn-primary h-8 px-3 py-0 text-xs">VS Code Marketplace</a>
+                      <a href={e.openVsx} data-track="download" data-platform={`open-vsx:${e.id}`} className="btn-ghost h-8 px-3 py-0 text-xs">Open VSX</a>
+                      <a href={e.source} className="inline-flex items-center gap-1 px-1 text-xs text-accent hover:underline"><FolderGit2 size={13} />Source (AGPL-3.0)</a>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs leading-5 text-fg-subtle">Offline install: <a href={ext.vsix} data-track="download" data-platform="vscode-vsix" data-asset="devvy.vsix" className="text-accent hover:underline">download the Devvy Studio .vsix</a> and use “Install from VSIX…” in the Extensions view’s … menu.</p>
               <p className="mt-3 border-t border-line pt-3 text-xs leading-5 text-fg-subtle">
                 <span className="font-medium text-fg-muted">JetBrains IDEs (preview):</span> a plugin for IntelliJ IDEA, PyCharm, WebStorm, GoLand and the other JetBrains IDEs, with the tools in a tool tree and editor tabs. It works offline and installs from disk.{' '}
                 <a href={`${SITE.github}/blob/main/docs/guide/jetbrains.md`} className="text-accent hover:underline">How to build and install it</a>

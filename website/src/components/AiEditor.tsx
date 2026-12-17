@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, Ban, Bot, Check, FileText, Globe, Hammer, Hourglass, KeyRound, Lock, Plug, Puzzle, ShieldCheck, Sparkles, ToggleLeft, Wrench } from 'lucide-react';
-import { DOWNLOADS, SITE } from '../config';
+import { DOWNLOADS, OPEN_SOURCE_EXTENSIONS, SITE } from '../config';
 import { Band, PageSection, SectionHead, cn } from './ui';
 
 /**
@@ -74,13 +74,18 @@ export const SOON: string[] = [
 function InstallLinks({ center }: { center?: boolean }) {
   const ext = DOWNLOADS.extension;
   return (
-    <div className={cn('flex flex-col gap-3 sm:flex-row', center && 'justify-center')}>
+    <div className="flex flex-col gap-2">
+      <div className={cn('flex flex-col gap-3 sm:flex-row', center && 'justify-center')}>
       {ext.listed
         ? <a href={ext.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-primary px-5"><Puzzle size={16} />Install for VS Code</a>
         : <a href="/download/" className="btn-primary px-5"><Puzzle size={16} />Get the extension</a>}
       {ext.openVsxListed
         ? <a href={ext.openVsx} data-track="download" data-platform="open-vsx" className="btn-ghost px-5">Open VSX (Cursor, Windsurf)</a>
         : <a href="/download/" className="btn-ghost px-5">Other editors</a>}
+      </div>
+      <p className={cn('text-xs text-fg-subtle', center && 'text-center')}>
+        The VS Code extension is open source (AGPL-3.0): <a href={OPEN_SOURCE_EXTENSIONS[0].source} className="text-accent hover:underline">read its source</a>.
+      </p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "devvy-net-perf",
   "displayName": "Dmeter: distributed load testing for APIs",
-  "description": "Load test HTTP, gRPC, SOAP, WebSocket and Temporal: press Run above a k6 script or .jmx, start a quick test from a URL or a curl, or write a suite of timed steps. Live results, run comparison and insights, spread over your own machines over SSH. Powered by k6. Not affiliated with Apache JMeter. No telemetry.",
+  "description": "Load test HTTP, gRPC, SOAP, WebSocket and Temporal: press Run above a k6 script or .jmx, start a quick test from a URL or a curl, or write a suite of timed steps. Live results, run comparison and insights, spread over your own machines over SSH. Powered by k6. Not affiliated with Apache JMeter. Open source, no telemetry.",
   "version": "0.5.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",

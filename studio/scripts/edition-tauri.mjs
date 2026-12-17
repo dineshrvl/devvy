@@ -35,6 +35,8 @@ export function tauriOverride(config, icons) {
     bundle: {
       publisher: config.desktop?.publisher ?? config.org ?? productName,
       shortDescription: config.tagline ? `${productName}: ${config.tagline}` : productName,
+      // The public app's long description describes Devvy Studio, not the edition.
+      longDescription: config.tagline ? `${productName}: ${config.tagline}` : productName,
       ...(icons.length ? { icon: icons } : {}),
       // Signed update bundles (.tar.gz/.zip + .sig) for the company's update server, with TAURI_SIGNING_PRIVATE_KEY.
       ...(updater ? { createUpdaterArtifacts: true } : {}),

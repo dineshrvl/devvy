@@ -1,13 +1,14 @@
 <h1 align="center">Devvy Studio</h1>
 
 <p align="center">
-  <strong>800+ developer and document tools in one app: desktop, web and VS Code. Private by default, powerful when you need more.</strong>
+  <strong>Not just an API client.</strong><br>
+  An API client for REST, GraphQL, gRPC, WebSocket and SSE, plus 800+ tools around it, workflows and your own tools. Free, offline, no account.
 </p>
 
 <p align="center">
   <a href="https://thedevvy.com"><strong>Website</strong></a> ·
   <a href="https://app.thedevvy.com"><strong>Open the web app</strong></a> ·
-  <a href="https://github.com/dineshrvl/devvy/releases/latest"><strong>Download (Windows, Linux, VS Code)</strong></a> ·
+  <a href="https://thedevvy.com/download/"><strong>Download the desktop app (Windows, Linux)</strong></a> ·
   <a href="docs/guide/README.md"><strong>User guide</strong></a> ·
   <a href="https://thedevvy.com/contact/"><strong>Contact</strong></a>
 </p>
@@ -32,10 +33,31 @@
 
 ## What it is
 
-Devvy Studio puts the tools developers reach for every day into one place: JSON,
-text, encoding, regex, diffs, hashes and keys, images, PDFs, spreadsheets,
-audio and video, calculators, and an API client. Open as many as you like in
-tabs, search across every tool at once, and keep working offline.
+Devvy Studio is a desktop app (Windows and Linux; macOS coming soon) that starts as an API client
+and keeps going. It also runs in the browser, and as open-source VS Code extensions.
+
+1. **API client.** REST, GraphQL, gRPC, WebSocket and SSE in one collection: environments and
+   `{{variables}}`, auth up to OAuth 2.0 (PKCE, device code, client credentials) and AWS Signature
+   v4, pre-request and test scripts with Postman's `pm` API, and a collection runner with data files
+   and JSON, JUnit and HTML reports. See [API](docs/tools/api.md).
+2. **Every tool around it.** 800+ built-in tools: JSON and data, text and encoding, files, PDF,
+   Office and spreadsheets, images, network and security, all in tabs with one search.
+3. **Bring your own tool.** Any script, HTTP service or app, in any stack, becomes a tool with the
+   same tabs, inputs and outputs as the built-in ones. See [Custom tools](docs/guide/custom-tools.md)
+   and [Onboard a tool, in any stack](docs/guide/onboard-a-tool.md). A public tool marketplace is
+   coming soon.
+4. **Run it anywhere.** Chain requests, tools, code and AI in workflows and run them on a schedule;
+   AI agents in your editor use every tool over MCP ([AI assistants](docs/guide/ai-assistants.md)).
+   Collections stored in Git and a command-line runner for CI are coming soon.
+5. **Local-first.** No login, works offline, and your requests, files and secrets stay on your
+   computer.
+
+**Switching from Postman or Insomnia?** Import your collections and environments, or an OpenAPI,
+Swagger, HAR or curl file. Exports to Postman v2.1 and OpenAPI go the other way.
+
+**VS Code extensions (open source, AGPL-3.0):**
+[Devvy Studio](https://marketplace.visualstudio.com/items?itemName=Devvy.devvy) ([Open VSX](https://open-vsx.org/extension/Devvy/devvy), source in [`extension/`](extension/))
+and [Dmeter](https://marketplace.visualstudio.com/items?itemName=Devvy.devvy-net-perf) for load testing ([Open VSX](https://open-vsx.org/extension/Devvy/devvy-net-perf), source in [`extension-net-perf/`](extension-net-perf/)).
 
 Most tools run entirely on your own machine and nothing is uploaded. Where a
 browser genuinely cannot do the job well — compressing a video, removing a

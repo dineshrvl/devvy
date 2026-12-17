@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, BadgeCheck, CloudOff, Download, FileArchive, Globe, KeyRound, Layers, Monitor, Puzzle, QrCode, ShieldCheck, UserX } from 'lucide-react';
-import { DOWNLOADS, SITE } from '../config';
+import { EXTENSION_LICENSE, OPEN_SOURCE_EXTENSIONS, SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Hero } from './Hero';
 import { ForEveryTeam } from './Solutions';
@@ -12,25 +12,30 @@ import { FaqList, HOME_FAQ } from './Faq';
 import { Band, Container, SectionHead } from './ui';
 
 /** The feature areas highlighted on the home page (all of them are on /features/). */
-const HIGHLIGHTS = ['workflows', 'api', 'sheetvue', 'pdf'];
+const HIGHLIGHTS = ['api', 'pdf', 'own-tools', 'workflows'];
 
 const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: string; cta: ReactNode }[] = [
   {
+    icon: Monitor, title: 'Desktop app', body: 'The full product: the API client with no CORS limits, every tool, workflows and schedules, and the MCP server. Works fully offline, heavy tools included.',
+    detail: 'Windows and Linux; macOS coming soon',
+    cta: <a href="/download/" className="btn-primary h-9 py-0 text-sm"><Download size={14} />Download</a>,
+  },
+  {
     icon: Globe, title: 'Web app', body: 'Open it in any browser. Nothing to install, no account, and browser tools never upload your files.',
     detail: 'Chrome, Edge, Firefox and Safari',
-    cta: <a href={SITE.appUrl} className="btn-primary h-9 py-0 text-sm">Open the app<ArrowRight size={14} /></a>,
+    cta: <a href={SITE.appUrl} className="btn-ghost h-9 py-0 text-sm">Open the app<ArrowRight size={14} /></a>,
   },
   {
-    icon: Monitor, title: 'Desktop app', body: 'Works fully offline, and runs the heavy tools (media, OCR, Office to PDF, background removal) on your own computer.',
-    detail: 'Windows and Linux; macOS coming soon',
-    cta: <a href="/download/" className="btn-ghost h-9 py-0 text-sm"><Download size={14} />Download</a>,
-  },
-  {
-    icon: Puzzle, title: 'Editor extension', body: 'Select text, press Ctrl+Alt+D and pick a tool. Spreadsheets, PDFs and Office files open in Devvy’s viewers.',
-    detail: 'VS Code, Cursor, Windsurf and VSCodium',
-    cta: DOWNLOADS.extension.listed
-      ? <a href={DOWNLOADS.extension.marketplace} data-track="download" data-platform="vscode-marketplace" className="btn-ghost h-9 py-0 text-sm">Get the extension</a>
-      : <a href="/download/" className="btn-ghost h-9 py-0 text-sm">Get the extension</a>,
+    icon: Puzzle, title: 'VS Code extensions', body: 'Devvy Studio runs the tools on your selection and opens spreadsheets, PDFs and Office files; Dmeter load-tests your APIs on k6.',
+    detail: `${EXTENSION_LICENSE} · VS Code, Cursor, Windsurf, VSCodium`,
+    cta: (
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+        {OPEN_SOURCE_EXTENSIONS.map((e) => (
+          <a key={e.id} href={e.marketplace} data-track="download" data-platform={`vscode-marketplace:${e.id}`} className="font-medium text-accent hover:underline">{e.short}</a>
+        ))}
+        <a href="/download/#extensions" className="text-fg-muted hover:text-fg hover:underline">Open VSX and source</a>
+      </span>
+    ),
   },
 ];
 
@@ -80,8 +85,8 @@ function Teams() {
 function Highlights() {
   return (
     <Band inner="py-14 sm:py-16">
-      <SectionHead as="h2" eyebrow="What sets it apart" title="Automate, test APIs and work on real files, privately" center className="max-w-3xl">
-        Each one below is a working sketch of the real screen.
+      <SectionHead as="h2" eyebrow="What sets it apart" title="An API client first, and everything around it" center className="max-w-3xl">
+        Test your APIs, work on the files and data they touch, add your own tools and run it all as a workflow. Each one below is a working sketch of the real screen.
       </SectionHead>
       <div className="mt-12 space-y-16 sm:mt-14">
         {HIGHLIGHTS.map((id, i) => (
@@ -129,8 +134,8 @@ export function DoItInBulk() {
 function Everywhere() {
   return (
     <Band inner="py-14">
-      <SectionHead as="h2" eyebrow="Works everywhere" title="Web, desktop and your editor: the same tools" center className="max-w-3xl">
-        One workbench in three places. Start in the browser, take it offline on your desktop, or run tools on your selection without leaving VS Code.
+      <SectionHead as="h2" eyebrow="Works everywhere" title="Desktop first, and in your browser and editor too" center className="max-w-3xl">
+        The desktop app is the full product. The same workbench opens in the browser with nothing to install, and the open-source VS Code extensions bring the tools and load testing into your editor.
       </SectionHead>
       <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
         {PLATFORMS.map((p) => (
@@ -183,26 +188,26 @@ function FinalCta() {
     <section className="relative overflow-hidden border-t border-line">
       <div className="pointer-events-none absolute bottom-[-260px] left-1/2 h-[420px] w-[900px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" aria-hidden />
       <Container className="relative py-16 text-center sm:py-20">
-        <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Give every team the tools it needs</h2>
-        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">No account, no install. Open the app and search for the job you need done, or <a href="/contact/?topic=enterprise" className="text-accent hover:underline">talk to us</a> about rolling it out.</p>
+        <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Not just an API client</h2>
+        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">Import your collections, send your first request, and find every other tool one search away. No account. Or <a href="/contact/?topic=enterprise" className="text-accent hover:underline">talk to us</a> about rolling it out.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <a href={SITE.appUrl} className="btn-primary px-6 py-3 text-base">Open the app, no signup<ArrowRight size={17} /></a>
-          <a href="/download/" className="btn-ghost px-6 py-3 text-base"><Download size={17} />Download</a>
+          <a href="/download/" className="btn-primary px-6 py-3 text-base"><Download size={17} />Download the desktop app</a>
+          <a href={SITE.appUrl} className="btn-ghost px-6 py-3 text-base">Open in the browser<ArrowRight size={17} /></a>
         </div>
       </Container>
     </section>
   );
 }
 
-/** The home page: what Devvy is, who it is for, the AI-in-your-editor pitch, its best features, where it runs, always free (and how to help) and the top questions. */
+/** The home page: what Devvy is (an API client first, then the tools around it), its best features, the AI-in-your-editor pitch, who it is for, where it runs, always free (and how to help) and the top questions. */
 export function Home() {
   return (
     <>
       <Hero />
-      <Teams />
+      <Highlights />
       <AiHomeSection />
       <Privacy />
-      <Highlights />
+      <Teams />
       <DoItInBulk />
       <Everywhere />
       <FreeTeaser />

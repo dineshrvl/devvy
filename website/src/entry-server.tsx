@@ -70,8 +70,8 @@ const ORG = { '@type': 'Organization', '@id': `${SITE.url}/#org`, name: SITE.nam
 const PRODUCT = { '@type': 'SoftwareApplication', '@id': `${SITE.url}/#app`, name: SITE.name, url: `${SITE.url}/` };
 
 export const HOME = {
-  title: 'Devvy Studio: the tool platform for every team',
-  description: 'Private tools for engineering, marketing, HR, finance, legal and every other team, running on your own computer. Free and open source: web, desktop and VS Code.',
+  title: 'Devvy Studio: not just an API client',
+  description: `An API client for REST, GraphQL, gRPC, WebSocket and SSE, plus ${TOOLS_COUNT} tools around it, workflows and your own tools. Free, offline, no account. Desktop, web and VS Code.`,
 };
 
 /** The one offer: Devvy is always free. Enterprise has no public price, so it is not an offer here. */
@@ -89,7 +89,7 @@ export function homeHead(): string {
         ...PRODUCT,
         description: HOME.description,
         applicationCategory: 'DeveloperApplication',
-        applicationSubCategory: 'Developer tools',
+        applicationSubCategory: 'API client and developer tools',
         operatingSystem: 'Windows, Linux, Web',
         softwareVersion: DOWNLOADS.version.replace(/^v/, ''),
         image: `${SITE.url}/og.png`,
@@ -99,7 +99,7 @@ export function homeHead(): string {
         isAccessibleForFree: true,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         publisher: { '@id': `${SITE.url}/#org` },
-        featureList: ['Tools for every team: engineering, marketing, sales, support, HR, finance, operations, legal, IT and data', 'JSON formatter and validator', 'Regex tester', 'PDF merge, split, compress, sign and redact', 'Spreadsheet editor for Excel and CSV', 'Image compression and conversion', 'HTTP and gRPC API client', 'Workflows without code', `${TOOLS_COUNT} tools and counting`],
+        featureList: ['API client for REST, GraphQL, gRPC, WebSocket and SSE', 'Environments, variables and OAuth 2.0', 'Pre-request and test scripts with the Postman pm API', 'Collection runner with data files and JUnit and HTML reports', 'Import from Postman, Insomnia, OpenAPI, HAR and curl', `${TOOLS_COUNT} built-in tools: JSON and data, files, PDF, Office, network and security`, 'Your own tools: scripts, HTTP services and web apps in any stack', 'Workflows and schedules', 'MCP server: AI agents use every tool', 'Local-first: offline, no account'],
         offers: [FREE_OFFER],
       },
       { '@context': 'https://schema.org', ...ORG },
@@ -284,19 +284,19 @@ export function llmsTexts(): { short: string; full: string } {
   const short = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.name} is the tool platform for every team: a free, open-source (AGPL v3) set of ${TOOLS_COUNT} tools for engineering, marketing, sales, support, HR, finance, operations, legal, IT and data teams, and for industries from healthcare to logistics: JSON, regex, PDF, spreadsheets, images, audio and video, an API client and no-code workflows. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Devvy is always free, with no sign-up: every tool, automation, the tool builder and the MCP server. Need a tool it does not have? Ask, and the team builds it free (/request/). The only paid offering is Enterprise for companies (AI tool authoring, AI steps in workflows, custom tools, private distribution, workspaces, SSO, audit, white-label, priority support), with no public price: talk to us.`,
+    `> ${SITE.name} is not just an API client. It is a free, open-source (AGPL v3) API client for REST, GraphQL, gRPC, WebSocket and SSE (environments, OAuth 2.0, pre-request and test scripts with Postman's pm API, a collection runner, and import from Postman, Insomnia, OpenAPI, HAR and curl), plus ${TOOLS_COUNT} built-in tools for the work around it (JSON and data, files, PDF, Office, spreadsheets, images, network and security), your own tools (any script, HTTP service or app, in any stack), and workflows with schedules. Every tool is also available to AI agents over MCP. The desktop app is the main product; teams beyond engineering (marketing, sales, support, HR, finance, operations, legal, IT, data) and industries from healthcare to logistics use the same tools. It runs in the browser (${SITE.appUrl}), as a desktop app for Windows, macOS and Linux, and as a VS Code extension. Files stay on the user's device: browser tools never upload them, and heavy tools (OCR, media, Office to PDF) run on the user's own machine. Devvy is always free, with no sign-up: every tool, automation, the tool builder and the MCP server. Need a tool it does not have? Ask, and the team builds it free (/request/). The only paid offering is Enterprise for companies (AI tool authoring, AI steps in workflows, custom tools, private distribution, workspaces, SSO, audit, white-label, priority support), with no public price: talk to us.`,
     '',
     'Every tool has a page at /tools/<slug>/ with how-to steps and an example, and opens in the app at ' + `${SITE.appUrl}/?tool=<slug>.`,
     '',
     '## Key pages',
     '',
-    `- [Home](${SITE.url}/): what Devvy Studio is, with an interactive replica of the app`,
+    `- [Home](${SITE.url}/): what Devvy Studio is (an API client first, then every tool around it), with an interactive replica of the app`,
     `- [AI in your editor](${u('/ai/')}): AI assistants in VS Code (Copilot agent mode), Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools over MCP, on the user's own computer; how to connect each and the safety model`,
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
     `- [Teams](${u('/teams/')}) and [industries](${u('/industries/')}): the jobs each team or industry does, the tools that do them, and the tools still planned`,
     `- [Contribute](${u('/contribute/')}): Devvy is free and open source; how to request a tool, report a bug, contribute code, build and share tools, improve docs and translations, sponsor the project (the Supporters wall), and Enterprise on request (talk to us)`,
-    `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon) and VS Code extension`,
+    `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon), and the open-source (AGPL-3.0) VS Code extensions: Devvy Studio (Devvy.devvy, source in extension/) and Dmeter load testing (Devvy.devvy-net-perf, source in extension-net-perf/)`,
     `- [Enterprise](${u('/enterprise/')}): custom tools, org tool library, SSO, self-hosting; quote request form`,
     `- [FAQ](${u('/faq/')}): always free, privacy, offline use, VS Code, Enterprise`,
     `- [Contact](${u('/contact/')}): Enterprise quotes, custom tools and support`,

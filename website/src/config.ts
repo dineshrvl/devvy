@@ -65,6 +65,33 @@ export const DOWNLOADS = {
   },
 };
 
+/**
+ * The VS Code extensions: the open-source edition of Devvy, each with its own Marketplace and Open VSX
+ * page and its source folder in the repository. Every VS Code / Open VSX link on the site points here.
+ */
+export const OPEN_SOURCE_EXTENSIONS = [
+  {
+    id: 'Devvy.devvy',
+    name: 'Devvy Studio for VS Code',
+    short: 'Devvy Studio',
+    body: 'The API client and the tools in your editor: run them on your selection, and open spreadsheets, PDFs, Word and PowerPoint files in Devvy’s viewers.',
+    marketplace: DOWNLOADS.extension.marketplace,
+    openVsx: DOWNLOADS.extension.openVsx,
+    source: `${SITE.github}/tree/main/extension`,
+  },
+  {
+    id: 'Devvy.devvy-net-perf',
+    name: 'Dmeter: load testing for APIs',
+    short: 'Dmeter',
+    body: 'JMeter-style load tests on k6 for HTTP, gRPC, SOAP, WebSocket and Temporal, run across your own machines over SSH.',
+    marketplace: 'https://marketplace.visualstudio.com/items?itemName=Devvy.devvy-net-perf',
+    openVsx: 'https://open-vsx.org/extension/Devvy/devvy-net-perf',
+    source: `${SITE.github}/tree/main/extension-net-perf`,
+  },
+];
+/** The licence the extensions are published under, as shown next to their links. */
+export const EXTENSION_LICENSE = 'Open source (AGPL-3.0)';
+
 /** Sponsor Devvy: a Razorpay Payment Button (docs/payments.md). Its id is also RZP_COFFEE_PAGE_ID on the licence server. */
 export const SPONSOR = {
   razorpayButtonId: 'pl_U90bGan0lYkxY0',

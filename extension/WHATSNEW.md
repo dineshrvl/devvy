@@ -6,6 +6,13 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-17.1 — Devvy: not just an API client
+
+- **The API client comes first.** REST, GraphQL, gRPC, WebSocket and SSE in one collection, with environments, OAuth 2.0, pre-request and test scripts using Postman's `pm` API, and a collection runner with JUnit and HTML reports.
+- **Switching from Postman or Insomnia?** Import your collections and environments, or an OpenAPI, HAR or curl file, from the upload icon above the collection.
+- **Every tool around it.** The built-in tools, your own tools (any script, HTTP service or app) and workflows with schedules sit next to your requests, and AI agents in your editor can use them over MCP.
+- **This extension is open source** (AGPL-3.0), and so is Dmeter. The website now leads with the desktop app and links each extension to its own Marketplace and Open VSX page and its source.
+
 ## 2026-12-15.2 — No more keychain password prompts on Mac
 
 - **Devvy no longer asks for your Mac password.** Secret variables, database passwords and cloud sign-ins stay encrypted on your computer, with the key in your user folder instead of the keychain, so updates never ask again.
