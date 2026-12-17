@@ -202,6 +202,11 @@ output*; *Send test* for an HTTP tool). The tool is then in the sidebar and sear
 on that device. **Export** gives a `devvy-tool` JSON file to share; a teammate imports it from the
 same card. See [Custom tools](custom-tools.md) for the three kinds in detail.
 
+Plugins from the public **Marketplace** install in an edition like anywhere else. A company can also
+run its own marketplace for private plugins: the same `devvy-plugin.json` packages and registry
+layout, signed with the company key, added by address under Marketplace > Installed. See
+[Publish a plugin](publish-a-plugin.md#a-companys-own-marketplace-enterprise).
+
 ### b. In the fork (ships to everyone with the next build)
 
 1. Make the tool in the app and **Export** it (or write the JSON by hand).

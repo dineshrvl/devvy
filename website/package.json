@@ -6,10 +6,11 @@
   "license": "AGPL-3.0-only",
   "description": "Marketing site for Devvy Studio",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/marketplace.mjs && vite",
     "tools": "node scripts/tools.mjs",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
+    "marketplace": "node scripts/marketplace.mjs",
+    "typecheck": "node scripts/marketplace.mjs && tsc --noEmit",
+    "build": "node scripts/marketplace.mjs && tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "preview": "vite preview --port 4173"
   },
   "dependencies": {

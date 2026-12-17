@@ -11,6 +11,7 @@ import { ToolPage } from './pages/ToolPage';
 import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
 import { AudienceHub, AudiencePage } from './pages/Audience';
 import { audiencePath } from './data/tools';
+import { MarketplaceIndex, PLUGINS, PluginPage, PublishPage, pluginPath } from './pages/Marketplace';
 import TOOL_REDIRECTS from './data/tool-redirects.json';
 
 import { STATIC_SCRIPT as BASE_STATIC_SCRIPT } from './pages/Layout';
@@ -141,7 +142,7 @@ export function pageHead(path: string): string {
   return head({ title: r.title, description: r.description, canonical, jsonLd: ld });
 }
 
-export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'audience' | 'hub' | 'index' | '404' }
+export interface StaticPage { path: string; head: string; html: string; indexable: boolean; kind: 'tool' | 'alias' | 'category' | 'audience' | 'hub' | 'index' | 'marketplace' | '404' }
 
 const html = (el: ReactElement) => renderToStaticMarkup(el);
 
@@ -238,10 +239,50 @@ export function staticPages(): StaticPage[] {
     });
     for (const a of list) out.push(audienceStatic(a));
   }
+  out.push(...marketplaceStatic());
   for (const p of pages) {
     out.push({ path: toolPath(p.slug), kind: p.indexable ? 'tool' : 'alias', indexable: p.indexable, html: html(<ToolPage p={p} />), head: toolHead(p) });
   }
   out.push({ path: '/404.html', kind: '404', indexable: false, html: html(<NotFound />), head: head({ title: 'Page not found | Devvy Studio', description: 'This page does not exist. Browse all Devvy Studio tools or open the app.', noindex: true }) });
+  return out;
+}
+
+/** The marketplace (src/pages/Marketplace.tsx): /marketplace/, a page per plugin, and how to publish one. */
+function marketplaceStatic(): StaticPage[] {
+  const cut = (s: string) => (s.length <= 158 ? s : `${s.slice(0, 155).replace(/\s+\S*$/, '')}...`);
+  const crumbs = (...rest: [string, string | undefined][]) => breadcrumbs([['Devvy Studio', `${SITE.url}/`], ...rest]);
+  const title = 'Marketplace: free plugins for Devvy Studio';
+  const description = 'Free plugins that add tools to Devvy Studio, published from their authors’ own GitHub repositories. Signed list, checked files, permissions in plain words.';
+  const out: StaticPage[] = [{
+    path: '/marketplace/', kind: 'marketplace', indexable: true, html: html(<MarketplaceIndex />),
+    head: head({ title, description, canonical: url('/marketplace/'), jsonLd: [
+      { '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description, url: url('/marketplace/'), isPartOf: { '@id': `${SITE.url}/#website` },
+        mainEntity: { '@type': 'ItemList', numberOfItems: PLUGINS.length, itemListElement: PLUGINS.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.name, url: url(pluginPath(p)) })) } },
+      crumbs(['Marketplace', undefined]),
+    ] }),
+  }, {
+    path: '/marketplace/publish/', kind: 'marketplace', indexable: true, html: html(<PublishPage />),
+    head: head({
+      title: 'Publish a plugin to the Devvy Studio marketplace', canonical: url('/marketplace/publish/'),
+      description: 'Bring your own tool to Devvy Studio: add a devvy-plugin.json to your GitHub repository, tag a release and open a pull request. No account, no fee.',
+      jsonLd: [crumbs(['Marketplace', url('/marketplace/')], ['Publish a plugin', undefined])],
+    }),
+  }];
+  for (const p of PLUGINS) {
+    out.push({
+      path: pluginPath(p), kind: 'marketplace', indexable: true, html: html(<PluginPage p={p} />),
+      head: head({
+        title: `${p.name}: free plugin for Devvy Studio`, description: cut(p.summary), canonical: url(pluginPath(p)),
+        jsonLd: [
+          { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: p.name, description: p.summary, url: url(pluginPath(p)), softwareVersion: p.version, datePublished: p.released,
+            applicationCategory: 'BrowserApplication', operatingSystem: 'Web, Windows, Linux', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, license: `https://spdx.org/licenses/${p.license}.html`,
+            author: { '@type': 'Organization', name: p.publisher.name, url: p.publisher.url ?? `https://github.com/${p.publisher.github}` }, ...(p.keywords.length ? { keywords: p.keywords.join(', ') } : {}),
+            isPartOf: { '@type': 'SoftwareApplication', name: SITE.name, url: `${SITE.url}/` } },
+          crumbs(['Marketplace', url('/marketplace/')], [p.name, undefined]),
+        ],
+      }),
+    });
+  }
   return out;
 }
 
@@ -294,6 +335,7 @@ export function llmsTexts(): { short: string; full: string } {
     `- [AI in your editor](${u('/ai/')}): AI assistants in VS Code (Copilot agent mode), Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools over MCP, on the user's own computer; how to connect each and the safety model`,
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
+    `- [Marketplace](${u('/marketplace/')}): free plugins that add tools, published by their authors from GitHub; [how to publish one](${u('/marketplace/publish/')})`,
     `- [Teams](${u('/teams/')}) and [industries](${u('/industries/')}): the jobs each team or industry does, the tools that do them, and the tools still planned`,
     `- [Contribute](${u('/contribute/')}): Devvy is free and open source; how to request a tool, report a bug, contribute code, build and share tools, improve docs and translations, sponsor the project (the Supporters wall), and Enterprise on request (talk to us)`,
     `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon) and VS Code extension`,

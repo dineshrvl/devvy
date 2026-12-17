@@ -29,7 +29,12 @@ echo "==> Deploying $(git log --oneline -1)"
 
 # What each image is made from. Settings baked into the web build count too.
 tree() { git rev-parse "HEAD:$1"; }
-web_rev=$(printf '%s ' "$(tree studio)" "$(tree website)" "$(tree extension)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
+# The marketplace's signing key (docs/design/marketplace-security.md): made once with
+#   node marketplace/build-index.mjs --keygen m1
+# and kept here as DEVVY_MARKETPLACE_KEY_ID and DEVVY_MARKETPLACE_PRIVATE_KEY (root:runner, 640). Only its fingerprint is used below.
+MARKET_FILE=/etc/devvy/marketplace.env
+market_rev=none; [ -r "$MARKET_FILE" ] && market_rev=$(sha256sum "$MARKET_FILE" | cut -c1-16)
+web_rev=$(printf '%s ' "$(tree marketplace)" "$market_rev" "$(tree studio)" "$(tree website)" "$(tree extension)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
 backend_rev=$(tree backend)
 # The Claude connector's image is the backend image plus Node.js and the runner built from studio/.
 mcp_rev=$(printf '%s ' "$backend_rev" "$(tree studio)" "$(tree deploy/staging/mcp.Dockerfile)" "$(tree deploy/staging/mcp.Dockerfile.dockerignore)" | sha256sum | cut -c1-16)
@@ -49,6 +54,16 @@ else
     -e SITE_URL="https://$SITE_HOST" -e APP_URL="https://$APP_HOST" \
     -e SUPABASE_URL="${SUPABASE_URL:-}" -e SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
     "$NODE_IMAGE" bash deploy/staging/build-web.sh
+  # The marketplace: check the registry again, sign the list of plugins and put it, with the packages, on the
+  # website. The key is given to this one container only, never to the build above (which runs npm packages).
+  # Without a key the website has no list and the app says the marketplace is not available; the deploy goes on.
+  if [ -r "$MARKET_FILE" ]; then
+    echo "==> Signing the marketplace index"
+    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --env-file "$MARKET_FILE" -v "$PWD":/src -w /src \
+      "$NODE_IMAGE" node marketplace/build-index.mjs --out deploy/staging/web/site/marketplace --stats
+  else
+    echo "!! $MARKET_FILE missing or unreadable: the marketplace index is not signed, so the app shows no plugins (docs/design/marketplace-security.md)"
+  fi
   docker build -q -f deploy/staging/web.Dockerfile --label "devvy.rev=$web_rev" -t "$WEB_IMAGE-next" deploy/staging >/dev/null
   echo "==> Checking the Caddyfile in the new image (a bad one stops here; the live site keeps running)"
   docker run --rm -e SITE_PREFIX="${SITE_PREFIX-http://}" -e SITE_HOST="$SITE_HOST" -e APP_HOST="$APP_HOST" -e MCP_HOST="$MCP_HOST" \

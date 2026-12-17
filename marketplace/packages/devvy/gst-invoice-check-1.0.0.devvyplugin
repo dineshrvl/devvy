@@ -1,0 +1,77 @@
+{
+ "format": "devvy-plugin-package",
+ "manifest": {
+  "categories": [
+   "business"
+  ],
+  "description": "Paste invoice numbers with their HSN or SAC codes, one per line, and see which would be rejected: an invoice number longer than 16 characters or with a character other than letters, digits, hyphen and slash (CGST Rule 46), a number used twice, an HSN code with the wrong number of digits for your turnover, or a SAC code that does not start with 99.\n\nThe rules are a dated table inside the plugin (the tool shows the date). It checks format only: it does not look up whether an HSN code exists or what rate applies, and it is not tax advice. Everything runs on your device.",
+  "icon": "ReceiptText",
+  "id": "devvy/gst-invoice-check",
+  "keywords": [
+   "gst",
+   "india",
+   "invoice number",
+   "hsn",
+   "sac",
+   "e-invoice",
+   "gstr-1",
+   "rule 46"
+  ],
+  "license": "MIT",
+  "links": {
+   "issues": "https://github.com/dineshrvl/devvy/issues",
+   "repository": "https://github.com/dineshrvl/devvy/tree/main/marketplace/plugins/devvy/gst-invoice-check"
+  },
+  "manifestVersion": 1,
+  "minAppVersion": "2.0.0",
+  "name": "GST invoice number and HSN check",
+  "permissions": {
+   "device": false,
+   "network": [],
+   "secrets": false,
+   "webApp": false
+  },
+  "pricing": {
+   "model": "free"
+  },
+  "publisher": {
+   "github": "dineshrvl",
+   "name": "Devvy",
+   "url": "https://thedevvy.com"
+  },
+  "summary": "Check Indian GST invoice numbers and HSN/SAC codes against the format rules before you file.",
+  "tools": [
+   {
+    "id": "check"
+   }
+  ],
+  "version": "1.0.0"
+ },
+ "tools": {
+  "check": {
+   "description": "Format check for Indian GST invoice numbers and HSN/SAC codes. One per line: INV/24-25/0001, 84713010",
+   "inputLanguage": "plaintext",
+   "kind": "script",
+   "name": "GST invoice number and HSN check",
+   "options": [
+    {
+     "default": false,
+     "id": "above5cr",
+     "kind": "toggle",
+     "label": "Turnover above ₹5 crore (6-digit HSN needed)"
+    },
+    {
+     "default": false,
+     "id": "onlyProblems",
+     "kind": "toggle",
+     "label": "Show only lines with a problem"
+    }
+   ],
+   "outputLanguage": "json",
+   "script": {
+    "code": "// GST invoice number and HSN/SAC format check (India). Format only: no code lookup, no rates.\n// Rules reviewed on RULES_DATE:\n// - Invoice number: at most 16 characters; letters, digits, hyphen (-) and slash (/); unique in a\n//   financial year (CGST Rules, rule 46(b)). The e-invoice schema also refuses a leading 0, / or -.\n// - HSN digits on invoices (Notification 78/2020-Central Tax, from 1 April 2021): turnover up to\n//   Rs 5 crore: 4 digits (B2B); above Rs 5 crore: 6 digits. 8 digits is always accepted.\n// - HSN chapters run 01 to 98; a services code (SAC) is 6 digits starting with 99.\nconst RULES_DATE = '2026-12-01';\nconst minHsn = options.above5cr ? 6 : 4;\n\nconst seen = new Map();\nconst rows = [];\nlet n = 0, bad = 0;\ninput.split('\\n').forEach((raw, i) => {\n  const line = raw.trim();\n  if (!line || line.startsWith('#')) return;\n  n++;\n  const parts = line.split(/[,;\\t]/).map((s) => s.trim());\n  const inv = parts[0] || '';\n  const code = (parts[1] || '').replace(/\\s+/g, '');\n  const problems = [];\n\n  if (!inv) problems.push('no invoice number');\n  else {\n    if (inv.length > 16) problems.push('invoice number has ' + inv.length + ' characters (16 at most)');\n    const odd = Array.from(new Set(inv.replace(/[A-Za-z0-9\\/-]/g, '').split(''))).join(' ');\n    if (odd) problems.push('invoice number has characters that are not allowed: ' + (odd.trim() ? odd : 'space'));\n    if (/^[0\\/-]/.test(inv)) problems.push('e-invoice: the number may not start with 0, / or -');\n    const key = inv.toUpperCase();\n    if (seen.has(key)) problems.push('same number as line ' + seen.get(key));\n    else seen.set(key, i + 1);\n  }\n\n  let kind = '';\n  if (code) {\n    if (!/^\\d+$/.test(code)) problems.push('HSN/SAC code must be digits only');\n    else if (code.startsWith('99')) {\n      kind = 'SAC';\n      if (code.length !== 6) problems.push('SAC code has ' + code.length + ' digits (6 needed)');\n    } else {\n      kind = 'HSN';\n      const chapter = parseInt(code.slice(0, 2), 10);\n      if (![4, 6, 8].includes(code.length)) problems.push('HSN code has ' + code.length + ' digits (4, 6 or 8)');\n      else if (code.length < minHsn) problems.push('HSN code has ' + code.length + ' digits (' + minHsn + ' needed for this turnover)');\n      if (!(chapter >= 1 && chapter <= 98) || chapter === 77) problems.push('HSN chapter ' + code.slice(0, 2) + ' does not exist');\n    }\n  }\n  if (problems.length) bad++;\n  if (problems.length || !options.onlyProblems) rows.push([i + 1, inv, code, kind, problems.length ? 'Problem' : 'OK', problems.join('; ')]);\n});\nif (!n) return '';\nrows.push(['', n + ' checked', '', '', bad ? bad + ' with a problem' : 'All OK', 'Rules as of ' + RULES_DATE]);\nreturn { $output: 'table', columns: ['Line', 'Invoice number', 'HSN / SAC', 'Type', 'Result', 'What is wrong'], rows, filename: 'gst-invoice-check.csv' };\n"
+   }
+  }
+ },
+ "version": 1
+}

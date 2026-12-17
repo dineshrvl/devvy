@@ -106,6 +106,11 @@ export interface UserToolDef {
   /** Permissions the owner granted on this device. Never exported. */
   allowSecrets?: boolean;
   allowNetwork?: boolean;
+  /**
+   * Set only on a marketplace plugin's tool (marketplace/tools.ts), never saved with your own tools:
+   * the hosts the plugin declared, which are the only ones the tool may reach (`local`: also this computer).
+   */
+  network?: { hosts: string[]; local: boolean };
 }
 
 interface State {

@@ -1,0 +1,12 @@
+{
+  "id": "devvy/hl7-viewer",
+  "path": "marketplace/plugins/devvy/hl7-viewer",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "released": "2026-12-17",
+      "sha256": "347606b240e668efd7d9fce4841ecac476b7b5ec690fa1305cd426212081933f",
+      "size": 9098
+    }
+  ]
+}

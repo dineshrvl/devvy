@@ -14,8 +14,16 @@ export interface SandboxInput {
   response?: unknown;
 }
 
-const frameDoc = (allowNetwork: boolean) => `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src ${allowNetwork ? 'https: http:' : "'none'"};">
+/** What the frame may connect to: nothing, anything (your own tools), or only the hosts a plugin declared. */
+export function connectSrc(allowNetwork: boolean, only?: { hosts: string[]; local: boolean }): string {
+  if (!allowNetwork) return "'none'";
+  if (!only) return 'https: http:';
+  const list = [...only.hosts.filter((h) => /^[a-z0-9.-]+$/.test(h)).map((h) => `https://${h}`), ...(only.local ? ['http://localhost:*', 'http://127.0.0.1:*'] : [])];
+  return list.length ? list.join(' ') : "'none'";
+}
+
+const frameDoc = (connect: string) => `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src ${connect};">
 </head><body><script>
 const workerSrc = \`
 self.onmessage = async (e) => {
@@ -52,13 +60,13 @@ parent.postMessage({ ready: true }, '*');
 
 export interface SandboxResult { ok: boolean; text?: string; json?: boolean; error?: string; logs: string[] }
 
-export function runUserCode(code: string, data: SandboxInput, opts: { allowNetwork?: boolean; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<SandboxResult> {
+export function runUserCode(code: string, data: SandboxInput, opts: { allowNetwork?: boolean; /** Only these hosts (a marketplace plugin's tool). */ network?: { hosts: string[]; local: boolean }; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<SandboxResult> {
   const timeout = opts.timeoutMs ?? 5000;
   return new Promise((resolve) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.style.display = 'none';
-    setFrameHtml(frame, frameDoc(!!opts.allowNetwork));
+    setFrameHtml(frame, frameDoc(connectSrc(!!opts.allowNetwork, opts.network)));
     const id = Math.random().toString(36).slice(2);
     let finished = false;
     const finish = (r: SandboxResult) => {

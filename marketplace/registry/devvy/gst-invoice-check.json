@@ -1,0 +1,12 @@
+{
+  "id": "devvy/gst-invoice-check",
+  "path": "marketplace/plugins/devvy/gst-invoice-check",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "released": "2026-12-17",
+      "sha256": "aee6c2cf4a5b8966d007d2b855a865d2ca44ffd8f2c766a29cb987489ae4321c",
+      "size": 5137
+    }
+  ]
+}

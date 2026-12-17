@@ -1,4 +1,4 @@
-import { Idle, type OptionSpec, type Tool } from '~/core/types';
+import { Idle, type OptionSpec, type Output, type Tool } from '~/core/types';
 import { activeVars, useStore, type UserToolDef, type UserToolKind } from '~/state/store';
 import { secretPending, valueOf, whenSecretsLoaded } from '~/core/secretValues';
 import { api, BackendDown } from '~/platform/api';
@@ -7,6 +7,38 @@ import { runUserCode } from './sandbox';
 import { asOutput, buildHttpRequest, mapReply, sendHttp } from './http';
 import { packageToTool } from './pkg/tool';
 import { getTool } from '~/core/registry';
+
+/** Whether a request address is https on one of `hosts` (http only for this computer's own names). */
+function hostAllowed(url: string, hosts: string[]): boolean {
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  if (u.username || u.password) return false;
+  const local = ['localhost', '127.0.0.1'].includes(u.hostname);
+  return hosts.includes(u.hostname.toLowerCase()) && (u.protocol === 'https:' || (local && u.protocol === 'http:'));
+}
+
+/**
+ * What a script's result shows as. A string is text and any other value JSON, except an object that
+ * says how to show itself: { "$output": "table", "columns": [...], "rows": [[...]] } is a table, and
+ * { "$output": "kv", "rows": [{ "label", "value" }] } a list of values (docs/guide/custom-tools.md).
+ */
+export function scriptOutput(r: { text?: string; json?: boolean }, language: string): Output {
+  const text = r.text ?? '';
+  if (r.json && text.includes('"$output"')) {
+    try {
+      const v = JSON.parse(text) as { $output?: unknown; columns?: unknown; rows?: unknown; filename?: unknown };
+      const cell = (x: unknown): string | number => (typeof x === 'number' ? x : x === null || x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x));
+      const filename = typeof v.filename === 'string' && /^[\w .-]{1,80}$/.test(v.filename) ? v.filename : undefined;
+      if (v.$output === 'table' && Array.isArray(v.columns) && Array.isArray(v.rows)) {
+        return { kind: 'table', columns: v.columns.slice(0, 200).map((c) => String(c)), rows: v.rows.filter(Array.isArray).map((row) => (row as unknown[]).map(cell)), ...(filename ? { filename } : {}) };
+      }
+      if (v.$output === 'kv' && Array.isArray(v.rows)) {
+        return { kind: 'kv', rows: (v.rows as { label?: unknown; value?: unknown; hint?: unknown }[]).filter((x) => x && typeof x === 'object').map((x) => ({ label: String(x.label ?? ''), value: String(cell(x.value)), ...(typeof x.hint === 'string' ? { hint: x.hint } : {}) })) };
+      }
+    } catch { /* shown as JSON */ }
+  }
+  return { kind: 'code', value: text, language: r.json ? 'json' : language };
+}
 
 export { exportTools, importTools } from './format';
 
@@ -61,6 +93,11 @@ export async function runHttpTool(def: UserToolDef, input: string, options: Reco
   if (def.allowSecrets && activeVars(useStore.getState()).some(secretPending)) await whenSecretsLoaded(5000);
   const vars = toolVars(def);
   const req = buildHttpRequest(def.http, { input, options, vars }, secretNames());
+  if (def.network) {
+    // A plugin's tool: only the hosts the plugin declared, and never wherever a redirect points.
+    if (!hostAllowed(req.url, def.network.local ? [...def.network.hosts, 'localhost', '127.0.0.1'] : def.network.hosts)) throw new Error(`This plugin may not call ${new URL(req.url).host}: it is not one of the hosts the plugin declared.`);
+    req.followRedirects = false;
+  }
   const viaBackend = !HOSTED && useStore.getState().backendUp !== false;
   const backendSend = (body: unknown, sig: AbortSignal) => api.json<any>('POST', '/studio/http/send', body, sig);
   let res;
@@ -105,9 +142,9 @@ export function toTool(def: UserToolDef): Tool {
           return r.logs.length ? { kind: 'multi', parts: [{ title: 'Result', output: main }, { title: `Console (${r.logs.length})`, output: { kind: 'code', value: r.logs.join('\n') } }] } : main;
         }
         const vars = toolVars(def);
-        const r = await runUserCode(def.code, { input: input.src ?? '', options: opt, vars }, { allowNetwork: def.allowNetwork, signal });
+        const r = await runUserCode(def.code, { input: input.src ?? '', options: opt, vars }, { allowNetwork: def.allowNetwork, network: def.network, signal });
         if (!r.ok) throw new Error([r.error, ...r.logs].filter(Boolean).join('\n'));
-        const main = { kind: 'code' as const, value: r.text ?? '', language: r.json ? 'json' : def.outputLanguage };
+        const main = scriptOutput(r, def.outputLanguage);
         return r.logs.length ? { kind: 'multi', parts: [{ title: 'Result', output: main }, { title: `Console (${r.logs.length})`, output: { kind: 'code', value: r.logs.join('\n') } }] } : main;
       },
     }],

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-plugin-v1.json",
+  "manifestVersion": 1,
+  "id": "devvy/gst-invoice-check",
+  "name": "GST invoice number and HSN check",
+  "summary": "Check Indian GST invoice numbers and HSN/SAC codes against the format rules before you file.",
+  "description": "Paste invoice numbers with their HSN or SAC codes, one per line, and see which would be rejected: an invoice number longer than 16 characters or with a character other than letters, digits, hyphen and slash (CGST Rule 46), a number used twice, an HSN code with the wrong number of digits for your turnover, or a SAC code that does not start with 99.\n\nThe rules are a dated table inside the plugin (the tool shows the date). It checks format only: it does not look up whether an HSN code exists or what rate applies, and it is not tax advice. Everything runs on your device.",
+  "version": "1.0.0",
+  "publisher": { "name": "Devvy", "github": "dineshrvl", "url": "https://thedevvy.com" },
+  "license": "MIT",
+  "categories": ["business"],
+  "keywords": ["gst", "india", "invoice number", "hsn", "sac", "e-invoice", "gstr-1", "rule 46"],
+  "icon": "ReceiptText",
+  "minAppVersion": "2.0.0",
+  "pricing": { "model": "free" },
+  "links": {
+    "repository": "https://github.com/dineshrvl/devvy/tree/main/marketplace/plugins/devvy/gst-invoice-check",
+    "issues": "https://github.com/dineshrvl/devvy/issues"
+  },
+  "permissions": { "network": [], "device": false, "secrets": false, "webApp": false },
+  "tools": [{ "id": "check", "file": "tools/check.json", "code": "tools/check.js" }]
+}

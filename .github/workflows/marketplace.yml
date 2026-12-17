@@ -1,0 +1,32 @@
+# The marketplace (docs/design/marketplace-security.md): the validator's own tests, then every registry
+# entry and package. On a pull request each GitHub release asset is also downloaded and compared with the
+# package committed here. No secrets: signing happens only in the owner's deploy (deploy/staging/deploy.sh).
+name: Marketplace
+on:
+  pull_request:
+    paths: [marketplace/**, website/scripts/marketplace.mjs, studio/src/marketplace/plugin.mjs, .github/workflows/marketplace.yml]
+  push:
+    branches: [main]
+    paths: [marketplace/**, website/scripts/marketplace.mjs, studio/src/marketplace/plugin.mjs, .github/workflows/marketplace.yml]
+permissions:
+  contents: read
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The validator's tests
+        run: node --test marketplace/test/*.test.mjs
+      - name: The app reads the same rules (its copy of the shared file)
+        run: cmp marketplace/lib/plugin.mjs studio/src/marketplace/plugin.mjs
+      - name: Every entry and package
+        run: node marketplace/build-index.mjs --check
+      - name: Release assets are the committed packages
+        if: github.event_name == 'pull_request'
+        run: node marketplace/build-index.mjs --check --online
+      - name: The website can list them
+        run: node website/scripts/marketplace.mjs

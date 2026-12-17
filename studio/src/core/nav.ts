@@ -472,7 +472,7 @@ const DEFS: Def[] = [
   { id: 'workflows', name: 'Workflows', category: 'workflows', icon: 'Workflow', description: 'Chain tools into workflows.',
     tools: ['workflows'], sections: [['workflows', 'Workflows', ['workflows']]] },
   { id: 'tool-builder', name: 'Tool Builder', category: 'my-tools', icon: 'Wrench', description: 'Build your own tools.',
-    tools: ['tool-builder'], sections: [['builder', 'Tool Builder', ['tool-builder']]] },
+    tools: ['tool-builder', 'marketplace'], sections: [['builder', 'Tool Builder', ['tool-builder']], ['marketplace', 'Marketplace', ['marketplace']]] },
 ];
 
 export const STUDIOS: Studio[] = DEFS.map((d) => ({

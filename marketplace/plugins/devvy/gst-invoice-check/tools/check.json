@@ -1,0 +1,14 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "format": "devvy-tool",
+  "version": 1,
+  "kind": "script",
+  "name": "GST invoice number and HSN check",
+  "description": "Format check for Indian GST invoice numbers and HSN/SAC codes. One per line: INV/24-25/0001, 84713010",
+  "inputLanguage": "plaintext",
+  "outputLanguage": "json",
+  "options": [
+    { "id": "above5cr", "label": "Turnover above ₹5 crore (6-digit HSN needed)", "kind": "toggle", "default": false },
+    { "id": "onlyProblems", "label": "Show only lines with a problem", "kind": "toggle", "default": false }
+  ]
+}

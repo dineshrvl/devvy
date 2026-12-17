@@ -619,10 +619,11 @@ Owns: `workflows`
 
 **Tool Builder** `tool-builder`: Build your own tools.
 
-Owns: `tool-builder`
+Owns: `tool-builder`, `marketplace`
 
 | Section | Items |
 |---|---|
 | Tool Builder (`builder`) | Tool Builder `tool-builder` |
+| Marketplace (`marketplace`) | Marketplace `marketplace` |
 
 <!-- nav-map:end -->

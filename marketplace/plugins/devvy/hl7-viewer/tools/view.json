@@ -1,0 +1,15 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "format": "devvy-tool",
+  "version": 1,
+  "kind": "script",
+  "name": "HL7 v2 message viewer",
+  "description": "An HL7 v2 message as a table of segments, fields and components, or as JSON.",
+  "inputLanguage": "plaintext",
+  "outputLanguage": "json",
+  "options": [
+    { "id": "components", "label": "Split components and repeats", "kind": "toggle", "default": true },
+    { "id": "empty", "label": "Show empty fields", "kind": "toggle", "default": false },
+    { "id": "json", "label": "Show as JSON", "kind": "toggle", "default": false }
+  ]
+}

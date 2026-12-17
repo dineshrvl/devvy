@@ -61,7 +61,8 @@
 			header_up -Origin
 		}
 	}
-	@feeds path /releases/* /packs/*
+	# Also the marketplace's signed list of plugins and their packages (deploy.sh writes them; docs/design/marketplace-security.md).
+	@feeds path /releases/* /packs/* /marketplace/index.json /marketplace/packages/*
 	header @feeds Access-Control-Allow-Origin "*"
 	header @feeds Cache-Control "public, max-age=300"
 	# Usage stats (backend/stats): the counter and the dashboard's API on the website's own address,

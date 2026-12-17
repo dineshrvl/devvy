@@ -1,0 +1,4 @@
+{
+  "$comment": "Plugins taken out of the marketplace. Apps turn an installed copy off at their next check. An id listed here stays reserved: it cannot be registered again.",
+  "plugins": []
+}

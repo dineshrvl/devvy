@@ -44,6 +44,7 @@ lay the JSON out neatly.
 | [Devvy on phones](mobile.md) | The mobile edition: the phone shell, which tools are on and why, the installable web app (PWA), Android and iOS builds with Tauri, signing, store listing and privacy drafts. |
 | [Troubleshooting](troubleshooting.md) | What to do when something gets in your way, and how to report a bug. |
 | [Custom tools](custom-tools.md) | The Tool Builder's three kinds (script, HTTP service, web app), where your tools are stored, and the devvy-tool file format with examples. |
+| [Publish a plugin](publish-a-plugin.md) | The Marketplace: sharing your tools with everyone from your own GitHub repository. The `devvy-plugin.json` manifest, permissions, the validator, the pull request, and a company's own marketplace. |
 | [Onboard a tool, in any stack](onboard-a-tool.md) | Bringing a tool written in Python, Java, Go, Node or anything else into Devvy with a `devvy-tool.json`: in the app, or from a GitHub repository with the `devvy-tool` CLI, templates and CI; your company's own catalog; the contracts and the security model. |
 | [Tool access](tool-access.md) | Turning tools off by role on a device, the admin lock, and signed company policies. |
 | [Company editions](company-edition.md) | Enterprise: your own build of the app (name, logo, colours, menus, tools) from one folder, editions/<id>/; building web, desktop and VS Code; keeping a fork in sync. |

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thedevvy.com/schemas/devvy-plugin-v1.json",
+  "title": "Devvy Studio plugin manifest (devvy-plugin.json), version 1",
+  "description": "A Marketplace plugin for Devvy Studio: one or more tools in the devvy-tool format (version 1), who publishes them and what they may do. For editors; the authority is the validator, node marketplace/validate.mjs <folder>. Guide: https://github.com/dineshrvl/devvy/blob/main/docs/guide/publish-a-plugin.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifestVersion", "id", "name", "summary", "version", "publisher", "license", "categories", "pricing", "tools"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "manifestVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$", "description": "publisher/name. The publisher part is the GitHub user or organisation that owns the plugin's repository." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 140, "description": "One sentence, shown on the plugin's card." },
+    "description": { "type": "string", "maxLength": 4000, "description": "Plain text. Say where the input goes." },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+    "publisher": {
+      "type": "object", "additionalProperties": false, "required": ["name", "github"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "github": { "type": "string", "description": "Must equal the publisher part of the id." },
+        "url": { "type": "string", "pattern": "^https://" }
+      }
+    },
+    "license": { "enum": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MPL-2.0", "0BSD", "Unlicense", "CC0-1.0", "GPL-3.0-only", "GPL-3.0-or-later", "AGPL-3.0-only", "AGPL-3.0-or-later", "LGPL-3.0-only", "LGPL-3.0-or-later"] },
+    "categories": { "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": { "$ref": "#/$defs/category" } },
+    "keywords": { "type": "array", "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 30 } },
+    "icon": { "type": "string", "description": "A Lucide icon name, such as Package or Truck." },
+    "minAppVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+    "pricing": {
+      "type": "object", "additionalProperties": false, "required": ["model"],
+      "properties": { "model": { "const": "free", "description": "Reserved for paid plugins later. Only \"free\" is accepted; the app refuses anything else." } }
+    },
+    "links": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "homepage": { "type": "string", "pattern": "^https://" }, "repository": { "type": "string", "pattern": "^https://" }, "issues": { "type": "string", "pattern": "^https://" } }
+    },
+    "permissions": {
+      "type": "object", "additionalProperties": false,
+      "description": "What the tools may do. Must cover what the validator detects in the tools; shown to people in plain words before install.",
+      "properties": {
+        "network": { "type": "array", "maxItems": 20, "items": { "type": "string", "description": "One exact host name in lower case, such as api.example.com." }, "description": "The only hosts the tools may send data to." },
+        "device": { "type": "boolean", "description": "A tool calls a program on the person's own computer (localhost). Needs explicit agreement; refused in the public web app." },
+        "secrets": { "type": "boolean", "description": "HTTP tools may fill in the person's secret variables, sent only to the declared hosts. Needs explicit agreement." },
+        "webApp": { "type": "boolean", "description": "A tool opens the publisher's web page in a tab." }
+      }
+    },
+    "tools": {
+      "type": "array", "minItems": 1, "maxItems": 20,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "file"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "file": { "type": "string", "description": "The tool's devvy-tool file (version 1), a path inside the plugin folder." },
+          "code": { "type": "string", "description": "A .js file used as a script tool's code." },
+          "category": { "$ref": "#/$defs/category" }
+        }
+      }
+    },
+    "skills": {
+      "type": "array", "maxItems": 20,
+      "description": "Planned. Skills for AI assistants (the open Agent Skills format). Checked and listed, not installed by this version of the app.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "path", "tools"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "path": { "type": "string", "description": "A folder inside the plugin folder holding SKILL.md (front matter with name and description, then the instructions)." },
+          "tools": { "type": "array", "maxItems": 50, "items": { "type": "string" }, "description": "The Devvy tools the skill uses: the id of a tool of this plugin, or devvy:<id> for a built-in tool." }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "category": { "enum": ["developer", "data", "text", "api", "devops", "office", "security", "images", "pdf", "media", "files", "design", "utilities", "business", "social"] }
+  }
+}

@@ -3,3 +3,5 @@ dist
 dist-ssr
 screenshots/
 .wrangler/
+# Written from ../marketplace by scripts/marketplace.mjs before dev, typecheck and build
+src/data/marketplace.json
