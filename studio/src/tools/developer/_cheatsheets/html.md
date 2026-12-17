@@ -213,3 +213,143 @@ Use a native element before reaching for ARIA.
   }
 </script>
 ```
+
+### Landmarks and a skip link
+Screen-reader users jump between landmarks; one main per page, and label repeated navs.
+```
+<a href="#main" class="skip">Skip to content</a>
+<header><nav aria-label="Primary"><a href="/" aria-current="page">Home</a> · <a href="/docs">Docs</a></nav></header>
+<main id="main" tabindex="-1"><h1>Orders</h1><p>Content</p></main>
+<aside aria-labelledby="help-title"><h2 id="help-title">Help</h2></aside>
+<footer><nav aria-label="Footer"><a href="/privacy">Privacy</a></nav></footer>
+<style>.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;padding:4px}</style>
+```
+
+### Accessible form errors
+```
+<form novalidate>
+  <label for="email">Email</label>
+  <input id="email" type="email" aria-invalid="true" aria-describedby="email-err" value="not-an-email">
+  <p id="email-err" role="alert" style="color:#b91c1c">Enter an email like name@example.com</p>
+  <button>Save</button>
+</form>
+```
+
+### Button or link?
+```
+<a href="/orders/42">View order</a>                 <!-- goes somewhere: a link -->
+<button type="button" onclick="this.textContent='Saved'">Save</button>   <!-- does something: a button -->
+<!-- avoid <div onclick>: not focusable, no keyboard, not announced as a control -->
+```
+
+## Forms in depth
+
+### Built-in validation
+```
+<form onsubmit="event.preventDefault(); this.querySelector('output').value = 'valid!'">
+  <input name="user" required minlength="3" maxlength="20" pattern="[a-z0-9_]+" title="lower case letters, digits, _" placeholder="username">
+  <input name="age" type="number" min="18" max="120" step="1" placeholder="age">
+  <input name="site" type="url" placeholder="https://…">
+  <button>Submit</button> <output></output>
+</form>
+<style>input:user-invalid{outline:2px solid #dc2626}</style>
+```
+
+### Autocomplete and mobile keyboards
+```
+<input name="email" type="email" autocomplete="email">
+<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+<input name="new-password" type="password" autocomplete="new-password">
+<input name="street" autocomplete="street-address" placeholder="Street">
+<input name="amount" inputmode="decimal" placeholder="0.00">
+<input type="search" enterkeyhint="search" placeholder="Search">
+```
+
+### Range, colour, file and output
+```
+<form oninput="out.value = a.valueAsNumber * 2">
+  <input type="range" id="a" min="0" max="50" value="10"> × 2 = <output name="out" for="a">20</output>
+</form>
+<input type="color" value="#4f46e5">
+<input type="file" accept=".csv,image/*" multiple>
+<input type="datetime-local" value="2026-03-14T09:30">
+```
+
+## More elements
+
+### Progress, meter, time and inline semantics
+```
+<progress value="70" max="100">70%</progress>
+<meter value="0.8" low="0.3" high="0.7" optimum="0.2">80%</meter>
+<p>Published <time datetime="2026-03-14T09:30Z">14 March</time>.
+Press <kbd>Ctrl</kbd>+<kbd>C</kbd>. <abbr title="Kubernetes">K8s</abbr> is <mark>highlighted</mark>.
+H<sub>2</sub>O, x<sup>2</sup>, <del>old</del> <ins>new</ins>, <code>npm ci</code>, <q>a short quote</q></p>
+```
+
+### Exclusive accordion and search
+details with the same name close each other (Baseline 2024).
+```
+<search><form><input type="search" name="q" placeholder="Search docs"></form></search>
+<details name="faq" open><summary>What is Devvy?</summary><p>A toolbox.</p></details>
+<details name="faq"><summary>Is it free?</summary><p>For staff, yes.</p></details>
+<details name="faq"><summary>Where are the docs?</summary><p>In the app.</p></details>
+```
+
+### Dialog that returns a value
+```
+<dialog id="ask">
+  <form method="dialog">
+    <p>Delete this file?</p>
+    <button value="cancel">Cancel</button> <button value="ok">Delete</button>
+  </form>
+</dialog>
+<button onclick="document.getElementById('ask').showModal()">Delete…</button> <span id="res"></span>
+<script>
+  const ask = document.getElementById('ask');
+  ask.addEventListener('close', () => { document.getElementById('res').textContent = 'You chose: ' + ask.returnValue; });
+</script>
+```
+
+### inert, hidden and contenteditable
+```
+<div inert style="opacity:.5"><button>Cannot focus me</button> <input placeholder="or me"></div>
+<p hidden>Not shown and not read out</p>
+<p hidden="until-found">Found by Ctrl+F, then shown</p>
+<div contenteditable="plaintext-only" style="border:1px dashed #999;padding:4px">Edit me</div>
+```
+
+## Performance and embedding
+
+### Loading scripts, styles and fonts
+```norun
+<head>
+  <link rel="preconnect" href="https://cdn.example.com" crossorigin>
+  <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>              <!-- runs after parsing, in order -->
+  <script src="/analytics.js" async></script>        <!-- runs when loaded, any order -->
+  <script type="module" src="/main.js"></script>     <!-- deferred by default -->
+  <link rel="modulepreload" href="/chunk.js">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+</head>
+```
+
+### Lazy images and priority hints
+```norun
+<img src="hero.avif" alt="Team at work" width="1200" height="600" fetchpriority="high">   <!-- the LCP image -->
+<img src="chart.png" alt="Sales by month" width="600" height="300" loading="lazy" decoding="async">
+<iframe src="https://www.youtube-nocookie.com/embed/xyz" title="Demo video" loading="lazy" width="560" height="315"></iframe>
+<!-- width and height reserve space, so the page does not jump while images load -->
+```
+
+### Sandboxed iframes
+```norun
+<!-- sandbox turns everything off except what you list: here no same-origin access, popups or top navigation -->
+<!-- allow sets the permissions policy for the frame -->
+<iframe src="https://widget.example.com" title="Widget"
+        sandbox="allow-scripts allow-forms"
+        allow="clipboard-write"
+        referrerpolicy="no-referrer"></iframe>
+<iframe srcdoc="<p>Inline HTML</p>" sandbox></iframe>
+```

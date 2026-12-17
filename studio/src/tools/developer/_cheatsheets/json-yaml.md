@@ -195,3 +195,210 @@ yq '.services.web.ports' compose.yaml
 python -m json.tool data.json
 python -c 'import sys,yaml,json; print(json.dumps(yaml.safe_load(sys.stdin), indent=2))' < config.yaml
 ```
+
+### More yq recipes
+yq edits YAML in place and keeps comments; handy for CI version bumps.
+```shell norun
+yq -i '.image.tag = "1.5.0"' values.yaml
+yq -i '.spec.replicas = 3' deploy.yaml
+TAG=1.5.0 yq -i '.image.tag = strenv(TAG)' values.yaml
+yq '.spec.template.spec.containers[].image' deploy.yaml
+yq 'select(.kind == "Deployment") | .metadata.name' all.yaml      # multi-document files
+yq ea '. as $item ireduce ({}; . * $item)' base.yaml prod.yaml    # deep-merge two files
+yq -p=json -o=yaml . data.json                                     # JSON to YAML
+yq -o=props application.yml                                        # YAML to .properties
+```
+
+### Validate files in CI
+```shell norun
+yamllint -d relaxed .
+kubeconform -strict -summary k8s/*.yaml
+check-jsonschema --schemafile schema.json config.json
+npx ajv-cli validate -s schema.json -d config.json
+docker compose config -q                                    # Compose file is valid
+```
+
+## Real-world YAML for Java and Kubernetes
+
+### Spring Boot application.yml
+Profiles in one file are separated by --- with spring.config.activate.on-profile.
+```
+server:
+  port: 8080
+  shutdown: graceful
+spring:
+  application:
+    name: shop-api
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: shop-api
+      auto-offset-reset: earliest
+  datasource:
+    url: jdbc:clickhouse://${CH_HOST:localhost}:8123/shop
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  level:
+    root: INFO
+    com.example.shop: DEBUG
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+logging:
+  level:
+    com.example.shop: INFO
+```
+
+### Kubernetes ConfigMap holding a file
+A | block keeps the embedded file exactly; mind the indentation.
+```
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shop-api-config
+data:
+  LOG_LEVEL: "info"
+  FEATURE_X: "true"
+  application.yml: |
+    spring:
+      kafka:
+        bootstrap-servers: kafka:9092
+```
+
+### Environment variables: quote everything
+Kubernetes env values must be strings; an unquoted true, 8080 or 1.10 fails or changes.
+```
+env:
+  - name: FEATURE_ENABLED
+    value: "true"
+  - name: PORT
+    value: "8080"
+  - name: VERSION
+    value: "1.10"
+  - name: POD_IP
+    valueFrom:
+      fieldRef:
+        fieldPath: status.podIP
+```
+
+### Helm values file
+```
+replicaCount: 2
+image:
+  repository: registry.example.com/shop/api
+  tag: ""            # empty: the chart uses appVersion
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { memory: 1Gi }
+ingress:
+  enabled: true
+  hosts:
+    - host: shop.example.com
+      paths: [{ path: /, pathType: Prefix }]
+nodeSelector: {}
+tolerations: []
+```
+
+### Bitbucket Pipelines
+```
+image: maven:3.9-eclipse-temurin-21
+definitions:
+  caches:
+    m2: ~/.m2/repository
+pipelines:
+  pull-requests:
+    '**':
+      - step:
+          name: Build and test
+          caches: [maven]
+          script:
+            - mvn -B verify
+  branches:
+    main:
+      - step:
+          name: Build image
+          services: [docker]
+          script:
+            - docker build -t shop-api:$BITBUCKET_COMMIT .
+```
+
+## YAML pitfalls
+
+### Indentation and lists of maps
+A dash starts a list item; keys of the same item line up under the first key.
+```
+containers:
+  - name: api
+    image: api:1.5.0
+    ports:
+      - containerPort: 8080
+  - name: sidecar
+    image: fluent-bit:3.1
+```
+
+### Values that are not what they look like
+Under YAML 1.2 these are strings or numbers; many older tools (YAML 1.1, PyYAML, SnakeYAML in some modes) read them differently, so quote them.
+```
+version: 1.10          # number 1.1, not "1.10"
+zip: 01234             # number 1234 (lost leading zero)
+id: 1e3                # number 1000
+on: yes                # string in 1.2, true in 1.1
+sha: 12e45             # a git SHA that becomes a number
+safe_version: "1.10"
+safe_zip: "01234"
+```
+
+### Long strings without line breaks
+```
+command: >-
+  java -XX:MaxRAMPercentage=75
+  -jar /app/app.jar
+  --spring.profiles.active=prod
+message: "a quoted string can also
+  continue on the next line"
+```
+
+## JSON in practice
+
+### API error body (RFC 9457 problem details)
+```json run=json
+{
+  "type": "https://api.example.com/problems/quota-exceeded",
+  "title": "Data quota exceeded",
+  "status": 429,
+  "detail": "Tail N123AB used 98% of its monthly allowance.",
+  "instance": "/v1/flights/QV123/usage"
+}
+```
+
+### JSON Patch operations (RFC 6902)
+```json run=json
+[
+  { "op": "replace", "path": "/spec/replicas", "value": 3 },
+  { "op": "add", "path": "/metadata/labels/team", "value": "shop" },
+  { "op": "remove", "path": "/metadata/annotations/old" },
+  { "op": "test", "path": "/kind", "value": "Deployment" }
+]
+```
+
+### Escapes inside strings
+```json run=json
+{
+  "quote": "she said \"hi\"",
+  "path": "C:\\temp\\file.txt",
+  "newline": "line 1\nline 2",
+  "tab": "a\tb",
+  "unicode": "\u00e9 \u2713",
+  "emoji_surrogates": "\ud83d\ude80"
+}
+```

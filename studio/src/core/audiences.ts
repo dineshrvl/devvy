@@ -73,7 +73,7 @@ export const TEAMS: Audience[] = [
     groups: ENGINEERING_GROUPS,
     jobs: [
       { outcome: 'Format, validate and convert API payloads', tools: ['json-tools', 'json-explorer', 'json-convert', 'yaml-xml', 'config-convert'], workflow: 'json-typescript' },
-      { outcome: 'Send, save and test API requests without a cloud account', tools: ['rest-api-tester', 'grpc-tester', 'openapi-to-tests', 'mock-api'] },
+      { outcome: 'Send, save and test API requests, and read the email your app sends, without a cloud account', tools: ['rest-api-tester', 'grpc-tester', 'openapi-to-tests', 'mock-api', 'mail-catcher'] },
       { outcome: 'Decode and check tokens, hashes and encodings', tools: ['jwt-tools', 'encoders', 'hashing', 'bcrypt-hash', 'saml-decoder'], workflow: 'jwt-expiry' },
       { outcome: 'Ship front-end assets: minify code, compress images, make favicons', tools: ['web-code', 'image-compressor', 'favicon-generator', 'svg-optimizer'] },
       { outcome: 'Run containers, cron jobs and scripts from one place', tools: ['docker-ui', 'cron-studio', 'shell-executor', 'code-executor'], workflow: 'ssh-health' },
@@ -261,7 +261,7 @@ export const INDUSTRIES: Audience[] = [
     jobs: [
       { outcome: 'Debug an API request end to end', tools: ['rest-api-tester', 'har-viewer', 'jwt-tools', 'json-explorer'] },
       { outcome: 'Count LLM prompt tokens and estimate what a feature will cost', tools: ['llm-token-counter'] },
-      { outcome: 'Stand up a mock API for a demo or a front end', tools: ['mock-api', 'data-generator'] },
+      { outcome: 'Stand up a mock API for a demo or a front end, and catch the signup and reset email your app sends in a test', tools: ['mock-api', 'mail-catcher', 'data-generator'] },
       { outcome: 'Turn an OpenAPI spec into test cases', tools: ['openapi-to-tests', 'swagger-payload-builder'] },
       { outcome: 'Make release assets: social cards and screenshots', tools: ['og-image-maker', 'screenshot-beautifier'] },
       { outcome: 'Answer tickets with redacted logs and screenshots, with no keys or tokens left in them', tools: ['image-markup', 'text-redactor', 'secret-scanner'] },
@@ -354,8 +354,8 @@ export const INDUSTRIES: Audience[] = [
       { outcome: 'Print certificates for a whole class', tools: ['certificate-generator', 'mail-merge'] },
       { outcome: 'Work out grades, GPA, CGPA to percentage and weighted averages', tools: ['gpa-calculator', 'cgpa-to-percentage', 'weighted-average', 'percentage-calculator'] },
       { outcome: 'Maths helpers: fractions, quadratics, primes', tools: ['fraction-calculator', 'quadratic-solver', 'prime-checker', 'calculator'] },
-      { outcome: 'Pick a random student or a random number', tools: ['random-picker', 'random-number'] },
-      { outcome: 'Classroom timers and pomodoro', tools: ['clocks'] },
+      { outcome: 'Run the classroom: pick a random student or number, timers and pomodoro', tools: ['random-picker', 'random-number', 'clocks'] },
+      { outcome: 'Teach and practise programming: 100 classic problems in Python or JavaScript, with tests, hints and walkthroughs', tools: ['coding-practice', 'cheatsheets'] },
       { outcome: 'Record a lesson, join the parts, add your school’s logo and subtitles', tools: ['recorders', 'video-join', 'video-watermark', 'subtitle-tools'] },
       { outcome: 'Quizzes and flashcards', tools: [], planned: true, note: 'No quiz or flashcard maker yet.' },
     ],

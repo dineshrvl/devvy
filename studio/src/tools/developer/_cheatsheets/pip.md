@@ -145,3 +145,108 @@ python -m pip cache purge
 uv cache clean
 python -m pip install --no-cache-dir --force-reinstall package
 ```
+
+## Reproducible installs
+
+### Lock with uv, or pip-compile
+```
+uv lock                                   # write uv.lock from pyproject.toml
+uv lock --upgrade-package requests        # bump one package
+uv sync --locked                          # CI: fail if the lock is stale
+uv export --format requirements-txt > requirements.txt   # for tools that need it
+uv pip compile requirements.in -o requirements.txt       # pip-tools style
+uv pip sync requirements.txt              # make the venv match exactly (removes extras)
+```
+
+### Constraints and hashes
+```
+python -m pip install -r requirements.txt -c constraints.txt   # cap versions without installing them
+python -m pip install --require-hashes -r requirements.txt     # every line needs --hash=sha256:...
+uv pip compile requirements.in --generate-hashes -o requirements.txt
+```
+
+### Offline and air-gapped installs
+```
+python -m pip download -r requirements.txt -d wheels/ --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.12
+python -m pip install --no-index --find-links wheels/ -r requirements.txt
+```
+
+## Tools and scripts
+
+### Install command-line tools in isolation
+```
+uv tool install ruff                      # its own venv, on PATH
+uv tool install 'httpie>=3'
+uvx ruff check .                          # run once without installing
+uv tool list; uv tool upgrade --all
+pipx install poetry                       # the pipx equivalent
+```
+
+### Editable installs and local packages
+```
+python -m pip install -e .                # code changes apply without reinstalling
+python -m pip install -e '.[dev,test]'    # with extras
+uv add --editable ../shared-lib           # a sibling project in development
+uv add 'git+https://bitbucket.org/org/lib.git@v1.2.0'
+```
+
+### Workspaces (several packages, one lock)
+```
+# pyproject.toml at the root
+[tool.uv.workspace]
+members = ["packages/*"]
+uv sync --all-packages
+uv run --package reporter python -m reporter
+```
+
+### Dependency groups
+```
+uv add --dev pytest ruff mypy             # [dependency-groups] dev
+uv add --group docs mkdocs
+uv sync --no-dev                          # production install
+uv sync --only-group docs
+```
+
+## Python in containers
+
+### Small image with uv
+```dockerfile
+FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
+COPY . .
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
+CMD ["/app/.venv/bin/python", "-m", "app"]
+```
+
+## Troubleshooting in depth
+
+### Corporate proxy and certificates
+SSL errors behind a TLS-inspecting proxy usually mean Python does not trust the company root certificate.
+```
+export PIP_CERT=/etc/ssl/certs/corp-root.pem
+export SSL_CERT_FILE=/etc/ssl/certs/corp-root.pem       # Python and uv
+export UV_NATIVE_TLS=1                                   # uv: use the OS trust store
+python -m pip install --trusted-host pypi.example.com pkg   # last resort: skips TLS checks for that host
+export HTTPS_PROXY=http://proxy.example.com:3128
+```
+
+### Which package, which version, why
+```
+python -m pip show -f requests             # files and location
+python -m pip check                        # broken requirements
+uv tree --invert --package urllib3         # who pulls in urllib3
+python -c "import sys; print(sys.executable, sys.version)"
+python -m site                             # where imports come from
+```
+
+### Common errors
+```
+externally-managed-environment     system Python: make a venv (python -m venv .venv) or use uv
+No matching distribution found     wrong Python version or platform; check python_requires
+error: Microsoft Visual C++ / gcc  no wheel for this platform: install build tools or pick a version with wheels
+ModuleNotFoundError after install  pip and python are from different environments: use python -m pip
+```

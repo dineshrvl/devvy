@@ -26,8 +26,8 @@ Settings (environment variables):
                                          (set when a reverse proxy such as Caddy is in front)
 
 Code and remote access (exec, ssh, http), the app's saved data and secret variables (store, secrets),
-local mock APIs (mock), Database Studio (db) and add-on downloads (addons) are never served, whatever
-DEVVY_PUBLIC_ALLOW says. Shareable mocks are served by the licence server (licensing/mocks.py).
+local mock APIs (mock), Database Studio (db), the Mail Catcher (mail) and add-on downloads (addons)
+are never served, whatever DEVVY_PUBLIC_ALLOW says. Shareable mocks are served by the licence server (licensing/mocks.py).
 HTML to PDF (html) and LaTeX (latex) are not allowed by default: both let a document read
 files on the server (Chrome loads local file:// pages; TeX can \\input any readable file).
 Enable them only once they run in a sandbox with nothing secret readable.
@@ -56,8 +56,10 @@ RELEASES_PATHS = frozenset({"/api/releases/latest.json"})
 # addons (packages the engine downloads on first use, addons.py), net (ping, traceroute, DNS,
 # port and TLS checks from this computer, studio/net_routes.py) and toolhost (onboarded tools: it
 # starts programs and containers, studio/toolhost.py) and dataframe (DataFrame Studio and SQL on
-# Files run Python on this computer, studio/dataframe_routes.py).
-NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net", "toolhost", "dataframe")
+# Files run Python on this computer, studio/dataframe_routes.py) and mail (the Mail Catcher's SMTP
+# listener and the messages it caught, studio/mail_routes.py: a catcher reachable from the internet
+# would be an open mailbox of other people's mail).
+NEVER_PUBLIC = ("exec", "ssh", "http", "store", "secrets", "mock", "db", "addons", "net", "toolhost", "dataframe", "mail")
 # An organisation's tool catalog (catalog_server.py), served only when DEVVY_CATALOG_DIR is set:
 # reading is public (the catalog is signed), publishing needs the catalog's own token.
 CATALOG_PREFIX = "/api/catalog"

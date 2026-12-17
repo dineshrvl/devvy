@@ -121,3 +121,116 @@ az deployment group create -g shop-rg --template-file main.bicep --parameters en
 az deployment group what-if -g shop-rg --template-file main.bicep
 az bicep build --file main.bicep
 ```
+
+## Networking
+
+### VNets, subnets and NSGs
+```
+az network vnet list -o table
+az network vnet subnet list -g net-rg --vnet-name hub-vnet -o table
+az network nsg rule list -g net-rg --nsg-name web-nsg -o table
+az network nsg rule create -g net-rg --nsg-name web-nsg -n allow-https --priority 200 \
+  --direction Inbound --access Allow --protocol Tcp --destination-port-ranges 443 --source-address-prefixes 203.0.113.0/24
+az network nic show-effective-nsg -g shop-rg -n web1VMNic          # rules that actually apply
+az network nic show-effective-route-table -g shop-rg -n web1VMNic -o table
+```
+
+### Connectivity checks
+```
+az network watcher test-connectivity -g shop-rg --source-resource web1 --dest-address 10.20.0.15 --dest-port 9092
+az network watcher test-ip-flow -g shop-rg --vm web1 --direction Outbound --protocol TCP --local 10.0.1.4:60000 --remote 10.20.0.15:9092
+az network public-ip list -o table
+az network private-endpoint list -g shop-rg -o table
+az network private-dns record-set a list -g net-rg -z privatelink.blob.core.windows.net -o table
+```
+
+### Reach a VM without a public IP
+```
+az network bastion ssh -n hub-bastion -g net-rg --target-resource-id "$(az vm show -g shop-rg -n web1 --query id -o tsv)" \
+  --auth-type ssh-key --username azureuser --ssh-key ~/.ssh/id_ed25519
+az network bastion tunnel -n hub-bastion -g net-rg --target-resource-id "$VM_ID" --resource-port 22 --port 2222
+az vm run-command invoke -g shop-rg -n web1 --command-id RunShellScript --scripts "df -h; uptime"
+```
+
+## AKS in depth
+
+### Clusters and node pools
+```
+az aks get-credentials -g shop-rg -n prod-aks --overwrite-existing
+az aks get-credentials -g shop-rg -n prod-aks --admin          # break-glass admin (if local accounts are on)
+az aks show -g shop-rg -n prod-aks --query "{k8s:kubernetesVersion, state:provisioningState, power:powerState.code}"
+az aks nodepool list -g shop-rg --cluster-name prod-aks -o table
+az aks nodepool scale -g shop-rg --cluster-name prod-aks -n user1 --node-count 5
+az aks get-upgrades -g shop-rg -n prod-aks -o table
+az aks stop -g shop-rg -n dev-aks                              # stop a dev cluster to save cost
+```
+
+### Let AKS pull from ACR
+```
+az aks update -g shop-rg -n prod-aks --attach-acr acmeregistry
+az aks check-acr -g shop-rg -n prod-aks --acr acmeregistry.azurecr.io
+az acr repository list -n acmeregistry -o table
+az acr repository show-tags -n acmeregistry --repository web --orderby time_desc --top 5 -o table
+```
+
+## Identity in depth
+
+### Managed identities
+Prefer managed identities over service principal secrets for anything running in Azure.
+```
+az identity create -g shop-rg -n web-id
+az vm identity assign -g shop-rg -n web1 --identities web-id
+az role assignment create --assignee "$(az identity show -g shop-rg -n web-id --query principalId -o tsv)" \
+  --role "Storage Blob Data Reader" --scope "$(az storage account show -n acmestore --query id -o tsv)"
+az login --identity                       # from inside the VM
+```
+
+### Tokens and who am I
+```
+az account show --query user
+az account get-access-token --resource https://management.azure.com --query expiresOn
+az account get-access-token --resource-type ms-graph
+az role assignment list --all --assignee "$(az ad signed-in-user show --query id -o tsv)" -o table
+az logout
+```
+
+## Storage in depth
+
+### SAS links and copying
+```
+az storage blob generate-sas --account-name acmestore -c reports -n 2026/report.pdf \
+  --permissions r --expiry 2026-12-31T00:00Z --auth-mode login --as-user --full-uri -o tsv
+azcopy login
+azcopy copy ./dist 'https://acmestore.blob.core.windows.net/site' --recursive
+azcopy sync ./dist 'https://acmestore.blob.core.windows.net/site' --delete-destination=true   # deletes extra blobs
+```
+
+## Monitoring in depth
+
+### Log Analytics (KQL) queries
+```
+az monitor log-analytics query -w "$WS" --analytics-query \
+  "ContainerLogV2 | where ContainerName == 'shop-api' and LogMessage has 'ERROR' | project TimeGenerated, PodName, LogMessage | take 50" -o table
+az monitor log-analytics query -w "$WS" --analytics-query \
+  "KubePodInventory | where PodStatus != 'Running' | summarize count() by PodStatus, Namespace" -o table
+```
+
+### Metrics and alerts
+```
+az monitor metrics list --resource "$VM_ID" --metric "Percentage CPU" --interval PT5M --aggregation Average -o table
+az monitor metrics alert list -g shop-rg -o table
+az monitor diagnostic-settings list --resource "$RESOURCE_ID"
+```
+
+## CLI habits
+
+### Useful global options and extensions
+```
+az vm list --only-show-errors -o table
+az vm show -g shop-rg -n web1 --debug 2>&1 | grep -i 'request url'
+az extension list -o table
+az extension add --name ssh
+az upgrade
+az find "az aks nodepool"                  # examples for a command
+az interactive                             # shell with completion
+```

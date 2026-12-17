@@ -11,6 +11,8 @@ aiohttp==3.14.5
     #   pyhanko-certvalidator
 aiosignal==1.4.0
     # via aiohttp
+aiosmtpd==1.4.6
+    # via -r requirements-engine.txt
 altgraph==0.17.5
     # via
     #   macholib
@@ -30,8 +32,12 @@ asn1crypto==1.5.1
     #   pyhanko
     #   pyhanko-certvalidator
     #   scramp
+atpublic==9.0.0
+    # via aiosmtpd
 attrs==26.1.0
-    # via aiohttp
+    # via
+    #   aiohttp
+    #   aiosmtpd
 bcrypt==4.1.3
     # via paramiko
 boto3==1.44.19

@@ -125,8 +125,13 @@ const DEFS: Def[] = [
     ] },
   { id: 'regex', name: 'Regex', category: 'developer', icon: 'Regex', description: 'Test, explain and reuse regular expressions.',
     tools: ['regex-studio'], sections: [['regex', 'Regex', ['regex-studio']]] },
-  { id: 'cheatsheets', name: 'Cheatsheets', category: 'developer', icon: 'BookOpen', description: 'Searchable, runnable cheatsheets.',
-    tools: ['cheatsheets'], sections: [['cheatsheets', 'Cheatsheets', ['cheatsheets']]] },
+  { id: 'cheatsheets', name: 'Cheatsheets & Practice', category: 'developer', icon: 'BookOpen',
+    description: 'Searchable, runnable cheatsheets, and 100 interview problems with tests, hints and solutions.',
+    keywords: ['cheatsheet', 'reference', 'learn', 'interview', 'algorithms', 'students'], tools: ['cheatsheets', 'coding-practice'],
+    sections: [
+      ['cheatsheets', 'Cheatsheets', ['cheatsheets']],
+      ['practice', 'Coding practice', ['coding-practice']],
+    ] },
 
   // Text
   { id: 'text', name: 'Text Studio', category: 'text', icon: 'Type',
@@ -154,12 +159,13 @@ const DEFS: Def[] = [
 
   // API
   { id: 'api', name: 'API Studio', category: 'api', icon: 'Send',
-    description: 'Call REST and gRPC APIs, mock them, test from OpenAPI, read HAR files and record UI flows.',
-    keywords: ['api', 'http', 'rest'], tools: ['rest-api-tester', 'grpc-tester', 'mock-api', 'openapi-to-tests', 'swagger-payload-builder', 'har-tools', 'ui-recorder'],
+    description: 'Call REST and gRPC APIs, mock them, catch the mail they send, test from OpenAPI, read HAR files and record UI flows.',
+    keywords: ['api', 'http', 'rest'], tools: ['rest-api-tester', 'grpc-tester', 'mock-api', 'mail-catcher', 'openapi-to-tests', 'swagger-payload-builder', 'har-tools', 'ui-recorder'],
     sections: [
       ['client', 'API client', ['rest-api-tester']],
       ['grpc', 'gRPC', ['grpc-tester']],
       ['mock', 'Mock API', ['mock-api']],
+      ['mail', 'Mail catcher', ['mail-catcher']],
       ['openapi', 'OpenAPI', ['openapi-to-tests', 'swagger-payload-builder']],
       ['har', 'HAR', ['har-tools']],
       ['record', 'UI recorder', ['ui-recorder']],
@@ -182,12 +188,13 @@ const DEFS: Def[] = [
       ['connections', 'Connections', ['devvy-connections']],
     ] },
   { id: 'network', name: 'Network Studio', category: 'devops', icon: 'Network',
-    description: 'Subnets and IPs, speed test, HTTP timing, diagnostics, test results, packets and captures, links and RF.',
-    keywords: ['network', 'ip'], tools: ['network-calc', 'speed-test', 'http-timing', 'network-diagnostics', 'network-test-results', 'packet-tools', 'pcap-viewer', 'link-calculators', 'network-simulators', 'rf-link'],
+    description: 'Subnets and IPs, speed test, HTTP timing, availability and SLAs, diagnostics, test results, packets and captures, links and RF.',
+    keywords: ['network', 'ip'], tools: ['network-calc', 'speed-test', 'http-timing', 'availability', 'network-diagnostics', 'network-test-results', 'packet-tools', 'pcap-viewer', 'link-calculators', 'network-simulators', 'rf-link'],
     sections: [
       ['ip', 'IP & subnets', ['network-calc']],
       ['speed', 'Speed test', ['speed-test']],
       ['http-timing', 'HTTP timing (curl)', ['http-timing']],
+      ['sla', 'Availability & SLA', ['availability']],
       ['diagnose', 'Diagnostics', ['network-diagnostics']],
       ['results', 'Test results', ['network-test-results']],
       ['packets', 'Packets & captures', ['packet-tools', 'pcap-viewer']],

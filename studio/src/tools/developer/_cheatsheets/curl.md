@@ -112,3 +112,117 @@ curl -K request.cfg                      # options from a file
 curl --trace-ascii trace.txt https://example.com
 curl --trace-time -v https://example.com
 ```
+
+## APIs in practice
+
+### Pretty JSON and status in one call
+```
+curl -sS https://api.example.com/users/42 | jq .
+curl -sS -w '\n%{http_code}\n' https://api.example.com/users/42      # body, then the status
+curl -sS --fail-with-body https://api.example.com/x || echo "failed: $?"
+curl -sS -D headers.txt -o body.json https://api.example.com/x       # headers and body to files
+curl -sS https://api.example.com/x -H 'Accept: application/json' --compressed
+```
+
+### Spring Boot actuator checks
+```
+curl -s localhost:8080/actuator/health | jq
+curl -s localhost:8080/actuator/info | jq
+curl -s localhost:8080/actuator/metrics/jvm.memory.used | jq '.measurements'
+curl -s -X POST localhost:8080/actuator/loggers/com.example -H 'Content-Type: application/json' -d '{"configuredLevel":"DEBUG"}'
+```
+
+### Get a token, then call the API
+```
+TOKEN=$(curl -sS -X POST https://auth.example.com/oauth2/token \
+  -d grant_type=client_credentials -u "$CLIENT_ID:$CLIENT_SECRET" | jq -r .access_token)
+curl -sS -H "Authorization: Bearer $TOKEN" https://api.example.com/flights | jq '.[0]'
+```
+
+### Paginate through results
+```
+page=1
+while :; do
+  out=$(curl -sS "https://api.example.com/items?page=$page&size=100")
+  [[ $(jq 'length' <<<"$out") -eq 0 ]] && break
+  jq -c '.[]' <<<"$out" >> items.jsonl
+  ((page++))
+done
+```
+
+### Send a body from a file or stdin
+```
+curl --json @payload.json https://api.example.com/events
+jq -n --arg id "$ID" '{id: $id, at: now}' | curl --json @- https://api.example.com/events
+curl -H 'Content-Type: application/x-ndjson' --data-binary @events.ndjson https://search.example.com/_bulk
+curl --data-binary @query.sql 'http://localhost:8123/?default_format=JSONEachRow'   # ClickHouse HTTP
+```
+-d strips newlines from a file; use --data-binary to send it exactly.
+
+### Variables and URL globbing (curl 8.3+)
+```
+curl --variable host=api.example.com --expand-url 'https://{{host}}/health'
+curl --variable %TOKEN --expand-header 'Authorization: Bearer {{TOKEN}}' https://api.example.com   # from the environment
+curl -s 'https://api.example.com/items/[1-5]' -o 'item_#1.json'          # 5 requests
+curl -s 'https://example.com/{a,b,c}.txt' -O
+```
+
+## Debug in depth
+
+### Write-out variables worth knowing
+```
+curl -s -o /dev/null -w '%{remote_ip}:%{remote_port} %{http_version} %{ssl_verify_result} %{size_download}B %{speed_download}B/s\n' https://example.com
+curl -s -o /dev/null -w '%{num_redirects} redirects, final %{url_effective}\n' -L http://example.com
+curl -s -o /dev/null -w '%{certs}' https://example.com | head -20         # certificate chain (curl 7.88+)
+curl -s -o /dev/null -w '%header{content-type}\n' https://example.com
+```
+
+### Time a request repeatedly
+```
+for i in $(seq 10); do curl -s -o /dev/null -w '%{time_total}\n' https://api.example.com/health; done | sort -n
+cat > fmt.txt <<'FMT'
+   dns:  %{time_namelookup}\n  tcp:  %{time_connect}\n  tls:  %{time_appconnect}\n  ttfb: %{time_starttransfer}\n total: %{time_total}\n
+FMT
+curl -s -o /dev/null -w @fmt.txt https://api.example.com/
+```
+
+### Common exit codes
+```
+6   could not resolve host           7   failed to connect
+28  timed out                        35  TLS handshake failed
+47  too many redirects               52  empty reply from server
+56  failure receiving data           60  certificate could not be verified
+22  HTTP status >= 400 with -f
+```
+
+### IPv4, IPv6 and interfaces
+```
+curl -4 https://example.com          # IPv4 only
+curl -6 https://example.com
+curl --interface eth1 https://example.com
+curl --local-port 40000-40100 https://example.com
+curl --dns-servers 10.0.0.2 https://example.com      # needs a c-ares build
+```
+
+## Other protocols
+
+### WebSocket, SMTP, FTP and more
+```
+curl --http1.1 --include --no-buffer -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: SGVsbG8sIHdvcmxkIQ==' https://ws.example.com/socket   # handshake check
+curl smtp://mail.example.com:587 --ssl-reqd --mail-from a@example.com --mail-rcpt b@example.com -T mail.txt -u a@example.com
+curl -u user:pass ftp://ftp.example.com/pub/ -l                  # list
+curl telnet://10.20.0.15:9092 </dev/null                          # is a TCP port open
+curl -s 'dict://dict.org/d:latency'
+```
+
+### ~/.curlrc defaults
+```
+# ~/.curlrc
+--connect-timeout 10
+--retry 2
+--show-error
+--silent
+user-agent = "ada-curl"
+```
+-q as the first option ignores ~/.curlrc for one call.

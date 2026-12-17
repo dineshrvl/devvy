@@ -271,3 +271,214 @@ Later layers win, whatever the specificity inside earlier ones.
 ```input
 <p>Base paragraph</p><p class="note">Component wins</p>
 ```
+
+## Text and content
+
+### Truncate with an ellipsis, one or more lines
+```
+.one { width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.three { width: 220px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.title { text-wrap: balance; max-width: 260px; }
+.prose { text-wrap: pretty; overflow-wrap: anywhere; hyphens: auto; }
+```
+```input
+<p class="one">A single line that is much too long to fit in the box</p>
+<p class="three">Several lines of text that keep going and going until they are clamped at three lines with an ellipsis at the end of the third line.</p>
+<h3 class="title">A heading whose lines are balanced in length</h3>
+```
+
+### Fluid sizes with clamp, min and max
+```
+.fluid { font-size: clamp(1rem, 0.8rem + 2vw, 2.25rem); }
+.box { width: min(100%, 40rem); padding: max(1rem, 3vw); background: #e0e7ff; }
+```
+```input
+<p class="fluid">Resize the preview: this grows between 1rem and 2.25rem</p>
+<div class="box">At most 40rem wide, never wider than its container</div>
+```
+
+### Visually hidden but read by screen readers
+```
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+```
+```input
+<button>🔍<span class="sr-only">Search</span></button>
+```
+
+## Colour and theming
+
+### Light and dark themes
+```
+:root { color-scheme: light dark; --bg: light-dark(#ffffff, #0f172a); --fg: light-dark(#0f172a, #e2e8f0); }
+.card { background: var(--bg); color: var(--fg); padding: 12px; border-radius: 8px; border: 1px solid color-mix(in oklch, var(--fg) 20%, transparent); }
+@media (prefers-color-scheme: dark) { .hint::after { content: " (dark mode)"; } }
+```
+```input
+<div class="card"><span class="hint">Follows the system theme</span></div>
+```
+
+### color-mix, oklch and relative colours
+```
+.a { background: color-mix(in oklch, #4f46e5 60%, white); }
+.b { background: oklch(70% 0.15 150); }
+.c { background: oklch(from #4f46e5 calc(l + 0.2) c h); }
+.a, .b, .c { padding: 8px; margin: 4px 0; border-radius: 6px; }
+```
+```input
+<div class="a">60% indigo mixed with white</div><div class="b">oklch green</div><div class="c">indigo, lighter</div>
+```
+
+### Form controls
+```
+.controls { accent-color: #db2777; }
+input[type="text"], select { font: inherit; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 6px; }
+input:focus-visible, select:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+input:user-invalid { border-color: #dc2626; }
+::placeholder { color: #94a3b8; }
+```
+```input
+<div class="controls"><input type="checkbox" checked> <input type="radio" checked> <input type="range"> <progress value="60" max="100"></progress></div>
+<input type="text" placeholder="Type…" required> <select><option>One</option></select>
+```
+
+## Layout recipes
+
+### Page layout with header, sidebar and footer
+```
+.page { display: grid; grid-template: "head head" auto "side main" 1fr "foot foot" auto / 140px 1fr; min-height: 220px; gap: 6px; }
+.page > * { background: #e2e8f0; padding: 8px; }
+header { grid-area: head; } aside { grid-area: side; } main { grid-area: main; } footer { grid-area: foot; }
+@media (max-width: 500px) { .page { grid-template: "head" "main" "side" "foot" / 1fr; } }
+```
+```input
+<div class="page"><header>Header</header><aside>Sidebar</aside><main>Main</main><footer>Footer</footer></div>
+```
+
+### Sticky footer and full-height app shell
+```
+.shell { display: flex; flex-direction: column; min-height: 200px; border: 1px solid #ccc; }
+.shell main { flex: 1; padding: 8px; }
+.shell footer { background: #1e293b; color: white; padding: 6px; }
+```
+```input
+<div class="shell"><main>Short content</main><footer>Footer stays at the bottom</footer></div>
+```
+
+### Subgrid: align card parts across cards
+```
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.card { display: grid; grid-row: span 3; grid-template-rows: subgrid; border: 1px solid #cbd5e1; padding: 8px; gap: 4px; }
+```
+```input
+<div class="cards">
+  <div class="card"><h4>Short</h4><p>One line.</p><button>Buy</button></div>
+  <div class="card"><h4>A much longer title that wraps</h4><p>Body text that is longer than the others.</p><button>Buy</button></div>
+  <div class="card"><h4>Mid</h4><p>Two lines of body text here.</p><button>Buy</button></div>
+</div>
+```
+
+### Scroll snap carousel
+```
+.carousel { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 8px; padding: 8px; }
+.carousel > div { flex: 0 0 70%; height: 80px; scroll-snap-align: start; background: #c7d2fe; display: grid; place-items: center; border-radius: 8px; }
+```
+```input
+<div class="carousel"><div>1</div><div>2</div><div>3</div><div>4</div></div>
+```
+
+### Fixed modal overlay, centred
+```
+.backdrop { position: fixed; inset: 0; background: rgb(15 23 42 / .5); display: grid; place-items: center; }
+.modal { background: white; padding: 16px; border-radius: 10px; width: min(90vw, 280px); box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+```
+```input
+<div class="backdrop"><div class="modal"><h3>Title</h3><p>Centred on any screen size.</p></div></div>
+```
+
+## Interaction and motion
+
+### Style based on children and state with :has
+```
+.field:has(input:invalid) label { color: #dc2626; }
+.field:has(input:focus) { background: #eef2ff; }
+.cards:has(.card:hover) .card:not(:hover) { opacity: .5; }
+.field { padding: 6px; } .cards { display: flex; gap: 6px; } .card { padding: 8px; background: #e2e8f0; transition: opacity .2s; }
+```
+```input
+<div class="field"><label>Email</label> <input type="email" value="nope"></div>
+<div class="cards"><div class="card">A</div><div class="card">B</div><div class="card">C</div></div>
+```
+
+### Animate dialogs and popovers in and out
+@starting-style gives the values to transition from when an element first appears (Baseline 2024).
+```
+[popover] { opacity: 1; transform: none; transition: opacity .25s, transform .25s, overlay .25s allow-discrete, display .25s allow-discrete; }
+[popover]:not(:popover-open) { opacity: 0; transform: translateY(-8px); }
+@starting-style { [popover]:popover-open { opacity: 0; transform: translateY(-8px); } }
+```
+```input
+<button popovertarget="p">Toggle</button><div id="p" popover>Fades and slides in</div>
+```
+
+### Respect reduced motion and hover capability
+```
+.spin { width: 30px; height: 30px; border: 4px solid #c7d2fe; border-top-color: #4f46e5; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 4s; } }
+@media (hover: hover) and (pointer: fine) { .tip:hover::after { content: " (mouse user)"; } }
+```
+```input
+<div class="spin"></div><p class="tip">Hover me</p>
+```
+
+### Smooth scrolling and anchored headings
+```
+html { scroll-behavior: smooth; }
+h2 { scroll-margin-top: 60px; }      /* room for a fixed header when jumping to #anchors */
+.list { overscroll-behavior: contain; max-height: 80px; overflow: auto; border: 1px solid #ccc; }
+```
+```input
+<a href="#end">Jump to end</a><div class="list"><p>1</p><p>2</p><p>3</p><p id="end">End</p></div>
+```
+
+## Feature checks and specificity
+
+### @supports and @property
+```
+.grid { display: flex; gap: 6px; }
+@supports (display: grid) and (grid-template-rows: subgrid) { .grid::before { content: "subgrid supported"; } }
+@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.ring { width: 60px; height: 60px; border-radius: 50%; background: conic-gradient(#4f46e5 var(--angle), #e2e8f0 0); animation: fill 2s linear infinite; }
+@keyframes fill { to { --angle: 360deg; } }
+```
+```input
+<div class="grid"></div><div class="ring"></div>
+```
+
+### Specificity at a glance
+Higher wins; equal specificity: the later rule wins. :where() counts as 0, :is() and :not() take their strongest argument. !important beats all of these (avoid it outside utilities and overrides of third-party CSS).
+```
+/* (ids, classes/attributes/pseudo-classes, elements) */
+p { color: gray; }                    /* 0,0,1 */
+.note { color: teal; }                /* 0,1,0 */
+p.note.big { color: navy; }           /* 0,2,1 */
+#intro { color: purple; }             /* 1,0,0 */
+:where(#intro) { color: red; }        /* 0,0,0: easy to override */
+```
+```input
+<p>p</p><p class="note">.note</p><p class="note big">p.note.big</p><p id="intro">#intro</p>
+```
+
+### Print styles
+```
+@media print {
+  nav, .no-print { display: none; }
+  a[href]::after { content: " (" attr(href) ")"; }
+  body { font-size: 11pt; color: black; }
+  h2 { break-after: avoid; }
+  table, figure { break-inside: avoid; }
+}
+```
+```input
+<nav>Menu (hidden when printed)</nav><p>See <a href="https://example.com">the docs</a>.</p>
+```

@@ -130,3 +130,99 @@ tshark -r capture.pcap -q -z http,tree
 editcap -A "2026-03-14 09:30:00" -B "2026-03-14 09:35:00" in.pcap out.pcap   # cut by time
 mergecap -w all.pcap a.pcap b.pcap
 ```
+
+## More capture filters
+
+### Application traffic
+```
+'tcp port 9092'                                  # Kafka plaintext
+'tcp port 8123 or tcp port 9000'                 # ClickHouse HTTP and native
+'udp port 161 or udp port 162'                   # SNMP polls and traps
+'udp port 123'                                   # NTP
+'udp port 67 or udp port 68'                     # DHCP
+'udp port 4789'                                  # VXLAN
+'proto gre or esp or udp port 500 or udp port 4500'   # GRE and IPsec tunnels
+```
+
+### ICMP, MTU and fragments
+"Fragmentation needed" (IPv4 ICMP type 3 code 4) and IPv6 "packet too big" (type 2) are how path MTU discovery works; if a firewall drops them, big packets vanish.
+```
+'icmp[icmptype] == icmp-unreach and icmp[icmpcode] == 4'   # IPv4 fragmentation needed
+'icmp6 and ip6[40] == 2'                                    # IPv6 packet too big
+'icmp[icmptype] == icmp-echo or icmp[icmptype] == icmp-echoreply'
+'ip[6:2] & 0x3fff != 0'                                     # any IPv4 fragment
+'tcp[tcpflags] & tcp-syn != 0'  with -v                     # shows the MSS each side offers
+```
+
+### HTTP and TLS by content
+Only for unencrypted HTTP or TLS handshakes; payload offsets assume no IP options.
+```
+'tcp dst port 80 and tcp[((tcp[12:1] & 0xf0) >> 2):4] = 0x47455420'   # HTTP GET
+'tcp port 443 and tcp[((tcp[12:1] & 0xf0) >> 2)] = 0x16'              # TLS handshake records
+```
+
+## Recipes
+
+### Capture on a remote host, watch locally
+```
+ssh shop-edge-1 'sudo tcpdump -i eth0 -U -s0 -w - "not port 22"' | wireshark -k -i -
+ssh shop-edge-1 'sudo tcpdump -i eth0 -w - port 9092' > kafka.pcap
+```
+
+### Capture inside a container or pod
+```
+sudo nsenter -t "$(docker inspect -f '{{.State.Pid}}' web)" -n tcpdump -i eth0 -nn port 8080
+kubectl debug -it web-7d9f --image=nicolaka/netshoot --target=web -- tcpdump -i eth0 -nn port 8080
+docker run --rm --net container:web nicolaka/netshoot tcpdump -i eth0 -nn
+```
+
+### Find who is talking the most
+```
+sudo tcpdump -i eth0 -nn -c 5000 -q 'ip' | awk '{print $3}' | cut -d. -f1-4 | sort | uniq -c | sort -rn | head
+tshark -r cap.pcap -q -z endpoints,ip | head -20
+tshark -r cap.pcap -q -z conv,ip
+```
+
+### Is the problem the network or the app?
+```
+sudo tcpdump -i eth0 -nn 'host 10.20.0.15 and tcp[tcpflags] & (tcp-syn|tcp-rst) != 0'
+# SYN with no SYN-ACK: blocked or host down
+# SYN then RST: port closed
+# handshake fine, slow response: look at the application
+tshark -r cap.pcap -Y 'tcp.analysis.retransmission' -T fields -e frame.time_relative -e ip.dst | head
+```
+
+### Write less, rotate safely
+```
+sudo tcpdump -i eth0 -nn -s 128 -w cap.pcap -C 200 -W 5 -Z root 'not port 22'
+sudo tcpdump -i eth0 -w cap.pcap --print -nn port 53    # save and print at once (4.99+)
+sudo tcpdump -i eth0 -Q in -nn port 443                 # only incoming (-Q out for outgoing; Linux)
+```
+
+## Wireshark analysis
+
+### Latency and timing columns
+```
+tcp.analysis.ack_rtt > 0.5            # ACKs taking over 500 ms (satellite paths)
+frame.time_delta_displayed > 1        # gaps between shown packets
+dns.time > 0.2                        # slow DNS answers
+http.time > 1                         # slow HTTP responses
+tcp.analysis.bytes_in_flight > 1000000
+```
+
+### Follow and export
+```
+tshark -r cap.pcap -q -z follow,tcp,ascii,7                   # one TCP stream as text
+tshark -r cap.pcap -Y 'tcp.stream == 7' -w stream7.pcap
+tshark -r cap.pcap -o tls.keylog_file:keys.log -Y http2       # decrypt with SSLKEYLOGFILE
+tshark -r cap.pcap -T json -Y dns > dns.json
+capinfos cap.pcap                                             # duration, packets, data rate
+```
+
+### Decrypt your own TLS traffic
+Browsers and curl write session keys when SSLKEYLOGFILE is set; Wireshark can then decrypt the capture. Never do this with other people's traffic.
+```
+export SSLKEYLOGFILE=$HOME/tls-keys.log
+curl https://api.example.com/        # or start the browser from this shell
+# Wireshark: Preferences > Protocols > TLS > (Pre)-Master-Secret log filename
+```

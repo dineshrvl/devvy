@@ -271,3 +271,214 @@ refactor!: drop Node 18 support
 
 BREAKING CHANGE: requires Node 20 or later
 ```
+
+## Rewrite history
+
+### Interactive rebase: the todo list
+In the editor, change pick to a command on each line; lines run top to bottom (oldest first). Rewrites commits: only on your own unpushed or unshared branch.
+```
+pick   a1b2c3d feat: add login form
+reword d4e5f6a fix: typo in label         # edit the message only
+edit   0badf00 feat: session cookie       # stop here to amend or split
+squash 1234abc wip                        # merge into the one above, keep both messages
+fixup  5678def fix review comments        # merge into the one above, drop this message
+drop   9abcdef debug logging              # remove the commit
+exec   npm test                           # run a command; stop if it fails
+```
+
+### Fixup commits that squash themselves
+```
+git commit --fixup=<commit>           # "fixup! <subject>" commit
+git commit --fixup=reword:<commit>    # change only that commit's message
+git rebase -i --autosquash main       # moves and squashes fixups for you
+git config --global rebase.autoSquash true
+git config --global rebase.autoStash true    # stash dirty work around a rebase
+```
+
+### Split one commit into two
+Inside a rebase stopped at an edit line (or on HEAD).
+```
+git reset HEAD~1                      # undo the commit, keep its changes
+git add -p && git commit -m "part 1"
+git add -A && git commit -m "part 2"
+git rebase --continue
+```
+
+### Stacked branches
+--update-refs moves every branch pointing into the rebased range, so a stack of PR branches stays in line.
+```
+git rebase -i --update-refs main
+git config --global rebase.updateRefs true
+git range-diff main@{1}..feature@{1} main..feature   # compare a branch before and after a rebase
+```
+
+### Reuse conflict resolutions
+rerere records how you fixed a conflict and replays it next time the same conflict appears.
+```
+git config --global rerere.enabled true
+git rerere status
+git rerere forget path/file           # drop a bad recorded resolution
+```
+
+### Remove a file or secret from all history
+Rewrites every commit and changes all hashes: coordinate with the team, force-push, and rotate the leaked secret anyway. Needs git-filter-repo (pip install git-filter-repo).
+```
+git filter-repo --path secrets.env --invert-paths
+git filter-repo --replace-text expressions.txt     # lines like: literal:AKIA...==>REMOVED
+git push --force --all && git push --force --tags
+```
+
+## Undo recipes
+
+### Committed on the wrong branch
+```
+git branch feature/x                  # keep the commits on a new branch
+git reset --hard HEAD~2               # remove them here (discards nothing: they are on feature/x)
+git switch feature/x
+# or move one commit: on the right branch
+git cherry-pick <commit>
+```
+
+### Undo a commit already pushed to a shared branch
+Revert adds a new commit; never reset a shared branch.
+```
+git revert <commit>
+git revert --no-commit A..B && git commit -m "revert: A..B"   # a range in one commit
+git revert -m 1 <merge-commit>        # undo a merged PR
+```
+
+### Bring back a deleted branch or file
+```
+git reflog | grep "feature/x"         # find its last commit
+git branch feature/x <hash>
+git log --diff-filter=D --oneline -- path/file   # commit that deleted a file
+git restore --source=<that-commit>~1 path/file
+```
+
+### Undo a bad merge, rebase or reset
+ORIG_HEAD is where HEAD was before the last merge, rebase or reset. reset --hard discards uncommitted work.
+```
+git reset --hard ORIG_HEAD
+git reset --hard HEAD@{1}             # one reflog step back
+git merge --abort                     # still in the middle of a merge
+```
+
+### Throw away everything local
+Destructive: uncommitted changes and untracked files are deleted.
+```
+git fetch origin
+git reset --hard origin/main
+git clean -fdx                        # -x also removes ignored files (build output, .env)
+```
+
+## Find and inspect
+
+### More bisect
+```
+git bisect start HEAD v1.4.0          # bad, then good
+git bisect skip                       # this commit cannot be tested
+git bisect start --term-old=fast --term-new=slow   # hunting a change, not a bug
+git bisect log > bisect.txt && git bisect replay bisect.txt
+git bisect visualize --oneline
+```
+
+### Compare branches
+```
+git log --oneline --left-right --cherry-pick main...feature   # commits unique to each side
+git merge-base main feature           # where they split
+git branch --merged main              # safe to delete
+git branch --no-merged main
+git diff main...feature -- src/       # changes in one folder only
+```
+
+### Search the whole history
+```
+git log --all --oneline -- '**/Application.java'   # a file on any branch
+git log -L :processOrder:src/OrderService.java      # history of one function
+git rev-list --all | xargs git grep -n "password="  # text in any commit (slow)
+git log --format='%h %an %ad %s' --date=short
+```
+
+## Large repositories
+
+### Clone less
+```
+git clone --filter=blob:none <url>             # blobs fetched on demand (good default)
+git clone --filter=tree:0 <url>                # even less; best for CI one-offs
+git clone --depth 50 --single-branch -b main <url>
+git fetch --unshallow                          # turn a shallow clone into a full one
+```
+
+### Sparse checkout: only some folders
+```
+git clone --filter=blob:none --sparse <url>
+git sparse-checkout set services/shop-api libs/common
+git sparse-checkout add services/deploy-kit
+git sparse-checkout list
+git sparse-checkout disable
+```
+
+### Speed up a big working tree
+```
+git config core.fsmonitor true                 # built-in file watcher (macOS, Windows)
+git config core.untrackedCache true
+git config feature.manyFiles true
+git maintenance start                          # hourly prefetch, commit-graph, gc
+scalar register                                # all of the above in one go
+```
+
+## Signing and hooks
+
+### Sign commits with an SSH key
+```
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+git config --global tag.gpgsign true
+echo "ada@example.com $(cat ~/.ssh/id_ed25519.pub)" >> ~/.ssh/allowed_signers
+git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
+git log --show-signature -1
+```
+
+### Separate work and personal identities
+```
+# ~/.gitconfig
+[includeIf "gitdir:~/work/"]
+    path = ~/.gitconfig-work
+# ~/.gitconfig-work
+[user]
+    email = ada@example.com
+    signingkey = ~/.ssh/id_work.pub
+```
+
+### Git hooks
+Hooks live in .git/hooks and are not committed; point Git at a tracked folder to share them. A non-zero exit stops the commit or push; --no-verify skips them.
+```
+mkdir -p .githooks
+cat > .githooks/pre-commit <<'SH'
+#!/bin/sh
+./mvnw -q spotless:check || { echo "run ./mvnw spotless:apply"; exit 1; }
+SH
+chmod +x .githooks/pre-commit
+git config core.hooksPath .githooks
+git commit --no-verify -m "skip hooks once"
+```
+
+### Other hooks worth knowing
+```
+commit-msg      # check the message format (Conventional Commits, Jira key)
+pre-push        # run tests before pushing
+prepare-commit-msg  # prefill the message, e.g. with the branch's ticket ID
+post-checkout   # regenerate files after switching branch
+```
+
+## Patches and archives
+
+### Share changes without a remote
+```
+git format-patch -3                    # last 3 commits as .patch files
+git am *.patch                         # apply them as commits
+git diff > change.diff && git apply --check change.diff && git apply change.diff
+git bundle create repo.bundle --all    # whole repo in one file
+git archive --format=tar.gz -o src.tar.gz HEAD   # a snapshot without .git
+```

@@ -1,10 +1,11 @@
 # Developer
 
-21 screens, 181 tools. [Back to the index](README.md)
+22 screens, 199 tools. [Back to the index](README.md)
 
 - [.gitignore Generator](#gitignore-generator)
 - [Case Converter](#case-converter)
 - [Cheatsheets](#cheatsheets)
+- [Coding practice](#coding-practice)
 - [Cron Helper](#cron-helper)
 - [CSS Units and Layout](#css-units-and-layout)
 - [Diff](#diff)
@@ -93,11 +94,11 @@ Also found by searching for: camelCase (`camel-case`), PascalCase (`pascal-case`
 
 ## Cheatsheets
 
-Short, current cheat sheets for 46 languages, tools and formats: Git, Docker, kubectl, SQL, Python, regex, curl, openssl and more. Search every sheet at once, copy any example, and run the safe ones (JavaScript, TypeScript, Python, SQL, regex, jq, JSON, YAML, cron, HTML, CSS, Markdown) right in the browser.
+Short, current cheat sheets for 64 languages, tools and formats: Git, Docker, kubectl, SQL, Python, Spring Boot, Kafka, ClickHouse, nginx, PromQL, Jira JQL, Excel formulas, subnetting, data structures and algorithms and more. Search every sheet at once, copy any example, and run the safe ones (JavaScript, TypeScript, Python, SQL, regex, jq, JSON, YAML, cron, HTML, CSS, Markdown) right in the browser.
 
 A cheat sheet is a page of the commands and syntax you look up most often. Pick a technology on the left, or search all sheets at once for a task such as "undo commit", "port forward" or "group by".
 
-1. Choose a sheet from the list on the left, grouped into Languages, Web, Tools, Data, Cloud, Networking and Formats. Jump to a section with the buttons at the top.
+1. Choose a sheet from the list on the left, grouped into Languages, Web, Tools, Data, Cloud, Networking, Formats, Productivity and Computer science. Jump to a section with the buttons at the top.
 2. Or type in the search box: every word must appear in an example, its title, its note or its section. Results come from all sheets.
 3. Copy an example with the copy button beside it.
 4. Where an example has a Run, Test, Preview or Next runs button, open it to edit the example and see its result.
@@ -109,7 +110,24 @@ A cheat sheet is a page of the commands and syntax you look up most often. Pick 
 - Shell, Git, Docker, kubectl, cloud CLI and network commands are never run: copy them and run them yourself. Read commands that delete or overwrite before you run them.
 - Each sheet is loaded only when you open it, and the last sheet you viewed is reopened next time.
 
-Also found by searching for: Developer Reference (`dev-reference`), HTTP status codes (`http-status`), HTTP headers (`http-headers-reference`), MIME types (`mime-lookup`), Git commands (`git-commands`), JavaScript cheat sheet (`javascript-cheatsheet`), TypeScript cheat sheet (`typescript-cheatsheet`), Python cheat sheet (`python-cheatsheet`), Go cheat sheet (`go-cheatsheet`), Rust cheat sheet (`rust-cheatsheet`), Java cheat sheet (`java-cheatsheet`), C# cheat sheet (`csharp-cheatsheet`), Bash cheat sheet (`bash-cheatsheet`), SQL cheat sheet (`sql-cheatsheet`), Regex cheat sheet (`regex-cheatsheet`), HTML cheat sheet (`html-cheatsheet`), CSS, Flexbox and Grid cheat sheet (`css-cheatsheet`), HTTP status codes and headers cheat sheet (`http-cheatsheet`), REST APIs cheat sheet (`rest-cheatsheet`), GraphQL cheat sheet (`graphql-cheatsheet`), JSON and YAML cheat sheet (`json-yaml-cheatsheet`), MIME types cheat sheet (`mime-cheatsheet`), Git cheat sheet (`git-cheatsheet`), Docker cheat sheet (`docker-cheatsheet`), Kubernetes (kubectl) cheat sheet (`kubernetes-cheatsheet`), Helm cheat sheet (`helm-cheatsheet`), Terraform cheat sheet (`terraform-cheatsheet`), Linux and shell cheat sheet (`linux-cheatsheet`), SSH cheat sheet (`ssh-cheatsheet`), Vim cheat sheet (`vim-cheatsheet`), tmux cheat sheet (`tmux-cheatsheet`), npm and pnpm cheat sheet (`npm-cheatsheet`), pip and uv cheat sheet (`pip-cheatsheet`), Make cheat sheet (`make-cheatsheet`), PostgreSQL and MySQL cheat sheet (`postgres-cheatsheet`), MongoDB cheat sheet (`mongodb-cheatsheet`), Redis cheat sheet (`redis-cheatsheet`), jq cheat sheet (`jq-cheatsheet`), Pandas cheat sheet (`pandas-cheatsheet`), AWS CLI cheat sheet (`aws-cheatsheet`), Google Cloud (gcloud) cheat sheet (`gcloud-cheatsheet`), Azure CLI (az) cheat sheet (`azure-cheatsheet`), tcpdump and Wireshark filters cheat sheet (`tcpdump-cheatsheet`), ip, ss and netstat cheat sheet (`ip-ss-cheatsheet`), curl cheat sheet (`curl-cheatsheet`), OpenSSL cheat sheet (`openssl-cheatsheet`), dig and DNS cheat sheet (`dig-cheatsheet`), nmap basics cheat sheet (`nmap-cheatsheet`), iperf3 cheat sheet (`iperf-cheatsheet`), Markdown cheat sheet (`markdown-cheatsheet`), Cron cheat sheet (`cron-cheatsheet`), Semantic versioning cheat sheet (`semver-cheatsheet`).
+Also found by searching for: Developer Reference (`dev-reference`), HTTP status codes (`http-status`), HTTP headers (`http-headers-reference`), MIME types (`mime-lookup`), Git commands (`git-commands`), JavaScript cheat sheet (`javascript-cheatsheet`), TypeScript cheat sheet (`typescript-cheatsheet`), Python cheat sheet (`python-cheatsheet`), Go cheat sheet (`go-cheatsheet`), Rust cheat sheet (`rust-cheatsheet`), Java cheat sheet (`java-cheatsheet`), C# cheat sheet (`csharp-cheatsheet`), C and C++ cheat sheet (`c-cpp-cheatsheet`), Bash cheat sheet (`bash-cheatsheet`), PowerShell cheat sheet (`powershell-cheatsheet`), SQL cheat sheet (`sql-cheatsheet`), Regex cheat sheet (`regex-cheatsheet`), HTML cheat sheet (`html-cheatsheet`), CSS, Flexbox and Grid cheat sheet (`css-cheatsheet`), HTTP status codes and headers cheat sheet (`http-cheatsheet`), REST APIs cheat sheet (`rest-cheatsheet`), GraphQL cheat sheet (`graphql-cheatsheet`), Spring Boot cheat sheet (`spring-boot-cheatsheet`), JSON and YAML cheat sheet (`json-yaml-cheatsheet`), MIME types cheat sheet (`mime-cheatsheet`), Git cheat sheet (`git-cheatsheet`), Docker cheat sheet (`docker-cheatsheet`), Kubernetes (kubectl) cheat sheet (`kubernetes-cheatsheet`), Helm cheat sheet (`helm-cheatsheet`), Terraform cheat sheet (`terraform-cheatsheet`), Linux and shell cheat sheet (`linux-cheatsheet`), SSH cheat sheet (`ssh-cheatsheet`), Vim cheat sheet (`vim-cheatsheet`), tmux cheat sheet (`tmux-cheatsheet`), npm and pnpm cheat sheet (`npm-cheatsheet`), pip and uv cheat sheet (`pip-cheatsheet`), Maven and Gradle cheat sheet (`maven-gradle-cheatsheet`), GitHub Actions and Bitbucket Pipelines cheat sheet (`github-actions-bitbucket-cheatsheet`), Ansible cheat sheet (`ansible-cheatsheet`), systemd (systemctl, journalctl) cheat sheet (`systemd-cheatsheet`), nginx cheat sheet (`nginx-cheatsheet`), Make cheat sheet (`make-cheatsheet`), PostgreSQL and MySQL cheat sheet (`postgres-cheatsheet`), MongoDB cheat sheet (`mongodb-cheatsheet`), Redis cheat sheet (`redis-cheatsheet`), ClickHouse cheat sheet (`clickhouse-cheatsheet`), Kafka cheat sheet (`kafka-cheatsheet`), PromQL and Grafana cheat sheet (`promql-cheatsheet`), jq cheat sheet (`jq-cheatsheet`), Pandas cheat sheet (`pandas-cheatsheet`), AWS CLI cheat sheet (`aws-cheatsheet`), Google Cloud (gcloud) cheat sheet (`gcloud-cheatsheet`), Azure CLI (az) cheat sheet (`azure-cheatsheet`), tcpdump and Wireshark filters cheat sheet (`tcpdump-cheatsheet`), ip, ss and netstat cheat sheet (`ip-ss-cheatsheet`), curl cheat sheet (`curl-cheatsheet`), OpenSSL cheat sheet (`openssl-cheatsheet`), dig and DNS cheat sheet (`dig-cheatsheet`), Wireshark and tshark cheat sheet (`wireshark-cheatsheet`), Subnetting and CIDR cheat sheet (`subnetting-cheatsheet`), nmap basics cheat sheet (`nmap-cheatsheet`), iperf3 cheat sheet (`iperf-cheatsheet`), Markdown cheat sheet (`markdown-cheatsheet`), Cron cheat sheet (`cron-cheatsheet`), Semantic versioning cheat sheet (`semver-cheatsheet`), Excel and Google Sheets cheat sheet (`excel-cheatsheet`), Keyboard shortcuts cheat sheet (`shortcuts-cheatsheet`), Jira JQL and Confluence CQL cheat sheet (`jira-jql-cheatsheet`), Data structures and algorithms cheat sheet (`dsa-cheatsheet`).
+
+## Coding practice
+
+100 classic coding-interview problems to solve in Python or JavaScript: an editor, tests that check your answer, hints one at a time, a walkthrough and reference solutions. Practice, Learn and timed Interview modes, with your progress kept on this computer.
+
+Pick a problem on the left, write your solution in the editor, then Run (the examples) or Submit (every test). Problems are grouped by the pattern they teach, from hash maps and two pointers to dynamic programming.
+
+1. Choose a problem, or filter by difficulty, pattern and status (not started, attempted, solved). The shuffle button picks a random unsolved one.
+2. Choose Python or JavaScript above the editor. The starter code has the function to write; keep its name.
+3. Run checks the examples; Submit runs every test and marks the problem solved when they all pass. Ctrl+Enter submits.
+4. Stuck? Open the hints one at a time, then the Solution tab for the walkthrough and both reference solutions.
+5. Learn mode shows the hints, walkthrough and solution beside the problem. Interview mode starts a timer (15, 30 or 45 minutes by difficulty) and hides hints and solution until you solve it, give up or run out of time.
+
+- JavaScript runs in a sandboxed worker inside Devvy. Python runs on the Devvy engine in the desktop app and the VS Code extension, and in the browser (Pyodide, downloaded once after you agree) in the web app. No Python has to be installed.
+- The statements, hints, walkthroughs and solutions are written for Devvy in its own words. The problems are the well-known ones, so each keeps its usual title and number and links to the same problem on LeetCode for people who want to practise there too. Devvy is not affiliated with LeetCode.
+- Each run starts clean: nothing defined in an earlier run is still there. A run is stopped after 10 seconds (JavaScript) or 20 seconds (Python).
+- Your code and progress are kept on this computer, per problem and language.
 
 ## Cron Helper
 

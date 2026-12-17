@@ -151,3 +151,121 @@ Around daylight-saving changes, jobs between 01:00 and 03:00 can run twice or no
 % is special in crontab commands: escape it as \%.
 Avoid :00 for big fleets: pick an odd minute so jobs do not all start at once.
 ```
+
+## More schedules
+
+### Every 2 hours on the hour
+```
+0 */2 * * *
+```
+
+### Every 30 minutes between 08:00 and 18:59
+```
+*/30 8-18 * * *
+```
+
+### Weekends at 04:00 (maintenance window)
+```
+0 4 * * 6,0
+```
+
+### Every 6 hours, offset to minute 7
+```
+7 0,6,12,18 * * *
+```
+
+### The 1st and 15th of the month at 06:00
+```
+0 6 1,15 * *
+```
+
+### Last weekday of the month at 17:00 (Quartz LW)
+```
+0 0 17 LW * ?
+```
+
+### Every weekday at 09:00 (Spring @Scheduled, seconds first)
+Spring uses six fields: second, minute, hour, day of month, month, day of week.
+```
+0 0 9 * * MON-FRI
+```
+
+### Every 5 minutes in AWS EventBridge
+EventBridge has six fields (with year) and needs ? in day of month or day of week.
+```
+cron(0/5 * * * ? *)
+```
+
+### 08:00 UTC on weekdays in AWS EventBridge
+```
+cron(0 8 ? * MON-FRI *)
+```
+
+## Use in code and platforms
+
+### Spring Boot @Scheduled
+```java norun
+@EnableScheduling
+@SpringBootApplication
+public class App {}
+
+@Component
+class Jobs {
+  @Scheduled(cron = "0 */15 * * * *", zone = "UTC")       // every 15 minutes
+  void refreshCache() { }
+
+  @Scheduled(cron = "${jobs.report.cron:0 30 2 * * *}")   // from configuration
+  void nightlyReport() { }
+
+  @Scheduled(fixedDelayString = "PT30S", initialDelayString = "PT10S")
+  void poll() { }
+}
+```
+With several replicas every pod runs the job: use a lock (ShedLock) or a Kubernetes CronJob.
+
+### systemd timer equivalents
+```shell norun
+OnCalendar=*-*-* 02:30:00            # 30 2 * * *
+OnCalendar=Mon..Fri 09:00            # 0 9 * * 1-5
+OnCalendar=*:0/15                    # */15 * * * *
+OnCalendar=hourly
+RandomizedDelaySec=300               # spread a fleet
+systemd-analyze calendar --iterations=3 "Mon..Fri 09:00"
+```
+
+### AWS EventBridge Scheduler
+```shell norun
+aws scheduler create-schedule --name nightly-report \
+  --schedule-expression "cron(30 2 * * ? *)" --schedule-expression-timezone "Europe/London" \
+  --flexible-time-window Mode=OFF \
+  --target '{"Arn":"arn:aws:lambda:us-east-1:111122223333:function:report","RoleArn":"arn:aws:iam::111122223333:role/scheduler"}'
+aws scheduler list-schedules --query 'Schedules[].[Name,State]' -o table
+```
+
+### Make cron jobs reliable
+```shell norun
+# one copy at a time, a time limit, logs with timestamps
+*/10 * * * * flock -n /tmp/sync.lock timeout 9m /opt/app/sync.sh 2>&1 | ts >> /var/log/sync.log
+# mail on failure goes to MAILTO; send it somewhere useful or nowhere
+MAILTO=""
+CRON_TZ=UTC
+# check that cron ran it
+grep CRON /var/log/syslog | tail          # Debian, Ubuntu
+journalctl -u cron --since today          # or -u crond on RHEL
+```
+
+### Kubernetes CronJob fields worth knowing
+```yaml norun
+spec:
+  schedule: "*/30 * * * *"
+  timeZone: "UTC"
+  concurrencyPolicy: Forbid          # Allow, Forbid or Replace
+  startingDeadlineSeconds: 300       # skip a run that could not start in 5 min
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  suspend: false
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800    # kill a run after 30 min
+```

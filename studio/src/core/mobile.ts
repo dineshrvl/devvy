@@ -43,6 +43,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   // ---- API: request tools stay; protocol servers and recorders are infrastructure ----
   'grpc-tester': off('gRPC needs a server-side channel: infrastructure'),
   'mock-api': off('Serves a mock HTTP API: needs a server the phone cannot run'),
+  'mail-catcher': off('Listens for SMTP on the engine: needs a server the phone cannot run'),
   'ui-recorder': off('Records a desktop browser session: infrastructure for test automation'),
   'har-tools': on('Read a HAR capture you were sent'),
   'openapi-to-tests': on(DEV), 'rest-api-tester': on('Send a quick HTTP request from the phone'),
@@ -89,6 +90,7 @@ export const MOBILE: Record<string, MobileDecision> = {
 
   // ---- Developer (on: they run in the browser and are handy on a phone) ----
   'browser-tools': on(DEV), cheatsheets: on('Cheatsheets to look up on the go'), 'code-playground': on(DEV),
+  'coding-practice': on('Practise an interview problem on the go: JavaScript runs on the device'),
   'cron-studio': on('Read and write a cron expression'),
   'css-units': on(DEV), 'diff-tool': on('Compare two texts'), encoders: on('Base64, URL and HTML encode and decode'),
   'git-helpers': on(DEV), 'id-generators': on('UUIDs and other IDs'), 'image-generators': on('Placeholder images'),
@@ -98,7 +100,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'web-code': on(DEV), 'case-tools': on('UPPERCASE, Title Case, camelCase and more'),
 
   // ---- DevOps and network (all off: infrastructure that makes no sense on a phone) ----
-  'code-executor': off(DEVOPS), 'cron-manager': off(DEVOPS), 'devvy-connections': off(DEVOPS), 'docker-ui': off(DEVOPS),
+  availability: off(DEVOPS), 'code-executor': off(DEVOPS), 'cron-manager': off(DEVOPS), 'devvy-connections': off(DEVOPS), 'docker-ui': off(DEVOPS),
   'filebeat-viewer': off(DEVOPS), 'kafka-topic-viewer': off(DEVOPS), 'link-calculators': off(DEVOPS),
   'network-diagnostics': off(DEVOPS), 'network-simulators': off(DEVOPS), 'network-test-results': off(DEVOPS),
   'packet-tools': off(DEVOPS), 'pcap-viewer': off(DEVOPS), 'rf-link': off(DEVOPS), 's3-visualizer': off(DEVOPS),

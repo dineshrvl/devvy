@@ -227,3 +227,334 @@ npx tsc --watch             # compile on change
 node --experimental-strip-types app.ts   # Node 22.6+ runs .ts by removing types (default from Node 23.6)
 npx tsx app.ts              # run TypeScript directly
 ```
+
+## Validating unknown data
+
+### Parse JSON safely with type guards
+Data from fetch, JSON.parse or a form is unknown until checked; a cast (as User) checks nothing.
+```
+interface User { id: number; name: string; tags: string[] }
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function parseUser(v: unknown): User {
+  if (!isRecord(v)) throw new TypeError('expected an object');
+  const { id, name, tags } = v;
+  if (typeof id !== 'number') throw new TypeError('id must be a number');
+  if (typeof name !== 'string') throw new TypeError('name must be a string');
+  if (!Array.isArray(tags) || !tags.every((t) => typeof t === 'string')) throw new TypeError('tags must be strings');
+  return { id, name, tags };
+}
+
+console.log(parseUser(JSON.parse('{"id":1,"name":"Ada","tags":["admin"]}')));
+try { parseUser(JSON.parse('{"id":"1"}')); } catch (e) { console.log((e as Error).message); }
+```
+
+### A tiny schema validator (the zod idea)
+Define the schema once and derive the static type from it, so they cannot drift apart.
+```
+type Schema<T> = { parse(v: unknown, path?: string): T };
+type Infer<S> = S extends Schema<infer T> ? T : never;
+
+const str: Schema<string> = { parse: (v, p = '$') => { if (typeof v !== 'string') throw new Error(`${p}: expected string`); return v; } };
+const num: Schema<number> = { parse: (v, p = '$') => { if (typeof v !== 'number') throw new Error(`${p}: expected number`); return v; } };
+const array = <T>(item: Schema<T>): Schema<T[]> => ({
+  parse: (v, p = '$') => { if (!Array.isArray(v)) throw new Error(`${p}: expected array`); return v.map((x, i) => item.parse(x, `${p}[${i}]`)); },
+});
+const object = <S extends Record<string, Schema<unknown>>>(shape: S): Schema<{ [K in keyof S]: Infer<S[K]> }> => ({
+  parse: (v, p = '$') => {
+    if (typeof v !== 'object' || v === null) throw new Error(`${p}: expected object`);
+    const out: Record<string, unknown> = {};
+    for (const k in shape) out[k] = shape[k].parse((v as Record<string, unknown>)[k], `${p}.${k}`);
+    return out as { [K in keyof S]: Infer<S[K]> };
+  },
+});
+
+const Order = object({ id: num, items: array(object({ sku: str, qty: num })) });
+type Order = Infer<typeof Order>;        // { id: number; items: { sku: string; qty: number }[] }
+const o: Order = Order.parse({ id: 1, items: [{ sku: 'A1', qty: 2 }] });
+console.log(o.items[0].sku);
+try { Order.parse({ id: 1, items: [{ sku: 'A1', qty: '2' }] }); } catch (e) { console.log((e as Error).message); }
+```
+
+### zod in practice
+```norun
+import { z } from 'zod';
+
+const User = z.object({
+  id: z.number().int().positive(),
+  email: z.string().email(),
+  role: z.enum(['admin', 'user']).default('user'),
+  tags: z.array(z.string()).optional(),
+});
+type User = z.infer<typeof User>;
+
+const user = User.parse(await res.json());          // throws ZodError
+const r = User.safeParse(input);                    // { success: true, data } | { success: false, error }
+if (!r.success) console.log(r.error.issues);
+const Env = z.object({ PORT: z.coerce.number().default(3000), DATABASE_URL: z.string().url() });
+export const env = Env.parse(process.env);
+```
+
+### Errors in catch are unknown
+```
+function message(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === 'string') return e;
+  return JSON.stringify(e);
+}
+try { throw new RangeError('out of range'); } catch (e) { console.log(message(e)); }
+try { throw 'plain string'; } catch (e) { console.log(message(e)); }
+```
+
+## More type tools
+
+### More built-in utility types
+```norun
+type A = Extract<'a' | 'b' | 1, string>;                 // 'a' | 'b'
+type Fn = (id: number, opts?: { cache: boolean }) => Promise<string>;
+type R = Awaited<ReturnType<Fn>>;                        // string
+type P0 = Parameters<Fn>[0];                             // number
+class Repo { constructor(public url: string) {} }
+type RepoArgs = ConstructorParameters<typeof Repo>;      // [url: string]
+type RepoT = InstanceType<typeof Repo>;                  // Repo
+type Upper = Uppercase<'get'>;                           // 'GET'
+function pick<T extends string>(values: T[], fallback: NoInfer<T>) { return values[0] ?? fallback; }  // TS 5.4
+// pick(['a', 'b'], 'c') is an error: 'c' is not 'a' | 'b'
+```
+
+### Mapped type modifiers and key remapping
+```norun
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };     // remove readonly
+type Complete<T> = { [K in keyof T]-?: T[K] };            // remove ?
+type OnlyStrings<T> = { [K in keyof T as T[K] extends string ? K : never]: T[K] };
+type Events<T> = { [K in keyof T & string as `${K}Changed`]: (value: T[K]) => void };
+type E = Events<{ name: string; age: number }>;          // { nameChanged(v: string): void; ageChanged(v: number): void }
+type PartialBy<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+```
+
+### Conditional types and infer
+Conditional types distribute over unions unless the checked type is wrapped in [ ].
+```norun
+type Unwrap<T> = T extends Promise<infer U> ? Unwrap<U> : T;           // Unwrap<Promise<Promise<number>>> = number
+type FirstArg<F> = F extends (first: infer A, ...rest: any[]) => any ? A : never;
+type ToArray<T> = T extends unknown ? T[] : never;                     // ToArray<string | number> = string[] | number[]
+type ToArrayOne<T> = [T] extends [unknown] ? T[] : never;              // (string | number)[]
+type IsNever<T> = [T] extends [never] ? true : false;
+type Split<S extends string, D extends string> = S extends `${infer H}${D}${infer T}` ? [H, ...Split<T, D>] : [S];
+type Parts = Split<'a.b.c', '.'>;                                       // ['a', 'b', 'c']
+```
+
+### Recursive types: DeepPartial, JSON and paths
+```norun
+type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+type Paths<T> = T extends object
+  ? { [K in keyof T & string]: K | `${K}.${Paths<T[K]>}` }[keyof T & string]
+  : never;
+type P = Paths<{ db: { host: string; port: number }; debug: boolean }>;  // 'db' | 'db.host' | 'db.port' | 'debug'
+```
+
+### Branded types
+Stop mixing up values that share a primitive type, such as user ids and order ids.
+```
+type Brand<T, B extends string> = T & { readonly __brand: B };
+type UserId = Brand<number, 'UserId'>;
+type OrderId = Brand<number, 'OrderId'>;
+const UserId = (n: number) => n as UserId;
+
+function loadUser(id: UserId) { return { id, name: 'Ada' }; }
+const uid = UserId(7);
+console.log(loadUser(uid));
+// loadUser(7 as OrderId) is a compile error
+```
+
+### const type parameters and as const
+```
+function routes<const T extends readonly string[]>(paths: T): T { return paths; }   // TS 5.0
+const r = routes(['/home', '/about']);          // readonly ['/home', '/about'], not string[]
+type Route = (typeof r)[number];
+
+const config = {
+  env: 'prod',
+  retries: 3,
+  regions: ['eu-west-1', 'us-east-1'],
+} as const satisfies { env: 'dev' | 'prod'; retries: number; regions: readonly string[] };
+const region: (typeof config.regions)[number] = 'eu-west-1';
+console.log(r, config.env, region);
+```
+
+### Index signatures, Record and noUncheckedIndexedAccess
+```
+const scores: Record<string, number> = { ada: 3 };
+const s = scores['bob'];             // number | undefined with noUncheckedIndexedAccess
+console.log(s ?? 0);
+const byId = new Map<number, string>([[1, 'a']]);
+console.log(byId.get(2)?.toUpperCase() ?? 'missing');
+const list = [10, 20];
+const first = list[0];               // number | undefined with that option on
+if (first !== undefined) console.log(first + 1);
+```
+
+## Functions and classes in depth
+
+### Typing callbacks, this and generic defaults
+```
+type Handler<E = { type: string }> = (event: E) => void;
+interface Clickable { label: string; onClick(this: Clickable, e: MouseLike): void }
+interface MouseLike { x: number; y: number }
+
+const btn: Clickable = { label: 'OK', onClick(e) { console.log(this.label, e.x, e.y); } };
+btn.onClick({ x: 1, y: 2 });
+
+function on<K extends keyof Events>(name: K, fn: (payload: Events[K]) => void) { fn(sample[name]); }
+interface Events { login: { user: string }; logout: { reason: string } }
+const sample: Events = { login: { user: 'ada' }, logout: { reason: 'timeout' } };
+on('login', (p) => console.log(p.user));                 // p is { user: string }
+const h: Handler = (e) => console.log(e.type);
+h({ type: 'ping' });
+```
+
+### Typed event emitter
+```
+type Listener<T> = (payload: T) => void;
+class Emitter<E extends Record<string, unknown>> {
+  private listeners: { [K in keyof E]?: Listener<E[K]>[] } = {};
+  on<K extends keyof E>(name: K, fn: Listener<E[K]>): () => void {
+    (this.listeners[name] ??= []).push(fn);
+    return () => { this.listeners[name] = this.listeners[name]?.filter((f) => f !== fn); };
+  }
+  emit<K extends keyof E>(name: K, payload: E[K]) { this.listeners[name]?.forEach((f) => f(payload)); }
+}
+const bus = new Emitter<{ saved: { id: number }; error: Error }>();
+const off = bus.on('saved', ({ id }) => console.log('saved', id));
+bus.emit('saved', { id: 7 });
+off();
+bus.emit('saved', { id: 8 });                            // nothing: unsubscribed
+```
+
+### Abstract classes, implements and accessors
+```
+interface Store<T> { get(key: string): T | undefined; set(key: string, value: T): void }
+abstract class BaseStore<T> implements Store<T> {
+  protected data = new Map<string, T>();
+  abstract readonly name: string;
+  get(key: string) { return this.data.get(key); }
+  set(key: string, value: T) { this.data.set(key, this.transform(value)); }
+  protected abstract transform(v: T): T;
+  get size(): number { return this.data.size; }
+}
+class UpperStore extends BaseStore<string> {
+  readonly name = 'upper';
+  protected override transform(v: string) { return v.toUpperCase(); }
+}
+const st = new UpperStore();
+st.set('a', 'hello');
+console.log(st.name, st.get('a'), st.size);
+```
+
+### Decorators (TS 5 standard decorators)
+```
+function logged<This, Args extends unknown[], R>(target: (this: This, ...args: Args) => R, ctx: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => R>) {
+  return function (this: This, ...args: Args): R {
+    console.log(`-> ${String(ctx.name)}(${args.join(', ')})`);
+    return target.call(this, ...args);
+  };
+}
+class Calc {
+  @logged add(a: number, b: number) { return a + b; }
+}
+console.log(new Calc().add(2, 3));
+```
+
+### using: automatic cleanup (TS 5.2)
+```norun
+class TempFile implements Disposable {
+  constructor(public path: string) { console.log('create', path); }
+  [Symbol.dispose]() { console.log('delete', this.path); }
+}
+function work() {
+  using f = new TempFile('/tmp/x');            // disposed when the block exits, even on throw
+  await using conn = await openConnection();   // AsyncDisposable: [Symbol.asyncDispose]
+  return f.path;
+}
+// needs "lib": ["esnext.disposable"] (or ES2025+) and a runtime with Symbol.dispose
+```
+
+## Async and API types
+
+### Typed fetch wrapper
+```norun
+type ApiError = { status: number; message: string };
+type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError };
+
+async function api<T>(path: string, init?: RequestInit): Promise<Result<T>> {
+  const res = await fetch(`/api${path}`, { headers: { 'Content-Type': 'application/json' }, ...init });
+  if (!res.ok) return { ok: false, error: { status: res.status, message: await res.text() } };
+  return { ok: true, data: (await res.json()) as T };     // validate here if the server is not trusted
+}
+const r = await api<User[]>('/users');
+if (r.ok) r.data.forEach((u) => console.log(u.name)); else console.error(r.error.status);
+```
+
+### Promise helpers with types
+```
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+async function settle<T extends readonly unknown[]>(...ps: { [K in keyof T]: Promise<T[K]> }) {
+  return Promise.all(ps) as Promise<T>;
+}
+const [n, s] = await settle(Promise.resolve(1), sleep(5).then(() => 'done'));
+console.log(n + 1, s.toUpperCase());
+
+const results = await Promise.allSettled([Promise.resolve(1), Promise.reject(new Error('x'))]);
+const values = results.filter((r): r is PromiseFulfilledResult<number> => r.status === 'fulfilled').map((r) => r.value);
+console.log(values);
+```
+
+## Modules and declarations
+
+### Module augmentation and globals
+```norun
+// Add a field to Express's Request
+declare module 'express-serve-static-core' {
+  interface Request { user?: { id: string; roles: string[] } }
+}
+// Type environment variables
+declare global {
+  namespace NodeJS { interface ProcessEnv { DATABASE_URL: string; NODE_ENV: 'development' | 'production' } }
+}
+export {};   // makes the file a module so declare global works
+```
+
+### Writing a .d.ts for untyped JavaScript
+```norun
+// types/legacy-lib.d.ts
+declare module 'legacy-lib' {
+  export interface Options { verbose?: boolean }
+  export function run(input: string, opts?: Options): Promise<number>;
+  const version: string;
+  export default version;
+}
+// JSDoc types in a .js file (checked with "checkJs": true):
+/** @param {string} name @returns {Promise<number>} */
+```
+
+### tsconfig options worth knowing
+```json norun
+{
+  "compilerOptions": {
+    "strict": true,                       // all strict checks
+    "noUncheckedIndexedAccess": true,     // arr[i] may be undefined
+    "exactOptionalPropertyTypes": true,   // a?: string does not accept undefined explicitly
+    "noImplicitOverride": true,           // require 'override'
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,              // safe for esbuild, swc, Babel
+    "erasableSyntaxOnly": true,           // TS 5.8: no enums or namespaces, works with Node type stripping
+    "paths": { "@/*": ["./src/*"] },      // import aliases (the bundler must agree)
+    "declaration": true,                  // emit .d.ts for libraries
+    "sourceMap": true,
+    "incremental": true
+  }
+}
+```

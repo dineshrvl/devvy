@@ -162,3 +162,102 @@ rm -rf node_modules package-lock.json && npm install
 npm cache verify
 pnpm store prune
 ```
+
+## CI and reproducibility
+
+### Install in CI
+```
+npm ci                              # exact lock file, removes node_modules first
+npm ci --omit=dev                   # production dependencies only
+npm ci --ignore-scripts             # skip install scripts (supply-chain safety)
+pnpm install --frozen-lockfile
+yarn install --immutable            # Yarn 4
+npm config set fund false; npm config set audit false   # quieter CI logs
+```
+
+### Cache in CI
+```
+~/.npm                       # npm cache: key on package-lock.json
+$(pnpm store path)           # pnpm store
+.yarn/cache                  # Yarn 4
+actions/setup-node with cache: npm | pnpm | yarn
+```
+
+## Dependencies in depth
+
+### Why is this installed?
+```
+npm explain lodash                  # the chain of packages that need it
+npm ls lodash --all
+pnpm why lodash
+npm query ':root > .prod'           # CSS-like queries over the tree
+npm outdated --long
+npx npm-check-updates -i            # interactive major upgrades
+```
+
+### Link a local package while developing
+```
+cd ../shared-ui && npm link         # register globally
+cd ../app && npm link shared-ui     # use it here
+npm unlink shared-ui && npm install
+npm install ../shared-ui            # or a file: dependency
+```
+
+### Patch a dependency
+```
+npx patch-package some-lib          # after editing node_modules/some-lib
+pnpm patch some-lib@1.2.3 && pnpm patch-commit <dir>
+```
+
+## Security
+
+### Audit and supply chain
+```
+npm audit --omit=dev
+npm audit fix                       # non-breaking fixes
+npm audit signatures                # verify registry signatures and provenance
+npm publish --provenance            # from CI with OIDC (GitHub Actions, GitLab)
+npm config set ignore-scripts true  # no install scripts unless you allow them
+```
+npm audit fix --force can install breaking major versions; review the diff.
+
+### Tokens
+```
+npm token list
+npm token create --read-only
+echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc   # CI only; never commit a real token
+npm whoami
+```
+
+## Node versions in depth
+
+### Pin the Node version for a project
+```
+echo "24" > .nvmrc && nvm use               # nvm and fnm read .nvmrc
+"engines": { "node": ">=22" }               # package.json; npm warns, engine-strict=true enforces
+"packageManager": "pnpm@10.12.1"            # package.json, read by Corepack
+node --version; npx --version
+```
+Node 24 is the Active LTS in 2026 and Node 22 is in maintenance. Corepack is no longer bundled from Node 25: install it with npm i -g corepack.
+
+### Built-in Node tools (no packages needed)
+```
+node --watch server.js                      # restart on change
+node --env-file=.env server.js              # load a .env file
+node --test                                 # built-in test runner
+node --run build                            # run a package.json script quickly
+node --inspect-brk app.js                   # debug in Chrome DevTools
+node -p "process.versions"
+```
+
+## Scripts in depth
+
+### Arguments, pre/post and environment
+```
+npm run test -- --watch             # pass flags after --
+npm run lint --workspaces --if-present
+"pretest": "npm run lint"           # runs before test
+"build": "tsc -p . && vite build"
+npm_package_version                 # variables available inside scripts
+npx cross-env NODE_ENV=production node build.js   # set env on Windows and Unix
+```

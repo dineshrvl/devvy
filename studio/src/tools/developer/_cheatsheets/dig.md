@@ -120,3 +120,87 @@ www     IN CNAME example.com.
 @       IN TXT  "v=spf1 mx include:_spf.example.net -all"
 @       IN CAA  0 issue "letsencrypt.org"
 ```
+
+## Inside clusters and private networks
+
+### Kubernetes service discovery
+```
+kubectl run dns --rm -it --image=nicolaka/netshoot -- dig web.shop.svc.cluster.local +short
+dig @10.96.0.10 web.shop.svc.cluster.local +short            # ask CoreDNS directly
+dig @10.96.0.10 _http._tcp.web.shop.svc.cluster.local SRV +short
+kubectl exec deploy/web -- cat /etc/resolv.conf               # search domains, ndots:5
+kubectl -n kube-system logs -l k8s-app=kube-dns --tail=50
+```
+With ndots:5, a short name like api.example.com is first tried with every search suffix; add a trailing dot (api.example.com.) to skip them.
+
+### AWS Route 53 and VPC DNS
+```
+dig @169.254.169.253 internal.example.local +short      # VPC resolver from an EC2 instance
+aws route53 list-hosted-zones --query 'HostedZones[].[Name,Id,Config.PrivateZone]' -o table
+aws route53 list-resource-record-sets --hosted-zone-id Z123 --query "ResourceRecordSets[?Name=='api.example.com.']"
+aws route53 test-dns-answer --hosted-zone-id Z123 --record-name api.example.com --record-type A
+```
+
+### Split DNS and VPNs
+Different answers inside and outside the network are normal for split-horizon zones; compare the resolvers.
+```
+scutil --dns | grep -E 'resolver|nameserver|domain'     # macOS: per-domain resolvers
+resolvectl status | grep -E 'Link|DNS Servers|DNS Domain'
+cat /etc/resolv.conf
+dig @"$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf)" api.internal +short
+```
+
+## Diagnose in depth
+
+### Is it DNS? A quick routine
+```
+getent hosts api.example.com           # what the app sees (hosts file, then DNS)
+dig api.example.com +short             # the default resolver
+dig @1.1.1.1 api.example.com +short    # a public resolver
+dig api.example.com +trace +nodnssec | tail -5   # the authoritative answer
+dig api.example.com +norecurse @ns1.example.com  # ask the owner directly
+```
+
+### Negative caching and TTLs
+A name that did not exist is cached for the SOA minimum (last SOA field); lower TTLs a day before a planned change.
+```
+dig nosuch.example.com +noall +authority     # SOA shows how long NXDOMAIN is cached
+dig example.com +noall +answer @1.1.1.1      # TTL counting down in a cache
+dig example.com +noall +answer @ns1.example.com   # the full TTL from the source
+```
+
+### Batch and scripted lookups
+```
+dig -f names.txt +noall +answer
+for h in $(cat hosts.txt); do printf '%-30s %s\n' "$h" "$(dig +short "$h" | tail -1)"; done
+dig +short +identify example.com           # which server answered
+dig example.com +yaml                      # structured output (BIND 9.16+)
+```
+
+### Flags in the header
+```
+qr  a response              aa  authoritative answer
+rd  recursion desired       ra  recursion available
+ad  DNSSEC-validated        cd  validation disabled
+tc  truncated: retry over TCP
+```
+
+### Encrypted DNS
+```
+dig +tls @1.1.1.1 example.com               # DNS over TLS (port 853)
+dig +https @dns.google example.com          # DNS over HTTPS
+kdig -d @1.1.1.1 +tls-ca example.com        # knot-dnsutils, verbose TLS
+curl -s -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=example.com&type=A' | jq
+```
+
+## Reverse DNS and other records
+
+### PTR, CNAME chains and wildcards
+```
+dig -x 203.0.113.10 +short
+dig 10.113.0.203.in-addr.arpa PTR +short    # the same, spelled out
+dig www.example.com +noall +answer          # shows each CNAME hop
+dig random-name.example.com +short          # answers? a wildcard record exists
+dig example.com HTTPS +short                # HTTPS/SVCB records (ALPN hints)
+dig example.com TXT +short | grep -i verification   # domain ownership checks
+```

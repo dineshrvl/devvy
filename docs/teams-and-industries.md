@@ -26,7 +26,7 @@ Engineering's sub-groups are the developer functions of [`functions.ts`](../stud
 Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & cloud (`#devops`), QA & testing (`#qa`), Data & analytics (`#data`), Security & privacy (`#security`).
 
 - **Format, validate and convert API payloads**: JSON Formatter (`json-tools`), JSON Studio (`json-explorer`), JSON Convert (`json-convert`), YAML & XML (`yaml-xml`), JSON Convert: Config converter (`config-convert`); workflow template "Generate TypeScript types from JSON" (`json-typescript`)
-- **Send, save and test API requests without a cloud account**: API Client (`rest-api-tester`), gRPC Tester (`grpc-tester`), OpenAPI to Test Cases (`openapi-to-tests`), Mock API (`mock-api`)
+- **Send, save and test API requests, and read the email your app sends, without a cloud account**: API Client (`rest-api-tester`), gRPC Tester (`grpc-tester`), OpenAPI to Test Cases (`openapi-to-tests`), Mock API (`mock-api`), Mail Catcher (`mail-catcher`)
 - **Decode and check tokens, hashes and encodings**: JWT (`jwt-tools`), Encode & Decode (`encoders`), Hash Generator (`hashing`), Hash Generator: bcrypt hash and verify (`bcrypt-hash`), SAML Decoder: SAML decoder (`saml-decoder`); workflow template "Decode a JWT and check that it has not expired" (`jwt-expiry`)
 - **Ship front-end assets: minify code, compress images, make favicons**: HTML, CSS & JavaScript (`web-code`), Image Compressor (`image-compressor`), Image Generators: Favicon (`favicon-generator`), SVG Tools: Optimise (`svg-optimizer`)
 - **Run containers, cron jobs and scripts from one place**: Docker UI (`docker-ui`), Cron Helper (`cron-studio`), Shell Script Executor (`shell-executor`), Code Executor (`code-executor`); workflow template "SSH health check: alert when a disk is nearly full" (`ssh-health`)
@@ -209,7 +209,7 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 
 - **Debug an API request end to end**: API Client (`rest-api-tester`), HAR Viewer: HAR viewer (`har-viewer`), JWT (`jwt-tools`), JSON Studio (`json-explorer`)
 - **Count LLM prompt tokens and estimate what a feature will cost**: LLM Token Counter (`llm-token-counter`)
-- **Stand up a mock API for a demo or a front end**: Mock API (`mock-api`), Data Generator (`data-generator`)
+- **Stand up a mock API for a demo or a front end, and catch the signup and reset email your app sends in a test**: Mock API (`mock-api`), Mail Catcher (`mail-catcher`), Data Generator (`data-generator`)
 - **Turn an OpenAPI spec into test cases**: OpenAPI to Test Cases (`openapi-to-tests`), Swagger Payload Builder (`swagger-payload-builder`)
 - **Make release assets: social cards and screenshots**: Image Generators: Link preview image (`og-image-maker`), Screenshot Studio (`screenshot-beautifier`)
 - **Answer tickets with redacted logs and screenshots, with no keys or tokens left in them**: Crop, Redact, Text and Watermark (`image-markup`), Clean and Replace: Redact private details (`text-redactor`), Clean and Replace: Find secrets and tokens (`secret-scanner`)
@@ -301,8 +301,8 @@ Sub-groups: Backend & APIs (`#backend`), Frontend & web (`#frontend`), DevOps & 
 - **Print certificates for a whole class**: Certificate Generator (`certificate-generator`), Mail Merge (`mail-merge`)
 - **Work out grades, GPA, CGPA to percentage and weighted averages**: GPA and CGPA: GPA calculator (`gpa-calculator`), GPA and CGPA: CGPA to percentage (`cgpa-to-percentage`), Percentages and Ratios: Weighted average (`weighted-average`), Percentages and Ratios: Percentage (`percentage-calculator`)
 - **Maths helpers: fractions, quadratics, primes**: Maths: Fractions (`fraction-calculator`), Maths: Quadratic equation (`quadratic-solver`), Maths: Prime check (`prime-checker`), Scientific Calculator (`calculator`)
-- **Pick a random student or a random number**: Random: Pick from a list (`random-picker`), Random: Number (`random-number`)
-- **Classroom timers and pomodoro**: Clocks and Timers (`clocks`)
+- **Run the classroom: pick a random student or number, timers and pomodoro**: Random: Pick from a list (`random-picker`), Random: Number (`random-number`), Clocks and Timers (`clocks`)
+- **Teach and practise programming: 100 classic problems in Python or JavaScript, with tests, hints and walkthroughs**: Coding practice (`coding-practice`), Cheatsheets (`cheatsheets`)
 - **Record a lesson, join the parts, add your school’s logo and subtitles**: Recorders (`recorders`), Social Video: Join videos (`video-join`), Social Video: Watermark (`video-watermark`), Subtitles (`subtitle-tools`)
 - **Quizzes and flashcards**: planned. No quiz or flashcard maker yet.
 

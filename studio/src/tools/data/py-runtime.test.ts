@@ -66,4 +66,11 @@ describe('the browser runtime prompt', () => {
     expect(await rt.missing(['pandas'])).toBeNull();
     expect((await rt.missing(['duckdb']))!.bytes).toBe(9_000_000);
   });
+
+  it('offers Python alone when no package is needed, and only until it has been downloaded', async () => {
+    const rt = new WebRuntime(manifest);
+    expect(await rt.missing([])).toMatchObject({ runtime: 'web', title: 'Python', bytes: 10_000_000 });
+    localStorage.setItem(`devvy:pyodide:${PYODIDE_VERSION}:core`, '1');
+    expect(await rt.missing([])).toBeNull();
+  });
 });

@@ -121,13 +121,14 @@ Owns: `regex-studio`
 |---|---|
 | Regex (`regex`) | Regex `regex-studio` |
 
-**Cheatsheets** `cheatsheets`: Searchable, runnable cheatsheets.
+**Cheatsheets & Practice** `cheatsheets`: Searchable, runnable cheatsheets, and 100 interview problems with tests, hints and solutions.
 
-Owns: `cheatsheets`
+Owns: `cheatsheets`, `coding-practice`
 
 | Section | Items |
 |---|---|
 | Cheatsheets (`cheatsheets`) | Cheatsheets `cheatsheets` |
+| Coding practice (`practice`) | Coding practice `coding-practice` |
 
 **Diff & Compare** `compare` (also under Data): Compare text, code, JSON, tables, documents, files, images and lists.
 
@@ -271,15 +272,16 @@ Owns: `markdown-visualizer`, `markdown-tools`, `mermaid-studio`, `latex-studio`
 
 ### API
 
-**API Studio** `api`: Call REST and gRPC APIs, mock them, test from OpenAPI, read HAR files and record UI flows.
+**API Studio** `api`: Call REST and gRPC APIs, mock them, catch the mail they send, test from OpenAPI, read HAR files and record UI flows.
 
-Owns: `rest-api-tester`, `grpc-tester`, `mock-api`, `openapi-to-tests`, `swagger-payload-builder`, `har-tools`, `ui-recorder`
+Owns: `rest-api-tester`, `grpc-tester`, `mock-api`, `mail-catcher`, `openapi-to-tests`, `swagger-payload-builder`, `har-tools`, `ui-recorder`
 
 | Section | Items |
 |---|---|
 | API client (`client`) | API Client `rest-api-tester` |
 | gRPC (`grpc`) | gRPC Tester `grpc-tester` |
 | Mock API (`mock`) | Mock API `mock-api` |
+| Mail catcher (`mail`) | Mail Catcher `mail-catcher` |
 | OpenAPI (`openapi`) | OpenAPI to Test Cases `openapi-to-tests`, Swagger Payload Builder `swagger-payload-builder` |
 | HAR (`har`) | HAR Viewer `har-tools` |
 | UI recorder (`record`) | UI Recorder `ui-recorder` |
@@ -303,15 +305,16 @@ Owns: `shell-executor`, `code-executor`, `ssh-commands`, `ssh-config`, `ssh-keys
 | Scheduled jobs (`jobs`) | Cron Manager `cron-manager`, Cron Helper `cron-studio` |
 | Connections (`connections`) | Connections `devvy-connections` |
 
-**Network Studio** `network`: Subnets and IPs, speed test, HTTP timing, diagnostics, test results, packets and captures, links and RF.
+**Network Studio** `network`: Subnets and IPs, speed test, HTTP timing, availability and SLAs, diagnostics, test results, packets and captures, links and RF.
 
-Owns: `network-calc`, `speed-test`, `http-timing`, `network-diagnostics`, `network-test-results`, `packet-tools`, `pcap-viewer`, `link-calculators`, `network-simulators`, `rf-link`
+Owns: `network-calc`, `speed-test`, `http-timing`, `availability`, `network-diagnostics`, `network-test-results`, `packet-tools`, `pcap-viewer`, `link-calculators`, `network-simulators`, `rf-link`
 
 | Section | Items |
 |---|---|
 | IP & subnets (`ip`) | Network Calculators `network-calc` |
 | Speed test (`speed`) | Internet Speed Test `speed-test` |
 | HTTP timing (curl) (`http-timing`) | HTTP Timing (curl) `http-timing` |
+| Availability & SLA (`sla`) | Availability `availability` |
 | Diagnostics (`diagnose`) | Network Diagnostics `network-diagnostics` |
 | Test results (`results`) | Network Test Results `network-test-results` |
 | Packets & captures (`packets`) | Packet & Checksum Tools `packet-tools`, Packet Capture Viewer `pcap-viewer` |

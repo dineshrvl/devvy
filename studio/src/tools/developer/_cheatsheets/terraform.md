@@ -210,3 +210,144 @@ export TF_VAR_db_password='s3cret'    # sets var.db_password
 export TF_LOG=DEBUG                   # verbose logs
 export TF_CLI_ARGS_plan="-parallelism=20"
 ```
+
+## Validation and testing
+
+### Variable validation, preconditions and checks
+```
+variable "environment" {
+  type = string
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be dev, staging or prod."
+  }
+}
+
+resource "aws_instance" "api" {
+  instance_type = var.instance_type
+  lifecycle {
+    precondition {
+      condition     = var.environment != "prod" || startswith(var.instance_type, "m")
+      error_message = "prod needs an m-family instance."
+    }
+  }
+}
+
+check "health" {                 # warns, does not block the apply
+  data "http" "api" { url = "https://${aws_lb.api.dns_name}/actuator/health" }
+  assert {
+    condition     = data.http.api.status_code == 200
+    error_message = "API health check failed."
+  }
+}
+```
+
+### terraform test
+Files ending .tftest.hcl in tests/; command = plan keeps the test from creating anything.
+```
+# tests/naming.tftest.hcl
+variables { environment = "dev" }
+run "bucket_name_has_env" {
+  command = plan
+  assert {
+    condition     = startswith(aws_s3_bucket.logs.bucket, "dev-")
+    error_message = "bucket name must start with the environment."
+  }
+}
+# terraform test
+# terraform test -filter=tests/naming.tftest.hcl
+```
+
+### Lint and scan
+```
+terraform fmt -recursive -check      # CI: fail on unformatted files
+terraform validate
+tflint --init && tflint --recursive
+trivy config .                        # misconfigurations (replaces tfsec)
+checkov -d .
+```
+
+## Lifecycle and dependencies
+
+### lifecycle options
+```
+resource "aws_instance" "api" {
+  lifecycle {
+    create_before_destroy = true          # new one first (no gap)
+    prevent_destroy       = true          # plan fails if this would be destroyed
+    ignore_changes        = [tags["LastDeployed"], user_data]
+    replace_triggered_by  = [terraform_data.release.output]
+  }
+}
+resource "terraform_data" "release" { input = var.release_version }
+```
+
+### Explicit dependencies and sensitive values
+```
+resource "aws_ecs_service" "api" {
+  depends_on = [aws_iam_role_policy.api]   # only when Terraform cannot infer it
+}
+variable "db_password" {
+  type      = string
+  sensitive = true                          # hidden in plan output (still in state)
+  ephemeral = true                          # never stored in state or plan (1.10+)
+}
+output "db_endpoint" { value = aws_db_instance.main.endpoint }
+```
+
+## Troubleshooting
+
+### Plan says it will replace something
+Look for "forces replacement" in the plan; a renamed resource address needs a moved block, not a destroy.
+```
+terraform plan -out=tf.plan && terraform show -json tf.plan | jq '.resource_changes[] | select(.change.actions | index("delete")) | .address'
+terraform plan -refresh-only           # show drift between state and reality
+terraform apply -refresh-only          # accept the drift into state
+terraform state show aws_instance.api
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64   # lock file for every OS
+```
+
+### State lock and stuck runs
+force-unlock is only safe when you are sure no other apply is running.
+```
+terraform plan -lock-timeout=5m
+terraform force-unlock 3f1c2e4a-...
+terraform state pull > backup.tfstate   # take a copy before any state surgery
+terraform state rm module.old.aws_s3_bucket.logs   # forget, do not destroy
+```
+
+### Logs and the console
+```
+TF_LOG=DEBUG TF_LOG_PATH=tf.log terraform plan
+TF_LOG_PROVIDER=TRACE terraform apply
+terraform console                       # try expressions: cidrsubnet("10.0.0.0/16", 8, 2)
+echo 'jsondecode(file("config.json")).region' | terraform console
+terraform graph -type=plan | dot -Tsvg > graph.svg
+```
+
+## Providers and auth
+
+### AWS provider settings
+```
+provider "aws" {
+  region = "us-east-1"
+  assume_role { role_arn = "arn:aws:iam::444455556666:role/Terraform" }
+  default_tags { tags = { team = "shop", managed_by = "terraform" } }
+}
+provider "aws" {
+  alias  = "eu"
+  region = "eu-west-1"
+}
+resource "aws_s3_bucket" "replica" {
+  provider = aws.eu
+  bucket   = "shop-replica"
+}
+```
+
+### Credentials from the environment
+```
+AWS_PROFILE=deploy-prod terraform plan
+export TF_VAR_db_password="$(aws secretsmanager get-secret-value --secret-id prod/db --query SecretString -o text)"
+export TF_CLI_ARGS_plan="-parallelism=20"
+export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"   # share providers between projects
+```

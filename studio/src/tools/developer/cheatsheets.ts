@@ -5,11 +5,11 @@ export default defineTool({
   id: 'cheatsheets', name: 'Cheatsheets', category: 'developer', icon: 'BookOpen',
   // Go, Rust and Java examples run on the engine; everything else runs here.
   usesBackendWhenAvailable: true,
-  description: 'Short, current cheat sheets for 46 languages, tools and formats: Git, Docker, kubectl, SQL, Python, regex, curl, openssl and more. Search every sheet at once, copy any example, and run the safe ones (JavaScript, TypeScript, Python, SQL, regex, jq, JSON, YAML, cron, HTML, CSS, Markdown) right in the browser.',
+  description: 'Short, current cheat sheets for 64 languages, tools and formats: Git, Docker, kubectl, SQL, Python, Spring Boot, Kafka, ClickHouse, nginx, PromQL, Jira JQL, Excel formulas, subnetting, data structures and algorithms and more. Search every sheet at once, copy any example, and run the safe ones (JavaScript, TypeScript, Python, SQL, regex, jq, JSON, YAML, cron, HTML, CSS, Markdown) right in the browser.',
   help: {
     summary: 'A cheat sheet is a page of the commands and syntax you look up most often. Pick a technology on the left, or search all sheets at once for a task such as "undo commit", "port forward" or "group by".',
     steps: [
-      'Choose a sheet from the list on the left, grouped into Languages, Web, Tools, Data, Cloud, Networking and Formats. Jump to a section with the buttons at the top.',
+      'Choose a sheet from the list on the left, grouped into Languages, Web, Tools, Data, Cloud, Networking, Formats, Productivity and Computer science. Jump to a section with the buttons at the top.',
       'Or type in the search box: every word must appear in an example, its title, its note or its section. Results come from all sheets.',
       'Copy an example with the copy button beside it.',
       'Where an example has a Run, Test, Preview or Next runs button, open it to edit the example and see its result.',
@@ -23,7 +23,7 @@ export default defineTool({
       'Each sheet is loaded only when you open it, and the last sheet you viewed is reopened next time.',
     ],
   },
-  keywords: ['cheat sheet', 'cheatsheet', 'reference', 'syntax', 'commands', 'quick reference', 'lookup', 'http status codes', 'http headers', 'mime types', 'git commands', 'kubectl', 'docker commands'],
+  keywords: ['cheat sheet', 'cheatsheet', 'reference', 'syntax', 'commands', 'quick reference', 'lookup', 'http status codes', 'http headers', 'mime types', 'git commands', 'kubectl', 'docker commands', 'keyboard shortcuts', 'excel formulas', 'jql', 'subnetting', 'big o'],
   view: () => import('./_CheatsheetsView'),
   savesState: true,
   aliases: [

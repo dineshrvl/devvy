@@ -127,3 +127,128 @@ spec:
 helm plugin install https://github.com/databus23/helm-diff
 helm diff upgrade web ./chart -f values.yaml    # preview an upgrade
 ```
+
+## Values in depth
+
+### Where values come from
+Later sources win: chart values.yaml, then each -f file in order, then --set flags.
+```
+helm get values web -n shop                 # what you supplied
+helm get values web -n shop --all           # merged with chart defaults
+helm get values web -n shop --revision 3
+helm upgrade web ./chart -f values.yaml -f values.prod.yaml --set image.tag=1.5.0
+```
+
+### --set syntax
+```
+--set image.tag=1.5.0
+--set-string build.id=0123                    # keep it a string
+--set 'ingress.hosts[0].host=shop.example.com'
+--set 'tolerations[0].key=dedicated,tolerations[0].operator=Exists'
+--set 'nodeSelector.kubernetes\.io/arch=amd64'  # escape dots in keys
+--set-file config=./app.yaml                  # value from a file
+--set-json 'resources={"limits":{"memory":"1Gi"}}'
+```
+
+### Values schema
+values.schema.json in the chart rejects bad values at install, lint and template time.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["image"],
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "image": {
+      "type": "object",
+      "required": ["repository"],
+      "properties": { "repository": { "type": "string" }, "tag": { "type": "string" } }
+    }
+  }
+}
+```
+
+## Debug releases
+
+### See what is deployed
+```
+helm get manifest web -n shop                 # rendered YAML in the cluster
+helm get notes web -n shop
+helm get all web -n shop --revision 4
+helm status web -n shop --show-resources
+helm history web -n shop --max 10
+```
+
+### Failed or stuck releases
+"another operation is in progress" means a release is stuck in pending-install, pending-upgrade or pending-rollback.
+```
+helm history web -n shop                      # find the last deployed revision
+helm rollback web 7 -n shop --wait
+kubectl get secrets -n shop -l owner=helm,name=web   # release records (one per revision)
+helm upgrade web ./chart --wait --timeout 10m --debug
+helm uninstall web -n shop --keep-history     # keep records for a later rollback
+```
+
+### Render and diff before you apply
+```
+helm template web ./chart -f values.prod.yaml | kubectl diff -f -
+helm diff upgrade web ./chart -f values.prod.yaml --context 3
+helm template web ./chart --set image.tag=x | kubeconform -strict -summary
+helm lint ./chart --strict -f values.prod.yaml
+```
+
+## Charts in depth
+
+### Hooks and tests
+```yaml
+metadata:
+  annotations:
+    "helm.sh/hook": pre-upgrade,pre-install       # run a DB migration Job first
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+```
+
+### Run chart tests
+```
+helm test web -n shop --logs
+```
+
+### Helpers in _helpers.tpl
+```
+{{- define "mychart.image" -}}
+{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+{{- end }}
+{{- define "mychart.checksum" -}}
+checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+{{- end }}
+```
+Putting the checksum in pod annotations restarts pods whenever the ConfigMap changes.
+
+### Lookup, fail and keep resources
+```
+{{- $s := lookup "v1" "Secret" .Release.Namespace "db" }}   # empty with helm template
+{{- if not .Values.image.repository }}{{ fail "image.repository is required" }}{{ end }}
+metadata:
+  annotations:
+    "helm.sh/resource-policy": keep          # uninstall leaves it (PVCs, secrets)
+```
+
+### Dependencies and subchart values
+```
+helm dependency build ./chart                 # from Chart.lock
+helm dependency list ./chart
+# parent values.yaml: subchart values go under its name
+postgresql:
+  auth: { database: shop }
+global:
+  imageRegistry: registry.example.com
+```
+
+## Versions
+
+### Helm 3 and Helm 4
+Helm 4 (released late 2025) keeps the everyday commands and chart format; it renames a few flags, for example --atomic became --rollback-on-failure. Check which one CI uses.
+```
+helm version --short
+helm env | grep -E 'HELM_(CACHE|CONFIG|DATA)_HOME'
+```

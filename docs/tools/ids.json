@@ -1286,8 +1286,16 @@
      "name": "C# cheat sheet"
     },
     {
+     "id": "c-cpp-cheatsheet",
+     "name": "C and C++ cheat sheet"
+    },
+    {
      "id": "bash-cheatsheet",
      "name": "Bash cheat sheet"
+    },
+    {
+     "id": "powershell-cheatsheet",
+     "name": "PowerShell cheat sheet"
     },
     {
      "id": "sql-cheatsheet",
@@ -1316,6 +1324,10 @@
     {
      "id": "graphql-cheatsheet",
      "name": "GraphQL cheat sheet"
+    },
+    {
+     "id": "spring-boot-cheatsheet",
+     "name": "Spring Boot cheat sheet"
     },
     {
      "id": "json-yaml-cheatsheet",
@@ -1370,6 +1382,26 @@
      "name": "pip and uv cheat sheet"
     },
     {
+     "id": "maven-gradle-cheatsheet",
+     "name": "Maven and Gradle cheat sheet"
+    },
+    {
+     "id": "github-actions-bitbucket-cheatsheet",
+     "name": "GitHub Actions and Bitbucket Pipelines cheat sheet"
+    },
+    {
+     "id": "ansible-cheatsheet",
+     "name": "Ansible cheat sheet"
+    },
+    {
+     "id": "systemd-cheatsheet",
+     "name": "systemd (systemctl, journalctl) cheat sheet"
+    },
+    {
+     "id": "nginx-cheatsheet",
+     "name": "nginx cheat sheet"
+    },
+    {
      "id": "make-cheatsheet",
      "name": "Make cheat sheet"
     },
@@ -1384,6 +1416,18 @@
     {
      "id": "redis-cheatsheet",
      "name": "Redis cheat sheet"
+    },
+    {
+     "id": "clickhouse-cheatsheet",
+     "name": "ClickHouse cheat sheet"
+    },
+    {
+     "id": "kafka-cheatsheet",
+     "name": "Kafka cheat sheet"
+    },
+    {
+     "id": "promql-cheatsheet",
+     "name": "PromQL and Grafana cheat sheet"
     },
     {
      "id": "jq-cheatsheet",
@@ -1426,6 +1470,14 @@
      "name": "dig and DNS cheat sheet"
     },
     {
+     "id": "wireshark-cheatsheet",
+     "name": "Wireshark and tshark cheat sheet"
+    },
+    {
+     "id": "subnetting-cheatsheet",
+     "name": "Subnetting and CIDR cheat sheet"
+    },
+    {
      "id": "nmap-cheatsheet",
      "name": "nmap basics cheat sheet"
     },
@@ -1444,6 +1496,22 @@
     {
      "id": "semver-cheatsheet",
      "name": "Semantic versioning cheat sheet"
+    },
+    {
+     "id": "excel-cheatsheet",
+     "name": "Excel and Google Sheets cheat sheet"
+    },
+    {
+     "id": "shortcuts-cheatsheet",
+     "name": "Keyboard shortcuts cheat sheet"
+    },
+    {
+     "id": "jira-jql-cheatsheet",
+     "name": "Jira JQL and Confluence CQL cheat sheet"
+    },
+    {
+     "id": "dsa-cheatsheet",
+     "name": "Data structures and algorithms cheat sheet"
     }
    ]
   },
@@ -1674,6 +1742,11 @@
      "name": "Text and ASCII codes"
     }
    ]
+  },
+  {
+   "id": "coding-practice",
+   "name": "Coding practice",
+   "category": "developer"
   },
   {
    "id": "regex-studio",
@@ -2033,6 +2106,11 @@
      "name": "Secret"
     }
    ]
+  },
+  {
+   "id": "mail-catcher",
+   "name": "Mail Catcher",
+   "category": "api"
   },
   {
    "id": "mock-api",
@@ -3273,6 +3351,37 @@
    "id": "marketplace",
    "name": "Marketplace",
    "category": "my-tools"
+  },
+  {
+   "id": "availability",
+   "name": "Availability",
+   "category": "devops",
+   "modes": [
+    {
+     "id": "uptime-from-outages",
+     "name": "From an outage list"
+    },
+    {
+     "id": "downtime-budget",
+     "name": "What a target allows"
+    },
+    {
+     "id": "mtbf-mttr",
+     "name": "From MTBF and MTTR"
+    },
+    {
+     "id": "combine-parts",
+     "name": "Parts in a chain, or a spare"
+    },
+    {
+     "id": "fleet-k-of-n",
+     "name": "How much of a fleet is up"
+    },
+    {
+     "id": "sla-credit",
+     "name": "What the SLA owes"
+    }
+   ]
   },
   {
    "id": "http-timing",

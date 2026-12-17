@@ -187,11 +187,12 @@ export class WebRuntime implements PyRuntime {
 
   async missing(needs: Need[]): Promise<Offer | null> {
     const todo = this.groups(needs).filter((g) => !this.loaded.has(g) && localStorage.getItem(doneKey(g)) !== '1');
-    if (!todo.length) return null;
     const core = !this.worker && localStorage.getItem(doneKey('core')) !== '1';
+    // No packages asked for (Coding practice): Python itself is still a download the first time.
+    if (!todo.length && !(core && !needs.length)) return null;
     const bytes = this.filesFor(todo, core).reduce((n, f) => n + f.size, 0);
     const names = todo.map((g) => ADDON_TITLES[g as Need] ?? g);
-    return { runtime: 'web', title: core ? `Python for data (${names.join(', ')})` : names.join(', '), bytes,
+    return { runtime: 'web', title: !names.length ? 'Python' : core ? `Python for data (${names.join(', ')})` : names.join(', '), bytes,
       detail: `Downloaded once from this site (about ${mb(bytes)}) and kept by the browser, so the next visit starts without downloading. Your files stay on this device.` };
   }
 

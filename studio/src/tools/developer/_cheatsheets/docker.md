@@ -201,3 +201,223 @@ docker load < myapp.tar.gz
 docker scout cves myapp:1.0          # known vulnerabilities
 docker init                          # generate Dockerfile and compose for a project
 ```
+
+## Compose in depth
+
+### Profiles, overrides and several files
+compose.override.yaml is merged automatically; later -f files win over earlier ones.
+```
+docker compose -f compose.yaml -f compose.prod.yaml up -d
+docker compose --profile debug up -d          # also start services with profiles: [debug]
+docker compose -p shop-dev up -d               # project name (prefix of containers, networks)
+docker compose --env-file .env.staging config # check variables are filled in
+COMPOSE_FILE=compose.yaml:compose.kafka.yaml docker compose up -d
+```
+
+### Variables in compose.yaml
+Values come from the shell, then .env next to the file.
+```yaml
+services:
+  api:
+    image: registry.example.com/shop-api:${TAG:-latest}   # default when unset
+    environment:
+      SPRING_PROFILES_ACTIVE: ${PROFILE:?set PROFILE}      # fail when unset
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+    ports: ["${API_PORT:-8080}:8080"]
+```
+
+### Healthchecks and start order
+depends_on with service_healthy waits for the healthcheck, not just for the container to start.
+```yaml
+services:
+  kafka:
+    image: apache/kafka:3.9.0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8123/ping"]
+      interval: 5s
+  api:
+    build: .
+    depends_on:
+      kafka: { condition: service_healthy }
+      clickhouse: { condition: service_healthy, restart: true }
+      migrate: { condition: service_completed_successfully }
+```
+
+### Resources, restart and logging
+```yaml
+services:
+  api:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }   # stop logs filling the disk
+    stop_grace_period: 30s
+    init: true                                       # reap zombies, forward signals
+```
+
+### More compose commands
+```
+docker compose pull && docker compose up -d     # update to newer images
+docker compose up -d --force-recreate --no-deps api
+docker compose restart api
+docker compose top
+docker compose cp api:/app/logs ./logs
+docker compose ls                               # all running projects
+docker compose up --wait                        # return when healthy (CI)
+docker compose down --rmi local --remove-orphans
+```
+
+## Build in depth
+
+### Multi-stage Java (Spring Boot) image
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /src
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -q dependency:go-offline
+COPY src src
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -q package -DskipTests \
+ && java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination /out
+
+FROM eclipse-temurin:21-jre
+RUN useradd -r -u 10001 app
+WORKDIR /app
+COPY --from=build /out/dependencies/ ./
+COPY --from=build /out/spring-boot-loader/ ./
+COPY --from=build /out/snapshot-dependencies/ ./
+COPY --from=build /out/application/ ./
+USER app
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
+```
+
+### buildx: builders, platforms and cache
+```
+docker buildx ls
+docker buildx create --name multi --driver docker-container --use
+docker buildx build --platform linux/amd64,linux/arm64 -t repo/app:1.0 --push .
+docker buildx build --target build -t app:build .           # stop at one stage
+docker buildx build --cache-from type=registry,ref=repo/app:cache \
+  --cache-to type=registry,ref=repo/app:cache,mode=max --push -t repo/app:1.0 .
+docker buildx build --load -t app:dev .                     # into the local image store
+docker buildx imagetools inspect repo/app:1.0               # platforms in a manifest
+docker build --progress=plain --no-cache .                  # full output, no cache
+```
+
+### Build secrets and SSH
+Secrets mounted this way never land in a layer; ARG and ENV values do.
+```
+docker build --secret id=npmrc,src=$HOME/.npmrc .
+# Dockerfile: RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
+docker build --ssh default .
+# Dockerfile: RUN --mount=type=ssh git clone git@bitbucket.org:org/private-lib.git
+```
+
+### Bake: several images from one file
+```
+docker buildx bake                      # reads docker-bake.hcl or compose.yaml
+docker buildx bake --print api          # show the resolved build
+docker buildx bake --set '*.platform=linux/amd64'
+```
+
+## Debug and troubleshoot
+
+### Why did it exit?
+```
+docker ps -a --filter status=exited
+docker inspect web --format '{{.State.ExitCode}} {{.State.OOMKilled}} {{.State.Error}}'
+docker logs --since 10m --timestamps web
+docker events --since 30m --filter container=web
+```
+Exit 137 means SIGKILL (often out of memory), 143 SIGTERM, 126 not executable, 127 command not found.
+
+### Get inside
+```
+docker exec -it -u root web sh                    # as root
+docker run --rm -it --entrypoint sh myapp:1.0     # override the entrypoint
+docker debug web                                  # tools in a slim or distroless container (Docker Desktop)
+docker run --rm -it --network container:web nicolaka/netshoot   # network tools in its namespace
+docker run --rm -it --pid container:web busybox ps aux
+```
+
+### Inspect with Go templates
+```
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' web
+docker inspect -f '{{json .Config.Env}}' web | jq
+docker inspect -f '{{.State.Health.Status}}' web
+docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}' web
+docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+```
+
+### Disk is full
+Prune commands delete data: volumes hold databases.
+```
+docker system df -v
+docker builder prune --keep-storage 10GB    # build cache
+docker image prune -a --filter "until=168h"
+docker volume ls -f dangling=true
+docker volume prune                         # unused volumes (data lost)
+du -sh /var/lib/docker/containers/*/*-json.log | sort -h | tail   # big log files
+```
+
+## Networks and storage in depth
+
+### Networks
+Containers on the same user-defined network reach each other by name; the default bridge does not do DNS.
+```
+docker network create --driver bridge --subnet 172.30.0.0/24 shop-net
+docker run -d --network shop-net --name api myapp
+docker network connect shop-net web
+docker network inspect shop-net
+docker run --rm --network host myapp          # share the host network (Linux)
+curl http://host.docker.internal:8080         # reach the host from a container (Desktop; on Linux add --add-host=host.docker.internal:host-gateway)
+```
+
+### Volumes: back up and restore
+```
+docker run --rm -v pgdata:/data -v "$PWD":/backup alpine tar czf /backup/pgdata.tgz -C /data .
+docker run --rm -v pgdata:/data -v "$PWD":/backup alpine tar xzf /backup/pgdata.tgz -C /data
+docker run --rm -v "$PWD/conf":/etc/app:ro myapp   # read-only bind mount
+docker run --rm --tmpfs /tmp:size=64m myapp
+```
+
+## Security
+
+### Run with less privilege
+```
+docker run --rm --user 10001:10001 --read-only --tmpfs /tmp \
+  --cap-drop ALL --cap-add NET_BIND_SERVICE \
+  --security-opt no-new-privileges myapp
+docker run --rm --pids-limit 200 --memory 512m --cpus 1 myapp
+```
+Never mount /var/run/docker.sock or use --privileged unless you mean to give root on the host.
+
+### Scan and verify images
+```
+docker scout quickview myapp:1.0
+docker scout cves --only-severity critical,high myapp:1.0
+trivy image myapp:1.0
+docker buildx build --sbom=true --provenance=mode=max -t repo/app:1.0 --push .
+docker pull nginx@sha256:<digest>            # pin an exact image
+```
+
+### Log in to registries
+```
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin <acct>.dkr.ecr.us-east-1.amazonaws.com
+echo "$TOKEN" | docker login registry.example.com -u ci --password-stdin
+docker logout registry.example.com
+```

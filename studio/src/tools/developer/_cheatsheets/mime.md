@@ -115,3 +115,114 @@ file --mime-type -b photo.jpg
 xdg-mime query filetype report.pdf
 python -c "import mimetypes; print(mimetypes.guess_type('a.webp'))"
 ```
+
+## More types
+
+### Security, certificates and keys
+```
+application/pkix-cert              .cer (DER certificate)
+application/x-pem-file             .pem (common, not registered)
+application/x-x509-ca-cert         .crt .der (CA certificate download)
+application/pkcs8                  .p8 .key (private key)
+application/x-pkcs12               .p12 .pfx
+application/pkcs10                 .csr .p10
+application/pkcs7-mime             .p7m .p7c
+application/pgp-signature          .sig .asc
+application/jwt                    a JSON Web Token
+application/jose+json              JWS or JWE in JSON form
+```
+
+### Java, build and packages
+```
+application/java-archive           .jar .war .ear
+application/x-java-jnlp-file       .jnlp
+application/vnd.debian.binary-package  .deb
+application/x-rpm                  .rpm
+application/vnd.android.package-archive  .apk
+application/x-apple-diskimage      .dmg
+application/vnd.microsoft.portable-executable  .exe .dll
+application/wasm                   .wasm (needed for WebAssembly streaming compile)
+```
+
+### Containers and Kubernetes
+```
+application/vnd.oci.image.manifest.v1+json         OCI image manifest
+application/vnd.oci.image.index.v1+json            multi-platform index
+application/vnd.docker.distribution.manifest.v2+json   Docker v2 manifest
+application/vnd.cncf.helm.config.v1+json           Helm chart in an OCI registry
+application/apply-patch+yaml                       kubectl server-side apply
+application/merge-patch+json                       JSON merge patch (RFC 7386)
+application/json-patch+json                        JSON Patch operations (RFC 6902)
+application/strategic-merge-patch+json             Kubernetes strategic merge patch
+```
+
+### Data formats
+```
+application/vnd.apache.parquet     .parquet
+application/vnd.apache.avro+binary Avro (also avro/binary in Kafka tools)
+application/x-protobuf             protobuf bodies (also application/protobuf)
+application/grpc                   gRPC over HTTP/2 (+proto, +json)
+application/cbor                   .cbor
+application/msgpack                MessagePack (also application/x-msgpack)
+application/geo+json               .geojson
+application/vnd.google-earth.kml+xml  .kml
+text/tab-separated-values          .tsv
+application/sql                    .sql
+```
+
+### Streaming and events
+```
+text/event-stream                  Server-Sent Events
+application/vnd.apple.mpegurl      .m3u8 (HLS playlist)
+application/dash+xml               .mpd (MPEG-DASH)
+video/mp2t                         .ts (HLS segments)
+application/octet-stream           unknown binary: browsers download it
+```
+
+## Headers in depth
+
+### Content-Type parameters
+```
+Content-Type: text/plain; charset=utf-8
+Content-Type: multipart/form-data; boundary=----7MA4YWxkTrZu0gW
+Content-Type: application/json                  (JSON is UTF-8; no charset needed)
+Content-Type: application/vnd.example.v2+json   (vendor type for API versioning)
+```
+
+### Content negotiation
+```
+Accept: application/json, text/plain;q=0.5, */*;q=0.1
+Accept-Encoding: gzip, br, zstd
+Content-Encoding: gzip                          (the body is compressed; the type is unchanged)
+406 Not Acceptable                              no type the client accepts
+415 Unsupported Media Type                      the server cannot read the body's type
+```
+
+### Downloads and safety
+```
+Content-Disposition: attachment; filename="report.csv"; filename*=UTF-8''r%C3%A9sum%C3%A9.csv
+Content-Disposition: inline
+X-Content-Type-Options: nosniff                 browsers trust Content-Type, do not guess
+```
+Serve user uploads with their checked type plus nosniff, and never as text/html from your own domain.
+
+## Servers and code
+
+### Set types in servers
+```
+# nginx: mime.types, plus
+types { application/wasm wasm; application/yaml yaml yml; }
+default_type application/octet-stream;
+# Spring Boot (application.yml)
+spring.mvc.contentnegotiation.media-types.yaml: application/yaml
+# Java
+Files.probeContentType(Path.of("report.pdf"))
+MediaType.APPLICATION_JSON_VALUE
+```
+
+### Check what a server sends
+```
+curl -sI https://example.com/app.wasm | grep -i content-type
+curl -s -o /dev/null -w '%{content_type}\n' https://example.com/
+file --mime-type -b download.bin
+```

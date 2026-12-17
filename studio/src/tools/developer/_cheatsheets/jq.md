@@ -173,3 +173,131 @@ jq --argjson min 100 '.orders[] | select(.total > $min)' data.json
 jq -e '.ok' resp.json > /dev/null && echo ok   # exit code from the result
 curl -s https://api.github.com/repos/jqlang/jq | jq '{stars: .stargazers_count}'
 ```
+
+## Real-world JSON
+
+### kubectl: pods that are not ready, with restarts
+On the command line: kubectl get pods -o json | jq -r '...'
+```
+.items[] | select(any(.status.containerStatuses[]; .ready | not)) | "\(.metadata.name)\t\(.status.phase)\t\([.status.containerStatuses[].restartCount] | add)"
+```
+```input
+{"items": [
+  {"metadata": {"name": "web-1"}, "status": {"phase": "Running", "containerStatuses": [{"name": "web", "ready": true, "restartCount": 0}]}},
+  {"metadata": {"name": "web-2"}, "status": {"phase": "Running", "containerStatuses": [{"name": "web", "ready": false, "restartCount": 7}]}},
+  {"metadata": {"name": "api-1"}, "status": {"phase": "Pending", "containerStatuses": [{"name": "api", "ready": false, "restartCount": 0}]}}
+]}
+```
+
+### kubectl: image per deployment
+```
+.items[] | {name: .metadata.name, images: [.spec.template.spec.containers[].image]}
+```
+```input
+{"items": [
+  {"metadata": {"name": "shop-api"}, "spec": {"template": {"spec": {"containers": [{"image": "registry.example.com/shop-api:1.5.0"}, {"image": "fluent-bit:3.1"}]}}}},
+  {"metadata": {"name": "reporter"}, "spec": {"template": {"spec": {"containers": [{"image": "registry.example.com/reporter:2.0.1"}]}}}}
+]}
+```
+
+### AWS: instances as a table with their Name tag
+On the command line: aws ec2 describe-instances | jq -r '...'
+```
+.Reservations[].Instances[] | [.InstanceId, (.Tags // [] | from_entries | .Name // "-"), .State.Name, .PrivateIpAddress] | @tsv
+```
+```input
+{"Reservations": [{"Instances": [
+  {"InstanceId": "i-0a1", "State": {"Name": "running"}, "PrivateIpAddress": "10.0.1.5", "Tags": [{"Key": "Name", "Value": "shop-api-1"}, {"Key": "team", "Value": "shop"}]},
+  {"InstanceId": "i-0b2", "State": {"Name": "stopped"}, "PrivateIpAddress": "10.0.1.6"}
+]}]}
+```
+
+### docker inspect: environment as an object
+```
+.[0].Config.Env | map(split("=") | {key: .[0], value: (.[1:] | join("="))}) | from_entries
+```
+```input
+[{"Config": {"Env": ["SPRING_PROFILES_ACTIVE=prod", "JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75", "DB_URL=jdbc:postgresql://db:5432/shop?ssl=true"]}}]
+```
+
+### iperf3: throughput and retransmits
+```
+{sent_mbps: (.end.sum_sent.bits_per_second / 1e6 | round), received_mbps: (.end.sum_received.bits_per_second / 1e6 | round), retransmits: .end.sum_sent.retransmits}
+```
+```input
+{"end": {"sum_sent": {"bits_per_second": 94123456.7, "retransmits": 12}, "sum_received": {"bits_per_second": 93877001.2}}}
+```
+
+### Count JSON log lines by level
+On the command line, use -s to read many lines as one array, or -n with reduce inputs.
+```
+group_by(.level) | map({level: .[0].level, count: length, last: (max_by(.ts).msg)})
+```
+```input
+[
+  {"ts": "2026-03-14T09:00:01Z", "level": "INFO", "msg": "started"},
+  {"ts": "2026-03-14T09:00:05Z", "level": "ERROR", "msg": "kafka timeout"},
+  {"ts": "2026-03-14T09:01:00Z", "level": "ERROR", "msg": "clickhouse refused"},
+  {"ts": "2026-03-14T09:02:00Z", "level": "INFO", "msg": "recovered"}
+]
+```
+
+## More techniques
+
+### Pick, unique and index
+```
+(.orders | map(pick(.id, .status))), (.orders | unique_by(.customer) | map(.customer)), (INDEX(.orders[]; .id) | keys)
+```
+
+### any, all and IN
+```
+{any_refund: any(.orders[]; .status == "refunded"), all_have_items: all(.orders[]; .items | length > 0), paid_or_pending: [.orders[] | select(.status | IN("paid", "pending")) | .id]}
+```
+
+### Join two arrays by key
+```
+INDEX(.customers[]; .id) as $c | .orders[] | {id, customer: $c[.customer_id | tostring].name}
+```
+```input
+{"customers": [{"id": 1, "name": "Ada"}, {"id": 2, "name": "Lin"}], "orders": [{"id": 10, "customer_id": 2}, {"id": 11, "customer_id": 1}]}
+```
+
+### Rename keys and change only some values
+```
+.orders |= map(with_entries(if .key == "total" then .key = "amount" else . end)) | .orders[0]
+```
+
+### Diff two objects (changed keys)
+```
+.before as $a | .after as $b | [($a + $b) | keys[] | select($a[.] != $b[.]) | {key: ., from: $a[.], to: $b[.]}]
+```
+```input
+{"before": {"replicas": 2, "image": "api:1.4.2", "cpu": "250m"}, "after": {"replicas": 3, "image": "api:1.5.0", "cpu": "250m"}}
+```
+
+### Base64 and URI
+```
+("user:secret" | @base64), ("dXNlcjpzZWNyZXQ=" | @base64d), ("a b&c" | @uri)
+```
+
+### Decode a JWT payload (no verification)
+```
+split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | . + ("=" * ((4 - length % 4) % 4)) | @base64d | fromjson
+```
+```input
+"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZGEiLCJyb2xlIjoiYWRtaW4iLCJleHAiOjE3NzM0ODA2MDB9.sig"
+```
+
+## Command line in depth
+
+### More flags and patterns
+```shell norun
+jq -n '[inputs | select(.level == "ERROR")] | length' app.jsonl   # stream many documents
+jq --slurpfile cfg config.json '.env = $cfg[0].env' deploy.json
+jq --rawfile tpl email.txt '.body = $tpl' msg.json
+jq -r '.[] | @sh "kubectl delete pod \(.name)"' pods.json         # safely quoted shell
+jq '.version = $ENV.VERSION' package.json                        # read an environment variable
+jq --indent 4 . file.json; jq -S . file.json                      # indent, sort keys
+tmp=$(mktemp) && jq '.replicas = 3' f.json > "$tmp" && mv "$tmp" f.json   # edit a file in place
+jq --seq . file.json; jq --stream -c . huge.json | head          # streaming for huge files
+```
