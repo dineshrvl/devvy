@@ -1,0 +1,22 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-plugin-v1.json",
+  "manifestVersion": 1,
+  "id": "devvy/freight-modes",
+  "name": "Freight mode comparison",
+  "summary": "Chargeable weight of a whole packing list by air, express courier, sea and road, side by side.",
+  "description": "Paste a packing list, one line per carton type (size, quantity, weight), and compare what each way of shipping would charge for: total volume in CBM, volumetric weight and chargeable weight for air freight, express couriers, US domestic parcel, sea LCL and European road freight.\n\nThe volumetric rules are a dated table inside the plugin (the tool shows the date). They are the usual published defaults; a carrier or contract can use other divisors, so set your own divisor when yours differs. Everything runs on your device.",
+  "version": "1.0.0",
+  "publisher": { "name": "Devvy", "github": "dineshrvl", "url": "https://thedevvy.com" },
+  "license": "MIT",
+  "categories": ["business", "utilities"],
+  "keywords": ["shipping", "logistics", "cbm", "volumetric weight", "chargeable weight", "air freight", "lcl", "packing list"],
+  "icon": "Truck",
+  "minAppVersion": "2.0.0",
+  "pricing": { "model": "free" },
+  "links": {
+    "repository": "https://github.com/dineshrvl/devvy/tree/main/marketplace/plugins/devvy/freight-modes",
+    "issues": "https://github.com/dineshrvl/devvy/issues"
+  },
+  "permissions": { "network": [], "device": false, "secrets": false, "webApp": false },
+  "tools": [{ "id": "compare", "file": "tools/compare.json", "code": "tools/compare.js" }]
+}

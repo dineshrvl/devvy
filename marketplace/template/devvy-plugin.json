@@ -1,0 +1,22 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-plugin-v1.json",
+  "manifestVersion": 1,
+  "id": "your-github-name/keep-matching-lines",
+  "name": "Keep matching lines",
+  "summary": "Keeps only the lines of a text that contain a word.",
+  "description": "A longer description, in plain text. Say what the plugin is for, what each tool does, and where the input goes: stays on the device, or is sent to which service.",
+  "version": "1.0.0",
+  "publisher": { "name": "Your name or company", "github": "your-github-name" },
+  "license": "MIT",
+  "categories": ["text"],
+  "keywords": ["filter", "lines", "grep"],
+  "icon": "Filter",
+  "minAppVersion": "2.0.0",
+  "pricing": { "model": "free" },
+  "links": {
+    "repository": "https://github.com/your-github-name/devvy-keep-matching-lines",
+    "issues": "https://github.com/your-github-name/devvy-keep-matching-lines/issues"
+  },
+  "permissions": { "network": [], "device": false, "secrets": false, "webApp": false },
+  "tools": [{ "id": "filter", "file": "tools/filter.json", "code": "tools/filter.js" }]
+}

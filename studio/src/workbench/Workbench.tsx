@@ -274,6 +274,7 @@ export default function Workbench({ tool, tab, active }: { tool: Tool; tab: Tab;
       })}
       middle={modes.length > 1 && <ModePicker modes={modes} value={mode.id} onChange={(id) => store.setMode(tab.id, id)} />}
       actions={<>
+        {tool.badge && <span className="flex items-center gap-1.5" title={tool.badge.by ? `${tool.badge.label} by ${tool.badge.by}` : tool.badge.label} data-testid="tool-badge"><Badge tone="info">{tool.badge.label}</Badge>{tool.badge.by && <span className="max-w-[140px] truncate text-2xs text-fg-subtle">{tool.badge.by}</span>}</span>}
         {mode.runsOn === 'backend' && (gated ? <Badge tone="accent">Desktop app</Badge> : <Badge tone={backendDown ? 'warn' : 'info'}>{backendDown ? 'Backend offline' : 'Backend'}</Badge>)}
         {bulkable && <BulkSwitch on={bulk} onChange={setBulk} />}
         {!bulk && <SampleAndClear onSample={hasSample ? loadSample : undefined} onClear={clear} />}

@@ -159,6 +159,8 @@ export interface Tool {
   mobileOnly?: boolean;
   /** Not in the catalogue: not listed, searched or documented, but its id still opens it (a Settings page kept for old links). */
   unlisted?: boolean;
+  /** Shown beside the tool's name when it is not Devvy's own: a marketplace plugin's tool says "Plugin" and who publishes it. */
+  badge?: { label: string; by?: string };
 }
 
 export const defineTool = (t: Tool): Tool => t;

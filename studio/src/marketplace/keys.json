@@ -1,0 +1,4 @@
+{
+  "_comment": "Public keys that may sign the marketplace index, besides Devvy's tool pack keys (toolpacks/keys.json). Make one with: node marketplace/build-index.mjs --keygen m1",
+  "keys": {}
+}

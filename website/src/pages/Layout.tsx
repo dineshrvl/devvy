@@ -9,7 +9,7 @@ import { SolutionsMenu } from '../components/Solutions';
 
 /** Header for the static pages: plain links only, so it works without JavaScript. */
 function StaticNav() {
-  const links: [string, string, string?][] = [['/features/', 'Features', 'hidden md:inline'], ['/tools/', 'All tools'], ['/contribute/', 'Contribute', 'hidden sm:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden lg:inline'], ['/faq/', 'FAQ', 'hidden lg:inline']];
+  const links: [string, string, string?][] = [['/features/', 'Features', 'hidden md:inline'], ['/tools/', 'All tools'], ['/marketplace/', 'Marketplace', 'hidden md:inline'], ['/contribute/', 'Contribute', 'hidden sm:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden lg:inline'], ['/faq/', 'FAQ', 'hidden lg:inline']];
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
       <Container className="flex h-11 items-center gap-4">

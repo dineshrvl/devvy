@@ -5,6 +5,10 @@ the sidebar, or search for "Tool Builder"). A custom tool gets the same place as
 search, tabs, favourites and the My Tools category. Making, editing, importing, exporting and deleting custom tools is
 free. Writing a tool with AI is an Enterprise feature.
 
+> **Want to share a tool with everyone?** Publish it to the Marketplace as a plugin, from your own
+> GitHub repository: [Publish a plugin](publish-a-plugin.md). Installing other people's plugins is on
+> the **Marketplace** screen, and is free.
+
 > **A tool with its own code base, in any language?** Python, Java, Go, Node, .NET, a command-line
 > program or a container: describe it in a `devvy-tool.json` and add it with Tool Builder > New tool >
 > **Add a tool**, or publish it from its repository to your company's catalog. See
@@ -25,6 +29,10 @@ The code is the body of an async function. It receives `input` (the text in the 
 and returns the output: a string as it is, anything else as indented JSON. It runs in a Worker inside
 an origin-less sandboxed frame: no access to the app, your files or other tabs, no network unless you
 turn on **Network access**, and a 5-second limit.
+
+To show a table or a list of facts instead of text, return an object with `$output`:
+`{ "$output": "table", "columns": [...], "rows": [[...]], "filename": "name" }` (shown as a table;
+`filename` names its download) or `{ "$output": "kv", "rows": [{ "label": ..., "value": ..., "hint": ... }] }`.
 
 ### HTTP service: a tool whose backend is yours
 
@@ -188,7 +196,8 @@ turn on **Use secret variables** for the tool.
 |---|---|---|
 | Make, edit, import, run, export and delete custom tools | ✓ | ✓ |
 | Write a tool with AI | | ✓ |
-| Ship tools privately to your company (org tools, custom packs) | | ✓ |
+| Install plugins from the Marketplace, and publish your own | ✓ | ✓ |
+| Ship tools privately to your company (org tools, custom packs, a company marketplace) | | ✓ |
 
 Tools that arrive through an active tool pack (including your company's) are not custom tools in
 this sense: they run whatever the plan of the person using them.

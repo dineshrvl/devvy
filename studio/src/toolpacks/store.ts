@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import { registerTools } from '~/core/registry';
+import type { Tool } from '~/core/types';
 import { SITE_URL } from '~/platform/hosted';
 import { can, useLicence } from '~/platform/license';
 import { useStore } from '~/state/store';
@@ -48,10 +49,13 @@ function save() {
 
 export const stateOf = (pack: ToolPack): PackState => packState(pack, useLicence.getState().status);
 
-/** Put user tools and every active pack's tools in the registry. */
+/** More tools that join the registry with every registerAll: the marketplace's installed plugins (marketplace/store.ts). */
+export const toolSources: (() => Tool[])[] = [];
+
+/** Put user tools, every active pack's tools and installed plugins' tools in the registry. */
 export function registerAll() {
   const packs = usePacks.getState().installed.filter((p) => stateOf(p.pack) === 'active').flatMap((p) => packTools(p.pack));
-  registerTools([...useStore.getState().userTools.map(toTool), ...packs]);
+  registerTools([...useStore.getState().userTools.map(toTool), ...packs, ...toolSources.flatMap((f) => f())]);
   // The registry is not reactive: nudge the app store so the sidebar, palette and open tabs re-read it.
   useStore.setState({});
 }

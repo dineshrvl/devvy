@@ -1,0 +1,12 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "format": "devvy-tool",
+  "version": 1,
+  "kind": "script",
+  "name": "Keep matching lines",
+  "description": "Keeps only the lines that contain a word.",
+  "options": [
+    { "id": "word", "label": "Word", "kind": "text", "default": "error" },
+    { "id": "ignoreCase", "label": "Ignore case", "kind": "toggle", "default": true }
+  ]
+}

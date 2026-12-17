@@ -71,7 +71,7 @@ export function toolMd(tool: Tool): string[] {
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 
 describe('tool documentation', () => {
-  const tools = allTools().filter((t) => t.category !== 'my-tools' || t.id === 'tool-builder');
+  const tools = allTools().filter((t) => t.category !== 'my-tools' || t.id === 'tool-builder' || t.id === 'marketplace');
 
   it('every screen and every mode says what it does', () => {
     const missing: string[] = [];

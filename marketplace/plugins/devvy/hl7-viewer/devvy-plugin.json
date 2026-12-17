@@ -1,0 +1,22 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-plugin-v1.json",
+  "manifestVersion": 1,
+  "id": "devvy/hl7-viewer",
+  "name": "HL7 v2 viewer",
+  "summary": "Read an HL7 v2 message as a table: every segment, field and component with its position and name.",
+  "description": "Paste an HL7 version 2 message (ADT, ORU, ORM, SIU and so on) and see each field on its own row with its position (PID-5, OBX-5.1) and, for the common segments, its name. Repeats and components can be split out, escape sequences are decoded, and the same message can be shown as JSON.\n\nIt only reads the structure of the message. It does not check it against a profile, look up codes or make any clinical judgement. Everything runs on your device: the message is not sent anywhere.",
+  "version": "1.0.0",
+  "publisher": { "name": "Devvy", "github": "dineshrvl", "url": "https://thedevvy.com" },
+  "license": "MIT",
+  "categories": ["data", "developer"],
+  "keywords": ["hl7", "healthcare", "adt", "oru", "mllp", "segment", "pid", "obx"],
+  "icon": "Stethoscope",
+  "minAppVersion": "2.0.0",
+  "pricing": { "model": "free" },
+  "links": {
+    "repository": "https://github.com/dineshrvl/devvy/tree/main/marketplace/plugins/devvy/hl7-viewer",
+    "issues": "https://github.com/dineshrvl/devvy/issues"
+  },
+  "permissions": { "network": [], "device": false, "secrets": false, "webApp": false },
+  "tools": [{ "id": "view", "file": "tools/view.json", "code": "tools/view.js" }]
+}

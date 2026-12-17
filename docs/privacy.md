@@ -20,6 +20,8 @@ tool says so where you drop the file).
 |---|---|---|---|
 | App update check (desktop app) | At start, then at most once a day, and when you click Check for updates; the installer download only when you click Update now | `GET github.com/dineshrvl/devvy/releases/latest/download/update.json` and that release's installer (`studio/src-tauri/src/appupdate.rs`); versions that said 2.0.0 read `thedevvy.com/releases/latest.json` (served from the same release by `backend/releases_feed.py`) | Nothing but the request |
 | Tool pack check (all apps) | At start, then at most every 6 hours | `GET thedevvy.com/packs/index.json`, then any new pack (`studio/src/toolpacks/store.ts`) | Nothing but the request |
+| Marketplace list (all apps) | When you open the Marketplace screen; and, only if a plugin is installed, at start and then at most every 6 hours (to learn of updates and of plugins taken out) | `GET thedevvy.com/marketplace/index.json` (`studio/src/marketplace/store.ts`), sent without cookies or referrer | Nothing but the request. Not which plugins you have |
+| Marketplace plugin download (all apps) | Only when you click Install or Update | `GET thedevvy.com/marketplace/packages/<publisher>/<name>-<version>.devvyplugin` | Nothing but the request. The path names the plugin, so the web server's access log sees which plugin an IP address fetched, like any download; nothing else is recorded and there is no account |
 | Engine release list (VS Code, once the engine is set up) | At most once a day; the engine download when you set it up or an update exists | `GET thedevvy.com/releases/engine.json`, which points at the GitHub release (`extension/src/engine.ts`) | Nothing but the request |
 | Enterprise (or older Pro) licence | When you activate, then a refresh at most once a day | `api.thedevvy.com/api/licensing` (`backend/licensing/client.py`) | Licence key, a random device id, the computer's name |
 | **Anonymous usage counts (optional, off by default)** | At most once a day, only if you turned them on | `POST app.thedevvy.com/api/usage` (`backend/stats/usage.py`) | See below |
@@ -28,7 +30,10 @@ Offline, each of these fails quietly and the tools keep working. Nothing is queu
 
 Things that reach the network only when you ask: tools that are about the network (the API client,
 mock APIs you publish, exchange rates), cloud accounts you connect, add-ons a tool downloads the first
-time with your go-ahead (`backend/addons.py`), and the forms below.
+time with your go-ahead (`backend/addons.py`), Marketplace plugins that declare network hosts (each
+plugin's page lists the hosts its tools send your input to, before you install it;
+[design/marketplace-security.md](design/marketplace-security.md)), and the forms below. An Enterprise device with a company
+marketplace added asks that address for its list on the same schedule.
 
 ## Anonymous usage counts
 

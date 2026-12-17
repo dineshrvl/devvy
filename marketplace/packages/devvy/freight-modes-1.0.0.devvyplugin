@@ -1,0 +1,90 @@
+{
+ "format": "devvy-plugin-package",
+ "manifest": {
+  "categories": [
+   "business",
+   "utilities"
+  ],
+  "description": "Paste a packing list, one line per carton type (size, quantity, weight), and compare what each way of shipping would charge for: total volume in CBM, volumetric weight and chargeable weight for air freight, express couriers, US domestic parcel, sea LCL and European road freight.\n\nThe volumetric rules are a dated table inside the plugin (the tool shows the date). They are the usual published defaults; a carrier or contract can use other divisors, so set your own divisor when yours differs. Everything runs on your device.",
+  "icon": "Truck",
+  "id": "devvy/freight-modes",
+  "keywords": [
+   "shipping",
+   "logistics",
+   "cbm",
+   "volumetric weight",
+   "chargeable weight",
+   "air freight",
+   "lcl",
+   "packing list"
+  ],
+  "license": "MIT",
+  "links": {
+   "issues": "https://github.com/dineshrvl/devvy/issues",
+   "repository": "https://github.com/dineshrvl/devvy/tree/main/marketplace/plugins/devvy/freight-modes"
+  },
+  "manifestVersion": 1,
+  "minAppVersion": "2.0.0",
+  "name": "Freight mode comparison",
+  "permissions": {
+   "device": false,
+   "network": [],
+   "secrets": false,
+   "webApp": false
+  },
+  "pricing": {
+   "model": "free"
+  },
+  "publisher": {
+   "github": "dineshrvl",
+   "name": "Devvy",
+   "url": "https://thedevvy.com"
+  },
+  "summary": "Chargeable weight of a whole packing list by air, express courier, sea and road, side by side.",
+  "tools": [
+   {
+    "id": "compare"
+   }
+  ],
+  "version": "1.0.0"
+ },
+ "tools": {
+  "compare": {
+   "description": "A packing list's CBM and chargeable weight by air, express, sea LCL and road. One line per carton type: 60x40x40 cm x 10 @ 12 kg",
+   "inputLanguage": "plaintext",
+   "kind": "script",
+   "name": "Freight mode comparison",
+   "options": [
+    {
+     "default": "cm",
+     "id": "unit",
+     "kind": "text",
+     "label": "Size unit when a line has none (cm, mm, m, in)"
+    },
+    {
+     "default": "kg",
+     "id": "weightUnit",
+     "kind": "text",
+     "label": "Weight unit when a line has none (kg, lb)"
+    },
+    {
+     "default": 0,
+     "id": "divisor",
+     "kind": "number",
+     "label": "Your own divisor (cm³ per kg, 0 = none)"
+    },
+    {
+     "default": false,
+     "id": "lines",
+     "kind": "toggle",
+     "label": "Show each packing list line"
+    }
+   ],
+   "outputLanguage": "json",
+   "script": {
+    "code": "// Freight mode comparison: CBM and chargeable weight of a packing list under each mode's usual rule.\n// The rules below are published defaults; carriers and contracts can differ. Reviewed on RULES_DATE.\nconst RULES_DATE = '2026-12-01';\nconst RULES = [\n  { mode: 'Air freight', rule: '6000 cm³ per kg (IATA; 1 CBM = 166.67 kg)', divisor: 6000 },\n  { mode: 'Express courier', rule: '5000 cm³ per kg (DHL Express, FedEx and UPS international)', divisor: 5000 },\n  { mode: 'US domestic parcel', rule: '139 in³ per lb (UPS and FedEx daily rates)', divisor: 139 * 16.387064 / 0.45359237 },\n  { mode: 'Road freight (Europe)', rule: '1 CBM = 333 kg', divisor: 1e6 / 333 },\n  { mode: 'Sea freight (LCL)', rule: '1 CBM = 1000 kg (weight or measure)', divisor: 1000 },\n];\nconst TO_CM = { cm: 1, mm: 0.1, m: 100, in: 2.54, inch: 2.54, '\"': 2.54, ft: 30.48 };\nconst TO_KG = { kg: 1, kgs: 1, g: 0.001, lb: 0.45359237, lbs: 0.45359237, t: 1000 };\n\nconst round = (n, d) => { const f = Math.pow(10, d); return Math.round(n * f) / f; };\nconst num = (s) => Number(String(s).replace(',', '.'));\nconst defUnit = String(options.unit || 'cm').trim().toLowerCase();\nconst defWeight = String(options.weightUnit || 'kg').trim().toLowerCase();\nif (!TO_CM[defUnit]) throw new Error('Size unit \"' + options.unit + '\" is not known. Use cm, mm, m, in or ft.');\nif (!TO_KG[defWeight]) throw new Error('Weight unit \"' + options.weightUnit + '\" is not known. Use kg, g, lb or t.');\n\n// One line: 60x40x40 [unit] [x qty] [@ weight [unit] [each|total]]   (x, × or * between numbers)\nconst LINE = /^\\s*([\\d.,]+)\\s*[x×*]\\s*([\\d.,]+)\\s*[x×*]\\s*([\\d.,]+)\\s*(cm|mm|m|inch|in|ft|\")?\\s*(?:[x×*]\\s*(\\d+)\\s*(?:pcs?|ctns?|cartons?|boxes|box)?)?\\s*(?:@\\s*([\\d.,]+)\\s*(kgs?|g|lbs?|t)?\\s*(each|total)?)?\\s*(?:#.*)?$/i;\nconst items = [];\ninput.split('\\n').forEach((raw, i) => {\n  const line = raw.trim();\n  if (!line || line.startsWith('#')) return;\n  const m = LINE.exec(line);\n  if (!m) throw new Error('Line ' + (i + 1) + ' is not understood: \"' + line + '\". Write it like 60x40x40 cm x 10 @ 12 kg');\n  const k = TO_CM[(m[4] || defUnit).toLowerCase()];\n  const l = num(m[1]) * k, w = num(m[2]) * k, h = num(m[3]) * k;\n  const qty = m[5] ? parseInt(m[5], 10) : 1;\n  if (![l, w, h].every((x) => x > 0) || qty < 1) throw new Error('Line ' + (i + 1) + ': sizes and quantity must be more than zero.');\n  let kg = 0;\n  if (m[6]) { kg = num(m[6]) * TO_KG[(m[7] || defWeight).toLowerCase()]; if ((m[8] || 'each').toLowerCase() === 'each') kg *= qty; }\n  items.push({ line: i + 1, l, w, h, qty, cm3: l * w * h * qty, kg });\n});\nif (!items.length) return '';\n\nconst cm3 = items.reduce((n, x) => n + x.cm3, 0);\nconst actual = items.reduce((n, x) => n + x.kg, 0);\nconst cbm = cm3 / 1e6;\n\nif (options.lines) {\n  const rows = items.map((x) => [x.line, round(x.l, 1) + ' × ' + round(x.w, 1) + ' × ' + round(x.h, 1), x.qty, round(x.cm3 / 1e6, 4), round(x.kg, 2)]);\n  rows.push(['Total', '', items.reduce((n, x) => n + x.qty, 0), round(cbm, 4), round(actual, 2)]);\n  return { $output: 'table', columns: ['Line', 'Size (cm)', 'Quantity', 'Volume (CBM)', 'Actual weight (kg)'], rows, filename: 'packing-list.csv' };\n}\n\nconst rules = RULES.slice();\nif (Number(options.divisor) > 0) rules.unshift({ mode: 'Your divisor', rule: round(Number(options.divisor), 2) + ' cm³ per kg', divisor: Number(options.divisor) });\nconst rows = rules.map((r) => {\n  const vol = cm3 / r.divisor;\n  return [r.mode, r.rule, round(cbm, 4), round(actual, 2), round(vol, 2), round(Math.max(vol, actual), 2), vol > actual ? 'volume' : 'weight'];\n});\nreturn {\n  $output: 'table',\n  columns: ['Mode', 'Rule (as of ' + RULES_DATE + ')', 'Volume (CBM)', 'Actual (kg)', 'Volumetric (kg)', 'Chargeable (kg)', 'Charged by'],\n  rows, filename: 'freight-modes.csv',\n};\n"
+   }
+  }
+ },
+ "version": 1
+}

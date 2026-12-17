@@ -28,7 +28,7 @@ The `mcp` name also has to be in the VM's own Caddy (step 1b, `host-caddy.snippe
 
 Do not use free wildcard names such as sslip.io for HTTPS. Everyone shares their Let's Encrypt quota, which is usually used up.
 
-Each push to `main` that changes `backend/`, `studio/`, `website/` or `deploy/` runs `.github/workflows/staging.yml` on the VM's own runner. Nothing runs on GitHub's machines, so it costs no Actions minutes and works even while the account has a billing lock. The runner runs `deploy/staging/deploy.sh`, which:
+Each push to `main` that changes `backend/`, `studio/`, `website/`, `marketplace/` or `deploy/` runs `.github/workflows/staging.yml` on the VM's own runner. Nothing runs on GitHub's machines, so it costs no Actions minutes and works even while the account has a billing lock. The runner runs `deploy/staging/deploy.sh`, which:
 1. builds the website and the app in a Node container;
 2. builds the backend image and runs the backend tests inside it, stopping here if any fail;
 3. restarts the containers;
@@ -146,6 +146,28 @@ Without the file the container still starts and answers 503. After editing it, r
 (**Actions → Staging → Run workflow**, or `deploy.sh --no-pull` on the VM): Compose sees the changed settings and
 recreates only the `license` container. (`restart` alone does not reload the file.) Its data (licences, payments,
 supporters) is in the `license_data` volume: back it up.
+
+### 3c. Marketplace signing key (secret, optional)
+
+The apps accept the list of marketplace plugins only when it is signed
+([docs/design/marketplace-security.md](../../docs/design/marketplace-security.md#the-signing-key)). Make a key once, anywhere with Node.js:
+
+```bash
+node marketplace/build-index.mjs --keygen m1
+```
+
+Add the **public** key it prints to `studio/src/marketplace/keys.json` (`{"keys": {"m1": "..."}}`) and commit that. Put
+the two secret lines in a file the runner can read, never in `staging.env` or the repository:
+
+```bash
+install -m 640 -o root -g runner /dev/null /etc/devvy/marketplace.env
+nano /etc/devvy/marketplace.env    # DEVVY_MARKETPLACE_KEY_ID=m1 and DEVVY_MARKETPLACE_PRIVATE_KEY=...
+```
+
+Each deploy that rebuilds the website then checks the registry, signs the list and writes
+`/marketplace/index.json` and `/marketplace/packages/` into the site. Without the file the deploy goes on and says so;
+the Marketplace screen then shows that no list is available. Keep a copy of the key offline: losing it means a new key
+and an app release before plugins can be listed again.
 
 ### 4. Register the runner with GitHub
 

@@ -13,6 +13,7 @@ import { copyText, downloadText } from '~/lib/util';
 import { openExternal } from '~/platform/host';
 import { webAppUrlOk } from './format';
 import { toolVars } from './convert';
+import { externalDef } from './external';
 
 const CodeEditor = lazy(() => import('~/workbench/CodeEditor'));
 
@@ -83,7 +84,9 @@ export function ThirdPartyNotice({ url }: { url: string }) {
 
 export default function WebAppView({ tabId }: ToolViewProps) {
   const toolId = useStore((s) => s.tabs.find((t) => t.id === tabId)?.toolId ?? s.tabs.find((t) => t.id === s.activeTabId)?.toolId);
-  const def = useStore((s) => s.userTools.find((t) => t.id === toolId));
+  const own = useStore((s) => s.userTools.find((t) => t.id === toolId));
+  // A marketplace plugin's web app is not one of your own tools: it cannot be edited here.
+  const def = own ?? externalDef(toolId);
   const [input, setInput] = useState('');
   const [opts, setOpts] = useState<Record<string, unknown>>({});
   const [output, setOutput] = useState('');
@@ -102,11 +105,11 @@ export default function WebAppView({ tabId }: ToolViewProps) {
         {def.webapp?.bridge && <Button variant="ghost" onClick={() => setPanel((v) => !v)} aria-expanded={panel}><Icon name="ArrowLeftRight" size={13} />Input and output</Button>}
         <IconButton label="Reload the page" icon="RotateCw" onClick={() => setKey((k) => k + 1)} disabled={!!blocked} />
         <IconButton label="Open in the browser" icon="ExternalLink" onClick={() => void openExternal(def.webapp!.url)} disabled={!def.webapp?.url.startsWith('https://')} />
-        <IconButton label="Edit in the Tool Builder" icon="Pencil" onClick={edit} />
+        {own && <IconButton label="Edit in the Tool Builder" icon="Pencil" onClick={edit} />}
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">
-          {blocked ? <Empty icon="ShieldAlert" title="The page is not loaded" hint={blocked}><Button className="mt-2" onClick={edit}>Open the Tool Builder</Button></Empty>
+          {blocked ? <Empty icon="ShieldAlert" title="The page is not loaded" hint={blocked}>{own && <Button className="mt-2" onClick={edit}>Open the Tool Builder</Button>}</Empty>
             : <WebAppFrame key={key} def={def} input={input} options={optValues} onOutput={setOutput} sendNonce={nonce} />}
         </div>
         {def.webapp?.bridge && panel && (

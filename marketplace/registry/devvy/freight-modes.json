@@ -1,0 +1,12 @@
+{
+  "id": "devvy/freight-modes",
+  "path": "marketplace/plugins/devvy/freight-modes",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "released": "2026-12-17",
+      "sha256": "401cace74751cb9bd158abe1cd005922b2a5dd054d30bd4184ac6d32ebeadd44",
+      "size": 6352
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+ "format": "devvy-plugin-package",
+ "manifest": {
+  "categories": [
+   "data",
+   "developer"
+  ],
+  "description": "Paste an HL7 version 2 message (ADT, ORU, ORM, SIU and so on) and see each field on its own row with its position (PID-5, OBX-5.1) and, for the common segments, its name. Repeats and components can be split out, escape sequences are decoded, and the same message can be shown as JSON.\n\nIt only reads the structure of the message. It does not check it against a profile, look up codes or make any clinical judgement. Everything runs on your device: the message is not sent anywhere.",
+  "icon": "Stethoscope",
+  "id": "devvy/hl7-viewer",
+  "keywords": [
+   "hl7",
+   "healthcare",
+   "adt",
+   "oru",
+   "mllp",
+   "segment",
+   "pid",
+   "obx"
+  ],
+  "license": "MIT",
+  "links": {
+   "issues": "https://github.com/dineshrvl/devvy/issues",
+   "repository": "https://github.com/dineshrvl/devvy/tree/main/marketplace/plugins/devvy/hl7-viewer"
+  },
+  "manifestVersion": 1,
+  "minAppVersion": "2.0.0",
+  "name": "HL7 v2 viewer",
+  "permissions": {
+   "device": false,
+   "network": [],
+   "secrets": false,
+   "webApp": false
+  },
+  "pricing": {
+   "model": "free"
+  },
+  "publisher": {
+   "github": "dineshrvl",
+   "name": "Devvy",
+   "url": "https://thedevvy.com"
+  },
+  "summary": "Read an HL7 v2 message as a table: every segment, field and component with its position and name.",
+  "tools": [
+   {
+    "id": "view"
+   }
+  ],
+  "version": "1.0.0"
+ },
+ "tools": {
+  "view": {
+   "description": "An HL7 v2 message as a table of segments, fields and components, or as JSON.",
+   "inputLanguage": "plaintext",
+   "kind": "script",
+   "name": "HL7 v2 message viewer",
+   "options": [
+    {
+     "default": true,
+     "id": "components",
+     "kind": "toggle",
+     "label": "Split components and repeats"
+    },
+    {
+     "default": false,
+     "id": "empty",
+     "kind": "toggle",
+     "label": "Show empty fields"
+    },
+    {
+     "default": false,
+     "id": "json",
+     "kind": "toggle",
+     "label": "Show as JSON"
+    }
+   ],
+   "outputLanguage": "json",
+   "script": {
+    "code": "// HL7 v2 message viewer. Reads structure only: no profile validation, no code lookups.\nconst NAMES = {\n  MSH: ['Field separator', 'Encoding characters', 'Sending application', 'Sending facility', 'Receiving application', 'Receiving facility', 'Date/time of message', 'Security', 'Message type', 'Message control ID', 'Processing ID', 'Version ID', 'Sequence number', 'Continuation pointer', 'Accept acknowledgment type', 'Application acknowledgment type', 'Country code', 'Character set'],\n  EVN: ['Event type code', 'Recorded date/time', 'Date/time planned event', 'Event reason code', 'Operator ID', 'Event occurred'],\n  PID: ['Set ID', 'Patient ID (external)', 'Patient identifier list', 'Alternate patient ID', 'Patient name', \"Mother's maiden name\", 'Date/time of birth', 'Administrative sex', 'Patient alias', 'Race', 'Patient address', 'County code', 'Phone number (home)', 'Phone number (business)', 'Primary language', 'Marital status', 'Religion', 'Patient account number', 'SSN number', \"Driver's licence number\"],\n  PV1: ['Set ID', 'Patient class', 'Assigned patient location', 'Admission type', 'Preadmit number', 'Prior patient location', 'Attending doctor', 'Referring doctor', 'Consulting doctor', 'Hospital service', 'Temporary location', 'Preadmit test indicator', 'Re-admission indicator', 'Admit source', 'Ambulatory status', 'VIP indicator', 'Admitting doctor', 'Patient type', 'Visit number', 'Financial class'],\n  NK1: ['Set ID', 'Name', 'Relationship', 'Address', 'Phone number', 'Business phone number', 'Contact role'],\n  ORC: ['Order control', 'Placer order number', 'Filler order number', 'Placer group number', 'Order status', 'Response flag', 'Quantity/timing', 'Parent', 'Date/time of transaction', 'Entered by', 'Verified by', 'Ordering provider'],\n  OBR: ['Set ID', 'Placer order number', 'Filler order number', 'Universal service identifier', 'Priority', 'Requested date/time', 'Observation date/time', 'Observation end date/time', 'Collection volume', 'Collector identifier', 'Specimen action code', 'Danger code', 'Relevant clinical information', 'Specimen received date/time', 'Specimen source', 'Ordering provider'],\n  OBX: ['Set ID', 'Value type', 'Observation identifier', 'Observation sub-ID', 'Observation value', 'Units', 'References range', 'Abnormal flags', 'Probability', 'Nature of abnormal test', 'Observation result status', 'Effective date of reference range', 'User defined access checks', 'Date/time of the observation'],\n  NTE: ['Set ID', 'Source of comment', 'Comment', 'Comment type'],\n  AL1: ['Set ID', 'Allergen type code', 'Allergen code/description', 'Allergy severity code', 'Allergy reaction code', 'Identification date'],\n  DG1: ['Set ID', 'Diagnosis coding method', 'Diagnosis code', 'Diagnosis description', 'Diagnosis date/time', 'Diagnosis type'],\n  IN1: ['Set ID', 'Insurance plan ID', 'Insurance company ID', 'Insurance company name', 'Insurance company address'],\n  MSA: ['Acknowledgment code', 'Message control ID', 'Text message', 'Expected sequence number', 'Delayed acknowledgment type', 'Error condition'],\n  ERR: ['Error code and location', 'Error location', 'HL7 error code', 'Severity', 'Application error code'],\n  SCH: ['Placer appointment ID', 'Filler appointment ID', 'Occurrence number', 'Placer group number', 'Schedule ID', 'Event reason', 'Appointment reason', 'Appointment type', 'Appointment duration', 'Appointment duration units'],\n};\n\nconst text = input.replace(/^\\uFEFF/, '').replace(/^\\x0b/, '').replace(/\\x1c\\r?$/, '').trim();\nif (!text) return '';\nif (!/^(MSH|FHS|BHS)/.test(text)) throw new Error('An HL7 v2 message starts with MSH (or FHS/BHS for a batch). This text starts with \"' + text.slice(0, 12) + '\".');\n\nconst fieldSep = text[3];\nconst enc = text.slice(4, text.indexOf(fieldSep, 4) < 0 ? 8 : text.indexOf(fieldSep, 4));\nconst comp = enc[0] || '^', rep = enc[1] || '~', esc = enc[2] || '\\\\', sub = enc[3] || '&';\n\nconst unescape = (s) => {\n  if (!s.includes(esc)) return s;\n  const map = { F: fieldSep, S: comp, T: sub, R: rep, E: esc, '.br': '\\n' };\n  let out = '';\n  const parts = s.split(esc);\n  for (let i = 0; i < parts.length; i++) {\n    if (i % 2 === 0) { out += parts[i]; continue; }\n    if (i === parts.length - 1) { out += esc + parts[i]; break; }\n    const k = parts[i];\n    if (map[k] !== undefined) out += map[k];\n    else if (/^X[0-9A-Fa-f]+$/.test(k)) out += String.fromCharCode(...(k.slice(1).match(/../g) || []).map((h) => parseInt(h, 16)));\n    else out += esc + k + esc;\n  }\n  return out;\n};\n\nconst segments = text.split(/\\r\\n|\\r|\\n/).map((l) => l.trim()).filter(Boolean).map((line) => {\n  const name = line.slice(0, 3);\n  const header = name === 'MSH' || name === 'FHS' || name === 'BHS';\n  const raw = line.split(fieldSep);\n  // In a header segment field 1 is the separator itself and field 2 the encoding characters.\n  const fields = header ? [fieldSep, raw[1] ?? '', ...raw.slice(2)] : raw.slice(1);\n  return { name, header, fields };\n});\n\nif (options.json) {\n  const value = (f) => {\n    const reps = f.split(rep).map((r) => {\n      const cs = r.split(comp).map((c) => { const ss = c.split(sub).map(unescape); return ss.length > 1 ? ss : ss[0]; });\n      return cs.length > 1 ? cs : cs[0];\n    });\n    return reps.length > 1 ? reps : reps[0];\n  };\n  return segments.map((s) => ({\n    segment: s.name,\n    fields: Object.fromEntries(s.fields.map((f, i) => [s.name + '-' + (i + 1), s.header && i < 2 ? f : value(f)]).filter(([, v]) => options.empty || v !== '')),\n  }));\n}\n\nconst rows = [];\nconst counts = {};\nfor (const s of segments) {\n  counts[s.name] = (counts[s.name] || 0) + 1;\n  const label = counts[s.name] > 1 || segments.filter((x) => x.name === s.name).length > 1 ? s.name + ' #' + counts[s.name] : s.name;\n  s.fields.forEach((f, i) => {\n    const pos = s.name + '-' + (i + 1);\n    const fname = (NAMES[s.name] || [])[i] || '';\n    if (f === '') { if (options.empty) rows.push([label, pos, fname, '']); return; }\n    if (!options.components || (s.header && i < 2)) { rows.push([label, pos, fname, s.header && i < 2 ? f : unescape(f)]); return; }\n    const reps = f.split(rep);\n    reps.forEach((r, ri) => {\n      const base = reps.length > 1 ? pos + '[' + (ri + 1) + ']' : pos;\n      const cs = r.split(comp);\n      if (cs.length === 1 && !r.includes(sub)) { rows.push([label, base, fname, unescape(r)]); return; }\n      cs.forEach((c, ci) => {\n        if (c === '' && !options.empty) return;\n        const ss = c.split(sub);\n        if (ss.length === 1) rows.push([label, base + '.' + (ci + 1), fname, unescape(c)]);\n        else ss.forEach((x, si) => { if (x !== '' || options.empty) rows.push([label, base + '.' + (ci + 1) + '.' + (si + 1), fname, unescape(x)]); });\n      });\n    });\n  });\n}\nreturn { $output: 'table', columns: ['Segment', 'Position', 'Field', 'Value'], rows, filename: 'hl7-message.csv' };\n"
+   }
+  }
+ },
+ "version": 1
+}

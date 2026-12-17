@@ -6,6 +6,11 @@ the origin-less iframe worker (`studio/src/usertools/sandbox.ts`), never in the 
 signature means only Devvy can publish a public pack, and only a company's own key can publish its
 private pack.
 
+Tools from other people reach the app through the **Marketplace** instead: plugins that anyone can
+publish, in the same sandboxed format and with the same kind of signature under its own context
+(`devvy-studio-marketplace-v1.`), but installed one by one by choice, with permissions shown first.
+See [Publish a plugin](guide/publish-a-plugin.md) and [Marketplace security](design/marketplace-security.md).
+
 Code: `studio/src/toolpacks/` (verification, plan rules, delivery, Settings section),
 `backend/scripts/sign_toolpack.py` (signing).
 

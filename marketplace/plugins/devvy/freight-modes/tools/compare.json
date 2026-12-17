@@ -1,0 +1,16 @@
+{
+  "$schema": "https://thedevvy.com/schemas/devvy-tool-v1.json",
+  "format": "devvy-tool",
+  "version": 1,
+  "kind": "script",
+  "name": "Freight mode comparison",
+  "description": "A packing list's CBM and chargeable weight by air, express, sea LCL and road. One line per carton type: 60x40x40 cm x 10 @ 12 kg",
+  "inputLanguage": "plaintext",
+  "outputLanguage": "json",
+  "options": [
+    { "id": "unit", "label": "Size unit when a line has none (cm, mm, m, in)", "kind": "text", "default": "cm" },
+    { "id": "weightUnit", "label": "Weight unit when a line has none (kg, lb)", "kind": "text", "default": "kg" },
+    { "id": "divisor", "label": "Your own divisor (cm³ per kg, 0 = none)", "kind": "number", "default": 0 },
+    { "id": "lines", "label": "Show each packing list line", "kind": "toggle", "default": false }
+  ]
+}

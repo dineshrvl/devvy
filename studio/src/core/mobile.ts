@@ -104,6 +104,7 @@ export const MOBILE: Record<string, MobileDecision> = {
   'packet-tools': off(DEVOPS), 'pcap-viewer': off(DEVOPS), 'rf-link': off(DEVOPS), 's3-visualizer': off(DEVOPS),
   'shell-executor': off(DEVOPS), 'vector-viewer': off(DEVOPS), workflows: off('Workflows chain tools on a schedule: desktop automation'),
   'tool-builder': off('Building your own tools is a desktop developer feature'),
+  marketplace: off('Plugins are installed and managed on a computer for now: the phone shell has no place for their permissions and consent yet'),
   // SSH: the offline helpers are on (look up a flag, check a fingerprint or a config when paged at night);
   // the tools that connect to servers need the engine.
   'ssh-commands': on('Build or decode an ssh, scp or rsync command on the go: runs on the device'),
