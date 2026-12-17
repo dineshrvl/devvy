@@ -59,4 +59,15 @@ describe('API Client request list', () => {
     await choose('Delete');
     expect(latest.requests.map((r: any) => r.name)).toEqual(['List users', 'Get user']);
   });
+  it('offers the collection folder as a .zip where no folder can be linked (the web app)', async () => {
+    mount();
+    const button = document.querySelector('[data-testid="rest-folder-button"]') as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    await act(async () => { button.click(); });
+    const menu = document.querySelector('[data-testid="rest-folder-menu"]')!;
+    expect(menu.textContent).toContain('Export folder as .zip');
+    expect(menu.textContent).toContain('Import folder from .zip...');
+    expect(menu.textContent).not.toContain('Open folder...');
+    expect(menu.textContent).toContain('Linking a folder needs the desktop app or VS Code.');
+  });
 });

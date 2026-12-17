@@ -36,6 +36,8 @@ lay the JSON out neatly.
 | [Examples](examples.md) | 14 walkthroughs with exact inputs and the results to expect: JWTs, JSON, CSV, regex, diffs, checksums, PDFs, images, OCR, video, API requests and your own tool. |
 | [Workflows](workflows.md) | Chaining tools, API calls, code and AI on a canvas. Each example template, step by step. Secrets, and running on a schedule. |
 | [Data Science](data-science.md) | DataFrame Studio (pandas), SQL on Files (DuckDB), Data Profiler and Notebook Viewer: what each does, and where Python comes from (engine add-ons, or Python in the browser), with download sizes. |
+| [API collections in git](git-collections.md) | Keeping the API Client's collection as YAML files in a repository: Open folder and Save collection to folder, how the app and the files stay in step, the file format, and why secrets never land in the files. |
+| [The devvy command (CI runner)](cli.md) | Running a collection folder in CI: options, exit codes, JUnit/JSON/HTML reports, data files, secrets from environment variables, importing Postman and OpenAPI files, a GitHub Actions example, and the script sandbox. |
 | [Mock APIs](mock-api.md) | Fake APIs to build and test against: on your computer, or as a shareable link that expires. Paths, templates, and making a mock from a response. |
 | [Use Devvy on this computer](web-app-local.md) | Letting the web app use the desktop app or the extension on your computer: connecting, disconnecting, which browsers work, and how it is kept safe. |
 | [AI assistants](ai-assistants.md) | Letting the AI in VS Code, Cursor, Windsurf, Antigravity, Claude Desktop or Claude Code use Devvy's tools (MCP): connecting each editor, the tools, and what they may do. |

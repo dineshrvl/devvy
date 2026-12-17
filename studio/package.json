@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "build:runner": "vite build -c vite.runner.config.ts",
+    "build:cli": "vite build -c vite.cli.config.ts",
     "build:mobile": "VITE_SURFACE=mobile NODE_ENV=production vite build --base ./ --outDir dist-mobile && node scripts/perf/budget.mjs dist-mobile",
     "build:hosted": "VITE_HOSTED=1 vite build && node scripts/cloudflare-pages.mjs",
     "preview": "vite preview",
@@ -215,6 +216,7 @@
     "zxing-wasm": "^3.1.8"
   },
   "devDependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
     "@tauri-apps/cli": "2.13.0",
     "@types/csso": "^5.0.5",
     "@types/culori": "^4.0.1",
@@ -239,6 +241,7 @@
     "jsdom": "^29.1.1",
     "playwright-core": "^1.65.2",
     "postcss": "^8.5.34",
+    "quickjs-emscripten-core": "^0.32.0",
     "tailwindcss": "^3.4.19",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^7.0.2",

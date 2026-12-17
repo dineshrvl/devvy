@@ -18,6 +18,7 @@ import { settings } from './settings';
 import { SETTINGS_SECTIONS } from './browse';
 import { readRule, type ToolAccessRule } from './access';
 import { handleSecrets } from './secretVars';
+import { handleRestFolder } from './restFolder';
 import type { SyncHub } from './sync';
 import type { AppCollections } from './appCollections';
 import type { TabData } from './protocol';
@@ -413,6 +414,9 @@ export class AppHost implements vscode.Disposable {
         await vscode.commands.executeCommand(params.op === 'import' ? 'devvy.importData' : 'devvy.exportData');
         return { ok: true };
       }
+      case 'restFolder':
+        // The API Client's collection folder (restFolder.ts): only folders picked here or in the workspace.
+        return handleRestFolder(params, this.saveFolder());
       case 'myTeam':
         // My team and My industry, the same as devvy.myTeam / devvy.myIndustry (myTeam.ts).
         if (!AppHost.onMyTeam) return { team: params.team ?? null, industry: params.industry ?? null };

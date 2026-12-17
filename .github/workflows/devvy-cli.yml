@@ -1,0 +1,32 @@
+# The devvy command-line runner (studio/src/cli, packaged in cli/): its tests, the collection file
+# format's tests, the build, and a packed copy run with npx. Nothing is published.
+name: devvy CLI
+on:
+  pull_request:
+    paths: [cli/**, studio/src/cli/**, studio/src/legacy/api/**, studio/src/legacy/apitools/**, studio/vite.cli.config.ts, studio/package-lock.json, .github/workflows/devvy-cli.yml]
+  push:
+    branches: [main]
+    paths: [cli/**, studio/src/cli/**, studio/src/legacy/api/**, studio/src/legacy/apitools/**, studio/vite.cli.config.ts, studio/package-lock.json, .github/workflows/devvy-cli.yml]
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: studio/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+        working-directory: studio
+      - run: npx vitest run src/cli src/tools/devvy/rest-files.test.ts src/tools/devvy/rest-engine.test.ts
+        working-directory: studio
+      - run: npm run build:cli
+        working-directory: studio
+      - name: Pack and run the packed copy
+        working-directory: cli
+        run: |
+          npm pack --ignore-scripts
+          npx --yes ./devvy-cli-*.tgz --version
+          npx --yes ./devvy-cli-*.tgz init "$RUNNER_TEMP/api" --name Smoke
+          test -f "$RUNNER_TEMP/api/devvy.yaml"

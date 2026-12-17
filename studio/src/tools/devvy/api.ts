@@ -21,6 +21,7 @@ export default [
         'Add checks in the Tests tab (Status is, Time under, Header contains, Body contains, JSONPath equals, JSONPath exists), or write scripts in the Scripts tab for anything more.',
         'Reuse a value from a response in the next request: in the Extract tab, name a variable and say where its value comes from (a JSON path, a header, a cookie, a regex on the body, or the status code). After each response it is set in the active environment, so a login request can store the token and the next request can use {{token}}.',
         'Run several requests: choose Runner (or the play icon on a folder), pick the folder, an optional data file, a delay and whether to stop at the first failure, then Run. Export the result as JSON, JUnit XML or HTML.',
+        'Keep the collection in a git repository: the folder icon above the Collection list has Open folder and Save collection to folder (desktop app and VS Code). Each request becomes a YAML file, reviewed in pull requests like code; changes in the app are written to the files, and files changed on disk (a git pull, a branch switch) load into the app. Secret values are never written to the files. The web app exports and imports the same files as a .zip. The devvy command runs the folder in CI (docs/guide/cli.md).',
         'For a WebSocket or an event stream, switch from HTTP to "WebSocket / SSE" at the top of the request.',
       ],
       notes: [
