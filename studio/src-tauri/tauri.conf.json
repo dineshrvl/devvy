@@ -48,8 +48,8 @@
       "engine/": "engine/"
     },
     "publisher": "Devvy",
-    "shortDescription": "Not just an API client: REST, GraphQL, gRPC, WebSocket and SSE, plus 800+ tools",
-    "longDescription": "Not just an API client. Send REST, GraphQL, gRPC, WebSocket and SSE requests with environments, OAuth 2.0, pre-request and test scripts and a collection runner, and import collections from Postman, Insomnia, OpenAPI, HAR or curl. Around it: 800+ built-in tools for JSON and data, files, PDF, Office, network and security; your own tools from any script, HTTP service or app; workflows that run on a schedule; and every tool available to AI agents over MCP. Free, offline, no account.",
+    "shortDescription": "Not just an API client: REST, GraphQL, gRPC, WebSocket and SSE, plus 900+ tools",
+    "longDescription": "Not just an API client. Send REST, GraphQL, gRPC, WebSocket and SSE requests with environments, OAuth 2.0, pre-request and test scripts and a collection runner, and import collections from Postman, Insomnia, OpenAPI, HAR or curl. Around it: 900+ built-in tools for JSON and data, files, PDF, Office, network and security; your own tools from any script, HTTP service or app; workflows that run on a schedule; and every tool available to AI agents over MCP. Free, offline, no account.",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

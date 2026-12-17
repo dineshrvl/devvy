@@ -60,7 +60,7 @@ export const toolMessage = (toolName: string) => `I use Devvy's free, offline ${
 /** The editable message that goes with Devvy's link. */
 export const devvyMessage = (teamName?: string | null) => teamName
   ? `Devvy has free, offline tools for ${teamName} teams: they run on your own device, nothing uploaded.`
-  : 'Devvy: 850+ free developer and document tools that run offline on your own device. Nothing uploaded.';
+  : 'Devvy: 900+ free developer and document tools that run offline on your own device. Nothing uploaded.';
 /** The message for a result small enough to go in it. */
 export const resultMessage = (toolName: string, text: string) => `A result from Devvy's ${toolName}:\n\n${text}`;
 /** The message for a result shared as a link. */

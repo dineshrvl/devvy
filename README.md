@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Not just an API client.</strong><br>
-  An API client for REST, GraphQL, gRPC, WebSocket and SSE, plus 800+ tools around it, workflows and your own tools. Free, offline, no account.
+  An API client for REST, GraphQL, gRPC, WebSocket and SSE, plus 900+ tools around it, workflows and your own tools. Free, offline, no account.
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ and keeps going. It also runs in the browser, and as open-source VS Code extensi
    `{{variables}}`, auth up to OAuth 2.0 (PKCE, device code, client credentials) and AWS Signature
    v4, pre-request and test scripts with Postman's `pm` API, and a collection runner with data files
    and JSON, JUnit and HTML reports. See [API](docs/tools/api.md).
-2. **Every tool around it.** 800+ built-in tools: JSON and data, text and encoding, files, PDF,
+2. **Every tool around it.** 900+ built-in tools: JSON and data, text and encoding, files, PDF,
    Office and spreadsheets, images, network and security, all in tabs with one search.
 3. **Bring your own tool.** Any script, HTTP service or app, in any stack, becomes a tool with the
    same tabs, inputs and outputs as the built-in ones. See [Custom tools](docs/guide/custom-tools.md)
