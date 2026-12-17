@@ -150,20 +150,29 @@ encoders. See [Troubleshooting](troubleshooting.md#nothing-happens-when-i-conver
 
 ## Updates
 
-The desktop app checks for a new version when it starts and then once a day. When one is out, the
-status bar shows **Update now** and the version number. Click it to see what's new, then
-**Update now**: the app downloads the installer for your computer into your Downloads folder,
-checks it against the checksum published with the release (a download that does not match is
-deleted and nothing is installed), and installs it. You can cancel while it downloads. Your
-settings, tabs and collections are kept.
+The desktop app checks for a new version when it starts and then once a day. When one is out, it
+is downloaded in the background into your Downloads folder and checked against the checksum
+published with the release (a download that does not match is deleted and nothing is installed).
+The status bar shows the download, and then **Restart to update** with the version number. Click
+it to see what's new, then **Restart to update** to install it. The app never restarts by itself,
+and your settings, tabs and collections are kept. If installing fails, the download is kept, so
+trying again does not fetch it a second time.
 
-- **Windows:** the app closes, the installer updates it and opens it again.
+Prefer to decide before anything is downloaded? In **Settings, About**, set **New versions** to
+**Ask first**: the status bar then shows **Update now**, which downloads, checks and installs in
+one go (you can cancel while it downloads).
+
+- **Windows:** the app closes, the installer updates it and opens it again. Quitting does not
+  install a downloaded version: the installer shows its own window and opens the app again, so it
+  only runs when you choose **Restart to update**.
 - **macOS:** the app puts the new version in place of the old one and opens it again. If it cannot
   (for example when it was never moved to Applications), it opens the disk image instead: quit the
   app, drag Devvy Studio onto Applications and choose Replace. If macOS then says it cannot check
-  the app, right-click it and choose Open, as for the first install.
-- **Linux:** the downloaded .deb opens in your software installer; choose Install, then restart the
-  app. Without a software installer, run the `sudo apt install` command the app shows.
+  the app, right-click it and choose Open, as for the first install. With **Automatic**, quitting
+  the app also installs a version that is already downloaded and in place, without opening it again.
+- **Linux:** the button reads **Install update**: the downloaded .deb opens in your software
+  installer; choose Install, then restart the app. Without a software installer, run the
+  `sudo apt install` command the app shows.
 
 **Settings, About** shows your version and when updates were last checked; **Check for updates**
 checks now. To skip the notice for one version, click the small **x** beside it.

@@ -1,14 +1,15 @@
 /**
  * The update dialog of the desktop app: what's new, then "Update now" downloads this computer's
  * installer (checked against the release's sha256) and installs it (platform/version.ts,
- * src-tauri/src/appupdate.rs). Loaded only when opened.
+ * src-tauri/src/appupdate.rs). A version already downloaded in the background (Settings, About,
+ * "Automatic") only has to be installed: "Restart to update". Loaded only when opened.
  */
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button, Icon, IconButton } from '~/components/ui';
 import { copyText } from '~/lib/util';
 import { openExternal } from '~/platform/host';
 import { productName } from '~/platform/edition';
-import { APP_VERSION, useUpdate, type Outcome } from '~/platform/version';
+import { APP_VERSION, installLabel, useUpdate, type Outcome } from '~/platform/version';
 
 const MB = 1024 * 1024;
 const size = (n?: number) => (n ? `${(n / MB).toFixed(n < 10 * MB ? 1 : 0)} MB` : '');
@@ -58,8 +59,10 @@ function Done({ outcome }: { outcome: Outcome }) {
 }
 
 export default function UpdateDialog() {
-  const { available, dialogOpen, openDialog, phase, progress, error, outcome, install, cancel } = useUpdate();
+  const { available, dialogOpen, openDialog, phase, progress, error, outcome, install, cancel, ready, readyOnQuit } = useUpdate();
   if (!available) return null;
+  const have = ready === available.version;
+  const installing = phase === 'installing';
   const pct = progress?.total ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
   const busy = phase === 'downloading';
   return (
@@ -86,17 +89,23 @@ export default function UpdateDialog() {
                   <div className="text-2xs text-fg-subtle">Downloading{pct === null ? '…' : ` ${pct}%`}{progress?.done ? ` · ${size(progress.done)}${progress.total ? ` of ${size(progress.total)}` : ''}` : ''}</div>
                 </div>
               )}
+              {installing && <div className="flex items-center gap-1.5 text-2xs text-fg-subtle" role="status" aria-live="polite"><Icon name="Loader2" size={12} className="animate-spin" />Checking the download and starting the install…</div>}
+              {have && !busy && !installing && phase !== 'error' && (
+                <p className="rounded-md bg-raised px-2.5 py-2 text-xs text-fg-muted" data-testid="update-ready">
+                  {available.version} is downloaded and checked.{readyOnQuit ? ` It is installed when you choose ${installLabel(available)}, or when you quit ${productName()}.` : ` Choose ${installLabel(available)} to install it.`}
+                </p>
+              )}
               {phase === 'error' && error && <p role="alert" className="rounded-md bg-danger/10 px-2.5 py-2 text-xs text-danger">{error}</p>}
             </>}
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
             <Button variant="ghost" onClick={() => void openExternal(available.url)}><Icon name="ExternalLink" size={13} />Release page</Button>
             <span className="flex gap-1.5">
-              {outcome ? <Button onClick={() => openDialog(false)}>Close</Button> : busy
+              {outcome ? <Button onClick={() => openDialog(false)}>Close</Button> : installing ? <Button disabled>Installing…</Button> : busy
                 ? <Button onClick={cancel}>Cancel</Button>
                 : <>
                   <Button variant="ghost" onClick={() => openDialog(false)}>Later</Button>
-                  <Button variant="primary" onClick={() => void install()}><Icon name="Download" size={13} />{phase === 'error' ? 'Try again' : 'Update now'}</Button>
+                  <Button variant="primary" onClick={() => void install()}><Icon name="Download" size={13} />{phase === 'error' ? 'Try again' : have ? installLabel(available) : 'Update now'}</Button>
                 </>}
             </span>
           </div>

@@ -16,7 +16,7 @@ import { HOSTED } from '~/platform/hosted';
 import { useLocalEngine } from '~/platform/localEngine';
 import { LocalEngineChip } from './LocalEngine';
 import { CompanyChip } from './CompanyChip';
-import { APP_VERSION, useUpdate } from '~/platform/version';
+import { APP_VERSION, installLabel, useUpdate } from '~/platform/version';
 import { useBrand } from '~/platform/brand';
 import { inHost, openExternal } from '~/platform/host';
 import { RestartEngine } from './RestartEngine';
@@ -272,12 +272,14 @@ const UpdateDialog = lazy(() => import('./UpdateDialog'));
  * company edition's own updater); otherwise "Download" opens the release. × hides it for this version.
  */
 function UpdateChip() {
-  const { available, dismissed, dismiss, install, phase, progress, dialogOpen, openDialog } = useUpdate();
+  const { available, dismissed, dismiss, install, phase, progress, dialogOpen, openDialog, ready } = useUpdate();
   const [installing, setInstalling] = useState(false);
   if (!available) return null;
   const downloading = phase === 'downloading';
   const pct = downloading && progress?.total ? ` ${Math.min(100, Math.round((progress.done / progress.total) * 100))}%` : '';
-  const dialog = available.install === 'app' && (dialogOpen || downloading) && <Suspense fallback={null}><UpdateDialog /></Suspense>;
+  const dialog = available.install === 'app' && (dialogOpen || downloading || phase === 'installing') && <Suspense fallback={null}><UpdateDialog /></Suspense>;
+  // Downloaded and checked in the background (Settings, About, "Automatic"): only the restart is left.
+  const have = available.install === 'app' && ready === available.version;
   if (dismissed === available.version && !downloading) return dialog || null;
   const go = () => {
     if (available.install === 'app') { openDialog(true); return; }
@@ -286,12 +288,12 @@ function UpdateChip() {
     setInstalling(true);
     void install().catch((e) => { setInstalling(false); toast.error(`The update did not install: ${(e as Error)?.message ?? e}`); });
   };
-  const busy = installing || downloading;
+  const busy = installing || downloading || phase === 'installing';
   return (
     <span className="flex items-center gap-1 text-accent">
       <button type="button" disabled={installing} onClick={go} className="flex items-center gap-1 rounded px-1 hover:bg-hover" title={available.notes || `${productName()} ${available.version} is available`}>
         <Icon name={busy ? 'Loader2' : available.install ? 'ArrowUpCircle' : 'Download'} size={11} className={busy ? 'animate-spin' : undefined} />
-        {downloading ? `Downloading ${available.version}${pct}` : installing ? `Installing ${available.version}…` : available.install ? `Update now · ${available.version}` : `Download ${available.version}`}
+        {downloading ? `Downloading ${available.version}${pct}` : installing || phase === 'installing' ? `Installing ${available.version}…` : have ? `${installLabel(available)} · ${available.version}` : available.install ? `Update now · ${available.version}` : `Download ${available.version}`}
       </button>
       {!busy && <button type="button" onClick={dismiss} aria-label="Hide this update notice" className="rounded px-0.5 text-fg-subtle hover:bg-hover hover:text-fg"><Icon name="X" size={10} /></button>}
       {dialog}

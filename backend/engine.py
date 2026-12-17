@@ -25,8 +25,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
+import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -229,8 +232,73 @@ def extra_paths(data: Path) -> list[str]:
     return [str(d) for d in dirs]
 
 
+# The PATH macOS gives an app opened from the Dock or Finder (and a Linux desktop launcher may give):
+# none of the user's own installs. /usr/bin first means the system's Python, not the user's.
+BARE_PATH = {"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
+# Shells whose "$PATH" is one colon-separated string and that take -i -l -c (fish and others do not).
+PATH_SHELLS = {"sh", "bash", "zsh", "ksh", "dash"}
+PATH_MARK = "__DEVVY_PATH__"
+
+
+def login_shell() -> str | None:
+    """The user's login shell when it is one this can ask for its PATH: an absolute path to an
+    executable bash, zsh, sh, ksh or dash. $SHELL is only ever run as the program, never interpreted."""
+    shell = os.environ.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")
+    if not os.path.isabs(shell) or os.path.basename(shell) not in PATH_SHELLS:
+        return None
+    return shell if os.path.isfile(shell) and os.access(shell, os.X_OK) else None
+
+
+def login_shell_path(timeout: float = 4) -> list[str]:
+    """The PATH the user's login shell sets up (what Terminal has), or [] when it cannot be read.
+
+    The shell runs a fixed command (nothing from outside goes into it) with no input, in a session of
+    its own, and is stopped with everything it started when it takes longer than `timeout` seconds:
+    a profile that waits for an answer must not keep the engine from starting. Not on Windows, where
+    an app opened from the Start menu has the user's PATH already."""
+    if os.name == "nt":
+        return []
+    shell = login_shell()
+    if not shell:
+        return []
+    try:
+        proc = subprocess.Popen([shell, "-ilc", f'printf "{PATH_MARK}%s{PATH_MARK}" "$PATH"'],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True, errors="replace", start_new_session=True)
+    except (OSError, ValueError):
+        return []
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        try:
+            proc.communicate(timeout=1)
+        except (subprocess.SubprocessError, OSError):
+            pass
+        return []
+    except (OSError, subprocess.SubprocessError):
+        return []
+    m = re.search(f"{PATH_MARK}(.*?){PATH_MARK}", out or "", re.S)
+    if not m or len(m.group(1)) > 32768:
+        return []
+    # Absolute folders only: "." or a relative entry would let the folder a tool runs in supply its programs.
+    dirs = [d for d in m.group(1).split(":") if d.startswith("/") and "\n" not in d and "\0" not in d]
+    return list(dict.fromkeys(dirs))
+
+
 def extend_path(data: Path) -> None:
-    have = os.environ.get("PATH", "").split(os.pathsep)
+    """PATH for the tools' programs. Started from a terminal, its PATH keeps priority. Started from the
+    Dock or Finder (only the bare system folders), the login shell's PATH is used, as Terminal would,
+    so a tool asking for python3 gets the user's Python (Homebrew, python.org, pyenv) and not the
+    system's; if the shell cannot be read, the usual install folders go before the system ones."""
+    have = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    if os.name != "nt" and set(have) <= BARE_PATH:
+        shell = login_shell_path()
+        front = shell or [d for d in extra_paths(data) if d not in BARE_PATH]
+        have = front + [d for d in have if d not in front]
     add = [d for d in extra_paths(data) if d not in have]
     os.environ["PATH"] = os.pathsep.join(have + add)
 

@@ -14,11 +14,14 @@ const COMMANDS: &[&str] = &[
   "edition_update_install",
   "app_update_check",
   "app_update_install",
+  "app_update_download",
+  "app_update_auto",
   "app_update_cancel",
   "recorder_open",
   "recorder_event",
   "recorder_close",
   "open_external",
+  "save_download",
 ];
 
 fn main() {

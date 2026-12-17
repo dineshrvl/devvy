@@ -9,7 +9,7 @@ import { cleanFocus, type FunctionId } from '~/core/functions';
 import { cleanGroupBy, cleanIndustry, cleanTeam, type GroupBy, type IndustryId, type TeamId } from '~/core/audiences';
 import { isThemeChoice, monacoTheme, resolveTheme, themeDef, type ThemeChoice, type ThemeId } from './themes';
 import { hostInstance, hostStudio, hostTool, inHost, isSingleToolView } from '~/platform/host';
-import { notifyingStorage, panelTabsKey, splitStorage, withShared } from './panelStorage';
+import { notifyingStorage, panelTabsKey, sharedPart, splitStorage, withShared } from './panelStorage';
 import { cleanAccess, defaultAccess, type AccessState } from '~/access/policy';
 import { setActiveToolLookup } from '~/platform/files';
 
@@ -204,7 +204,7 @@ const localStore: StateStorage = {
 };
 /** One tool in an editor tab keeps its tab apart from the shared state (state/panelStorage.ts). */
 const single = isSingleToolView();
-const STORE_NAME = 'devvy-studio-v2';
+export const STORE_NAME = 'devvy-studio-v2';
 /** Told when what every window shares changes here (inside an editor only: platform/hostApp.ts sends it to the other tabs). */
 export const sharedStateWrites: { send?: (name: string, value: string) => void } = {};
 const hostStorage = inHost() ? notifyingStorage(
@@ -230,6 +230,43 @@ export async function applySharedState(name: string, value: string): Promise<voi
     await hostStorage.storage.setItem(name, merged);
     await useStore.persist.rehydrate();
   } finally { sharedApplying.depth--; }
+}
+
+/**
+ * Two browser tabs (or windows) of the app share one saved state, and each saves the whole of what it holds:
+ * without this, a tab opened earlier would save over a tool installed, a variable added or a favourite made in
+ * another tab, and the change was gone at the next reload. When another tab saves, this one takes what every
+ * window shares (tools, variables, favourites, settings) and keeps its own open tabs. Not inside an editor,
+ * which sends changes between its tabs itself (applySharedState).
+ */
+/** What belongs to one window: which side pane is open, and what is unfolded in it. Never taken from another tab. */
+const OWN_VIEW = ['pane', 'sidebarOpen', 'expanded', 'editingUserTool'] as const;
+const sorted = (text: string | null): string | null => {
+  const walk = (v: unknown): unknown => (Array.isArray(v) ? v.map(walk) : v && typeof v === 'object'
+    ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, walk((v as Record<string, unknown>)[k])])) : v);
+  try { return text === null ? null : JSON.stringify(walk(JSON.parse(text))); } catch { return text; }
+};
+export function takeFromOtherTab(incoming: string | null): boolean {
+  if (!incoming) return false;
+  let theirs: { state?: Record<string, unknown> };
+  try { theirs = JSON.parse(incoming); } catch { return false; }
+  if (!theirs?.state || typeof theirs.state !== 'object') return false;
+  const mine = useStore.persist.getOptions().partialize?.(useStore.getState()) as unknown as Record<string, unknown>;
+  for (const k of OWN_VIEW) theirs.state[k] = mine[k];
+  const mineText = JSON.stringify({ state: mine });
+  const theirsText = JSON.stringify(theirs);
+  // Nothing new: the same as here. Compared with the keys in order, as two builds can save the same state in another order.
+  if (sorted(sharedPart(theirsText)) === sorted(sharedPart(mineText))) return false;
+  const merged = withShared(mineText, theirsText);
+  if (!merged) return false;
+  try { void localStore.setItem(STORE_NAME, merged); } catch { return false; }
+  void useStore.persist.rehydrate();
+  return true;
+}
+/** Start listening for saves made by other tabs of the app (once, from the app's start-up). */
+export function startTabSync(): void {
+  if (hostStorage || typeof window === 'undefined') return;
+  window.addEventListener('storage', (e) => { if (e.key === STORE_NAME && e.newValue) takeFromOtherTab(e.newValue); });
 }
 
 /**
