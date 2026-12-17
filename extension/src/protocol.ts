@@ -81,10 +81,11 @@ export type ToApp = ShareMsg | MyTeamMsg | FullScreenMsg | OpenMsg | RunMsg | Re
 export interface ReadyMsg { type: 'ready' }
 // 'favorites', 'collection': the page's copy (sync.ts); 'openCollectionItem': a saved request to open in its tab;
 // 'myTeam': the page's My team and My industry (myTeam.ts), answered with the values to keep;
+// 'restFolder': the API Client's collection folder: pick, read, write, pending (restFolder.ts);
 // 'fullscreen': full screen ({mode}: 'tab', 'window', 'zen', 'exit'; none: ask how, or leave it); 'appCollections': the app's Collections (appCollections.ts).
 export interface RequestMsg {
   type: 'request'; id: string;
-  method: 'openDialog' | 'openFiles' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam' | 'openShare';
+  method: 'openDialog' | 'openFiles' | 'write' | 'saveAs' | 'ensureEngine' | 'openExternal' | 'openTool' | 'openPanel' | 'setToolAccess' | 'secrets' | 'favorites' | 'collection' | 'openCollectionItem' | 'fullscreen' | 'appCollections' | 'backup' | 'myTeam' | 'openShare' | 'restFolder';
   params: Record<string, unknown>;
 }
 export interface RunResultMsg {

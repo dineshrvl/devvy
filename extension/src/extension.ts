@@ -43,6 +43,7 @@ import { AppState } from './aiRecords';
 import { fetchEngineStats, formatBytes, statsLines } from './runtimeStats';
 import { aiUsageLine, readAiUsage } from './aiConfig';
 import { IdleStopper } from './idleStop';
+import { initRestFolders, offerWorkspaceCollection } from './restFolder';
 
 export function activate(context: vscode.ExtensionContext) {
   // Before anything writes to it: an empty global state means a fresh install (welcome.ts).
@@ -55,6 +56,9 @@ export function activate(context: vscode.ExtensionContext) {
   const engine = new EngineManager(context.globalStorageUri.fsPath);
   setEngineManager(engine);
   registerHelp(context);
+  // The API Client's collection folder: file access for the page, and the offer to open a workspace's collection.
+  initRestFolders(context);
+  context.subscriptions.push(vscode.commands.registerCommand('devvy.openApiCollection', () => offerWorkspaceCollection(true)));
   context.subscriptions.push(vscode.commands.registerCommand('devvy.openDataFolder', async () => {
     const file = vscode.Uri.file(userStore().file);
     try { await vscode.workspace.fs.stat(file); await vscode.commands.executeCommand('revealFileInOS', file); }

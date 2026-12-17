@@ -1,0 +1,54 @@
+# API tests on every pull request: runs the Devvy API Client collection kept in ./devvy
+# (docs/guide/git-collections.md) with the devvy command (docs/guide/cli.md), and shows each check
+# as a test result. Copy this file to .github/workflows/api-tests.yml in your repository.
+#
+# Secrets: the collection files hold only the names of secret variables. Add their values in
+# Settings > Secrets and variables > Actions, and pass each one as DEVVY_VAR_<name> below.
+name: API tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  checks: write          # for the test report below
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      # Start the API under test here if the tests run against a local copy, for example:
+      # - run: docker compose up -d --wait
+
+      # Until devvy-cli is published on npm, build it from the Devvy repository:
+      - name: Get the devvy command
+        run: |
+          git clone --depth 1 https://github.com/dineshrvl/devvy "$RUNNER_TEMP/devvy-src"
+          (cd "$RUNNER_TEMP/devvy-src/studio" && npm ci --no-audit --no-fund && npm run build:cli)
+          echo "DEVVY=node $RUNNER_TEMP/devvy-src/cli/dist/devvy.cjs" >> "$GITHUB_ENV"
+      # Once it is published, use this instead:
+      #     echo "DEVVY=npx --yes devvy-cli" >> "$GITHUB_ENV"
+
+      - name: Run the API collection
+        run: $DEVVY run devvy --env staging --reporter cli,junit,html --out-dir reports
+        env:
+          DEVVY_VAR_token: ${{ secrets.API_TOKEN }}
+          DEVVY_VAR_clientSecret: ${{ secrets.API_CLIENT_SECRET }}
+
+      - name: Show the results as tests
+        if: always()
+        uses: mikepenz/action-junit-report@v5
+        with:
+          report_paths: reports/devvy-report.xml
+          check_name: API tests
+
+      - name: Keep the HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-report
+          path: reports/

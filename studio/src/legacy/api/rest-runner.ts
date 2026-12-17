@@ -5,8 +5,8 @@
  */
 import Papa from 'papaparse';
 import type { SavedRequest } from './rest-io';
-import type { RunVars, StepResult } from '@/apitools/engine';
-import { applyChanges } from './rest-scripts';
+import type { RunVars, StepResult } from '@/apitools/engine-core';
+import { applyChanges } from './rest-script-core';
 
 export type DataRow = Record<string, unknown>;
 

@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/lib/docfile';
 import { rid, statusTone } from './rest-model';
 import { useStore } from '~/state/store';
 import { exportOpenApi, exportPostman, groupImported, importAny, toYaml } from './rest-import';
+import RestFolderMenu from './RestFolderMenu';
 
 const METHOD_TONE = { GET: 'text-ok', POST: 'text-warn', PUT: 'text-info', PATCH: 'text-info', DELETE: 'text-danger', GRPC: 'text-accent', WS: 'text-accent', SSE: 'text-accent' };
 const FORMAT_NAME = { openapi3: 'OpenAPI 3', swagger2: 'Swagger 2', 'postman-collection': 'Postman collection', 'postman-environment': 'Postman environment', insomnia: 'Insomnia export', har: 'HAR file', curl: 'cURL', 'devvy-http': 'HTTP Client export' };
@@ -167,7 +168,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
       <ConfirmDialog open={!!asking} title={asking ? `Delete the folder "${asking.folder.name}"?` : ''} confirmLabel="Delete folder"
         body={asking ? `Its ${asking.inside} request${asking.inside > 1 ? 's are' : ' is'} deleted with it.` : ''}
         onCancel={() => setAsking(null)} onConfirm={() => { const a = asking; setAsking(null); if (a) dropFolder(a.folder); }} />
-      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-0.5" data-testid="rest-sidebar-head">
+      <div className="relative flex min-h-8 shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-0.5" data-testid="rest-sidebar-head">
         <Segmented className="max-w-full flex-wrap" value={tab} onChange={setTab} items={[{ value: 'collection', label: `Collection ${collection.requests.length}` }, { value: 'history', label: `History ${history.length}` }]} />
         <div className="ml-auto flex items-center">
           {tab === 'collection' ? (
@@ -175,6 +176,7 @@ export default function RestSidebar({ collection, onCollection, history, onClear
               <IconButton label="New folder" icon="FolderPlus" onClick={addFolder} />
               <IconButton label="Import a file: OpenAPI, Swagger, Postman, Insomnia, HAR or cURL" icon="Upload" onClick={() => importInput.current?.click()} />
               <IconButton label="Import pasted text (cURL commands, OpenAPI, JSON)" icon="ClipboardPaste" onClick={() => setPasteOpen((o) => !o)} />
+              <RestFolderMenu collection={collection} />
               <IconButton label="Export (Postman v2.1, environments, OpenAPI outline)" icon="Download" active={exportOpen} onClick={() => setExportOpen((o) => !o)} disabled={!collection.requests.length} />
               <IconButton label="Run the whole collection" icon="Play" onClick={() => onRun?.(null)} disabled={!collection.requests.length} />
             </>

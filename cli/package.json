@@ -1,0 +1,17 @@
+{
+  "name": "devvy-cli",
+  "version": "0.1.0",
+  "description": "Run Devvy API Client collections kept as files in a git repository: checks, data files, JUnit/JSON/HTML reports, for CI.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://thedevvy.com",
+  "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy", "directory": "cli" },
+  "bugs": { "url": "https://github.com/dineshrvl/devvy/issues" },
+  "keywords": ["api", "api-testing", "rest", "http", "collection", "runner", "ci", "junit", "postman", "openapi"],
+  "bin": { "devvy": "dist/devvy.cjs" },
+  "files": ["dist/devvy.cjs", "README.md"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "npm --prefix ../studio run build:cli",
+    "prepack": "npm run build"
+  }
+}
