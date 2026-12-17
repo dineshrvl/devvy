@@ -25,7 +25,6 @@ import { connectHost } from '~/platform/hostApp';
 import { isDocumentView, isSingleToolView, request } from '~/platform/host';
 import { SingleTool } from '~/shell/SingleTool';
 import { startToolPacks } from '~/toolpacks/store';
-import { startMarketplace } from '~/marketplace/store';
 import { maybeSend as sendUsageCounts, useUsageAsk } from '~/platform/usage';
 
 // The one-time usage counts question (desktop and web app): loaded only if it is ever shown.
@@ -64,7 +63,8 @@ export default function App() {
   const brand = useBrand((x) => x.brand);
   useEffect(() => { void useBrand.getState().load(enterprise); }, [enterprise]);
   useEffect(() => { applyBrand(brand); }, [brand]);
-  useEffect(() => { startToolPacks(); startMarketplace(); }, []);
+  // The marketplace loads after the first paint (its code is not needed to show the app): installed plugins register when it arrives.
+  useEffect(() => { startToolPacks(); void import('~/marketplace/store').then((m) => m.startMarketplace()).catch(() => undefined); }, []);
   // Company tool catalogs (usertools/pkg/catalog.ts): loaded only on a device that subscribes to one.
   useEffect(() => {
     let has = false;

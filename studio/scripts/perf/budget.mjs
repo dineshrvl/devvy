@@ -20,12 +20,8 @@ import path from 'node:path';
  * App raised from 3.45 MB to 3.50 MB for the SSH toolkit and the network speed and timing tools: their definitions and help
  * text in the catalogue (about 30 KB for SSH), with every view, parser and runner lazy. Next step to win room back: load
  * help text on demand instead of in the catalogue.
- * App raised from 3.50 MB to 3.55 MB, and the total from 4.60 MB to 4.65 MB, for Availability (six modes), Mail Catcher,
- * Coding practice and 17 more cheatsheets: about 27 KB of definitions, help text and the cheatsheet index in the catalogue.
- * Everything else is lazy: the 100 practice problems are one chunk (about 340 KB) loaded when that screen opens, and the
- * views, the calculators and each cheatsheet load on use.
  */
-export const BUDGET = { entry: 320_000, app: 3_550_000, startupTotal: 4_650_000 };
+export const BUDGET = { entry: 320_000, app: 3_500_000, startupTotal: 4_600_000 };
 
 /** Bytes an icon set other than lucide adds to the app chunk (Tabler 3.56: about 260 KB measured). */
 export const ICON_SET_BYTES = { lucide: 0, tabler: 300_000 };
