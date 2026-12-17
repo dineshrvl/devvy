@@ -150,17 +150,16 @@ encoders. See [Troubleshooting](troubleshooting.md#nothing-happens-when-i-conver
 
 ## Updates
 
-The desktop app checks for a new version when it starts and then once a day. When one is out, it
-is downloaded in the background into your Downloads folder and checked against the checksum
-published with the release (a download that does not match is deleted and nothing is installed).
-The status bar shows the download, and then **Restart to update** with the version number. Click
-it to see what's new, then **Restart to update** to install it. The app never restarts by itself,
-and your settings, tabs and collections are kept. If installing fails, the download is kept, so
-trying again does not fetch it a second time.
+The desktop app checks for a new version when it starts and then once a day. When one is out, the
+status bar shows **Update now**, which downloads the installer into your Downloads folder, checks
+it against the checksum published with the release (a download that does not match is deleted and
+nothing is installed) and installs it. You can cancel while it downloads. The app never restarts
+by itself, and your settings, tabs and collections are kept. If installing fails, the download is
+kept, so trying again does not fetch it a second time.
 
-Prefer to decide before anything is downloaded? In **Settings, About**, set **New versions** to
-**Ask first**: the status bar then shows **Update now**, which downloads, checks and installs in
-one go (you can cancel while it downloads).
+Prefer not to wait for the download? In **Settings, About**, set **New versions** to
+**Automatic**: a new version is then downloaded and checked in the background, and the status bar
+shows **Restart to update** when it is ready. **Ask first** is the default.
 
 - **Windows:** the app closes, the installer updates it and opens it again. Quitting does not
   install a downloaded version: the installer shows its own window and opens the app again, so it

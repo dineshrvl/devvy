@@ -86,7 +86,7 @@ const DAY = 24 * 3600 * 1000;
 const AUTO_KEY = 'devvy.update.auto';
 
 function savedAuto(): boolean {
-  try { return localStorage.getItem(AUTO_KEY) !== 'off'; } catch { return true; }
+  try { return localStorage.getItem(AUTO_KEY) === 'on'; } catch { return false; }
 }
 
 /** What the desktop app answers when a download is kept for the install (appupdate.rs Ready). */

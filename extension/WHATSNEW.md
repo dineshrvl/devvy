@@ -6,10 +6,10 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
-## 2026-12-17.2 — Find and import variables, and updates in the background
+## 2026-12-17.2 — Find and import variables, and optional background updates
 
 - **Variables: find and import.** From six variables on, a **Find** box filters the list by name. **Import…** reads a `.env`, YAML or JSON file, joins nested names with `_`, marks passwords, tokens and keys as secret, leaves out empty and `CHANGE_ME` values, and shows what is added or replaced before anything changes.
-- **The desktop app updates in the background.** A new version is downloaded and checked while you work, then **Restart to update** installs it (on macOS it is also installed when you quit). Prefer to decide each time? Settings, About, **New versions**: **Ask first**. An install that fails keeps the download.
+- **The desktop app can update in the background.** In Settings, About, set **New versions** to **Automatic**: a new version is then downloaded and checked while you work, and **Restart to update** installs it (on macOS it is also installed when you quit). **Ask first** stays the default. An install that fails keeps the download.
 - **Desktop app: downloads work.** A tool's **Download** button saves into your Downloads folder and says where; on macOS nothing used to happen.
 - **Desktop app started from the Dock or Finder** finds your own Python and other programs, as a terminal does.
 - **Two browser tabs of Devvy** no longer undo each other's changes to tools, variables, favourites and settings.
