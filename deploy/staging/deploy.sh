@@ -33,6 +33,25 @@ tree() { git rev-parse "HEAD:$1"; }
 #   node marketplace/build-index.mjs --keygen m1
 # and kept here as DEVVY_MARKETPLACE_KEY_ID and DEVVY_MARKETPLACE_PRIVATE_KEY (root:runner, 640). Only its fingerprint is used below.
 MARKET_FILE=/etc/devvy/marketplace.env
+# No key yet: make one here, once, in the runner's own folder (mode 600). The private key never leaves this
+# machine and is never printed; only the public key is shown, to be added to studio/src/marketplace/keys.json.
+# A failure here only means the marketplace stays unsigned; the deploy goes on.
+if [ ! -r "$MARKET_FILE" ]; then
+  MARKET_FILE="$HOME/.devvy/marketplace.env"
+  if [ ! -s "$MARKET_FILE" ]; then
+    market_out=$(docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src:ro -w /src "$NODE_IMAGE" node marketplace/build-index.mjs --keygen m1 2>/dev/null) || market_out=
+    market_keys=$(printf '%s\n' "$market_out" | sed -n 's/^ *\(DEVVY_MARKETPLACE_\(KEY_ID\|PRIVATE_KEY\)=.*\)$/\1/p')
+    if [ "$(printf '%s\n' "$market_keys" | grep -c .)" = 2 ]; then
+      mkdir -p "$HOME/.devvy" && chmod 700 "$HOME/.devvy"
+      ( umask 077; printf '%s\n' "$market_keys" > "$MARKET_FILE" )
+      echo "==> Made a marketplace signing key (kept in $MARKET_FILE). Public key for studio/src/marketplace/keys.json, id m1:"
+      printf '%s\n' "$market_out" | awk 'f && NF { print "    " $1; exit } /^Public key/ { f = 1 }'
+    else
+      echo "!! Could not make a marketplace signing key; the marketplace stays unsigned"
+    fi
+    unset market_out market_keys
+  fi
+fi
 market_rev=none; [ -r "$MARKET_FILE" ] && market_rev=$(sha256sum "$MARKET_FILE" | cut -c1-16)
 web_rev=$(printf '%s ' "$(tree marketplace)" "$market_rev" "$(tree studio)" "$(tree website)" "$(tree extension)" "$(tree deploy/staging/Caddyfile)" "$(tree deploy/staging/web.Dockerfile)" "$(tree deploy/staging/build-web.sh)" "$SITE_HOST" "$APP_HOST" "${SUPABASE_URL:-}" "${SUPABASE_ANON_KEY:-}" | sha256sum | cut -c1-16)
 backend_rev=$(tree backend)
