@@ -3270,6 +3270,11 @@
    "category": "my-tools"
   },
   {
+   "id": "marketplace",
+   "name": "Marketplace",
+   "category": "my-tools"
+  },
+  {
    "id": "http-timing",
    "name": "HTTP Timing (curl)",
    "category": "api",
