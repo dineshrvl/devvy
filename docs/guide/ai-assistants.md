@@ -158,6 +158,14 @@ Capabilities**). The skills only guide Claude: Devvy's tools themselves
 run on your computer, so in claude.ai on the web they help only where the Devvy tools are
 connected: Claude Desktop with the extension, or the hosted connector below for the text tools.
 
+### More skills: the skills catalogue
+
+The repository's [skills catalogue](skills.md) has more skills, for Claude Code, a single project
+or Claude chat: `devvy-mcp` (finding and running Devvy's tools, and connecting an assistant),
+`devvy-api-testing` (API tests with collections in git and the `devvy` command), `devvy-make-a-tool`
+(custom tools), and a set of general skills from other publishers. Install one with
+`node skills/skills.mjs install <name>`.
+
 ### claude.ai, Desktop and mobile: the hosted connector
 
 Devvy's text tools (formatters, converters, validators, encoders and decoders, hashes, JWT,

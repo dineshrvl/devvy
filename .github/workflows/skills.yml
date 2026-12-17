@@ -1,0 +1,24 @@
+# The skills catalogue (skills/): every skill against the standard (skills/STANDARD.md), no
+# credentials in any file, the generated index up to date, and the tests of skills/skills.mjs.
+# docs/tools/ids.json is in the paths because the tool ids a skill names are checked against it.
+name: Skills
+on:
+  pull_request:
+    paths: [skills/**, docs/tools/ids.json, .github/workflows/skills.yml]
+  push:
+    branches: [main]
+    paths: [skills/**, docs/tools/ids.json, .github/workflows/skills.yml]
+permissions:
+  contents: read
+jobs:
+  skills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check every skill and the index
+        run: node skills/skills.mjs check
+      - name: Test the skills command
+        run: node --test skills/skills.test.mjs

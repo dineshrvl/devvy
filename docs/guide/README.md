@@ -41,6 +41,7 @@ lay the JSON out neatly.
 | [Mock APIs](mock-api.md) | Fake APIs to build and test against: on your computer, or as a shareable link that expires. Paths, templates, and making a mock from a response. |
 | [Use Devvy on this computer](web-app-local.md) | Letting the web app use the desktop app or the extension on your computer: connecting, disconnecting, which browsers work, and how it is kept safe. |
 | [AI assistants](ai-assistants.md) | Letting the AI in VS Code, Cursor, Windsurf, Antigravity, Claude Desktop or Claude Code use Devvy's tools (MCP): connecting each editor, the tools, and what they may do. |
+| [Skills for AI assistants](skills.md) | The skills catalogue: Devvy's own skills (run Devvy's tools over MCP, API tests with collections and the CLI, make a tool) and skills from other publishers; installing one into Claude Code, a project or Claude chat; adding one. |
 | [VS Code](vscode.md) | Running tools on your selection, opening spreadsheets and PDFs in Devvy's editors, and the engine for heavy tools. |
 | [JetBrains IDEs (preview)](jetbrains.md) | IntelliJ IDEA, PyCharm, WebStorm, GoLand and the others: installing the plugin offline from disk, the tool tree, tools in editor tabs, the engine, settings, and company editions. |
 | [Devvy on phones](mobile.md) | The mobile edition: the phone shell, which tools are on and why, the installable web app (PWA), Android and iOS builds with Tauri, signing, store listing and privacy drafts. |
