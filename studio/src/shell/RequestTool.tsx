@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { create } from 'zustand';
 import { Button, Icon, TextInput } from '~/components/ui';
-import { SITE_URL } from '~/platform/hosted';
+import { OSS, SERVERS, toolRequestIssueUrl } from '~/platform/servers';
+import { APP_VERSION } from '~/platform/version';
 import { openExternal } from '~/platform/host';
 import { PLAN_NAMES, planOf, useLicence } from '~/platform/license';
 import { appSource, postForm, requestMailto, SUPPORT_EMAIL } from '~/platform/forms';
@@ -15,11 +16,15 @@ export const useRequestTool = create<RequestState>((set) => ({
   hide: () => set({ open: false }),
 }));
 
-/** The request page on the website, prefilled (links that ask for a tool from outside the dialog). */
+/**
+ * The request page, prefilled (links that ask for a tool from outside the dialog): the website's
+ * form, or in the open-source line a new GitHub issue.
+ */
 export function requestUrl(tool: string, detail: string, plan: string): string {
+  if (OSS) return toolRequestIssueUrl(tool, detail, `Devvy ${APP_VERSION}`);
   const q = new URLSearchParams({ tool: tool.trim(), plan });
   if (detail.trim()) q.set('detail', detail.trim().slice(0, 1500));
-  return `${SITE_URL}/?${q.toString()}#request`;
+  return `${SERVERS.requestPage}?${q.toString()}#request`;
 }
 
 /** An edition's support page, with the request in the query. */
@@ -51,9 +56,12 @@ export function RequestToolDialog() {
   useEffect(() => { if (open) { setName(tool); setDetail(''); setState('idle'); setError(''); opened.current = Date.now(); } }, [open, tool]);
   // A company edition sends requests to its own support page instead of the public website.
   const ed = edition();
+  // The open-source line sends nothing itself: the request opens as a GitHub issue to submit there.
+  const viaPage = !!ed || OSS;
   // Sent only when the user presses Send (backend/licensing/tool_requests.py).
   const send = async () => {
     if (ed) { void openExternal(editionRequestUrl(name, detail)); hide(); return; }
+    if (OSS) { void openExternal(requestUrl(name, detail, plan)); hide(); return; }
     setState('sending'); setError('');
     try {
       await postForm('requests', { tool: name.trim(), detail: detail.trim(), email: email.trim() || null, notify: notify && !!email.trim(),
@@ -92,7 +100,7 @@ export function RequestToolDialog() {
                   placeholder="What goes in, what comes out, and an example if you have one."
                   className="mt-1 w-full resize-none rounded-md border border-line bg-canvas px-2.5 py-2 text-xs text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none" />
               </label>
-              {!ed && <>
+              {!viaPage && <>
                 <label className="block text-xs text-fg-muted">Your email <span className="text-fg-subtle">(optional)</span>
                   <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-1" maxLength={200} />
                 </label>
@@ -102,7 +110,7 @@ export function RequestToolDialog() {
                 </label>
               </>}
               <p className="flex gap-2 rounded-lg border border-line bg-raised/40 px-3 py-2 text-2xs leading-4 text-fg-subtle">
-                <Icon name="Info" size={13} className="mt-px shrink-0" />{ed ? <span>The request opens on your support page to send.</span> : <span><b className="text-fg-muted">Devvy {PLAN_NAMES[plan]}.</b> {WHAT_HAPPENS[plan]} Send posts what you typed here to thedevvy.com; nothing is sent before that.</span>}
+                <Icon name="Info" size={13} className="mt-px shrink-0" />{ed ? <span>The request opens on your support page to send.</span> : OSS ? <span>The request opens as a new issue on GitHub, filled in with what you typed here. Nothing is sent until you submit it there, and it is public.</span> : <span><b className="text-fg-muted">Devvy {PLAN_NAMES[plan]}.</b> {WHAT_HAPPENS[plan]} Send posts what you typed here to {SERVERS.formsName}; nothing is sent before that.</span>}
               </p>
               {state === 'error' && (
                 <p className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-2xs leading-4 text-fg-muted" role="alert">
@@ -112,7 +120,7 @@ export function RequestToolDialog() {
               )}
             </div>
             <div className="flex items-center gap-2 border-t border-line bg-raised/40 px-5 py-3">
-              <Button variant="primary" size="md" type="submit" disabled={name.trim().length < 2 || state === 'sending'}>{ed ? <>Continue<Icon name="ArrowUpRight" size={14} /></> : <>{state === 'sending' ? 'Sending…' : 'Send request'}<Icon name="Send" size={14} /></>}</Button>
+              <Button variant="primary" size="md" type="submit" disabled={name.trim().length < 2 || state === 'sending'}>{viaPage ? <>{OSS && !ed ? 'Open on GitHub' : 'Continue'}<Icon name="ArrowUpRight" size={14} /></> : <>{state === 'sending' ? 'Sending…' : 'Send request'}<Icon name="Send" size={14} /></>}</Button>
               <Dialog.Close asChild><button type="button" className="ml-auto text-xs text-fg-subtle hover:text-fg">Cancel</button></Dialog.Close>
             </div>
           </form>

@@ -4,6 +4,7 @@
  * module so it can be tested on its own.
  */
 import type { HostConfig } from './protocol';
+import { SERVERS } from './publicServers';
 import { pageInstallScript } from './webviewWorkers';
 
 export interface PageOptions {
@@ -34,7 +35,9 @@ export function makeNonce(): string {
  * Speed Test's default server (tools/network/_speed.ts: Cloudflare's public speed endpoints).
  */
 export const DIRECT_HOSTS = [
-  'https://api.thedevvy.com', 'https://thedevvy.com',
+  // The line's own hosts (publicServers.ts): the licence server and website, or in the open-source
+  // line only this repository's GitHub Pages (tool packs).
+  ...SERVERS.directHosts,
   'https://api.frankfurter.dev', 'https://api.frankfurter.app',
   'https://cdn.jsdelivr.net', 'https://webr.r-wasm.org',
   'https://speed.cloudflare.com',

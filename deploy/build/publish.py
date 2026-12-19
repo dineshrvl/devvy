@@ -10,6 +10,7 @@ more than the highest released), and the tag is v<version>. The app's version, t
 tag are therefore the same, and every release is newer than the one before.
 
 Besides the files in out/, the release gets update.json: the version, what's new (the top section of
+desktop/WHATSNEW.md, the desktop app's release notes; the open-source VS Code extension has its own,
 extension/WHATSNEW.md), the date and each platform's installer with its sha256. The desktop app reads
 it (releases/latest/download/update.json) to offer and install the update; the website's
 /releases/latest.json serves the same data to apps that read only that (backend/releases_feed.py).
@@ -39,7 +40,10 @@ INSTALLERS = {
 }
 
 
-def whats_new(path: Path = ROOT / "extension" / "WHATSNEW.md") -> str:
+WHATS_NEW = ROOT / "desktop" / "WHATSNEW.md"
+
+
+def whats_new(path: Path = WHATS_NEW) -> str:
     """The newest "## ..." section of WHATSNEW.md, heading without the date, as plain Markdown."""
     try:
         text = path.read_text(encoding="utf-8")

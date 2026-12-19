@@ -307,6 +307,8 @@ k6 run -e BASE_URL=https://api.example.com .devvy/perf/tests/my-api.k6.js
 
 No telemetry and no accounts. The extension talks only to what you test, the DNS resolvers you pick, and, when you ask for it, the k6 release download. k6's own usage report is turned off. Results stay on this computer (VS Code's storage, or `.devvy/perf/` in your workspace) until you clear them.
 
-## Part of Devvy
+## Free and open source
 
-The speed test and HTTP timing (with a "build the curl command" helper and a reader for pasted curl output) are in [Devvy Studio](https://thedevvy.com), with 800+ other developer tools, in the browser, the desktop app and the Devvy VS Code extension. Source: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy) (`extension-net-perf/`). Licence: GNU AGPL v3.
+Dmeter is free and open source under the GNU AGPL v3. Source: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy) (`extension-net-perf/`). Home page, build instructions and how to contribute: [dineshrvl.github.io/devvy](https://dineshrvl.github.io/devvy/#dmeter). Bugs and requests: [GitHub issues](https://github.com/dineshrvl/devvy/issues).
+
+Its sibling, the [Devvy Studio extension](https://marketplace.visualstudio.com/items?itemName=Devvy.devvy) ([Open VSX](https://open-vsx.org/extension/Devvy/devvy)), has the speed test and HTTP timing (with a "build the curl command" helper and a reader for pasted curl output) among 900+ other developer tools.

@@ -396,3 +396,37 @@ def test_edition_unlock_is_only_the_exact_launch_switch(env, monkeypatch):
     r = env["cc"].get("/api/license/status?DEVVY_EDITION_UNLOCKED=1", headers={"DEVVY_EDITION_UNLOCKED": "1"})
     assert r.json()["plan"] == "community"
     assert env["cc"].post("/api/studio/ai/draft").status_code == 402
+
+
+def test_the_open_source_line_never_contacts_the_licence_server(monkeypatch):
+    """DEVVY_LINE=oss (the open-source VS Code extension's engine): no request leaves, and the
+    Enterprise answer names no website."""
+    import asyncio
+
+    from fastapi import HTTPException
+    from licensing import client
+
+    def no_network(*a, **k):
+        raise AssertionError("the open-source line opened a connection to the licence server")
+
+    monkeypatch.setattr(client.httpx, "AsyncClient", no_network)
+    monkeypatch.setenv("DEVVY_LINE", "oss")
+    assert client.oss_line()
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(client._post("/activate", {"key": "x"}))
+    assert e.value.status_code == 409 and "commercial desktop edition" in e.value.detail
+
+    monkeypatch.setenv("DEVVY_LINE", "commercial")
+    assert not client.oss_line()
+    monkeypatch.delenv("DEVVY_LINE")
+    assert not client.oss_line()
+
+
+def test_the_open_source_line_allows_no_website_to_pair(monkeypatch):
+    import pairing
+
+    monkeypatch.delenv("DEVVY_PAIR_ORIGINS", raising=False)
+    monkeypatch.delenv("DEVVY_LINE", raising=False)
+    assert pairing.allowed_origins() == frozenset(pairing.DEFAULT_ORIGINS)
+    monkeypatch.setenv("DEVVY_LINE", "oss")
+    assert pairing.allowed_origins() == frozenset()

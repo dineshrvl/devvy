@@ -1,5 +1,7 @@
 # Devvy Studio for VS Code
 
+Free and open source (AGPL-3.0). No account, no ads, no telemetry. [Home page](https://dineshrvl.github.io/devvy/) · [Source](https://github.com/dineshrvl/devvy)
+
 ## The AI in your editor can use Devvy's 300 developer tools
 
 Install Devvy and the AI assistant you already use (Copilot agent mode, Cursor, Windsurf, Antigravity, Claude Desktop, Claude Code) can call Devvy's tools over MCP, on your own computer. Just ask in chat:
@@ -18,7 +20,7 @@ The assistant can search and run about 300 catalogue tools (JSON, CSV, YAML, SQL
 - **Cursor, Windsurf, Antigravity:** run **Devvy: Connect AI Assistants…**, tick the editor, check the entry it shows, press **Connect** and restart that editor.
 - **Claude Desktop, Claude Code:** the same command writes their config after showing you the exact entry; **Undo** takes it back.
 
-The tools run in Devvy's engine: set it up once with **Devvy: Set up the engine** (the desktop app has it already).
+The tools run in Devvy's engine: set it up once with **Devvy: Set up the engine**.
 
 **Why tools, if the AI can do it?**
 
@@ -61,7 +63,7 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | PDF Studio: view, annotate, fill forms, reorder pages, sign | Free |
 | Word and PowerPoint viewers (read only) | Free |
 | The full Devvy Studio app in an editor tab, and every tool in the activity bar | Free |
-| Request a tool: need a tool we don't have? Ask, and we build it free | Free |
+| Request a tool: need a tool we don't have? Ask in a GitHub issue, filled in for you | Free |
 | Database Studio: connections to PostgreSQL, MySQL and MariaDB, ClickHouse, SQLite, DuckDB (also to query CSV, Parquet and Excel files), MongoDB and Redis; schema browser, query tabs with autocomplete, results export, read-only connections, passwords in the system keychain | Free |
 | Heavy tools on your own machine: video and audio, OCR, Office to PDF, background removal, PDF compression, LaTeX | Free |
 | One-click setup of the engine that runs the heavy tools, started and stopped with VS Code | Free |
@@ -70,10 +72,10 @@ Works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 | Tool builder: your own tools as scripts, fronts for your own HTTP services or web apps of your own | Free |
 | Tool access by role: turn tools off for a role, with an admin lock | Free |
 | MCP server: let Claude and other AI assistants run your tools | Free |
-| AI tool authoring and AI steps in workflows | Enterprise |
-| Custom tools built for your company, private tool distribution, workspaces, SSO, audit, white-label, priority support | Enterprise |
+| AI tool authoring and AI steps in workflows | Not in this extension: part of the commercial desktop edition |
+| Custom tools built for a company, private tool distribution, workspaces, SSO, audit, white-label | Not in this extension: part of the commercial desktop edition |
 
-**Always free**: every tool, the heavy ones too, automation and the MCP server, with no sign-up. Enterprise is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy is free because of sponsors: [sponsor Devvy](https://thedevvy.com/contribute/#sponsor).
+**Free and open source**: every tool, the heavy ones too, automation and the MCP server, with no sign-up. The code is on [GitHub](https://github.com/dineshrvl/devvy) under AGPL-3.0; see [how to contribute](https://github.com/dineshrvl/devvy/blob/main/CONTRIBUTING.md).
 
 ## Run a tool on your selection
 
@@ -107,7 +109,7 @@ Every tool opens in an editor tab of its own, named after the tool and with its 
 
 The Devvy icon in the activity bar is a tool browser: your favourites, the tools you opened recently, and every tool by category. Click a tool to open it; right-click to open it to the side or add it to your favourites. The search button (or **Devvy: Open Tool…**) searches every tool. Downloads from any tool become a save dialog.
 
-The **Collections** view below it lists your collections of saved tool tabs, with their folders, as the Collections pane does in the desktop app. Click a saved item to open its tool with the saved state. Create collections and folders, rename and delete from the view, and save the tab in front with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu). Collections are kept in the Devvy data folder, need no engine, and are the same in Devvy Studio's Collections pane and every VS Code window.
+The **Collections** view below it lists your collections of saved tool tabs, with their folders. Click a saved item to open its tool with the saved state. Create collections and folders, rename and delete from the view, and save the tab in front with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu). Collections are kept in the Devvy data folder, need no engine, and are the same in Devvy Studio's Collections pane and every VS Code window.
 
 The **API Collections** view below that lists the requests and gRPC steps you saved in the API Client, by folder. Click one to open it in the API Client (or the gRPC Tester), or use **Devvy: Open Collection…**.
 
@@ -132,15 +134,13 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | **Devvy: Run Last Tool Again** | Repeats the last tool. **Ctrl+Alt+Shift+D** / **Cmd+Alt+Shift+D**. |
 | **Devvy: Open Selection in a Tool…** | Opens a tool in its tab with the selection (or the whole file) as its input, so you can change options and see the result there. |
 | **Devvy: Open with Devvy** | Opens a spreadsheet, CSV, PDF, Word or PowerPoint file in Devvy's editor. |
-| **Devvy: Backend Status** | Shows your plan and whether the heavy tools are available. |
-| **Devvy: Connected Websites…** | Websites you allowed to use Devvy on this computer (the Devvy web app); choose one to disconnect it. |
+| **Devvy: Backend Status** | Shows whether the heavy tools are available. |
 | **Devvy: Connect AI Assistants…** | Lets Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools: shows the entry it will add to each one's MCP config, then writes it. |
 | **Devvy: Undo Connecting AI Assistants** | Removes the entries the last connect wrote. |
 | **Devvy: Choose Which AI Tools May Reach the Network or Run Code…** | Turns on sending web requests and running saved workflows for AI assistants (off by default). |
 | **Devvy: Set up the engine** | Sets up the engine that runs the heavy tools on your computer. Free, one click. |
-| **Devvy: Request a Tool…** | Need a tool we don't have? Ask, and we build it free. Also in the Tools view's title bar. |
-| **Devvy: Share…** | Shares a tool's page, Devvy, or (in a tool tab) a result to WhatsApp, email, Slack, Teams and more. You edit the message first; nothing is sent until you pick where. |
-| **Devvy: Enterprise: Talk to Us** | Opens the Enterprise contact page in your browser. |
+| **Devvy: Request a Tool…** | Need a tool we don't have? Opens a GitHub issue filled in with what you type. Also in the Tools view's title bar. |
+| **Devvy: Share…** | Shares a tool, Devvy, or (in a tool tab) a result to WhatsApp, email, Slack, Teams and more. You edit the message first; nothing is sent until you pick where. |
 | **Devvy: Diagnostics** | Runs a self-test and shows the results, for bug reports. |
 | **Devvy: Get Started** | Opens the getting-started walkthrough. |
 | **Devvy: What's New** | Shows what changed in each update. |
@@ -151,7 +151,7 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 |---|---|---|
 | `devvy.selectionResult` | `ask` | What Run Tool on Selection does with the result: `ask`, `replace`, `insertBelow`, `newTab` or `copy`. |
 | `devvy.backendUrl` | `http://127.0.0.1:8001` | Address of the Devvy backend. Media, OCR, LaTeX and Office to PDF tools need it; everything else runs without it. Reopen Devvy views after changing it. |
-| `devvy.checkBackend` | `true` | Show your Devvy plan and whether the backend is running in the status bar. |
+| `devvy.checkBackend` | `true` | Show whether the backend is running in the status bar. |
 | `devvy.showWhatsNew` | `true` | After an update, one small message says what changed, with a **What's new** button. |
 | `devvy.askForRating` | `true` | Once, after a few days of use, asks whether you would rate Devvy Studio (a second "Not now" ends it). Nothing is sent anywhere. |
 | `devvy.theme` | `auto` | Devvy's colours: follow the editor theme, or always `light` or `dark`. |
@@ -161,42 +161,53 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 
 Most tools run entirely on your computer. Media conversion (FFmpeg), OCR, LaTeX, Office to PDF, background removal, PDF compression and a few network tools need the Devvy backend, which also runs on your computer. These heavy tools are free: set up the engine (free, one click) to run them.
 
-The status bar shows your plan and whether the backend is running; click it (or run **Devvy: Backend Status**) for details. The first time you use a heavy tool, the extension offers to set up the engine (or run **Devvy: Set up the engine**); it then starts and stops it with VS Code. To use a backend you run yourself (see the [repository](https://github.com/dineshrvl/devvy)), point `devvy.backendUrl` at it.
-
-The Devvy web app (app.thedevvy.com) can use the engine too, once you allow it: when it asks, and the desktop app is not running, VS Code shows the website and a code to compare with the page, with **Allow** and **Deny**. See [Use Devvy on this computer](https://github.com/dineshrvl/devvy/blob/main/docs/guide/web-app-local.md).
+The status bar shows whether the backend is running; click it (or run **Devvy: Backend Status**) for details. The first time you use a heavy tool, the extension offers to set up the engine (or run **Devvy: Set up the engine**); it then starts and stops it with VS Code. To use a backend you run yourself (see the [repository](https://github.com/dineshrvl/devvy)), point `devvy.backendUrl` at it.
 
 ## Privacy
 
-Tools run on your computer and work offline. Your files and data never leave it. The only optional network use is anonymous daily usage counts, off unless you turn them on. The extension also checks for updates: new tool packs, and the engine's release list once the engine is set up (thedevvy.com/releases/engine.json, which points at our GitHub releases). The extension has no account and no ads.
+Tools run on your computer and work offline. Your files and data never leave it. The extension has no account, no ads, no usage counts and no telemetry of any kind.
 
-- **Anonymous usage counts** (`devvy.usageCounts`, off by default): once a day, which built-in tools you used and how many times, with the date, the app, its version and your OS family. Never file names, contents, paths, inputs, outputs or any ID. Devvy asks once, after you have used tools on 3 different days, and never asks or sends while VS Code telemetry is off. Run **Devvy: Show What Usage Counts Send** to see the exact message.
-- **Request a Tool…** and **Get New-Tool Updates by Email…** send what you type to thedevvy.com when you confirm, never before. **Enterprise: Talk to Us** opens thedevvy.com in your browser.
-- **Share** sends nothing itself: it opens the share page you pick (or copies the message) with plain links and no tracking. A result shared as a link carries its data in the link's `#` part, which our server never sees.
-- An Enterprise licence, if you have one, is checked with thedevvy.com when you activate it and about once a day.
+What it contacts by itself, all on GitHub:
 
-Full list: [Privacy](https://thedevvy.com/privacy.html).
+- **github.com** (and GitHub's download host for release files): the engine's release list (`engine.json` of this repository's [latest release](https://github.com/dineshrvl/devvy/releases/latest)) when you set up the engine and about once a day after that, and the engine download itself, which is checked against the SHA-256 in that list before it is used.
+- **dineshrvl.github.io**: the list of signed tool packs (`packs/index.json` on this project's GitHub Pages site), at start and at most every six hours. A pack is installed only if its signature is valid.
+
+What a tool contacts when you use that tool, and only then:
+
+- **api.frankfurter.dev** and **api.frankfurter.app**: exchange rates, in the currency tools.
+- **cdn.jsdelivr.net** and **webr.r-wasm.org**: the Python, Ruby, Lua and R runtimes of the API client's script runners.
+- **speed.cloudflare.com**: the Internet Speed Test's default server.
+- The addresses you type yourself: API requests, database connections, SSH hosts and the like go where you send them, through the engine on your computer.
+- Optional downloads the engine asks about first (pandas, DuckDB, the text-recognition model) come from their own public sources.
+
+What opens in your browser, when you choose it:
+
+- **Request a Tool…** and **Report a Bug** open a new GitHub issue, filled in. Nothing is sent until you submit it there.
+- **Share** sends nothing itself: it opens the share page you pick (or copies the message) with a plain link and no tracking.
+
+The same list, kept up to date: [Privacy](https://dineshrvl.github.io/devvy/#privacy).
 
 ## Tools are never finished
 
-Missing a tool? Run **Devvy: Request a Tool…**: it goes straight to the Devvy team, and you can leave an email to hear when it is ready. Ask, and we build it free: every request goes into one queue and the [public roadmap](https://github.com/dineshrvl/devvy/discussions/categories/ideas), where people vote. New tools reach everyone as soon as they are released.
+Missing a tool? Run **Devvy: Request a Tool…**: it opens a GitHub issue with what you typed, for you to submit. Requests are public, and people vote on them in the [ideas board](https://github.com/dineshrvl/devvy/discussions/categories/ideas). Or build it: the Tool Builder makes your own tools, and [pull requests are welcome](https://github.com/dineshrvl/devvy/blob/main/CONTRIBUTING.md). New tools reach everyone with the extension's updates.
 
 ## Get help, report a bug
 
 - **In VS Code:** run **Devvy: Get Help / Report an Issue** (also in the Devvy view's `…` menu). "Report a bug" opens a GitHub issue with your Devvy and VS Code versions filled in.
 - **Questions and ideas:** [Discord](https://discord.gg/N4AWwxfkE)
 - **Bugs and tool requests:** [GitHub issues](https://github.com/dineshrvl/devvy/issues)
-- **Email:** admin@thedevvy.com
 
 If Devvy helps you, a rating or a GitHub star helps others find it: [rate it on the Marketplace](https://marketplace.visualstudio.com/items?itemName=Devvy.devvy&ssr=false#review-details) (or [on Open VSX](https://open-vsx.org/extension/Devvy/devvy/reviews)) and [star it on GitHub](https://github.com/dineshrvl/devvy).
 
 ## Links
 
-- Website: [thedevvy.com](https://thedevvy.com)
-- Contribute and sponsor: [thedevvy.com/contribute](https://thedevvy.com/contribute/)
-- Web app, no install: [app.thedevvy.com](https://app.thedevvy.com)
+- Home page: [dineshrvl.github.io/devvy](https://dineshrvl.github.io/devvy/)
 - Source and issues: [github.com/dineshrvl/devvy](https://github.com/dineshrvl/devvy)
+- Contribute: [CONTRIBUTING.md](https://github.com/dineshrvl/devvy/blob/main/CONTRIBUTING.md)
+- Build from source: [dineshrvl.github.io/devvy/#build](https://dineshrvl.github.io/devvy/#build)
+- Dmeter, the load-testing extension: [Marketplace](https://marketplace.visualstudio.com/items?itemName=Devvy.devvy-net-perf) · [Open VSX](https://open-vsx.org/extension/Devvy/devvy-net-perf)
 - Community: [Discord](https://discord.gg/N4AWwxfkE)
 
 ## Licence
 
-AGPL-3.0, with a commercial licence available. See LICENSE and THIRD_PARTY_NOTICES.md.
+AGPL-3.0. See LICENSE and THIRD_PARTY_NOTICES.md.

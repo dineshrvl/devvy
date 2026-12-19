@@ -19,7 +19,7 @@ stamp`), so the app, the installers and the release tag `v<version>` agree. To m
 the version in tauri.conf.json to 2.1.0; the build number keeps counting.
 
 `publish.py` adds `update.json` to the release: the version, what's new (the newest section of
-`extension/WHATSNEW.md`), the date and each platform's installer with its sha256. The desktop app
+`desktop/WHATSNEW.md`, the desktop app's release notes; the VS Code extension's are `extension/WHATSNEW.md`), the date and each platform's installer with its sha256. The desktop app
 reads it to update in the app (`studio/src-tauri/src/appupdate.rs`); the website's
 `/releases/latest.json` serves the same from the backend (`backend/releases_feed.py`) for apps from
 before. Try it without publishing: `python3 deploy/build/publish.py out --dry-run`. Tests:

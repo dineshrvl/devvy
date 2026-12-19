@@ -4,7 +4,8 @@ import { checkWindowKnowsSettings, flushPendingSettings, initSafeSettings, readS
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { dataDir } from './engineUtil';
-import { BackendStatus, ENTERPRISE_URL, SITE_URL } from './backend';
+import { BackendStatus, ENTERPRISE_URL, SITE_URL, offerEnterprise } from './backend';
+import { OSS, SERVERS, toolRequestIssueUrl } from './publicServers';
 import { EngineManager, setEngineManager } from './engine';
 import { loadCore, setCoreRoot } from './core';
 import { editorFor, registerEditors, openEditors, EDITORS } from './editors';
@@ -24,7 +25,7 @@ import { registerHelp } from './help';
 import { registerShare } from './share';
 import { keepExtensionState, userStore, UserStore } from './userStore';
 import { openExternalUrl } from './report';
-import { looksLikeEmail, postForm, toolRequestBody, toolRequestMailto } from './forms';
+import { FORMS_HERE, looksLikeEmail, postForm, toolRequestBody, toolRequestMailto } from './forms';
 import { UsageCounts } from './usage';
 import { subscribeToUpdates } from './updatesBox';
 import { MyTools, setMyTools } from './myTools';
@@ -81,7 +82,8 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(idle);
   // A website (the Devvy web app) asking to use Devvy on this computer: ask here when the desktop
   // app is not running to ask itself (pairPrompt.ts, backend/pairing.py).
-  context.subscriptions.push(startPrompter({
+  // Not in the open-source line: it has no web app, and its engine allows no website (engineUtil.ts engineEnv).
+  if (SERVERS.webApp) context.subscriptions.push(startPrompter({
     conn: () => engine.current,
     ask: (message, req) => vscode.window.showWarningMessage(`${req.origin.replace(/^https?:\/\//, '')} wants to use Devvy on this computer`, { modal: true, detail: message }, 'Allow', 'Deny'),
     log: (line) => engine.output.appendLine(`[${new Date().toISOString()}] ${line}`),
@@ -318,28 +320,34 @@ export function activate(context: vscode.ExtensionContext) {
       void vscode.window.showInformationMessage(`${pick.label} is disconnected from Devvy on this computer.`);
     } catch (e) { void vscode.window.showErrorMessage(`Connected websites: ${(e as Error).message}`); }
   });
-  cmd('devvy.enterprise', () => vscode.env.openExternal(vscode.Uri.parse(ENTERPRISE_URL)));
+  cmd('devvy.enterprise', () => (ENTERPRISE_URL ? vscode.env.openExternal(vscode.Uri.parse(ENTERPRISE_URL)) : offerEnterprise('Enterprise')));
   cmd('devvy.showUsageCounts', () => usage.show());
   cmd('devvy.subscribeUpdates', () => subscribeToUpdates());
   cmd('devvy.requestTool', async () => {
-    // Sent to thedevvy.com only when the user confirms the last step (backend/licensing/tool_requests.py).
+    // Sent to the licence server only when the user confirms the last step (backend/licensing/tool_requests.py).
+    // The open-source line sends nothing: after two questions it opens a new GitHub issue, filled in, to submit there.
     const started = Date.now();
-    const tool = await vscode.window.showInputBox({ title: 'Request a tool (1/3)', prompt: 'Which tool do you need?', placeHolder: 'For example: CSV to Parquet',
+    const tool = await vscode.window.showInputBox({ title: `Request a tool (1/${FORMS_HERE ? 3 : 2})`, prompt: 'Which tool do you need?', placeHolder: 'For example: CSV to Parquet',
       validateInput: (v) => (v.trim() && v.trim().length < 2 ? 'A few more letters, please.' : undefined) });
     if (!tool?.trim() || tool.trim().length < 2) return;
-    const detail = await vscode.window.showInputBox({ title: 'Request a tool (2/3)', prompt: 'What should it do? What goes in, what comes out. (Optional)', placeHolder: 'For example: convert a CSV file to Parquet, keeping column types' });
+    const detail = await vscode.window.showInputBox({ title: `Request a tool (2/${FORMS_HERE ? 3 : 2})`, prompt: FORMS_HERE ? 'What should it do? What goes in, what comes out. (Optional)' : 'What should it do? What goes in, what comes out. (Optional) Press Enter to open it as a GitHub issue; nothing is sent until you submit it there.', placeHolder: 'For example: convert a CSV file to Parquet, keeping column types' });
     if (detail === undefined) return;
+    if (!FORMS_HERE) {
+      void openExternalUrl(toolRequestIssueUrl(tool, detail, `Devvy extension ${String(context.extension.packageJSON.version ?? '')} · ${vscode.env.appName} ${vscode.version}`));
+      return;
+    }
     const email = await vscode.window.showInputBox({ title: 'Request a tool (3/3)', prompt: "Your email, if you'd like us to tell you when it's ready (optional). It is used only for this request. Press Enter to send.",
       placeHolder: 'you@example.com', validateInput: (v) => (v.trim() && !looksLikeEmail(v) ? 'That does not look like an email address. Leave it empty to send without one.' : undefined) });
     if (email === undefined) return;
     const body = toolRequestBody(tool, detail, email, backend.plan, Date.now() - started);
+    const OPEN_ON_SITE = `Open on ${SERVERS.homeName}`;
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Sending your request…' }, () => postForm('requests', body));
       void vscode.window.showInformationMessage(`Thanks, we got it.${body.notify ? ` We will email ${body.email} when ${body.tool} is ready.` : ''}`);
     } catch (e) {
-      const pick = await vscode.window.showWarningMessage(`Your request was not sent: ${(e as Error).message}`, 'Send by email instead', 'Open on thedevvy.com');
+      const pick = await vscode.window.showWarningMessage(`Your request was not sent: ${(e as Error).message}`, 'Send by email instead', OPEN_ON_SITE);
       if (pick === 'Send by email instead') void openExternalUrl(toolRequestMailto(body));
-      else if (pick === 'Open on thedevvy.com') void openExternalUrl(`${SITE_URL}/?${new URLSearchParams({ tool: body.tool, plan: backend.plan }).toString()}#request`);
+      else if (pick === OPEN_ON_SITE) void openExternalUrl(`${SITE_URL}/?${new URLSearchParams({ tool: body.tool, plan: backend.plan }).toString()}#request`);
     }
   });
 

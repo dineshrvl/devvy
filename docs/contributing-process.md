@@ -37,6 +37,11 @@ approves it.
 | Desktop apps and engines (GitHub release) | Nightly when the app changed, or by hand | Owner |
 | VS Code extension (Marketplace, Open VSX) | By hand, and with the nightly release | Owner |
 
+Release notes are kept per line. The open-source VS Code extension's are `extension/WHATSNEW.md`
+(also shown on its GitHub Pages site); the desktop app's and the website's are
+`desktop/WHATSNEW.md` (the newest section goes into the release's `update.json`). A change that
+reaches both gets a section in each, worded for that product.
+
 Each user-visible release of the VS Code extension adds a section at the top of
 `extension/WHATSNEW.md`: `## YYYY-MM-DD — Title`, 2 to 6 plain bullets, and an optional
 "**Do this:**" line. Users who update see the title once, keyed by that date (versions are made at

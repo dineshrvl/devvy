@@ -9,10 +9,12 @@
  * `redactForReport` took out anything that could be private. Never the tool's input, files, URLs,
  * headers or tokens.
  *
- * No imports: the VS Code extension uses this file too (extension/src/report.ts).
+ * Imports only platform/publicServers.ts (pure): the VS Code extension uses this file too (extension/src/report.ts).
  */
 
-export const NEW_ISSUE_URL = 'https://github.com/dineshrvl/devvy/issues/new';
+import { NEW_ISSUE_URL, SERVERS } from './publicServers';
+
+export { NEW_ISSUE_URL };
 /** Longer links can be cut off by browsers, servers and GitHub itself. */
 export const MAX_REPORT_URL = 6000;
 const MAX_ERROR = 1500;
@@ -123,7 +125,7 @@ export function reportBody(r: ReportInput, error = redactForReport(r.error ?? ''
     '',
     '**Where**',
     box(r.where.kind === 'editor', `VS Code / Cursor extension${r.where.kind === 'editor' ? `: ${where}` : ''}`),
-    box(r.where.kind === 'web', `Web app (app.thedevvy.com)${r.where.kind === 'web' && r.where.os ? `: ${where}` : ''}`),
+    box(r.where.kind === 'web', `Web app${SERVERS.webAppName ? ` (${SERVERS.webAppName})` : ''}${r.where.kind === 'web' && r.where.os ? `: ${where}` : ''}`),
     box(r.where.kind === 'desktop', `Desktop app (Windows / Linux / macOS)${r.where.kind === 'desktop' ? `: ${where}` : ''}`),
     '',
     '**Versions**',

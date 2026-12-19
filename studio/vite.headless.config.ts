@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import path from 'node:path';
 import { editionPlugin } from './scripts/edition.mjs';
+import { lineDefine, linePlugin } from './scripts/line.mjs';
 
 // The registry and runner bundled for Node: one CommonJS file, every dependency inlined, no React screens.
 // Used by the VS Code extension; see src/headless/index.ts.
@@ -35,7 +36,7 @@ const staticJsonRequires = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [dropViews(), staticJsonRequires(), editionPlugin(), process.env.HEADLESS_SIZES ? {
+  plugins: [linePlugin(), dropViews(), staticJsonRequires(), editionPlugin(), process.env.HEADLESS_SIZES ? {
     name: 'sizes', generateBundle(_o, b) {
       const pk: Record<string, number> = {};
       for (const c of Object.values(b)) if (c.type === 'chunk') for (const [id, m] of Object.entries(c.modules)) {
@@ -49,6 +50,7 @@ export default defineConfig({
   resolve: { alias: { '~': path.resolve(__dirname, 'src'), '@': path.resolve(__dirname, 'src/legacy') } },
   esbuild: { loader: 'tsx', include: /src\/.*\.[jt]sx?$/, exclude: [] },
   define: {
+    ...lineDefine(),
     'process.env.REACT_APP_BACKEND_URL': JSON.stringify(process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8001'),
     'import.meta.env.DEV': 'false',
   },

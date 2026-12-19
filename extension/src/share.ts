@@ -13,6 +13,7 @@
  */
 import * as vscode from 'vscode';
 import { openExternalUrl } from './report';
+import { SERVERS } from './publicServers';
 import {
   devvyLink, devvyMessage, isAllowedShareUrl, shareAction, TARGETS, toolLink, toolMessage, type ShareTarget,
 } from '../../studio/src/platform/share';
@@ -75,7 +76,7 @@ export async function runShare(deps: ShareDeps, arg?: unknown): Promise<void> {
     const team0 = deps.team();
     const what = await vscode.window.showQuickPick([
       { id: 'devvy', label: '$(heart) Share Devvy', description: team0 ? `your team's page: ${devvyLink(team0.id)}` : devvyLink() },
-      { id: 'tool', label: '$(tools) Share a tool…', description: 'its page on thedevvy.com' },
+      { id: 'tool', label: '$(tools) Share a tool…', description: SERVERS.toolPages ? `its page on ${SERVERS.homeName}` : 'with a link to Devvy' },
     ], { title: 'Share', placeHolder: 'What to share (open a tool tab to share a result)' });
     if (!what) return;
     if (what.id === 'tool') { tool = await deps.pickTool(); if (!tool) return; }

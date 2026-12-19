@@ -5,15 +5,20 @@
  *
  * The server answers CORS for any origin on these paths only (licensing/app.py OPEN_FORM_PATHS), so
  * the VS Code webview, the desktop app and the web app can all post to it. The webview's CSP already
- * allows api.thedevvy.com (extension/src/html.ts DIRECT_HOSTS).
+ * allows the licence server (extension/src/html.ts DIRECT_HOSTS).
+ *
+ * The open-source line has no such server (platform/publicServers.ts): FORMS_HERE is false, the
+ * forms are not shown, and "Request a tool" opens a prefilled GitHub issue instead.
  */
 import { HOSTED } from './hosted';
 import { inHost } from './host';
 import { isDesktop } from './files';
+import { SERVERS } from './servers';
 
-const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
-export const LICENSING_API = `${(env.VITE_LICENSE_API_URL ?? 'https://api.thedevvy.com').replace(/\/+$/, '')}/api/licensing`;
-export const SUPPORT_EMAIL = 'admin@thedevvy.com';
+export const LICENSING_API = SERVERS.licenceApi;
+/** False in the open-source line: there is no server to send a form to. */
+export const FORMS_HERE = !!LICENSING_API;
+export const SUPPORT_EMAIL = SERVERS.supportEmail;
 export const DISCORD_URL = 'https://discord.gg/N4AWwxfkE';
 
 export type AppSource = 'vscode' | 'desktop' | 'web';
@@ -26,11 +31,12 @@ export function appSource(): AppSource {
 
 /** POST a form. Throws an Error with the server's message (or a plain one) when it is not accepted. */
 export async function postForm(path: 'requests' | 'updates/subscribe' | 'contact', body: Record<string, unknown>): Promise<void> {
+  if (!FORMS_HERE) throw new Error('This build of Devvy sends no forms.');
   let r: Response;
   try {
     r = await fetch(`${LICENSING_API}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch {
-    throw new Error('Could not reach thedevvy.com. Check the connection and try again.');
+    throw new Error(`Could not reach ${SERVERS.formsName}. Check the connection and try again.`);
   }
   if (!r.ok) {
     const d = await r.json().catch(() => ({})) as { detail?: unknown };

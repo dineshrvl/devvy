@@ -4,9 +4,11 @@
 
 The newest changes are at the top. Updates install automatically; run **Devvy: What's New** for a short summary of each update.
 
-- **Devvy is now completely free, for everyone.** Every tool, automation and schedules, the tool builder, split view, sync, tool access and the MCP server, with no plans, locks or sign-up. AI features and company features come as Enterprise (**Devvy: Enterprise: Talk to Us**). New **Request a Tool… (we build it free)** command, on the Tools view title bar and its welcome page.
+- **Free and open source, with its home on GitHub.** The extension's home page, guides and release notes are at https://dineshrvl.github.io/devvy/. **Request a Tool…** opens a GitHub issue; the engine is listed in this repository's GitHub Releases and checked against its SHA-256; there are no usage counts and no mailing list.
 
-- **UI Recorder**: a recorder window in the desktop app, Playwright codegen from the app, working Open window buttons; desktop links open in the default browser.
+- **Completely free, for everyone.** Every tool, automation and schedules, the tool builder, split view, sync, tool access and the MCP server, with no plans, locks or sign-up. New **Request a Tool…** command, on the Tools view title bar and its welcome page.
+
+- **UI Recorder**: Playwright codegen from the app, with the steps brought back into Devvy.
 
 - **Collections**: Save to collection… from the tab menu, tool header, palette and Alt+S; screen tools save their state or a shortcut.
 
@@ -37,7 +39,7 @@ The newest changes are at the top. Updates install automatically; run **Devvy: W
 - **Open Devvy Studio** still opens the whole app in one tab.
 - Favourites stay in step: starring a tool in its header or in the Devvy view shows in both, and in every open Devvy tab.
 - An **API Collections** view lists the API Client's saved requests and gRPC steps by folder. Click one to open it, or use **Devvy: Open Collection…**. Requests you save in a tab appear at once.
-- A **Collections** view lists your collections of saved tool tabs, with their folders. Create, rename and delete them there, and save the tab in front with **Devvy: Save Tab to Collection…**. Collections and API Collections are separate views, as in the desktop app.
+- A **Collections** view lists your collections of saved tool tabs, with their folders. Create, rename and delete them there, and save the tab in front with **Devvy: Save Tab to Collection…**. Collections and API Collections are separate views.
 - Tool tabs can be renamed, duplicated and closed together (**Rename Tab…**, **Duplicate Tab**, **Close Other Devvy Tabs**), from the tab's menu or the command palette. Names are kept when the window reloads.
 - Full screen: a button in each tool's header and in the tab's title bar maximises the editor group (again to restore); **Zen Mode for the Devvy Tab** hides the rest of VS Code.
 

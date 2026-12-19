@@ -4,14 +4,20 @@
 // - Never asked and never sent while VS Code's telemetry is off (vscode.env.isTelemetryEnabled false,
 //   or telemetry.telemetryLevel "off"), whatever the setting says.
 // - Asked once, in one dialog, after tools were used on 3 different days; never on the first run.
-// - At most one POST a day to app.thedevvy.com/api/usage with the days that ended. If it fails (offline),
+// - At most one POST a day to the usage counter (publicServers.ts) with the days that ended.
+//   The open-source line has no counter: nothing is counted, asked or sent there (USAGE_HERE). If it fails (offline),
 //   those counts are dropped. "Devvy: Show What Usage Counts Send" shows the exact pending body.
 import * as vscode from 'vscode';
 import { readSetting, writeSetting } from './safeSettings';
 import {
   afterAsk, afterSend, clearCounts, noteUse, osFamily, pendingBatch, shouldAsk, shouldSend, todaysCounts,
-  USAGE_EXPLANATION, USAGE_URL, type UsageBatch, type UsageState,
+  USAGE_EXPLANATION, type UsageBatch, type UsageState,
 } from './usageCounts';
+import { SERVERS } from './publicServers';
+
+const USAGE_URL = SERVERS.usage;
+/** False in the open-source line: there is no usage counter, so nothing is counted, asked or sent. */
+export const USAGE_HERE = !!USAGE_URL;
 
 const KEY = 'devvy.usageCounts.state';
 const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -41,7 +47,7 @@ export class UsageCounts implements vscode.Disposable {
   /** The user's choice (the setting). */
   setting(): boolean { return readSetting<boolean>('devvy', 'usageCounts') === true; }
   /** Whether counts are kept and sent: the setting on, and VS Code's telemetry not off. */
-  enabled(): boolean { return this.setting() && telemetryAllowed(); }
+  enabled(): boolean { return USAGE_HERE && this.setting() && telemetryAllowed(); }
 
   start() {
     this.subs.push(
@@ -71,7 +77,7 @@ export class UsageCounts implements vscode.Disposable {
     const s = this.state;
     const next = noteUse(s, tool, { enabled: this.enabled() });
     if (next !== s) void this.save(next);
-    if (this.askEnabled && !this.asking && shouldAsk(next, { enabled: this.setting(), allowed: telemetryAllowed() })) {
+    if (USAGE_HERE && this.askEnabled && !this.asking && shouldAsk(next, { enabled: this.setting(), allowed: telemetryAllowed() })) {
       this.asking = true;
       void this.ask().finally(() => { this.asking = false; });
     }
@@ -103,7 +109,7 @@ export class UsageCounts implements vscode.Disposable {
   /** Send the days that ended, at most once a day. Dropped if it fails: nothing is kept to retry. */
   async maybeSend(now = new Date()): Promise<'sent' | 'failed' | 'skipped'> {
     const s = this.state;
-    if (!shouldSend(s, { enabled: this.enabled(), allowed: telemetryAllowed() }, now)) return 'skipped';
+    if (!USAGE_HERE || !shouldSend(s, { enabled: this.enabled(), allowed: telemetryAllowed() }, now)) return 'skipped';
     const batch = pendingBatch(s, this.meta(), now);
     await this.save(afterSend(s, now));
     if (!batch) return 'skipped';
@@ -118,6 +124,7 @@ export class UsageCounts implements vscode.Disposable {
 
   /** Devvy: Show What Usage Counts Send: the exact pending body, in a read-only document. */
   async show() {
+    if (!USAGE_HERE) { void vscode.window.showInformationMessage('This build of Devvy has no usage counter: nothing is counted and nothing is sent.'); return; }
     const p = this.preview();
     const status = p.telemetryOff
       ? 'Off: VS Code telemetry is off, so Devvy sends nothing, whatever devvy.usageCounts says.'

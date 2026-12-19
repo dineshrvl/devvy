@@ -8,6 +8,7 @@ import type { EngineConn, EngineManager } from './engine';
 import { engineFetch } from './engineUtil';
 import { settings } from './settings';
 import { fetchEngineStats, memoryLine } from './runtimeStats';
+import { SERVERS } from './publicServers';
 
 export async function backendUp(url: string, timeoutMs = 2500): Promise<boolean> {
   try {
@@ -16,9 +17,9 @@ export async function backendUp(url: string, timeoutMs = 2500): Promise<boolean>
   } catch { return false; }
 }
 
-/** The website: the Enterprise contact page, tool requests and the engine's release list (releases/engine.json). */
-export const SITE_URL = 'https://thedevvy.com';
-export const ENTERPRISE_URL = `${SITE_URL}/enterprise/`;
+/** The website and its Enterprise contact page; both '' in the open-source line (publicServers.ts), which links to neither. */
+export const SITE_URL = SERVERS.site;
+export const ENTERPRISE_URL = SERVERS.enterprise;
 export type Plan = 'community' | 'pro' | 'enterprise';
 const PLAN_NAME: Record<Plan, string> = { community: 'Free', pro: 'Legacy licence', enterprise: 'Enterprise' };
 
@@ -37,6 +38,11 @@ export async function backendPlan(url: string, key?: string, timeoutMs = 2500): 
  * company features), say so calmly and offer to talk to us; there is nothing to buy here.
  */
 export async function offerEnterprise(what: string) {
+  // The open-source line: say where the feature is, with no link and nothing to enter.
+  if (!ENTERPRISE_URL) {
+    void vscode.window.showInformationMessage(`${what} is part of the commercial desktop edition. Everything else in this extension is free and open source.`);
+    return;
+  }
   const pick = await vscode.window.showInformationMessage(
     `${what} is an Enterprise feature. Everything else in Devvy is free.`,
     'Talk to us', 'I have a licence');

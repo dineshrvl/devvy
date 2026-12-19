@@ -19,13 +19,14 @@
 import { create } from 'zustand';
 import { installPairToken, PAIR_HEADER } from './engine';
 import { HOSTED, hostedBackendUrl } from './hosted';
+import { SERVERS } from './servers';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
 /** The discovery ports the engine listens on (backend/engine.py PAIR_PORTS). */
 export const LOCAL_PORTS: number[] = (env.VITE_LOCAL_ENGINE_PORTS ?? '47700,47701,47702')
   .split(',').map((p) => Number(p.trim())).filter((p) => Number.isInteger(p) && p > 0 && p < 65536);
-export const DOWNLOAD_PAGE = 'https://thedevvy.com/download/';
+export const DOWNLOAD_PAGE = SERVERS.downloadPage;
 /** "Trouble connecting?": the guide, with the steps for each browser. */
 export const LOCAL_HELP_URL = 'https://github.com/dineshrvl/devvy/blob/main/docs/guide/web-app-local.md#if-it-says-devvy-is-not-running';
 const STORE_KEY = 'devvy-local-engine';

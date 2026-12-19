@@ -4,6 +4,11 @@
 //   media/icons/          each tool's icon as SVG, for its editor tab and tree row (scripts/icons.mjs)
 //   dist/extension.js     the extension itself
 // `--ext-only` rebuilds only dist/extension.js, for quick iteration.
+//
+// The line (studio/src/platform/publicServers.ts): the published extension is the open-source line
+// (`oss`: GitHub addresses only), and that is the default here. A company edition (VITE_EDITION) is the
+// commercial line. VITE_LINE=commercial|oss overrides. An oss build ends with scripts/oss-check.mjs,
+// which fails the build if a commercial address is left anywhere in what the extension ships.
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +21,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ext = path.resolve(here, '..');
 const studio = path.resolve(ext, '..', 'studio');
 const extOnly = process.argv.includes('--ext-only');
+const line = process.env.VITE_LINE || (process.env.VITE_EDITION ? 'commercial' : 'oss');
+if (line !== 'oss' && line !== 'commercial') { console.error(`VITE_LINE must be "commercial" or "oss", not "${line}"`); process.exit(2); }
+console.log(`line: ${line}`);
 
 const run = (cmd, cwd, env = {}) => { console.log(`> ${cmd}`); execSync(cmd, { cwd, stdio: 'inherit', env: { ...process.env, ...env } }); };
 const size = (p) => { let n = 0; for (const f of fs.readdirSync(p, { withFileTypes: true, recursive: true })) if (f.isFile()) n += fs.statSync(path.join(f.parentPath ?? f.path, f.name)).size; return n; };
@@ -46,7 +54,7 @@ if (!extOnly) {
   if (!fs.existsSync(path.join(studio, 'node_modules'))) run('npm install --legacy-peer-deps --no-audit --no-fund', studio);
 
   const app = path.join(ext, 'media', 'app');
-  run(`npx vite build --base ./ --outDir "${app}" --emptyOutDir`, studio, { NODE_ENV: 'production' });
+  run(`npx vite build --base ./ --outDir "${app}" --emptyOutDir`, studio, { NODE_ENV: 'production', VITE_LINE: line });
   // The desktop app's Google sign-in page is not used inside the editor.
   fs.rmSync(path.join(app, 'oauth-callback.html'), { force: true });
   renameModuleScripts(path.join(app, 'assets'));
@@ -55,7 +63,7 @@ if (!extOnly) {
   console.log(`app: ${mb(size(app))}`);
 
   const core = path.join(ext, 'dist', 'core');
-  run('npx vite build -c vite.headless.config.ts', studio, { HEADLESS_OUT: core, NODE_ENV: 'production' });
+  run('npx vite build -c vite.headless.config.ts', studio, { HEADLESS_OUT: core, NODE_ENV: 'production', VITE_LINE: line });
   console.log(`core: ${mb(size(core))}`);
 
   // Each tool's icon, for its editor tab and its row in the Devvy view.
@@ -77,9 +85,10 @@ await esbuild.build({
     const ed = process.env.VITE_EDITION ? (await import('../../studio/scripts/edition.mjs')).selectedEdition().config : null;
     // An edition with its own update server (updateUrl) takes the engine and its own updates from there (src/editionUpdate.ts).
     const releases = ed?.updateUrl ? `${new URL(ed.updateUrl).origin}/releases` : '';
-    return { __PRODUCT_NAME__: JSON.stringify(ed?.name ?? 'Devvy Studio'), __EDITION_UNLOCKED__: JSON.stringify(ed?.licensing === false), __EDITION_RELEASES__: JSON.stringify(releases) };
+    return { __DEVVY_LINE__: JSON.stringify(line), __PRODUCT_NAME__: JSON.stringify(ed?.name ?? 'Devvy Studio'), __EDITION_UNLOCKED__: JSON.stringify(ed?.licensing === false), __EDITION_RELEASES__: JSON.stringify(releases) };
   })(),
 });
 
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(ext, '..', f), path.join(ext, f));
+if (line === 'oss') run('node scripts/oss-check.mjs', ext);
 console.log('done');

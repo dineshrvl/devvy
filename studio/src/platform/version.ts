@@ -15,7 +15,7 @@
  * - Anything else: the website's /releases/latest.json, and a link to the release.
  */
 import { create } from 'zustand';
-import { SITE_URL } from './hosted';
+import { SERVERS } from './servers';
 import { editionUpdateUrl, hidesDevvy } from './edition';
 import { isDesktop } from './files';
 
@@ -143,8 +143,10 @@ async function readLatest(): Promise<Release | null | undefined> {
       if (!/not found|unknown command/i.test(message(e))) return undefined;
     }
   }
+  // The open-source line has no release feed: the extensions update through their marketplaces.
+  if (!SERVERS.releasesFeed) return undefined;
   try {
-    const r = await fetch(`${SITE_URL}/releases/latest.json`, { cache: 'no-store' });
+    const r = await fetch(SERVERS.releasesFeed, { cache: 'no-store' });
     return r.ok ? parseRelease(await r.json()) : undefined;
   } catch { return undefined; }
 }

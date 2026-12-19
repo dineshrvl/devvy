@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, Switch, TextInput } from '~/components/ui';
 import { USAGE_EXPLANATION } from '~/core/usageCounts';
 import { inHost, openExternal, request } from '~/platform/host';
-import { appSource, DISCORD_URL, postForm } from '~/platform/forms';
-import { setUsageCounts, usageStatus, type UsageStatus } from '~/platform/usage';
+import { appSource, DISCORD_URL, FORMS_HERE, postForm } from '~/platform/forms';
+import { setUsageCounts, USAGE_HERE, usageStatus, type UsageStatus } from '~/platform/usage';
 
 export const UPDATES_CONSENT = 'We email you when new tools arrive, about once a month. Your address is used for nothing else, and every email has a one-click unsubscribe link.';
 
@@ -84,9 +84,10 @@ export function DiscordLink() {
 export default function StayInTouch() {
   return (
     <div className="space-y-4 border-t border-line pt-4">
-      <div className="eyebrow">Privacy and updates</div>
-      <UsageCountsSection />
-      <UpdatesBox />
+      <div className="eyebrow">{USAGE_HERE || FORMS_HERE ? 'Privacy and updates' : 'Community'}</div>
+      {/* The open-source line has no usage counter and no mailing list (platform/publicServers.ts). */}
+      {USAGE_HERE && <UsageCountsSection />}
+      {FORMS_HERE && <UpdatesBox />}
       <DiscordLink />
     </div>
   );

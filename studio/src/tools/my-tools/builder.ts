@@ -1,4 +1,5 @@
 import { defineTool } from '~/core/types';
+import { SCHEMA_URL } from '~/usertools/format';
 
 export default defineTool({
   id: 'tool-builder', name: 'Tool Builder', category: 'my-tools', icon: 'Hammer',
@@ -32,7 +33,7 @@ export default defineTool({
       'A web app tool\'s page runs in a sandboxed frame with its own origin: it cannot reach the app, its storage or your files. It is a third-party page, and the tab says so. With Bridge on, Devvy sends it { type: "devvy:init", input, options, vars, theme } when it loads, when it sends { type: "devvy:ready" } and when you press Send to page; it may answer { type: "devvy:output", text }. Some sites refuse to be shown inside another app.',
       'A script run is stopped after 5 seconds with the message "Stopped: the tool ran longer than 5 seconds". This includes time spent waiting for a network reply. An HTTP tool waits for its own timeout, 30 seconds unless you set another (up to 300).',
       'A tool with no options shows nothing until its input has text. A tool with options runs even on empty input.',
-      'Export writes a devvy-tool file (format version 1, JSON, with a "$schema" line pointing at https://thedevvy.com/schemas/devvy-tool-v1.json): the kind, name, description, languages, options, and the code, request or address. The two permissions are never exported. Import gives every tool a new id and no permissions, even if a file claims them, so an imported tool is added beside your existing ones and never replaces one. After an import the builder opens the first imported tool with a "review before use" notice; when a file held several, pick the others in the list at the top of Details. Read the code, the request or the address of a tool from someone else before running it or turning a permission on.',
+      `Export writes a devvy-tool file (format version 1, JSON, with a "$schema" line pointing at ${SCHEMA_URL}): the kind, name, description, languages, options, and the code, request or address. The two permissions are never exported. Import gives every tool a new id and no permissions, even if a file claims them, so an imported tool is added beside your existing ones and never replaces one. After an import the builder opens the first imported tool with a "review before use" notice; when a file held several, pick the others in the list at the top of Details. Read the code, the request or the address of a tool from someone else before running it or turning a permission on.`,
       'Import checks the file and lists every problem with where it is, for example tools[1].http.url. Files exported before the format had a version are still read; their tools become scripts. A file\'s code may be up to 200,000 characters.',
       'On Free, the builder shows your tools but does not change them; Export and Delete still work, and the tools keep running. Tools from an active company tool pack run on every plan.',
       'Delete cannot be undone, so export a tool you may want back.',

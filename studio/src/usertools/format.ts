@@ -14,8 +14,10 @@
  * Ids are not part of the format: an imported tool always gets a new one.
  */
 import type { HttpToolSpec, UserToolDef, UserToolKind, WebAppToolSpec } from '~/state/store';
+import { SERVERS } from '~/platform/servers';
 
-export const SCHEMA_URL = 'https://thedevvy.com/schemas/devvy-tool-v1.json';
+/** Where the format's JSON Schema is published: the website, or this repository's GitHub Pages in the open-source line. An editor hint; a file is read whatever it says. */
+export const SCHEMA_URL = `${SERVERS.schemas}/devvy-tool-v1.json`;
 export const FORMAT_DOCS_URL = 'https://github.com/dineshrvl/devvy/blob/main/docs/guide/custom-tools.md';
 export const FORMAT_ONE = 'devvy-tool';
 export const FORMAT_BUNDLE = 'devvy-tools';

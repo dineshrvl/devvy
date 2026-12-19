@@ -2,38 +2,43 @@
 
 Newest first. Each section is one update of the extension.
 
-<!-- One "## YYYY-MM-DD — Title" section per user-visible release, newest at the top: 2 to 6 short
+<!-- The release notes of the open-source VS Code extension only (also shown on its GitHub Pages
+     site, pages/). The desktop app and the website have their own: desktop/WHATSNEW.md. Name no
+     commercial server here: scripts/oss-check.mjs fails the build if this file does.
+
+     One "## YYYY-MM-DD — Title" section per user-visible release, newest at the top: 2 to 6 short
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
-## 2026-12-17.2 — Find and import variables, and optional background updates
+## 2026-12-19.1 — Free and open source, with its home on GitHub
 
-- **Variables: find and import.** From six variables on, a **Find** box filters the list by name. **Import…** reads a `.env`, YAML or JSON file, joins nested names with `_`, marks passwords, tokens and keys as secret, leaves out empty and `CHANGE_ME` values, and shows what is added or replaced before anything changes.
-- **The desktop app can update in the background.** In Settings, About, set **New versions** to **Automatic**: a new version is then downloaded and checked while you work, and **Restart to update** installs it (on macOS it is also installed when you quit). **Ask first** stays the default. An install that fails keeps the download.
-- **Desktop app: downloads work.** A tool's **Download** button saves into your Downloads folder and says where; on macOS nothing used to happen.
-- **Desktop app started from the Dock or Finder** finds your own Python and other programs, as a terminal does.
-- **Two browser tabs of Devvy** no longer undo each other's changes to tools, variables, favourites and settings.
+- **The extension stands on its own.** Devvy Studio for VS Code and Dmeter are free and open source (AGPL-3.0). Their home page, guides and release notes are now on GitHub: https://dineshrvl.github.io/devvy/
+- **Request a tool opens a GitHub issue.** **Devvy: Request a Tool…** fills in a new issue with what you typed. Nothing is sent until you submit it on GitHub.
+- **Nothing is counted or collected.** The extension has no usage counts and no mailing list, and their settings and commands are gone.
+- **The engine comes from GitHub Releases.** The download for the heavy tools is listed in this repository's latest release and checked against its SHA-256 before it is used, as before.
 
-## 2026-12-17.1 — Devvy: not just an API client
+## 2026-12-17.2 — Find and import variables
+
+- **Find a variable.** From six variables on, a **Find** box filters the list by name.
+- **Import variables.** **Import…** reads a `.env`, YAML or JSON file, joins nested names with `_`, marks passwords, tokens and keys as secret, leaves out empty and `CHANGE_ME` values, and shows what is added or replaced before anything changes.
+
+## 2026-12-17.1 — The API client comes first, and the extension is open source
 
 - **The API client comes first.** REST, GraphQL, gRPC, WebSocket and SSE in one collection, with environments, OAuth 2.0, pre-request and test scripts using Postman's `pm` API, and a collection runner with JUnit and HTML reports.
 - **Switching from Postman or Insomnia?** Import your collections and environments, or an OpenAPI, HAR or curl file, from the upload icon above the collection.
 - **Every tool around it.** The built-in tools, your own tools (any script, HTTP service or app) and workflows with schedules sit next to your requests, and AI agents in your editor can use them over MCP.
-- **This extension is open source** (AGPL-3.0), and so is Dmeter. The website now leads with the desktop app and links each extension to its own Marketplace and Open VSX page and its source.
+- **This extension is open source** (AGPL-3.0), and so is Dmeter.
 
 ## 2026-12-15.2 — No more keychain password prompts on Mac
 
 - **Devvy no longer asks for your Mac password.** Secret variables, database passwords and cloud sign-ins stay encrypted on your computer, with the key in your user folder instead of the keychain, so updates never ask again.
 - **Saved secrets in an older version?** Variables, Connections and Database Studio show an **Unlock** button once. Press it to bring them over (macOS asks for your password one last time), or choose **Start fresh**.
-- **Contribute instead of Pricing:** the website's Pricing page is now a Contribute page, with ways to help, sponsoring, and Enterprise for companies.
 
-## 2026-12-15.1 — Devvy is now completely free. For everyone, forever.
+## 2026-12-15.1 — Completely free. For everyone, forever.
 
 - **Every tool, every feature, free.** PDF and Office tools, converters, API and data tools, workflows with schedules, the tool builder, device sync, split view and the MCP server for AI assistants. No plans, no locks, no upgrade prompts, no sign-up.
 - **Still private.** Your files stay on your own computer, as always.
-- **Need a tool we don't have? Ask, and we build it free.** Use **Request a tool** (the lightbulb in the sidebar, or the Help menu).
-- **For companies:** AI tool authoring, AI workflow steps, team workspaces, private tool libraries, SSO and custom tools come as Enterprise. Talk to us at thedevvy.com/enterprise.
-- **Like Devvy?** Sponsoring keeps it free: thedevvy.com/contribute.
+- **Need a tool we don't have? Ask.** Use **Request a tool** (the lightbulb in the sidebar, or the Help menu).
 
 ## 2026-12-14.2 — Dmeter: JMeter-style load testing on k6
 
@@ -57,24 +62,18 @@ Newest first. Each section is one update of the extension.
 - **Perf Hub.** Collections with scenarios and environments, a run queue with rerun and stop, a dashboard with trends, baselines and regression flags, and HTML, Markdown, JUnit and CSV reports.
 - **Every speed check in one place.** Internet speed, HTTP timing, DNS, TCP connect, TLS handshake, WebSocket round trip and throughput.
 
-## 2026-12-11.2 — UI Recorder records any website
-
-- **Record in a window (desktop app).** API Studio's UI Recorder opens the site in a recorder window and keeps recording through page loads and logins: clicks, typing, choices and form submits, with Pause, Stop and click-to-assert. Passwords are never recorded.
-- **Record with Playwright.** With the engine running, one button starts Playwright's own recorder and brings the steps back into Devvy when you close it.
-- **Links open again in the desktop app.** "Open in browser" buttons now open your default browser.
-
 ## 2026-12-11.1 — Save any tab to a collection
 
 - **Save to collection… is easy to find.** Right-click a tab, use the bookmark button next to the favourite star, the command palette, or Alt+S (Option+S on Mac). Pick a collection and folder, or update the item you saved before.
 - **Many more screens keep their work.** JSON Explorer, Regex Studio, Diff, Code Playground, CSV grid and charts, DataFrame Studio, SQL on Files, LaTeX, Mermaid, the SSH tools and more now save what you typed and chose. Files you picked are named so you can choose them again; passwords are never saved.
 - **Design and office screens too.** Design Studio, the résumé builder, PDF workspace and form filler, meme and collage makers, pixel art, teleprompter, viewers (where you were in the file) and more.
 - **No more "cannot be saved".** Any other screen saves as a shortcut that reopens it.
-- **Desktop app updates itself.** Each build now has its own version (2.0.24 onward). Settings → About → Check for updates; "Update now" downloads, checks and installs it. Installs on 2.0.0 need one last manual download.
+- **UI Recorder with Playwright.** In API Studio's UI Recorder, with the engine running, one button starts Playwright's own recorder and brings the steps back into Devvy when you close it.
 
 ## 2026-12-10.6 — Internet Speed Test and HTTP Timing (curl)
 
 - **Internet Speed Test.** Download, upload, latency and jitter, plus latency under load (bufferbloat grade). Uses Cloudflare's public speed servers or your own. Live gauge, a result you can copy or save as a picture, and history with CSV export. Works on phones.
-- **HTTP Timing (curl).** DNS, connect, TLS, time to first byte, transfer and total, over many runs and several URLs: min, median, p95, jitter and a waterfall. The desktop app runs curl for you; anywhere, it builds the curl command and reads what curl prints.
+- **HTTP Timing (curl).** DNS, connect, TLS, time to first byte, transfer and total, over many runs and several URLs: min, median, p95, jitter and a waterfall. It builds the curl command and reads what curl prints.
 - **New VS Code extension: Devvy Net Perf.** The speed test and HTTP timing inside VS Code, "time the URL under the cursor", and the last result in the status bar. Small, no telemetry.
 
 ## 2026-12-10.5 — SSH toolkit: build, explain and check SSH commands, configs and keys
@@ -95,7 +94,7 @@ Newest first. Each section is one update of the extension.
 
 ## 2026-12-10.3 — More office formats, email, contacts and calendars
 
-- **More document formats.** Convert OpenDocument (ODT, ODS, ODP), RTF, older Word, Excel and PowerPoint files, Apple Pages, Numbers and Keynote, XPS, Visio and Publisher files to Word, Excel, PowerPoint, PDF or pictures. Some older formats need the desktop app.
+- **More document formats.** Convert OpenDocument (ODT, ODS, ODP), RTF, older Word, Excel and PowerPoint files, Apple Pages, Numbers and Keynote, XPS, Visio and Publisher files to Word, Excel, PowerPoint, PDF or pictures.
 - **Email.** Turn EML and Outlook MSG emails into PDF or HTML with their attachments, and open MBOX archives to search, read and export messages.
 - **Contacts and calendars.** Make vCards from a spreadsheet (Google and Outlook columns understood) and back, build a calendar (.ics) from a sheet with repeats and reminders, and turn any .ics into a sheet or a PDF agenda.
 - **Slides to video.** Turn a PowerPoint into an MP4 or GIF with each slide's timing.
@@ -127,22 +126,14 @@ Newest first. Each section is one update of the extension.
 
 ## 2026-12-09.8 — Share tools and results to WhatsApp, Slack, Teams, email and more
 
-- **Share a tool or Devvy.** Click **Share** in any tool's header, run **Devvy: Share…**, or right-click a tool in the Tools view. Send its page to WhatsApp, email, Slack, Teams, Discord, Telegram, LinkedIn, X or Reddit, copy the link, or show a QR code. With My team set, Share Devvy links to your team's page.
-- **Share a result.** You see exactly what goes out and can edit it. A small result goes in the message. A larger one can go as a link that opens the tool with the same input on the other person's device. The data travels in the link itself, never on our server.
+- **Share a tool or Devvy.** Click **Share** in any tool's header, run **Devvy: Share…**, or right-click a tool in the Tools view. Send a message with a link to Devvy to WhatsApp, email, Slack, Teams, Discord, Telegram, LinkedIn, X or Reddit, copy the link, or show a QR code.
+- **Share a result.** You see exactly what goes out and can edit it. A small result goes in the message; a larger one is saved as a file for you to send.
 - **A warning before you share secrets.** If a result looks like it holds keys, tokens, emails or card numbers, Devvy says so and can redact them first.
-- **Plain links, no tracking.** Nothing is sent until you choose where to share. A shared link fills in the tool but never runs it by itself.
+- **Plain links, no tracking.** Nothing is sent until you choose where to share.
 
-## 2026-12-09.7 — New-tool updates by email, and optional anonymous usage counts
+## 2026-12-09.6 — Request a tool in one step, and smoother updates
 
-- **Get new-tool updates by email.** Run **Devvy: Get New-Tool Updates by Email…** (also in Get Help and in the app's Settings). Nothing is sent until you enter your address, and every email has a one-click unsubscribe link. Questions? Join the Devvy Discord.
-- **Optional anonymous usage counts, off by default.** After you have used tools on 3 different days, Devvy asks once whether to share them. If you say yes, it sends one message a day: which built-in tools you used and how many times, with the date, the app, its version and your OS family.
-- **Never your files.** The counts never include file names, contents, paths, what you typed, results, or any user or machine ID. Offline, the day's counts are dropped, not queued.
-- **Never while VS Code telemetry is off,** whatever the setting says. Turn it on or off with **devvy.usageCounts** or in Settings, and see the exact message with **Devvy: Show What Usage Counts Send**.
-- **Get Devvy for your team.** Join the teams waitlist from Home, next to Browse by team.
-
-## 2026-12-09.6 — Request a tool in one click, and smoother updates
-
-- **Request a tool without leaving Devvy.** Your request goes straight to us and you see "Thanks, we got it". Add your email if you want to hear when it is ready.
+- **Request a tool without leaving your editor.** Run **Devvy: Request a Tool…** and say what you need.
 - **Fixed:** after Devvy updated in the background, changing Group by or My team could fail with "not a registered configuration". Your choice is now kept, and Devvy offers to reload the window to finish the update.
 
 ## 2026-12-09.5 — Browse by team and industry, and about 100 new tools for work
@@ -180,7 +171,7 @@ Newest first. Each section is one update of the extension.
 
 ## 2026-12-09 — Collections in the sidebar, and previews that run inside VS Code
 
-- **Collections in the sidebar.** Save any Devvy tool tab into a collection with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu), then reopen it later with everything you had filled in. Create collections and folders, rename and delete them from the **Collections** view. Collections and API Collections are now separate views, as in the desktop app: requests saved in the API Client are in **API Collections**.
+- **Collections in the sidebar.** Save any Devvy tool tab into a collection with **Devvy: Save Tab to Collection…** (also in the tab's right-click menu), then reopen it later with everything you had filled in. Create collections and folders, rename and delete them from the **Collections** view. Collections and API Collections are now separate views: requests saved in the API Client are in **API Collections**.
 - **Previews run inside VS Code.** The playgrounds, the LaTeX editor and PDF to HTML now show their live preview in the tool's tab.
 - **Tools fit narrow editor panes.** Buttons and panels wrap instead of making you scroll sideways when a tool is open beside your code.
 - **Mac engine.** The engine for the heavy tools (video, audio, OCR, Office to PDF) now runs on Macs with Apple silicon. Where there is no engine for your computer yet, Devvy says which computers are supported and which tools still work without it.

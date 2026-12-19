@@ -48,6 +48,14 @@ class UpdateJson(unittest.TestCase):
             self.assertEqual(publish.whats_new(p), "Speed test\n\n- **A.** One\n- B")
             self.assertEqual(publish.whats_new(Path(d) / "missing.md"), "")
 
+    def test_the_desktop_release_reads_the_desktop_notes_not_the_extensions(self):
+        """The two lines keep separate release notes: desktop/WHATSNEW.md feeds update.json."""
+        self.assertEqual(publish.WHATS_NEW, publish.ROOT / "desktop" / "WHATSNEW.md")
+        self.assertTrue(publish.WHATS_NEW.is_file())
+        self.assertTrue(publish.whats_new())
+        ext = (publish.ROOT / "extension" / "WHATSNEW.md").read_text(encoding="utf-8")
+        self.assertNotIn("thedevvy.com", ext)
+
 
 if __name__ == "__main__":
     unittest.main()

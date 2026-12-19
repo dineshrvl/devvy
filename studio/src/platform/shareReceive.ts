@@ -1,5 +1,5 @@
 /**
- * The receiving end of a result shared as a link: https://app.thedevvy.com/open#d=… (platform/shareLink.ts).
+ * The receiving end of a result shared as a link: <web app>/open#d=… (platform/shareLink.ts).
  *
  * Decodes the fragment, checks it (size, shape, a built-in tool that exists and has that input), opens
  * the tool with that input and options, and removes the fragment from the address. The tab never runs

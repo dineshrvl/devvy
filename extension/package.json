@@ -1,15 +1,15 @@
 {
   "name": "devvy",
   "displayName": "Devvy Studio",
-  "description": "Always free and open source: 900+ developer and document tools inside the editor, and counting: run them on your selection, open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers, and let the AI in your editor (Copilot, Cursor, Claude) use 300 of them over MCP.",
+  "description": "Free and open source (AGPL-3.0): 900+ developer and document tools inside the editor, and counting: run them on your selection, open spreadsheets, PDFs, Word and PowerPoint files in Devvy's viewers, and let the AI in your editor (Copilot, Cursor, Claude) use 300 of them over MCP.",
   "version": "0.1.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "icon": "media/icon.png",
-  "homepage": "https://thedevvy.com",
+  "homepage": "https://dineshrvl.github.io/devvy/",
   "qna": "https://discord.gg/N4AWwxfkE",
-  "bugs": { "url": "https://github.com/dineshrvl/devvy/issues", "email": "admin@thedevvy.com" },
+  "bugs": { "url": "https://github.com/dineshrvl/devvy/issues" },
   "repository": { "type": "git", "url": "https://github.com/dineshrvl/devvy" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["AI", "Formatters", "Data Science", "Visualization", "Testing", "Other"],
@@ -51,12 +51,8 @@
       { "command": "devvy.engine.restart", "title": "Restart the engine", "category": "Devvy" },
       { "command": "devvy.engine.status", "title": "Engine status", "category": "Devvy" },
       { "command": "devvy.engine.stop", "title": "Stop the engine", "category": "Devvy" },
-      { "command": "devvy.connectedWebsites", "title": "Connected Websites…", "category": "Devvy" },
-      { "command": "devvy.requestTool", "title": "Request a Tool… (we build it free)", "category": "Devvy", "icon": "$(lightbulb)" },
+      { "command": "devvy.requestTool", "title": "Request a Tool… (on GitHub)", "category": "Devvy", "icon": "$(lightbulb)" },
       { "command": "devvy.share", "title": "Share…", "category": "Devvy", "icon": "$(live-share)" },
-      { "command": "devvy.showUsageCounts", "title": "Show What Usage Counts Send", "category": "Devvy" },
-      { "command": "devvy.subscribeUpdates", "title": "Get New-Tool Updates by Email…", "category": "Devvy" },
-      { "command": "devvy.enterprise", "title": "Enterprise: Talk to Us", "category": "Devvy" },
       { "command": "devvy.diagnostics", "title": "Diagnostics", "category": "Devvy" },
       { "command": "devvy.renameTab", "title": "Rename Tab…", "category": "Devvy", "icon": "$(edit)" },
       { "command": "devvy.duplicateTab", "title": "Duplicate Tab", "category": "Devvy", "icon": "$(copy)" },
@@ -237,7 +233,7 @@
       ]
     },
     "viewsWelcome": [
-      { "view": "devvy.tools", "contents": "Loading tools…\n[Open Devvy Studio](command:devvy.openStudio)\nNeed a tool we don't have? Ask, and we build it free.\n[Request a Tool](command:devvy.requestTool)" },
+      { "view": "devvy.tools", "contents": "Loading tools…\n[Open Devvy Studio](command:devvy.openStudio)\nNeed a tool we don't have? Ask on GitHub.\n[Request a Tool](command:devvy.requestTool)" },
       { "view": "devvy.appCollections", "contents": "Nothing saved yet. Create a collection, then save any Devvy tool tab into it (Save Tab to Collection in the tab's menu).\n[New Collection](command:devvy.newAppCollection)" },
       { "view": "devvy.collections", "contents": "No saved requests. Requests you save in the API Client appear here.\n[Open API Client](command:devvy.openTool?%5B%22rest-api-tester%22%5D)" }
     ],
@@ -336,11 +332,6 @@
           "default": true,
           "description": "Once, after a few days of use, ask whether you would rate Devvy Studio. Nothing is sent anywhere."
         },
-        "devvy.usageCounts": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Share anonymous daily usage counts: once a day, which built-in tools you used and how many times, with the date, the app, its version and your OS family. Never file names, contents, paths, inputs, outputs or any ID. Off by default, and never sent while VS Code telemetry is off. Run **Devvy: Show What Usage Counts Send** to see the exact message."
-        },
         "devvy.theme": {
           "type": "string",
           "enum": ["auto", "light", "dark"],
@@ -386,7 +377,8 @@
     "build:ext": "tsc --noEmit -p . && node scripts/build.mjs --ext-only",
     "test": "vitest run",
     "test:vscode": "node scripts/test-vscode.mjs",
-    "package": "npm run build && vsce package --no-dependencies --out devvy.vsix",
+    "check:oss": "node scripts/oss-check.mjs",
+    "package": "npm run build && npm run check:oss && vsce package --no-dependencies --out devvy.vsix",
     "package:edition": "node scripts/edition-vsix.mjs",
     "publish:vscode": "vsce publish --no-dependencies --packagePath devvy.vsix",
     "publish:openvsx": "ovsx publish devvy.vsix"

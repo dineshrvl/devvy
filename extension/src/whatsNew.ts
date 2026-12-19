@@ -58,8 +58,12 @@ export function whatsNewAction(o: { sections: WhatsNewSection[]; seen: string | 
   return { kind: 'show', date: newest.date, title: newest.title, sections: sectionsNewerThan(o.sections, o.seen) };
 }
 
-/** The box under What's new: email updates (nothing is sent until the user subscribes) and the Discord. */
-export function stayInTouch(discord: string): string[] {
+/**
+ * The box under What's new: email updates (nothing is sent until the user subscribes) and the Discord.
+ * Without a mailing list (`email` false: the open-source line) only the Discord line is left.
+ */
+export function stayInTouch(discord: string, email = true): string[] {
+  if (!email) return discord ? [`Questions or ideas? [Join the Devvy Discord](${discord}).`, ''] : [];
   return [
     '## Get new-tool updates by email', '',
     'Run **Devvy: Get New-Tool Updates by Email…** from the Command Palette and enter your address. We email you when new tools arrive; nothing is sent until you press Enter, and every email has a one-click unsubscribe link.',
@@ -68,9 +72,9 @@ export function stayInTouch(discord: string): string[] {
 }
 
 /** The markdown shown after an update: the new sections, a link to the full list, and how to stay in touch. */
-export function renderWhatsNew(sections: WhatsNewSection[], fullListLink: string, discord = ''): string {
+export function renderWhatsNew(sections: WhatsNewSection[], fullListLink: string, discord = '', email = true): string {
   const parts = ['# What\'s new in Devvy Studio', ''];
   for (const s of sections) parts.push(`## ${s.title}`, '', `*${s.date.slice(0, 10)}*`, '', s.body, '');
-  parts.push('---', '', `[Everything that changed, from the start](${fullListLink})`, '', '---', '', ...stayInTouch(discord));
+  parts.push('---', '', `[Everything that changed, from the start](${fullListLink})`, '', '---', '', ...stayInTouch(discord, email));
   return parts.join('\n');
 }

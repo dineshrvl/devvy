@@ -23,6 +23,11 @@ import type { SyncHub } from './sync';
 import type { AppCollections } from './appCollections';
 import type { TabData } from './protocol';
 import type { FullScreenMode } from './fullScreen';
+import { SUPPORT_EMAIL } from './forms';
+
+/** A mailto: link to the support address of this line, and to nobody else. */
+export const isSupportMailto = (url: string): boolean =>
+  !!SUPPORT_EMAIL && url.toLowerCase().startsWith(`mailto:${SUPPORT_EMAIL.toLowerCase()}`) && /^(\?|$)/.test(url.slice(`mailto:${SUPPORT_EMAIL}`.length));
 
 export interface RunReply { output?: PlainOutput; ms?: number; idle?: string }
 
@@ -359,8 +364,8 @@ export class AppHost implements vscode.Disposable {
       }
       case 'openExternal': {
         const url = String(params.url || '');
-        // https pages, and an email to the Devvy team (the fallback when a form cannot reach the server).
-        if (!/^https:\/\//i.test(url) && !/^mailto:admin@thedevvy\.com(\?|$)/i.test(url)) throw new Error('Only https links can be opened.');
+        // https pages, and an email to the Devvy team (the fallback when a form cannot reach the server; no such address in the open-source line).
+        if (!/^https:\/\//i.test(url) && !isSupportMailto(url)) throw new Error('Only https links can be opened.');
         return openExternalUrl(url);
       }
       case 'openShare': {

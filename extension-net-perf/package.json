@@ -1,13 +1,13 @@
 {
   "name": "devvy-net-perf",
   "displayName": "Dmeter: distributed load testing for APIs",
-  "description": "Load test HTTP, gRPC, SOAP, WebSocket and Temporal: press Run above a k6 script or .jmx, start a quick test from a URL or a curl, or write a suite of timed steps. Live results, run comparison and insights, spread over your own machines over SSH. Powered by k6. Not affiliated with Apache JMeter. Open source, no telemetry.",
+  "description": "Load test HTTP, gRPC, SOAP, WebSocket and Temporal: press Run above a k6 script or .jmx, start a quick test from a URL or a curl, or write a suite of timed steps. Live results, run comparison and insights, spread over your own machines over SSH. Powered by k6. Not affiliated with Apache JMeter. Free and open source (AGPL-3.0), no telemetry.",
   "version": "0.5.0",
   "publisher": "Devvy",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "icon": "media/icon.png",
-  "homepage": "https://thedevvy.com",
+  "homepage": "https://dineshrvl.github.io/devvy/#dmeter",
   "bugs": {
     "url": "https://github.com/dineshrvl/devvy/issues"
   },
@@ -669,7 +669,8 @@
     "typecheck": "tsc --noEmit -p .",
     "build": "tsc --noEmit -p . && node scripts/build.mjs",
     "test": "vitest run",
-    "package": "npm run build && vsce package --no-dependencies --out devvy-net-perf.vsix",
+    "check:oss": "node ../extension/scripts/oss-check.mjs .",
+    "package": "npm run build && npm run check:oss && vsce package --no-dependencies --out devvy-net-perf.vsix",
     "publish:vscode": "vsce publish --no-dependencies --packagePath devvy-net-perf.vsix",
     "publish:openvsx": "ovsx publish devvy-net-perf.vsix",
     "test:k6": "DEVVY_PERF_REAL_K6=1 vitest run test/k6real.test.ts"

@@ -11,6 +11,8 @@ import { pwaPlugin } from './scripts/pwa.mjs';
 // hosted web build only and fetched by the page on first use; never in the JS bundle, the desktop app
 // or the VS Code extension (scripts/runtimes.mjs).
 import { runtimesPlugin } from './scripts/runtimes.mjs';
+// The line this build is: commercial (the default) or the open-source extensions (VITE_LINE=oss; src/platform/publicServers.ts).
+import { lineDefine, linePlugin } from './scripts/line.mjs';
 
 /**
  * main.tsx waits for saved data (and, in VS Code, secret values) before it imports the app itself
@@ -55,7 +57,7 @@ function preloadApp(): Plugin {
 // `~/` is the new studio code. `@/` is the carried-over devvy code in src/legacy,
 // which keeps the import paths it was written with.
 export default defineConfig({
-  plugins: [react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp(), editionPlugin(), pwaPlugin(), runtimesPlugin()],
+  plugins: [linePlugin(), react({ include: /\.(jsx|tsx|js|ts)$/ }), preloadApp(), editionPlugin(), pwaPlugin(), runtimesPlugin()],
   resolve: {
     alias: {
       '~': path.resolve(__dirname, 'src'),
@@ -65,6 +67,7 @@ export default defineConfig({
   esbuild: { loader: 'tsx', include: /src\/.*\.[jt]sx?$/, exclude: [] },
   optimizeDeps: { esbuildOptions: { loader: { '.js': 'jsx' } } },
   define: {
+    ...lineDefine(),
     __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version),
     'process.env.REACT_APP_BACKEND_URL': JSON.stringify(process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8001'),
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'development'),

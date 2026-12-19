@@ -24,6 +24,15 @@ from . import keys, policy, tokens
 from .device import data_dir, device_id, device_name
 
 SERVER_URL = os.environ.get("DEVVY_LICENSE_SERVER_URL", "https://api.thedevvy.com").rstrip("/")
+
+
+def oss_line() -> bool:
+    """The open-source line (DEVVY_LINE=oss, set by the open-source VS Code extension when it starts the
+    engine): the engine never contacts the licence server. A licence already on this device still counts
+    (it is verified offline); activating, releasing and refreshing one belong to the commercial edition."""
+    return os.environ.get("DEVVY_LINE", "").strip().lower() == "oss"
+
+
 _FILE = "license.token"
 _STATE = "license-state.json"
 _REFRESH_EVERY = 24 * 3600
@@ -144,6 +153,8 @@ def is_pro() -> bool:
 
 
 async def _post(path: str, body: dict, timeout: float = 20) -> dict:
+    if oss_line():
+        raise HTTPException(409, "Licences are part of the commercial desktop edition. This open-source build does not contact a licence server.")
     async with httpx.AsyncClient(timeout=timeout) as client:
         r = await client.post(f"{SERVER_URL}/api/licensing{path}", json=body)
     try:
@@ -259,9 +270,10 @@ async def enforce(request: Request, call_next):
         need = policy.route_plan(sub)
         if need != "community" and policy.rank(evaluate().get("plan")) < policy.rank(need):
             what = "AI features are" if need == "pro" else "This is"
+            how = ("It is in the commercial desktop edition." if oss_line()
+                   else "Talk to us at thedevvy.com/enterprise, or activate your licence in Settings.")
             return JSONResponse(status_code=402, content={
-                "detail": f"{what} part of Devvy Studio Enterprise. Everything else is free. "
-                          "Talk to us at thedevvy.com/enterprise, or activate your licence in Settings.",
+                "detail": f"{what} part of Devvy Studio Enterprise. Everything else is free. {how}",
                 "code": "enterprise_required", "plan": "enterprise",
             })
     return await call_next(request)

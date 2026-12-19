@@ -226,6 +226,9 @@ jobs:
             studio/package-lock.json
             extension/package-lock.json
       - name: Build the VS Code extension
+        # The open-source line: GitHub addresses only, checked by extension/scripts/oss-check.mjs (part of `npm run package`).
+        env:
+          VITE_LINE: oss
         run: |
           (cd studio && npm ci --no-audit --no-fund --loglevel=error)
           cd extension && npm ci --no-audit --no-fund --loglevel=error && npm run package

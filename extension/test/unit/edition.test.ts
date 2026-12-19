@@ -19,7 +19,14 @@ describe('company edition package.json (scripts/edition-vsix.mjs)', () => {
     const text = JSON.stringify(m.contributes);
     expect(text.replace(/devvy\.[\w.]+/g, '')).not.toMatch(/Devvy/);
     expect(m.contributes.commands.find((c: any) => c.command === 'devvy.openStudio')).toMatchObject({ title: 'Open Toolbox', category: 'Toolbox' });
-    expect(Object.keys(m.contributes.configuration.properties)).toEqual(Object.keys(pkg.contributes.configuration.properties));
+    // Every public setting, then the commercial line's own (the usage counter), which the open-source manifest does not carry.
+    expect(Object.keys(m.contributes.configuration.properties)).toEqual([...Object.keys(pkg.contributes.configuration.properties), 'devvy.usageCounts']);
+    for (const c of ['devvy.connectedWebsites', 'devvy.showUsageCounts', 'devvy.subscribeUpdates']) {
+      expect(m.contributes.commands.some((x: any) => x.command === c), c).toBe(true);
+      expect(pkg.contributes.commands.some((x: any) => x.command === c), c).toBe(false);
+    }
+    expect(pkg.contributes.configuration.properties['devvy.usageCounts']).toBeUndefined();
+    expect(m.homepage).toBe('https://thedevvy.com');
     expect(m.contributes.commands.some((c: any) => c.command === 'devvy.enterprise')).toBe(false);
   });
 

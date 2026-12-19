@@ -15,6 +15,7 @@ import type { Mode, Tool } from '~/core/types';
 import { desktopOnly, needsBackend } from '~/core/reach';
 import { useLocalEngine } from './localEngine';
 import { COMPANY_WEB, useCompany } from './companyState';
+import { SERVERS } from './servers';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
@@ -38,13 +39,14 @@ const HOSTED_BACKEND = (() => {
 export const hostedBackendUrl = (): string => HOSTED_BACKEND || 'https://backend.invalid';
 if (HOSTED && !HOSTED_BACKEND) (globalThis as { __DEVVY_BACKEND_URL__?: string }).__DEVVY_BACKEND_URL__ = hostedBackendUrl();
 
+/** The Devvy website ('' in the open-source line: platform/publicServers.ts). */
+export const SITE_URL = SERVERS.site;
 /** Where the "Download the desktop app" links go. */
-export const SITE_URL = (env.VITE_SITE_URL ?? 'https://thedevvy.com').replace(/\/+$/, '');
-export const DOWNLOAD_URL = `${SITE_URL}/#download`;
-/** Ways to contribute, and sponsoring. */
-export const CONTRIBUTE_URL = `${SITE_URL}/contribute/`;
-/** The Enterprise contact page ("Talk to us"). */
-export const ENTERPRISE_URL = `${SITE_URL}/enterprise/`;
+export const DOWNLOAD_URL = SERVERS.download;
+/** Ways to contribute. */
+export const CONTRIBUTE_URL = SERVERS.contribute;
+/** The Enterprise contact page ("Talk to us"); '' in the open-source line, which shows no such link. */
+export const ENTERPRISE_URL = SERVERS.enterprise;
 
 export interface AccountUser { id: string; email: string }
 

@@ -8,7 +8,7 @@
 import { create } from 'zustand';
 import { registerTools } from '~/core/registry';
 import type { Tool } from '~/core/types';
-import { SITE_URL } from '~/platform/hosted';
+import { SERVERS } from '~/platform/servers';
 import { can, useLicence } from '~/platform/license';
 import { useStore } from '~/state/store';
 import { toTool } from '~/usertools/convert';
@@ -21,7 +21,8 @@ export interface IndexEntry { id: string; name: string; version: string; url: st
 
 const STORAGE_KEY = 'devvy-toolpacks';
 export const CHECK_EVERY_MS = 6 * 3600 * 1000;
-export const indexUrl = () => `${SITE_URL}/packs/index.json`;
+/** The signed public packs: the website's in the commercial line, this repository's GitHub Pages in the open-source line. */
+export const indexUrl = () => SERVERS.packsIndex;
 
 interface Saved { tokens: string[]; orgKeys: KeySet; lastCheck: number }
 function readSaved(): Saved {
@@ -134,6 +135,7 @@ export async function checkForPacks({ force = false, now = Date.now() } = {}): P
   let failed = 0;
   try {
     const url = indexUrl();
+    if (!url) return { added, failed };
     let index: { packs?: IndexEntry[] };
     try { index = JSON.parse(await fetchText(url)); }
     catch { usePacks.setState({ status: `Could not reach the tool pack server at ${timeText(now)}. Installed packs still work.` }); return { added, failed: 1 }; }

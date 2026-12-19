@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { OSS } from '~/platform/servers';
 import { Button, Icon } from '~/components/ui';
 import { ENTERPRISE_URL } from '~/platform/hosted';
 import { ENTERPRISE_PITCH, featureInfo, useEnterpriseNote, useLicence } from '~/platform/license';
@@ -22,13 +23,17 @@ export function EnterpriseNote() {
   // An edition without licensing has every feature: there is never anything to unlock.
   if (licensingOff()) return null;
   const company = !!edition();
+  // The open-source line: the feature is in the commercial desktop edition. No link, nothing to buy or enter here.
+  const open = OSS && !company;
   const support = company ? supportLink() : null;
   const title = company
     ? (subject ? `${subject} needs the company licence` : 'This needs the company licence')
-    : (subject ? `${subject} is an Enterprise feature` : 'An Enterprise feature');
+    : open ? (subject ? `${subject} is part of the commercial desktop edition` : 'Part of the commercial desktop edition')
+      : (subject ? `${subject} is an Enterprise feature` : 'An Enterprise feature');
   const body = company
     ? `It is included in your ${productName()} licence: enter the company licence key once on this device${support ? ', or ask support for one' : ''}.`
-    : `${ENTERPRISE_PITCH} Everything else in Devvy is free.`;
+    : open ? 'It is not in this open-source extension. Everything else here is free and open source.'
+      : `${ENTERPRISE_PITCH} Everything else in Devvy is free.`;
 
   return (
     <Dialog.Root open={!!ask} onOpenChange={(v) => { if (!v) close(); }}>
@@ -47,13 +52,15 @@ export function EnterpriseNote() {
                 <Button variant="primary" size="md" onClick={() => { close(); set({ settingsOpen: true }); }}><Icon name="KeyRound" size={14} />Enter licence</Button>
                 {support && <Button size="md" onClick={() => go(support)}>Contact support<Icon name="ArrowUpRight" size={14} /></Button>}
               </>
+            ) : open ? (
+              <Button variant="primary" size="md" onClick={close}>OK</Button>
             ) : (
               <>
                 <Button variant="primary" size="md" onClick={() => go(ENTERPRISE_URL)}>Talk to us<Icon name="ArrowUpRight" size={14} /></Button>
                 <Button size="md" onClick={() => { close(); set({ settingsOpen: true }); }}><Icon name="KeyRound" size={14} />I have a key</Button>
               </>
             )}
-            <Dialog.Close asChild><button type="button" className="ml-auto text-xs text-fg-subtle hover:text-fg">Not now</button></Dialog.Close>
+            {!open && <Dialog.Close asChild><button type="button" className="ml-auto text-xs text-fg-subtle hover:text-fg">Not now</button></Dialog.Close>}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

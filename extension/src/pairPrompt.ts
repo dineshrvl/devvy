@@ -8,6 +8,7 @@
  * prompt path is unit-tested on its own.
  */
 import { engineFetch } from './engineUtil';
+import { SERVERS } from './publicServers';
 
 export interface PairRequest { id: string; code: string; origin: string; label: string; created: number }
 export interface PairedSite { id: string; origin: string; label: string; created: number; last_used: number }
@@ -89,6 +90,8 @@ export function pairPortProblem(engineJson: string | undefined): string | undefi
   try { j = JSON.parse(engineJson ?? ''); } catch { return undefined; }
   if (!j || typeof j !== 'object') return undefined;
   if (typeof j.pair_port === 'number') return undefined;
-  if (!('pair_port' in j)) return 'This Devvy engine is older than website connections, so app.thedevvy.com cannot find it. Restart the engine to update it (Devvy: Restart the engine).';
+  // The open-source line has no web app to connect (publicServers.ts): nothing to report.
+  if (!SERVERS.webApp) return undefined;
+  if (!('pair_port' in j)) return `This Devvy engine is older than website connections, so ${SERVERS.webAppName} cannot find it. Restart the engine to update it (Devvy: Restart the engine).`;
   return 'The Devvy web app cannot find this engine: ports 47700-47702 on 127.0.0.1 are in use by other programs (or website connections are turned off with DEVVY_PAIR=0). Close the program using them and restart the engine.';
 }

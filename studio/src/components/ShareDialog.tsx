@@ -24,7 +24,7 @@ import {
   byteLength, devvyLink, devvyMessage, fitsInline, INLINE_LIMIT, MAX_LINK, resultLinkMessage, resultMessage,
   shareAction, TARGETS, toolLink, toolMessage, type ShareTarget,
 } from '~/platform/share';
-import { packShareLink, type SharePayload } from '~/platform/shareLink';
+import { packShareLink, RESULT_LINKS, type SharePayload } from '~/platform/shareLink';
 import { findSensitive, redactForShare, type Sensitive } from '~/platform/shareSensitive';
 
 export type ShareKind = 'tool' | 'devvy' | 'result';
@@ -99,7 +99,7 @@ export default function ShareDialog({ open, onOpenChange, tool, getResult, initi
     if (!s) { setResult({ step: 'none' }); return; }
     const text = outputText(s.output);
     if (text !== null && text.trim() && fitsInline(text)) { setResult({ step: 'inline', text }); setMessage(resultMessage(tool?.name ?? 'tool', text)); return; }
-    const payload: SharePayload | null = !s.hasFiles && Object.values(s.input).some((v) => v) ? { v: 1, t: s.slug, i: s.input, ...(Object.keys(s.opt).length ? { o: s.opt } : {}) } : null;
+    const payload: SharePayload | null = RESULT_LINKS && !s.hasFiles && Object.values(s.input).some((v) => v) ? { v: 1, t: s.slug, i: s.input, ...(Object.keys(s.opt).length ? { o: s.opt } : {}) } : null;
     setResult({ step: 'large', text: text && text.trim() ? text : null, payload });
     setMessage(resultLinkMessage(tool?.name ?? 'tool'));
   };
@@ -272,7 +272,7 @@ function ResultPart({ state, toolName, hasFiles, onLink, onSave }: { state: Resu
         <p>{state.text ? `This result is ${kb(size)}, too long for a message (up to ${kb(INLINE_LIMIT)}).` : 'This result is not text, so it cannot go in a message.'}</p>
         {state.payload
           ? <p>Share it as a link instead: the tool's input goes in the link, compressed, and whoever opens it gets the result on their own device. The link is checked before it opens anything, and nothing is stored on a server.</p>
-          : <p>{hasFiles ? 'Its input is a file, which a link cannot carry.' : 'There is no text input to put in a link.'}</p>}
+          : <p>{!RESULT_LINKS ? 'Save it as a file and send the file instead.' : hasFiles ? 'Its input is a file, which a link cannot carry.' : 'There is no text input to put in a link.'}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {state.text && <Button onClick={onSave}><Icon name="FileDown" size={13} />Save as file</Button>}
           {state.payload && <Button variant="primary" onClick={onLink}><Icon name="Link" size={13} />Share as a link</Button>}

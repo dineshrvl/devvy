@@ -1,8 +1,14 @@
 // Forms the extension sends to the Devvy licence server (backend/licensing) when the user submits
 // them: "Request a tool" and email updates. Nothing here runs on its own. Pure: no vscode import.
+//
+// The open-source line has no such server (publicServers.ts): FORMS_HERE is false, nothing is posted,
+// and "Request a tool" opens a prefilled GitHub issue instead (extension.ts).
+import { SERVERS } from './publicServers';
 
-export const LICENSING_API = 'https://api.thedevvy.com/api/licensing';
-export const SUPPORT_EMAIL = 'admin@thedevvy.com';
+export const LICENSING_API = SERVERS.licenceApi;
+/** False in the open-source line: there is no server to send a form to. */
+export const FORMS_HERE = !!LICENSING_API;
+export const SUPPORT_EMAIL = SERVERS.supportEmail;
 
 export interface ToolRequestBody {
   tool: string; detail: string; email: string | null; notify: boolean; plan: string; source: 'vscode'; elapsed_ms: number;
@@ -31,11 +37,12 @@ type Fetch = (url: string, init: { method: string; headers: Record<string, strin
 
 /** POST a form. Throws an Error with the server's message (or a plain one) when it is not accepted. */
 export async function postForm(path: 'requests' | 'updates/subscribe' | 'contact', body: object, fetchImpl: Fetch = fetch as unknown as Fetch): Promise<void> {
+  if (!FORMS_HERE) throw new Error('This build of Devvy sends no forms.');
   let r;
   try {
     r = await fetchImpl(`${LICENSING_API}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
   } catch {
-    throw new Error('Could not reach thedevvy.com.');
+    throw new Error(`Could not reach ${SERVERS.formsName}.`);
   }
   if (!r.ok) {
     const d = await r.json().catch(() => ({})) as { detail?: unknown };

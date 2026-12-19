@@ -30,7 +30,6 @@ export interface UsageBatch {
   counts: Record<string, Record<string, number>>;
 }
 
-export const USAGE_URL = 'https://app.thedevvy.com/api/usage';
 export const ASK_AFTER_DAYS = 3;
 const KEEP_USED_DAYS = 5;
 /** UTC days kept while waiting to be sent (today and the days before it); older ones are dropped. */

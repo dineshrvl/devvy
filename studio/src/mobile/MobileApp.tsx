@@ -8,6 +8,7 @@
  * website uses this layout automatically but keeps its full catalogue; the installable edition is curated.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { SERVERS } from '~/platform/servers';
 import { Toaster, toast } from 'sonner';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { findEntry, listedTools, searchEntries, type Entry } from '~/core/registry';
@@ -461,7 +462,7 @@ function MoreTab() {
         onClick={account ? () => void signOut() : () => useAccount.getState().set({ dialog: 'signin' })} />}
       <Row icon="Lightbulb" title="Request a tool" sub="Need a tool we don't have? Ask, and we build it free." onClick={() => useRequestTool.getState().show()} />
       <Row icon="Settings" title="Settings" sub="Language of numbers, variables and more" onClick={() => s.set({ settingsOpen: true })} />
-      <Row icon="Globe" title="Devvy on the web" sub="thedevvy.com: desktop app, VS Code and more" onClick={() => window.open('https://thedevvy.com', '_blank', 'noopener')} />
+      {SERVERS.site && <Row icon="Globe" title="Devvy on the web" sub={`${SERVERS.homeName}: desktop app, VS Code and more`} onClick={() => window.open(SERVERS.home, '_blank', 'noopener')} />}
       {!isMobileBuild() && <Row icon="Monitor" title="Use the full app" sub={isMobileEdition() ? 'The desktop layout with every tool' : 'Switch to the desktop layout'} onClick={switchToFullApp} />}
       <p className="px-4 pt-4 text-xs text-fg-subtle">Devvy {typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''} · Open source (AGPL-3.0)</p>
       <Sheet open={privacy} onOpenChange={setPrivacy} title="Privacy">

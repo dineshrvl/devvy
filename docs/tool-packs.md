@@ -78,6 +78,11 @@ Settings > Tool packs > Check for new tools. It downloads only packs that are ne
 version, verifies them, and keeps the tokens in localStorage so they work offline. Stored packs are
 verified again on every start. Network failures are silent except for a status line in Settings.
 
+The open-source VS Code extension reads a different index: `https://dineshrvl.github.io/devvy/packs/index.json`,
+built from `pages/packs/` (see `pages/README.md`). The format, the signature and the checks are the
+same; the Pages build refuses a pack whose signature does not verify, and the extension verifies it
+again. A pack meant for both lines goes in both folders.
+
 ## Plan rules
 
 A public pack is active, and its tools are registered, when any of these holds:

@@ -12,12 +12,17 @@ import { create } from 'zustand';
 import { isBuiltInTool } from '~/core/registry';
 import {
   afterAsk, afterSend, clearCounts, noteUse, osFamily, pendingBatch, shouldAsk, shouldSend, todaysCounts,
-  USAGE_URL, type UsageBatch, type UsageState,
+  type UsageBatch, type UsageState,
 } from '~/core/usageCounts';
 import { inHost, request } from './host';
 import { isDesktop } from './files';
 import { APP_VERSION } from './version';
 import { hidesDevvy } from './edition';
+import { SERVERS } from './servers';
+
+/** The counter's address; '' in the open-source line, which never counts, asks or sends (USAGE_HERE). */
+const USAGE_URL = SERVERS.usage;
+export const USAGE_HERE = !!USAGE_URL;
 
 const KEY = 'devvy.usageCounts';
 interface Saved { on?: boolean; s?: UsageState }
@@ -55,7 +60,8 @@ export function noteShareOpened(): void { count('share'); }
 
 function count(tool: string): void {
   // A company edition never counts, asks or sends: the counts go to the public product's server.
-  if (hidesDevvy()) return;
+  // Nor does the open-source line: it has no counter.
+  if (hidesDevvy() || !USAGE_HERE) return;
   if (inHost()) { void request('usage', { op: 'use', tool }).catch(() => undefined); return; }
   const v = load();
   const s = v.s ?? {};
@@ -75,7 +81,7 @@ export function answerAsk(yes: boolean): void {
 let sending = false;
 /** Send the days that ended, at most once a day; dropped if it fails (offline), never queued. */
 export async function maybeSend(now = new Date()): Promise<'sent' | 'failed' | 'skipped'> {
-  if (inHost() || sending || hidesDevvy()) return 'skipped';
+  if (inHost() || sending || hidesDevvy() || !USAGE_URL) return 'skipped';
   const v = load();
   const s = v.s ?? {};
   if (!shouldSend(s, { enabled: enabled(v), allowed: !privacySignal() }, now)) return 'skipped';

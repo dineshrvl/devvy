@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, FitTabs, Icon, IconButton, Segmented, Select, Switch, TextInput } from '~/components/ui';
 import { cn, copyText } from '~/lib/util';
 import { engineDownHint } from '~/platform/host';
-import { DEFAULT_HOSTED_EXPIRY, HOSTED_EXPIRY, local, timeLeft, tryMock, type LogEntry, type TryResult } from './_mockApi';
+import { SERVERS } from '~/platform/servers';
+import { DEFAULT_HOSTED_EXPIRY, HOSTED_EXPIRY, SHAREABLE_MOCKS, local, timeLeft, tryMock, type LogEntry, type TryResult } from './_mockApi';
 import { LIMITS, basePathError, curlFor, examplePath, exampleUrl, findRoute, pathError, type MockDoc, type Problem, type Where } from './_mockModel';
 import { ConfirmRow, Field, MethodTag, Note, areaCls, useWidth } from './_mockParts';
 import { RoutesSection } from './_mockRoutes';
@@ -78,8 +79,8 @@ export function MockEditor({ item, doc, edit, state, error, problems, section, o
         {item.kind === 'local' && (state === 'error' || state === 'invalid') && <Button onClick={actions.save} disabled={busy || problems.length > 0}>Save</Button>}
       </div>
       {error && <Note tone="danger" className="m-2 mb-0">{error}</Note>}
-      {cannotCreate && <Note tone="warn" className="m-2 mb-0">Mocks on this computer are served by the Devvy engine. {engineDownHint()} Or make it a shareable link in Settings.</Note>}
-      {item.where === 'hosted' && isDraft && <Note className="m-2 mb-0">Once published, the mock runs on api.thedevvy.com and anyone with the link can call it until it expires. Do not put real customer data, passwords or keys in it.</Note>}
+      {cannotCreate && <Note tone="warn" className="m-2 mb-0">Mocks on this computer are served by the Devvy engine. {engineDownHint()}{SHAREABLE_MOCKS ? ' Or make it a shareable link in Settings.' : ''}</Note>}
+      {item.where === 'hosted' && isDraft && <Note className="m-2 mb-0">Once published, the mock runs on {SERVERS.mockApiName} and anyone with the link can call it until it expires. Do not put real customer data, passwords or keys in it.</Note>}
 
       <div className={cn('flex min-h-0 flex-1', sideNav ? 'flex-row' : 'flex-col')}>
         {sideNav ? (
@@ -285,13 +286,15 @@ function SettingsSection({ item, doc, edit, actions, busy, localAvailable, now, 
 
         <section className="flex flex-col gap-2">
           <div className="eyebrow">Where it runs</div>
-          {item.kind === 'draft' ? (
+          {!SHAREABLE_MOCKS ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-fg"><Icon name="Laptop" size={13} className="text-fg-subtle" />On this computer, served by the Devvy engine</div>
+          ) : item.kind === 'draft' ? (
             <Segmented as="radio" aria-label="Where it runs" value={item.where} onChange={(v) => actions.setDraftWhere(v as Where)}
               items={[{ value: 'local', label: 'This computer' }, { value: 'hosted', label: 'Shareable link' }]} />
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-xs text-fg">
               <Icon name={item.where === 'local' ? 'Laptop' : 'Link'} size={13} className="text-fg-subtle" />
-              {item.where === 'local' ? 'On this computer, served by the Devvy engine' : 'Shareable link on api.thedevvy.com'}
+              {item.where === 'local' ? 'On this computer, served by the Devvy engine' : `Shareable link on ${SERVERS.mockApiName}`}
               <Button className="ml-auto" onClick={() => setAsking('move')} disabled={busy || (other === 'local' && !localAvailable)}>
                 <Icon name="ArrowRightLeft" size={13} />{other === 'local' ? 'Move to this computer' : 'Move to a shareable link'}
               </Button>

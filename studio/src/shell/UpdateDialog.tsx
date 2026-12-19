@@ -14,7 +14,7 @@ import { APP_VERSION, installLabel, useUpdate, type Outcome } from '~/platform/v
 const MB = 1024 * 1024;
 const size = (n?: number) => (n ? `${(n / MB).toFixed(n < 10 * MB ? 1 : 0)} MB` : '');
 
-/** The notes are short Markdown (extension/WHATSNEW.md): paragraphs, "- " bullets and **bold**. */
+/** The notes are short Markdown (desktop/WHATSNEW.md, by way of the release feed): paragraphs, "- " bullets and **bold**. */
 function Notes({ text }: { text: string }) {
   const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') && p.endsWith('**') ? <strong key={i} className="font-medium text-fg">{p.slice(2, -2)}</strong> : p));
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);

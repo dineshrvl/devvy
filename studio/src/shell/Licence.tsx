@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { OSS } from '~/platform/servers';
 import { toast } from 'sonner';
 import { FREE_PITCH, PLAN_NAMES, planOf, supportEnded, useLicence } from '~/platform/license';
 import { useStore } from '~/state/store';
@@ -35,6 +36,10 @@ export function LicencePanel() {
   const lic = status?.licence;
   const ended = supportEnded(status);
   const plan = planOf(status);
+
+  // The open-source line sells nothing and activates nothing: licences belong to the commercial desktop
+  // edition. A licence already on this computer (a shared desktop engine) is still shown.
+  if (OSS && !status?.pro) return null;
 
   return (
     <div className="rounded-xl border border-line">
@@ -84,7 +89,7 @@ export function LicencePanel() {
           <Button variant="danger" disabled={busy} onClick={() => { void askConfirm({ title: 'Release this device?', body: 'The licence turns off here and the seat becomes free for another computer. Everything free keeps working.', confirmLabel: 'Release', danger: true }).then((ok) => { if (ok) run(deactivate, 'This device was released'); }); }}>Release this device</Button>
         </div>
       )}
-      {!lic && !hidesDevvy() && (
+      {!lic && !hidesDevvy() && ENTERPRISE_URL && (
         <div className="border-t border-line px-3 py-2 text-2xs leading-4 text-fg-subtle">
           No key? Devvy is free without one. Enterprise adds AI features and company features.{' '}
           <button type="button" className="text-accent hover:underline" onClick={() => void openExternal(ENTERPRISE_URL)}>Talk to us</button>

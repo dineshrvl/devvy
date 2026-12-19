@@ -57,7 +57,7 @@ jobs:
           prev=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .target_commitish 2>/dev/null || true)
           if [ -n "$prev" ] && ! git cat-file -e "$prev^{commit}" 2>/dev/null; then git fetch -q --depth=500 origin main || true; fi
           if [ -z "$prev" ] || ! git cat-file -e "$prev^{commit}" 2>/dev/null; then echo "go=1" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --quiet "$prev" HEAD -- studio backend extension deploy/build; then
+          if git diff --quiet "$prev" HEAD -- studio backend extension desktop deploy/build; then
             echo "go=0" >> "$GITHUB_OUTPUT"; echo "::notice::No app, engine or extension changes since the latest release ($prev): nothing to build."
           else echo "go=1" >> "$GITHUB_OUTPUT"; fi
       # The build's version (deploy/build/version.py): one more than the highest build released.

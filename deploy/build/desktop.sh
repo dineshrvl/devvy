@@ -197,7 +197,10 @@ vsix() {
   echo "==> VS Code extension (.vsix)"
   # studio/node_modules is there already (web). EXT_VERSION (set by the release workflow) gives each
   # published build its own extension version.
-  docker run --rm "${LOW[@]}" -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -e EXT_VERSION="${EXT_VERSION:-}" -w /src devvy-desktop-builder bash -c '
+  # The published extension is the open-source line (VITE_LINE=oss: GitHub addresses only; the app
+  # inside it is built again for that line). `npm run package` ends with extension/scripts/oss-check.mjs,
+  # which fails the build if a commercial address is left in what the VSIX carries.
+  docker run --rm "${LOW[@]}" -v "$ROOT":/src -v "$CACHE/npm":/root/.npm -e EXT_VERSION="${EXT_VERSION:-}" -e VITE_LINE=oss -w /src devvy-desktop-builder bash -c '
     set -e
     cd extension && npm ci --no-audit --no-fund --loglevel=error
     if [ -n "$EXT_VERSION" ]; then npm pkg set version="$EXT_VERSION"; fi

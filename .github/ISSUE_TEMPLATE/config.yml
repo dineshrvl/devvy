@@ -3,9 +3,9 @@ contact_links:
   - name: Ask on Discord
     url: https://discord.gg/N4AWwxfkE
     about: Questions, ideas and help from other Devvy users.
-  - name: Website and guides
-    url: https://thedevvy.com
-    about: How each tool works, downloads, pricing.
+  - name: The extensions' home page
+    url: https://dineshrvl.github.io/devvy/
+    about: Install, build from source, privacy and release notes for the open-source VS Code extensions.
   - name: Email
     url: mailto:admin@thedevvy.com
     about: Licences, payments and anything private. Pro requests get priority.

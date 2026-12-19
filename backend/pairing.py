@@ -71,7 +71,9 @@ def enabled() -> bool:
 
 def allowed_origins() -> frozenset:
     raw = os.environ.get("DEVVY_PAIR_ORIGINS")
-    items = [o.strip().rstrip("/").lower() for o in raw.split(",")] if raw is not None else list(DEFAULT_ORIGINS)
+    # The open-source line (DEVVY_LINE=oss) has no web app: no website is allowed unless one is named.
+    default = [] if os.environ.get("DEVVY_LINE", "").strip().lower() == "oss" else list(DEFAULT_ORIGINS)
+    items = [o.strip().rstrip("/").lower() for o in raw.split(",")] if raw is not None else default
     # Exact origins only: never "*", "null", a path or a wildcard.
     return frozenset(o for o in items if _ORIGIN_RE.match(o) and "*" not in o)
 

@@ -3,16 +3,20 @@ import { inAudience, searchAudiences } from './audiences';
 import { canBulk, toolCanBulk } from './bulk';
 import { LEGACY_IDS } from './legacyIds';
 import { isMobile } from '~/platform/surface';
+import { OSS } from '~/platform/publicServers';
 
 const modules = import.meta.glob<{ default: Tool | Tool[] }>(
   ['../tools/*/*.{ts,tsx}', '!../tools/**/*.test.*', '!../tools/**/_*', '!../tools/_*/**'], { eager: true });
+
+/** Screens the open-source line does not offer (platform/publicServers.ts): it has no marketplace. The Tool Builder stays. */
+const NOT_IN_OSS = new Set(['marketplace']);
 
 const tools: Tool[] = [];
 for (const [path, mod] of Object.entries(modules)) {
   if (/\/_/.test(path)) continue;
   const d = mod.default;
   if (!d) continue;
-  for (const t of Array.isArray(d) ? d : [d]) tools.push(t);
+  for (const t of Array.isArray(d) ? d : [d]) if (!(OSS && NOT_IN_OSS.has(t.id))) tools.push(t);
 }
 const extra: Tool[] = [];
 const builtInTools = [...tools];

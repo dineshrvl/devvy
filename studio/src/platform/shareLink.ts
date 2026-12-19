@@ -1,6 +1,6 @@
 /**
  * A result shared as a link: the tool's input (and options), compressed with fflate and written in
- * base64url into the URL fragment of https://app.thedevvy.com/open#d=… . Browsers never send the
+ * base64url into the URL fragment of the web app's address: <web app>/open#d=… . Browsers never send the
  * fragment to the server, and nothing is stored anywhere: the link is the data.
  *
  * Opening one (platform/shareReceive.ts) checks everything here: the size before and after
@@ -22,6 +22,8 @@ export interface SharePayload {
 /** The fragment's key: #d=<base64url>. */
 export const FRAGMENT_KEY = 'd';
 const PREFIX = `${APP_URL}/open#${FRAGMENT_KEY}=`;
+/** False in the open-source line: it has no web app for a result link to open in (platform/publicServers.ts). */
+export const RESULT_LINKS = !!APP_URL;
 /** The most JSON a link may unpack to: a decompression bomb stops here. */
 export const MAX_UNPACKED = 256 * 1024;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;

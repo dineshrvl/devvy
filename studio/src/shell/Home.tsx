@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { FORMS_HERE } from '~/platform/forms';
 import { allEntries, findEntry, isListed, listedTools, screenAliases, type Entry } from '~/core/registry';
 import { CATEGORIES, type Tool } from '~/core/types';
 import { FUNCTIONS, focusLabel, functionsOf, inFocus, type FunctionId } from '~/core/functions';
@@ -74,9 +75,11 @@ export function Home() {
         )}
 
         <AudienceChips tools={tools} picked={audience} onPick={setAudience} />
-        <button type="button" onClick={() => setWaitlist(true)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline">
-          <Icon name="Users" size={13} />Get Devvy for your team
-        </button>
+        {FORMS_HERE && (
+          <button type="button" onClick={() => setWaitlist(true)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline">
+            <Icon name="Users" size={13} />Get Devvy for your team
+          </button>
+        )}
         {waitlist && <Suspense fallback={null}><TeamsWaitlist open={waitlist} onOpenChange={setWaitlist} /></Suspense>}
         {audience && <AudienceView id={audience} tools={tools} onClose={() => setAudience(null)} />}
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SERVERS } from '~/platform/servers';
 import Editor from '@monaco-editor/react';
 import { toast } from 'sonner';
 import {
@@ -469,7 +470,7 @@ export default function GrpcTester({ tab, setTabs, editorTheme }) {
             {WEB_NATIVE}{' '}
             <ConnectLocalButton />
             {' · '}<button type="button" className="underline" onClick={() => { setTransport('grpc-web'); persist({ transport: 'grpc-web' }); }}>Switch to gRPC-Web</button>
-            {' · '}<a className="underline" href="https://thedevvy.com/download/" target="_blank" rel="noreferrer">Get the desktop app</a>
+            {SERVERS.downloadPage && <>{' · '}<a className="underline" href={SERVERS.downloadPage} target="_blank" rel="noreferrer">Get the desktop app</a></>}
           </Note>
         )}
         {native && !HOSTED && engine === false && (

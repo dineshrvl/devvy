@@ -1,4 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
+import { OSS } from '~/platform/servers';
 import { Icon, IconButton } from '~/components/ui';
 import { openExternal } from '~/platform/host';
 import { ENTERPRISE_URL } from '~/platform/hosted';
@@ -20,12 +21,12 @@ export function HelpMenu() {
           {shows('requestTool') && (
             <Menu.Item className={itemCls} onSelect={() => useRequestTool.getState().show()}>
               <Icon name="Lightbulb" size={13} className="text-accent" />Request a tool
-              <span className="ml-auto text-2xs text-fg-subtle">we build it free</span>
+              <span className="ml-auto text-2xs text-fg-subtle">{OSS ? 'on GitHub' : 'we build it free'}</span>
             </Menu.Item>
           )}
           {devvy && <Menu.Item className={itemCls} onSelect={() => void openExternal(DOCS_URL)}><Icon name="BookOpen" size={13} className="text-fg-subtle" />User guide</Menu.Item>}
           {devvy && <Menu.Item className={itemCls} onSelect={() => void openExternal(NEW_ISSUE_URL)}><Icon name="Bug" size={13} className="text-fg-subtle" />Report a problem</Menu.Item>}
-          {devvy && (
+          {devvy && ENTERPRISE_URL && (
             <>
               <Menu.Separator className="my-1 h-px bg-line" />
               <Menu.Item className={itemCls} onSelect={() => void openExternal(ENTERPRISE_URL)}><Icon name="Building2" size={13} className="text-fg-subtle" />Enterprise: talk to us</Menu.Item>

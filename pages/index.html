@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Devvy Studio and Dmeter: free, open-source VS Code extensions</title>
+  <meta name="description" content="Devvy Studio (900+ developer and document tools in your editor) and Dmeter (load testing on k6): two free, open-source VS Code extensions under AGPL-3.0. No account, no ads, no telemetry.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/devvy.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/devvy.png" alt="" width="32" height="32">Devvy</a>
+      <nav class="top" aria-label="On this page">
+        <a href="#install">Install</a>
+        <a href="#build">Build from source</a>
+        <a href="#request">Request a tool</a>
+        <a href="#contribute">Contribute</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#whats-new">What's new</a>
+        <a href="https://github.com/dineshrvl/devvy">Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap hero">
+      <span class="badge">Free and open source · AGPL-3.0</span>
+      <h1>Developer tools that live in your editor.</h1>
+      <p class="lede">Two VS Code extensions, completely free and open source. Everything runs on your own computer: no account, no ads, no telemetry. They also work in Cursor, Windsurf, VSCodium and other editors built on VS Code.</p>
+    </div>
+
+    <div class="wrap cards" id="install">
+      <article class="card">
+        <div class="card-head">
+          <img src="assets/devvy.png" alt="" width="52" height="52">
+          <div><h2>Devvy Studio</h2><p>900+ developer and document tools</p></div>
+        </div>
+        <ul>
+          <li><strong>Run a tool on your selection.</strong> Format JSON, decode a JWT, convert YAML or SQL without leaving the file.</li>
+          <li><strong>An API client.</strong> REST, GraphQL, gRPC, WebSocket and SSE in one collection, with environments, scripts, a runner and local mock APIs.</li>
+          <li><strong>Real files.</strong> Open and edit spreadsheets and PDFs, view Word and PowerPoint files, convert between formats.</li>
+          <li><strong>Tools for your AI.</strong> Copilot, Cursor, Claude and others can use about 300 of the tools over MCP, on your computer.</li>
+          <li><strong>Your own tools.</strong> The Tool Builder turns a script, an HTTP service or a web app into a tool.</li>
+        </ul>
+        <div class="actions">
+          <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=Devvy.devvy">VS Code Marketplace</a>
+          <a class="btn" href="https://open-vsx.org/extension/Devvy/devvy">Open VSX</a>
+        </div>
+        <p class="install-id">Or search the Extensions view for <code>Devvy.devvy</code>.</p>
+      </article>
+
+      <article class="card" id="dmeter">
+        <div class="card-head">
+          <img src="assets/dmeter.png" alt="" width="52" height="52">
+          <div><h2>Dmeter</h2><p>Load testing for APIs, on k6</p></div>
+        </div>
+        <ul>
+          <li><strong>Press Run.</strong> Above any k6 script, <code>.jmx</code> plan or test suite, or start from a URL or a pasted curl.</li>
+          <li><strong>HTTP, gRPC, SOAP and WebSocket.</strong> Smoke, load, stress, spike, soak and breakpoint profiles.</li>
+          <li><strong>Live results.</strong> Summary and aggregate reports, graphs, run comparison and regression flags.</li>
+          <li><strong>Across your machines.</strong> Split the load over your own hosts over SSH and see one combined result.</li>
+          <li><strong>Reads and writes JMX.</strong> Not affiliated with Apache JMeter.</li>
+        </ul>
+        <div class="actions">
+          <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=Devvy.devvy-net-perf">VS Code Marketplace</a>
+          <a class="btn" href="https://open-vsx.org/extension/Devvy/devvy-net-perf">Open VSX</a>
+        </div>
+        <p class="install-id">Or search the Extensions view for <code>Devvy.devvy-net-perf</code>.</p>
+      </article>
+    </div>
+
+    <section id="open-source">
+      <div class="wrap">
+        <h2>Free and open source</h2>
+        <p>Both extensions, the app they are built from and the local engine are published under the <a href="https://github.com/dineshrvl/devvy/blob/main/LICENSE">GNU AGPL v3</a>. Every tool is free, the heavy ones too. There is nothing to sign up for and nothing to unlock.</p>
+        <p>The source is one repository: <a href="https://github.com/dineshrvl/devvy">github.com/dineshrvl/devvy</a>. The extension you install from a marketplace is built from it, and you can build the same package yourself.</p>
+      </div>
+    </section>
+
+    <section id="build">
+      <div class="wrap">
+        <h2>Build from source</h2>
+        <p>You need Git and Node 22. The first build takes a few minutes.</p>
+        <div class="two">
+          <div>
+            <h3>Devvy Studio</h3>
+<pre><code>git clone https://github.com/dineshrvl/devvy
+cd devvy/studio &amp;&amp; npm ci
+cd ../extension &amp;&amp; npm ci
+npm run package
+code --install-extension devvy.vsix</code></pre>
+            <p class="muted"><code>npm run package</code> builds the app and the extension, checks that the package names no server outside GitHub, and writes <code>devvy.vsix</code>.</p>
+          </div>
+          <div>
+            <h3>Dmeter</h3>
+<pre><code>git clone https://github.com/dineshrvl/devvy
+cd devvy/extension-net-perf &amp;&amp; npm ci
+npm run package
+code --install-extension devvy-net-perf.vsix</code></pre>
+            <p class="muted">Run the tests with <code>npm test</code> in either folder.</p>
+          </div>
+        </div>
+        <h3>The engine</h3>
+        <p>The heavy tools (video and audio, OCR, Office to PDF, databases) run in a local engine that Devvy Studio downloads once, from this repository's <a href="https://github.com/dineshrvl/devvy/releases/latest">GitHub Releases</a>, and checks against its SHA-256. To run it from source instead, with Python 3.12 or later:</p>
+<pre><code>cd devvy/backend
+python -m venv venv &amp;&amp; venv/bin/pip install -r requirements.txt
+venv/bin/python launcher_desktop.py</code></pre>
+        <p class="muted">Then set <code>devvy.backendUrl</code> in VS Code to the address it prints (by default <code>http://127.0.0.1:8001</code>).</p>
+      </div>
+    </section>
+
+    <section id="request">
+      <div class="wrap">
+        <h2>Request a tool</h2>
+        <p>Missing a tool? Ask for it in a GitHub issue. In VS Code, run <strong>Devvy: Request a Tool…</strong>: it opens a new issue filled in with what you typed, and nothing is sent until you submit it on GitHub. Or open one directly:</p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/dineshrvl/devvy/issues/new?template=tool_request.md&amp;labels=tool+request">Request a tool</a>
+          <a class="btn" href="https://github.com/dineshrvl/devvy/issues/new?template=bug_report.md&amp;labels=bug">Report a bug</a>
+          <a class="btn" href="https://github.com/dineshrvl/devvy/issues">See open issues</a>
+        </div>
+        <p class="muted" style="margin-top:1rem">Requests are public. Say what goes in and what should come out, with an example if you have one.</p>
+      </div>
+    </section>
+
+    <section id="contribute">
+      <div class="wrap">
+        <h2>Contribute</h2>
+        <ol>
+          <li>Open an issue, or pick one, so the change is agreed before you write it.</li>
+          <li>Fix it on a branch of your fork. New tools follow <a href="https://github.com/dineshrvl/devvy/blob/main/studio/TOOL_GUIDE.md">the tool guide</a>.</li>
+          <li>Run the tests and the build, then open a pull request.</li>
+        </ol>
+        <p>The full rules, including the contributor licence agreement each pull request needs, are in <a href="https://github.com/dineshrvl/devvy/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Questions are welcome in <a href="https://github.com/dineshrvl/devvy/discussions">GitHub Discussions</a>.</p>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="wrap">
+        <h2>Privacy</h2>
+        <p>The extensions have no account, no ads, no usage counts and no telemetry. Your files and what you type stay on your computer. This is every network request they make.</p>
+
+        <h3>Devvy Studio, by itself</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Host</th><th scope="col">What</th><th scope="col">When</th></tr></thead>
+            <tbody>
+              <tr><td>github.com</td><td>The engine's release list (<code>engine.json</code> of this repository's latest release) and the engine download, checked against the SHA-256 in that list. GitHub serves release files from its own download host.</td><td>When you set up the engine, then about once a day while it is installed.</td></tr>
+              <tr><td>dineshrvl.github.io</td><td>The list of signed tool packs on this site (<code>packs/index.json</code>) and any pack it lists. A pack is installed only if its signature is valid.</td><td>At start, then at most every six hours.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Devvy Studio, when you use a tool that needs it</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Host</th><th scope="col">What</th><th scope="col">When</th></tr></thead>
+            <tbody>
+              <tr><td>api.frankfurter.dev<br>api.frankfurter.app</td><td>Exchange rates.</td><td>In the currency tools.</td></tr>
+              <tr><td>cdn.jsdelivr.net<br>webr.r-wasm.org</td><td>The Python, Ruby, Lua and R runtimes.</td><td>When an API client script in one of those languages runs.</td></tr>
+              <tr><td>speed.cloudflare.com</td><td>Download and upload test data.</td><td>When you run the Internet Speed Test with its default server.</td></tr>
+              <tr><td>Addresses you enter</td><td>API requests, database connections, SSH hosts and similar go where you send them, through the engine on your computer.</td><td>When you run them.</td></tr>
+              <tr><td>Package sources</td><td>Optional parts the engine asks about first, such as pandas, DuckDB and the text-recognition model.</td><td>Once, after you agree.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Dmeter</h3>
+        <p>Dmeter talks only to what you test, the DNS resolvers you pick and, when you ask for it, the k6 release download. k6's own usage report is turned off. Its AI features are off by default.</p>
+
+        <h3>What opens in your browser</h3>
+        <p><strong>Request a Tool</strong> and <strong>Report a Bug</strong> open a new GitHub issue, filled in; nothing is sent until you submit it. <strong>Share</strong> opens the share page you pick with a plain link and no tracking. This site sets no cookies and loads no scripts, fonts or trackers; it is served by GitHub Pages, which keeps its own access logs.</p>
+      </div>
+    </section>
+
+    <section id="whats-new">
+      <div class="wrap notes">
+        <h2>What's new in Devvy Studio</h2>
+        <!-- WHATSNEW:START (pages/build.mjs puts extension/WHATSNEW.md here when the site is built) -->
+        <p>The release notes are in the repository: <a href="https://github.com/dineshrvl/devvy/blob/main/extension/WHATSNEW.md">extension/WHATSNEW.md</a>. In VS Code, run <strong>Devvy: What's New</strong>.</p>
+        <!-- WHATSNEW:END -->
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Devvy Studio and Dmeter are free software under the GNU AGPL v3.</p>
+      <p><a href="https://github.com/dineshrvl/devvy">Source</a> · <a href="https://github.com/dineshrvl/devvy/issues">Issues</a> · <a href="https://github.com/dineshrvl/devvy/blob/main/LICENSE">Licence</a> · <a href="https://github.com/dineshrvl/devvy/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></p>
+    </div>
+  </footer>
+</body>
+</html>

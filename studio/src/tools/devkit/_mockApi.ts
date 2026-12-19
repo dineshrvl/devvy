@@ -5,7 +5,8 @@
  *   serves them at <engine>/api/studio/mock/<id>/<path>, with a request log. Needs the desktop app or
  *   VS Code.
  * - Shareable link: the hosted server (backend/licensing/mocks.py) serves them at
- *   https://api.thedevvy.com/mock/<id>/<path> until they expire. The manage token it returns is kept
+ *   <the mock server>/mock/<id>/<path> until they expire (platform/publicServers.ts: the commercial
+ *   line only; the open-source line has no such server and offers mocks on this computer alone). The manage token it returns is kept
  *   on this device (KEY_HOSTED) so the mock can be changed or deleted later.
  * - Drafts: mocks not running anywhere yet (a new shareable mock before it is published, a mock
  *   opened from a saved item), kept on this device (KEY_DRAFTS).
@@ -18,6 +19,7 @@
  * The definitions themselves are in _mockModel.ts.
  */
 import { api, backendUrl } from '~/platform/api';
+import { SERVERS } from '~/platform/servers';
 import { migrateDoc, newReply, newRoute, pathError, segments, isLiteral, headerNameOk, FORBIDDEN_HEADERS, toPayload, type MockDoc, type MockRoute, type Where } from './_mockModel';
 
 // ---- version 1 endpoints: a response handed over from the API client ----
@@ -100,8 +102,9 @@ export const expiryFromChoice = (choice: string, now = Date.now()): string | nul
 
 // ---- shareable mocks: the hosted server ----
 
-const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
-export const MOCK_SERVER = (env.VITE_MOCK_API_URL ?? 'https://api.thedevvy.com').replace(/\/+$/, '');
+export const MOCK_SERVER = SERVERS.mockApi;
+/** False in the open-source line: no shareable mocks, and no request to a mock server. */
+export const SHAREABLE_MOCKS = !!MOCK_SERVER;
 export const KEY_HOSTED = 'devvy:mock-api:hosted';
 export const KEY_DRAFTS = 'devvy:mock-api:drafts';
 export const KEY_FOLDERS = 'devvy:mock-api:folders';
@@ -139,6 +142,7 @@ export const saveFolders = (list: Folder[]) => writeList(KEY_FOLDERS, list);
 export const isPast = (iso: string | null | undefined, now = Date.now()) => !!iso && Date.parse(iso) <= now;
 
 async function hostedCall<T>(method: string, path: string, token?: string, body?: unknown): Promise<T> {
+  if (!SHAREABLE_MOCKS) throw Object.assign(new Error('This build of Devvy has no shareable mocks.'), { status: 0 });
   let res: Response;
   try {
     res = await fetch(`${MOCK_SERVER}/api/licensing${path}`, {

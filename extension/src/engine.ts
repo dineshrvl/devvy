@@ -26,7 +26,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { SITE_URL } from './backend';
+import { SERVERS } from './publicServers';
 import { EDITION_RELEASES } from './editionUpdate';
 import {
   DEFAULT_BACKEND_URL, MIN_ENGINE_API, Tail, binaryPath, dataDir, download, engineEnv, freePort, healthy, installedEngine, isCurrentEngine, makeKey,
@@ -39,8 +39,9 @@ import { fetchEngineStats, memoryLine, statsLines } from './runtimeStats';
 import { aiUsageLine, readAiUsage } from './aiConfig';
 import { REPORT_ACTION, openReport } from './report';
 
-// A company edition with its own update server lists its engine there (editionUpdate.ts).
-export const MANIFEST_URL = EDITION_RELEASES ? `${EDITION_RELEASES}/engine/engine.json` : `${SITE_URL}/releases/engine.json`;
+// A company edition with its own update server lists its engine there (editionUpdate.ts). Otherwise the
+// line's list (publicServers.ts): in the open-source line, engine.json of this repository's latest GitHub Release.
+export const MANIFEST_URL = EDITION_RELEASES ? `${EDITION_RELEASES}/engine/engine.json` : SERVERS.engineManifest;
 /** Where a person can download the engine themselves (shown when setting it up fails). */
 export const RELEASES_URL = 'https://github.com/dineshrvl/devvy/releases/latest';
 /**

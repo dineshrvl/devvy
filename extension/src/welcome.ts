@@ -6,6 +6,7 @@
 // - after a few days of real use, one "Enjoying Devvy Studio?" question (rating.ts).
 // At startup this reads global state only; WHATSNEW.md is read when the extension's version changed.
 import * as vscode from 'vscode';
+import { FORMS_HERE } from './forms';
 import * as path from 'node:path';
 import { promises as fsp } from 'node:fs';
 import { LINKS } from './help';
@@ -77,7 +78,7 @@ export class Welcome {
     await this.state.update(KEYS.checkedVersion, this.version);
     if (action.kind === 'show') {
       this.shown = true;
-      void vscode.window.showInformationMessage(`Devvy Studio was updated: ${action.title}.`, 'What\'s new', 'Email me new tools', 'Dismiss').then(async (pick) => {
+      void vscode.window.showInformationMessage(`Devvy Studio was updated: ${action.title}.`, 'What\'s new', ...(FORMS_HERE ? ['Email me new tools'] : []), 'Dismiss').then(async (pick) => {
         if (pick === 'What\'s new') await this.showNew(action.sections);
         else if (pick === 'Email me new tools') await vscode.commands.executeCommand('devvy.subscribeUpdates');
       }, () => undefined);
@@ -98,7 +99,7 @@ export class Welcome {
     const dir = this.context.globalStorageUri;
     await vscode.workspace.fs.createDirectory(dir);
     const file = vscode.Uri.joinPath(dir, 'whats-new.md');
-    await vscode.workspace.fs.writeFile(file, Buffer.from(renderWhatsNew(sections, vscode.Uri.file(this.whatsNewFile).toString(), LINKS.discord)));
+    await vscode.workspace.fs.writeFile(file, Buffer.from(renderWhatsNew(sections, vscode.Uri.file(this.whatsNewFile).toString(), LINKS.discord, FORMS_HERE)));
     await preview(file);
     return file;
   }

@@ -17,7 +17,8 @@
  */
 import { create } from 'zustand';
 import type { Tool } from '~/core/types';
-import { HOSTED, SITE_URL } from '~/platform/hosted';
+import { HOSTED } from '~/platform/hosted';
+import { OSS, SERVERS } from '~/platform/servers';
 import { can, useLicence } from '~/platform/license';
 import { APP_VERSION } from '~/platform/version';
 import type { UserToolDef } from '~/state/store';
@@ -44,7 +45,10 @@ interface Saved { installed: SavedPlugin[]; files: Partial<Record<SourceId, Inde
 /** Where this build runs, read at call time so tests can set it. */
 export const runtime = { publicWeb: HOSTED, appVersion: APP_VERSION };
 
-export const publicIndexUrl = () => `${SITE_URL}/marketplace/index.json`;
+/** '' in the open-source line: it has no marketplace, and never asks for one (MARKETPLACE_HERE). */
+export const publicIndexUrl = () => SERVERS.marketplaceIndex;
+/** The marketplace is part of the commercial line only. Where it is false nothing here makes a request. */
+export const MARKETPLACE_HERE = !OSS;
 
 /** A company marketplace's index address from what was typed: its site, its /marketplace/ folder or the index.json itself. */
 export function companyIndexUrl(input: string): string {
@@ -162,6 +166,8 @@ export async function loadMarket() {
 }
 
 async function fetchChecked(url: string, maxBytes: number): Promise<string> {
+  // The one place this module reaches the network: closed in the open-source line.
+  if (!MARKETPLACE_HERE || !url) throw new PluginError('This build of Devvy has no marketplace.', 'failed');
   const res = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
@@ -299,7 +305,7 @@ let started = false;
  * when the Marketplace is opened.
  */
 export function startMarketplace() {
-  if (started || typeof window === 'undefined') return;
+  if (!MARKETPLACE_HERE || started || typeof window === 'undefined') return;
   started = true;
   let prev = useLicence.getState().status;
   useLicence.subscribe((s) => { if (s.status !== prev) { prev = s.status; register(); } });

@@ -6,7 +6,8 @@
  * links carry no tracking parameters (no utm_*, no referrer ids). A result shared as a link travels in
  * the URL fragment (platform/shareLink.ts), which browsers never send to the server.
  *
- * Pure: no DOM, no vscode, no `~/` imports, so the extension can import this file as it is.
+ * Pure: no DOM, no vscode, no `~/` imports (only platform/publicServers.ts, which is pure too), so the
+ * extension can import this file as it is.
  *
  * Share URL formats, checked against each platform's documentation on 2026-12-09:
  *  - WhatsApp  https://wa.me/?text=…                       (faq.whatsapp.com, "click to chat": verified)
@@ -22,12 +23,15 @@
  *    message): the message is copied and Slack opened. Discord has none either: copied.
  */
 
-export const SITE_URL = 'https://thedevvy.com';
-export const APP_URL = 'https://app.thedevvy.com';
+import { SERVERS } from './publicServers';
+
+/** The line's home page, and the web app result links open in ('' in the open-source line: no result links). */
+export const SITE_URL = SERVERS.home;
+export const APP_URL = SERVERS.webApp;
 
 /** Text results up to this many bytes (UTF-8) go in the message itself. */
 export const INLINE_LIMIT = 1536;
-/** The longest share link (app.thedevvy.com/open#d=…) offered: long links break in some apps. */
+/** The longest share link (<web app>/open#d=…) offered: long links break in some apps. */
 export const MAX_LINK = 8000;
 /** The longest mailto: link: some mail apps cut longer ones. */
 export const MAX_MAILTO = 2000;
@@ -46,13 +50,14 @@ const TEAM_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
 /** The tool's page on the website: /tools/<id>/ (website/src/pages/model.ts toolPath). */
 export function toolLink(toolId: string): string {
-  if (!TOOL_ID.test(toolId)) return `${SITE_URL}/tools/`;
-  return `${SITE_URL}/tools/${toolId}/`;
+  if (!SERVERS.toolPages) return `${SITE_URL}/`;
+  if (!TOOL_ID.test(toolId)) return `${SERVERS.toolPages}/`;
+  return `${SERVERS.toolPages}/${toolId}/`;
 }
 
 /** Devvy's website, or the page of the user's team (/teams/<id>/) when My team is set. */
 export function devvyLink(team?: string | null): string {
-  return team && TEAM_ID.test(team) ? `${SITE_URL}/teams/${team}/` : `${SITE_URL}/`;
+  return team && SERVERS.teamPages && TEAM_ID.test(team) ? `${SERVERS.teamPages}/${team}/` : `${SITE_URL}/`;
 }
 
 /** The editable message that goes with a tool's link. */
@@ -178,7 +183,7 @@ function firstLine(text: string): string {
 
 /** The https hosts a share may open (the extension's host bridge allows these alone, appHost.ts 'openShare'). */
 export const SHARE_HOSTS: ReadonlySet<string> = new Set([
-  'wa.me', 'teams.microsoft.com', 't.me', 'www.linkedin.com', 'x.com', 'www.reddit.com', 'thedevvy.com', 'app.thedevvy.com',
+  'wa.me', 'teams.microsoft.com', 't.me', 'www.linkedin.com', 'x.com', 'www.reddit.com', ...SERVERS.shareHosts,
 ]);
 
 /** True for a link a share may open: https on SHARE_HOSTS (no user, no port), mailto:, or slack://open. */

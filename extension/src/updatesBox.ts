@@ -1,13 +1,20 @@
 // "Get new-tool updates by email" in VS Code: Devvy: Get New-Tool Updates by Email…, What's new and
 // Get Help. The address is sent only when the user presses Enter (backend/licensing/updates.py).
 import * as vscode from 'vscode';
-import { looksLikeEmail, postForm } from './forms';
+import { FORMS_HERE, looksLikeEmail, postForm } from './forms';
 import { LINKS } from './help';
 import { openExternalUrl } from './report';
 
 export const UPDATES_CONSENT = 'We email you when new tools arrive, about once a month. Your address is used for nothing else, and every email has a one-click unsubscribe link.';
 
 export async function subscribeToUpdates(): Promise<boolean> {
+  // The open-source line has no mailing list: point at the release notes instead. Nothing is sent.
+  if (!FORMS_HERE) {
+    const notes = 'Open the release notes';
+    const pick = await vscode.window.showInformationMessage('This extension has no mailing list. New tools arrive with its updates, and the release notes list them.', notes);
+    if (pick === notes) void openExternalUrl(`${LINKS.website}/#whats-new`);
+    return false;
+  }
   const started = Date.now();
   const email = await vscode.window.showInputBox({
     title: 'Get new-tool updates by email',

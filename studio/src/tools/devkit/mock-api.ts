@@ -1,4 +1,10 @@
 import { defineTool } from '~/core/types';
+import { SERVERS } from '~/platform/servers';
+
+// Shareable links need the mock server, which the open-source line does not have (platform/publicServers.ts).
+const shareableNote = SERVERS.mockApi
+  ? `Shareable link: the mock runs on ${SERVERS.mockApiName} at https://${SERVERS.mockApiName}/mock/<id>/ and anyone with the link can call it, from anywhere, including from web pages (CORS is always on). Do not put real customer data, passwords or keys in it. It is deleted when it expires. The server keeps no log of calls, so Logs shows only the calls made with Try it.`
+  : 'Shareable links are part of the commercial desktop edition. This build offers mocks on this computer only.';
 
 export default defineTool({
   id: 'mock-api', name: 'Mock API', category: 'api', icon: 'ServerCog', usesBackendWhenAvailable: true,
@@ -25,7 +31,7 @@ export default defineTool({
       'Templates fill parts of the body and header values from the request: {{request.params.id}}, {{request.query.page}}, {{request.headers.x-user}}, {{request.cookies.sid}}, {{request.body}} (all of it), {{request.body.user.name}} (a field of a JSON body; items.0.id works too), {{request.method}}, {{request.path}}, {{env.NAME}}, {{uuid}}, {{now}} (ISO time, UTC), {{timestamp}} (Unix seconds) and {{randomInt 1 100}}. A name that is not there becomes empty. Templates are plain lookups: they cannot run code. The short forms of the previous version ({{params.id}}, {{query.page}} and so on) still work.',
       'A body rule with no name compares the whole request body as text; with a name such as user.id or $.items[0].id it looks at that field of a JSON body. Regex rules use a safe subset: no back-references or look-arounds, and at most three open-ended repeats (two on a shareable link).',
       'On this computer: the Devvy backend in the desktop app or the VS Code extension serves the mock at http://127.0.0.1:<port>/api/studio/mock/<id>/ (plus the base path, if any). It answers only on this computer and needs no key. The port can change when the app restarts; the screen always shows the current address. Mocks are kept in the app data folder; the request log is kept in memory, up to 300 calls per mock, and is cleared when the app restarts. A port of its own for each mock is planned.',
-      'Shareable link: the mock runs on api.thedevvy.com at https://api.thedevvy.com/mock/<id>/ and anyone with the link can call it, from anywhere, including from web pages (CORS is always on). Do not put real customer data, passwords or keys in it. It is deleted when it expires. The server keeps no log of calls, so Logs shows only the calls made with Try it.',
+      shareableNote,
       'Shareable mocks are free and need no account. Limits: 20 routes, 10 responses per route, 30 environment variables, 5 regex rules, 64 KB per body, 256 KB per mock, a delay of up to 3 seconds, 120 calls a minute per mock, and 10 new mocks an hour from one internet address. They cannot set cookies or redirect, and never answer as a web page.',
       'Whoever creates a shareable mock gets its manage token, kept in this browser or app on this device. It is what lets you change or delete the mock, so clearing this app\'s storage leaves the mock running until it expires.',
       'On the web version of Devvy only shareable links are available. Mocks on this computer need the desktop app or the VS Code extension. Until a shareable mock is created it is a draft kept on this device.',

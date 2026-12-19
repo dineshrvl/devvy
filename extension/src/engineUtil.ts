@@ -3,6 +3,7 @@
  * they can be tested on their own. The contract is docs/engine.md; the engine is backend/engine.py.
  */
 import { spawn } from 'node:child_process';
+import { OSS } from './publicServers';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as net from 'node:net';
@@ -549,8 +550,11 @@ export const EDITION_UNLOCKED = typeof __EDITION_UNLOCKED__ === 'boolean' && __E
  * makes it treat every caller as Enterprise (DEVVY_EDITION_UNLOCKED). Any other build never passes
  * the switch on, even when VS Code was started with it.
  */
-export function engineEnv(env: NodeJS.ProcessEnv, key: string, unlocked: boolean = EDITION_UNLOCKED): NodeJS.ProcessEnv {
+export function engineEnv(env: NodeJS.ProcessEnv, key: string, unlocked: boolean = EDITION_UNLOCKED, oss: boolean = OSS): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { ...env, DEVVY_ENGINE_KEY: key };
   if (unlocked) out.DEVVY_EDITION_UNLOCKED = '1'; else delete out.DEVVY_EDITION_UNLOCKED;
+  // The open-source line (publicServers.ts): the engine contacts no licence server (backend/licensing/client.py
+  // oss_line) and no website may ask to use it (backend/pairing.py; DEVVY_PAIR=0 turns that off in older engines too).
+  if (oss) { out.DEVVY_LINE = 'oss'; out.DEVVY_PAIR = '0'; }
   return out;
 }

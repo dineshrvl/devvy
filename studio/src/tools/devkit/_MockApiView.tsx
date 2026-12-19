@@ -23,7 +23,7 @@ import { Handle } from '~/workbench/Workbench';
 import { cn, downloadText } from '~/lib/util';
 import { screenStart, useScreenState } from '~/state/screenState';
 import {
-  DEFAULT_HOSTED_EXPIRY, expiryFromChoice, hosted, isPast, loadDrafts, loadFolders, loadHosted, local, routeFromEndpoint, saveDrafts, saveFolders, saveHosted,
+  DEFAULT_HOSTED_EXPIRY, SHAREABLE_MOCKS, expiryFromChoice, hosted, isPast, loadDrafts, loadFolders, loadHosted, local, routeFromEndpoint, saveDrafts, saveFolders, saveHosted,
   takePendingEndpoint, type Draft, type Folder, type HostedRecord, type LocalRecord,
 } from './_mockApi';
 import {
@@ -245,7 +245,7 @@ export default function MockApiView({ tabId }: ToolViewProps) {
   // ---- making mocks ----
 
   const makeMock = async (doc: MockDoc, folder: string | null = null, where?: Where): Promise<string | null> => {
-    const w: Where = where ?? (localAvailable ? 'local' : 'hosted');
+    const w: Where = !SHAREABLE_MOCKS ? 'local' : where ?? (localAvailable ? 'local' : 'hosted');
     if (w === 'local' && localAvailable) {
       try {
         const rec = await local.create(doc, { enabled: true, expires_at: null, folder });
@@ -284,7 +284,7 @@ export default function MockApiView({ tabId }: ToolViewProps) {
       return;
     }
     if (st.mock && typeof st.mock === 'object') {
-      const where: Where = st.mock.where === 'hosted' || !localAvailable ? 'hosted' : 'local';
+      const where: Where = SHAREABLE_MOCKS && (st.mock.where === 'hosted' || !localAvailable) ? 'hosted' : 'local';
       const d: Draft = { id: rid(), where, folder: null, doc: migrateDoc(st.mock), created_at: new Date().toISOString() };
       putDrafts((l) => [...l, d]);
       setTimeout(() => openKey(`draft:${d.id}`), 0);

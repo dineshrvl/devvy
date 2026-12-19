@@ -11,6 +11,7 @@
  * the same. Nothing is downloaded until the user agrees to the size shown (`missing()` then `fetch()`).
  */
 import { backendUrl } from '~/platform/api';
+import { SERVERS } from '~/platform/servers';
 import { engineInfo } from '~/platform/engine';
 import KERNEL from '../../../../backend/studio/dataframe_kernel.py?raw';
 import { addon as addonState, installAddon, type Addon } from './_dbApi';
@@ -316,4 +317,4 @@ export async function chooseRuntime(): Promise<PyRuntime | null> {
   return m ? new WebRuntime(m) : null;
 }
 
-export const NO_RUNTIME = 'This screen runs Python, which this build of Devvy does not have. Use the Devvy desktop app or the VS Code extension (Python runs on the engine), or the web app at thedevvy.com (Python runs in the browser).';
+export const NO_RUNTIME = `This screen runs Python, which this build of Devvy does not have. Use the Devvy desktop app or the VS Code extension (Python runs on the engine)${SERVERS.site ? `, or the web app at ${SERVERS.homeName} (Python runs in the browser)` : ''}.`;
