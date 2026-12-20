@@ -286,6 +286,10 @@ lane web web_lane; p1=$LANE_PID
 lane engine engines_lane; p2=$LANE_PID
 join "$p1" "$p2"
 
+# The engine phase can run for half an hour; if another job on this machine cleared Docker images
+# meanwhile, make the builder image again (a no-op when it is still there).
+docker image inspect devvy-desktop-builder >/dev/null 2>&1 || { echo "Builder image is gone; building it again"; builder_image; }
+
 # Phase 2: Windows engine zip and installer | Linux engine zip and package, then the .vsix and Claude.
 windows_lane() {
   add_runner dist-win
