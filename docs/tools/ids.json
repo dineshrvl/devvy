@@ -249,6 +249,14 @@
      "name": "Volumetric and chargeable weight"
     },
     {
+     "id": "freight-class-density",
+     "name": "Freight class (density estimate)"
+    },
+    {
+     "id": "packaging-empty-space",
+     "name": "EU packaging empty space (PPWR)"
+    },
+    {
      "id": "cbm-calculator",
      "name": "CBM and container load"
     }

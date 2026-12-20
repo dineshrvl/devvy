@@ -12,12 +12,14 @@ export const DIVISORS: Record<string, { label: string; value: number; len: 'cm' 
 
 export const LEN_CHOICES = [{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }];
 export const WT_CHOICES = [{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }];
+const CARRIER = (o: Record<string, unknown>) => o.carrier === 'ups' || o.carrier === 'fedex';
+const GENERIC = (o: Record<string, unknown>) => !CARRIER(o);
 export const SERVICE = [90, 95, 97.5, 98, 99, 99.5, 99.9].map((v) => ({ value: String(v), label: `${v}%` }));
 
 export default defineTool({
   id: 'inventory-shipping', name: 'Inventory and Shipping Calculators', category: 'business', icon: 'PackageSearch',
-  description: 'Reorder point, safety stock, economic order quantity (EOQ), volumetric and chargeable weight for courier divisors, and CBM with a container fill estimate for 20 ft, 40 ft and 40 ft high cube.',
-  keywords: ['inventory', 'stock', 'shipping', 'freight', 'logistics', 'warehouse'],
+  description: 'Reorder point, safety stock, economic order quantity (EOQ), volumetric and chargeable weight for courier divisors, UPS and FedEx billable weight with handling triggers, an LTL freight class estimate from density, the EU packaging empty-space check, and CBM with a container fill estimate for 20 ft, 40 ft and 40 ft high cube.',
+  keywords: ['inventory', 'stock', 'shipping', 'freight', 'logistics', 'warehouse', 'parcel', 'packaging'],
   modes: [
     { id: 'reorder-point', name: 'Reorder point', description: 'Stock level at which to place the next order.',
       keywords: ['reorder point calculator', 'rop', 'reorder level', 'when to reorder', 'min stock level'],
@@ -67,26 +69,67 @@ export default defineTool({
         { id: 'holdPct', label: 'Holding cost', kind: 'number', default: 20, min: 0, unit: '% a year', showIf: (o) => o.holdBy === 'pct' },
       ],
       run: async (ctx) => (await import('./_inventoryRun')).runEoqCalculator(ctx) },
-    { id: 'volumetric-weight', name: 'Volumetric and chargeable weight', description: 'Dimensional weight for courier divisors (5000, 6000, 139, 166) and the weight you are charged for.',
-      keywords: ['volumetric weight calculator', 'dimensional weight calculator', 'dim weight', 'chargeable weight', 'courier weight', 'dhl volumetric weight', 'fedex dimensional weight', 'ups dim weight', 'air freight chargeable weight'],
+    { id: 'volumetric-weight', name: 'Volumetric and chargeable weight', description: 'Dimensional weight for courier divisors (5000, 6000, 139, 166) and the weight you are charged for. For UPS and FedEx: billable weight with the Additional Handling, Large Package and Oversize triggers and the minimum billable weight they bring.',
+      keywords: ['volumetric weight calculator', 'dimensional weight calculator', 'dim weight', 'volumetric', 'chargeable weight', 'billable weight', 'courier weight', 'dhl volumetric weight', 'fedex dimensional weight', 'ups dim weight', 'air freight chargeable weight', 'AHS', 'additional handling surcharge', 'large package surcharge', 'oversize charge', 'minimum billable weight', 'length plus girth'],
       help: {
-        summary: 'Couriers charge for the greater of the actual weight and the volumetric (dimensional) weight. Volumetric weight = length × width × height ÷ divisor. Express services use 5000 cm³/kg, air freight 6000, and US domestic services 139 or 166 in³/lb.',
+        summary: 'Couriers charge for the greater of the actual weight and the volumetric (dimensional) weight. Volumetric weight = length × width × height ÷ divisor. Express services use 5000 cm³/kg, air freight 6000, and US domestic services 139 or 166 in³/lb. Choose UPS or FedEx to round the sides as the carrier does, see every handling and size trigger the package trips with the measured value against the limit, and apply the minimum billable weight a size trigger brings.',
         example: { input: '60 × 40 × 40 cm, 12 kg, divisor 5000', output: 'Chargeable weight 19.5 kg (volumetric 19.2 kg, rounded up to the next 0.5 kg)' },
-        notes: ['Divisors differ by carrier, service and contract. Check your rate card; choose Custom to enter yours.', 'Measure the longest points of the box, including bulges. Carriers round each dimension up to the next whole cm or inch.', 'The divisor works in its own units: dimensions in inches with a cm divisor (or the reverse) are converted first.'],
+        notes: ['Divisors differ by carrier, service and contract. Check your rate card; choose Custom to enter yours.', 'Measure the longest points of the box, including bulges. Carriers round each dimension up to the next whole cm or inch.', 'The divisor works in its own units: dimensions in inches with a cm divisor (or the reverse) are converted first.',
+          'UPS and FedEx (U.S. domestic package services): a 50 × 10 × 8 in box of 12 lb with UPS on 20 December 2026 has dimensional weight 29 lb (4,000 in³ ÷ 139). Its longest side, 50 in over the 48 in limit, trips Additional Handling, so the 40 lb minimum billable weight applies: billable weight 40 lb. Trimming the longest side by 2 in avoids it.',
+          'The carrier rules are dated tables: the ship date picks the version in force that day, so an older quote still gives the same answer. Each result names the version, its source and how it was checked. A change that could not be read on the carrier\'s own page is shown as reported and not applied.',
+          'It shows triggers and billable weight, not prices: surcharge amounts, zones and contract terms are in your rate card. Not affiliated with UPS or FedEx.'],
       },
       options: [
+        { id: 'carrier', label: 'Carrier rules', kind: 'select', default: 'generic', choices: [{ value: 'generic', label: 'Any carrier: divisor only' }, { value: 'ups', label: 'UPS, U.S. domestic: with handling and size triggers' }, { value: 'fedex', label: 'FedEx, U.S. domestic: with handling and size triggers' }] },
         { id: 'len', label: 'Dimensions in', kind: 'select', default: 'cm', choices: LEN_CHOICES },
         { id: 'l', label: 'Length', kind: 'number', default: 60, min: 0 },
         { id: 'w', label: 'Width', kind: 'number', default: 40, min: 0 },
         { id: 'h', label: 'Height', kind: 'number', default: 40, min: 0 },
         { id: 'wt', label: 'Weight in', kind: 'select', default: 'kg', choices: WT_CHOICES },
         { id: 'actual', label: 'Actual weight per box', kind: 'number', default: 12, min: 0 },
-        { id: 'boxes', label: 'Boxes', kind: 'number', default: 1, min: 1, step: 1 },
-        { id: 'divisor', label: 'Divisor', kind: 'select', default: 'cm-5000', choices: [...Object.entries(DIVISORS).map(([value, d]) => ({ value, label: d.label })), { value: 'custom', label: 'Custom' }] },
-        { id: 'custom', label: 'Custom divisor', kind: 'number', default: 5000, min: 1, showIf: (o) => o.divisor === 'custom', help: 'In cm³ per kg when dimensions are in cm, in³ per lb when in inches.' },
-        { id: 'round', label: 'Round up to', kind: 'select', default: '0.5', choices: [{ value: '0', label: 'No rounding' }, { value: '0.5', label: 'Next 0.5 (kg or lb)' }, { value: '1', label: 'Next whole kg or lb' }] },
+        { id: 'ship', label: 'Ship date', kind: 'date', docDefault: 'today', showIf: CARRIER, help: 'Picks the rule version in force that day. Blank means today.' },
+        { id: 'ownDivisor', label: 'Dimensional divisor', kind: 'number', default: 139, min: 1, unit: 'in³/lb', showIf: CARRIER, help: '139 is the published divisor of both carriers. Change it only if your contract has another.' },
+        { id: 'boxes', label: 'Boxes', kind: 'number', default: 1, min: 1, step: 1, showIf: GENERIC },
+        { id: 'divisor', label: 'Divisor', kind: 'select', default: 'cm-5000', showIf: GENERIC, choices: [...Object.entries(DIVISORS).map(([value, d]) => ({ value, label: d.label })), { value: 'custom', label: 'Custom' }] },
+        { id: 'custom', label: 'Custom divisor', kind: 'number', default: 5000, min: 1, showIf: (o) => GENERIC(o) && o.divisor === 'custom', help: 'In cm³ per kg when dimensions are in cm, in³ per lb when in inches.' },
+        { id: 'round', label: 'Round up to', kind: 'select', default: '0.5', showIf: GENERIC, choices: [{ value: '0', label: 'No rounding' }, { value: '0.5', label: 'Next 0.5 (kg or lb)' }, { value: '1', label: 'Next whole kg or lb' }] },
       ],
-      run: async (ctx) => (await import('./_inventoryRun')).runVolumetricWeight(ctx) },
+      run: async (ctx) => (CARRIER(ctx.opt) ? (await import('./_logisticsRun')).runParcelCarrier(ctx) : (await import('./_inventoryRun')).runVolumetricWeight(ctx)) },
+    { id: 'freight-class-density', name: 'Freight class (density estimate)', description: 'Density of LTL handling units in pounds per cubic foot and the class the NMFC density scale gives for it: an estimate, since the NMFC item for the commodity governs.',
+      keywords: ['freight class calculator', 'NMFC', 'nmfc class', 'ltl freight class', 'density calculator', 'pcf', 'pounds per cubic foot', 'freight density', 'ltl density class', 'class 50', 'class 92.5', 'pallet density'],
+      help: {
+        summary: 'Density = weight ÷ cubic feet, where cubic feet = length × width × height in inches ÷ 1,728. The density is looked up, unrounded, on the NMFC density scale in force on the ship date (13 subs from 19 July 2025). The result is a density-based estimate, not the shipment\'s NMFC class.',
+        example: { input: '48 × 40 × 45 in, 450 lb, one handling unit', output: 'Density 9 lb/ft³, class 100 (density-based estimate)' },
+        notes: ['The density scale settles the class only for commodities whose NMFC item uses that scale. Handling, stowability, liability or provisions of the commodity\'s own item can give a different class, so this does not replace an NMFC item lookup.',
+          'Measure the finished handling unit as tendered: greatest length, width and height including the pallet, packaging and anything that sticks out, and weight including the pallet and packaging.',
+          'A density exactly on a breakpoint takes the denser sub: 10 lb/ft³ is class 92.5, 35 is class 55 and 50 is class 50.',
+          'The scale is a dated table with its source; a ship date before 19 July 2025 uses the earlier 11-sub scale. Not affiliated with NMFTA.'],
+      },
+      options: [
+        { id: 'len', label: 'Dimensions in', kind: 'select', default: 'in', choices: [...LEN_CHOICES].reverse() },
+        { id: 'wt', label: 'Weight in', kind: 'select', default: 'lb', choices: [...WT_CHOICES].reverse() },
+        { id: 'units', label: 'Handling units', kind: 'text', multiline: true, default: '48 x 40 x 45, 450, 1', placeholder: '48 x 40 x 45, 450, 2', help: 'One per line: length x width x height, weight of one unit, count. Include the pallet, packaging and projections.' },
+        { id: 'date', label: 'Ship date', kind: 'date', docDefault: 'today', help: 'Picks the version of the scale in force that day. Blank means today.' },
+      ],
+      run: async (ctx) => (await import('./_logisticsRun')).runFreightClass(ctx) },
+    { id: 'packaging-empty-space', name: 'EU packaging empty space (PPWR)', description: 'Empty space ratio of grouped, transport or e-commerce packaging against the 50% maximum of Regulation (EU) 2025/40, Article 24, with void fill counted as empty space.',
+      keywords: ['PPWR', 'empty space ratio', 'packaging and packaging waste regulation', 'regulation 2025/40', 'article 24', 'void fill', 'e-commerce packaging', 'excessive packaging', 'box fill', 'right-size packaging', 'packaging minimisation'],
+      help: {
+        summary: 'Empty space = total volume of the packaging − volume of the sales packaging inside it. Empty space ratio = empty space ÷ total volume of the packaging. Article 24(1) of Regulation (EU) 2025/40 sets a maximum of 50% for grouped, transport and e-commerce packaging.',
+        example: { input: 'Box 40 × 30 × 20 cm holding two items of 20 × 15 × 10 cm', output: 'Empty space ratio 75%: fail against the 50% maximum' },
+        notes: ['Void fill counts as empty space (Article 24(3)): paper cuttings, air cushions, bubble wraps, sponge and foam fillers, wood wool, polystyrene or Styrofoam chips. List only the sales packaging, not the fill.',
+          'The maximum applies by 1 January 2030, or 3 years after the implementing act on the calculation method enters into force, whichever is the latest. The Commission is to adopt that act by 12 February 2028.',
+          'Sales packaging used as e-commerce packaging and reusable packaging within a system of re-use are exempt (Article 24(5)).',
+          'A calculation aid, not legal advice: the implementing act may define how the volumes are measured, with allowances for irregular shapes, several items, liquids, fragile contents and label space.'],
+      },
+      options: [
+        { id: 'len', label: 'Dimensions in', kind: 'select', default: 'cm', choices: [...LEN_CHOICES, { value: 'mm', label: 'mm' }] },
+        { id: 'l', label: 'Packaging length', kind: 'number', default: 40, min: 0 },
+        { id: 'w', label: 'Packaging width', kind: 'number', default: 30, min: 0 },
+        { id: 'h', label: 'Packaging height', kind: 'number', default: 20, min: 0 },
+        { id: 'contents', label: 'Sales packaging inside', kind: 'text', multiline: true, default: '20 x 15 x 10, 2', placeholder: '20 x 15 x 10, 2', help: 'One per line: length x width x height, quantity. Leave out void fill: it counts as empty space.' },
+      ],
+      run: async (ctx) => (await import('./_logisticsRun')).runEmptySpace(ctx) },
     { id: 'cbm-calculator', name: 'CBM and container load', description: 'Cubic metres of a shipment and how many cartons fit a 20 ft, 40 ft or 40 ft high cube container.',
       keywords: ['cbm calculator', 'container load calculator', 'cubic meter calculator', 'how many cartons in a container', '20ft container cbm', '40ft container', 'lcl', 'freight cbm'],
       help: {

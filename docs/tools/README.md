@@ -20,9 +20,9 @@ New to Devvy Studio? Start with the [user guide](../guide/README.md): install, f
 | [Files](files.md) | 5 | 23 |
 | [Design](design.md) | 7 | 65 |
 | [Utilities](utilities.md) | 16 | 103 |
-| [Business](business.md) | 15 | 93 |
+| [Business](business.md) | 15 | 95 |
 | [Social](social.md) | 3 | 30 |
 | [Workflows](workflows.md) | 1 | 2 |
 | [My Tools](my-tools.md) | 2 | 2 |
 
-216 screens, 1404 tools in total.
+216 screens, 1406 tools in total.

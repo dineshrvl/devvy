@@ -327,7 +327,7 @@ export const INDUSTRIES: Audience[] = [
       { outcome: 'Print packing slips and address labels from a list', tools: ['barcode-labels', 'business-documents', 'mail-merge'] },
       { outcome: 'Estimate fuel costs for a route', tools: ['fuel-cost-calculator'] },
       { outcome: 'Merge carrier rate sheets, and reconcile carrier invoices and stock counts', tools: ['excel-tools', 'csv-tools', 'reconcile-tables', 'stock-count-reconciliation'] },
-      { outcome: 'Work out volumetric weight, CBM and container load', tools: ['volumetric-weight', 'cbm-calculator'] },
+      { outcome: 'Work out volumetric and billable weight, a freight class estimate, packaging empty space, CBM and container load', tools: ['volumetric-weight', 'freight-class-density', 'packaging-empty-space', 'cbm-calculator'] },
     ],
   }),
   I({

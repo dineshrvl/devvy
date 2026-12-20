@@ -1,6 +1,6 @@
 # Business
 
-15 screens, 93 tools. [Back to the index](README.md)
+15 screens, 95 tools. [Back to the index](README.md)
 
 - [AR & AP Ageing](#ar--ap-ageing)
 - [Business Calculators](#business-calculators)
@@ -775,7 +775,7 @@ Input:
 
 ## Inventory and Shipping Calculators
 
-Reorder point, safety stock, economic order quantity (EOQ), volumetric and chargeable weight for courier divisors, and CBM with a container fill estimate for 20 ft, 40 ft and 40 ft high cube.
+Reorder point, safety stock, economic order quantity (EOQ), volumetric and chargeable weight for courier divisors, UPS and FedEx billable weight with handling triggers, an LTL freight class estimate from density, the EU packaging empty-space check, and CBM with a container fill estimate for 20 ft, 40 ft and 40 ft high cube.
 
 ### Reorder point
 
@@ -856,7 +856,7 @@ out: EOQ 200 units, 5 orders a year, total cost 100.00
 
 Search name: `volumetric-weight` · runs on the device · updates as you type
 
-Couriers charge for the greater of the actual weight and the volumetric (dimensional) weight. Volumetric weight = length × width × height ÷ divisor. Express services use 5000 cm³/kg, air freight 6000, and US domestic services 139 or 166 in³/lb.
+Couriers charge for the greater of the actual weight and the volumetric (dimensional) weight. Volumetric weight = length × width × height ÷ divisor. Express services use 5000 cm³/kg, air freight 6000, and US domestic services 139 or 166 in³/lb. Choose UPS or FedEx to round the sides as the carrier does, see every handling and size trigger the package trips with the measured value against the limit, and apply the minimum billable weight a size trigger brings.
 
 Example:
 
@@ -868,19 +868,76 @@ out: Chargeable weight 19.5 kg (volumetric 19.2 kg, rounded up to the next 0.5 k
 - Divisors differ by carrier, service and contract. Check your rate card; choose Custom to enter yours.
 - Measure the longest points of the box, including bulges. Carriers round each dimension up to the next whole cm or inch.
 - The divisor works in its own units: dimensions in inches with a cm divisor (or the reverse) are converted first.
+- UPS and FedEx (U.S. domestic package services): a 50 × 10 × 8 in box of 12 lb with UPS on 20 December 2026 has dimensional weight 29 lb (4,000 in³ ÷ 139). Its longest side, 50 in over the 48 in limit, trips Additional Handling, so the 40 lb minimum billable weight applies: billable weight 40 lb. Trimming the longest side by 2 in avoids it.
+- The carrier rules are dated tables: the ship date picks the version in force that day, so an older quote still gives the same answer. Each result names the version, its source and how it was checked. A change that could not be read on the carrier's own page is shown as reported and not applied.
+- It shows triggers and billable weight, not prices: surcharge amounts, zones and contract terms are in your rate card. Not affiliated with UPS or FedEx.
 
 | Option | What it does | Default |
 |---|---|---|
+| Carrier rules | One of: Any carrier: divisor only, UPS, U.S. domestic: with handling and size triggers, FedEx, U.S. domestic: with handling and size triggers | Any carrier: divisor only |
 | Dimensions in | One of: cm, inches | cm |
 | Length | Number, from 0 | 60 |
 | Width | Number, from 0 | 40 |
 | Height | Number, from 0 | 40 |
 | Weight in | One of: kg, lb | kg |
 | Actual weight per box | Number, from 0 | 12 |
+| Ship date | Picks the rule version in force that day. Blank means today. Date | today |
+| Dimensional divisor | 139 is the published divisor of both carriers. Change it only if your contract has another. Number, from 1 (in³/lb) | 139 in³/lb |
 | Boxes | Number, from 1 | 1 |
 | Divisor | One of: 5000 cm³/kg: express (DHL Express, FedEx, UPS international), 6000 cm³/kg: air freight (IATA) and many domestic couriers, 4000 cm³/kg: some road and economy services, 139 in³/lb: FedEx and UPS in the US (daily rates), 166 in³/lb: UPS retail rates, USPS, Custom | 5000 cm³/kg: express (DHL Express, FedEx, UPS international) |
 | Custom divisor | In cm³ per kg when dimensions are in cm, in³ per lb when in inches. Number, from 1 | 5000 |
 | Round up to | One of: No rounding, Next 0.5 (kg or lb), Next whole kg or lb | Next 0.5 (kg or lb) |
+
+### Freight class (density estimate)
+
+Search name: `freight-class-density` · runs on the device · updates as you type
+
+Density = weight ÷ cubic feet, where cubic feet = length × width × height in inches ÷ 1,728. The density is looked up, unrounded, on the NMFC density scale in force on the ship date (13 subs from 19 July 2025). The result is a density-based estimate, not the shipment's NMFC class.
+
+Example:
+
+```
+in:  48 × 40 × 45 in, 450 lb, one handling unit
+out: Density 9 lb/ft³, class 100 (density-based estimate)
+```
+
+- The density scale settles the class only for commodities whose NMFC item uses that scale. Handling, stowability, liability or provisions of the commodity's own item can give a different class, so this does not replace an NMFC item lookup.
+- Measure the finished handling unit as tendered: greatest length, width and height including the pallet, packaging and anything that sticks out, and weight including the pallet and packaging.
+- A density exactly on a breakpoint takes the denser sub: 10 lb/ft³ is class 92.5, 35 is class 55 and 50 is class 50.
+- The scale is a dated table with its source; a ship date before 19 July 2025 uses the earlier 11-sub scale. Not affiliated with NMFTA.
+
+| Option | What it does | Default |
+|---|---|---|
+| Dimensions in | One of: inches, cm | inches |
+| Weight in | One of: lb, kg | lb |
+| Handling units | One per line: length x width x height, weight of one unit, count. Include the pallet, packaging and projections. Text. Accepts {{variables}}. | 48 x 40 x 45, 450, 1 |
+| Ship date | Picks the version of the scale in force that day. Blank means today. Date | today |
+
+### EU packaging empty space (PPWR)
+
+Search name: `packaging-empty-space` · runs on the device · updates as you type
+
+Empty space = total volume of the packaging − volume of the sales packaging inside it. Empty space ratio = empty space ÷ total volume of the packaging. Article 24(1) of Regulation (EU) 2025/40 sets a maximum of 50% for grouped, transport and e-commerce packaging.
+
+Example:
+
+```
+in:  Box 40 × 30 × 20 cm holding two items of 20 × 15 × 10 cm
+out: Empty space ratio 75%: fail against the 50% maximum
+```
+
+- Void fill counts as empty space (Article 24(3)): paper cuttings, air cushions, bubble wraps, sponge and foam fillers, wood wool, polystyrene or Styrofoam chips. List only the sales packaging, not the fill.
+- The maximum applies by 1 January 2030, or 3 years after the implementing act on the calculation method enters into force, whichever is the latest. The Commission is to adopt that act by 12 February 2028.
+- Sales packaging used as e-commerce packaging and reusable packaging within a system of re-use are exempt (Article 24(5)).
+- A calculation aid, not legal advice: the implementing act may define how the volumes are measured, with allowances for irregular shapes, several items, liquids, fragile contents and label space.
+
+| Option | What it does | Default |
+|---|---|---|
+| Dimensions in | One of: cm, inches, mm | cm |
+| Packaging length | Number, from 0 | 40 |
+| Packaging width | Number, from 0 | 30 |
+| Packaging height | Number, from 0 | 20 |
+| Sales packaging inside | One per line: length x width x height, quantity. Leave out void fill: it counts as empty space. Text. Accepts {{variables}}. | 20 x 15 x 10, 2 |
 
 ### CBM and container load
 

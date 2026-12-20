@@ -10,6 +10,14 @@ Newest first. Each section is one update of the extension.
      bullets in plain words, and an optional "**Do this:**" line. The date is what the extension
      remembers, so keep it unique and never change it once released. -->
 
+## 2026-12-20.1 — Parcel triggers, freight class estimate and EU packaging check
+
+- **Billable weight with UPS and FedEx triggers.** In **Volumetric and chargeable weight**, choose UPS or FedEx: the sides are rounded as the carrier rounds them, and every Additional Handling, Large Package or Oversize trigger the package trips is listed with the measured value against the limit, the minimum billable weight it brings, and how much to trim to avoid it. It shows triggers and billable weight, not prices.
+- **Rules are dated.** The ship date picks the rule version in force that day, so an older quote still gives the same answer, and each result names the version, its source and how it was checked. A change that could not be read on the carrier's own page is shown as reported and is not applied.
+- **Freight class (density estimate).** Enter handling units with the pallet, packaging and projections included: density is looked up, unrounded, on the NMFC density scale in force on the ship date (13 subs from 19 July 2025). The result is labelled an estimate, because the NMFC item for the commodity governs.
+- **EU packaging empty space (PPWR).** The empty space ratio of grouped, transport or e-commerce packaging against the 50% maximum of Regulation (EU) 2025/40, Article 24, with void fill counted as empty space, the article reference and the date it applies from. A calculation aid, not legal advice.
+- **All three run on your device** with nothing sent anywhere. Devvy is not affiliated with UPS, FedEx or NMFTA.
+
 ## 2026-12-19.1 — Free and open source, with its home on GitHub
 
 - **The extension stands on its own.** Devvy Studio for VS Code and Dmeter are free and open source (AGPL-3.0). Their home page, guides and release notes are now on GitHub: https://dineshrvl.github.io/devvy/
