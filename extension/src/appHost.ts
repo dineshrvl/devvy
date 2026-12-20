@@ -10,6 +10,7 @@ import { myTools } from './myTools';
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { buildPage, makeNonce } from './html';
+import { previewHost, previewHostList } from './previewHosts';
 import { isFromApp, type FileTypeFilter, type FromApp, type HostConfig, type HostFile, type OpenMsg, type PlainOutput, type ToApp } from './protocol';
 import { engine } from './engine';
 import { editorInfo, openExternalUrl } from './report';
@@ -125,7 +126,7 @@ export class AppHost implements vscode.Disposable {
       appUri: this.webview.asWebviewUri(appRoot).toString().replace(/\/$/, ''),
       cspSource: this.webview.cspSource,
       nonce: makeNonce(),
-      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme, editor: editorInfo(), ...(this.extra?.() ?? {}) },
+      config: { kind: 'vscode', view: this.view, ...(this.tool ? { tool: this.tool } : {}), backendUrl: this.pageBackend.url, engineKey: this.pageBackend.key, theme: s.theme, previewHosts: s.previewHosts, editor: editorInfo(), ...(this.extra?.() ?? {}) },
       // The full app and tool tabs keep their state across reloads and restarts; a document editor reopens its file.
       persist: this.view !== 'document',
     });
@@ -444,6 +445,21 @@ export class AppHost implements vscode.Disposable {
       case 'secrets':
         // Secret variable values while no engine runs: VS Code's SecretStorage (the system keychain).
         return handleSecrets(this.context.secrets, params);
+      case 'previewHosts': {
+        // A preview was blocked from a host: add it to devvy.previewHosts. The settings change
+        // reloads the views (extension.ts), so the page is rebuilt with the host allowed.
+        const cfg = vscode.workspace.getConfiguration('devvy');
+        const current = previewHostList(cfg.get('previewHosts'));
+        if (params.op !== 'add') return { hosts: current, added: false };
+        const host = previewHost(params.host);
+        if (!host) throw new Error('Only an https address can be allowed (http is fine for localhost).');
+        if (current.includes(host)) return { hosts: current, added: false };
+        // Change the list where it is already set (a workspace's own settings), otherwise the user's.
+        const inspected = cfg.inspect<unknown[]>('previewHosts');
+        const target = inspected?.workspaceValue !== undefined || inspected?.workspaceFolderValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        await cfg.update('previewHosts', [...current, host], target);
+        return { hosts: [...current, host], added: true };
+      }
       default:
         throw new Error(`Unknown request ${method}`);
     }

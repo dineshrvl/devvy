@@ -4,6 +4,7 @@
  * module so it can be tested on its own.
  */
 import type { HostConfig } from './protocol';
+import { previewHostList } from './previewHosts';
 import { SERVERS } from './publicServers';
 import { pageInstallScript } from './webviewWorkers';
 
@@ -49,19 +50,28 @@ export const DIRECT_HOSTS = [
  * those are allowed. Network access is limited to the engine on this computer (any port: it can
  * move), the configured backend, and the few hosts the app calls directly (DIRECT_HOSTS); requests
  * the user sends to other addresses go through the engine's HTTP proxy.
+ *
+ * Previews (the playground, HTML outputs, other frames: studio/src/lib/frameHtml.ts) inherit this
+ * policy. Their own scripts and stylesheets come from cdn.jsdelivr.net, unless the user allows more
+ * hosts in devvy.previewHosts: each is added to the directives a page loads content with, and to
+ * connect-src with its WebSocket scheme. The setting is validated again here (previewHostList).
  */
-export function contentSecurityPolicy(cspSource: string, nonce: string, backendUrl?: string): string {
+export function contentSecurityPolicy(cspSource: string, nonce: string, backendUrl?: string, hosts?: readonly string[]): string {
   const origin = backendUrl ? originOf(backendUrl) : '';
   const backend = origin ? ` ${origin} ${origin.replace(/^http/, 'ws')}` : '';
+  const extra = previewHostList(hosts);
+  const preview = extra.length ? ` ${extra.join(' ')}` : '';
+  const sockets = extra.map((u) => ` ${u.replace(/^http/, 'ws')}`).join('');
   return [
     `default-src 'none'`,
-    `script-src ${cspSource} 'nonce-${nonce}' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://webr.r-wasm.org`,
+    `script-src ${cspSource} 'nonce-${nonce}' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://webr.r-wasm.org${preview}`,
     `worker-src ${cspSource} blob: data:`,
-    `style-src ${cspSource} 'unsafe-inline'`,
+    // cdn.jsdelivr.net: stylesheets and fonts previews load, such as the playground's example water.css.
+    `style-src ${cspSource} 'unsafe-inline' https://cdn.jsdelivr.net${preview}`,
     `img-src ${cspSource} data: blob: https: http:`,
-    `font-src ${cspSource} data:`,
-    `media-src ${cspSource} data: blob:`,
-    `connect-src ${cspSource} data: blob: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*${backend} ${DIRECT_HOSTS.join(' ')}`,
+    `font-src ${cspSource} data: https://cdn.jsdelivr.net${preview}`,
+    `media-src ${cspSource} data: blob:${preview}`,
+    `connect-src ${cspSource} data: blob: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*${backend} ${DIRECT_HOSTS.join(' ')}${preview}${sockets}`,
     // https and this computer's http: web app tools (custom tools that show the user's own app in a sandboxed frame).
     `frame-src ${cspSource} blob: data: https: http://localhost:* http://127.0.0.1:*`,
     `child-src ${cspSource} blob: data:`,
@@ -135,7 +145,7 @@ ${pageInstallScript()}
 
 /** The app's index.html made ready for a webview. */
 export function buildPage(o: PageOptions): string {
-  const csp = contentSecurityPolicy(o.cspSource, o.nonce, o.config.backendUrl);
+  const csp = contentSecurityPolicy(o.cspSource, o.nonce, o.config.backendUrl, o.config.previewHosts);
   const head = [
     `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
     `<base href="${o.appUri}/">`,

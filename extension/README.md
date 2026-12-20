@@ -155,6 +155,7 @@ Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**) and type "Devvy".
 | `devvy.showWhatsNew` | `true` | After an update, one small message says what changed, with a **What's new** button. |
 | `devvy.askForRating` | `true` | Once, after a few days of use, asks whether you would rate Devvy Studio (a second "Not now" ends it). Nothing is sent anywhere. |
 | `devvy.theme` | `auto` | Devvy's colours: follow the editor theme, or always `light` or `dark`. |
+| `devvy.previewHosts` | none | Extra origins that previews (the playground, HTML outputs, other preview frames) may load scripts, stylesheets, fonts, media and requests from, such as `https://cdnjs.cloudflare.com`. When the editor's content policy blocks a host in a preview, the preview offers to add it here. Only `https` origins are accepted (`http` for localhost). Changing it reloads open Devvy views. |
 | `devvy.ai.inlineLimitKB` | `8` | The longest tool result handed to an AI assistant in the chat, in KB. Longer results are saved in Devvy's output folder and the AI gets the path, a preview and a summary. |
 
 ## Heavy tools and the backend
@@ -175,8 +176,9 @@ What it contacts by itself, all on GitHub:
 What a tool contacts when you use that tool, and only then:
 
 - **api.frankfurter.dev** and **api.frankfurter.app**: exchange rates, in the currency tools.
-- **cdn.jsdelivr.net** and **webr.r-wasm.org**: the Python, Ruby, Lua and R runtimes of the API client's script runners.
+- **cdn.jsdelivr.net** and **webr.r-wasm.org**: the Python, Ruby, Lua and R runtimes of the API client's script runners. Previews (the playground, HTML outputs) also load scripts, stylesheets and fonts from cdn.jsdelivr.net when the preview uses it.
 - **speed.cloudflare.com**: the Internet Speed Test's default server.
+- **Hosts you allow for previews** (`devvy.previewHosts`): the playground and HTML previews load scripts, stylesheets and fonts from those addresses, only after you allow them in a preview or add them to the setting.
 - The addresses you type yourself: API requests, database connections, SSH hosts and the like go where you send them, through the engine on your computer.
 - Optional downloads the engine asks about first (pandas, DuckDB, the text-recognition model) come from their own public sources.
 

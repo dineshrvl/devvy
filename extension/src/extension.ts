@@ -378,6 +378,8 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration('devvy.backendUrl')) void applyBackendUrl(engine, [StudioPanel.current?.host, ...ToolPanel.all().map((t) => t.host)]).then(() => backend.start());
+    // The content policy is fixed when a view's page is built: rebuild open views so they allow a new host.
+    if (e.affectsConfiguration('devvy.previewHosts')) AppHost.reloadAll();
     else if (e.affectsConfiguration('devvy.checkBackend')) backend.start();
     // Open views follow devvy.theme at once (studio/src/platform/host.ts).
     if (e.affectsConfiguration('devvy.theme')) AppHost.broadcast({ type: 'theme', setting: settings().theme });
