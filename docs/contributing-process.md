@@ -17,8 +17,9 @@ approves it.
    Assign it to yourself if you will fix it.
 2. In your fork, branch from the latest `main`: `fix/<short-name>`.
 3. Fix it, with a test that fails before the fix where the code can be tested.
-4. Run the checks in the pull request template on your machine. GitHub's own machines are not
-   available to this repository, so no tests run on a pull request: what you run is the check.
+4. Run the checks in the pull request template on your machine before pushing. On the pull
+   request, the Checks workflow also runs the studio, extension and backend tests and type
+   checks on GitHub's hosted machines, with no secrets.
 5. Open a pull request to `main`, fill in the template, and link the issue (`Fixes #123`).
 6. Keep one fix per pull request; small ones are reviewed the same day.
 

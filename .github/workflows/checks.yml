@@ -1,0 +1,65 @@
+# Checks: the tests and type checks of the three main parts (studio, the VS Code extension and the
+# backend) on every pull request and on pushes to main. GitHub-hosted machines only, no secrets.
+# Other areas have their own path-filtered workflows (devvy-cli, devvy-tool-cli, marketplace,
+# pages, skills). The backend tests run in the backend image the deploy tests in, so they see the
+# same Python packages and system tools (ffmpeg, Tesseract, qpdf, HEIF, LibreOffice).
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: studio/package-lock.json }
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        working-directory: studio
+      - name: Type check
+        run: npm run typecheck
+        working-directory: studio
+      - name: Tests
+        run: npm test -- --testTimeout=60000
+        working-directory: studio
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: extension/package-lock.json }
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        working-directory: extension
+      - name: Type check
+        run: npm run typecheck
+        working-directory: extension
+      - name: Tests
+        run: npm test
+        working-directory: extension
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Build the backend image
+        run: docker build -t devvy-backend-checks backend
+      - name: Tests
+        run: |
+          docker run --rm --entrypoint python -e HOME=/tmp -e TMPDIR=/tmp -e DEVVY_PUBLIC=0 \
+            -v "$PWD/backend/tests":/app/tests:ro \
+            -v "$PWD/studio/src/toolpacks/fixtures":/studio/src/toolpacks/fixtures:ro \
+            -v "$PWD/studio/src/access/fixtures":/studio/src/access/fixtures:ro \
+            devvy-backend-checks -m pytest -q -p no:cacheprovider tests
