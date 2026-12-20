@@ -35,6 +35,8 @@ export interface HostConfig {
   engineKey?: string;
   /** Follow the editor theme ('auto') or force one. */
   theme?: 'auto' | 'light' | 'dark';
+  /** Extra origins the webview's content policy lets previews load from (devvy.previewHosts, extension/src/html.ts). */
+  previewHosts?: string[];
   /** For 'tool': a second (third…) tab of the same tool, which keeps its state apart ('2', '3'…). */
   instance?: string;
   /**

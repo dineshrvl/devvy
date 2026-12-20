@@ -338,6 +338,12 @@
           "default": "auto",
           "description": "Devvy's colours: follow the editor theme, or always light or dark."
         },
+        "devvy.previewHosts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "markdownDescription": "Extra hosts that previews (the playground, HTML outputs and other preview frames in Devvy views) may load scripts, stylesheets, fonts, media and requests from. Each entry is an origin such as `https://cdnjs.cloudflare.com`; only https is accepted, or http for localhost. When the editor's content policy blocks a host in a preview, the preview offers to add it here. Changing this reloads open Devvy views."
+        },
         "devvy.ai.enabled": {
           "type": "boolean",
           "default": true,

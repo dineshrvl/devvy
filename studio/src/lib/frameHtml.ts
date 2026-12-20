@@ -10,8 +10,10 @@
  * nonce can allow) are turned into listeners by a small script that also handles ones added later.
  * The webview's policy is unchanged, and the frame keeps its `sandbox` (never `allow-same-origin`):
  * the document still has an origin of its own and cannot reach the app, the webview's API, its
- * storage or files. Knowing the nonce lets it run scripts only in its own frame. Scripts and styles
- * from hosts the webview does not allow stay blocked there.
+ * storage or files. Knowing the nonce lets it run scripts only in its own frame. Scripts, styles
+ * and fonts from hosts the webview does not allow stay blocked there: the injected reporter tells
+ * the app which host was blocked, so it can offer to allow it (lib/previewHosts.ts, devvy.previewHosts).
+ * A document that brings its own content policy is left to it, with no reporter.
  */
 
 /** The nonce the page's own scripts carry (the extension's webview), or '' where there is none. */
@@ -27,6 +29,16 @@ function bind(el){if(!el||el.nodeType!==1||!el.attributes)return;for(var i=el.at
 function all(root){bind(root);if(root.querySelectorAll){var l=root.querySelectorAll('*');for(var j=0;j<l.length;j++)bind(l[j]);}}
 new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==='attributes')bind(m.target);else for(var k=0;k<m.addedNodes.length;k++)all(m.addedNodes[k]);});}).observe(document,{childList:true,subtree:true,attributes:true});
 document.addEventListener('DOMContentLoaded',function(){all(document.documentElement);});
+})();`;
+
+/**
+ * Posts the URL of each resource the webview's content policy blocks in this frame to the app
+ * (components/SandboxFrame.tsx), which offers to allow that host. Only external http(s) URLs are
+ * reported: inline scripts and eval are the page's own, not a host the setting can allow.
+ */
+const CSP_SHIM = `(function(){
+function send(u,d){try{if(window.parent&&window.parent!==window)window.parent.postMessage({__devvyCspBlocked:true,uri:u,directive:d},'*');}catch(e){}}
+document.addEventListener('securitypolicyviolation',function(e){var u=e.blockedURI||'';if(u.indexOf('http://')===0||u.indexOf('https://')===0)send(u,e.effectiveDirective||e.violatedDirective||'');});
 })();`;
 
 /** The document ready for a frame under the webview's policy: its scripts carry `nonce`, its handlers become listeners. */
@@ -46,6 +58,16 @@ export function withNonce(html: string, nonce: string): string {
   shim.setAttribute('nonce', nonce);
   shim.textContent = HANDLER_SHIM;
   doc.head.insertBefore(shim, doc.head.firstChild);
+  // A document with its own content policy (sanitised email HTML, a packaged web app, a user's
+  // own CSP meta) keeps it: its blocks are not the webview's to relax, so no host is reported.
+  const ownPolicy = Array.from(doc.querySelectorAll('meta[http-equiv]')).some((m) => (m.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy');
+  if (!ownPolicy) {
+    const reporter = doc.createElement('script');
+    reporter.setAttribute('nonce', nonce);
+    reporter.textContent = CSP_SHIM;
+    // First in <head>: before any stylesheet or script of the document can be blocked.
+    doc.head.insertBefore(reporter, doc.head.firstChild);
+  }
   const doctype = doc.doctype ? `<!DOCTYPE ${doc.doctype.name}>` : '';
   return doctype + doc.documentElement.outerHTML;
 }

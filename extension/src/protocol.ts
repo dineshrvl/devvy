@@ -27,6 +27,8 @@ export interface HostConfig {
   editor?: { name: string; version: string; extension?: string };
   /** For 'tool': the saved item of the app's Collections the tab shows, kept in the webview's state for reloads. */
   savedItemId?: string;
+  /** Extra origins the user allowed previews to load from (devvy.previewHosts, previewHosts.ts). */
+  previewHosts?: string[];
 }
 
 export type PlainOutput =
