@@ -5,7 +5,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** JSON for a <script> tag: `<` escaped so text can never close the tag. */
 export const ldJson = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
 
-export const OG_IMAGE = { path: '/og.png', width: 1200, height: 630, alt: 'Devvy Studio: not just an API client. REST, GraphQL, gRPC, WebSocket and SSE, plus the tools around them' };
+export const OG_IMAGE = { path: '/og.png', width: 1200, height: 630, alt: 'Devvy Studio: every tool your business runs on, in one place you control' };
 
 export interface HeadSpec {
   title: string;

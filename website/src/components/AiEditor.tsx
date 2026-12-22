@@ -229,9 +229,9 @@ export function AiHomeSection() {
     <Band id="ai" inner="py-14 sm:py-16">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
         <div>
-          <SectionHead as="h2" eyebrow="AI skills and MCP" title={<>The AI in your editor can use Devvy’s <span className="text-accent">300 developer tools</span>.</>}>
-            Copilot agent mode in VS Code, Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code can call Devvy to convert,
-            format, mock and read files, on your own computer. Just ask in chat.
+          <SectionHead as="h2" eyebrow="AI" title={<>Give your AI <span className="text-accent">the right tools</span>, not your raw data.</>}>
+            Claude, Copilot, Cursor and other assistants can run about 300 of Devvy’s tools over MCP, on your own computer. The work is done
+            by a tested tool, so the answer is exact, and big files stay out of the chat.
           </SectionHead>
           <div className="mt-6"><PromptList items={PROMPTS.slice(0, 3)} /></div>
           <p className="mt-5 text-sm leading-6 text-fg-muted">

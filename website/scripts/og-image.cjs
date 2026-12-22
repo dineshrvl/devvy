@@ -14,7 +14,7 @@ const { total } = JSON.parse(readFileSync(path.join(root, 'src/data/tools.json')
 const font = (pkg, file) => readFileSync(path.join(root, 'node_modules/@fontsource-variable', pkg, 'files', file)).toString('base64');
 const fonts = `@font-face { font-family: Inter; font-weight: 100 900; src: url(data:font/woff2;base64,${font('inter', 'inter-latin-wght-normal.woff2')}) format('woff2'); }
   @font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; src: url(data:font/woff2;base64,${font('jetbrains-mono', 'jetbrains-mono-latin-wght-normal.woff2')}) format('woff2'); }`;
-const tools = ['REST', 'GraphQL', 'gRPC', 'WebSocket', 'SSE', 'Workflows', 'Your own tools', 'MCP'];
+const tools = ['Data', 'PDF', 'Office', 'APIs', 'Micro apps', 'Workflows', 'AI over MCP'];
 
 const html = `<!doctype html><html><head><style>
   ${fonts}
@@ -36,8 +36,8 @@ const html = `<!doctype html><html><head><style>
 </style></head><body><div class="grid"></div><div class="wrap">
   <div class="brand">${logo}<div class="name">Devvy Studio</div></div>
   <div class="url">thedevvy.com</div>
-  <h1>Not just an<br><span>API client.</span></h1>
-  <div class="sub">An API client plus ${Math.floor(total / 50) * 50}+ tools around it, workflows and your own tools.<br>Free, offline, no account. Desktop, web and VS Code.</div>
+  <h1>Every tool your business<br>runs on. <span>One place you control.</span></h1>
+  <div class="sub">${Math.floor(total / 50) * 50}+ ready-made tools, your own micro apps and AI.<br>Offline first. A company licence, not per user.</div>
   <div class="chips">${tools.map((t) => `<div class="chip">${t}</div>`).join('')}</div>
 </div></body></html>`;
 

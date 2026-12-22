@@ -4,12 +4,12 @@ import { SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import { Footer } from '../components/Footer';
 import { Logo, ThemeButton } from '../components/Nav';
-import { Container, GithubMark } from '../components/ui';
+import { Container } from '../components/ui';
 import { SolutionsMenu } from '../components/Solutions';
 
 /** Header for the static pages: plain links only, so it works without JavaScript. */
 function StaticNav() {
-  const links: [string, string, string?][] = [['/marketplace/', 'Marketplace'], ['/tools/', 'Tools', 'hidden sm:inline'], ['/features/', 'Features', 'hidden md:inline'], ['/compare/', 'Compare', 'hidden lg:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden lg:inline']];
+  const links: [string, string, string?][] = [['/marketplace/', 'Marketplace'], ['/tools/', 'Tools', 'hidden sm:inline'], ['/features/', 'Features', 'hidden lg:inline'], ['/compare/', 'Why Devvy', 'hidden md:inline'], ['/download/', 'Download', 'hidden md:inline'], ['/enterprise/', 'Enterprise', 'hidden md:inline']];
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
       <Container className="flex h-11 items-center gap-4">
@@ -19,7 +19,6 @@ function StaticNav() {
           {links.map(([href, label, cls]) => <a key={href} href={href} className={`whitespace-nowrap rounded px-2 py-1 text-xs text-fg-muted hover:bg-raised hover:text-fg ${cls ?? ''}`}>{label}</a>)}
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
           <a href={SITE.appUrl} className="btn-primary ml-2 h-7 whitespace-nowrap px-3 py-0 text-xs">Open the app</a>
         </div>
@@ -43,15 +42,14 @@ export function Breadcrumbs({ items }: { items: [string, string | undefined][] }
   );
 }
 
-/** "Free, on an open-source core" strip at the end of every tool page. */
+/** "Request a tool" strip at the end of every tool page. */
 export function MoreStrip({ request }: { request?: string }) {
   return (
     <div className="mt-16 flex flex-col items-start justify-between gap-3 rounded-xl border border-line bg-panel px-5 py-4 text-sm text-fg-muted sm:flex-row sm:items-center">
-      <span>Always free, on an open-source core. Need a tool we don’t have? <strong className="text-fg">Ask, and we build it free.</strong></span>
+      <span>Free to use, on your own computer. Need a tool we don’t have? <strong className="text-fg">Ask, and we build it free.</strong></span>
       <span className="flex shrink-0 gap-4 whitespace-nowrap">
         <a href="/tools/" className="font-medium text-accent hover:underline">Browse all tools</a>
         <a href={`/request/${request ? `?tool=${encodeURIComponent(request)}` : ''}`} data-track="request-tool-page" className="font-medium text-accent hover:underline">Request a tool</a>
-        <a href="/contribute/" data-track="contribute-tool-page" className="font-medium text-accent hover:underline">Contribute</a>
       </span>
     </div>
   );

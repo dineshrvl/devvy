@@ -38,6 +38,13 @@ test('the site as written names no commercial server and loads nothing from else
   for (const m of html.matchAll(/href="#([^"]+)"/g)) assert.match(html, new RegExp(`id="${m[1]}"`), `no section #${m[1]}`);
 });
 
+test('the Sponsor page loads the payment button and nothing else from elsewhere', () => {
+  const html = fs.readFileSync(path.join(here, 'sponsor.html'), 'utf8');
+  assert.doesNotMatch(html, /thedevvy\.com/i);
+  assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['https://checkout.razorpay.com/v1/payment-button.js']);
+  assert.equal(html.match(/<script/g).length, 1);
+});
+
 test('install links cover both extensions on both marketplaces', () => {
   const html = fs.readFileSync(path.join(here, 'index.html'), 'utf8');
   for (const u of [

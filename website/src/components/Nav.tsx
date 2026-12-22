@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { TOOLS } from '../data/tools';
 import { SITE } from '../config';
-import { Container, GithubMark, cn } from './ui';
+import { Container, cn } from './ui';
 import { SolutionsMenu } from './Solutions';
 
 /** The site's pages, in the bar and the mobile menu. `menu`: in the mobile menu only (the footer has them too). `wide`: in the bar from 1280 px. */
@@ -11,13 +11,12 @@ export const NAV_LINKS: { href: string; label: string; menu?: boolean; wide?: bo
   { href: '/teams/', label: 'Teams', menu: true },
   { href: '/marketplace/', label: 'Marketplace' },
   { href: '/tools/', label: 'Tools' },
-  { href: '/features/', label: 'Features' },
+  { href: '/features/', label: 'Features', wide: true },
   { href: '/ai/', label: 'AI', menu: true },
-  { href: '/compare/', label: 'Compare', wide: true },
+  { href: '/compare/', label: 'Why Devvy' },
   { href: '/download/', label: 'Download' },
-  { href: '/enterprise/', label: 'Enterprise', wide: true },
+  { href: '/enterprise/', label: 'Enterprise' },
   { href: '/faq/', label: 'FAQ', menu: true },
-  { href: '/contribute/', label: 'Contribute', menu: true },
   { href: '/request/', label: 'Request a tool', menu: true },
   { href: '/contact/', label: 'Contact', menu: true },
 ];
@@ -94,7 +93,6 @@ export function Nav({ current }: { current?: string }) {
         </nav>
         <SearchBox />
         <div className="ml-auto flex items-center gap-1 xl:ml-0">
-          <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
           <a href={SITE.appUrl} className="btn-primary ml-2 hidden h-7 whitespace-nowrap px-3 py-0 text-xs sm:inline-flex">Open the app</a>
           <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover lg:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>

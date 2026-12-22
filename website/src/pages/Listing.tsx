@@ -154,7 +154,7 @@ export function ToolsIndex() {
       <Breadcrumbs items={[['Devvy Studio', '/'], ['Tools', undefined]]} />
       <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{TOOLS_COUNT} free developer and document tools, and counting</h1>
       <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
-        JSON, regex, PDF, spreadsheets, images, audio and video, an API client and workflows: every tool in Devvy Studio, free, on an open-source core.
+        JSON, regex, PDF, spreadsheets, images, audio and video, an API client and workflows: every tool in Devvy Studio, free to use.
         {' '}Most run entirely in your browser with nothing uploaded; the heavy ones run on your own machine in the desktop app or VS Code. Pick your team for a focused list, or a tool for its guide and open it in the app with one click.
       </p>
       <TeamChips live />

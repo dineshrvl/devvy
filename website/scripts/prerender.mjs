@@ -45,7 +45,7 @@ for (const r of routes) {
   writeFileSync(out, withHead(stripSeo(template), pageHead(r)).replace('<!--app-html-->', render(r)));
 }
 
-// Pages that moved into another page (/pricing/ and /sponsor/ are now /contribute/): a redirect each, not in the sitemap.
+// Pages that moved into another page (/pricing/, /contribute/, /sponsor/; the last two to the open-source edition's site): a redirect each, not in the sitemap.
 // Links to them still fail the link check below, so the site itself always links to the new place.
 for (const r of redirectPages()) {
   const out = path.join(dist, r.path, 'index.html');
@@ -81,7 +81,7 @@ for (const p of pages) {
   for (const m of p.html.matchAll(/href="(\/(?:tools|teams|industries|sectors|marketplace)\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
 }
 // Every moved page lands on a page that exists, and each team or industry page links to its jobs' tools.
-for (const r of allRedirects()) if (!paths.has(r.to.split('#')[0])) problems.push(`redirect ${r.from} goes to missing page ${r.to}`);
+for (const r of allRedirects()) if (!/^https:/.test(r.to) && !paths.has(r.to.split('#')[0])) problems.push(`redirect ${r.from} goes to missing page ${r.to}`);
 for (const r of allRedirects()) {
   const [target, hash] = r.to.split('#');
   const p = pages.find((x) => x.path === target);

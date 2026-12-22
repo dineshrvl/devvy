@@ -20,7 +20,7 @@
 
 ---
 
-> **Always free.** Every tool, automation, the tool builder and the MCP server, with no account. Enterprise (AI features, SSO, workspaces, white-labelling) is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy stays free thanks to [sponsors](https://thedevvy.com/contribute/#sponsor). Want to help? See [ways to contribute](https://thedevvy.com/contribute/).
+> **Always free.** Every tool, automation, the tool builder and the MCP server, with no account. Enterprise (AI features, SSO, workspaces, white-labelling) is for companies: [talk to us](https://thedevvy.com/enterprise/). Devvy stays free thanks to [sponsors](https://dineshrvl.github.io/devvy/#sponsor). Want to help? See [ways to contribute](https://dineshrvl.github.io/devvy/#contribute).
 >
 > **Need a tool we don't have?** [Ask, and we build it free](https://thedevvy.com/request/).
 

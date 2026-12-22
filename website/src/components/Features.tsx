@@ -272,7 +272,7 @@ export function Features() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary px-5">Open the app<ArrowRight size={15} /></a>
-            <a href="/contribute/" className="btn-ghost px-5">Contribute</a>
+            <a href="/enterprise/" className="btn-ghost px-5">For your company</a>
           </div>
         </Container>
       </div>

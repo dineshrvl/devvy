@@ -4,16 +4,25 @@ import { ENTERPRISE } from '../config';
 import { PageSection, SectionHead, Window, cn } from './ui';
 import { ContactForm } from './Contact';
 
-const PILLARS: { icon: typeof Sparkles; title: string; body: string }[] = [
-  { icon: Sparkles, title: 'AI tool authoring, with review', body: 'Anyone can describe a tool and let AI write it. Nothing reaches colleagues until a reviewer approves it.' },
-  { icon: ShieldCheck, title: 'Governance against tool sprawl', body: 'Approvals, duplicate detection, approved libraries with pinned versions and licence and vulnerability checks, and an owner and expiry date on every tool.' },
-  { icon: Library, title: 'Org tool library', body: 'Publish once and the tool appears in everyone’s sidebar, marked “from Acme”. Versions and staged rollout to a group first.' },
+/** `soon`: still being built. Only what works today goes without it. */
+const PILLARS: { icon: typeof Sparkles; title: string; body: string; soon?: boolean }[] = [
+  { icon: Library, title: 'Your company’s catalogue', body: 'Your tools, signed and served from your own server. Tool repositories publish to it, and every subscribed app installs new tools and updates by itself.' },
   { icon: PackageCheck, title: 'Custom tools, shipped privately', body: 'We build a tool for your workflow. It arrives as a signed private pack that only your people receive.' },
-  { icon: Palette, title: 'White-labelling', body: 'Your name, logo and colours in the app, on your own domain, and in your own desktop installers and VS Code extension.' },
-  { icon: FolderTree, title: 'Shared workspaces', body: 'Collections, variables and workflows shared with your team instead of copied between machines.' },
-  { icon: Bot, title: 'Company-wide AI tool policies', body: 'Every editor already lets its AI use Devvy on the user’s own computer. Enterprise adds a shared MCP server for your approved tools, with policies on who and what may call them.' },
-  { icon: KeyRound, title: 'SSO, SCIM, roles, audit log', body: 'Sign in with your identity provider, provision users automatically, and keep a record of who ran and published what.' },
-  { icon: Server, title: 'Self-hosted or hosted', body: 'Run the workspace server yourself or let us host it. Managed desktop installs, central processing, contracted support with an SLA.' },
+  { icon: Server, title: 'Your own server', body: 'Tools that need a runtime or an internal system can run on a server you host, so nothing extra goes on each laptop.' },
+  { icon: KeyRound, title: 'Company sign-in and audit log', body: 'Sign in with your identity provider, tools by role, and a record of who ran what and when. It keeps no inputs or results.' },
+  { icon: Sparkles, title: 'AI that builds and works', body: 'Describe a tool and AI writes it. Add AI steps to workflows. With your own AI key or a model on your own machines.' },
+  { icon: Palette, title: 'Your own brand', body: 'Your name, logo and colours in the app, on your own domain, and in your own installers.' },
+  { icon: ShieldCheck, title: 'Review and approval', body: 'A reviewer approves a tool before colleagues see it, with checks for duplicates, owners and expiry dates.', soon: true },
+  { icon: FolderTree, title: 'Shared workspaces', body: 'Collections, variables and workflows shared with a team instead of copied between machines.', soon: true },
+  { icon: Bot, title: 'AI tool policies', body: 'One shared MCP server for your approved tools, with rules on who and what may call them.', soon: true },
+];
+
+/** The licence, in the four things people ask about it (LICENSE-COMMERCIAL.md, docs/plans.md). */
+const LICENCE: [string, string][] = [
+  ['Perpetual', 'You keep using the version you have for as long as you like. It does not stop when a date passes.'],
+  ['Not per user', 'One licence covers the company. The price goes by company size, so nobody counts seats.'],
+  ['Updates when you want them', 'Your quote says how long updates and support are included. Renewing them is your choice.'],
+  ['Offline first', 'Activation needs the internet once. After that the app and its tools work without it.'],
 ];
 
 type Review = 'pending' | 'approved' | 'changes';
@@ -86,9 +95,9 @@ export function Enterprise() {
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-12">
         <div>
           <span className="chip mb-2 border-accent/40 text-accent"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Enterprise · early access</span>
-          <SectionHead eyebrow="Enterprise" title="More than a toolkit: your company’s tool platform" className="max-w-none">
-            One place for your people to build, review, share and govern their tools, with the approved ones handed to your AI assistants.
-            It is on our roadmap and not available yet: we are building it with early-access companies.
+          <SectionHead eyebrow="Enterprise" title="One governed home for your company’s tools" className="max-w-none">
+            Replace the online tools and scattered scripts your teams depend on with one catalogue you own, on your own computers and server, and ready for AI.
+            We set it up with each early-access company. What is still being built is marked below.
           </SectionHead>
 
           <h2 className="mt-10 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">What it includes</h2>
@@ -97,12 +106,22 @@ export function Enterprise() {
               <li key={p.title} className="flex gap-3">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><p.icon size={15} /></span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-5 text-fg">{p.title}</div>
+                  <div className="text-sm font-semibold leading-5 text-fg">{p.title}{p.soon && <span className="ml-2 rounded-full bg-hover px-2 py-0.5 text-2xs font-semibold text-fg-subtle">Being built</span>}</div>
                   <p className="mt-1 text-[13px] leading-5 text-fg-muted">{p.body}</p>
                 </div>
               </li>
             ))}
           </ul>
+
+          <h2 id="licence" className="mt-12 scroll-mt-20 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">How it is licensed</h2>
+          <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {LICENCE.map(([t, b]) => (
+              <div key={t} className="rounded-xl border border-line bg-panel/60 p-4">
+                <dt className="text-sm font-semibold text-fg">{t}</dt>
+                <dd className="mt-1 text-[13px] leading-5 text-fg-muted">{b}</dd>
+              </div>
+            ))}
+          </dl>
 
           <h2 className="mt-12 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">Bring your own tools, any stack</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-fg-muted">
@@ -111,7 +130,7 @@ export function Enterprise() {
           </p>
           <ul className="mt-3 max-w-xl space-y-2 text-[13px] leading-5 text-fg-muted">
             {[
-              ['Available now', 'The manifest, templates with contract tests, the devvy-tool CLI and a reusable CI workflow (open source); adding tools in the app with a live test panel (free).'],
+              ['Available now', 'The manifest, templates with contract tests, the devvy-tool CLI and a reusable CI workflow; adding tools in the app with a live test panel (free).'],
               ['Your own catalog', 'Run Devvy on your own server from your repository: it is also your signed tool catalog. Tool repositories publish to it from CI, and every subscribed app installs new tools and updates by itself. Part of Enterprise early access.'],
               ['Coming soon', 'Review and approval before a tool reaches colleagues, staged rollout, and onboarded tools in workflows and scheduled runs.'],
             ].map(([t, b]) => (
@@ -120,7 +139,7 @@ export function Enterprise() {
           </ul>
 
           <h2 className="mt-12 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">Preview: tool review</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-fg-muted">Every tool gets automatic checks, and nothing reaches colleagues until a reviewer approves it. Try Approve or Request changes.</p>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-fg-muted">This part is still being built: automatic checks on every tool, and a reviewer who approves it. Try Approve or Request changes.</p>
           <div className="mt-4 max-w-xl">
             <ReviewMock />
             <p className="mt-2 text-center text-2xs text-fg-subtle">A preview of the planned review flow.</p>
@@ -129,8 +148,8 @@ export function Enterprise() {
 
         <div id="talk" className="scroll-mt-20 lg:sticky lg:top-16">
           <div className="mb-3 rounded-xl border border-line bg-panel/60 px-4 py-3">
-            <div className="text-sm font-semibold text-fg">No per-seat licences. One yearly quote by company size.</div>
-            <p className="mt-1 text-xs leading-5 text-fg-muted">Priced by company size band (up to 50, 51–250, 251–1,000, 1,000+ people), not per user, so adding people costs nothing extra. Tell us your size and how your teams use tools, and we will send a quote or add you to early access.</p>
+            <div className="text-sm font-semibold text-fg">A perpetual licence for the company. Not per user.</div>
+            <p className="mt-1 text-xs leading-5 text-fg-muted">Tell us your company’s size and the tools and scripts you would like to replace. We reply with a quote or a place in early access.</p>
             {ENTERPRISE.bookingUrl && <a href={ENTERPRISE.bookingUrl} className="mt-2 inline-block text-xs text-accent hover:underline">Or book a call</a>}
           </div>
           <ContactForm topic="enterprise" rows={4} />

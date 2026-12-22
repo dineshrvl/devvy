@@ -16,6 +16,8 @@ export const SITE = {
   /** PLACEHOLDER: the hosted app (the studio build with VITE_HOSTED=1) on the app. subdomain (VITE_APP_URL overrides it). */
   appUrl: trim(env.VITE_APP_URL || 'https://app.thedevvy.com'),
   github: 'https://github.com/dineshrvl/devvy',
+  /** The open-source edition's own site (pages/): source, contributing and sponsoring live there, not here. */
+  openSource: 'https://dineshrvl.github.io/devvy/',
   /** The community Discord: questions, ideas, help from other users. */
   discord: 'https://discord.gg/N4AWwxfkE',
   /** PLACEHOLDER: support / sales address. */
@@ -26,12 +28,6 @@ export const SITE = {
   contactApi: `${API}/contact`,
   /** "Request a tool" (backend/licensing/tool_requests.py). */
   requestsApi: `${API}/requests`,
-};
-
-/** Third-party scripts the site loads, by host. */
-export const THIRD_PARTY = {
-  /** Razorpay's Payment Button (the Sponsor section of /contribute/). */
-  razorpayButton: 'https://checkout.razorpay.com/v1/payment-button.js',
 };
 
 const RELEASES = 'https://github.com/dineshrvl/devvy/releases/latest';
@@ -92,12 +88,6 @@ export const OPEN_SOURCE_EXTENSIONS = [
 /** The licence the extensions are published under, as shown next to their links. */
 export const EXTENSION_LICENSE = 'Open source (AGPL-3.0)';
 
-/** Sponsor Devvy: a Razorpay Payment Button (docs/payments.md). Its id is also RZP_COFFEE_PAGE_ID on the licence server. */
-export const SPONSOR = {
-  razorpayButtonId: 'pl_U90bGan0lYkxY0',
-  githubSponsors: 'https://github.com/sponsors/dineshrvl',
-};
-
 /** PLACEHOLDER: Enterprise contact. Set bookingUrl to a calendar link to offer "Book a call". */
 export const ENTERPRISE = {
   email: SITE.email,
@@ -126,34 +116,3 @@ export const ENTERPRISE_CONTACT = '/enterprise/#talk';
 
 /** The one line that sums up "Request a tool", used across the site. */
 export const REQUEST_PITCH = "Need a tool we don't have? Ask, and we build it free.";
-
-/** Ways to contribute (the /contribute/ page). */
-const GH = SITE.github;
-export const CONTRIBUTE = {
-  issues: `${GH}/issues`,
-  newIssue: `${GH}/issues/new/choose`,
-  goodFirstIssues: `${GH}/issues?q=${encodeURIComponent('is:issue is:open label:"good first issue"')}`,
-  contributing: `${GH}/blob/main/CONTRIBUTING.md`,
-  process: `${GH}/blob/main/docs/contributing-process.md`,
-  toolGuide: `${GH}/blob/main/studio/TOOL_GUIDE.md`,
-  customTools: `${GH}/blob/main/docs/guide/custom-tools.md`,
-  onboardTool: `${GH}/blob/main/docs/guide/onboard-a-tool.md`,
-  toolPacks: `${GH}/blob/main/docs/tool-packs.md`,
-  guides: `${GH}/tree/main/docs/guide`,
-  toolDocs: `${GH}/tree/main/docs/tools`,
-  ideas: `${GH}/discussions/categories/ideas`,
-  rate: `${DOWNLOADS.extension.marketplace}&ssr=false#review-details`,
-  shareX: `https://x.com/intent/post?text=${encodeURIComponent('Devvy Studio: an API client and hundreds of free tools around it, in the browser, on the desktop and in VS Code.')}&url=${encodeURIComponent(SITE.url + '/')}`,
-  shareLinkedIn: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(SITE.url + '/')}`,
-};
-
-/** What a sponsor gets: a thank-you that unlocks no features, because nothing is locked. */
-export const COFFEE_PERKS = [
-  'A Supporter badge: on the Supporters wall, in the app’s About page and next to your name on GitHub issues',
-  'A mention in the release notes',
-  'Our thanks: sponsors are why Devvy is free',
-];
-
-/** PLACEHOLDER: supporter names for the Supporters wall. Empty shows "Be the first". */
-export const SUPPORTERS: string[] = [];
-

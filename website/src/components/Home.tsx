@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, BadgeCheck, CloudOff, Download, FileArchive, FileDown, FolderGit2, Globe, HardDrive, KeyRound, Layers, Monitor, Package, Plug, Puzzle, QrCode, Send, ShieldCheck, Terminal, UserX } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CloudOff, Download, FileArchive, FileCode2, Globe, KeyRound, Layers, Library, Monitor, Package, Plug, Puzzle, QrCode, ScrollText, Send, ShieldCheck, SlidersHorizontal, UserX, Users } from 'lucide-react';
 import { EXTENSION_LICENSE, OPEN_SOURCE_EXTENSIONS, SITE } from '../config';
 import { TOOLS, TOOLS_COUNT, categoryTools } from '../data/tools';
 import { Hero } from './Hero';
@@ -21,39 +21,18 @@ function Card({ icon: I, title, body, href, link, soon }: { icon: typeof Globe; 
   );
 }
 
-const GUIDE = `${SITE.github}/blob/main/docs/guide`;
-
-/** A request file as the app writes it (docs/guide/git-collections.md). */
-const REQUEST_YAML = `name: Create user
-method: POST
-url: '{{baseUrl}}/users'
-auth:
-  type: bearer
-  token: '{{token}}'
-body:
-  type: json
-  content: |
-    { "name": "{{name}}" }
-tests:
-  - type: status
-    expected: '201'`;
-
-/** 1. For people leaving Postman, Insomnia or Bruno: what they need to know before they switch. */
-function ApiClient() {
+/** 1. What Devvy replaces. The whole comparison, with the sources, is on /compare/. */
+function Problem() {
   return (
-    <Band id="api" inner="py-14 sm:py-16">
-      <FeatureRow f={featureById('api')} compact extra={<a href="/compare/" className="mt-2 flex items-center gap-1 text-sm font-medium text-accent hover:underline">Compare with Postman, Insomnia and Bruno<ArrowRight size={14} /></a>} />
-      <div className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Card icon={FileDown} title="Bring your collections" body="Import Postman collections and environments, Insomnia exports, OpenAPI, HAR or curl. From Bruno, export to Postman or OpenAPI first. Export back when you like." />
-          <Card icon={FolderGit2} title="Collections in Git, in plain YAML" body="Link a folder and each request is one readable file. Review changes in a pull request; secret values are never written." href={`${GUIDE}/git-collections.md`} link="How the folder works" />
-          <Card icon={Terminal} title="A command line for CI" body="The devvy command runs the same folder with its checks and scripts, and writes JUnit, JSON or HTML reports. For now you build it from the repository." href={`${GUIDE}/cli.md`} link="The devvy command" />
-          <Card icon={HardDrive} title="Local-first, no account" body="Requests, history and variables stay in the app on your computer. There is nothing to sign up for." href="#privacy" link="What stays where" />
-        </ul>
-        <Window title="devvy/users/create-user.yaml">
-          <pre className="overflow-x-auto p-4 font-mono text-[12px] leading-[22px] text-fg-muted">{REQUEST_YAML}</pre>
-        </Window>
-      </div>
+    <Band id="why" inner="py-14 sm:py-16">
+      <SectionHead as="h2" eyebrow="The problem" title="Your business already runs on tools nobody controls" center className="max-w-3xl">
+        A converter found in a search, a formatter in a browser tab, a script on someone’s laptop. Each solves one job, and together they are a risk.
+      </SectionHead>
+      <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
+        <Card icon={Globe} title="Online tools" body="The data you paste goes to a server you know nothing about. In 2025 researchers downloaded more than 80,000 saved entries from two popular formatting sites, and found thousands of secrets in them." href="/compare/#evidence" link="What was found" />
+        <Card icon={FileCode2} title="In-house scripts and apps" body="Scattered across laptops, shared drives and old servers. No common screen, no list of what exists, passwords inside the code, and nobody to ask once the author leaves." href="/compare/#table" link="Compare them" />
+        <Card icon={Users} title="Software charged per user" body="Another subscription for each job, and a bill that grows with every person who joins, whether or not they open it." href="/enterprise/#licence" link="How Devvy is licensed" />
+      </ul>
     </Band>
   );
 }
@@ -65,12 +44,12 @@ const BULK = [
   { icon: FileArchive, slug: 'pdf-compress', title: 'Compress 200 PDFs', body: 'Add a folder of PDFs, photos or Word files and run the tool on each one, with a summary of what happened to every file.' },
 ];
 
-/** 2. The tool layer: every category, and the same tools run on a whole sheet or folder. */
+/** 2. The ready-made tools: every category, and the same tools run on a whole sheet or folder. */
 function ToolLayer() {
   return (
     <Band id="tools" inner="py-14 sm:py-16">
-      <SectionHead as="h2" eyebrow="The tools around it" title={`${TOOLS_COUNT} tools for everything around the request`} center className="max-w-3xl">
-        Decode the token, clean the CSV, fill the PDF, check the certificate. The same search, tabs and variables as the API client, and all of it free.
+      <SectionHead as="h2" eyebrow="Ready-made tools" title={`${TOOLS_COUNT} tools, instead of ${TOOLS_COUNT} websites`} center className="max-w-3xl">
+        Clean the spreadsheet, fill the PDF, convert the document, test the API, check the certificate. One app, one search, and the same result for everyone.
       </SectionHead>
       <ul className="mx-auto mt-8 flex max-w-5xl flex-wrap justify-center gap-1.5">
         {TOOLS.categories.filter((c) => c.count > 1).map((c) => (
@@ -100,7 +79,50 @@ function ToolLayer() {
   );
 }
 
-/** 3. The sectors, each a way to its page (data/sectors.ts). */
+/** 3. What a business builds for itself: micro apps and workflows. */
+function Yours() {
+  return (
+    <Band id="yours" inner="py-14 sm:py-16">
+      <SectionHead as="h2" eyebrow="Micro apps" title="Build the small apps your business needs" center className="max-w-3xl">
+        The rate calculator, the stock check, the monthly report. Bring the logic you already have; Devvy gives it the screen, the search and the limits, so each one is not a project of its own.
+      </SectionHead>
+      <div className="mt-12 space-y-16">
+        {['own-tools', 'workflows'].map((id, i) => <article key={id}><FeatureRow f={featureById(id)} flip={i % 2 === 1} compact /></article>)}
+      </div>
+    </Band>
+  );
+}
+
+/** 4. Standard, central and controlled. Keep what is Enterprise marked as such (docs/plans.md). */
+const CONTROL: { icon: typeof Globe; title: string; body: string; ent?: boolean }[] = [
+  { icon: Library, title: 'One catalogue', body: 'Your tools are published from their own repositories to a signed catalogue on your server. Everyone subscribed gets each tool and its updates.', ent: true },
+  { icon: BadgeCheck, title: 'One way to build', body: 'Every tool, in any language, is described by the same file: what goes in, what comes out, what it may access, and its tests.' },
+  { icon: SlidersHorizontal, title: 'Tools by role', body: 'Turn tools off for a role on a device, with an admin lock. Enterprise signs that policy with your company’s key.' },
+  { icon: ScrollText, title: 'Sign-in and a record of use', body: 'People sign in with your identity provider, and the log shows who ran which tool and when, without storing what they put in.', ent: true },
+];
+
+function Control() {
+  return (
+    <Band id="control" inner="py-14 sm:py-16">
+      <SectionHead as="h2" eyebrow="Control" title="Standard, central and accountable" center className="max-w-3xl">
+        A tool made by one team works like every other tool, reaches everyone the same way, and does not disappear with its author.
+      </SectionHead>
+      <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {CONTROL.map(({ icon: I, title, body, ent }) => (
+          <li key={title} className="card p-5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"><I size={17} /></span>
+            <h3 className="mt-3 text-sm font-semibold text-fg">{title}</h3>
+            <p className="mt-1 text-[13px] leading-5 text-fg-muted">{body}</p>
+            {ent && <span className="mt-3 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-2xs font-semibold text-accent">Enterprise</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-6 text-center text-sm text-fg-muted">Enterprise is in early access. <a href="/enterprise/" className="font-medium text-accent hover:underline">See what it includes</a></p>
+    </Band>
+  );
+}
+
+/** 6. The sectors, each a way to its page (data/sectors.ts). */
 function Sectors() {
   return (
     <Band id="sectors" inner="py-14 sm:py-16">
@@ -112,7 +134,7 @@ function Sectors() {
   );
 }
 
-/** 4. The marketplace: community plugins today, sector packs later (not on sale: no price, no way to buy). */
+/** 7. The marketplace: community plugins today, sector packs later (not on sale: no price, no way to buy). */
 function MarketplaceBand() {
   return (
     <Band id="marketplace" inner="py-14 sm:py-16">
@@ -128,18 +150,7 @@ function MarketplaceBand() {
   );
 }
 
-/** 5. What you build yourself: your own tools and workflows. The AI section follows. */
-function Yours() {
-  return (
-    <Band id="yours" inner="py-14 sm:py-16">
-      <div className="space-y-16">
-        {['own-tools', 'workflows'].map((id, i) => <article key={id}><FeatureRow f={featureById(id)} flip={i % 2 === 1} compact /></article>)}
-      </div>
-    </Band>
-  );
-}
-
-/** 6. Privacy is a reason to pick Devvy, so it is said plainly, with the one exception spelled out. */
+/** 8. Privacy is a reason to pick Devvy, so it is said plainly, with the one exception spelled out. */
 const PRIVACY = [
   { icon: ShieldCheck, title: 'Processed on your computer', body: 'The desktop app and the editor extension do all their work on your own machine: files, requests, conversions and workflows.' },
   { icon: CloudOff, title: 'Nothing kept on our servers', body: 'No cloud copy of your files, collections, variables or workflows. Your saved work lives in a local database on your computer.' },
@@ -170,10 +181,10 @@ function Privacy() {
   );
 }
 
-/** 7. Where to get it, and that it is free. */
+/** 9. Where to get it. */
 const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: string; cta: ReactNode }[] = [
   {
-    icon: Monitor, title: 'Desktop app', body: 'The full product: the API client with no CORS limits, collection folders for Git, every tool, workflows and schedules, and the MCP server. Works offline, heavy tools included.',
+    icon: Monitor, title: 'Desktop app', body: 'The full product: every tool, your own micro apps, workflows and schedules, and the MCP server for AI. Works offline, heavy tools included.',
     detail: 'Windows and Linux; macOS coming soon',
     cta: <a href="/download/" className="btn-primary h-9 py-0 text-sm"><Download size={14} />Download</a>,
   },
@@ -199,8 +210,8 @@ const PLATFORMS: { icon: typeof Globe; title: string; body: string; detail: stri
 function Everywhere() {
   return (
     <Band id="download" inner="py-14 sm:py-16">
-      <SectionHead as="h2" eyebrow="Download" title="Free on your desktop, in your browser and in your editor" center className="max-w-3xl">
-        Every built-in tool, automation, the Tool Builder and the MCP server are free, with no sign-up. Need a tool we don’t have? <a href="/request/" className="text-accent hover:underline">Ask, and we build it free</a>.
+      <SectionHead as="h2" eyebrow="Try it" title="Start on one desktop today" center className="max-w-3xl">
+        The app is free to use, with no sign-up, so your team can judge it on real work before you talk to us. Need a tool we don’t have? <a href="/request/" className="text-accent hover:underline">Ask, and we build it free</a>.
       </SectionHead>
       <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
         {PLATFORMS.map((p) => (
@@ -213,7 +224,7 @@ function Everywhere() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-center text-sm text-fg-muted">Rolling it out to a company? <a href="/enterprise/" className="font-medium text-accent hover:underline">Enterprise is in early access</a>, on request.</p>
+      <p className="mt-6 text-center text-sm text-fg-muted">Ready to roll it out? <a href="/enterprise/#licence" className="font-medium text-accent hover:underline">One perpetual licence covers the company</a>, not each user.</p>
     </Band>
   );
 }
@@ -224,7 +235,7 @@ function HomeFaq() {
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
         <div>
           <SectionHead as="h2" eyebrow="FAQ" title="Questions">
-            The ones we hear most. More about Enterprise and the extension on the FAQ page.
+            The ones companies ask first.
           </SectionHead>
           <a href="/faq/" className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">All questions<ArrowRight size={14} /></a>
         </div>
@@ -235,19 +246,20 @@ function HomeFaq() {
 }
 
 /**
- * The home page, as one story: an API client you can move to, the tools around it, your sector, the marketplace, what
- * you add yourself (tools, workflows, AI), privacy, the common questions and the download.
+ * The home page, as one story: what a business runs on today and why it is a risk, then what replaces it: ready-made
+ * tools, its own micro apps, control, AI, its sector, plugins, privacy, the common questions and how to start.
  */
 export function Home() {
   return (
     <>
       <Hero />
-      <ApiClient />
+      <Problem />
       <ToolLayer />
+      <Yours />
+      <Control />
+      <AiHomeSection />
       <Sectors />
       <MarketplaceBand />
-      <Yours />
-      <AiHomeSection />
       <Privacy />
       <HomeFaq />
       <Everywhere />

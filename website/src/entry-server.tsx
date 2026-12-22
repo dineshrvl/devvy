@@ -10,7 +10,7 @@ import { APP_CATEGORY, AUDIENCES, ROLE_REDIRECTS, allPages, appLink, catName, ca
 import { ToolPage } from './pages/ToolPage';
 import { CategoryPage, NotFound, ToolsIndex } from './pages/Listing';
 import { AudiencePage, SECTOR_LIST, TeamsHub } from './pages/Audience';
-import { COMPARE_CHECKED, ComparePage } from './pages/Compare';
+import { ComparePage } from './pages/Compare';
 import { SECTORS, SECTORS_PATH, SECTOR_REDIRECTS, audiencePath, sectorOf, sectorPath } from './data/sectors';
 import { MarketplaceIndex, PLUGINS, PluginPage, PublishPage, SECTOR_FILTER, packOf, pluginPath, pluginsOf } from './pages/Marketplace';
 import { SectorPage, SectorsHub } from './pages/Sectors';
@@ -34,6 +34,7 @@ export const routes = ROUTES.map((r) => r.path);
 /** Pages that moved into another page (src/routes.ts): a tiny page each that sends the visitor on. Not in the sitemap. */
 export function redirectPages(): { path: string; html: string }[] {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const abs = (to: string) => (/^https:/.test(to) ? to : url(to));
   return allRedirects().map(({ from, to }) => {
     const target = to.split('#')[0];
     return {
@@ -44,12 +45,12 @@ export function redirectPages(): { path: string; html: string }[] {
         '<head>',
         '  <meta charset="utf-8" />',
         `  <title>Moved: ${esc(SITE.name)}</title>`,
-        `  <link rel="canonical" href="${esc(url(target))}" />`,
+        `  <link rel="canonical" href="${esc(abs(target))}" />`,
         `  <meta http-equiv="refresh" content="0; url=${esc(to)}" />`,
-        // Keep the visitor's own #hash (/sponsor/#supporters goes to /contribute/#supporters) and query.
+        // Keep the visitor's own #hash (/contribute/#sponsor goes to the open-source site's #sponsor) and query.
         `  <script>(function(){var t=${JSON.stringify(to)},j=t.indexOf('#');location.replace(t.slice(0,j<0?t.length:j)+location.search+(location.hash||(j<0?'':t.slice(j))))})();</script>`,
         '</head>',
-        `<body><p>This page has moved to <a href="${esc(to)}">${esc(url(to))}</a>.</p></body>`,
+        `<body><p>This page has moved to <a href="${esc(to)}">${esc(abs(to))}</a>.</p></body>`,
         '</html>',
         '',
       ].join('\n'),
@@ -74,11 +75,11 @@ const ORG = { '@type': 'Organization', '@id': `${SITE.url}/#org`, name: SITE.nam
 const PRODUCT = { '@type': 'SoftwareApplication', '@id': `${SITE.url}/#app`, name: SITE.name, url: `${SITE.url}/` };
 
 export const HOME = {
-  title: 'Devvy Studio: local-first API client, tools and plugins for your sector',
-  description: `A local-first desktop app: an API client with collections in Git, ${TOOLS_COUNT} built-in tools, workflows and plugins for your sector. Free, offline, no account.`,
+  title: 'Devvy Studio: one governed home for your company’s tools',
+  description: `Replace risky online tools and scattered in-house scripts: ${TOOLS_COUNT} built-in tools, your own micro apps and AI, offline-first, in one place you control.`,
 };
 
-/** The one offer: Devvy is always free. Enterprise has no public price, so it is not an offer here. */
+/** The one public offer: the app is free to use. Enterprise has no public price, so it is not an offer here. */
 const FREE_OFFER = { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Free: every built-in tool, automation and the MCP server. No sign-up.' };
 
 /** <head> for the home page. */
@@ -92,8 +93,8 @@ export function homeHead(): string {
         '@context': 'https://schema.org',
         ...PRODUCT,
         description: HOME.description,
-        applicationCategory: 'DeveloperApplication',
-        applicationSubCategory: 'API client and developer tools',
+        applicationCategory: 'BusinessApplication',
+        applicationSubCategory: 'Business tool platform',
         operatingSystem: 'Windows, Linux, Web',
         softwareVersion: DOWNLOADS.version.replace(/^v/, ''),
         image: `${SITE.url}/og.png`,
@@ -136,8 +137,6 @@ export function pageHead(path: string): string {
       mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
   } else if (r.id === 'contact') {
     ld.push(page('ContactPage', { mainEntity: { ...ORG, contactPoint: { '@type': 'ContactPoint', email: SITE.email, contactType: 'sales and support' } } }));
-  } else if (r.id === 'contribute') {
-    ld.push(page('WebPage', { mainEntity: { ...PRODUCT, offers: [FREE_OFFER] } }));
   } else {
     ld.push(page('WebPage'));
   }
@@ -242,10 +241,10 @@ export function staticPages(): StaticPage[] {
   out.push({
     path: '/compare/', kind: 'hub', indexable: true, html: html(<ComparePage />),
     head: head({
-      title: 'Devvy vs Postman, Insomnia and Bruno: an honest comparison | Devvy Studio', canonical: url('/compare/'),
-      description: 'Price, account, Git, protocols, CLI, mocks and platforms side by side, with a source for every claim and the rows where the others are better.',
+      title: 'Devvy vs online tools, in-house scripts and per-user software | Devvy Studio', canonical: url('/compare/'),
+      description: 'Where your data goes, who is in control, what happens when the author leaves, AI and cost: four ways a company gets its tools, compared.',
       jsonLd: [
-        { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Devvy, Postman, Insomnia and Bruno compared', url: url('/compare/'), isPartOf: { '@id': `${SITE.url}/#website` }, about: { '@id': `${SITE.url}/#app` } },
+        { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Devvy compared with online tools, in-house tools and per-user software', url: url('/compare/'), isPartOf: { '@id': `${SITE.url}/#website` }, about: { '@id': `${SITE.url}/#app` } },
         breadcrumbs([['Devvy Studio', `${SITE.url}/`], ['Compare', undefined]]),
       ],
     }),
@@ -353,24 +352,24 @@ export function llmsTexts(): { short: string; full: string } {
   const short = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.name} is a local-first desktop app: not just an API client. It has an API client for REST, GraphQL, gRPC, WebSocket and SSE (environments, OAuth 2.0, pre-request and test scripts with Postman's pm API, a collection runner, import from Postman, Insomnia, OpenAPI, HAR and curl, collections kept as plain YAML files in Git, and a command line runner for CI), ${TOOLS_COUNT} built-in tools for the work around it (JSON and data, files, PDF, Office, spreadsheets, images, network and security), workflows with schedules, your own tools (any script, HTTP service or web app), and a marketplace of free community plugins. Each sector (logistics, healthcare back office, finance, retail, manufacturing, education, real estate, legal) has a page with the tools and plugins for its jobs. Tools are available to AI assistants over MCP. It runs as a desktop app for Windows and Linux (a macOS app is not offered yet), in the browser (${SITE.appUrl}) and as a VS Code extension. In the desktop app and VS Code all work happens on the user's machine; in the web app most tools run in the browser tab and the heavy ones (OCR, media, Office to PDF) use Devvy's server, which does not keep the file. Everything in it today is free, with no sign-up, and it is built on an open-source core (AGPL v3). Sector packs, deeper tools for one sector, are coming soon and are not on sale. Enterprise for companies is in early access, with no public price: talk to us.`,
+    `> ${SITE.name} is one governed, offline-first home for the tools a business runs on. It replaces pasting data into online tools and depending on scattered in-house scripts. It has ${TOOLS_COUNT} built-in tools (JSON and data, files, PDF, Office, spreadsheets, images, network and security, and an API client for REST, GraphQL, gRPC, WebSocket and SSE), workflows with schedules, your own tools (any script, HTTP service or web app), and a marketplace of free community plugins. Each sector (logistics, healthcare back office, finance, retail, manufacturing, education, real estate, legal) has a page with the tools and plugins for its jobs. Tools are available to AI assistants over MCP. It runs as a desktop app for Windows and Linux (a macOS app is not offered yet), in the browser (${SITE.appUrl}) and as a VS Code extension. In the desktop app and VS Code all work happens on the user's machine; in the web app most tools run in the browser tab and the heavy ones (OCR, media, Office to PDF) use Devvy's server, which does not keep the file. Everything in it today is free, with no sign-up, and it is built on an open-source core (AGPL v3). Sector packs, deeper tools for one sector, are coming soon and are not on sale. Enterprise for companies is in early access: a perpetual licence for the company, not per user, with no public price.`,
     '',
     'Every tool has a page at /tools/<slug>/ with how-to steps and an example, and opens in the app at ' + `${SITE.appUrl}/?tool=<slug>.`,
     '',
     '## Key pages',
     '',
-    `- [Home](${SITE.url}/): what Devvy Studio is (an API client first, then the tools, sectors, marketplace and workflows around it), with an interactive replica of the app`,
-    `- [Compare](${u('/compare/')}): Devvy next to Postman, Insomnia and Bruno, with a source for every claim (read on ${COMPARE_CHECKED}) and the rows where they are better`,
+    `- [Home](${SITE.url}/): what Devvy Studio is (one governed home for a company's tools: built-in tools, its own micro apps, control, AI and sectors), with an interactive replica of the app`,
+    `- [Compare](${u('/compare/')}): Devvy compared with online tools, in-house scripts and apps, and per-user software: data, control, continuity, AI and cost`,
     `- [Sectors](${u(SECTORS_PATH)}): one page per sector: its jobs, the free tools that do them, and community plugins`,
     `- [AI in your editor](${u('/ai/')}): AI assistants in VS Code (Copilot agent mode), Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code use Devvy's tools over MCP, on the user's own computer; how to connect each and the safety model`,
     `- [Features](${u('/features/')}): workspace, workflows, spreadsheets and documents, API client, VS Code and desktop, privacy`,
     `- [All tools](${u('/tools/')}): every tool by category, with a guide page for each`,
     `- [Marketplace](${u('/marketplace/')}): free plugins that add tools, published by their authors from GitHub; [how to publish one](${u('/marketplace/publish/')})`,
     `- [Teams](${u('/teams/')}): the jobs each team does, the tools that do them, and the tools still planned`,
-    `- [Contribute](${u('/contribute/')}): Devvy is free, on an open-source core; how to request a tool, report a bug, contribute code, build and share tools, improve docs and translations, sponsor the project (the Supporters wall), and Enterprise on request (talk to us)`,
+    `- [Open-source edition](${SITE.openSource}): a separate site for the open-source VS Code extensions: source, contributing and sponsoring`,
     `- [Download](${u('/download/')}): desktop app (Windows, Linux; macOS coming soon), and the open-source (AGPL-3.0) VS Code extensions: Devvy Studio (Devvy.devvy, source in extension/) and Dmeter load testing (Devvy.devvy-net-perf, source in extension-net-perf/)`,
-    `- [Enterprise](${u('/enterprise/')}), early access: custom tools, org tool library, SSO, self-hosting; quote request form`,
-    `- [FAQ](${u('/faq/')}): always free, privacy, offline use, VS Code, Enterprise`,
+    `- [Enterprise](${u('/enterprise/')}), early access: a company tool catalogue, custom tools, sign-in, self-hosting; a perpetual company licence, not per user; quote request form`,
+    `- [FAQ](${u('/faq/')}): licensing, privacy, offline use, AI, Enterprise`,
     `- [Contact](${u('/contact/')}): Enterprise quotes, custom tools and support`,
     `- [Request a tool](${u('/request/')}): need a tool we don't have? Ask, and we build it free`,
     `- [Web app](${SITE.appUrl}/): open any tool in the browser, no signup`,

@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { ArrowRight, Boxes, Building2, Download, Lock, MousePointerClick, Plug, Send } from 'lucide-react';
+import { ArrowRight, Bot, Boxes, Download, Lock, MousePointerClick, Plug, ShieldCheck } from 'lucide-react';
 import { SITE } from '../config';
 import { TOOLS, TOOLS_COUNT, categoryName } from '../data/tools';
 import { AppShell, TOUR, useShell } from './mockups/AppShell';
 import { Container, cn } from './ui';
 
-/** What Devvy is, in the order the page tells it: the API client is the way in, then the tools, your sector, what you add, and privacy. */
+/** What Devvy is, in the order the page tells it. */
 export const PILLARS = [
-  { icon: Send, title: 'API client', body: 'REST, GraphQL, gRPC, WebSocket and SSE. Import from Postman or Insomnia, keep collections in Git, run them in CI.', href: '#api' },
-  { icon: Boxes, title: `${TOOLS_COUNT} built-in tools`, body: 'JSON and data, files, PDF, Office, images, network and security, all in the same app.', href: '#tools' },
-  { icon: Building2, title: 'Built for your sector', body: 'Logistics, finance, healthcare back office, retail and more: a page of tools and plugins for each.', href: '#sectors' },
-  { icon: Plug, title: 'Add what is missing', body: 'Free community plugins, your own scripts and services as tools, workflows, and AI over MCP.', href: '#marketplace' },
-  { icon: Lock, title: 'Local-first, no login', body: 'Free, offline, no account. In the desktop app your requests, files and secrets stay on your computer.', href: '#privacy' },
+  { icon: Boxes, title: `${TOOLS_COUNT} tools, ready to use`, body: 'Data, files, PDF, Office, images, APIs, network and security, instead of a different website for each.', href: '#tools' },
+  { icon: Plug, title: 'Your own micro apps', body: 'Turn a script, a service or a web app into a tool with a proper screen, for the people who need it.', href: '#yours' },
+  { icon: ShieldCheck, title: 'Standard and controlled', body: 'One catalogue, the same tool for every team, and a say in who may use what.', href: '#control' },
+  { icon: Bot, title: 'Ready for AI', body: 'The assistant you already use can run these tools, on your computer, over MCP.', href: '#ai' },
+  { icon: Lock, title: 'Offline first', body: 'In the desktop app the work happens on your own computer, with no account.', href: '#privacy' },
 ];
 
 /** Under the replica: what the selected tab's tool is and does, and a way to run it for real, in a window over this page (try.ts). */
@@ -40,7 +40,7 @@ function SelectedTool({ shell, hint }: { shell: ReturnType<typeof useShell>; hin
   );
 }
 
-/** The top of the home page: headline, the two ways in, the five pillars, and the interactive app replica with its tour. */
+/** The top of the home page: headline, the two ways in, the five parts, and the interactive app replica with its tour. */
 export function Hero() {
   const shell = useShell();
   const [step, setStep] = useState<number | null>(null);
@@ -51,20 +51,20 @@ export function Hero() {
       <Container className="relative pb-12 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-4xl text-center">
           <a href="/compare/" className="chip mx-auto border-accent/30 bg-accent/10 text-accent hover:border-accent/60">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />Coming from Postman, Insomnia or Bruno? See how Devvy compares<ArrowRight size={11} />
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />Why not online tools and in-house scripts?<ArrowRight size={11} />
           </a>
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[56px] sm:leading-[1.05]">
-            Not just an <span className="text-accent">API client.</span>
+          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-fg sm:text-[54px] sm:leading-[1.07]">
+            Every tool your business runs on. <span className="text-accent">One place you control.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-muted sm:text-lg sm:leading-8">
-            One desktop app that keeps your work on your computer: an API client, {TOOLS_COUNT} tools for the jobs around it, workflows, and a plugin marketplace with a place for each sector. Free, offline, no account.
+            Your people paste company data into websites nobody approved, and depend on scripts only one person understands. Devvy replaces both: ready-made tools, your own micro apps and AI, on your own computers.
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href="/download/" className="btn-primary w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Download the desktop app</a>
-            <a href={SITE.appUrl} className="btn-ghost w-full px-6 py-3 text-base sm:w-auto">Open in the browser<ArrowRight size={17} /></a>
+            <a href="/enterprise/#talk" data-track="talk-hero" className="btn-primary w-full px-6 py-3 text-base sm:w-auto">Talk to us<ArrowRight size={17} /></a>
+            <a href="/download/" className="btn-ghost w-full px-6 py-3 text-base sm:w-auto"><Download size={17} />Try the desktop app</a>
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Windows and Linux; macOS coming soon. Built on an open-source core. <a href="/sectors/" className="text-accent hover:underline">Find your sector</a></p>
-          <p className="mt-2 text-sm text-fg-muted">Need a tool we don’t have? <a href="/request/" data-track="request-hero" className="font-medium text-accent hover:underline">Ask, and we build it free</a>.</p>
+          <p className="mt-4 text-sm text-fg-muted">A perpetual licence for your company, not a fee per user. <a href="/enterprise/#licence" className="font-medium text-accent hover:underline">How it works</a></p>
+          <p className="mt-2 text-xs text-fg-subtle">Free to try, no account. Windows and Linux; macOS coming soon. <a href={SITE.appUrl} className="text-accent hover:underline">Or open it in the browser</a></p>
         </div>
 
         <ul className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="What Devvy is">

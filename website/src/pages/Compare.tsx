@@ -1,110 +1,118 @@
 /**
- * /compare/: Devvy next to Postman, Insomnia and Bruno. Every line about another product comes from src/data/compare.json,
- * where it has the vendor's own page as its source; `checked` is the day they were all read. To change a line, read
- * the source again and move the date. Nothing goes in without a source: a cell that is missing shows as "Not compared".
- * What Devvy lacks is said in its own cells and in GAPS below: keep both true when a gap closes or a row changes.
+ * /compare/ ("Why Devvy"): the four ways a company gets its tools, compared by what they mean for the business, not
+ * feature by feature against a named product. The other columns describe what is typical and say so. EVIDENCE is the
+ * place for facts about others: each needs a source that was read. What only Enterprise does says so in its cell.
  */
 import { ArrowRight, Download, ExternalLink } from 'lucide-react';
-import { SITE } from '../config';
-import DATA from '../data/compare.json';
 import { TOOLS_COUNT } from '../data/tools';
 import { Breadcrumbs, Layout } from './Layout';
 import { H2 } from './Marketplace';
 
-interface Cell { text: string; source?: string; source2?: string }
-interface Row { topic: string; cells: Record<string, Cell | undefined> }
-const ROWS = DATA.rows as unknown as Row[];
-const PRODUCTS = DATA.products;
-const OTHERS = PRODUCTS.filter((p) => p.id !== 'devvy');
-const nameOf = (id: string) => PRODUCTS.find((p) => p.id === id)?.name ?? id;
-export const COMPARE_CHECKED = new Date(`${DATA.checked}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-for (const r of ROWS) for (const p of OTHERS) if (r.cells[p.id] && !r.cells[p.id]!.source) throw new Error(`compare.json: "${r.topic}" says something about ${p.name} without a source`);
+const COLUMNS = ['Online tools', 'In-house scripts and apps', 'Per-user software', 'Devvy'] as const;
 
-const Source = ({ href, label }: { href: string; label: string }) => (
-  <a href={href} rel="nofollow noopener" aria-label={label} className="inline-flex items-center gap-1 text-2xs text-accent hover:underline">Source<ExternalLink size={10} aria-hidden /></a>
-);
-
-function CellBody({ row, id }: { row: Row; id: string }) {
-  const c = row.cells[id];
-  if (!c) return <span className="text-fg-subtle">Not compared</span>;
-  return (
-    <>
-      <span className="block">{c.text}</span>
-      {c.source && (
-        <span className="mt-1 flex flex-wrap gap-x-3">
-          {[c.source, c.source2].filter((x): x is string => !!x).map((h, i) => <Source key={h} href={h} label={`Source${i ? ' 2' : ''}: ${nameOf(id)}, ${row.topic}`} />)}
-        </span>
-      )}
-    </>
-  );
-}
-
-const MORE: { title: string; body: string; href: string; link: string }[] = [
-  { title: `${TOOLS_COUNT} tools in the same app`, body: 'Decode the token, compare the payloads, check the certificate, open the spreadsheet or the PDF, without leaving for another site.', href: '/tools/', link: 'All tools' },
-  { title: 'Free, with no account', body: 'The API client and every built-in tool. Collections, history and variables stay on your computer.', href: '/features/#api', link: 'The API client' },
-  { title: 'Tools for your sector', body: 'The jobs of logistics, finance, healthcare back office, retail and more, with the tools that do them.', href: '/sectors/', link: 'Sectors' },
-  { title: 'Your own tools', body: 'Turn a script, an HTTP service or a web app into a tool beside the others, publish it, or install a free community plugin.', href: '/marketplace/', link: 'Marketplace' },
-  { title: 'One row or a whole sheet', body: 'Tools marked Bulk take a spreadsheet, a pasted list or a folder of files and give the results back together.', href: '/tools/', link: 'Find a tool' },
-  { title: 'Tools your AI assistant can use', body: 'Copilot, Cursor, Claude and others can run Devvy\u2019s developer tools over MCP, on your computer.', href: '/ai/', link: 'AI and MCP' },
+const ROWS: { topic: string; cells: [string, string, string, string] }[] = [
+  { topic: 'Where your data goes', cells: [
+    'To someone else’s server, usually with no contract.',
+    'Wherever each script saves or sends it. Rarely written down.',
+    'To the vendor’s cloud, under its terms.',
+    'It stays on your computers. In the desktop app, tools run locally; cloud tools talk only to services you connect.'] },
+  { topic: 'Who is in control', cells: [
+    'Whoever picked the first search result.',
+    'Whoever wrote it.',
+    'Your admin, for that one product.',
+    'You. Turn tools off by role. With Enterprise, one signed catalogue for the whole company.'] },
+  { topic: 'The same answer for everyone', cells: [
+    'Two sites, two results.',
+    'Copies drift apart from laptop to laptop.',
+    'Yes, inside that product.',
+    'One tool, with its rules and tests, used the same way by every team.'] },
+  { topic: 'When its author is gone', cells: [
+    'The site changes hands, fills with ads or disappears.',
+    'The knowledge leaves with the person.',
+    'Plans and features change when the vendor decides.',
+    'The tool stays, described in one standard file. The version you licensed keeps working.'] },
+  { topic: 'Building something new', cells: [
+    'Not possible.',
+    'A small project each time: screen, sign-in, hosting, support.',
+    'Within what the vendor allows.',
+    'Bring a script, a service or a web app. Devvy gives it the screen, the inputs, the search and the limits.'] },
+  { topic: 'Working with AI', cells: [
+    'You paste the same data into one more website.',
+    'Each script needs its own integration.',
+    'The vendor’s own assistant, often at extra cost.',
+    'The assistant you already use runs Devvy’s tools on your computer, over MCP. With Enterprise, AI also builds tools and works in workflows, with your key or a local model.'] },
+  { topic: 'A record of who did what', cells: [
+    'None.',
+    'None, unless somebody built it.',
+    'Often, on the higher plans.',
+    'With Enterprise: who ran which tool and when, without storing what they put in.'] },
+  { topic: 'Without a connection', cells: [
+    'Does not work.',
+    'Depends on the script.',
+    'Usually limited.',
+    'The desktop app’s local tools work offline.'] },
+  { topic: 'What it costs', cells: [
+    'Usually free, with ads or limits.',
+    'Looks free. You pay in developer time and upkeep.',
+    'A fee per user, for as long as you use it.',
+    'A perpetual licence for the company, not per user. Free for one person to use.'] },
 ];
-const GAPS = 'Devvy has no macOS desktop app to download yet, its command line tool is built from the repository, not installed from npm, and it has no cloud monitoring, permanent hosted mocks or live co-editing. If you depend on one of those today, the table shows who has it.';
+
+const EVIDENCE: { title: string; body: string; href: string; source: string }[] = [
+  { title: 'Two formatting sites, 80,000 saved entries', body: 'Security researchers at watchTowr collected more than 80,000 entries people had saved on JSONFormatter and CodeBeautify. They found thousands of secrets, from organisations in government, banking, healthcare and more.', href: 'https://labs.watchtowr.com/stop-putting-your-passwords-into-random-websites-yes-seriously-you-are-the-problem/', source: 'watchTowr Labs, November 2025' },
+  { title: 'Fake file converters that steal', body: 'The FBI’s Denver office warned that free online file converters are being imitated by criminals, to install malware and to take private information straight from the uploaded files.', href: 'https://www.cbsnews.com/colorado/news/fbi-online-file-converter-malware-steal-private-information/', source: 'CBS News Colorado, March 2025' },
+];
 
 export function ComparePage() {
   return (
     <Layout>
-      <Breadcrumbs items={[['Devvy Studio', '/'], ['Compare', undefined]]} />
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Devvy, Postman, Insomnia and Bruno</h1>
+      <Breadcrumbs items={[['Devvy Studio', '/'], ['Why Devvy', undefined]]} />
+      <h1 className="mt-6 max-w-4xl text-3xl font-semibold tracking-tight text-fg sm:text-4xl">The real alternative is not another app. It is what your people do today.</h1>
       <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
-        All four send and test API requests. Devvy also has the tools for the work around the request, in one app that keeps your data on your computer. What we say about the others comes from their own pages, linked in the table and read on {COMPARE_CHECKED}.
+        They search for a website, ask a developer for a script, or buy one more subscription. Devvy is the fourth way: {TOOLS_COUNT} ready-made tools and your own micro apps, built to one standard, managed in one place and ready for AI.
       </p>
 
-      <H2 id="more">What you get with Devvy</H2>
-      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {MORE.map((m) => (
-          <li key={m.href} className="flex flex-col rounded-xl border border-line bg-panel p-5">
-            <h3 className="text-sm font-semibold text-fg">{m.title}</h3>
-            <p className="mt-1.5 flex-1 text-[13px] leading-5 text-fg-muted">{m.body}</p>
-            <a href={m.href} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">{m.link}<ArrowRight size={14} aria-hidden /></a>
-          </li>
-        ))}
-      </ul>
-
-      <H2 id="table">The API clients side by side</H2>
-      <div role="table" aria-label="Devvy, Postman, Insomnia and Bruno compared" className="mt-5 overflow-hidden rounded-xl border border-line text-sm leading-6">
-        <div role="row" className="hidden border-b border-line bg-panel font-semibold text-fg lg:grid lg:grid-cols-[150px_repeat(4,minmax(0,1fr))]">
-          <span role="columnheader" className="px-4 py-3">Topic</span>
-          {PRODUCTS.map((p) => <span role="columnheader" key={p.id} className={`px-4 py-3 ${p.id === 'devvy' ? 'text-accent' : ''}`}>{p.name}</span>)}
+      <H2 id="table">Four ways a company gets its tools</H2>
+      <div role="table" aria-label="Online tools, in-house scripts, per-user software and Devvy compared" className="mt-5 overflow-hidden rounded-xl border border-line text-sm leading-6">
+        <div role="row" className="hidden border-b border-line bg-panel font-semibold text-fg lg:grid lg:grid-cols-[150px_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
+          <span role="columnheader" className="px-4 py-3">What matters</span>
+          {COLUMNS.map((c) => <span role="columnheader" key={c} className={`px-4 py-3 ${c === 'Devvy' ? 'text-accent' : ''}`}>{c}</span>)}
         </div>
         {ROWS.map((r) => (
-          <div role="row" key={r.topic} className="border-b border-line last:border-0 lg:grid lg:grid-cols-[150px_repeat(4,minmax(0,1fr))]">
+          <div role="row" key={r.topic} className="border-b border-line last:border-0 lg:grid lg:grid-cols-[150px_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
             <span role="rowheader" className="block bg-panel px-4 py-3 font-semibold text-fg lg:bg-transparent">{r.topic}</span>
-            {PRODUCTS.map((p) => (
-              <div role="cell" key={p.id} className={`px-4 py-3 text-[13px] leading-5 text-fg-muted ${p.id === 'devvy' ? 'bg-accent/5' : ''}`}>
-                <span className="mb-0.5 block text-xs font-semibold text-fg lg:hidden" aria-hidden>{p.name}</span>
-                <CellBody row={r} id={p.id} />
+            {r.cells.map((text, i) => (
+              <div role="cell" key={COLUMNS[i]} className={`px-4 py-3 text-[13px] leading-5 ${COLUMNS[i] === 'Devvy' ? 'bg-accent/5 text-fg' : 'text-fg-muted'}`}>
+                <span className="mb-0.5 block text-xs font-semibold text-fg lg:hidden" aria-hidden>{COLUMNS[i]}</span>
+                {text}
               </div>
             ))}
           </div>
         ))}
       </div>
       <p className="mt-3 text-xs leading-5 text-fg-subtle">
-        “Not compared” means we have not checked that point on the vendor’s pages; it does not mean the product lacks it. Prices are in US dollars, as listed on {COMPARE_CHECKED}. Something out of date? <a href="/contact/" className="text-accent hover:underline">Tell us</a> and we will fix it.
+        The first three columns describe what is typical; individual products differ. In Devvy’s web app, a few heavy tools send the file to our server, which does not keep it. The desktop app does that work on your computer.
       </p>
 
-      <H2 id="gaps">What Devvy does not do yet</H2>
-      <p className="mt-4 max-w-3xl text-sm leading-6 text-fg-muted">{GAPS}</p>
+      <H2 id="evidence">Why “just a quick online tool” is a risk</H2>
+      <ul className="mt-5 grid gap-3 md:grid-cols-2">
+        {EVIDENCE.map((e) => (
+          <li key={e.href} className="flex flex-col rounded-xl border border-line bg-panel p-5">
+            <h3 className="text-sm font-semibold text-fg">{e.title}</h3>
+            <p className="mt-1.5 flex-1 text-[13px] leading-5 text-fg-muted">{e.body}</p>
+            <a href={e.href} rel="nofollow noopener" className="mt-3 inline-flex items-center gap-1 text-xs text-accent hover:underline">{e.source}<ExternalLink size={11} aria-hidden /></a>
+          </li>
+        ))}
+      </ul>
 
-      <H2 id="switch">Try it with your own collections</H2>
+      <H2 id="start">Start with the tools you want to replace</H2>
       <p className="mt-4 max-w-3xl text-sm leading-6 text-fg-muted">
-        Devvy imports Postman collections and environments, Insomnia exports, OpenAPI and Swagger, HAR files and curl commands. It does not read Bruno collections directly: <a href="https://docs.usebruno.com/get-started/import-export-data/export-collections" rel="nofollow noopener" className="text-accent hover:underline">export those from Bruno</a> as a Postman collection or OpenAPI first. Secret values in a file are left out, so you enter them again as secret variables. Your files stay as they are, and you can export back to Postman or OpenAPI.
+        List the websites and scripts one team uses in a week. Many are already built in; the rest can become micro apps. Enterprise is in early access: we set it up with each company, and the <a href="/enterprise/" className="text-accent hover:underline">Enterprise page</a> marks what is still being built. There is no macOS download yet.
       </p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <a href="/download/" className="btn-primary px-5 py-3 text-base"><Download size={16} aria-hidden />Download for Windows or Linux</a>
-        <a href={SITE.appUrl} className="btn-ghost px-5 py-3 text-base">Open in the browser<ArrowRight size={16} aria-hidden /></a>
+        <a href="/enterprise/#talk" data-track="talk-compare" className="btn-primary px-5 py-3 text-base">Talk to us<ArrowRight size={16} aria-hidden /></a>
+        <a href="/download/" className="btn-ghost px-5 py-3 text-base"><Download size={16} aria-hidden />Try the desktop app</a>
       </div>
-      <p className="mt-10 border-t border-line pt-4 text-xs leading-5 text-fg-subtle">
-        Devvy is not affiliated with, endorsed by or sponsored by Postman, Kong (the maker of Insomnia) or Bruno. Their names and marks belong to their owners and are used here only to say which product is meant.
-      </p>
     </Layout>
   );
 }

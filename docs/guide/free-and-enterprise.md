@@ -33,8 +33,8 @@ Tool**), or at [thedevvy.com/request](https://thedevvy.com/request/). Requests g
 ## Sponsor Devvy
 
 Devvy is free because people sponsor it. **Sponsor ❤️** on
-[thedevvy.com/contribute](https://thedevvy.com/contribute/#sponsor) is a one-time thank-you. It unlocks nothing
-(nothing is locked), and you get a Supporter badge and a mention in the release notes.
+[the open-source site](https://dineshrvl.github.io/devvy/#sponsor) is a one-time thank-you. It unlocks nothing
+(nothing is locked), and you get our thanks and a mention in the release notes.
 
 ## Enterprise
 
@@ -48,7 +48,8 @@ Enterprise is for companies that want Devvy as their own tool platform:
 - SSO, SCIM, roles, audit log, signed company policies, managed installs, self-hosting;
 - priority support with a contracted SLA.
 
-Pricing is per company, with no per-seat fees. It comes with a commercial licence for your whole
+The licence is perpetual and per company, with no per-user fees: you keep using the version you have, and
+renewing updates and support is optional. It comes with a commercial licence for your whole
 organisation, without AGPL obligations. To talk to us, use the form at
 [thedevvy.com/enterprise](https://thedevvy.com/enterprise/#talk) or email
 [admin@thedevvy.com](mailto:admin@thedevvy.com).

@@ -137,7 +137,7 @@ export function build(out = path.join(here, '_site')) {
   const slot = /<!-- WHATSNEW:START[^>]*-->[\s\S]*?<!-- WHATSNEW:END -->/;
   if (!slot.test(html)) throw new Error('pages/index.html has lost its WHATSNEW markers');
   fs.writeFileSync(path.join(out, 'index.html'), html.replace(slot, () => renderNotes(notes)));
-  fs.copyFileSync(path.join(here, 'style.css'), path.join(out, 'style.css'));
+  for (const f of ['style.css', 'sponsor.html']) fs.copyFileSync(path.join(here, f), path.join(out, f));
   for (const f of fs.readdirSync(path.join(here, 'assets'))) fs.copyFileSync(path.join(here, 'assets', f), path.join(out, 'assets', f));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
 

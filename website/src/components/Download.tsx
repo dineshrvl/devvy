@@ -23,8 +23,8 @@ export function Download() {
   return (
     <PageSection>
         <SectionHead eyebrow="Download" title="Devvy Studio for your desktop" center>
-          Not just an API client: REST, GraphQL, gRPC, WebSocket and SSE, every tool around them, workflows and your own tools,
-          on your computer and offline, free with no account. The open-source VS Code extensions bring the tools into your editor.
+          Ready-made tools, your own micro apps and workflows in one app, on your computer and offline, free to try with no account.
+          The VS Code extensions bring the same tools into your editor.
         </SectionHead>
 
         <div id="download" className="mx-auto mt-7 grid max-w-6xl grid-cols-1 gap-5 lg:grid-cols-2">
@@ -64,7 +64,7 @@ export function Download() {
               })}
             </ul>
             <p className="mt-3 text-xs leading-5 text-fg-subtle">
-              Free to install, with the API client and every tool. Bring your Postman or Insomnia collections, OpenAPI, HAR or curl with one import. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
+              Free to install, with every built-in tool. For the API client, bring your Postman or Insomnia collections, OpenAPI, HAR or curl with one import. The heavy tools (media, OCR, Office to PDF, background removal, PDF compression) set up in one click, on your own machine.
               <a href={DOWNLOADS.releasesPage} data-track="download" data-platform="releases-page" className="ml-1 text-accent hover:underline">All releases and checksums</a>
             </p>
             <p className="mt-3 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-5 text-fg-muted">

@@ -3,7 +3,6 @@ import { Nav } from './components/Nav';
 import { Home } from './components/Home';
 import { Features } from './components/Features';
 import { AiPage } from './components/AiEditor';
-import { Contribute } from './components/Contribute';
 import { Enterprise } from './components/Enterprise';
 import { ContactPage } from './components/Contact';
 import { RequestTool } from './components/RequestTool';
@@ -16,7 +15,6 @@ const PAGES: Record<RouteId, () => ReactNode> = {
   home: () => <Home />,
   ai: () => <AiPage />,
   features: () => <Features />,
-  contribute: () => <Contribute />,
   download: () => <Download />,
   enterprise: () => <Enterprise />,
   faq: () => <Faq />,

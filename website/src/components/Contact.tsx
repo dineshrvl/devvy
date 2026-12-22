@@ -100,10 +100,10 @@ export function ContactForm({ topic: initial = 'enterprise', rows = 5 }: { topic
 
 const OTHER = [
   { icon: Lightbulb, title: 'Request a tool', body: 'Missing a tool? Tell us what it should do. It goes to the public roadmap.', href: '/request/', cta: 'Request a tool' },
-  { icon: Building2, title: 'Enterprise', body: 'Custom tools, SSO, self-hosting. One yearly quote by company size.', href: '/enterprise/', cta: 'What it includes' },
+  { icon: Building2, title: 'Enterprise', body: 'Custom tools, SSO, self-hosting. A perpetual company licence, not per user.', href: '/enterprise/', cta: 'What it includes' },
   { icon: Bug, title: 'Found a bug?', body: 'Report it on GitHub, where you can follow the fix.', href: `${SITE.github}/issues`, cta: 'Open an issue' },
   { icon: MessagesSquare, title: 'Ask on Discord', body: 'Questions, ideas and help from other Devvy users.', href: SITE.discord, cta: 'Join the Discord' },
-  { icon: HelpCircle, title: 'Quick question?', body: 'Pricing, privacy, offline use and the extension.', href: '/faq/', cta: 'Read the FAQ' },
+  { icon: HelpCircle, title: 'Quick question?', body: 'Licensing, privacy, offline use and AI.', href: '/faq/', cta: 'Read the FAQ' },
 ];
 
 /** The /contact/ page: the form, and the other ways to reach us. */

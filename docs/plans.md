@@ -3,6 +3,14 @@
 The approved product, pricing and distribution model. Code, website and extension follow this file;
 change it first when the model changes.
 
+## Positioning (22 December 2026)
+
+thedevvy.com sells the commercial offering: one governed, offline-first home for a company's tools and micro apps, ready
+for AI, instead of risky online tools and scattered in-house scripts. It is not positioned as an API client, and the site
+has no feature-by-feature table against named products. The licence is perpetual and per company; updates and support last
+for the period in the quote. The open-source edition, contributing and sponsoring are on https://dineshrvl.github.io/devvy/,
+and thedevvy.com only links there (`/contribute/` and `/sponsor/` redirect).
+
 ## In one line each
 
 Decided 15 December 2026: Devvy is completely free, the MCP server included. There is no Pro plan.
@@ -11,7 +19,7 @@ Decided 15 December 2026: Devvy is completely free, the MCP server included. The
   builder, sync and the MCP server. No account. Open source (AGPL). Optional sponsorship ("Buy me a
   coffee") keeps it that way.
 - **Enterprise: for companies** that need AI features, central control, SSO, private custom tools or
-  their own brand. Priced per company ("Talk to us"), never per seat; self-hosted or hosted.
+  their own brand. A perpetual licence per company ("Talk to us"), never per user; self-hosted or hosted.
 
 Pro is no longer sold. Existing Pro licences keep working (see [Legacy Pro licences](#legacy-pro-licences)).
 
@@ -58,7 +66,7 @@ Rule of thumb: never lock a tool or a convenience. Charge only for what a compan
 
 - **Tool packs.** New tools ship as signed tool packs that the app downloads and adds without a
   reinstall. Everyone gets each pack when it ships; there is no early access.
-- **Request a tool**, from the website (header, hero, the Contribute page, every tool page, footer) and inside the
+- **Request a tool**, from the website (header, hero, every tool page, footer) and inside the
   app (tools pane, Help menu, command palette, and when a search finds nothing), the VS Code and
   JetBrains plugins and the phone layout. "Need a tool we don't have? Ask, and we build it free."
   Requests go to one public queue. Enterprise can also have custom tools built privately.
@@ -69,9 +77,7 @@ Rule of thumb: never lock a tool or a convenience. Charge only for what a compan
 
 A one-time thank-you that keeps Devvy free. It unlocks nothing. Each sponsorship gets a Supporter
 badge (the Supporters wall, the app's About page, a `supporter` label on GitHub issues) and a mention
-in the release notes. The website's Contribute page (`/contribute/`, which replaced the Pricing page; `/pricing/` and
-`/sponsor/` redirect there) has the sponsor section and the Supporters wall, and the home page shows a
-highlighted sponsor strip below what is free.
+in the release notes. Sponsoring is on the open-source site (`pages/sponsor.html`), not on thedevvy.com.
 
 ## Legacy Pro licences
 

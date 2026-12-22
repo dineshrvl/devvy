@@ -1,11 +1,12 @@
 # The open-source site
 
 `https://dineshrvl.github.io/devvy/` — the home of the two VS Code extensions (Devvy Studio and Dmeter).
-Plain HTML and CSS: no framework, no scripts, no trackers, nothing loaded from another host.
+Plain HTML and CSS: no framework, no trackers, and no scripts except Razorpay's payment button on `sponsor.html`.
 
 | Path | What it is |
 |---|---|
 | `index.html`, `style.css`, `assets/` | The page. |
+| `sponsor.html` | Sponsoring the open-source edition. The commercial site only links here. |
 | `packs/` | Signed tool packs (`*.devvypack`) and their `index.json`. The extension reads `packs/index.json` from the site and checks every pack's signature itself. |
 | `schemas/` | The JSON Schemas tool and plugin files point at. |
 | `build.mjs` | Builds `pages/_site/` (not committed). |
