@@ -49,7 +49,7 @@ Enterprise is for companies that want Devvy as their own tool platform:
 - priority support with a contracted SLA.
 
 The licence is perpetual and per company, with no per-user fees: you keep using the version you have, and
-renewing updates and support is optional. It comes with a commercial licence for your whole
+12 months of updates and support are included. Renewing them is optional. It comes with a commercial licence for your whole
 organisation, without AGPL obligations. To talk to us, use the form at
 [thedevvy.com/enterprise](https://thedevvy.com/enterprise/#talk) or email
 [admin@thedevvy.com](mailto:admin@thedevvy.com).

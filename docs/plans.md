@@ -7,8 +7,8 @@ change it first when the model changes.
 
 thedevvy.com sells the commercial offering: one governed, offline-first home for a company's tools and micro apps, ready
 for AI, instead of risky online tools and scattered in-house scripts. It is not positioned as an API client, and the site
-has no feature-by-feature table against named products. The licence is perpetual and per company; updates and support last
-for the period in the quote. The open-source edition, contributing and sponsoring are on https://dineshrvl.github.io/devvy/,
+has no feature-by-feature table against named products. The licence is perpetual and per company; it includes 12 months
+of updates and support, and renewing them is optional. The open-source edition, contributing and sponsoring are on https://dineshrvl.github.io/devvy/,
 and thedevvy.com only links there (`/contribute/` and `/sponsor/` redirect).
 
 ## In one line each

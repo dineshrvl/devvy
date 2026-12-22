@@ -21,7 +21,7 @@ const PILLARS: { icon: typeof Sparkles; title: string; body: string; soon?: bool
 const LICENCE: [string, string][] = [
   ['Perpetual', 'You keep using the version you have for as long as you like. It does not stop when a date passes.'],
   ['Not per user', 'One licence covers the company. The price goes by company size, so nobody counts seats.'],
-  ['Updates when you want them', 'Your quote says how long updates and support are included. Renewing them is your choice.'],
+  ['12 months of updates included', 'Updates and support for the first 12 months come with the licence. Renewing them after that is your choice.'],
   ['Offline first', 'Activation needs the internet once. After that the app and its tools work without it.'],
 ];
 
